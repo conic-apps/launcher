@@ -1394,7 +1394,7 @@ msgid "Consider launching the game and creating some saves"
 msgstr "Lancez le jeu et créez quelques sauvegardes"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "No results match the current filter"
 msgstr "Aucun résultat ne correspond au filtre actuel"
 
@@ -3229,12 +3229,12 @@ msgid "Retry"
 msgstr "Réessayer"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "Search failed, please try again"
 msgstr "Échec de la recherche, veuillez réessayer"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "Click here to retry"
 msgstr "Cliquez ici pour réessayer"
 
