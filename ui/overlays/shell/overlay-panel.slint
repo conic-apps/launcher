@@ -4,10 +4,87 @@
 
 import { Theme } from "../../graphics/theme.slint";
 
-// The shell of a full-window panel overlay: the sliding container, over the
-// `Scrim` its band of the window mounts. The content browser, the news layers,
-// the crash panel, the account view and the instance settings all draw it. The
-// screenshots viewer spans the window and only the scrim underneath fades.
+// One band of the entrance: a sheared strip as wide as the container, sized to
+// its own bounds so the path is not scaled to fit.
+component WaveSheet inherits Path {
+    in property <length> band-width: 0px;
+    /// The band's height measured vertically, before the shear widens its box.
+    in property <length> band-thickness: 0px;
+    /// How far the edges drop across the width; negative rises.
+    in property <length> band-tilt: 0px;
+
+    private property <length> over: root.band-tilt < 0px ? -root.band-tilt : 0px;
+    private property <length> under: root.band-tilt > 0px ? root.band-tilt : 0px;
+
+    x: 0;
+    width: root.band-width;
+    height: root.band-thickness + root.over + root.under;
+    commands: "M 0 " + (root.over / 1px)
+        + " L " + (root.band-width / 1px) + " " + (root.under / 1px)
+        + " L " + (root.band-width / 1px) + " " + ((root.under + root.band-thickness) / 1px)
+        + " L 0 " + ((root.over + root.band-thickness) / 1px) + " Z";
+}
+
+struct Wave {
+    /// The edges' fall across the container's width, in tangents; alternating so
+    /// they cross instead of running parallel.
+    tilt: float,
+    /// Where the band's top edge rests, in window heights above the window.
+    rest: float,
+    /// How strongly the accent tints the band; deeper bands are fainter.
+    accent: float,
+}
+
+// The bands that lead the container in. Each is a sheet one and a half windows
+// tall, parked with its top edge at the window's bottom and drawn up to its own
+// resting height; all four share one curve pair and differ only in how far they
+// travel, which is what crosses their edges into a stack. They sit behind the
+// container, which starts a window lower and overtakes them, so the panel's
+// resting state holds none of them.
+component OverlayWaves inherits Rectangle {
+    in property <bool> shown: false;
+    in property <bool> leaving: false;
+    in property <length> band-width: 0px;
+    /// The entry and exit durations, shared with the container.
+    in property <duration> appear: 800ms;
+    in property <duration> disappear: 500ms;
+
+    // Tops resting 0.93 to 0.22 heights above the window, on sheets one and a half
+    // heights thick: their lower edges land at four staggered depths.
+    private property <[Wave]> waves: [
+        { tilt: 0.231, rest: -0.93, accent: 0.68 },
+        { tilt: -0.123, rest: -0.56, accent: 0.54 },
+        { tilt: 0.07, rest: -0.39, accent: 0.40 },
+        { tilt: -0.035, rest: -0.22, accent: 0.26 },
+    ];
+
+    x: 0;
+    y: 0;
+    width: root.band-width;
+    height: 100%;
+    background: transparent;
+
+    for wave in root.waves: WaveSheet {
+        // Parked a window below in both directions, so a toggle mid-flight turns
+        // the band around where it is.
+        y: root.shown ? wave.rest * root.height : root.height;
+        band-width: root.band-width;
+        band-thickness: 1.5 * root.height;
+        band-tilt: wave.tilt * root.band-width;
+        fill: Theme.base.mix(Theme.lavender, 1.0 - wave.accent);
+
+        animate y {
+            duration: root.leaving ? root.disappear : root.appear;
+            easing: root.leaving ? ease-in-sine : ease-out-sine;
+        }
+    }
+}
+
+// The shell of a full-window panel overlay: the sliding container and the bands
+// that lead it in, over the `Scrim` its band of the window mounts. The content
+// browser, the news layers, the crash panel, the account view and the instance
+// settings all draw it. The screenshots viewer spans the window and only the
+// scrim underneath fades.
 //
 // Only `y` moves: `opacity` or `transform` on the panel would put the subtree in
 // a render layer, and the renderer gives up above 8192px. The overlay takes no
@@ -41,12 +118,23 @@ export component OverlayPanel inherits Rectangle {
     private property <string> phase: "closed";
     visible: root.phase != "closed";
 
+    // The durations the bands and the container share.
+    private property <duration> appear: 800ms;
+    private property <duration> disappear: 500ms;
+
     changed panel-visible => {
         if root.panel-visible {
-            if root.phase != "shown" {
+            if root.phase == "closed" {
                 root.phase = "starting";
                 start-timer.restart();
+            } else if root.phase == "leaving" {
+                // An exit cut short turns everything around where it is; parking
+                // first would send the container back to the bottom.
+                root.phase = "shown";
             }
+        } else if root.phase == "starting" {
+            // Closed again before anything moved.
+            root.phase = "closed";
         } else if root.phase != "closed" && root.phase != "leaving" {
             root.phase = "leaving";
         }
@@ -60,9 +148,9 @@ export component OverlayPanel inherits Rectangle {
         triggered => { root.phase = "shown"; }
     }
 
-    // The slide's 280ms.
+    // Longer than `disappear`, so the last frame of the exit is drawn.
     leave-timer := Timer {
-        interval: 300ms;
+        interval: 520ms;
         running: root.phase == "leaving";
         triggered => { root.phase = "closed"; }
     }
@@ -74,24 +162,38 @@ export component OverlayPanel inherits Rectangle {
         }
     }
 
-    // The container's offset: the window height while parked, 0 once arrived.
-    // `starting` sits one pixel lower, still out of sight.
+    // Two heights below the frame: the one-height head start over the bands is
+    // what lets them arrive first and be covered on the way up. `starting` sits
+    // one pixel lower, still out of sight.
+    private property <length> parked: 2 * root.height;
     private property <length> panel-y:
         root.phase == "shown" ? 0px
-        : root.phase == "starting" ? root.height + 1px
-        : root.height;
+        : root.phase == "starting" ? root.parked + 1px
+        : root.parked;
     private property <bool> leaving: root.phase == "leaving";
 
     animate panel-y {
         enabled: root.phase != "starting";
-        duration: root.leaving ? 280ms : 400ms;
-        easing: root.leaving ? cubic-bezier(0.47, 0, 1, 0.75) : cubic-bezier(0, 0.47, 0.25, 1);
+        duration: root.leaving ? root.disappear : root.appear;
+        easing: root.leaving ? ease-in-quad : ease-out-quint;
     }
 
     scrim-touch := TouchArea {
         clicked => { root.closed(); }
         // Take the wheel, or it falls through to the instance list behind.
         scroll-event(event) => { accept }
+    }
+
+    waves := OverlayWaves {
+        // Only while the container is in flight: once it has arrived it covers the
+        // bands, and four column-wide fills would be overdraw on every frame.
+        visible: root.slide && (root.phase != "shown" || root.panel-y > 0px);
+        x: container.x;
+        band-width: root.panel-width;
+        shown: root.phase == "shown";
+        leaving: root.leaving;
+        appear: root.appear;
+        disappear: root.disappear;
     }
 
     container := Rectangle {

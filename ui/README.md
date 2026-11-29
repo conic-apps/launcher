@@ -48,8 +48,8 @@ feature — is what decides where a file goes:
   `dropdown-overlay`, `instance-menu`, `description-tooltip`, `command-palette`, `music-player`,
   `settings.slint`, `instance-settings`) sit here, so which layer covers which is read off
   `app.slint`'s declaration order and nowhere else. `shell/` holds the two shells a layer draws into
-  — `overlay-panel` (the sliding full-window panel over its scrim) and `dialog` (the centred modal
-  panel) — and nothing else belongs there. A flow gets a folder: `dialogs/*` for the dialogs
+  — `overlay-panel` (the sliding full-window panel, led in by its wave bands, over its scrim) and
+  `dialog` (the centred modal panel) — and nothing else belongs there. A flow gets a folder: `dialogs/*` for the dialogs
   (`dialogs/account-add/`, `dialogs/create-instance/`, `dialogs/multiplayer/`); `content/` for the
   content browser's panels and, in `content/components/`, the parts they share (the card, the card
   grid, the pager, the filter panel, the README body and the save's world map); `news/` for the news browser — a list flow over
