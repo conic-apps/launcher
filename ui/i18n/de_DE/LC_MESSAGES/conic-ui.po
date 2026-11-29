@@ -3972,3 +3972,38 @@ msgstr "Schließen"
 msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "Lizenz nicht angegeben"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} installed"
+msgstr "{} wurde installiert"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install this mod?"
+msgstr "Diesen Mod installieren?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install these mods?"
+msgstr "Diese Mods installieren?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Instance"
+msgstr "Instanz"
+
+#: ui
+msgctxt "ModInstall"
+msgid "The files are copied into this instance's mods folder."
+msgstr "Die Dateien werden in den mods-Ordner dieser Instanz kopiert."
+
+#: ui
+msgctxt "ModInstall"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install"
+msgstr "Installieren"

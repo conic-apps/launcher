@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The instance's local content: offline readers for mods, resource packs, saves,
-//! screenshots and favorites, plus `remote/` for resolving installed archives
+//! screenshots and favorites, `local/` for writing a file the user already has
+//! into a content folder, plus `remote/` for resolving installed archives
 //! against Modrinth and CurseForge.
 //!
 //! There is no cheap content-count scan: only the parsers agree on what counts, so
@@ -17,6 +18,7 @@ pub mod error;
 pub mod favorites;
 mod index;
 pub mod kind;
+pub mod local;
 pub mod mods;
 pub mod remote;
 pub mod resourcepack;

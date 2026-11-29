@@ -16,6 +16,9 @@ pub type TaskId = i32;
 pub enum TaskKind {
     /// A mod, resource pack or shader pack being written into an instance.
     ContentDownload,
+    /// A file the user already has being copied into an instance, such as a mod
+    /// dropped on the window. Not a download: nothing is fetched.
+    ContentInstall,
     /// An import's instance being created and filled.
     InstanceImport,
     /// The Minecraft, Java or loader install of an instance, including a repair.
@@ -49,6 +52,7 @@ impl TaskKind {
     pub fn key(self) -> &'static str {
         match self {
             Self::ContentDownload => "content-download",
+            Self::ContentInstall => "content-install",
             Self::InstanceImport => "instance-import",
             Self::GameInstall => "game-install",
             Self::LibraryDownload => "library-download",
@@ -60,7 +64,9 @@ impl TaskKind {
             // Everything that rewrites an instance's game files: a second one
             // would fight the first over the same paths.
             Self::GameInstall | Self::InstanceImport => TaskLane::Exclusive,
-            Self::ContentDownload | Self::LibraryDownload => TaskLane::Parallel,
+            Self::ContentDownload | Self::ContentInstall | Self::LibraryDownload => {
+                TaskLane::Parallel
+            }
         }
     }
 }
@@ -211,6 +217,7 @@ mod tests {
     #[test]
     fn kinds_have_stable_frontend_keys() {
         assert_eq!(TaskKind::ContentDownload.key(), "content-download");
+        assert_eq!(TaskKind::ContentInstall.key(), "content-install");
         assert_eq!(TaskKind::InstanceImport.key(), "instance-import");
         assert_eq!(TaskKind::GameInstall.key(), "game-install");
         assert_eq!(TaskKind::LibraryDownload.key(), "library-download");
@@ -222,7 +229,11 @@ mod tests {
             assert_eq!(kind.lane(), TaskLane::Exclusive, "{kind:?}");
             assert_eq!(kind.lane().capacity(), 1, "{kind:?}");
         }
-        for kind in [TaskKind::ContentDownload, TaskKind::LibraryDownload] {
+        for kind in [
+            TaskKind::ContentDownload,
+            TaskKind::ContentInstall,
+            TaskKind::LibraryDownload,
+        ] {
             assert_eq!(kind.lane(), TaskLane::Parallel, "{kind:?}");
             assert!(kind.lane().capacity() > 1, "{kind:?}");
         }

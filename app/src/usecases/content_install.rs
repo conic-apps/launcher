@@ -2,10 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Resolving and downloading one project into an instance. UI-neutral: the caller
-//! owns the task card, the spawned future and the post-install refresh.
+//! Resolving and downloading one project into an instance, and copying a file the
+//! user already has into one of its content folders. UI-neutral: the caller owns
+//! the task card, the spawned future and the post-install refresh.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -14,6 +15,44 @@ use shared::task::{TaskProgress, TaskStage};
 
 use crate::usecases::content::{OpenDetail, Platform, RemoteKind};
 use crate::usecases::tasks::TaskHandle;
+
+/// Copies files the user already has into an instance's `kind` folder, one at a
+/// time so the card's progress follows the files that have landed.
+pub(crate) async fn install_local(
+    instance_id: &str,
+    kind: content::kind::ContentKind,
+    files: Vec<PathBuf>,
+    task: TaskHandle,
+) -> Result<(), String> {
+    let total = files.len() as u32;
+    task.update(
+        TaskStage::Copying,
+        TaskProgress::Steps {
+            completed: 0,
+            total,
+        },
+    );
+    for (index, source) in files.into_iter().enumerate() {
+        // A jar is read and written whole; the event loop must not wait for it.
+        let destination = crate::support::runtime::spawn_blocking({
+            let instance_id = instance_id.to_string();
+            move || content::local::install_file(&instance_id, kind, &source)
+        })
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+        log::info!("installed {}", destination.display());
+        task.update(
+            TaskStage::Copying,
+            TaskProgress::Steps {
+                completed: index as u32 + 1,
+                total,
+            },
+        );
+    }
+    task.update(TaskStage::Finalizing, TaskProgress::Indeterminate);
+    Ok(())
+}
 
 /// Resolves the project's best file for the instance's runtime and downloads it.
 pub(crate) async fn install(

@@ -141,6 +141,41 @@ export global InstanceImportState {
     out property <string> cancel-text: @tr("InstanceImport" => "Cancel");
 }
 
+// A jar dropped on the window, before it is copied into the selected instance.
+// Rust resolves the files in the background, so the prompt names the mod rather
+// than the file it arrived in.
+export struct ModFileItem {
+    /// The mod's own name, or the file name when its metadata has none.
+    name: string,
+    /// The loader and version, which is what tells two builds of one mod apart.
+    detail: string,
+    /// The dropped file's name, which is what lands in the `mods` folder.
+    file-name: string,
+}
+
+// The dropped jars and the instance they will go into. The rows are the mods
+// themselves, not the files: a jar that carries several is one row.
+export global ModInstallState {
+    in-out property <bool> visible: false;
+    /// The instance the files are copied into, which is the one the game screen
+    /// has selected.
+    in-out property <string> instance-name: "";
+    in-out property <[ModFileItem]> files: [];
+
+    callback cancel();
+    /// Rust copies every row into the instance's `mods` folder as a task.
+    callback confirm();
+
+    out property <string> one-title: @tr("ModInstall" => "Install this mod?");
+    out property <string> many-title: @tr("ModInstall" => "Install these mods?");
+    out property <string> target-label: @tr("ModInstall" => "Instance");
+    out property <string> detail-text: @tr(
+        "ModInstall" => "The files are copied into this instance's mods folder."
+    );
+    out property <string> cancel-text: @tr("ModInstall" => "Cancel");
+    out property <string> install-text: @tr("ModInstall" => "Install");
+}
+
 // The "delete instance" dialog. Rust fills these from the instance that was
 // current when the row was pressed.
 export global DeleteInstanceState {

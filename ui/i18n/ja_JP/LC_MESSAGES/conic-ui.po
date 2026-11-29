@@ -3972,3 +3972,38 @@ msgstr "閉じる"
 msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "ライセンスが未記載"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} installed"
+msgstr "{} をインストールしました"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install this mod?"
+msgstr "このMODをインストールしますか？"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install these mods?"
+msgstr "これらのMODをインストールしますか？"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Instance"
+msgstr "インスタンス"
+
+#: ui
+msgctxt "ModInstall"
+msgid "The files are copied into this instance's mods folder."
+msgstr "ファイルはこのインスタンスの mods フォルダーにコピーされます。"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Cancel"
+msgstr "キャンセル"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install"
+msgstr "インストール"

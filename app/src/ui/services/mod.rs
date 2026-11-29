@@ -6,6 +6,7 @@
 //! singletons that no single view owns.
 
 pub(crate) mod app_config;
+pub(crate) mod drop;
 pub(crate) mod escape;
 pub(crate) mod licenses;
 pub(crate) mod minecraft_update;

@@ -17,6 +17,7 @@ import { ConfirmStopGame } from "dialogs/confirm-stop-game.slint";
 import { RestartRequired } from "dialogs/restart-required.slint";
 import { LicensesDialog } from "dialogs/licenses.slint";
 import { InstanceImportDialog } from "dialogs/instance-import.slint";
+import { ModInstallDialog } from "dialogs/mod-install.slint";
 
 // The dialog overlay layer. Each dialog hides until its flag is set and draws its
 // own scrim, so a closed dialog lets everything through.
@@ -60,6 +61,9 @@ export component DialogRoot inherits Rectangle {
         confirm => { root.restart-app(); }
     }
 
-    // A dropped pack can arrive at any time, so it is the topmost layer.
+    // A dropped pack or mod can arrive at any time, so these are the topmost
+    // layers, and the mod prompt is drawn above the import prompt.
     InstanceImportDialog { }
+
+    ModInstallDialog { }
 }

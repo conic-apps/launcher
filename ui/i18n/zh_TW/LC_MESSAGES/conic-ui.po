@@ -3972,3 +3972,38 @@ msgstr "關閉"
 msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "未宣告授權條款"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} installed"
+msgstr "{} 已安裝"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install this mod?"
+msgstr "要安裝這個 Mod 嗎？"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install these mods?"
+msgstr "要安裝這些 Mod 嗎？"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Instance"
+msgstr "實例"
+
+#: ui
+msgctxt "ModInstall"
+msgid "The files are copied into this instance's mods folder."
+msgstr "檔案將被複製到該實例的 mods 資料夾。"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Cancel"
+msgstr "取消"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install"
+msgstr "安裝"
