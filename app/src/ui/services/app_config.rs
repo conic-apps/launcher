@@ -74,19 +74,29 @@ pub fn apply_locale(locale: &str) {
     crate::support::native::apply_font_fallbacks(locale);
 }
 
+/// Applies the locale's font fallbacks without a catalog, so they can land before
+/// any component exists.
+///
+/// A component lays its text out as it is created, and the font collection caches
+/// the Han fallback that layout resolves. A chain written afterwards is answered
+/// from that cache, not from the write.
+pub fn apply_font_fallbacks(language: Option<&str>) {
+    crate::support::native::apply_font_fallbacks(&locale_for(language));
+}
+
+/// `CONIC_LOCALE`, else the configured language, else the system's.
+fn locale_for(language: Option<&str>) -> String {
+    match std::env::var("CONIC_LOCALE") {
+        Ok(override_locale) => override_locale,
+        Err(_) => resolve_locale(language.unwrap_or_default()).to_string(),
+    }
+}
+
 /// `CONIC_LOCALE` overrides both the config and the system locale and disables
 /// runtime switching.
 pub fn select_locale(preferred: Option<&str>) {
-    if let Ok(override_locale) = std::env::var("CONIC_LOCALE") {
-        apply_locale(&override_locale);
-        return;
-    }
-    let locale = match preferred {
-        Some(language) if !language.is_empty() => bundled_locale(language),
-        _ => bundled_locale(config::get_system_language()),
-    }
-    .unwrap_or("en_US");
-    apply_locale(locale);
+    let locale = locale_for(preferred);
+    apply_locale(&locale);
 }
 
 pub fn apply_config(settings: &AppConfig, config: &config::Config) {

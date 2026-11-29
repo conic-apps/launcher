@@ -11,6 +11,8 @@
 
 use slint::fontique_012::fontique::{Collection, FallbackKey, FamilyId, Script};
 
+use crate::support::native::fonts;
+
 /// Simplified Chinese families, best first; the first installed one wins. The
 /// tail keeps the result sane on a Windows install without YaHei.
 const SIMPLIFIED: &[&str] = &[
@@ -53,16 +55,57 @@ pub(crate) fn apply(locale: &str) {
         SIMPLIFIED
     };
 
-    // A nil locale shares fontique's fallback slot with the per-locale `Hani`
-    // keys, so this also overrides the `zh-CN` lookup parley would make.
-    set_fallback(&mut collection, hani_script(), hani);
+    // The symbols go into the same write as the Han families. Reading the slot
+    // back to append them answers from the collection's fallback cache instead of
+    // from the entry just written — the cache holds whatever answer was resolved
+    // last, the OS's own or the previous locale's — and storing that answer is
+    // what left Chinese text on the Japanese fallback.
+    let mut families = installed(&mut collection, hani);
+    if families.is_empty() {
+        // Nothing we know about is installed. Keep the OS answer rather than
+        // clearing the slot, which would leave Han with no font at all.
+        log::warn!(
+            target: "app",
+            "no CJK font among {hani:?}; keeping the OS Han fallback"
+        );
+        fonts::apply_to_os_chain();
+    } else {
+        let han = families.len();
+        fonts::append_symbols(&mut collection, &mut families);
+        collection.set_fallbacks(fonts::hani_key(), families.iter().copied());
+        log::debug!(
+            target: "app",
+            "the Hani fallback is set from {han} family/families out of {} requested",
+            hani.len()
+        );
+    }
+
     set_fallback(&mut collection, hant_script(), TRADITIONAL);
 }
 
 fn set_fallback(collection: &mut Collection, script: Script, names: &[&str]) {
-    // The *resolved* families, not the requested names: a missing family is
-    // dropped, so logging `names` could claim a font that is not there.
-    let resolved: Vec<FamilyId> = names
+    let families = installed(collection, names);
+
+    if families.is_empty() {
+        log::warn!(
+            target: "app",
+            "no CJK font among {names:?}; keeping the OS {script:?} fallback"
+        );
+        return;
+    }
+
+    collection.set_fallbacks(FallbackKey::new(script, None), families.iter().copied());
+    log::debug!(
+        target: "app",
+        "the {script:?} fallback is set from {} family/families out of {} requested",
+        families.len(),
+        names.len()
+    );
+}
+
+/// The families among `names` that this collection knows, best first.
+fn installed(collection: &mut Collection, names: &[&str]) -> Vec<FamilyId> {
+    names
         .iter()
         .filter_map(|name| {
             let id = collection.family_id(name);
@@ -71,29 +114,7 @@ fn set_fallback(collection: &mut Collection, script: Script, names: &[&str]) {
             }
             id
         })
-        .collect();
-
-    if resolved.is_empty() {
-        // Nothing we know about is installed. Keep the OS answer rather than
-        // clearing the slot, which would leave Han with no font at all.
-        log::warn!(
-            target: "app",
-            "no CJK font among {names:?}; keeping the OS Han fallback"
-        );
-        return;
-    }
-
-    collection.set_fallbacks(FallbackKey::new(script, None), resolved.iter().copied());
-    log::debug!(
-        target: "app",
-        "the {script:?} fallback is set from {} family/families out of {} requested",
-        resolved.len(),
-        names.len()
-    );
-}
-
-fn hani_script() -> Script {
-    Script::from_bytes(*b"Hani")
+        .collect()
 }
 
 fn hant_script() -> Script {
