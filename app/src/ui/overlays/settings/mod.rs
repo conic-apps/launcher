@@ -11,7 +11,7 @@ use std::{cell::RefCell, path::PathBuf, rc::Rc, time::Duration};
 use java_discovery::{JavaRuntime as ScannedJava, ScanOptions, scan_java_runtimes_cached};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
-use crate::slint_backend::{App, AppConfig, Dialogs, GameState, JavaRuntime};
+use crate::slint_backend::{App, AppConfig, Dialogs, JavaRuntime};
 use crate::ui::services::app_config;
 
 thread_local! {
@@ -124,9 +124,6 @@ fn wire_config_changes(ui: &App, shared: Rc<RefCell<config::Config>>, save_timer
                 if !forced_locale && config.language != old_language {
                     language_changed = Some(config.language.clone().unwrap_or_default());
                 }
-                // The content count suffix is locale-dependent, not translated.
-                ui.global::<GameState>()
-                    .set_count_unit(app_config::count_unit(config.language.as_deref()).into());
             }
             // A background setting may have moved — including the ones that
             // decide *which* background shows, and the volumes and the switch

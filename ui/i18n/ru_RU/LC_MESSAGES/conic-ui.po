@@ -729,24 +729,19 @@ msgid "Launch"
 msgstr "Запустить игру"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Saves"
 msgstr "Сохранения"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Mods"
 msgstr "Моды"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Resource packs"
 msgstr "Ресурспаки"
-
-#: ui
-msgctxt "InstanceSummary"
-msgid "Screenshots"
-msgstr "Скриншоты"
 
 #: ui
 msgctxt "TitleBarAccountButton"
@@ -1397,16 +1392,6 @@ msgstr "Сохранения"
 msgctxt "ContentSavesPanel"
 msgid "Consider launching the game and creating some saves"
 msgstr "Попробуйте запустить игру и создать сохранения"
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "Loading..."
-msgstr "Загрузка..."
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "No screenshots"
-msgstr "Нет скриншотов"
 
 #: ui
 msgctxt "EmptyState"

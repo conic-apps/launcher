@@ -288,6 +288,7 @@ fn run_exit_work() {
     }
 
     ui::overlays::dialogs::multiplayer::shutdown();
+    ui::overlays::music_player::shutdown();
     // `arboard` keeps a background thread serving the selection.
     ui::services::app_config::drop_clipboard();
 

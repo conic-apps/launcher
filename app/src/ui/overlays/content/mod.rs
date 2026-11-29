@@ -8,7 +8,7 @@
 //!
 //! The UI-neutral session lives in [`crate::usecases::content`] as
 //! `ContentSession`, reached through `Deref`; [`cache`] is the single parsed copy
-//! of the instance's four local lists. Network and disk work reports through
+//! of the instance's local lists. Network and disk work reports through
 //! `crate::ui::services::report`; translatable text is resolved in the views.
 
 use std::cell::RefCell;
@@ -32,7 +32,6 @@ mod detail;
 mod grid;
 mod icon;
 mod lists;
-mod preview;
 mod save_detail;
 mod search;
 mod wiring;
@@ -45,7 +44,6 @@ pub(crate) use detail::*;
 pub(crate) use grid::*;
 pub(crate) use icon::*;
 pub(crate) use lists::*;
-pub(crate) use preview::*;
 pub(crate) use save_detail::*;
 pub(crate) use search::*;
 pub(crate) use wiring::*;
@@ -234,9 +232,6 @@ impl ContentController {
                     .borrow_mut()
                     .retain(|url, _| !url.starts_with("data:"))
             });
-            // Screenshots are read off the instance's own directory, so all of
-            // them go.
-            SCREENSHOTS.with(|shots| shots.borrow_mut().clear());
         }
     }
 
@@ -287,11 +282,9 @@ impl ContentController {
 }
 
 thread_local! {
-    /// Icons and screenshots, by URL or path. Both are rebuilt whenever a panel
-    /// reopens or a grid relayouts, so without this the work would be repeated
-    /// every time.
+    /// Icons, by URL. The map is rebuilt whenever a panel reopens or a grid
+    /// relayouts, so without this the work would be repeated every time.
     static ICONS: RefCell<HashMap<String, Image>> = RefCell::new(HashMap::new());
-    static SCREENSHOTS: RefCell<HashMap<String, Image>> = RefCell::new(HashMap::new());
     /// The world a card shows when it has no icon of its own, decoded once.
     static UNKNOWN_ICON: RefCell<Option<Image>> = const { RefCell::new(None) };
 }

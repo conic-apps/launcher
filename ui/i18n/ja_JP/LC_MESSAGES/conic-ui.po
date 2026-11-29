@@ -729,24 +729,19 @@ msgid "Launch"
 msgstr "ゲームを起動"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Saves"
 msgstr "ワールド"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Mods"
 msgstr "Mod"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Resource packs"
 msgstr "リソースパック"
-
-#: ui
-msgctxt "InstanceSummary"
-msgid "Screenshots"
-msgstr "スクリーンショット"
 
 #: ui
 msgctxt "TitleBarAccountButton"
@@ -1397,16 +1392,6 @@ msgstr "ワールド"
 msgctxt "ContentSavesPanel"
 msgid "Consider launching the game and creating some saves"
 msgstr "ゲームを起動してワールドを作成してみましょう"
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "Loading..."
-msgstr "読み込み中..."
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "No screenshots"
-msgstr "スクリーンショットがありません"
 
 #: ui
 msgctxt "EmptyState"

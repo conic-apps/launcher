@@ -729,24 +729,19 @@ msgid "Launch"
 msgstr "Oyunu başlat"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Saves"
 msgstr "Kayıtlar"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Mods"
 msgstr "Modlar"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Resource packs"
 msgstr "Kaynak paketleri"
-
-#: ui
-msgctxt "InstanceSummary"
-msgid "Screenshots"
-msgstr "Ekran görüntüleri"
 
 #: ui
 msgctxt "TitleBarAccountButton"
@@ -1397,16 +1392,6 @@ msgstr "Kayıtlar"
 msgctxt "ContentSavesPanel"
 msgid "Consider launching the game and creating some saves"
 msgstr "Oyunu başlatıp birkaç kayıt oluşturmayı düşünebilirsiniz"
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "Loading..."
-msgstr "Yükleniyor..."
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "No screenshots"
-msgstr "Ekran görüntüsü yok"
 
 #: ui
 msgctxt "EmptyState"

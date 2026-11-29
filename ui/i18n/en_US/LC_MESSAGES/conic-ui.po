@@ -729,24 +729,19 @@ msgid "Launch"
 msgstr "Launch"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Saves"
 msgstr "Saves"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Mods"
 msgstr "Mods"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Resource packs"
 msgstr "Resource packs"
-
-#: ui
-msgctxt "InstanceSummary"
-msgid "Screenshots"
-msgstr "Screenshots"
 
 #: ui
 msgctxt "TitleBarAccountButton"
@@ -1427,16 +1422,6 @@ msgstr "Saves"
 msgctxt "ContentSavesPanel"
 msgid "Consider launching the game and creating some saves"
 msgstr "Consider launching the game and creating some saves"
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "Loading..."
-msgstr "Loading..."
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "No screenshots"
-msgstr "No screenshots"
 
 #: ui
 msgctxt "EmptyState"
