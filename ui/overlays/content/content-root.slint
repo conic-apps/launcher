@@ -5,7 +5,6 @@
 import { ContentState } from "../../globals/content.slint";
 import { OverlayPanel } from "../shell/overlay-panel.slint";
 import { ContentSavesPanel } from "saves-panel.slint";
-import { ContentScreenshotsPanel } from "screenshots-panel.slint";
 import { ContentModsPanel } from "mods-panel.slint";
 import { ContentResourcepacksPanel } from "resourcepacks-panel.slint";
 import { ContentPacksPanel } from "packs-panel.slint";
@@ -52,20 +51,6 @@ export component ContentRoot inherits Rectangle {
         ContentResourcepacksPanel {
             panel-width: resourcepacks-overlay.panel-width;
             panel-height: resourcepacks-overlay.panel-height;
-        }
-    }
-
-    // Mounted without the sliding container, so it spans the window.
-    screenshots-overlay := OverlayPanel {
-        panel-visible: ContentState.open-panel == "screenshots";
-        slide: false;
-        panel-inset: 0px;
-        panel-background: transparent;
-        closed => { ContentState.close(); }
-
-        ContentScreenshotsPanel {
-            panel-width: screenshots-overlay.panel-width;
-            panel-height: screenshots-overlay.panel-height;
         }
     }
 

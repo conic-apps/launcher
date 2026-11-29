@@ -729,24 +729,19 @@ msgid "Launch"
 msgstr "开始游戏"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Saves"
 msgstr "存档"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Mods"
 msgstr "模组"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Resource packs"
 msgstr "资源包"
-
-#: ui
-msgctxt "InstanceSummary"
-msgid "Screenshots"
-msgstr "截图"
 
 #: ui
 msgctxt "TitleBarAccountButton"
@@ -1427,16 +1422,6 @@ msgstr "存档列表"
 msgctxt "ContentSavesPanel"
 msgid "Consider launching the game and creating some saves"
 msgstr "考虑启动游戏并创建一些存档"
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "Loading..."
-msgstr "加载中..."
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "No screenshots"
-msgstr "暂无截图"
 
 #: ui
 msgctxt "ContentNotFound"

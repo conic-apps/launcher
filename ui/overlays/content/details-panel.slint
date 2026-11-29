@@ -202,7 +202,7 @@ component DetailBody inherits Rectangle {
         details-column := VerticalLayout {
             HeaderBar {
                 // Packs use a package glyph; mods and resource packs a puzzle.
-                icon: ContentState.remote-kind == "packs" ? "package" : "extension-puzzle";
+                icon: ContentState.remote-kind == "packs" ? "package" : "extension-puzzle-outline";
                 title: ContentText.detail-title(ContentState.remote-kind);
             }
 

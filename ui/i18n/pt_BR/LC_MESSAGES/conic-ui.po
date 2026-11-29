@@ -729,24 +729,19 @@ msgid "Launch"
 msgstr "Iniciar jogo"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Saves"
 msgstr "Mundos"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Mods"
 msgstr "Mods"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Resource packs"
 msgstr "Pacotes de recursos"
-
-#: ui
-msgctxt "InstanceSummary"
-msgid "Screenshots"
-msgstr "Capturas de tela"
 
 #: ui
 msgctxt "TitleBarAccountButton"
@@ -1397,16 +1392,6 @@ msgstr "Mundos"
 msgctxt "ContentSavesPanel"
 msgid "Consider launching the game and creating some saves"
 msgstr "Considere abrir o jogo e criar alguns mundos"
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "Loading..."
-msgstr "Carregando..."
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "No screenshots"
-msgstr "Nenhuma captura de tela"
 
 #: ui
 msgctxt "ContentNotFound"

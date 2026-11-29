@@ -729,24 +729,19 @@ msgid "Launch"
 msgstr "Iniciar juego"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Saves"
 msgstr "Partidas guardadas"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Mods"
 msgstr "Mods"
 
 #: ui
-msgctxt "InstanceSummary"
+msgctxt "GameFooterBar"
 msgid "Resource packs"
 msgstr "Paquetes de recursos"
-
-#: ui
-msgctxt "InstanceSummary"
-msgid "Screenshots"
-msgstr "Capturas de pantalla"
 
 #: ui
 msgctxt "TitleBarAccountButton"
@@ -1397,16 +1392,6 @@ msgstr "Partidas guardadas"
 msgctxt "ContentSavesPanel"
 msgid "Consider launching the game and creating some saves"
 msgstr "Considera iniciar el juego y crear algunas partidas"
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "Loading..."
-msgstr "Cargando..."
-
-#: ui
-msgctxt "ContentScreenshotsPanel"
-msgid "No screenshots"
-msgstr "No hay capturas de pantalla"
 
 #: ui
 msgctxt "ContentNotFound"

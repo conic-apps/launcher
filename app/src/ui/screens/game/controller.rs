@@ -734,7 +734,7 @@ impl GameController {
         apply_current(&state, current.as_ref(), playtime);
         // Must run after `apply_current`, which is what marks the summary as the
         // current instance for the cache.
-        apply_content(ui, current_id.as_deref());
+        ensure_content(ui, current_id.as_deref());
         apply_account(&state, current_account.as_ref(), current_avatar);
         apply_background(ui, background_instance.as_ref());
         // Last, because it reads the selection `apply_current` just wrote and
@@ -775,10 +775,6 @@ impl GameController {
         state.set_has_instances(!self.instances.is_empty());
         state.set_show_placeholder(show_placeholder);
         state.set_accounts(ModelRc::new(VecModel::from(accounts)));
-        // The count unit follows the active locale (`CONIC_LOCALE` included).
-        let unit =
-            crate::ui::services::app_config::count_unit(self.config.borrow().language.as_deref());
-        state.set_count_unit(unit.into());
     }
 }
 
@@ -825,20 +821,14 @@ fn apply_current(state: &GameState<'_>, current: Option<&Instance>, playtime: u6
     }
 }
 
-/// The summary's counts and preview rows, out of the shared content cache.
+/// Warms the content overlay's cache for the selected instance.
 ///
-/// `apply` runs on every list change, so a cache lookup is what keeps those from
-/// re-reading the disk; the counts are written synchronously so a fresh cache
-/// answers immediately.
-fn apply_content(ui: &App, current_id: Option<&str>) {
-    let Some(id) = current_id else {
-        crate::ui::overlays::content::cache::counts(ui, None);
-        crate::ui::overlays::content::clear_rows();
-        return;
-    };
+/// `apply` runs on every list change, so a panel opened later already has its
+/// list parsed; the cache's TTL is what keeps those applies from re-reading the
+/// disk.
+fn ensure_content(ui: &App, current_id: Option<&str>) {
+    let Some(id) = current_id else { return };
     crate::ui::overlays::content::cache::ensure(ui, id);
-    crate::ui::overlays::content::cache::counts(ui, Some(id));
-    crate::ui::overlays::content::refresh_preview_icons(ui, id);
 }
 
 fn apply_account(state: &GameState<'_>, account: Option<&Account>, avatar: Image) {

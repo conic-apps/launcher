@@ -232,27 +232,6 @@ export global GameState {
     in-out property <float> install-value: 0;
     in-out property <float> install-max: 0;
 
-    // The four content counts: lengths of the same parsed lists the content
-    // overlay draws from, not a second scan of the folder.
-    in-out property <int> content-saves: 0;
-    in-out property <int> content-mods: 0;
-    in-out property <int> content-resourcepacks: 0;
-    in-out property <int> content-screenshots: 0;
-    /// The icons the game screen's preview rows draw, up to five of each kind.
-    in-out property <[image]> preview-saves: [];
-    in-out property <[image]> preview-mods: [];
-    in-out property <[image]> preview-resourcepacks: [];
-    in-out property <[image]> preview-screenshots: [];
-    /// Whether a kind's list is still being parsed, one flag per kind because
-    /// they settle at very different times.
-    in-out property <bool> content-loading-saves: false;
-    in-out property <bool> content-loading-mods: false;
-    in-out property <bool> content-loading-resourcepacks: false;
-    in-out property <bool> content-loading-screenshots: false;
-    // Suffix after a content count. Only Chinese uses one; Rust derives it from
-    // the language so it is not a gettext key.
-    in-out property <string> count-unit: "";
-
     in-out property <[AccountItem]> accounts: [];
     in-out property <bool> has-account: false;
     in-out property <string> current-account-name: "";
@@ -301,6 +280,7 @@ export global GameState {
     /// Opens the confirm dialog for deleting an instance, exactly as the
     /// instance settings' "Delete instance" does.
     callback open-delete-instance(string);
+    /// Opens the content overlay on "saves", "mods" or "resourcepacks".
     callback open-content(string);
     callback open-accounts();
     callback open-add-account();

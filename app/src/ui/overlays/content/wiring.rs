@@ -9,7 +9,6 @@ use super::*;
 
 pub fn setup(ui: &App) {
     push_grid_models(ui);
-    push_preview_models(ui);
     setup_open_content(ui);
     setup_open_packs(ui);
     setup_source_switch(ui);
@@ -22,7 +21,7 @@ pub fn setup(ui: &App) {
 
     setup_search_form(ui);
     setup_version_carousel(ui);
-    setup_saves_and_screenshots(ui);
+    setup_save_details(ui);
     setup_detail_actions(ui);
     setup_grid_resize(ui);
 
@@ -44,7 +43,7 @@ pub(crate) fn push_grid_models(ui: &App) {
     ui_state.set_remote_cards(ModelRc::from(Rc::clone(&state.remote)));
 }
 
-/// `GameState.open-content(kind)` — the instance summary's preview rows.
+/// `GameState.open-content(kind)` — the footer's content entries.
 pub(crate) fn setup_open_content(ui: &App) {
     let weak = ui.as_weak();
     ui.global::<GameState>().on_open_content(move |kind| {
@@ -77,8 +76,8 @@ pub(crate) fn setup_open_content(ui: &App) {
         // opening a panel shows whatever that list had — nothing, the first
         // time.
         push_pages(&ui);
-        // The local list is projected from the shared cache and the summary
-        // already asked for it when the instance was selected, so there is
+        // The local list is projected from the shared cache, which the game
+        // screen already asked for when the instance was selected, so there is
         // nothing to load here. The projection is repeated anyway: the model
         // holds whichever panel was last drawn in it, and this one has to.
         match kind.as_str() {
@@ -86,7 +85,6 @@ pub(crate) fn setup_open_content(ui: &App) {
                 show_grid(&ui, Grid::Saves);
                 project_saves(&ui);
             }
-            "screenshots" => project_screenshots(&ui),
             "resourcepacks" => {
                 show_grid(&ui, Grid::LocalResourcePacks);
                 project_local_resourcepacks(&ui);
@@ -241,7 +239,6 @@ pub(crate) fn setup_close(ui: &App) {
             let ui_state = ui.global::<ContentState>();
             ui_state.set_open_panel(SharedString::default());
             ui_state.set_open_detail(SharedString::default());
-            ui_state.set_screenshot_index(0);
             // The details layers sit above the list and are closed with it.
             close_save_detail(&ui);
         });
@@ -565,7 +562,7 @@ pub(crate) fn setup_version_carousel(ui: &App) {
     }
 }
 
-pub(crate) fn setup_saves_and_screenshots(ui: &App) {
+pub(crate) fn setup_save_details(ui: &App) {
     {
         let weak = ui.as_weak();
         ui.global::<ContentState>().on_open_save(move |folder| {
@@ -578,29 +575,6 @@ pub(crate) fn setup_saves_and_screenshots(ui: &App) {
         ui.global::<SaveDetailState>().on_close(move || {
             let Some(ui) = weak.upgrade() else { return };
             close_save_detail(&ui);
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        ui.global::<ContentState>().on_set_screenshot(move |index| {
-            let Some(ui) = weak.upgrade() else { return };
-            set_screenshot(&ui, index);
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        ui.global::<ContentState>().on_screenshot_next(move || {
-            let Some(ui) = weak.upgrade() else { return };
-            let index = ui.global::<ContentState>().get_screenshot_index() + 1;
-            set_screenshot(&ui, index);
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        ui.global::<ContentState>().on_screenshot_prev(move || {
-            let Some(ui) = weak.upgrade() else { return };
-            let index = ui.global::<ContentState>().get_screenshot_index() - 1;
-            set_screenshot(&ui, index);
         });
     }
 }

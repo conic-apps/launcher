@@ -2,9 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The local lists: saves, mods, resource packs, screenshots and favourites. They
-//! turn what [`cache`] parsed into cards, so opening a panel is a walk over a list
-//! that is already in memory.
+//! The local lists: saves, mods, resource packs and favourites. They turn what
+//! [`cache`] parsed into cards, so opening a panel is a walk over a list that is
+//! already in memory.
 
 use super::*;
 
@@ -256,47 +256,6 @@ pub(crate) fn resourcepack_card(pack: &content::resourcepack::Resourcepack) -> P
         icon_url: pack.icon.clone(),
         action_kind: "file",
         ..Default::default()
-    }
-}
-
-/// The screenshot gallery, from the shared cache. Every screenshot is decoded,
-/// since the panel pages through all of them; the decodes go through the same memo
-/// the previews read, so one that was on the summary costs nothing here.
-pub(crate) fn project_screenshots(ui: &App) {
-    let Some(paths) = cache::screenshots(&current_instance(ui)) else {
-        return;
-    };
-    let weak = ui.as_weak();
-    crate::support::runtime::spawn(async move {
-        let images: Vec<PendingImage> = paths
-            .iter()
-            .filter_map(|path| Memo::Screenshots.fetch(&path.to_string_lossy()))
-            .collect();
-        crate::ui::services::report::report(&weak, move |ui| {
-            let shots: Vec<GalleryShot> = images
-                .into_iter()
-                .filter_map(|image| resolve_gallery_shot_with(image, &SCREENSHOTS))
-                .collect();
-            let ui_state = ui.global::<ContentState>();
-            ui_state.set_screenshots(ModelRc::from(Rc::new(VecModel::from(shots))));
-            ui_state.set_screenshot_index(0);
-            if let Some(first) = ui_state.get_screenshots().row_data(0) {
-                ui_state.set_current_screenshot(first.image);
-            }
-        });
-    });
-}
-
-pub(crate) fn set_screenshot(ui: &App, index: i32) {
-    let state = ui.global::<ContentState>();
-    let count = state.get_screenshots().row_count() as i32;
-    if count == 0 {
-        return;
-    }
-    let index = index.clamp(0, count - 1);
-    state.set_screenshot_index(index);
-    if let Some(shot) = state.get_screenshots().row_data(index as usize) {
-        state.set_current_screenshot(shot.image);
     }
 }
 

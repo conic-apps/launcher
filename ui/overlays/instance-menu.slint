@@ -224,7 +224,7 @@ export component InstanceMenuOverlay inherits Rectangle {
 
                 MenuRow {
                     label: @tr("InstanceSummary" => "Open instance folder");
-                    icon: "folder";
+                    icon: "folder-outline";
                     clicked => {
                         InstanceMenu.close();
                         GameState.open-instance-folder(InstanceMenu.target);

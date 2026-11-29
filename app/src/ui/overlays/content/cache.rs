@@ -3,13 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The instance's local content, parsed once and read by everything that shows
-//! it, so the summary's counts and the overlay's list cannot disagree. A stale
-//! entry is served while it is replaced, and only the current instance is written
-//! to the globals.
+//! it, so the panels cannot disagree about a list. A stale entry is served while
+//! it is replaced, and only the current instance is written to the globals.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -27,22 +25,15 @@ pub(crate) enum Kind {
     Saves,
     Mods,
     ResourcePacks,
-    Screenshots,
 }
 
 impl Kind {
-    /// In the order the summary lists them and the preview models are numbered.
-    pub(crate) const ALL: [Kind; 4] = [
-        Kind::Saves,
-        Kind::Mods,
-        Kind::ResourcePacks,
-        Kind::Screenshots,
-    ];
+    /// The three local lists the content overlay opens.
+    pub(crate) const ALL: [Kind; 3] = [Kind::Saves, Kind::Mods, Kind::ResourcePacks];
 }
 
 /// The data is behind an `Arc` because every projection is handed a handle
-/// rather than a copy — a two-hundred-mod list is a few hundred structs, and the
-/// summary, the overlay and the preview row all want it in the same frame — and
+/// rather than a copy — a two-hundred-mod list is a few hundred structs — and
 /// because a projection's icon work runs on the runtime, where only an `Arc`
 /// goes.
 struct Cached<T> {
@@ -50,7 +41,7 @@ struct Cached<T> {
     at: Instant,
 }
 
-/// One instance's four lists. A kind is `None` until it has been parsed once —
+/// One instance's three lists. A kind is `None` until it has been parsed once —
 /// which is what the "nothing loaded yet" and "parsed, and there is none" cases
 /// are told apart by, the same `null`-versus-empty split the original store used.
 #[derive(Default)]
@@ -58,7 +49,6 @@ struct InstanceContent {
     saves: Option<Cached<(String, LevelSummary)>>,
     mods: Option<Cached<ResolvedMod>>,
     resourcepacks: Option<Cached<Resourcepack>>,
-    screenshots: Option<Cached<PathBuf>>,
 }
 
 impl InstanceContent {
@@ -67,7 +57,6 @@ impl InstanceContent {
             Kind::Saves => self.saves.as_ref().map(|cached| cached.at),
             Kind::Mods => self.mods.as_ref().map(|cached| cached.at),
             Kind::ResourcePacks => self.resourcepacks.as_ref().map(|cached| cached.at),
-            Kind::Screenshots => self.screenshots.as_ref().map(|cached| cached.at),
         }
     }
 }
@@ -76,15 +65,14 @@ enum Parsed {
     Saves(Vec<(String, LevelSummary)>),
     Mods(Vec<ResolvedMod>),
     ResourcePacks(Vec<Resourcepack>),
-    Screenshots(Vec<PathBuf>),
 }
 
 thread_local! {
     /// The parsed lists, by instance id. Every access is on the UI thread, which
     /// is where the views are and where a parse reports back to.
     static CACHE: RefCell<HashMap<String, InstanceContent>> = RefCell::new(HashMap::new());
-    /// How many parses of each kind are running, by instance. The summary's one
-    /// loading flag is true while any of the four is out.
+    /// How many parses of each kind are running, by instance. A panel's loading
+    /// flag is true while its own kind is out.
     static INFLIGHT: RefCell<HashMap<(String, Kind), usize>> = RefCell::new(HashMap::new());
     /// The parse number handed to each started parse. A result whose number has
     /// been overtaken is dropped rather than filed, which is what stops a
@@ -129,9 +117,8 @@ pub(crate) fn saves(instance: &str) -> Option<Arc<Vec<(String, LevelSummary)>>> 
     })
 }
 
-/// The instance's mods, jar-in-jar ones already filtered out — the store decides
-/// that, so the count on the summary and the cards in the panel can never
-/// disagree about what a mod is.
+/// The instance's mods, jar-in-jar ones already filtered out — the store
+/// decides what a mod is, so no panel has to repeat the rule.
 pub(crate) fn mods(instance: &str) -> Option<Arc<Vec<ResolvedMod>>> {
     CACHE.with(|cache| {
         cache
@@ -148,16 +135,6 @@ pub(crate) fn resourcepacks(instance: &str) -> Option<Arc<Vec<Resourcepack>>> {
             .borrow()
             .get(instance)
             .and_then(|entry| entry.resourcepacks.as_ref())
-            .map(|cached| Arc::clone(&cached.data))
-    })
-}
-
-pub(crate) fn screenshots(instance: &str) -> Option<Arc<Vec<PathBuf>>> {
-    CACHE.with(|cache| {
-        cache
-            .borrow()
-            .get(instance)
-            .and_then(|entry| entry.screenshots.as_ref())
             .map(|cached| Arc::clone(&cached.data))
     })
 }
@@ -189,11 +166,7 @@ fn start(ui: &App, instance: &str, kind: Kind, deduped: bool) {
         crate::ui::services::report::report(&weak, move |ui| {
             if land(&instance, kind, seq) {
                 file_parsed(&instance, parsed);
-                // The summary's counts are the cache's own lengths, so they go up
-                // now that there is something to count; the icons follow on their own.
                 // The open panel of this kind is redrawn from the same list.
-                counts(&ui, Some(&instance));
-                preview::refresh_preview_icons(&ui, &instance);
                 repanel(&ui, &instance, kind);
             }
             loading(&ui, &instance);
@@ -215,7 +188,6 @@ fn repanel(ui: &App, instance: &str, kind: Kind) {
         (Kind::Saves, "saves") => project_saves(ui),
         (Kind::Mods, "mods") => project_local_mods(ui),
         (Kind::ResourcePacks, "resourcepacks") => project_local_resourcepacks(ui),
-        (Kind::Screenshots, "screenshots") => project_screenshots(ui),
         _ => {}
     }
 }
@@ -265,8 +237,7 @@ fn file_parsed(instance: &str, parsed: Parsed) {
         let at = Instant::now();
         match parsed {
             Parsed::Saves(mut data) => {
-                // By folder, so the summary's five previews and the panel's
-                // list are the same worlds in the same order.
+                // By folder, so the panel's list is in a stable order.
                 data.sort_by(|(left, _), (right, _)| left.cmp(right));
                 entry.saves = Some(Cached {
                     data: Arc::new(data),
@@ -285,12 +256,6 @@ fn file_parsed(instance: &str, parsed: Parsed) {
                     at,
                 });
             }
-            Parsed::Screenshots(data) => {
-                entry.screenshots = Some(Cached {
-                    data: Arc::new(data),
-                    at,
-                })
-            }
         }
     });
 }
@@ -302,7 +267,6 @@ fn forget(instance: &str, kind: Kind) {
                 Kind::Saves => entry.saves = None,
                 Kind::Mods => entry.mods = None,
                 Kind::ResourcePacks => entry.resourcepacks = None,
-                Kind::Screenshots => entry.screenshots = None,
             }
         }
     });
@@ -341,8 +305,7 @@ async fn parse(instance: &str, kind: Kind) -> Parsed {
         }
         // Jar-in-jar mods are hidden here rather than in each projection. They
         // are one entry inside another mod's jar, not a file of their own, so
-        // letting them through would make the summary count a mod the panel
-        // cannot open.
+        // letting them through would list a mod the panel cannot open.
         Kind::Mods => Parsed::Mods(
             content::remote::mods::parse_mods(instance)
                 .await
@@ -354,51 +317,13 @@ async fn parse(instance: &str, kind: Kind) -> Parsed {
         Kind::ResourcePacks => Parsed::ResourcePacks(
             content::remote::resourcepacks::parse_resourcepacks(instance).await,
         ),
-        Kind::Screenshots => Parsed::Screenshots(
-            content::screenshots::list_screenshots(instance)
-                .unwrap_or_default()
-                .into_iter()
-                .map(PathBuf::from)
-                .collect(),
-        ),
     }
 }
 
-/// The summary's four counts, taken from the cache: a count is `len()` of the list
-/// the panel draws, so there is no second notion of "what counts as a mod" to
-/// disagree. `None` is the summary with no instance behind it; an instance that is
-/// not the current one is left alone.
-pub(crate) fn counts(ui: &App, instance: Option<&str>) {
-    let state = ui.global::<GameState>();
-    let instance = match instance {
-        Some(id) if state.get_current_id() == id => id,
-        Some(_) => return,
-        None => {
-            state.set_content_saves(0);
-            state.set_content_mods(0);
-            state.set_content_resourcepacks(0);
-            state.set_content_screenshots(0);
-            state.set_content_loading_saves(false);
-            state.set_content_loading_mods(false);
-            state.set_content_loading_resourcepacks(false);
-            state.set_content_loading_screenshots(false);
-            return;
-        }
-    };
-    let len = |count: Option<usize>| count.unwrap_or_default() as i32;
-    state.set_content_saves(len(saves(instance).map(|list| list.len())));
-    state.set_content_mods(len(mods(instance).map(|list| list.len())));
-    state.set_content_resourcepacks(len(resourcepacks(instance).map(|list| list.len())));
-    state.set_content_screenshots(len(screenshots(instance).map(|list| list.len())));
-    state.set_content_loading_saves(parsing(instance, Kind::Saves));
-    state.set_content_loading_mods(parsing(instance, Kind::Mods));
-    state.set_content_loading_resourcepacks(parsing(instance, Kind::ResourcePacks));
-    state.set_content_loading_screenshots(parsing(instance, Kind::Screenshots));
-}
-
 /// Whether one kind of `instance` is being parsed right now. One flag each,
-/// because the four settle at very different times: a screenshot folder is a
-/// `read_dir`, a mods folder is a SHA-512 over every jar plus two platform lookups.
+/// because the three settle at very different times: a saves folder is a gzip
+/// and NBT parse, a mods folder is a SHA-512 over every jar plus two platform
+/// lookups.
 fn parsing(instance: &str, kind: Kind) -> bool {
     INFLIGHT.with(|inflight| {
         inflight
@@ -408,10 +333,10 @@ fn parsing(instance: &str, kind: Kind) -> bool {
     })
 }
 
-/// The panels' own four spinners, which follow the same parses.
+/// The panels' own spinners, which follow the same parses.
 ///
-/// Written even for an instance the summary is not showing, because the overlay
-/// is told which instance it is on only when a panel opens (`sync_instance`) and
+/// Written only for the instance the overlay follows, because the overlay is
+/// told which instance it is on only when a panel opens (`sync_instance`) and
 /// the flag has to describe that one.
 fn loading(ui: &App, instance: &str) {
     // The flags belong to whatever the overlay is showing, which is the game
@@ -424,5 +349,4 @@ fn loading(ui: &App, instance: &str) {
     state.set_saves_loading(parsing(instance, Kind::Saves));
     state.set_local_mods_loading(parsing(instance, Kind::Mods));
     state.set_local_resourcepacks_loading(parsing(instance, Kind::ResourcePacks));
-    state.set_screenshots_loading(parsing(instance, Kind::Screenshots));
 }

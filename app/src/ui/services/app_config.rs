@@ -207,16 +207,6 @@ pub fn active_language_code(configured: Option<&str>) -> String {
         .unwrap_or_else(|| config::get_system_language().to_string())
 }
 
-/// Only Chinese uses a count suffix, and it is derived from the language
-/// because the English gettext source is empty.
-pub fn count_unit(configured: Option<&str>) -> &'static str {
-    match active_language_code(configured).as_str() {
-        "zh_cn" | "zh_hans" => "个",
-        "zh_tw" | "zh_hant" | "zh_hk" => "個",
-        _ => "",
-    }
-}
-
 /// Keeps the previous values for unparseable numbers and for state not
 /// represented in the UI (the Java disabled list is driven by
 /// `set-java-enabled`).
