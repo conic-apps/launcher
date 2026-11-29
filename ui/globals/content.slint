@@ -152,7 +152,7 @@ export struct GalleryShot {
 /// The overlay layer's state. Which panel is open, what it is showing, and the
 /// grids behind it.
 export global ContentState {
-    /// "" | "saves" | "mods" | "resourcepacks" | "screenshots" | "packs"
+    /// "" | "saves" | "mods" | "resourcepacks" | "packs"
     in-out property <string> open-panel: "";
     /// "" | "modrinth" | "curseforge" — the site the open detail panel belongs
     /// to; the view only reads whether it is empty.
@@ -253,13 +253,6 @@ export global ContentState {
     /// Whether this panel has an installed state at all; a pack only downloads.
     in-out property <bool> detail-can-remove: true;
 
-    in-out property <[GalleryShot]> screenshots: [];
-    in-out property <bool> screenshots-loading: false;
-    in-out property <int> screenshot-index: 0;
-    /// The image the stage shows. Kept separate because a model index inside a
-    /// binding would re-read the whole model.
-    in-out property <image> current-screenshot;
-
     /// Closes whichever panel is open (scrim click and Escape).
     callback close();
     /// A detail panel was closed, leaving the list underneath open.
@@ -282,10 +275,6 @@ export global ContentState {
     callback remove();
     /// A save card was clicked: open its details overlay on that folder.
     callback open-save(string);
-    /// The screenshots viewer.
-    callback set-screenshot(int);
-    callback screenshot-next();
-    callback screenshot-prev();
 }
 
 /// The save details overlay's state. It is one save at a time, opened from the

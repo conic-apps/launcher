@@ -83,8 +83,7 @@ component OverlayWaves inherits Rectangle {
 // The shell of a full-window panel overlay: the sliding container and the bands
 // that lead it in, over the `Scrim` its band of the window mounts. The content
 // browser, the news layers, the crash panel, the account view and the instance
-// settings all draw it. The screenshots viewer spans the window and only the
-// scrim underneath fades.
+// settings all draw it.
 //
 // Only `y` moves: `opacity` or `transform` on the panel would put the subtree in
 // a render layer, and the renderer gives up above 8192px. The overlay takes no
@@ -94,8 +93,6 @@ export component OverlayPanel inherits Rectangle {
     /// How much of the window width the container leaves free — 150px, or 200px
     /// for the instance-settings panel.
     in property <length> panel-inset: 150px;
-    /// False for the screenshots viewer, which has no sliding container.
-    in property <bool> slide: true;
     /// The container's fill. A colour, or a mixed brush (the panels tint it with
     /// their accent at a weaker ratio than their title bar).
     in property <brush> panel-background: Theme.base;
@@ -187,7 +184,7 @@ export component OverlayPanel inherits Rectangle {
     waves := OverlayWaves {
         // Only while the container is in flight: once it has arrived it covers the
         // bands, and four column-wide fills would be overdraw on every frame.
-        visible: root.slide && (root.phase != "shown" || root.panel-y > 0px);
+        visible: root.phase != "shown" || root.panel-y > 0px;
         x: container.x;
         band-width: root.panel-width;
         shown: root.phase == "shown";
@@ -198,8 +195,8 @@ export component OverlayPanel inherits Rectangle {
 
     container := Rectangle {
         // A plain `Rectangle`, because a layout owns its children's `y` and this
-        // one is animated. The screenshots viewer keeps it at 0.
-        y: root.slide ? root.panel-y : 0px;
+        // one is animated.
+        y: root.panel-y;
         width: root.panel-width;
         height: root.panel-height;
         background: root.panel-background;

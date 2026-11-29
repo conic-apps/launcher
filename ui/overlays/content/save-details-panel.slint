@@ -136,7 +136,7 @@ export component SaveDetailsPanel inherits Rectangle {
     /// The folder pill, and the only pill that opens anything: the world's own
     /// directory, revealed in the file manager.
     pure function pill-icon(chip: SaveChip) -> string {
-        return chip.kind == "folder" ? "folder" : "";
+        return chip.kind == "folder" ? "folder-outline" : "";
     }
 
     OverlayPanel {
@@ -146,7 +146,7 @@ export component SaveDetailsPanel inherits Rectangle {
 
         VerticalLayout {
             HeaderBar {
-                icon: "save";
+                icon: "save-outline";
                 title: @tr("Save info");
             }
 

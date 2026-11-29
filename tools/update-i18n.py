@@ -117,11 +117,21 @@ RECONTEXT = {
     # The footer's account pill moved to the title bar, so its logged-out sentence
     # is looked up under the chip that draws it now.
     ("GameFooterBar", "Not logged in"): ["TitleBarAccountButton"],
+    # The summary's content rows became the footer's entry tiles; the three
+    # labels moved with their entry points.
+    ("InstanceSummary", "Saves"): ["GameFooterBar"],
+    ("InstanceSummary", "Mods"): ["GameFooterBar"],
+    ("InstanceSummary", "Resource packs"): ["GameFooterBar"],
 }
 
 # Sentences to drop: a component that no longer exists at all.
 DROP = {
     ("RemoteListView", "Try adjusting keywords or filters and search again"),
+    # The screenshot viewer lost its only entry point with the summary's content
+    # rows, so its panel and its strings are gone.
+    ("InstanceSummary", "Screenshots"),
+    ("ContentScreenshotsPanel", "Loading..."),
+    ("ContentScreenshotsPanel", "No screenshots"),
     # The content detail panel's action pill owns its labels now, so these two
     # move to `DetailPill`'s context.
     ("DetailBody", "Download"),

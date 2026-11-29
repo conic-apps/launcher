@@ -211,7 +211,7 @@ export component Card inherits Rectangle {
             alignment: space-between;
 
             ActionButton {
-                kind: root.card.action-kind == "favorite" ? "heart" : "folder";
+                kind: root.card.action-kind == "favorite" ? "heart" : "folder-outline";
                 favorited: root.card.favorited;
                 shown: root.hovered;
                 pointed: root.over-first;

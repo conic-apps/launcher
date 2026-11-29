@@ -81,52 +81,6 @@ fn set_card_icon(ui: &App, grid: Grid, rows: &[(usize, String)], image: Option<P
     }
 }
 
-/// Which decoded-image memo a source lives in: a mod's, a resource pack's and a
-/// save's icon is a URL keyed in `ICONS`, a screenshot is a file path keyed in
-/// `SCREENSHOTS`.
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum Memo {
-    Icons,
-    Screenshots,
-}
-
-impl Memo {
-    pub(crate) fn get(self, key: &str) -> Option<Image> {
-        match self {
-            Memo::Icons => cached_icon(key),
-            Memo::Screenshots => SCREENSHOTS.with(|shots| shots.borrow().get(key).cloned()),
-        }
-    }
-
-    /// Fetches and decodes what is at `key`, off the UI thread. Blocking, on the
-    /// same call [`load_icons`] makes; a screenshot is read from the instance's own
-    /// directory rather than through the HTTP cache.
-    pub(crate) fn fetch(self, key: &str) -> Option<PendingImage> {
-        match self {
-            Memo::Icons => fetch_icon(key),
-            Memo::Screenshots => {
-                let bytes = std::fs::read(key).ok()?;
-                let (width, height, rgba) = decode_to_rgba(&bytes)?;
-                Some(PendingImage {
-                    key: key.to_string(),
-                    width,
-                    height,
-                    rgba,
-                })
-            }
-        }
-    }
-
-    /// Makes the `Image` on the UI thread and remembers it, so the next row that
-    /// wants the same source is a lookup rather than a decode.
-    pub(crate) fn put(self, image: PendingImage) -> Option<Image> {
-        match self {
-            Memo::Icons => resolve_icon(image),
-            Memo::Screenshots => resolve_image(image, &SCREENSHOTS),
-        }
-    }
-}
-
 /// Fetches and decodes a card icon, on the background thread.
 ///
 /// A local icon is a `data:` URL — what the `content` crate emits for a mod's,
@@ -217,19 +171,12 @@ pub(crate) fn cached_icon(url: &str) -> Option<Image> {
 /// takes. The box is sized by the image's own aspect ratio, computed from the
 /// decoded bitmap's dimensions.
 pub(crate) fn resolve_gallery_shot(image: PendingImage) -> Option<GalleryShot> {
-    resolve_gallery_shot_with(image, &ICONS)
-}
-
-pub(crate) fn resolve_gallery_shot_with(
-    image: PendingImage,
-    cache: &'static std::thread::LocalKey<RefCell<HashMap<String, Image>>>,
-) -> Option<GalleryShot> {
     let ratio = if image.height == 0 {
         1.0
     } else {
         image.width as f32 / image.height as f32
     };
-    resolve_image(image, cache).map(|image| GalleryShot { image, ratio })
+    resolve_image(image, &ICONS).map(|image| GalleryShot { image, ratio })
 }
 
 pub(crate) fn resolve_image(
