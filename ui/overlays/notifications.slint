@@ -808,8 +808,9 @@ export component NotificationOverlay inherits Rectangle {
                 }
 
                 // Running work comes before completed notices; the taller task
-                // card has its own pitch.
-                if TaskState.tasks.length > 0: VerticalLayout {
+                // card has its own pitch. The heading outlives the rows so an
+                // idle centre still reads "0" rather than losing the section.
+                VerticalLayout {
                     spacing: 6px;
 
                     HorizontalLayout {
@@ -837,7 +838,7 @@ export component NotificationOverlay inherits Rectangle {
                         }
                     }
 
-                    tasks-stack := Rectangle {
+                    if TaskState.tasks.length > 0: Rectangle {
                         height: max(0px, TaskState.tasks.length * 84px - 8px);
 
                         for item[i] in TaskState.tasks: TaskRow {
