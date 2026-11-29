@@ -39,6 +39,17 @@ const KEEP: usize = 10;
 /// The archive suffix: `[year]-[month]-[day]_[hour]-[minute]-[second]`.
 const DATE_FORMAT: &str = "%Y-%m-%d_%H-%M-%S";
 
+/// `winit` opens a `tracing` span around every window method, and on Linux its
+/// Wayland backend pulls in a `calloop` whose `tracing` dependency carries the
+/// `log` feature, which forwards every span as a record under the `tracing::span`
+/// target. A redraw calls several of those methods, so a debug build is mostly
+/// those records. `RUST_LOG` still turns them back on.
+const TRACING_SPANS: &str = "tracing::span=off";
+
+fn default_filter(level: &str) -> String {
+    format!("{level},{TRACING_SPANS}")
+}
+
 struct Rotating {
     path: PathBuf,
     written: u64,
@@ -217,8 +228,9 @@ pub fn init() {
 }
 
 fn init_stdout() {
-    let mut builder =
-        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("debug"));
+    let mut builder = env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or(default_filter("debug")),
+    );
     builder.format(format_record);
     builder.write_style(env_logger::WriteStyle::Auto);
     builder.target(env_logger::Target::Stdout);
@@ -247,8 +259,9 @@ fn init_file() {
         }
     };
 
-    let mut builder =
-        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"));
+    let mut builder = env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or(default_filter("info")),
+    );
     builder.format(format_record);
     // A log file is read with a text editor, so never write colour escapes.
     builder.write_style(env_logger::WriteStyle::Never);
@@ -259,8 +272,9 @@ fn init_file() {
 }
 
 fn init_stderr() {
-    let mut builder =
-        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"));
+    let mut builder = env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or(default_filter("info")),
+    );
     builder.format(format_record);
     builder.write_style(env_logger::WriteStyle::Never);
     builder.target(env_logger::Target::Stderr);
