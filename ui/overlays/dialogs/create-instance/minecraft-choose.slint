@@ -8,14 +8,13 @@ import {
 } from "../../../graphics/containers/zoom-transition.slint";
 import { ListItem } from "../../../graphics/controls/list-item.slint";
 import { Select } from "../../../graphics/controls/select.slint";
-import { Button } from "../../../graphics/controls/button.slint";
 import { ScrollView } from "../../../graphics/containers/scroll-view.slint";
 import { Loading } from "../../../graphics/controls/loading.slint";
-import { Dialogs, CreateInstanceState } from "../../../globals/dialogs.slint";
+import { CreateInstanceState } from "../../../globals/dialogs.slint";
 import { GameTime } from "../../../globals/game.slint";
 
-// The Minecraft version chooser: a category filter, a virtualized version list
-// and a Cancel button. The list takes the height the filter and button leave.
+// The Minecraft version chooser: a category filter over a virtualized version
+// list.
 export component MinecraftChoose inherits ZoomTransition {
     /// The dialog's inner area minus its title: what this screen has to fill.
     in property <length> screen-height: 0px;
@@ -123,11 +122,5 @@ export component MinecraftChoose inherits ZoomTransition {
                 size: 32px;
             }
         }
-    }
-
-    Button {
-        width: 100%;
-        text: @tr("Cancel");
-        clicked => { Dialogs.create-instance-visible = false; }
     }
 }

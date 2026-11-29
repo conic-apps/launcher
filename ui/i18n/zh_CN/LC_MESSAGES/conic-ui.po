@@ -835,11 +835,6 @@ msgstr "请先选择 Minecraft 版本"
 
 #: ui
 msgctxt "CreateInstance"
-msgid "Cancel"
-msgstr "取消"
-
-#: ui
-msgctxt "CreateInstance"
 msgid "Creating..."
 msgstr "正在创建..."
 
@@ -867,11 +862,6 @@ msgstr "快照版"
 msgctxt "MinecraftChoose"
 msgid "Old versions"
 msgstr "远古版"
-
-#: ui
-msgctxt "MinecraftChoose"
-msgid "Cancel"
-msgstr "取消"
 
 #: ui
 msgctxt "AccountAddSelect"
@@ -1227,16 +1217,6 @@ msgstr "你可以在实例设置中手动指定一个"
 msgctxt "LaunchDialogs"
 msgid "Cancel launch"
 msgstr "取消启动"
-
-#: ui
-msgctxt "Multiplayer"
-msgid "Close"
-msgstr "关闭"
-
-#: ui
-msgctxt "Multiplayer"
-msgid "Hide window (connection stays open)"
-msgstr "隐藏窗口（不会断开连接）"
 
 #: ui
 msgctxt "Multiplayer"
@@ -3962,11 +3942,6 @@ msgstr "版本"
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "开源项目"
-
-#: ui
-msgctxt "LicensesDialog"
-msgid "Close"
-msgstr "关闭"
 
 #: ui
 msgctxt "LicensesDialog"

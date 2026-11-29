@@ -226,6 +226,12 @@ DROP = {
         "SettingsAbout",
         "The {} projects Conic Launcher is built on, each with the license it carries",
     ),
+    # A dialog whose scrim dismisses it carries no button for the same job.
+    ("LicensesDialog", "Close"),
+    ("CreateInstance", "Cancel"),
+    ("MinecraftChoose", "Cancel"),
+    ("Multiplayer", "Close"),
+    ("Multiplayer", "Hide window (connection stays open)"),
 }
 
 # ---------------------------------------------------------------------------
@@ -2016,19 +2022,6 @@ SAVE_TAGS = {
             "ru_RU": "Лицензия не указана",
             "tr_TR": "Lisans belirtilmemiş",
             "pl_PL": "Nie zadeklarowano licencji",
-        },
-        "Close": {
-            "zh_CN": "关闭",
-            "zh_TW": "關閉",
-            "ja_JP": "閉じる",
-            "ko_KR": "닫기",
-            "de_DE": "Schließen",
-            "fr_FR": "Fermer",
-            "es_ES": "Cerrar",
-            "pt_BR": "Fechar",
-            "ru_RU": "Закрыть",
-            "tr_TR": "Kapat",
-            "pl_PL": "Zamknij",
         },
     },
 }

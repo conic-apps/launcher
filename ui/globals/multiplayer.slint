@@ -90,12 +90,6 @@ export global MultiplayerState {
 
     out property <bool> show-nat: root.has-local-peer;
 
-    /// The bottom button's label. The join-code screen swaps the whole bar for
-    /// a "Back" button.
-    out property <string> bottom-label: root.screen == "waiting" || root.screen == "exception"
-        ? @tr("Multiplayer" => "Close")
-        : @tr("Multiplayer" => "Hide window (connection stays open)");
-
     /// The download screen's headline.
     out property <string> download-phase-text: root.download-phase == "finished"
         ? @tr("Multiplayer" => "Done!")

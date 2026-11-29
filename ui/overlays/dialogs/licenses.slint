@@ -4,7 +4,6 @@
 
 import { Theme } from "../../graphics/theme.slint";
 import { Dialog } from "../shell/dialog.slint";
-import { Button } from "../../graphics/controls/button.slint";
 import { ListItem } from "../../graphics/controls/list-item.slint";
 import { ScrollView } from "../../graphics/containers/scroll-view.slint";
 import { Dialogs } from "../../globals/dialogs.slint";
@@ -30,8 +29,11 @@ export component LicensesDialog inherits Rectangle {
 
     dialog := Dialog {
         dialog-visible: Dialogs.licenses-visible;
+        dismissible: true;
         dialog-width: 520px;
         dialog-height: 480px;
+
+        dismissed => { Dialogs.licenses-visible = false; }
 
         // Sized from `Dialog`: `parent` here is the window, not the content slot.
         VerticalLayout {
@@ -106,13 +108,6 @@ export component LicensesDialog inherits Rectangle {
                         }
                     }
                 }
-            }
-
-            Button {
-                width: 100%;
-                horizontal-stretch: 1;
-                text: @tr("Close");
-                clicked => { Dialogs.licenses-visible = false; }
             }
         }
     }

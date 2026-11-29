@@ -835,11 +835,6 @@ msgstr "Select a Minecraft version first"
 
 #: ui
 msgctxt "CreateInstance"
-msgid "Cancel"
-msgstr "Cancel"
-
-#: ui
-msgctxt "CreateInstance"
 msgid "Creating..."
 msgstr "Creating..."
 
@@ -867,11 +862,6 @@ msgstr "Snapshots"
 msgctxt "MinecraftChoose"
 msgid "Old versions"
 msgstr "Old versions"
-
-#: ui
-msgctxt "MinecraftChoose"
-msgid "Cancel"
-msgstr "Cancel"
 
 #: ui
 msgctxt "AccountAddSelect"
@@ -1227,16 +1217,6 @@ msgstr "You can set one manually in the instance settings"
 msgctxt "LaunchDialogs"
 msgid "Cancel launch"
 msgstr "Cancel launch"
-
-#: ui
-msgctxt "Multiplayer"
-msgid "Close"
-msgstr "Close"
-
-#: ui
-msgctxt "Multiplayer"
-msgid "Hide window (connection stays open)"
-msgstr "Hide window (connection stays open)"
 
 #: ui
 msgctxt "Multiplayer"
@@ -3967,11 +3947,6 @@ msgstr "Version"
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "Open source projects"
-
-#: ui
-msgctxt "LicensesDialog"
-msgid "Close"
-msgstr "Close"
 
 #: ui
 msgctxt "LicensesDialog"

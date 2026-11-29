@@ -16,6 +16,11 @@ export component Dialog inherits Rectangle {
     /// eased; the width switches instantly.
     in property <length> dialog-width: 0px;
     in property <length> dialog-height: 0px;
+    /// A press on the scrim closes the dialog. Opt-in: a dialog that asks a
+    /// question, or holds work in flight, leaves it off.
+    in property <bool> dismissible: false;
+    /// The scrim was pressed, with `dismissible` set; the owner closes the dialog.
+    callback dismissed;
     /// The content area (panel minus 16px padding). Children written between the
     /// braces have the whole window as `parent`, so size against these.
     out property <length> content-width: panel.width - 32px;
@@ -109,7 +114,11 @@ export component Dialog inherits Rectangle {
             if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
                 // A press outside the panel drops any focused text field.
                 FocusManager.clear();
-                WindowDrag.start();
+                if root.dismissible {
+                    root.dismissed();
+                } else {
+                    WindowDrag.start();
+                }
             }
         }
     }
