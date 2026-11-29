@@ -3965,11 +3965,6 @@ msgstr "오픈 소스 프로젝트"
 
 #: ui
 msgctxt "LicensesDialog"
-msgid "Fonts"
-msgstr "글꼴"
-
-#: ui
-msgctxt "LicensesDialog"
 msgid "Close"
 msgstr "닫기"
 

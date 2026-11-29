@@ -3965,11 +3965,6 @@ msgstr "Proyectos de código abierto"
 
 #: ui
 msgctxt "LicensesDialog"
-msgid "Fonts"
-msgstr "Fuentes"
-
-#: ui
-msgctxt "LicensesDialog"
 msgid "Close"
 msgstr "Cerrar"
 

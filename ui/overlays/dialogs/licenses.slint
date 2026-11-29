@@ -14,9 +14,6 @@ import { Licenses } from "../../globals/licenses.slint";
 // Settings → About → "Open source projects": every third-party crate the
 // launcher links against, then the embedded typefaces, one row each, opening
 // the project's own page.
-//
-// The list is the credits half of the obligation, not the notices half: the
-// full licence texts travel with the packages.
 export component LicensesDialog inherits Rectangle {
     width: 100%;
     height: 100%;
@@ -107,7 +104,6 @@ export component LicensesDialog inherits Rectangle {
                             // No version: a typeface is not released by number.
                             title: entry.name;
                             description: entry.license;
-                            tag: @tr("Fonts");
                             clickable: true;
 
                             clicked => { AppConfig.open-url(entry.url); }

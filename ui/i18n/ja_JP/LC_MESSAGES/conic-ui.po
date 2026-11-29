@@ -3965,11 +3965,6 @@ msgstr "オープンソースプロジェクト"
 
 #: ui
 msgctxt "LicensesDialog"
-msgid "Fonts"
-msgstr "フォント"
-
-#: ui
-msgctxt "LicensesDialog"
 msgid "Close"
 msgstr "閉じる"
 

@@ -3965,11 +3965,6 @@ msgstr "开源项目"
 
 #: ui
 msgctxt "LicensesDialog"
-msgid "Fonts"
-msgstr "字体"
-
-#: ui
-msgctxt "LicensesDialog"
 msgid "Close"
 msgstr "关闭"
 

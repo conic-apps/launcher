@@ -3965,11 +3965,6 @@ msgstr "Açık kaynak projeler"
 
 #: ui
 msgctxt "LicensesDialog"
-msgid "Fonts"
-msgstr "Yazı tipleri"
-
-#: ui
-msgctxt "LicensesDialog"
 msgid "Close"
 msgstr "Kapat"
 

@@ -217,6 +217,8 @@ DROP = {
         "Conic Launcher is built on these projects. Click a row to open the project's page.",
     ),
     ("LicensesDialog", "Libraries"),
+    # The typefaces are plain rows now, so nothing marks them as a group.
+    ("LicensesDialog", "Fonts"),
     # The credits rows moved out of a component of their own into
     # `LicensesDialog`, so that is where the sentence is looked up now.
     ("LicenseList", "License not declared"),
@@ -2016,19 +2018,6 @@ SAVE_TAGS = {
             "ru_RU": "Лицензия не указана",
             "tr_TR": "Lisans belirtilmemiş",
             "pl_PL": "Nie zadeklarowano licencji",
-        },
-        "Fonts": {
-            "zh_CN": "字体",
-            "zh_TW": "字型",
-            "ja_JP": "フォント",
-            "ko_KR": "글꼴",
-            "de_DE": "Schriften",
-            "fr_FR": "Polices",
-            "es_ES": "Fuentes",
-            "pt_BR": "Fontes",
-            "ru_RU": "Шрифты",
-            "tr_TR": "Yazı tipleri",
-            "pl_PL": "Czcionki",
         },
         "Close": {
             "zh_CN": "关闭",
