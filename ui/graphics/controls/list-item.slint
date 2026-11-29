@@ -9,9 +9,8 @@ import { FocusManager } from "../../globals/focus.slint";
 // A row of a list panel: an optional 28px rounded icon, a title with an optional
 // description, and optional buttons on the right.
 //
-// The create-instance screens pass an image and the `about` button, so this takes
-// an image and reports the pressed button by name; the credits list passes
-// neither.
+// The icon is an image rather than an icon name, and a pressed button is
+// reported by name.
 //
 // The whole row is clickable, so the 10px padding strips are live too.
 export component ListItem inherits Rectangle {
@@ -60,9 +59,6 @@ export component ListItem inherits Rectangle {
             padding-bottom: 10px;
             cross-axis-alignment: center;
 
-            // A row without an icon (the credits list) gets no gutter either.
-            // Conditional rather than `visible`: an invisible element keeps its
-            // place in the layout.
             if root.icon.width > 0: icon-box := Rectangle {
                 width: 28px + 8px;
                 height: 28px;

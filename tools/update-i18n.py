@@ -210,19 +210,17 @@ DROP = {
     ("CrashText", "Detected issues"),
     ("CrashText", "Debug crash"),
     ("CrashText", "Launcher {} · Heap {} / RAM {} · Java {}"),
-    # The credits dialog lost its one-line explanation and its two section
-    # headings: the list is one run of rows, and only the typefaces carry a tag.
+    # The credits dialog has neither its explanatory line, nor section headings,
+    # nor a tag on the typefaces; its rows are drawn in `LicensesDialog` itself
+    # rather than in a component of their own.
     (
         "LicensesDialog",
         "Conic Launcher is built on these projects. Click a row to open the project's page.",
     ),
     ("LicensesDialog", "Libraries"),
-    # The typefaces are plain rows now, so nothing marks them as a group.
     ("LicensesDialog", "Fonts"),
-    # The credits rows moved out of a component of their own into
-    # `LicensesDialog`, so that is where the sentence is looked up now.
     ("LicenseList", "License not declared"),
-    # The credits row lost its count line: the list itself is the inventory.
+    # The credits row in the About section has no description of its own.
     ("SettingsAbout", "Open source projects"),
     (
         "SettingsAbout",
@@ -2005,7 +2003,7 @@ SAVE_TAGS = {
             "pl_PL": "Projekty open source",
         },
         # A crate whose manifest declares no `license` expression, only a
-        # licence file. The row still has to say something.
+        # licence file.
         "License not declared": {
             "zh_CN": "未声明许可证",
             "zh_TW": "未宣告授權條款",

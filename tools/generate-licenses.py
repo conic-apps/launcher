@@ -8,26 +8,22 @@ dialog shows, and that `ui/src/assets.rs` embeds into the binary.
 
 Two kinds of entry, kept apart because they are not the same claim:
 
-  * `crates` -- the *direct* dependencies of every workspace member, resolved
-                 through `cargo metadata`. Transitive crates are deliberately
-                 left out: the dialog is a credits list, not a legal notice
-                 set, and a few hundred rows of crates nobody names would
-                 drown the ones that matter. Notices are a packaging concern.
+  * `crates` -- the *direct* dependencies of every workspace member. Transitive
+                 crates are left out: the dialog is a credits list, not a legal
+                 notice set. Notices are a packaging concern.
   * `fonts`  -- the typefaces the UI embeds. They come from outside Cargo, so
-                 they are a table here; nothing can discover them.
+                 they are a table here.
 
 Only a normal dependency counts (`kind == null`): a dev-dependency is not
 shipped, and a build-dependency runs on the developer's machine rather than in
-the binary. Sibling workspace crates are skipped too -- this is the credits
-list for *other* projects, and the launcher's own code is the GPL-3.0-only
-`LICENSE` beside it.
+the binary. Sibling workspace crates are skipped -- the launcher's own code is
+the GPL-3.0-only `LICENSE` beside this file.
 
 Run:  python3 tools/generate-licenses.py           # rewrite the file
       python3 tools/generate-licenses.py --check   # CI: fail if it is stale
 
-`--check` is what keeps the list honest when `Cargo.toml` or `Cargo.lock`
-moves. The output is sorted and carries no timestamps, so an unchanged
-dependency set regenerates byte-identically.
+The output is sorted and carries no timestamps, so an unchanged dependency set
+regenerates byte-identically, which is what makes `--check` a clean diff.
 """
 
 from __future__ import annotations

@@ -2,24 +2,23 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-// The credits list behind Settings → About → "Open source projects". The
-// entries are generated from `Cargo.lock` by `tools/generate-licenses.py` and
-// handed over by `ui::services::licenses`; nothing here is edited by hand.
+// The third-party credits list: generated from `Cargo.lock` by
+// `tools/generate-licenses.py`, filled by `ui::services::licenses`.
 
-/// One third-party project. `name` and `version` make the row's title.
+/// One third-party project.
 export struct LicenseEntry {
     name: string,
-    /// Empty for the typefaces, which are not released version by version.
+    /// Empty for the typefaces, which are not released by number.
     version: string,
     /// The SPDX expression the project declares, empty when it declares none.
     license: string,
-    /// Where a click lands: the project's repository, or its crates.io page.
+    /// The project's repository, or its crates.io page.
     url: string,
 }
 
 export global Licenses {
     /// The launcher's direct dependencies, sorted by name.
     in-out property <[LicenseEntry]> crates: [];
-    /// The typefaces the UI embeds, which are not Cargo packages.
+    /// The typefaces the UI embeds; they are not Cargo packages.
     in-out property <[LicenseEntry]> fonts: [];
 }

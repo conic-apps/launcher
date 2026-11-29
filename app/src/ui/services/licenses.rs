@@ -10,8 +10,7 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::slint_backend::{App, LicenseEntry, Licenses};
 
-/// The file's shape. Regenerating it is the generator's job, so a field moving
-/// here is a compile error in `licenses.slint`, not a silent empty row.
+/// The shape `tools/generate-licenses.py` writes.
 #[derive(Deserialize)]
 struct Document {
     crates: Vec<Row>,
@@ -39,8 +38,7 @@ fn model(rows: Vec<Row>) -> ModelRc<LicenseEntry> {
     ModelRc::new(VecModel::from(entries))
 }
 
-/// Installs the list once, at startup. It is static data baked into the binary,
-/// so there is nothing to reload when the dialog opens.
+/// Fills the list once, at startup: it is static data baked into the binary.
 pub fn setup(ui: &App) {
     let document: Document = match serde_json::from_str(conic_ui::assets::LICENSES_JSON) {
         Ok(document) => document,

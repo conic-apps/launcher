@@ -33,8 +33,7 @@ pub mod skins {
     pub const WIDE_ZURI: &[u8] = include_bytes!("../assets/skins/wide/zuri.webp");
 }
 
-/// The third-party credits list, written by `tools/generate-licenses.py` and
-/// turned into the `Licenses` global by `app/src/ui/services/licenses.rs`.
+/// The third-party credits list, written by `tools/generate-licenses.py`.
 pub const LICENSES_JSON: &str = include_str!("../assets/licenses.json");
 
 /// The 512px app icon, which `dock_icon` hands to the macOS Dock when the binary
