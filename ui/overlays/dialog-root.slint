@@ -15,6 +15,7 @@ import { ConfirmQuitApp } from "dialogs/confirm-quit-app.slint";
 import { ConfirmCancelTask } from "dialogs/confirm-cancel-task.slint";
 import { ConfirmStopGame } from "dialogs/confirm-stop-game.slint";
 import { RestartRequired } from "dialogs/restart-required.slint";
+import { LicensesDialog } from "dialogs/licenses.slint";
 import { InstanceImportDialog } from "dialogs/instance-import.slint";
 
 // The dialog overlay layer. Each dialog hides until its flag is set and draws its
@@ -40,6 +41,8 @@ export component DialogRoot inherits Rectangle {
     MultiplayerExtension { }
 
     AccountAddDialog { }
+
+    LicensesDialog { }
 
     ConfirmDeleteSave { }
 

@@ -3957,3 +3957,18 @@ msgstr "最后游玩于"
 msgctxt "SaveDetailsPanel"
 msgid "Version"
 msgstr "版本"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "开源项目"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "关闭"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "License not declared"
+msgstr "未声明许可证"

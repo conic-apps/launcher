@@ -6,11 +6,11 @@ import { Theme } from "../theme.slint";
 import { AppIcon } from "../display/app-icon.slint";
 import { FocusManager } from "../../globals/focus.slint";
 
-// A row of a list panel: a 28px rounded icon, a title with an optional
+// A row of a list panel: an optional 28px rounded icon, a title with an optional
 // description, and optional buttons on the right.
 //
-// The create-instance screens, its only users, pass an image and the `about`
-// button, so this takes an image and reports the pressed button by name.
+// The icon is an image rather than an icon name, and a pressed button is
+// reported by name.
 //
 // The whole row is clickable, so the 10px padding strips are live too.
 export component ListItem inherits Rectangle {
@@ -59,7 +59,7 @@ export component ListItem inherits Rectangle {
             padding-bottom: 10px;
             cross-axis-alignment: center;
 
-            icon-box := Rectangle {
+            if root.icon.width > 0: icon-box := Rectangle {
                 width: 28px + 8px;
                 height: 28px;
                 background: transparent;

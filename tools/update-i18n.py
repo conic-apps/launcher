@@ -210,6 +210,22 @@ DROP = {
     ("CrashText", "Detected issues"),
     ("CrashText", "Debug crash"),
     ("CrashText", "Launcher {} · Heap {} / RAM {} · Java {}"),
+    # The credits dialog has neither its explanatory line, nor section headings,
+    # nor a tag on the typefaces; its rows are drawn in `LicensesDialog` itself
+    # rather than in a component of their own.
+    (
+        "LicensesDialog",
+        "Conic Launcher is built on these projects. Click a row to open the project's page.",
+    ),
+    ("LicensesDialog", "Libraries"),
+    ("LicensesDialog", "Fonts"),
+    ("LicenseList", "License not declared"),
+    # The credits row in the About section has no description of its own.
+    ("SettingsAbout", "Open source projects"),
+    (
+        "SettingsAbout",
+        "The {} projects Conic Launcher is built on, each with the license it carries",
+    ),
 }
 
 # ---------------------------------------------------------------------------
@@ -1970,6 +1986,49 @@ SAVE_TAGS = {
             "ru_RU": "Повторить",
             "tr_TR": "Yeniden dene",
             "pl_PL": "Spróbuj ponownie",
+        },
+    },
+    "LicensesDialog": {
+        "Open source projects": {
+            "zh_CN": "开源项目",
+            "zh_TW": "開源專案",
+            "ja_JP": "オープンソースプロジェクト",
+            "ko_KR": "오픈 소스 프로젝트",
+            "de_DE": "Open-Source-Projekte",
+            "fr_FR": "Projets open source",
+            "es_ES": "Proyectos de código abierto",
+            "pt_BR": "Projetos de código aberto",
+            "ru_RU": "Проекты с открытым исходным кодом",
+            "tr_TR": "Açık kaynak projeler",
+            "pl_PL": "Projekty open source",
+        },
+        # A crate whose manifest declares no `license` expression, only a
+        # licence file.
+        "License not declared": {
+            "zh_CN": "未声明许可证",
+            "zh_TW": "未宣告授權條款",
+            "ja_JP": "ライセンスが未記載",
+            "ko_KR": "라이선스 미표기",
+            "de_DE": "Lizenz nicht angegeben",
+            "fr_FR": "Licence non déclarée",
+            "es_ES": "Licencia no declarada",
+            "pt_BR": "Licença não declarada",
+            "ru_RU": "Лицензия не указана",
+            "tr_TR": "Lisans belirtilmemiş",
+            "pl_PL": "Nie zadeklarowano licencji",
+        },
+        "Close": {
+            "zh_CN": "关闭",
+            "zh_TW": "關閉",
+            "ja_JP": "閉じる",
+            "ko_KR": "닫기",
+            "de_DE": "Schließen",
+            "fr_FR": "Fermer",
+            "es_ES": "Cerrar",
+            "pt_BR": "Fechar",
+            "ru_RU": "Закрыть",
+            "tr_TR": "Kapat",
+            "pl_PL": "Zamknij",
         },
     },
 }

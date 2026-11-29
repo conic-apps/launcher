@@ -3957,3 +3957,18 @@ msgstr "Son oynanma tarihi"
 msgctxt "SaveDetailsPanel"
 msgid "Version"
 msgstr "Sürüm"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "Açık kaynak projeler"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "Kapat"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "License not declared"
+msgstr "Lisans belirtilmemiş"

@@ -3957,3 +3957,18 @@ msgstr "마지막 플레이 일시"
 msgctxt "SaveDetailsPanel"
 msgid "Version"
 msgstr "버전"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "오픈 소스 프로젝트"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "닫기"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "License not declared"
+msgstr "라이선스 미표기"

@@ -7,6 +7,7 @@
 
 pub(crate) mod app_config;
 pub(crate) mod escape;
+pub(crate) mod licenses;
 pub(crate) mod minecraft_update;
 pub(crate) mod notifications;
 pub(crate) mod report;

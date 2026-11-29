@@ -1,0 +1,119 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+import { Theme } from "../../graphics/theme.slint";
+import { Dialog } from "../shell/dialog.slint";
+import { Button } from "../../graphics/controls/button.slint";
+import { ListItem } from "../../graphics/controls/list-item.slint";
+import { ScrollView } from "../../graphics/containers/scroll-view.slint";
+import { Dialogs } from "../../globals/dialogs.slint";
+import { AppConfig } from "../../globals/settings.slint";
+import { Licenses } from "../../globals/licenses.slint";
+
+// Every third-party crate the launcher links against, then the embedded
+// typefaces, one row each, opening the project's own page.
+export component LicensesDialog inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+
+    // `ListItem`'s own height, so the visible range needs no measuring.
+    private property <length> row-height: 54px;
+    private property <int> rows: Licenses.crates.length + Licenses.fonts.length;
+    // The visible slice plus two rows of slack: the renderer cannot build the
+    // whole list in one frame.
+    private property <length> window-top: max(
+        0px,
+        -scroll.content-y - 2 * root.row-height);
+    private property <length> window-bottom: -scroll.content-y + scroll.height + 2 * root.row-height;
+
+    dialog := Dialog {
+        dialog-visible: Dialogs.licenses-visible;
+        dialog-width: 520px;
+        dialog-height: 480px;
+
+        // Sized from `Dialog`: `parent` here is the window, not the content slot.
+        VerticalLayout {
+            x: 4px;
+            y: 4px;
+            width: dialog.content-width - 8px;
+            height: dialog.content-height - 8px;
+            padding-left: 8px;
+            padding-right: 8px;
+            // No main-axis `alignment`: anything but the default `stretch` gives
+            // every item its preferred height, and the list's is zero.
+            spacing: 8px;
+
+            Rectangle {
+                width: 100%;
+                height: 24px;
+                background: transparent;
+
+                Text {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    height: 16px;
+                    text: @tr("Open source projects");
+                    font-size: 16px;
+                    font-weight: Theme.font-weight-normal;
+                    color: Theme.default-text-color.transparentize(0.1);
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+
+            list := Rectangle {
+                width: 100%;
+                vertical-stretch: 1;
+                border-width: 1px;
+                border-color: #00000029;
+                border-radius: 8px;
+                clip: true;
+                background: transparent;
+
+                scroll := ScrollView {
+                    // A row's `visible` cannot drop it from the scroll content,
+                    // or the list would collapse; hence the full-height box.
+                    list-content := Rectangle {
+                        width: 100%;
+                        height: root.row-height * root.rows;
+
+                        for entry[index] in Licenses.crates: ListItem {
+                            visible: root.row-height * index < root.window-bottom
+                                && root.row-height * (index + 1) > root.window-top;
+                            y: root.row-height * index;
+                            title: entry.name + " " + entry.version;
+                            description: entry.license != ""
+                                ? entry.license
+                                : @tr("License not declared");
+                            clickable: true;
+
+                            clicked => { AppConfig.open-url(entry.url); }
+                        }
+
+                        for entry[index] in Licenses.fonts: ListItem {
+                            visible: root.row-height * (Licenses.crates.length + index) < root.window-bottom
+                                && root.row-height * (Licenses.crates.length + index + 1) > root.window-top;
+                            y: root.row-height * (Licenses.crates.length + index);
+                            // No version: a typeface is not released by number.
+                            title: entry.name;
+                            description: entry.license;
+                            clickable: true;
+
+                            clicked => { AppConfig.open-url(entry.url); }
+                        }
+                    }
+                }
+            }
+
+            Button {
+                width: 100%;
+                horizontal-stretch: 1;
+                text: @tr("Close");
+                clicked => { Dialogs.licenses-visible = false; }
+            }
+        }
+    }
+}

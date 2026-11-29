@@ -1,0 +1,24 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+// The third-party credits list: generated from `Cargo.lock` by
+// `tools/generate-licenses.py`, filled by `ui::services::licenses`.
+
+/// One third-party project.
+export struct LicenseEntry {
+    name: string,
+    /// Empty for the typefaces, which are not released by number.
+    version: string,
+    /// The SPDX expression the project declares, empty when it declares none.
+    license: string,
+    /// The project's repository, or its crates.io page.
+    url: string,
+}
+
+export global Licenses {
+    /// The launcher's direct dependencies, sorted by name.
+    in-out property <[LicenseEntry]> crates: [];
+    /// The typefaces the UI embeds; they are not Cargo packages.
+    in-out property <[LicenseEntry]> fonts: [];
+}

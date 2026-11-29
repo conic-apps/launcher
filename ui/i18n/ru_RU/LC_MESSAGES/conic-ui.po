@@ -3957,3 +3957,18 @@ msgstr "Последний запуск"
 msgctxt "SaveDetailsPanel"
 msgid "Version"
 msgstr "Версия"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "Проекты с открытым исходным кодом"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "Закрыть"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "License not declared"
+msgstr "Лицензия не указана"

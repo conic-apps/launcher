@@ -3957,3 +3957,18 @@ msgstr "最終プレイ日時"
 msgctxt "SaveDetailsPanel"
 msgid "Version"
 msgstr "バージョン"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "オープンソースプロジェクト"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "閉じる"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "License not declared"
+msgstr "ライセンスが未記載"

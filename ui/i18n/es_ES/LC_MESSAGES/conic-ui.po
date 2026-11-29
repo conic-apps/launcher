@@ -3957,3 +3957,18 @@ msgstr "Última partida el"
 msgctxt "SaveDetailsPanel"
 msgid "Version"
 msgstr "Versión"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "Proyectos de código abierto"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "Cerrar"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "License not declared"
+msgstr "Licencia no declarada"
