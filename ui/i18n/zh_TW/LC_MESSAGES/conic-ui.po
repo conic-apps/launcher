@@ -3942,3 +3942,23 @@ msgstr "從我的最愛移除"
 msgctxt "DetailPill"
 msgid "Downloaded"
 msgstr "已下載"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "開源專案"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Fonts"
+msgstr "字型"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "關閉"
+
+#: ui
+msgctxt "LicenseList"
+msgid "License not declared"
+msgstr "未宣告授權條款"

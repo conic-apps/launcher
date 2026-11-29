@@ -34,6 +34,23 @@ python3 tools/merge-digit-font.py --verify   # then render-compares every weight
 Inputs are `fonts/Comfortaa-Latin.woff2` and `fonts/Nunito-Digits.woff2` beside this README; the
 merge needs `fontTools` and `numpy`, and `--verify` (through `verify_merge.py`) adds Pillow.
 
+## The credits list
+
+```bash
+python3 tools/generate-licenses.py            # writes ui/assets/licenses.json
+python3 tools/generate-licenses.py --check    # what CI runs
+```
+
+Settings → About → "Open source projects" renders this file: the direct dependencies of every
+workspace crate, resolved through `cargo metadata`, plus the two typefaces the UI embeds, which no
+Cargo command can discover and which therefore live as a table in the script. Transitive crates are
+left out on purpose — the dialog is a credits page, not a notices set.
+
+The JSON is committed, like every other generated artifact here, so a build needs neither Python nor
+a populated registry. `--check` regenerates it in memory and fails when `Cargo.toml` or `Cargo.lock`
+moved without it, which is why the file may never be edited by hand. `cargo metadata` wants the
+registry index, and clones the workspace's git dependencies; it resolves only, so it never builds.
+
 ## i18n catalogues
 
 ```bash

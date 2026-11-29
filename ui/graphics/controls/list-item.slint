@@ -6,16 +6,20 @@ import { Theme } from "../theme.slint";
 import { AppIcon } from "../display/app-icon.slint";
 import { FocusManager } from "../../globals/focus.slint";
 
-// A row of a list panel: a 28px rounded icon, a title with an optional
-// description, and optional buttons on the right.
+// A row of a list panel: an optional 28px rounded icon, a title with an optional
+// description, an optional tag pill and optional buttons on the right.
 //
-// The create-instance screens, its only users, pass an image and the `about`
-// button, so this takes an image and reports the pressed button by name.
+// The create-instance screens pass an image and the `about` button, so this takes
+// an image and reports the pressed button by name; the credits list passes
+// neither and marks a typeface with the tag instead.
 //
 // The whole row is clickable, so the 10px padding strips are live too.
 export component ListItem inherits Rectangle {
     in property <string> title: "";
     in property <string> description: "";
+    /// A tag pill at the far right, for a row whose group has no heading of its
+    /// own (the credits list's typefaces).
+    in property <string> tag: "";
     in property <image> icon;
     /// The release icon of a Minecraft version is drawn at 80% opacity; the
     /// other rows use the default.
@@ -59,7 +63,10 @@ export component ListItem inherits Rectangle {
             padding-bottom: 10px;
             cross-axis-alignment: center;
 
-            icon-box := Rectangle {
+            // A row without an icon (the credits list) gets no gutter either.
+            // Conditional rather than `visible`: an invisible element keeps its
+            // place in the layout.
+            if root.icon.width > 0: icon-box := Rectangle {
                 width: 28px + 8px;
                 height: 28px;
                 background: transparent;
@@ -123,6 +130,22 @@ export component ListItem inherits Rectangle {
                         vertical-alignment: center;
                         overflow: elide;
                     }
+                }
+            }
+
+            if root.tag != "": Rectangle {
+                height: 17px;
+                width: tag-label.preferred-width + 14px;
+                border-radius: 100px;
+                border-width: 1px;
+                border-color: Theme.blue;
+                background: transparent;
+
+                tag-label := Text {
+                    text: root.tag;
+                    font-size: 11px;
+                    font-weight: Theme.font-weight-normal;
+                    color: Theme.default-text-color.transparentize(0.1);
                 }
             }
 

@@ -3942,3 +3942,23 @@ msgstr "Remover dos favoritos"
 msgctxt "DetailPill"
 msgid "Downloaded"
 msgstr "Baixado"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "Projetos de código aberto"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Fonts"
+msgstr "Fontes"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "Fechar"
+
+#: ui
+msgctxt "LicenseList"
+msgid "License not declared"
+msgstr "Licença não declarada"

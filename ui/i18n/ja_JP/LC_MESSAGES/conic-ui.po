@@ -3942,3 +3942,23 @@ msgstr "お気に入りから削除"
 msgctxt "DetailPill"
 msgid "Downloaded"
 msgstr "ダウンロード済み"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "オープンソースプロジェクト"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Fonts"
+msgstr "フォント"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "閉じる"
+
+#: ui
+msgctxt "LicenseList"
+msgid "License not declared"
+msgstr "ライセンスが未記載"

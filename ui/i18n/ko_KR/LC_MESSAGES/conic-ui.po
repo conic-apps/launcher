@@ -3942,3 +3942,23 @@ msgstr "즐겨찾기에서 제거"
 msgctxt "DetailPill"
 msgid "Downloaded"
 msgstr "다운로드됨"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "오픈 소스 프로젝트"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Fonts"
+msgstr "글꼴"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "닫기"
+
+#: ui
+msgctxt "LicenseList"
+msgid "License not declared"
+msgstr "라이선스 미표기"

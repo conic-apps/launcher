@@ -3942,3 +3942,23 @@ msgstr "Убрать из избранного"
 msgctxt "DetailPill"
 msgid "Downloaded"
 msgstr "Скачано"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "Проекты с открытым исходным кодом"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Fonts"
+msgstr "Шрифты"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "Закрыть"
+
+#: ui
+msgctxt "LicenseList"
+msgid "License not declared"
+msgstr "Лицензия не указана"

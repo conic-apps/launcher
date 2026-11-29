@@ -57,6 +57,7 @@ fn close(ui: &App) {
     let dialogs = ui.global::<Dialogs>();
     dialogs.set_account_add_visible(false);
     dialogs.set_create_instance_visible(false);
+    dialogs.set_licenses_visible(false);
     dialogs.set_no_account_error_visible(false);
     dialogs.set_no_microsoft_account_error_visible(false);
     dialogs.set_account_refresh_failed_visible(false);

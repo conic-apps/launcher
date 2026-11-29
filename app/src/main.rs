@@ -82,6 +82,7 @@ fn main() {
 
     let settings = ui.global::<AppConfig>();
     ui::services::app_config::apply_config(&settings, &config);
+    ui::services::licenses::setup(&ui);
 
     let shared = Rc::new(RefCell::new(config));
     let save_timer = Rc::new(Timer::default());

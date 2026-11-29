@@ -3942,3 +3942,23 @@ msgstr "Usuń z ulubionych"
 msgctxt "DetailPill"
 msgid "Downloaded"
 msgstr "Pobrano"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "Projekty open source"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Fonts"
+msgstr "Czcionki"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "Zamknij"
+
+#: ui
+msgctxt "LicenseList"
+msgid "License not declared"
+msgstr "Nie zadeklarowano licencji"

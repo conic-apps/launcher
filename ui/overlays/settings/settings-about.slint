@@ -6,6 +6,7 @@ import { Theme } from "../../graphics/theme.slint";
 import { SettingGroup } from "../../graphics/settings/setting-group.slint";
 import { SettingItem } from "../../graphics/settings/setting-item.slint";
 import { AppConfig } from "../../globals/settings.slint";
+import { Dialogs } from "../../globals/dialogs.slint";
 
 export component SettingsAbout inherits VerticalLayout {
     width: 100%;
@@ -57,12 +58,19 @@ export component SettingsAbout inherits VerticalLayout {
         }
 
         SettingItem {
-            group-last: true;
             title: "Catppuccin";
             description: @tr("The four built-in color schemes of Conic Launcher come from Catppuccin");
             custom-icon: @image-url("../../assets/images/catppuccin-circle.png");
             navigable: true;
             clicked => { AppConfig.open-url("https://catppuccin.com"); }
+        }
+
+        SettingItem {
+            group-last: true;
+            title: @tr("Open source projects");
+            icon: "code-slash-outline";
+            navigable: true;
+            clicked => { Dialogs.licenses-visible = true; }
         }
     }
 }

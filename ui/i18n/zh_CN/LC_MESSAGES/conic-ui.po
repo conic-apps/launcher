@@ -3942,3 +3942,23 @@ msgstr "从收藏夹中移除"
 msgctxt "DetailPill"
 msgid "Downloaded"
 msgstr "已下载"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "开源项目"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Fonts"
+msgstr "字体"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "关闭"
+
+#: ui
+msgctxt "LicenseList"
+msgid "License not declared"
+msgstr "未声明许可证"

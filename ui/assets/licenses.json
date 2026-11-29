@@ -1,0 +1,348 @@
+{
+  "crates": [
+    {
+      "name": "arboard",
+      "version": "3.6.1",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/1Password/arboard"
+    },
+    {
+      "name": "base64",
+      "version": "0.22.1",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/marshallpierce/rust-base64"
+    },
+    {
+      "name": "block2",
+      "version": "0.5.1",
+      "license": "MIT",
+      "url": "https://github.com/madsmtm/objc2"
+    },
+    {
+      "name": "bytemuck",
+      "version": "1.25.2",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "url": "https://github.com/Lokathor/bytemuck"
+    },
+    {
+      "name": "chrono",
+      "version": "0.4.45",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/chronotope/chrono"
+    },
+    {
+      "name": "comrak",
+      "version": "0.18.0",
+      "license": "BSD-2-Clause",
+      "url": "https://github.com/kivikakk/comrak"
+    },
+    {
+      "name": "conic-worldmap",
+      "version": "0.1.1",
+      "license": "MIT",
+      "url": "https://github.com/conic-apps/conic-worldmap"
+    },
+    {
+      "name": "cpal",
+      "version": "0.15.3",
+      "license": "Apache-2.0",
+      "url": "https://github.com/rustaudio/cpal"
+    },
+    {
+      "name": "env_logger",
+      "version": "0.11.11",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/rust-cli/env_logger"
+    },
+    {
+      "name": "fastnbt",
+      "version": "2.6.3",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/owengage/fastnbt"
+    },
+    {
+      "name": "flate2",
+      "version": "1.1.10",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/rust-lang/flate2-rs"
+    },
+    {
+      "name": "fontique",
+      "version": "0.12.0",
+      "license": "Apache-2.0 OR MIT",
+      "url": "https://github.com/linebender/parley"
+    },
+    {
+      "name": "futures",
+      "version": "0.3.34",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/rust-lang/futures-rs"
+    },
+    {
+      "name": "i-slint-backend-winit",
+      "version": "1.19.0",
+      "license": "GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0",
+      "url": "https://github.com/slint-ui/slint"
+    },
+    {
+      "name": "image",
+      "version": "0.25.10",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/image-rs/image"
+    },
+    {
+      "name": "libc",
+      "version": "0.2.190",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/rust-lang/libc"
+    },
+    {
+      "name": "libloader",
+      "version": "0.1.4",
+      "license": "",
+      "url": "https://github.com/Qixinies/libloader/"
+    },
+    {
+      "name": "log",
+      "version": "0.4.34",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/rust-lang/log"
+    },
+    {
+      "name": "md-5",
+      "version": "0.10.6",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/RustCrypto/hashes"
+    },
+    {
+      "name": "minisign",
+      "version": "0.10.0",
+      "license": "MIT",
+      "url": "https://github.com/jedisct1/rust-minisign"
+    },
+    {
+      "name": "minisign-verify",
+      "version": "0.3.0",
+      "license": "MIT",
+      "url": "https://github.com/jedisct1/rust-minisign-verify"
+    },
+    {
+      "name": "num_cpus",
+      "version": "1.17.0",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/seanmonstar/num_cpus"
+    },
+    {
+      "name": "objc2",
+      "version": "0.5.3",
+      "license": "MIT",
+      "url": "https://github.com/madsmtm/objc2"
+    },
+    {
+      "name": "objc2-foundation",
+      "version": "0.2.2",
+      "license": "MIT",
+      "url": "https://github.com/madsmtm/objc2"
+    },
+    {
+      "name": "once_cell",
+      "version": "1.21.4",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/matklad/once_cell"
+    },
+    {
+      "name": "open",
+      "version": "5.4.4",
+      "license": "MIT",
+      "url": "https://github.com/Byron/open-rs"
+    },
+    {
+      "name": "os_info",
+      "version": "3.15.0",
+      "license": "MIT",
+      "url": "https://github.com/stanislav-tkach/os_info"
+    },
+    {
+      "name": "parley",
+      "version": "0.12.0",
+      "license": "Apache-2.0 OR MIT",
+      "url": "https://github.com/linebender/parley"
+    },
+    {
+      "name": "rayon",
+      "version": "1.12.0",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/rayon-rs/rayon"
+    },
+    {
+      "name": "regex",
+      "version": "1.13.1",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/rust-lang/regex"
+    },
+    {
+      "name": "reqwest",
+      "version": "0.13.5",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/seanmonstar/reqwest"
+    },
+    {
+      "name": "rfd",
+      "version": "0.17.2",
+      "license": "MIT",
+      "url": "https://github.com/PolyMeilex/rfd"
+    },
+    {
+      "name": "rustfft",
+      "version": "6.4.1",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/ejmahler/RustFFT"
+    },
+    {
+      "name": "semver",
+      "version": "1.0.28",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/dtolnay/semver"
+    },
+    {
+      "name": "serde",
+      "version": "1.0.229",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/serde-rs/serde"
+    },
+    {
+      "name": "serde_json",
+      "version": "1.0.151",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/serde-rs/json"
+    },
+    {
+      "name": "serde_with",
+      "version": "3.24.0",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/jonasbb/serde_with/"
+    },
+    {
+      "name": "sha1_smol",
+      "version": "1.0.1",
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/mitsuhiko/sha1-smol"
+    },
+    {
+      "name": "sha2",
+      "version": "0.10.9",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/RustCrypto/hashes"
+    },
+    {
+      "name": "slint",
+      "version": "1.19.0",
+      "license": "GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0",
+      "url": "https://github.com/slint-ui/slint"
+    },
+    {
+      "name": "symphonia",
+      "version": "0.5.5",
+      "license": "MPL-2.0",
+      "url": "https://github.com/pdeljanov/Symphonia"
+    },
+    {
+      "name": "sys-locale",
+      "version": "0.3.2",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/1Password/sys-locale"
+    },
+    {
+      "name": "sysinfo",
+      "version": "0.38.4",
+      "license": "MIT",
+      "url": "https://github.com/GuillaumeGomez/sysinfo"
+    },
+    {
+      "name": "tar",
+      "version": "0.4.46",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/composefs/tar-rs"
+    },
+    {
+      "name": "thiserror",
+      "version": "2.0.21",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/dtolnay/thiserror"
+    },
+    {
+      "name": "tokio",
+      "version": "1.53.2",
+      "license": "MIT",
+      "url": "https://github.com/tokio-rs/tokio"
+    },
+    {
+      "name": "toml",
+      "version": "1.1.7+spec-1.1.0",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/toml-rs/toml"
+    },
+    {
+      "name": "url",
+      "version": "2.5.8",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/servo/rust-url"
+    },
+    {
+      "name": "uuid",
+      "version": "1.27.0",
+      "license": "Apache-2.0 OR MIT",
+      "url": "https://github.com/uuid-rs/uuid"
+    },
+    {
+      "name": "wgpu",
+      "version": "30.0.1",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/gfx-rs/wgpu"
+    },
+    {
+      "name": "windows",
+      "version": "0.62.2",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/microsoft/windows-rs"
+    },
+    {
+      "name": "windows-sys",
+      "version": "0.60.2",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/microsoft/windows-rs"
+    },
+    {
+      "name": "winit",
+      "version": "0.30.13",
+      "license": "Apache-2.0",
+      "url": "https://github.com/rust-windowing/winit"
+    },
+    {
+      "name": "zbus",
+      "version": "5.19.0",
+      "license": "MIT",
+      "url": "https://github.com/z-galaxy/zbus/"
+    },
+    {
+      "name": "zip",
+      "version": "4.6.1",
+      "license": "MIT",
+      "url": "https://github.com/zip-rs/zip2.git"
+    }
+  ],
+  "fonts": [
+    {
+      "name": "Comfortaa",
+      "version": "",
+      "license": "OFL-1.1",
+      "url": "https://github.com/googlefonts/comfortaa"
+    },
+    {
+      "name": "Nunito",
+      "version": "",
+      "license": "OFL-1.1",
+      "url": "https://github.com/googlefonts/nunito"
+    }
+  ]
+}

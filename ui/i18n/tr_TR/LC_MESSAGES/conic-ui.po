@@ -3942,3 +3942,23 @@ msgstr "Favorilerden kaldır"
 msgctxt "DetailPill"
 msgid "Downloaded"
 msgstr "İndirildi"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "Açık kaynak projeler"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Fonts"
+msgstr "Yazı tipleri"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Close"
+msgstr "Kapat"
+
+#: ui
+msgctxt "LicenseList"
+msgid "License not declared"
+msgstr "Lisans belirtilmemiş"
