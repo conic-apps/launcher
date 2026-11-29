@@ -268,6 +268,11 @@ pub fn get_system_language() -> &'static str {
         log::debug!("the system locale could not be read; falling back to en-US");
         "en-US".to_string()
     });
+    language_from_locale(&locale)
+}
+
+/// [`get_system_language`] for a locale tag, e.g. `zh-Hant-TW`.
+fn language_from_locale(locale: &str) -> &'static str {
     let locale = locale.replace('_', "-");
     let parts: Vec<&str> = locale.split('-').collect();
 
@@ -275,12 +280,17 @@ pub fn get_system_language() -> &'static str {
         .first()
         .map(|s| s.to_ascii_lowercase())
         .unwrap_or_default();
+    // The language code is the first part, so every subtag is looked for after it:
+    // matching the whole list finds the language code itself, which is also two
+    // letters long, and every region would then read as "the language".
     let script = parts
         .iter()
+        .skip(1)
         .find(|p| p.len() == 4)
         .map(|s| s.to_ascii_lowercase());
     let region = parts
         .iter()
+        .skip(1)
         .find(|p| p.len() == 2 || p.len() == 3)
         .map(|s| s.to_ascii_lowercase());
 
@@ -399,6 +409,38 @@ mod tests {
         // Every unmentioned section keeps its default.
         assert_eq!(config.launch.width, 854);
         assert_eq!(config.appearance.theme, "Mocha");
+    }
+
+    #[test]
+    fn a_system_locale_maps_to_a_bundled_language() {
+        for (tag, expected) in [
+            // A region is all a POSIX locale keeps, so `zh` has to be decided on it.
+            ("zh-TW", "zh_tw"),
+            ("zh-HK", "zh_tw"),
+            ("zh-MO", "zh_tw"),
+            ("zh-CN", "zh_cn"),
+            ("zh-SG", "zh_cn"),
+            ("zh", "zh_cn"),
+            // A script subtag settles it on its own.
+            ("zh-Hant-TW", "zh_tw"),
+            ("zh-Hant", "zh_tw"),
+            ("zh-Hans-CN", "zh_cn"),
+            ("en-US", "en_us"),
+            ("en", "en_us"),
+            ("ja-JP", "ja_jp"),
+            ("ko-KR", "ko_kr"),
+            ("de-DE", "de_de"),
+            ("fr-FR", "fr_fr"),
+            ("es-ES", "es_es"),
+            ("pt-BR", "pt_br"),
+            ("ru-RU", "ru_ru"),
+            ("tr-TR", "tr_tr"),
+            ("pl-PL", "pl_pl"),
+            // Anything else is English rather than a guess.
+            ("nl-NL", "en_us"),
+        ] {
+            assert_eq!(language_from_locale(tag), expected, "for {tag}");
+        }
     }
 
     #[test]

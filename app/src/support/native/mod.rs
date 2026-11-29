@@ -72,8 +72,14 @@ pub(crate) fn install(ui: &App) {
 pub(crate) fn apply_font_fallbacks(locale: &str) {
     #[cfg(target_os = "windows")]
     windows::apply_cjk_fallbacks(locale);
-    #[cfg(not(target_os = "windows"))]
-    let _ = locale;
 
-    fonts::apply();
+    // A second pass would have to read the Han slot back to append the symbols to
+    // it, and that read answers from the collection's fallback cache rather than
+    // from what the write above just stored — see `fonts::apply_to_os_chain`.
+    // Windows appends its symbols inside the one write it makes instead.
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = locale;
+        fonts::apply_to_os_chain();
+    }
 }

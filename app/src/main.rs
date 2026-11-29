@@ -43,8 +43,6 @@ fn main() {
     // NOTE: The winit backend hook must be installed before any window exists.
     support::native::install_backend();
 
-    let ui = App::new().expect("failed to construct the app UI");
-
     // Must land before the config load: `UpdateChannel`'s default derives from it.
     shared::set_app_version(env!("CARGO_PKG_VERSION"));
 
@@ -52,6 +50,12 @@ fn main() {
         log::error!("failed to load config: {error}");
         config::Config::default()
     });
+
+    // Before the component, whose first layout caches the fallback it resolves.
+    ui::services::app_config::apply_font_fallbacks(config.language.as_deref());
+
+    let ui = App::new().expect("failed to construct the app UI");
+
     // Before the first request.
     shared::set_system_proxy(config.download.use_system_proxy);
     shared::http_cache::set_dir(storage::LOCATIONS.launcher.cache.join("http"));

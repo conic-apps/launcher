@@ -5,7 +5,7 @@
 //! A symbol font behind the Han fallback, so Han text keeps its font and only its
 //! missing characters reach a symbol font.
 
-use slint::fontique_012::fontique::{FallbackKey, FamilyId, Script};
+use slint::fontique_012::fontique::{Collection, FallbackKey, FamilyId, Script};
 
 /// Symbol families, best first; every installed one is appended.
 #[cfg(target_os = "macos")]
@@ -22,14 +22,15 @@ const SYMBOLS: &[&str] = &[
     "Symbola",
 ];
 
-/// Appends the symbol families after the `Hani` fallback's Han families, keeping
-/// Han text on its own font. Idempotent.
-pub(crate) fn apply() {
-    let mut collection = slint::fontique_012::shared_collection();
-    let key = FallbackKey::new(Script::from_bytes(*b"Hani"), None);
+/// The fallback slot the Han chain is registered under. A nil locale is the slot
+/// Slint's shaping asks for, whatever the UI language.
+pub(crate) fn hani_key() -> FallbackKey {
+    FallbackKey::new(Script::from_bytes(*b"Hani"), None)
+}
 
-    // Collected because the iterator borrows the collection `family_id` needs.
-    let mut families: Vec<FamilyId> = collection.fallback_families(key).collect();
+/// Appends the installed symbol families behind `families`, skipping the ones
+/// already there. Returns how many were added.
+pub(crate) fn append_symbols(collection: &mut Collection, families: &mut Vec<FamilyId>) -> usize {
     let mut resolved = 0;
     let mut added = 0;
 
@@ -51,11 +52,27 @@ pub(crate) fn apply() {
             target: "app",
             "no symbol font among {SYMBOLS:?}; missing symbols keep rendering as .notdef"
         );
-        return;
+    } else if added > 0 {
+        log::debug!(target: "app", "the Han chain gained {added} symbol family/families");
     }
 
-    if added > 0 {
+    added
+}
+
+/// Appends the symbols behind the OS's own answer for the Han script, for the
+/// platform whose answer the app keeps.
+///
+/// Reading the answer back is all this can do — `shared_collection` hands out a
+/// clone, whose fallback cache may hold the answer from before the locale was
+/// applied — and that is tolerable only here, where the value read and the value
+/// written agree.
+pub(crate) fn apply_to_os_chain() {
+    let mut collection = slint::fontique_012::shared_collection();
+    let key = hani_key();
+
+    // Collected because the iterator borrows the collection `family_id` needs.
+    let mut families: Vec<FamilyId> = collection.fallback_families(key).collect();
+    if append_symbols(&mut collection, &mut families) > 0 {
         collection.set_fallbacks(key, families.iter().copied());
-        log::debug!(target: "app", "the Han fallback gained {added} symbol family/families");
     }
 }
