@@ -35,6 +35,20 @@ thread_local! {
     static CONTROLLER: RefCell<Option<Controller>> = const { RefCell::new(None) };
 }
 
+/// Releases the player and its output device before the process exits.
+///
+/// cpal's WASAPI stream joins its audio thread when dropped. At process exit
+/// Windows stops that thread first, so the join in the thread-local destructor
+/// panics; dropping the controller here does it while the thread can still end.
+pub(crate) fn shutdown() {
+    CONTROLLER.with(|slot| {
+        if let Some(controller) = slot.borrow_mut().take() {
+            controller.ticking.store(false, Ordering::Relaxed);
+            drop(controller);
+        }
+    });
+}
+
 pub(crate) struct Controller {
     player: music::Player,
     beat_map: BeatMap,
