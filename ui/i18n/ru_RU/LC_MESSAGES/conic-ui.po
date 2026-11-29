@@ -3982,3 +3982,8 @@ msgstr "Отмена"
 msgctxt "ModInstall"
 msgid "Install"
 msgstr "Установить"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Multiplayer"
+msgstr "Сетевая игра"

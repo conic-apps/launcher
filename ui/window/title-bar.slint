@@ -13,6 +13,7 @@ import { AccountViewState } from "../globals/account-view.slint";
 import { GameState } from "../globals/game.slint";
 import { NewsState } from "../globals/news.slint";
 import { NotificationState } from "../globals/notifications.slint";
+import { MultiplayerState } from "../globals/multiplayer.slint";
 import { SettingsShell } from "../globals/settings-shell.slint";
 import {
     LinuxWindowControlButton,
@@ -48,6 +49,9 @@ export component TitleBar inherits Rectangle {
     callback open-account();
     callback open-search();
     callback open-news();
+    /// Opens the multiplayer dialog; the library check behind it is
+    /// `MultiplayerState`'s own.
+    callback open-multiplayer();
     callback open-notifications();
     callback toggle-music();
     callback maximize-or-fullscreen();
@@ -64,7 +68,7 @@ export component TitleBar inherits Rectangle {
     // Two 28px actions and the 4px gap between them; the search field follows it.
     private property <length> left-actions-width: 60px;
     private property <length> right-actions-width:
-        28px + 8px + 28px + (root.music-enabled ? 8px + 28px : 0px);
+        28px + 8px + 28px + 8px + 28px + (root.music-enabled ? 8px + 28px : 0px);
     private property <length> right-actions-start:
         root.width - root.right-actions-width - root.controls-inset;
 
@@ -201,9 +205,9 @@ export component TitleBar inherits Rectangle {
         clicked => { root.open-account(); }
     }
 
-    // Right-side actions (news, music, then notifications). One container rather
-    // than three absolute buttons: when music is absent the group is 36px
-    // narrower, so news and the bell stay where they are on screen.
+    // Right-side actions (multiplayer, news, music, then notifications). One
+    // container rather than four absolute buttons: when music is absent the group
+    // is 36px narrower, so the rest stay where they are on screen.
     Rectangle {
         width: root.right-actions-width;
         height: 28px;
@@ -211,6 +215,14 @@ export component TitleBar inherits Rectangle {
 
         HorizontalLayout {
             spacing: 8px;
+
+            multiplayer-button := TitleBarActionButton {
+                icon-commands: Icons.stroke-commands("globe");
+                icon-stroke-width: root.stroked-icon-width;
+                selected: MultiplayerState.visible;
+                accessible-label: @tr("Multiplayer");
+                clicked => { root.open-multiplayer(); }
+            }
 
             TitleBarActionButton {
                 icon-commands: Icons.stroke-commands("newspaper");

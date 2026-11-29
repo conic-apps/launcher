@@ -3982,3 +3982,8 @@ msgstr "Abbrechen"
 msgctxt "ModInstall"
 msgid "Install"
 msgstr "Installieren"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Multiplayer"
+msgstr "Mehrspieler"

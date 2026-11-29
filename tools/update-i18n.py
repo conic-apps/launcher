@@ -1302,6 +1302,21 @@ SAVE_TAGS = {
     },
     # The title bar's newspaper button, and the news overlay it opens.
     "TitleBar": {
+        # The globe button left of the newspaper, which opens the multiplayer
+        # dialog.
+        "Multiplayer": {
+            "zh_CN": "联机",
+            "zh_TW": "多人連線",
+            "ja_JP": "マルチプレイ",
+            "ko_KR": "멀티플레이",
+            "de_DE": "Mehrspieler",
+            "fr_FR": "Multijoueur",
+            "es_ES": "Multijugador",
+            "pt_BR": "Multijogador",
+            "ru_RU": "Сетевая игра",
+            "tr_TR": "Çok oyunculu",
+            "pl_PL": "Gra wieloosobowa",
+        },
         "News": {
             "zh_CN": "新闻",
             "zh_TW": "新聞",

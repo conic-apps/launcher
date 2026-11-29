@@ -36,8 +36,8 @@ feature — is what decides where a file goes:
   `window-background.slint` — the window's back layer, drawn under everything else — and
   `window-control.slint`, the platform-control contract the title bar draws from. This is the one
   bucket allowed to hold app-specific chrome, which is what distinguishes it from `graphics/`: the
-  title bar's search, gear, news, music and notification buttons are fixed parts of this app's
-  window frame, not reusable widgets.
+  title bar's search, gear, multiplayer, news, music and notification buttons are fixed parts of
+  this app's window frame, not reusable widgets.
 - **`screens/`** — the destinations `Navigation` can navigate to: one `*-screen.slint` each
   (`game-screen`, `launch-screen`, `setup-screen`) with a same-named folder for its parts (`game/`,
   `setup/`). `screens.slint` is the stack that mounts them and is the only screen file the app root
