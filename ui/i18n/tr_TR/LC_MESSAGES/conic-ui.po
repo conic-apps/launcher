@@ -3982,3 +3982,8 @@ msgstr "İptal"
 msgctxt "ModInstall"
 msgid "Install"
 msgstr "Kur"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Multiplayer"
+msgstr "Çok oyunculu"

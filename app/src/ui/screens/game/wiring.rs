@@ -359,14 +359,6 @@ pub fn setup(ui: &App, config: Rc<RefCell<config::Config>>) {
     }
     {
         let weak = ui.as_weak();
-        state.on_open_connect(move || {
-            if let Some(ui) = weak.upgrade() {
-                ui.global::<MultiplayerState>().invoke_open();
-            }
-        });
-    }
-    {
-        let weak = ui.as_weak();
         state.on_new_instance(move || {
             if let Some(ui) = weak.upgrade() {
                 ui.global::<Dialogs>().set_create_instance_visible(true);

@@ -56,8 +56,8 @@ component FooterButton inherits Rectangle {
     }
 }
 
-// Bottom bar: connect / new instance / install pack, over the background music
-// visualizer. The account chip lives in the title bar.
+// Bottom bar: new instance / install pack, over the background music visualizer.
+// The account chip and the multiplayer button live in the title bar.
 export component GameFooterBar inherits Rectangle {
     width: 100%;
     height: 56px;
@@ -98,27 +98,6 @@ export component GameFooterBar inherits Rectangle {
             width: parent.width;
             height: parent.height;
             resized(bar-count) => { MusicState.resized(bar-count); }
-        }
-
-        connect-button := FooterButton {
-            x: 28px;
-            y: -6px + self.intro-dy;
-            icon: "globe";
-            opacity: self.intro-alpha;
-            clicked => { GameState.open-connect(); }
-
-            private property <length> intro-dy: GameIntro.played ? 0px : 10px;
-            private property <float> intro-alpha: GameIntro.played ? 1.0 : 0.0;
-            animate intro-dy {
-                duration: root.item-duration;
-                delay: 100ms;
-                easing: ease-out-quart;
-            }
-            animate intro-alpha {
-                duration: root.item-duration;
-                delay: 100ms;
-                easing: ease-out-quart;
-            }
         }
 
         install-pack-button := FooterButton {
