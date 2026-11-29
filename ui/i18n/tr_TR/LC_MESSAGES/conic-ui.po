@@ -1409,7 +1409,7 @@ msgid "No screenshots"
 msgstr "Ekran görüntüsü yok"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "No results match the current filter"
 msgstr "Geçerli filtreyle eşleşen sonuç yok"
 
@@ -3244,12 +3244,12 @@ msgid "Retry"
 msgstr "Yeniden dene"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "Search failed, please try again"
 msgstr "Arama başarısız oldu, lütfen tekrar deneyin"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "Click here to retry"
 msgstr "Yeniden denemek için buraya tıklayın"
 

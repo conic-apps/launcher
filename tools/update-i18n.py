@@ -117,6 +117,13 @@ RECONTEXT = {
     # The footer's account pill moved to the title bar, so its logged-out sentence
     # is looked up under the chip that draws it now.
     ("GameFooterBar", "Not logged in"): ["TitleBarAccountButton"],
+    # The content browser's empty and failure placeholder were catalogued under
+    # `ContentNotFound`, a component that no longer exists: the placeholder is
+    # `EmptyState` in `graphics/display/empty-state.slint` now, so every `@tr`
+    # there missed and fell back to English.
+    ("ContentNotFound", "No results match the current filter"): ["EmptyState"],
+    ("ContentNotFound", "Search failed, please try again"): ["EmptyState"],
+    ("ContentNotFound", "Click here to retry"): ["EmptyState"],
 }
 
 # Sentences to drop: a component that no longer exists at all.
@@ -1658,7 +1665,7 @@ SAVE_TAGS = {
     },
     # The content browser's failure placeholder. The empty one was catalogued by
     # hand; this variant only exists when the remote search itself failed.
-    "ContentNotFound": {
+    "EmptyState": {
         "Search failed, please try again": {
             "zh_CN": "搜索失败，请检查网络连接",
             "zh_TW": "搜尋失敗，請檢查網路連線",

@@ -1409,7 +1409,7 @@ msgid "No screenshots"
 msgstr "No hay capturas de pantalla"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "No results match the current filter"
 msgstr "Ningún resultado coincide con el filtro actual"
 
@@ -3244,12 +3244,12 @@ msgid "Retry"
 msgstr "Reintentar"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "Search failed, please try again"
 msgstr "La búsqueda ha fallado, inténtalo de nuevo"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "Click here to retry"
 msgstr "Haz clic aquí para reintentar"
 

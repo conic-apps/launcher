@@ -1409,7 +1409,7 @@ msgid "No screenshots"
 msgstr "尚無截圖"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "No results match the current filter"
 msgstr "目前篩選條件沒有符合的結果"
 
@@ -3244,12 +3244,12 @@ msgid "Retry"
 msgstr "重試"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "Search failed, please try again"
 msgstr "搜尋失敗，請檢查網路連線"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "Click here to retry"
 msgstr "點擊此處重試"
 

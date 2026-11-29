@@ -1409,7 +1409,7 @@ msgid "No screenshots"
 msgstr "스크린샷이 없습니다"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "No results match the current filter"
 msgstr "현재 필터와 일치하는 결과가 없습니다"
 
@@ -3244,12 +3244,12 @@ msgid "Retry"
 msgstr "다시 시도"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "Search failed, please try again"
 msgstr "검색에 실패했습니다. 다시 시도해 주세요"
 
 #: ui
-msgctxt "ContentNotFound"
+msgctxt "EmptyState"
 msgid "Click here to retry"
 msgstr "여기를 클릭하여 다시 시도"
 
