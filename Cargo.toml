@@ -111,24 +111,21 @@ tokio = { version = "1", features = ["macros", "rt", "time", "fs", "process"]}
 flate2 = "1"
 tar = "0.4"
 fastnbt = "2"
-png = "0.18"
 sysinfo = "0.38"
 comrak = { version = "0.18", default-features = false }
 parley = "0.12"
 fontique = "0.12"
 
 [profile.dev]
+debug = "line-tables-only"
 incremental = true
+
+[profile.dev.package."*"]
+debug = false
 
 [profile.dev.build-override]
 opt-level = 2
 debug = false
-
-[profile.dev.package.conic-launcher]
-debug = "line-tables-only"
-
-[profile.dev.package.conic-ui]
-debug = "line-tables-only"
 
 # A custom background is decoded at full size and then scaled down on the UI's
 # worker thread. That work — `DynamicImage::thumbnail_exact` and the codec it

@@ -21,7 +21,6 @@ on:
       - "Cargo.lock"
 env:
   RUST_BACKTRACE: 1
-  CARGO_PROFILE_DEV_DEBUG: 0 # This would add unnecessary bloat to the target folder, decreasing cache efficiency.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -87,6 +86,22 @@ jobs:
             fi
           done < <(git ls-files '*.slint')
           exit "$status"
+
+  dependencies:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: install cargo-shear
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-shear@1
+
+      - name: Run cargo shear
+        run: cargo shear
 
   test:
     strategy:

@@ -26,7 +26,6 @@ shared.workspace = true
 modrinth.workspace = true
 instance-import.workspace = true
 curseforge.workspace = true
-version.workspace = true
 download.workspace = true
 install.workspace = true
 launch.workspace = true
