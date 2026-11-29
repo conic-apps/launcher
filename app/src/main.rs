@@ -122,15 +122,10 @@ fn main() {
     ui::overlays::dialogs::instance_import::setup(&ui, Rc::clone(&shared), notices.clone());
     {
         let weak_ui = ui.as_weak();
-        let shared = Rc::clone(&shared);
         let mut previous_screen = ui.global::<Navigation>().get_current_screen();
         ui.global::<Navigation>().on_screen_changed(move |screen| {
-            let left_setup = previous_screen.as_str() == "setup" && screen.as_str() != "setup";
-            previous_screen = screen.clone();
             if let Some(ui) = weak_ui.upgrade() {
-                if left_setup {
-                    ui::screens::setup::notify_if_abandoned(&ui, &shared);
-                }
+                ui::screens::setup::screen_changed(&ui, previous_screen.as_str(), screen.as_str());
                 ui.global::<NewsState>().set_visible(false);
                 ui.global::<NotificationState>().set_visible(false);
                 // `Navigation.screen-changed` holds one handler, so every surface
@@ -138,6 +133,7 @@ fn main() {
                 // would be replaced by this one without a word.
                 ui::screens::launch::screen_left(&ui, screen.as_str());
             }
+            previous_screen = screen;
         });
     }
     ui::overlays::command_palette::setup(&ui);

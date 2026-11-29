@@ -7,7 +7,7 @@
 //! storage choice, which can move data and restart the app.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     path::{Path, PathBuf},
     rc::Rc,
 };
@@ -18,6 +18,15 @@ use crate::slint_backend::{App, AppConfig, GameState, Navigation, SetupWizardSta
 use crate::ui::services::notifications;
 use instance::{InstanceConfig, InstanceLaunchConfig};
 use shared::notification::{Notice, NoticeKind};
+
+thread_local! {
+    /// Whether the visit on screen ended through `finish` or `skip`.
+    ///
+    /// The persisted `config.setup_completed` cannot stand in for this: the
+    /// wizard is reopened from the settings drawer, so on a configured launcher
+    /// it is already true when the visit starts.
+    static SETTLED: Cell<bool> = const { Cell::new(false) };
+}
 
 /// Which end of the Mojang manifest a wizard-created instance is built on —
 /// `latest.release` or `latest.snapshot`.
@@ -120,6 +129,7 @@ fn pick_storage(ui: &App, which: &str) {
 /// wrote — accounts most of all — is moved there beside it, before the process
 /// restarts, so no step is lost.
 fn finish(ui: &App, shared: &Rc<RefCell<config::Config>>) {
+    settle();
     let settings = ui.global::<AppConfig>();
     let mut overrides = collect_overrides(&settings);
     let changed = overrides.launcher.is_some()
@@ -185,6 +195,7 @@ fn finish(ui: &App, shared: &Rc<RefCell<config::Config>>) {
 /// defaults (or whatever storage was already configured), and the picks made in
 /// the skipped session are discarded because nothing was ever written for them.
 fn skip(ui: &App, shared: &Rc<RefCell<config::Config>>) {
+    settle();
     {
         let mut config = shared.borrow_mut();
         config.setup_completed = true;
@@ -203,15 +214,25 @@ fn skip(ui: &App, shared: &Rc<RefCell<config::Config>>) {
     notify(ui);
 }
 
-/// Raises the "return to setup" notice when the user leaves the wizard before
-/// completing it. A completed wizard takes the early return, since `finish` marks
-/// the config done before it navigates; the close button's `skip` calls [`notify`]
-/// itself.
-pub(crate) fn notify_if_abandoned(ui: &App, shared: &Rc<RefCell<config::Config>>) {
-    if shared.borrow().setup_completed {
-        return;
+/// Follows `Navigation.current-screen` for the wizard: entering starts a fresh
+/// visit, and leaving one that neither finished nor skipped raises the "return to
+/// setup" notice.
+///
+/// Every way off the screen comes through here — the title bar's home button and
+/// settings gear, the palette, Escape — which is why the reminder is raised here
+/// rather than at each of them.
+pub(crate) fn screen_changed(ui: &App, previous: &str, screen: &str) {
+    if screen == "setup" {
+        SETTLED.set(false);
+    } else if previous == "setup" && !SETTLED.get() {
+        notify(ui);
     }
-    notify(ui);
+}
+
+/// Marks the visit as one that had its say: `finish` committed it and `skip`
+/// raised the notice itself, so neither should be reported as abandoned.
+fn settle() {
+    SETTLED.set(true);
 }
 
 fn notify(ui: &App) {
