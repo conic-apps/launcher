@@ -3944,6 +3944,21 @@ msgid "Downloaded"
 msgstr "Pobrano"
 
 #: ui
+msgctxt "SaveDetailsPanel"
+msgid "Save info"
+msgstr "Informacje o świecie"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Last played at"
+msgstr "Ostatnio grano"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Version"
+msgstr "Wersja"
+
+#: ui
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "Projekty open source"
@@ -3959,6 +3974,6 @@ msgid "Close"
 msgstr "Zamknij"
 
 #: ui
-msgctxt "LicenseList"
+msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "Nie zadeklarowano licencji"

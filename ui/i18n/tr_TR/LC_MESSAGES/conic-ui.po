@@ -3944,6 +3944,21 @@ msgid "Downloaded"
 msgstr "İndirildi"
 
 #: ui
+msgctxt "SaveDetailsPanel"
+msgid "Save info"
+msgstr "Kayıt bilgisi"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Last played at"
+msgstr "Son oynanma tarihi"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Version"
+msgstr "Sürüm"
+
+#: ui
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "Açık kaynak projeler"
@@ -3959,6 +3974,6 @@ msgid "Close"
 msgstr "Kapat"
 
 #: ui
-msgctxt "LicenseList"
+msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "Lisans belirtilmemiş"

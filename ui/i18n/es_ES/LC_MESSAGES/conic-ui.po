@@ -3944,6 +3944,21 @@ msgid "Downloaded"
 msgstr "Descargado"
 
 #: ui
+msgctxt "SaveDetailsPanel"
+msgid "Save info"
+msgstr "Información de la partida"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Last played at"
+msgstr "Última partida el"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Version"
+msgstr "Versión"
+
+#: ui
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "Proyectos de código abierto"
@@ -3959,6 +3974,6 @@ msgid "Close"
 msgstr "Cerrar"
 
 #: ui
-msgctxt "LicenseList"
+msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "Licencia no declarada"

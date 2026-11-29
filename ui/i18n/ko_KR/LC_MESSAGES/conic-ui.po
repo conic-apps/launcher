@@ -3944,6 +3944,21 @@ msgid "Downloaded"
 msgstr "다운로드됨"
 
 #: ui
+msgctxt "SaveDetailsPanel"
+msgid "Save info"
+msgstr "월드 정보"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Last played at"
+msgstr "마지막 플레이 일시"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Version"
+msgstr "버전"
+
+#: ui
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "오픈 소스 프로젝트"
@@ -3959,6 +3974,6 @@ msgid "Close"
 msgstr "닫기"
 
 #: ui
-msgctxt "LicenseList"
+msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "라이선스 미표기"

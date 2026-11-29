@@ -3944,6 +3944,21 @@ msgid "Downloaded"
 msgstr "Скачано"
 
 #: ui
+msgctxt "SaveDetailsPanel"
+msgid "Save info"
+msgstr "О сохранении"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Last played at"
+msgstr "Последний запуск"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Version"
+msgstr "Версия"
+
+#: ui
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "Проекты с открытым исходным кодом"
@@ -3959,6 +3974,6 @@ msgid "Close"
 msgstr "Закрыть"
 
 #: ui
-msgctxt "LicenseList"
+msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "Лицензия не указана"

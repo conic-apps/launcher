@@ -3944,6 +3944,21 @@ msgid "Downloaded"
 msgstr "已下載"
 
 #: ui
+msgctxt "SaveDetailsPanel"
+msgid "Save info"
+msgstr "存檔資訊"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Last played at"
+msgstr "最後遊玩於"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Version"
+msgstr "版本"
+
+#: ui
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "開源專案"
@@ -3959,6 +3974,6 @@ msgid "Close"
 msgstr "關閉"
 
 #: ui
-msgctxt "LicenseList"
+msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "未宣告授權條款"

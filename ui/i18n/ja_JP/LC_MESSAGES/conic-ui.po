@@ -3944,6 +3944,21 @@ msgid "Downloaded"
 msgstr "ダウンロード済み"
 
 #: ui
+msgctxt "SaveDetailsPanel"
+msgid "Save info"
+msgstr "ワールド情報"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Last played at"
+msgstr "最終プレイ日時"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Version"
+msgstr "バージョン"
+
+#: ui
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "オープンソースプロジェクト"
@@ -3959,6 +3974,6 @@ msgid "Close"
 msgstr "閉じる"
 
 #: ui
-msgctxt "LicenseList"
+msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "ライセンスが未記載"
