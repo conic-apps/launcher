@@ -73,7 +73,9 @@ bumping `slint-lsp` can reformat the tree.
 Every `.rs`, `.slint`, `.py` and `.sh` file needs its SPDX header — `hawkeye check` verifies them
 and `hawkeye format` writes the missing ones. A new dependency must pass the licence allowlist in
 `deny.toml` (`cargo deny check licenses`), which CI runs on any change to `Cargo.toml` or
-`Cargo.lock`.
+`Cargo.lock`. The other half of that gate is `cargo shear` (`cargo binstall cargo-shear`): it fails
+on a dependency, local or crates.io, that no code in the workspace uses, so a manifest entry left
+behind by a refactor has to go rather than stay.
 
 ## Testing
 

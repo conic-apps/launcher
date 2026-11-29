@@ -38,6 +38,7 @@ slint-lsp format -i $(git ls-files '*.slint')   # no check mode; CI diffs the re
 cargo check
 cargo clippy --all-targets --release -- -D warnings   # warnings fail CI
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
+cargo shear   # unused dependencies; `cargo binstall cargo-shear`
 cargo test
 ```
 
