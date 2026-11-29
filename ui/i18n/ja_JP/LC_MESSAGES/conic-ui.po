@@ -835,11 +835,6 @@ msgstr "先に Minecraft のバージョンを選択してください"
 
 #: ui
 msgctxt "CreateInstance"
-msgid "Cancel"
-msgstr "キャンセル"
-
-#: ui
-msgctxt "CreateInstance"
 msgid "Creating..."
 msgstr "作成中..."
 
@@ -867,11 +862,6 @@ msgstr "スナップショット"
 msgctxt "MinecraftChoose"
 msgid "Old versions"
 msgstr "古いバージョン"
-
-#: ui
-msgctxt "MinecraftChoose"
-msgid "Cancel"
-msgstr "キャンセル"
 
 #: ui
 msgctxt "AccountAddSelect"
@@ -1197,16 +1187,6 @@ msgstr "ゲームを起動しました"
 msgctxt "LaunchView"
 msgid "Error: {}"
 msgstr "Error: {}"
-
-#: ui
-msgctxt "Multiplayer"
-msgid "Close"
-msgstr "閉じる"
-
-#: ui
-msgctxt "Multiplayer"
-msgid "Hide window (connection stays open)"
-msgstr "ウィンドウを隠す（接続は維持されます）"
 
 #: ui
 msgctxt "Multiplayer"
@@ -3962,11 +3942,6 @@ msgstr "バージョン"
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "オープンソースプロジェクト"
-
-#: ui
-msgctxt "LicensesDialog"
-msgid "Close"
-msgstr "閉じる"
 
 #: ui
 msgctxt "LicensesDialog"

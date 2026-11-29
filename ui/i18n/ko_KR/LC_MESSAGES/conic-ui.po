@@ -835,11 +835,6 @@ msgstr "먼저 Minecraft 버전을 선택하세요"
 
 #: ui
 msgctxt "CreateInstance"
-msgid "Cancel"
-msgstr "취소"
-
-#: ui
-msgctxt "CreateInstance"
 msgid "Creating..."
 msgstr "생성 중..."
 
@@ -867,11 +862,6 @@ msgstr "스냅샷"
 msgctxt "MinecraftChoose"
 msgid "Old versions"
 msgstr "이전 버전"
-
-#: ui
-msgctxt "MinecraftChoose"
-msgid "Cancel"
-msgstr "취소"
 
 #: ui
 msgctxt "AccountAddSelect"
@@ -1197,16 +1187,6 @@ msgstr "게임이 시작되었습니다"
 msgctxt "LaunchView"
 msgid "Error: {}"
 msgstr "Error: {}"
-
-#: ui
-msgctxt "Multiplayer"
-msgid "Close"
-msgstr "닫기"
-
-#: ui
-msgctxt "Multiplayer"
-msgid "Hide window (connection stays open)"
-msgstr "창 숨기기 (연결은 유지됩니다)"
 
 #: ui
 msgctxt "Multiplayer"
@@ -3962,11 +3942,6 @@ msgstr "버전"
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "오픈 소스 프로젝트"
-
-#: ui
-msgctxt "LicensesDialog"
-msgid "Close"
-msgstr "닫기"
 
 #: ui
 msgctxt "LicensesDialog"

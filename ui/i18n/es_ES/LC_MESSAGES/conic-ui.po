@@ -835,11 +835,6 @@ msgstr "Primero selecciona una versión de Minecraft"
 
 #: ui
 msgctxt "CreateInstance"
-msgid "Cancel"
-msgstr "Cancelar"
-
-#: ui
-msgctxt "CreateInstance"
 msgid "Creating..."
 msgstr "Creando..."
 
@@ -867,11 +862,6 @@ msgstr "Snapshots"
 msgctxt "MinecraftChoose"
 msgid "Old versions"
 msgstr "Versiones antiguas"
-
-#: ui
-msgctxt "MinecraftChoose"
-msgid "Cancel"
-msgstr "Cancelar"
 
 #: ui
 msgctxt "AccountAddSelect"
@@ -1197,16 +1187,6 @@ msgstr "Juego iniciado"
 msgctxt "LaunchView"
 msgid "Error: {}"
 msgstr "Error: {}"
-
-#: ui
-msgctxt "Multiplayer"
-msgid "Close"
-msgstr "Cerrar"
-
-#: ui
-msgctxt "Multiplayer"
-msgid "Hide window (connection stays open)"
-msgstr "Ocultar ventana (la conexión se mantiene)"
 
 #: ui
 msgctxt "Multiplayer"
@@ -3962,11 +3942,6 @@ msgstr "Versión"
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "Proyectos de código abierto"
-
-#: ui
-msgctxt "LicensesDialog"
-msgid "Close"
-msgstr "Cerrar"
 
 #: ui
 msgctxt "LicensesDialog"

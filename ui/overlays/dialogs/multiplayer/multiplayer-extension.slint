@@ -107,11 +107,14 @@ export component MultiplayerExtension inherits Rectangle {
 
     dialog := Dialog {
         dialog-visible: MultiplayerState.visible;
+        dismissible: true;
         dialog-width: root.dialog-width;
         dialog-height: body.preferred-height + 32px;
 
         body := MultiplayerConnect {
             content-width: dialog.content-width;
         }
+
+        dismissed => { MultiplayerState.visible = false; }
     }
 }

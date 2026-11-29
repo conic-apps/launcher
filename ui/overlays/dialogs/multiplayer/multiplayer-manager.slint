@@ -789,40 +789,17 @@ export component MultiplayerManager inherits VerticalLayout {
         ExceptionScreen { }
     }
 
-    Rectangle {
-        height: 16px;
-        background: transparent;
-    }
+    if root.screen == "guestCodeInput": VerticalLayout {
+        padding-top: 16px;
 
-    buttons := Rectangle {
-        width: 100%;
-        height: 30px;
-        background: transparent;
-
-        HorizontalLayout {
-            spacing: 12px;
-
-            if root.screen == "guestCodeInput": Button {
-                horizontal-stretch: 1;
-                text: @tr("Multiplayer" => "Back");
-                clicked => {
-                    MultiplayerState.code-input-open = false;
-                    MultiplayerState.code-input = "";
-                    MultiplayerState.code-input-changed();
-                }
-            }
-
-            if root.screen != "guestCodeInput": Button {
-                horizontal-stretch: 1;
-                text: MultiplayerState.bottom-label;
-                clicked => {
-                    if root.screen == "waiting" || root.screen == "exception" {
-                        MultiplayerState.close();
-                    } else {
-                        // Hides the window; the connection stays open.
-                        MultiplayerState.visible = false;
-                    }
-                }
+        Button {
+            height: 30px;
+            width: 100%;
+            text: @tr("Multiplayer" => "Back");
+            clicked => {
+                MultiplayerState.code-input-open = false;
+                MultiplayerState.code-input = "";
+                MultiplayerState.code-input-changed();
             }
         }
     }

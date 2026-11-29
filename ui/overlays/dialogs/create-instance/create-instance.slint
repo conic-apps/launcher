@@ -305,33 +305,17 @@ component SettingsStep inherits ZoomTransition {
         background: transparent;
     }
 
-    // The step already insets by 8px. The default `stretch` splits the row;
-    // another main-axis alignment would pack both buttons left.
-    actions := HorizontalLayout {
-        spacing: 12px;
-
-        // Equal explicit widths keep the buttons equal despite different labels;
-        // stretch alone only distributes extra space.
-        Button {
-            button-width: (actions.width - actions.spacing) / 2;
-            horizontal-stretch: 1;
-            text: @tr("CreateInstance" => "Cancel");
-            clicked => { Dialogs.create-instance-visible = false; }
-        }
-
-        Button {
-            button-width: (actions.width - actions.spacing) / 2;
-            horizontal-stretch: 1;
-            text: CreateInstanceState.creating
-                ? @tr("CreateInstance" => "Creating...")
-                : @tr("CreateInstance" => "Create instance");
-            // Needs a version, and a loader version when modded.
-            button-enabled: !CreateInstanceState.creating
-                && CreateInstanceState.minecraft-version != ""
-                && (CreateInstanceState.mod-loader-type == "None"
-                || CreateInstanceState.mod-loader-version != "");
-            clicked => { CreateInstanceState.create(); }
-        }
+    Button {
+        width: 100%;
+        text: CreateInstanceState.creating
+            ? @tr("CreateInstance" => "Creating...")
+            : @tr("CreateInstance" => "Create instance");
+        // Needs a version, and a loader version when modded.
+        button-enabled: !CreateInstanceState.creating
+            && CreateInstanceState.minecraft-version != ""
+            && (CreateInstanceState.mod-loader-type == "None"
+            || CreateInstanceState.mod-loader-version != "");
+        clicked => { CreateInstanceState.create(); }
     }
 }
 
@@ -441,8 +425,11 @@ export component CreateInstance inherits Rectangle {
     // against the base's root (the whole window), not the `@children` slot.
     dialog := Dialog {
         dialog-visible: Dialogs.create-instance-visible;
+        dismissible: !CreateInstanceState.creating;
         dialog-width: 480px;
         dialog-height: 480px;
+
+        dismissed => { Dialogs.create-instance-visible = false; }
 
         // Sized from `Dialog`: `parent` here is the window, not the content slot.
         scroll := Rectangle {

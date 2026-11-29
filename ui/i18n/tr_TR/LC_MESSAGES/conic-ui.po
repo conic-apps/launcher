@@ -835,11 +835,6 @@ msgstr "Önce bir Minecraft sürümü seçin"
 
 #: ui
 msgctxt "CreateInstance"
-msgid "Cancel"
-msgstr "İptal"
-
-#: ui
-msgctxt "CreateInstance"
 msgid "Creating..."
 msgstr "Oluşturuluyor..."
 
@@ -867,11 +862,6 @@ msgstr "Anlık görüntüler"
 msgctxt "MinecraftChoose"
 msgid "Old versions"
 msgstr "Eski sürümler"
-
-#: ui
-msgctxt "MinecraftChoose"
-msgid "Cancel"
-msgstr "İptal"
 
 #: ui
 msgctxt "AccountAddSelect"
@@ -1197,16 +1187,6 @@ msgstr "Oyun başladı"
 msgctxt "LaunchView"
 msgid "Error: {}"
 msgstr "Error: {}"
-
-#: ui
-msgctxt "Multiplayer"
-msgid "Close"
-msgstr "Kapat"
-
-#: ui
-msgctxt "Multiplayer"
-msgid "Hide window (connection stays open)"
-msgstr "Pencereyi gizle (bağlantı sürer)"
 
 #: ui
 msgctxt "Multiplayer"
@@ -3962,11 +3942,6 @@ msgstr "Sürüm"
 msgctxt "LicensesDialog"
 msgid "Open source projects"
 msgstr "Açık kaynak projeler"
-
-#: ui
-msgctxt "LicensesDialog"
-msgid "Close"
-msgstr "Kapat"
 
 #: ui
 msgctxt "LicensesDialog"
