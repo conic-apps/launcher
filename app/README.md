@@ -15,7 +15,7 @@ crate uses. The layer chain and the `app/src/ui/` ↔ `ui/` mirror are drawn in
 - **`ui/`** — the Slint adapter. The mirror is by surface/component, not per `.slint` file, and
   `ui/graphics/` does not repeat the `controls`/`display`/… role split. `app/src/ui/services/`
   holds the cross-surface concerns: `report` (delivery onto the event loop), `app_config`, `scroll`,
-  `notifications`, `tasks`, `sessions`.
+  `notifications`, `tasks`, `sessions`, and `drop`, the one router an OS file drop goes through.
 
 The Markdown/HTML renderer lives at `app/src/ui/components/markdown/` (its `.slint` half at
 `ui/graphics/markdown/`): `comrak` + `parley`/`fontique` render a content panel's body and push a

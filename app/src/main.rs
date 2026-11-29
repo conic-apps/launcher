@@ -119,7 +119,13 @@ fn main() {
     ui::services::update::notify_applied(notices.clone());
     ui::services::minecraft_update::setup(Rc::clone(&shared), notices.clone());
     ui::services::tasks::setup(&ui, notices.clone());
-    ui::overlays::dialogs::instance_import::setup(&ui, Rc::clone(&shared), notices.clone());
+    let import_drop =
+        ui::overlays::dialogs::instance_import::setup(&ui, Rc::clone(&shared), notices.clone());
+    let mod_drop = ui::overlays::dialogs::mod_install::setup(&ui, notices.clone());
+    // The one place a dropped file is routed. Registration is priority: a jar is
+    // a mod, and the import takes whatever is left so `inspect` can reject it.
+    let drop_targets: Vec<Rc<dyn ui::services::drop::Target>> = vec![mod_drop, import_drop];
+    ui::services::drop::setup(&ui, drop_targets);
     {
         let weak_ui = ui.as_weak();
         let shared = Rc::clone(&shared);

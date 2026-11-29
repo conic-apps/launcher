@@ -3947,3 +3947,38 @@ msgstr "오픈 소스 프로젝트"
 msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "라이선스 미표기"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} installed"
+msgstr "{} 설치 완료"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install this mod?"
+msgstr "이 모드를 설치할까요?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install these mods?"
+msgstr "이 모드들을 설치할까요?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Instance"
+msgstr "인스턴스"
+
+#: ui
+msgctxt "ModInstall"
+msgid "The files are copied into this instance's mods folder."
+msgstr "파일이 이 인스턴스의 mods 폴더로 복사됩니다."
+
+#: ui
+msgctxt "ModInstall"
+msgid "Cancel"
+msgstr "취소"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install"
+msgstr "설치"

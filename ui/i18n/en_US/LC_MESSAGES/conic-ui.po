@@ -3952,3 +3952,38 @@ msgstr "Open source projects"
 msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "License not declared"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} installed"
+msgstr "{} installed"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install this mod?"
+msgstr "Install this mod?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install these mods?"
+msgstr "Install these mods?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Instance"
+msgstr "Instance"
+
+#: ui
+msgctxt "ModInstall"
+msgid "The files are copied into this instance's mods folder."
+msgstr "The files are copied into this instance's mods folder."
+
+#: ui
+msgctxt "ModInstall"
+msgid "Cancel"
+msgstr "Cancel"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install"
+msgstr "Install"

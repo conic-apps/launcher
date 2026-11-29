@@ -7,7 +7,8 @@
 /// to go.
 export struct TaskItem {
     id: int,
-    /// "content-download" | "instance-import" | "game-install" | "library-download"
+    /// "content-download" | "content-install" | "instance-import" | "game-install"
+    /// | "library-download"
     kind: string,
     /// Project / pack / version name. Data, never a sentence.
     subject: string,
@@ -61,6 +62,9 @@ export global TaskText {
         if item.kind == "content-download" {
             return @tr("TaskText" => "Downloading {}", item.subject);
         }
+        if item.kind == "content-install" {
+            return @tr("TaskText" => "Installing {}", item.subject);
+        }
         if item.kind == "instance-import" {
             return @tr("TaskText" => "Importing {}", item.subject);
         }
@@ -111,8 +115,11 @@ export global TaskText {
         if item.queued {
             return @tr("TaskText" => "Waiting for other tasks to finish");
         }
-        // The title already says "Downloading", so the stage line would repeat it.
-        if item.kind == "content-download" || item.kind == "library-download" {
+        // The title already says "Downloading" or "Installing", so the stage line
+        // would repeat it.
+        if item.kind == "content-download"
+            || item.kind == "content-install"
+            || item.kind == "library-download" {
             return item.context;
         }
         if item.context != "" {

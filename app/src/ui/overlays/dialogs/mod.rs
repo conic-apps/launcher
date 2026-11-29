@@ -7,4 +7,5 @@
 pub(crate) mod account_add;
 pub(crate) mod create_instance;
 pub(crate) mod instance_import;
+pub(crate) mod mod_install;
 pub(crate) mod multiplayer;

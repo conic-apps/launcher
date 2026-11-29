@@ -3947,3 +3947,38 @@ msgstr "Проекты с открытым исходным кодом"
 msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "Лицензия не указана"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} installed"
+msgstr "{} установлено"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install this mod?"
+msgstr "Установить этот мод?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install these mods?"
+msgstr "Установить эти моды?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Instance"
+msgstr "Экземпляр"
+
+#: ui
+msgctxt "ModInstall"
+msgid "The files are copied into this instance's mods folder."
+msgstr "Файлы будут скопированы в папку mods этого экземпляра."
+
+#: ui
+msgctxt "ModInstall"
+msgid "Cancel"
+msgstr "Отмена"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install"
+msgstr "Установить"

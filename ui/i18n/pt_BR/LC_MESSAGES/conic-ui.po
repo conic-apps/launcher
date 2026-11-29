@@ -3947,3 +3947,38 @@ msgstr "Projetos de código aberto"
 msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "Licença não declarada"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} installed"
+msgstr "{} foi instalado"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install this mod?"
+msgstr "Instalar este mod?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install these mods?"
+msgstr "Instalar estes mods?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Instance"
+msgstr "Instância"
+
+#: ui
+msgctxt "ModInstall"
+msgid "The files are copied into this instance's mods folder."
+msgstr "Os arquivos são copiados para a pasta mods desta instância."
+
+#: ui
+msgctxt "ModInstall"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install"
+msgstr "Instalar"

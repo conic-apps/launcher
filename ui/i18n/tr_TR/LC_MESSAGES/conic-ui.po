@@ -3947,3 +3947,38 @@ msgstr "Açık kaynak projeler"
 msgctxt "LicensesDialog"
 msgid "License not declared"
 msgstr "Lisans belirtilmemiş"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} installed"
+msgstr "{} kuruldu"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install this mod?"
+msgstr "Bu mod kurulsun mu?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install these mods?"
+msgstr "Bu modlar kurulsun mu?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Instance"
+msgstr "Örnek"
+
+#: ui
+msgctxt "ModInstall"
+msgid "The files are copied into this instance's mods folder."
+msgstr "Dosyalar bu örneğin mods klasörüne kopyalanır."
+
+#: ui
+msgctxt "ModInstall"
+msgid "Cancel"
+msgstr "İptal"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install"
+msgstr "Kur"
