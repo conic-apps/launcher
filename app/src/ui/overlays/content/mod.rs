@@ -50,7 +50,17 @@ pub(crate) use save_detail::*;
 pub(crate) use search::*;
 pub(crate) use wiring::*;
 
-pub(crate) const PAGE_SIZE: usize = 20;
+pub(crate) const MODRINTH_PAGE_SIZE: usize = 100;
+pub(crate) const CURSEFORGE_PAGE_SIZE: usize = 50;
+
+/// How many results one page of `platform`'s list carries.
+pub(crate) fn page_size(platform: Platform) -> usize {
+    match platform {
+        Platform::Modrinth => MODRINTH_PAGE_SIZE,
+        Platform::CurseForge => CURSEFORGE_PAGE_SIZE,
+    }
+}
+
 /// How many chips one page of the version carousel *steps* by; the whole track
 /// is drawn and clipped, so a wider panel shows more.
 pub(crate) const VERSIONS_PER_PAGE: usize = 6;

@@ -401,7 +401,8 @@ pub(crate) fn run_search(ui: &App, page: usize) {
             .cloned()
     };
     if let Some((cards, total)) = cached {
-        show_results(ui, &list, page, cards, total);
+        let platform = controller().borrow().platform;
+        show_results(ui, &list, platform, page, cards, total);
         return;
     }
 
@@ -479,7 +480,7 @@ pub(crate) fn run_search(ui: &App, page: usize) {
                     .cache
                     .insert(request, (cards.clone(), total));
             }
-            show_results(&ui, &list, page, cards, total);
+            show_results(&ui, &list, platform, page, cards, total);
         });
     });
 }
@@ -522,7 +523,14 @@ pub(crate) fn list_is_open(list: &str) -> bool {
 /// `list` is the list the request was made *for*: a slow answer for a list the
 /// user has since switched away from is cached but not drawn, because each list
 /// owns its own results.
-pub(crate) fn show_results(ui: &App, list: &str, page: usize, cards: Vec<BuiltCard>, total: usize) {
+pub(crate) fn show_results(
+    ui: &App,
+    list: &str,
+    platform: Platform,
+    page: usize,
+    cards: Vec<BuiltCard>,
+    total: usize,
+) {
     if !list_is_open(list) {
         return;
     }
@@ -546,7 +554,7 @@ pub(crate) fn show_results(ui: &App, list: &str, page: usize, cards: Vec<BuiltCa
     } else {
         cards
     };
-    let total_pages = total.div_ceil(PAGE_SIZE).max(1);
+    let total_pages = total.div_ceil(page_size(platform)).max(1);
     {
         let state = controller();
         let mut state = state.borrow_mut();
@@ -576,11 +584,6 @@ pub(crate) fn show_results(ui: &App, list: &str, page: usize, cards: Vec<BuiltCa
     // A page whose translations are already cached gets them in the same frame;
     // the rest arrive later and are substituted then.
     apply_translations(ui);
-    let platform = {
-        let state = controller();
-        let state = state.borrow();
-        state.platform
-    };
     ensure_translations(ui, platform, ids);
 }
 
@@ -726,8 +729,8 @@ pub(crate) async fn search_modrinth(
                 .map_err(|error| error.to_string())?,
         ),
         index: None,
-        offset: Some(form.page.saturating_sub(1) * PAGE_SIZE),
-        limit: Some(PAGE_SIZE),
+        offset: Some(form.page.saturating_sub(1) * MODRINTH_PAGE_SIZE),
+        limit: Some(MODRINTH_PAGE_SIZE),
     };
     let response = modrinth::search_projects(&params)
         .await
@@ -863,8 +866,8 @@ pub(crate) fn curseforge_search_params(kind: RemoteKind, form: &SearchForm) -> V
     let mut params = json!({
         "gameId": curseforge::MINECRAFT_GAME_ID,
         "classId": kind.curseforge_class(),
-        "index": form.page.saturating_sub(1) * PAGE_SIZE,
-        "pageSize": PAGE_SIZE,
+        "index": form.page.saturating_sub(1) * CURSEFORGE_PAGE_SIZE,
+        "pageSize": CURSEFORGE_PAGE_SIZE,
     });
     let object = params.as_object_mut().expect("just built");
     if !form.query.trim().is_empty() {
@@ -1150,6 +1153,22 @@ mod tests {
             key,
             request_key(RemoteKind::Mods, Platform::Modrinth, 1, &queried)
         );
+    }
+
+    /// A page steps by its own source's bound, so the next one neither overlaps
+    /// the previous page nor leaves a gap before it.
+    #[test]
+    fn a_page_steps_by_its_sources_bound() {
+        assert_eq!(MODRINTH_PAGE_SIZE, 100);
+        assert_eq!(CURSEFORGE_PAGE_SIZE, 50);
+
+        let form = SearchForm {
+            page: 3,
+            ..Default::default()
+        };
+        let params = curseforge_search_params(RemoteKind::Mods, &form);
+        assert_eq!(params["pageSize"], json!(CURSEFORGE_PAGE_SIZE));
+        assert_eq!(params["index"], json!(2 * CURSEFORGE_PAGE_SIZE));
     }
 
     /// The page state is filed per *list*, so a local list has none of its own
