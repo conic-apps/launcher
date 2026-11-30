@@ -133,7 +133,7 @@ pub(crate) fn setup_open_packs(ui: &App) {
                 ui_state.set_open_panel(SharedString::from("packs"));
                 ui_state.set_source(SharedString::from("modrinth"));
                 ui_state.set_remote_kind(SharedString::from(RemoteKind::Packs.key()));
-                ensure_version_options(&ui);
+                ensure_filters(&ui);
                 push_search(&ui);
                 show_grid(&ui, Grid::Remote);
                 run_search(&ui, 1);
@@ -186,6 +186,7 @@ pub(crate) fn setup_source_switch(ui: &App) {
                 }
                 let ui_state = ui.global::<ContentState>();
                 ui_state.set_remote_failed(false);
+                ui_state.set_remote_offline(false);
                 ui_state.set_source(SharedString::from(source.as_str()));
                 // The list being shown is the grid a resize re-lays out from
                 // here on, and it is re-laid out now — the local list in
@@ -208,7 +209,7 @@ pub(crate) fn setup_source_switch(ui: &App) {
                 push_pages(&ui);
                 match source.as_str() {
                     "modrinth" | "curseforge" => {
-                        ensure_version_options(&ui);
+                        ensure_filters(&ui);
                         push_search(&ui);
                         run_search(&ui, 1);
                     }
@@ -484,6 +485,37 @@ pub(crate) fn setup_search_form(ui: &App) {
             run_search(&ui, page);
         });
     }
+    {
+        // The panel's failure face: whatever could not be fetched is forgotten
+        // and asked for again, then the first page is requested once more.
+        let weak = ui.as_weak();
+        ui.global::<ContentSearch>().on_retry(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            {
+                let state = controller();
+                let mut state = state.borrow_mut();
+                state.filters_failed = false;
+                let key = category_key(state.kind, state.platform);
+                // An empty answer is how a failure was filed, so it is dropped
+                // rather than kept as "this list has no categories".
+                if state
+                    .categories
+                    .get(&key)
+                    .is_some_and(|options| options.is_empty())
+                {
+                    state.categories.remove(&key);
+                }
+                if state.version_options.is_empty() {
+                    state.versions_settled = false;
+                }
+            }
+            let ui_state = ui.global::<ContentState>();
+            ui_state.set_remote_offline(false);
+            ui_state.set_remote_failed(false);
+            ensure_filters(&ui);
+            run_search(&ui, 1);
+        });
+    }
 }
 
 /// The version carousel: chip widths are what its offset is summed from, and
@@ -533,6 +565,9 @@ pub(crate) fn setup_version_carousel(ui: &App) {
                 if recorded {
                     relayout_filters(&ui);
                 }
+                // The last width to arrive is what lets the panel be shown: the
+                // heights and the carousel's page are all sums over these.
+                settle_filters(&ui);
             });
     }
     {

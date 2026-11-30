@@ -134,6 +134,16 @@ pub async fn get_project(id_or_slug: &str) -> Result<Value> {
     .await
 }
 
+/// The catalogue's tags, every project type's in one list: a tag says which
+/// `project_type` it belongs to and, in `header`, whether it is a category, a
+/// resolution or a feature.
+pub async fn get_categories() -> Result<Value> {
+    get_json_with_fallback(&["v2", "tag", "category"], |url| {
+        HTTP_CLIENT.get(url.clone())
+    })
+    .await
+}
+
 pub async fn get_all_dependencies(id: &str) -> Result<Value> {
     get_json_with_fallback(&["v2", "project", id, "dependencies"], |url| {
         HTTP_CLIENT.get(url.clone())
