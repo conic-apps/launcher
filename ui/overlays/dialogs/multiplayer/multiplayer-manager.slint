@@ -527,6 +527,25 @@ component GuestCodeInputScreen inherits VerticalLayout {
             }
         }
     }
+
+    // The step's own exit, not a bar beside the swap: a sibling keyed on the
+    // target screen would change the dialog's height 80ms before the screen it
+    // belongs to, and the eased height would bulge out and back again.
+    Rectangle {
+        height: 16px;
+        background: transparent;
+    }
+
+    Button {
+        height: 30px;
+        width: 100%;
+        text: @tr("Multiplayer" => "Back");
+        clicked => {
+            MultiplayerState.code-input-open = false;
+            MultiplayerState.code-input = "";
+            MultiplayerState.code-input-changed();
+        }
+    }
 }
 
 component GuestJoiningScreen inherits VerticalLayout {
@@ -787,20 +806,5 @@ export component MultiplayerManager inherits VerticalLayout {
         direction: MultiplayerState.screen-direction;
 
         ExceptionScreen { }
-    }
-
-    if root.screen == "guestCodeInput": VerticalLayout {
-        padding-top: 16px;
-
-        Button {
-            height: 30px;
-            width: 100%;
-            text: @tr("Multiplayer" => "Back");
-            clicked => {
-                MultiplayerState.code-input-open = false;
-                MultiplayerState.code-input = "";
-                MultiplayerState.code-input-changed();
-            }
-        }
     }
 }
