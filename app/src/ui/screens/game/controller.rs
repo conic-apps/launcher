@@ -781,7 +781,7 @@ impl GameController {
 fn apply_current(state: &GameState<'_>, current: Option<&Instance>, playtime: u64) {
     match current {
         Some(instance) => {
-            let (loader, _) = GameController::loader(instance);
+            let (loader, loader_key) = GameController::loader(instance);
             let relative = relative_time(instance.last_played);
             state.set_has_current(true);
             state.set_current_id(instance.id.clone().into());
@@ -789,6 +789,7 @@ fn apply_current(state: &GameState<'_>, current: Option<&Instance>, playtime: u6
             state.set_current_minecraft(instance.config.runtime.minecraft.clone().into());
             state.set_current_has_loader(instance.config.runtime.mod_loader_type.is_some());
             state.set_current_loader(loader.into());
+            state.set_current_loader_key(loader_key.into());
             state.set_current_loader_version(
                 instance
                     .config
@@ -814,6 +815,7 @@ fn apply_current(state: &GameState<'_>, current: Option<&Instance>, playtime: u6
             state.set_has_current(false);
             state.set_current_id(SharedString::default());
             state.set_current_has_loader(false);
+            state.set_current_loader_key(SharedString::default());
             state.set_current_has_playtime(false);
             state.set_current_starred(false);
             state.set_current_installed(false);

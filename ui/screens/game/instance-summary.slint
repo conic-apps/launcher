@@ -11,52 +11,68 @@ import { Dialogs } from "../../globals/dialogs.slint";
 import {
     GameState,
     GameInstallText,
+    GameLoader,
     GameIntro,
     GameTime,
 } from "../../globals/game.slint";
 
-component MetaColumn inherits Rectangle {
-    in property <string> label;
+// One item of the metadata row: the glyph that stands for the field, and the
+// value it holds. The field's own name is the tooltip, so the row stays a line of
+// glyphs under the title instead of a second block of text.
+component MetaItem inherits Rectangle {
+    in property <string> icon;
     in property <string> value;
+    in property <string> hint;
+    /// The version items carry a fill of their own; the rest sit on the card.
+    in property <bool> filled: false;
+    /// The loader item takes its loader's tag colour: as a tint over the neutral
+    /// fill rather than the saturated tag itself, with the ink in that colour.
+    in property <bool> tinted: false;
+    in property <color> tint: Theme.surface-1;
 
+    // The instance list's filter dropdown header (25px, 13px text, 14px glyph)
+    // sets the scale: this row sits under the same toolbar's eye.
     width: layout.preferred-width;
-    height: layout.preferred-height;
-    background: transparent;
+    height: 25px;
+    border-radius: 6px;
+    background: root.tinted ? Theme.surface-1.mix(root.tint, 0.7).with-alpha(0.5)
+        : root.filled ? Theme.surface-1.with-alpha(0.4)
+        : transparent;
 
-    layout := VerticalLayout {
-        padding-top: 2px;
-        padding-bottom: 2px;
-        padding-left: 4px;
-        padding-right: 4px;
-        spacing: 2px;
-        alignment: start;
+    layout := HorizontalLayout {
+        padding-left: root.filled || root.tinted ? 10px : 0px;
+        padding-right: root.filled || root.tinted ? 10px : 0px;
+        spacing: 6px;
+        cross-axis-alignment: center;
+        alignment: center;
 
-        Text {
-            text: root.label;
-            font-size: 12px;
-            font-weight: Theme.font-weight-normal;
-            color: Theme.default-text-color.with-alpha(0.8);
+        AppIcon {
+            name: root.icon;
+            size: 14px;
+            icon-color: root.tinted ? root.tint
+                : root.filled ? Theme.default-text-color
+                : Theme.subtext-1;
         }
 
         Text {
             text: root.value;
-            font-size: 15px;
-            font-weight: Theme.font-weight-normal;
-            color: Theme.default-text-color.transparentize(0.1);
+            font-size: 13px;
+            color: root.tinted ? root.tint : Theme.subtext-0;
+            vertical-alignment: center;
         }
     }
-}
 
-component MetaSeparator inherits Rectangle {
-    width: 17px;
-    height: 26px;
-    background: transparent;
+    // Nothing here is clickable, so this only reports the hover.
+    item-touch := TouchArea {
+        width: parent.width;
+        height: parent.height;
+    }
 
-    Rectangle {
-        x: 8px;
-        width: 1px;
-        height: 26px;
-        background: Theme.surface-2;
+    TooltipArea {
+        text: root.hint;
+        hovered: item-touch.has-hover;
+        wrap: false;
+        show-on-press: false;
     }
 }
 
@@ -71,7 +87,7 @@ component InstallStrip inherits Rectangle {
     in property <bool> queued: false;
     in property <string> text: "";
 
-    height: 42px;
+    height: 36px;
     clip: true;
     background: transparent;
 
@@ -93,7 +109,7 @@ component InstallStrip inherits Rectangle {
             width: 100%;
             height: 100%;
             alignment: center;
-            spacing: 7px;
+            spacing: 6px;
 
             Text {
                 width: 100%;
@@ -116,7 +132,8 @@ component InstallStrip inherits Rectangle {
     }
 }
 
-// The current-instance panel: title, metadata row and launch/actions row.
+// The current-instance panel: title, metadata row and launch/actions row, on one
+// card that answers the instance list's toolbar on the other side.
 //
 // The intro slides each block in, but Slint refuses `x` on a layout child, so
 // each block is wrapped twice: a cell the layout positions, and inside it a
@@ -125,13 +142,26 @@ export component InstanceSummary inherits Rectangle {
     // The panel is as wide as its widest block, which the layout reports.
     width: stack.preferred-width;
     height: stack.preferred-height;
-    background: transparent;
+    background: Theme.surface-0.transparentize(0.6);
+    // Square on the left: the card is flush with the window edge, the way the
+    // toolbar is flush with the right one.
+    border-top-right-radius: 16px;
+    border-bottom-right-radius: 16px;
+    // A row's slide therefore starts behind the card's edge rather than outside
+    // it, and the card fades in while the rows fan out inside it.
+    clip: true;
+    opacity: GameIntro.played ? 1.0 : 0.0;
+    animate opacity {
+        duration: 330ms;
+        easing: ease-out-quart;
+    }
 
     // The detail rows stagger by this.
     private property <duration> intro-stagger: 30ms;
 
     stack := VerticalLayout {
-        spacing: 16px;
+        padding: 14px;
+        spacing: 14px;
         cross-axis-alignment: start;
 
         row1-cell := Rectangle {
@@ -160,9 +190,9 @@ export component InstanceSummary inherits Rectangle {
 
                 title1 := Text {
                     text: GameState.has-current ? GameState.current-name : @tr("no instance selected!");
-                    font-size: 38px;
+                    font-size: 30px;
                     font-weight: Theme.font-weight-normal;
-                    color: Theme.default-text-color.transparentize(0.1);
+                    color: Theme.default-text-color;
                 }
             }
         }
@@ -196,47 +226,53 @@ export component InstanceSummary inherits Rectangle {
                     cross-axis-alignment: center;
                     vertical-stretch: 0;
                     horizontal-stretch: 0;
+                    spacing: 14px;
 
-                    MetaColumn {
-                        label: @tr("Minecraft version");
-                        value: GameState.has-current ? GameState.current-minecraft : "--";
-                    }
-
-                    if GameState.current-has-loader: MetaSeparator { }
-                    if GameState.current-has-loader: MetaColumn {
-                        label: "\{GameState.current-loader} \{@tr("version")}";
-                        value: GameState.current-loader-version;
-                    }
-
-                    MetaSeparator { }
-
-                    MetaColumn {
-                        label: @tr("Last played date");
-                        value: GameState.has-current
-                            ? GameTime.last-played(
-                        GameState.current-last-played-kind,
-                        GameState.current-last-played-hours,
-                        GameState.current-last-played-month,
-                        GameState.current-last-played-day,
-                        GameState.current-last-played-year,
-                        )
-                            : "--";
-                    }
-
-                    if GameState.current-has-playtime: MetaSeparator { }
-                    // 2px here plus the `MetaColumn`'s 4px makes a 6px gap.
-                    if GameState.current-has-playtime: time-icon := HorizontalLayout {
+                    // The two facts about what the instance is, on their own
+                    // fill; the two about how it has been played, on the card.
+                    versions := HorizontalLayout {
+                        spacing: 6px;
                         cross-axis-alignment: center;
-                        padding-right: 2px;
 
-                        AppIcon {
-                            name: "time";
-                            size: 22px;
+                        MetaItem {
+                            filled: true;
+                            icon: "minecraft";
+                            value: GameState.has-current ? GameState.current-minecraft : "--";
+                            hint: @tr("Minecraft version");
+                        }
+
+                        if GameState.current-has-loader: MetaItem {
+                            tinted: true;
+                            tint: GameLoader.accent(GameState.current-loader-key);
+                            icon: GameLoader.icon(GameState.current-loader-key);
+                            value: GameState.current-loader-version;
+                            hint: "\{GameState.current-loader} \{@tr("version")}";
                         }
                     }
-                    if GameState.current-has-playtime: MetaColumn {
-                        label: @tr("Play time");
-                        value: GameTime.play-time(GameState.current-playtime-kind, GameState.current-playtime-value);
+
+                    played := HorizontalLayout {
+                        spacing: 16px;
+                        cross-axis-alignment: center;
+
+                        MetaItem {
+                            icon: "time";
+                            value: GameState.has-current
+                                ? GameTime.last-played(
+                            GameState.current-last-played-kind,
+                            GameState.current-last-played-hours,
+                            GameState.current-last-played-month,
+                            GameState.current-last-played-day,
+                            GameState.current-last-played-year,
+                            )
+                                : "--";
+                            hint: @tr("Last played date");
+                        }
+
+                        if GameState.current-has-playtime: MetaItem {
+                            icon: "speedometer";
+                            value: GameTime.play-time(GameState.current-playtime-kind, GameState.current-playtime-value);
+                            hint: @tr("Play time");
+                        }
                     }
                 }
             }
@@ -246,8 +282,8 @@ export component InstanceSummary inherits Rectangle {
             background: transparent;
             // Fixed, so the action icons keep their place while a long
             // instance name widens the title above.
-            preferred-width: 400px;
-            preferred-height: 42px;
+            preferred-width: 360px;
+            preferred-height: 36px;
 
             row3-slide := Rectangle {
                 width: 100%;
@@ -269,11 +305,9 @@ export component InstanceSummary inherits Rectangle {
                     easing: ease-out-quart;
                 }
 
-                // Centring puts the 32px pills 5px below the top of the 42px
-                // launch button; pinning to the top did not.
                 row3 := Rectangle {
                     width: 100%;
-                    height: 42px;
+                    height: 36px;
                     background: transparent;
 
                     // The width is the showing face's own - the icon, its gap,
@@ -308,6 +342,8 @@ export component InstanceSummary inherits Rectangle {
 
                             idle-pill := PillFace {
                                 icon: root.button-kind == "download" ? "download" : "play";
+                                icon-size: 18px;
+                                side-padding: 20px;
                                 text: root.button-kind == "download"
                                     ? @tr("Download")
                                     : @tr("Launch");
@@ -326,7 +362,8 @@ export component InstanceSummary inherits Rectangle {
 
                             cancel-pill := PillFace {
                                 icon: "xmark";
-                                icon-size: 18px;
+                                icon-size: 16px;
+                                side-padding: 20px;
                                 text: @tr("Cancel");
                             }
                         }
@@ -345,7 +382,8 @@ export component InstanceSummary inherits Rectangle {
 
                             stop-pill := PillFace {
                                 icon: "xmark";
-                                icon-size: 18px;
+                                icon-size: 16px;
+                                side-padding: 20px;
                                 text: @tr("Stop");
                             }
                         }
@@ -376,9 +414,9 @@ export component InstanceSummary inherits Rectangle {
                     // is the remaining space, not a width worked out from the
                     // button's own.
                     install-strip := InstallStrip {
-                        x: launch-button.width + 12px;
+                        x: launch-button.width + 10px;
                         y: 0;
-                        width: max(0px, actions.x - 12px - self.x);
+                        width: max(0px, actions.x - 10px - self.x);
                         shown: root.task-active;
                         queued: root.task-queued;
                         text: root.strip-text;
@@ -390,10 +428,10 @@ export component InstanceSummary inherits Rectangle {
                         // makes the move between the two a slide instead of a
                         // jump.
                         x: (parent.width - self.width) * root.actions-slide
-                            + (launch-button.width + 16px) * (1 - root.actions-slide);
+                            + (launch-button.width + 12px) * (1 - root.actions-slide);
                         y: (parent.height - self.height) / 2;
-                        width: 112px;
-                        height: 32px;
+                        width: 100px;
+                        height: 28px;
                         background: transparent;
                         opacity: GameState.has-current ? 1.0 : 0.6;
 
@@ -402,8 +440,8 @@ export component InstanceSummary inherits Rectangle {
                             cross-axis-alignment: center;
 
                             Rectangle {
-                                width: 32px;
-                                height: 32px;
+                                width: 28px;
+                                height: 28px;
                                 border-radius: 100px;
                                 background: folder-touch.pressed ? Theme.surface-0
                                     : folder-touch.has-hover ? Theme.surface-1
@@ -411,7 +449,7 @@ export component InstanceSummary inherits Rectangle {
 
                                 AppIcon {
                                     name: "folder-outline";
-                                    size: 20px;
+                                    size: 18px;
                                 }
 
                                 folder-touch := TouchArea {
@@ -434,8 +472,8 @@ export component InstanceSummary inherits Rectangle {
                             }
 
                             Rectangle {
-                                width: 32px;
-                                height: 32px;
+                                width: 28px;
+                                height: 28px;
                                 border-radius: 100px;
                                 background: star-touch.pressed ? Theme.surface-0
                                     : star-touch.has-hover ? Theme.surface-1
@@ -443,7 +481,7 @@ export component InstanceSummary inherits Rectangle {
 
                                 AppIcon {
                                     name: GameState.current-starred ? "star" : "star-outline";
-                                    size: 20px;
+                                    size: 18px;
                                 }
 
                                 star-touch := TouchArea {
@@ -466,8 +504,8 @@ export component InstanceSummary inherits Rectangle {
                             }
 
                             Rectangle {
-                                width: 32px;
-                                height: 32px;
+                                width: 28px;
+                                height: 28px;
                                 border-radius: 100px;
                                 background: settings-touch.pressed ? Theme.surface-0
                                     : settings-touch.has-hover ? Theme.surface-1
@@ -475,7 +513,7 @@ export component InstanceSummary inherits Rectangle {
 
                                 AppIcon {
                                     name: "settings";
-                                    size: 20px;
+                                    size: 18px;
                                 }
 
                                 settings-touch := TouchArea {
