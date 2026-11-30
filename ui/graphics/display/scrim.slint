@@ -11,9 +11,8 @@ export component Scrim inherits Rectangle {
 
     width: 100%;
     height: 100%;
-    // A single layer: the level is the weight the content panels' own scrim
-    // had, so nothing has to make up for a layer that is no longer there.
-    private property <float> dim: 0.5;
+    // Takes half the screen's light; in sRGB that is 0.26 of black.
+    private property <float> dim: 0.26;
     // The alpha lives in the colour: an element `opacity` would put the subtree
     // in a render layer. The element is never hidden either — an unpainted
     // element does not advance an animation, and this fade is all a reopened
