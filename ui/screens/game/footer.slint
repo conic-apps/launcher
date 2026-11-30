@@ -4,7 +4,7 @@
 
 import { Theme } from "../../graphics/theme.slint";
 import { AppIcon } from "../../graphics/display/app-icon.slint";
-import { BeatMap } from "beat-map.slint";
+import { AudioVisualizer } from "audio-visualizer.slint";
 import { MusicState } from "../../globals/music.slint";
 import { AppConfig } from "../../globals/settings.slint";
 import { GameState, GameIntro } from "../../globals/game.slint";
@@ -159,7 +159,7 @@ export component GameFooterBar inherits Rectangle {
         background: Theme.surface-0.transparentize(0.2);
 
         // Declared first: it is the layer under every sibling.
-        if AppConfig.show-visualizer: BeatMap {
+        if AppConfig.show-visualizer: AudioVisualizer {
             fill: true;
             transparent: true;
             opacity: 0.3;
