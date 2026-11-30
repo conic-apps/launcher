@@ -58,25 +58,28 @@ static DEFAULT_GAME_ARGS: Lazy<Vec<String>> = Lazy::new(|| {
     ]
 });
 
+// Every entry is one raw argv word: the launch script quotes them for its
+// shell, so quoting here too would leave the quotes in the word and turn
+// `-Djava.library.path=…` into something `java` reads as the main class.
 static DEFAULT_JVM_ARGS: Lazy<Vec<String>> = Lazy::new(|| {
     vec![
-        "\"-Djava.library.path=${natives_directory}\"".to_string(),
-        "\"-Djna.tmpdir=${natives_directory}\"".to_string(),
-        "\"-Dorg.lwjgl.system.SharedLibraryExtractPath=${natives_directory}\"".to_string(),
-        "\"-Dio.netty.native.workdir=${natives_directory}\"".to_string(),
-        "\"-Dminecraft.launcher.brand=${launcher_name}\"".to_string(),
-        "\"-Dminecraft.launcher.version=${launcher_version}\"".to_string(),
-        "\"-Dfile.encoding=UTF-8\"".to_string(),
-        "\"-Dsun.stdout.encoding=UTF-8\"".to_string(),
-        "\"-Dsun.stderr.encoding=UTF-8\"".to_string(),
-        "\"-Djava.rmi.server.useCodebaseOnly=true\"".to_string(),
-        "\"-XX:MaxInlineSize=420\"".to_string(),
-        "\"-XX:-UseAdaptiveSizePolicy\"".to_string(),
-        "\"-XX:-OmitStackTraceInFastThrow\"".to_string(),
-        "\"-XX:-DontCompileHugeMethods\"".to_string(),
-        "\"-Dcom.sun.jndi.rmi.object.trustURLCodebase=false\"".to_string(),
-        "\"-Dcom.sun.jndi.cosnaming.object.trustURLCodebase=false\"".to_string(),
-        "\"-Dlog4j2.formatMsgNoLookups=true\"".to_string(),
+        "-Djava.library.path=${natives_directory}".to_string(),
+        "-Djna.tmpdir=${natives_directory}".to_string(),
+        "-Dorg.lwjgl.system.SharedLibraryExtractPath=${natives_directory}".to_string(),
+        "-Dio.netty.native.workdir=${natives_directory}".to_string(),
+        "-Dminecraft.launcher.brand=${launcher_name}".to_string(),
+        "-Dminecraft.launcher.version=${launcher_version}".to_string(),
+        "-Dfile.encoding=UTF-8".to_string(),
+        "-Dsun.stdout.encoding=UTF-8".to_string(),
+        "-Dsun.stderr.encoding=UTF-8".to_string(),
+        "-Djava.rmi.server.useCodebaseOnly=true".to_string(),
+        "-XX:MaxInlineSize=420".to_string(),
+        "-XX:-UseAdaptiveSizePolicy".to_string(),
+        "-XX:-OmitStackTraceInFastThrow".to_string(),
+        "-XX:-DontCompileHugeMethods".to_string(),
+        "-Dcom.sun.jndi.rmi.object.trustURLCodebase=false".to_string(),
+        "-Dcom.sun.jndi.cosnaming.object.trustURLCodebase=false".to_string(),
+        "-Dlog4j2.formatMsgNoLookups=true".to_string(),
         "-cp".to_string(),
         "${classpath}".to_string(),
     ]
@@ -136,15 +139,23 @@ impl ResolvedVersion {
         arguments: Option<Arguments>,
         enabled_features: &[String],
     ) -> &mut Self {
-        if self.minimum_launcher_version < 21 {
-            self.game_arguments = DEFAULT_GAME_ARGS.clone();
-            return self;
-        }
         if let Some(arguments) = arguments
             && let Some(raw_game_arguments) = arguments.game
         {
             let resolved_arguments = resolve_arguments(&raw_game_arguments, enabled_features);
             self.game_arguments.extend(resolved_arguments);
+        }
+        self
+    }
+
+    // A version that names no game arguments of its own — neither
+    // `arguments.game` nor the legacy `minecraftArguments` — has nothing to
+    // start the game with, so the defaults are a fallback rather than an
+    // addition to them. Prepended to a legacy line, `--username` lands in the
+    // argv slot where those versions read the player name.
+    fn join_default_game_arguments(&mut self) -> &mut Self {
+        if self.game_arguments.is_empty() {
+            self.game_arguments = DEFAULT_GAME_ARGS.clone();
         }
         self
     }
@@ -315,6 +326,7 @@ pub fn resolve_version(
             .join_libraries(version.libraries)?;
     }
     resolved_version.quick_join = quick_join;
+    resolved_version.join_default_game_arguments();
     // Self contained legacy loader jsons (no `inheritsFrom`) carry every
     // library inline and reference assets only by index name. Hydrate the
     // asset index metadata from the sibling vanilla json so asset completion
@@ -474,6 +486,39 @@ mod tests {
         let mut resolved = ResolvedVersion::default();
         resolved.join_minecraft_arguments(&Some("--a 1 --a 2 --b 3".to_string()));
         assert_eq!(resolved.game_arguments, ["--a", "2", "--b", "3"]);
+    }
+
+    #[test]
+    fn a_default_jvm_argument_is_never_pre_quoted() {
+        // Versions below `minimumLauncherVersion 21` get their JVM arguments
+        // from here, and the launch script adds the shell quoting. A quote that
+        // is part of the word itself survives that and stops the JVM from
+        // recognising the option, so the game never starts.
+        for argument in DEFAULT_JVM_ARGS.iter() {
+            assert!(!argument.contains('"'), "{argument} is pre-quoted");
+        }
+    }
+
+    #[test]
+    fn defaults_only_fill_a_version_that_names_no_game_arguments() {
+        let mut legacy = ResolvedVersion::default();
+        legacy.join_minecraft_arguments(&Some(
+            "${auth_player_name} ${auth_session} --gameDir ${game_directory}".to_string(),
+        ));
+        legacy.join_default_game_arguments();
+        assert_eq!(
+            legacy.game_arguments,
+            [
+                "${auth_player_name}",
+                "${auth_session}",
+                "--gameDir",
+                "${game_directory}"
+            ]
+        );
+
+        let mut silent = ResolvedVersion::default();
+        silent.join_default_game_arguments();
+        assert_eq!(silent.game_arguments, DEFAULT_GAME_ARGS.clone());
     }
 
     #[test]
