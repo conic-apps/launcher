@@ -339,10 +339,6 @@ fn render_icons_table(icons: &BTreeMap<String, Icon>) -> String {
          //                         Several icons are both, which is why the two lists are separate;\n\
          //   * `viewbox`         -- the square view box edge (16, 24, 512 or 640);\n\
          //   * `stroke-width`    -- stroke width in view box units, absent when nothing is stroked.\n\
-         //\n\
-         // The icon set is Font Awesome Free and Ionicons; the two brand marks (`modrinth`,\n\
-         // `curseforge`) are the SVGs under `ui/assets/images/`, inlined here as path data so\n\
-         // that `AppIcon` can tint them.\n\
          export global Icons {\n",
     );
 

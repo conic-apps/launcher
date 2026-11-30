@@ -9,6 +9,7 @@ import { FocusManager } from "../../globals/focus.slint";
 import {
     GameRow,
     GameState,
+    GameLoader,
     GameIntro,
     GameTime,
 } from "../../globals/game.slint";
@@ -437,26 +438,13 @@ component InstanceListContent inherits Rectangle {
         return value * value;
     }
 
+    // The loader keys take `GameLoader`'s colours, so the summary's loader pill
+    // matches the tags here; only the favourites group has a colour of its own.
     pure function accent(key: string) -> color {
         if key == "starred" {
             return Theme.yellow;
         }
-        if key == "quilt" {
-            return Theme.mauve;
-        }
-        if key == "fabric" {
-            return Theme.yellow;
-        }
-        if key == "neoforge" {
-            return Theme.peach;
-        }
-        if key == "forge" {
-            return Theme.blue;
-        }
-        if key == "vanilla" {
-            return Theme.green;
-        }
-        return Theme.lavender;
+        return GameLoader.accent(key);
     }
 
     x: 0;

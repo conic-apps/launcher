@@ -64,9 +64,11 @@ export component GameScreen inherits Rectangle {
         clicked => { FocusManager.clear(); }
     }
 
+    // Flush left, and 8px down like the list's toolbar on the right: the two
+    // cards are the screen's pair of frames and share a top edge.
     instance-summary := InstanceSummary {
-        x: 48px;
-        y: 48px;
+        x: 0px;
+        y: 8px;
     }
 
     instance-list := InstancesList {

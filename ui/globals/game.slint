@@ -6,6 +6,8 @@
 // (search, sort/group mode, selected account) is written here and read back by
 // Rust through callbacks.
 
+import { Theme } from "../graphics/theme.slint";
+
 /// A flattened row of the instance list: a group header or an instance card.
 /// Rust expands the grouping so the view can render with a single `for`.
 export struct GameRow {
@@ -70,6 +72,47 @@ export struct AccountItem {
 
 /// Relative-time and play-time formatting helpers, kept here so `@tr` re-evaluates
 /// on a locale change.
+// What a mod loader looks like: the accent its tags take in the instance list and
+// the mark that stands for it in the summary. Keyed by the lower-case loader key
+// Rust already computes (`vanilla` when the instance has no loader), so the two
+// views cannot drift apart.
+export global GameLoader {
+    public pure function accent(key: string) -> color {
+        if key == "quilt" {
+            return Theme.mauve;
+        }
+        if key == "fabric" {
+            return Theme.yellow;
+        }
+        if key == "neoforge" {
+            return Theme.peach;
+        }
+        if key == "forge" {
+            return Theme.blue;
+        }
+        if key == "vanilla" {
+            return Theme.green;
+        }
+        return Theme.lavender;
+    }
+
+    public pure function icon(key: string) -> string {
+        if key == "fabric" {
+            return "fabric";
+        }
+        if key == "quilt" {
+            return "quilt";
+        }
+        if key == "forge" {
+            return "forge";
+        }
+        if key == "neoforge" {
+            return "neoforge";
+        }
+        return "extension-puzzle";
+    }
+}
+
 export global GameTime {
     /// A year-month-day date, used for relative times and version release dates.
     public pure function year-month-day(month: int, day: int, year: int) -> string {
@@ -194,6 +237,8 @@ export global GameState {
     in-out property <string> current-minecraft: "";
     in-out property <bool> current-has-loader: false;
     in-out property <string> current-loader: "";
+    /// The lower-case key `GameLoader` keys the colour and the mark from.
+    in-out property <string> current-loader-key: "";
     in-out property <string> current-loader-version: "";
     in-out property <string> current-last-played-kind: "never";
     in-out property <int> current-last-played-hours: 0;
