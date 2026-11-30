@@ -90,10 +90,10 @@ pub(crate) fn layout(ui: &App, width: f32) {
     }
 }
 
-/// Empties the engine's document *and* what the panel draws, for a detail panel
-/// that is opening another changelog. The width stays: it belongs to the view,
-/// which does not go away between changelogs, and clearing it would mean waiting
-/// for a `changed width` that never comes.
+/// Empties the engine's document *and* what the panel draws: for a detail panel
+/// that is opening another changelog, or one that has finished leaving. The width
+/// stays: it belongs to the view, which does not go away between changelogs, and
+/// clearing it would mean waiting for a `changed width` that never comes.
 pub(crate) fn clear(ui: &App) {
     clear_models(ui);
     BODY.with(|slot| {

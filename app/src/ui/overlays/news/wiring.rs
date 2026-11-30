@@ -36,6 +36,14 @@ pub(crate) fn register_callbacks(ui: &App) {
     }
     {
         let weak = ui.as_weak();
+        state.on_detail_hidden(move || {
+            if let Some(ui) = weak.upgrade() {
+                detail_hidden(&ui);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
         state.on_open_card(move |id| {
             if let Some(ui) = weak.upgrade() {
                 open_card(&ui, id.as_str());
