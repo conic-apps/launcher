@@ -208,6 +208,8 @@ export component OverlayPanel inherits Rectangle {
         width: root.panel-width;
         height: root.panel-height;
         background: root.panel-background;
+        drop-shadow-color: #00000033;
+        drop-shadow-blur: 10px;
 
         // Stops a press on the panel reaching the scrim and closing it. Declared
         // before the content so the controls still get their own clicks.

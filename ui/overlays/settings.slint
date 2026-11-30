@@ -244,12 +244,9 @@ export component SettingsOverlay inherits Rectangle {
         height: 100%;
         opacity: root.content-alpha;
         background: Theme.base;
-        // The notification centre's shadow, cast to the right instead of the
-        // left; the opaque sidebar covers the part that falls back across it.
-        drop-shadow-color: #00000059;
-        drop-shadow-blur: 24px;
-        drop-shadow-offset-x: 6px;
-        drop-shadow-offset-y: 0px;
+        // The opaque sidebar covers the left half of the shadow.
+        drop-shadow-color: #00000033;
+        drop-shadow-blur: 10px;
     }
 
     // The content is declared before the sidebar so the sidebar stays above it
