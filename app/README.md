@@ -2,7 +2,8 @@
 
 The application crate, `conic-launcher` — the binary every package ships. `conic-ui` generates the
 Slint bindings and `app/src/main.rs` re-exports them as `slint_backend`, the name the rest of the
-crate uses. The layer chain and the `app/src/ui/` ↔ `ui/` mirror are drawn in
+crate uses. `build.rs` embeds `app.rc`, the Windows icon resource behind the logo Explorer draws for
+the executable. The layer chain and the `app/src/ui/` ↔ `ui/` mirror are drawn in
 [ARCHITECTURE.md](../ARCHITECTURE.md#architecture-map); this file says what each layer holds.
 
 ## Layering

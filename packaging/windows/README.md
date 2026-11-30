@@ -1,13 +1,14 @@
 # Windows packaging payload
 
 Everything the `.msi` installs that is **not** the executable itself, plus the executable's icon.
-Both files are **committed**, and both are read by `package.ps1`, which builds the
-`.msi` with `wix build` and copies the standalone `.exe` beside it.
+Both files are **committed**: `package.ps1` reads them to build the `.msi` with `wix build` and to
+copy the standalone `.exe` beside it, and `cargo build` embeds the `.ico` into that executable.
 
-| Consumer                       | Reads                                        |
-| ------------------------------ | -------------------------------------------- |
-| `wix build` — the `.wxs`       | `conic-launcher.ico`, the preprocessor below |
-| the standalone `.exe` artifact | nothing of ours — it _is_ the binary         |
+| Consumer                       | Reads                                                   |
+| ------------------------------ | ------------------------------------------------------- |
+| `wix build` — the `.wxs`       | `conic-launcher.ico`, the preprocessor below            |
+| the app build — `app/app.rc`   | `conic-launcher.ico`, embedded as the executable's icon |
+| the standalone `.exe` artifact | nothing of ours — it _is_ the binary                    |
 
 The `.wxs` is the MSI's recipe, and there is no generator for it: `dpkg-deb` reads `app/Cargo.toml`,
 `rpmbuild` reads `app/.rpm/conic-launcher.spec`, and `wix` reads this file. The differences between
@@ -134,6 +135,10 @@ DIBs, and Pillow writes PNG frames by default. WiX does not check: it copies the
 are and the build succeeds, so the only symptom is an installer that cannot draw its own icon. The
 generator uses `bitmap_format="bmp"` and then verifies what it wrote.
 
+`app/app.rc` embeds the same file as the executable's icon group, so Explorer draws it without any
+file installed beside the binary. Regenerating the `.ico` changes the MSI and the executable alike,
+and the executable only picks it up on a rebuild.
+
 ## What the `.exe` still needs
 
 `conic-launcher.exe` is one file and nothing of this project is installed beside it: Slint's Skia
@@ -167,11 +172,11 @@ one.
 - **No signature.** There is no certificate in this repository, so the `.msi` and the `.exe` ship
   unsigned and SmartScreen warns on both. The macOS bundle has the same gap in a different shape
   (ad-hoc `codesign`, no notarization).
-- **No resource in the executable itself.** The `.exe` carries no `.rc`, so it has no embedded icon
-  and no version information: Explorer shows the default icon and an empty Properties tab, and Apps
-  installed through the `.msi` are named by the installer rather than by the binary. The window icon
-  is set at runtime from the embedded image, and the Start menu shortcut gets the icon out of the
-  `Icon` table, so neither is affected. Adding this means a `winres`-style build step in
-  `ui/build.rs`, which is an app change rather than a packaging one.
+- **No version information in the executable.** `app.rc` gives the `.exe` an icon group, so Explorer
+  draws the project logo, but the file carries no `VERSIONINFO`: Properties still has an empty
+  Details tab, and Apps installed through the `.msi` are named by the installer rather than by the
+  binary. The window icon is set at runtime from the embedded image, and the Start menu shortcut
+  gets the icon out of the `Icon` table, so neither is affected. Version information would be more
+  keys in the same `.rc`.
 - **No localised installer.** `Language="1033"`, English, like the desktop entry and `Info.plist`. A
   `.wxl` is what it would take.

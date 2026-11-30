@@ -115,6 +115,7 @@ sysinfo = "0.38"
 comrak = { version = "0.18", default-features = false }
 parley = "0.12"
 fontique = "0.12"
+embed-resource = "3"
 
 [profile.dev]
 debug = "line-tables-only"

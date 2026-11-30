@@ -1,0 +1,6 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+// The icon Explorer draws; the same file the MSI's Icon table installs.
+1 ICON "../packaging/windows/conic-launcher.ico"
