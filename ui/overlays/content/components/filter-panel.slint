@@ -68,7 +68,12 @@ component FilterChipView inherits Rectangle {
         width: self.preferred-width;
         // Resolved here rather than in Rust, so it follows a language change.
         text: root.chip.translated
-            ? ContentText.chip-label(ContentState.remote-kind, ContentState.source, root.chip.label-key)
+            ? ContentText.chip-label(
+                ContentState.remote-kind,
+                ContentState.source,
+                root.chip.label-key,
+                root.chip.text,
+            )
             : root.chip.text;
         font-size: 12px;
         x: 8px;
@@ -126,9 +131,12 @@ component VersionCarousel inherits Rectangle {
                     measured(width) => { ContentSearch.chip-measured(chip.value, width); }
                 }
 
-                // `animate` cannot reach into a sibling, so it lives here.
+                // `animate` cannot reach into a sibling, so it lives here. It is
+                // off while the panel is still covered: the offset is summed from
+                // the chips' widths as they report, and the track has to be in
+                // place before the cover lifts rather than slide there after.
                 animate x {
-                    duration: 240ms;
+                    duration: ContentSearch.filters-loading ? 0ms : 240ms;
                     easing: ease-out-quad;
                 }
             }
@@ -270,7 +278,12 @@ export component FilterPanel inherits Rectangle {
                 }
             }
 
+            // Inset by 8px on each side: the rows sit inside the search field's
+            // edges rather than flush with them, and Rust wraps the chips inside
+            // the narrower box this leaves.
             VerticalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
                 spacing: 8px;
 
                 for filter-row[index] in ContentSearch.filters: FilterRowView {

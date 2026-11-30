@@ -28,6 +28,8 @@ pub(crate) const BANNER_INFO_HEIGHT: f32 = 110.0;
 /// plus its 10px gap.
 const SEARCH_PANEL_PAD: f32 = 48.0;
 const CHIP_LABEL: f32 = 62.0;
+/// How far the chip rows are drawn inside the search field's edges.
+pub(crate) const FILTER_ROW_INSET: f32 = 8.0;
 pub(crate) const CHIP_HEIGHT: f32 = 20.0;
 pub(crate) const CHIP_GAP: f32 = 6.0;
 
@@ -89,7 +91,7 @@ pub(crate) fn visible_range(
 
 /// The width a filter row's chips wrap inside.
 pub(crate) fn filter_available(list_width: f32) -> f32 {
-    (list_width - SEARCH_PANEL_PAD - CHIP_LABEL).max(0.0)
+    (list_width - SEARCH_PANEL_PAD - 2.0 * FILTER_ROW_INSET - CHIP_LABEL).max(0.0)
 }
 
 /// A wrapping chip row's height: 20px per line with the 6px gap between them.

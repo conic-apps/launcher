@@ -1640,23 +1640,8 @@ msgstr "Dünya Oluşturma"
 
 #: ui
 msgctxt "CategoryResourcepacksCurseforge"
-msgid "Crafted"
-msgstr "El Yapımı"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
 msgid "Photorealistic"
 msgstr "Fotogerçekçi"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Semi-Realistic"
-msgstr "Yarı Gerçekçi"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Simple"
-msgstr "Basit"
 
 #: ui
 msgctxt "CategoryResourcepacksCurseforge"
@@ -1675,163 +1660,18 @@ msgstr "Modern"
 
 #: ui
 msgctxt "CategoryResourcepacksCurseforge"
-msgid "Themed"
-msgstr "Temalı"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
 msgid "Mod Support"
 msgstr "Mod Desteği"
 
 #: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "RPG"
-msgstr "RPG"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Gameplay"
-msgstr "Oynanış"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "GUI"
-msgstr "Arayüz"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Sound"
-msgstr "Ses"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Environment"
-msgstr "Çevre"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "World Generation"
-msgstr "Dünya Oluşturma"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Blocks"
-msgstr "Bloklar"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Items"
-msgstr "Eşyalar"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Mobs"
-msgstr "Moblar"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Weather"
-msgstr "Hava Durumu"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Faithful"
-msgstr "Faithful"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "16x"
-msgstr "16x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "32x"
-msgstr "32x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "64x"
-msgstr "64x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "128x"
-msgstr "128x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "256x"
-msgstr "256x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Photorealistic"
-msgstr "Fotogerçekçi"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Semi-Realistic"
-msgstr "Yarı Gerçekçi"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Simple"
-msgstr "Basit"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Modern"
-msgstr "Modern"
-
-#: ui
 msgctxt "CategoryResourcepacksModrinth"
 msgid "Themed"
 msgstr "Temalı"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Classic"
-msgstr "Klasik"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Dark"
-msgstr "Karanlık"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Medieval"
-msgstr "Orta Çağ"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Anime"
-msgstr "Anime"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Cartoon"
-msgstr "Çizgi Film"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Pixel Art"
-msgstr "Piksel Sanatı"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Vanilla Plus"
-msgstr "Vanilla Artı"
 
 #: ui
 msgctxt "CategoryResourcepacksModrinth"
 msgid "Utility"
 msgstr "Yardımcı Araçlar"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Other"
-msgstr "Diğer"
 
 #: ui
 msgctxt "CategoryPacksCurseforge"
@@ -3972,3 +3812,98 @@ msgstr "Kur"
 msgctxt "TitleBar"
 msgid "Multiplayer"
 msgstr "Çok oyunculu"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Addons"
+msgstr "Eklentiler"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Creative Mode"
+msgstr "Yaratıcı Mod"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Education"
+msgstr "Eğitim"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Horror"
+msgstr "Korku"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Data Packs"
+msgstr "Veri Paketleri"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Font Packs"
+msgstr "Yazı Tipi Paketleri"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Medieval"
+msgstr "Orta Çağ"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Miscellaneous"
+msgstr "Çeşitli"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Steampunk"
+msgstr "Steampunk"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Combat"
+msgstr "Savaş"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Cursed"
+msgstr "Lanetli"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Decoration"
+msgstr "Dekorasyon"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Modded"
+msgstr "Modlu"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Realistic"
+msgstr "Gerçekçi"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Simplistic"
+msgstr "Sade"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Tweaks"
+msgstr "Ayarlar"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Vanilla Like"
+msgstr "Vanilla Benzeri"
+
+#: ui
+msgctxt "PanelFailure"
+msgid "Connection failed"
+msgstr "Bağlantı başarısız"
+
+#: ui
+msgctxt "PanelFailure"
+msgid "Check your connection, then click here to retry"
+msgstr "Bağlantını kontrol edip yeniden denemek için buraya tıkla"

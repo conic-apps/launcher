@@ -1,0 +1,79 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+import { Theme } from "../../../graphics/theme.slint";
+import { AppIcon } from "../../../graphics/display/app-icon.slint";
+
+// The connection face a remote panel draws over itself when no answer arrived:
+// neither the list nor its page bar says anything worth reading, so the body is
+// dimmed and one retry sits in the middle of it.
+//
+// The title bar stays clear. Its source switcher is what gets a reader back to
+// the local list, and a cover over it would leave the panel with no way out but
+// closing it.
+export component PanelFailure inherits Rectangle {
+    /// The height of the header bar left uncovered above.
+    in property <length> bar-height: 52px;
+    callback retry;
+
+    width: 100%;
+    height: 100%;
+    background: transparent;
+
+    cover := Rectangle {
+        y: root.bar-height;
+        width: 100%;
+        height: parent.height - root.bar-height;
+        // Black, because a palette token would brighten Latte's light `base`.
+        background: #000000.with-alpha(0.45);
+
+        // The whole cover retries, the same way the failure placeholder's body
+        // does.
+        TouchArea {
+            clicked => { root.retry(); }
+        }
+
+        body := Rectangle {
+            width: 380px;
+            height: self.preferred-height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: transparent;
+
+            VerticalLayout {
+                spacing: 12px;
+
+                // A wrapper: cell alignment is a property of native elements only.
+                Rectangle {
+                    height: 64px;
+                    background: transparent;
+
+                    AppIcon {
+                        y: 0;
+                        name: "cloud-offline-outline";
+                        icon-color: Theme.red;
+                        size: 64px;
+                    }
+                }
+
+                Text {
+                    text: @tr("Connection failed");
+                    font-size: 16px;
+                    color: Theme.red;
+                    horizontal-alignment: center;
+                    height: 16px;
+                }
+
+                Text {
+                    text: @tr("Check your connection, then click here to retry");
+                    font-size: 12px;
+                    color: Theme.default-text-color.transparentize(0.1);
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    width: parent.width;
+                }
+            }
+        }
+    }
+}

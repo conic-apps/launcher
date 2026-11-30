@@ -157,6 +157,17 @@ pub async fn search_mods(params: &Value) -> Result<Value> {
     .await
 }
 
+/// The categories of one project class. The game's whole tree comes back, so
+/// asking for a class is what narrows it; a class's top-level entries are the
+/// ones whose parent is the class itself.
+pub async fn get_categories(class_id: i64) -> Result<Value> {
+    let params = serde_json::json!({
+        "gameId": MINECRAFT_GAME_ID,
+        "classId": class_id,
+    });
+    request_with_fallback(&reqwest::Method::GET, &["v1", "categories"], Some(&params)).await
+}
+
 pub async fn get_mod(mod_id: i64) -> Result<Value> {
     request_with_fallback(
         &reqwest::Method::GET,

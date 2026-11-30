@@ -1670,23 +1670,8 @@ msgstr "世界生成"
 
 #: ui
 msgctxt "CategoryResourcepacksCurseforge"
-msgid "Crafted"
-msgstr "手工制作"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
 msgid "Photorealistic"
 msgstr "照片写实"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Semi-Realistic"
-msgstr "半写实"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Simple"
-msgstr "简约"
 
 #: ui
 msgctxt "CategoryResourcepacksCurseforge"
@@ -1705,163 +1690,18 @@ msgstr "现代"
 
 #: ui
 msgctxt "CategoryResourcepacksCurseforge"
-msgid "Themed"
-msgstr "主题风格"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
 msgid "Mod Support"
 msgstr "模组支持"
 
 #: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "RPG"
-msgstr "RPG"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Gameplay"
-msgstr "游戏玩法"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "GUI"
-msgstr "界面"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Sound"
-msgstr "声音"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Environment"
-msgstr "环境"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "World Generation"
-msgstr "世界生成"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Blocks"
-msgstr "方块"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Items"
-msgstr "物品"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Mobs"
-msgstr "生物"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Weather"
-msgstr "天气"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Faithful"
-msgstr "忠实原版"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "16x"
-msgstr "16x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "32x"
-msgstr "32x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "64x"
-msgstr "64x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "128x"
-msgstr "128x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "256x"
-msgstr "256x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Photorealistic"
-msgstr "照片写实"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Semi-Realistic"
-msgstr "半写实"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Simple"
-msgstr "简约"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Modern"
-msgstr "现代"
-
-#: ui
 msgctxt "CategoryResourcepacksModrinth"
 msgid "Themed"
 msgstr "主题风格"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Classic"
-msgstr "经典"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Dark"
-msgstr "暗色"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Medieval"
-msgstr "中世纪"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Anime"
-msgstr "动漫"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Cartoon"
-msgstr "卡通"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Pixel Art"
-msgstr "像素画"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Vanilla Plus"
-msgstr "原版加强"
 
 #: ui
 msgctxt "CategoryResourcepacksModrinth"
 msgid "Utility"
 msgstr "实用"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Other"
-msgstr "其他"
 
 #: ui
 msgctxt "CategoryPacksCurseforge"
@@ -3972,3 +3812,98 @@ msgstr "安装"
 msgctxt "TitleBar"
 msgid "Multiplayer"
 msgstr "联机"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Addons"
+msgstr "附加组件"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Creative Mode"
+msgstr "创造模式"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Education"
+msgstr "教育"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Horror"
+msgstr "恐怖"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Data Packs"
+msgstr "数据包"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Font Packs"
+msgstr "字体包"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Medieval"
+msgstr "中世纪"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Miscellaneous"
+msgstr "杂项"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Steampunk"
+msgstr "蒸汽朋克"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Combat"
+msgstr "战斗"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Cursed"
+msgstr "诅咒"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Decoration"
+msgstr "装饰"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Modded"
+msgstr "模组"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Realistic"
+msgstr "写实"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Simplistic"
+msgstr "简约"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Tweaks"
+msgstr "微调"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Vanilla Like"
+msgstr "类似原版"
+
+#: ui
+msgctxt "PanelFailure"
+msgid "Connection failed"
+msgstr "连接失败"
+
+#: ui
+msgctxt "PanelFailure"
+msgid "Check your connection, then click here to retry"
+msgstr "请检查网络连接，然后点击此处重试"

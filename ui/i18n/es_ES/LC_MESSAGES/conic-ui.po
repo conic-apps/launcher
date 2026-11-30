@@ -1640,23 +1640,8 @@ msgstr "Generación del mundo"
 
 #: ui
 msgctxt "CategoryResourcepacksCurseforge"
-msgid "Crafted"
-msgstr "Artesanal"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
 msgid "Photorealistic"
 msgstr "Fotorrealista"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Semi-Realistic"
-msgstr "Semirrealista"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Simple"
-msgstr "Simple"
 
 #: ui
 msgctxt "CategoryResourcepacksCurseforge"
@@ -1675,163 +1660,18 @@ msgstr "Moderno"
 
 #: ui
 msgctxt "CategoryResourcepacksCurseforge"
-msgid "Themed"
-msgstr "Temático"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
 msgid "Mod Support"
 msgstr "Compatibilidad con mods"
 
 #: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "RPG"
-msgstr "RPG"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Gameplay"
-msgstr "Jugabilidad"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "GUI"
-msgstr "GUI"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Sound"
-msgstr "Sonido"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Environment"
-msgstr "Entorno"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "World Generation"
-msgstr "Generación del mundo"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Blocks"
-msgstr "Bloques"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Items"
-msgstr "Objetos"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Mobs"
-msgstr "Criaturas"
-
-#: ui
-msgctxt "CategoryResourcepacksCurseforge"
-msgid "Weather"
-msgstr "Clima"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Faithful"
-msgstr "Faithful"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "16x"
-msgstr "16x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "32x"
-msgstr "32x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "64x"
-msgstr "64x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "128x"
-msgstr "128x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "256x"
-msgstr "256x"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Photorealistic"
-msgstr "Fotorrealista"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Semi-Realistic"
-msgstr "Semirrealista"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Simple"
-msgstr "Simple"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Modern"
-msgstr "Moderno"
-
-#: ui
 msgctxt "CategoryResourcepacksModrinth"
 msgid "Themed"
 msgstr "Temático"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Classic"
-msgstr "Clásico"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Dark"
-msgstr "Oscuro"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Medieval"
-msgstr "Medieval"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Anime"
-msgstr "Anime"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Cartoon"
-msgstr "Cartoon"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Pixel Art"
-msgstr "Pixel art"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Vanilla Plus"
-msgstr "Vanilla Plus"
 
 #: ui
 msgctxt "CategoryResourcepacksModrinth"
 msgid "Utility"
 msgstr "Utilidad"
-
-#: ui
-msgctxt "CategoryResourcepacksModrinth"
-msgid "Other"
-msgstr "Otros"
 
 #: ui
 msgctxt "CategoryPacksCurseforge"
@@ -3972,3 +3812,98 @@ msgstr "Instalar"
 msgctxt "TitleBar"
 msgid "Multiplayer"
 msgstr "Multijugador"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Addons"
+msgstr "Complementos"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Creative Mode"
+msgstr "Modo creativo"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Education"
+msgstr "Educación"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Horror"
+msgstr "Terror"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Data Packs"
+msgstr "Paquetes de datos"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Font Packs"
+msgstr "Paquetes de fuentes"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Medieval"
+msgstr "Medieval"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Miscellaneous"
+msgstr "Varios"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Steampunk"
+msgstr "Steampunk"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Combat"
+msgstr "Combate"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Cursed"
+msgstr "Maldito"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Decoration"
+msgstr "Decoración"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Modded"
+msgstr "Modificado"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Realistic"
+msgstr "Realista"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Simplistic"
+msgstr "Sencillo"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Tweaks"
+msgstr "Ajustes"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Vanilla Like"
+msgstr "Estilo vanilla"
+
+#: ui
+msgctxt "PanelFailure"
+msgid "Connection failed"
+msgstr "Error de conexión"
+
+#: ui
+msgctxt "PanelFailure"
+msgid "Check your connection, then click here to retry"
+msgstr "Comprueba tu conexión y haz clic aquí para reintentar"

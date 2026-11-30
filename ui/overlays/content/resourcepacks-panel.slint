@@ -11,6 +11,8 @@ import { HeaderBar } from "../../graphics/display/header-bar.slint";
 import { CardGrid } from "components/card-grid.slint";
 import { FilterPanel } from "components/filter-panel.slint";
 import { Pagination } from "components/pagination.slint";
+import { PanelFailure } from "components/panel-failure.slint";
+import { PanelLoading } from "components/panel-loading.slint";
 import {
     LoadingState,
     EmptyState,
@@ -67,7 +69,7 @@ export component ContentResourcepacksPanel inherits Rectangle {
 
         if ContentState.source != "local" && ContentState.remote-loading: LoadingState { }
 
-        if (ContentState.source != "local" && !ContentState.remote-loading && !ContentState.remote-failed && ContentState.remote-cards.length > 0): CardGrid {
+        if (ContentState.source != "local" && !ContentState.remote-loading && !ContentState.remote-failed && ContentState.remote-cards.length > 0) && !ContentState.remote-offline && !ContentSearch.filters-failed: CardGrid {
             cards: ContentState.remote-cards;
             icon-size: 72px;
             grid-height: ContentState.remote-grid-height;
@@ -77,7 +79,7 @@ export component ContentResourcepacksPanel inherits Rectangle {
             toggle-favorite(id) => { ContentState.toggle-favorite(id); }
         }
 
-        if (ContentState.source != "local" && !ContentState.remote-loading && (ContentState.remote-failed || ContentState.remote-cards.length == 0)): remote-not-found := EmptyState {
+        if (ContentState.source != "local" && !ContentState.remote-loading && !ContentState.remote-offline && !ContentSearch.filters-failed && (ContentState.remote-failed || ContentState.remote-cards.length == 0)): remote-not-found := EmptyState {
             show: true;
             failed: ContentState.remote-failed;
             block-height: remote-not-found.content-height + 80px;
@@ -102,4 +104,16 @@ export component ContentResourcepacksPanel inherits Rectangle {
             page-change(page) => { ContentSearch.go-to-page(page); }
         }
     }
+
+    // Nothing came back from the search, or the filter form could not be built:
+    // one cover for both, because the panel has nothing to show either way. The
+    // title bar above stays clear for the source switcher.
+    if ContentState.source != "local"
+        && (ContentState.remote-offline || ContentSearch.filters-failed): PanelFailure {
+        retry => { ContentSearch.retry(); }
+    }
+
+    // One spinner for the whole panel: the filter form is not drawn in pieces,
+    // and the list below it would be a second spinner saying the same thing.
+    if ContentState.source != "local" && ContentSearch.filters-loading: PanelLoading { }
 }

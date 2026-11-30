@@ -193,6 +193,10 @@ export global ContentState {
     in-out property <bool> remote-loading: true;
     /// The last remote search failed, so the panels draw the failure placeholder.
     in-out property <bool> remote-failed: false;
+    /// The last remote search never got an answer — no transport, a non-2xx
+    /// status or an unreadable body. Nothing about the list is usable, so the
+    /// panels cover themselves with the connection face instead of the grid.
+    in-out property <bool> remote-offline: false;
 
     in-out property <bool> detail-loading: false;
     in-out property <string> detail-title: "";
@@ -308,6 +312,14 @@ export global ContentSearch {
     in-out property <[PageButton]> pages: [];
     in-out property <int> current-page: 1;
     in-out property <int> total-pages: 0;
+    /// Whether the panel is still missing something it draws: the release list,
+    /// the categories, or the chips' measured widths. Covered until it all
+    /// exists, so no row appears half filled in and the carousel is already on
+    /// the page it belongs on when the cover lifts.
+    in-out property <bool> filters-loading: true;
+    /// The filter data could not be fetched at all; the panel shows its failure
+    /// face instead of a form with rows missing.
+    in-out property <bool> filters-failed: false;
 
     callback search();
     callback chip-clicked(string);
@@ -317,6 +329,9 @@ export global ContentSearch {
     callback version-page-prev();
     callback version-page-next();
     callback go-to-page(int);
+    /// The panel's failure face was clicked: whatever could not be fetched is
+    /// asked for again, and the first page is requested once more.
+    callback retry();
 }
 
 
@@ -343,6 +358,9 @@ export global ContentText {
     /// because the lists have their own category tables and the same slug can
     /// mean something different in two of them.
     public pure function category(kind: string, platform: string, key: string) -> string {
+        // The lists answer with their own categories, so these are the words for the
+        // slugs as they stand today; a slug with no entry here is drawn with the
+        // platform's own name for it (`ContentText.chip-label`).
         if kind == "mods" && platform == "curseforge" && key == "adventure-rpg" {
             return @tr("CategoryModsCurseforge" => "Adventure & RPG");
         }
@@ -390,6 +408,18 @@ export global ContentText {
         }
         if kind == "mods" && platform == "curseforge" && key == "mc-miscellaneous" {
             return @tr("CategoryModsCurseforge" => "Miscellaneous");
+        }
+        if kind == "mods" && platform == "curseforge" && key == "education" {
+            return @tr("CategoryModsCurseforge" => "Education");
+        }
+        if kind == "mods" && platform == "curseforge" && key == "mc-addons" {
+            return @tr("CategoryModsCurseforge" => "Addons");
+        }
+        if kind == "mods" && platform == "curseforge" && key == "creativemode" {
+            return @tr("CategoryModsCurseforge" => "Creative Mode");
+        }
+        if kind == "mods" && platform == "curseforge" && key == "horror" {
+            return @tr("CategoryModsCurseforge" => "Horror");
         }
         if kind == "mods" && platform == "modrinth" && key == "adventure" {
             return @tr("CategoryModsModrinth" => "Adventure");
@@ -448,122 +478,65 @@ export global ContentText {
         if kind == "mods" && platform == "modrinth" && key == "worldgen" {
             return @tr("CategoryModsModrinth" => "World Generation");
         }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "crafted" {
-            return @tr("CategoryResourcepacksCurseforge" => "Crafted");
-        }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "photo-realistic" {
-            return @tr("CategoryResourcepacksCurseforge" => "Photorealistic");
-        }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "semi-realistic" {
-            return @tr("CategoryResourcepacksCurseforge" => "Semi-Realistic");
-        }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "simple" {
-            return @tr("CategoryResourcepacksCurseforge" => "Simple");
+        if kind == "resourcepacks" && platform == "curseforge" && key == "miscellaneous" {
+            return @tr("CategoryResourcepacksCurseforge" => "Miscellaneous");
         }
         if kind == "resourcepacks" && platform == "curseforge" && key == "traditional" {
             return @tr("CategoryResourcepacksCurseforge" => "Traditional");
         }
+        if kind == "resourcepacks" && platform == "curseforge" && key == "photo-realistic" {
+            return @tr("CategoryResourcepacksCurseforge" => "Photorealistic");
+        }
         if kind == "resourcepacks" && platform == "curseforge" && key == "animated" {
             return @tr("CategoryResourcepacksCurseforge" => "Animated");
+        }
+        if kind == "resourcepacks" && platform == "curseforge" && key == "steampunk" {
+            return @tr("CategoryResourcepacksCurseforge" => "Steampunk");
         }
         if kind == "resourcepacks" && platform == "curseforge" && key == "modern" {
             return @tr("CategoryResourcepacksCurseforge" => "Modern");
         }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "themed" {
-            return @tr("CategoryResourcepacksCurseforge" => "Themed");
-        }
         if kind == "resourcepacks" && platform == "curseforge" && key == "mod-support" {
             return @tr("CategoryResourcepacksCurseforge" => "Mod Support");
         }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "rpg" {
-            return @tr("CategoryResourcepacksCurseforge" => "RPG");
+        if kind == "resourcepacks" && platform == "curseforge" && key == "font-packs" {
+            return @tr("CategoryResourcepacksCurseforge" => "Font Packs");
         }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "gameplay" {
-            return @tr("CategoryResourcepacksCurseforge" => "Gameplay");
+        if kind == "resourcepacks" && platform == "curseforge" && key == "data-packs" {
+            return @tr("CategoryResourcepacksCurseforge" => "Data Packs");
         }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "gui" {
-            return @tr("CategoryResourcepacksCurseforge" => "GUI");
+        if kind == "resourcepacks" && platform == "curseforge" && key == "medieval" {
+            return @tr("CategoryResourcepacksCurseforge" => "Medieval");
         }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "sound" {
-            return @tr("CategoryResourcepacksCurseforge" => "Sound");
+        if kind == "resourcepacks" && platform == "modrinth" && key == "combat" {
+            return @tr("CategoryResourcepacksModrinth" => "Combat");
         }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "environment" {
-            return @tr("CategoryResourcepacksCurseforge" => "Environment");
+        if kind == "resourcepacks" && platform == "modrinth" && key == "cursed" {
+            return @tr("CategoryResourcepacksModrinth" => "Cursed");
         }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "world-gen" {
-            return @tr("CategoryResourcepacksCurseforge" => "World Generation");
+        if kind == "resourcepacks" && platform == "modrinth" && key == "decoration" {
+            return @tr("CategoryResourcepacksModrinth" => "Decoration");
         }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "blocks" {
-            return @tr("CategoryResourcepacksCurseforge" => "Blocks");
+        if kind == "resourcepacks" && platform == "modrinth" && key == "modded" {
+            return @tr("CategoryResourcepacksModrinth" => "Modded");
         }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "items" {
-            return @tr("CategoryResourcepacksCurseforge" => "Items");
+        if kind == "resourcepacks" && platform == "modrinth" && key == "realistic" {
+            return @tr("CategoryResourcepacksModrinth" => "Realistic");
         }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "mobs" {
-            return @tr("CategoryResourcepacksCurseforge" => "Mobs");
+        if kind == "resourcepacks" && platform == "modrinth" && key == "simplistic" {
+            return @tr("CategoryResourcepacksModrinth" => "Simplistic");
         }
-        if kind == "resourcepacks" && platform == "curseforge" && key == "weather" {
-            return @tr("CategoryResourcepacksCurseforge" => "Weather");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "faithful" {
-            return @tr("CategoryResourcepacksModrinth" => "Faithful");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "16x" {
-            return @tr("CategoryResourcepacksModrinth" => "16x");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "32x" {
-            return @tr("CategoryResourcepacksModrinth" => "32x");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "64x" {
-            return @tr("CategoryResourcepacksModrinth" => "64x");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "128x" {
-            return @tr("CategoryResourcepacksModrinth" => "128x");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "256x" {
-            return @tr("CategoryResourcepacksModrinth" => "256x");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "photo-realistic" {
-            return @tr("CategoryResourcepacksModrinth" => "Photorealistic");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "semi-realistic" {
-            return @tr("CategoryResourcepacksModrinth" => "Semi-Realistic");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "simple" {
-            return @tr("CategoryResourcepacksModrinth" => "Simple");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "modern" {
-            return @tr("CategoryResourcepacksModrinth" => "Modern");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "theme-based" {
+        if kind == "resourcepacks" && platform == "modrinth" && key == "themed" {
             return @tr("CategoryResourcepacksModrinth" => "Themed");
         }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "classic" {
-            return @tr("CategoryResourcepacksModrinth" => "Classic");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "dark" {
-            return @tr("CategoryResourcepacksModrinth" => "Dark");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "medieval" {
-            return @tr("CategoryResourcepacksModrinth" => "Medieval");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "anime" {
-            return @tr("CategoryResourcepacksModrinth" => "Anime");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "cartoon" {
-            return @tr("CategoryResourcepacksModrinth" => "Cartoon");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "pixel-art" {
-            return @tr("CategoryResourcepacksModrinth" => "Pixel Art");
-        }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "vanilla-plus" {
-            return @tr("CategoryResourcepacksModrinth" => "Vanilla Plus");
+        if kind == "resourcepacks" && platform == "modrinth" && key == "tweaks" {
+            return @tr("CategoryResourcepacksModrinth" => "Tweaks");
         }
         if kind == "resourcepacks" && platform == "modrinth" && key == "utility" {
             return @tr("CategoryResourcepacksModrinth" => "Utility");
         }
-        if kind == "resourcepacks" && platform == "modrinth" && key == "other" {
-            return @tr("CategoryResourcepacksModrinth" => "Other");
+        if kind == "resourcepacks" && platform == "modrinth" && key == "vanilla-like" {
+            return @tr("CategoryResourcepacksModrinth" => "Vanilla Like");
         }
         if kind == "packs" && platform == "curseforge" && key == "tech" {
             return @tr("CategoryPacksCurseforge" => "Technology");
@@ -598,19 +571,19 @@ export global ContentText {
         if kind == "packs" && platform == "curseforge" && key == "extra-large" {
             return @tr("CategoryPacksCurseforge" => "Extra Large");
         }
-        if kind == "packs" && platform == "curseforge" && key == "combat" {
+        if kind == "packs" && platform == "curseforge" && key == "combat-pvp" {
             return @tr("CategoryPacksCurseforge" => "Combat PvP");
         }
         if kind == "packs" && platform == "curseforge" && key == "multiplayer" {
             return @tr("CategoryPacksCurseforge" => "Multiplayer");
         }
-        if kind == "packs" && platform == "curseforge" && key == "ftb" {
+        if kind == "packs" && platform == "curseforge" && key == "ftb-official-pack" {
             return @tr("CategoryPacksCurseforge" => "FTB Modpacks");
         }
         if kind == "packs" && platform == "curseforge" && key == "skyblock" {
             return @tr("CategoryPacksCurseforge" => "Skyblock");
         }
-        if kind == "packs" && platform == "curseforge" && key == "vanilla-plus" {
+        if kind == "packs" && platform == "curseforge" && key == "vanilla" {
             return @tr("CategoryPacksCurseforge" => "Vanilla Plus");
         }
         if kind == "packs" && platform == "curseforge" && key == "horror" {
@@ -651,16 +624,19 @@ export global ContentText {
         }
         return key;
     }
-
     /// A chip's label. A Minecraft version is not in any table and reads as
     /// itself.
-    public pure function chip-label(kind: string, platform: string, key: string) -> string {
+    public pure function chip-label(kind: string, platform: string, key: string, fallback: string) -> string {
         if key == "favorites" { return @tr("ContentText" => "Favorites"); }
         if key == "fabric" || key == "forge" || key == "neoforge" || key == "quilt"
             || key == "liteloader" {
             return self.loader(key);
         }
-        return self.category(kind, platform, key);
+        let label = self.category(kind, platform, key);
+        // A category the catalogue does not know — the lists answer with their own
+        // set, which changes as they add some — reads as the platform's name for
+        // it rather than as its slug.
+        return label == key && fallback != "" ? fallback : label;
     }
 
     /// The saves' "Last played: " prefix; the time is `GameTime.last-played`'s.

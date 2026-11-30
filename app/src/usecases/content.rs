@@ -200,6 +200,25 @@ pub(crate) struct ListSearch {
     pub(crate) initialized_for: Option<String>,
 }
 
+/// One category a remote list offers, as the platform named it.
+#[derive(Clone)]
+pub(crate) struct CategoryOption {
+    /// What the API filters by: a Modrinth slug or a CurseForge id.
+    pub(crate) value: String,
+    /// The key `ContentText.category` looks the label up under, which is the
+    /// slug for both platforms.
+    pub(crate) label_key: String,
+    /// The platform's own name for it, shown when no catalogue has a label for
+    /// the slug.
+    pub(crate) name: String,
+}
+
+/// The key one list's category options are filed under: the kind and the
+/// platform decide the class, and the two never share a table.
+pub(crate) fn category_key(kind: RemoteKind, platform: Platform) -> String {
+    format!("{}|{}", kind.key(), platform.key())
+}
+
 /// The detail panel that is open, and what its buttons act on.
 #[derive(Clone)]
 pub(crate) struct OpenDetail {
@@ -236,6 +255,19 @@ pub(crate) struct ContentSession {
     pub(crate) form: SearchForm,
     /// The Minecraft release list, newest first. Empty until it arrives.
     pub(crate) version_options: Vec<String>,
+    /// Whether that list has been answered, with versions or with a failure:
+    /// the filter panel waits for it either way rather than half filling in.
+    pub(crate) versions_settled: bool,
+    /// [`category_key`] → the categories that list offers. A list whose request
+    /// failed is present and empty, which is how a settled answer is told from
+    /// one still in flight.
+    pub(crate) categories: HashMap<String, Vec<CategoryOption>>,
+    /// The [`category_key`]s a request is out for, so a second open does not ask
+    /// twice.
+    pub(crate) categories_pending: HashSet<String>,
+    /// The filter data could not be fetched. The search panel answers with its
+    /// failure face rather than with a form whose rows are missing.
+    pub(crate) filters_failed: bool,
     /// `<kind>:<source>` → that list's `(current page, total pages)`; every list
     /// has its own pair.
     pub(crate) pages: HashMap<String, (usize, usize)>,
@@ -262,6 +294,10 @@ impl Default for ContentSession {
             source_generation: 0,
             form: SearchForm::default(),
             version_options: Vec::new(),
+            versions_settled: false,
+            categories: HashMap::new(),
+            categories_pending: HashSet::new(),
+            filters_failed: false,
             pages: HashMap::new(),
             lists: HashMap::new(),
             translations: HashMap::new(),

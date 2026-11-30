@@ -7,40 +7,79 @@
 
 use super::*;
 
-/// The Minecraft release list the version filter is built from, fetched once.
-pub(crate) fn ensure_version_options(ui: &App) {
-    if !controller().borrow().version_options.is_empty() {
-        // Already fetched: the sync still has to run, because every open
-        // re-syncs the carousel to the instance's own version.
-        controller().borrow_mut().sync_version_page();
-        return;
+/// Fetches everything the search panel draws — the Minecraft release list and
+/// the platform's categories — and re-syncs the carousel to the instance's own
+/// version. Each request is made at most once per session, so a second open only
+/// re-syncs and re-pushes.
+pub(crate) fn ensure_filters(ui: &App) {
+    let (kind, platform, want_categories, want_versions) = {
+        let state = controller();
+        let mut state = state.borrow_mut();
+        let key = category_key(state.kind, state.platform);
+        // An empty answer is how a failure was filed for this list, so it is
+        // dropped and asked for again rather than kept as "this list has no
+        // categories" — which is what a retry does, without the click.
+        if state.categories.get(&key).is_some_and(Vec::is_empty) {
+            state.categories.remove(&key);
+        }
+        if state.versions_settled && state.version_options.is_empty() {
+            state.versions_settled = false;
+        }
+        let want_categories =
+            !state.categories.contains_key(&key) && !state.categories_pending.contains(&key);
+        let want_versions = !state.versions_settled;
+        if want_categories || want_versions {
+            state.filters_failed = false;
+        }
+        (state.kind, state.platform, want_categories, want_versions)
+    };
+    if want_categories {
+        fetch_categories(ui, kind, platform);
     }
+    if want_versions {
+        fetch_versions(ui);
+    }
+    // The cache still has to be re-synced: every open lands the carousel on the
+    // page holding the instance's own version, whatever page it was left on.
+    controller().borrow_mut().sync_version_page();
+    push_search(ui);
+}
+
+/// The Minecraft release list, newest first. Settles either way: a failure is
+/// the panel's own to show, not a reason to wait for an answer that is not
+/// coming.
+fn fetch_versions(ui: &App) {
     let weak = ui.as_weak();
     crate::support::runtime::spawn(async move {
-        let manifest = match install::get_minecraft_version_list().await {
-            Ok(manifest) => manifest,
+        let result = install::get_minecraft_version_list().await;
+        let options = match result {
+            Ok(manifest) => {
+                let mut options: Vec<String> = manifest
+                    .versions
+                    .iter()
+                    .filter(|version| version.r#type == "release")
+                    .map(|version| version.id.clone())
+                    .collect();
+                // The ids sort the same way as `releaseTime` descending for the
+                // release line, and the list carries no 1.x variants that would
+                // differ.
+                options.sort_by_key(|id| std::cmp::Reverse(version_order(id)));
+                options.dedup();
+                Some(options)
+            }
             Err(error) => {
-                log::warn!(
-                    "failed to fetch the Minecraft version list for the version filter: {error}"
-                );
-                return;
+                log::warn!("failed to fetch the Minecraft version list for the filter: {error}");
+                None
             }
         };
-        let mut options: Vec<String> = manifest
-            .versions
-            .iter()
-            .filter(|version| version.r#type == "release")
-            .map(|version| version.id.clone())
-            .collect();
-        // The ids sort the same way as `releaseTime` descending for the release
-        // line, and the list carries no 1.x variants that would differ.
-        options.sort_by_key(|id| std::cmp::Reverse(version_order(id)));
-        options.dedup();
         crate::ui::services::report::report(&weak, move |ui| {
             {
                 let state = controller();
                 let mut state = state.borrow_mut();
-                state.version_options = options;
+                let failed = options.is_none();
+                state.version_options = options.unwrap_or_default();
+                state.versions_settled = true;
+                state.filters_failed |= failed;
                 // The selection can only be found once this list exists, so the
                 // sync waits for the manifest.
                 state.sync_version_page();
@@ -48,6 +87,128 @@ pub(crate) fn ensure_version_options(ui: &App) {
             push_search(&ui);
         });
     });
+}
+
+/// The categories of the list on screen. A failure is remembered as an empty
+/// answer for that list, so the panel shows its failure face instead of waiting.
+fn fetch_categories(ui: &App, kind: RemoteKind, platform: Platform) {
+    let key = category_key(kind, platform);
+    {
+        let state = controller();
+        let mut state = state.borrow_mut();
+        state.categories_pending.insert(key.clone());
+    }
+    let weak = ui.as_weak();
+    crate::support::runtime::spawn(async move {
+        let result = match platform {
+            Platform::Modrinth => modrinth::get_categories()
+                .await
+                .map_err(|error| error.to_string()),
+            Platform::CurseForge => curseforge::get_categories(kind.curseforge_class())
+                .await
+                .map_err(|error| error.to_string()),
+        };
+        let options = match result {
+            Ok(answer) => parse_categories(kind, platform, &answer),
+            Err(error) => {
+                log::warn!("failed to fetch the category list for the filter: {error}");
+                None
+            }
+        };
+        crate::ui::services::report::report(&weak, move |ui| {
+            {
+                let state = controller();
+                let mut state = state.borrow_mut();
+                state.categories_pending.remove(&key);
+                let failed = options.is_none();
+                state.categories.insert(key, options.unwrap_or_default());
+                state.filters_failed |= failed;
+            }
+            push_search(&ui);
+        });
+    });
+}
+
+/// The categories one answer offers, in the order the list shows them. `None`
+/// when the answer does not carry a list at all, which is what a request that
+/// failed on the way looks like from here.
+fn parse_categories(
+    kind: RemoteKind,
+    platform: Platform,
+    answer: &Value,
+) -> Option<Vec<CategoryOption>> {
+    match platform {
+        Platform::Modrinth => {
+            let tags = answer.as_array()?;
+            // A resource pack's resolutions are the other facet its list filters
+            // by, and Modrinth files them under the same tag endpoint; they go
+            // after the categories, which is where the list reads them.
+            let mut headers = vec!["categories"];
+            if kind == RemoteKind::ResourcePacks {
+                headers.push("resolutions");
+            }
+            let mut options = Vec::new();
+            for header in headers {
+                options.extend(
+                    tags.iter()
+                        .filter(|tag| {
+                            tag.get("project_type").and_then(Value::as_str)
+                                == Some(kind.modrinth_type())
+                        })
+                        .filter(|tag| tag.get("header").and_then(Value::as_str) == Some(header))
+                        .filter_map(|tag| {
+                            // A Modrinth tag's name is its slug; the catalogue has
+                            // the words for the ones it knows.
+                            let name = tag.get("name").and_then(Value::as_str)?;
+                            Some(CategoryOption {
+                                value: name.to_string(),
+                                label_key: name.to_string(),
+                                name: name.to_string(),
+                            })
+                        }),
+                );
+            }
+            Some(options)
+        }
+        Platform::CurseForge => {
+            let class = kind.curseforge_class();
+            let entries = answer.get("data")?.as_array()?;
+            let options = entries
+                .iter()
+                .filter(|entry| entry.get("classId").and_then(Value::as_i64) == Some(class))
+                // A class's own children are its top level; the grandchildren
+                // under them are one project's own sub-genres.
+                .filter(|entry| {
+                    entry.get("parentCategoryId").and_then(Value::as_i64) == Some(class)
+                })
+                .filter(|entry| {
+                    entry
+                        .get("slug")
+                        .and_then(Value::as_str)
+                        .is_none_or(|slug| !is_noise_category(slug))
+                })
+                .filter_map(|entry| {
+                    let id = entry.get("id").and_then(Value::as_i64)?;
+                    Some(CategoryOption {
+                        value: id.to_string(),
+                        label_key: entry.get("slug").and_then(Value::as_str)?.to_string(),
+                        name: crate::support::json::string(entry, "name"),
+                    })
+                })
+                .collect();
+            Some(options)
+        }
+    }
+}
+
+/// CurseForge files a few entries among a class's top level that are not a
+/// category of it: one event's tag, one pack's own name, and two tool or
+/// service names. They are dropped rather than listed as filters.
+fn is_noise_category(slug: &str) -> bool {
+    matches!(
+        slug,
+        "modjam-2025" | "rlcraft" | "mc-creator" | "twitch-integration"
+    )
 }
 
 pub(crate) fn version_order(id: &str) -> (u32, u32, u32) {
@@ -118,13 +279,17 @@ pub(crate) fn push_pages(ui: &App) {
 pub(crate) const FILTER_CHIP_HEIGHT: f32 = 20.0;
 pub(crate) const FILTER_CHIP_GAP: f32 = 6.0;
 pub(crate) const FILTER_CAROUSEL_HEIGHT: f32 = 26.0;
+/// How far the filter rows are drawn inside the search field's edges.
+pub(crate) const FILTER_ROW_INSET: f32 = 8.0;
 
-/// A row's label takes 52px and 10px of gap out of the panel's content box —
-/// so the chips wrap inside `panel - 48 (padding) - 62 (label and gap)`.
+/// A row's label takes 52px and 10px of gap out of the panel's content box, and
+/// the rows sit `FILTER_ROW_INSET` inside it on each side — so the chips wrap
+/// inside `panel - 48 (padding) - 2 × inset - 62 (label and gap)`.
 ///
 /// Returns the row's height: 20px per line with the 6px gap between them.
 pub(crate) fn filter_row_height(state: &ContentController, chips: &ModelRc<FilterChip>) -> f32 {
-    let available = (state.grid_width - 48 - 62).max(0) as f32;
+    let inset = 2.0 * FILTER_ROW_INSET;
+    let available = (state.grid_width as f32 - 48.0 - inset - 62.0).max(0.0);
     let width = |chip: &FilterChip| {
         state
             .filter_widths
@@ -203,6 +368,15 @@ pub(crate) fn version_chips(state: &ContentController) -> Vec<FilterChip> {
         .collect()
 }
 
+/// Clears the loading gate once the last chip has reported its width. Nothing
+/// else can complete the measurement, so the width report is what settles it.
+pub(crate) fn settle_filters(ui: &App) {
+    let ready = controller().borrow().filters_ready();
+    if ready {
+        ui.global::<ContentSearch>().set_filters_loading(false);
+    }
+}
+
 pub(crate) fn push_search(ui: &App) {
     let state = controller();
     let state = state.borrow();
@@ -235,26 +409,39 @@ pub(crate) fn push_search(ui: &App) {
             height: FILTER_CHIP_HEIGHT,
         });
     }
-    let version_row = rows.len();
-    rows.push(FilterRow {
-        label: SharedString::from("version"),
-        // Empty on purpose: the carousel draws `ContentSearch.version-chips`,
-        // the whole track, which is not a page's worth and so not what a row
-        // carries.
-        chips: ModelRc::default(),
-        paginated: true,
-        height: FILTER_CAROUSEL_HEIGHT,
-    });
+    // A list whose release list never arrived has no version row at all, rather
+    // than an empty carousel with its pagers disabled.
+    let version_row: i32 = if state.version_options.is_empty() {
+        -1
+    } else {
+        let index = rows.len() as i32;
+        rows.push(FilterRow {
+            label: SharedString::from("version"),
+            // Empty on purpose: the carousel draws `ContentSearch.version-chips`,
+            // the whole track, which is not a page's worth and so not what a row
+            // carries.
+            chips: ModelRc::default(),
+            paginated: true,
+            height: FILTER_CAROUSEL_HEIGHT,
+        });
+        index
+    };
 
     let mut categories: Vec<FilterChip> = state
-        .categories()
-        .into_iter()
-        .map(|(value, key)| FilterChip {
-            value: SharedString::from(value.as_str()),
-            text: SharedString::default(),
+        .category_options()
+        .iter()
+        .map(|option| FilterChip {
+            value: SharedString::from(option.value.as_str()),
+            // The platform's own name, drawn only when no catalogue has a label
+            // for the slug.
+            text: SharedString::from(option.name.as_str()),
             translated: true,
-            label_key: SharedString::from(key.as_str()),
-            selected: state.form.categories.iter().any(|chosen| chosen == &value),
+            label_key: SharedString::from(option.label_key.as_str()),
+            selected: state
+                .form
+                .categories
+                .iter()
+                .any(|chosen| chosen == &option.value),
             accent: SharedString::default(),
         })
         .collect();
@@ -273,7 +460,7 @@ pub(crate) fn push_search(ui: &App) {
         height: FILTER_CHIP_HEIGHT,
     });
 
-    search.set_version_row(version_row as i32);
+    search.set_version_row(version_row);
     let heights: Vec<f32> = rows
         .iter()
         .map(|row| {
@@ -303,6 +490,12 @@ pub(crate) fn push_search(ui: &App) {
         Rc::clone(&state.filter_rows)
     };
     search.set_filters(ModelRc::from(filter_model));
+    // The panel is only shown once everything it draws exists: both answers are
+    // in and every chip has been laid out once, so the rows' heights and the
+    // carousel's page are settled before the first visible frame.
+    let ready = controller().borrow().filters_ready();
+    search.set_filters_loading(!ready);
+    search.set_filters_failed(controller().borrow().filters_failed);
     push_version(ui);
 }
 
@@ -387,7 +580,9 @@ pub(crate) fn run_search(ui: &App, page: usize) {
 
     // A new request clears the previous failure before the cache is consulted:
     // a cached page is a success, and a fresh request owns the loading state.
-    ui.global::<ContentState>().set_remote_failed(false);
+    let ui_state = ui.global::<ContentState>();
+    ui_state.set_remote_failed(false);
+    ui_state.set_remote_offline(false);
 
     // The cache is read *before* the loading flag is raised, so a page that has
     // been seen is drawn without the spinner a fresh request shows.
@@ -452,8 +647,8 @@ pub(crate) fn run_search(ui: &App, page: usize) {
             // under the new source — the bug this guard exists to prevent.
             let (cards, total) = match result {
                 Ok(result) => result,
-                Err(error) => {
-                    log::error!("content search failed: {error}");
+                Err(failure) => {
+                    log::error!("content search failed: {}", failure.message);
                     {
                         let state = controller();
                         let mut state = state.borrow_mut();
@@ -461,8 +656,15 @@ pub(crate) fn run_search(ui: &App, page: usize) {
                         state.pages.insert(list.clone(), (page, 0));
                     }
                     set_cards(&ui, Grid::Remote, Vec::new());
-                    ui.global::<ContentState>().set_remote_loading(false);
-                    ui.global::<ContentState>().set_remote_failed(true);
+                    let ui_state = ui.global::<ContentState>();
+                    ui_state.set_remote_loading(false);
+                    // A list the network could not reach has nothing to draw and
+                    // no page bar to draw it from, so the whole panel says so;
+                    // anything else is the grid's own failure block.
+                    match failure.kind {
+                        FailureKind::Network => ui_state.set_remote_offline(true),
+                        FailureKind::Other => ui_state.set_remote_failed(true),
+                    }
                     push_pages(&ui);
                     return;
                 }
@@ -568,6 +770,7 @@ pub(crate) fn show_results(
     }
     ui.global::<ContentState>().set_remote_loading(false);
     ui.global::<ContentState>().set_remote_failed(false);
+    ui.global::<ContentState>().set_remote_offline(false);
     let ids: Vec<String> = cards
         .iter()
         .filter_map(|built| match &built.target {
@@ -718,23 +921,55 @@ pub(crate) fn apply_translations(ui: &App) {
 
 pub(crate) const LOADER_SLUGS: [&str; 4] = ["fabric", "forge", "quilt", "neoforge"];
 
+/// Why a remote request failed, as far as the panels are concerned.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FailureKind {
+    /// Nothing came back: the transport, the status or the body failed. The
+    /// panel draws the connection face over itself, because neither the list nor
+    /// its page bar says anything useful.
+    Network,
+    /// The answer arrived and was wrong. The grid's own failure block covers it.
+    Other,
+}
+
+/// A failed request: what to log, and which face the panel answers with.
+pub(crate) struct RequestFailure {
+    pub(crate) kind: FailureKind,
+    pub(crate) message: String,
+}
+
 pub(crate) async fn search_modrinth(
     kind: RemoteKind,
     form: &SearchForm,
-) -> Result<(Vec<BuiltCard>, usize), String> {
+) -> Result<(Vec<BuiltCard>, usize), RequestFailure> {
     let params = modrinth::SearchParameters {
         query: Some(form.query.trim().to_string()).filter(|query| !query.is_empty()),
         facets: Some(
-            serde_json::to_string(&modrinth_facets(kind, form))
-                .map_err(|error| error.to_string())?,
+            serde_json::to_string(&modrinth_facets(kind, form)).map_err(|error| {
+                RequestFailure {
+                    kind: FailureKind::Other,
+                    message: error.to_string(),
+                }
+            })?,
         ),
         index: None,
         offset: Some(form.page.saturating_sub(1) * MODRINTH_PAGE_SIZE),
         limit: Some(MODRINTH_PAGE_SIZE),
     };
-    let response = modrinth::search_projects(&params)
-        .await
-        .map_err(|error| error.to_string())?;
+    let response = modrinth::search_projects(&params).await.map_err(|error| {
+        let kind = match &error {
+            // The client files a non-2xx answer and an unreadable body under
+            // `Network` too: from here they are all "no answer".
+            modrinth::error::Error::Network(_)
+            | modrinth::error::Error::Io(_)
+            | modrinth::error::Error::Aborted(_) => FailureKind::Network,
+            _ => FailureKind::Other,
+        };
+        RequestFailure {
+            kind,
+            message: error.to_string(),
+        }
+    })?;
     let total = response
         .get("total_hits")
         .and_then(Value::as_u64)
@@ -841,11 +1076,20 @@ pub(crate) fn modrinth_loader_tags(hit: &Value, kind: RemoteKind) -> Vec<Pending
 pub(crate) async fn search_curseforge(
     kind: RemoteKind,
     form: &SearchForm,
-) -> Result<(Vec<BuiltCard>, usize), String> {
+) -> Result<(Vec<BuiltCard>, usize), RequestFailure> {
     let params = curseforge_search_params(kind, form);
-    let response = curseforge::search_mods(&params)
-        .await
-        .map_err(|error| error.to_string())?;
+    let response = curseforge::search_mods(&params).await.map_err(|error| {
+        let kind = match &error {
+            curseforge::error::Error::Network(_) | curseforge::error::Error::Io(_) => {
+                FailureKind::Network
+            }
+            _ => FailureKind::Other,
+        };
+        RequestFailure {
+            kind,
+            message: error.to_string(),
+        }
+    })?;
     let total = response
         .pointer("/pagination/totalCount")
         .and_then(Value::as_i64)
@@ -965,129 +1209,6 @@ pub(crate) fn curseforge_loader_type(loader: &str) -> Option<i64> {
         _ => None,
     }
 }
-
-/// The category tables each list offers. A CurseForge entry is `(id, slug)`:
-/// the id is what the API filters by and the slug is what names the label. The
-/// favourites chip is not here — every list appends it last.
-pub(crate) const CURSEFORGE_MOD_CATEGORIES: [(&str, &str); 16] = [
-    ("422", "adventure-rpg"),
-    ("434", "armor-weapons-tools"),
-    ("406", "world-gen"),
-    ("412", "technology"),
-    ("419", "magic"),
-    ("420", "storage"),
-    ("421", "library-api"),
-    ("423", "map-information"),
-    ("5191", "utility-qol"),
-    ("435", "server-utility"),
-    ("436", "mc-food"),
-    ("6814", "performance"),
-    ("6821", "bug-fixes"),
-    ("4558", "redstone"),
-    ("424", "cosmetic"),
-    ("425", "mc-miscellaneous"),
-];
-
-pub(crate) const MODRINTH_MOD_CATEGORIES: [&str; 19] = [
-    "adventure",
-    "cursed",
-    "decoration",
-    "economy",
-    "equipment",
-    "food",
-    "game-mechanics",
-    "library",
-    "magic",
-    "management",
-    "minigame",
-    "mobs",
-    "optimization",
-    "social",
-    "storage",
-    "technology",
-    "transportation",
-    "utility",
-    "worldgen",
-];
-
-pub(crate) const CURSEFORGE_RESOURCEPACK_CATEGORIES: [(&str, &str); 19] = [
-    ("4252", "crafted"),
-    ("4255", "photo-realistic"),
-    ("4259", "semi-realistic"),
-    ("4256", "simple"),
-    ("4258", "traditional"),
-    ("4253", "animated"),
-    ("4254", "modern"),
-    ("4257", "themed"),
-    ("4261", "mod-support"),
-    ("4264", "rpg"),
-    ("4266", "gameplay"),
-    ("4268", "gui"),
-    ("4269", "sound"),
-    ("4270", "environment"),
-    ("4271", "world-gen"),
-    ("4273", "blocks"),
-    ("4274", "items"),
-    ("4275", "mobs"),
-    ("4276", "weather"),
-];
-
-pub(crate) const MODRINTH_RESOURCEPACK_CATEGORIES: [&str; 20] = [
-    "faithful",
-    "16x",
-    "32x",
-    "64x",
-    "128x",
-    "256x",
-    "photo-realistic",
-    "semi-realistic",
-    "simple",
-    "modern",
-    "theme-based",
-    "classic",
-    "dark",
-    "medieval",
-    "anime",
-    "cartoon",
-    "pixel-art",
-    "vanilla-plus",
-    "utility",
-    "other",
-];
-
-pub(crate) const CURSEFORGE_PACK_CATEGORIES: [(&str, &str); 18] = [
-    ("4472", "tech"),
-    ("4473", "magic"),
-    ("4474", "sci-fi"),
-    ("4475", "adventure-and-rpg"),
-    ("4476", "exploration"),
-    ("4477", "mini-game"),
-    ("4478", "quests"),
-    ("4479", "hardcore"),
-    ("4480", "map-based"),
-    ("4481", "small-light"),
-    ("4482", "extra-large"),
-    ("4483", "combat"),
-    ("4484", "multiplayer"),
-    ("4487", "ftb"),
-    ("4736", "skyblock"),
-    ("5128", "vanilla-plus"),
-    ("7418", "horror"),
-    ("9243", "expert"),
-];
-
-pub(crate) const MODRINTH_PACK_CATEGORIES: [&str; 10] = [
-    "adventure",
-    "challenging",
-    "combat",
-    "kitchen-sink",
-    "lightweight",
-    "magic",
-    "multiplayer",
-    "optimization",
-    "quests",
-    "technology",
-];
 
 #[cfg(test)]
 mod tests {

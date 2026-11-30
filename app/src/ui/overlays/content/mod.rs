@@ -260,24 +260,52 @@ impl ContentController {
             .unwrap_or(0);
     }
 
-    /// The category table of the platform in use, as `(value, label key)`. The
-    /// value is what the API wants — a Modrinth slug, a CurseForge numeric id —
-    /// and the label key is what `ContentText.category` resolves.
-    fn categories(&self) -> Vec<(String, String)> {
-        match (self.kind, self.platform) {
-            (RemoteKind::Mods, Platform::Modrinth) => modrinth_rows(&MODRINTH_MOD_CATEGORIES),
-            (RemoteKind::Mods, Platform::CurseForge) => curseforge_rows(&CURSEFORGE_MOD_CATEGORIES),
-            (RemoteKind::ResourcePacks, Platform::Modrinth) => {
-                modrinth_rows(&MODRINTH_RESOURCEPACK_CATEGORIES)
-            }
-            (RemoteKind::ResourcePacks, Platform::CurseForge) => {
-                curseforge_rows(&CURSEFORGE_RESOURCEPACK_CATEGORIES)
-            }
-            (RemoteKind::Packs, Platform::Modrinth) => modrinth_rows(&MODRINTH_PACK_CATEGORIES),
-            (RemoteKind::Packs, Platform::CurseForge) => {
-                curseforge_rows(&CURSEFORGE_PACK_CATEGORIES)
-            }
-        }
+    /// The category options the platform in use answered with. Empty until the
+    /// request lands, and empty for good when it failed.
+    fn category_options(&self) -> &[CategoryOption] {
+        self.categories
+            .get(&category_key(self.kind, self.platform))
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+    }
+
+    /// Whether every chip of the rows now in the model has reported a width. The
+    /// wrapping rows' heights and the carousel's offset are both sums over these,
+    /// so the panel is not shown until they are all in.
+    fn chips_measured(&self) -> bool {
+        let known = |width: f32| width > 0.0;
+        let versions = self
+            .version_options
+            .iter()
+            .enumerate()
+            .all(|(index, _)| known(self.version_widths.get(index).copied().unwrap_or(0.0)));
+        let rows = (0..self.filter_rows.row_count())
+            .filter_map(|index| self.filter_rows.row_data(index))
+            .filter(|row| !row.paginated)
+            .all(|row| {
+                (0..row.chips.row_count())
+                    .filter_map(|index| row.chips.row_data(index))
+                    .all(|chip| {
+                        known(
+                            self.filter_widths
+                                .get(chip.value.as_str())
+                                .copied()
+                                .unwrap_or(0.0),
+                        )
+                    })
+            });
+        versions && rows
+    }
+
+    /// Whether the search panel can be drawn in one go: both requests settled,
+    /// and every chip laid out at least once so the heights and the carousel's
+    /// page are known before anything is shown.
+    fn filters_ready(&self) -> bool {
+        self.versions_settled
+            && self
+                .categories
+                .contains_key(&category_key(self.kind, self.platform))
+            && self.chips_measured()
     }
 }
 
@@ -287,17 +315,4 @@ thread_local! {
     static ICONS: RefCell<HashMap<String, Image>> = RefCell::new(HashMap::new());
     /// The world a card shows when it has no icon of its own, decoded once.
     static UNKNOWN_ICON: RefCell<Option<Image>> = const { RefCell::new(None) };
-}
-
-fn modrinth_rows(slugs: &[&str]) -> Vec<(String, String)> {
-    slugs
-        .iter()
-        .map(|slug| (slug.to_string(), slug.to_string()))
-        .collect()
-}
-
-fn curseforge_rows(rows: &[(&str, &str)]) -> Vec<(String, String)> {
-    rows.iter()
-        .map(|(id, slug)| (id.to_string(), slug.to_string()))
-        .collect()
 }
