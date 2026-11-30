@@ -12,7 +12,11 @@ import { AppIcon } from "../../../graphics/display/app-icon.slint";
 // The title bar stays clear. Its source switcher is what gets a reader back to
 // the local list, and a cover over it would leave the panel with no way out but
 // closing it.
+//
+// The component stays mounted while its phase is not "closed", so both edges
+// animate on the music player's two tracks.
 export component PanelFailure inherits Rectangle {
+    in property <bool> show: false;
     /// The height of the header bar left uncovered above.
     in property <length> bar-height: 52px;
     callback retry;
@@ -21,16 +25,62 @@ export component PanelFailure inherits Rectangle {
     height: 100%;
     background: transparent;
 
+    // As in `Dialog`, the element shows one frame at the start values because an
+    // animated property only advances while read.
+    private property <string> phase: "closed";
+    visible: root.phase != "closed";
+
+    changed show => {
+        if root.show {
+            if root.phase == "closed" {
+                root.phase = "starting";
+                start-timer.restart();
+            } else {
+                // Play the enter from wherever the leave got to.
+                root.phase = "shown";
+            }
+        } else if root.phase != "closed" && root.phase != "leaving" {
+            root.phase = "leaving";
+        }
+    }
+
+    start-timer := Timer {
+        interval: 16ms;
+        running: root.phase == "starting";
+        triggered => { root.phase = "shown"; }
+    }
+
+    leave-timer := Timer {
+        interval: 200ms;
+        running: root.phase == "leaving";
+        triggered => { root.phase = "closed"; }
+    }
+
+    init => {
+        if root.show {
+            root.phase = "shown";
+        }
+    }
+
+    private property <float> fade: root.phase == "shown" ? 1.0 : 0.0;
+    private property <float> scale: root.phase == "shown" ? 1.0 : 0.9;
+    animate fade, scale {
+        duration: root.phase == "shown" ? 300ms : 180ms;
+        easing: root.phase == "shown" ? cubic-bezier(0.34, 1.56, 0.64, 1) : ease-out-quad;
+    }
+
     cover := Rectangle {
         y: root.bar-height;
         width: 100%;
         height: parent.height - root.bar-height;
         // Black, because a palette token would brighten Latte's light `base`.
-        background: #000000.with-alpha(0.45);
+        background: #000000.with-alpha(0.45 * root.fade);
 
         // The whole cover retries, the same way the failure placeholder's body
-        // does.
+        // does. Disabled once it starts leaving, so the click that ends a failure
+        // is not eaten.
         TouchArea {
+            enabled: root.phase == "shown";
             clicked => { root.retry(); }
         }
 
@@ -40,6 +90,9 @@ export component PanelFailure inherits Rectangle {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             background: transparent;
+            opacity: root.fade;
+            transform-scale: root.scale;
+            transform-origin: { x: self.width / 2, y: self.height / 2 };
 
             VerticalLayout {
                 spacing: 12px;

@@ -48,7 +48,7 @@ export component ContentPacksPanel inherits Rectangle {
 
         FilterPanel { }
 
-        if ContentState.remote-loading: LoadingState { }
+        if ContentState.remote-loading && !ContentSearch.filters-loading: LoadingState { }
 
         if !ContentState.remote-loading && !ContentState.remote-failed && ContentState.remote-cards.length > 0 && !ContentState.remote-offline && !ContentSearch.filters-failed: CardGrid {
             cards: ContentState.remote-cards;
@@ -89,11 +89,14 @@ export component ContentPacksPanel inherits Rectangle {
     // Nothing came back from the search, or the filter form could not be built:
     // one cover for both, because the panel has nothing to show either way. The
     // title bar above stays clear for the source switcher.
-    if (ContentState.remote-offline || ContentSearch.filters-failed): PanelFailure {
+    PanelFailure {
+        show: ContentState.remote-offline || ContentSearch.filters-failed;
         retry => { ContentSearch.retry(); }
     }
 
     // One spinner for the whole panel: the filter form is not drawn in pieces,
     // and the list below it would be a second spinner saying the same thing.
-    if ContentSearch.filters-loading: PanelLoading { }
+    PanelLoading {
+        show: ContentSearch.filters-loading;
+    }
 }

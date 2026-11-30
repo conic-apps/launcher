@@ -9,33 +9,84 @@ import { Loading } from "../../../graphics/controls/loading.slint";
 // built. It is the news overlay's mark, and it takes the whole panel: the rows
 // cannot be shown one request at a time, and the list underneath would be a
 // second spinner saying the same thing.
+//
+// The component stays mounted while its phase is not "closed", so both edges
+// animate; the box uses the music player's two tracks, a spring in and a short
+// ease out.
 export component PanelLoading inherits Rectangle {
+    in property <bool> show: false;
+
     width: 100%;
     height: 100%;
-    background: transparent;
 
-    Rectangle {
-        width: 100%;
-        height: 100%;
-        // Black, because a palette token would brighten Latte's light `base`.
-        background: #000000.with-alpha(0.45);
+    // As in `Dialog`, the element shows one frame at the start values because an
+    // animated property only advances while read.
+    private property <string> phase: "closed";
+    visible: root.phase != "closed";
 
-        // Swallows presses, so nothing under the cover can be typed into.
-        TouchArea { }
-
-        box := Rectangle {
-            width: 64px;
-            height: 64px;
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            background: Theme.mantle;
-            border-radius: 8px;
-
-            Loading {
-                size: 32px;
-                stroke-width: 4;
-                gap: 8;
+    changed show => {
+        if root.show {
+            if root.phase == "closed" {
+                root.phase = "starting";
+                start-timer.restart();
+            } else {
+                // Play the enter from wherever the leave got to.
+                root.phase = "shown";
             }
+        } else if root.phase != "closed" && root.phase != "leaving" {
+            root.phase = "leaving";
+        }
+    }
+
+    start-timer := Timer {
+        interval: 16ms;
+        running: root.phase == "starting";
+        triggered => { root.phase = "shown"; }
+    }
+
+    leave-timer := Timer {
+        interval: 200ms;
+        running: root.phase == "leaving";
+        triggered => { root.phase = "closed"; }
+    }
+
+    init => {
+        if root.show {
+            root.phase = "shown";
+        }
+    }
+
+    private property <float> fade: root.phase == "shown" ? 1.0 : 0.0;
+    private property <float> scale: root.phase == "shown" ? 1.0 : 0.9;
+    animate fade, scale {
+        duration: root.phase == "shown" ? 300ms : 180ms;
+        easing: root.phase == "shown" ? cubic-bezier(0.34, 1.56, 0.64, 1) : ease-out-quad;
+    }
+
+    // Black, because a palette token would brighten Latte's light `base`.
+    background: #000000.with-alpha(0.45 * root.fade);
+
+    // Swallows presses, so nothing under the cover can be typed into. Disabled
+    // once it starts leaving, so the click that ends a load is not eaten.
+    touch := TouchArea {
+        enabled: root.phase == "shown";
+    }
+
+    box := Rectangle {
+        width: 64px;
+        height: 64px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: Theme.mantle;
+        border-radius: 8px;
+        opacity: root.fade;
+        transform-scale: root.scale;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+
+        Loading {
+            size: 32px;
+            stroke-width: 4;
+            gap: 8;
         }
     }
 }
