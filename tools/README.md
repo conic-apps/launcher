@@ -16,6 +16,9 @@ Assembling the release artifacts is not this directory's job: each platform dire
 master, which is installed nowhere — into the ladder each platform asks for; Pillow is what they
 share, and `generate-icns.py` additionally needs `iconutil`, so it only runs on macOS.
 
+The Windows `.ico` reaches the executable as well as the MSI: `app/app.rc` embeds it as the icon
+group Explorer draws, so regenerating it is a change to the binary's icon too.
+
 Two traps the generators keep out of a human's hands are written up in the platform READMEs: the
 `.icns` must not come from `ui/assets/images/app-icon.png`
 ([`macos/`](../packaging/macos/README.md)), and the `.ico`'s frames have to be BMPs rather than PNGs
