@@ -3,11 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! Process-wide helpers shared by the domain crates: the app version, the HTTP
-//! client and its proxy setting, the image disk cache, and the `Url` extension
-//! the API clients use.
+//! client and its proxy setting, the image disk cache, the `Url` extension the
+//! API clients use, and the server address parser.
 
 pub mod http_cache;
 pub mod notification;
+pub mod server_address;
 pub mod task;
 
 use std::{

@@ -1223,6 +1223,7 @@ dependencies = [
  "serde_json",
  "serde_with",
  "sha2",
+ "shared",
  "storage",
  "thiserror 2.0.21",
  "tilemap",

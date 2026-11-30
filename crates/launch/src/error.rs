@@ -42,6 +42,15 @@ pub enum Error {
     #[error("Instance broken: {0}")]
     InvalidInstance(String),
 
+    #[error("This version cannot start into a world or server")]
+    QuickJoinUnsupported,
+
+    #[error("This version can only start into a server, not a world")]
+    QuickJoinWorldUnsupported,
+
+    #[error("Invalid quick join target: {0}")]
+    InvalidQuickJoinTarget(String),
+
     #[error(transparent)]
     DecompressionFailed(
         #[from]
