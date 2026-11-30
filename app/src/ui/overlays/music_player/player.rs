@@ -88,11 +88,11 @@ pub(crate) fn apply(ui: &App) {
             // levels go out and the buffer comes back empty, ready for the next
             // frame.
             let sample_rate = controller.player.sample_rate();
-            let beat_map = &mut controller.beat_map;
+            let visualizer = &mut controller.visualizer;
             let levels = &mut controller.levels;
             controller
                 .player
-                .with_spectrum(|bins| beat_map.sample(bins, sample_rate, levels));
+                .with_spectrum(|bins| visualizer.sample(bins, sample_rate, levels));
             state.set_levels(ModelRc::new(VecModel::from(std::mem::take(levels))));
         } else {
             // The idle branch draws its own baseline, so the levels it would have

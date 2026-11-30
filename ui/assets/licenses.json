@@ -2,7 +2,7 @@
   "crates": [
     {
       "name": "arboard",
-      "version": "3.6.1",
+      "version": "3.7.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/1Password/arboard"
     },
@@ -50,7 +50,7 @@
     },
     {
       "name": "env_logger",
-      "version": "0.11.11",
+      "version": "0.11.12",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-cli/env_logger"
     },
@@ -62,7 +62,7 @@
     },
     {
       "name": "flate2",
-      "version": "1.1.10",
+      "version": "1.1.11",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/flate2-rs"
     },
@@ -92,7 +92,7 @@
     },
     {
       "name": "libc",
-      "version": "0.2.190",
+      "version": "0.2.191",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/libc"
     },
@@ -104,7 +104,7 @@
     },
     {
       "name": "log",
-      "version": "0.4.34",
+      "version": "0.4.35",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/log"
     },
@@ -152,7 +152,7 @@
     },
     {
       "name": "open",
-      "version": "5.4.4",
+      "version": "5.4.5",
       "license": "MIT",
       "url": "https://github.com/Byron/open-rs"
     },
@@ -176,7 +176,7 @@
     },
     {
       "name": "regex",
-      "version": "1.13.1",
+      "version": "1.13.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/regex"
     },
@@ -212,13 +212,13 @@
     },
     {
       "name": "serde_json",
-      "version": "1.0.151",
+      "version": "1.0.154",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/serde-rs/json"
     },
     {
       "name": "serde_with",
-      "version": "3.24.0",
+      "version": "3.25.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/jonasbb/serde_with/"
     },
@@ -272,31 +272,31 @@
     },
     {
       "name": "tokio",
-      "version": "1.53.2",
+      "version": "1.54.1",
       "license": "MIT",
       "url": "https://github.com/tokio-rs/tokio"
     },
     {
       "name": "toml",
-      "version": "1.1.7+spec-1.1.0",
+      "version": "1.2.3+spec-1.1.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/toml-rs/toml"
     },
     {
       "name": "url",
-      "version": "2.5.8",
+      "version": "2.5.9",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/rust-url"
     },
     {
       "name": "uuid",
-      "version": "1.27.0",
+      "version": "1.29.3",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/uuid-rs/uuid"
     },
     {
       "name": "wgpu",
-      "version": "30.0.1",
+      "version": "30.0.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/gfx-rs/wgpu"
     },

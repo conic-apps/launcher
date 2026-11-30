@@ -37,7 +37,7 @@ pub fn setup(ui: &App) {
     CONTROLLER.with(|slot| {
         *slot.borrow_mut() = Some(Controller {
             player,
-            beat_map: BeatMap::new(),
+            visualizer: AudioVisualizer::new(),
             playlist: None,
             volume: Some(volume),
             levels: Vec::new(),
@@ -203,11 +203,11 @@ pub(crate) fn register_callbacks(ui: &App) {
         state.on_resized(move |bar_count| {
             let bar_count = bar_count.max(0) as usize;
             with_controller(|controller| {
-                controller.beat_map.bar_count = bar_count;
+                controller.visualizer.bar_count = bar_count;
                 if bar_count > 0 {
                     controller
                         .player
-                        .set_fft_size(BeatMap::fft_size_for_bars(bar_count));
+                        .set_fft_size(AudioVisualizer::fft_size_for_bars(bar_count));
                 }
             });
             if let Some(ui) = weak.upgrade() {

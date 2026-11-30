@@ -7,7 +7,7 @@ import { MusicState } from "../../globals/music.slint";
 
 // Audio visualizer: live spectrum bars while playing, a 2px baseline otherwise.
 // The spectrum-to-bars maths lives in Rust; see `app/src/ui/overlays/music_player/`.
-export component BeatMap inherits Rectangle {
+export component AudioVisualizer inherits Rectangle {
     /// Take the whole container and drop the block's own border radius.
     in property <bool> fill: false;
     in property <bool> transparent: false;

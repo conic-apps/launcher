@@ -51,7 +51,7 @@ pub(crate) fn shutdown() {
 
 pub(crate) struct Controller {
     player: music::Player,
-    beat_map: BeatMap,
+    visualizer: AudioVisualizer,
     /// The playlist the model was last built from, so rows are not rebuilt (and
     /// the popup's scroll position dropped) on every tick. The `Arc` is replaced
     /// only when the folder is re-listed, making this a pointer comparison.
@@ -70,12 +70,12 @@ pub(crate) struct Controller {
 /// It cannot be a Slint binding: every bar is normalised against the loudest bar
 /// of the frame, which needs a pass over all of them first, and the decaying peak
 /// is state only a callback may write.
-pub(crate) struct BeatMap {
+pub(crate) struct AudioVisualizer {
     bar_count: usize,
     peak_level: f32,
 }
 
-impl BeatMap {
+impl AudioVisualizer {
     const MIN_DB: f32 = -70.0;
     const PEAK_DECAY: f32 = 0.97;
     const MIN_PEAK_LEVEL: f32 = 0.05;
@@ -181,40 +181,40 @@ mod tests {
     #[test]
     fn the_fft_size_keeps_the_bins_per_bar_ratio() {
         // 256 until twice the bins fit, capped at 16384.
-        assert_eq!(BeatMap::fft_size_for_bars(32), 256);
-        assert_eq!(BeatMap::fft_size_for_bars(64), 512);
-        assert_eq!(BeatMap::fft_size_for_bars(140), 2048);
-        assert_eq!(BeatMap::fft_size_for_bars(256), 2048);
+        assert_eq!(AudioVisualizer::fft_size_for_bars(32), 256);
+        assert_eq!(AudioVisualizer::fft_size_for_bars(64), 512);
+        assert_eq!(AudioVisualizer::fft_size_for_bars(140), 2048);
+        assert_eq!(AudioVisualizer::fft_size_for_bars(256), 2048);
     }
 
     #[test]
     fn the_frequency_range_clamps_to_the_spectrum() {
         // 48kHz, 1024 bins: 200Hz is bin 9 and 4000Hz is bin 171.
-        assert_eq!(BeatMap::min_bin(1024, 24000.0, 171), 9);
+        assert_eq!(AudioVisualizer::min_bin(1024, 24000.0, 171), 9);
         // A range that starts above the top bin collapses to `max_bin - 1`,
         // which is 0 here. `min_log_bin` in `sample` keeps the logarithmic spread
         // off bin 0 (0Hz).
-        assert_eq!(BeatMap::min_bin(1024, 24000.0, 1), 0);
+        assert_eq!(AudioVisualizer::min_bin(1024, 24000.0, 1), 0);
     }
 
     #[test]
     fn a_quiet_frame_is_scaled_up_to_fill_the_range() {
         // The frame's own peak is the divisor, so a very quiet signal still
         // reaches the top of the range — that is the whole point of it.
-        let mut beat_map = BeatMap {
+        let mut visualizer = AudioVisualizer {
             bar_count: 32,
             peak_level: 0.0,
         };
         let bins = vec![-90.0; 1024];
         let mut quiet = Vec::new();
-        beat_map.sample(&bins, 48000.0, &mut quiet);
+        visualizer.sample(&bins, 48000.0, &mut quiet);
         assert!(quiet.iter().all(|level| level.is_finite()));
         assert!(quiet.iter().all(|level| (0.0..=1.0).contains(level)));
     }
 
     #[test]
     fn silence_above_the_floor_draws_nothing() {
-        let mut beat_map = BeatMap {
+        let mut visualizer = AudioVisualizer {
             bar_count: 32,
             peak_level: 0.0,
         };
@@ -222,16 +222,16 @@ mod tests {
         // settles on `MIN_PEAK_LEVEL` (0.05), which is what keeps the noise floor
         // from being divided by zero.
         let mut levels = Vec::new();
-        beat_map.sample(&vec![-100.0; 1024], 48000.0, &mut levels);
+        visualizer.sample(&vec![-100.0; 1024], 48000.0, &mut levels);
         assert!(levels.iter().all(|level| *level == 0.0));
-        assert_eq!(beat_map.peak_level, BeatMap::MIN_PEAK_LEVEL);
+        assert_eq!(visualizer.peak_level, AudioVisualizer::MIN_PEAK_LEVEL);
     }
 
     #[test]
     fn no_bars_means_no_levels() {
-        let mut beat_map = BeatMap::new();
+        let mut visualizer = AudioVisualizer::new();
         let mut levels = Vec::new();
-        beat_map.sample(&[0.0; 1024], 48000.0, &mut levels);
+        visualizer.sample(&[0.0; 1024], 48000.0, &mut levels);
         assert!(levels.is_empty());
     }
 
@@ -240,14 +240,14 @@ mod tests {
         // The visualizer runs sixty times a second and hands the same `Vec`
         // round every time; a frame must replace its contents rather than
         // append to them.
-        let mut beat_map = BeatMap {
+        let mut visualizer = AudioVisualizer {
             bar_count: 8,
             peak_level: 0.0,
         };
         let mut levels = Vec::new();
-        beat_map.sample(&vec![-20.0; 1024], 48000.0, &mut levels);
+        visualizer.sample(&vec![-20.0; 1024], 48000.0, &mut levels);
         assert_eq!(levels.len(), 8);
-        beat_map.sample(&vec![-20.0; 1024], 48000.0, &mut levels);
+        visualizer.sample(&vec![-20.0; 1024], 48000.0, &mut levels);
         assert_eq!(levels.len(), 8, "a second frame appended to the first");
     }
 
