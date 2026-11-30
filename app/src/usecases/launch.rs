@@ -47,7 +47,15 @@ pub enum LaunchUpdate {
 }
 
 /// Runs the flow and reports every step through `out`.
-pub async fn run(mut config: Config, instance: Option<Instance>, out: LaunchSink) {
+///
+/// `quick_join` is the world or server the launch should enter; `None` starts at
+/// the title screen and keeps the instance's configured server, if any.
+pub async fn run(
+    mut config: Config,
+    instance: Option<Instance>,
+    quick_join: Option<launch::LaunchTarget>,
+    out: LaunchSink,
+) {
     log::info!(target: "launch", "launch flow started");
     // Only a zh_cn user may launch with no Microsoft account.
     let accounts = account::list_accounts();
@@ -101,7 +109,7 @@ pub async fn run(mut config: Config, instance: Option<Instance>, out: LaunchSink
         let out = out.clone();
         Arc::new(move |progress| out(LaunchUpdate::Launch(progress)))
     };
-    match launch::launch(config.clone(), instance.clone(), sink).await {
+    match launch::launch_with_target(config.clone(), instance.clone(), quick_join, sink).await {
         Ok(pid) => {
             // The process id is the one handle a bug report can be correlated
             // with, against `running.rs`'s own lines about the same process.

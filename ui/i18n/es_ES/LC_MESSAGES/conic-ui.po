@@ -3907,3 +3907,28 @@ msgstr "Error de conexión"
 msgctxt "PanelFailure"
 msgid "Check your connection, then click here to retry"
 msgstr "Comprueba tu conexión y haz clic aquí para reintentar"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent worlds"
+msgstr "Mundos recientes"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent servers"
+msgstr "Servidores recientes"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Quick join is not available for this version"
+msgstr "El acceso rápido no está disponible para esta versión"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No servers yet"
+msgstr "Aún no hay servidores"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No worlds yet"
+msgstr "Aún no hay mundos"

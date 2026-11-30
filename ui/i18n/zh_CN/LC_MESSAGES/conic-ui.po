@@ -3907,3 +3907,28 @@ msgstr "连接失败"
 msgctxt "PanelFailure"
 msgid "Check your connection, then click here to retry"
 msgstr "请检查网络连接，然后点击此处重试"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent worlds"
+msgstr "最近游玩的存档"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent servers"
+msgstr "最近游玩的服务器"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Quick join is not available for this version"
+msgstr "当前版本不支持快速加入"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No servers yet"
+msgstr "还没有服务器"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No worlds yet"
+msgstr "还没有存档"

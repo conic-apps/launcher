@@ -80,6 +80,18 @@ pub(crate) fn return_to_game(ui: &App) {
 ///
 /// Idempotent: a second ask while one launch is waiting or running is dropped.
 pub(crate) fn request(ui: &App, instance_id: String) {
+    request_inner(ui, instance_id, None);
+}
+
+/// Asks for a launch that enters `target` once the game is up.
+///
+/// The instance's configured server still applies when `target` is `None`, so
+/// the plain [`request`] and this one share the same path.
+pub(crate) fn request_with_target(ui: &App, instance_id: String, target: launch::LaunchTarget) {
+    request_inner(ui, instance_id, Some(target));
+}
+
+fn request_inner(ui: &App, instance_id: String, quick_join: Option<launch::LaunchTarget>) {
     if launch_controller().borrow().busy() {
         log::warn!(
             target: "launch",
@@ -96,12 +108,12 @@ pub(crate) fn request(ui: &App, instance_id: String) {
             log::error!("failed to read instance '{instance_id}' for the launch");
             return;
         };
-        crate::ui::services::report::report(&weak, move |ui| enter(&ui, instance));
+        crate::ui::services::report::report(&weak, move |ui| enter(&ui, instance, quick_join));
     });
 }
 
 /// Opens the launch screen on the instance and either starts the flow or waits.
-fn enter(ui: &App, instance: Instance) {
+fn enter(ui: &App, instance: Instance, quick_join: Option<launch::LaunchTarget>) {
     if launch_controller().borrow().busy() {
         log::warn!(
             target: "launch",
@@ -127,7 +139,9 @@ fn enter(ui: &App, instance: Instance) {
     // its first frame instead of waiting for the flow's first report.
     reset_state(ui, Some(&instance), &config);
     show_waiting(ui);
-    launch_controller().borrow_mut().wait(instance, config);
+    launch_controller()
+        .borrow_mut()
+        .wait(instance, config, quick_join);
     ui.global::<Navigation>().invoke_navigate("launch".into());
     try_start(ui);
 }
@@ -146,14 +160,20 @@ fn try_start(ui: &App) {
         );
         return;
     };
-    let Some((instance, config)) = controller.borrow_mut().take_pending() else {
+    let Some((instance, config, quick_join)) = controller.borrow_mut().take_pending() else {
         return;
     };
-    start_flow(ui, instance, config, reservation);
+    start_flow(ui, instance, config, quick_join, reservation);
 }
 
 /// The flow proper: the screen stops saying it is waiting and the launch begins.
-fn start_flow(ui: &App, instance: Instance, config: Config, reservation: TaskReservation) {
+fn start_flow(
+    ui: &App,
+    instance: Instance,
+    config: Config,
+    quick_join: Option<launch::LaunchTarget>,
+    reservation: TaskReservation,
+) {
     log::info!(
         target: "launch",
         "the task centre is idle; starting the launch of '{}'",
@@ -174,7 +194,7 @@ fn start_flow(ui: &App, instance: Instance, config: Config, reservation: TaskRes
         let instance = instance::get_instance_by_id(&instance.id)
             .await
             .unwrap_or(instance);
-        crate::usecases::launch::run(config, Some(instance), sink).await;
+        crate::usecases::launch::run(config, Some(instance), quick_join, sink).await;
     });
     controller.borrow_mut().running(handle, reservation);
 }

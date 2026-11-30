@@ -3907,3 +3907,28 @@ msgstr "連線失敗"
 msgctxt "PanelFailure"
 msgid "Check your connection, then click here to retry"
 msgstr "請檢查網路連線，然後點擊此處重試"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent worlds"
+msgstr "最近遊玩的存檔"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent servers"
+msgstr "最近遊玩的伺服器"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Quick join is not available for this version"
+msgstr "目前版本不支援快速加入"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No servers yet"
+msgstr "尚無伺服器"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No worlds yet"
+msgstr "尚無存檔"

@@ -3907,3 +3907,28 @@ msgstr "Не удалось подключиться"
 msgctxt "PanelFailure"
 msgid "Check your connection, then click here to retry"
 msgstr "Проверьте подключение и нажмите здесь, чтобы повторить"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent worlds"
+msgstr "Недавние миры"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent servers"
+msgstr "Недавние серверы"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Quick join is not available for this version"
+msgstr "Быстрый вход недоступен в этой версии"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No servers yet"
+msgstr "Серверов пока нет"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No worlds yet"
+msgstr "Миров пока нет"

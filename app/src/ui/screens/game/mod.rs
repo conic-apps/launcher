@@ -27,6 +27,7 @@ use crate::usecases::game::{GroupMode, InstanceViewState, SortMode as SavedSortM
 mod controller;
 pub(crate) mod install;
 mod install_progress;
+pub(crate) mod quick_join;
 mod wiring;
 
 pub(crate) use wiring::*;

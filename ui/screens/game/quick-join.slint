@@ -1,0 +1,294 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+import { Theme } from "../../graphics/theme.slint";
+import { AppIcon } from "../../graphics/display/app-icon.slint";
+import { Loading } from "../../graphics/controls/loading.slint";
+import { ScrollView } from "../../graphics/containers/scroll-view.slint";
+import { GameState, GameTime, QuickJoinItem } from "../../globals/game.slint";
+
+// One world or server the current instance can start into.
+component QuickJoinRow inherits Rectangle {
+    in property <QuickJoinItem> item;
+    in property <bool> can-launch: true;
+    callback clicked;
+
+    width: 100%;
+    height: 48px;
+    border-radius: 8px;
+    background: row-touch.pressed ? Theme.surface-2.with-alpha(0.8)
+        : row-touch.has-hover ? Theme.surface-1.with-alpha(0.7)
+        : Theme.surface-0.with-alpha(0.35);
+    opacity: root.can-launch ? 1.0 : 0.55;
+    animate background {
+        duration: 120ms;
+        easing: ease-out-quad;
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 10px;
+        spacing: 10px;
+        cross-axis-alignment: center;
+
+        // The world's or server's own picture, or the kind's glyph in the same
+        // rounded box when it has none.
+        Rectangle {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            background: Theme.surface-1;
+            clip: true;
+
+            if root.item.has-icon: Image {
+                width: 100%;
+                height: 100%;
+                source: root.item.icon;
+                image-fit: cover;
+            }
+
+            if !root.item.has-icon: AppIcon {
+                name: root.item.kind == "server" ? "server" : "save";
+                size: 16px;
+                icon-color: Theme.subtext-0;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            alignment: center;
+            cross-axis-alignment: start;
+
+            Text {
+                text: root.item.name;
+                width: 100%;
+                font-size: 13px;
+                font-weight: Theme.font-weight-normal;
+                color: Theme.default-text-color.transparentize(0.1);
+                overflow: elide;
+            }
+
+            if root.item.description != "": Text {
+                text: root.item.description;
+                width: 100%;
+                font-size: 11px;
+                font-weight: Theme.font-weight-normal;
+                color: Theme.subtext-0;
+                overflow: elide;
+            }
+        }
+
+        // A server has no stored play time, so only a world gets one.
+        if root.item.kind == "world": Text {
+            text: GameTime.last-played(
+                root.item.last-played-kind,
+                root.item.last-played-hours,
+                root.item.last-played-month,
+                root.item.last-played-day,
+                root.item.last-played-year,
+            );
+            font-size: 11px;
+            font-weight: Theme.font-weight-normal;
+            color: Theme.subtext-0;
+        }
+    }
+
+    row-touch := TouchArea {
+        enabled: root.can-launch;
+        clicked => { root.clicked(); }
+    }
+}
+
+// The quick-join panel under the current instance: worlds or servers of that
+// instance, one list at a time.
+//
+// The capability comes from the version (Rust resolves it), so this panel only
+// chooses between three states: a server-only version shows the servers and a
+// grey toggle, a version without either shows the placeholder, and 1.20+ shows
+// both lists behind the toggle.
+export component QuickJoinPanel inherits Rectangle {
+    width: 100%;
+    height: layout.preferred-height;
+    background: transparent;
+
+    private property <bool> unsupported: GameState.quick-join-support == "unsupported";
+    private property <bool> server-only: GameState.quick-join-support == "servers";
+    /// A launch is the one action this panel offers, so it follows the summary's
+    /// own rules: installed, idle, and not already running.
+    private property <bool> can-launch: GameState.current-installed
+        && !GameState.current-running
+        && GameState.current-task == "idle";
+    private property <[QuickJoinItem]> items: GameState.quick-join-mode == "servers"
+        ? GameState.quick-join-servers
+        : GameState.quick-join-worlds;
+    private property <bool> list-loading: GameState.quick-join-loading;
+    private property <bool> list-empty: !root.list-loading && !root.unsupported && root.items.length == 0;
+    private property <bool> list-ready: !root.list-loading && !root.unsupported && root.items.length > 0;
+
+    layout := VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 6px;
+        alignment: start;
+
+        // Two tabs, not a title and a switch: the list below is one of the two
+        // recent lists, and the underline is what says which one.
+        header := VerticalLayout {
+            spacing: 2px;
+            alignment: start;
+
+            tab-row := Rectangle {
+                width: 100%;
+                height: 20px;
+                background: transparent;
+
+                // Always instantiated so the underline and the servers tab can
+                // read its width; a server-only version hides it instead.
+                worlds-tab := Rectangle {
+                    x: 0;
+                    width: worlds-label.preferred-width;
+                    height: 100%;
+                    background: transparent;
+                    visible: !root.server-only && !root.unsupported;
+
+                    worlds-label := Text {
+                        text: @tr("Recent worlds");
+                        font-size: 11px;
+                        font-weight: Theme.font-weight-normal;
+                        color: GameState.quick-join-mode == "worlds"
+                            ? Theme.default-text-color
+                            : Theme.subtext-0;
+                        vertical-alignment: center;
+                        animate color { duration: 160ms; }
+                    }
+
+                    TouchArea {
+                        clicked => { GameState.quick-join-mode = "worlds"; }
+                    }
+                }
+
+                servers-tab := Rectangle {
+                    x: root.server-only ? 0px : worlds-tab.width + 16px;
+                    width: servers-label.preferred-width;
+                    height: 100%;
+                    background: transparent;
+                    visible: !root.unsupported;
+
+                    servers-label := Text {
+                        text: @tr("Recent servers");
+                        font-size: 11px;
+                        font-weight: Theme.font-weight-normal;
+                        color: GameState.quick-join-mode == "servers"
+                            ? Theme.default-text-color
+                            : Theme.subtext-0;
+                        vertical-alignment: center;
+                        animate color { duration: 160ms; }
+                    }
+
+                    TouchArea {
+                        clicked => { GameState.quick-join-mode = "servers"; }
+                    }
+                }
+            }
+
+            // Position and width share one animation, so the underline slides
+            // and stretches as a single move instead of arriving at the new tab
+            // before it has the right length.
+            underline := Rectangle {
+                x: root.unsupported ? 0px
+                    : GameState.quick-join-mode == "servers" ? servers-tab.x
+                    : worlds-tab.x;
+                width: root.unsupported ? 0px
+                    : GameState.quick-join-mode == "servers" ? servers-tab.width
+                    : worlds-tab.width;
+                height: 2px;
+                border-radius: 1px;
+                background: Theme.blue;
+                animate x, width {
+                    duration: 220ms;
+                    easing: ease-out-quart;
+                }
+            }
+        }
+
+        list-area := Rectangle {
+            width: 100%;
+            height: 160px;
+            background: transparent;
+            clip: true;
+
+            if root.list-loading: Rectangle {
+                width: 100%;
+                height: 100%;
+                background: transparent;
+
+                Loading {
+                    width: 28px;
+                    height: 28px;
+                    size: 28px;
+                }
+            }
+
+            if root.unsupported && !root.list-loading: VerticalLayout {
+                width: 100%;
+                height: 100%;
+                alignment: center;
+                cross-axis-alignment: center;
+                spacing: 10px;
+
+                AppIcon {
+                    name: "warning";
+                    size: 22px;
+                    icon-color: Theme.overlay-1;
+                }
+
+                Text {
+                    width: 260px;
+                    text: @tr("Quick join is not available for this version");
+                    font-size: 12px;
+                    font-weight: Theme.font-weight-normal;
+                    color: Theme.subtext-0;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+
+            if root.list-empty: VerticalLayout {
+                width: 100%;
+                height: 100%;
+                alignment: center;
+                cross-axis-alignment: center;
+
+                Text {
+                    text: GameState.quick-join-mode == "servers"
+                        ? @tr("No servers yet")
+                        : @tr("No worlds yet");
+                    font-size: 12px;
+                    font-weight: Theme.font-weight-normal;
+                    color: Theme.subtext-0;
+                }
+            }
+
+            if root.list-ready: ScrollView {
+                width: 100%;
+                height: 100%;
+
+                VerticalLayout {
+                    width: 100%;
+                    padding: 4px;
+                    spacing: 4px;
+
+                    for entry in root.items: QuickJoinRow {
+                        item: entry;
+                        can-launch: root.can-launch;
+                        clicked => { GameState.quick-join(entry.kind, entry.id); }
+                    }
+                }
+            }
+        }
+    }
+}

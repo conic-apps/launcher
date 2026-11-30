@@ -3907,3 +3907,28 @@ msgstr "接続に失敗しました"
 msgctxt "PanelFailure"
 msgid "Check your connection, then click here to retry"
 msgstr "接続を確認してから、ここをクリックして再試行してください"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent worlds"
+msgstr "最近プレイしたワールド"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent servers"
+msgstr "最近プレイしたサーバー"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Quick join is not available for this version"
+msgstr "このバージョンではクイック参加を利用できません"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No servers yet"
+msgstr "サーバーがまだありません"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No worlds yet"
+msgstr "ワールドがまだありません"

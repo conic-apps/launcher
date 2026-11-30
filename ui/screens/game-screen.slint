@@ -8,6 +8,7 @@ import { ScreenMotion } from "../globals/screen-motion.slint";
 import { OverlayShadow } from "../globals/overlay-shadow.slint";
 import { Scrim } from "../graphics/display/scrim.slint";
 import { InstanceSummary } from "game/instance-summary.slint";
+import { QuickJoinPanel } from "game/quick-join.slint";
 import { InstancesList } from "game/instances-list.slint";
 import { GameFooterBar } from "game/footer.slint";
 import { InstanceSettingsRoot } from "../overlays/instance-settings.slint";
@@ -69,6 +70,30 @@ export component GameScreen inherits Rectangle {
     instance-summary := InstanceSummary {
         x: 0px;
         y: 8px;
+    }
+
+    // The quick-join panel sits under the summary rather than inside it: the
+    // summary stays the "this instance" card, while the panel is the list of
+    // places to enter.
+    quick-join-wrap := Rectangle {
+        x: self.intro-dx;
+        y: instance-summary.y + instance-summary.height + 4px;
+        width: instance-summary.width;
+        height: quick-join-panel.height;
+        background: transparent;
+        visible: GameState.has-current;
+        opacity: GameIntro.played ? 1.0 : 0.0;
+
+        private property <length> intro-dx: GameIntro.played ? 0px : -30px;
+        animate intro-dx, opacity {
+            duration: 330ms;
+            delay: 90ms;
+            easing: ease-out-quart;
+        }
+
+        quick-join-panel := QuickJoinPanel {
+            width: 100%;
+        }
     }
 
     instance-list := InstancesList {

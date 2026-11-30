@@ -3907,3 +3907,28 @@ msgstr "연결 실패"
 msgctxt "PanelFailure"
 msgid "Check your connection, then click here to retry"
 msgstr "연결을 확인한 후 여기를 클릭해 다시 시도하세요"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent worlds"
+msgstr "최근 플레이한 월드"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent servers"
+msgstr "최근 플레이한 서버"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Quick join is not available for this version"
+msgstr "이 버전에서는 빠른 참가를 사용할 수 없습니다"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No servers yet"
+msgstr "아직 서버가 없습니다"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No worlds yet"
+msgstr "아직 월드가 없습니다"

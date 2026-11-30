@@ -3907,3 +3907,28 @@ msgstr "Bağlantı başarısız"
 msgctxt "PanelFailure"
 msgid "Check your connection, then click here to retry"
 msgstr "Bağlantını kontrol edip yeniden denemek için buraya tıkla"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent worlds"
+msgstr "Son oynanan dünyalar"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent servers"
+msgstr "Son oynanan sunucular"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Quick join is not available for this version"
+msgstr "Bu sürümde hızlı katılma kullanılamaz"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No servers yet"
+msgstr "Henüz sunucu yok"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No worlds yet"
+msgstr "Henüz dünya yok"

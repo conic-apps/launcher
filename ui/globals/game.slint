@@ -70,6 +70,28 @@ export struct AccountItem {
     avatar: image,
 }
 
+/// One entry of the quick-join panel: a world or a server the current instance
+/// can start into.
+export struct QuickJoinItem {
+    /// "world" | "server".
+    kind: string,
+    /// The world's folder name or the server's stored address; also the launch
+    /// target's id.
+    id: string,
+    name: string,
+    /// The world's last-saved version or the server's address.
+    description: string,
+    icon: image,
+    /// False when the entry has no icon of its own, so the row draws the kind's
+    /// glyph instead of an empty box.
+    has-icon: bool,
+    last-played-kind: string,
+    last-played-hours: int,
+    last-played-month: int,
+    last-played-day: int,
+    last-played-year: int,
+}
+
 /// Relative-time and play-time formatting helpers, kept here so `@tr` re-evaluates
 /// on a locale change.
 // What a mod loader looks like: the accent its tags take in the instance list and
@@ -260,6 +282,17 @@ export global GameState {
     in-out property <string> current-task: "idle";
     /// The task id that button stops, -1 when there is none.
     in-out property <int> task-id: -1;
+    /// What the current version can start into: "unsupported" | "servers" |
+    /// "both". Read by the quick-join panel to pick its toggle and placeholder.
+    in-out property <string> quick-join-support: "unsupported";
+    /// The quick-join panel's list: "worlds" | "servers". The panel writes this
+    /// when its toggle is clicked; Rust only forces "servers" for a server-only
+    /// version.
+    in-out property <string> quick-join-mode: "worlds";
+    in-out property <[QuickJoinItem]> quick-join-worlds: [];
+    in-out property <[QuickJoinItem]> quick-join-servers: [];
+    in-out property <bool> quick-join-loading: false;
+
     /// Whether the instance has a live game process. A session is not a task:
     /// it starts after the launch flow ends and outlives it, so this comes from
     /// the launch crate's session registry. While true and no install is
@@ -327,6 +360,9 @@ export global GameState {
     callback open-delete-instance(string);
     /// Opens the content overlay on "saves", "mods" or "resourcepacks".
     callback open-content(string);
+    /// Starts the current instance into a quick-join entry: `kind` is "world" or
+    /// "server", `id` the folder or stored address.
+    callback quick-join(string, string);
     callback open-accounts();
     callback open-add-account();
     callback new-instance();

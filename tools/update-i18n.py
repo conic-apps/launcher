@@ -2449,6 +2449,77 @@ SAVE_TAGS = {
     },
 }
 
+# The quick-join panel under the instance summary: one header, one toggle and
+# the two empty states. The panel is the same on every platform, so the strings
+# carry no platform-specific vocabulary.
+SAVE_TAGS["QuickJoinPanel"] = {
+    "Recent worlds": {
+        "zh_CN": "最近游玩的存档",
+        "zh_TW": "最近遊玩的存檔",
+        "ja_JP": "最近プレイしたワールド",
+        "ko_KR": "최근 플레이한 월드",
+        "de_DE": "Zuletzt gespielte Welten",
+        "fr_FR": "Mondes récents",
+        "es_ES": "Mundos recientes",
+        "pt_BR": "Mundos recentes",
+        "ru_RU": "Недавние миры",
+        "tr_TR": "Son oynanan dünyalar",
+        "pl_PL": "Ostatnio grane światy",
+    },
+    "Recent servers": {
+        "zh_CN": "最近游玩的服务器",
+        "zh_TW": "最近遊玩的伺服器",
+        "ja_JP": "最近プレイしたサーバー",
+        "ko_KR": "최근 플레이한 서버",
+        "de_DE": "Zuletzt gespielte Server",
+        "fr_FR": "Serveurs récents",
+        "es_ES": "Servidores recientes",
+        "pt_BR": "Servidores recentes",
+        "ru_RU": "Недавние серверы",
+        "tr_TR": "Son oynanan sunucular",
+        "pl_PL": "Ostatnio grane serwery",
+    },
+    "Quick join is not available for this version": {
+        "zh_CN": "当前版本不支持快速加入",
+        "zh_TW": "目前版本不支援快速加入",
+        "ja_JP": "このバージョンではクイック参加を利用できません",
+        "ko_KR": "이 버전에서는 빠른 참가를 사용할 수 없습니다",
+        "de_DE": "Schnellbeitritt ist für diese Version nicht verfügbar",
+        "fr_FR": "La connexion rapide n'est pas disponible pour cette version",
+        "es_ES": "El acceso rápido no está disponible para esta versión",
+        "pt_BR": "A entrada rápida não está disponível para esta versão",
+        "ru_RU": "Быстрый вход недоступен в этой версии",
+        "tr_TR": "Bu sürümde hızlı katılma kullanılamaz",
+        "pl_PL": "Szybkie dołączanie nie jest dostępne w tej wersji",
+    },
+    "No servers yet": {
+        "zh_CN": "还没有服务器",
+        "zh_TW": "尚無伺服器",
+        "ja_JP": "サーバーがまだありません",
+        "ko_KR": "아직 서버가 없습니다",
+        "de_DE": "Noch keine Server",
+        "fr_FR": "Aucun serveur pour l'instant",
+        "es_ES": "Aún no hay servidores",
+        "pt_BR": "Nenhum servidor ainda",
+        "ru_RU": "Серверов пока нет",
+        "tr_TR": "Henüz sunucu yok",
+        "pl_PL": "Brak serwerów",
+    },
+    "No worlds yet": {
+        "zh_CN": "还没有存档",
+        "zh_TW": "尚無存檔",
+        "ja_JP": "ワールドがまだありません",
+        "ko_KR": "아직 월드가 없습니다",
+        "de_DE": "Noch keine Welten",
+        "fr_FR": "Aucun monde pour l'instant",
+        "es_ES": "Aún no hay mundos",
+        "pt_BR": "Nenhum mundo ainda",
+        "ru_RU": "Миров пока нет",
+        "tr_TR": "Henüz dünya yok",
+        "pl_PL": "Brak światów",
+    },
+}
+
 # The crash reasons' labels live in a TSV: there are sixty-one of them, and a
 # dict of twelve nested dicts per label would bury the rest of the table. The
 # first column is the English msgid, the rest follow `LANGUAGES` without `en_US`.
