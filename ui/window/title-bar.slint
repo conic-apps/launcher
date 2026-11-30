@@ -9,7 +9,7 @@ import { CommandPaletteState } from "../globals/command-palette.slint";
 import { TitleBarActionButton } from "title-bar/title-bar-action-button.slint";
 import { TitleBarAccountButton } from "title-bar/account-button.slint";
 import { QuickActionButton } from "title-bar/quick-action-button.slint";
-import { AccountViewState } from "../globals/account-view.slint";
+import { AccountDetailsState } from "../globals/account-details.slint";
 import { GameState } from "../globals/game.slint";
 import { NewsState } from "../globals/news.slint";
 import { NotificationState } from "../globals/notifications.slint";
@@ -201,7 +201,7 @@ export component TitleBar inherits Rectangle {
         name: GameState.current-account-name;
         skin: GameState.current-account-avatar;
         unlogged: !GameState.has-account;
-        selected: AccountViewState.visible;
+        selected: AccountDetailsState.visible;
         clicked => { root.open-account(); }
     }
 

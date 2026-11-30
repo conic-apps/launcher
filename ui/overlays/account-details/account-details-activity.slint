@@ -1,0 +1,97 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+import { Theme } from "../../graphics/theme.slint";
+import { AppIcon } from "../../graphics/display/app-icon.slint";
+import { GameTime } from "../../globals/game.slint";
+import { AccountDetailsState } from "../../globals/account-details.slint";
+
+// The account's last launches, each with the instance and when it ran.
+export component AccountDetailsActivity inherits VerticalLayout {
+    width: 100%;
+    spacing: 10px;
+    alignment: start;
+
+    Text {
+        text: @tr("AccountDetails" => "Recent activity");
+        font-size: 13.5px;
+        color: Theme.default-text-color.transparentize(0.1);
+    }
+
+    // A hand-written box rather than `SettingGroup`, so its fill can carry the
+    // account's lavender.
+    Rectangle {
+        width: 100%;
+        height: inner.preferred-height;
+        background: Theme.setting-item-background.mix(Theme.lavender, 0.9);
+        border-radius: 8px;
+
+        inner := VerticalLayout {
+            width: 100%;
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+            spacing: 0px;
+            alignment: start;
+
+            if AccountDetailsState.activities-empty: Text {
+                text: @tr("AccountDetails" => "No launches recorded yet");
+                font-size: 12px;
+                color: Theme.default-text-color.with-alpha(0.509);
+                vertical-alignment: center;
+            }
+
+            for activity in AccountDetailsState.activities: HorizontalLayout {
+                height: 32px;
+                spacing: 6px;
+                cross-axis-alignment: center;
+
+                AppIcon {
+                    name: "play-circle-outline";
+                    size: 16px;
+                    icon-color: Theme.green;
+                }
+
+                Text {
+                    text: AccountDetailsState.name;
+                    font-size: 13px;
+                    color: Theme.lavender;
+                    overflow: elide;
+                    wrap: no-wrap;
+                }
+
+                Text {
+                    text: @tr("AccountDetails" => "launched");
+                    font-size: 13px;
+                    color: Theme.default-text-color.with-alpha(0.7);
+                    wrap: no-wrap;
+                }
+
+                // Takes the slack and elides, so the time stays against the
+                // right edge.
+                Text {
+                    text: activity.name;
+                    horizontal-stretch: 1;
+                    font-size: 13px;
+                    color: Theme.lavender;
+                    overflow: elide;
+                    wrap: no-wrap;
+                }
+
+                Text {
+                    text: GameTime.last-played(
+                        activity.kind,
+                        activity.hours,
+                        activity.month,
+                        activity.day,
+                        activity.year);
+                    font-size: 11px;
+                    color: Theme.default-text-color.with-alpha(0.45);
+                    wrap: no-wrap;
+                }
+            }
+        }
+    }
+}

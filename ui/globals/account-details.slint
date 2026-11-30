@@ -2,11 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-// The account view overlay's state.
+// The account details overlay's state.
 //
 // The overlay shows one account at a time, and Rust owns the account files and the
 // statistics: every property below is written by
-// `app/src/ui/overlays/account_view/mod.rs`, and the view only reads them and calls
+// `app/src/ui/overlays/account_details/`, and the view only reads them and calls
 // the callbacks back.
 //
 // The switcher's rows are `GameState.accounts` rather than a second copy here, so
@@ -45,7 +45,7 @@ export struct AccountActivity {
     year: int,
 }
 
-/// One cape in the account view's "Select cape" list.
+/// One cape in the overlay's "Select cape" list.
 export struct CapeItem {
     /// The cape's front face, already cut to its rounded corners in the pixels.
     /// Empty for the leading "no cape" entry.
@@ -60,7 +60,7 @@ export struct CapeItem {
     selected: bool,
 }
 
-export global AccountViewState {
+export global AccountDetailsState {
     in-out property <bool> visible: false;
 
     in-out property <bool> has-account: false;

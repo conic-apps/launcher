@@ -4,7 +4,7 @@
 
 //! Everything drawn above a screen, mirroring `ui/overlays/`.
 
-pub(crate) mod account_view;
+pub(crate) mod account_details;
 pub(crate) mod command_palette;
 pub(crate) mod content;
 pub(crate) mod crash;

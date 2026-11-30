@@ -2789,107 +2789,107 @@ msgid "Background image darkness"
 msgstr "背景画像の暗さ"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Account details"
 msgstr "アカウントの詳細"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Add account"
 msgstr "アカウントを追加"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Clear skin"
 msgstr "スキンを消去"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Delete account"
 msgstr "アカウントを削除"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Delete from Conic Launcher"
 msgstr "Conic Launcher から削除"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Launched this account {} times in the past year"
 msgstr "過去1年間にこのアカウントで{}回起動しました"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Less"
 msgstr "少"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Launch activity"
 msgstr "起動アクティビティ"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Microsoft (auth service)"
 msgstr "Microsoft（認証サービス）"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "More"
 msgstr "多"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Never"
 msgstr "なし"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "No account selected"
 msgstr "アカウントが選択されていません"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "No auth service (offline account)"
 msgstr "認証サービスなし（オフラインアカウント）"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "No launches recorded yet"
 msgstr "起動記録はまだありません"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Recent activity"
 msgstr "最近のアクティビティ"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Restart Minecraft after changing your skin to see it in game"
 msgstr "スキン変更後、ゲームに反映するには Minecraft を再起動してください"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Save my Minecraft character skin"
 msgstr "Minecraft キャラクターのスキンを保存"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Set offline skin"
 msgstr "オフラインスキンを設定"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Skin and cape"
 msgstr "スキンとケープ"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "{} (third-party Yggdrasil)"
 msgstr "{}（サードパーティ Yggdrasil）"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "{}月"
 msgstr "{}月"
 
@@ -2919,32 +2919,32 @@ msgid "Add account"
 msgstr "アカウントを追加"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "launched"
 msgstr "起動"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "No capes available"
 msgstr "利用できるケープがありません"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Select cape"
 msgstr "ケープを選択"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Mon"
 msgstr "月"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Wed"
 msgstr "水"
 
 #: ui
-msgctxt "AccountView"
+msgctxt "AccountDetails"
 msgid "Fri"
 msgstr "金"
 

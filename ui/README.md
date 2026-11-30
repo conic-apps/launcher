@@ -53,8 +53,10 @@ feature — is what decides where a file goes:
   (`dialogs/account-add/`, `dialogs/create-instance/`, `dialogs/multiplayer/`); `content/` for the
   content browser's panels and, in `content/components/`, the parts they share (the card, the card
   grid, the pager, the filter panel, the README body and the save's world map); `news/` for the news browser — a list flow over
-  the Mojang news feed and the Java changelogs, with an in-panel changelog reader; and `settings/`
-  for the settings drawer's section bodies (`settings-general`, `settings-jvm`, …).
+  the Mojang news feed and the Java changelogs, with an in-panel changelog reader; `settings/`
+  for the settings drawer's section bodies (`settings-general`, `settings-jvm`, …); and
+  `account-details/` for the account details overlay's bands and cards
+  (`account-details-summary`, `account-details-graph`, …).
 - **`globals/`** — one singleton per domain (`Navigation`, `AppConfig`, `ContentState`,
   `ScreenMotion`, `SettingsShell`, `NotificationState`, `TaskState`, `OverlayShadow`, …), and how
   cross-screen state is shared without prop drilling; the ones no single surface owns (`scroll`,

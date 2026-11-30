@@ -1,0 +1,29 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+import { SettingGroup } from "../../graphics/settings/setting-group.slint";
+import { SettingItem } from "../../graphics/settings/setting-item.slint";
+import { AccountDetailsState } from "../../globals/account-details.slint";
+
+// The last card: the only destructive action the overlay offers.
+export component AccountDetailsDanger inherits VerticalLayout {
+    width: 100%;
+    alignment: start;
+
+    SettingGroup {
+        danger: true;
+        title: @tr("AccountDetails" => "Delete account");
+
+        SettingItem {
+            group-first: true;
+            group-last: true;
+            title: @tr("AccountDetails" => "Delete from Conic Launcher");
+            description: @tr(
+                "AccountDetails" => "Removes the locally stored credentials. The account itself is not affected");
+            icon: "trash";
+            navigable: true;
+            clicked => { AccountDetailsState.delete-account(); }
+        }
+    }
+}
