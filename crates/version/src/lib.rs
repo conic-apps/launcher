@@ -19,11 +19,13 @@ mod checks;
 mod error;
 mod library;
 mod model;
+mod quick_join;
 
 pub use crate::model::*;
 use argument::*;
 pub use error::*;
 pub use library::*;
+pub use quick_join::QuickJoinSupport;
 
 static DEFAULT_GAME_ARGS: Lazy<Vec<String>> = Lazy::new(|| {
     vec![
@@ -98,6 +100,10 @@ pub struct ResolvedVersion {
     pub version_type: Option<String>,
     pub logging: HashMap<String, Logging>,
     pub java_version: JavaVersion,
+
+    /// The world and server targets the game accepts on launch, which differs
+    /// by version.
+    pub quick_join: QuickJoinSupport,
 
     /// The first element is this version's direct parent and the last is the
     /// root Minecraft version.
@@ -285,6 +291,11 @@ pub fn resolve_version(
         inherits_from = version_json.inherits_from;
     }
 
+    // Computed from the raw chain: the resolved argument list has already been
+    // filtered by `enabled_features`, which drops the gated `--quickPlay*`
+    // entries and would make the check depend on the caller's feature flags.
+    let quick_join = quick_join::from_chain(&versions);
+
     while let Some(version) = versions.pop() {
         resolved_version
             .join_id(version.id)
@@ -303,6 +314,7 @@ pub fn resolve_version(
             .join_minecraft_arguments(&version.minecraft_arguments)
             .join_libraries(version.libraries)?;
     }
+    resolved_version.quick_join = quick_join;
     // Self contained legacy loader jsons (no `inheritsFrom`) carry every
     // library inline and reference assets only by index name. Hydrate the
     // asset index metadata from the sibling vanilla json so asset completion

@@ -53,8 +53,10 @@ pub mod crash;
 pub mod error;
 mod options;
 pub mod running;
+mod target;
 
 pub use error::*;
+pub use target::{LaunchTarget, ServerTarget};
 
 /// What a launch reports, in the order it reports it.
 #[derive(Debug, Clone, PartialEq)]
@@ -85,6 +87,19 @@ pub struct Log {
 ///
 /// The caller aborts the task to cancel a launch in progress.
 pub async fn launch(config: Config, instance: Instance, sink: LaunchSink) -> Result<u32> {
+    launch_with_target(config, instance, None, sink).await
+}
+
+/// Launches a Minecraft instance and enters `quick_join` once the game is up.
+///
+/// A target takes priority over the instance's configured server. The
+/// arguments it becomes depend on the version; see [`LaunchTarget`].
+pub async fn launch_with_target(
+    config: Config,
+    instance: Instance,
+    quick_join: Option<LaunchTarget>,
+    sink: LaunchSink,
+) -> Result<u32> {
     let reporter = Arc::new(ChangeReporter::new(sink));
     reporter.report(LaunchProgress::Prepare);
     info!(
@@ -150,7 +165,11 @@ pub async fn launch(config: Config, instance: Instance, sink: LaunchSink) -> Res
     })
     .await?;
     reporter.report(LaunchProgress::GenerateScriptlet);
-    let launch_options = LaunchOptions::new(&config, &instance, resolved_java.arch)?;
+    let launch_options = LaunchOptions::new(&config, &instance, resolved_java.arch, quick_join)?;
+    info!(
+        "Quick join: {:?} with target {:?}",
+        resolved_version.quick_join, launch_options.quick_join
+    );
     if let Account::Yggdrasil(account) = &launch_options.selected_account {
         // The module this calls logs nothing, so a failed injector install would
         // otherwise be silent.

@@ -22,10 +22,11 @@ use platform::{DELIMITER, OsFamily};
 use shared::app_version;
 use storage::LOCATIONS;
 use storage::MinecraftLocation;
-use version::{ResolvedLibrary, ResolvedVersion};
+use version::{QuickJoinSupport, ResolvedLibrary, ResolvedVersion};
 
 use super::error::*;
 use super::options::LaunchOptions;
+use super::target::LaunchTarget;
 
 const DEFAULT_GAME_ICON: &[u8] = include_bytes!("./minecraft.icns");
 
@@ -245,12 +246,10 @@ pub async fn generate_command_arguments(
             .map(|arg| format(arg, game_options.clone())),
     );
     command_arguments.push(launch_options.extra_mc_args.clone());
-    if let Some(server) = launch_options.server.clone() {
-        command_arguments.extend(vec!["--server".to_string(), server.ip]);
-        if let Some(port) = server.port {
-            command_arguments.extend(vec!["--port".to_string(), port.to_string()])
-        }
-    }
+    command_arguments.extend(quick_join_arguments(
+        version.quick_join,
+        launch_options.quick_join.as_ref(),
+    )?);
     if launch_options.fullscreen {
         command_arguments.push("--fullscreen".to_string());
     }
@@ -269,6 +268,55 @@ pub async fn generate_command_arguments(
         command_arguments.push("--demo".to_string());
     };
     Ok(command_arguments)
+}
+
+/// The arguments that make the game enter a world or server, which differ by
+/// what the version accepts and by what the target is.
+fn quick_join_arguments(
+    support: QuickJoinSupport,
+    target: Option<&LaunchTarget>,
+) -> Result<Vec<String>> {
+    let Some(target) = target else {
+        return Ok(Vec::new());
+    };
+    match (support, target) {
+        (QuickJoinSupport::Unsupported, _) => Err(Error::QuickJoinUnsupported),
+        (QuickJoinSupport::ServersOnly, LaunchTarget::World { .. }) => {
+            Err(Error::QuickJoinWorldUnsupported)
+        }
+        (QuickJoinSupport::ServersOnly, LaunchTarget::Server(server)) => {
+            if server.host.trim().is_empty() {
+                return Err(Error::InvalidQuickJoinTarget(
+                    "the server address has no host".to_string(),
+                ));
+            }
+            Ok(vec![
+                "--server".to_string(),
+                server.host.clone(),
+                "--port".to_string(),
+                server.port.to_string(),
+            ])
+        }
+        (QuickJoinSupport::WorldsAndServers, LaunchTarget::Server(server)) => {
+            if server.host.trim().is_empty() {
+                return Err(Error::InvalidQuickJoinTarget(
+                    "the server address has no host".to_string(),
+                ));
+            }
+            Ok(vec![
+                "--quickPlayMultiplayer".to_string(),
+                server.raw.clone(),
+            ])
+        }
+        (QuickJoinSupport::WorldsAndServers, LaunchTarget::World { folder }) => {
+            if folder.trim().is_empty() {
+                return Err(Error::InvalidQuickJoinTarget(
+                    "the world folder is empty".to_string(),
+                ));
+            }
+            Ok(vec!["--quickPlaySingleplayer".to_string(), folder.clone()])
+        }
+    }
 }
 
 /// Builds the classpath: common libraries (unzipping natives as it goes), the
@@ -376,4 +424,106 @@ fn decompression_all<R: Read + io::Seek, S: AsRef<OsStr> + ?Sized>(
         std::fs::write(path, entry_content)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod quick_join_tests {
+    use super::*;
+    use crate::target::ServerTarget;
+
+    fn server(raw: &str) -> LaunchTarget {
+        LaunchTarget::Server(ServerTarget::parse(raw))
+    }
+
+    fn world(folder: &str) -> LaunchTarget {
+        LaunchTarget::World {
+            folder: folder.to_string(),
+        }
+    }
+
+    fn arguments(support: QuickJoinSupport, target: &LaunchTarget) -> Result<Vec<String>> {
+        quick_join_arguments(support, Some(target))
+    }
+
+    #[test]
+    fn no_target_is_no_argument() {
+        assert!(
+            quick_join_arguments(QuickJoinSupport::WorldsAndServers, None)
+                .expect("no target")
+                .is_empty()
+        );
+        assert!(
+            quick_join_arguments(QuickJoinSupport::Unsupported, None)
+                .expect("no target")
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_server_only_version_gets_the_legacy_pair() {
+        assert_eq!(
+            arguments(QuickJoinSupport::ServersOnly, &server("example.com:25566")).expect("server"),
+            ["--server", "example.com", "--port", "25566"]
+        );
+    }
+
+    #[test]
+    fn a_server_only_version_cannot_enter_a_world() {
+        assert!(matches!(
+            arguments(QuickJoinSupport::ServersOnly, &world("New World")),
+            Err(Error::QuickJoinWorldUnsupported)
+        ));
+    }
+
+    #[test]
+    fn quick_play_keeps_the_stored_address_verbatim() {
+        assert_eq!(
+            arguments(
+                QuickJoinSupport::WorldsAndServers,
+                &server("example.com:25566")
+            )
+            .expect("server"),
+            ["--quickPlayMultiplayer", "example.com:25566"]
+        );
+    }
+
+    #[test]
+    fn quick_play_uses_the_world_folder_not_its_name() {
+        assert_eq!(
+            arguments(QuickJoinSupport::WorldsAndServers, &world("New World")).expect("world"),
+            ["--quickPlaySingleplayer", "New World"]
+        );
+    }
+
+    #[test]
+    fn an_unsupported_version_rejects_any_target() {
+        assert!(matches!(
+            arguments(QuickJoinSupport::Unsupported, &server("example.com")),
+            Err(Error::QuickJoinUnsupported)
+        ));
+        assert!(matches!(
+            arguments(QuickJoinSupport::Unsupported, &world("world")),
+            Err(Error::QuickJoinUnsupported)
+        ));
+    }
+
+    #[test]
+    fn an_empty_target_is_rejected() {
+        assert!(matches!(
+            arguments(QuickJoinSupport::WorldsAndServers, &server("")),
+            Err(Error::InvalidQuickJoinTarget(_))
+        ));
+        assert!(matches!(
+            arguments(QuickJoinSupport::WorldsAndServers, &server(":25565")),
+            Err(Error::InvalidQuickJoinTarget(_))
+        ));
+        assert!(matches!(
+            arguments(QuickJoinSupport::WorldsAndServers, &world("  ")),
+            Err(Error::InvalidQuickJoinTarget(_))
+        ));
+        assert!(matches!(
+            arguments(QuickJoinSupport::ServersOnly, &server(":25565")),
+            Err(Error::InvalidQuickJoinTarget(_))
+        ));
+    }
 }

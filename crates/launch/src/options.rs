@@ -5,19 +5,17 @@
 use log::info;
 
 use account::Account;
-use config::{
-    Config,
-    launch::{GC, Server},
-};
+use config::{Config, launch::GC};
 use instance::Instance;
 use java_discovery::JavaArch;
 use storage::LOCATIONS;
 
 use crate::error::*;
+use crate::target::{LaunchTarget, ServerTarget};
 
 /// All launch options required to start a Minecraft instance: memory settings,
-/// screen resolution, authentication tokens, optional server connection info,
-/// and custom JVM/MC arguments.
+/// screen resolution, authentication tokens, an optional world or server to
+/// enter, and custom JVM/MC arguments.
 pub struct LaunchOptions {
     pub selected_account: Account,
 
@@ -30,8 +28,9 @@ pub struct LaunchOptions {
     /// auto memory allocation is used.
     pub xmn_memory: usize,
 
-    /// Server to join after launch. TODO: support 1.21.1
-    pub server: Option<Server>,
+    /// The world or server the game enters after it starts; `None` leaves it at
+    /// the title screen.
+    pub quick_join: Option<LaunchTarget>,
 
     pub width: usize,
 
@@ -71,8 +70,15 @@ pub struct LaunchOptions {
 impl LaunchOptions {
     /// Per-instance launch settings take priority over the global ones.
     ///
-    /// A 32-bit `java_arch` caps the auto-allocated heap at 1 GiB.
-    pub fn new(config: &Config, instance: &Instance, java_arch: JavaArch) -> Result<Self> {
+    /// A 32-bit `java_arch` caps the auto-allocated heap at 1 GiB. A
+    /// `quick_join` from the caller overrides the instance's configured server,
+    /// which is the target a launch starts with when the player did not pick one.
+    pub fn new(
+        config: &Config,
+        instance: &Instance,
+        java_arch: JavaArch,
+        quick_join: Option<LaunchTarget>,
+    ) -> Result<Self> {
         let global_launch_config = config.launch.clone();
         let launch_config = &instance.config.launch_config;
         let selected_account = match config.current_account.clone() {
@@ -126,7 +132,15 @@ impl LaunchOptions {
                 .launcher_name
                 .clone()
                 .unwrap_or(global_launch_config.launcher_name),
-            server: launch_config.server.clone(),
+            quick_join: quick_join.or_else(|| {
+                launch_config
+                    .server
+                    .clone()
+                    .or_else(|| global_launch_config.server.clone())
+                    .map(|server| {
+                        LaunchTarget::Server(ServerTarget::from_host_port(server.ip, server.port))
+                    })
+            }),
             width: launch_config.width.unwrap_or(global_launch_config.width),
             height: launch_config.height.unwrap_or(global_launch_config.height),
             fullscreen: launch_config
