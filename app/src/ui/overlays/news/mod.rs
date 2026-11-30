@@ -165,12 +165,19 @@ pub(crate) fn toggle_overlay(ui: &App) {
 pub(crate) fn close(ui: &App) {
     let state = ui.global::<NewsState>();
     state.set_visible(false);
+    // A detail open over the list closes with it, and drops its body once its own
+    // exit has finished.
     state.set_detail_visible(false);
-    body::clear(ui);
 }
 
 pub(crate) fn close_detail(ui: &App) {
     ui.global::<NewsState>().set_detail_visible(false);
+}
+
+/// The detail panel has finished leaving: the body can go, and a fetch still in
+/// flight must not paint into it.
+pub(crate) fn detail_hidden(ui: &App) {
+    controller().borrow_mut().detail_id = None;
     body::clear(ui);
 }
 
@@ -709,4 +716,60 @@ pub(crate) fn search_now(ui: &App) {
 
 pub(crate) fn resize_body(ui: &App, width: f32) {
     body::layout(ui, width);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use slint::ComponentHandle;
+
+    use super::{body, setup};
+    use crate::slint_backend::{App, NewsState};
+
+    fn app() -> App {
+        i_slint_backend_testing::init_no_event_loop();
+        let ui = App::new().expect("the app");
+        setup(&ui);
+        ui
+    }
+
+    /// Slint queues its `changed` handlers and timers, so they run when the loop
+    /// is given a turn.
+    fn advance(millis: u64) {
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(millis));
+    }
+
+    /// The body outlives the close, so the exit is not an empty panel sliding
+    /// away; it is dropped once that exit has finished.
+    #[test]
+    fn the_body_outlives_the_close_until_the_exit_has_finished() {
+        let ui = app();
+        let state = ui.global::<NewsState>();
+        state.set_detail_visible(true);
+        advance(0);
+        advance(40);
+
+        body::set_body(&ui, "<p>the changelog</p>");
+        body::layout(&ui, 600.0);
+        assert!(
+            slint::Model::row_count(&state.get_body_chunks()) > 0,
+            "the body was laid out"
+        );
+
+        state.invoke_close_detail();
+        advance(0);
+        assert!(!state.get_detail_visible());
+        assert!(
+            slint::Model::row_count(&state.get_body_chunks()) > 0,
+            "the body must still be drawn while the panel leaves"
+        );
+
+        advance(600);
+        assert_eq!(
+            slint::Model::row_count(&state.get_body_chunks()),
+            0,
+            "the body is dropped once the panel has left"
+        );
+    }
 }

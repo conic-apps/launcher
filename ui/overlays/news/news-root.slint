@@ -32,6 +32,7 @@ export component NewsRoot inherits Rectangle {
         panel-inset: 150px;
         panel-background: Theme.base;
         closed => { NewsState.close-detail(); }
+        disappeared => { NewsState.detail-hidden(); }
 
         NewsDetailPanel {
             panel-width: detail-overlay.panel-width;

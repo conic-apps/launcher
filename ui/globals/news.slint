@@ -95,6 +95,9 @@ export global NewsState {
     callback close();
     /// Closes the changelog detail, leaving the list open.
     callback close-detail();
+    /// The detail's exit animation has finished, so its body can be dropped —
+    /// clearing it on `close-detail` would empty the panel while it slides away.
+    callback detail-hidden();
     /// A card was clicked: opens the article or the changelog detail.
     callback open-card(string);
     /// A body link or a news card's article opens in the browser.

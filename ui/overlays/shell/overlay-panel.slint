@@ -104,6 +104,9 @@ export component OverlayPanel inherits Rectangle {
 
     /// A click landed on the scrim, or Escape was pressed.
     callback closed;
+    /// The exit animation has finished and the panel is no longer drawn; what it
+    /// showed can be dropped now.
+    callback disappeared;
 
     width: 100%;
     height: 100%;
@@ -149,7 +152,12 @@ export component OverlayPanel inherits Rectangle {
     leave-timer := Timer {
         interval: 520ms;
         running: root.phase == "leaving";
-        triggered => { root.phase = "closed"; }
+        // `closed` first: a handler that reopens the panel must find it closed
+        // rather than mid-flight.
+        triggered => {
+            root.phase = "closed";
+            root.disappeared();
+        }
     }
 
     init => {
