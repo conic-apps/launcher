@@ -383,7 +383,7 @@ pub fn setup(ui: &App, config: Rc<RefCell<config::Config>>) {
         let weak = ui.as_weak();
         state.on_open_accounts(move || {
             if let Some(ui) = weak.upgrade() {
-                crate::ui::overlays::account_view::open(&ui);
+                crate::ui::overlays::account_details::open(&ui);
             }
         });
     }

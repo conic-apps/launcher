@@ -21,7 +21,7 @@ import { CommandPaletteOverlay } from "overlays/command-palette.slint";
 import { MusicPlayerOverlay } from "overlays/music-player.slint";
 import { SettingsOverlay } from "overlays/settings.slint";
 import { NewsRoot } from "overlays/news/news-root.slint";
-import { AccountViewRoot } from "overlays/account-view.slint";
+import { AccountDetailsRoot } from "overlays/account-details.slint";
 import { CrashRoot } from "overlays/crash/crash-root.slint";
 import {
     NotificationOverlay,
@@ -31,7 +31,7 @@ import { NotificationState } from "globals/notifications.slint";
 import { NewsState } from "globals/news.slint";
 import { MultiplayerState } from "globals/multiplayer.slint";
 import { OverlayShadow } from "globals/overlay-shadow.slint";
-import { AccountViewState } from "globals/account-view.slint";
+import { AccountDetailsState } from "globals/account-details.slint";
 import { Scrim } from "graphics/display/scrim.slint";
 import { WindowDrag } from "globals/window-drag.slint";
 import { WindowBackground } from "window/window-background.slint";
@@ -96,11 +96,11 @@ export {
 } from "globals/command-palette.slint";
 export { InstanceSettingsState } from "globals/instance-settings.slint";
 export {
-    AccountViewState,
+    AccountDetailsState,
     AccountDay,
     AccountMonthLabel,
     AccountActivity,
-} from "globals/account-view.slint";
+} from "globals/account-details.slint";
 export { SetupWizardState } from "globals/setup.slint";
 export { Licenses, LicenseEntry } from "globals/licenses.slint";
 export { WorldMapState, WorldSource, WorldTile } from "globals/worldmap.slint";
@@ -388,7 +388,7 @@ export component App inherits Window {
             // Mounted here rather than on the game screen: the title bar's account
             // chip reaches it from every screen, and it covers the screen's own
             // panels.
-            AccountViewRoot {
+            AccountDetailsRoot {
                 y: root.title-bar-height;
                 height: root.height - root.title-bar-height;
             }
@@ -451,8 +451,8 @@ export component App inherits Window {
                 }
                 open-search => { CommandPaletteState.open(); }
                 open-account => {
-                    if AccountViewState.visible {
-                        AccountViewState.visible = false;
+                    if AccountDetailsState.visible {
+                        AccountDetailsState.visible = false;
                     } else {
                         NewsState.visible = false;
                         NewsState.detail-visible = false;

@@ -2,10 +2,10 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The skin-model and cape images the account view draws, composed here because
-//! Slint cannot crop or sample an image itself: the model is the front view of
-//! the 64x64 skin with overlays blended on top, the cape is the 10x17 face of a
-//! 64x32 texture.
+//! The skin-model and cape images the overlay draws, composed here because Slint
+//! cannot crop or sample an image itself: the model is the front view of the
+//! 64x64 skin with overlays blended on top, the cape is the 10x17 face of a 64x32
+//! texture.
 
 use image::RgbaImage;
 use slint::{Image, SharedPixelBuffer};

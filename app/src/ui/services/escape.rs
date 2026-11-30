@@ -9,7 +9,7 @@
 use slint::ComponentHandle;
 
 use crate::slint_backend::{
-    AccountAddState, AccountViewState, App, CommandPaletteState, ContentState, CrashState,
+    AccountAddState, AccountDetailsState, App, CommandPaletteState, ContentState, CrashState,
     DeleteAccountState, DeleteInstanceState, DeleteSaveState, Dialogs, Dropdown, FocusManager,
     InstanceImportState, InstanceMenu, InstanceSettingsState, ModInstallState, MultiplayerState,
     MusicState, Navigation, NewsState, NotificationState, SettingsShell, TaskState,
@@ -40,7 +40,7 @@ fn close(ui: &App) {
     // drop the floating previews.
     ui.global::<NotificationState>().invoke_expire_all();
     ui.global::<TaskState>().invoke_dismiss_cancel();
-    ui.global::<AccountViewState>().invoke_close();
+    ui.global::<AccountDetailsState>().invoke_close();
     ui.global::<InstanceSettingsState>().invoke_close();
     ui.global::<MultiplayerState>().invoke_close();
     ui.global::<MusicState>().invoke_close_panel();

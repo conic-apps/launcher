@@ -1,0 +1,51 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+import { Theme } from "../../graphics/theme.slint";
+import { AppIcon } from "../../graphics/display/app-icon.slint";
+import { Button } from "../../graphics/controls/button.slint";
+import { SettingGroup } from "../../graphics/settings/setting-group.slint";
+import { AccountDetailsState } from "../../globals/account-details.slint";
+
+// What the overlay shows before any account exists: the only thing left to do.
+export component AccountDetailsEmpty inherits VerticalLayout {
+    width: 100%;
+    padding-left: 24px;
+    padding-right: 24px;
+    padding-top: 16px;
+
+    SettingGroup {
+        Rectangle {
+            width: 100%;
+            height: 220px;
+            background: Theme.setting-item-background;
+            border-radius: 8px;
+
+            VerticalLayout {
+                width: 100%;
+                height: 100%;
+                alignment: center;
+                spacing: 12px;
+
+                AppIcon {
+                    name: "person-circle-outline";
+                    size: 48px;
+                    icon-color: Theme.default-text-color.with-alpha(0.4);
+                }
+
+                Text {
+                    text: @tr("AccountDetails" => "No account selected");
+                    font-size: 15px;
+                    color: Theme.default-text-color.transparentize(0.2);
+                }
+
+                Button {
+                    text: @tr("AccountDetails" => "Add account");
+                    button-width: 160px;
+                    clicked => { AccountDetailsState.add-account(); }
+                }
+            }
+        }
+    }
+}

@@ -98,7 +98,7 @@ fn main() {
     ui::components::account_avatar::setup(&ui);
 
     ui::screens::game::setup(&ui, Rc::clone(&shared));
-    ui::overlays::account_view::setup(&ui, Rc::clone(&shared));
+    ui::overlays::account_details::setup(&ui, Rc::clone(&shared));
     ui::overlays::settings::wire(&ui, Rc::clone(&shared), Rc::clone(&save_timer));
     ui::overlays::instance_settings::setup(&ui, Rc::clone(&shared));
     ui::overlays::content::setup(&ui);

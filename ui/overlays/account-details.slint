@@ -1,0 +1,124 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+import { Theme } from "../graphics/theme.slint";
+import { AppIcon } from "../graphics/display/app-icon.slint";
+import { ScrollView } from "../graphics/containers/scroll-view.slint";
+import { OverlayPanel } from "shell/overlay-panel.slint";
+import { AccountDetailsState } from "../globals/account-details.slint";
+import {
+    AccountDetailsSummary,
+} from "account-details/account-details-summary.slint";
+import {
+    AccountDetailsGraph,
+} from "account-details/account-details-graph.slint";
+import {
+    AccountDetailsActivity,
+} from "account-details/account-details-activity.slint";
+import {
+    AccountDetailsCapes,
+} from "account-details/account-details-capes.slint";
+import {
+    AccountDetailsDanger,
+} from "account-details/account-details-danger.slint";
+import {
+    AccountDetailsEmpty,
+} from "account-details/account-details-empty.slint";
+
+// The account details overlay: the head and the launch graph on one edge to edge
+// band, then the activity, cape and danger cards. The parts live in
+// `account-details/`.
+export component AccountDetails inherits Rectangle {
+    in property <length> panel-width: 0px;
+    in property <length> panel-height: 0px;
+
+    width: panel-width;
+    height: panel-height;
+    background: transparent;
+
+    ScrollView {
+        VerticalLayout {
+            width: 100%;
+            spacing: 0px;
+
+            // The shared 52px bar, tinted with the account's lavender.
+            Rectangle {
+                width: 100%;
+                height: 52px;
+                background: Theme.mantle.mix(Theme.lavender, 0.82);
+
+                HorizontalLayout {
+                    padding-left: 32px;
+                    padding-right: 32px;
+                    spacing: 8px;
+                    cross-axis-alignment: center;
+
+                    AppIcon {
+                        name: "person-circle-outline";
+                        size: 20px;
+                    }
+
+                    Text {
+                        text: @tr("AccountDetails" => "Account details");
+                        font-size: 16px;
+                        color: Theme.default-text-color.transparentize(0.1);
+                    }
+                }
+            }
+
+            if AccountDetailsState.has-account: VerticalLayout {
+                width: 100%;
+                spacing: 0px;
+
+                AccountDetailsSummary { }
+
+                AccountDetailsGraph { }
+
+                // The cards, re-inset below the band.
+                VerticalLayout {
+                    width: 100%;
+                    spacing: 16px;
+                    alignment: start;
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    padding-top: 16px;
+
+                    AccountDetailsActivity { }
+
+                    AccountDetailsCapes { }
+
+                    AccountDetailsDanger { }
+                }
+            }
+
+            if !AccountDetailsState.has-account: AccountDetailsEmpty { }
+
+            // Trailing 16px spacer: `spacing` does not cover the last group.
+            Rectangle {
+                width: 100%;
+                height: 16px;
+                background: transparent;
+            }
+        }
+    }
+}
+
+export component AccountDetailsRoot inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+
+    overlay := OverlayPanel {
+        panel-visible: AccountDetailsState.visible;
+        panel-inset: 200px;
+        // Lavender at the body's weaker ratio.
+        panel-background: Theme.base.mix(Theme.lavender, 0.9);
+        closed => { AccountDetailsState.close(); }
+
+        AccountDetails {
+            panel-width: overlay.panel-width;
+            panel-height: overlay.panel-height;
+        }
+    }
+}

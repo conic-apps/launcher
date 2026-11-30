@@ -1,0 +1,238 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+import { Theme } from "../../graphics/theme.slint";
+import { AppIcon } from "../../graphics/display/app-icon.slint";
+import { GameState, GameTime } from "../../globals/game.slint";
+import { AccountDetailsState } from "../../globals/account-details.slint";
+import { AvatarMask } from "../../globals/avatar.slint";
+import { Dropdown } from "../../globals/dropdown.slint";
+import { FocusManager } from "../../globals/focus.slint";
+
+// `flexible` lets a pair take the leftover width and elide; the rest keep theirs.
+component DetailItem inherits HorizontalLayout {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> flexible: false;
+    spacing: 6px;
+    cross-axis-alignment: center;
+    horizontal-stretch: root.flexible ? 1 : 0;
+
+    AppIcon {
+        name: root.icon;
+        size: 16px;
+        icon-color: Theme.default-text-color.with-alpha(0.509);
+    }
+
+    Text {
+        text: root.label;
+        font-size: 12px;
+        font-weight: Theme.font-weight-normal;
+        color: Theme.default-text-color.with-alpha(0.65);
+        overflow: root.flexible ? elide : clip;
+        vertical-alignment: center;
+    }
+}
+
+// The account's head band: the avatar, the name with its switcher and the auth
+// details, edge to edge under the title bar so the two read as one.
+export component AccountDetailsSummary inherits Rectangle {
+    // The shadow is a bitmap, padded so the blur is not clipped.
+    private property <length> avatar-size: 64px;
+    private property <length> avatar-shadow-blur: 10px;
+    private property <length> avatar-shadow-offset-y: 3px;
+    private property <length> avatar-shadow-pad: self.avatar-shadow-blur * 1.5
+        + self.avatar-shadow-offset-y + 1px;
+
+    // Mirrors the dropdown's pick into a local change, as `AccountListDropdown` does.
+    private property <int> switch-serial: Dropdown.choose-serial;
+    changed switch-serial => {
+        if Dropdown.choose-owner == "account-details-switch" {
+            if Dropdown.chosen == "__add_account__" {
+                AccountDetailsState.add-account();
+            } else {
+                AccountDetailsState.select-account(Dropdown.chosen);
+            }
+        }
+    }
+
+    width: 100%;
+    height: 108px;
+    // A light accent mix shifts the neutral's hue without washing out the text.
+    background: Theme.mantle.mix(Theme.lavender, 0.93);
+
+    pure function auth-icon() -> string {
+        if AccountDetailsState.kind == "Microsoft" {
+            return "logo-microsoft";
+        }
+        if AccountDetailsState.kind == "Yggdrasil" {
+            return "server";
+        }
+        return "cloud-offline-outline";
+    }
+
+    pure function auth-text() -> string {
+        if AccountDetailsState.kind == "Microsoft" {
+            return @tr("AccountDetails" => "Microsoft (auth service)");
+        }
+        if AccountDetailsState.kind == "Yggdrasil" {
+            return @tr(
+                "AccountDetails" => "{} (third-party Yggdrasil)",
+                AccountDetailsState.auth-server);
+        }
+        return @tr("AccountDetails" => "No auth service (offline account)");
+    }
+
+    pure function refresh-text() -> string {
+        if AccountDetailsState.refresh-kind == "year-month-day" {
+            return GameTime.year-month-day(
+                AccountDetailsState.refresh-month,
+                AccountDetailsState.refresh-day,
+                AccountDetailsState.refresh-year);
+        }
+        return @tr("AccountDetails" => "Never");
+    }
+
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+        padding-left: 32px;
+        padding-right: 32px;
+        padding-top: 18px;
+        padding-bottom: 18px;
+        spacing: 18px;
+        cross-axis-alignment: center;
+
+        // A square head, so the avatar is not passed through `AvatarMask.rounded`
+        // here. The shadow is a bitmap that follows the head's alpha;
+        // `drop-shadow-*` would cast a square from the box.
+        Rectangle {
+            width: root.avatar-size;
+            height: root.avatar-size;
+            background: transparent;
+
+            Image {
+                x: -root.avatar-shadow-pad;
+                y: -root.avatar-shadow-pad;
+                width: root.avatar-size + 2 * root.avatar-shadow-pad;
+                height: root.avatar-size + 2 * root.avatar-shadow-pad;
+                source: AvatarMask.drop-shadow(
+                    AccountDetailsState.avatar,
+                    root.avatar-shadow-blur,
+                    root.avatar-shadow-offset-y,
+                    root.avatar-shadow-pad,
+                    #00000066);
+                image-fit: fill;
+            }
+
+            Image {
+                width: 100%;
+                height: 100%;
+                source: AccountDetailsState.avatar;
+                image-rendering: pixelated;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 10px;
+            alignment: center;
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                cross-axis-alignment: center;
+
+                Text {
+                    text: AccountDetailsState.name;
+                    font-size: 20px;
+                    font-weight: Theme.font-weight-bold;
+                    color: Theme.default-text-color.transparentize(0.05);
+                    overflow: elide;
+                    wrap: no-wrap;
+                    vertical-alignment: center;
+                }
+
+                // Bare hit area. `Button` is not used because it always paints
+                // its fill and border.
+                switch-account := Rectangle {
+                    width: 36px;
+                    height: 30px;
+                    background: transparent;
+
+                    AppIcon {
+                        name: "swap-horizontal-outline";
+                        size: 16px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon-color: switch-touch.has-hover || switch-touch.pressed
+                            ? Theme.lavender
+                            : Theme.default-text-color.transparentize(0.1);
+                        transform-origin: { x: self.width / 2, y: self.height / 2 };
+                        transform-scale: switch-touch.pressed ? 90% : 100%;
+                        animate icon-color {
+                            duration: 120ms;
+                            easing: ease;
+                        }
+                        animate transform-scale {
+                            duration: 120ms;
+                            easing: ease;
+                        }
+                    }
+
+                    switch-touch := TouchArea {
+                        width: 100%;
+                        height: 100%;
+
+                        clicked => {
+                            FocusManager.clear();
+                            if Dropdown.open
+                                && Dropdown.owner == "account-details-switch" {
+                                Dropdown.open = false;
+                            } else {
+                                Dropdown.options = [];
+                                Dropdown.accounts = GameState.accounts;
+                                Dropdown.account-mode = true;
+                                Dropdown.include-add-account = true;
+                                Dropdown.current = AccountDetailsState.viewed-key;
+                                Dropdown.owner = "account-details-switch";
+                                Dropdown.anchor-x = switch-account.absolute-position.x;
+                                Dropdown.anchor-width = 240px;
+                                Dropdown.anchor-y = switch-account.absolute-position.y
+                                    + switch-account.height + 4px;
+                                Dropdown.expand-upwards = false;
+                                Dropdown.open = true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Only the UUID is flexible and may be elided.
+            //
+            // TODO(account-details): add a hover tooltip
+            // (DescriptionTooltip) and click-to-copy for the UUID.
+            HorizontalLayout {
+                spacing: 18px;
+                cross-axis-alignment: center;
+
+                DetailItem {
+                    icon: auth-icon();
+                    label: auth-text();
+                }
+
+                DetailItem {
+                    icon: "time";
+                    label: refresh-text();
+                }
+
+                DetailItem {
+                    flexible: true;
+                    icon: "finger-print";
+                    label: AccountDetailsState.uuid;
+                }
+            }
+        }
+    }
+}

@@ -66,7 +66,13 @@ LANGUAGES = [
 # its sentences are looked up under `InstanceImport` rather than `ModpackImport`.
 # The setup wizard's palette step is the theme step, and the appearance settings'
 # palette group is the theme group.
-CONTEXT_RENAME = {"ModpackImport": "InstanceImport", "SetupPalette": "SetupTheme"}
+# The account view overlay is the account details overlay, split into one file per
+# section; its `@tr` contexts name the overlay, not the file.
+CONTEXT_RENAME = {
+    "ModpackImport": "InstanceImport",
+    "SetupPalette": "SetupTheme",
+    "AccountView": "AccountDetails",
+}
 
 RECONTEXT = {
     ("RemoteListView", "Try adjusting keywords or filters and search again"): [
@@ -847,9 +853,9 @@ SAVE_TAGS = {
             "pl_PL": "Wypuśćcie mnie!",
         },
     },
-    # The account view overlay. The English source is the msgid; `{}月` is the
+    # The account details overlay. The English source is the msgid; `{}月` is the
     # one Chinese-source string (a month caption) and carries its own English.
-    "AccountView": {
+    "AccountDetails": {
         "Account details": {
             "zh_CN": "账户详情",
             "zh_TW": "帳戶詳情",
@@ -1203,7 +1209,7 @@ SAVE_TAGS = {
             "pl_PL": "{}",
         },
     },
-    # The account view's delete confirmation.
+    # The account details overlay's delete confirmation.
     "ConfirmDeleteAccount": {
         "Confirm delete": {
             "zh_CN": "确认删除",

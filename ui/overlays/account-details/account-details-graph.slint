@@ -1,0 +1,170 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+import { Theme } from "../../graphics/theme.slint";
+import {
+    ScrollViewHorizontal,
+} from "../../graphics/containers/scroll-view-horizontal.slint";
+import { AccountDetailsState } from "../../globals/account-details.slint";
+
+// The launch graph: a year of days, GitHub-style, with the month captions above
+// it and the less/more legend below.
+export component AccountDetailsGraph inherits Rectangle {
+    private property <length> cell: 11px;
+
+    width: 100%;
+    height: inner.preferred-height;
+    background: Theme.base.mix(Theme.lavender, 0.93);
+
+    pure function month-label(month: int) -> string {
+        return @tr("AccountDetails" => "{}月", month);
+    }
+
+    /// Only rows 1, 3 and 5 are labelled, like GitHub's graph.
+    pure function weekday-label(row: int) -> string {
+        if row == 1 {
+            return @tr("AccountDetails" => "Mon");
+        }
+        if row == 3 {
+            return @tr("AccountDetails" => "Wed");
+        }
+        if row == 5 {
+            return @tr("AccountDetails" => "Fri");
+        }
+        return "";
+    }
+
+    pure function level-color(level: int) -> color {
+        if level <= 0 {
+            return Theme.overlay-0.with-alpha(0.2);
+        }
+        if level == 1 {
+            return Theme.green.with-alpha(0.25);
+        }
+        if level == 2 {
+            return Theme.green.with-alpha(0.45);
+        }
+        if level == 3 {
+            return Theme.green.with-alpha(0.7);
+        }
+        return Theme.green;
+    }
+
+    inner := VerticalLayout {
+        width: 100%;
+        padding-left: 32px;
+        padding-right: 32px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 4px;
+        alignment: start;
+
+        HorizontalLayout {
+            width: 100%;
+            height: 112px;
+            spacing: 4px;
+
+            Rectangle {
+                width: 26px;
+                height: 112px;
+                background: transparent;
+
+                for row in [1, 3, 5]: Text {
+                    x: 0;
+                    y: 16px + row * 13px;
+                    width: parent.width;
+                    height: 11px;
+                    text: weekday-label(row);
+                    font-size: 10px;
+                    color: Theme.default-text-color.with-alpha(0.45);
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                height: 112px;
+                alignment: start;
+
+                graph-scroll := ScrollViewHorizontal {
+                    width: 100%;
+                    height: 112px;
+
+                    Rectangle {
+                        // Measured against the viewport, not the panel, or a
+                        // fitting graph leaves a strip of scrollable blank.
+                        width: max(
+                            graph-scroll.width,
+                            AccountDetailsState.column-count * 13px);
+                        height: 112px;
+                        background: transparent;
+
+                        for label in AccountDetailsState.months: Text {
+                            x: label.column * 13px;
+                            y: 0px;
+                            text: month-label(label.month);
+                            font-size: 10px;
+                            color: Theme.default-text-color.with-alpha(0.45);
+                        }
+
+                        for day in AccountDetailsState.days: Rectangle {
+                            x: day.column * 13px;
+                            y: 16px + day.row * 13px;
+                            width: root.cell;
+                            height: root.cell;
+                            border-radius: 2px;
+                            background: root.level-color(day.level);
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            width: 100%;
+            height: 12px;
+            background: transparent;
+        }
+
+        HorizontalLayout {
+            width: 100%;
+            spacing: 4px;
+            cross-axis-alignment: center;
+
+            // Its stretch pushes the legend to the right edge.
+            Text {
+                text: @tr(
+                    "AccountDetails" => "Launched this account {} times in the past year",
+                    AccountDetailsState.total-launches);
+                horizontal-stretch: 1;
+                horizontal-alignment: left;
+                vertical-alignment: center;
+                overflow: elide;
+                wrap: no-wrap;
+                font-size: 12px;
+                color: Theme.default-text-color.with-alpha(0.65);
+            }
+
+            Text {
+                text: @tr("AccountDetails" => "Less");
+                font-size: 10px;
+                color: Theme.default-text-color.with-alpha(0.45);
+            }
+
+            for level in [0, 1, 2, 3, 4]: Rectangle {
+                width: 10px;
+                height: 10px;
+                border-radius: 2px;
+                background: root.level-color(level);
+            }
+
+            Text {
+                text: @tr("AccountDetails" => "More");
+                font-size: 10px;
+                color: Theme.default-text-color.with-alpha(0.45);
+            }
+        }
+    }
+}
