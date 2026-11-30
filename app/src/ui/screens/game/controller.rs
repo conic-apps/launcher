@@ -103,6 +103,7 @@ impl GameController {
         // Re-scan the per-instance caches so a refresh picks up external changes.
         self.playtime.clear();
         crate::ui::overlays::content::cache::clear();
+        super::quick_join::forget_all();
         // Keep the selection valid, falling back to the first instance and
         // persisting it, so a deleted instance stops being restored on the next
         // run.
@@ -735,6 +736,7 @@ impl GameController {
         // Must run after `apply_current`, which is what marks the summary as the
         // current instance for the cache.
         ensure_content(ui, current_id.as_deref());
+        ensure_quick_join(ui, current_id.as_deref());
         apply_account(&state, current_account.as_ref(), current_avatar);
         apply_background(ui, background_instance.as_ref());
         // Last, because it reads the selection `apply_current` just wrote and
@@ -831,6 +833,15 @@ fn apply_current(state: &GameState<'_>, current: Option<&Instance>, playtime: u6
 fn ensure_content(ui: &App, current_id: Option<&str>) {
     let Some(id) = current_id else { return };
     crate::ui::overlays::content::cache::ensure(ui, id);
+}
+
+/// Loads the quick-join panel's targets for the selected instance, or clears the
+/// panel when nothing is selected.
+fn ensure_quick_join(ui: &App, current_id: Option<&str>) {
+    match current_id {
+        Some(id) => super::quick_join::ensure(ui, id),
+        None => super::quick_join::clear(ui),
+    }
 }
 
 fn apply_account(state: &GameState<'_>, account: Option<&Account>, avatar: Image) {

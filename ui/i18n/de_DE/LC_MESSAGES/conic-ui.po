@@ -3907,3 +3907,28 @@ msgstr "Verbindung fehlgeschlagen"
 msgctxt "PanelFailure"
 msgid "Check your connection, then click here to retry"
 msgstr "Prüfe deine Verbindung und klicke dann hier, um es erneut zu versuchen"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent worlds"
+msgstr "Zuletzt gespielte Welten"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent servers"
+msgstr "Zuletzt gespielte Server"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Quick join is not available for this version"
+msgstr "Schnellbeitritt ist für diese Version nicht verfügbar"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No servers yet"
+msgstr "Noch keine Server"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No worlds yet"
+msgstr "Noch keine Welten"

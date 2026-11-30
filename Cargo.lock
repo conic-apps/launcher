@@ -1161,6 +1161,7 @@ dependencies = [
  "update",
  "url",
  "uuid",
+ "version",
  "wgpu",
  "window",
  "windows 0.62.2",

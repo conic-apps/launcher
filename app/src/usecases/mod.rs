@@ -17,6 +17,7 @@ pub(crate) mod minecraft_update;
 pub(crate) mod multiplayer;
 pub(crate) mod news;
 pub(crate) mod progress;
+pub(crate) mod quick_join;
 pub(crate) mod tasks;
 pub(crate) mod update;
 pub(crate) mod worldmap;

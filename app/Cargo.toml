@@ -32,6 +32,7 @@ curseforge.workspace = true
 download.workspace = true
 install.workspace = true
 launch.workspace = true
+version.workspace = true
 java-discovery.workspace = true
 statistics.workspace = true
 single-instance.workspace = true

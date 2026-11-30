@@ -189,6 +189,27 @@ pub fn setup(ui: &App, config: Rc<RefCell<config::Config>>) {
         });
     }
     {
+        // A quick-join card names its target directly: the launch screen opens
+        // as for any other launch, but the flow enters the world or server once
+        // the version's arguments allow it.
+        let weak = ui.as_weak();
+        state.on_quick_join(move |kind, id| {
+            let Some(ui) = weak.upgrade() else { return };
+            let instance_id = ui.global::<GameState>().get_current_id().to_string();
+            if instance_id.is_empty() || id.is_empty() {
+                return;
+            }
+            let target = match kind.as_str() {
+                "server" => launch::LaunchTarget::Server(launch::ServerTarget::parse(id.as_str())),
+                "world" => launch::LaunchTarget::World {
+                    folder: id.to_string(),
+                },
+                _ => return,
+            };
+            crate::ui::screens::launch::request_with_target(&ui, instance_id, target);
+        });
+    }
+    {
         let weak = ui.as_weak();
         state.on_start_download(move |id| {
             let Some(ui) = weak.upgrade() else { return };

@@ -345,7 +345,13 @@ pub(crate) fn setup_save_deletion(ui: &App) {
                     log::error!("failed to delete the save {folder}: {error}");
                     return;
                 }
-                crate::ui::services::report::report(&weak, move |ui| reload(&ui, Kind::Saves));
+                crate::ui::services::report::report(&weak, move |ui| {
+                    // The deleted world is a quick-join target too; re-read the
+                    // panel rather than leaving a row that starts into nothing.
+                    crate::ui::screens::game::quick_join::invalidate(&instance);
+                    crate::ui::screens::game::quick_join::ensure(&ui, &instance);
+                    reload(&ui, Kind::Saves);
+                });
             });
         });
     }

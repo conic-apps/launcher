@@ -67,7 +67,7 @@ pub(crate) fn launch_controller() -> Rc<RefCell<LaunchController>> {
 #[derive(Default)]
 pub(crate) struct LaunchController {
     /// The request waiting for the centre to go idle. `None` once the flow runs.
-    pending: Option<(Instance, Config)>,
+    pending: Option<(Instance, Config, Option<launch::LaunchTarget>)>,
     /// The flow's handle. `None` while the launch is still waiting, which is
     /// exactly the window in which nothing has been started to abort.
     task: Option<tokio::task::JoinHandle<()>>,
@@ -98,17 +98,22 @@ impl LaunchController {
         self.gate.issue()
     }
 
-    fn wait(&mut self, instance: Instance, config: Config) {
+    fn wait(
+        &mut self,
+        instance: Instance,
+        config: Config,
+        quick_join: Option<launch::LaunchTarget>,
+    ) {
         self.instance_id = Some(instance.id.clone());
         self.running_before = running::running_instances()
             .into_iter()
             .filter(|session| session.id == instance.id)
             .map(|session| session.pid)
             .collect();
-        self.pending = Some((instance, config));
+        self.pending = Some((instance, config, quick_join));
     }
 
-    fn take_pending(&mut self) -> Option<(Instance, Config)> {
+    fn take_pending(&mut self) -> Option<(Instance, Config, Option<launch::LaunchTarget>)> {
         self.pending.take()
     }
 
