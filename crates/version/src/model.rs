@@ -100,6 +100,22 @@ pub struct AssetIndexObjectInfo {
 
 pub type AssetIndexObject = HashMap<String, AssetIndexObjectInfo>;
 
+/// An asset index file, which is where the layout flags live that a version
+/// json only refers to by id.
+#[derive(Clone, Deserialize, Serialize)]
+pub struct AssetIndexFile {
+    /// The index is stored flat, each object named by its asset path.
+    #[serde(rename = "virtual", default)]
+    pub r#virtual: bool,
+
+    /// The flat copy belongs in the game directory's `resources` as well.
+    #[serde(default)]
+    pub map_to_resources: bool,
+
+    #[serde(default)]
+    pub objects: AssetIndexObject,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 pub struct LoggingFile {
     pub size: u64,
@@ -219,6 +235,21 @@ mod tests {
         // Fewer than two week digits must be rejected, not sliced out of bounds.
         assert!(MinecraftVersion::from_str("24w").is_err());
         assert!(MinecraftVersion::from_str("24wa").is_err());
+    }
+
+    #[test]
+    fn an_asset_index_reads_the_legacy_layout_flags() {
+        let index = |raw: &str| -> AssetIndexFile { serde_json::from_str(raw).expect("index") };
+
+        let mapped = index(r#"{"map_to_resources": true, "objects": {}}"#);
+        assert!(!mapped.r#virtual);
+        assert!(mapped.map_to_resources);
+
+        let flat =
+            index(r#"{"virtual": true, "objects": {"icons/a.png": {"hash": "ab", "size": 1}}}"#);
+        assert!(flat.r#virtual);
+        assert!(!flat.map_to_resources);
+        assert_eq!(flat.objects.len(), 1);
     }
 
     #[test]

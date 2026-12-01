@@ -165,6 +165,12 @@ pub async fn launch_with_target(
     })
     .await?;
     reporter.report(LaunchProgress::GenerateScriptlet);
+    let game_assets = install::vanilla::materialize_legacy_assets(
+        &minecraft_location,
+        &LOCATIONS.instances.get_instance_root(&instance.id),
+        resolved_version.assets.as_deref(),
+    )
+    .await;
     let launch_options = LaunchOptions::new(&config, &instance, resolved_java.arch, quick_join)?;
     info!(
         "Quick join: {:?} with target {:?}",
@@ -191,6 +197,7 @@ pub async fn launch_with_target(
         &instance,
         &launch_options,
         &resolved_version,
+        &game_assets,
     )
     .await?;
 
