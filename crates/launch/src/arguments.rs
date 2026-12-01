@@ -36,6 +36,7 @@ pub async fn generate_command_arguments(
     instance: &Instance,
     launch_options: &LaunchOptions,
     version: &ResolvedVersion,
+    game_assets: &Path,
 ) -> Result<Vec<String>> {
     let mut command_arguments = Vec::new();
 
@@ -172,7 +173,6 @@ pub async fn generate_command_arguments(
             .unwrap_or("net.minecraft.client.main.Main".to_string()),
     );
     let mut game_options: HashMap<&str, String> = HashMap::with_capacity(13);
-    let assets_dir = minecraft_location.assets.clone();
     game_options.insert("version_name", version.id.clone());
     game_options.insert(
         "version_type",
@@ -181,20 +181,12 @@ pub async fn generate_command_arguments(
             .clone()
             .unwrap_or("unknown".to_string()),
     );
-    game_options.insert("assets_root", assets_dir.to_string_lossy().to_string());
-    game_options.insert(
-        "game_assets",
-        assets_dir
-            .join("virtual")
-            .join(
-                version
-                    .assets
-                    .as_ref()
-                    .ok_or(Error::InvalidVersionJson("assets".to_string()))?,
-            )
-            .to_string_lossy()
-            .to_string(),
-    );
+    // Both names are the same directory because an index that needs a flat
+    // layout needs it under either one: old versions pass `${game_assets}`,
+    // later ones that still predate the hashed store pass `${assets_root}`.
+    let game_assets = game_assets.to_string_lossy().to_string();
+    game_options.insert("assets_root", game_assets.clone());
+    game_options.insert("game_assets", game_assets);
     game_options.insert(
         "asset_index",
         version
