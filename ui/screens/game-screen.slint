@@ -74,12 +74,14 @@ export component GameScreen inherits Rectangle {
 
     // The quick-join panel sits under the summary rather than inside it: the
     // summary stays the "this instance" card, while the panel is the list of
-    // places to enter.
+    // places to enter. It fills the column, ending 60px above the window edge -
+    // the room the instance list leaves for the footer - so both columns stop
+    // on the same line.
     quick-join-wrap := Rectangle {
         x: self.intro-dx;
         y: instance-summary.y + instance-summary.height + 4px;
         width: instance-summary.width;
-        height: quick-join-panel.height;
+        height: parent.height - self.y - 60px;
         background: transparent;
         visible: GameState.has-current;
         opacity: GameIntro.played ? 1.0 : 0.0;
@@ -93,6 +95,7 @@ export component GameScreen inherits Rectangle {
 
         quick-join-panel := QuickJoinPanel {
             width: 100%;
+            height: 100%;
         }
     }
 

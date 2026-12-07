@@ -102,7 +102,8 @@ component QuickJoinRow inherits Rectangle {
 }
 
 // The quick-join panel under the current instance: worlds or servers of that
-// instance, one list at a time.
+// instance, one list at a time. It fills the column it is given, so the list
+// under the tabs is as tall as the window leaves room for.
 //
 // The capability comes from the version (Rust resolves it), so this panel only
 // chooses between three states: a server-only version shows the servers and a
@@ -110,7 +111,7 @@ component QuickJoinRow inherits Rectangle {
 // both lists behind the toggle.
 export component QuickJoinPanel inherits Rectangle {
     width: 100%;
-    height: layout.preferred-height;
+    height: 100%;
     background: transparent;
 
     private property <bool> unsupported: GameState.quick-join-support == "unsupported";
@@ -133,13 +134,14 @@ export component QuickJoinPanel inherits Rectangle {
         padding-top: 6px;
         padding-bottom: 6px;
         spacing: 6px;
-        alignment: start;
 
         // Two tabs, not a title and a switch: the list below is one of the two
         // recent lists, and the underline is what says which one.
         header := VerticalLayout {
             spacing: 2px;
             alignment: start;
+            // The tabs keep their height; the list below takes the rest.
+            vertical-stretch: 0;
 
             tab-row := Rectangle {
                 width: 100%;
@@ -217,7 +219,9 @@ export component QuickJoinPanel inherits Rectangle {
 
         list-area := Rectangle {
             width: 100%;
-            height: 160px;
+            // The rest of the column under the tabs, rather than a height of its
+            // own: the list reaches the panel's bottom edge.
+            vertical-stretch: 1;
             background: transparent;
             clip: true;
 
