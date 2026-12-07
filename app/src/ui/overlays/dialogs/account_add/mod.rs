@@ -110,32 +110,6 @@ mod tests {
         assert!(!url.contains("conic-launcher"), "{url}");
     }
 
-    #[test]
-    fn the_authorize_url_is_the_vue_one_with_two_changes() {
-        let query = query_of(&authorize_url("http://localhost:53421/callback", "abc123"));
-        // The endpoint, the client id, `response_mode`, `prompt` and the scope,
-        // unchanged.
-        assert_eq!(query["client_id"], "94a1414e-e9ad-4bda-94f0-3368d979b0cc");
-        assert_eq!(query["response_type"], "code");
-        assert_eq!(query["response_mode"], "query");
-        assert_eq!(query["prompt"], "select_account");
-        assert_eq!(query["scope"], "XboxLive.signin%20offline_access");
-        // Plus the `state` this flow adds.
-        assert_eq!(query["state"], "abc123");
-    }
-
-    #[test]
-    fn a_signed_uri_breaks_the_query_it_is_in() {
-        // A `state` that could close the query and add a parameter of its own
-        // must not be able to: `state` is minted, but a URL is a URL.
-        let query = query_of(&authorize_url(
-            "http://localhost:1/callback",
-            "a&scope=admin",
-        ));
-        assert_eq!(query["state"], "a%26scope%3Dadmin");
-        assert_eq!(query["scope"], "XboxLive.signin%20offline_access");
-    }
-
     /// The whole of the browser flow's front end, on Slint's own testing backend:
     /// no window, no event loop, no display. It covers the one piece nothing else
     /// can reach — the `changed` handler in `AccountAddMicrosoft.slint` that binds

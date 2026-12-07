@@ -48,7 +48,7 @@ pub async fn redeem_access_token(code: &str, redirect_uri: &str) -> Result<Token
                 + code
                 + "&redirect_uri="
                 + &urlencoding(redirect_uri)
-                + "&scope=XboxLive.signin%20offline_access",
+                + "&scope=XboxLive.signin%20XboxLive.offline_access",
         )
         .send()
         .await?;
@@ -105,7 +105,7 @@ pub(super) async fn get_access_token_from_refresh_token(refresh_token: &str) -> 
                 + "&grant_type=refresh_token"
                 + "&refresh_token="
                 + refresh_token
-                + "&scope=XboxLive.signin%20offline_access",
+                + "&scope=XboxLive.signin%20XboxLive.offline_access",
         )
         .send()
         .await?;

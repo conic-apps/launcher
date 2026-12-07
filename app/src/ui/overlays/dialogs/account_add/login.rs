@@ -234,7 +234,7 @@ pub(crate) fn authorize_url(redirect_uri: &str, state: &str) -> String {
          &redirect_uri={}\
          &response_mode=query\
          &prompt=select_account\
-         &scope=XboxLive.signin%20offline_access\
+         &scope=XboxLive.signin%20XboxLive.offline_access\
          &state={}",
         urlencoding(redirect_uri),
         urlencoding(state),

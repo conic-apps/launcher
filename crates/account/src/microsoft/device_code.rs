@@ -24,7 +24,7 @@ pub async fn request_device_code() -> Result<DeviceCodeResponse> {
         .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")
         .header("Content-Type", "application/x-www-form-urlencoded")
         .body(
-            "client_id=94a1414e-e9ad-4bda-94f0-3368d979b0cc&scope=XboxLive.signin offline_access"
+            "client_id=94a1414e-e9ad-4bda-94f0-3368d979b0cc&scope=XboxLive.signin XboxLive.offline_access"
                 .to_string(),
         )
         .send()
