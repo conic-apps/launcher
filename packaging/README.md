@@ -8,7 +8,9 @@ that assembles them. The `README.md` in each documents its contents and what is 
 - [`macos/`](./macos/README.md) — the `.icns`, the `Info.plist` template, the disk image's window
   background, and the two scripts that lay the `.dmg` out.
 - [`windows/`](./windows/README.md) — the `.wxs` and the `.ico`.
-- [`arch/`](./arch/README.md) — the `PKGBUILD` and its `.SRCINFO`.
+- [`arch/`](./arch/README.md) — the `PKGBUILD`, which `makepkg` builds from this checkout. It
+  holds no payload: it installs the `linux/` one, and it has no `.SRCINFO`, because that file exists
+  for the AUR only.
 
 Each script writes its artifacts to `<target-dir>/package/` and runs from the repository root:
 
@@ -31,14 +33,19 @@ pwsh packaging/windows/package.ps1 msi  # a subset
 | `.rpm`        | `[package.metadata.rpm]` + the spec at `app/.rpm/conic-launcher.spec`                                              |
 | `.AppImage`   | the AppDir `packaging/linux/package.sh` assembles, then `appimagetool`                                             |
 | `.app`/`.dmg` | the bundle `packaging/macos/package.sh` assembles, then `hdiutil`, with the window layout from `macos/ds-store.py` |
-| Arch          | [`arch/PKGBUILD`](./arch/PKGBUILD) — `makepkg -si`                                                                 |
+| Arch          | [`arch/PKGBUILD`](./arch/PKGBUILD) — `makepkg -si`, which builds this checkout rather than a release archive |
+
+`makepkg` is the one assembler that does not write to `<target-dir>/package/`: it leaves the
+`.pkg.tar.zst` beside its `PKGBUILD`, in `packaging/arch/`.
 
 One rule spans every format: **each spells the version differently.** `0.1.0-alpha.2` ships as
 `0.1.0~alpha.2-1` in the deb (cargo-deb maps `-` to `~`; a Debian version may carry only one `-`),
 as `Version: 0.1.0` / `Release: 0.alpha.2` in the rpm (cargo-rpm splits on the first `-`, which is
 what makes the pre-release sort below the final), as `0.1.0` + a build of `0.1.0-alpha.2` in the
-macOS bundle (`CFBundleShortVersionString` must be dotted integers), and verbatim in the AppImage,
-the `.dmg` and the Arch package. Never hardcode a filename.
+macOS bundle (`CFBundleShortVersionString` must be dotted integers), and verbatim in the AppImage
+and the `.dmg`. The Arch package spells it as `0.1.0alpha.2` instead, because `pkgver` may not
+contain a hyphen — its recipe derives that from `app/Cargo.toml` rather than keeping a copy.
+Never hardcode a filename.
 
 `packaging/linux/package.sh` needs Linux: `dpkg-deb`, `rpmbuild`, `dpkg-shlibdeps` and
 `appimagetool` have no counterpart elsewhere, and it says so rather than failing three steps in.

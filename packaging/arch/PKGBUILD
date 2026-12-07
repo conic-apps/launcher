@@ -1,9 +1,18 @@
 # Maintainer: ConicMC developers <dev@conicmc.app>
 
 pkgname=conic-launcher
-pkgver=0.1.0alpha.10
+# The release version is written once, in `app/Cargo.toml`, and read from there
+# rather than copied: a second copy is a second thing a release can forget, and
+# this recipe has already shipped a stale one. `pkgver` may not contain a hyphen,
+# so `0.1.0-alpha.11` becomes `0.1.0alpha.11`.
+_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$_root/app/Cargo.toml" | head -1)"
+if [[ -z "$_version" ]]; then
+  echo "no version in $_root/app/Cargo.toml" >&2
+  exit 1
+fi
+pkgver="${_version//-}"
 pkgrel=1
-_version=0.1.0-alpha.10
 pkgdesc='A small, fast, and nimble Minecraft launcher'
 arch=('x86_64' 'aarch64')
 url='https://github.com/conic-apps/launcher'
@@ -13,7 +22,9 @@ license=('GPL-3.0-only' 'LicenseRef-Conic-Additional-Terms')
 #   libxkbcommon   — winit's keymap handling
 #   libx11, libxcb — winit's X11 backend (x11-dl and the pure-Rust x11rb)
 #   libxcursor, libxrender, libxi — what winit's X11 backend `dlopen`s
-#   wayland-libs   — winit's Wayland backend; a `dlopen`ed libwayland-client
+#   wayland        — winit's Wayland backend; a `dlopen`ed libwayland-client,
+#                    and the `wayland` package is where Arch ships it (there is
+#                    no per-library `wayland-libs` package here)
 #   vulkan-icd-loader — libvulkan.so.1, which wgpu opens to bring up an adapter;
 #                    the ICD behind it is the GPU driver's own package
 #   alsa-lib       — `cpal`, for the background music player
@@ -37,7 +48,7 @@ depends=(
   'libxkbcommon'
   'libxrender'
   'vulkan-icd-loader'
-  'wayland-libs'
+  'wayland'
   # `xdg-open`, which the launcher runs to open the login browser and every link
   # in a detail panel.
   'xdg-utils'
@@ -54,17 +65,29 @@ optdepends=(
 # (`profile.release` in the workspace `Cargo.toml`), so makepkg's own `-flto` and
 # `-s` would only repeat it.
 options=('!lto' '!debug')
+# `cargo` is what the build invokes; on Arch it comes from the `rust` package,
+# which provides it.
 makedepends=(
   'cargo'
   'desktop-file-utils'
   'pkgconf'
   'rust'
 )
-source=("$pkgname-$_version.tar.gz::$url/archive/refs/tags/v$_version.tar.gz")
-sha256sums=('20f8b7a52e9ff5162eb0d175dab0b7c08b729b8ac137d8cd07261de59bc10f26')
+
+# No `source` and no checksum, because there is nothing to download: this package
+# is built from the checkout it sits in. The desktop entry and the icon ladder it
+# installs are in that same tree, `packaging/linux/`, which is the one copy every
+# package format installs. The alternative — a GitHub tag archive — is not a
+# byte-stable input in the first place, so a checksum beside it would have to be
+# refreshed and would still be the wrong kind of guarantee.
+#
+# What this costs: the recipe is not publishable on the AUR, where a lone
+# `PKGBUILD` arrives without a tree to build.
+source=()
+sha256sums=()
 
 prepare() {
-  cd "$srcdir/launcher-$_version"
+  cd "$_root"
 
   # Rust dependencies only. There is no `pnpm install` and no `.npmrc` to realign:
   # the app is a Slint/Rust binary with no frontend build step at all.
@@ -72,7 +95,15 @@ prepare() {
 }
 
 build() {
-  cd "$srcdir/launcher-$_version"
+  cd "$_root"
+
+  # The version above is derived, so a half-finished tree would produce a package
+  # that claims to be a release while containing something else, and nothing
+  # downstream would notice. Refuse instead.
+  if [[ -n "$(git status --porcelain)" ]]; then
+    echo "the working tree has uncommitted changes; the package would not match its version" >&2
+    exit 1
+  fi
 
   # `--locked` so the released source builds the dependency set it was released
   # with. `$CARCH` is the host on a native build, so this is not cross-compiling
@@ -84,11 +115,11 @@ build() {
 check() {
   # Catches a malformed entry before it is installed, where the symptom would
   # otherwise be a launcher that does not appear in the menu at all.
-  desktop-file-validate "$srcdir/launcher-$_version/packaging/linux/conic-launcher.desktop"
+  desktop-file-validate "$_root/packaging/linux/conic-launcher.desktop"
 }
 
 package() {
-  cd "$srcdir/launcher-$_version"
+  cd "$_root"
 
   install -Dm755 "$srcdir/target/$CARCH-unknown-linux-gnu/release/$pkgname" \
     "$pkgdir/usr/bin/$pkgname"
@@ -99,6 +130,12 @@ package() {
   # `packaging/linux/README.md`.
   install -Dm644 packaging/linux/conic-launcher.desktop \
     "$pkgdir/usr/share/applications/$pkgname.desktop"
+
+  # Names the install form for `crates/update`, so its own updater is greyed out
+  # rather than offering to overwrite files pacman owns. Without the marker the
+  # launcher falls back to a guess instead of being told.
+  install -Dm644 packaging/linux/update-policy \
+    "$pkgdir/usr/share/conic-launcher/update-policy"
 
   local size
   for size in 16 22 24 32 48 64 128 256 512; do
