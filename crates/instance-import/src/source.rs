@@ -226,7 +226,8 @@ fn archive_names(path: &Path) -> Result<Vec<String>> {
         source,
     })?;
     Ok((0..archive.len())
-        .filter_map(|index| archive.name_for_index(index).map(str::to_owned))
+        .filter_map(|index| archive.name_for_index(index)?.ok())
+        .map(String::from)
         .collect())
 }
 

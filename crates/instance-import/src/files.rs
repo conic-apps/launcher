@@ -304,7 +304,7 @@ fn entry_name<R: std::io::Read>(
     let Some(name) = entry.enclosed_name() else {
         log::warn!(
             "skipping {} in {}: it is not an enclosed path",
-            entry.name(),
+            String::from_utf8_lossy(entry.name_raw()),
             path.display()
         );
         return None;
