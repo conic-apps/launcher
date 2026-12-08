@@ -12,7 +12,7 @@ use java_discovery::{JavaRuntime as ScannedJava, ScanOptions, scan_java_runtimes
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::slint_backend::{App, AppConfig, Dialogs, JavaRuntime};
-use crate::ui::services::app_config;
+use crate::ui::services::{app_config, picker, report};
 
 thread_local! {
     /// The last Java scan: the non-managed runtimes, after the `!is_managed`
@@ -62,7 +62,7 @@ pub fn wire(ui: &App, shared: Rc<RefCell<config::Config>>, save_timer: Rc<Timer>
     wire_link_actions(ui);
     wire_storage_actions(ui);
 
-    wire_background_actions(ui, Rc::clone(&shared), Rc::clone(&save_timer));
+    wire_background_actions(ui, Rc::clone(&shared));
     wire_java_actions(ui, shared);
 }
 
@@ -79,26 +79,35 @@ fn wire_storage_actions(ui: &App) {
             "instances" => storage::LOCATIONS.instances.root.clone(),
             _ => return,
         };
-        let Some(chosen) = app_config::pick_directory("Select a folder", &current) else {
+        let Some(ui) = weak.upgrade() else {
             return;
         };
-        let mut overrides = storage::load_overrides();
-        // Answering storage here means the wizard's storage step is skipped if
-        // the wizard is opened later.
-        overrides.initialized = true;
-        match which.as_str() {
-            "launcher" => overrides.launcher = Some(chosen),
-            "minecraft" => overrides.minecraft = Some(chosen),
-            "instances" => overrides.instances = Some(chosen),
-            _ => return,
-        }
-        if let Err(error) = storage::save_overrides(&overrides) {
-            log::error!("failed to save the storage location: {error}");
-            return;
-        }
-        if let Some(ui) = weak.upgrade() {
-            ui.global::<Dialogs>().set_restart_required_visible(true);
-        }
+        // The dialog is native, so it opens here on the event loop's thread;
+        // waiting on it and writing the answer do not.
+        let picked = picker::pick_directory(&ui, "Select a folder", &current);
+        let weak = weak.clone();
+        crate::support::runtime::spawn(async move {
+            let Some(chosen) = picked.await else {
+                return;
+            };
+            report::report(&weak, move |ui| {
+                let mut overrides = storage::load_overrides();
+                // Answering storage here means the wizard's storage step is
+                // skipped if the wizard is opened later.
+                overrides.initialized = true;
+                match which.as_str() {
+                    "launcher" => overrides.launcher = Some(chosen),
+                    "minecraft" => overrides.minecraft = Some(chosen),
+                    "instances" => overrides.instances = Some(chosen),
+                    _ => return,
+                }
+                if let Err(error) = storage::save_overrides(&overrides) {
+                    log::error!("failed to save the storage location: {error}");
+                    return;
+                }
+                ui.global::<Dialogs>().set_restart_required_visible(true);
+            });
+        });
     });
 }
 
@@ -175,46 +184,37 @@ fn wire_link_actions(ui: &App) {
     });
 }
 
-/// The wallpaper picker and its removal, both of which bypass `AppConfig.changed`
-/// and have to nudge the background controller themselves.
-fn wire_background_actions(ui: &App, shared: Rc<RefCell<config::Config>>, save_timer: Rc<Timer>) {
+/// The wallpaper picker and its removal, both of which nudge the background
+/// controller themselves.
+fn wire_background_actions(ui: &App, shared: Rc<RefCell<config::Config>>) {
     let settings = ui.global::<AppConfig>();
 
     {
-        let shared = Rc::clone(&shared);
-        let save_timer = Rc::clone(&save_timer);
         let weak = ui.as_weak();
         settings.on_pick_background_image(move || {
-            let Some(path) = app_config::pick_image_file() else {
+            let Some(ui) = weak.upgrade() else {
                 return;
             };
-            match config::set_background_image(&path) {
-                Ok(filename) => {
-                    let mut config = shared.borrow_mut();
-                    config.appearance.background_image = Some(filename.clone());
-                    drop(config);
-                    if let Some(ui) = weak.upgrade() {
-                        ui.global::<AppConfig>()
-                            .set_background_image(filename.into());
-                        // This path writes the config itself rather than going
-                        // through `AppConfig.changed`, so nothing else would
-                        // tell the background to resolve its source again.
-                        crate::ui::components::background::controller::config_changed(&ui);
-                    }
-                    let shared = Rc::clone(&shared);
-                    save_timer.start(
-                        TimerMode::SingleShot,
-                        Duration::from_millis(50),
-                        move || {
-                            let config = shared.borrow();
-                            if let Err(error) = config::save_config(&config) {
-                                log::warn!("failed to save the config: {error}");
-                            }
-                        },
-                    );
+            let picked = picker::pick_image_file(&ui);
+            let weak = weak.clone();
+            crate::support::runtime::spawn(async move {
+                let Some(path) = picked.await else {
+                    return;
+                };
+                // The copy into the launcher directory belongs off the loop.
+                match config::set_background_image(&path) {
+                    Ok(filename) => report::report(&weak, move |ui| {
+                        let settings = ui.global::<AppConfig>();
+                        settings.set_background_image(filename.into());
+                        // `changed` is the drawer's own signal rather than an
+                        // automatic one: the config write, the save and the
+                        // background controller all hang off it, and the name
+                        // stays the same whatever picture was picked.
+                        settings.invoke_changed();
+                    }),
+                    Err(error) => log::error!("failed to set background image: {error}"),
                 }
-                Err(error) => log::error!("failed to set background image: {error}"),
-            }
+            });
         });
     }
 
@@ -230,7 +230,7 @@ fn wire_background_actions(ui: &App, shared: Rc<RefCell<config::Config>>, save_t
                     .set_background_image(SharedString::default());
             }
             shared.borrow_mut().appearance.background_image = None;
-            // As above: this does not go through `AppConfig.changed`.
+            // As above: `changed` is not involved.
             if let Some(ui) = weak.upgrade() {
                 crate::ui::components::background::controller::config_changed(&ui);
             }

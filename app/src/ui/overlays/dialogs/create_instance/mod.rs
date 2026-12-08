@@ -12,7 +12,7 @@ use chrono::{Datelike, Local};
 use slint::{ComponentHandle, Image, ModelRc, SharedString, VecModel, Weak};
 
 use crate::slint_backend::{App, CreateInstanceState, Dialogs, GameState, MinecraftVersionItem};
-use crate::ui::services::app_config;
+use crate::ui::services::{app_config, picker};
 use instance::{InstanceConfig, InstanceLaunchConfig, InstanceRuntime, ModLoaderType};
 
 thread_local! {
@@ -164,18 +164,21 @@ fn setup_background_and_wiki(ui: &App, config: Rc<RefCell<config::Config>>) {
         let weak = ui.as_weak();
         state.on_pick_background(move |filter_name| {
             let Some(ui) = weak.upgrade() else { return };
-            let Some(path) = app_config::pick_image_file_named(filter_name.as_str()) else {
-                return;
-            };
-            let state = ui.global::<CreateInstanceState>();
-            state.set_background_path(path.to_string_lossy().to_string().into());
-            // The picture decodes as soon as it is picked. Slint can only build
-            // an `Image` on the calling thread (it is not `Send`), so unlike the
-            // other work here this decode stays on the UI thread.
-            match Image::load_from_path(&path) {
-                Ok(image) => state.set_background_image(image),
-                Err(error) => log::warn!("failed to load '{}': {error}", path.display()),
-            }
+            let picked = picker::pick_image_file_named(&ui, filter_name.as_str());
+            let weak = weak.clone();
+            crate::support::runtime::spawn(async move {
+                let Some(path) = picked.await else { return };
+                crate::ui::services::report::report(&weak, move |ui| {
+                    let state = ui.global::<CreateInstanceState>();
+                    state.set_background_path(path.to_string_lossy().to_string().into());
+                    // Slint can only build an `Image` on the event loop's thread
+                    // (it is not `Send`), so the decode lands there too.
+                    match Image::load_from_path(&path) {
+                        Ok(image) => state.set_background_image(image),
+                        Err(error) => log::warn!("failed to load '{}': {error}", path.display()),
+                    }
+                });
+            });
         });
     }
 

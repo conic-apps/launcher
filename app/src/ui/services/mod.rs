@@ -11,6 +11,7 @@ pub(crate) mod escape;
 pub(crate) mod licenses;
 pub(crate) mod minecraft_update;
 pub(crate) mod notifications;
+pub(crate) mod picker;
 pub(crate) mod report;
 pub(crate) mod scroll;
 pub(crate) mod sessions;
