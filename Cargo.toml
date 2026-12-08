@@ -78,7 +78,7 @@ rustfft = "6.4"
 bytemuck = "1"
 base64 = "0.22"
 chrono = "0.4"
-conic-worldmap = { git="https://github.com/conic-apps/conic-worldmap", rev="a86489bb0cf12c1ce7c8a3e2b07bdb01d5c09cf7" }
+conic-worldmap = "0.2"
 env_logger = "0.11.5"
 futures = "0.3"
 image = { version = "0.25", default-features = false, features = ["png", "webp"] }

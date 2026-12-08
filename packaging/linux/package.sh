@@ -16,9 +16,6 @@
 #   packaging/linux/package.sh deb rpm      # just those two
 #
 # Everything lands in `<target-dir>/package/`.
-#
-# Not an NPM script: there is no `package.json`. `cargo build --release` is the
-# whole build.
 
 set -euo pipefail
 
