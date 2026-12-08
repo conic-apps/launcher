@@ -35,17 +35,14 @@ pub fn filter_entries<R: Read + Seek>(
     entries: &[&str],
 ) -> HashMap<String, Entry> {
     let mut resolved_entries = HashMap::with_capacity(entries.len());
-    for i in 0..zip.len() {
-        let mut zip_file = match zip.by_index(i) {
-            Ok(f) => f,
-            Err(_) => continue,
+    for name in entries {
+        let Ok(mut zip_file) = zip.by_name(name) else {
+            continue;
         };
-        let name = zip_file.name().to_string();
-        if entries.contains(&name.as_str()) {
-            let mut content = Vec::new();
-            if zip_file.read_to_end(&mut content).is_ok() {
-                resolved_entries.insert(name.clone(), Entry { name, content });
-            }
+        let mut content = Vec::new();
+        if zip_file.read_to_end(&mut content).is_ok() {
+            let name = (*name).to_string();
+            resolved_entries.insert(name.clone(), Entry { name, content });
         }
     }
     resolved_entries
@@ -605,4 +602,48 @@ pub fn parse_folder<S: AsRef<OsStr> + ?Sized>(folder: &S) -> Result<Vec<Resolved
         }
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Cursor, Write as _};
+
+    /// A jar holding `entries`, read back through [`filter_entries`].
+    fn jar(entries: &[(&str, &str)]) -> ZipArchive<Cursor<Vec<u8>>> {
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        for (name, contents) in entries {
+            writer.start_file(*name, options).expect("a jar entry");
+            writer.write_all(contents.as_bytes()).expect("the entry");
+        }
+        let bytes = writer.finish().expect("a finished jar").into_inner();
+        ZipArchive::new(Cursor::new(bytes)).expect("a readable jar")
+    }
+
+    #[test]
+    fn collects_only_the_requested_entries() {
+        let mut archive = jar(&[
+            ("mcmod.info", r#"[{"modid": "a"}]"#),
+            ("assets/a/texture.png", "not requested"),
+            ("META-INF/MANIFEST.MF", "Implementation-Version: 1.0"),
+        ]);
+        let entries = filter_entries(&mut archive, &["mcmod.info", "META-INF/MANIFEST.MF"]);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(
+            entries["mcmod.info"].content.as_slice(),
+            br#"[{"modid": "a"}]"#
+        );
+        assert_eq!(entries["mcmod.info"].name, "mcmod.info");
+        assert_eq!(
+            entries["META-INF/MANIFEST.MF"].content.as_slice(),
+            b"Implementation-Version: 1.0"
+        );
+    }
+
+    #[test]
+    fn a_jar_without_the_requested_entries_yields_none() {
+        let mut archive = jar(&[("assets/a/texture.png", "not requested")]);
+        assert!(filter_entries(&mut archive, &["mcmod.info"]).is_empty());
+    }
 }

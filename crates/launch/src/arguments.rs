@@ -2,12 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::{
-    collections::HashMap,
-    ffi::OsStr,
-    io::{self, Read},
-    path::Path,
-};
+use std::{collections::HashMap, path::Path};
 
 use log::info;
 use regex::Regex;
@@ -331,7 +326,8 @@ fn resolve_classpath(
                 match std::fs::File::open(&path) {
                     Ok(file) => match ZipArchive::new(file) {
                         Ok(mut zip_archive) => {
-                            if let Err(error) = decompression_all(&mut zip_archive, &native_folder)
+                            if let Err(error) =
+                                zip_archive.par_extract_from_path(&path, &native_folder)
                             {
                                 log::warn!(
                                     "Could not extract the native library {path:#?} into \
@@ -391,31 +387,6 @@ fn format(template: &str, args: HashMap<&str, String>) -> String {
             args.get(&caps[1]).unwrap_or(&key).clone()
         })
         .to_string()
-}
-
-fn decompression_all<R: Read + io::Seek, S: AsRef<OsStr> + ?Sized>(
-    zip_archive: &mut ZipArchive<R>,
-    to: &S,
-) -> Result<()> {
-    let to = Path::new(to).to_path_buf();
-    for i in 0..zip_archive.len() {
-        let mut zip_file = zip_archive.by_index(i)?;
-        let name = zip_file.name().to_string();
-        if zip_file.is_dir() {
-            // Under `to`, never relative to the process working directory, so an
-            // unwritable CWD cannot abort the extraction.
-            std::fs::create_dir_all(to.join(&name))?;
-            continue;
-        }
-        let path = to.join(&name);
-        let mut entry_content = vec![];
-        zip_file.read_to_end(&mut entry_content)?;
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::write(path, entry_content)?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]
