@@ -17,6 +17,9 @@ on:
     branches:
       - dev
 
+permissions:
+  contents: read
+
 jobs:
   get-version:
     runs-on: ubuntu-22.04

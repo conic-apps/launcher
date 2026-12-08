@@ -19,6 +19,10 @@ on:
       - "app/**"
       - "Cargo.toml"
       - "Cargo.lock"
+
+permissions:
+  contents: read
+
 env:
   RUST_BACKTRACE: 1
 
