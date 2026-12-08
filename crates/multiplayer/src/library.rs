@@ -10,7 +10,7 @@ use download::{
     DownloadTask,
     progress::{DownloadSnapshot, DownloadState},
 };
-use libloader::libloading::Library;
+use libloading::Library;
 use sha2::Digest;
 use shared::ChangeReporter;
 use std::{ffi::OsStr, path::Path};

@@ -8,7 +8,7 @@ use std::{
     ptr,
 };
 
-use libloader::libloading::{Library, Symbol};
+use libloading::{Library, Symbol};
 use log::info;
 use serde::Serialize;
 

@@ -40,7 +40,7 @@ pub enum Error {
     LibLoader(
         #[from]
         #[serde_as(as = "serde_with::DisplayFromStr")]
-        libloader::libloading::Error,
+        libloading::Error,
     ),
 
     #[error("The library file is broken")]
