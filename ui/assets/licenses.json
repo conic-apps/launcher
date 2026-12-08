@@ -97,10 +97,10 @@
       "url": "https://github.com/rust-lang/libc"
     },
     {
-      "name": "libloader",
-      "version": "0.1.4",
-      "license": "",
-      "url": "https://github.com/Qixinies/libloader/"
+      "name": "libloading",
+      "version": "0.8.9",
+      "license": "ISC",
+      "url": "https://github.com/nagisa/rust_libloading/"
     },
     {
       "name": "log",

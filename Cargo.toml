@@ -106,7 +106,7 @@ toml = "1"
 url = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
 zip = { version = "9", default-features = false, features = ["deflate", "rayon"]}
-libloader = "0.1"
+libloading = "0.8"
 tokio = { version = "1", features = ["macros", "rt", "time", "fs", "process"]}
 flate2 = "1"
 tar = "0.4"
