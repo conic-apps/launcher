@@ -25,7 +25,7 @@ pub(super) fn action(ui: &App, kind: &str) {
     }
 }
 
-fn save(_ui: &App) {
+fn save(ui: &App) {
     let Some(account) = super::viewed() else {
         return;
     };
@@ -35,11 +35,11 @@ fn save(_ui: &App) {
     if !url.starts_with("data:") {
         return;
     }
-    let Some(path) = crate::ui::services::app_config::save_file_named("Save skin", "skin.png")
-    else {
-        return;
-    };
+    let picked = crate::ui::services::picker::save_file_named(ui, "Save skin", "skin.png");
     crate::support::runtime::spawn(async move {
+        let Some(path) = picked.await else {
+            return;
+        };
         if let Err(error) = account::save_skin(url, path.to_string_lossy().to_string()).await {
             log::error!("failed to save the skin: {error}");
         }
@@ -50,17 +50,21 @@ fn set_offline(ui: &App) {
     let Some(Account::Offline(account)) = super::viewed() else {
         return;
     };
-    let Some(path) = crate::ui::services::app_config::pick_image_file_named("Select a skin") else {
-        return;
-    };
-    let Ok(bytes) = std::fs::read(&path) else {
-        log::warn!("failed to read {}", path.display());
-        return;
-    };
-    let data = format!("data:image/png;base64,{}", STANDARD.encode(bytes));
-    let mut account = account;
-    account.skin = Some(data);
-    update_offline(ui, account);
+    let picked = crate::ui::services::picker::pick_image_file_named(ui, "Select a skin");
+    let weak = ui.as_weak();
+    crate::support::runtime::spawn(async move {
+        let Some(path) = picked.await else {
+            return;
+        };
+        let Ok(bytes) = std::fs::read(&path) else {
+            log::warn!("failed to read {}", path.display());
+            return;
+        };
+        let data = format!("data:image/png;base64,{}", STANDARD.encode(bytes));
+        let mut account = account;
+        account.skin = Some(data);
+        report(&weak, move |ui| update_offline(&ui, account));
+    });
 }
 
 fn clear_offline(ui: &App) {

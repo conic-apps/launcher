@@ -6,7 +6,6 @@
 //! `AppConfig` global, plus the OS integration helpers used by the settings
 //! callbacks.
 
-use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, RwLock};
 
 use crate::slint_backend::AppConfig;
@@ -398,35 +397,6 @@ pub fn drop_clipboard() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .take();
-}
-
-/// Bare extensions: `rfd` builds each platform's own pattern list from them.
-const IMAGE_EXTENSIONS: [&str; 9] = [
-    "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "svg", "ico",
-];
-
-pub fn pick_image_file() -> Option<PathBuf> {
-    pick_image_file_named("Select an image")
-}
-
-pub fn pick_image_file_named(name: &str) -> Option<PathBuf> {
-    rfd::FileDialog::new()
-        .add_filter(name, &IMAGE_EXTENSIONS)
-        .pick_file()
-}
-
-pub fn save_file_named(prompt: &str, default_name: &str) -> Option<PathBuf> {
-    rfd::FileDialog::new()
-        .set_title(prompt)
-        .set_file_name(default_name)
-        .save_file()
-}
-
-pub fn pick_directory(prompt: &str, current: &Path) -> Option<PathBuf> {
-    rfd::FileDialog::new()
-        .set_title(prompt)
-        .set_directory(current)
-        .pick_folder()
 }
 
 /// Re-executes the launcher and ends this process, so the exit work runs: a

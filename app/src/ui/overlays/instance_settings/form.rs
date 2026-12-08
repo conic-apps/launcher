@@ -372,8 +372,6 @@ pub(crate) fn setup_form(ui: &App, config: Rc<RefCell<config::Config>>) {
 
 pub(crate) fn setup_background(ui: &App) {
     let state = ui.global::<InstanceSettingsState>();
-    // The native picker, the copy into the instance, and a re-list so the
-    // window background picks the new file up.
     {
         let weak = ui.as_weak();
         state.on_pick_background(move |filter_name| {
@@ -384,16 +382,16 @@ pub(crate) fn setup_background(ui: &App) {
             if id.is_empty() {
                 return;
             }
-            // The picker is a native dialog, so it opens here on the UI thread;
-            // the copy and the re-read behind it do not belong on it.
-            let Some(path) =
-                crate::ui::services::app_config::pick_image_file_named(filter_name.as_str())
-            else {
-                return;
-            };
+            // The picker, the copy into the instance, and a re-list so the
+            // window background picks the new file up.
+            let picked =
+                crate::ui::services::picker::pick_image_file_named(&ui, filter_name.as_str());
             let id = id.to_string();
             let weak = weak.clone();
             crate::support::runtime::spawn(async move {
+                let Some(path) = picked.await else {
+                    return;
+                };
                 if let Err(error) = instance::add_background_image(&path, &id).await {
                     log::error!("failed to set the background of '{id}': {error}");
                     return;

@@ -109,19 +109,29 @@ fn pick_storage(ui: &App, which: &str) {
         "instances" => settings.get_instances_location(),
         _ => return,
     };
-    let Some(chosen) = crate::ui::services::app_config::pick_directory(
+    let picked = crate::ui::services::picker::pick_directory(
+        ui,
         "Select a folder",
         Path::new(current.as_str()),
-    ) else {
-        return;
-    };
-    let chosen = chosen.to_string_lossy().to_string().into();
-    match which {
-        "launcher" => settings.set_launcher_location(chosen),
-        "minecraft" => settings.set_minecraft_location(chosen),
-        "instances" => settings.set_instances_location(chosen),
-        _ => {}
-    }
+    );
+    let which = which.to_string();
+    let weak = ui.as_weak();
+    crate::support::runtime::spawn(async move {
+        let Some(chosen) = picked.await else {
+            return;
+        };
+        let chosen = chosen.to_string_lossy().to_string();
+        crate::ui::services::report::report(&weak, move |ui| {
+            let settings = ui.global::<AppConfig>();
+            let chosen = chosen.into();
+            match which.as_str() {
+                "launcher" => settings.set_launcher_location(chosen),
+                "minecraft" => settings.set_minecraft_location(chosen),
+                "instances" => settings.set_instances_location(chosen),
+                _ => {}
+            }
+        });
+    });
 }
 
 /// Commits the storage choice and marks the wizard done. The in-memory config is
