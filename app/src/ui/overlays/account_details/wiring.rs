@@ -5,16 +5,13 @@
 //! The overlay's callbacks, registered on `AccountDetailsState` and the delete
 //! confirmation's state. Nothing here holds state of its own.
 
-use std::{cell::RefCell, rc::Rc};
-
 use slint::ComponentHandle;
 
 use crate::slint_backend::{AccountDetailsState, App, DeleteAccountState, Dialogs};
 
-use super::{capes, delete, select, set_config, skins};
+use super::{capes, delete, select, skins};
 
-pub(crate) fn setup(ui: &App, config: Rc<RefCell<config::Config>>) {
-    set_config(config);
+pub(crate) fn setup(ui: &App) {
     let state = ui.global::<AccountDetailsState>();
     {
         let weak = ui.as_weak();

@@ -9,7 +9,7 @@ import { CommandPaletteState } from "../globals/command-palette.slint";
 import { TitleBarActionButton } from "title-bar/title-bar-action-button.slint";
 import { TitleBarAccountButton } from "title-bar/account-button.slint";
 import { QuickActionButton } from "title-bar/quick-action-button.slint";
-import { AccountDetailsState } from "../globals/account-details.slint";
+import { AccountSummaryState } from "../globals/account-summary.slint";
 import { GameState } from "../globals/game.slint";
 import { NewsState } from "../globals/news.slint";
 import { NotificationState } from "../globals/notifications.slint";
@@ -44,8 +44,8 @@ export component TitleBar inherits Rectangle {
 
     callback open-home();
     callback open-settings();
-    /// The account chip: opens the account details, or the add-account dialog
-    /// while nobody is logged in.
+    /// The account chip: opens the account summary in the window's top-right
+    /// corner, or the add-account dialog while nobody is logged in.
     callback open-account();
     callback open-search();
     callback open-news();
@@ -201,7 +201,7 @@ export component TitleBar inherits Rectangle {
         name: GameState.current-account-name;
         skin: GameState.current-account-avatar;
         unlogged: !GameState.has-account;
-        selected: AccountDetailsState.visible;
+        selected: AccountSummaryState.visible;
         clicked => { root.open-account(); }
     }
 

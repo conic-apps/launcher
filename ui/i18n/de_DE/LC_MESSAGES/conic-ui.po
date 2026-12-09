@@ -3862,3 +3862,43 @@ msgstr "Unbegrenzt"
 msgctxt "InstanceSettings"
 msgid "Background dim"
 msgstr "Hintergrund abdunkeln"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Account details"
+msgstr "Kontodetails"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Add account"
+msgstr "Konto hinzufügen"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Microsoft account"
+msgstr "Microsoft-Konto"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Never refreshed"
+msgstr "Nie erneuert"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Offline account"
+msgstr "Offline-Konto"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Other accounts"
+msgstr "Weitere Konten"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Refreshed {}"
+msgstr "Erneuert am {}"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Yggdrasil account"
+msgstr "Yggdrasil-Konto"

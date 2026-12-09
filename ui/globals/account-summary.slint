@@ -1,0 +1,51 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+// The account summary's state: the panel the title bar's account chip opens.
+//
+// Rust owns the account files, so it writes every property below and the view
+// only reads them and calls the callbacks back. The panel lists the current
+// account, the other stored ones and the way into the add-account dialog; the
+// per-section detail (skins, capes, launch history) lives in
+// `globals/account-details.slint`.
+
+import { AccountItem } from "game.slint";
+
+export global AccountSummaryState {
+    in-out property <bool> visible: false;
+
+    in-out property <bool> has-account: false;
+    /// The current account's key, so a late server-name reply can be matched
+    /// against the account the card is showing.
+    in-out property <string> key: "";
+    in-out property <string> name: "";
+    /// The current account's head.
+    in-out property <image> avatar;
+    /// "Microsoft" | "Yggdrasil" | "Offline".
+    in-out property <string> kind: "";
+    /// A Yggdrasil server's display name, once its API has answered; empty
+    /// otherwise.
+    in-out property <string> auth-server: "";
+    in-out property <string> uuid: "";
+
+    /// "never" | "year-month-day" — the last token refresh, as
+    /// `GameTime.year-month-day` takes it.
+    in-out property <string> refresh-kind: "never";
+    in-out property <int> refresh-year: 0;
+    in-out property <int> refresh-month: 0;
+    in-out property <int> refresh-day: 0;
+
+    /// Every stored account but the current one.
+    in-out property <[AccountItem]> others: [];
+
+    /// Opens the panel in the window's top-right corner.
+    callback open();
+    callback close();
+    /// The current account's card was clicked: opens the account details.
+    callback details();
+    /// An "other accounts" row picked an account: it becomes the launcher's
+    /// current one, exactly as the chip's switcher does.
+    callback select-account(string);
+    callback add-account();
+}

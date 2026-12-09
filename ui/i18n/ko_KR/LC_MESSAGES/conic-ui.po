@@ -3862,3 +3862,43 @@ msgstr "무제한"
 msgctxt "InstanceSettings"
 msgid "Background dim"
 msgstr "배경 어둡게"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Account details"
+msgstr "계정 세부정보"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Add account"
+msgstr "계정 추가"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Microsoft account"
+msgstr "Microsoft 계정"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Never refreshed"
+msgstr "갱신된 적 없음"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Offline account"
+msgstr "오프라인 계정"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Other accounts"
+msgstr "다른 계정"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Refreshed {}"
+msgstr "{}에 갱신됨"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Yggdrasil account"
+msgstr "Yggdrasil 계정"

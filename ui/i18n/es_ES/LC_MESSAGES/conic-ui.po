@@ -3862,3 +3862,43 @@ msgstr "Sin límite"
 msgctxt "InstanceSettings"
 msgid "Background dim"
 msgstr "Oscurecimiento del fondo"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Account details"
+msgstr "Detalles de la cuenta"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Add account"
+msgstr "Añadir cuenta"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Microsoft account"
+msgstr "Cuenta de Microsoft"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Never refreshed"
+msgstr "Nunca actualizado"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Offline account"
+msgstr "Cuenta sin conexión"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Other accounts"
+msgstr "Otras cuentas"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Refreshed {}"
+msgstr "Actualizado el {}"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Yggdrasil account"
+msgstr "Cuenta de Yggdrasil"

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { AccountDetailsState } from "account-details.slint";
+import { AccountSummaryState } from "account-summary.slint";
 import { CommandPaletteState } from "command-palette.slint";
 import { ContentState } from "content.slint";
 import { CrashState } from "crash.slint";
@@ -27,7 +28,8 @@ export global OverlayShadow {
         || MusicState.panel-open
         || NotificationState.visible
         || CrashState.visible
-        || AccountDetailsState.visible;
+        || AccountDetailsState.visible
+        || AccountSummaryState.visible;
 
     /// The palette's band, mounted above the title bar.
     in property <bool> palette-open: OverlayShadow.palette;

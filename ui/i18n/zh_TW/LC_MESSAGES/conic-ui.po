@@ -3862,3 +3862,43 @@ msgstr "不限速"
 msgctxt "InstanceSettings"
 msgid "Background dim"
 msgstr "背景暗化"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Account details"
+msgstr "帳戶詳情"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Add account"
+msgstr "新增帳戶"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Microsoft account"
+msgstr "Microsoft 帳戶"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Never refreshed"
+msgstr "尚未重新整理"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Offline account"
+msgstr "離線帳戶"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Other accounts"
+msgstr "其他帳戶"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Refreshed {}"
+msgstr "已於 {} 重新整理"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Yggdrasil account"
+msgstr "Yggdrasil 帳戶"
