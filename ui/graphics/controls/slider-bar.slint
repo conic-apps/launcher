@@ -21,6 +21,10 @@ export component SliderBar inherits Rectangle {
     in property <int> min: 0;
     in property <int> step: 1;
     in property <bool> slider-enabled: true;
+    /// What the tooltip says instead of the percentage. A slider whose positions
+    /// stand for values that are not evenly spread (a ladder of rates, say) has
+    /// no percentage worth showing, so its owner passes the label to show.
+    in property <string> value-label: "";
     in-out property <int> value: 0;
     callback edited;
 
@@ -127,7 +131,7 @@ export component SliderBar inherits Rectangle {
 
     // The value under the cursor, shown on hover and kept up through a drag.
     TooltipArea {
-        text: round(root.percent * 100) + "%";
+        text: root.value-label != "" ? root.value-label : round(root.percent * 100) + "%";
         hovered: thumb-touch.has-hover;
         pressed: root.dragging;
         wrap: false;

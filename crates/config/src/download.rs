@@ -19,12 +19,9 @@ pub struct MirrorConfig {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DownloadConfig {
-    /// Maximum number of concurrent download tasks.
-    ///
-    /// Stored as a launcher setting and surfaced in the UI, but the concurrent
-    /// downloader runs a fixed eight tasks at a time, so this value is not
-    /// consulted. Default is `100`.
-    pub max_connections: usize,
+    /// Whether several files may be fetched at the same time. Off fetches them
+    /// one after another, which is slower but kinder to a metered link.
+    pub concurrent_downloads: bool,
 
     /// Maximum download speed in bytes per second; `0` disables throttling.
     pub max_download_speed: u64,
@@ -37,7 +34,7 @@ pub struct DownloadConfig {
 impl Default for DownloadConfig {
     fn default() -> Self {
         Self {
-            max_connections: 100,
+            concurrent_downloads: true,
             max_download_speed: 0,
             mirror: MirrorConfig::default(),
             use_system_proxy: true,

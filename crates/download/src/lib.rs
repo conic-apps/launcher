@@ -303,9 +303,16 @@ pub async fn download_concurrent(
         *task = DownloadPhase::DownloadFiles;
     }
 
+    // One file at a time when the user turned concurrency off; the pool size is
+    // the whole of that setting.
+    let parallelism = if download_config.concurrent_downloads {
+        8
+    } else {
+        1
+    };
     futures::stream::iter(download_tasks)
         .map(Ok)
-        .try_for_each_concurrent(8, |task| {
+        .try_for_each_concurrent(parallelism, |task| {
             inner_download_future(
                 task,
                 &download_config,

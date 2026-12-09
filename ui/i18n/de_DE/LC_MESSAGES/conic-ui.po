@@ -140,16 +140,6 @@ msgstr "Barrierefreiheit"
 
 #: ui
 msgctxt "SettingsAccessibility"
-msgid "Release update reminder"
-msgstr "Erinnerung an Release-Updates"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Snapshot update reminder"
-msgstr "Erinnerung an Snapshot-Updates"
-
-#: ui
-msgctxt "SettingsAccessibility"
 msgid "Auto-change game language"
 msgstr "Spielsprache automatisch ändern"
 
@@ -162,11 +152,6 @@ msgstr "Setzt die Spielsprache beim ersten Start auf die Sprache des Launchers"
 msgctxt "SettingsAccessibility"
 msgid "High contrast mode"
 msgstr "Modus mit hohem Kontrast"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Enable high contrast mode for the current theme (if available)"
-msgstr "Aktiviert den Modus mit hohem Kontrast für das aktuelle Farbschema (sofern verfügbar)"
 
 #: ui
 msgctxt "SettingsAppearance"
@@ -190,18 +175,8 @@ msgstr "Eigenes Hintergrundbild"
 
 #: ui
 msgctxt "SettingsAppearance"
-msgid "Select an image as the launcher background. Instance backgrounds take priority"
-msgstr "Wähle ein Bild als Launcher-Hintergrund. Instanzhintergründe haben Vorrang"
-
-#: ui
-msgctxt "SettingsAppearance"
 msgid "Remove image"
 msgstr "Bild entfernen"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "Background image darkness"
-msgstr "Abdunkeln des Hintergrundbilds"
 
 #: ui
 msgctxt "SettingsAppearance"
@@ -212,16 +187,6 @@ msgstr "3D-Kamerabewegung des Hintergrunds"
 msgctxt "SettingsAppearance"
 msgid "When disabled, the camera stops moving forward and the background stops updating after rendering, completely eliminating background overhead"
 msgstr "Wenn deaktiviert, stoppt die Kamerabewegung nach vorn und der Hintergrund aktualisiert sich nach dem Rendern nicht mehr – der Aufwand für den Hintergrund entfällt vollständig"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "Background parallax"
-msgstr "Hintergrund-Parallaxe"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "When disabled, the background no longer moves with the mouse"
-msgstr "Wenn deaktiviert, bewegt sich der Hintergrund nicht mehr mit der Maus"
 
 #: ui
 msgctxt "SettingsAudio"
@@ -235,38 +200,13 @@ msgstr "Hintergrundmusik aktivieren"
 
 #: ui
 msgctxt "SettingsAudio"
-msgid "Play background music in the launcher."
-msgstr "Spielt Hintergrundmusik im Launcher ab."
-
-#: ui
-msgctxt "SettingsAudio"
 msgid "Resume on start"
 msgstr "Beim Start fortsetzen"
 
 #: ui
 msgctxt "SettingsAudio"
-msgid "Resume the last track and its progress when the application starts."
-msgstr "Setzt den letzten Titel und dessen Fortschritt beim Start der Anwendung fort."
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Audio visualizer"
-msgstr "Audio-Visualisierer"
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Show audio visualization at the bottom of the game page."
-msgstr "Zeigt unten auf der Spielseite eine Audiovisualisierung an."
-
-#: ui
-msgctxt "SettingsAudio"
 msgid "Pause on game launch"
 msgstr "Bei Spielstart pausieren"
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Automatically pause background music when the game finishes launching."
-msgstr "Pausiert die Hintergrundmusik automatisch, wenn das Spiel gestartet wurde."
 
 #: ui
 msgctxt "SettingsAudio"
@@ -300,36 +240,6 @@ msgstr "Download-Optionen"
 
 #: ui
 msgctxt "SettingsDownload"
-msgid "Max connections"
-msgstr "Maximale Verbindungen"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Limit the number of simultaneous connections to servers. Only applies to downloads during installation. Setting too high may reduce speed!"
-msgstr "Begrenzt die Anzahl gleichzeitiger Verbindungen zu Servern. Gilt nur für Downloads während der Installation. Zu hohe Werte können die Geschwindigkeit verringern!"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Max download speed (B/s)"
-msgstr "Maximale Downloadgeschwindigkeit (B/s)"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Limit download speed. Only applies to downloads during installation. Must be greater than 1024 to take effect. Set to 0 to disable"
-msgstr "Begrenzt die Downloadgeschwindigkeit. Gilt nur für Downloads während der Installation. Muss größer als 1024 sein, um zu greifen. Zum Deaktivieren auf 0 setzen"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Mirror servers"
-msgstr "Mirror-Server"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Download game files from alternative sources"
-msgstr "Lädt Spieldateien aus alternativen Quellen herunter"
-
-#: ui
-msgctxt "SettingsDownload"
 msgid "Proxy"
 msgstr "Proxy"
 
@@ -339,24 +249,9 @@ msgid "Use system proxy (requires app restart)"
 msgstr "Systemproxy verwenden (erfordert einen Neustart der App)"
 
 #: ui
-msgctxt "SettingsDownload"
-msgid "Currently only proxy via environment variables is supported"
-msgstr "Derzeit wird nur ein Proxy über Umgebungsvariablen unterstützt"
-
-#: ui
 msgctxt "SettingsGame"
 msgid "Basic settings"
 msgstr "Grundeinstellungen"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Window size"
-msgstr "Fenstergröße"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Initial game window size"
-msgstr "Anfängliche Größe des Spielfensters"
 
 #: ui
 msgctxt "SettingsGame"
@@ -392,11 +287,6 @@ msgstr "Speicher automatisch zuweisen"
 msgctxt "SettingsGame"
 msgid "Manual memory allocation"
 msgstr "Manuelle Speicherzuweisung"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled"
-msgstr "Legt die maximale Java-Heap-Größe manuell fest. Greift, wenn die automatische Zuweisung deaktiviert ist"
 
 #: ui
 msgctxt "SettingsGame"
@@ -494,11 +384,6 @@ msgid "Skip game file check"
 msgstr "Prüfung der Spieldateien überspringen"
 
 #: ui
-msgctxt "SettingsGame"
-msgid "The launcher will not attempt to verify or repair game files before launching"
-msgstr "Der Launcher versucht vor dem Start nicht, Spieldateien zu überprüfen oder zu reparieren"
-
-#: ui
 msgctxt "SettingsGeneral"
 msgid "Language"
 msgstr "Sprache"
@@ -512,11 +397,6 @@ msgstr "Systemstandard verwenden"
 msgctxt "SettingsGeneral"
 msgid "Auto update"
 msgstr "Automatische Updates"
-
-#: ui
-msgctxt "SettingsGeneral"
-msgid "Automatically download and install updates when available"
-msgstr "Updates automatisch herunterladen und installieren, sobald verfügbar"
 
 #: ui
 msgctxt "SettingsGeneral"
@@ -544,11 +424,6 @@ msgid "Open setup wizard"
 msgstr "Ersteinrichtungs-Assistent öffnen"
 
 #: ui
-msgctxt "SettingsGeneral"
-msgid "The setup wizard guides you through basic launcher settings"
-msgstr "Der Assistent führt dich durch die grundlegenden Launcher-Einstellungen"
-
-#: ui
 msgctxt "JavaRuntimeList"
 msgid "Scan failed"
 msgstr "Suche fehlgeschlagen"
@@ -572,16 +447,6 @@ msgstr "Java-Laufzeitumgebung automatisch installieren"
 msgctxt "SettingsJvm"
 msgid "When enabled, the launcher will automatically download the appropriate Java runtime before launching. When disabled, only system-installed Java will be used"
 msgstr "Wenn aktiviert, lädt der Launcher vor dem Start automatisch die passende Java-Laufzeitumgebung herunter. Wenn deaktiviert, wird nur systeminstalliertes Java verwendet"
-
-#: ui
-msgctxt "SettingsJvm"
-msgid "Manage installed Java runtimes"
-msgstr "Installierte Java-Laufzeitumgebungen verwalten"
-
-#: ui
-msgctxt "SettingsJvm"
-msgid "Disabling a Java installation prevents the launcher from using it to launch the game"
-msgstr "Eine deaktivierte Java-Installation kann vom Launcher nicht zum Starten des Spiels verwendet werden"
 
 #: ui
 msgctxt "SettingsJvm"
@@ -1940,11 +1805,6 @@ msgstr "Prüfung der Spieldateien überspringen"
 
 #: ui
 msgctxt "InstanceSettings"
-msgid "The launcher will not attempt to verify or repair game files before launching"
-msgstr "Der Launcher versucht vor dem Start nicht, Spieldateien zu überprüfen oder zu reparieren"
-
-#: ui
-msgctxt "InstanceSettings"
 msgid "Memory"
 msgstr "Speicher"
 
@@ -1957,11 +1817,6 @@ msgstr "Speicher automatisch zuweisen"
 msgctxt "InstanceSettings"
 msgid "Manual memory allocation"
 msgstr "Manuelle Speicherzuweisung"
-
-#: ui
-msgctxt "InstanceSettings"
-msgid "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled"
-msgstr "Legt die maximale Java-Heap-Größe manuell fest. Greift, wenn die automatische Zuweisung deaktiviert ist"
 
 #: ui
 msgctxt "InstanceSettings"
@@ -2622,11 +2477,6 @@ msgstr "Instanzen und Spieldaten"
 msgctxt "AccountAdd"
 msgid "Sign in"
 msgstr "Anmelden"
-
-#: ui
-msgctxt "InstanceSettings"
-msgid "Background image darkness"
-msgstr "Abdunkeln des Hintergrundbilds"
 
 #: ui
 msgctxt "AccountDetails"
@@ -3534,16 +3384,6 @@ msgid "Stop task"
 msgstr "Aufgabe beenden"
 
 #: ui
-msgctxt "SettingsAccessibility"
-msgid "Show a notification when a Minecraft release is published"
-msgstr "Eine Benachrichtigung anzeigen, wenn eine Minecraft-Version veröffentlicht wird"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Show a notification when a Minecraft snapshot is published"
-msgstr "Eine Benachrichtigung anzeigen, wenn ein Minecraft-Snapshot veröffentlicht wird"
-
-#: ui
 msgctxt "NotificationText"
 msgid "Minecraft {} has been released. Click here for details"
 msgstr "Minecraft {} wurde veröffentlicht. Klicke hier für Details"
@@ -3942,3 +3782,83 @@ msgstr "Kartenvorschau nicht unterstützt"
 msgctxt "SaveDetailsPanel"
 msgid "This world's format is not supported by the map preview."
 msgstr "Das Format dieser Welt wird von der Kartenvorschau nicht unterstützt."
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background image follows mouse"
+msgstr "Hintergrundbild folgt der Maus"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Game update reminder"
+msgstr "Erinnerung an Spielupdates"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Off"
+msgstr "Aus"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release"
+msgstr "Release"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release and snapshots"
+msgstr "Release und Snapshots"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Game window size"
+msgstr "Fenstergröße im Spiel"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Show background music animation"
+msgstr "Animation der Hintergrundmusik anzeigen"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Updates are provided by your package manager"
+msgstr "Updates werden von deinem Paketmanager bereitgestellt"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Manually set the maximum Java heap size"
+msgstr "Legt die maximale Java-Heap-Größe manuell fest"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Manually set the maximum Java heap size"
+msgstr "Legt die maximale Java-Heap-Größe manuell fest"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "Allow launching the game with these system Java runtimes"
+msgstr "Spielstart mit diesen Java-Umgebungen des Systems erlauben"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Max download speed"
+msgstr "Maximale Downloadgeschwindigkeit"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background dim"
+msgstr "Hintergrund abdunkeln"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Concurrent downloads"
+msgstr "Parallele Downloads"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Unlimited"
+msgstr "Unbegrenzt"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Background dim"
+msgstr "Hintergrund abdunkeln"

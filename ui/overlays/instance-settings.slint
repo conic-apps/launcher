@@ -136,7 +136,7 @@ export component InstanceSettings inherits Rectangle {
                     }
 
                     SettingItem {
-                        title: @tr("InstanceSettings" => "Background image darkness");
+                        title: @tr("InstanceSettings" => "Background dim");
                         description: InstanceSettingsState.background-darkness + "%";
                         item-disabled: !InstanceSettingsState.has-background;
 
@@ -261,7 +261,6 @@ export component InstanceSettings inherits Rectangle {
                     SettingItem {
                         group-last: true;
                         title: @tr("InstanceSettings" => "Skip game file check");
-                        description: @tr("InstanceSettings" => "The launcher will not attempt to verify or repair game files before launching");
 
                         Switch {
                             checked <=> InstanceSettingsState.skip-file-check;
@@ -287,7 +286,7 @@ export component InstanceSettings inherits Rectangle {
                     SettingItem {
                         group-last: true;
                         title: @tr("InstanceSettings" => "Manual memory allocation");
-                        description: @tr("InstanceSettings" => "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled");
+                        description: @tr("InstanceSettings" => "Manually set the maximum Java heap size");
                         item-disabled: InstanceSettingsState.auto-memory;
 
                         HorizontalLayout {

@@ -140,16 +140,6 @@ msgstr "無障礙"
 
 #: ui
 msgctxt "SettingsAccessibility"
-msgid "Release update reminder"
-msgstr "正式版更新提醒"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Snapshot update reminder"
-msgstr "快照版更新提醒"
-
-#: ui
-msgctxt "SettingsAccessibility"
 msgid "Auto-change game language"
 msgstr "自動變更遊戲語言"
 
@@ -162,11 +152,6 @@ msgstr "首次啟動遊戲時將遊戲語言設為你的啟動器語言"
 msgctxt "SettingsAccessibility"
 msgid "High contrast mode"
 msgstr "高對比模式"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Enable high contrast mode for the current theme (if available)"
-msgstr "啟用目前主題的高對比模式（如果可用）"
 
 #: ui
 msgctxt "SettingsAppearance"
@@ -190,18 +175,8 @@ msgstr "自訂背景圖片"
 
 #: ui
 msgctxt "SettingsAppearance"
-msgid "Select an image as the launcher background. Instance backgrounds take priority"
-msgstr "選擇一張圖片作為啟動器背景，優先順序低於實例背景"
-
-#: ui
-msgctxt "SettingsAppearance"
 msgid "Remove image"
 msgstr "移除圖片"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "Background image darkness"
-msgstr "背景圖片變暗"
 
 #: ui
 msgctxt "SettingsAppearance"
@@ -212,16 +187,6 @@ msgstr "3D 背景運鏡"
 msgctxt "SettingsAppearance"
 msgid "When disabled, the camera stops moving forward and the background stops updating after rendering, completely eliminating background overhead"
 msgstr "關閉後鏡頭停止向前移動，背景渲染完成後不再更新，以完全關閉背景開銷"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "Background parallax"
-msgstr "背景圖片視差"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "When disabled, the background no longer moves with the mouse"
-msgstr "關閉後背景不再跟隨滑鼠移動"
 
 #: ui
 msgctxt "SettingsAudio"
@@ -235,38 +200,13 @@ msgstr "啟用背景音樂"
 
 #: ui
 msgctxt "SettingsAudio"
-msgid "Play background music in the launcher."
-msgstr "在啟動器中播放背景音樂。"
-
-#: ui
-msgctxt "SettingsAudio"
 msgid "Resume on start"
 msgstr "啟動時繼續播放"
 
 #: ui
 msgctxt "SettingsAudio"
-msgid "Resume the last track and its progress when the application starts."
-msgstr "應用程式啟動時繼續播放上次的曲目及其進度。"
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Audio visualizer"
-msgstr "音訊視覺化"
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Show audio visualization at the bottom of the game page."
-msgstr "在遊戲頁面底部顯示音訊視覺化效果。"
-
-#: ui
-msgctxt "SettingsAudio"
 msgid "Pause on game launch"
 msgstr "啟動遊戲後暫停播放"
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Automatically pause background music when the game finishes launching."
-msgstr "遊戲啟動完成後自動暫停背景音樂。"
 
 #: ui
 msgctxt "SettingsAudio"
@@ -300,36 +240,6 @@ msgstr "下載選項"
 
 #: ui
 msgctxt "SettingsDownload"
-msgid "Max connections"
-msgstr "最大連線數"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Limit the number of simultaneous connections to servers. Only applies to downloads during installation. Setting too high may reduce speed!"
-msgstr "限制同時與伺服器建立的連線數量，只對安裝時的下載有效，過大反而會降低速度！"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Max download speed (B/s)"
-msgstr "最大下載速度(單位：B/s)"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Limit download speed. Only applies to downloads during installation. Must be greater than 1024 to take effect. Set to 0 to disable"
-msgstr "限制下載速度，只對安裝時的下載有效，必須大於1024才有效，設定為 0 以停用"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Mirror servers"
-msgstr "鏡像站"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Download game files from alternative sources"
-msgstr "從其他地方下載遊戲檔案"
-
-#: ui
-msgctxt "SettingsDownload"
 msgid "Proxy"
 msgstr "代理伺服器"
 
@@ -339,24 +249,9 @@ msgid "Use system proxy (requires app restart)"
 msgstr "使用系統代理伺服器（重新啟動應用程式後生效）"
 
 #: ui
-msgctxt "SettingsDownload"
-msgid "Currently only proxy via environment variables is supported"
-msgstr "目前僅支援透過環境變數設定代理"
-
-#: ui
 msgctxt "SettingsGame"
 msgid "Basic settings"
 msgstr "基本設定"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Window size"
-msgstr "視窗大小"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Initial game window size"
-msgstr "遊戲視窗的初始大小"
 
 #: ui
 msgctxt "SettingsGame"
@@ -392,11 +287,6 @@ msgstr "自動分配記憶體"
 msgctxt "SettingsGame"
 msgid "Manual memory allocation"
 msgstr "手動分配記憶體"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled"
-msgstr "手動指定 Java 堆積的最大大小，關閉自動分配後生效"
 
 #: ui
 msgctxt "SettingsGame"
@@ -494,11 +384,6 @@ msgid "Skip game file check"
 msgstr "略過遊戲檔案檢查"
 
 #: ui
-msgctxt "SettingsGame"
-msgid "The launcher will not attempt to verify or repair game files before launching"
-msgstr "啟動遊戲前，啟動器將不會嘗試驗證或修復遊戲檔案"
-
-#: ui
 msgctxt "SettingsGeneral"
 msgid "Language"
 msgstr "語言"
@@ -512,11 +397,6 @@ msgstr "跟隨系統設定"
 msgctxt "SettingsGeneral"
 msgid "Auto update"
 msgstr "自動更新"
-
-#: ui
-msgctxt "SettingsGeneral"
-msgid "Automatically download and install updates when available"
-msgstr "有更新可用時自動下載並安裝"
 
 #: ui
 msgctxt "SettingsGeneral"
@@ -544,11 +424,6 @@ msgid "Open setup wizard"
 msgstr "開啟設定精靈"
 
 #: ui
-msgctxt "SettingsGeneral"
-msgid "The setup wizard guides you through basic launcher settings"
-msgstr "設定精靈會帶你完成基本的啟動器設定"
-
-#: ui
 msgctxt "JavaRuntimeList"
 msgid "Scan failed"
 msgstr "掃描失敗"
@@ -572,16 +447,6 @@ msgstr "自動安裝 Java 執行環境"
 msgctxt "SettingsJvm"
 msgid "When enabled, the launcher will automatically download the appropriate Java runtime before launching. When disabled, only system-installed Java will be used"
 msgstr "開啟後，啟動器會在啟動前根據版本資訊自動下載合適的 Java 執行環境。關閉後僅會使用系統中已安裝的 Java 啟動遊戲"
-
-#: ui
-msgctxt "SettingsJvm"
-msgid "Manage installed Java runtimes"
-msgstr "管理已安裝的 Java 執行環境"
-
-#: ui
-msgctxt "SettingsJvm"
-msgid "Disabling a Java installation prevents the launcher from using it to launch the game"
-msgstr "停用某個 Java 後，啟動器將不會使用它來啟動遊戲"
 
 #: ui
 msgctxt "SettingsJvm"
@@ -1940,11 +1805,6 @@ msgstr "略過遊戲檔案檢查"
 
 #: ui
 msgctxt "InstanceSettings"
-msgid "The launcher will not attempt to verify or repair game files before launching"
-msgstr "啟動遊戲前，啟動器將不會嘗試驗證或修復遊戲檔案"
-
-#: ui
-msgctxt "InstanceSettings"
 msgid "Memory"
 msgstr "記憶體"
 
@@ -1957,11 +1817,6 @@ msgstr "自動分配記憶體"
 msgctxt "InstanceSettings"
 msgid "Manual memory allocation"
 msgstr "手動分配記憶體"
-
-#: ui
-msgctxt "InstanceSettings"
-msgid "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled"
-msgstr "手動指定 Java 堆積的最大大小，關閉自動分配後生效"
 
 #: ui
 msgctxt "InstanceSettings"
@@ -2622,11 +2477,6 @@ msgstr "實例與遊戲資料"
 msgctxt "AccountAdd"
 msgid "Sign in"
 msgstr "登入"
-
-#: ui
-msgctxt "InstanceSettings"
-msgid "Background image darkness"
-msgstr "背景圖片變暗"
 
 #: ui
 msgctxt "AccountDetails"
@@ -3534,16 +3384,6 @@ msgid "Stop task"
 msgstr "終止任務"
 
 #: ui
-msgctxt "SettingsAccessibility"
-msgid "Show a notification when a Minecraft release is published"
-msgstr "當 Minecraft 正式版發布時顯示通知"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Show a notification when a Minecraft snapshot is published"
-msgstr "當 Minecraft 快照發布時顯示通知"
-
-#: ui
 msgctxt "NotificationText"
 msgid "Minecraft {} has been released. Click here for details"
 msgstr "Minecraft {} 已發布，點擊此處查看詳細資訊"
@@ -3942,3 +3782,83 @@ msgstr "地圖預覽暫不支援"
 msgctxt "SaveDetailsPanel"
 msgid "This world's format is not supported by the map preview."
 msgstr "地圖預覽不支援此世界使用的存檔格式。"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background image follows mouse"
+msgstr "背景圖像跟隨滑鼠移動"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Game update reminder"
+msgstr "遊戲更新提醒"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Off"
+msgstr "關閉"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release"
+msgstr "正式版"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release and snapshots"
+msgstr "正式版和快照版"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Game window size"
+msgstr "遊戲視窗大小"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Show background music animation"
+msgstr "顯示背景音樂動效"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Updates are provided by your package manager"
+msgstr "更新由套件管理員提供"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Manually set the maximum Java heap size"
+msgstr "手動指定 Java 堆積的最大大小"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Manually set the maximum Java heap size"
+msgstr "手動指定 Java 堆積的最大大小"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "Allow launching the game with these system Java runtimes"
+msgstr "允許使用系統中的這些 Java 環境啟動遊戲"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Max download speed"
+msgstr "最大下載速度"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background dim"
+msgstr "背景暗化"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Concurrent downloads"
+msgstr "並發下載"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Unlimited"
+msgstr "不限速"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Background dim"
+msgstr "背景暗化"

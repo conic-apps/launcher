@@ -5,6 +5,7 @@
 import { SettingGroup } from "../../graphics/settings/setting-group.slint";
 import { SettingItem } from "../../graphics/settings/setting-item.slint";
 import { Switch } from "../../graphics/controls/switch.slint";
+import { Select } from "../../graphics/controls/select.slint";
 import { AppConfig } from "../../globals/settings.slint";
 import { Theme } from "../../graphics/theme.slint";
 
@@ -20,22 +21,17 @@ export component SettingsAccessibility inherits VerticalLayout {
 
         SettingItem {
             group-first: true;
-            title: @tr("Release update reminder");
-            description: @tr("Show a notification when a Minecraft release is published");
+            title: @tr("Game update reminder");
 
-            Switch {
-                checked <=> AppConfig.release-reminder;
-                toggled => { AppConfig.changed(); }
-            }
-        }
-
-        SettingItem {
-            title: @tr("Snapshot update reminder");
-            description: @tr("Show a notification when a Minecraft snapshot is published");
-
-            Switch {
-                checked <=> AppConfig.snapshot-reminder;
-                toggled => { AppConfig.changed(); }
+            Select {
+                options: ["off", "release", "all"];
+                display-name: [
+                    @tr("Off"),
+                    @tr("Release"),
+                    @tr("Release and snapshots"),
+                ];
+                value <=> AppConfig.version-reminder;
+                selected(value) => { AppConfig.changed(); }
             }
         }
 
@@ -58,7 +54,6 @@ export component SettingsAccessibility inherits VerticalLayout {
             group-first: true;
             group-last: true;
             title: @tr("High contrast mode");
-            description: @tr("Enable high contrast mode for the current theme (if available)");
             icon: "contrast";
 
             Switch {

@@ -11,6 +11,7 @@
 
 use std::path::PathBuf;
 
+use config::VersionReminder;
 use serde::{Deserialize, Serialize};
 use storage::LOCATIONS;
 
@@ -84,7 +85,9 @@ impl ReminderState {
 /// Compares Mojang's latest versions with the last ones shown to the user and
 /// returns the versions worth a notice. A failed fetch leaves the recorded state
 /// alone, so it can be retried on the next start.
-pub(crate) async fn check(release_enabled: bool, snapshot_enabled: bool) -> Vec<String> {
+pub(crate) async fn check(reminder: VersionReminder) -> Vec<String> {
+    let release_enabled = reminder.reminds_release();
+    let snapshot_enabled = reminder.reminds_snapshot();
     let mut state = load();
     if state.clear_disabled(release_enabled, snapshot_enabled) {
         save(&state);

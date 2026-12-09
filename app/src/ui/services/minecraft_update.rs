@@ -15,17 +15,16 @@ use crate::ui::services::app_config;
 use crate::usecases::minecraft_update;
 
 pub(crate) fn setup(shared: Rc<RefCell<config::Config>>, notices: NoticeSink) {
-    let (release_enabled, snapshot_enabled, language) = {
+    let (reminder, language) = {
         let config = shared.borrow();
         (
-            config.accessibility.release_reminder,
-            config.accessibility.snapshot_reminder,
+            config.accessibility.version_reminder,
             app_config::active_language_code(config.language.as_deref()),
         )
     };
 
     runtime::spawn(async move {
-        for version in minecraft_update::check(release_enabled, snapshot_enabled).await {
+        for version in minecraft_update::check(reminder).await {
             let language = language.clone();
             let notice_version = version.clone();
             notices(
