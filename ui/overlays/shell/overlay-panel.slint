@@ -90,16 +90,14 @@ component OverlayWaves inherits Rectangle {
 // drag; a press on the scrim closes it.
 export component OverlayPanel inherits Rectangle {
     in property <bool> panel-visible: false;
-    /// How much of the window width the container leaves free — 150px, or 200px
-    /// for the instance-settings panel.
-    in property <length> panel-inset: 150px;
     /// The container's fill. A colour, or a mixed brush (the panels tint it with
     /// their accent at a weaker ratio than their title bar).
     in property <brush> panel-background: Theme.base;
 
-    /// The container's size. Children written between the braces have the game
-    /// screen as `parent`, so anything sizing against the container reads these.
-    out property <length> panel-width: max(0px, root.width - root.panel-inset);
+    /// The container's size: the window less 150px on each side. Children written
+    /// between the braces have the game screen as `parent`, so anything sizing
+    /// against the container reads these.
+    out property <length> panel-width: max(0px, root.width - 150px);
     out property <length> panel-height: root.height;
 
     /// A click landed on the scrim, or Escape was pressed.

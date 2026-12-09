@@ -484,7 +484,6 @@ export component InstanceSettingsRoot inherits Rectangle {
 
     overlay := OverlayPanel {
         panel-visible: InstanceSettingsState.visible;
-        panel-inset: 200px;
         closed => { InstanceSettingsState.close(); }
 
         InstanceSettings {

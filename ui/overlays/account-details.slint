@@ -111,7 +111,6 @@ export component AccountDetailsRoot inherits Rectangle {
 
     overlay := OverlayPanel {
         panel-visible: AccountDetailsState.visible;
-        panel-inset: 200px;
         // Lavender at the body's weaker ratio.
         panel-background: Theme.base.mix(Theme.lavender, 0.9);
         closed => { AccountDetailsState.close(); }
