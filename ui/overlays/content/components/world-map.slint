@@ -52,8 +52,11 @@ export component WorldMap inherits Rectangle {
     in-out property <length> offset-x: 0px;
     in-out property <length> offset-y: 0px;
 
-    /// A tile's edge and the divisor from screen position to block.
-    private property <length> block-size: root.tile-size * root.scale * 1px;
+    /// A tile's edge on screen, which is what places the tiles.
+    private property <length> tile-edge: root.tile-size * root.scale * 1px;
+    /// One block on screen. Every conversion between a screen position and a
+    /// block goes through this, not through the tile edge.
+    private property <length> block-size: root.scale * 1px;
     /// Blocks across the smaller edge of the opening view.
     private property <int> initial-view-blocks: 512;
     /// The card's expansion grows over 200ms, so the first layout is the
@@ -73,12 +76,12 @@ export component WorldMap inherits Rectangle {
     }
 
     /// The tile range on screen, and what Rust is asked to fill.
-    private property <int> tile-x0: floor(-root.offset-x / root.block-size);
+    private property <int> tile-x0: floor(-root.offset-x / root.tile-edge);
     private property <int> tile-x1: floor(
-        (root.width - root.offset-x) / root.block-size);
-    private property <int> tile-z0: floor(-root.offset-y / root.block-size);
+        (root.width - root.offset-x) / root.tile-edge);
+    private property <int> tile-z0: floor(-root.offset-y / root.tile-edge);
     private property <int> tile-z1: floor(
-        (root.height - root.offset-y) / root.block-size);
+        (root.height - root.offset-y) / root.tile-edge);
 
     /// The world identity, render options included. Every change re-opens it.
     private property <string> world-key: root.instance-id + "\u{1}" + root.folder-name
@@ -198,13 +201,26 @@ export component WorldMap inherits Rectangle {
         }
     }
 
+    /// A tile boundary on screen, snapped to the pixel grid. Two tiles sharing
+    /// an edge must round to the same pixel: at a fractional one both are
+    /// antialiased over the background, which reads as a dark grid line at some
+    /// zooms, and each neighbour rounds on its own while the view moves.
+    function snap-x(index: int) -> length {
+        return round((index * root.tile-edge + root.offset-x) / 1px) * 1px;
+    }
+    function snap-y(index: int) -> length {
+        return round((index * root.tile-edge + root.offset-y) / 1px) * 1px;
+    }
+
     // The tile pass. Bindings mean a pan or zoom only re-evaluates geometry and
     // Slint redraws; nothing is recomputed in Rust per frame.
     for tile in WorldMapState.tiles: Image {
-        x: tile.tx * root.block-size + root.offset-x;
-        y: tile.tz * root.block-size + root.offset-y;
-        width: root.block-size;
-        height: root.block-size;
+        x: root.snap-x(tile.tx);
+        y: root.snap-y(tile.tz);
+        // The next boundary, not the tile edge: neighbouring tiles stay flush
+        // whatever the scale rounds to.
+        width: root.snap-x(tile.tx + 1) - self.x;
+        height: root.snap-y(tile.tz + 1) - self.y;
         source: tile.image;
         // Nearest-neighbour magnification, so a tile stays a grid of hard
         // block-coloured pixels when zoomed in.
@@ -383,8 +399,8 @@ export component WorldMap inherits Rectangle {
             }
             root.last-tick-ms = ScrollInput.now-ms();
             // Keep the anchor block under the pointer at this frame's scale.
-            root.offset-x = root.anchor-x - root.anchor-world-x * 1px * root.scale;
-            root.offset-y = root.anchor-y - root.anchor-world-z * 1px * root.scale;
+            root.offset-x = root.anchor-x - root.anchor-world-x * root.block-size;
+            root.offset-y = root.anchor-y - root.anchor-world-z * root.block-size;
         }
     }
 

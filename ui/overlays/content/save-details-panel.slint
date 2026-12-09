@@ -139,7 +139,7 @@ export component SaveDetailsPanel inherits Rectangle {
         return chip.kind == "folder" ? "folder-outline" : "";
     }
 
-    OverlayPanel {
+    details-overlay := OverlayPanel {
         panel-visible: SaveDetailState.open;
         panel-background: Theme.base;
         closed => { SaveDetailState.close(); }
@@ -249,8 +249,9 @@ export component SaveDetailsPanel inherits Rectangle {
 
             // The preview the card used to expand into, and the page's whole
             // content. Mounted with the overlay, so a closed panel asks for no
-            // tiles; a drag pans and the wheel zooms it.
-            if SaveDetailState.open && root.detail.instance-id != "": Rectangle {
+            // tiles; a drag pans and the wheel zooms it. Kept until the leave
+            // animation ends, or the map vanishes while the page slides away.
+            if details-overlay.drawn && root.detail.instance-id != "": Rectangle {
                 vertical-stretch: 1;
                 // The floor: a window short enough for the name and its pills to
                 // eat the page loses the map's bottom, not its top.
