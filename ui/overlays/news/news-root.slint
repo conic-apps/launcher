@@ -17,7 +17,6 @@ export component NewsRoot inherits Rectangle {
 
     list-overlay := OverlayPanel {
         panel-visible: NewsState.visible;
-        panel-inset: 150px;
         closed => { NewsState.close(); }
 
         NewsListPanel {
@@ -29,7 +28,6 @@ export component NewsRoot inherits Rectangle {
     // Declared last: a detail covers the list.
     detail-overlay := OverlayPanel {
         panel-visible: NewsState.detail-visible;
-        panel-inset: 150px;
         panel-background: Theme.base;
         closed => { NewsState.close-detail(); }
         disappeared => { NewsState.detail-hidden(); }
