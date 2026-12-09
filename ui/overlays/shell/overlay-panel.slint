@@ -106,6 +106,11 @@ export component OverlayPanel inherits Rectangle {
     /// showed can be dropped now.
     callback disappeared;
 
+    /// Whether the panel is still drawn: true until the exit animation ends,
+    /// which is what `disappeared` marks. Content expensive to build or drop —
+    /// a live map, a downloaded body — outlives `panel-visible` with it.
+    out property <bool> drawn: root.phase != "closed";
+
     width: 100%;
     height: 100%;
     // The container travels up from below; clipping hides the part not arrived.
