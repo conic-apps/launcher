@@ -9,10 +9,11 @@
 use slint::ComponentHandle;
 
 use crate::slint_backend::{
-    AccountAddState, AccountDetailsState, App, CommandPaletteState, ContentState, CrashState,
-    DeleteAccountState, DeleteInstanceState, DeleteSaveState, Dialogs, Dropdown, FocusManager,
-    InstanceImportState, InstanceMenu, InstanceSettingsState, ModInstallState, MultiplayerState,
-    MusicState, Navigation, NewsState, NotificationState, SettingsShell, TaskState,
+    AccountAddState, AccountDetailsState, AccountSummaryState, App, CommandPaletteState,
+    ContentState, CrashState, DeleteAccountState, DeleteInstanceState, DeleteSaveState, Dialogs,
+    Dropdown, FocusManager, InstanceImportState, InstanceMenu, InstanceSettingsState,
+    ModInstallState, MultiplayerState, MusicState, Navigation, NewsState, NotificationState,
+    SettingsShell, TaskState,
 };
 
 pub(crate) fn setup(ui: &App) {
@@ -41,6 +42,7 @@ fn close(ui: &App) {
     ui.global::<NotificationState>().invoke_expire_all();
     ui.global::<TaskState>().invoke_dismiss_cancel();
     ui.global::<AccountDetailsState>().invoke_close();
+    ui.global::<AccountSummaryState>().invoke_close();
     ui.global::<InstanceSettingsState>().invoke_close();
     ui.global::<MultiplayerState>().invoke_close();
     ui.global::<MusicState>().invoke_close_panel();

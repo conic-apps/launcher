@@ -3862,3 +3862,43 @@ msgstr "Sınırsız"
 msgctxt "InstanceSettings"
 msgid "Background dim"
 msgstr "Arka planı karartma"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Account details"
+msgstr "Hesap ayrıntıları"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Add account"
+msgstr "Hesap ekle"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Microsoft account"
+msgstr "Microsoft hesabı"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Never refreshed"
+msgstr "Hiç yenilenmedi"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Offline account"
+msgstr "Çevrimdışı hesap"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Other accounts"
+msgstr "Diğer hesaplar"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Refreshed {}"
+msgstr "{} tarihinde yenilendi"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Yggdrasil account"
+msgstr "Yggdrasil hesabı"

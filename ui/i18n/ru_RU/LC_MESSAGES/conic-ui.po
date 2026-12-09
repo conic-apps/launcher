@@ -3862,3 +3862,43 @@ msgstr "Без ограничений"
 msgctxt "InstanceSettings"
 msgid "Background dim"
 msgstr "Затемнение фона"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Account details"
+msgstr "Данные аккаунта"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Add account"
+msgstr "Добавить аккаунт"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Microsoft account"
+msgstr "Аккаунт Microsoft"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Never refreshed"
+msgstr "Не обновлялось"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Offline account"
+msgstr "Офлайн-аккаунт"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Other accounts"
+msgstr "Другие аккаунты"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Refreshed {}"
+msgstr "Обновлено {}"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Yggdrasil account"
+msgstr "Аккаунт Yggdrasil"

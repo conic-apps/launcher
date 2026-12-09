@@ -22,6 +22,7 @@ import { MusicPlayerOverlay } from "overlays/music-player.slint";
 import { SettingsOverlay } from "overlays/settings.slint";
 import { NewsRoot } from "overlays/news/news-root.slint";
 import { AccountDetailsRoot } from "overlays/account-details.slint";
+import { AccountSummaryRoot } from "overlays/account-summary.slint";
 import { CrashRoot } from "overlays/crash/crash-root.slint";
 import {
     NotificationOverlay,
@@ -31,7 +32,7 @@ import { NotificationState } from "globals/notifications.slint";
 import { NewsState } from "globals/news.slint";
 import { MultiplayerState } from "globals/multiplayer.slint";
 import { OverlayShadow } from "globals/overlay-shadow.slint";
-import { AccountDetailsState } from "globals/account-details.slint";
+import { AccountSummaryState } from "globals/account-summary.slint";
 import { Scrim } from "graphics/display/scrim.slint";
 import { WindowDrag } from "globals/window-drag.slint";
 import { WindowBackground } from "window/window-background.slint";
@@ -101,6 +102,7 @@ export {
     AccountMonthLabel,
     AccountActivity,
 } from "globals/account-details.slint";
+export { AccountSummaryState } from "globals/account-summary.slint";
 export { SetupWizardState } from "globals/setup.slint";
 export { Licenses, LicenseEntry } from "globals/licenses.slint";
 export { WorldMapState, WorldSource, WorldTile } from "globals/worldmap.slint";
@@ -393,6 +395,14 @@ export component App inherits Window {
                 height: root.height - root.title-bar-height;
             }
 
+            // The chip's own menu, above the bar because its outside-click layer
+            // spans the whole window — including the chip, so a second press there
+            // closes it like any other press outside the panel.
+            AccountSummaryRoot {
+                top: root.title-bar-height;
+                z: 1300;
+            }
+
             NotificationOverlay {
                 y: root.title-bar-height;
                 height: root.height - root.title-bar-height;
@@ -451,18 +461,14 @@ export component App inherits Window {
                 }
                 open-search => { CommandPaletteState.open(); }
                 open-account => {
-                    if AccountDetailsState.visible {
-                        AccountDetailsState.visible = false;
+                    NewsState.visible = false;
+                    NewsState.detail-visible = false;
+                    NotificationState.visible = false;
+                    SettingsShell.overlay-open = false;
+                    if GameState.has-account {
+                        AccountSummaryState.open();
                     } else {
-                        NewsState.visible = false;
-                        NewsState.detail-visible = false;
-                        NotificationState.visible = false;
-                        SettingsShell.overlay-open = false;
-                        if GameState.has-account {
-                            GameState.open-accounts();
-                        } else {
-                            GameState.open-add-account();
-                        }
+                        GameState.open-add-account();
                     }
                 }
                 open-news => {

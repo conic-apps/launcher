@@ -48,7 +48,7 @@ pub(super) fn confirm(ui: &App) {
             ui.global::<DeleteAccountState>().set_deleting(false);
             ui.global::<Dialogs>()
                 .set_confirm_delete_account_visible(false);
-            if let Some(config) = super::config() {
+            if let Some(config) = crate::ui::services::accounts::config() {
                 let same = config
                     .borrow()
                     .current_account

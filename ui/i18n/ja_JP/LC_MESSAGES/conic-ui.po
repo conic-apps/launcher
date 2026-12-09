@@ -3862,3 +3862,43 @@ msgstr "無制限"
 msgctxt "InstanceSettings"
 msgid "Background dim"
 msgstr "背景を暗く"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Account details"
+msgstr "アカウントの詳細"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Add account"
+msgstr "アカウントを追加"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Microsoft account"
+msgstr "Microsoft アカウント"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Never refreshed"
+msgstr "未更新"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Offline account"
+msgstr "オフラインアカウント"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Other accounts"
+msgstr "他のアカウント"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Refreshed {}"
+msgstr "{} に更新"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Yggdrasil account"
+msgstr "Yggdrasil アカウント"

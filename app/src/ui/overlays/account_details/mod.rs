@@ -18,13 +18,14 @@ mod skins;
 mod stats;
 mod wiring;
 
-use std::{cell::RefCell, rc::Rc};
+use std::cell::RefCell;
 
 use slint::ComponentHandle;
 
 use account::Account;
 
-use crate::slint_backend::{AccountDetailsState, App, GameState};
+use crate::slint_backend::{AccountDetailsState, App};
+use crate::ui::services::accounts;
 
 pub(crate) use wiring::setup;
 
@@ -32,16 +33,6 @@ pub(crate) use wiring::setup;
 // and an `Account` is not a Slint type.
 thread_local! {
     static VIEWED: RefCell<Option<Account>> = const { RefCell::new(None) };
-    /// The launcher's config, accessed on the UI thread only.
-    static CONFIG: RefCell<Option<Rc<RefCell<config::Config>>>> = const { RefCell::new(None) };
-}
-
-fn config() -> Option<Rc<RefCell<config::Config>>> {
-    CONFIG.with(|cell| cell.borrow().clone())
-}
-
-fn set_config(config: Rc<RefCell<config::Config>>) {
-    CONFIG.with(|cell| *cell.borrow_mut() = Some(config));
 }
 
 fn viewed() -> Option<Account> {
@@ -65,24 +56,10 @@ fn replace_viewed(key: &str, account: Account) -> bool {
     })
 }
 
-fn all_accounts() -> Vec<Account> {
-    let accounts = account::list_accounts();
-    accounts
-        .microsoft
-        .into_iter()
-        .map(Account::Microsoft)
-        .chain(accounts.offline.into_iter().map(Account::Offline))
-        .chain(accounts.yggdrasil.into_iter().map(Account::Yggdrasil))
-        .collect()
-}
-
 /// Opens the overlay on the launcher's current account, or the first stored one.
-pub fn open(ui: &App) {
-    let accounts = all_accounts();
-    let current = config().and_then(|config| config.borrow().current_account.clone());
-    let shown = current
-        .filter(|account| accounts.iter().any(|stored| stored.key() == account.key()))
-        .or_else(|| accounts.first().cloned());
+pub(crate) fn open(ui: &App) {
+    let stored = accounts::all();
+    let shown = accounts::current().or_else(|| stored.first().cloned());
     set_viewed(shown);
     ui.global::<AccountDetailsState>().set_visible(true);
     profile::refresh(ui);
@@ -94,31 +71,24 @@ pub fn on_accounts_changed(ui: &App) {
     if !ui.global::<AccountDetailsState>().get_visible() {
         return;
     }
-    let accounts = all_accounts();
+    let stored = accounts::all();
     let shown = viewed()
-        .filter(|account| accounts.iter().any(|stored| stored.key() == account.key()))
-        .or_else(|| accounts.first().cloned());
+        .filter(|account| stored.iter().any(|other| other.key() == account.key()))
+        .or_else(|| stored.first().cloned());
     set_viewed(shown);
     profile::refresh(ui);
 }
 
 fn select(ui: &App, key: &str) {
-    let account = all_accounts()
+    let account = accounts::all()
         .into_iter()
         .find(|account| account.key() == key);
     let Some(account) = account else {
         return;
     };
-    // Choosing here is the same act as the title bar's account chip: it changes the
-    // launcher's *current* account, not just what the overlay is looking at, so the
-    // chip and the launch screen follow. The overlay shows that account too.
-    if let Some(config) = config() {
-        config.borrow_mut().current_account = Some(account.clone());
-        if let Err(error) = config::save_config(&config.borrow()) {
-            log::warn!("failed to save the config: {error}");
-        }
-    }
+    // Choosing changes the launcher's *current* account, not just what this
+    // overlay is looking at, so the chip and the launch screen follow.
+    accounts::set_current(ui, &account);
     set_viewed(Some(account));
-    ui.global::<GameState>().invoke_refresh();
     profile::refresh(ui);
 }

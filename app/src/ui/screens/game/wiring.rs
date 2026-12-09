@@ -400,14 +400,6 @@ pub fn setup(ui: &App, config: Rc<RefCell<config::Config>>) {
         });
     }
     state.on_debug_log(|message| log::info!(target: "probe", "{message}"));
-    {
-        let weak = ui.as_weak();
-        state.on_open_accounts(move || {
-            if let Some(ui) = weak.upgrade() {
-                crate::ui::overlays::account_details::open(&ui);
-            }
-        });
-    }
 }
 
 /// The head an account's avatar shows, memoised by `<key>@<size>`.

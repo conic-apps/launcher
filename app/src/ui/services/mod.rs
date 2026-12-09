@@ -5,6 +5,7 @@
 //! Cross-surface UI services: the backing for the `ui/globals/*.slint`
 //! singletons that no single view owns.
 
+pub(crate) mod accounts;
 pub(crate) mod app_config;
 pub(crate) mod drop;
 pub(crate) mod escape;

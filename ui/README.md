@@ -56,7 +56,10 @@ feature — is what decides where a file goes:
   the Mojang news feed and the Java changelogs, with an in-panel changelog reader; `settings/`
   for the settings drawer's section bodies (`settings-general`, `settings-jvm`, …); and
   `account-details/` for the account details overlay's bands and cards
-  (`account-details-summary`, `account-details-graph`, …).
+  (`account-details-summary`, `account-details-graph`, …). `account-summary.slint` is the menu the
+  title bar's account chip opens: a panel in the window's top-right corner that grows out of
+  the bar rather than a sliding `OverlayPanel`, drawn above the title bar because its
+  outside-click layer spans the window.
 - **`globals/`** — one singleton per domain (`Navigation`, `AppConfig`, `ContentState`,
   `ScreenMotion`, `SettingsShell`, `NotificationState`, `TaskState`, `OverlayShadow`, …), and how
   cross-screen state is shared without prop drilling; the ones no single surface owns (`scroll`,
