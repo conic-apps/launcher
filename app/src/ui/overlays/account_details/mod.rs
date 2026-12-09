@@ -21,6 +21,7 @@ mod wiring;
 use std::cell::RefCell;
 
 use slint::ComponentHandle;
+use uuid::Uuid;
 
 use account::Account;
 
@@ -32,6 +33,8 @@ pub(crate) use wiring::setup;
 // Kept here rather than in the global: the global carries the rendered fields,
 // and an `Account` is not a Slint type.
 thread_local! {
+    /// The account the overlay looks at, which is the selected one until another
+    /// is picked from its list.
     static VIEWED: RefCell<Option<Account>> = const { RefCell::new(None) };
 }
 
@@ -43,11 +46,11 @@ fn set_viewed(account: Option<Account>) {
     VIEWED.with(|cell| *cell.borrow_mut() = account);
 }
 
-/// Shows `account` in place of the one `key` names, and reports whether it did:
+/// Shows `account` in place of the one `id` names, and reports whether it did:
 /// a reply that races an account switch must not overwrite the newer account.
-fn replace_viewed(key: &str, account: Account) -> bool {
+fn replace_viewed(id: Uuid, account: Account) -> bool {
     VIEWED.with(|cell| {
-        if cell.borrow().as_ref().map(Account::key).as_deref() == Some(key) {
+        if cell.borrow().as_ref().map(Account::id) == Some(id) {
             *cell.borrow_mut() = Some(account);
             true
         } else {
@@ -73,21 +76,25 @@ pub fn on_accounts_changed(ui: &App) {
     }
     let stored = accounts::all();
     let shown = viewed()
-        .filter(|account| stored.iter().any(|other| other.key() == account.key()))
+        .filter(|account| stored.iter().any(|other| other.id() == account.id()))
         .or_else(|| stored.first().cloned());
     set_viewed(shown);
     profile::refresh(ui);
 }
 
 fn select(ui: &App, key: &str) {
-    let account = accounts::all()
-        .into_iter()
-        .find(|account| account.key() == key);
-    let Some(account) = account else {
+    let Ok(id) = Uuid::parse_str(key) else {
         return;
     };
-    // Choosing changes the launcher's *current* account, not just what this
-    // overlay is looking at, so the chip and the launch screen follow.
+    let Some(account) = accounts::all()
+        .into_iter()
+        .find(|account| account.id() == id)
+    else {
+        return;
+    };
+    // Choosing here is the same act as the title bar's chip: it changes the
+    // launcher's *current* account, not just what the overlay is looking at, so
+    // the chip and the launch screen follow. The overlay shows that account too.
     accounts::set_current(ui, &account);
     set_viewed(Some(account));
     profile::refresh(ui);

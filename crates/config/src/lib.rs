@@ -11,7 +11,6 @@
 
 use std::{collections::BTreeMap, fs::File, path::Path, time::SystemTime};
 
-use account::Account;
 use log::{debug, error, info};
 use serde::{Deserialize, Serialize};
 use storage::LOCATIONS;
@@ -48,6 +47,11 @@ pub fn load_config_file() -> Result<Config> {
     match toml::from_str::<Config>(&data) {
         Ok(mut config) => {
             config.accessibility.migrate_version_reminder();
+            // The account selection used to live here, as a second copy of a
+            // record `accounts.json` owns — a refresh token that goes stale
+            // between two files. Dropped rather than carried in `extra`, so the
+            // write-back below does not keep rewriting it.
+            config.extra.remove("current_account");
             // The write-back canonicalises the file. A failure here leaves the
             // config in memory only, and a crash loses every setting made since.
             let write_back_data = toml::to_string_pretty(&config)?;
@@ -290,7 +294,6 @@ pub struct Config {
     pub auto_update: bool,
     /// Whether the first-run setup wizard has been finished or skipped.
     pub setup_completed: bool,
-    pub current_account: Option<Account>,
     pub appearance: AppearanceConfig,
     pub accessibility: AccessibilityConfig,
     pub language: Option<String>,
@@ -310,7 +313,6 @@ impl Default for Config {
         Self {
             auto_update: true,
             setup_completed: false,
-            current_account: None,
             appearance: AppearanceConfig::default(),
             accessibility: AccessibilityConfig::default(),
             language: None,

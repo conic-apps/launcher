@@ -97,8 +97,6 @@ fn main() {
     // Before any account is drawn.
     ui::components::account_avatar::setup(&ui);
 
-    // Before any surface that reads or writes the current account.
-    ui::services::accounts::setup(Rc::clone(&shared));
     ui::screens::game::setup(&ui, Rc::clone(&shared));
     ui::overlays::account_details::setup(&ui);
     ui::overlays::account_summary::setup(&ui);

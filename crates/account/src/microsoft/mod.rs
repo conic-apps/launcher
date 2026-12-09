@@ -7,10 +7,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use log::info;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use storage::LOCATIONS;
 use uuid::Uuid;
 
-use crate::{error::*, microsoft::account_profile_step::Profile};
+use crate::{Account, error::*, microsoft::account_profile_step::Profile, store::store};
 
 mod account_profile_step;
 pub mod device_code;
@@ -44,96 +43,25 @@ pub(super) async fn decode(response: reqwest::Response, endpoint: &str) -> Resul
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct MicrosoftAccount {
+    /// The record this account is stored under; a refresh keeps it.
+    #[serde(default = "crate::fresh_id")]
+    pub id: Uuid,
     pub refresh_token: String,
     pub minecraft_access_token: String,
     pub expires_at: u64,
     pub profile: Profile,
 }
 
-pub async fn list_accounts() -> Result<Vec<MicrosoftAccount>> {
-    let accounts_list_file = LOCATIONS.launcher.accounts.join("microsoft.json");
-    tokio::fs::create_dir_all(&LOCATIONS.launcher.accounts).await?;
-    if !accounts_list_file.exists() {
-        return Ok(vec![]);
-    }
-    // Both of these read as "no accounts" without a word, and `add_account`
-    // reads the list, appends one entry and writes it back — so a corrupt or
-    // unreadable file is silently replaced by the next sign-in, losing the
-    // user's other accounts.
-    let serialized_account_list = match tokio::fs::read_to_string(&accounts_list_file).await {
-        Ok(contents) => contents,
-        Err(error) => {
-            log::warn!(
-                "Could not read {} ({error}); treating it as no Microsoft accounts, and \
-                 signing in will overwrite it",
-                accounts_list_file.display()
-            );
-            return Ok(vec![]);
-        }
-    };
-    match serde_json::from_str(&serialized_account_list) {
-        Ok(accounts) => Ok(accounts),
-        Err(error) => {
-            log::warn!(
-                "{} is not valid account json ({error}); treating it as no Microsoft \
-                 accounts, and signing in will overwrite it",
-                accounts_list_file.display()
-            );
-            Ok(Vec::new())
-        }
-    }
-}
-
-pub async fn get_account(uuid: Uuid) -> Result<MicrosoftAccount> {
-    let accounts = list_accounts().await?;
-    accounts
-        .into_iter()
-        .filter(|x| x.profile.uuid == uuid)
-        .collect::<Vec<_>>()
-        .first()
-        .ok_or(Error::AccountNotfound(uuid))
-        .cloned()
-}
-
-pub async fn add_account(account: MicrosoftAccount) -> Result<()> {
-    let mut accounts = list_accounts()
-        .await?
-        .into_iter()
-        .filter(|x| x.profile.uuid != account.profile.uuid)
-        .collect::<Vec<_>>();
-    accounts.push(account);
-    save_accounts(&accounts).await?;
-    Ok(())
-}
-
-pub async fn delete_account(uuid: Uuid) -> Result<()> {
-    let accounts = list_accounts().await?;
-    let result = accounts
-        .into_iter()
-        .filter(|x| x.profile.uuid != uuid)
-        .collect::<Vec<MicrosoftAccount>>();
-    save_accounts(&result).await?;
-    Ok(())
-}
-
-pub async fn update_account(uuid: Uuid, account: &MicrosoftAccount) -> Result<()> {
-    let accounts = list_accounts().await?;
-    let result = accounts
-        .into_iter()
-        .map(|item| {
-            if account.profile.uuid == uuid {
-                account.clone()
-            } else {
-                item
-            }
-        })
-        .collect::<Vec<MicrosoftAccount>>();
-    save_accounts(&result).await?;
-    Ok(())
-}
-
-pub async fn refresh_account(uuid: Uuid, force_refresh: bool) -> Result<MicrosoftAccount> {
-    let account = get_account(uuid).await?;
+/// Refreshes the access token of `account` when it is close to expiry, and
+/// stores whatever the flow rotated.
+///
+/// The rotation is stored as soon as it is obtained: the token it replaces is
+/// already dead on the server, so losing it would cost the user a sign-in.
+pub async fn refresh_account(
+    account: &MicrosoftAccount,
+    force_refresh: bool,
+) -> Result<MicrosoftAccount> {
+    let uuid = account.profile.uuid;
     if !force_refresh {
         info!("Checking account: {uuid}");
         let now = SystemTime::now()
@@ -161,62 +89,56 @@ pub async fn refresh_account(uuid: Uuid, force_refresh: bool) -> Result<Microsof
                 })?;
         (tokens.access_token, tokens.refresh_token)
     };
-    // Save the new refresh_token immediately so a failure in the Xbox/XSTS/MC
-    // chain does not lose the rotated token.
-    let mut saved_account = account;
+    let mut saved_account = account.clone();
     saved_account.refresh_token = refresh_token.clone();
-    update_account(uuid, &saved_account).await?;
-    // Records the rotated token's save; it is the load-bearing step of the
-    // refresh, and the only one that has to happen before anything else.
+    store().upsert(Account::Microsoft(saved_account));
     log::debug!("The rotated refresh token for {uuid} is stored");
-    let refreshed_account = access_token_auth_flow(&access_token, &refresh_token)
+    let refreshed_account = access_token_auth_flow(&access_token, &refresh_token, account.id)
         .await
         .inspect_err(|error| {
             log::error!("The Xbox / XSTS / Minecraft chain failed for {uuid}: {error}");
         })?;
-    update_account(uuid, &refreshed_account).await?;
+    store().upsert(Account::Microsoft(refreshed_account.clone()));
     log::info!("Refreshed the account {uuid}");
     Ok(refreshed_account)
 }
 
 /// Re-reads and stores the profile so its `capes[].state` reflects the change.
-pub async fn set_active_cape(uuid: Uuid, cape_id: &str) -> Result<MicrosoftAccount> {
-    let account = refresh_account(uuid, false).await?;
+pub async fn set_active_cape(
+    account: &MicrosoftAccount,
+    cape_id: &str,
+) -> Result<MicrosoftAccount> {
+    let account = refresh_account(account, false).await?;
     minecraft_profile_step::set_active_cape(&account.minecraft_access_token, cape_id).await?;
     reload_profile(&account).await
 }
 
 /// The account keeps owning every cape.
-pub async fn clear_active_cape(uuid: Uuid) -> Result<MicrosoftAccount> {
-    let account = refresh_account(uuid, false).await?;
+pub async fn clear_active_cape(account: &MicrosoftAccount) -> Result<MicrosoftAccount> {
+    let account = refresh_account(account, false).await?;
     minecraft_profile_step::clear_active_cape(&account.minecraft_access_token).await?;
     reload_profile(&account).await
 }
 
-/// Writes the re-read profile back so a cape change's new `state` values reach
-/// the account file.
+/// Stores the re-read profile so a cape change's new `state` values reach the
+/// account file.
 async fn reload_profile(account: &MicrosoftAccount) -> Result<MicrosoftAccount> {
     let response =
         minecraft_profile_step::get_game_profile(&account.minecraft_access_token).await?;
     let mut updated = account.clone();
     updated.profile = account_profile_step::generate_account_profile(response).await?;
-    update_account(updated.profile.uuid, &updated).await?;
+    store().upsert(Account::Microsoft(updated.clone()));
     Ok(updated)
 }
 
-async fn save_accounts(accounts: &[MicrosoftAccount]) -> Result<()> {
-    let accounts_list_file = LOCATIONS.launcher.accounts.join("microsoft.json");
-    let serialized_accounts_list = serde_json::to_string_pretty(accounts)?;
-    tokio::fs::create_dir_all(&LOCATIONS.launcher.accounts).await?;
-    tokio::fs::write(accounts_list_file, serialized_accounts_list).await?;
-    Ok(())
-}
-
+/// Runs the chain for `access_token` and returns the account it describes,
+/// recorded under `id`.
 pub async fn access_token_auth_flow(
     access_token: &str,
     refresh_token: &str,
+    id: Uuid,
 ) -> Result<MicrosoftAccount> {
-    access_token_auth_flow_with_reporter(access_token, refresh_token, None).await
+    access_token_auth_flow_with_reporter(access_token, refresh_token, id, None).await
 }
 
 /// Like [`access_token_auth_flow`], but reports each stage of the chain
@@ -224,6 +146,7 @@ pub async fn access_token_auth_flow(
 pub(crate) async fn access_token_auth_flow_with_reporter(
     access_token: &str,
     refresh_token: &str,
+    id: Uuid,
     reporter: Option<&LoginReporter>,
 ) -> Result<MicrosoftAccount> {
     fn report(reporter: Option<&LoginReporter>, event: LoginEvent) {
@@ -253,6 +176,7 @@ pub(crate) async fn access_token_auth_flow_with_reporter(
     info!("Successfully get game profile");
 
     Ok(MicrosoftAccount {
+        id,
         refresh_token: refresh_token.to_string(),
         minecraft_access_token,
         expires_at: SystemTime::now()

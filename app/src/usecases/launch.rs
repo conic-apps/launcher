@@ -36,8 +36,9 @@ pub enum LaunchUpdate {
     Dialog(LaunchDialog),
     /// A failure shown as a message on the screen rather than a dialog.
     Error(String),
-    /// A refreshed account the frontend stores back into the config.
-    Account(Account),
+    /// The account the run refreshed, which the store already holds; the
+    /// screen shows it.
+    Account(Box<Account>),
     /// The run is over. `quit_app` closes the launcher; `pause_music` is the
     /// user's "pause on launch" setting.
     Finished {
@@ -51,20 +52,23 @@ pub enum LaunchUpdate {
 /// `quick_join` is the world or server the launch should enter; `None` starts at
 /// the title screen and keeps the instance's configured server, if any.
 pub async fn run(
-    mut config: Config,
+    config: Config,
     instance: Option<Instance>,
     quick_join: Option<launch::LaunchTarget>,
     out: LaunchSink,
 ) {
     log::info!(target: "launch", "launch flow started");
     // Only a zh_cn user may launch with no Microsoft account.
-    let accounts = account::list_accounts();
-    if config.language.as_deref() != Some("zh_cn") && accounts.microsoft.is_empty() {
+    let has_microsoft = account::store()
+        .list()
+        .iter()
+        .any(|account| matches!(account, Account::Microsoft(_)));
+    if config.language.as_deref() != Some("zh_cn") && !has_microsoft {
         log::info!(target: "launch", "refused: no Microsoft account and the language is not zh_cn");
         out(LaunchUpdate::Dialog(LaunchDialog::NoMicrosoftAccount));
         return;
     }
-    let Some(account) = config.current_account.clone() else {
+    let Some(account) = account::store().selected() else {
         log::info!(target: "launch", "refused: no current account");
         out(LaunchUpdate::Dialog(LaunchDialog::NoAccount));
         return;
@@ -78,11 +82,8 @@ pub async fn run(
     if !config.launch.skip_refresh_account {
         log::info!(target: "launch", "refreshing the {} account", account.kind());
         out(LaunchUpdate::RefreshAccount);
-        match refresh_account(&account).await {
-            Ok(Some(refreshed)) => {
-                config.current_account = Some(refreshed.clone());
-                out(LaunchUpdate::Account(refreshed));
-            }
+        match account::refresh(&account).await {
+            Ok(Some(refreshed)) => out(LaunchUpdate::Account(Box::new(refreshed))),
             Ok(None) => {}
             Err(error) => {
                 log::error!(target: "launch", "failed to refresh the account: {error}");
@@ -109,7 +110,9 @@ pub async fn run(
         let out = out.clone();
         Arc::new(move |progress| out(LaunchUpdate::Launch(progress)))
     };
-    match launch::launch_with_target(config.clone(), instance.clone(), quick_join, sink).await {
+    match launch::launch_with_target(config.clone(), instance.clone(), account, quick_join, sink)
+        .await
+    {
         Ok(pid) => {
             // The process id is the one handle a bug report can be correlated
             // with, against `running.rs`'s own lines about the same process.
@@ -149,39 +152,5 @@ pub async fn run(
                 other => out(LaunchUpdate::Error(other.to_string())),
             }
         }
-    }
-}
-
-/// Refreshes the account's credentials before launch.
-///
-/// Returns the refreshed account when one was fetched, `None` when nothing had
-/// to change.
-async fn refresh_account(account: &Account) -> Result<Option<Account>, String> {
-    if matches!(account, Account::Offline(_)) {
-        return Ok(None);
-    }
-    match account {
-        Account::Microsoft(account) => {
-            let refreshed = account::microsoft::refresh_account(account.profile.uuid, false)
-                .await
-                .map_err(|error| error.to_string())?;
-            Ok(Some(Account::Microsoft(refreshed)))
-        }
-        Account::Yggdrasil(account) => {
-            if account::yggdrasil::yggdrasil_user_api::validate(account.clone())
-                .await
-                .map_err(|error| error.to_string())?
-            {
-                return Ok(None);
-            }
-            let refreshed = account::yggdrasil::yggdrasil_user_api::refresh(account.clone())
-                .await
-                .map_err(|error| error.to_string())?;
-            account::yggdrasil::update_account(refreshed.identifier, refreshed.clone())
-                .await
-                .map_err(|error| error.to_string())?;
-            Ok(Some(Account::Yggdrasil(refreshed)))
-        }
-        Account::Offline(_) => Ok(None),
     }
 }

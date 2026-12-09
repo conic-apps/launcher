@@ -4,15 +4,14 @@
 
 //! The account model and the flows that create and refresh accounts:
 //! Microsoft (OAuth → Xbox Live → XSTS → Minecraft services), offline profiles,
-//! and Yggdrasil (authlib-injector) servers. The serialized [`Account`] lives as
-//! `current_account` in `config.toml`.
-
-use std::path::Path;
+//! and Yggdrasil (authlib-injector) servers.
+//!
+//! Every account and the selection live in [`store()`]; nothing else keeps a copy
+//! of either.
 
 use base64::{Engine, engine::general_purpose};
 use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
-use storage::LOCATIONS;
 use uuid::Uuid;
 
 use crate::microsoft::MicrosoftAccount;
@@ -24,10 +23,16 @@ mod error;
 pub mod microsoft;
 mod microsoft_task;
 pub mod offline;
+mod store;
 pub mod yggdrasil;
 
 pub use error::*;
 pub use microsoft_task::{LoginRequest, LoginTaskState};
+pub use store::{AccountStore, store};
+
+/// What an offline profile passes as its access token. The game asks every
+/// profile for one and a server that does not authenticate ignores it.
+const OFFLINE_ACCESS_TOKEN: &str = "114514";
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
@@ -38,6 +43,41 @@ pub enum Account {
 }
 
 impl Account {
+    /// The record this account is stored under, which is what the selection and
+    /// the interface name it by. It survives a refresh, a rename and a move to
+    /// another Yggdrasil server.
+    pub fn id(&self) -> Uuid {
+        match self {
+            Account::Microsoft(account) => account.id,
+            Account::Offline(account) => account.id,
+            Account::Yggdrasil(account) => account.id,
+        }
+    }
+
+    pub(crate) fn set_id(&mut self, id: Uuid) {
+        match self {
+            Account::Microsoft(account) => account.id = id,
+            Account::Offline(account) => account.id = id,
+            Account::Yggdrasil(account) => account.id = id,
+        }
+    }
+
+    /// Whether two records stand for the same account, which is what makes a
+    /// second sign-in replace the first instead of being added beside it.
+    ///
+    /// The profile alone is not enough for Yggdrasil: the same profile id exists
+    /// on every server that knows it.
+    pub(crate) fn same_account(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Account::Microsoft(a), Account::Microsoft(b)) => a.profile.uuid == b.profile.uuid,
+            (Account::Offline(a), Account::Offline(b)) => a.uuid == b.uuid,
+            (Account::Yggdrasil(a), Account::Yggdrasil(b)) => {
+                a.profile.id == b.profile.id && yggdrasil::same_api_root(&a.api_root, &b.api_root)
+            }
+            _ => false,
+        }
+    }
+
     pub fn get_profile_name(&self) -> String {
         match self {
             Account::Microsoft(account) => account.profile.profile_name.to_string(),
@@ -58,7 +98,7 @@ impl Account {
         match self {
             Account::Microsoft(account) => account.minecraft_access_token.to_string(),
             Account::Yggdrasil(account) => account.access_token.to_string(),
-            Account::Offline(_) => "114514".to_string(),
+            Account::Offline(_) => OFFLINE_ACCESS_TOKEN.to_string(),
         }
     }
 
@@ -81,40 +121,36 @@ impl Account {
             Account::Yggdrasil(_) => "Yggdrasil",
         }
     }
-
-    /// The lowercased type and the profile UUID, e.g. `microsoft-…`.
-    pub fn key(&self) -> String {
-        format!("{}-{}", self.kind().to_lowercase(), self.get_profile_uuid())
-    }
 }
 
-#[derive(Serialize, Deserialize)]
-pub struct Accounts {
-    pub microsoft: Vec<MicrosoftAccount>,
-    pub offline: Vec<OfflineAccount>,
-    pub yggdrasil: Vec<YggdrasilAccount>,
-}
-
-/// Reads and merges all stored accounts.
+/// Refreshes `account` when its token is close to expiry, storing what the flow
+/// rotated.
 ///
-/// Synchronous on purpose: the game view rebuilds its account list while
-/// rendering, and the three account files are a few kilobytes.
-pub fn list_accounts() -> Accounts {
-    Accounts {
-        microsoft: read_json(&LOCATIONS.launcher.accounts.join("microsoft.json")),
-        offline: read_json(&LOCATIONS.launcher.accounts.join("offline.json")),
-        yggdrasil: read_json(&LOCATIONS.launcher.accounts.join("yggdrasil-accounts.json")),
+/// `None` means the account needed no refresh — an offline profile, or a
+/// Yggdrasil session the server still accepts.
+pub async fn refresh(account: &Account) -> Result<Option<Account>> {
+    match account {
+        Account::Microsoft(account) => {
+            let refreshed = microsoft::refresh_account(account, false).await?;
+            Ok(Some(Account::Microsoft(refreshed)))
+        }
+        Account::Yggdrasil(account) => {
+            if yggdrasil::yggdrasil_user_api::validate(account.clone()).await? {
+                return Ok(None);
+            }
+            let refreshed = yggdrasil::yggdrasil_user_api::refresh(account.clone()).await?;
+            let refreshed = Account::Yggdrasil(refreshed);
+            store().upsert(refreshed.clone());
+            Ok(Some(refreshed))
+        }
+        Account::Offline(_) => Ok(None),
     }
 }
 
-fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Vec<T> {
-    let Ok(data) = std::fs::read_to_string(path) else {
-        return Vec::new();
-    };
-    serde_json::from_str(&data).unwrap_or_else(|error| {
-        log::warn!("failed to parse {}: {error}", path.display());
-        Vec::new()
-    })
+/// A record id for an account deserialized from a file that has none — which is
+/// what a list written before the store existed looks like.
+pub(crate) fn fresh_id() -> Uuid {
+    Uuid::new_v4()
 }
 
 /// Writes a skin handed over as a `data:` URL to `path`.

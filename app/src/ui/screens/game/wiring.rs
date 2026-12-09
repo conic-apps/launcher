@@ -392,8 +392,7 @@ pub fn setup(ui: &App, config: Rc<RefCell<config::Config>>) {
         let controller = Rc::clone(&controller);
         let weak = ui.as_weak();
         state.on_select_first_account(move || {
-            let config = Rc::clone(&controller.borrow().config);
-            select_first_account_if_none(&config);
+            account::store().select_first_if_none();
             if let Some(ui) = weak.upgrade() {
                 controller.borrow_mut().apply(&ui);
             }
@@ -402,7 +401,7 @@ pub fn setup(ui: &App, config: Rc<RefCell<config::Config>>) {
     state.on_debug_log(|message| log::info!(target: "probe", "{message}"));
 }
 
-/// The head an account's avatar shows, memoised by `<key>@<size>`.
+/// The head an account's avatar shows, memoised by `<id>@<size>`.
 ///
 /// `None` is logged out, which shows the bundled wide Steve.
 pub(crate) fn account_avatar(
@@ -411,7 +410,7 @@ pub(crate) fn account_avatar(
     cache: &mut HashMap<String, Image>,
 ) -> Image {
     let key = match account {
-        Some(account) => format!("{}@{size}", account.key()),
+        Some(account) => format!("{}@{size}", account.id()),
         None => format!("steve@{size}"),
     };
     if let Some(image) = cache.get(&key) {
@@ -423,26 +422,4 @@ pub(crate) fn account_avatar(
         crate::ui::components::account_avatar::account_head(account, size).unwrap_or_default();
     cache.insert(key, image.clone());
     image
-}
-
-/// Picks an account when none is selected, after an account is added.
-///
-/// The precedence is Microsoft, then offline, then Yggdrasil — note that it is
-/// *not* the order `reload_accounts` pushes them into the account switcher in.
-pub fn select_first_account_if_none(config: &Rc<RefCell<config::Config>>) {
-    if config.borrow().current_account.is_some() {
-        return;
-    }
-    let accounts = account::list_accounts();
-    let selected = accounts
-        .microsoft
-        .first()
-        .cloned()
-        .map(Account::Microsoft)
-        .or_else(|| accounts.offline.first().cloned().map(Account::Offline))
-        .or_else(|| accounts.yggdrasil.first().cloned().map(Account::Yggdrasil));
-    config.borrow_mut().current_account = selected;
-    if let Err(error) = config::save_config(&config.borrow()) {
-        log::warn!("failed to save the config: {error}");
-    }
 }

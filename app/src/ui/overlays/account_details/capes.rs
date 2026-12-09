@@ -73,26 +73,25 @@ pub(super) fn select(ui: &App, index: i32) {
     }
     let cape_id = chosen.id.clone();
     let none = chosen.none;
-    let uuid = account.profile.uuid;
+    let id = account.id;
 
     state.set_cape_loading(true);
 
     let weak = ui.as_weak();
     crate::support::runtime::spawn(async move {
         let result = if none {
-            account::microsoft::clear_active_cape(uuid).await
+            account::microsoft::clear_active_cape(&account).await
         } else {
-            account::microsoft::set_active_cape(uuid, &cape_id).await
+            account::microsoft::set_active_cape(&account, &cape_id).await
         };
         report(&weak, move |ui| {
             let state = ui.global::<AccountDetailsState>();
             state.set_cape_loading(false);
             // Adopt the server's answer only if this account is still the shown one.
-            let key = format!("microsoft-{uuid}");
             let applied = match result {
                 Ok(updated) => {
                     let updated = Account::Microsoft(updated);
-                    super::replace_viewed(&key, updated.clone()).then_some(updated)
+                    super::replace_viewed(id, updated.clone()).then_some(updated)
                 }
                 Err(error) => {
                     log::error!("failed to change the active cape: {error}");

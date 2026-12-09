@@ -2,14 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The stored accounts as the UI reaches them: the list, which one is current,
-//! switching, and a Yggdrasil server's display name.
+//! The accounts as the UI reaches them: the list, which one is current,
+//! switching, and the facts about an account a surface renders.
 //!
-//! The config is the launcher's, not one surface's — the title bar chip, the game
-//! screen, the launch flow and both account overlays read the same
-//! `current_account` — so it is held here once rather than per overlay.
-
-use std::{cell::RefCell, rc::Rc};
+//! The store is the launcher's, not one surface's — the title bar chip, the game
+//! screen, the launch flow and both account overlays read the same selection — so
+//! these reads are here once rather than per overlay.
 
 use chrono::{Datelike, Local, TimeZone};
 use slint::ComponentHandle;
@@ -19,48 +17,20 @@ use account::Account;
 use crate::slint_backend::{App, GameState};
 use crate::ui::services::report::report;
 
-thread_local! {
-    /// The launcher's config, accessed on the UI thread only.
-    static CONFIG: RefCell<Option<Rc<RefCell<config::Config>>>> = const { RefCell::new(None) };
-}
-
-pub(crate) fn setup(config: Rc<RefCell<config::Config>>) {
-    CONFIG.with(|cell| *cell.borrow_mut() = Some(config));
-}
-
-pub(crate) fn config() -> Option<Rc<RefCell<config::Config>>> {
-    CONFIG.with(|cell| cell.borrow().clone())
-}
-
 /// Every stored account, in the order the account list itself shows them.
 pub(crate) fn all() -> Vec<Account> {
-    let accounts = account::list_accounts();
-    accounts
-        .microsoft
-        .into_iter()
-        .map(Account::Microsoft)
-        .chain(accounts.yggdrasil.into_iter().map(Account::Yggdrasil))
-        .chain(accounts.offline.into_iter().map(Account::Offline))
-        .collect()
+    account::store().list()
 }
 
-/// The launcher's current account, or `None` when none is set or the set one was
-/// removed from the store.
+/// The launcher's current account, or `None` when none is selected.
 pub(crate) fn current() -> Option<Account> {
-    let stored = config()?.borrow().current_account.clone()?;
-    all()
-        .into_iter()
-        .find(|account| account.key() == stored.key())
+    account::store().selected()
 }
 
 /// Makes `account` the launcher's current account. Choosing is the same act
 /// wherever it happens, so every surface goes through here.
 pub(crate) fn set_current(ui: &App, account: &Account) {
-    let Some(config) = config() else { return };
-    config.borrow_mut().current_account = Some(account.clone());
-    if let Err(error) = config::save_config(&config.borrow()) {
-        log::warn!("failed to save the config: {error}");
-    }
+    account::store().select(account.id());
     ui.global::<GameState>().invoke_refresh();
 }
 

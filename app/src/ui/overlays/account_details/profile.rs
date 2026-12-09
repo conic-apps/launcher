@@ -32,7 +32,7 @@ pub(super) fn refresh(ui: &App) {
     };
 
     state.set_has_account(true);
-    state.set_viewed_key(account.key().into());
+    state.set_viewed_key(account.id().to_string().into());
     state.set_name(account.get_profile_name().into());
     state.set_kind(account.kind().into());
     state.set_uuid(account.get_profile_uuid().into());
@@ -54,7 +54,7 @@ pub(super) fn refresh(ui: &App) {
 }
 
 fn fetch_server_name(ui: &App, account: &Account) {
-    let key = account.key();
+    let key = account.id().to_string();
     accounts::fetch_server_name(ui, account, move |ui, name| {
         let state = ui.global::<AccountDetailsState>();
         if state.get_viewed_key().as_str() != key.as_str() {

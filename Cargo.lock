@@ -134,6 +134,7 @@ dependencies = [
  "futures",
  "log",
  "md-5",
+ "once_cell",
  "regex",
  "reqwest",
  "serde",
@@ -1096,7 +1097,6 @@ dependencies = [
 name = "config"
 version = "0.0.0"
 dependencies = [
- "account",
  "log",
  "serde",
  "shared",

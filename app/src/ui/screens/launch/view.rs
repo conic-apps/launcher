@@ -6,7 +6,7 @@
 
 use super::*;
 
-pub(crate) fn reset_state(ui: &App, instance: Option<&Instance>, config: &Config) {
+pub(crate) fn reset_state(ui: &App, instance: Option<&Instance>) {
     let state = ui.global::<LaunchState>();
     state.set_error(false);
     state.set_progress_kind("preparing".into());
@@ -53,7 +53,7 @@ pub(crate) fn reset_state(ui: &App, instance: Option<&Instance>, config: &Config
         }
     }
 
-    let account = config.current_account.clone();
+    let account = account::store().selected();
     match account.as_ref() {
         Some(account) => {
             state.set_has_account(true);

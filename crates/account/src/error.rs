@@ -5,7 +5,6 @@
 use std::result;
 
 use thiserror::Error;
-use uuid::Uuid;
 
 use shared::UrlExtError;
 
@@ -36,9 +35,6 @@ pub enum Error {
 
     #[error(transparent)]
     Network(#[from] reqwest::Error),
-
-    #[error("Account not found: {0}")]
-    AccountNotfound(Uuid),
 
     #[error("This profile is no longer available")]
     ProfileUnavailable,

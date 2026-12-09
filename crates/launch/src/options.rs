@@ -76,15 +76,12 @@ impl LaunchOptions {
     pub fn new(
         config: &Config,
         instance: &Instance,
+        selected_account: Account,
         java_arch: JavaArch,
         quick_join: Option<LaunchTarget>,
     ) -> Result<Self> {
         let global_launch_config = config.launch.clone();
         let launch_config = &instance.config.launch_config;
-        let selected_account = match config.current_account.clone() {
-            None => return Err(Error::InvalidProfile),
-            Some(account) => account,
-        };
         let auto_memory = launch_config
             .auto_memory
             .unwrap_or(global_launch_config.auto_memory);

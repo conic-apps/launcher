@@ -14,6 +14,7 @@ base64.workspace = true
 futures.workspace = true
 log.workspace = true
 md-5.workspace = true
+once_cell.workspace = true
 # The callback page's `{{ … }}` substitution (`authcode::page`): one pass that
 # finds every placeholder however it is spaced, and a name to check the
 # template's placeholders and the caller's values against each other.

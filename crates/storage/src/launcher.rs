@@ -14,6 +14,7 @@ use platform::{OsFamily, PLATFORM_INFO};
 #[derive(Debug, Clone)]
 pub struct LauncherLocation {
     pub root: PathBuf,
+    /// The one account file: every stored account and the selected one.
     pub accounts: PathBuf,
     /// The `authlib-injector.jar` the Yggdrasil flow launches with.
     pub authlib_injector: PathBuf,
@@ -40,7 +41,7 @@ impl LauncherLocation {
         let temp = std::env::temp_dir().join(format!("conic-launcher-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&temp).expect("Could not create temp dir");
         Self {
-            accounts: root.join("accounts"),
+            accounts: root.join("accounts.json"),
             authlib_injector: root.join("authlib-injector.jar"),
             cache: match PLATFORM_INFO.os_family {
                 OsFamily::Windows => root.join("cache"),

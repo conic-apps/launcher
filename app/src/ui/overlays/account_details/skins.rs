@@ -77,7 +77,7 @@ fn clear_offline(ui: &App) {
 }
 
 fn update_offline(ui: &App, account: OfflineAccount) {
-    let key = format!("offline-{}", account.uuid);
+    let id = account.id;
     let weak = ui.as_weak();
     crate::support::runtime::spawn(async move {
         if let Err(error) = account::offline::update_account(account.clone()).await {
@@ -85,21 +85,7 @@ fn update_offline(ui: &App, account: OfflineAccount) {
             return;
         }
         report(&weak, move |ui| {
-            let account = Account::Offline(account);
-            super::replace_viewed(&key, account.clone());
-            if let Some(config) = crate::ui::services::accounts::config() {
-                let same = config
-                    .borrow()
-                    .current_account
-                    .as_ref()
-                    .is_some_and(|current| current.key() == key);
-                if same {
-                    config.borrow_mut().current_account = Some(account);
-                    if let Err(error) = config::save_config(&config.borrow()) {
-                        log::warn!("failed to save the config: {error}");
-                    }
-                }
-            }
+            super::replace_viewed(id, Account::Offline(account));
             ui.global::<GameState>().invoke_refresh();
             super::profile::refresh(&ui);
         });

@@ -29,7 +29,7 @@ fn statistics_profile(account: &Account) -> StatisticsProfile {
 
 pub(super) fn fetch(ui: &App, account: &Account) {
     let profile = statistics_profile(account);
-    let key = account.key();
+    let key = account.id().to_string();
     let weak = ui.as_weak();
     crate::support::runtime::spawn(async move {
         let entries = statistics::read_statistics_by_profile(profile)
