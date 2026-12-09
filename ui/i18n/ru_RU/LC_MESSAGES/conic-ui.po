@@ -3932,3 +3932,13 @@ msgstr "Серверов пока нет"
 msgctxt "QuickJoinPanel"
 msgid "No worlds yet"
 msgstr "Миров пока нет"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Map preview not supported"
+msgstr "Предпросмотр карты не поддерживается"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "This world's format is not supported by the map preview."
+msgstr "Формат этого мира не поддерживается предпросмотром карты."

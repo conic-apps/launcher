@@ -99,6 +99,10 @@ export struct SaveDetail {
     has-spawn: bool,
     spawn-x: int,
     spawn-z: int,
+    /// Whether the save's `DataVersion` is one the map preview can read. A
+    /// world outside that range shows a notice instead of the map, so the
+    /// renderer is never asked for a format it does not know.
+    map-supported: bool,
     /// The pills under the name: how the world is played, what it was played
     /// with, and where it lives. Absent facts are absent pills.
     chips: [SaveChip],

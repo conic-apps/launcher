@@ -29,6 +29,9 @@ pub struct LevelSummary {
     pub spawn: Option<[i32; 3]>,
     /// `Data.Version.Name` — the game version that last saved the world.
     pub version: Option<String>,
+    /// `Data.DataVersion` — the world format's version, which decides whether
+    /// the map preview can read the save. Missing in worlds older than 1.9.
+    pub data_version: Option<i32>,
 }
 
 pub fn summarize_level(root: &Value) -> LevelSummary {
@@ -44,6 +47,8 @@ pub fn summarize_level(root: &Value) -> LevelSummary {
         last_played: integer_field(data, "LastPlayed").map(|value| value as u64),
         spawn: spawn_field(data),
         version: compound_field(data, "Version").and_then(|version| string_field(version, "Name")),
+        data_version: integer_field(data, "DataVersion")
+            .and_then(|value| i32::try_from(value).ok()),
     }
 }
 
@@ -192,6 +197,15 @@ mod tests {
     #[test]
     fn a_world_without_a_version_tag_has_none() {
         assert_eq!(summarize_level(&data_with(&[])).version, None);
+    }
+
+    #[test]
+    fn reads_the_data_version_that_gates_the_map_preview() {
+        let summary = summarize_level(&data_with(&[("DataVersion", Value::Int(5136))]));
+        assert_eq!(summary.data_version, Some(5136));
+        // Worlds from before the tag existed cannot be gated on it, which is
+        // exactly why the preview treats them as unsupported.
+        assert_eq!(summarize_level(&data_with(&[])).data_version, None);
     }
 
     #[test]

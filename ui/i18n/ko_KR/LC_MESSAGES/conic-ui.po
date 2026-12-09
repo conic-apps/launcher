@@ -3932,3 +3932,13 @@ msgstr "아직 서버가 없습니다"
 msgctxt "QuickJoinPanel"
 msgid "No worlds yet"
 msgstr "아직 월드가 없습니다"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Map preview not supported"
+msgstr "지도 미리보기를 지원하지 않습니다"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "This world's format is not supported by the map preview."
+msgstr "이 월드의 형식은 지도 미리보기에서 지원하지 않습니다."
