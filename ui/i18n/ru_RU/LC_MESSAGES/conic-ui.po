@@ -140,16 +140,6 @@ msgstr "Специальные возможности"
 
 #: ui
 msgctxt "SettingsAccessibility"
-msgid "Release update reminder"
-msgstr "Напоминания о релизных обновлениях"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Snapshot update reminder"
-msgstr "Напоминания о снапшотах"
-
-#: ui
-msgctxt "SettingsAccessibility"
 msgid "Auto-change game language"
 msgstr "Автосмена языка игры"
 
@@ -162,11 +152,6 @@ msgstr "Устанавливать язык игры равным языку л�
 msgctxt "SettingsAccessibility"
 msgid "High contrast mode"
 msgstr "Режим высокой контрастности"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Enable high contrast mode for the current theme (if available)"
-msgstr "Включать режим высокой контрастности для текущей темы (если доступно)"
 
 #: ui
 msgctxt "SettingsAppearance"
@@ -190,18 +175,8 @@ msgstr "Свое фоновое изображение"
 
 #: ui
 msgctxt "SettingsAppearance"
-msgid "Select an image as the launcher background. Instance backgrounds take priority"
-msgstr "Выберите изображение в качестве фона лаунчера. Фон сборки имеет приоритет"
-
-#: ui
-msgctxt "SettingsAppearance"
 msgid "Remove image"
 msgstr "Удалить изображение"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "Background image darkness"
-msgstr "Затемнение фонового изображения"
 
 #: ui
 msgctxt "SettingsAppearance"
@@ -212,16 +187,6 @@ msgstr "Движение камеры 3D-фона"
 msgctxt "SettingsAppearance"
 msgid "When disabled, the camera stops moving forward and the background stops updating after rendering, completely eliminating background overhead"
 msgstr "Если отключено, камера перестает двигаться вперед, а фон перестает обновляться после рендеринга, полностью убирая нагрузку от фона"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "Background parallax"
-msgstr "Параллакс фона"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "When disabled, the background no longer moves with the mouse"
-msgstr "Если отключено, фон больше не следует за мышью"
 
 #: ui
 msgctxt "SettingsAudio"
@@ -235,38 +200,13 @@ msgstr "Включить фоновую музыку"
 
 #: ui
 msgctxt "SettingsAudio"
-msgid "Play background music in the launcher."
-msgstr "Воспроизводить фоновую музыку в лаунчере."
-
-#: ui
-msgctxt "SettingsAudio"
 msgid "Resume on start"
 msgstr "Возобновлять при запуске"
 
 #: ui
 msgctxt "SettingsAudio"
-msgid "Resume the last track and its progress when the application starts."
-msgstr "Восстанавливать последний трек и позицию воспроизведения при запуске приложения."
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Audio visualizer"
-msgstr "Аудиовизуализация"
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Show audio visualization at the bottom of the game page."
-msgstr "Показывать визуализацию звука внизу игровой страницы."
-
-#: ui
-msgctxt "SettingsAudio"
 msgid "Pause on game launch"
 msgstr "Пауза при запуске игры"
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Automatically pause background music when the game finishes launching."
-msgstr "Автоматически ставить фоновую музыку на паузу после запуска игры."
 
 #: ui
 msgctxt "SettingsAudio"
@@ -300,36 +240,6 @@ msgstr "Параметры загрузки"
 
 #: ui
 msgctxt "SettingsDownload"
-msgid "Max connections"
-msgstr "Максимум соединений"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Limit the number of simultaneous connections to servers. Only applies to downloads during installation. Setting too high may reduce speed!"
-msgstr "Ограничивает число одновременных подключений к серверам. Применяется только к загрузкам при установке. Слишком высокое значение может снизить скорость!"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Max download speed (B/s)"
-msgstr "Максимальная скорость загрузки (Б/с)"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Limit download speed. Only applies to downloads during installation. Must be greater than 1024 to take effect. Set to 0 to disable"
-msgstr "Ограничивает скорость загрузки. Применяется только к загрузкам при установке. Значение должно быть больше 1024, чтобы ограничение действовало. Установите 0, чтобы отключить"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Mirror servers"
-msgstr "Зеркала"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Download game files from alternative sources"
-msgstr "Загружать файлы игры из альтернативных источников"
-
-#: ui
-msgctxt "SettingsDownload"
 msgid "Proxy"
 msgstr "Прокси"
 
@@ -339,24 +249,9 @@ msgid "Use system proxy (requires app restart)"
 msgstr "Использовать системный прокси (требуется перезапуск приложения)"
 
 #: ui
-msgctxt "SettingsDownload"
-msgid "Currently only proxy via environment variables is supported"
-msgstr "Сейчас поддерживается только прокси через переменные окружения"
-
-#: ui
 msgctxt "SettingsGame"
 msgid "Basic settings"
 msgstr "Основные настройки"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Window size"
-msgstr "Размер окна"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Initial game window size"
-msgstr "Начальный размер игрового окна"
 
 #: ui
 msgctxt "SettingsGame"
@@ -392,11 +287,6 @@ msgstr "Автоматическое выделение памяти"
 msgctxt "SettingsGame"
 msgid "Manual memory allocation"
 msgstr "Выделение памяти вручную"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled"
-msgstr "Задайте максимальный размер кучи Java вручную. Применяется, когда автоматическое выделение отключено"
 
 #: ui
 msgctxt "SettingsGame"
@@ -494,11 +384,6 @@ msgid "Skip game file check"
 msgstr "Пропускать проверку файлов игры"
 
 #: ui
-msgctxt "SettingsGame"
-msgid "The launcher will not attempt to verify or repair game files before launching"
-msgstr "Лаунчер не будет проверять и восстанавливать файлы игры перед запуском"
-
-#: ui
 msgctxt "SettingsGeneral"
 msgid "Language"
 msgstr "Язык"
@@ -512,11 +397,6 @@ msgstr "Как в системе"
 msgctxt "SettingsGeneral"
 msgid "Auto update"
 msgstr "Автообновление"
-
-#: ui
-msgctxt "SettingsGeneral"
-msgid "Automatically download and install updates when available"
-msgstr "Автоматически загружать и устанавливать обновления, когда они доступны"
 
 #: ui
 msgctxt "SettingsGeneral"
@@ -544,11 +424,6 @@ msgid "Open setup wizard"
 msgstr "Открыть мастер настройки"
 
 #: ui
-msgctxt "SettingsGeneral"
-msgid "The setup wizard guides you through basic launcher settings"
-msgstr "Мастер настройки проведет вас через базовые настройки лаунчера"
-
-#: ui
 msgctxt "JavaRuntimeList"
 msgid "Scan failed"
 msgstr "Не удалось выполнить поиск"
@@ -572,16 +447,6 @@ msgstr "Автоустановка среды Java"
 msgctxt "SettingsJvm"
 msgid "When enabled, the launcher will automatically download the appropriate Java runtime before launching. When disabled, only system-installed Java will be used"
 msgstr "Если включено, лаунчер автоматически загрузит подходящую среду Java перед запуском. Если отключено, используется только Java, установленная в системе"
-
-#: ui
-msgctxt "SettingsJvm"
-msgid "Manage installed Java runtimes"
-msgstr "Управление установленными средами Java"
-
-#: ui
-msgctxt "SettingsJvm"
-msgid "Disabling a Java installation prevents the launcher from using it to launch the game"
-msgstr "Отключенная среда Java не будет использоваться лаунчером для запуска игры"
 
 #: ui
 msgctxt "SettingsJvm"
@@ -1940,11 +1805,6 @@ msgstr "Пропускать проверку файлов игры"
 
 #: ui
 msgctxt "InstanceSettings"
-msgid "The launcher will not attempt to verify or repair game files before launching"
-msgstr "Лаунчер не будет проверять и восстанавливать файлы игры перед запуском"
-
-#: ui
-msgctxt "InstanceSettings"
 msgid "Memory"
 msgstr "Память"
 
@@ -1957,11 +1817,6 @@ msgstr "Автоматическое выделение памяти"
 msgctxt "InstanceSettings"
 msgid "Manual memory allocation"
 msgstr "Выделение памяти вручную"
-
-#: ui
-msgctxt "InstanceSettings"
-msgid "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled"
-msgstr "Задайте максимальный размер кучи Java вручную. Применяется, когда автоматическое выделение отключено"
 
 #: ui
 msgctxt "InstanceSettings"
@@ -2622,11 +2477,6 @@ msgstr "Сборки и игровые данные"
 msgctxt "AccountAdd"
 msgid "Sign in"
 msgstr "Войти"
-
-#: ui
-msgctxt "InstanceSettings"
-msgid "Background image darkness"
-msgstr "Затемнение фонового изображения"
 
 #: ui
 msgctxt "AccountDetails"
@@ -3534,16 +3384,6 @@ msgid "Stop task"
 msgstr "Остановить задачу"
 
 #: ui
-msgctxt "SettingsAccessibility"
-msgid "Show a notification when a Minecraft release is published"
-msgstr "Показывать уведомление при выходе версии Minecraft"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Show a notification when a Minecraft snapshot is published"
-msgstr "Показывать уведомление при выходе снапшота Minecraft"
-
-#: ui
 msgctxt "NotificationText"
 msgid "Minecraft {} has been released. Click here for details"
 msgstr "Minecraft {} вышел. Нажмите здесь, чтобы узнать подробности"
@@ -3942,3 +3782,83 @@ msgstr "Предпросмотр карты не поддерживается"
 msgctxt "SaveDetailsPanel"
 msgid "This world's format is not supported by the map preview."
 msgstr "Формат этого мира не поддерживается предпросмотром карты."
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background image follows mouse"
+msgstr "Фоновое изображение следует за мышью"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Game update reminder"
+msgstr "Напоминание об обновлениях игры"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Off"
+msgstr "Выкл."
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release"
+msgstr "Релиз"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release and snapshots"
+msgstr "Релизы и снапшоты"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Game window size"
+msgstr "Размер окна игры"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Show background music animation"
+msgstr "Показывать анимацию фоновой музыки"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Updates are provided by your package manager"
+msgstr "Обновления предоставляются вашим менеджером пакетов"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Manually set the maximum Java heap size"
+msgstr "Задайте максимальный размер кучи Java вручную"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Manually set the maximum Java heap size"
+msgstr "Задайте максимальный размер кучи Java вручную"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "Allow launching the game with these system Java runtimes"
+msgstr "Разрешить запуск игры с этими средами Java из системы"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Max download speed"
+msgstr "Максимальная скорость загрузки"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background dim"
+msgstr "Затемнение фона"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Concurrent downloads"
+msgstr "Параллельные загрузки"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Unlimited"
+msgstr "Без ограничений"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Background dim"
+msgstr "Затемнение фона"

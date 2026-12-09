@@ -140,16 +140,6 @@ msgstr "アクセシビリティ"
 
 #: ui
 msgctxt "SettingsAccessibility"
-msgid "Release update reminder"
-msgstr "リリースアップデートの通知"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Snapshot update reminder"
-msgstr "スナップショット更新の通知"
-
-#: ui
-msgctxt "SettingsAccessibility"
 msgid "Auto-change game language"
 msgstr "ゲーム言語を自動変更"
 
@@ -162,11 +152,6 @@ msgstr "初回起動時に、ゲームの言語をランチャーの言語に合
 msgctxt "SettingsAccessibility"
 msgid "High contrast mode"
 msgstr "ハイコントラストモード"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Enable high contrast mode for the current theme (if available)"
-msgstr "現在のテーマでハイコントラストモードを有効にします（利用可能な場合）"
 
 #: ui
 msgctxt "SettingsAppearance"
@@ -190,18 +175,8 @@ msgstr "カスタム背景画像"
 
 #: ui
 msgctxt "SettingsAppearance"
-msgid "Select an image as the launcher background. Instance backgrounds take priority"
-msgstr "ランチャーの背景として画像を選択します。インスタンスの背景が優先されます"
-
-#: ui
-msgctxt "SettingsAppearance"
 msgid "Remove image"
 msgstr "画像を削除"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "Background image darkness"
-msgstr "背景画像の暗さ"
 
 #: ui
 msgctxt "SettingsAppearance"
@@ -212,16 +187,6 @@ msgstr "3D背景のカメラ移動"
 msgctxt "SettingsAppearance"
 msgid "When disabled, the camera stops moving forward and the background stops updating after rendering, completely eliminating background overhead"
 msgstr "無効にすると、描画完了後にカメラの前進と背景の更新が停止し、背景の処理負荷を完全になくします"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "Background parallax"
-msgstr "背景のパララックス"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "When disabled, the background no longer moves with the mouse"
-msgstr "無効にすると、背景がマウスに合わせて動かなくなります"
 
 #: ui
 msgctxt "SettingsAudio"
@@ -235,38 +200,13 @@ msgstr "BGMを有効にする"
 
 #: ui
 msgctxt "SettingsAudio"
-msgid "Play background music in the launcher."
-msgstr "ランチャー内でBGMを再生します。"
-
-#: ui
-msgctxt "SettingsAudio"
 msgid "Resume on start"
 msgstr "起動時に再生を再開"
 
 #: ui
 msgctxt "SettingsAudio"
-msgid "Resume the last track and its progress when the application starts."
-msgstr "アプリの起動時に、前回の曲とその再生位置から再開します。"
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Audio visualizer"
-msgstr "オーディオビジュアライザー"
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Show audio visualization at the bottom of the game page."
-msgstr "ゲームページの下部にオーディオの可視化を表示します。"
-
-#: ui
-msgctxt "SettingsAudio"
 msgid "Pause on game launch"
 msgstr "ゲーム起動時に一時停止"
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Automatically pause background music when the game finishes launching."
-msgstr "ゲームの起動が完了したら、BGMを自動的に一時停止します。"
 
 #: ui
 msgctxt "SettingsAudio"
@@ -300,36 +240,6 @@ msgstr "ダウンロード設定"
 
 #: ui
 msgctxt "SettingsDownload"
-msgid "Max connections"
-msgstr "最大接続数"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Limit the number of simultaneous connections to servers. Only applies to downloads during installation. Setting too high may reduce speed!"
-msgstr "サーバーへの同時接続数を制限します。インストール時のダウンロードにのみ適用されます。大きすぎる値はかえって速度低下の原因になります！"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Max download speed (B/s)"
-msgstr "最大ダウンロード速度（B/s）"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Limit download speed. Only applies to downloads during installation. Must be greater than 1024 to take effect. Set to 0 to disable"
-msgstr "ダウンロード速度を制限します。インストール時のダウンロードにのみ適用されます。1024より大きい値でのみ有効になります。0で無効化"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Mirror servers"
-msgstr "ミラーサーバー"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Download game files from alternative sources"
-msgstr "別のソースからゲームファイルをダウンロードします"
-
-#: ui
-msgctxt "SettingsDownload"
 msgid "Proxy"
 msgstr "プロキシ"
 
@@ -339,24 +249,9 @@ msgid "Use system proxy (requires app restart)"
 msgstr "システムプロキシを使用します（アプリの再起動が必要です）"
 
 #: ui
-msgctxt "SettingsDownload"
-msgid "Currently only proxy via environment variables is supported"
-msgstr "現在サポートされているのは、環境変数によるプロキシのみです"
-
-#: ui
 msgctxt "SettingsGame"
 msgid "Basic settings"
 msgstr "基本設定"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Window size"
-msgstr "ウィンドウサイズ"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Initial game window size"
-msgstr "ゲーム起動時のウィンドウサイズ"
 
 #: ui
 msgctxt "SettingsGame"
@@ -392,11 +287,6 @@ msgstr "メモリを自動割り当て"
 msgctxt "SettingsGame"
 msgid "Manual memory allocation"
 msgstr "メモリを手動割り当て"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled"
-msgstr "Javaヒープの最大サイズを手動で設定します。自動割り当てが無効な場合に有効になります"
 
 #: ui
 msgctxt "SettingsGame"
@@ -494,11 +384,6 @@ msgid "Skip game file check"
 msgstr "ゲームファイルの検証をスキップ"
 
 #: ui
-msgctxt "SettingsGame"
-msgid "The launcher will not attempt to verify or repair game files before launching"
-msgstr "起動前にゲームファイルの検証や修復を行いません"
-
-#: ui
 msgctxt "SettingsGeneral"
 msgid "Language"
 msgstr "言語"
@@ -512,11 +397,6 @@ msgstr "システムに従う"
 msgctxt "SettingsGeneral"
 msgid "Auto update"
 msgstr "自動アップデート"
-
-#: ui
-msgctxt "SettingsGeneral"
-msgid "Automatically download and install updates when available"
-msgstr "利用可能になり次第、アップデートを自動的にダウンロードしてインストールします"
 
 #: ui
 msgctxt "SettingsGeneral"
@@ -544,11 +424,6 @@ msgid "Open setup wizard"
 msgstr "セットアップウィザードを開く"
 
 #: ui
-msgctxt "SettingsGeneral"
-msgid "The setup wizard guides you through basic launcher settings"
-msgstr "セットアップウィザードでランチャーの基本設定を案内します"
-
-#: ui
 msgctxt "JavaRuntimeList"
 msgid "Scan failed"
 msgstr "スキャンに失敗しました"
@@ -572,16 +447,6 @@ msgstr "Javaランタイムを自動インストール"
 msgctxt "SettingsJvm"
 msgid "When enabled, the launcher will automatically download the appropriate Java runtime before launching. When disabled, only system-installed Java will be used"
 msgstr "有効にすると、起動前に適切なJavaランタイムを自動的にダウンロードします。無効にした場合は、システムにインストールされたJavaのみを使用します"
-
-#: ui
-msgctxt "SettingsJvm"
-msgid "Manage installed Java runtimes"
-msgstr "インストール済みのJavaランタイムを管理"
-
-#: ui
-msgctxt "SettingsJvm"
-msgid "Disabling a Java installation prevents the launcher from using it to launch the game"
-msgstr "Java環境を無効化すると、ランチャーはそのJavaを使ってゲームを起動しなくなります"
 
 #: ui
 msgctxt "SettingsJvm"
@@ -1940,11 +1805,6 @@ msgstr "ゲームファイルの検証をスキップ"
 
 #: ui
 msgctxt "InstanceSettings"
-msgid "The launcher will not attempt to verify or repair game files before launching"
-msgstr "起動前にゲームファイルの検証や修復を行いません"
-
-#: ui
-msgctxt "InstanceSettings"
 msgid "Memory"
 msgstr "メモリ"
 
@@ -1957,11 +1817,6 @@ msgstr "メモリを自動割り当て"
 msgctxt "InstanceSettings"
 msgid "Manual memory allocation"
 msgstr "メモリを手動割り当て"
-
-#: ui
-msgctxt "InstanceSettings"
-msgid "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled"
-msgstr "Javaヒープの最大サイズを手動で設定します。自動割り当てが無効な場合に有効になります"
 
 #: ui
 msgctxt "InstanceSettings"
@@ -2622,11 +2477,6 @@ msgstr "インスタンスとゲームデータ"
 msgctxt "AccountAdd"
 msgid "Sign in"
 msgstr "ログイン"
-
-#: ui
-msgctxt "InstanceSettings"
-msgid "Background image darkness"
-msgstr "背景画像の暗さ"
 
 #: ui
 msgctxt "AccountDetails"
@@ -3534,16 +3384,6 @@ msgid "Stop task"
 msgstr "タスクを停止"
 
 #: ui
-msgctxt "SettingsAccessibility"
-msgid "Show a notification when a Minecraft release is published"
-msgstr "Minecraft の正式版がリリースされたときに通知を表示"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Show a notification when a Minecraft snapshot is published"
-msgstr "Minecraft のスナップショットがリリースされたときに通知を表示"
-
-#: ui
 msgctxt "NotificationText"
 msgid "Minecraft {} has been released. Click here for details"
 msgstr "Minecraft {} がリリースされました。ここをクリックして詳細を表示"
@@ -3942,3 +3782,83 @@ msgstr "マッププレビューは未対応です"
 msgctxt "SaveDetailsPanel"
 msgid "This world's format is not supported by the map preview."
 msgstr "このワールドの形式はマッププレビューでサポートされていません。"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background image follows mouse"
+msgstr "背景画像がマウスに追従する"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Game update reminder"
+msgstr "ゲームの更新通知"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Off"
+msgstr "オフ"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release"
+msgstr "正式版"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release and snapshots"
+msgstr "正式版とスナップショット"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Game window size"
+msgstr "ゲームウィンドウサイズ"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Show background music animation"
+msgstr "背景音楽のアニメーションを表示する"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Updates are provided by your package manager"
+msgstr "アップデートはパッケージマネージャーから提供されます"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Manually set the maximum Java heap size"
+msgstr "Javaヒープの最大サイズを手動で設定します"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Manually set the maximum Java heap size"
+msgstr "Javaヒープの最大サイズを手動で設定します"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "Allow launching the game with these system Java runtimes"
+msgstr "システム上のこれらの Java ランタイムでのゲーム起動を許可する"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Max download speed"
+msgstr "最大ダウンロード速度"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background dim"
+msgstr "背景を暗く"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Concurrent downloads"
+msgstr "同時ダウンロード"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Unlimited"
+msgstr "無制限"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Background dim"
+msgstr "背景を暗く"

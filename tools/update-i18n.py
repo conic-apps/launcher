@@ -290,6 +290,79 @@ DROP = {
     ("CategoryResourcepacksModrinth", "Semi-Realistic"),
     ("CategoryResourcepacksModrinth", "Simple"),
     ("CategoryResourcepacksModrinth", "Vanilla Plus"),
+    # The settings rows that now say what they control on the title alone: a row
+    # whose title carries the meaning drops its description. The three rows the
+    # same pass renamed are dropped here under their old wording; their new
+    # msgids are in `SAVE_TAGS`.
+    ("SettingsGeneral", "Automatically download and install updates when available"),
+    ("SettingsGeneral", "The setup wizard guides you through basic launcher settings"),
+    (
+        "SettingsAppearance",
+        "Select an image as the launcher background. Instance backgrounds take priority",
+    ),
+    ("SettingsAppearance", "When disabled, the background no longer moves with the mouse"),
+    ("SettingsAppearance", "Background parallax"),
+    ("SettingsAudio", "Play background music in the launcher."),
+    ("SettingsAudio", "Resume the last track and its progress when the application starts."),
+    ("SettingsAudio", "Show audio visualization at the bottom of the game page."),
+    ("SettingsAudio", "Automatically pause background music when the game finishes launching."),
+    ("SettingsAudio", "Audio visualizer"),
+    ("SettingsGame", "Window size"),
+    ("SettingsGame", "Initial game window size"),
+    # The memory row no longer explains when the manual cap applies: the row
+    # beside it already owns auto-allocation, so the second half of the
+    # sentence restated a control on screen.
+    (
+        "SettingsGame",
+        "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled",
+    ),
+    (
+        "InstanceSettings",
+        "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled",
+    ),
+    # The Java runtime list is a permission now, so its heading says what the
+    # switches allow instead of explaining the disabled state.
+    ("SettingsJvm", "Manage installed Java runtimes"),
+    (
+        "SettingsJvm",
+        "Disabling a Java installation prevents the launcher from using it to launch the game",
+    ),
+    # The download options say everything on their titles now, the mirror row is
+    # gone, and the speed floor is enforced by the field rather than explained.
+    (
+        "SettingsDownload",
+        "Limit the number of simultaneous connections to servers. Only applies to downloads during installation. Setting too high may reduce speed!",
+    ),
+    (
+        "SettingsDownload",
+        "Limit download speed. Only applies to downloads during installation. Must be greater than 1024 to take effect. Set to 0 to disable",
+    ),
+    ("SettingsDownload", "Mirror servers"),
+    ("SettingsDownload", "Download game files from alternative sources"),
+    # The proxy and high-contrast rows explain nothing any more: the switch is
+    # the whole setting in both, and the speed row's title lost its unit now
+    # that the readout carries one.
+    ("SettingsDownload", "Currently only proxy via environment variables is supported"),
+    (
+        "SettingsAccessibility",
+        "Enable high contrast mode for the current theme (if available)",
+    ),
+    ("SettingsDownload", "Max download speed (B/s)"),
+    # The download options are one switch and one slider now: the connection
+    # count and the separate speed-limit switch are gone, and the appearance
+    # row is "Background dim" rather than an image darkness.
+    ("SettingsDownload", "Max connections"),
+    ("SettingsDownload", "Limit download speed"),
+    ("SettingsGame", "The launcher will not attempt to verify or repair game files before launching"),
+    ("SettingsAppearance", "Background image darkness"),
+    ("InstanceSettings", "The launcher will not attempt to verify or repair game files before launching"),
+    ("InstanceSettings", "Background image darkness"),
+    # The two version reminders became one choice, so their titles and the
+    # sentences that explained them are gone.
+    ("SettingsAccessibility", "Release update reminder"),
+    ("SettingsAccessibility", "Snapshot update reminder"),
+    ("SettingsAccessibility", "Show a notification when a Minecraft release is published"),
+    ("SettingsAccessibility", "Show a notification when a Minecraft snapshot is published"),
 }
 
 # ---------------------------------------------------------------------------
@@ -677,23 +750,6 @@ SAVE_TAGS = {
             "ru_RU": "Попробуйте создать новую сборку",
             "tr_TR": "Yeni bir örnek oluşturmayı düşünebilirsiniz",
             "pl_PL": "Rozważ utworzenie nowej instancji",
-        },
-    },
-    # The instance background's darkness slider, the same sentence as the
-    # global one in Settings → Appearance.
-    "InstanceSettings": {
-        "Background image darkness": {
-            "zh_CN": "背景图像变暗",
-            "zh_TW": "背景圖片變暗",
-            "ja_JP": "背景画像の暗さ",
-            "ko_KR": "배경 이미지 어둡게",
-            "de_DE": "Abdunkeln des Hintergrundbilds",
-            "fr_FR": "Assombrissement de l'image de fond",
-            "es_ES": "Oscurecer imagen de fondo",
-            "pt_BR": "Escurecer imagem de fundo",
-            "ru_RU": "Затемнение фонового изображения",
-            "tr_TR": "Arka plan resmini karartma",
-            "pl_PL": "Przyciemnienie obrazu tła",
         },
     },
     # The four launch error dialogs, catalogued with their Chinese source
@@ -1744,34 +1800,60 @@ SAVE_TAGS = {
             "pl_PL": "Kliknij tutaj, aby spróbować ponownie",
         },
     },
-    # The two Minecraft version reminders, which now report through the
-    # notification centre rather than a dialog.
+    # The one game update reminder that replaced the two switches, and the three
+    # choices it offers.
     "SettingsAccessibility": {
-        "Show a notification when a Minecraft release is published": {
-            "zh_CN": "当 Minecraft 正式版发布时显示通知",
-            "zh_TW": "當 Minecraft 正式版發布時顯示通知",
-            "ja_JP": "Minecraft の正式版がリリースされたときに通知を表示",
-            "ko_KR": "Minecraft 정식 버전이 출시되면 알림 표시",
-            "de_DE": "Eine Benachrichtigung anzeigen, wenn eine Minecraft-Version veröffentlicht wird",
-            "fr_FR": "Afficher une notification lorsqu'une version de Minecraft est publiée",
-            "es_ES": "Mostrar una notificación cuando se publique una versión de Minecraft",
-            "pt_BR": "Mostrar uma notificação quando uma versão do Minecraft for publicada",
-            "ru_RU": "Показывать уведомление при выходе версии Minecraft",
-            "tr_TR": "Bir Minecraft sürümü yayınlandığında bildirim göster",
-            "pl_PL": "Pokaż powiadomienie, gdy zostanie wydana wersja Minecraft",
+        "Game update reminder": {
+            "zh_CN": "游戏更新提醒",
+            "zh_TW": "遊戲更新提醒",
+            "ja_JP": "ゲームの更新通知",
+            "ko_KR": "게임 업데이트 알림",
+            "de_DE": "Erinnerung an Spielupdates",
+            "fr_FR": "Rappel des mises à jour du jeu",
+            "es_ES": "Recordatorio de actualizaciones del juego",
+            "pt_BR": "Lembrete de atualizações do jogo",
+            "ru_RU": "Напоминание об обновлениях игры",
+            "tr_TR": "Oyun güncellemesi hatırlatıcısı",
+            "pl_PL": "Przypomnienie o aktualizacjach gry",
         },
-        "Show a notification when a Minecraft snapshot is published": {
-            "zh_CN": "当 Minecraft 快照发布时显示通知",
-            "zh_TW": "當 Minecraft 快照發布時顯示通知",
-            "ja_JP": "Minecraft のスナップショットがリリースされたときに通知を表示",
-            "ko_KR": "Minecraft 스냅샷이 공개되면 알림 표시",
-            "de_DE": "Eine Benachrichtigung anzeigen, wenn ein Minecraft-Snapshot veröffentlicht wird",
-            "fr_FR": "Afficher une notification lorsqu'un snapshot de Minecraft est publié",
-            "es_ES": "Mostrar una notificación cuando se publique una instantánea de Minecraft",
-            "pt_BR": "Mostrar uma notificação quando um snapshot do Minecraft for publicado",
-            "ru_RU": "Показывать уведомление при выходе снапшота Minecraft",
-            "tr_TR": "Bir Minecraft anlık görüntüsü yayınlandığında bildirim göster",
-            "pl_PL": "Pokaż powiadomienie, gdy zostanie wydany snapshot Minecrafta",
+        "Off": {
+            "zh_CN": "关闭",
+            "zh_TW": "關閉",
+            "ja_JP": "オフ",
+            "ko_KR": "끄기",
+            "de_DE": "Aus",
+            "fr_FR": "Désactivé",
+            "es_ES": "Desactivado",
+            "pt_BR": "Desativado",
+            "ru_RU": "Выкл.",
+            "tr_TR": "Kapalı",
+            "pl_PL": "Wyłączone",
+        },
+        "Release": {
+            "zh_CN": "正式版",
+            "zh_TW": "正式版",
+            "ja_JP": "正式版",
+            "ko_KR": "정식 버전",
+            "de_DE": "Release",
+            "fr_FR": "Version finale",
+            "es_ES": "Versión final",
+            "pt_BR": "Versão final",
+            "ru_RU": "Релиз",
+            "tr_TR": "Sürüm",
+            "pl_PL": "Wydanie",
+        },
+        "Release and snapshots": {
+            "zh_CN": "正式版和快照版",
+            "zh_TW": "正式版和快照版",
+            "ja_JP": "正式版とスナップショット",
+            "ko_KR": "정식 버전 및 스냅샷",
+            "de_DE": "Release und Snapshots",
+            "fr_FR": "Versions finales et snapshots",
+            "es_ES": "Versiones finales e instantáneas",
+            "pt_BR": "Versões finais e snapshots",
+            "ru_RU": "Релизы и снапшоты",
+            "tr_TR": "Sürümler ve anlık görüntüler",
+            "pl_PL": "Wydania i snapshoty",
         },
     },
     # The notification centre's sentences. Their `{}` placeholders are filled
@@ -3062,6 +3144,21 @@ SAVE_TAGS.update({
         },
     },
     "InstanceSettings": {
+        # The instance background's dim slider, the same sentence and the same
+        # translations as the global one in Settings → Appearance.
+        "Background dim": {
+            "zh_CN": "背景暗化",
+            "zh_TW": "背景暗化",
+            "ja_JP": "背景を暗く",
+            "ko_KR": "배경 어둡게",
+            "de_DE": "Hintergrund abdunkeln",
+            "fr_FR": "Assombrissement de l'arrière-plan",
+            "es_ES": "Oscurecimiento del fondo",
+            "pt_BR": "Escurecimento do plano de fundo",
+            "ru_RU": "Затемнение фона",
+            "tr_TR": "Arka planı karartma",
+            "pl_PL": "Przyciemnienie tła",
+        },
         "Maintenance": {
             "zh_CN": "维护",
             "zh_TW": "維護",
@@ -3298,6 +3395,190 @@ SAVE_TAGS.update({
         },
     },
 })
+
+# The rows the settings trim renamed, and the one setting that replaced two. A
+# new wording is a new msgid, so these are written here instead of being
+# carried across; the entries they replace are in `DROP`.
+# The sentence that explains a greyed-out auto-update switch on a
+# package-manager install. It reads under the row only in that case, so it is
+# still one entry, not a description on every install.
+SAVE_TAGS["SettingsGeneral"].update({
+    "Updates are provided by your package manager": {
+        "zh_CN": "更新由包管理器提供",
+        "zh_TW": "更新由套件管理員提供",
+        "ja_JP": "アップデートはパッケージマネージャーから提供されます",
+        "ko_KR": "업데이트는 패키지 관리자가 제공합니다",
+        "de_DE": "Updates werden von deinem Paketmanager bereitgestellt",
+        "fr_FR": "Les mises à jour sont fournies par votre gestionnaire de paquets",
+        "es_ES": "Las actualizaciones las proporciona tu gestor de paquetes",
+        "pt_BR": "As atualizações são fornecidas pelo seu gerenciador de pacotes",
+        "ru_RU": "Обновления предоставляются вашим менеджером пакетов",
+        "tr_TR": "Güncellemeler paket yöneticiniz tarafından sağlanır",
+        "pl_PL": "Aktualizacje są dostarczane przez menedżer pakietów",
+    },
+})
+
+SAVE_TAGS["SettingsGame"] = {
+    "Game window size": {
+        "zh_CN": "游戏窗口大小",
+        "zh_TW": "遊戲視窗大小",
+        "ja_JP": "ゲームウィンドウサイズ",
+        "ko_KR": "게임 창 크기",
+        "de_DE": "Fenstergröße im Spiel",
+        "fr_FR": "Taille de la fenêtre de jeu",
+        "es_ES": "Tamaño de la ventana del juego",
+        "pt_BR": "Tamanho da janela do jogo",
+        "ru_RU": "Размер окна игры",
+        "tr_TR": "Oyun penceresi boyutu",
+        "pl_PL": "Rozmiar okna gry",
+    },
+}
+
+# The manual memory cap, which the launch settings and the instance settings
+# both draw; the sentence is the same one under either context.
+HEAP_SIZE = {
+    "zh_CN": "手动指定 Java 堆的最大大小",
+    "zh_TW": "手動指定 Java 堆積的最大大小",
+    "ja_JP": "Javaヒープの最大サイズを手動で設定します",
+    "ko_KR": "Java 최대 힙 크기를 직접 설정합니다",
+    "de_DE": "Legt die maximale Java-Heap-Größe manuell fest",
+    "fr_FR": "Définit manuellement la taille maximale du tas Java",
+    "es_ES": "Define manualmente el tamaño máximo del heap de Java",
+    "pt_BR": "Define manualmente o tamanho máximo do heap do Java",
+    "ru_RU": "Задайте максимальный размер кучи Java вручную",
+    "tr_TR": "Maksimum Java heap boyutunu elle ayarlayın",
+    "pl_PL": "Ręcznie ustawia maksymalny rozmiar sterty Javy",
+}
+
+SAVE_TAGS["SettingsGame"].update(
+    {"Manually set the maximum Java heap size": HEAP_SIZE}
+)
+SAVE_TAGS["InstanceSettings"].update(
+    {"Manually set the maximum Java heap size": HEAP_SIZE}
+)
+
+SAVE_TAGS["SettingsJvm"] = {
+    "Allow launching the game with these system Java runtimes": {
+        "zh_CN": "允许使用系统中的这些 Java 环境启动游戏",
+        "zh_TW": "允許使用系統中的這些 Java 環境啟動遊戲",
+        "ja_JP": "システム上のこれらの Java ランタイムでのゲーム起動を許可する",
+        "ko_KR": "시스템의 이 Java 환경으로 게임을 실행하도록 허용",
+        "de_DE": "Spielstart mit diesen Java-Umgebungen des Systems erlauben",
+        "fr_FR": "Autoriser le lancement du jeu avec ces environnements Java du système",
+        "es_ES": "Permitir lanzar el juego con estos entornos Java del sistema",
+        "pt_BR": "Permitir iniciar o jogo com estes ambientes Java do sistema",
+        "ru_RU": "Разрешить запуск игры с этими средами Java из системы",
+        "tr_TR": "Oyunu sistemdeki bu Java ortamlarıyla başlatmaya izin ver",
+        "pl_PL": "Zezwól na uruchamianie gry z tymi środowiskami Java w systemie",
+    },
+}
+
+SAVE_TAGS["SettingsDownload"] = {
+    "Concurrent downloads": {
+        "zh_CN": "并发下载",
+        "zh_TW": "並發下載",
+        "ja_JP": "同時ダウンロード",
+        "ko_KR": "동시 다운로드",
+        "de_DE": "Parallele Downloads",
+        "fr_FR": "Téléchargements simultanés",
+        "es_ES": "Descargas simultáneas",
+        "pt_BR": "Downloads simultâneos",
+        "ru_RU": "Параллельные загрузки",
+        "tr_TR": "Eşzamanlı indirmeler",
+        "pl_PL": "Równoczesne pobierania",
+    },
+    "Max download speed": {
+        "zh_CN": "最大下载速度",
+        "zh_TW": "最大下載速度",
+        "ja_JP": "最大ダウンロード速度",
+        "ko_KR": "최대 다운로드 속도",
+        "de_DE": "Maximale Downloadgeschwindigkeit",
+        "fr_FR": "Vitesse de téléchargement maximale",
+        "es_ES": "Velocidad máxima de descarga",
+        "pt_BR": "Velocidade máxima de download",
+        "ru_RU": "Максимальная скорость загрузки",
+        "tr_TR": "En fazla indirme hızı",
+        "pl_PL": "Maksymalna prędkość pobierania",
+    },
+    "Unlimited": {
+        "zh_CN": "不限速",
+        "zh_TW": "不限速",
+        "ja_JP": "無制限",
+        "ko_KR": "무제한",
+        "de_DE": "Unbegrenzt",
+        "fr_FR": "Illimité",
+        "es_ES": "Sin límite",
+        "pt_BR": "Sem limite",
+        "ru_RU": "Без ограничений",
+        "tr_TR": "Sınırsız",
+        "pl_PL": "Bez limitu",
+    },
+}
+
+SAVE_TAGS["SettingsDownload"].update({
+    "Max download speed": {
+        "zh_CN": "最大下载速度",
+        "zh_TW": "最大下載速度",
+        "ja_JP": "最大ダウンロード速度",
+        "ko_KR": "최대 다운로드 속도",
+        "de_DE": "Maximale Downloadgeschwindigkeit",
+        "fr_FR": "Vitesse de téléchargement maximale",
+        "es_ES": "Velocidad máxima de descarga",
+        "pt_BR": "Velocidade máxima de download",
+        "ru_RU": "Максимальная скорость загрузки",
+        "tr_TR": "En fazla indirme hızı",
+        "pl_PL": "Maksymalna prędkość pobierania",
+    },
+})
+
+SAVE_TAGS["SettingsAppearance"].update({
+    "Background dim": {
+        "zh_CN": "背景暗化",
+        "zh_TW": "背景暗化",
+        "ja_JP": "背景を暗く",
+        "ko_KR": "배경 어둡게",
+        "de_DE": "Hintergrund abdunkeln",
+        "fr_FR": "Assombrissement de l'arrière-plan",
+        "es_ES": "Oscurecimiento del fondo",
+        "pt_BR": "Escurecimento do plano de fundo",
+        "ru_RU": "Затемнение фона",
+        "tr_TR": "Arka planı karartma",
+        "pl_PL": "Przyciemnienie tła",
+    },
+})
+
+SAVE_TAGS["SettingsAppearance"].update({
+    "Background image follows mouse": {
+        "zh_CN": "背景图像跟随鼠标移动",
+        "zh_TW": "背景圖像跟隨滑鼠移動",
+        "ja_JP": "背景画像がマウスに追従する",
+        "ko_KR": "배경 이미지가 마우스를 따라감",
+        "de_DE": "Hintergrundbild folgt der Maus",
+        "fr_FR": "L'image de fond suit la souris",
+        "es_ES": "La imagen de fondo sigue al ratón",
+        "pt_BR": "A imagem de fundo segue o mouse",
+        "ru_RU": "Фоновое изображение следует за мышью",
+        "tr_TR": "Arka plan görseli fareyi izler",
+        "pl_PL": "Obraz tła podąża za myszą",
+    },
+})
+
+SAVE_TAGS["SettingsAudio"] = {
+    "Show background music animation": {
+        "zh_CN": "显示背景音乐动效",
+        "zh_TW": "顯示背景音樂動效",
+        "ja_JP": "背景音楽のアニメーションを表示する",
+        "ko_KR": "배경 음악 애니메이션 표시",
+        "de_DE": "Animation der Hintergrundmusik anzeigen",
+        "fr_FR": "Afficher l'animation de la musique de fond",
+        "es_ES": "Mostrar la animación de la música de fondo",
+        "pt_BR": "Mostrar a animação da música de fundo",
+        "ru_RU": "Показывать анимацию фоновой музыки",
+        "tr_TR": "Arka plan müziği animasyonunu göster",
+        "pl_PL": "Pokazuj animację muzyki w tle",
+    },
+}
+
 
 def unescape(text: str) -> str:
     escapes = {'"': '"', "\\": "\\", "n": "\n"}

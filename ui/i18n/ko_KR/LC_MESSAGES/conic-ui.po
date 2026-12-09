@@ -140,16 +140,6 @@ msgstr "접근성"
 
 #: ui
 msgctxt "SettingsAccessibility"
-msgid "Release update reminder"
-msgstr "정식 버전 업데이트 알림"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Snapshot update reminder"
-msgstr "스냅샷 업데이트 알림"
-
-#: ui
-msgctxt "SettingsAccessibility"
 msgid "Auto-change game language"
 msgstr "게임 언어 자동 변경"
 
@@ -162,11 +152,6 @@ msgstr "첫 실행 시 게임 언어를 런처 언어와 동일하게 설정합�
 msgctxt "SettingsAccessibility"
 msgid "High contrast mode"
 msgstr "고대비 모드"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Enable high contrast mode for the current theme (if available)"
-msgstr "현재 테마에 고대비 모드를 활성화합니다 (지원하는 경우)"
 
 #: ui
 msgctxt "SettingsAppearance"
@@ -190,18 +175,8 @@ msgstr "사용자 지정 배경 이미지"
 
 #: ui
 msgctxt "SettingsAppearance"
-msgid "Select an image as the launcher background. Instance backgrounds take priority"
-msgstr "런처 배경으로 사용할 이미지를 선택합니다. 인스턴스 배경이 우선 적용됩니다"
-
-#: ui
-msgctxt "SettingsAppearance"
 msgid "Remove image"
 msgstr "이미지 제거"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "Background image darkness"
-msgstr "배경 이미지 어둡게"
 
 #: ui
 msgctxt "SettingsAppearance"
@@ -212,16 +187,6 @@ msgstr "3D 배경 카메라 이동"
 msgctxt "SettingsAppearance"
 msgid "When disabled, the camera stops moving forward and the background stops updating after rendering, completely eliminating background overhead"
 msgstr "비활성화하면 렌더링 후 카메라가 앞으로 이동을 멈추고 배경 업데이트도 중단되어, 배경 오버헤드를 완전히 없앱니다"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "Background parallax"
-msgstr "배경 시차 효과"
-
-#: ui
-msgctxt "SettingsAppearance"
-msgid "When disabled, the background no longer moves with the mouse"
-msgstr "비활성화하면 배경이 마우스를 따라 움직이지 않습니다"
 
 #: ui
 msgctxt "SettingsAudio"
@@ -235,38 +200,13 @@ msgstr "배경 음악 사용"
 
 #: ui
 msgctxt "SettingsAudio"
-msgid "Play background music in the launcher."
-msgstr "런처에서 배경 음악을 재생합니다."
-
-#: ui
-msgctxt "SettingsAudio"
 msgid "Resume on start"
 msgstr "시작 시 이어서 재생"
 
 #: ui
 msgctxt "SettingsAudio"
-msgid "Resume the last track and its progress when the application starts."
-msgstr "애플리케이션 시작 시 마지막 트랙과 재생 위치를 이어서 재생합니다."
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Audio visualizer"
-msgstr "오디오 비주얼라이저"
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Show audio visualization at the bottom of the game page."
-msgstr "게임 페이지 하단에 오디오 시각화를 표시합니다."
-
-#: ui
-msgctxt "SettingsAudio"
 msgid "Pause on game launch"
 msgstr "게임 실행 시 일시정지"
-
-#: ui
-msgctxt "SettingsAudio"
-msgid "Automatically pause background music when the game finishes launching."
-msgstr "게임 실행이 완료되면 배경 음악이 자동으로 일시정지됩니다."
 
 #: ui
 msgctxt "SettingsAudio"
@@ -300,36 +240,6 @@ msgstr "다운로드 설정"
 
 #: ui
 msgctxt "SettingsDownload"
-msgid "Max connections"
-msgstr "최대 연결 수"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Limit the number of simultaneous connections to servers. Only applies to downloads during installation. Setting too high may reduce speed!"
-msgstr "서버에 동시에 연결할 수 있는 수를 제한합니다. 설치 중 다운로드에만 적용됩니다. 너무 높게 설정하면 속도가 느려질 수 있습니다!"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Max download speed (B/s)"
-msgstr "최대 다운로드 속도 (B/s)"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Limit download speed. Only applies to downloads during installation. Must be greater than 1024 to take effect. Set to 0 to disable"
-msgstr "다운로드 속도를 제한합니다. 설치 중 다운로드에만 적용됩니다. 1024보다 커야 적용되며, 0으로 설정하면 제한이 해제됩니다"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Mirror servers"
-msgstr "미러 서버"
-
-#: ui
-msgctxt "SettingsDownload"
-msgid "Download game files from alternative sources"
-msgstr "대체 소스에서 게임 파일을 다운로드합니다"
-
-#: ui
-msgctxt "SettingsDownload"
 msgid "Proxy"
 msgstr "프록시"
 
@@ -339,24 +249,9 @@ msgid "Use system proxy (requires app restart)"
 msgstr "시스템 프록시 사용 (앱 재시작 필요)"
 
 #: ui
-msgctxt "SettingsDownload"
-msgid "Currently only proxy via environment variables is supported"
-msgstr "현재는 환경 변수를 통한 프록시만 지원됩니다"
-
-#: ui
 msgctxt "SettingsGame"
 msgid "Basic settings"
 msgstr "기본 설정"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Window size"
-msgstr "창 크기"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Initial game window size"
-msgstr "게임 창의 초기 크기"
 
 #: ui
 msgctxt "SettingsGame"
@@ -392,11 +287,6 @@ msgstr "메모리 자동 할당"
 msgctxt "SettingsGame"
 msgid "Manual memory allocation"
 msgstr "메모리 수동 할당"
-
-#: ui
-msgctxt "SettingsGame"
-msgid "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled"
-msgstr "Java 최대 힙 크기를 직접 설정합니다. 자동 할당이 비활성화된 경우 적용됩니다"
 
 #: ui
 msgctxt "SettingsGame"
@@ -494,11 +384,6 @@ msgid "Skip game file check"
 msgstr "게임 파일 검사 건너뛰기"
 
 #: ui
-msgctxt "SettingsGame"
-msgid "The launcher will not attempt to verify or repair game files before launching"
-msgstr "활성화하면 게임 실행 전에 게임 파일을 검증하거나 복구하지 않습니다"
-
-#: ui
 msgctxt "SettingsGeneral"
 msgid "Language"
 msgstr "언어"
@@ -512,11 +397,6 @@ msgstr "시스템 설정 따르기"
 msgctxt "SettingsGeneral"
 msgid "Auto update"
 msgstr "자동 업데이트"
-
-#: ui
-msgctxt "SettingsGeneral"
-msgid "Automatically download and install updates when available"
-msgstr "업데이트가 제공되면 자동으로 다운로드하여 설치합니다"
 
 #: ui
 msgctxt "SettingsGeneral"
@@ -544,11 +424,6 @@ msgid "Open setup wizard"
 msgstr "설정 마법사 열기"
 
 #: ui
-msgctxt "SettingsGeneral"
-msgid "The setup wizard guides you through basic launcher settings"
-msgstr "설정 마법사가 런처의 기본 설정을 안내합니다"
-
-#: ui
 msgctxt "JavaRuntimeList"
 msgid "Scan failed"
 msgstr "확인 실패"
@@ -572,16 +447,6 @@ msgstr "Java 런타임 자동 설치"
 msgctxt "SettingsJvm"
 msgid "When enabled, the launcher will automatically download the appropriate Java runtime before launching. When disabled, only system-installed Java will be used"
 msgstr "활성화하면 실행 전에 런처가 적절한 Java 런타임을 자동으로 다운로드합니다. 비활성화하면 시스템에 설치된 Java만 사용합니다"
-
-#: ui
-msgctxt "SettingsJvm"
-msgid "Manage installed Java runtimes"
-msgstr "설치된 Java 런타임 관리"
-
-#: ui
-msgctxt "SettingsJvm"
-msgid "Disabling a Java installation prevents the launcher from using it to launch the game"
-msgstr "Java 설치 항목을 비활성화하면 해당 Java로 게임을 실행할 수 없습니다"
 
 #: ui
 msgctxt "SettingsJvm"
@@ -1940,11 +1805,6 @@ msgstr "게임 파일 검사 건너뛰기"
 
 #: ui
 msgctxt "InstanceSettings"
-msgid "The launcher will not attempt to verify or repair game files before launching"
-msgstr "활성화하면 게임 실행 전에 게임 파일을 검증하거나 복구하지 않습니다"
-
-#: ui
-msgctxt "InstanceSettings"
 msgid "Memory"
 msgstr "메모리"
 
@@ -1957,11 +1817,6 @@ msgstr "메모리 자동 할당"
 msgctxt "InstanceSettings"
 msgid "Manual memory allocation"
 msgstr "메모리 수동 할당"
-
-#: ui
-msgctxt "InstanceSettings"
-msgid "Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled"
-msgstr "Java 최대 힙 크기를 직접 설정합니다. 자동 할당이 비활성화된 경우 적용됩니다"
 
 #: ui
 msgctxt "InstanceSettings"
@@ -2622,11 +2477,6 @@ msgstr "인스턴스 및 게임 데이터"
 msgctxt "AccountAdd"
 msgid "Sign in"
 msgstr "로그인"
-
-#: ui
-msgctxt "InstanceSettings"
-msgid "Background image darkness"
-msgstr "배경 이미지 어둡게"
 
 #: ui
 msgctxt "AccountDetails"
@@ -3534,16 +3384,6 @@ msgid "Stop task"
 msgstr "작업 중지"
 
 #: ui
-msgctxt "SettingsAccessibility"
-msgid "Show a notification when a Minecraft release is published"
-msgstr "Minecraft 정식 버전이 출시되면 알림 표시"
-
-#: ui
-msgctxt "SettingsAccessibility"
-msgid "Show a notification when a Minecraft snapshot is published"
-msgstr "Minecraft 스냅샷이 공개되면 알림 표시"
-
-#: ui
 msgctxt "NotificationText"
 msgid "Minecraft {} has been released. Click here for details"
 msgstr "Minecraft {}이(가) 출시되었습니다. 여기를 클릭하여 자세히 보기"
@@ -3942,3 +3782,83 @@ msgstr "지도 미리보기를 지원하지 않습니다"
 msgctxt "SaveDetailsPanel"
 msgid "This world's format is not supported by the map preview."
 msgstr "이 월드의 형식은 지도 미리보기에서 지원하지 않습니다."
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background image follows mouse"
+msgstr "배경 이미지가 마우스를 따라감"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Game update reminder"
+msgstr "게임 업데이트 알림"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Off"
+msgstr "끄기"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release"
+msgstr "정식 버전"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release and snapshots"
+msgstr "정식 버전 및 스냅샷"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Game window size"
+msgstr "게임 창 크기"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Show background music animation"
+msgstr "배경 음악 애니메이션 표시"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Updates are provided by your package manager"
+msgstr "업데이트는 패키지 관리자가 제공합니다"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Manually set the maximum Java heap size"
+msgstr "Java 최대 힙 크기를 직접 설정합니다"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Manually set the maximum Java heap size"
+msgstr "Java 최대 힙 크기를 직접 설정합니다"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "Allow launching the game with these system Java runtimes"
+msgstr "시스템의 이 Java 환경으로 게임을 실행하도록 허용"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Max download speed"
+msgstr "최대 다운로드 속도"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background dim"
+msgstr "배경 어둡게"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Concurrent downloads"
+msgstr "동시 다운로드"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Unlimited"
+msgstr "무제한"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Background dim"
+msgstr "배경 어둡게"

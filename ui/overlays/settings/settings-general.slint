@@ -68,10 +68,11 @@ export component SettingsGeneral inherits VerticalLayout {
 
         SettingItem {
             title: @tr("Auto update");
-            // A package-manager install updates through its package manager,
-            // so the switch is greyed out and says so.
+            // A package-manager install updates through its package manager, so
+            // the switch is greyed out and only that row says why: a self-updating
+            // install needs no sentence under its title.
             description: AppConfig.update-self-updating
-                ? @tr("Automatically download and install updates when available")
+                ? ""
                 : @tr("Updates are provided by your package manager");
             item-disabled: !AppConfig.update-self-updating;
 
@@ -97,7 +98,6 @@ export component SettingsGeneral inherits VerticalLayout {
         SettingItem {
             group-last: true;
             title: @tr("Open setup wizard");
-            description: @tr("The setup wizard guides you through basic launcher settings");
             navigable: true;
             clicked => { Navigation.navigate("setup"); }
         }

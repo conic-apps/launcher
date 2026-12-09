@@ -40,8 +40,7 @@ export component SettingsGame inherits VerticalLayout {
 
         SettingItem {
             group-first: true;
-            title: @tr("Window size");
-            description: @tr("Initial game window size");
+            title: @tr("Game window size");
 
             HorizontalLayout {
                 cross-axis-alignment: center;
@@ -115,7 +114,7 @@ export component SettingsGame inherits VerticalLayout {
         SettingItem {
             group-last: true;
             title: @tr("Manual memory allocation");
-            description: @tr("Manually set the maximum Java heap size. Takes effect when auto-allocation is disabled");
+            description: @tr("Manually set the maximum Java heap size");
             item-disabled: AppConfig.auto-memory;
 
             HorizontalLayout {
@@ -260,7 +259,6 @@ export component SettingsGame inherits VerticalLayout {
         SettingItem {
             group-last: true;
             title: @tr("Skip game file check");
-            description: @tr("The launcher will not attempt to verify or repair game files before launching");
 
             Switch {
                 checked <=> AppConfig.skip-file-check;

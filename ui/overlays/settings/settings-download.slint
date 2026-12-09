@@ -4,7 +4,7 @@
 
 import { SettingGroup } from "../../graphics/settings/setting-group.slint";
 import { SettingItem } from "../../graphics/settings/setting-item.slint";
-import { Input } from "../../graphics/controls/input.slint";
+import { SliderBar } from "../../graphics/controls/slider-bar.slint";
 import { Switch } from "../../graphics/controls/switch.slint";
 import { AppConfig } from "../../globals/settings.slint";
 
@@ -15,39 +15,96 @@ export component SettingsDownload inherits VerticalLayout {
     spacing: 16px;
     alignment: start;
 
+    // The rungs sit four times apart rather than evenly: the useful range spans
+    // orders of magnitude, and an even track would spend most of its length on
+    // rates nobody picks. The last rung is the `0` that lifts the cap, so
+    // "unlimited" is a position on the same ladder instead of a second control.
+    private property <[int]> speed-steps: [
+        2048,
+        8192,
+        32768,
+        131072,
+        524288,
+        2097152,
+        8388608,
+        33554432,
+        0,
+    ];
+
+    private property <int> unlimited-step: root.speed-steps.length - 1;
+
+    // The rung a stored rate falls on, by geometric neighbour: a rate from before
+    // the ladder existed lands on its nearest rung instead of at an end. A rate at
+    // or above the top rung reads as unlimited, which is what the downloader does
+    // with it anyway, and so does anything it cannot parse.
+    pure function speed-index(value: string) -> int {
+        if !value.is-float() {
+            return root.unlimited-step;
+        }
+        let rate = value.to-float();
+        if rate <= 0 { return root.unlimited-step; }
+        if rate < 4096 { return 0; }
+        if rate < 16384 { return 1; }
+        if rate < 65536 { return 2; }
+        if rate < 262144 { return 3; }
+        if rate < 1048576 { return 4; }
+        if rate < 4194304 { return 5; }
+        if rate < 16777216 { return 6; }
+        return 7;
+    }
+
+    /// A rung as the row reads it back, in the largest unit that keeps it whole.
+    pure function speed-label(rate: int) -> string {
+        if rate >= 1048576 { return round(rate / 1048576) + " MiB/s"; }
+        if rate >= 1024 { return round(rate / 1024) + " KiB/s"; }
+        return rate + " B/s";
+    }
+
+    // The thumb position and the readout follow each other. Slint's `changed`
+    // takes no qualified name, so the stored rate is mirrored to feed them.
+    private property <int> speed-step: 0;
+    private property <string> stored-speed: AppConfig.max-download-speed;
+
+    init => { root.speed-step = root.speed-index(root.stored-speed); }
+
+    // The rung as the row and the slider's tooltip both read it.
+    private property <string> speed-readout: root.speed-step == root.unlimited-step
+        ? @tr("Unlimited")
+        : root.speed-label(root.speed-steps[root.speed-step]);
+
+    changed stored-speed => {
+        root.speed-step = root.speed-index(root.stored-speed);
+    }
+
     SettingGroup {
         title: @tr("Download options");
 
         SettingItem {
             group-first: true;
-            title: @tr("Max connections");
-            description: @tr("Limit the number of simultaneous connections to servers. Only applies to downloads during installation. Setting too high may reduce speed!");
+            title: @tr("Concurrent downloads");
 
-            Input {
-                input-width: 100px;
-                number-only: true;
-                value <=> AppConfig.max-connections;
-                edited => { AppConfig.changed(); }
-            }
-        }
-
-        SettingItem {
-            title: @tr("Max download speed (B/s)");
-            description: @tr("Limit download speed. Only applies to downloads during installation. Must be greater than 1024 to take effect. Set to 0 to disable");
-
-            Input {
-                input-width: 100px;
-                number-only: true;
-                value <=> AppConfig.max-download-speed;
-                edited => { AppConfig.changed(); }
+            Switch {
+                checked <=> AppConfig.concurrent-downloads;
+                toggled => { AppConfig.changed(); }
             }
         }
 
         SettingItem {
             group-last: true;
-            title: @tr("Mirror servers");
-            description: @tr("Download game files from alternative sources");
-            navigable: true;
+            title: @tr("Max download speed");
+            description: root.speed-readout;
+
+            SliderBar {
+                min: 0;
+                max: root.unlimited-step;
+                step: 1;
+                value-label: root.speed-readout;
+                value <=> root.speed-step;
+                edited => {
+                    AppConfig.max-download-speed = root.speed-steps[root.speed-step];
+                    AppConfig.changed();
+                }
+            }
         }
     }
 
@@ -58,7 +115,6 @@ export component SettingsDownload inherits VerticalLayout {
             group-first: true;
             group-last: true;
             title: @tr("Use system proxy (requires app restart)");
-            description: @tr("Currently only proxy via environment variables is supported");
 
             Switch {
                 checked <=> AppConfig.use-system-proxy;

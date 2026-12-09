@@ -46,7 +46,8 @@ pub fn load_config_file() -> Result<Config> {
         }
     };
     match toml::from_str::<Config>(&data) {
-        Ok(config) => {
+        Ok(mut config) => {
+            config.accessibility.migrate_version_reminder();
             // The write-back canonicalises the file. A failure here leaves the
             // config in memory only, and a crash loses every setting made since.
             let write_back_data = toml::to_string_pretty(&config)?;
@@ -171,24 +172,86 @@ impl UpdateChannel {
     }
 }
 
+/// Which published Minecraft versions earn a notification.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum VersionReminder {
+    #[default]
+    Off,
+    Release,
+    All,
+}
+
+impl VersionReminder {
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            VersionReminder::Off => "off",
+            VersionReminder::Release => "release",
+            VersionReminder::All => "all",
+        }
+    }
+
+    pub fn from_slug(value: &str) -> Self {
+        match value {
+            "release" => VersionReminder::Release,
+            "all" => VersionReminder::All,
+            _ => VersionReminder::Off,
+        }
+    }
+
+    /// Whether a new release is worth a notice.
+    pub const fn reminds_release(&self) -> bool {
+        !matches!(self, VersionReminder::Off)
+    }
+
+    /// Whether a new snapshot is worth a notice.
+    pub const fn reminds_snapshot(&self) -> bool {
+        matches!(self, VersionReminder::All)
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AccessibilityConfig {
-    pub release_reminder: bool,
-    pub snapshot_reminder: bool,
+    pub version_reminder: VersionReminder,
     pub change_game_language: bool,
     pub disable_animations: bool,
     pub high_contrast_mode: bool,
+    /// The two switches `version_reminder` replaced. [`load_config_file`] folds
+    /// them into it, and the write-back then drops them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub release_reminder: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snapshot_reminder: Option<bool>,
+}
+
+impl AccessibilityConfig {
+    /// Reads the retired switches of an older `config.toml` into
+    /// `version_reminder`. A snapshot reminder implied nothing about releases,
+    /// so `snapshot_reminder` alone becomes the one choice that still covers it.
+    pub fn migrate_version_reminder(&mut self) {
+        let release = self.release_reminder.take();
+        let snapshot = self.snapshot_reminder.take();
+        if release.is_none() && snapshot.is_none() {
+            return;
+        }
+        self.version_reminder = match (release.unwrap_or(false), snapshot.unwrap_or(false)) {
+            (_, true) => VersionReminder::All,
+            (true, false) => VersionReminder::Release,
+            (false, false) => VersionReminder::Off,
+        };
+    }
 }
 
 impl Default for AccessibilityConfig {
     fn default() -> Self {
         Self {
-            release_reminder: false,
-            snapshot_reminder: false,
+            version_reminder: VersionReminder::Off,
             change_game_language: true,
             disable_animations: false,
             high_contrast_mode: false,
+            release_reminder: None,
+            snapshot_reminder: None,
         }
     }
 }
@@ -331,7 +394,9 @@ mod tests {
         assert!(config.accessibility.change_game_language);
         assert_eq!(config.launch.launcher_name, "Conic_Launcher");
         assert_eq!(config.launch.width, 854);
-        assert_eq!(config.download.max_connections, 100);
+        assert!(config.download.concurrent_downloads);
+        assert_eq!(config.download.max_download_speed, 0);
+        assert!(config.download.use_system_proxy);
         assert_eq!(config.music.main_volumn, 100);
         assert_eq!(config.music.main_volumn_background, 25);
         assert!(!config.setup_completed);
@@ -462,5 +527,74 @@ mod tests {
 
         let written = toml::to_string_pretty(&config).expect("serialisable");
         assert!(written.contains("a_key_from_a_newer_build = 42"));
+    }
+
+    #[test]
+    fn version_reminder_maps_its_slug_and_back() {
+        assert_eq!(VersionReminder::from_slug("off"), VersionReminder::Off);
+        assert_eq!(
+            VersionReminder::from_slug("release"),
+            VersionReminder::Release
+        );
+        assert_eq!(VersionReminder::from_slug("all"), VersionReminder::All);
+        assert_eq!(VersionReminder::from_slug("nonsense"), VersionReminder::Off);
+        assert_eq!(VersionReminder::Off.as_str(), "off");
+        assert_eq!(VersionReminder::Release.as_str(), "release");
+        assert_eq!(VersionReminder::All.as_str(), "all");
+    }
+
+    #[test]
+    fn version_reminder_covers_what_each_choice_announces() {
+        let covers =
+            |reminder: VersionReminder| (reminder.reminds_release(), reminder.reminds_snapshot());
+
+        assert_eq!(covers(VersionReminder::Off), (false, false));
+        assert_eq!(covers(VersionReminder::Release), (true, false));
+        assert_eq!(covers(VersionReminder::All), (true, true));
+    }
+
+    #[test]
+    fn the_retired_reminder_switches_set_the_version_reminder() {
+        let migrated = |toml: &str| -> VersionReminder {
+            let mut config: Config = toml::from_str(toml).expect("valid toml");
+            config.accessibility.migrate_version_reminder();
+            assert!(config.accessibility.release_reminder.is_none());
+            assert!(config.accessibility.snapshot_reminder.is_none());
+            config.accessibility.version_reminder
+        };
+
+        assert_eq!(migrated("[accessibility]\n"), VersionReminder::Off);
+        assert_eq!(
+            migrated("[accessibility]\nrelease_reminder = true\n"),
+            VersionReminder::Release
+        );
+        assert_eq!(
+            migrated("[accessibility]\nrelease_reminder = true\nsnapshot_reminder = true\n"),
+            VersionReminder::All
+        );
+        // A snapshot reminder always shows releases too, so the only choice that
+        // still keeps snapshots is the one that covers both.
+        assert_eq!(
+            migrated("[accessibility]\nsnapshot_reminder = true\n"),
+            VersionReminder::All
+        );
+        assert_eq!(
+            migrated("[accessibility]\nrelease_reminder = false\nsnapshot_reminder = false\n"),
+            VersionReminder::Off
+        );
+        // The choice itself is not overwritten by the retired keys.
+        assert_eq!(
+            migrated("[accessibility]\nversion_reminder = \"release\"\n"),
+            VersionReminder::Release
+        );
+    }
+
+    #[test]
+    fn the_retired_reminder_keys_are_not_written_back() {
+        let config = Config::default();
+        let written = toml::to_string_pretty(&config).expect("serialisable");
+        assert!(!written.contains("release_reminder"));
+        assert!(!written.contains("snapshot_reminder"));
+        assert!(written.contains("version_reminder = \"off\""));
     }
 }

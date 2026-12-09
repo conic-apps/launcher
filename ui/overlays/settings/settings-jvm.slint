@@ -76,8 +76,7 @@ export component SettingsJvm inherits VerticalLayout {
     }
 
     SettingCollapse {
-        title: @tr("Manage installed Java runtimes");
-        description: @tr("Disabling a Java installation prevents the launcher from using it to launch the game");
+        title: @tr("Allow launching the game with these system Java runtimes");
 
         if AppConfig.java-scanning: SettingItem {
             group-last: true;

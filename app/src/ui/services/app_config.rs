@@ -143,12 +143,11 @@ pub fn apply_config(settings: &AppConfig, config: &config::Config) {
     settings.set_main_volume(config.music.main_volumn as i32);
     settings.set_background_volume(config.music.main_volumn_background as i32);
 
-    settings.set_max_connections(config.download.max_connections.to_string().into());
     settings.set_max_download_speed(config.download.max_download_speed.to_string().into());
+    settings.set_concurrent_downloads(config.download.concurrent_downloads);
     settings.set_use_system_proxy(config.download.use_system_proxy);
 
-    settings.set_release_reminder(config.accessibility.release_reminder);
-    settings.set_snapshot_reminder(config.accessibility.snapshot_reminder);
+    settings.set_version_reminder(config.accessibility.version_reminder.as_str().into());
     settings.set_auto_game_lang(config.accessibility.change_game_language);
     settings.set_high_contrast(config.accessibility.high_contrast_mode);
 
@@ -264,18 +263,15 @@ pub fn collect_config(settings: &AppConfig, mut config: config::Config) -> confi
         config.music.main_volumn_background,
     );
 
-    config.download.max_connections = parse_usize_keep(
-        &settings.get_max_connections(),
-        config.download.max_connections,
-    );
     config.download.max_download_speed = parse_u64_keep(
         &settings.get_max_download_speed(),
         config.download.max_download_speed,
     );
+    config.download.concurrent_downloads = settings.get_concurrent_downloads();
     config.download.use_system_proxy = settings.get_use_system_proxy();
 
-    config.accessibility.release_reminder = settings.get_release_reminder();
-    config.accessibility.snapshot_reminder = settings.get_snapshot_reminder();
+    config.accessibility.version_reminder =
+        config::VersionReminder::from_slug(&settings.get_version_reminder());
     config.accessibility.change_game_language = settings.get_auto_game_lang();
     config.accessibility.high_contrast_mode = settings.get_high_contrast();
 

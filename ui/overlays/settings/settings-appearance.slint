@@ -56,7 +56,6 @@ export component SettingsAppearance inherits VerticalLayout {
         SettingItem {
             group-first: true;
             title: @tr("Custom background image");
-            description: @tr("Select an image as the launcher background. Instance backgrounds take priority");
             icon: "image";
             navigable: AppConfig.background-image == "";
             clicked => { AppConfig.pick-background-image(); }
@@ -73,7 +72,7 @@ export component SettingsAppearance inherits VerticalLayout {
             shown: AppConfig.background-image != "";
 
             SettingItem {
-                title: @tr("Background image darkness");
+                title: @tr("Background dim");
                 description: AppConfig.background-darkness + "%";
 
                 SliderBar {
@@ -101,8 +100,7 @@ export component SettingsAppearance inherits VerticalLayout {
 
         SettingItem {
             group-last: true;
-            title: @tr("Background parallax");
-            description: @tr("When disabled, the background no longer moves with the mouse");
+            title: @tr("Background image follows mouse");
 
             Switch {
                 checked <=> AppConfig.background-parallax;
