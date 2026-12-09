@@ -119,16 +119,9 @@ impl GameController {
     }
 
     pub(crate) fn reload_accounts(&mut self) {
-        let accounts = account::list_accounts();
-        self.accounts.clear();
+        self.accounts = account::store().list();
         // The set of accounts is what the cache is keyed on.
         self.avatars.clear();
-        self.accounts
-            .extend(accounts.microsoft.into_iter().map(Account::Microsoft));
-        self.accounts
-            .extend(accounts.yggdrasil.into_iter().map(Account::Yggdrasil));
-        self.accounts
-            .extend(accounts.offline.into_iter().map(Account::Offline));
     }
 
     pub(crate) fn current(&self) -> Option<&Instance> {
@@ -711,13 +704,13 @@ impl GameController {
             .accounts
             .iter()
             .map(|account| AccountItem {
-                key: account.key().into(),
+                key: account.id().to_string().into(),
                 name: account.get_profile_name().into(),
                 kind: account.kind().into(),
                 avatar: account_avatar(Some(account), 18, &mut avatars),
             })
             .collect();
-        let current_account = self.config.borrow().current_account.clone();
+        let current_account = account::store().selected();
         let current_avatar = account_avatar(current_account.as_ref(), 56, &mut avatars);
         self.avatars = avatars;
 

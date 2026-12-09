@@ -42,7 +42,7 @@ surface that uses it.
 
 | Crate             | Purpose                                                                                                                      |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `account`         | Microsoft / offline / Authlib / Yggdrasil accounts, and the Microsoft login loopback callback listener (`authcode`)          |
+| `account`         | Microsoft / offline / Authlib / Yggdrasil accounts, the store they live in, and `authcode`                                   |
 | `config`          | App config load/save, background image                                                                                       |
 | `content`         | Saves, datapacks, resourcepacks, screenshots, mods                                                                           |
 | `curseforge`      | CurseForge API client (`CURSEFORGE_API_KEY` at build time)                                                                   |
@@ -79,7 +79,7 @@ bootstrap file at the platform anchor and applied on each start.
 
 Inside the launcher root, `config.toml` is the settings and `states/` the reconstructible session
 state — the selected instance, the saved track, the version reminder, the staged-update records.
-`states/` may be deleted at any time to get the defaults back; everything else there (`accounts/`,
+`states/` may be deleted at any time to get the defaults back; everything else there (`accounts.json`,
 `cache/`, `logs/`, `music/`, `native/`, `favorites.json`, `statistics.json`) is data the user would
 miss.
 

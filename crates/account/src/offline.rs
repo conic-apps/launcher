@@ -2,18 +2,21 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Locally created ("offline") accounts: CRUD over `offline.json` in the data
-//! directory.
+//! Locally created ("offline") accounts: no server, no token, no login.
 
 use serde::{Deserialize, Serialize};
-use storage::LOCATIONS;
 use uuid::Uuid;
 
-use crate::error::*;
+use crate::{Account, error::*, store::store};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OfflineAccount {
+    /// The record this account is stored under.
+    #[serde(default = "crate::fresh_id")]
+    pub id: Uuid,
     pub name: String,
+    /// The player's uuid, which the game derives from the name unless the user
+    /// typed another one.
     pub uuid: Uuid,
     pub skin: Option<String>,
 }
@@ -21,6 +24,7 @@ pub struct OfflineAccount {
 impl OfflineAccount {
     fn new(name: String, uuid: Uuid) -> Self {
         Self {
+            id: Uuid::new_v4(),
             name,
             uuid,
             skin: None,
@@ -28,63 +32,14 @@ impl OfflineAccount {
     }
 }
 
+/// Adds an offline profile, replacing the one with the same uuid.
 pub async fn add_account(name: String, uuid: Uuid) -> Result<()> {
-    let new_account = OfflineAccount::new(name, uuid);
-    let mut accounts = list_accounts()
-        .await?
-        .into_iter()
-        .filter(|x| x.uuid != uuid)
-        .collect::<Vec<_>>();
-    accounts.push(new_account);
-    save_accounts(&accounts).await?;
+    store().upsert(Account::Offline(OfflineAccount::new(name, uuid)));
     Ok(())
 }
 
-pub async fn delete_account(uuid: Uuid) -> Result<()> {
-    let accounts = list_accounts().await?;
-    let result: Vec<OfflineAccount> = accounts.into_iter().filter(|x| x.uuid != uuid).collect();
-    save_accounts(&result).await?;
-    Ok(())
-}
-
+/// Stores a changed skin.
 pub async fn update_account(account: OfflineAccount) -> Result<()> {
-    let accounts = list_accounts().await?;
-    let mut result = vec![];
-    for old_account in accounts {
-        if old_account.uuid == account.uuid {
-            result.push(account.clone());
-        } else {
-            result.push(old_account);
-        }
-    }
-    save_accounts(&result).await?;
+    store().upsert(Account::Offline(account));
     Ok(())
-}
-
-async fn save_accounts(accounts: &[OfflineAccount]) -> Result<()> {
-    let accounts_list_file = LOCATIONS.launcher.accounts.join("offline.json");
-    tokio::fs::create_dir_all(&LOCATIONS.launcher.accounts).await?;
-    let content = serde_json::to_string(accounts)?;
-    tokio::fs::write(accounts_list_file, content).await?;
-    Ok(())
-}
-
-pub async fn list_accounts() -> Result<Vec<OfflineAccount>> {
-    let accounts_list_file = LOCATIONS.launcher.accounts.join("offline.json");
-    if !accounts_list_file.exists() {
-        return Ok(vec![]);
-    }
-    let serialized_account_list = tokio::fs::read_to_string(accounts_list_file).await?;
-    Ok(serde_json::from_str(&serialized_account_list)?)
-}
-
-pub async fn get_account(uuid: Uuid) -> Result<OfflineAccount> {
-    let accounts = list_accounts().await?;
-    accounts
-        .into_iter()
-        .filter(|x| x.uuid == uuid)
-        .collect::<Vec<_>>()
-        .first()
-        .ok_or(Error::AccountNotfound(uuid))
-        .cloned()
 }

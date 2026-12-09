@@ -63,6 +63,9 @@ pub struct Texture {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct YggdrasilAccount {
+    /// The record this account is stored under; a refresh keeps it.
+    #[serde(default = "crate::fresh_id")]
+    pub id: Uuid,
     pub api_root: String,
     pub username: String,
     pub access_token: String,
@@ -288,6 +291,7 @@ pub async fn refresh(account: YggdrasilAccount) -> Result<YggdrasilAccount> {
         }
     };
     let refreshed_account = YggdrasilAccount {
+        id: account.id,
         access_token: refresh_response.access_token,
         client_token: refresh_response.client_token,
         textures,

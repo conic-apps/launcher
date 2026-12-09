@@ -56,7 +56,7 @@ pub(crate) fn update_sink(weak: Weak<App>, token: Token) -> Sink<LaunchUpdate> {
             settle_on_event_loop(&weak);
             set_error(&weak, &token, message);
         }
-        LaunchUpdate::Account(account) => store_account(&weak, &token, account),
+        LaunchUpdate::Account(account) => store_account(&weak, &token, *account),
         LaunchUpdate::Finished {
             quit_app,
             pause_music,
@@ -110,16 +110,10 @@ fn set_error(weak: &Weak<App>, token: &Token, message: String) {
     });
 }
 
+/// Shows the account the launch refreshed. It is already stored — the refresh
+/// writes it — so this only projects it.
 fn store_account(weak: &Weak<App>, token: &Token, account: Account) {
     deliver(weak, token, move |ui| {
-        SHARED_CONFIG.with(|slot| {
-            if let Some(config) = slot.borrow().as_ref() {
-                config.borrow_mut().current_account = Some(account.clone());
-                if let Err(error) = config::save_config(&config.borrow()) {
-                    log::warn!("failed to save the refreshed account: {error}");
-                }
-            }
-        });
         let state = ui.global::<LaunchState>();
         state.set_has_account(true);
         state.set_account_kind(account.kind().into());

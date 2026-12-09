@@ -34,7 +34,7 @@ fn refresh(ui: &App) {
         return;
     };
 
-    let key = current.key();
+    let key = current.id().to_string();
     state.set_has_account(true);
     state.set_key(key.clone().into());
     state.set_name(current.get_profile_name().into());
@@ -53,9 +53,9 @@ fn refresh(ui: &App) {
 
     let others: Vec<AccountItem> = accounts::all()
         .into_iter()
-        .filter(|account| account.key() != key)
+        .filter(|account| account.id().to_string() != key)
         .map(|account| AccountItem {
-            key: account.key().into(),
+            key: account.id().to_string().into(),
             name: account.get_profile_name().into(),
             kind: account.kind().into(),
             avatar: crate::ui::components::account_avatar::account_head(Some(&account), 24)
@@ -82,7 +82,7 @@ fn refresh(ui: &App) {
 fn select(ui: &App, key: &str) {
     let Some(account) = accounts::all()
         .into_iter()
-        .find(|account| account.key() == key)
+        .find(|account| account.id().to_string() == key)
     else {
         return;
     };

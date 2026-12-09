@@ -40,10 +40,9 @@ pub(crate) use view::*;
 pub(crate) use wiring::*;
 
 thread_local! {
-    /// The app's shared config, for the event-loop half of the account refresh.
-    /// The runtime task cannot hold the `Rc<RefCell<…>>` (it is neither `Send`
-    /// nor `Sync`); the use case reports the refreshed account back, and the
-    /// event-loop closure writes it through here (and persists it).
+    /// The app's shared config, read when a launch is requested: the launch runs
+    /// on a worker thread, which can neither hold the `Rc<RefCell<…>>` nor read
+    /// it.
     static SHARED_CONFIG: RefCell<Option<Rc<RefCell<Config>>>> = const { RefCell::new(None) };
 
     /// The one controller, for use on the UI thread. It lives in a thread-local

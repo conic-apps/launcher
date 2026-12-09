@@ -11,6 +11,7 @@ use log::{info, warn};
 use shared::Sink;
 
 use crate::{
+    Account,
     error::*,
     microsoft::{self, MicrosoftAccount, access_token_auth_flow_with_reporter, device_code},
 };
@@ -169,15 +170,20 @@ pub(crate) async fn login_with_device_code(reporter: &LoginReporter) -> Result<M
 }
 
 /// Completes the shared part of both flows: runs the Xbox/XSTS/Minecraft auth
-/// chain and persists the resulting account.
+/// chain and stores the resulting account.
 async fn finish_login(
     access_token: String,
     refresh_token: String,
     reporter: &LoginReporter,
 ) -> Result<MicrosoftAccount> {
-    let account =
-        access_token_auth_flow_with_reporter(&access_token, &refresh_token, Some(reporter)).await?;
+    let account = access_token_auth_flow_with_reporter(
+        &access_token,
+        &refresh_token,
+        uuid::Uuid::new_v4(),
+        Some(reporter),
+    )
+    .await?;
     reporter.report(LoginEvent::SaveAccount);
-    microsoft::add_account(account.clone()).await?;
+    crate::store::store().upsert(Account::Microsoft(account.clone()));
     Ok(account)
 }

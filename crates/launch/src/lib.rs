@@ -86,8 +86,13 @@ pub struct Log {
 /// Launches a Minecraft instance, returning the spawned process's PID.
 ///
 /// The caller aborts the task to cancel a launch in progress.
-pub async fn launch(config: Config, instance: Instance, sink: LaunchSink) -> Result<u32> {
-    launch_with_target(config, instance, None, sink).await
+pub async fn launch(
+    config: Config,
+    instance: Instance,
+    account: Account,
+    sink: LaunchSink,
+) -> Result<u32> {
+    launch_with_target(config, instance, account, None, sink).await
 }
 
 /// Launches a Minecraft instance and enters `quick_join` once the game is up.
@@ -97,6 +102,7 @@ pub async fn launch(config: Config, instance: Instance, sink: LaunchSink) -> Res
 pub async fn launch_with_target(
     config: Config,
     instance: Instance,
+    account: Account,
     quick_join: Option<LaunchTarget>,
     sink: LaunchSink,
 ) -> Result<u32> {
@@ -171,7 +177,8 @@ pub async fn launch_with_target(
         resolved_version.assets.as_deref(),
     )
     .await;
-    let launch_options = LaunchOptions::new(&config, &instance, resolved_java.arch, quick_join)?;
+    let launch_options =
+        LaunchOptions::new(&config, &instance, account, resolved_java.arch, quick_join)?;
     info!(
         "Quick join: {:?} with target {:?}",
         resolved_version.quick_join, launch_options.quick_join

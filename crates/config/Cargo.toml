@@ -8,7 +8,6 @@ repository.workspace = true
 
 [dependencies]
 storage.workspace = true
-account.workspace = true
 shared.workspace = true
 serde.workspace = true
 toml.workspace = true

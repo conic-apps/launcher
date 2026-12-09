@@ -7,7 +7,6 @@
 use super::*;
 
 use account::authcode;
-use url::Url;
 
 /// Recomputes whether the offline form can be submitted. The test trims the
 /// username; Slint has no `trim`, so it lives here.
@@ -311,7 +310,14 @@ pub(crate) fn handle_login_error(ui: &App, error: Error, device_flow: bool) {
 }
 
 pub(crate) fn show_profile_chooser(ui: &App, credentials: &PendingYggdrasil) {
-    let existing = account::list_accounts();
+    let yggdrasil: Vec<account::yggdrasil::YggdrasilAccount> = account::store()
+        .list()
+        .into_iter()
+        .filter_map(|account| match account {
+            account::Account::Yggdrasil(account) => Some(account),
+            _ => None,
+        })
+        .collect();
     let rows: Vec<YggdrasilProfileItem> = credentials
         .profiles
         .iter()
@@ -327,9 +333,8 @@ pub(crate) fn show_profile_chooser(ui: &App, credentials: &PendingYggdrasil) {
                 )
                 .unwrap_or_default(),
                 // The same profile on the same server is already added.
-                added: existing.yggdrasil.iter().any(|account| {
-                    same_api_root(&account.api_root, &credentials.api_root)
-                        && account.profile.name == profile.name
+                added: yggdrasil.iter().any(|account| {
+                    account::yggdrasil::same_api_root(&account.api_root, &credentials.api_root)
                         && account.profile.id == profile.id
                 }),
                 selected: false,
@@ -347,17 +352,6 @@ pub(crate) fn show_profile_chooser(ui: &App, credentials: &PendingYggdrasil) {
     state.set_yggdrasil_view("profiles".into());
 }
 
-/// Compares API roots: the same host and port, and the same path with any
-/// trailing slashes ignored.
-fn same_api_root(a: &str, b: &str) -> bool {
-    let (Ok(a), Ok(b)) = (Url::parse(a), Url::parse(b)) else {
-        return false;
-    };
-    a.host_str() == b.host_str()
-        && a.port() == b.port()
-        && a.path().trim_end_matches('/') == b.path().trim_end_matches('/')
-}
-
 /// Stores one account per chosen profile, each with its own identifier and copy
 /// of the credentials.
 pub(crate) fn add_yggdrasil_accounts(
@@ -368,6 +362,7 @@ pub(crate) fn add_yggdrasil_accounts(
     let accounts: Vec<account::yggdrasil::YggdrasilAccount> = profiles
         .iter()
         .map(|profile| account::yggdrasil::YggdrasilAccount {
+            id: Uuid::new_v4(),
             api_root: credentials.api_root.clone(),
             username: credentials.username.clone(),
             access_token: credentials.access_token.clone(),
@@ -392,26 +387,4 @@ pub(crate) fn add_yggdrasil_accounts(
         }
         crate::ui::services::report::report(&weak, move |ui| finish_add(&ui));
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn api_roots_match_ignoring_a_trailing_slash() {
-        assert!(same_api_root(
-            "https://a.example/api",
-            "https://a.example/api/"
-        ));
-        assert!(!same_api_root(
-            "https://a.example/api",
-            "https://b.example/api"
-        ));
-        assert!(!same_api_root(
-            "https://a.example:8080/api",
-            "https://a.example/api"
-        ));
-        assert!(!same_api_root("not a url", "https://a.example/api"));
-    }
 }

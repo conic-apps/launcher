@@ -137,7 +137,7 @@ fn enter(ui: &App, instance: Instance, quick_join: Option<launch::LaunchTarget>)
     });
     // Seeded before the navigation, so the screen's intro sees an instance on
     // its first frame instead of waiting for the flow's first report.
-    reset_state(ui, Some(&instance), &config);
+    reset_state(ui, Some(&instance));
     show_waiting(ui);
     launch_controller()
         .borrow_mut()
