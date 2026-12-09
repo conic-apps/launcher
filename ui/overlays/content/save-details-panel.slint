@@ -270,7 +270,7 @@ export component SaveDetailsPanel inherits Rectangle {
                     background: Theme.surface-0;
                     clip: true;
 
-                    WorldMap {
+                    if root.detail.map-supported: WorldMap {
                         x: 1px;
                         y: 1px;
                         width: parent.width - 2px;
@@ -283,6 +283,33 @@ export component SaveDetailsPanel inherits Rectangle {
                         center-z: root.detail.has-spawn ? root.detail.spawn-z : 0;
                         show-cursor-coords: true;
                         cursor-coordinates-position: "bottom-center";
+                    }
+
+                    // The save is outside what the renderer reads. Not mounting
+                    // the map is what keeps it from being asked: no component,
+                    // no `open`.
+                    if !root.detail.map-supported: VerticalLayout {
+                        alignment: center;
+                        padding-left: 24px;
+                        padding-right: 24px;
+                        spacing: 6px;
+
+                        Text {
+                            text: @tr("Map preview not supported");
+                            font-size: 16px;
+                            color: Theme.default-text-color.transparentize(0.1);
+                            horizontal-alignment: center;
+                            width: 100%;
+                        }
+
+                        Text {
+                            text: @tr("This world's format is not supported by the map preview.");
+                            font-size: 12px;
+                            color: Theme.subtext-0;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                            width: 100%;
+                        }
                     }
                 }
             }

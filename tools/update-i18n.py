@@ -3227,7 +3227,8 @@ SAVE_TAGS.update({
     },
 })
 
-# The save details overlay: its title and the two captions its pills carry.
+# The save details overlay: its title, the two captions its pills carry, and
+# the notice drawn in place of the map for a save format it cannot read.
 SAVE_TAGS.update({
     "SaveDetailsPanel": {
         "Save info": {
@@ -3268,6 +3269,32 @@ SAVE_TAGS.update({
             "ru_RU": "Версия",
             "tr_TR": "Sürüm",
             "pl_PL": "Wersja",
+        },
+        "Map preview not supported": {
+            "zh_CN": "地图预览暂不支持",
+            "zh_TW": "地圖預覽暫不支援",
+            "ja_JP": "マッププレビューは未対応です",
+            "ko_KR": "지도 미리보기를 지원하지 않습니다",
+            "de_DE": "Kartenvorschau nicht unterstützt",
+            "fr_FR": "Aperçu de la carte non pris en charge",
+            "es_ES": "Vista previa del mapa no compatible",
+            "pt_BR": "Pré-visualização do mapa não compatível",
+            "ru_RU": "Предпросмотр карты не поддерживается",
+            "tr_TR": "Harita önizlemesi desteklenmiyor",
+            "pl_PL": "Podgląd mapy nieobsługiwany",
+        },
+        "This world's format is not supported by the map preview.": {
+            "zh_CN": "地图预览不支持该世界使用的存档格式。",
+            "zh_TW": "地圖預覽不支援此世界使用的存檔格式。",
+            "ja_JP": "このワールドの形式はマッププレビューでサポートされていません。",
+            "ko_KR": "이 월드의 형식은 지도 미리보기에서 지원하지 않습니다.",
+            "de_DE": "Das Format dieser Welt wird von der Kartenvorschau nicht unterstützt.",
+            "fr_FR": "Le format de ce monde n'est pas pris en charge par l'aperçu de la carte.",
+            "es_ES": "La vista previa del mapa no admite el formato de este mundo.",
+            "pt_BR": "O formato deste mundo não é compatível com a pré-visualização do mapa.",
+            "ru_RU": "Формат этого мира не поддерживается предпросмотром карты.",
+            "tr_TR": "Bu dünyanın biçimi harita önizlemesi tarafından desteklenmiyor.",
+            "pl_PL": "Format tego świata nie jest obsługiwany przez podgląd mapy.",
         },
     },
 })

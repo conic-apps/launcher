@@ -3932,3 +3932,13 @@ msgstr "还没有服务器"
 msgctxt "QuickJoinPanel"
 msgid "No worlds yet"
 msgstr "还没有存档"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Map preview not supported"
+msgstr "地图预览暂不支持"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "This world's format is not supported by the map preview."
+msgstr "地图预览不支持该世界使用的存档格式。"

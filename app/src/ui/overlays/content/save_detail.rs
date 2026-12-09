@@ -42,6 +42,11 @@ pub(crate) fn open_save_detail(ui: &App, folder: &str) {
         has_spawn: spawn.is_some(),
         spawn_x: spawn.map_or(0, |pos| pos[0]),
         spawn_z: spawn.map_or(0, |pos| pos[2]),
+        // A save without a `DataVersion` predates the formats the renderer
+        // reads, so it is unsupported for the same reason a newer one is.
+        map_supported: level
+            .data_version
+            .is_some_and(content::worldmap::supports_data_version),
         chips: ModelRc::from(Rc::new(VecModel::from(chips(level, &folder)))),
     });
     state.set_open(true);

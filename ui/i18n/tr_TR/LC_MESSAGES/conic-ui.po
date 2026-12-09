@@ -3932,3 +3932,13 @@ msgstr "Henüz sunucu yok"
 msgctxt "QuickJoinPanel"
 msgid "No worlds yet"
 msgstr "Henüz dünya yok"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Map preview not supported"
+msgstr "Harita önizlemesi desteklenmiyor"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "This world's format is not supported by the map preview."
+msgstr "Bu dünyanın biçimi harita önizlemesi tarafından desteklenmiyor."

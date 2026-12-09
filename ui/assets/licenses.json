@@ -38,7 +38,7 @@
     },
     {
       "name": "conic-worldmap",
-      "version": "0.1.1",
+      "version": "0.2.1",
       "license": "MIT",
       "url": "https://github.com/conic-apps/conic-worldmap"
     },
@@ -50,7 +50,7 @@
     },
     {
       "name": "env_logger",
-      "version": "0.11.12",
+      "version": "0.11.13",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-cli/env_logger"
     },
@@ -206,13 +206,13 @@
     },
     {
       "name": "serde",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/serde-rs/serde"
     },
     {
       "name": "serde_json",
-      "version": "1.0.154",
+      "version": "1.0.157",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/serde-rs/json"
     },

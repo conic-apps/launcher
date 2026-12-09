@@ -3932,3 +3932,13 @@ msgstr "Aucun serveur pour l'instant"
 msgctxt "QuickJoinPanel"
 msgid "No worlds yet"
 msgstr "Aucun monde pour l'instant"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Map preview not supported"
+msgstr "Aperçu de la carte non pris en charge"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "This world's format is not supported by the map preview."
+msgstr "Le format de ce monde n'est pas pris en charge par l'aperçu de la carte."

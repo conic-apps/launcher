@@ -15,6 +15,15 @@ use crate::error::*;
 const OVERWORLD_DIMENSION: &str = "minecraft:overworld";
 const MAX_CACHED_WORLDS: usize = 8;
 
+/// Whether the map preview can render a save with this `DataVersion`.
+///
+/// The bound tracks what the embedded `conic-worldmap` was checked against:
+/// anything outside it is a world whose section format the renderer does not
+/// promise to read, so the preview shows a notice rather than a wrong map.
+pub fn supports_data_version(data_version: i32) -> bool {
+    conic_worldmap::supports_data_version(data_version)
+}
+
 /// Managed state: keeps open worlds alive so repeated renders reuse the
 /// internal chunk cache of conic-worldmap. Worlds are shared through `Arc` so
 /// the map lock is only held to look up/open a world, letting tiles of the
