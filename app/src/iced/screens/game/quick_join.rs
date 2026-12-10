@@ -310,8 +310,8 @@ impl Default for QuickJoinRow<'_> {
 pub struct QuickJoinPanel<'a> {
     support: Support,
     mode: Kind,
-    worlds: &'a [QuickJoinItem<'a>],
-    servers: &'a [QuickJoinItem<'a>],
+    worlds: Vec<QuickJoinItem<'a>>,
+    servers: Vec<QuickJoinItem<'a>>,
     loading: bool,
     installed: bool,
     running: bool,
@@ -325,8 +325,8 @@ impl<'a> QuickJoinPanel<'a> {
         Self {
             support: Support::Both,
             mode: Kind::World,
-            worlds: &[],
-            servers: &[],
+            worlds: Vec::new(),
+            servers: Vec::new(),
             loading: false,
             installed: false,
             running: false,
@@ -347,13 +347,13 @@ impl<'a> QuickJoinPanel<'a> {
     }
 
     /// `GameState.quick-join-worlds`.
-    pub fn worlds(mut self, worlds: &'a [QuickJoinItem<'a>]) -> Self {
+    pub fn worlds(mut self, worlds: Vec<QuickJoinItem<'a>>) -> Self {
         self.worlds = worlds;
         self
     }
 
     /// `GameState.quick-join-servers`.
-    pub fn servers(mut self, servers: &'a [QuickJoinItem<'a>]) -> Self {
+    pub fn servers(mut self, servers: Vec<QuickJoinItem<'a>>) -> Self {
         self.servers = servers;
         self
     }
@@ -383,11 +383,11 @@ impl<'a> QuickJoinPanel<'a> {
     }
 
     /// The list the mode names.
-    fn items(&self) -> &'a [QuickJoinItem<'a>] {
+    fn items(&self) -> &[QuickJoinItem<'a>] {
         if self.mode == Kind::Server {
-            self.servers
+            &self.servers
         } else {
-            self.worlds
+            &self.worlds
         }
     }
 
@@ -648,8 +648,8 @@ mod tests {
         let servers = items(Kind::Server);
 
         let mut panel = QuickJoinPanel::new()
-            .worlds(&worlds)
-            .servers(&servers)
+            .worlds(worlds)
+            .servers(servers)
             .installed(true);
 
         assert_eq!(
@@ -677,7 +677,7 @@ mod tests {
     fn every_support_level_draws() {
         for support in [Support::Both, Support::Servers, Support::Unsupported] {
             let worlds = items(Kind::World);
-            let panel = QuickJoinPanel::new().support(support).worlds(&worlds);
+            let panel = QuickJoinPanel::new().support(support).worlds(worlds);
 
             let element: iced::Element<'_, super::Message, Theme, iced::Renderer> =
                 panel.view(Tokens::default());

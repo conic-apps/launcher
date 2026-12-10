@@ -2,72 +2,507 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/game`: not ported yet.
+//! `screens/game-screen.slint`: the current instance's summary on the left, the
+//! grouped instance list on the right, and the footer bar beneath.
 //!
-//! **Composition is still owed**: the modules below are ported, but `view` does
-//! not assemble them yet, so this screen still draws its placeholder.
+//! The `.slint` places its children by absolute `x`/`y`, which a `view` cannot:
+//! the screen is a row of two columns with the footer under them. The left column
+//! is the summary and, under it, the quick-join panel; the right one is the
+//! instance list, which is 680px wide and sits so that its rightmost 320px hangs
+//! past the window — that overhang is what its toolbar, empty state and scrollbar
+//! are inset from, so it is kept rather than trimmed.
 //!
-//! The port covers game-screen.slint, game/*.slint (7 files). Until then this screen draws the list of what it
-//! owes, so a half-migrated build says which part is half-migrated instead of
-//! showing an empty window. `tools/check-iced-parity.py` counts the same files.
+//! What a `view` cannot express, and what stands in:
+//!
+//! * `opacity` on the whole screen (`ScreenMotion.phase("game") == "leave"`), and
+//!   the intro: `GameIntro.played` drives a staggered entrance whose offsets are
+//!   exact but whose delay ladder (165ms, then 30ms per card row) is not. The
+//!   screen is drawn at rest, and `GameIntro.played` is the caller's to set.
+//! * The `intro-timer` that centres the current instance before the entrance:
+//!   it repeats every 50ms until the listing is ready and the list has height,
+//!   which is a `Subscription` a `view` cannot own. `GameData::listing_ready` is
+//!   what the screen needs; centring is `InstancesList::scroll_to_current`.
+//! * `FocusManager.clear()` on a press on empty space: iced moves focus with an
+//!   operation on a widget id, and the field that owns it is the overlay's.
+//! * The z-order the `.slint` gets from declaration order — the dim, then the
+//!   instance settings, then the content panels. `stack!` draws in that order, and
+//!   the two overlay roots are not ported yet, so the screen draws the dim alone.
 
-#[allow(dead_code)] // awaiting composition in GameScreen::view
+#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod audio_visualizer;
-#[allow(dead_code)] // awaiting composition in GameScreen::view
+#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod footer;
-#[allow(dead_code)] // awaiting composition in GameScreen::view
+#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod instance_list_dropdown;
-#[allow(dead_code)] // awaiting composition in GameScreen::view
+#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod instance_list_tool_bar;
-#[allow(dead_code)] // awaiting composition in GameScreen::view
+#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod instance_summary;
-#[allow(dead_code)] // awaiting composition in GameScreen::view
+#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod instances_list;
-#[allow(dead_code)] // awaiting composition in GameScreen::view
+#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod quick_join;
 
-use conic_iced_ui::ContainerClass;
-use iced::widget::{column, container, text};
-use iced::{Element, Length, Task};
+use conic_iced_ui::Tokens;
+use conic_iced_ui::components::Scrim;
+use iced::widget::{column, container, row, stack};
+use iced::{Color, Element, Length, Padding, Task};
 
+use super::game::footer::GameFooterBar;
+use super::game::instance_summary::{InstanceSummary, Loader};
+use super::game::instances_list::{
+    InstanceGroupRow, InstanceListCard, InstanceListRow, InstancesList,
+};
+use super::game::quick_join::{QuickJoinItem, QuickJoinPanel};
 use crate::iced_frontend::app::Message as AppMessage;
 use crate::iced_frontend::shared::Shared;
 
-/// This screen's messages. Empty until its port starts; the shell routes
-/// `AppMessage::Game` here.
-#[derive(Debug, Clone)]
-pub enum Message {}
+/// The footer bar's `height`, which is the room the instance list leaves at the
+/// bottom of both columns.
+const FOOTER_HEIGHT: f32 = 48.0;
+/// The summary's `y: 8px`, shared with the list's toolbar so the two cards keep
+/// one top edge.
+const COLUMN_TOP: f32 = 8.0;
+/// The 4px between the summary and the quick-join panel under it.
+const SUMMARY_GAP: f32 = 4.0;
+/// `x: parent.width - self.width + 320px` on a 680px list: the visible slice is
+/// the window's rightmost 360px.
+const LIST_WIDTH: f32 = 680.0;
 
+/// This screen's messages.
+///
+/// The keys inside them are the app's to read; this screen only republishes what
+/// its children report.
+#[allow(dead_code)]
+#[derive(Debug, Clone)]
+pub enum Message {
+    /// A card was clicked: the instance with that key becomes the current one.
+    SelectInstance(String),
+    /// A group heading was clicked: it collapses or expands.
+    ToggleGroup(String),
+    /// A card was right-clicked: its menu opens without selecting it.
+    InstanceMenu(String),
+    /// The summary's pill, which means launch, stop or cancel depending on the
+    /// state the caller set.
+    SummaryPress,
+    /// `open-instance-folder`.
+    OpenFolder,
+    /// `toggle-starred`.
+    ToggleStarred,
+    /// `open-instance-settings`.
+    OpenSettings,
+    /// The footer opened one of the content panels.
+    OpenContent(footer::ContentKind),
+    /// The footer's "new instance".
+    NewInstance,
+    /// The footer's "open packs".
+    OpenPacks,
+    /// The footer's visualiser reported the width it needs bars for.
+    VisualizerResized(usize),
+    /// A quick-join row was pressed.
+    QuickJoin {
+        kind: quick_join::Kind,
+        index: usize,
+    },
+    /// The quick-join panel asked for the other list.
+    QuickJoinTab(quick_join::Kind),
+}
+
+/// One row of the list, as the caller computed it: the geometry is Rust's, the
+/// rows are the model's.
+#[allow(dead_code)] // the model that builds them is the app's
+#[derive(Debug, Clone)]
+pub enum RowData {
+    /// A group heading over the instances in it.
+    Group {
+        /// The key `group-clicked` reports.
+        key: String,
+        /// `title`.
+        title: String,
+        /// `count`.
+        count: i32,
+        /// `accent`.
+        accent: Color,
+        /// `collapsed`.
+        collapsed: bool,
+        /// `row-y`, which the list places the row at.
+        row_y: f32,
+        /// The height the layout gave it.
+        height: f32,
+    },
+    /// One instance.
+    Card {
+        /// The key `card-clicked` reports.
+        key: String,
+        /// `name`.
+        name: String,
+        /// The loader's display name, or empty when the instance has none.
+        loader: String,
+        /// `accent`.
+        accent: Color,
+        /// `last-played`.
+        last_played: String,
+        /// `current`.
+        current: bool,
+        /// The background image behind the row, when it has one.
+        background: Option<iced::widget::image::Handle>,
+        /// `row-y`.
+        row_y: f32,
+        /// The height the layout gave it.
+        height: f32,
+    },
+}
+
+/// One quick-join row, as the caller built it.
+#[derive(Debug, Clone, Default)]
+pub struct QuickJoinData {
+    /// `name`: the world's folder name or the server's label.
+    pub name: String,
+    /// `description`: the world's last-saved version or the server's address.
+    pub description: String,
+    /// `icon`, when the world or server has a picture.
+    pub icon: Option<iced::widget::image::Handle>,
+    /// `GameTime.last-played(...)`, drawn for a world only.
+    pub last_played: String,
+}
+
+/// `GameState`: what the screen prints. Every field is one of the global's
+/// properties, so a caller can copy them across without deciding anything.
+#[derive(Debug, Clone)]
+pub struct GameData {
+    /// `has-current`.
+    pub has_current: bool,
+    /// `current-name`.
+    pub current_name: String,
+    /// `minecraft-version`.
+    pub minecraft: String,
+    /// The loader's key, display name and version; `None` when there is none.
+    pub loader: Option<(String, String, String)>,
+    /// `last-played`.
+    pub last_played: String,
+    /// `playtime`; `None` hides the item.
+    pub playtime: Option<String>,
+    /// `starred`.
+    pub starred: bool,
+    /// `running`.
+    pub running: bool,
+    /// `installed`.
+    pub installed: bool,
+    /// `task-active`.
+    pub task_active: bool,
+    /// `button-label`.
+    pub button_label: String,
+    /// The rows, already ordered and measured.
+    pub rows: Vec<RowData>,
+    /// `listing-ready`: the listing landed, so the intro may run. A `view` has no
+    /// timer to watch it with, so it is the caller's to act on.
+    #[allow(dead_code)]
+    pub listing_ready: bool,
+    /// `has-loader`.
+    pub has_loader: bool,
+    /// `music-live`.
+    pub music_live: bool,
+    /// The visualizer's `levels`.
+    pub levels: Vec<f32>,
+    /// The worlds the current instance can start into.
+    pub worlds: Vec<QuickJoinData>,
+    /// …and the servers.
+    pub servers: Vec<QuickJoinData>,
+    /// Whether the quick-join panel is still fetching.
+    pub quick_join_loading: bool,
+    /// `quick-join-mode`.
+    pub quick_join_kind: quick_join::Kind,
+}
+
+impl Default for GameData {
+    fn default() -> Self {
+        Self {
+            has_current: false,
+            current_name: String::new(),
+            minecraft: String::new(),
+            loader: None,
+            last_played: String::new(),
+            playtime: None,
+            starred: false,
+            running: false,
+            installed: false,
+            task_active: false,
+            button_label: String::new(),
+            rows: Vec::new(),
+            listing_ready: false,
+            has_loader: false,
+            music_live: false,
+            levels: Vec::new(),
+            worlds: Vec::new(),
+            servers: Vec::new(),
+            quick_join_loading: false,
+            quick_join_kind: quick_join::Kind::World,
+        }
+    }
+}
+
+/// The game screen.
 pub struct GameScreen {
-    /// The `.slint` files this screen still owes, one line each.
-    missing: &'static [&'static str],
+    /// `GameState`.
+    data: GameData,
+    /// `GameIntro.played`, which the caller sets once the entrance has run. The
+    /// entrance's offsets are exact but its delay ladder is not, so the screen
+    /// draws the rest state.
+    #[allow(dead_code)]
+    intro_played: bool,
+    /// `OverlayShadow.screen-open`: whether the dim behind the overlay is up.
+    screen_open: bool,
 }
 
 impl GameScreen {
+    /// The screen at its defaults: no instance, no rows, the dim down.
     pub fn new(_shared: &Shared) -> Self {
-        Self { missing: &[] }
+        Self {
+            data: GameData::default(),
+            intro_played: false,
+            screen_open: false,
+        }
     }
 
-    pub fn update(&mut self, _message: Message, _shared: &mut Shared) -> Task<AppMessage> {
-        Task::none()
+    /// `GameState`.
+    #[allow(dead_code)] // the app that seeds it is not wired yet
+    pub fn data(mut self, data: GameData) -> Self {
+        self.data = data;
+        self
+    }
+
+    /// `GameIntro.played`.
+    #[allow(dead_code)] // the app that seeds it is not wired yet
+    pub fn intro_played(mut self, played: bool) -> Self {
+        self.intro_played = played;
+        self
+    }
+
+    /// `OverlayShadow.screen-open`.
+    #[allow(dead_code)] // the app that seeds it is not wired yet
+    pub fn screen_open(mut self, open: bool) -> Self {
+        self.screen_open = open;
+        self
+    }
+
+    pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Task<AppMessage> {
+        // The app owns everything these mean, so the screen republishes them
+        // rather than absorbing them.
+        Task::done(AppMessage::Game(message))
     }
 
     pub fn view(&self, shared: &Shared) -> Element<'_, AppMessage> {
         let tokens = shared.tokens;
 
-        let lines: Vec<Element<'_, Message>> = self
-            .missing
-            .iter()
-            .map(|file| text(*file).size(11).into())
-            .collect();
+        let body = row![
+            self.left_column(tokens),
+            container(self.instance_list(tokens))
+                .width(Length::Fixed(LIST_WIDTH))
+                .height(Length::Fill),
+        ]
+        .width(Length::Fill)
+        .height(Length::Fill);
 
-        let body: Element<'_, Message> = container(column(lines).spacing(2))
+        let footer: Element<'_, AppMessage> = container(self.footer(tokens))
             .width(Length::Fill)
-            .height(Length::Fill)
-            .padding(12)
-            .style(move |_| tokens.container(ContainerClass::Transparent))
+            .height(Length::Fixed(FOOTER_HEIGHT))
             .into();
 
-        body.map(AppMessage::Game)
+        let screen: Element<'_, AppMessage> = column![body, footer]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
+
+        // `Scrim` is the layer the overlays mount above. The instance-settings and
+        // content roots are not ported yet, so the dim stands alone.
+        if self.screen_open {
+            let dim: Element<'_, AppMessage> = Element::from(Scrim::new().wanted(true));
+
+            return stack![screen, dim].into();
+        }
+
+        screen
+    }
+
+    /// The summary and, under it, the quick-join panel.
+    fn left_column(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+        let summary = self.summary(tokens);
+
+        let mut content = column![container(summary).padding(Padding {
+            top: COLUMN_TOP,
+            ..Padding::ZERO
+        })]
+        .width(Length::Fill)
+        .height(Length::Fill);
+
+        if self.data.has_current {
+            content = content.push(
+                container(self.quick_join(tokens))
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .padding(Padding {
+                        top: SUMMARY_GAP,
+                        ..Padding::ZERO
+                    }),
+            );
+        }
+
+        content.into()
+    }
+
+    fn summary(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+        let mut summary = InstanceSummary::new()
+            .name(&self.data.current_name)
+            .has_current(self.data.has_current)
+            .minecraft(&self.data.minecraft)
+            .last_played(&self.data.last_played)
+            .starred(self.data.starred)
+            .running(self.data.running)
+            .installed(self.data.installed)
+            .task_active(self.data.task_active)
+            .button_label(&self.data.button_label);
+
+        if let Some((key, name, version)) = &self.data.loader {
+            summary = summary.loader(Loader { key, name, version });
+        }
+
+        if let Some(playtime) = &self.data.playtime {
+            summary = summary.playtime(playtime);
+        }
+
+        summary
+            .view(tokens)
+            .map(|message| match message {
+                instance_summary::Message::Press => Message::SummaryPress,
+                instance_summary::Message::OpenFolder => Message::OpenFolder,
+                instance_summary::Message::ToggleStarred => Message::ToggleStarred,
+                instance_summary::Message::OpenSettings => Message::OpenSettings,
+            })
+            .map(AppMessage::Game)
+    }
+
+    /// The worlds and servers under the summary.
+    fn quick_join(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+        let worlds: Vec<QuickJoinItem<'_>> = self
+            .data
+            .worlds
+            .iter()
+            .map(|data| QuickJoinItem {
+                kind: quick_join::Kind::World,
+                name: &data.name,
+                description: &data.description,
+                icon: data.icon.clone(),
+                last_played: &data.last_played,
+            })
+            .collect();
+
+        let servers: Vec<QuickJoinItem<'_>> = self
+            .data
+            .servers
+            .iter()
+            .map(|data| QuickJoinItem {
+                kind: quick_join::Kind::Server,
+                name: &data.name,
+                description: &data.description,
+                icon: data.icon.clone(),
+                last_played: &data.last_played,
+            })
+            .collect();
+
+        QuickJoinPanel::new()
+            .mode(self.data.quick_join_kind)
+            .worlds(worlds)
+            .servers(servers)
+            .loading(self.data.quick_join_loading)
+            .installed(self.data.installed)
+            .running(self.data.running)
+            .task_active(self.data.task_active)
+            .view(tokens)
+            .map(|message| match message {
+                quick_join::Message::SelectTab(kind) => Message::QuickJoinTab(kind),
+                quick_join::Message::Join { kind, index } => Message::QuickJoin { kind, index },
+            })
+            .map(AppMessage::Game)
+    }
+
+    /// The grouped list, at its fixed 680px so the 320px overhang stays.
+    fn instance_list(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+        let rows: Vec<InstanceListRow<'_>> = self
+            .data
+            .rows
+            .iter()
+            .map(|row| match row {
+                RowData::Group {
+                    key,
+                    title,
+                    count,
+                    accent,
+                    collapsed,
+                    row_y,
+                    height,
+                } => InstanceListRow::group(
+                    *row_y,
+                    *height,
+                    InstanceGroupRow::new(title)
+                        .count(*count)
+                        .accent(*accent)
+                        .collapsed(*collapsed)
+                        .on_clicked(instances_list::Message::GroupClicked(key.clone())),
+                ),
+                RowData::Card {
+                    key,
+                    name,
+                    loader,
+                    accent,
+                    last_played,
+                    current,
+                    background,
+                    row_y,
+                    height,
+                } => {
+                    let mut card = InstanceListCard::new(name)
+                        .loader(loader)
+                        .accent(*accent)
+                        .last_played(last_played)
+                        .current(*current)
+                        .on_clicked(instances_list::Message::CardClicked(key.clone()))
+                        .on_right_clicked(instances_list::Message::CardRightClicked(key.clone()));
+
+                    if let Some(background) = background {
+                        card = card.background(background.clone());
+                    }
+
+                    InstanceListRow::card(*row_y, *height, card)
+                }
+            })
+            .collect();
+
+        InstancesList::new()
+            .rows(rows)
+            .view(tokens)
+            .map(|message| match message {
+                instances_list::Message::CardClicked(key) => Message::SelectInstance(key),
+                instances_list::Message::GroupClicked(key) => Message::ToggleGroup(key),
+                instances_list::Message::CardRightClicked(key) => Message::InstanceMenu(key),
+                _ => Message::SelectInstance(String::new()),
+            })
+            .map(AppMessage::Game)
+    }
+
+    fn footer(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+        GameFooterBar::new()
+            .has_current(self.data.has_current)
+            .has_loader(self.data.has_loader)
+            .show_visualizer(self.data.music_live)
+            .levels(&self.data.levels)
+            .music_live(self.data.music_live)
+            .view(tokens)
+            .map(|message| match message {
+                footer::Message::OpenContent(kind) => Message::OpenContent(kind),
+                footer::Message::NewInstance => Message::NewInstance,
+                footer::Message::OpenPacks => Message::OpenPacks,
+                footer::Message::VisualizerResized(bars) => Message::VisualizerResized(bars),
+            })
+            .map(AppMessage::Game)
     }
 }

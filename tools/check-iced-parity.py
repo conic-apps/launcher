@@ -82,6 +82,8 @@ ALIASES = {
     "screens/setup-screen.slint": "app/src/iced/screens/setup.rs",
     "screens/launch-screen.slint": "app/src/iced/screens/launch.rs",
     "screens/screens.slint": "app/src/iced/screens/mod.rs",
+    # The dialog shell is the module the dialogs share, next to their own files.
+    "overlays/shell/dialog.slint": "iced-ui/src/components/overlays/dialogs/shell.rs",
     # The list's toolbar is singular in Rust, the way its type is.
     "screens/game/instances-list-tool-bar.slint": "app/src/iced/screens/game/instance_list_tool_bar.rs",
 }

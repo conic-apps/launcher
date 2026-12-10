@@ -208,9 +208,10 @@ impl<'a> SetupLanguage<'a> {
                     .spacing(GRID_GAP)
                     .width(Length::Fill);
 
-                for index in row_index * columns..((row_index + 1) * columns).min(CODES.len()) {
-                    let code = CODES[index];
+                let first = row_index * columns;
+                let last = (first + columns).min(CODES.len());
 
+                for &code in &CODES[first..last] {
                     tiles = tiles.push(
                         LanguageButton::new(code, language_label(code))
                             .track_width(track_width)

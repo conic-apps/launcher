@@ -268,7 +268,7 @@ impl LaunchScreen {
     /// `Navigation.previous-screen == "game"`: the hero flies in from the account
     /// chip rather than growing at the centre.
     #[allow(dead_code)] // the launch flow that seeds it is not wired yet
-    pub fn from_game(mut self, from_game: bool) -> Self {
+    pub fn hero_from_chip(mut self, from_game: bool) -> Self {
         self.from_game = from_game;
         self
     }

@@ -31,7 +31,6 @@
 //!   [`PointerFill`](super::setup::pointer_fill::PointerFill) stand-in holds the
 //!   colours but not the interpolation.
 
-#[allow(dead_code)] // the add-account host is driven by the flow that owns it
 #[allow(dead_code)] // the add-account flow owns it
 pub mod pointer_fill;
 #[allow(dead_code)] // the add-account flow owns its messages
@@ -49,6 +48,7 @@ pub mod setup_add_account;
 #[allow(dead_code)] // the manifest fetch behind it is the caller's
 pub mod setup_import_instances;
 pub mod setup_java_settings;
+#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod setup_language;
 pub mod setup_launch_options;
 pub mod setup_storage;
@@ -372,38 +372,27 @@ impl SetupScreen {
             Message::Back => {
                 let next = self.wanted.saturating_sub(1);
 
-                return self
-                    .goto_step(next, false)
+                self.goto_step(next, false)
                     .map(AppMessage::Setup)
-                    .chain(self.leaving_teardown(next));
+                    .chain(self.leaving_teardown(next))
             }
-            Message::Next => {
-                if self.wanted + 1 < self.steps.len() {
-                    let next = self.wanted + 1;
+            Message::Next if self.wanted + 1 < self.steps.len() => {
+                let next = self.wanted + 1;
 
-                    return self
-                        .goto_step(next, true)
-                        .map(AppMessage::Setup)
-                        .chain(self.leaving_teardown(next));
-                }
-
-                // The last step: `SetupWizardState.finish()` commits the storage
-                // choice and the setup flag, then leaves for the game screen.
-                return self.finish(shared);
+                self.goto_step(next, true)
+                    .map(AppMessage::Setup)
+                    .chain(self.leaving_teardown(next))
             }
-            Message::Close => {
-                // Closing skips the wizard: Rust keeps its defaults.
-                return self.finish(shared);
-            }
-            Message::Beat(Beat::Leave) => {
-                return match self.swap.leave_elapsed(self.step().name()) {
-                    Some(duration) => {
-                        Task::perform(sleep(duration), |()| Message::Beat(Beat::Enter))
-                            .map(AppMessage::Setup)
-                    }
-                    None => Task::none(),
-                };
-            }
+            // The last step: `SetupWizardState.finish()` commits the storage
+            // choice and the setup flag, then leaves for the game screen.
+            Message::Next => self.finish(shared),
+            // Closing skips the wizard: Rust keeps its defaults.
+            Message::Close => self.finish(shared),
+            Message::Beat(Beat::Leave) => match self.swap.leave_elapsed(self.step().name()) {
+                Some(duration) => Task::perform(sleep(duration), |()| Message::Beat(Beat::Enter))
+                    .map(AppMessage::Setup),
+                None => Task::none(),
+            },
             Message::Beat(Beat::Enter) => {
                 self.swap.enter_elapsed();
 
