@@ -9,6 +9,7 @@
 //! may reach the domain crates: a `view` takes plain data and returns an
 //! [`iced::Element`].
 
+pub mod components;
 pub mod fonts;
 pub mod styles;
 pub mod theme;
