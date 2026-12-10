@@ -76,6 +76,20 @@ never `&mut App`; `view` takes a narrow view model, not `&App`; transient UI sta
   parses neither; sections are built around the widget from the adapter's own
   `section-index`/`open_sections` split, images render through iced's `image`.
 
+## A build-time cost of the current layout
+
+The iced frontend is a second bin in the `app` package
+(`--bin conic-launcher-iced`), which keeps the boot sequence and `support/`
+shared with the Slint one. The cost is that a cold `cargo check` of that bin also
+compiles Slint: the package depends on it for its other bin, and Cargo builds a
+package's dependencies once. Measured here: ~4-5 minutes cold, ~2 minutes once the
+tree is warm.
+
+When `ui/` is deleted the cost disappears by itself. If the two frontends have to
+coexist for longer than this migration, the iced one should become its own crate
+depending on the domain crates and `usecases` — the same shape `ui/` has — rather
+than a second bin in `app`.
+
 ## Open decisions
 
 1. **User SVG backgrounds.** `app/src/ui/services/picker.rs` allows `.svg`, which
