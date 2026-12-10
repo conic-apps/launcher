@@ -32,6 +32,10 @@
 //!   rectangle and this port clips nothing, so a body taller than the panel draws
 //!   past it.
 
+pub mod shell;
+
+pub use shell::Dialog;
+
 pub mod confirm_cancel_task;
 pub mod confirm_delete_account;
 pub mod confirm_delete_instance;
@@ -39,15 +43,16 @@ pub mod confirm_delete_save;
 pub mod confirm_quit_app;
 pub mod confirm_stop_game;
 pub mod confirm_warning;
+pub mod instance_import;
+pub mod mod_install;
 pub mod restart_required;
 
 use std::borrow::Cow;
 
-use iced::widget::{Stack, container, opaque, text};
+use iced::widget::{container, text};
 use iced::{Alignment, Color, Element, Length, Padding, Pixels, Shadow, Vector, alignment};
 
-use crate::components::Scrim;
-use crate::styles::{ButtonClass, ButtonOverrides, ContainerClass};
+use crate::styles::{ButtonClass, ButtonOverrides};
 use crate::theme::Tokens;
 
 /// `dialog-width: 500px`, which every dialog in this directory pins.
@@ -68,60 +73,27 @@ const PANEL_SHADOW: Shadow = Shadow {
     blur_radius: 50.0,
 };
 
-/// The dim and the panel a dialog draws its body on.
-fn panel<'a, Message: 'a>(
+/// The dim and the panel a dialog draws its body on, at the `.slint` shell's
+/// defaults — the shorthand for the dialogs that set none of its properties.
+fn panel<'a, Message: Clone + 'a>(
     tokens: Tokens,
     body: impl Into<Element<'a, Message>>,
 ) -> Element<'a, Message> {
-    let card = container(body)
-        .width(Length::Fill)
-        .max_width(PANEL_WIDTH)
-        .padding(PANEL_PADDING)
-        .style(move |_| container::Style {
-            shadow: PANEL_SHADOW,
-            ..tokens.container(ContainerClass::Dialog)
-        });
-
-    let centred = container(card)
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .padding(PANEL_MARGIN)
-        .align_x(Alignment::Center)
-        .align_y(Alignment::Center);
-
-    opaque(
-        Stack::new()
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .push(Scrim::new().wanted(true))
-            .push(centred),
-    )
+    Dialog::new(tokens, body).dialog_visible(true).view()
 }
 
 /// `ui/graphics/controls/button.slint`'s `height: 30px`, `font-size: 11px`, and the
 /// 16px its `min-width` adds on each side of the label.
 const BUTTON_HEIGHT: f32 = 30.0;
+
 const BUTTON_LABEL_SIZE: f32 = 11.0;
+
 const BUTTON_PADDING: f32 = 16.0;
 
-/// The 8px gap a dialog leaves between its two equally stretched buttons.
 const BUTTON_GAP: f32 = 8.0;
 
-/// `button-radius: 4px`, which the pair overrides the theme's controller radius
-/// with.
 const BUTTON_RADIUS: f32 = 4.0;
 
-/// One button of a dialog's pair: `button-background`, `text-color`,
-/// `button-radius` and `button-enabled` of `controls/button.slint`, stretched to
-/// its share of the row.
-///
-/// It is iced's own button wearing [`Tokens::button`] rather than
-/// [`crate::components::Button`] because the pair is `horizontal-stretch: 1`: the
-/// ported widget fixes its width from its label, and only a button whose size is
-/// [`Length::Fill`] takes a share of the row. The fills, the border, the radius and
-/// the 50% disabled alpha are the design system's; the cost of the swap is the
-/// 150ms `transform-scale` — and since `button-background` pins the fill, that
-/// scale is all a pressed button had.
 fn dialog_button<'a, Message: Clone + 'a>(
     tokens: Tokens,
     label: impl Into<Cow<'a, str>>,
