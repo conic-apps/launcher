@@ -14,6 +14,7 @@
 pub mod card;
 pub mod card_grid;
 pub mod content_root;
+pub mod details_panel;
 pub mod filter_panel;
 pub mod markdown_body;
 pub mod mods_panel;
