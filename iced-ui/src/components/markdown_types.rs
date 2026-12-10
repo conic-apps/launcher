@@ -33,18 +33,20 @@ pub struct MarkdownPalette {
     pub code_block_background: Color,
     pub quote_text: Color,
     pub quote_bar: Color,
+    /// A table keeps iced's own separators and cannot paint a header surface, so
+    /// nothing reads these three; the active theme's `table` style fills in.
     pub table_border: Color,
     pub table_head_text: Color,
     pub table_head_background: Color,
     /// `---`, and the rule under `h1` and `h2`.
     pub rule: Color,
+    /// iced draws a strikethrough in the text's own color, so this slot is unused.
     pub strike: Color,
     /// A list marker, an ordered marker, a task box and its tick.
     pub marker: Color,
     /// An inline image that could not be fetched, drawn as its alt text.
     pub placeholder: Color,
-    /// A `<details>` row at rest, under the pointer, and pressed. iced parses no
-    /// `<details>`, so nothing reads these until something else provides sections.
+    /// A `<details>` row at rest, under the pointer, and pressed.
     pub details_head: Color,
     pub details_head_hover: Color,
     pub details_head_active: Color,
@@ -115,8 +117,8 @@ impl Default for MarkdownPalette {
 ///
 /// SVG path data at its own view box, which is what the launcher's `Icons` holds.
 /// A `viewbox` of zero means the built-in path, which is what keeps the crate
-/// usable with nothing but a palette. iced parses no `<details>`, so nothing draws
-/// this yet.
+/// usable with nothing but a palette. Nothing draws this yet: `MarkdownView` always
+/// draws the built-in chevron.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MdIconPath {
     /// The path data, in `viewbox` units.
