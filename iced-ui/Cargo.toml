@@ -8,3 +8,6 @@ repository.workspace = true
 
 [dependencies]
 iced.workspace = true
+
+[build-dependencies]
+usvg.workspace = true

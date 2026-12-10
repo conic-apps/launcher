@@ -4,6 +4,8 @@
 
 //! The design system's components, one module per `ui/graphics/` file.
 
+pub mod app_icon;
 pub mod button;
 
+pub use app_icon::AppIcon;
 pub use button::Button;
