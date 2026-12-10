@@ -11,11 +11,17 @@ homepage = "https://github.com/conic-apps/launcher"
 [build-dependencies]
 embed-resource.workspace = true
 
+[[bin]]
+name = "conic-launcher-iced"
+path = "src/iced_main.rs"
+
 [dev-dependencies]
 i-slint-backend-testing = "=1.19.0"
 
 [dependencies]
 slint = { workspace = true, features = ["unstable-fontique-012"] }
+conic-iced-ui.workspace = true
+iced.workspace = true
 conic-ui.workspace = true
 platform.workspace = true
 window.workspace = true
