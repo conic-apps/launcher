@@ -13,6 +13,7 @@
 
 pub mod accounts;
 pub mod config;
+pub mod launch;
 pub mod music;
 pub mod notifications;
 pub mod tasks;
