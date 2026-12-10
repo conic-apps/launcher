@@ -80,13 +80,27 @@ never `&mut App`; `view` takes a narrow view model, not `&App`; transient UI sta
 | ---- | ----- | ----- |
 | M0 | measurement spike: does the migration pay, and what does iced cost | done |
 | M1 | `iced-ui` foundation: tokens, styles, `Scaled`, fonts, icon pipeline | done |
-| M2 | design system: 29 `ui/graphics/` files | in progress (worktrees `iced-w1`…`iced-w6`) |
+| M2 | design system: 29 `ui/graphics/` files | **17 of 272 declarations ported**: button, app_icon, checkbox, switch, input, select, dropdown, progress, loading, scroll_view ×2, list_item, tooltip_area, pill_face, scrim, empty_state, loading_state |
 | M3 | `app/src/iced/` composition root: window, theme resolution, i18n, navigation | not started |
 | M4 | 24 screens | not started |
 | M5 | 78 overlays | not started |
 | M6 | window chrome (`ui/window/`, `crates/window`, `support/native/`) and the wgpu-27 world background | not started |
 | M7 | delete `ui/`, the Slint adapter and iced's gate entries; re-measure the binary | not started |
 
-M2 is fanned out over six worktrees, one per group of components; each owns its
-own files and commits on its own branch, and the branches merge into
+M2 is fanned out over worktrees, one per group of components; each owns its own
+files and commits on its own branch, and the branches merge into
 `feat/iced-frontend` one at a time.
+
+Lessons from the first fan-out, for the next one:
+
+* Three of six agents hit the 30-minute ceiling. Two of them had *finished*
+  their files but never committed, so the work sat in a dirty worktree. A brief
+  must say: **commit as soon as the crate compiles, then keep iterating** — a
+  timeout then costs only the polish, not the port.
+* Agents in different worktrees cannot see each other's helpers, so two of them
+  wrote their own `css_ease`. That is acceptable (module-private, and they
+  diverge), but the second wave should be told that `widgets/` is where a shared
+  curve belongs if a third needs it.
+* Renaming a component away from its `.slint` name (`Pill` for `PillFace`,
+  `Dropdown` for `DropdownSelect`) breaks the audit for no gain: the gate treats
+  the `.slint` name as authoritative.
