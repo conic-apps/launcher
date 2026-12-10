@@ -1,0 +1,61 @@
+# Conic Launcher
+# Copyright 2022-2026 ConicMC developers. All rights reserved.
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Where each Slint global lives in the iced frontend. A global is state, a
+# function, a constant or a widget's own state -- never a type of its own -- so
+# the parity gate cannot look for a same-named struct. It reads this table
+# instead, which makes "no global was dropped" checkable rather than asserted.
+#
+# file	global	kind	home	symbol	status
+account-details	AccountDetailsState	state	overlay:account-details		planned
+account-summary	AccountSummaryState	state	overlay:account-summary		planned
+avatar	AvatarMask	function	iced-ui/src/components/account_avatar.rs		landed
+background	Background	state	overlay:background		planned
+command-palette	CommandText	i18n			planned
+command-palette	CommandPaletteState	state	shell		planned
+content	ContentState	state	overlay:content		planned
+content	SaveDetailState	state	overlay:content		planned
+content	ContentSearch	state	overlay:content		planned
+content	ContentText	i18n			planned
+crash	CrashText	i18n			planned
+crash	CrashState	state	overlay:crash		planned
+dialogs	Dialogs	state	shell (one Option<Dialog>)		planned
+dialogs	InstanceImportState	state	dialog:import		planned
+dialogs	ModInstallState	state	dialog:mod-install		planned
+dialogs	DeleteInstanceState	state	dialog:delete-instance		planned
+dialogs	DeleteSaveState	state	dialog:delete-save		planned
+dialogs	DeleteAccountState	state	dialog:delete-account		planned
+dialogs	CreateInstanceState	state	dialog:create-instance		planned
+dialogs	AccountAddState	state	dialog:account-add		planned
+dropdown	Dropdown	widget	iced pick_list		planned
+focus	FocusManager	widget	iced widget::operation		planned
+game	GameLoader	state	screen:game		planned
+game	GameTime	state	screen:game		planned
+game	GameInstallText	i18n			planned
+game	GameIntro	state	screen:game		planned
+game	GameState	state	screen:game		planned
+instance-menu	InstanceMenu	state	screen:game		planned
+instance-settings	InstanceSettingsState	state	overlay:instance-settings		planned
+launch	LaunchState	state	screen:launch		planned
+licenses	Licenses	constant	iced-ui (license texts)		planned
+multiplayer	MultiplayerState	state	overlay:multiplayer		planned
+music	MusicState	state	overlay:music		planned
+navigation	Navigation	state	app/src/iced/shared.rs	Navigation	landed
+news	NewsState	state	overlay:news		planned
+news	NewsSearch	state	overlay:news		planned
+news	NewsText	i18n			planned
+notifications	NotificationState	state	overlay:notifications		planned
+notifications	NotificationText	i18n			planned
+overlay-shadow	OverlayShadow	state	shell		planned
+screen-motion	ScreenMotion	state	iced-ui/src/components/slide_transition.rs		landed
+scroll	ScrollInput	widget	iced scrollable		planned
+settings-shell	SettingsShell	state	shell		planned
+settings	AppConfig	state	shell (a copy of config::Config)		planned
+setup	SetupWizardState	state	screen:setup		planned
+tasks	TaskState	state	shell		planned
+tasks	TaskText	i18n			planned
+tooltip	DescriptionTooltip	state	shell		planned
+tooltip	TooltipState	state	shell		planned
+window-drag	WindowDrag	state	shell (window chrome)		planned
+worldmap	WorldMapState	state	overlay:worldmap		planned

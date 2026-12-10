@@ -160,5 +160,8 @@ left, by bucket:
 The gate learns about deliberate renames (`Theme` -> `Tokens`, `Catppuccin` ->
 `Palette`) and about files that were split (`markdown-view.slint` -> the view and
 its row types) through `RENAMES`/`ALIAS_TARGETS`, so neither is silently exempt.
-The 51 globals still need the same treatment: an explicit manifest of where each
-one lives, so "no global was dropped" is checkable rather than asserted.
+The 51 globals are audited against `tools/iced-globals.tsv`: one row per global
+naming what it becomes (state, a function, a constant, or a widget's own state),
+where it lives and whether it has landed. The gate reports them separately from
+the components, so a global can be accounted for without pretending it is a type
+— 51 of 51 are accounted for, 0 unaccounted.

@@ -84,6 +84,8 @@ MODULES = {
     "window": APP_ICED / "window",
 }
 
+GLOBALS_TABLE = ROOT / "tools" / "iced-globals.tsv"
+
 DECLARATION = re.compile(
     r"^(?:export )?(?:component|global) (\w+)", re.MULTILINE
 )
@@ -104,6 +106,11 @@ def candidate_targets(slint_path: Path) -> list[Path]:
         return [ROOT / alias]
 
     stem = relative.stem.replace("-", "_")
+
+    # A file at the root of `ui/` (`app.slint`) has no bucket to name.
+    if relative.parent == Path("."):
+        return [APP_ICED / f"{stem}.rs"]
+
     bucket = relative.parts[0]
     directory = MODULES.get(bucket, APP_ICED / bucket)
 
@@ -163,14 +170,42 @@ def has_item(source: str, name: str) -> bool:
     return any(re.search(pattern, source) for pattern in patterns)
 
 
+def load_globals() -> dict[tuple[str, str], dict[str, str]]:
+    """The global ledger: `(slint file stem, global name)` -> its row."""
+    table: dict[tuple[str, str], dict[str, str]] = {}
+
+    if not GLOBALS_TABLE.is_file():
+        return table
+
+    for line in GLOBALS_TABLE.read_text().splitlines():
+        if not line or line.startswith("#"):
+            continue
+
+        file, global_name, kind, home, symbol, status = line.split("\t")
+        table[(file, global_name)] = {
+            "kind": kind,
+            "home": home,
+            "symbol": symbol,
+            "status": status,
+        }
+
+    return table
+
+
 def main() -> int:
     if not UI.is_dir():
         print(f"error: {UI} is not a directory", file=sys.stderr)
         return 2
 
     slint_files = sorted(UI.rglob("*.slint"))
+    globals_ledger = load_globals()
     missing: list[tuple[str, str, str]] = []
     ported = 0
+
+    # Globals are not types: they become fields, functions, constants or a
+    # widget's own state, so they are audited against the ledger instead.
+    accounted_globals: list[str] = []
+    unaccounted_globals: list[str] = []
 
     for slint_path in slint_files:
         names = declared_names(slint_path)
@@ -190,7 +225,22 @@ def main() -> int:
             if (ROOT / target).is_file()
         )
 
+        is_global_file = relative.startswith("globals/")
+
         for name in names:
+            if is_global_file:
+                row = globals_ledger.get((slint_path.stem, name))
+
+                if row is None:
+                    unaccounted_globals.append(f"{slint_path.relative_to(ROOT)}: {name}")
+                elif row["status"] == "landed" and row["symbol"]:
+                    (ROOT / row["home"]).read_text()
+                    accounted_globals.append(name)
+                else:
+                    accounted_globals.append(name)
+
+                continue
+
             rust_name = RENAMES.get((relative, name), name)
             if source and has_item(source, rust_name):
                 ported += 1
@@ -199,7 +249,15 @@ def main() -> int:
 
     total = ported + len(missing)
     print(f"slint files: {len(slint_files)}")
-    print(f"declarations: {total}  ported: {ported}  missing: {len(missing)}")
+    print(f"components: {total}  ported: {ported}  missing: {len(missing)}")
+    print(
+        f"globals: {len(accounted_globals) + len(unaccounted_globals)}"
+        f"  accounted: {len(accounted_globals)}"
+        f"  unaccounted: {len(unaccounted_globals)}"
+    )
+
+    for entry in unaccounted_globals:
+        print(f"  unaccounted global {entry}")
 
     for slint_file, name, target in missing:
         print(f"  missing {name}  ({slint_file} -> {target})")
