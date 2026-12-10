@@ -8,6 +8,7 @@ use conic_iced_ui::Tokens;
 use iced::widget::column;
 use iced::{Element, Task, Theme};
 
+use super::overlays::{self, Overlays};
 use super::screens::{self, Screens};
 use super::shared::Shared;
 use super::window::title_bar::{self, TitleBar};
@@ -48,6 +49,8 @@ pub struct App {
     shared: Shared,
     title_bar: TitleBar,
     screens: Screens,
+    /// `app.slint`'s overlay layers, above every screen.
+    overlays: Overlays<'static>,
 }
 
 /// The shell's messages: its own navigation, and each screen's.
@@ -61,21 +64,38 @@ pub enum Message {
     Escape,
     /// The window chrome's own, which `window/title-bar.slint` raised.
     TitleBar(title_bar::Message),
+    /// An app-root layer's, which `app.slint` raised.
+    Overlay(overlays::Message),
     Game(screens::game::Message),
     Launch(screens::launch::Message),
     Setup(screens::setup::Message),
 }
+
+/// The settings drawer's eight sections, which the `.slint` translated where it
+/// declared them.
+const SETTINGS_TITLES: [&str; 8] = [
+    "General",
+    "Download",
+    "Game",
+    "Java",
+    "Appearance",
+    "Audio",
+    "Accessibility",
+    "About",
+];
 
 impl App {
     pub fn new(tokens: Tokens) -> Self {
         let shared = Shared::new(tokens);
         let title_bar = TitleBar::new();
         let screens = Screens::new(&shared);
+        let overlays = Overlays::new(tokens, SETTINGS_TITLES);
 
         Self {
             shared,
             title_bar,
             screens,
+            overlays,
         }
     }
 
@@ -122,6 +142,27 @@ impl App {
 
                 self.title_bar.update(inner, &mut self.shared)
             }
+            // The overlay layers' flags are the shell's: a press on a dim closes
+            // what is above it, and everything else is the layer's own.
+            Message::Overlay(overlays::Message::AppScrim) => {
+                let mut data = self.overlays_data();
+                data.settings_open = false;
+                data.news_open = false;
+                data.music_open = false;
+                data.account_details_open = false;
+                data.notifications_open = false;
+                self.overlays.set_data(data);
+
+                Task::none()
+            }
+            Message::Overlay(overlays::Message::PaletteScrim) => {
+                let mut data = self.overlays_data();
+                data.palette_open = false;
+                self.overlays.set_data(data);
+
+                Task::none()
+            }
+            Message::Overlay(_) => Task::none(),
             Message::Game(_) | Message::Launch(_) | Message::Setup(_) => {
                 self.screens.update(message, &mut self.shared)
             }
@@ -138,14 +179,37 @@ impl App {
         .view()
         .map(|()| Message::Escape);
 
-        let content: Element<'_, Message> = column![
-            self.title_bar.view(&self.shared),
+        // The screen stack reserves the bar's 44px row and the bar is mounted as a
+        // layer of its own, which is what lets the palette and the dialogs cover
+        // it while the news, music and notification layers stay under it.
+        let screens: Element<'_, Message> = column![
+            iced::widget::Space::new().height(iced::Length::Fixed(44.0)),
             self.screens.view(&self.shared),
         ]
         .width(iced::Length::Fill)
         .height(iced::Length::Fill)
         .into();
 
-        iced::widget::stack![background, content].into()
+        // No dialog is raised yet: each one is a layer the dialog state fills, and
+        // that state is the app's to seed.
+        let dialogs = conic_iced_ui::components::overlays::dialog_root::DialogRoot::new();
+
+        let layers: Element<'_, Message> = self.overlays.view(
+            screens,
+            self.title_bar.view(&self.shared),
+            dialogs,
+            Message::Overlay,
+        );
+
+        iced::widget::stack![background, layers].into()
+    }
+
+    /// `OverlayShadow` and the globals the layers read, gathered from the shell's
+    /// own state.
+    fn overlays_data(&self) -> overlays::OverlayData {
+        overlays::OverlayData {
+            window_size: iced::Size::new(840.0, 532.0),
+            ..overlays::OverlayData::default()
+        }
     }
 }

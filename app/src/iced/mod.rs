@@ -10,6 +10,7 @@
 //! frontend drives — this file is the only place that knows both.
 
 pub mod app;
+pub mod overlays;
 pub mod screens;
 pub mod shared;
 pub mod window;
