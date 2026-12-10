@@ -50,28 +50,10 @@ pub mod restart_required;
 use std::borrow::Cow;
 
 use iced::widget::{container, text};
-use iced::{Alignment, Color, Element, Length, Padding, Pixels, Shadow, Vector, alignment};
+use iced::{Alignment, Color, Element, Length, Padding, Pixels, alignment};
 
 use crate::styles::{ButtonClass, ButtonOverrides};
 use crate::theme::Tokens;
-
-/// `dialog-width: 500px`, which every dialog in this directory pins.
-const PANEL_WIDTH: f32 = 500.0;
-
-/// `width: min(…, root.width - 20px)`: the room the panel leaves on each side.
-const PANEL_MARGIN: f32 = 10.0;
-
-/// `content` at `x: 15px; y: 15px` inside the 1px border: the padding the panel
-/// keeps around its body, and so the 32px in `dialog-height: body.preferred-height
-/// + 32px`.
-const PANEL_PADDING: f32 = 16.0;
-
-/// `drop-shadow-color: #00000071; drop-shadow-blur: 50px`.
-const PANEL_SHADOW: Shadow = Shadow {
-    color: Color::from_rgba8(0x00, 0x00, 0x00, 0x71 as f32 / 255.0),
-    offset: Vector::ZERO,
-    blur_radius: 50.0,
-};
 
 /// The dim and the panel a dialog draws its body on, at the `.slint` shell's
 /// defaults — the shorthand for the dialogs that set none of its properties.

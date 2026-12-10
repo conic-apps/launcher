@@ -69,7 +69,6 @@ const CHECKING_SPINNER: f32 = 16.0;
 const LABEL: f32 = 0.9;
 const MUTED: f32 = 0.65;
 const FAINT: f32 = 0.75;
-const PLACEHOLDER: f32 = 0.8;
 const DETAIL: f32 = 0.5;
 
 /// This dialog's messages.
@@ -386,7 +385,6 @@ impl<'a> InstanceImportDialog<'a> {
             .dialog_width(WIDTH)
             .dialog_height(self.height())
             .view()
-            .into()
     }
 }
 
