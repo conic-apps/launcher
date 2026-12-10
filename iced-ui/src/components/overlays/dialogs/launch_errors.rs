@@ -115,7 +115,7 @@ impl LaunchErrorDialogs {
         self.error
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         if !self.visible {
             return iced::widget::space().into();
         }

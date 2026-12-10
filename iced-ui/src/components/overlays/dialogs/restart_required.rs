@@ -51,7 +51,7 @@ impl RestartRequired {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         if !self.visible {
             return space().into();
         }

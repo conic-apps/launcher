@@ -54,7 +54,7 @@ impl<'a> ConfirmCancelTask<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         if !self.visible {
             return space().into();
         }

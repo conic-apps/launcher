@@ -147,7 +147,7 @@ impl LicensesDialog {
         self.crates.len() + self.fonts.len()
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         if !self.visible {
             return iced::widget::space().into();
         }
