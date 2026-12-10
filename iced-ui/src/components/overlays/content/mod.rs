@@ -22,5 +22,6 @@ pub mod pagination;
 pub mod panel_failure;
 pub mod panel_loading;
 pub mod resourcepacks_panel;
+pub mod save_details_panel;
 pub mod saves_panel;
 pub mod world_map;
