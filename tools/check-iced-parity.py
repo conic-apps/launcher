@@ -75,6 +75,15 @@ ALIASES = {
     "window/title-bar/title-bar-action-button.slint": "iced-ui/src/components/title_bar_action_button.rs",
     "window/title-bar/quick-action-button.slint": "iced-ui/src/components/quick_action_button.rs",
     "window/title-bar/account-button.slint": "iced-ui/src/components/title_bar_account_button.rs",
+    # A screen's port is named after the screen, not after the `.slint` file:
+    # `game-screen.slint` is the module that also holds `screens/game/*`, and the
+    # stack itself is the dispatcher in `screens/mod.rs`.
+    "screens/game-screen.slint": "app/src/iced/screens/game.rs",
+    "screens/setup-screen.slint": "app/src/iced/screens/setup.rs",
+    "screens/launch-screen.slint": "app/src/iced/screens/launch.rs",
+    "screens/screens.slint": "app/src/iced/screens/mod.rs",
+    # The list's toolbar is singular in Rust, the way its type is.
+    "screens/game/instances-list-tool-bar.slint": "app/src/iced/screens/game/instance_list_tool_bar.rs",
 }
 
 MODULES = {

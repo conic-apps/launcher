@@ -146,16 +146,22 @@ Lessons from the first fan-out, for the next one:
 
 ## Where the audit stands
 
-`tools/check-iced-parity.py` reports 272 declarations across 170 files. What is
-left, by bucket:
+`tools/check-iced-parity.py` reports 221 components across 170 files, of which
+120 are ported and 101 missing. What is left, by bucket:
 
 | Bucket | Left | Becomes |
 | ------ | ---- | ------- |
 | `ui/graphics/` | 0 | done |
 | `ui/window/` | 2 | the title bar and the window background, which need the app state |
-| `ui/screens/` | 38 | `app/src/iced/screens/` |
-| `ui/overlays/` | 137 | `app/src/iced/overlays/` |
+| `ui/screens/` | 2 | `app/src/iced/screens/` (`launch-screen`, and the game screen's toolbar) |
+| `ui/overlays/` | 97 | `app/src/iced/overlays/` |
 | `ui/globals/` | 51 | **not types**: fields of `Shared` or a screen's struct, per the table above |
+
+**What the gate does not measure**: that a port is *composed*. It asks whether a
+declaration has a counterpart of that name in the module the mapping names, which
+is why a screen counts as ported while its `view` still draws a placeholder. The
+placeholders were all gone by the time the two screens were assembled, but the
+rule is worth stating: the number is a floor, not the finish line.
 
 The gate learns about deliberate renames (`Theme` -> `Tokens`, `Catppuccin` ->
 `Palette`) and about files that were split (`markdown-view.slint` -> the view and
