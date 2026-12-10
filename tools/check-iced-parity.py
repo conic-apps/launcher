@@ -114,10 +114,15 @@ def candidate_targets(slint_path: Path) -> list[Path]:
     bucket = relative.parts[0]
     directory = MODULES.get(bucket, APP_ICED / bucket)
 
-    candidates = [directory / f"{stem}.rs"]
+    # Keep the nested bucket directories: `screens/game/footer.slint` is
+    # `app/src/iced/screens/game/footer.rs`, not `.../screens/footer.rs`.
+    nested = relative.parent.relative_to(Path(bucket))
+
+    candidates = [directory / nested / f"{stem}.rs"]
 
     if bucket in {"graphics", "overlays", "window"}:
-        candidates.append(ICED_UI / bucket / f"{stem}.rs")
+        candidates.append(ICED_UI / bucket / nested / f"{stem}.rs")
+        candidates.append(ICED_UI / nested / f"{stem}.rs")
         candidates.append(ICED_UI / f"{stem}.rs")
 
     return candidates
