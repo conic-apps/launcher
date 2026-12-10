@@ -52,6 +52,17 @@ pub(crate) fn install_terminate_handler(
     }
 }
 
+/// Takes the app out of the platform's application switcher for a quit that
+/// leaves a process of ours running — the game the launch handed over to.
+///
+/// Only macOS charges a spawned process to the app that started it, which would
+/// keep the launcher listed as running in the background for as long as the game
+/// lives; elsewhere this is a no-op.
+pub(crate) fn leave_dock() {
+    #[cfg(target_os = "macos")]
+    macos::leave_dock();
+}
+
 /// Applies the platform-specific window integration that needs the app
 /// component. Run once, after `App::new` and before the event loop.
 pub(crate) fn install(ui: &App) {

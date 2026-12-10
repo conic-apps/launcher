@@ -68,6 +68,10 @@ pub(crate) fn update_sink(weak: Weak<App>, token: Token) -> Sink<LaunchUpdate> {
                 }
                 if quit_app {
                     let _ = ui.hide();
+                    // The game outlives this process, and macOS files a spawned
+                    // process under the app that started it: without this the Dock
+                    // keeps the launcher's icon for the whole game session.
+                    crate::support::native::leave_dock();
                     let _ = slint::quit_event_loop();
                 } else {
                     // The launch is what moved the play time on disk.
