@@ -26,7 +26,7 @@ pub use models::{
     JavaArch, JavaRuntime, JavaScanResult, JavaVendor, JavaVersionGroup, ScanOptions,
 };
 pub use resolve::{ResolveJavaOptions, ResolvedJava, resolve_java_executable};
-pub use scanner::{scan_java_runtimes, scan_java_runtimes_with};
+pub use scanner::{inspect_java_runtime, scan_java_runtimes, scan_java_runtimes_with};
 
 const SCAN_CACHE_TTL: Duration = Duration::from_secs(30);
 

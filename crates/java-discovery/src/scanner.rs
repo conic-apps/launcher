@@ -65,7 +65,7 @@ pub fn scan_java_runtimes_with(options: &ScanOptions) -> Result<Vec<JavaRuntime>
         if seen.contains_key(&canonical) {
             continue;
         }
-        if let Some(runtime) = probe_java(&canonical, options) {
+        if let Some(runtime) = probe_java(&canonical, &options.managed_dirs) {
             seen.insert(canonical, ());
             runtimes.push(runtime);
         }
@@ -90,7 +90,7 @@ fn canonicalize(path: &Path) -> Option<PathBuf> {
 /// Mirrors HMCL's `tryAddJavaHome` flow: the `release` file in the Java home is
 /// read first (cheap), then the executable is run to confirm it works and to
 /// fill in anything the release file lacked.
-fn probe_java(executable: &Path, options: &ScanOptions) -> Option<JavaRuntime> {
+fn probe_java(executable: &Path, managed_dirs: &[PathBuf]) -> Option<JavaRuntime> {
     let resolved_home = resolve_java_home(executable);
 
     let mut release_raw = JavaInfoRaw::default();
@@ -134,8 +134,7 @@ fn probe_java(executable: &Path, options: &ScanOptions) -> Option<JavaRuntime> {
         home.join("bin").join(javac_executable_name()).is_file()
             || home.join("bin").join("jar").is_file()
     });
-    let is_managed = options
-        .managed_dirs
+    let is_managed = managed_dirs
         .iter()
         .any(|dir| java_home.as_ref().is_some_and(|home| home.starts_with(dir)));
 
@@ -150,6 +149,15 @@ fn probe_java(executable: &Path, options: &ScanOptions) -> Option<JavaRuntime> {
         is_managed,
         is_valid: probe_raw.is_some(),
     })
+}
+
+/// Describes the Java runtime at `executable` the way a scan would: the
+/// `release` file in its home first, then the runtime itself.
+///
+/// Returns `None` when the runtime reports no version at all, which is what a
+/// wrapper script that is not really a JVM looks like.
+pub fn inspect_java_runtime(executable: &Path) -> Option<JavaRuntime> {
+    probe_java(executable, &[])
 }
 
 /// Runs `java -XshowSettings:properties -version` on the candidate and parses
