@@ -73,6 +73,10 @@ iced = { version = "0.14", default-features = false, features = [
     "canvas",
     "advanced",
     "tokio",
+    # `iced::widget::markdown`: the content views render modpack and changelog
+    # markdown, and this is the widget that replaces the Slint adapter's own
+    # comrak pipeline.
+    "markdown",
 ] }
 usvg = { version = "0.49", default-features = false }
 symphonia = { version = "0.5", default-features = false, features = [
