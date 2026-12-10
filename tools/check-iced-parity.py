@@ -125,6 +125,14 @@ def candidate_targets(slint_path: Path) -> list[Path]:
         candidates.append(ICED_UI / nested / f"{stem}.rs")
         candidates.append(ICED_UI / f"{stem}.rs")
 
+    # The port does not have to mirror the .slint's nesting: the overlay ports
+    # group dialogs under `components/overlays/<family>/` rather than repeating
+    # `overlays/dialogs/`. Any `<stem>.rs` under either frontend tree counts, and
+    # the report names the file it found, so a wrong match is visible.
+    for root in (ICED_UI, APP_ICED):
+        if root.is_dir():
+            candidates.extend(sorted(root.rglob(f"{stem}.rs")))
+
     return candidates
 
 
