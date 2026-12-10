@@ -13,7 +13,14 @@
 
 pub mod card;
 pub mod card_grid;
+pub mod content_root;
+pub mod filter_panel;
 pub mod markdown_body;
+pub mod mods_panel;
+pub mod packs_panel;
 pub mod pagination;
 pub mod panel_failure;
 pub mod panel_loading;
+pub mod resourcepacks_panel;
+pub mod saves_panel;
+pub mod world_map;

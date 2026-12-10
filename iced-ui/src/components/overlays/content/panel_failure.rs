@@ -87,7 +87,7 @@ impl PanelFailure {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         if !self.show {
             return Space::new().into();
         }

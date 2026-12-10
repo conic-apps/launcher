@@ -133,12 +133,10 @@ impl<'a> Pagination<'a> {
             .align_y(Vertical::Center)
             .width(Length::Fill);
 
-        cells = cells.push(self.arrow(
-            tokens,
-            PREVIOUS_GLYPH,
-            self.current_page > 1,
-            Message::PageChange(self.previous_page()),
-        ));
+        cells = cells.push(
+            ArrowButton::new(true, self.current_page <= 1)
+                .view(tokens, Message::PageChange(self.previous_page())),
+        );
 
         for page in self.pages {
             if page.page < 0 {
@@ -158,16 +156,20 @@ impl<'a> Pagination<'a> {
                     .align_y(Vertical::Center),
                 );
             } else {
-                cells = cells.push(self.number(tokens, page));
+                cells = cells.push(
+                    PageNumber {
+                        label: page.text,
+                        active: page.page == self.current_page,
+                    }
+                    .view(tokens, Message::PageChange(page.page)),
+                );
             }
         }
 
-        cells = cells.push(self.arrow(
-            tokens,
-            NEXT_GLYPH,
-            self.current_page < self.total_pages,
-            Message::PageChange(self.next_page()),
-        ));
+        cells = cells.push(
+            ArrowButton::new(false, self.current_page >= self.total_pages)
+                .view(tokens, Message::PageChange(self.next_page())),
+        );
 
         container(cells)
             .width(Length::Fill)
@@ -182,15 +184,21 @@ impl<'a> Pagination<'a> {
             .align_y(Vertical::Top)
             .into()
     }
+}
 
-    /// `PageNumber`: the active page is filled with lavender and cannot be
-    /// pressed again.
-    fn number(&self, tokens: Tokens, page: &PageButton<'a>) -> Element<'a, Message> {
-        let active = page.page == self.current_page;
-        let message = Message::PageChange(page.page);
+/// `PageNumber`: the active page is filled with lavender and cannot be pressed
+/// again.
+struct PageNumber<'a> {
+    label: &'a str,
+    active: bool,
+}
+
+impl<'a> PageNumber<'a> {
+    fn view(&self, tokens: Tokens, message: Message) -> Element<'a, Message> {
+        let active = self.active;
 
         let label = container(
-            text(page.text)
+            text(self.label)
                 .size(Pixels(LABEL_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())
@@ -232,15 +240,30 @@ impl<'a> Pagination<'a> {
             .on_press_maybe(if active { None } else { Some(message) })
             .into()
     }
+}
 
-    /// `ArrowButton`: 30px, and dimmed rather than unpainted at the ends.
-    fn arrow(
-        &self,
-        tokens: Tokens,
-        glyph: &'static str,
-        enabled: bool,
-        message: Message,
-    ) -> Element<'a, Message> {
+/// `ArrowButton`: 30px, and dimmed rather than unpainted at the ends.
+struct ArrowButton {
+    /// `flipped`: the chevron drawn a half turn. iced has no rotated glyph, so
+    /// the set's own back-pointing chevron stands in for it.
+    flipped: bool,
+    /// `disabled`: the pointer is off and the glyph dimmed.
+    disabled: bool,
+}
+
+impl ArrowButton {
+    fn new(flipped: bool, disabled: bool) -> Self {
+        Self { flipped, disabled }
+    }
+
+    fn view(&self, tokens: Tokens, message: Message) -> Element<'static, Message> {
+        let enabled = !self.disabled;
+        let glyph = if self.flipped {
+            PREVIOUS_GLYPH
+        } else {
+            NEXT_GLYPH
+        };
+
         let ink = fade(
             fade(tokens.default_text_color, LABEL_ALPHA),
             if enabled { 1.0 } else { DISABLED_ALPHA },

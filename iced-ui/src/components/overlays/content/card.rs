@@ -480,12 +480,7 @@ impl Card {
         };
 
         let ink = fade(tokens.default_text_color, 0.9);
-        let glyph = |name: &'static str, color: Color| -> Element<'static, Message> {
-            container(AppIcon::new(tokens, name).size(ACTION_GLYPH).color(color))
-                .width(Length::Fixed(ACTION_GLYPH))
-                .height(Length::Fixed(ACTION_GLYPH))
-                .into()
-        };
+        let glyph = |name: &'static str, color: Color| action_button(tokens, name, color);
 
         let first_color = if favorite && self.card.favorited {
             tokens.red
@@ -517,6 +512,19 @@ impl Card {
             .align_y(iced::alignment::Vertical::Top)
             .into()
     }
+}
+
+/// The `.slint`'s `ActionButton`: one 14px action glyph of the trailing column.
+///
+/// The component's `opacity` and `transform-scale` (0.8 → 1.0 on the pointer,
+/// 0 → 50% while the column is hidden) have no iced counterpart, so the caller
+/// paints the glyph at full strength and [`Card::view`] decides whether the
+/// column exists at all.
+fn action_button(tokens: Tokens, glyph: &'static str, color: Color) -> Element<'static, Message> {
+    container(AppIcon::new(tokens, glyph).size(ACTION_GLYPH).color(color))
+        .width(Length::Fixed(ACTION_GLYPH))
+        .height(Length::Fixed(ACTION_GLYPH))
+        .into()
 }
 
 /// The `.slint`'s `TagChip`: a 13px pill centred in a 16px line, or bare text.
