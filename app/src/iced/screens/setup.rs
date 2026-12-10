@@ -4,9 +4,43 @@
 
 //! `screens/setup`: not ported yet.
 //!
+//! **Composition is still owed**: the modules below are ported, but `view` does
+//! not assemble them yet, so this screen still draws its placeholder.
+//!
 //! The port covers setup-screen.slint, setup/*.slint (11 files). Until then this screen draws the list of what it
 //! owes, so a half-migrated build says which part is half-migrated instead of
 //! showing an empty window. `tools/check-iced-parity.py` counts the same files.
+
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod pointer_fill;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod setup_account_add;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod setup_account_add_microsoft;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod setup_account_add_offline;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod setup_account_add_select;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod setup_account_add_yggdrasil;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod setup_add_account;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod setup_import_instances;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod setup_java_settings;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod setup_language;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod setup_launch_options;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod setup_storage;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod setup_theme;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod step_swap;
+#[allow(dead_code)] // awaiting composition in SetupScreen::view
+pub mod wizard_text;
 
 use conic_iced_ui::ContainerClass;
 use iced::widget::{column, container, text};

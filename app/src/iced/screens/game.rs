@@ -4,9 +4,27 @@
 
 //! `screens/game`: not ported yet.
 //!
+//! **Composition is still owed**: the modules below are ported, but `view` does
+//! not assemble them yet, so this screen still draws its placeholder.
+//!
 //! The port covers game-screen.slint, game/*.slint (7 files). Until then this screen draws the list of what it
 //! owes, so a half-migrated build says which part is half-migrated instead of
 //! showing an empty window. `tools/check-iced-parity.py` counts the same files.
+
+#[allow(dead_code)] // awaiting composition in GameScreen::view
+pub mod audio_visualizer;
+#[allow(dead_code)] // awaiting composition in GameScreen::view
+pub mod footer;
+#[allow(dead_code)] // awaiting composition in GameScreen::view
+pub mod instance_list_dropdown;
+#[allow(dead_code)] // awaiting composition in GameScreen::view
+pub mod instance_list_tool_bar;
+#[allow(dead_code)] // awaiting composition in GameScreen::view
+pub mod instance_summary;
+#[allow(dead_code)] // awaiting composition in GameScreen::view
+pub mod instances_list;
+#[allow(dead_code)] // awaiting composition in GameScreen::view
+pub mod quick_join;
 
 use conic_iced_ui::ContainerClass;
 use iced::widget::{column, container, text};

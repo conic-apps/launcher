@@ -1,0 +1,512 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `screens/setup/setup-account-add-yggdrasil.slint`: "Sign in with Yggdrasil",
+//! the add-account step's second screen, in its four states — the form, the
+//! wait, the error and the profile chooser — swapped without an animation.
+//!
+//! The form is a direct child of the screen's column rather than a form row: one
+//! level deeper, the `.slint` measured a wrapping `Text` as a single line for its
+//! three and clipped the buttons away. iced measures a `Text` where it is laid
+//! out, so the nesting is free here, and it stays as the `.slint` has it.
+//!
+//! The 500ms debounce that looks an API root's name up after typing stops has no
+//! home in a `view`: [`Message::ApiRoot`] reports every keystroke, and the
+//! adapter restarts its timer on each one, which is what `server-lookup.restart()`
+//! does in the `.slint`.
+//!
+//! `YggdrasilProfileItem`'s `id` is the row's index here: the `.slint` toggles a
+//! profile by index too, and the `avatar` is the head Rust cut out of the skin,
+//! so a row without one draws the `AccountAvatar`'s placeholder — the `.slint`
+//! draws nothing at all there, which the chooser only ever sees for a profile
+//! whose skin has not answered yet.
+//!
+//! The chooser rows take `opacity: added ? 0.4 : 1.0`; iced has no per-element
+//! opacity, so the factor multiplies into the row's fills and into the name —
+//! and the checkbox and the head, whose colours are fixed when they are built,
+//! keep full strength.
+
+use iced::advanced::text::{LineHeight, Wrapping};
+use iced::widget::{Space, column, container, image, row, text};
+use iced::{Color, Element, Length, Padding, alignment};
+
+use conic_iced_ui::Tokens;
+use conic_iced_ui::components::{Button, Checkbox, Input, Loading, ScrollView};
+
+use super::pointer_fill::{Durations, PointerFill};
+
+/// The description's `font-size` and `line-height-factor`.
+const DESCRIPTION_SIZE: f32 = 14.0;
+const DESCRIPTION_LINE_FACTOR: f32 = 1.3;
+/// `default-text-color.transparentize(0.1)`.
+const LABEL_ALPHA: f32 = 0.9;
+/// The sub-label and the field labels.
+const HINT_SIZE: f32 = 12.0;
+const HINT_ALPHA: f32 = 0.5;
+const ROW_LABEL_SIZE: f32 = 13.0;
+/// The sub-label's `width`, which is what its elision is measured against.
+const SERVER_NAME_WIDTH: f32 = 200.0;
+/// The fields' `input-width`.
+const INPUT_WIDTH: f32 = 300.0;
+/// The description's 8px bottom margin, and the form's own spacing.
+const FORM_TOP: f32 = 8.0;
+const FORM_SPACING: f32 = 8.0;
+/// The buttons' `padding-top`, and the gap between the two of them.
+const BUTTON_TOP: f32 = 12.0;
+const BUTTON_GAP: f32 = 16.0;
+/// The error state's `Button`'s `button-width`.
+const BACK_BUTTON_WIDTH: f32 = 100.0;
+
+/// The processing box: 180px tall; the error box: 120px.
+const PROCESSING_HEIGHT: f32 = 180.0;
+const ERROR_HEIGHT: f32 = 120.0;
+/// The spinner's box and its padding.
+const LOADING_SIZE: f32 = 40.0;
+const LOADING_STROKE: f32 = 5.0;
+const LOADING_GAP: f32 = 12.0;
+
+/// The chooser: a row is 44px in a list that stops growing at 234px, 8px apart,
+/// inside 2px of vertical and 4px of horizontal padding.
+const PROFILE_HEIGHT: f32 = 44.0;
+const PROFILE_RADIUS: f32 = 8.0;
+const PROFILE_GAP: f32 = 8.0;
+const LIST_TOP: f32 = 2.0;
+const LIST_SIDE: f32 = 4.0;
+const LIST_MAX_HEIGHT: f32 = 234.0;
+/// Where a row puts its checkbox, its head and its name.
+const CHECKBOX_SLOT: f32 = 28.0;
+const ROW_INSET: f32 = 10.0;
+const HEAD_SIZE: f32 = 28.0;
+const NAME_TOP: f32 = 10.0;
+/// The row's `animate background { duration: 150ms }`.
+const ROW_DURATION: std::time::Duration = std::time::Duration::from_millis(150);
+/// `opacity: added ? 0.4 : 1.0`.
+const ADDED_ALPHA: f32 = 0.4;
+
+/// One row of the profile chooser.
+#[derive(Debug, Clone)]
+pub struct Profile {
+    /// The profile's name, as the auth server reports it.
+    pub name: String,
+    /// Whether the launcher already holds this profile, shown as " (added)".
+    pub added: bool,
+    /// Whether the row is checked.
+    pub selected: bool,
+    /// The head Rust cut out of the profile's skin.
+    pub avatar: Option<image::Handle>,
+}
+
+/// This screen's messages.
+#[derive(Debug, Clone)]
+pub enum Message {
+    /// `yggdrasil-api-root`, with the text the field now holds.
+    ApiRoot(String),
+    /// `yggdrasil-username`.
+    Username(String),
+    /// `yggdrasil-password`.
+    Password(String),
+    /// `yggdrasil-login`: "Verify and add profile".
+    Submit,
+    /// `yggdrasil-view = "form"`: the "Back" buttons.
+    Back,
+    /// `yggdrasil-add-profiles`.
+    AddProfiles,
+    /// `toggle-yggdrasil-profile`, by row.
+    ToggleProfile(usize),
+}
+
+/// "Sign in with Yggdrasil".
+pub struct SetupAccountAddYggdrasil<'a> {
+    view: &'a str,
+    api_root: &'a str,
+    username: &'a str,
+    password: &'a str,
+    error: &'a str,
+    server_name: &'a str,
+    profiles: &'a [Profile],
+    can_submit: bool,
+    has_selection: bool,
+}
+
+impl<'a> SetupAccountAddYggdrasil<'a> {
+    pub fn new() -> Self {
+        Self {
+            view: "form",
+            api_root: "",
+            username: "",
+            password: "",
+            error: "",
+            server_name: "",
+            profiles: &[],
+            can_submit: false,
+            has_selection: false,
+        }
+    }
+
+    /// `yggdrasil-view`: `"form"`, `"processing"`, `"error"` or `"profiles"`.
+    pub fn view_name(mut self, view: &'a str) -> Self {
+        self.view = view;
+        self
+    }
+
+    /// `yggdrasil-api-root`.
+    pub fn api_root(mut self, api_root: &'a str) -> Self {
+        self.api_root = api_root;
+        self
+    }
+
+    /// `yggdrasil-username`.
+    pub fn username(mut self, username: &'a str) -> Self {
+        self.username = username;
+        self
+    }
+
+    /// `yggdrasil-password`.
+    pub fn password(mut self, password: &'a str) -> Self {
+        self.password = password;
+        self
+    }
+
+    /// `yggdrasil-error`.
+    pub fn error(mut self, error: &'a str) -> Self {
+        self.error = error;
+        self
+    }
+
+    /// `yggdrasil-server-name`: the `meta.serverName` the API root answered with.
+    pub fn server_name(mut self, server_name: &'a str) -> Self {
+        self.server_name = server_name;
+        self
+    }
+
+    /// `yggdrasil-profiles`.
+    pub fn profiles(mut self, profiles: &'a [Profile]) -> Self {
+        self.profiles = profiles;
+        self
+    }
+
+    /// `yggdrasil-can-submit`.
+    pub fn can_submit(mut self, can_submit: bool) -> Self {
+        self.can_submit = can_submit;
+        self
+    }
+
+    /// `yggdrasil-has-selection`.
+    pub fn has_selection(mut self, has_selection: bool) -> Self {
+        self.has_selection = has_selection;
+        self
+    }
+
+    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
+        match self.view {
+            "processing" => self.processing(tokens),
+            "error" => self.error_view(tokens),
+            "profiles" => self.profiles_view(tokens),
+            _ => self.form(tokens),
+        }
+    }
+
+    fn form(&self, tokens: Tokens) -> Element<'a, Message> {
+        let label = fade(tokens.default_text_color, LABEL_ALPHA);
+
+        let server = column![
+            text("Auth server address (API root)")
+                .size(ROW_LABEL_SIZE)
+                .font(tokens.body_font())
+                .color(label),
+            if self.server_name.is_empty() {
+                Element::from(Space::new())
+            } else {
+                text(format!("Auth service: {}", self.server_name))
+                    .size(HINT_SIZE)
+                    .font(tokens.body_font())
+                    .color(fade(tokens.default_text_color, HINT_ALPHA))
+                    .width(Length::Fixed(SERVER_NAME_WIDTH))
+                    .wrapping(Wrapping::None)
+                    .into()
+            },
+        ]
+        .spacing(2)
+        .align_x(alignment::Horizontal::Left);
+
+        let form = column![
+            row![
+                server,
+                Space::new().width(Length::Fill),
+                Input::new(tokens)
+                    .input_width(Length::Fixed(INPUT_WIDTH))
+                    .value(self.api_root)
+                    .on_input(Message::ApiRoot)
+                    .view(),
+            ]
+            .align_y(alignment::Vertical::Center)
+            .width(Length::Fill),
+            row![
+                field_label(tokens, "Username"),
+                Space::new().width(Length::Fill),
+                Input::new(tokens)
+                    .input_width(Length::Fixed(INPUT_WIDTH))
+                    .value(self.username)
+                    .on_input(Message::Username)
+                    .view(),
+            ]
+            .align_y(alignment::Vertical::Center)
+            .width(Length::Fill),
+            row![
+                field_label(tokens, "Password"),
+                Space::new().width(Length::Fill),
+                Input::new(tokens)
+                    .input_width(Length::Fixed(INPUT_WIDTH))
+                    .value(self.password)
+                    .on_input(Message::Password)
+                    .view(),
+            ]
+            .align_y(alignment::Vertical::Center)
+            .width(Length::Fill),
+        ]
+        .spacing(FORM_SPACING)
+        .padding(Padding {
+            top: FORM_TOP,
+            ..Padding::ZERO
+        })
+        .width(Length::Fill);
+
+        column![
+            text("Sign in to a Minecraft account through a third-party Yggdrasil auth server — for skin sites, self-hosted auth servers and other unofficial account systems.")
+                .size(DESCRIPTION_SIZE)
+                .font(tokens.body_font())
+                .color(label)
+                .wrapping(Wrapping::Word)
+                .line_height(LineHeight::Relative(DESCRIPTION_LINE_FACTOR))
+                .width(Length::Fill),
+            form,
+            row![Button::new(tokens, "Verify and add profile")
+                .background(tokens.latte_lavender)
+                .text_color(Color::BLACK)
+                .enabled(self.can_submit)
+                .on_press(Message::Submit)]
+            .padding(Padding {
+                top: BUTTON_TOP,
+                ..Padding::ZERO
+            })
+            .width(Length::Fill),
+        ]
+        .width(Length::Fill)
+        .into()
+    }
+
+    fn processing(&self, tokens: Tokens) -> Element<'a, Message> {
+        let spinner = row![
+            Loading::new(tokens)
+                .size(LOADING_SIZE)
+                .stroke_width(LOADING_STROKE)
+                .gap(LOADING_GAP)
+        ]
+        .align_y(alignment::Vertical::Center)
+        .padding(Padding::new(8.0));
+
+        container(
+            column![
+                container(spinner).center_x(Length::Fill),
+                text("Please wait")
+                    .size(DESCRIPTION_SIZE)
+                    .font(tokens.body_font())
+                    .color(fade(tokens.default_text_color, LABEL_ALPHA))
+                    .width(Length::Fill)
+                    .align_x(alignment::Horizontal::Center),
+            ]
+            .spacing(8)
+            .align_x(alignment::Horizontal::Center)
+            .width(Length::Fill),
+        )
+        .width(Length::Fill)
+        .height(Length::Fixed(PROCESSING_HEIGHT))
+        .align_y(alignment::Vertical::Center)
+        .into()
+    }
+
+    fn error_view(&self, tokens: Tokens) -> Element<'a, Message> {
+        container(
+            column![
+                text(self.error)
+                    .size(DESCRIPTION_SIZE)
+                    .font(tokens.body_font())
+                    .color(tokens.red)
+                    .width(Length::Fill)
+                    .align_x(alignment::Horizontal::Center)
+                    .wrapping(Wrapping::Word),
+                Button::new(tokens, "Back")
+                    .width(Some(BACK_BUTTON_WIDTH))
+                    .on_press(Message::Back),
+            ]
+            .spacing(16)
+            .padding(Padding {
+                bottom: 8.0,
+                ..Padding::ZERO
+            })
+            .align_x(alignment::Horizontal::Center)
+            .width(Length::Fill),
+        )
+        .width(Length::Fill)
+        .height(Length::Fixed(ERROR_HEIGHT))
+        .align_y(alignment::Vertical::Center)
+        .into()
+    }
+
+    fn profiles_view(&self, tokens: Tokens) -> Element<'a, Message> {
+        let list = column(
+            self.profiles
+                .iter()
+                .enumerate()
+                .map(|(index, profile)| profile_row(tokens, index, profile))
+                .collect::<Vec<_>>(),
+        )
+        .spacing(PROFILE_GAP)
+        .padding(Padding {
+            top: LIST_TOP,
+            right: LIST_SIDE,
+            bottom: LIST_TOP,
+            left: LIST_SIDE,
+        })
+        .width(Length::Fill);
+
+        let list: Element<'a, Message> = ScrollView::new(tokens, list).view();
+
+        let wrapper = container(list)
+            .width(Length::Fill)
+            .height(Length::Fixed(list_height(self.profiles.len())));
+
+        column![
+            text("This account has more than one profile — choose the ones to add")
+                .size(DESCRIPTION_SIZE)
+                .font(tokens.body_font())
+                .color(fade(tokens.default_text_color, LABEL_ALPHA))
+                .wrapping(Wrapping::Word)
+                .line_height(LineHeight::Relative(DESCRIPTION_LINE_FACTOR))
+                .width(Length::Fill),
+            Space::new().height(Length::Fixed(8.0)),
+            wrapper,
+            row![
+                Button::new(tokens, "Back").on_press(Message::Back),
+                Space::new().width(Length::Fixed(BUTTON_GAP)),
+                Button::new(tokens, "Add profiles")
+                    .background(tokens.latte_lavender)
+                    .text_color(Color::BLACK)
+                    .enabled(self.has_selection)
+                    .on_press(Message::AddProfiles),
+            ]
+            .padding(Padding {
+                top: BUTTON_TOP,
+                ..Padding::ZERO
+            })
+            .width(Length::Fill),
+        ]
+        .width(Length::Fill)
+        .into()
+    }
+}
+
+impl Default for SetupAccountAddYggdrasil<'_> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// One row of the chooser: a checked box, the head, and the name.
+fn profile_row<'a>(tokens: Tokens, index: usize, profile: &'a Profile) -> Element<'a, Message> {
+    let alpha = if profile.added { ADDED_ALPHA } else { 1.0 };
+
+    // `if profile.avatar.width > 0: Image`, rounded in the pixels by
+    // `AvatarMask.rounded` — iced's `border_radius` rounds the raster the same
+    // way. The `.slint` leaves the row's `y` off, so the box and the head sit at
+    // the top of the 44px row while the name centres in it.
+    let head: Element<'a, Message> = match &profile.avatar {
+        Some(handle) => image::Image::new(handle.clone())
+            .width(Length::Fixed(HEAD_SIZE))
+            .height(Length::Fixed(HEAD_SIZE))
+            .border_radius(HEAD_SIZE / 2.0)
+            .into(),
+        None => Space::new()
+            .width(Length::Fixed(HEAD_SIZE))
+            .height(Length::Fixed(HEAD_SIZE))
+            .into(),
+    };
+
+    let name = if profile.added {
+        format!("{} (added)", profile.name)
+    } else {
+        profile.name.clone()
+    };
+
+    let content = row![
+        container(
+            Checkbox::new(tokens)
+                .checked(profile.selected)
+                .checkbox_enabled(false)
+        )
+        .width(Length::Fixed(CHECKBOX_SLOT))
+        .height(Length::Fill)
+        .align_y(alignment::Vertical::Top),
+        container(head)
+            .width(Length::Fixed(HEAD_SIZE))
+            .height(Length::Fill)
+            .align_y(alignment::Vertical::Top),
+        container(
+            text(name)
+                .size(DESCRIPTION_SIZE)
+                .font(tokens.body_font())
+                .color(fade(fade(tokens.default_text_color, LABEL_ALPHA), alpha))
+                .wrapping(Wrapping::None)
+                .align_y(alignment::Vertical::Center)
+        )
+        .padding(Padding::ZERO.left(NAME_TOP))
+        .height(Length::Fill)
+        .align_y(alignment::Vertical::Center),
+    ]
+    .width(Length::Fill);
+
+    PointerFill::new(content)
+        .rest(fade(tokens.surface_1, alpha))
+        .hover(fade(tokens.surface_2, alpha))
+        .press(fade(tokens.overlay_0, alpha))
+        .border(iced::Border {
+            color: if profile.selected {
+                tokens.latte_lavender
+            } else {
+                Color::TRANSPARENT
+            },
+            width: if profile.selected { 1.0 } else { 0.0 },
+            radius: PROFILE_RADIUS.into(),
+        })
+        .size(Length::Fill, PROFILE_HEIGHT)
+        .padding(Padding::ZERO.left(ROW_INSET))
+        .enabled(!profile.added)
+        .on_press(Message::ToggleProfile(index))
+        .durations(Durations::uniform(ROW_DURATION))
+        .into()
+}
+
+/// `height: min(234px, 4px + length*44px + max(0, length - 1)*8px)`.
+fn list_height(rows: usize) -> f32 {
+    if rows == 0 {
+        return LIST_TOP * 2.0;
+    }
+
+    let gaps = rows.saturating_sub(1) as f32;
+
+    (LIST_TOP * 2.0 + rows as f32 * PROFILE_HEIGHT + gaps * PROFILE_GAP).min(LIST_MAX_HEIGHT)
+}
+
+fn field_label<'a>(tokens: Tokens, label: &'a str) -> Element<'a, Message> {
+    text(label)
+        .size(ROW_LABEL_SIZE)
+        .font(tokens.body_font())
+        .color(fade(tokens.default_text_color, LABEL_ALPHA))
+        .into()
+}
+
+fn fade(mut color: Color, alpha: f32) -> Color {
+    color.a *= alpha;
+    color
+}
