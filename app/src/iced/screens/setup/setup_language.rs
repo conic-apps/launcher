@@ -181,6 +181,7 @@ impl<'a> SetupLanguage<'a> {
 
     /// `AppConfig.language`: the catalogue in effect, which one tile shows as
     /// selected.
+    #[allow(dead_code)] // `new` already takes it; the setter is for a live change
     pub fn language(mut self, language: &'a str) -> Self {
         self.language = language;
         self

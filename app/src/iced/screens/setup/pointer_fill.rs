@@ -45,7 +45,7 @@ use conic_iced_ui::widgets::ease::EASE;
 
 /// One pressable fill: the content it holds, the colours it eases between, and
 /// the box it is drawn in.
-pub(super) struct PointerFill<'a, Message> {
+pub(crate) struct PointerFill<'a, Message> {
     content: Element<'a, Message>,
     rest: Color,
     hover: Color,
@@ -64,7 +64,7 @@ pub(super) struct PointerFill<'a, Message> {
 /// The four durations a transition can take, named after the change that starts
 /// it — the `.slint` reads its own duration from the state it is moving to.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Durations {
+pub(crate) struct Durations {
     /// The pointer arrived, and the fill it moves to is one of `rest` / `hover`
     /// while unpressed.
     pub hover_in: Duration,

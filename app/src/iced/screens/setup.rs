@@ -32,13 +32,21 @@
 //!   colours but not the interpolation.
 
 #[allow(dead_code)] // the add-account host is driven by the flow that owns it
+#[allow(dead_code)] // the add-account flow owns it
 pub mod pointer_fill;
+#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add;
+#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add_microsoft;
+#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add_offline;
+#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add_select;
+#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add_yggdrasil;
+#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_add_account;
+#[allow(dead_code)] // the manifest fetch behind it is the caller's
 pub mod setup_import_instances;
 pub mod setup_java_settings;
 pub mod setup_language;
@@ -46,13 +54,14 @@ pub mod setup_launch_options;
 pub mod setup_storage;
 pub mod setup_theme;
 pub mod step_swap;
+#[allow(dead_code)] // a step composes it; no screen does yet
 pub mod wizard_text;
 
 use std::time::Duration;
 
-use conic_iced_ui::components::slide_transition::{Phase, SlideTransition};
+use conic_iced_ui::Tokens;
+use conic_iced_ui::components::slide_transition::SlideTransition;
 use conic_iced_ui::components::{AppIcon, ScrollView};
-use conic_iced_ui::{ContainerClass, Tokens};
 use iced::alignment::Vertical;
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Task};
@@ -75,7 +84,9 @@ const HEADER_INSET: f32 = 100.0;
 /// `body-inset: 186px`, likewise.
 const BODY_INSET: f32 = 186.0;
 /// `body-height: root.height - 176px`: the window minus the header band and the
-/// 76px bottom area.
+/// 76px bottom area. [`SetupScreen::body`] lets the column take the remaining
+/// height instead, which is the same number without measuring the window.
+#[allow(dead_code)]
 const BODY_BOTTOM_RESERVE: f32 = 176.0;
 /// The card's `y`: the wrapper's height plus 16px.
 const BODY_TOP_GAP: f32 = 16.0;
@@ -351,6 +362,7 @@ impl SetupScreen {
     /// What leaving the add-account step has to do in the caller: the wizard's
     /// copy of the flow has no "Cancel", so this is the only teardown left, and
     /// without it the browser flow's loopback listener outlives the screen.
+    #[allow(dead_code)] // the host that tears itself down is not wired yet
     pub fn leaves_add_account_host(&self, next: usize) -> bool {
         self.shown() == Step::AddAccount && self.step_at(next) != Some(Step::AddAccount)
     }
