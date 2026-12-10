@@ -7,6 +7,7 @@
 use iced::widget::column;
 use iced::{Element, Task, Theme};
 
+use super::bindings;
 use super::overlays::{self, Overlays};
 use super::screens::{self, Screens};
 use super::shared::Shared;
@@ -46,6 +47,10 @@ impl Screen {
 
 pub struct App {
     shared: Shared,
+    /// `AppConfig.changed`: re-resolves the theme and the catalogue, then writes
+    /// the config back after a delay. The drawer and every other surface that
+    /// edits a setting publish [`Message::ConfigChanged`].
+    config: bindings::config::ConfigBinding,
     title_bar: TitleBar,
     screens: Screens,
     /// `app.slint`'s overlay layers, above every screen.
@@ -65,6 +70,13 @@ pub enum Message {
     TitleBar(title_bar::Message),
     /// An app-root layer's, which `app.slint` raised.
     Overlay(overlays::Message),
+    /// A setting was written: `AppConfig.changed`'s handler re-resolves what the
+    /// config decides and arms the write-back. The settings drawer's own binding
+    /// is what will publish it, once it is wired.
+    #[allow(dead_code)]
+    ConfigChanged,
+    /// The write-back window elapsed.
+    Config(bindings::config::Message),
     Game(screens::game::Message),
     Launch(screens::launch::Message),
     Setup(screens::setup::Message),
@@ -95,6 +107,7 @@ impl App {
 
         Self {
             shared,
+            config: bindings::config::ConfigBinding::new(),
             title_bar,
             screens,
             overlays,
@@ -165,6 +178,14 @@ impl App {
                 Task::none()
             }
             Message::Overlay(_) => Task::none(),
+            Message::ConfigChanged => self.config.changed(&mut self.shared).map(Message::Config),
+            Message::Config(inner) => {
+                let inner = *inner;
+
+                self.config
+                    .update(inner, &mut self.shared)
+                    .map(Message::Config)
+            }
             Message::Game(_) | Message::Launch(_) | Message::Setup(_) => {
                 self.screens.update(message, &mut self.shared)
             }
@@ -197,6 +218,7 @@ impl App {
         let dialogs = conic_iced_ui::components::overlays::dialog_root::DialogRoot::new();
 
         let layers: Element<'_, Message> = self.overlays.view(
+            self.shared.tokens,
             screens,
             self.title_bar.view(&self.shared),
             dialogs,

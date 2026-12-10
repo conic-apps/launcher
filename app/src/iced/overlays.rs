@@ -191,7 +191,6 @@ pub struct Overlays<'a> {
     pub tooltip: TooltipOverlay,
     /// The description tooltip.
     pub description_tooltip: DescriptionTooltipOverlay,
-    tokens: Tokens,
     data: OverlayData,
     /// The settings drawer's eight section titles.
     settings_titles: [&'a str; 8],
@@ -200,6 +199,7 @@ pub struct Overlays<'a> {
 impl<'a> Overlays<'a> {
     /// The layers with nothing open: every panel at its `.slint` defaults.
     pub fn new(tokens: Tokens, settings_titles: [&'a str; 8]) -> Self {
+        let _ = tokens;
         Self {
             palette: CommandPaletteOverlay::new(),
             music: MusicPlayerOverlay::new(),
@@ -212,7 +212,6 @@ impl<'a> Overlays<'a> {
             instance_menu: InstanceMenuOverlay::new(),
             tooltip: TooltipOverlay::new(),
             description_tooltip: DescriptionTooltipOverlay::new(),
-            tokens,
             data: OverlayData::default(),
             settings_titles,
         }
@@ -240,12 +239,12 @@ impl<'a> Overlays<'a> {
     /// of the caller's screen column.
     pub fn view<'b, M: 'b>(
         &'b self,
+        tokens: Tokens,
         screens: Element<'b, M>,
         title_bar: Element<'b, M>,
         dialogs: DialogRoot<'b, M>,
         wrap: impl Fn(Message) -> M + Copy + 'b,
     ) -> Element<'b, M> {
-        let tokens = self.tokens;
         let mut layers = stack![];
 
         layers = layers.push(screens);
