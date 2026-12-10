@@ -99,19 +99,69 @@ coexist for longer than this migration, the iced one should become its own crate
 depending on the domain crates and `usecases` — the same shape `ui/` has — rather
 than a second bin in `app`.
 
-## Open decisions
+## Decisions
 
-1. **User SVG backgrounds.** `app/src/ui/services/picker.rs` allows `.svg`, which
-   Slint decodes with `resvg`. iced's `svg` feature costs ~0.96 MiB; without it
-   the picker must drop `svg`. Not decided.
-2. **i18n runtime.** The 12 catalogues are `.po`; `tools/update-i18n.py` reads the
-   `.pot` `slint-tr-extractor` produces. Porting needs a runtime (`gettext-rs`,
-   `rust-i18n`, or a small reader) plus a new extractor for the iced call sites.
-   Not decided.
-3. **Accessibility of custom widgets.** iced's built-in widgets report through
-   `iced_accessibility`; a hand-written `impl Widget` does not unless it
-   implements it. The ported `Button` is in that position. Decide before the
-   screens land, not after.
+The three that were open, decided — each the option that keeps the migration's
+"nothing is dropped" rule, with its cost written down rather than hidden.
+
+1. **User SVG backgrounds: kept.** `app/src/ui/services/picker.rs` allows `.svg`,
+   and the iced frontend cannot draw one without iced's `svg` feature, which is
+   already on in the workspace manifest. The cost is the ~0.96 MiB the feature's
+   `resvg`/`usvg` chain brings to the binary, and it is accepted: dropping the
+   format would be a deletion, not a port.
+2. **i18n: a reader in this tree, over the `.po` catalogues.** The catalogues stay
+   the single source — `tools/update-i18n.py` already writes and merges them — so
+   the runtime is a small `.po` reader in `app/src/iced/i18n.rs` that loads them at
+   start-up and answers `t("SetupView", "First-run setup")`. It brings no new
+   dependency, keeps `msgfmt` out of the build, and lets the same tool grow an
+   extractor for the iced call sites instead of a second toolchain. `gettext-rs`
+   was rejected for the compiled-catalogue step it needs; `rust-i18n` for the
+   format change it would force on the one source of truth.
+3. **Accessibility: implemented, not assumed.** Every ported widget that takes a
+   press or holds a value gets `Widget::operate` — `Button`,
+   `TitleBarActionButton`, `QuickActionButton`, `TitleBarAccountButton`, the
+   checkbox, the toggler and the slider — so `iced_accessibility` sees them. iced
+   reports for its own widgets already; a hand-written `impl Widget` that skipped
+   this would be the one part of the UI a screen reader could not reach.
+
+## The binding layer
+
+The components are ported; what is left is the layer that fed them.
+`app/src/ui/` is 31k lines of Slint binding, and the iced frontend reaches the same
+domains through one module per area — the seams `main.rs` already had, one
+`setup(&ui, shared)` each:
+
+| Area | Slint side | What it joins |
+| ---- | ---------- | ------------- |
+| config | `ui/services/app_config.rs` | `AppConfig` and the theme's tokens |
+| accounts | `ui/services/accounts.rs` | the account list, the two account overlays |
+| sessions | `ui/services/sessions.rs` | who is logged in, the avatar |
+| tasks | `ui/services/tasks.rs` | `TaskState`, the footer and the notification centre |
+| notifications | `ui/services/notifications.rs` | `NotificationState` |
+| news | `ui/overlays/news/` | the fetch, the cards, the detail |
+| content | `ui/overlays/content/` | the four grids, the filters, the detail panels |
+| music | `ui/overlays/music_player/` | the player and the analyser |
+| command palette | `ui/overlays/command_palette/` | the modes, the search, the keyboard |
+| settings | `ui/overlays/settings/` | the drawer's eight sections and what each writes |
+| instance settings / menu | `ui/overlays/instance_settings/` | the per-instance drawer |
+| multiplayer | `ui/overlays/multiplayer/` | the peers and the download |
+| crash | `ui/overlays/crash/` | the log, the report |
+| dialogs | `ui/overlays/dialogs/` | the fourteen confirmations |
+| game screen | `ui/screens/game/` | instances, rows, the summary |
+| launch screen | `ui/screens/launch/` | the launch's progress |
+| setup screen | `ui/screens/setup/` | the wizard's steps and their writes |
+| background | `ui/components/background/` | the sky, the world's wgpu render, the parallax |
+| markdown | `ui/components/markdown/` | **replaced**, not ported: `iced::widget::markdown` |
+
+Two of those are not like-for-like. `ui/components/markdown/` is 6.2k lines of a
+comrak pipeline the `markdown` feature replaces, so it is retired rather than
+ported. `ui/components/background/` is 4.1k lines and *is* ported: the world's
+picture is drawn by a wgpu program, which in iced is a `shader` widget holding the
+same camera and the same tile lookup.
+
+The state these areas write is in `app/src/iced/shared.rs`, split by the ledger in
+`tools/iced-globals.tsv`: what more than one surface reads is a field there, and
+everything else stays with the screen or overlay that owns it.
 
 ## Order
 

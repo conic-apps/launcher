@@ -9,18 +9,65 @@
 //! screen cannot reach another screen's state — the compiler refuses it. Every
 //! global that a screen legitimately needs must therefore appear in this struct,
 //! which is what keeps the surface honest as the screens land.
+//!
+//! [`tools/iced-globals.tsv`] is the ledger this struct answers to: it names, for
+//! every `.slint` global, whether it becomes state here, a field of a screen or
+//! overlay, a function, a constant, or another widget's own state. The rows that
+//! say `shell` are the fields below; the rest stay with the surface that owns
+//! them.
+//!
+//! # The binding layer's shape
+//!
+//! The Slint frontend bound each domain to the `.slint` globals through one
+//! `setup(&ui, shared)` per area — twenty of them in `main.rs`. That binding layer
+//! is what `app/src/ui/` is, 31k lines of it, and the port keeps its seams: one
+//! module per area, each given `&mut Shared` and the surface it fills. What
+//! changes is the direction. A `.slint` controller wrote into a global and the
+//! view read it back; a port writes into a field here or into a screen's own
+//! state, and the `view` renders from it — so a value that used to be reachable
+//! from anywhere is now only reachable from what is given a `&mut Shared`.
+
+// The binding layer that fills and reads this state is being ported area by area
+// (`app/src/ui/` is 31k lines of it); until each area lands, its fields here have
+// no caller. The allow goes away with the last one.
+#![allow(dead_code)]
+
+use std::time::Duration;
 
 use conic_iced_ui::Tokens;
 
 use super::app::Screen;
+use super::overlays::Shadow;
 
 /// State more than one screen reads.
+///
+/// The fields below `navigation` are the binding layer's to fill: the modules
+/// that port the `.slint` controllers write them, and the surfaces that read them
+/// are already ported.
 pub struct Shared {
     /// The resolved theme. `Theme` in the `.slint` tree, minus the global.
     pub tokens: Tokens,
     /// `Navigation`: the current screen and the one being left, which is what
     /// the transitions animate between.
     pub navigation: Navigation,
+    /// `SettingsShell`: whether the drawer is open, and which section is scrolled
+    /// to. It is not part of `Navigation` because the drawer opens over a screen
+    /// without changing it.
+    pub shell: SettingsShell,
+    /// `OverlayShadow`: the two dims the app root draws.
+    pub shadow: Shadow,
+    /// `TaskState`: the downloads and installs the footer and the notification
+    /// centre report.
+    pub tasks: TaskState,
+    /// `Dialogs`: at most one of the confirmation dialogs is up, and which one is
+    /// a value rather than eight booleans.
+    pub dialogs: Dialogs,
+    /// `TooltipState` and `DescriptionTooltip`: the generic pointer tooltip and
+    /// the one that follows a truncated description.
+    pub tooltips: Tooltips,
+    /// `WindowDrag` and the window controls' own state, which the chrome reads and
+    /// the platform writes.
+    pub window: WindowState,
 }
 
 impl Shared {
@@ -28,6 +75,12 @@ impl Shared {
         Self {
             tokens,
             navigation: Navigation::default(),
+            shell: SettingsShell::default(),
+            shadow: Shadow::default(),
+            tasks: TaskState::default(),
+            dialogs: Dialogs::default(),
+            tooltips: Tooltips::default(),
+            window: WindowState::default(),
         }
     }
 }
@@ -40,6 +93,9 @@ pub struct Navigation {
     pub leaving: Option<Screen>,
     /// Whether the in-flight move is a `back`, for the directional animations.
     pub back: bool,
+    /// `transition-stage`: `"starting"` holds a screen at its start values for one
+    /// frame, `"running"` plays the swap, `"idle"` is at rest.
+    pub stage: TransitionStage,
 }
 
 impl Navigation {
@@ -53,5 +109,312 @@ impl Navigation {
         self.leaving = Some(self.current);
         self.back = false;
         self.current = screen;
+        self.stage = TransitionStage::Starting;
+    }
+
+    /// `escape`: back to the game screen, which is the `.slint`'s one binding for
+    /// the key when no transient surface wants it.
+    pub fn escape(&mut self) {
+        // Set after `navigate`, which clears it: the flag describes the move it
+        // just made.
+        self.navigate(Screen::Game);
+        self.back = self.leaving.is_some();
+    }
+}
+
+/// `Navigation.transition-stage`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TransitionStage {
+    /// `"starting"`: the arriving screen is at its start values and has not moved.
+    Starting,
+    /// `"running"`: the swap is playing.
+    Running,
+    /// `"idle"`: at rest, and a screen that is only kept mounted may unmount.
+    #[default]
+    Idle,
+}
+
+/// The two beats the `.slint` runs after a navigation: a 16ms frame so the
+/// arriving screen is drawn once at its start, then the 250ms the exit is allowed.
+pub const SETTLE: Duration = Duration::from_millis(16);
+/// …and the second.
+pub const SWAP: Duration = Duration::from_millis(250);
+
+/// `globals/settings-shell.slint`.
+#[derive(Debug, Clone, Default)]
+pub struct SettingsShell {
+    /// `overlay-open`.
+    pub open: bool,
+    /// `active-section`: the drawer's scroll-spy target.
+    pub active_section: usize,
+    /// `saved-section`, which the drawer restores when it reopens.
+    pub saved_section: usize,
+}
+
+impl SettingsShell {
+    /// `toggle-settings`: closing remembers where the drawer was, so reopening
+    /// lands on the same section.
+    pub fn toggle(&mut self) {
+        if self.open {
+            self.saved_section = self.active_section;
+        } else {
+            self.active_section = self.saved_section;
+        }
+
+        self.open = !self.open;
+    }
+
+    /// `open-settings`.
+    pub fn open_settings(&mut self) {
+        self.active_section = self.saved_section;
+        self.open = true;
+    }
+
+    /// `close`.
+    pub fn close(&mut self) {
+        if self.open {
+            self.saved_section = self.active_section;
+        }
+
+        self.open = false;
+    }
+}
+
+/// `globals/tasks.slint`, as a value: the one task surface the footer, the
+/// notification centre and the instance summary all read.
+#[derive(Debug, Clone, Default)]
+pub struct TaskState {
+    /// `active`: whether a task is running at all.
+    pub active: bool,
+    /// The tasks, in the order they were started.
+    pub items: Vec<TaskItem>,
+}
+
+impl TaskState {
+    /// Whether any task is still running, which is what the footer's spinner and
+    /// the quit confirmation read.
+    pub fn running(&self) -> bool {
+        self.items.iter().any(|item| item.running)
+    }
+}
+
+/// One `TaskItem`.
+#[derive(Debug, Clone, Default)]
+pub struct TaskItem {
+    /// `id`, which is what a cancel reports.
+    pub id: u64,
+    /// `title`.
+    pub title: String,
+    /// `detail`.
+    pub detail: String,
+    /// `value` over `max`.
+    pub value: f32,
+    /// `max`; zero means the task has no measure and the bar scans instead.
+    pub max: f32,
+    /// `running`: a finished task keeps its row until it is dropped.
+    pub running: bool,
+    /// `failed`: the row turns red and stays.
+    pub failed: bool,
+}
+
+/// `globals/dialogs.slint`'s visibility flags, as one value: the `.slint` had
+/// eight `…-visible` booleans that are mutually exclusive in practice, and a
+/// dialog that is up is not a set of booleans but one choice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Dialogs {
+    /// Which dialog is up, if any.
+    pub open: Option<Dialog>,
+}
+
+impl Dialogs {
+    /// Whether a dialog covers the window, which is what the close flow asks
+    /// before it quits.
+    pub fn any(&self) -> bool {
+        self.open.is_some()
+    }
+
+    /// `confirm-quit-app-visible`.
+    pub fn confirm_quit(&mut self) -> bool {
+        let already = self.open == Some(Dialog::ConfirmQuitApp);
+        self.open = Some(Dialog::ConfirmQuitApp);
+
+        already
+    }
+
+    /// `close`.
+    pub fn close(&mut self) {
+        self.open = None;
+    }
+}
+
+/// The dialogs the `.slint` raised, one value each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Dialog {
+    /// `Dialogs.confirm-quit-app-visible`.
+    ConfirmQuitApp,
+    /// `Dialogs.confirm-stop-game-visible`.
+    ConfirmStopGame,
+    /// `Dialogs.confirm-cancel-task-visible`.
+    ConfirmCancelTask,
+    /// `Dialogs.confirm-delete-instance-visible`.
+    ConfirmDeleteInstance,
+    /// `Dialogs.confirm-warning-visible`.
+    ConfirmWarning,
+    /// `Dialogs.restart-required-visible`.
+    RestartRequired,
+    /// `Dialogs.launch-errors-visible`.
+    LaunchErrors,
+    /// `Dialogs.licenses-visible`.
+    Licenses,
+    /// `CreateInstanceState.visible`.
+    CreateInstance,
+    /// `AccountAddState.visible`.
+    AccountAdd,
+    /// `DeleteInstanceState.visible`.
+    DeleteInstance,
+    /// `DeleteSaveState.visible`.
+    DeleteSave,
+    /// `DeleteAccountState.visible`.
+    DeleteAccount,
+    /// `InstanceImportState.visible`.
+    InstanceImport,
+    /// `ModInstallState.visible`.
+    ModInstall,
+}
+
+/// `globals/tooltip.slint` and `globals/description-tooltip`: the generic pointer
+/// tooltip and the one that follows a truncated description.
+#[derive(Debug, Clone, Default)]
+pub struct Tooltips {
+    /// `TooltipState`: the text and where the pointer put it, or `None` when the
+    /// pointer is on nothing that has one.
+    pub generic: Option<Tooltip>,
+    /// `DescriptionTooltip`: the panel that explains a description that was cut
+    /// short, and whether its own panel is hovered so it does not close.
+    pub description: Option<DescriptionTooltip>,
+}
+
+/// One tooltip.
+#[derive(Debug, Clone, Default)]
+pub struct Tooltip {
+    /// `text`.
+    pub text: String,
+    /// `x` and `y`, in window coordinates.
+    pub position: (f32, f32),
+    /// `over-description`: whether the tooltip is the description's long form.
+    pub over_description: bool,
+}
+
+/// The description tooltip's own state.
+#[derive(Debug, Clone, Default)]
+pub struct DescriptionTooltip {
+    /// `text`.
+    pub text: String,
+    /// `over-description`.
+    pub over_description: bool,
+    /// `PanelHovered`, which keeps it up while the pointer is inside it.
+    pub panel_hovered: bool,
+}
+
+/// `globals/window-drag.slint` and the window controls' state.
+#[derive(Debug, Clone, Default)]
+pub struct WindowState {
+    /// `WindowDrag.active`: a press on the chrome is dragging the window.
+    pub dragging: bool,
+    /// `window-fullscreen`, pushed from the platform: macOS hides the traffic
+    /// lights there.
+    pub fullscreen: bool,
+    /// `window-controls-inset`, which only Windows fills.
+    pub controls_inset: f32,
+    /// `window-control-hovered` and `-pressed`, in the platform's numbering.
+    pub control_hovered: i32,
+    pub control_pressed: i32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Dialog, Dialogs, Navigation, SettingsShell, TaskItem, TaskState, TransitionStage};
+    use crate::iced_frontend::app::Screen;
+
+    #[test]
+    fn navigating_marks_a_starting_swap_and_remembers_the_one_being_left() {
+        let mut navigation = Navigation {
+            current: Screen::Setup,
+            ..Navigation::default()
+        };
+
+        navigation.navigate(Screen::Game);
+
+        assert_eq!(navigation.current, Screen::Game);
+        assert_eq!(navigation.leaving, Some(Screen::Setup));
+        assert_eq!(navigation.stage, TransitionStage::Starting);
+    }
+
+    #[test]
+    fn navigating_to_the_screen_already_shown_leaves_the_swap_alone() {
+        let mut navigation = Navigation::default();
+        navigation.navigate(Screen::Game);
+
+        assert_eq!(navigation.leaving, None);
+        assert_eq!(navigation.stage, TransitionStage::Idle);
+    }
+
+    #[test]
+    fn escape_returns_home_and_marks_the_move_as_a_back() {
+        let mut navigation = Navigation {
+            current: Screen::Launch,
+            ..Navigation::default()
+        };
+
+        navigation.escape();
+
+        assert_eq!(navigation.current, Screen::Game);
+        assert!(navigation.back);
+    }
+
+    #[test]
+    fn the_drawer_reopens_on_the_section_it_was_closed_on() {
+        let mut shell = SettingsShell::default();
+        shell.open_settings();
+        shell.active_section = 4;
+        shell.close();
+
+        assert!(!shell.open);
+        assert_eq!(shell.saved_section, 4);
+
+        shell.toggle();
+
+        assert!(shell.open);
+        assert_eq!(shell.active_section, 4);
+    }
+
+    #[test]
+    fn one_dialog_is_up_at_a_time() {
+        let mut dialogs = Dialogs::default();
+
+        assert!(!dialogs.any());
+        dialogs.confirm_quit();
+        assert_eq!(dialogs.open, Some(Dialog::ConfirmQuitApp));
+
+        // A second raise of the same dialog is what the close flow reads to avoid
+        // asking twice.
+        assert!(dialogs.confirm_quit());
+        dialogs.close();
+        assert!(!dialogs.any());
+    }
+
+    #[test]
+    fn a_task_state_reports_whether_anything_is_still_running() {
+        let mut tasks = TaskState::default();
+        assert!(!tasks.running());
+
+        tasks.items.push(TaskItem {
+            running: true,
+            ..TaskItem::default()
+        });
+        assert!(tasks.running());
+
+        tasks.items[0].running = false;
+        assert!(!tasks.running());
     }
 }

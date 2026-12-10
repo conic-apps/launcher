@@ -121,7 +121,7 @@ impl App {
             // `Navigation.escape` is the app-wide shortcut; the screens decide
             // what it closes once they exist.
             Message::Escape => {
-                self.shared.navigation.navigate(Screen::Game);
+                self.shared.navigation.escape();
                 self.screens.leaving = self.shared.navigation.leaving;
 
                 Task::none()
