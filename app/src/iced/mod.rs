@@ -16,7 +16,6 @@ use std::borrow::Cow;
 
 pub use app::App;
 use conic_iced_ui::{Flavor, Tokens};
-pub use shared::Shared;
 
 /// Parses the configured flavor, following the platform's scheme when the
 /// setting asks for it.
