@@ -5,19 +5,14 @@
 //! The shell: the state every screen shares, and the frame they are drawn in.
 
 use conic_iced_ui::{ContainerClass, Tokens};
-
-use super::shared::Shared;
 use iced::widget::{column, container, text};
-use iced::{Element, Length, Theme};
+use iced::{Element, Length, Task, Theme};
+
+use super::screens::{self, Screens};
+use super::shared::Shared;
 
 /// The screens `globals/navigation.slint` names, and the only values
 /// `Navigation.current-screen` ever holds.
-///
-/// Nothing publishes a navigation yet — the screen that would (the game screen's
-/// list) is not ported, and `tools/check-iced-parity.py` counts it as missing.
-/// The enum carries all three values anyway so the shell does not have to be
-/// reshaped when the screens land.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Screen {
     Setup,
@@ -27,7 +22,8 @@ pub enum Screen {
 }
 
 impl Screen {
-    /// The name `Navigation.navigate` takes.
+    /// The name `Navigation.navigate` takes. Unused until a screen or the
+    /// settings surface publishes a navigation.
     #[allow(dead_code)]
     pub const fn name(self) -> &'static str {
         match self {
@@ -49,25 +45,30 @@ impl Screen {
 
 pub struct App {
     shared: Shared,
-    screen: Screen,
+    screens: Screens,
 }
 
-/// `Navigation`'s two actions, as messages. Nothing sends them yet; see [`Screen`].
+/// The shell's messages: its own navigation, and each screen's.
+///
+/// `Navigate`/`Escape` are `Navigation`'s two actions; the ports of the screens
+/// are what will publish them, and `tools/check-iced-parity.py` counts those
+/// screens as missing until they do.
 #[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub enum Message {
     Navigate(Screen),
     Escape,
+    Game(screens::game::Message),
+    Launch(screens::launch::Message),
+    Setup(screens::setup::Message),
 }
 
 impl App {
     pub fn new(tokens: Tokens) -> Self {
         let shared = Shared::new(tokens);
+        let screens = Screens::new(&shared);
 
-        Self {
-            screen: shared.navigation.current,
-            shared,
-        }
+        Self { shared, screens }
     }
 
     pub fn title(&self) -> String {
@@ -78,19 +79,27 @@ impl App {
         self.shared.tokens.theme()
     }
 
-    #[allow(dead_code)]
-    pub fn update(&mut self, message: Message) {
-        match message {
-            // `Navigation.navigate`: leaving `launch` keeps the previous screen.
+    pub fn update(&mut self, message: Message) -> Task<Message> {
+        match &message {
+            // `Navigation.navigate`: leaving `launch` keeps the previous screen,
+            // so back returns to wherever the launch was started from.
             Message::Navigate(screen) => {
+                let screen = *screen;
                 self.shared.navigation.navigate(screen);
-                self.screen = self.shared.navigation.current;
+                self.screens.leaving = self.shared.navigation.leaving;
+
+                Task::none()
             }
             // `Navigation.escape` is the app-wide shortcut; the screens decide
             // what it closes once they exist.
             Message::Escape => {
                 self.shared.navigation.navigate(Screen::Game);
-                self.screen = self.shared.navigation.current;
+                self.screens.leaving = self.shared.navigation.leaving;
+
+                Task::none()
+            }
+            Message::Game(_) | Message::Launch(_) | Message::Setup(_) => {
+                self.screens.update(message, &mut self.shared)
             }
         }
     }
@@ -103,24 +112,16 @@ impl App {
         let title_bar = container(text("").size(11))
             .width(Length::Fill)
             .height(Length::Fixed(44.0))
-            .style(move |_| tokens.container(ContainerClass::Transparent));
+            .style(move |_| {
+                let mut style = tokens.container(ContainerClass::Transparent);
+                style.background = Some(tokens.titlebar_background.into());
+                style
+            });
 
-        let title_bar = container(title_bar).style(move |_| {
-            let mut style = tokens.container(ContainerClass::Transparent);
-            style.background = Some(tokens.titlebar_background.into());
-            style
-        });
-
-        // `screens/screens.slint` is the dispatcher: the window body is whatever
-        // the current screen draws. The three screens are the next wave, so the
-        // body names the one that is missing instead of drawing nothing.
-        let body = container(column![
-            text(self.screen.name()).size(13),
-            text("screen not ported yet").size(11),
-        ])
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .style(move |_| tokens.container(ContainerClass::Panel));
+        let body = container(self.screens.view(&self.shared))
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .style(move |_| tokens.container(ContainerClass::Panel));
 
         column![title_bar, body].into()
     }
