@@ -38,6 +38,17 @@ UI = ROOT / "ui"
 ICED_UI = ROOT / "iced-ui" / "src" / "components"
 APP_ICED = ROOT / "app" / "src" / "iced"
 
+# The iced side is allowed to group a .slint file with a sibling — a tooltip is
+# `tooltip.rs`, the two scroll views live in `scroll_view.rs`. The audit needs
+# the module that actually holds the port, so the exceptions are named here
+# rather than by renaming the Rust module to match a file path.
+ALIASES = {
+    "graphics/controls/tooltip-area.slint": "iced-ui/src/components/tooltip.rs",
+    "graphics/controls/dropdown-select.slint": "iced-ui/src/components/dropdown.rs",
+    "graphics/containers/scroll-view-horizontal.slint": "iced-ui/src/components/scroll_view.rs",
+    "graphics/display/pill-face.slint": "iced-ui/src/components/pill.rs",
+}
+
 MODULES = {
     "graphics": ICED_UI,
     "screens": APP_ICED / "screens",
@@ -52,6 +63,11 @@ DECLARATION = re.compile(
 
 def target_for(slint_path: Path) -> Path:
     relative = slint_path.relative_to(UI)
+
+    alias = ALIASES.get(relative.as_posix())
+    if alias is not None:
+        return ROOT / alias
+
     if relative.parent == Path("."):
         return APP_ICED / f"{relative.stem}.rs"
 
