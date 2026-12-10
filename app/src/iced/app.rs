@@ -4,12 +4,13 @@
 
 //! The shell: the state every screen shares, and the frame they are drawn in.
 
-use conic_iced_ui::{ContainerClass, Tokens};
-use iced::widget::{column, container, text};
-use iced::{Element, Length, Task, Theme};
+use conic_iced_ui::Tokens;
+use iced::widget::column;
+use iced::{Element, Task, Theme};
 
 use super::screens::{self, Screens};
 use super::shared::Shared;
+use super::window::title_bar::{self, TitleBar};
 
 /// The screens `globals/navigation.slint` names, and the only values
 /// `Navigation.current-screen` ever holds.
@@ -45,6 +46,7 @@ impl Screen {
 
 pub struct App {
     shared: Shared,
+    title_bar: TitleBar,
     screens: Screens,
 }
 
@@ -53,11 +55,12 @@ pub struct App {
 /// `Navigate`/`Escape` are `Navigation`'s two actions; the ports of the screens
 /// are what will publish them, and `tools/check-iced-parity.py` counts those
 /// screens as missing until they do.
-#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub enum Message {
     Navigate(Screen),
     Escape,
+    /// The window chrome's own, which `window/title-bar.slint` raised.
+    TitleBar(title_bar::Message),
     Game(screens::game::Message),
     Launch(screens::launch::Message),
     Setup(screens::setup::Message),
@@ -66,9 +69,14 @@ pub enum Message {
 impl App {
     pub fn new(tokens: Tokens) -> Self {
         let shared = Shared::new(tokens);
+        let title_bar = TitleBar::new();
         let screens = Screens::new(&shared);
 
-        Self { shared, screens }
+        Self {
+            shared,
+            title_bar,
+            screens,
+        }
     }
 
     pub fn title(&self) -> String {
@@ -98,31 +106,46 @@ impl App {
 
                 Task::none()
             }
+            // The bar's own presses on its platform controls are window
+            // operations, which iced runs against the window it is given.
+            Message::TitleBar(title_bar::Message::Minimize) => {
+                iced::window::latest().and_then(|id| iced::window::minimize(id, true))
+            }
+            Message::TitleBar(title_bar::Message::ToggleMaximize) => {
+                iced::window::latest().and_then(iced::window::toggle_maximize)
+            }
+            Message::TitleBar(title_bar::Message::Close) => {
+                iced::window::latest().and_then(iced::window::close)
+            }
+            Message::TitleBar(inner) => {
+                let inner = inner.clone();
+
+                self.title_bar.update(inner, &mut self.shared)
+            }
             Message::Game(_) | Message::Launch(_) | Message::Setup(_) => {
                 self.screens.update(message, &mut self.shared)
             }
         }
     }
 
+    /// `app.slint`: the title bar over the screen stack, both inside the window's
+    /// own background.
     pub fn view(&self) -> Element<'_, Message> {
-        let tokens = self.shared.tokens;
+        let background = super::window::WindowBackground::new(
+            self.shared.tokens,
+            super::window::BackgroundData::default(),
+        )
+        .view()
+        .map(|()| Message::Escape);
 
-        // `app.slint` gives the title bar 44px of `Theme.titlebar-background`,
-        // and the body sits under it.
-        let title_bar = container(text("").size(11))
-            .width(Length::Fill)
-            .height(Length::Fixed(44.0))
-            .style(move |_| {
-                let mut style = tokens.container(ContainerClass::Transparent);
-                style.background = Some(tokens.titlebar_background.into());
-                style
-            });
+        let content: Element<'_, Message> = column![
+            self.title_bar.view(&self.shared),
+            self.screens.view(&self.shared),
+        ]
+        .width(iced::Length::Fill)
+        .height(iced::Length::Fill)
+        .into();
 
-        let body = container(self.screens.view(&self.shared))
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .style(move |_| tokens.container(ContainerClass::Panel));
-
-        column![title_bar, body].into()
+        iced::widget::stack![background, content].into()
     }
 }

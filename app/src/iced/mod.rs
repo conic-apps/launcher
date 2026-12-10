@@ -12,6 +12,7 @@
 pub mod app;
 pub mod screens;
 pub mod shared;
+pub mod window;
 
 use std::borrow::Cow;
 
