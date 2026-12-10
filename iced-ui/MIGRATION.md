@@ -94,7 +94,15 @@ compiles Slint: the package depends on it for its other bin, and Cargo builds a
 package's dependencies once. Measured here: ~4-5 minutes cold, ~2 minutes once the
 tree is warm.
 
-When `ui/` is deleted the cost disappears by itself. If the two frontends have to
+The second cost is a link, not just a compile: the binding layer needs
+`crate::usecases` — the task centre, the account flows, the content installs — and
+`usecases` reaches the Slint backend through `crate::support`. So
+`iced_main.rs` declares the same `mod support; mod usecases;` the Slint bin does,
+and the iced binary links Slint for as long as the two frontends coexist. That is
+a property of the current layout, not of the port: the modules in question are the
+ones `ui/`'s deletion keeps, and the dependency on Slint is what goes with it.
+
+When `ui/` is deleted both costs disappear together. If the two frontends have to
 coexist for longer than this migration, the iced one should become its own crate
 depending on the domain crates and `usecases` — the same shape `ui/` has — rather
 than a second bin in `app`.
