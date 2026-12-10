@@ -96,7 +96,7 @@ never `&mut App`; `view` takes a narrow view model, not `&App`; transient UI sta
 | ---- | ----- | ----- |
 | M0 | measurement spike: does the migration pay, and what does iced cost | done |
 | M1 | `iced-ui` foundation: tokens, styles, `Scaled`, fonts, icon pipeline | done |
-| M2 | design system: 29 `ui/graphics/` files | **22 of 272 declarations ported**: button, app_icon, checkbox, switch, input, select, dropdown, progress, loading, scroll_view ×2, list_item, tooltip_area, pill_face, scrim, empty_state, loading_state |
+| M2 | design system: 29 `ui/graphics/` files | **done — every `ui/graphics/` declaration has an iced counterpart**: button, app_icon, checkbox, switch, input, select, dropdown, progress, loading, scroll_view ×2, list_item, tooltip_area, pill_face, scrim, empty_state, loading_state |
 | M3 | `app/src/iced/` composition root: window, theme resolution, i18n, navigation | not started |
 | M4 | 24 screens | not started |
 | M5 | 78 overlays | not started |
@@ -120,3 +120,22 @@ Lessons from the first fan-out, for the next one:
 * Renaming a component away from its `.slint` name (`Pill` for `PillFace`,
   `Dropdown` for `DropdownSelect`) breaks the audit for no gain: the gate treats
   the `.slint` name as authoritative.
+
+## Where the audit stands
+
+`tools/check-iced-parity.py` reports 272 declarations across 170 files. What is
+left, by bucket:
+
+| Bucket | Left | Becomes |
+| ------ | ---- | ------- |
+| `ui/graphics/` | 0 | done |
+| `ui/window/` | 2 | the title bar and the window background, which need the app state |
+| `ui/screens/` | 38 | `app/src/iced/screens/` |
+| `ui/overlays/` | 137 | `app/src/iced/overlays/` |
+| `ui/globals/` | 51 | **not types**: fields of `Shared` or a screen's struct, per the table above |
+
+The gate learns about deliberate renames (`Theme` -> `Tokens`, `Catppuccin` ->
+`Palette`) and about files that were split (`markdown-view.slint` -> the view and
+its row types) through `RENAMES`/`ALIAS_TARGETS`, so neither is silently exempt.
+The 51 globals still need the same treatment: an explicit manifest of where each
+one lives, so "no global was dropped" is checkable rather than asserted.

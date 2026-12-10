@@ -42,6 +42,29 @@ APP_ICED = ROOT / "app" / "src" / "iced"
 # `tooltip.rs`, the two scroll views live in `scroll_view.rs`. The audit needs
 # the module that actually holds the port, so the exceptions are named here
 # rather than by renaming the Rust module to match a file path.
+# A `.slint` file may be split, or a declaration may be renamed on purpose when the
+# Rust form is a better name. Both are recorded here; neither is exempt.
+ALIAS_TARGETS = {
+    "graphics/markdown/markdown-view.slint": [
+        "iced-ui/src/components/markdown_view.rs",
+        "iced-ui/src/components/markdown_rows.rs",
+    ],
+    "graphics/theme.slint": [
+        "iced-ui/src/components/theme.rs",
+        "iced-ui/src/theme/mod.rs",
+        "iced-ui/src/theme/palette.rs",
+        "iced-ui/src/components/theme_provider.rs",
+    ],
+}
+
+RENAMES = {
+    # The Slint global's name is `Theme`; the iced form is a value called `Tokens`.
+    ("graphics/theme.slint", "Theme"): "Tokens",
+    # `Catppuccin` holds the four flavors; in Rust that is `Palette` + `Flavor`.
+    ("graphics/theme.slint", "Catppuccin"): "Palette",
+    ("graphics/theme.slint", "ThemeProvider"): "ThemeProvider",
+}
+
 ALIASES = {
     "graphics/controls/tooltip-area.slint": "iced-ui/src/components/tooltip.rs",
     "graphics/controls/dropdown-select.slint": "iced-ui/src/components/dropdown.rs",
@@ -127,16 +150,22 @@ def main() -> int:
         if not names:
             continue
 
-        target = target_for(slint_path)
-        source = target.read_text() if target.is_file() else ""
+        relative = slint_path.relative_to(UI).as_posix()
+        targets = ALIAS_TARGETS.get(relative)
+        if targets is None:
+            targets = [str(target_for(slint_path).relative_to(ROOT))]
+        source = "\n".join(
+            (ROOT / target).read_text()
+            for target in targets
+            if (ROOT / target).is_file()
+        )
 
         for name in names:
-            if source and has_item(source, name):
+            rust_name = RENAMES.get((relative, name), name)
+            if source and has_item(source, rust_name):
                 ported += 1
             else:
-                missing.append(
-                    (str(slint_path.relative_to(ROOT)), name, str(target.relative_to(ROOT)))
-                )
+                missing.append((str(slint_path.relative_to(ROOT)), name, ", ".join(targets)))
 
     total = ported + len(missing)
     print(f"slint files: {len(slint_files)}")
