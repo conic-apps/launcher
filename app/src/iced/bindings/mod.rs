@@ -12,7 +12,11 @@
 //! message, and schedules the beats a component cannot own.
 
 pub mod accounts;
+pub mod command_palette;
 pub mod config;
+pub mod content;
+pub mod dialogs;
+pub mod html_to_markdown;
 pub mod launch;
 pub mod music;
 pub mod notifications;

@@ -90,6 +90,9 @@ pub struct Shared {
     /// `MusicState`: the background player's playlist, transport and bar levels,
     /// and whether its card and playlist are open.
     pub music: Music,
+    /// `CommandPaletteState`: the four modes, the rows they build, the query and
+    /// the selection, and the search the debounce fires.
+    pub palette: super::bindings::command_palette::CommandPalette,
 }
 
 impl Shared {
@@ -114,6 +117,7 @@ impl Shared {
             accounts: Accounts::default(),
             sessions: Sessions::default(),
             music: Music::default(),
+            palette: super::bindings::command_palette::CommandPalette::default(),
         }
     }
 
