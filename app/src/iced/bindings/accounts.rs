@@ -21,7 +21,7 @@
 //!   and [`default_auth_server`], unchanged.
 //! * `accounts::fetch_server_name`, which handed the Yggdrasil API's answer to a
 //!   closure and compared the panel's key before writing it — the task [`load`]
-//!   returns, whose reply [`update`] drops unless the account is still current.
+//!   returns, whose reply `update` drops unless the account is still current.
 //! * `account_details::delete`'s store removal — [`delete`], with the same rule that
 //!   a Yggdrasil account is dropped by its own module, which tells the server
 //!   first, and the other two by the store.
@@ -105,7 +105,7 @@ impl Accounts {
 #[derive(Clone)]
 pub struct CurrentAccount {
     /// The record's id, which is what a selection or a removal names and what
-    /// [`update`] compares a server name against.
+    /// `update` compares a server name against.
     pub id: Uuid,
     /// `GameState.current-account-name`.
     pub name: String,
@@ -175,7 +175,7 @@ impl RefreshDate {
 /// The launch sessions the app is subscribed to.
 ///
 /// `launch::running` is the registry; this is the snapshot the surfaces read, kept
-/// in step by [`update`] and seeded by [`subscription`].
+/// in step by `update` and seeded by [`subscription`].
 #[derive(Debug, Clone, Default)]
 pub struct Sessions {
     /// Every live session, ordered by name and then process id, as the registry
@@ -234,7 +234,7 @@ pub fn select(shared: &mut Shared, key: &str) -> iced::Task<Message> {
 
 /// Drops `account`, telling a Yggdrasil server to end the session first.
 ///
-/// The confirmation is the caller's to raise; [`update`] closes it when the
+/// The confirmation is the caller's to raise; `update` closes it when the
 /// removal lands.
 pub fn delete(account: &Account) -> iced::Task<Message> {
     let account = account.clone();
@@ -399,7 +399,7 @@ fn project(stored: &[Account], current: Option<&Account>) -> Accounts {
 /// answer leaves [`default_auth_server`]'s value in place — which is what the
 /// `.slint`'s `fetch_server_name` did with a failed request. The account details
 /// overlay asks this for the account it is looking at, which need not be the
-/// current one; see [`update`] for who the answer lands with.
+/// current one; see `update` for who the answer lands with.
 pub fn fetch_server_name(account: &Account) -> iced::Task<Message> {
     let Account::Yggdrasil(account) = account else {
         return iced::Task::none();
