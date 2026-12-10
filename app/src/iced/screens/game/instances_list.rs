@@ -46,7 +46,7 @@
 //!   it, and the rail's `rail-x` follows it there.
 //! * `transform-scale-x/y` on a card: 0.99 while pressed and 1.03 while it is the
 //!   current one, over 100ms. The current card's 1.03 is
-//!   [`Scaled`](conic_iced_ui::Scaled)'s; the 0.99 is the pointer's state, which
+//!   `Scaled`'s; the 0.99 is the pointer's state, which
 //!   a `view` cannot read.
 //! * `InstanceListCard`'s `TouchArea` covers the frame's left strip as well as
 //!   the content card, and a press anywhere on it counts. iced's `button` hovers

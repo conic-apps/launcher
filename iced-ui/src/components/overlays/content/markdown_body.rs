@@ -6,7 +6,7 @@
 //! detail panel.
 //!
 //! The `.slint` box only pads and paints: a Rust engine in `app/src/ui/` measured
-//! the runs and the [`super::super::super::components::MarkdownView`] drew them.
+//! the runs and the `MarkdownView` drew them.
 //! iced's markdown widget does both, so this is the box around it — a `surface-0`
 //! panel with an 8px radius and 16px of padding.
 //!

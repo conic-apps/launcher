@@ -9,14 +9,14 @@
 //! The tiles are laid out the way the `.slint` computes them: as many 100px
 //! tracks as the card's width holds, stretched to fill it, eight pixels apart,
 //! with the first row sixteen pixels down. That is a measure-then-lay-out
-//! decision, which iced spells [`responsive`](iced::widget::responsive) and the
+//! decision, which iced spells `responsive` and the
 //! `.slint` spells in its own properties; both end up running the same
 //! arithmetic on the width the card gives the step.
 //!
 //! A tile eases its fill over a duration it picks from the state it is moving
 //! *to* — 200ms into a selected or pressed fill, no time at all into a hover,
 //! 100ms back out — so the four durations go to
-//! [`PointerFill`](super::pointer_fill::PointerFill) one at a time. Selecting a
+//! `PointerFill` one at a time. Selecting a
 //! tile is [`Message::Selected`]: the `.slint` writes `AppConfig.language` and
 //! saves, which is the screen's to do, not this view's.
 

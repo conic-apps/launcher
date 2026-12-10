@@ -14,7 +14,7 @@
 //!
 //! The `.slint` eases the *background colour*, so the port animates one colour
 //! rather than a hover factor: it keeps the pair it is moving between and the
-//! fraction of the way across, which is what [`crate::components::ThemeProvider`]
+//! fraction of the way across, which is what `ThemeProvider`
 //! does for the whole palette. That also carries the changes no pointer makes —
 //! the language tile that becomes selected keeps its 200ms fade — through
 //! [`Durations::paint`].

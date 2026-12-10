@@ -8,7 +8,7 @@
 //! The `.slint` tree binds every panel to `NewsState` and `NewsSearch`, globals
 //! that Rust fills and the view writes back to. Neither is a type in iced, so
 //! each panel takes the values it draws as builders and reports its own
-//! [`enum@Message`]s; the owning screen keeps the state and the card geometry.
+//! `Message` type; the owning screen keeps the state and the card geometry.
 //!
 //! What the `.slint` does that a `view` cannot, and where it went:
 //!

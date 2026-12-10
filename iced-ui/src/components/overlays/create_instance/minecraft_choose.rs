@@ -5,7 +5,7 @@
 //! `create-instance/minecraft-choose.slint`: the Minecraft version chooser, a
 //! category filter over a virtualized version list.
 //!
-//! Every row is a [`ListItem`], so [`ROW_HEIGHT`] is that widget's height: the
+//! Every row is a [`ListItem`], so `ROW_HEIGHT` is that widget's height: the
 //! visible slice plus two rows of slack is what gets built, and the rows above
 //! and below it become the spacers that keep the scroll content
 //! `row-height * versions.length` tall.
@@ -100,7 +100,7 @@ pub struct MinecraftVersionItem<'a> {
 ///
 /// The `.slint` resolves the three with `@image-url`; `iced-ui` has no asset
 /// pipeline for the bitmaps, so the caller loads them and
-/// [`MinecraftChoose::version_icon`] picks one.
+/// `MinecraftChoose::version_icon` picks one.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct VersionIcons {
     pub release: Option<Icon>,

@@ -21,7 +21,7 @@
 //! the Slint row animates its fill (100ms) between the three surface tokens, and
 //! that needs the pointer's state at draw time. `MouseArea` is not that state
 //! either: it publishes messages and keeps its hover to itself, so the pointer is
-//! tracked in [`State`] the way a `TouchArea` tracks it.
+//! tracked in its own widget state the way a `TouchArea` tracks it.
 
 use std::borrow::Cow;
 use std::time::Duration;

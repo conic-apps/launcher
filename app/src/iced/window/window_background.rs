@@ -22,7 +22,7 @@
 //! * `image-fit: cover` on the two custom backgrounds and `fill` on the sky and the
 //!   world: iced has both content fits, so nothing is approximated here.
 //! * The wrapper's 1.08 scale, which is what lets a parallax offset move without
-//!   showing an edge: [`Scaled`](conic_iced_ui::Scaled) draws the subtree at 1.08,
+//!   showing an edge: `Scaled` draws the subtree at 1.08,
 //!   centred, which is the same spill of 4% past each edge.
 
 use conic_iced_ui::Scaled;

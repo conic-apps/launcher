@@ -8,9 +8,9 @@
 //! The `.slint` keeps its wizard state in six private properties and two `Timer`s
 //! out of `SetupWizardState`'s reach, because which step is *mounted* lags the one
 //! that was *asked for* by an 80ms beat. That machine is
-//! [`StepSwap`](super::setup::step_swap::StepSwap), shared with the add-account
+//! `StepSwap`, shared with the add-account
 //! step, and this screen is what turns the beat it reports into a
-//! [`Task`](iced::Task).
+//! `Task`.
 //!
 //! What a `view` cannot express, and what stands in:
 //!
@@ -28,7 +28,7 @@
 //! * `FocusManager.clear()` on the close press: iced moves focus by an operation
 //!   on a widget id, and the wizard's fields are the steps' own.
 //! * `TouchArea`'s hover and press washes animate over 100ms and `ease`; the
-//!   [`PointerFill`](super::setup::pointer_fill::PointerFill) stand-in holds the
+//!   `PointerFill` stand-in holds the
 //!   colours but not the interpolation.
 
 #[allow(dead_code)] // the add-account flow owns it

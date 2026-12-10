@@ -12,7 +12,7 @@
 //!
 //! * `overflow: elide` has no iced counterpart — the instance names are clipped
 //!   at the box's edge instead of ending in an ellipsis.
-//! * `GameTime.last-played` is not ported yet, so [`last_played`] carries the same
+//! * `GameTime.last-played` is not ported yet, so `last_played` carries the same
 //!   sentences for the port; see `GameTime`'s row in `tools/iced-globals.tsv`.
 
 use iced::widget::{column, container, row, text};

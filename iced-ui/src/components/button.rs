@@ -7,9 +7,8 @@
 //! It is a widget of its own rather than a styled `iced::widget::button`
 //! because the Slint one animates two things iced's button cannot: the fill
 //! (150ms ease) and `transform-scale` (102% hovered, 97% pressed). Both need the
-//! pointer's state at draw time, which only a widget that owns its own
-//! [`State`] has — a style closure is handed a [`button::Status`] and nothing
-//! else.
+//! pointer's state at draw time, which only a widget that owns its own widget
+//! state has — a style closure is handed a `button::Status` and nothing else.
 //!
 //! The label is a child `text` widget, so shaping, wrapping and the fonts come
 //! from iced rather than from this file.

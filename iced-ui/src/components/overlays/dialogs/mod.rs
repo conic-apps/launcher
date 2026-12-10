@@ -20,14 +20,14 @@
 //!   panel from 90% and fades it over 300ms, and eases every later height change.
 //!   A `view` builds the panel from scratch each frame and owns no state, so the
 //!   panel appears and disappears at once and a height change snaps. The dim holds
-//!   a fade while the dialog stays mounted, because it is [`Scrim`], which owns
+//!   a fade while the dialog stays mounted, because it is `Scrim`, which owns
 //!   one — 0.26 of black over 150ms rather than the dialog's 0.259 over 200ms; a
 //!   dialog that `visible` takes out of the tree comes back already dimmed.
 //! * `content-scale` and `opacity` on the panel, which no iced element applies to
 //!   a subtree.
 //! * A press on the dim reaches `FocusManager.clear()` and `WindowDrag.start()`.
 //!   iced has no window-wide focus, and the drag belongs to the shell, so the port
-//!   keeps the press from reaching the screen below ([`opaque`]) and stops there.
+//!   keeps the press from reaching the screen below (`opaque`) and stops there.
 //! * `clip-box`, which cuts the content to the panel's inner box. iced clips to a
 //!   rectangle and this port clips nothing, so a body taller than the panel draws
 //!   past it.

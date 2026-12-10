@@ -31,7 +31,7 @@
 //! # Gaps
 //!
 //! * `PlayerButton.ink` and `PlaylistItem`'s text are hover states of a
-//!   [`button`](iced::widget::button), whose content cannot be restyled by the
+//!   `iced::widget::button`, whose content cannot be restyled by the
 //!   status the style function sees. The background still reports the hover;
 //!   the 120ms ink fade to `text` does not.
 //! * `drop-shadow` becomes [`Shadow`], which has no spread and no per-flavor

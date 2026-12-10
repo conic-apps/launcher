@@ -10,7 +10,7 @@
 //! Slint cannot paint an element over 8192px inside a transform group and a
 //! zoom-transition screen is one (Fabric on 1.20.1 is ~13700px), so only the
 //! visible rows are built. The port keeps the window, which is
-//! [`super::version_list`]'s.
+//! `super::version_list`'s.
 //!
 //! Two things the `.slint` binds and iced cannot, so the caller carries them:
 //! `loader-icon(loader-type)` — the four logos are `@image-url` assets, and
@@ -42,7 +42,7 @@ const ROW_HEIGHT: f32 = 54.0;
 ///
 /// The `.slint` resolves the four with `@image-url`; `iced-ui` has no asset
 /// pipeline for them, so the caller loads them and
-/// [`ModLoaderChoose::loader_icon`] picks one.
+/// `ModLoaderChoose::loader_icon` picks one.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LoaderIcons {
     pub fabric: Option<Icon>,
