@@ -38,6 +38,7 @@ use conic_iced_ui::Tokens;
 
 use super::app::Screen;
 use super::bindings::accounts::{Accounts, Sessions};
+use super::bindings::music::Music;
 use super::i18n::Catalog;
 use super::overlays::Shadow;
 
@@ -86,6 +87,9 @@ pub struct Shared {
     /// The live launch sessions, which `sessions.slint`'s observers and the game
     /// screen read.
     pub sessions: Sessions,
+    /// `MusicState`: the background player's playlist, transport and bar levels,
+    /// and whether its card and playlist are open.
+    pub music: Music,
 }
 
 impl Shared {
@@ -109,6 +113,7 @@ impl Shared {
             window: WindowState::default(),
             accounts: Accounts::default(),
             sessions: Sessions::default(),
+            music: Music::default(),
         }
     }
 
