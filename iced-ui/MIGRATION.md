@@ -1,0 +1,92 @@
+# The iced migration
+
+The interface is being ported from Slint to iced. This file is the plan and the
+progress record; `tools/check-iced-parity.py` is the gate that says whether it is
+done.
+
+```bash
+python3 tools/check-iced-parity.py   # every .slint declaration needs an iced counterpart
+```
+
+## What is ported where
+
+| Slint | iced |
+| ----- | ---- |
+| `ui/*.slint` | `app/src/iced/` (screens, overlays, window) and `iced-ui/src/components/` (the design system) |
+| `app/src/ui/` (31,016 lines, the adapter) | `app/src/iced/` |
+| `crates/*` (24 domain crates), `app/src/usecases/` | **unchanged** — they hold no framework type, and the parity check never looks at them |
+| `ui/build.rs` (icons, translations) | `iced-ui/build.rs` (icons) plus an i18n runtime (see below) |
+| `ui/graphics/theme.slint` | `iced-ui/src/theme/` |
+| `slint-lsp format` CI job | to be replaced by `cargo fmt` once `ui/` is gone |
+
+`tools/check-iced-parity.py` reports 272 declarations across 169 files: 217
+components (146 of them exported) and 55 globals.
+
+## The contract every component follows
+
+`iced-ui/README.md` states it. In short: a struct whose fields are the `.slint`
+component's properties, a `new(tokens, …)`, builder methods named after those
+properties, and either `impl Widget` (when the `.slint` file animates) or a
+`view()` function (when it does not). `iced-ui/src/components/button.rs` is the
+reference.
+
+## State
+
+Slint's 55 globals are not "global state" in iced; they are fields of values
+passed by reference. The split:
+
+| Kind | iced home |
+| ---- | --------- |
+| pure helpers and constants (`Theme`, `Catppuccin`, `Icons`, `MarkdownColors`, `Licenses`) | plain functions and `const`s, not state |
+| the seven `*Text` globals (translation lookups) | the i18n runtime |
+| `Navigation`, `SettingsShell`, `OverlayShadow`, `TooltipState`, `CommandPaletteState`, `WindowDrag` | `App::shell` |
+| the eight dialog states plus `Dialogs` visibility | one `Option<Dialog>` tagged union |
+| per-screen state (`GameState`, `LaunchState`, `NewsState`, `ContentState`, …) | the screen's own struct in `app/src/iced/screens/` |
+| `FocusManager`, `ScrollInput`, `Dropdown` | gone: iced widgets own focus, scrolling and menus |
+| `AppConfig` | a copy of `config::Config`, which still owns loading and saving |
+
+Rules that keep it honest: a screen's `update` gets `&mut self` and a `&mut Shared`,
+never `&mut App`; `view` takes a narrow view model, not `&App`; transient UI state
+(pointer, focus, scroll) never enters `App`.
+
+## Capability gaps and what fills them
+
+| Slint | iced | Filled by |
+| ----- | ---- | --------- |
+| `transform-scale` on any element | none | `iced-ui/src/widgets/scaled.rs`, and each animated component own `State` |
+| `opacity` on any element | none | colors carry the alpha (see `tokens.button(.., enabled = false, ..)`) |
+| `animate` | `Animation<T>` + `RedrawRequested` | the widget's `State`, asking for frames while in flight |
+| `@tr()` + bundled gettext | none | i18n runtime choice is open (section below) |
+| `@image-url` SVG at build time | `svg` widget (resvg at runtime) or `canvas::Path` | icons go through `iced-ui/build.rs` + `canvas`; user SVGs need the `svg` feature |
+| `.slint` component accessibility | iced reports from its own widgets | custom widgets must implement `operate`; tracked, see below |
+
+## Open decisions
+
+1. **User SVG backgrounds.** `app/src/ui/services/picker.rs` allows `.svg`, which
+   Slint decodes with `resvg`. iced's `svg` feature costs ~0.96 MiB; without it
+   the picker must drop `svg`. Not decided.
+2. **i18n runtime.** The 12 catalogues are `.po`; `tools/update-i18n.py` reads the
+   `.pot` `slint-tr-extractor` produces. Porting needs a runtime (`gettext-rs`,
+   `rust-i18n`, or a small reader) plus a new extractor for the iced call sites.
+   Not decided.
+3. **Accessibility of custom widgets.** iced's built-in widgets report through
+   `iced_accessibility`; a hand-written `impl Widget` does not unless it
+   implements it. The ported `Button` is in that position. Decide before the
+   screens land, not after.
+
+## Order
+
+| Wave | Scope | State |
+| ---- | ----- | ----- |
+| M0 | measurement spike: does the migration pay, and what does iced cost | done |
+| M1 | `iced-ui` foundation: tokens, styles, `Scaled`, fonts, icon pipeline | done |
+| M2 | design system: 29 `ui/graphics/` files | in progress (worktrees `iced-w1`…`iced-w6`) |
+| M3 | `app/src/iced/` composition root: window, theme resolution, i18n, navigation | not started |
+| M4 | 24 screens | not started |
+| M5 | 78 overlays | not started |
+| M6 | window chrome (`ui/window/`, `crates/window`, `support/native/`) and the wgpu-27 world background | not started |
+| M7 | delete `ui/`, the Slint adapter and iced's gate entries; re-measure the binary | not started |
+
+M2 is fanned out over six worktrees, one per group of components; each owns its
+own files and commits on its own branch, and the branches merge into
+`feat/iced-frontend` one at a time.
