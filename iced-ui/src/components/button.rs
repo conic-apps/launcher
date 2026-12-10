@@ -279,10 +279,11 @@ where
                 state.pressed = true;
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
-                if state.pressed && hovered {
-                    if let Some(message) = self.on_press.take() {
-                        shell.publish(message);
-                    }
+                if state.pressed
+                    && hovered
+                    && let Some(message) = self.on_press.take()
+                {
+                    shell.publish(message);
                 }
 
                 state.pressed = false;

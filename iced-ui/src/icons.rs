@@ -240,19 +240,21 @@ impl Builder {
 
         let mut seen = String::new();
 
-        if chars.peek() == Some(&'-') || chars.peek() == Some(&'+') {
-            if let Some(sign) = chars.next() {
-                if sign == '-' {
-                    seen.push('-');
-                }
+        match chars.peek().copied() {
+            Some('-') => {
+                seen.push('-');
+                chars.next();
             }
+            Some('+') => {
+                chars.next();
+            }
+            _ => {}
         }
 
         while let Some(c) = chars.peek().copied() {
-            if c.is_ascii_digit() || c == '.' {
-                seen.push(c);
-                chars.next();
-            } else if c == 'e' || c == 'E' {
+            // A mantissa may hold a decimal point and an exponent marker; any
+            // other character ends this number and starts the next token.
+            if c.is_ascii_digit() || matches!(c, '.' | 'e' | 'E') {
                 seen.push(c);
                 chars.next();
             } else {
