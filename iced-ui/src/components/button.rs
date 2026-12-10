@@ -21,10 +21,10 @@ use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget};
 use iced::alignment;
-use iced::animation::{Animation, Easing};
+use iced::animation::Animation;
 
 /// CSS `ease`, which is what Slint's `easing: ease` means.
-const CSS_EASE: Easing = Easing::Custom(css_ease);
+use crate::widgets::ease::EASE as CSS_EASE;
 use iced::border::Radius;
 use iced::{
     Background, Border, Color, Element, Event, Length, Pixels, Rectangle, Shadow, Size, Theme,
@@ -448,36 +448,4 @@ fn mix(from: Color, to: Color, t: f32) -> Color {
         b: from.b + (to.b - from.b) * t,
         a: from.a + (to.a - from.a) * t,
     }
-}
-
-/// CSS `ease`: `cubic-bezier(0.25, 0.1, 0.25, 1)`, solved for a given time
-/// fraction the way a browser does.
-fn css_ease(x: f32) -> f32 {
-    const X1: f32 = 0.25;
-    const Y1: f32 = 0.1;
-    const X2: f32 = 0.25;
-    const Y2: f32 = 1.0;
-
-    // The curve is parametric: `(x(t), y(t))` with `t` in `[0, 1]`. Invert
-    // `x(t) = x` by bisection, then read `y(t)`.
-    let mut low = 0.0;
-    let mut high = 1.0;
-
-    for _ in 0..24 {
-        let mid = (low + high) / 2.0;
-        let value = bezier(mid, X1, X2);
-
-        if value < x {
-            low = mid;
-        } else {
-            high = mid;
-        }
-    }
-
-    bezier((low + high) / 2.0, Y1, Y2)
-}
-
-fn bezier(t: f32, p1: f32, p2: f32) -> f32 {
-    let inverse = 1.0 - t;
-    3.0 * inverse * inverse * t * p1 + 3.0 * inverse * t * t * p2 + t * t * t
 }

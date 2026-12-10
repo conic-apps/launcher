@@ -47,6 +47,11 @@ ALIASES = {
     "graphics/controls/dropdown-select.slint": "iced-ui/src/components/dropdown.rs",
     "graphics/containers/scroll-view-horizontal.slint": "iced-ui/src/components/scroll_view.rs",
     "graphics/display/pill-face.slint": "iced-ui/src/components/pill.rs",
+    # The title bar's buttons are design-system widgets, so they live beside the
+    # other components rather than in the shell's directory.
+    "window/title-bar/title-bar-action-button.slint": "iced-ui/src/components/title_bar_action_button.rs",
+    "window/title-bar/quick-action-button.slint": "iced-ui/src/components/quick_action_button.rs",
+    "window/title-bar/account-button.slint": "iced-ui/src/components/title_bar_account_button.rs",
 }
 
 MODULES = {

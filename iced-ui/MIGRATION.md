@@ -60,6 +60,22 @@ never `&mut App`; `view` takes a narrow view model, not `&App`; transient UI sta
 | `@image-url` SVG at build time | `svg` widget (resvg at runtime) or `canvas::Path` | icons go through `iced-ui/build.rs` + `canvas`; user SVGs need the `svg` feature |
 | `.slint` component accessibility | iced reports from its own widgets | custom widgets must implement `operate`; tracked, see below |
 
+### Gaps found while porting (each one tracked, none dropped silently)
+
+* **`transform-scale`** — filled by `widgets/scaled.rs` and per-widget `State`.
+* **`opacity`** — no iced equivalent at all (`with_layer` only clips). Colours
+  carry the alpha instead; for a full-subtree fade (the screen transitions) the
+  fade is a gap and belongs to the shell, where the backdrop colour is known.
+* **`animation-tick()`** — each animated widget derives its phase from its own
+  origin `Instant`, so two spinners are no longer phase-locked.
+* **`overflow: elide`** — no ellipsis shaping in iced; text is clipped instead.
+* **`TitleBarActionButton`'s 120ms background ease** — the four fills are exact,
+  the transition between them snaps until the widget owns an animation like
+  `Button` does.
+* **`<details>` sections and images in markdown** — `iced::widget::markdown`
+  parses neither; sections are built around the widget from the adapter's own
+  `section-index`/`open_sections` split, images render through iced's `image`.
+
 ## Open decisions
 
 1. **User SVG backgrounds.** `app/src/ui/services/picker.rs` allows `.svg`, which
@@ -80,7 +96,7 @@ never `&mut App`; `view` takes a narrow view model, not `&App`; transient UI sta
 | ---- | ----- | ----- |
 | M0 | measurement spike: does the migration pay, and what does iced cost | done |
 | M1 | `iced-ui` foundation: tokens, styles, `Scaled`, fonts, icon pipeline | done |
-| M2 | design system: 29 `ui/graphics/` files | **17 of 272 declarations ported**: button, app_icon, checkbox, switch, input, select, dropdown, progress, loading, scroll_view ×2, list_item, tooltip_area, pill_face, scrim, empty_state, loading_state |
+| M2 | design system: 29 `ui/graphics/` files | **22 of 272 declarations ported**: button, app_icon, checkbox, switch, input, select, dropdown, progress, loading, scroll_view ×2, list_item, tooltip_area, pill_face, scrim, empty_state, loading_state |
 | M3 | `app/src/iced/` composition root: window, theme resolution, i18n, navigation | not started |
 | M4 | 24 screens | not started |
 | M5 | 78 overlays | not started |

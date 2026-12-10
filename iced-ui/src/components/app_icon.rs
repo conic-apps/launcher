@@ -20,6 +20,7 @@ pub struct AppIcon<'a, Message> {
     name: &'a str,
     size: f32,
     color: Option<Color>,
+    stroke_width: Option<f32>,
     no_fill: bool,
     /// `view` is generic over the message so an icon can sit anywhere in a tree;
     /// nothing here produces one.
@@ -33,6 +34,7 @@ impl<'a, Message> AppIcon<'a, Message> {
             name: name.into(),
             size: 20.0,
             color: None,
+            stroke_width: None,
             no_fill: false,
             _message: std::marker::PhantomData,
         }
@@ -47,6 +49,14 @@ impl<'a, Message> AppIcon<'a, Message> {
     /// `icon-color`: the tint of both passes.
     pub fn color(mut self, color: Color) -> Self {
         self.color = Some(color);
+        self
+    }
+
+    /// Overrides the stroke width the icon's own file declares, in view-box
+    /// units. `0` draws no stroke at all, which is `TitleBarActionButton`'s
+    /// default.
+    pub fn stroke_width_units(mut self, width: f32) -> Self {
+        self.stroke_width = Some(width);
         self
     }
 
@@ -68,6 +78,7 @@ impl<'a, Message> AppIcon<'a, Message> {
         canvas(GlyphCanvas {
             name: self.name,
             color,
+            stroke_width: self.stroke_width,
             no_fill: self.no_fill,
         })
         .width(Length::Fixed(self.size))
@@ -79,6 +90,7 @@ impl<'a, Message> AppIcon<'a, Message> {
 struct GlyphCanvas<'a> {
     name: &'a str,
     color: Color,
+    stroke_width: Option<f32>,
     no_fill: bool,
 }
 
@@ -110,7 +122,11 @@ impl<Message> canvas::Program<Message> for GlyphCanvas<'_> {
             frame.fill(&glyph.fill, self.color);
         }
 
-        if let Some(width) = glyph.stroke_width {
+        // A caller's width wins over the file's: `TitleBarActionButton` passes the
+        // title bar's constant, and 0 means "no stroke".
+        let width = self.stroke_width.or(glyph.stroke_width);
+
+        if let Some(width) = width.filter(|width| *width > 0.0) {
             frame.stroke(
                 &glyph.stroke,
                 canvas::Stroke::default()

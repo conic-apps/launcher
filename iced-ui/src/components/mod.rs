@@ -21,6 +21,7 @@ pub mod select;
 pub mod slide_transition;
 pub mod slider_bar;
 pub mod switch;
+pub mod title_bar_action_button;
 pub mod tooltip;
 pub mod zoom_transition;
 
@@ -41,5 +42,6 @@ pub use select::Select;
 pub use slide_transition::SlideTransition;
 pub use slider_bar::SliderBar;
 pub use switch::Switch;
+pub use title_bar_action_button::TitleBarActionButton;
 pub use tooltip::TooltipArea;
 pub use zoom_transition::ZoomTransition;
