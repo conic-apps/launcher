@@ -89,6 +89,33 @@ DECLARATION = re.compile(
 )
 
 
+def candidate_targets(slint_path: Path) -> list[Path]:
+    """Where the iced counterpart may live, in order of preference.
+
+    A port that is a pure widget can live in `iced-ui` (which does not depend on
+    Slint, so checking it is cheaper and independent of the old frontend), while
+    one that needs the app state lives under `app/src/iced/`. The gate accepts
+    either and reports where it found the item.
+    """
+    relative = slint_path.relative_to(UI)
+
+    alias = ALIASES.get(relative.as_posix())
+    if alias is not None:
+        return [ROOT / alias]
+
+    stem = relative.stem.replace("-", "_")
+    bucket = relative.parts[0]
+    directory = MODULES.get(bucket, APP_ICED / bucket)
+
+    candidates = [directory / f"{stem}.rs"]
+
+    if bucket in {"graphics", "overlays", "window"}:
+        candidates.append(ICED_UI / bucket / f"{stem}.rs")
+        candidates.append(ICED_UI / f"{stem}.rs")
+
+    return candidates
+
+
 def target_for(slint_path: Path) -> Path:
     relative = slint_path.relative_to(UI)
 
@@ -153,7 +180,10 @@ def main() -> int:
         relative = slint_path.relative_to(UI).as_posix()
         targets = ALIAS_TARGETS.get(relative)
         if targets is None:
-            targets = [str(target_for(slint_path).relative_to(ROOT))]
+            targets = [
+                str(candidate.relative_to(ROOT))
+                for candidate in candidate_targets(slint_path)
+            ]
         source = "\n".join(
             (ROOT / target).read_text()
             for target in targets

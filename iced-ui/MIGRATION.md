@@ -76,6 +76,15 @@ never `&mut App`; `view` takes a narrow view model, not `&App`; transient UI sta
   parses neither; sections are built around the widget from the adapter's own
   `section-index`/`open_sections` split, images render through iced's `image`.
 
+## Where a port lives, and why it matters for build times
+
+`tools/check-iced-parity.py` accepts a counterpart in either place:
+
+| Kind of port | Home | Why |
+| ------------ | ---- | --- |
+| a reusable widget (the design system, most overlays, the window chrome) | `iced-ui/src/components/` (or `components/overlays/`) | `iced-ui` does not depend on Slint, so checking it stays cheap and does not touch the old frontend |
+| a screen, or anything that reads the app state | `app/src/iced/` | it needs `Shared` and the shell's messages |
+
 ## A build-time cost of the current layout
 
 The iced frontend is a second bin in the `app` package
