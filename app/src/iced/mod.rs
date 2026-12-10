@@ -10,6 +10,8 @@
 //! frontend drives — this file is the only place that knows both.
 
 pub mod app;
+pub mod bindings;
+pub mod i18n;
 pub mod overlays;
 pub mod screens;
 pub mod shared;
@@ -37,6 +39,18 @@ fn resolve_flavor(configured: &str, follow_system: bool, system_dark: bool) -> F
     Flavor::from_name(configured)
 }
 
+/// The tokens the configured appearance resolves to: the `Theme` global's three
+/// inputs, which is what a settings change re-resolves.
+fn tokens_for(config: &config::Config) -> Tokens {
+    let flavor = resolve_flavor(
+        &config.appearance.theme,
+        config.appearance.theme_follow_system,
+        dark_mode_preference(),
+    );
+
+    Tokens::new(flavor, config.accessibility.high_contrast_mode)
+}
+
 /// Starts the iced frontend.
 pub fn run() -> iced::Result {
     env_logger::init();
@@ -47,13 +61,6 @@ pub fn run() -> iced::Result {
         log::error!("failed to load config: {error}");
         config::Config::default()
     });
-
-    let flavor = resolve_flavor(
-        &config.appearance.theme,
-        config.appearance.theme_follow_system,
-        dark_mode_preference(),
-    );
-    let tokens = Tokens::new(flavor, config.accessibility.high_contrast_mode);
 
     // The window the Slint `App` declares: 840x532 at rest, and the same as the
     // minimum, with the decoration policy each platform needs. macOS keeps its
@@ -67,7 +74,7 @@ pub fn run() -> iced::Result {
         ..iced::window::Settings::default()
     };
 
-    let application = iced::application(move || App::new(tokens), App::update, App::view)
+    let application = iced::application(move || App::new(config.clone()), App::update, App::view)
         .title(|app: &App| app.title())
         .theme(App::theme)
         .window(window);

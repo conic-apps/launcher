@@ -4,7 +4,6 @@
 
 //! The shell: the state every screen shares, and the frame they are drawn in.
 
-use conic_iced_ui::Tokens;
 use iced::widget::column;
 use iced::{Element, Task, Theme};
 
@@ -85,8 +84,11 @@ const SETTINGS_TITLES: [&str; 8] = [
 ];
 
 impl App {
-    pub fn new(tokens: Tokens) -> Self {
-        let shared = Shared::new(tokens);
+    /// The shell over the loaded config, whose appearance decides the theme and
+    /// whose language decides the catalogue.
+    pub fn new(config: config::Config) -> Self {
+        let shared = Shared::new(config);
+        let tokens = shared.tokens;
         let title_bar = TitleBar::new();
         let screens = Screens::new(&shared);
         let overlays = Overlays::new(tokens, SETTINGS_TITLES);

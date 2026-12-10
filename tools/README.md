@@ -59,15 +59,20 @@ registry index, and clones the workspace's git dependencies; it resolves only, s
 ```bash
 find ui -name '*.slint' | xargs slint-tr-extractor -o messages.pot
 python3 tools/update-i18n.py messages.pot
+python3 tools/update-i18n.py          # the iced frontend's call sites alone
 ```
 
-`update-i18n.py` takes the `(context, msgid)` pairs from the extractor's `.pot` and the translations
-from a table inside itself, and rewrites the twelve catalogues; a pair the `.pot` has and the table
-does not is reported and left out rather than written as an identity. The script is standard library
-only — the external piece is `slint-tr-extractor`, released alongside `slint`. The crash dialog's
-labels sit next to it in `crash-i18n.tsv`, one row per string and one column per language in the
-order the settings picker lists them; `en_US` has no column because an ASCII msgid is its own
-English translation.
+`update-i18n.py` takes the `(context, msgid)` pairs from two places and the translations from a table
+inside itself, and rewrites the twelve catalogues. The pairs are the extractor's `.pot` and the
+`t("Context", "Sentence")` calls under `app/src/iced/` — the same strings and the same contexts,
+once ported — and a pair the table does not translate is reported and left out rather than written
+as an identity. A pair the iced frontend asks for that no catalogue ends up with is reported too: at
+runtime it reads as English in all twelve, with nothing logged, so it would otherwise be found only
+by a reader of that language. The `.pot` is optional and the iced call sites are what the tree will
+be run on once `ui/` is gone; the script is standard library only, and `slint-tr-extractor`,
+released alongside `slint`, is needed for the `.pot` half alone. The crash dialog's labels sit next
+to it in `crash-i18n.tsv`, one row per string and one column per language in the order the settings
+picker lists them; `en_US` has no column because an ASCII msgid is its own English translation.
 
 ## Icon names in the Slint tree
 

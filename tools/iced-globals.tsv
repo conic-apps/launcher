@@ -51,7 +51,7 @@ overlay-shadow	OverlayShadow	state	shell		planned
 screen-motion	ScreenMotion	state	iced-ui/src/components/slide_transition.rs		landed
 scroll	ScrollInput	widget	iced scrollable		planned
 settings-shell	SettingsShell	state	shell		planned
-settings	AppConfig	state	shell (a copy of config::Config)		planned
+settings	AppConfig	state	app/src/iced/shared.rs	Shared::config	landed
 setup	SetupWizardState	state	screen:setup		planned
 tasks	TaskState	state	shell		planned
 tasks	TaskText	i18n			planned

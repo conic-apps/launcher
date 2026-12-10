@@ -846,10 +846,9 @@ async fn sleep(duration: Duration) {
 mod tests {
     use super::{SetupScreen, Step, WizardData};
     use crate::iced_frontend::shared::Shared;
-    use conic_iced_ui::{Flavor, Tokens};
 
     fn screen(data: WizardData) -> SetupScreen {
-        let shared = Shared::new(Tokens::new(Flavor::Mocha, false));
+        let shared = Shared::new(config::Config::default());
 
         SetupScreen::with_data(&shared, data)
     }

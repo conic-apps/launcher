@@ -10,7 +10,7 @@
 //! global that a screen legitimately needs must therefore appear in this struct,
 //! which is what keeps the surface honest as the screens land.
 //!
-//! [`tools/iced-globals.tsv`] is the ledger this struct answers to: it names, for
+//! `tools/iced-globals.tsv` is the ledger this struct answers to: it names, for
 //! every `.slint` global, whether it becomes state here, a field of a screen or
 //! overlay, a function, a constant, or another widget's own state. The rows that
 //! say `shell` are the fields below; the rest stay with the surface that owns
@@ -37,6 +37,8 @@ use std::time::Duration;
 use conic_iced_ui::Tokens;
 
 use super::app::Screen;
+use super::bindings::accounts::{Accounts, Sessions};
+use super::i18n::Catalog;
 use super::overlays::Shadow;
 
 /// State more than one screen reads.
@@ -45,8 +47,18 @@ use super::overlays::Shadow;
 /// that port the `.slint` controllers write them, and the surfaces that read them
 /// are already ported.
 pub struct Shared {
+    /// `AppConfig`: the persisted settings, which the settings drawer writes field
+    /// by field and every surface reads.
+    pub config: config::Config,
+    /// `AppConfig.language` as it is in effect: the bundled catalogue the i18n
+    /// runtime loads (`"zh_TW"`), which is not always the configured key —
+    /// `CONIC_LOCALE` and the system locale can make the two differ.
+    pub locale: &'static str,
     /// The resolved theme. `Theme` in the `.slint` tree, minus the global.
     pub tokens: Tokens,
+    /// The seven `*Text` globals, as one catalogue: what `CommandText`,
+    /// `TaskText` and the rest answered is `t("TaskText", …)` here.
+    pub i18n: Catalog,
     /// `Navigation`: the current screen and the one being left, which is what
     /// the transitions animate between.
     pub navigation: Navigation,
@@ -68,12 +80,26 @@ pub struct Shared {
     /// `WindowDrag` and the window controls' own state, which the chrome reads and
     /// the platform writes.
     pub window: WindowState,
+    /// `GameState.has-account`, `current-account-name`, `-kind` and `-avatar`, and
+    /// what the account summary's cards draw: the store's list, projected.
+    pub accounts: Accounts,
+    /// The live launch sessions, which `sessions.slint`'s observers and the game
+    /// screen read.
+    pub sessions: Sessions,
 }
 
 impl Shared {
-    pub fn new(tokens: Tokens) -> Self {
+    /// The state the loaded config seeds: the theme its appearance resolves to,
+    /// and the catalogue its language names.
+    pub fn new(config: config::Config) -> Self {
+        let tokens = super::tokens_for(&config);
+        let locale = super::bindings::config::select_locale(config.language.as_deref());
+
         Self {
+            config,
+            locale,
             tokens,
+            i18n: Catalog::default(),
             navigation: Navigation::default(),
             shell: SettingsShell::default(),
             shadow: Shadow::default(),
@@ -81,7 +107,19 @@ impl Shared {
             dialogs: Dialogs::default(),
             tooltips: Tooltips::default(),
             window: WindowState::default(),
+            accounts: Accounts::default(),
+            sessions: Sessions::default(),
         }
+    }
+
+    /// Loads the catalogue for the language `config` stores, which is what the
+    /// start-up call and a press on the settings' language picker both are.
+    ///
+    /// `language` is the configured code; empty follows the system, and a code
+    /// with no catalogue reads English.
+    pub fn set_language(&mut self, language: &str) {
+        self.locale = super::i18n::resolve(language);
+        self.i18n = Catalog::load(self.locale);
     }
 }
 
@@ -188,6 +226,10 @@ pub struct TaskState {
     pub active: bool,
     /// The tasks, in the order they were started.
     pub items: Vec<TaskItem>,
+    /// `toasts`: one preview per newly started task, until its deadline expires
+    /// it or its task ends. The centre's own row stays when a preview goes, which
+    /// is why the two lists hold copies rather than indices into one.
+    pub previews: Vec<TaskItem>,
 }
 
 impl TaskState {
@@ -199,6 +241,10 @@ impl TaskState {
 }
 
 /// One `TaskItem`.
+///
+/// The `.slint` struct's `kind`, `subject`, `context` and `stage` are not here:
+/// the card draws a sentence, so the projection resolves them into `title` and
+/// `detail` once rather than leaving every reader to do it.
 #[derive(Debug, Clone, Default)]
 pub struct TaskItem {
     /// `id`, which is what a cancel reports.
@@ -207,10 +253,21 @@ pub struct TaskItem {
     pub title: String,
     /// `detail`.
     pub detail: String,
+    /// `icon`, an `AppIcon` name.
+    pub icon: &'static str,
     /// `value` over `max`.
     pub value: f32,
     /// `max`; zero means the task has no measure and the bar scans instead.
     pub max: f32,
+    /// `indeterminate`: the bar scans instead of filling.
+    pub indeterminate: bool,
+    /// `queued`: submitted but not started, so nothing has been written yet.
+    pub queued: bool,
+    /// `cancelling`: a stop was asked for and has not landed.
+    pub cancelling: bool,
+    /// `closing`: a preview whose deadline passed or whose task ended, on its way
+    /// out. The centre's row of the same task is not closing.
+    pub closing: bool,
     /// `running`: a finished task keeps its row until it is dropped.
     pub running: bool,
     /// `failed`: the row turns red and stays.

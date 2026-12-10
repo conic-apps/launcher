@@ -3,7 +3,7 @@
 # Copyright 2022-2026 ConicMC developers. All rights reserved.
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Add, re-key and drop entries in the Slint app's `.po` catalogues.
+"""Add, re-key and drop entries in the app's `.po` catalogues.
 
 The catalogues were seeded by hand, and a few of the entries drifted away from
 the `.slint` files they belong to — a component that was renamed left its
@@ -12,19 +12,29 @@ re-extracted never made it in at all. At runtime a drifted entry is invisible:
 `@tr` resolves under the *component's* name, so the lookup misses and the
 sentence falls back to its English source, in every language.
 
-So this takes the truth from two places and writes the catalogues back:
+So this takes the truth from three places and writes the catalogues back:
 
   * `slint-tr-extractor`'s `.pot`, for which `(context, msgid)` pairs the `.slint`
-    files actually contain;
+    files actually contain — until `ui/` is gone, which is when the iced
+    frontend's own call sites below take the job over;
+  * the iced frontend's `t("Context", "Sentence")` and `t_args(…)` calls under
+    `app/src/iced/`, which are the ported `.slint` strings and carry the same
+    context (`@tr("SetupView" => "…")` becomes `t("SetupView", "…")`);
   * a table here, for what each of those pairs says in each of the twelve
     languages.
 
 A pair that is in the `.pot` and has no translation below is reported and left
 alone, rather than being written as an identity — a visible gap in the catalogue
-is better than a sentence nobody will notice is missing.
+is better than a sentence nobody will notice is missing. A pair the iced frontend
+asks for that no catalogue ends up with is reported too: at runtime it reads as
+English in all twelve, with nothing logged.
 
     app: find ui -name '*.slint' | xargs slint-tr-extractor -o messages.pot
     python3 tools/update-i18n.py messages.pot
+
+The `.pot` is optional. Without it the wanted pairs are the iced call sites'
+alone, which is what the tree needs once no `.slint` file is left, and it is how
+the script runs today without `slint-tr-extractor` installed.
 """
 
 from __future__ import annotations
@@ -36,6 +46,8 @@ from pathlib import Path
 APP = Path(__file__).resolve().parent.parent
 I18N = APP / "ui" / "i18n"
 DOMAIN = "conic-ui"
+# The iced frontend's modules, where the ported `.slint` strings are asked for.
+ICED = APP / "app" / "src" / "iced"
 
 # The languages, in the order the settings pickers list them.
 LANGUAGES = [
@@ -3702,6 +3714,44 @@ def escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
+# The iced frontend's translation call sites: `t("Context", "Sentence")` and
+# `t_args("Context", "Sentence", …)`, whose first two arguments are the pair a
+# `.slint` file's `@tr("Context" => "Sentence")` became. A method call
+# (`shared.i18n.t(…)`) matches as well — the name is all that is looked for — and
+# so does one rustfmt broke over several lines, since the pattern spans the
+# newline. A call in a doc comment would match too, which is why comment lines are
+# dropped before the scan rather than after it.
+CALL_SITE = re.compile(
+    r'\bt(?:_args)?\s*\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"'
+)
+
+
+def iced_call_sites() -> set[tuple[str, str]]:
+    """Every `(context, msgid)` pair the iced frontend asks a catalogue for.
+
+    Nothing else is filtered: a call in a test asks for the same pair as the one
+    in the code it covers, and the set drops the duplicate.
+    """
+    pairs: set[tuple[str, str]] = set()
+
+    for path in sorted(ICED.rglob("*.rs")):
+        source = path.read_text(encoding="utf-8")
+        # A test asks for sentences the catalogues deliberately do not carry —
+        # that is how the fallback is checked — so the scan stops at the file's
+        # test module, which the tree keeps last, rather than reporting them.
+        source = source.split("#[cfg(test)]")[0]
+        # Comment lines are blanked rather than dropped, so the line numbers the
+        # scan sees are the file's own if this ever has to be reported.
+        source = "\n".join(
+            "" if line.lstrip().startswith("//") else line
+            for line in source.split("\n")
+        )
+        for found in CALL_SITE.finditer(source):
+            pairs.add((unescape(found.group(1)), unescape(found.group(2))))
+
+    return pairs
+
+
 def parse_po(path: Path) -> tuple[list[tuple[str | None, str, str]], str]:
     """Reads a catalogue into an ordered list of `(context, msgid, msgstr)` and
     the header that preceded them.
@@ -3779,11 +3829,22 @@ def render(header: str, entries: list[tuple[str | None, str, str]]) -> str:
 
 
 def main() -> int:
-    pot_path = Path(sys.argv[1] if len(sys.argv) > 1 else "messages.pot")
-    pot, _ = parse_po(pot_path)
-    wanted = {(ctx, msgid) for ctx, msgid, _ in pot if msgid}
+    wanted: set[tuple[str | None, str]] = set()
+    if len(sys.argv) > 1:
+        pot, _ = parse_po(Path(sys.argv[1]))
+        wanted |= {(ctx, msgid) for ctx, msgid, _ in pot if msgid}
+    else:
+        print("no .pot given: the wanted pairs are the iced call sites' alone")
+
+    calls = iced_call_sites()
+    print(f"iced call sites: {len(calls)}")
+    wanted |= calls
 
     untranslated: list[tuple[str, str, str]] = []
+    # A pair the iced frontend asks for that no catalogue ends up with reads as
+    # English in every language, and nothing at runtime says so.
+    unanswered: set[tuple[str, str]] = set()
+
     for language in LANGUAGES:
         path = I18N / language / "LC_MESSAGES" / f"{DOMAIN}.po"
         entries, header = parse_po(path)
@@ -3846,13 +3907,19 @@ def main() -> int:
 
         path.write_text(render(header, result + additions), encoding="utf-8")
         print(f"{language}: {len(result)} + {len(additions)} = {len(result + additions)}")
+        unanswered |= calls - {(ctx, msgid) for ctx, msgid, _ in result + additions}
 
     if untranslated:
         print("\nno translation in the table for:")
         for row in untranslated:
             print("   ", row)
-        return 1
-    return 0
+
+    if unanswered:
+        print("\nthe iced frontend asks for pairs no catalogue carries:")
+        for context, msgid in sorted(unanswered):
+            print(f"    ({context!r}, {msgid!r})")
+
+    return 1 if untranslated or unanswered else 0
 
 
 if __name__ == "__main__":
