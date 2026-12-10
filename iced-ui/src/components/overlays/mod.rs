@@ -9,11 +9,21 @@
 //! data in and receives the surface's own messages back.
 
 pub mod account_add;
+pub mod account_details;
+pub mod account_summary;
+pub mod command_palette;
 pub mod content;
 pub mod crash;
 pub mod create_instance;
+pub mod description_tooltip;
 pub mod dialogs;
+pub mod dropdown_overlay;
+pub mod instance_menu;
 pub mod multiplayer;
+pub mod music_player;
+pub mod news;
+pub mod notifications;
 pub mod overlay_panel;
 pub mod pressable_fill;
 pub mod settings;
+pub mod tooltip_overlay;

@@ -1,0 +1,599 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `overlays/instance-menu.slint`: the instance list's right-click menu, opened
+//! where the card was right-clicked.
+//!
+//! Mounted at the app root, because the list's viewport clips its rows and the
+//! menu has to open over the summary and the scrollbar. Every item acts on
+//! [`InstanceMenuOverlay::target`], so opening the menu never changes the
+//! selection; only "Instance settings" switches to it first, which is the
+//! caller's: this reports [`Message::InstanceSettings`] and the caller selects
+//! the instance and opens the overlay.
+//!
+//! What the `.slint` does that this port cannot:
+//!
+//! * The 200ms reveal — a clipped viewport growing from the anchor with the panel
+//!   kept at its final size behind it. iced has no clip box and no per-element
+//!   opacity, so the panel appears whole; the caller keeps the element mounted
+//!   and controls it with [`InstanceMenuOverlay::visible`]. The `.slint` also
+//!   keeps it mounted for one frame past `visible` so the fade-out can play.
+//! * `MenuRow`'s hover and press fills (`surface-0` / `surface-1`). A ported
+//!   `container` does not track the pointer, so a row reports its press and keeps
+//!   its resting fill.
+//! * The `drop-shadow` on the box behind the viewport, which exists only because
+//!   the clip would cut a shadow cast by the panel. With no clip, the panel
+//!   carries its own shadow.
+//! * The dismiss area's `scroll-event => accept`, which keeps a wheel over the
+//!   dim from scrolling the screen below. iced's `mouse_area` reports no wheel.
+
+use iced::widget::{Space, column, container, mouse_area, row, text};
+use iced::{
+    Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Vector, alignment,
+};
+
+use crate::components::AppIcon;
+use crate::theme::Tokens;
+
+/// `menu-width: 224px`.
+const MENU_WIDTH: f32 = 224.0;
+
+/// The rows box: `padding: 6px; spacing: 2px`.
+const ROWS_PADDING: f32 = 6.0;
+const ROWS_SPACING: f32 = 2.0;
+
+/// `MenuRow`'s `height: 30px`, its 10px padding and its 10px gap, the 16px glyph
+/// and the 13px label.
+const ROW_HEIGHT: f32 = 30.0;
+const ROW_PADDING: f32 = 10.0;
+const ROW_SPACING: f32 = 10.0;
+const ICON_SIZE: f32 = 16.0;
+const LABEL_SIZE: f32 = 13.0;
+
+/// The separator before the red item: `height: 1px`.
+const SEPARATOR_HEIGHT: f32 = 1.0;
+
+/// `panel.border-width: 1px`.
+const BORDER_WIDTH: f32 = 1.0;
+
+/// `drop-shadow-color: #4500611d`, `drop-shadow-blur: 10px`.
+const SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 69.0 / 255.0);
+const SHADOW_BLUR: f32 = 10.0;
+
+/// The window edge the menu keeps clear before it flips.
+const EDGE: f32 = 16.0;
+/// The gap the panel keeps from the window's own edge.
+const WINDOW_MARGIN: f32 = 8.0;
+
+/// `transparentize(0.1)` on a row's label.
+const LABEL_ALPHA: f32 = 0.9;
+
+/// The primary row's four labels, as the `.slint` writes them.
+const LAUNCH: &str = "Launch";
+const STOP: &str = "Stop";
+const DOWNLOAD: &str = "Download";
+const CANCEL: &str = "Cancel";
+
+/// The other rows.
+const INSTANCE_SETTINGS: &str = "Instance settings";
+const ADD_TO_FAVORITES: &str = "Add to favorites";
+const REMOVE_FROM_FAVORITES: &str = "Remove from favorites";
+const OPEN_FOLDER: &str = "Open instance folder";
+const REPAIR: &str = "Repair install";
+const DELETE: &str = "Delete instance";
+
+/// What the instance is doing, which decides the primary row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrimaryKind {
+    /// `InstanceMenu.task != "idle"`.
+    Cancel,
+    /// `InstanceMenu.running`.
+    Stop,
+    /// `InstanceMenu.installed`.
+    Launch,
+    /// Neither installed nor running.
+    Download,
+}
+
+impl PrimaryKind {
+    const fn icon(self) -> &'static str {
+        match self {
+            Self::Cancel | Self::Stop => "xmark",
+            Self::Download => "download",
+            Self::Launch => "play",
+        }
+    }
+}
+
+/// The instance's right-click menu.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InstanceMenuOverlay {
+    target: String,
+    task: String,
+    running: bool,
+    installed: bool,
+    starred: bool,
+    visible: bool,
+    anchor_x: f32,
+    anchor_y: f32,
+    window_width: f32,
+    window_height: f32,
+    launch_label: String,
+    stop_label: String,
+    download_label: String,
+    cancel_label: String,
+    settings_label: String,
+    add_favorite_label: String,
+    remove_favorite_label: String,
+    open_folder_label: String,
+    repair_label: String,
+    delete_label: String,
+}
+
+impl InstanceMenuOverlay {
+    /// The `.slint` defaults: idle, not running, not installed, not starred,
+    /// closed at the origin, with the source labels.
+    pub fn new() -> Self {
+        Self {
+            target: String::new(),
+            task: "idle".to_owned(),
+            running: false,
+            installed: false,
+            starred: false,
+            visible: false,
+            anchor_x: 0.0,
+            anchor_y: 0.0,
+            window_width: 0.0,
+            window_height: 0.0,
+            launch_label: LAUNCH.to_owned(),
+            stop_label: STOP.to_owned(),
+            download_label: DOWNLOAD.to_owned(),
+            cancel_label: CANCEL.to_owned(),
+            settings_label: INSTANCE_SETTINGS.to_owned(),
+            add_favorite_label: ADD_TO_FAVORITES.to_owned(),
+            remove_favorite_label: REMOVE_FROM_FAVORITES.to_owned(),
+            open_folder_label: OPEN_FOLDER.to_owned(),
+            repair_label: REPAIR.to_owned(),
+            delete_label: DELETE.to_owned(),
+        }
+    }
+
+    /// `InstanceMenu.target`: the instance every item acts on.
+    pub fn target(mut self, target: impl Into<String>) -> Self {
+        self.target = target.into();
+        self
+    }
+
+    /// `InstanceMenu.task`: `"idle"` unless a task is running.
+    pub fn task(mut self, task: impl Into<String>) -> Self {
+        self.task = task.into();
+        self
+    }
+
+    /// `InstanceMenu.running`.
+    pub fn running(mut self, running: bool) -> Self {
+        self.running = running;
+        self
+    }
+
+    /// `InstanceMenu.installed`.
+    pub fn installed(mut self, installed: bool) -> Self {
+        self.installed = installed;
+        self
+    }
+
+    /// `InstanceMenu.starred`, which names the favourites row.
+    pub fn starred(mut self, starred: bool) -> Self {
+        self.starred = starred;
+        self
+    }
+
+    /// `InstanceMenu.visible`.
+    pub fn visible(mut self, visible: bool) -> Self {
+        self.visible = visible;
+        self
+    }
+
+    /// `InstanceMenu.anchor-x` and `anchor-y`: where the card was right-clicked.
+    pub fn anchor(mut self, x: f32, y: f32) -> Self {
+        self.anchor_x = x;
+        self.anchor_y = y;
+        self
+    }
+
+    /// The window the menu is placed in.
+    pub fn window(mut self, width: f32, height: f32) -> Self {
+        self.window_width = width;
+        self.window_height = height;
+        self
+    }
+
+    /// `primary-text` for a installing or updating instance.
+    pub fn launch_label(mut self, label: impl Into<String>) -> Self {
+        self.launch_label = label.into();
+        self
+    }
+
+    /// `primary-text` while the game runs.
+    pub fn stop_label(mut self, label: impl Into<String>) -> Self {
+        self.stop_label = label.into();
+        self
+    }
+
+    /// `primary-text` for an instance that is not installed yet.
+    pub fn download_label(mut self, label: impl Into<String>) -> Self {
+        self.download_label = label.into();
+        self
+    }
+
+    /// `primary-text` while a task runs.
+    pub fn cancel_label(mut self, label: impl Into<String>) -> Self {
+        self.cancel_label = label.into();
+        self
+    }
+
+    /// The "Instance settings" row.
+    pub fn settings_label(mut self, label: impl Into<String>) -> Self {
+        self.settings_label = label.into();
+        self
+    }
+
+    /// The favourites row while the instance is starred.
+    pub fn remove_favorite_label(mut self, label: impl Into<String>) -> Self {
+        self.remove_favorite_label = label.into();
+        self
+    }
+
+    /// The favourites row while it is not.
+    pub fn add_favorite_label(mut self, label: impl Into<String>) -> Self {
+        self.add_favorite_label = label.into();
+        self
+    }
+
+    /// The "Open instance folder" row.
+    pub fn open_folder_label(mut self, label: impl Into<String>) -> Self {
+        self.open_folder_label = label.into();
+        self
+    }
+
+    /// The "Repair install" row.
+    pub fn repair_label(mut self, label: impl Into<String>) -> Self {
+        self.repair_label = label.into();
+        self
+    }
+
+    /// The red "Delete instance" row.
+    pub fn delete_label(mut self, label: impl Into<String>) -> Self {
+        self.delete_label = label.into();
+        self
+    }
+
+    /// `primary-kind`.
+    pub fn primary_kind(&self) -> PrimaryKind {
+        if self.task != "idle" {
+            PrimaryKind::Cancel
+        } else if self.running {
+            PrimaryKind::Stop
+        } else if self.installed {
+            PrimaryKind::Launch
+        } else {
+            PrimaryKind::Download
+        }
+    }
+
+    /// `primary-text`.
+    pub fn primary_text(&self) -> &str {
+        match self.primary_kind() {
+            PrimaryKind::Cancel => &self.cancel_label,
+            PrimaryKind::Stop => &self.stop_label,
+            PrimaryKind::Download => &self.download_label,
+            PrimaryKind::Launch => &self.launch_label,
+        }
+    }
+
+    /// `natural-height`: six 30px rows, the 1px separator and the padding and
+    /// gaps around them.
+    pub fn natural_height(&self) -> f32 {
+        ROWS_PADDING * 2.0
+            + ROW_HEIGHT * 6.0
+            + ROWS_SPACING * 6.0
+            + SEPARATOR_HEIGHT
+            + BORDER_WIDTH * 2.0
+    }
+
+    /// `flip-x`: the menu would break the window's 16px edge, so it grows left of
+    /// the pointer.
+    pub fn flip_x(&self) -> bool {
+        self.anchor_x + MENU_WIDTH + EDGE > self.window_width
+    }
+
+    /// `flip-y`: the same upwards.
+    pub fn flip_y(&self) -> bool {
+        self.anchor_y + self.natural_height() + EDGE > self.window_height
+    }
+
+    /// `panel-x`: the horizontal placement, clamped to keep an 8px margin.
+    pub fn panel_x(&self) -> f32 {
+        let x = if self.flip_x() {
+            self.anchor_x - MENU_WIDTH
+        } else {
+            self.anchor_x
+        };
+        clamp(
+            x,
+            WINDOW_MARGIN,
+            (self.window_width - MENU_WIDTH - WINDOW_MARGIN).max(WINDOW_MARGIN),
+        )
+    }
+
+    /// `panel-y`.
+    pub fn panel_y(&self) -> f32 {
+        let y = if self.flip_y() {
+            self.anchor_y - self.natural_height()
+        } else {
+            self.anchor_y
+        };
+        clamp(
+            y,
+            WINDOW_MARGIN,
+            (self.window_height - self.natural_height() - WINDOW_MARGIN).max(WINDOW_MARGIN),
+        )
+    }
+
+    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+        if !self.visible {
+            return Space::new().into();
+        }
+
+        let primary_ink = match self.primary_kind() {
+            PrimaryKind::Download => tokens.blue,
+            PrimaryKind::Cancel | PrimaryKind::Stop => tokens.mauve,
+            PrimaryKind::Launch => tokens.green,
+        };
+
+        let favourite_label = if self.starred {
+            self.remove_favorite_label.as_str()
+        } else {
+            self.add_favorite_label.as_str()
+        };
+        let favourite_icon = if self.starred { "star" } else { "star-outline" };
+
+        let border = tokens.controllers_border;
+        let separator: Element<'_, Message> = container(Space::new().width(Length::Fill))
+            .width(Length::Fill)
+            .height(Length::Fixed(SEPARATOR_HEIGHT))
+            .style(move |_: &iced::Theme| container::Style {
+                background: Some(Background::Color(border)),
+                ..container::Style::default()
+            })
+            .into();
+
+        let rows = column![
+            menu_row(
+                tokens,
+                self.primary_kind().icon(),
+                self.primary_text(),
+                primary_ink,
+                Message::Primary,
+            ),
+            menu_row(
+                tokens,
+                "settings",
+                &self.settings_label,
+                default_ink(tokens),
+                Message::InstanceSettings,
+            ),
+            menu_row(
+                tokens,
+                favourite_icon,
+                favourite_label,
+                default_ink(tokens),
+                Message::ToggleStarred,
+            ),
+            menu_row(
+                tokens,
+                "folder-outline",
+                &self.open_folder_label,
+                default_ink(tokens),
+                Message::OpenFolder,
+            ),
+            menu_row(
+                tokens,
+                "build",
+                &self.repair_label,
+                default_ink(tokens),
+                Message::RepairInstall,
+            ),
+            separator,
+            menu_row(
+                tokens,
+                "trash",
+                &self.delete_label,
+                tokens.red,
+                Message::DeleteInstance,
+            ),
+        ]
+        .spacing(ROWS_SPACING)
+        .padding(ROWS_PADDING);
+
+        let panel = container(rows)
+            .width(Length::Fixed(MENU_WIDTH))
+            .style(move |_| container::Style {
+                background: Some(Background::Color(tokens.base)),
+                border: Border {
+                    color: tokens.controllers_border,
+                    width: BORDER_WIDTH,
+                    radius: tokens.dialog_border_radius.into(),
+                },
+                shadow: Shadow {
+                    color: SHADOW,
+                    offset: Vector::ZERO,
+                    blur_radius: SHADOW_BLUR,
+                },
+                ..container::Style::default()
+            });
+
+        // Any press outside the panel dismisses it; the press itself is swallowed
+        // so it does not reach the screen below.
+        let dismiss = mouse_area(
+            container(panel)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .align_x(alignment::Horizontal::Left)
+                .align_y(alignment::Vertical::Top)
+                .padding(Padding {
+                    top: self.panel_y(),
+                    right: 0.0,
+                    bottom: 0.0,
+                    left: self.panel_x(),
+                }),
+        )
+        .on_release(Message::Close);
+
+        container(dismiss)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into()
+    }
+}
+
+impl Default for InstanceMenuOverlay {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// `InstanceMenuOverlay`'s callbacks, the `InstanceMenu.close()` every row runs
+/// included as [`Message::Close`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Message {
+    /// The primary row: cancel, stop, download or launch, by [`PrimaryKind`].
+    Primary,
+    /// The settings row: the instance is selected and its settings opened.
+    InstanceSettings,
+    /// The favourites row.
+    ToggleStarred,
+    /// The instance's own directory is opened.
+    OpenFolder,
+    /// The install is checked and repaired.
+    RepairInstall,
+    /// The delete prompt is raised.
+    DeleteInstance,
+    /// A press outside the panel.
+    Close,
+}
+
+fn default_ink(tokens: Tokens) -> Color {
+    fade(tokens.default_text_color, LABEL_ALPHA)
+}
+
+fn menu_row<'a>(
+    tokens: Tokens,
+    icon: &'a str,
+    label: &'a str,
+    ink: Color,
+    message: Message,
+) -> Element<'a, Message> {
+    let radius = tokens.controllers_border_radius;
+
+    let content = row![
+        AppIcon::new(tokens, icon).size(ICON_SIZE).color(ink),
+        text(label)
+            .size(Pixels(LABEL_SIZE))
+            .font(tokens.body_font())
+            .color(ink)
+            .width(Length::Fill),
+    ]
+    .spacing(ROW_SPACING)
+    .padding(Padding {
+        top: 0.0,
+        right: ROW_PADDING,
+        bottom: 0.0,
+        left: ROW_PADDING,
+    })
+    .height(Length::Fixed(ROW_HEIGHT))
+    .align_y(alignment::Vertical::Center);
+
+    mouse_area(
+        container(content)
+            .width(Length::Fill)
+            .height(Length::Fixed(ROW_HEIGHT))
+            .style(move |_| container::Style {
+                border: Border {
+                    radius: radius.into(),
+                    ..Border::default()
+                },
+                ..container::Style::default()
+            }),
+    )
+    .on_press(message)
+    .into()
+}
+
+fn clamp(value: f32, min: f32, max: f32) -> f32 {
+    value.max(min).min(max)
+}
+
+fn fade(mut color: Color, factor: f32) -> Color {
+    color.a *= factor;
+    color
+}
+
+#[cfg(test)]
+mod tests {
+    use iced::{Element, Length, Theme};
+
+    use super::{InstanceMenuOverlay, Message, PrimaryKind};
+    use crate::Tokens;
+
+    #[test]
+    fn the_primary_row_follows_the_task_then_the_game_then_the_install() {
+        let idle = InstanceMenuOverlay::new().installed(true);
+        assert_eq!(idle.primary_kind(), PrimaryKind::Launch);
+        assert_eq!(idle.primary_text(), "Launch");
+
+        let running = InstanceMenuOverlay::new().installed(true).running(true);
+        assert_eq!(running.primary_kind(), PrimaryKind::Stop);
+
+        let downloading = InstanceMenuOverlay::new();
+        assert_eq!(downloading.primary_kind(), PrimaryKind::Download);
+
+        let busy = InstanceMenuOverlay::new().installed(true).task("install");
+        assert_eq!(busy.primary_kind(), PrimaryKind::Cancel);
+    }
+
+    #[test]
+    fn the_menu_flips_left_and_up_at_the_windows_edge_and_stays_inside_it() {
+        let inside = InstanceMenuOverlay::new()
+            .anchor(100.0, 100.0)
+            .window(1_000.0, 800.0);
+        assert!(!inside.flip_x());
+        assert_eq!(inside.panel_x(), 100.0);
+        assert_eq!(inside.panel_y(), 100.0);
+
+        let corner = InstanceMenuOverlay::new()
+            .anchor(900.0, 700.0)
+            .window(1_000.0, 800.0);
+        assert!(corner.flip_x());
+        assert!(corner.flip_y());
+        assert_eq!(corner.panel_x(), 900.0 - 224.0);
+        assert_eq!(corner.panel_y(), 700.0 - corner.natural_height());
+    }
+
+    #[test]
+    fn a_closed_menu_draws_nothing() {
+        let closed = InstanceMenuOverlay::new();
+        let view: Element<'_, Message, Theme> = closed.view(Tokens::default());
+        assert_eq!(view.as_widget().size_hint().width, Length::Shrink);
+    }
+
+    #[test]
+    fn the_natural_height_covers_six_rows_a_separator_and_the_border() {
+        let menu = InstanceMenuOverlay::new();
+        assert_eq!(
+            menu.natural_height(),
+            6.0 * 30.0 + 6.0 * 2.0 + 1.0 + 12.0 + 2.0
+        );
+    }
+}

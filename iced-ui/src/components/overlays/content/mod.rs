@@ -11,6 +11,9 @@
 //! timers belongs to the caller, which owns the frames. Each module states which
 //! of those it hands back.
 
+pub mod card;
+pub mod card_grid;
+pub mod markdown_body;
 pub mod pagination;
 pub mod panel_failure;
 pub mod panel_loading;
