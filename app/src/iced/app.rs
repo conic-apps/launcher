@@ -5,6 +5,8 @@
 //! The shell: the state every screen shares, and the frame they are drawn in.
 
 use conic_iced_ui::{ContainerClass, Tokens};
+
+use super::shared::Shared;
 use iced::widget::{column, container, text};
 use iced::{Element, Length, Theme};
 
@@ -46,7 +48,7 @@ impl Screen {
 }
 
 pub struct App {
-    tokens: Tokens,
+    shared: Shared,
     screen: Screen,
 }
 
@@ -60,9 +62,11 @@ pub enum Message {
 
 impl App {
     pub fn new(tokens: Tokens) -> Self {
+        let shared = Shared::new(tokens);
+
         Self {
-            tokens,
-            screen: Screen::default(),
+            screen: shared.navigation.current,
+            shared,
         }
     }
 
@@ -71,22 +75,28 @@ impl App {
     }
 
     pub fn theme(&self) -> Theme {
-        self.tokens.theme()
+        self.shared.tokens.theme()
     }
 
     #[allow(dead_code)]
     pub fn update(&mut self, message: Message) {
         match message {
             // `Navigation.navigate`: leaving `launch` keeps the previous screen.
-            Message::Navigate(screen) => self.screen = screen,
+            Message::Navigate(screen) => {
+                self.shared.navigation.navigate(screen);
+                self.screen = self.shared.navigation.current;
+            }
             // `Navigation.escape` is the app-wide shortcut; the screens decide
             // what it closes once they exist.
-            Message::Escape => self.screen = Screen::Game,
+            Message::Escape => {
+                self.shared.navigation.navigate(Screen::Game);
+                self.screen = self.shared.navigation.current;
+            }
         }
     }
 
     pub fn view(&self) -> Element<'_, Message> {
-        let tokens = self.tokens;
+        let tokens = self.shared.tokens;
 
         // `app.slint` gives the title bar 44px of `Theme.titlebar-background`,
         // and the body sits under it.

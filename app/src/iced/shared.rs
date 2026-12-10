@@ -18,18 +18,15 @@ use super::app::Screen;
 pub struct Shared {
     /// The resolved theme. `Theme` in the `.slint` tree, minus the global.
     pub tokens: Tokens,
-    /// The active catalogue, `None` for the system language.
-    pub language: Option<String>,
     /// `Navigation`: the current screen and the one being left, which is what
     /// the transitions animate between.
     pub navigation: Navigation,
 }
 
 impl Shared {
-    pub fn new(tokens: Tokens, language: Option<String>) -> Self {
+    pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
-            language,
             navigation: Navigation::default(),
         }
     }
