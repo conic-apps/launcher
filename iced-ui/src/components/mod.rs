@@ -18,6 +18,7 @@ pub mod loading;
 pub mod markdown_rows;
 pub mod markdown_types;
 pub mod markdown_view;
+pub mod overlays;
 pub mod pill;
 pub mod progress;
 pub mod quick_action_button;

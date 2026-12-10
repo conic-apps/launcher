@@ -1,0 +1,15 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `ui/overlays/`: the surfaces that sit above a screen.
+//!
+//! They are pure widgets — they read no application state and hold none — so
+//! they live in this crate rather than in `app/src/iced/`. A caller passes the
+//! data in and receives the surface's own messages back.
+
+pub mod account_add;
+pub mod create_instance;
+pub mod dialogs;
+pub mod multiplayer;
+pub mod pressable_fill;
