@@ -9,7 +9,11 @@
 //! data in and receives the surface's own messages back.
 
 pub mod account_add;
+pub mod content;
+pub mod crash;
 pub mod create_instance;
 pub mod dialogs;
 pub mod multiplayer;
+pub mod overlay_panel;
 pub mod pressable_fill;
+pub mod settings;
