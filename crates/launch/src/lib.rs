@@ -204,6 +204,7 @@ pub async fn launch_with_target(
         &instance,
         &launch_options,
         &resolved_version,
+        resolved_java.major_version,
         &game_assets,
     )
     .await?;

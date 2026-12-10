@@ -26,11 +26,15 @@ use super::target::LaunchTarget;
 const DEFAULT_GAME_ICON: &[u8] = include_bytes!("./minecraft.icns");
 
 /// Generates the full command-line argument list to launch Minecraft.
+///
+/// `java_major_version` is the runtime the game will run on; it decides the JVM
+/// flags that only exist on newer runtimes. `None` leaves those out.
 pub async fn generate_command_arguments(
     minecraft_location: &MinecraftLocation,
     instance: &Instance,
     launch_options: &LaunchOptions,
     version: &ResolvedVersion,
+    java_major_version: Option<u32>,
     game_assets: &Path,
 ) -> Result<Vec<String>> {
     let mut command_arguments = Vec::new();
@@ -156,6 +160,13 @@ pub async fn generate_command_arguments(
     jvm_arguments.push(log_argument);
     jvm_arguments.extend(version.jvm_arguments.clone());
     command_arguments.push(launch_options.extra_jvm_args.clone());
+    // CVE-2026-114938: the AVX-512 Base64 decoder intrinsic writes out of bounds on
+    // malformed input. Java 8 refuses to start with the switch and has no such
+    // intrinsic, so only 9 and up get it. It comes after the custom arguments, so it
+    // also wins over a user's `-XX:+UseBASE64Intrinsics`.
+    if java_major_version.is_some_and(|major_version| major_version >= 9) {
+        command_arguments.push("-XX:-UseBASE64Intrinsics".to_string());
+    }
     command_arguments.extend(
         jvm_arguments
             .iter()
