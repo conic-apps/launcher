@@ -124,7 +124,14 @@ impl<Message> canvas::Program<Message> for GlyphCanvas<'_> {
 
         // A caller's width wins over the file's: `TitleBarActionButton` passes the
         // title bar's constant, and 0 means "no stroke".
-        let width = self.stroke_width.or(glyph.stroke_width);
+        //
+        // The file's widths are in view-box units — Ionicons are 512 across with a
+        // 32-unit stroke — while a stroke is drawn in the frame's own pixels, after
+        // the scale above. Passing the view-box number through unscaled drew a
+        // 20px glyph with a 32px stroke: a solid blob.
+        let width = self
+            .stroke_width
+            .or_else(|| glyph.stroke_width.map(|width| width * scale));
 
         if let Some(width) = width.filter(|width| *width > 0.0) {
             frame.stroke(
