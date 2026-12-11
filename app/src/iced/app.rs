@@ -434,14 +434,14 @@ impl App {
                 ));
             }
 
-            if surface == "menu"
-                && let Some(id) = app.game.list.current_id().map(str::to_owned)
-            {
+            // The list is loaded asynchronously, so the menu is asked for after it
+            // lands; its handler anchors on the current card rather than on the key.
+            if surface == "menu" {
                 tasks.push(Task::perform(
                     async {
-                        std::thread::sleep(std::time::Duration::from_millis(1600));
+                        std::thread::sleep(std::time::Duration::from_millis(2200));
                     },
-                    move |()| Message::Game(screens::game::Message::InstanceMenu(id.clone())),
+                    |()| Message::Game(screens::game::Message::InstanceMenu(String::new())),
                 ));
             }
 
