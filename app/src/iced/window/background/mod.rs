@@ -21,5 +21,7 @@
 //! buffers. Rewriting it to look "natively iced" would have been a rename with a
 //! chance of a transcription error.
 
+#[allow(dead_code)] // the sky and the world draw into it once they are ported
+pub mod raster;
 #[allow(dead_code)] // the shader program that draws it is the next step
 pub mod scene;
