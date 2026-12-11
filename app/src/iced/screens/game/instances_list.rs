@@ -82,6 +82,8 @@
 //!   anchor itself. iced positions its own overlays, so the message carries the
 //!   row's key alone.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::border::Radius;
 use iced::font::Weight;
 use iced::widget::text::Wrapping;
@@ -930,13 +932,13 @@ impl<'a> InstancesList<'a> {
         self
     }
 
-    /// `@tr("No matching instances")`.
+    /// `@tr(tr("InstancesList", "No matching instances"))`.
     pub fn placeholder_title(mut self, placeholder_title: &'a str) -> Self {
         self.placeholder_title = placeholder_title;
         self
     }
 
-    /// `@tr("Consider creating a new instance")`.
+    /// `@tr(tr("InstancesList", "Consider creating a new instance"))`.
     pub fn placeholder_hint(mut self, placeholder_hint: &'a str) -> Self {
         self.placeholder_hint = placeholder_hint;
         self

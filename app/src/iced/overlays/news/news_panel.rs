@@ -137,7 +137,7 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         self
     }
 
-    /// `@tr("View in browser")`, which only the banners carry.
+    /// `@tr(tr("NewsBannerCard", "View in browser"))`, which only the banners carry.
     pub fn view_in_browser(mut self, view_in_browser: impl Into<String>) -> Self {
         self.view_in_browser = Some(view_in_browser.into());
         self
@@ -149,7 +149,7 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         self
     }
 
-    /// `@tr("Try adjusting the filters or search again")`: the placeholder's
+    /// `@tr(tr("NewsListPanel", "Try adjusting the filters or search again"))`: the placeholder's
     /// hint, drawn when the flow is empty and nothing is loading.
     pub fn empty_description(mut self, empty_description: impl Into<String>) -> Self {
         self.empty_description = Some(empty_description.into());

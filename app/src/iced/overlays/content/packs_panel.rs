@@ -153,7 +153,7 @@ impl<'a> ContentPacksPanel<'a> {
         self
     }
 
-    /// `@tr("Try adjusting keywords or filters and search again")`.
+    /// `@tr(tr("ContentPacksPanel", "Try adjusting keywords or filters and search again"))`.
     pub fn remote_empty_description(mut self, description: impl Into<String>) -> Self {
         self.remote_empty_description = description.into();
         self

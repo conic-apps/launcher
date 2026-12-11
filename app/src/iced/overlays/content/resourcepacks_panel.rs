@@ -170,7 +170,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
         self
     }
 
-    /// `@tr("Consider downloading some resource packs from the internet")`.
+    /// `@tr(tr("ContentResourcepacksPanel", "Consider downloading some resource packs from the internet"))`.
     pub fn local_empty_description(mut self, description: impl Into<String>) -> Self {
         self.local_empty_description = description.into();
         self
@@ -206,7 +206,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
         self
     }
 
-    /// `@tr("Try adjusting keywords or filters and search again")`.
+    /// `@tr(tr("ContentResourcepacksPanel", "Try adjusting keywords or filters and search again"))`.
     pub fn remote_empty_description(mut self, description: impl Into<String>) -> Self {
         self.remote_empty_description = description.into();
         self

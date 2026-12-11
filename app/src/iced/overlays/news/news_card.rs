@@ -24,7 +24,7 @@
 //!   ellipsis; each run keeps the `.slint`'s fixed height so the card's box is
 //!   unchanged.
 //! * `TooltipArea`'s hover, which the card owned through its own `TouchArea`: a
-//!   `button` reports no hover to a sibling, so the "View in browser" hint is
+//!   `button` reports no hover to a sibling, so the tr("NewsBannerCard", "View in browser") hint is
 //!   [`crate::iced_frontend::graphics::components::TooltipArea`]'s to place, on a hover the caller keeps.
 
 use crate::iced_frontend::i18n::tr;
@@ -238,7 +238,7 @@ impl<Message> NewsBannerCard<Message> {
         }
     }
 
-    /// `@tr("View in browser")`: the hint the card carries while the pointer is
+    /// `@tr(tr("NewsBannerCard", "View in browser"))`: the hint the card carries while the pointer is
     /// over it. A `button` does not report its hover to a sibling, so a caller
     /// that wants the hint mounts it.
     pub fn view_in_browser(mut self, view_in_browser: impl Into<String>) -> Self {
@@ -513,7 +513,7 @@ impl<Message> NewsCardView<Message> {
         self
     }
 
-    /// `@tr("View in browser")`, carried by the banner shape only.
+    /// `@tr(tr("NewsBannerCard", "View in browser"))`, carried by the banner shape only.
     pub fn view_in_browser(mut self, view_in_browser: impl Into<String>) -> Self {
         self.view_in_browser = Some(view_in_browser.into());
         self
