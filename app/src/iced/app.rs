@@ -344,9 +344,13 @@ impl App {
                         .crash
                         .update(&mut self.shared, bindings::crash::Message::Close)
                         .map(Message::Crash),
-                    // The layers whose binding takes the component's own type
-                    // directly are wired; the rest are named so a missing one is
-                    // visible rather than swallowed.
+                    // The news browser's detail has finished leaving: the panel
+                    // can drop the body it kept for the exit.
+                    overlays::Message::News(_) => Task::none(),
+                    // The floating dropdown, the instance menu and the two
+                    // tooltips have components but no binding yet: their open
+                    // state and their rows are the game screen's and the settings
+                    // drawer's, and neither publishes through them so far.
                     other => {
                         log::debug!(target: "app", "an overlay reported {other:?}; its binding is not wired yet");
 
