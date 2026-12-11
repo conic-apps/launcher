@@ -207,6 +207,12 @@ impl TitleBar {
 
     /// What the bar prints and which of its buttons read as open.
     #[allow(dead_code)] // the root that seeds it is not wired yet
+    /// Replaces what the bar prints and which of its buttons read as open.
+    pub fn set_data(&mut self, data: TitleBarData) {
+        self.data = data;
+    }
+
+    #[allow(dead_code)] // the builder form is what the tests and callers above use
     pub fn data(mut self, data: TitleBarData) -> Self {
         self.data = data;
         self

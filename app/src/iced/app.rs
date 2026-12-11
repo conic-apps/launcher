@@ -318,6 +318,10 @@ impl App {
         let wizard = self.setup.data(&self.shared);
         self.screens.setup.set_data(wizard);
 
+        // The bar's own projection: the chip, the field's placeholder and the
+        // hotkey, none of which the widget can read for itself.
+        self.title_bar.set_data(self.title_bar_data());
+
         task
     }
 
@@ -1096,9 +1100,37 @@ impl App {
 
     /// `OverlayShadow` and the globals the layers read, gathered from the shell's
     /// own state.
+    /// `app.slint`'s title-bar properties, from what the shell knows.
+    fn title_bar_data(&self) -> title_bar::TitleBarData {
+        let account = self.shared.accounts.current.as_ref();
+
+        title_bar::TitleBarData {
+            settings_open: self.shared.shell.open,
+            command_palette_open: self.shared.palette.visible(),
+            multiplayer_open: false,
+            news_open: false,
+            notifications_open: self.notifications.visible(),
+            account_summary_open: self.account_summary_open,
+            account_name: account
+                .map(|account| account.name.clone())
+                .unwrap_or_default(),
+            account_skin: account.and_then(|account| account.heads.chip.clone()),
+            unlogged: account.is_none(),
+            music_enabled: self.shared.config.music.enabled,
+            // `app.slint`: `search-placeholder: @tr("Action")`, and the hotkey
+            // `main` set per platform.
+            search_placeholder: self.shared.i18n.t("App", "Action").to_string(),
+            search_hotkey: if cfg!(target_os = "macos") {
+                "⌘/".to_owned()
+            } else {
+                "Ctrl+/".to_owned()
+            },
+        }
+    }
+
     fn overlays_data(&self) -> overlays::OverlayData {
         overlays::OverlayData {
-            window_size: iced::Size::new(840.0, 532.0),
+            window_size: self.shared.window_size,
             // The four whose state the shell already holds.
             settings_open: self.shared.shell.open,
             settings_section: self.shared.shell.active_section,
