@@ -25,18 +25,21 @@ use super::panel;
 fn detail() -> &'static str {
     tr(
         "ConfirmCancelTask",
-        "It has been running for a while. Stopping it may leave unfinished files or a half-created instance.",
+        tr(
+            "ConfirmCancelTask",
+            "It has been running for a while. Stopping it may leave unfinished files or a half-created instance.",
+        ),
     )
 }
 
 /// `@tr("ConfirmCancelTask" => "Keep waiting")`.
 fn cancel() -> &'static str {
-    tr("ConfirmCancelTask", "Keep waiting")
+    tr("ConfirmCancelTask", tr("ConfirmCancelTask", "Keep waiting"))
 }
 
 /// `@tr("ConfirmCancelTask" => "Stop task")`.
 fn confirm() -> &'static str {
-    tr("ConfirmCancelTask", "Stop task")
+    tr("ConfirmCancelTask", tr("ConfirmCancelTask", "Stop task"))
 }
 
 /// A "stop the task?" confirmation.

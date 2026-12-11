@@ -93,6 +93,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::Task;
 use instance::{InstanceConfig, InstanceLaunchConfig};
 use shared::notification::{Notice, NoticeKind};
@@ -121,10 +123,10 @@ impl Channel {
     /// The name the button carries, and the name the instance is created under.
     /// The `.slint` kept it as the translated `latest-release-name` /
     /// `latest-snapshot-name`, which is the same `@tr` string.
-    const fn name_key(self) -> &'static str {
+    fn name_key(self) -> &'static str {
         match self {
-            Self::Release => "Latest release",
-            Self::Snapshot => "Latest snapshot",
+            Self::Release => tr("SetupImportInstances", "Latest release"),
+            Self::Snapshot => tr("SetupImportInstances", "Latest snapshot"),
         }
     }
 

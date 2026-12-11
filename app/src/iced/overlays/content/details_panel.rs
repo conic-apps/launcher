@@ -48,6 +48,8 @@
 //! tooltip owns the hover of the control it wraps, so the `.slint`'s
 //! `hovered: heart-touch.has-hover` needs no field here.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::text::Wrapping;
 use iced::widget::{Space, button, column, container, image, row, text};
 use iced::{

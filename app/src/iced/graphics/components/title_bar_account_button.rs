@@ -18,6 +18,8 @@
 
 use std::time::Duration;
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Quad};
 use iced::advanced::widget::{Tree, tree};
@@ -66,7 +68,9 @@ const DURATION: Duration = Duration::from_millis(120);
 
 /// `@tr("Not logged in")`. The iced frontend has no message catalogue yet, so
 /// the source string stands in for the translation.
-const NOT_LOGGED_IN: &str = "Not logged in";
+fn not_logged_in() -> &'static str {
+    tr("TitleBarAccountButton", "Not logged in")
+}
 
 /// The current account: its name, then its head.
 pub struct TitleBarAccountButton<'a, Message> {
@@ -140,7 +144,7 @@ where
     /// `unlogged`, so the two are rebuilt together rather than one going stale.
     fn rebuild(&mut self) {
         let name = if self.unlogged {
-            NOT_LOGGED_IN
+            not_logged_in()
         } else {
             self.name
         };

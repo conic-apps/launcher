@@ -82,6 +82,7 @@
 // wired the binding layer yet; the allow goes away with the last area.
 #![allow(dead_code)]
 
+use crate::iced_frontend::i18n::tr;
 use crate::iced_frontend::overlays::dialog_root::{DialogRoot, Layer};
 use crate::iced_frontend::overlays::dialogs::confirm_cancel_task::{
     ConfirmCancelTask, Message as CancelTaskMessage,
@@ -111,6 +112,7 @@ use crate::iced_frontend::overlays::dialogs::restart_required::{
     Message as RestartMessage, RestartRequired,
 };
 use account::Account;
+
 use iced::widget::image::Handle;
 use iced::{Element, Task};
 use instance::Instance;
@@ -122,11 +124,17 @@ use crate::iced_frontend::bindings::accounts;
 use crate::iced_frontend::shared::{Dialog, Shared};
 
 /// `DeleteInstanceState.warning`, the paragraph above the instance card.
-const DELETE_INSTANCE_WARNING: &str =
-    "是否确认删除此实例？实例下存档、资源包、Mod 等文件也将永久丢失 (真的很久！)";
+fn delete_instance_warning() -> &'static str {
+    tr(
+        "ConfirmDeleteInstance",
+        "是否确认删除此实例？实例下存档、资源包、Mod 等文件也将永久丢失 (真的很久！)",
+    )
+}
 
 /// `DeleteInstanceState.playtime-label`.
-const PLAYTIME_LABEL: &str = "游戏时间：";
+fn playtime_label() -> &'static str {
+    tr("ConfirmDeleteInstance", "游戏时间：")
+}
 
 /// How much of the card background's left is faded to transparent, which the
 /// decoded pixels carry because neither `.slint` nor iced can mask a picture.
@@ -201,13 +209,13 @@ impl DialogState {
         let raised = |dialog: Dialog| shared.dialogs.open == Some(dialog);
 
         let mut delete_body = ConfirmDeleteBody::new()
-            .warning(DELETE_INSTANCE_WARNING)
+            .warning(delete_instance_warning())
             .name(&self.delete_instance.name)
             .loader(&self.delete_instance.loader)
             .minecraft_version(&self.delete_instance.minecraft_version)
             .has_background(self.delete_instance.picture.is_some())
             .playtime(&self.delete_instance.playtime)
-            .playtime_label(PLAYTIME_LABEL)
+            .playtime_label(playtime_label())
             .deleting(self.delete_instance.deleting)
             .on_cancel(DeleteInstanceMessage::Cancel)
             .on_confirm(DeleteInstanceMessage::Confirm);

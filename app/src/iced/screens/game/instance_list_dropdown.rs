@@ -33,6 +33,8 @@
 //!   viewport's collapse lock; iced's `pick_list` reports open and close as
 //!   [`Message::Opened`], which is where a screen keeps that.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::advanced::text::{LineHeight, Shaping};
 use iced::widget::overlay::menu;
 use iced::widget::pick_list::{self, Handle, Icon, PickList};

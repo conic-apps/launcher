@@ -26,7 +26,10 @@ use super::panel;
 fn detail() -> &'static str {
     tr(
         "ConfirmDeleteSave",
-        "存档文件夹将永久删除，这是最后的反悔机会",
+        tr(
+            "ConfirmDeleteSave",
+            "存档文件夹将永久删除，这是最后的反悔机会",
+        ),
     )
 }
 

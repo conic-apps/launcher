@@ -25,6 +25,8 @@
 //!   150ms in and 300ms out keeps the element mounted for the track's length and
 //!   drops it after.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::scrollable::Viewport;
 use iced::widget::{Space, column, container, stack};
 use iced::{Background, Border, Color, Element, Length, Padding, Shadow, alignment};

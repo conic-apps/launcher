@@ -39,6 +39,8 @@
 //!   cut rather than ellipsized.
 //! * The 120ms `animate background` on a card's hover snaps.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::border::Radius;
 use iced::widget::{
     button, column, container, mouse_area, opaque, row, scrollable, space, stack, text,
@@ -149,8 +151,12 @@ const QUEUED_ALPHA: f32 = 0.75;
 
 /// `@tr("Notifications")`, `@tr("Clear all")` and `@tr("Active tasks")`.
 const TITLE: &str = "Notifications";
-const CLEAR_ALL: &str = "Clear all";
-const ACTIVE_TASKS: &str = "Active tasks";
+fn clear_all() -> &'static str {
+    tr("NotificationOverlay", "Clear all")
+}
+fn active_tasks() -> &'static str {
+    tr("NotificationOverlay", "Active tasks")
+}
 
 /// The two dismiss glyphs.
 const TASK_DISMISS_ICON: &str = "xmark";
@@ -1097,10 +1103,10 @@ impl NotificationOverlay {
         };
 
         let clear: Element<'_, Message> = if self.clearing || self.notifications.is_empty() {
-            text(CLEAR_ALL).size(CLEAR_SIZE).color(tokens.text).into()
+            text(clear_all()).size(CLEAR_SIZE).color(tokens.text).into()
         } else {
             mouse_area(
-                text(CLEAR_ALL)
+                text(clear_all())
                     .size(CLEAR_SIZE)
                     .color(tokens.text)
                     .width(Length::Fill),
@@ -1137,7 +1143,7 @@ impl NotificationOverlay {
 
         let header = container(
             row![
-                text(ACTIVE_TASKS)
+                text(active_tasks())
                     .size(HEADING_SIZE)
                     .font(bold)
                     .color(tokens.text),

@@ -25,6 +25,8 @@
 //!   an `image`, so a caller without a decoded picture leaves `background` off and
 //!   clears `has_background` with it.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::text::Wrapping;
 use iced::widget::{Column, Row, image, space, text};
 use iced::{Element, Length, Pixels, alignment};
@@ -45,7 +47,9 @@ const SPACING: f32 = 16.0;
 const PADDING: f32 = 12.0;
 
 /// `@tr("ConfirmDeleteInstance" => "取消")`.
-const CANCEL: &str = "取消";
+fn cancel() -> &'static str {
+    tr("ConfirmDeleteInstance", "取消")
+}
 
 /// `@tr("ConfirmDeleteInstance" => "确认删除")`.
 const CONFIRM: &str = "确认删除";
@@ -181,7 +185,7 @@ impl<'a, Message> ConfirmDeleteBody<'a, Message> {
             .spacing(BUTTON_GAP)
             .push(dialog_button::<Message>(
                 tokens,
-                CANCEL,
+                cancel(),
                 tokens.blue,
                 true,
                 self.on_cancel.clone(),

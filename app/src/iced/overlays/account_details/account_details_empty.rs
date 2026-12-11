@@ -9,6 +9,8 @@
 //! The card is a `SettingGroup` with no title and one child, so the hairline and
 //! the fill are the design system's, as they are in the neighbouring cards.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{column, container, text};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Pixels};
 
@@ -41,7 +43,9 @@ const LABEL_SIZE: f32 = 15.0;
 const BUTTON_WIDTH: f32 = 160.0;
 
 /// `@tr("AccountDetails" => "No account selected")`.
-const LABEL: &str = "No account selected";
+fn label() -> &'static str {
+    tr("AccountDetails", "No account selected")
+}
 
 /// `@tr("AccountDetails" => "Add account")`.
 const ADD_ACCOUNT: &str = "Add account";
@@ -62,7 +66,7 @@ impl AccountDetailsEmpty {
             AppIcon::new(tokens, ICON)
                 .size(ICON_SIZE)
                 .color(fade(tokens.default_text_color, ICON_ALPHA)),
-            text(LABEL)
+            text(label())
                 .size(Pixels(LABEL_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, LABEL_ALPHA)),

@@ -40,6 +40,8 @@
 
 use crate::iced_frontend::graphics::Tokens;
 use crate::iced_frontend::graphics::components::AppIcon;
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Stack, button, column, container, row, space, text};
 use iced::{
     Alignment, Background, Border, Color, Element, Length, Padding, Shadow, Vector, alignment,
@@ -130,10 +132,14 @@ const ICON_ADD: &str = "add";
 /// translations.
 const LABEL_SAVES: &str = "Saves";
 const LABEL_MODS: &str = "Mods";
-const LABEL_PACKS: &str = "Resource packs";
+fn label_packs() -> &'static str {
+    tr("GameFooterBar", "Resource packs")
+}
 
 /// `@tr("New instance")`.
-const LABEL_NEW_INSTANCE: &str = "New instance";
+fn label_new_instance() -> &'static str {
+    tr("GameFooterBar", "New instance")
+}
 
 /// The content surfaces the tiles open, as `GameState.open-content` names them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -463,7 +469,7 @@ impl<'a> GameFooterBar<'a> {
         let packs = ContentTile::new()
             .icon(ICON_PACKS)
             .accent(tokens.mauve)
-            .label(LABEL_PACKS)
+            .label(label_packs())
             .disabled(!self.has_current)
             .on_press(Message::OpenContent(ContentKind::ResourcePacks));
 
@@ -488,7 +494,7 @@ impl<'a> GameFooterBar<'a> {
         let new_instance = FooterButton::new()
             .icon(ICON_ADD)
             .show_label(true)
-            .label(LABEL_NEW_INSTANCE)
+            .label(label_new_instance())
             .on_press(Message::NewInstance);
 
         let packs = FooterButton::new()

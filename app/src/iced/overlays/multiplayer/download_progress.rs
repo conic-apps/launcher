@@ -15,6 +15,8 @@
 //! `@tr()` strings are the catalogue's English source, since the iced frontend
 //! has no message catalogue yet.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{self, text};
 use iced::{Element, Length, Padding, Pixels};
 
@@ -41,7 +43,9 @@ const LABEL_ALPHA: f32 = 0.9;
 const STOP_BORDER_ALPHA: f32 = 0.6;
 
 /// `@tr("Stop download")`.
-const STOP: &str = "Stop download";
+fn stop() -> &'static str {
+    tr("Multiplayer", "Stop download")
+}
 
 /// `MultiplayerDownloadProgress`'s callbacks.
 #[derive(Debug, Clone, PartialEq)]
@@ -174,7 +178,7 @@ impl<'a> MultiplayerDownloadProgress<'a> {
 
         // The row is the button itself; the 12px gap is dead for a single child.
         let actions = widget::container(
-            Button::new(tokens, STOP)
+            Button::new(tokens, stop())
                 .width(Some(self.content_width))
                 .text_color(tokens.red)
                 .border_color(fade(tokens.red, STOP_BORDER_ALPHA))

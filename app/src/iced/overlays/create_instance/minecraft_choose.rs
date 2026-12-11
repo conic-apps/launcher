@@ -26,6 +26,8 @@
 //!   rectangle, not to the 8px radius, so a row's fill squares the corners the
 //!   border rounds.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Stack, container, mouse_area, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels};
 
@@ -81,7 +83,9 @@ const ABOUT_OPACITY: f32 = 0.8;
 const RELEASE_OPACITY: f32 = 0.8;
 
 /// `@tr("Version category")`.
-const CATEGORY_LABEL: &str = "Version category";
+fn category_label() -> &'static str {
+    tr("MinecraftChoose", "Version category")
+}
 
 /// `@tr("Releases")`, `@tr("Snapshots")`, `@tr("Old versions")`.
 const CATEGORY_NAMES: [&str; 3] = ["Releases", "Snapshots", "Old versions"];
@@ -267,7 +271,7 @@ impl<'a> MinecraftChoose<'a> {
     fn filter(&self, tokens: Tokens) -> Element<'_, MinecraftChooseMessage> {
         // The label takes the free space; a fixed select width left an empty
         // strip to its right.
-        let label = text(CATEGORY_LABEL)
+        let label = text(category_label())
             .size(Pixels(LABEL_SIZE))
             .font(tokens.body_font())
             .color(fade(tokens.default_text_color, LABEL_ALPHA))

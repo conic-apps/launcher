@@ -25,6 +25,8 @@
 //! The body is the shared dialog shell; see [`super::shell`] for what its enter
 //! and leave cost the port.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{column, container, text};
 use iced::{Background, Border, Color, Element, Length, Pixels};
 
@@ -42,11 +44,15 @@ const SPACING: f32 = 8.0;
 const TITLE_BOX: f32 = 24.0;
 
 /// `@tr("Open source projects")` at `font-size: 16px`.
-const TITLE: &str = "Open source projects";
+fn title() -> &'static str {
+    tr("LicensesDialog", "Open source projects")
+}
 const TITLE_SIZE: f32 = 16.0;
 
 /// `@tr("License not declared")`.
-const NO_LICENSE: &str = "License not declared";
+fn no_license() -> &'static str {
+    tr("LicensesDialog", "License not declared")
+}
 
 /// `transparentize(0.1)` on the title and the rows' labels.
 const LABEL_ALPHA: f32 = 0.9;
@@ -159,7 +165,7 @@ impl LicensesDialog {
             .map(|(index, entry)| {
                 ListItem::new(tokens, entry.title())
                     .description(if entry.license.is_empty() {
-                        NO_LICENSE.to_owned()
+                        no_license().to_owned()
                     } else {
                         entry.license.clone()
                     })
@@ -196,7 +202,7 @@ impl LicensesDialog {
             });
 
         let title = container(
-            text(TITLE)
+            text(title())
                 .size(Pixels(TITLE_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, LABEL_ALPHA))

@@ -22,6 +22,8 @@
 use std::borrow::Cow;
 use std::time::Duration;
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::advanced::Widget;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -84,10 +86,14 @@ const LEAVE_EASING: Easing = Easing::Custom(leave);
 const FAILED_TITLE: &str = "Search failed, please try again";
 
 /// `@tr("No results match the current filter")`.
-const EMPTY_TITLE: &str = "No results match the current filter";
+fn empty_title() -> &'static str {
+    tr("EmptyState", "No results match the current filter")
+}
 
 /// `@tr("Click here to retry")`.
-const RETRY_LABEL: &str = "Click here to retry";
+fn retry_label() -> &'static str {
+    tr("EmptyState", "Click here to retry")
+}
 
 /// The "nothing here" placeholder, and the failure variant with its retry.
 pub struct EmptyState<'a, Message, Renderer>
@@ -123,7 +129,7 @@ where
         // there only when the caller has something to say.
         let description = if failed || !description.is_empty() {
             let label = if failed {
-                Cow::Borrowed(RETRY_LABEL)
+                Cow::Borrowed(retry_label())
             } else {
                 description
             };
@@ -148,7 +154,7 @@ where
             block_height: BLOCK_HEIGHT,
             on_retry: None,
             icon: icon.into(),
-            title: iced::widget::text(if failed { FAILED_TITLE } else { EMPTY_TITLE })
+            title: iced::widget::text(if failed { FAILED_TITLE } else { empty_title() })
                 .size(Pixels(TITLE_SIZE))
                 .font(tokens.body_font())
                 .width(Length::Fill)

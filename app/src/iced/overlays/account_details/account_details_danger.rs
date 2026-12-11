@@ -10,16 +10,22 @@
 //! than from a second fill here. A click opens the confirmation dialog; deleting
 //! is that dialog's business, not this card's.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::Element;
 
 use crate::iced_frontend::graphics::components::{SettingGroup, SettingItem};
 use crate::iced_frontend::graphics::theme::Tokens;
 
 /// `@tr("AccountDetails" => "Delete account")`.
-const GROUP: &str = "Delete account";
+fn group() -> &'static str {
+    tr("AccountDetails", "Delete account")
+}
 
 /// `@tr("AccountDetails" => "Delete from Conic Launcher")`.
-const TITLE: &str = "Delete from Conic Launcher";
+fn title() -> &'static str {
+    tr("AccountDetails", "Delete from Conic Launcher")
+}
 
 /// `@tr("AccountDetails" => "Removes the locally stored credentials. The account
 /// itself is not affected")`.
@@ -40,7 +46,7 @@ impl AccountDetailsDanger {
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         SettingGroup::new(
             tokens,
-            [SettingItem::new(tokens, TITLE)
+            [SettingItem::new(tokens, title())
                 .description(DESCRIPTION)
                 .icon("trash")
                 .navigable(true)
@@ -49,7 +55,7 @@ impl AccountDetailsDanger {
                 .on_press(Message::Delete)],
         )
         .danger(true)
-        .title(GROUP)
+        .title(group())
         .into()
     }
 }

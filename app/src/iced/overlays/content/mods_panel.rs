@@ -28,6 +28,8 @@
 //!   caller's (see their modules); this panel asks them for the states the
 //!   `.slint`'s conditions spell out.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Space, column, container, stack};
 use iced::{Element, Length};
 

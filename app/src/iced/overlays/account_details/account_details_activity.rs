@@ -15,6 +15,8 @@
 //! * `GameTime.last-played` is not ported yet, so `last_played` carries the same
 //!   sentences for the port; see `GameTime`'s row in `tools/iced-globals.tsv`.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{column, container, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels};
 
@@ -52,13 +54,19 @@ const EMPTY_ALPHA: f32 = 0.509;
 const EMPTY_SIZE: f32 = 12.0;
 
 /// `@tr("AccountDetails" => "Recent activity")`.
-const HEADING: &str = "Recent activity";
+fn heading() -> &'static str {
+    tr("AccountDetails", "Recent activity")
+}
 
 /// `@tr("AccountDetails" => "launched")`.
-const VERB: &str = "launched";
+fn verb() -> &'static str {
+    tr("AccountDetails", "launched")
+}
 
 /// `@tr("AccountDetails" => "No launches recorded yet")`.
-const EMPTY: &str = "No launches recorded yet";
+fn empty() -> &'static str {
+    tr("AccountDetails", "No launches recorded yet")
+}
 
 /// One recent launch, for the activity list.
 ///
@@ -118,7 +126,7 @@ impl<'a> AccountDetailsActivity<'a> {
 
         if self.activities_empty {
             rows = rows.push(
-                text(EMPTY)
+                text(empty())
                     .size(Pixels(EMPTY_SIZE))
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, EMPTY_ALPHA)),
@@ -136,7 +144,7 @@ impl<'a> AccountDetailsActivity<'a> {
                         .font(tokens.body_font())
                         .color(tokens.lavender)
                         .wrapping(iced::widget::text::Wrapping::None),
-                    text(VERB)
+                    text(verb())
                         .size(Pixels(NAME_SIZE))
                         .font(tokens.body_font())
                         .color(fade(tokens.default_text_color, VERB_ALPHA))
@@ -184,7 +192,7 @@ impl<'a> AccountDetailsActivity<'a> {
             });
 
         column![
-            text(HEADING)
+            text(heading())
                 .size(Pixels(HEADING_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, HEADING_ALPHA)),
@@ -211,18 +219,18 @@ pub enum Message {}
 /// the `.slint` global's own `@tr` strings.
 fn last_played(kind: &str, hours: i32, month: i32, day: i32, year: i32) -> String {
     match kind {
-        "just-now" => "Just now".to_owned(),
+        "just-now" => tr("GameTime", "Just now").to_owned(),
         "hours-ago" => {
             if hours == 1 {
-                "1 hour ago".to_owned()
+                tr("GameTime", "1 hour ago").to_owned()
             } else {
                 format!("{hours} hours ago")
             }
         }
-        "yesterday" => "Yesterday".to_owned(),
+        "yesterday" => tr("GameTime", "Yesterday").to_owned(),
         "month-day" => format!("{month}/{day}"),
         "year-month-day" => format!("{month}/{day}/{year}"),
-        _ => "Never played".to_owned(),
+        _ => tr("GameTime", "Never played").to_owned(),
     }
 }
 

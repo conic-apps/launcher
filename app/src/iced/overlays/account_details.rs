@@ -31,6 +31,8 @@ pub mod account_details_empty;
 pub mod account_details_graph;
 pub mod account_details_summary;
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels, Size};
 

@@ -222,14 +222,20 @@ impl LaunchData {
                 "Downloading game files {} / {}",
                 &[&self.progress_current, &self.progress_total],
             )),
-            ProgressKind::PreparingLaunch => Cow::Borrowed(tr("LaunchView", "Preparing to launch")),
-            ProgressKind::GenerateScript => {
-                Cow::Borrowed(tr("LaunchView", "Generating launch script"))
+            ProgressKind::PreparingLaunch => {
+                Cow::Borrowed(tr("LaunchView", tr("LaunchView", "Preparing to launch")))
             }
-            ProgressKind::WaitForLaunch => {
-                Cow::Borrowed(tr("LaunchView", "Waiting for game process to start"))
+            ProgressKind::GenerateScript => Cow::Borrowed(tr(
+                "LaunchView",
+                tr("LaunchView", "Generating launch script"),
+            )),
+            ProgressKind::WaitForLaunch => Cow::Borrowed(tr(
+                "LaunchView",
+                tr("LaunchView", "Waiting for game process to start"),
+            )),
+            ProgressKind::GameStarted => {
+                Cow::Borrowed(tr("LaunchView", tr("LaunchView", "Game started")))
             }
-            ProgressKind::GameStarted => Cow::Borrowed(tr("LaunchView", "Game started")),
             ProgressKind::Error => Cow::Owned(format!("Error: {}", self.error_message)),
             ProgressKind::Preparing => Cow::Borrowed(tr("LaunchView", "Preparing")),
         }
@@ -503,7 +509,7 @@ impl LaunchScreen {
         let grid = column![
             row![
                 container(cell(
-                    tr("LaunchView", "Auth service").to_owned(),
+                    tr("LaunchView", tr("LaunchView", "Auth service")).to_owned(),
                     label_alpha,
                     Some(label_width),
                 ))
@@ -516,7 +522,7 @@ impl LaunchScreen {
             Space::new().height(Length::Fixed(LOGIN_SPACING_Y)),
             row![
                 container(cell(
-                    tr("LaunchView", "Profile name").to_owned(),
+                    tr("LaunchView", tr("LaunchView", "Profile name")).to_owned(),
                     label_alpha,
                     Some(label_width),
                 ))

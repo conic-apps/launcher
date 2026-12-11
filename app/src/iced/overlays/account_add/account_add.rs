@@ -26,6 +26,8 @@
 //! measured body, which iced has no counterpart for: a caller that sizes the panel
 //! measures the body's `size_hint`, or lets the panel shrink-wrap it.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::advanced::text::Wrapping;
 use iced::widget::{column, row, text};
 use iced::{Color, Element, Length, Padding, alignment};
@@ -167,7 +169,7 @@ impl<'a> AccountAdd<'a> {
         // The stretching title pins the selector to the right; it still wraps, so
         // a long translation cannot push the selector out.
         let heading = row![
-            text("Sign in")
+            text(tr("AccountAdd", "Sign in"))
                 .size(HEADING_SIZE)
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, HEADING_ALPHA))

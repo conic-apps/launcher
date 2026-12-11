@@ -23,6 +23,8 @@
 //! this file is one of them — and the buttons are built disabled, which is the
 //! pointer half of the cover.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{row, text};
 use iced::{Border, Color, Element, Length, Padding};
 
@@ -188,9 +190,21 @@ impl<'a> AccountAddSelect<'a> {
         };
 
         row![
-            button("microsoft", "Microsoft", "logo-microsoft"),
-            button("yggdrasil", "External", "extension-puzzle-outline"),
-            button("offline", "Offline", "cloud-offline-outline"),
+            button(
+                "microsoft",
+                tr("AccountAddSelect", "Microsoft"),
+                "logo-microsoft"
+            ),
+            button(
+                "yggdrasil",
+                tr("AccountAddSelect", "External"),
+                "extension-puzzle-outline"
+            ),
+            button(
+                "offline",
+                tr("AccountAddSelect", "Offline"),
+                "cloud-offline-outline"
+            ),
         ]
         .spacing(SELECT_SPACING)
         .align_y(iced::alignment::Vertical::Center)

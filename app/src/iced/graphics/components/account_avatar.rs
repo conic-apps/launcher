@@ -19,6 +19,8 @@
 //! caller's job in iced — an image is drawn by the widget, so a blurred alpha
 //! copy is a second element behind this one, not a property of it.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{container, image};
 use iced::{Background, Border, Color, ContentFit, Element, Length, Shadow};
 

@@ -17,6 +17,8 @@
 //! neither a per-element opacity nor a subtree scale, so the cover appears at full
 //! strength and does not grow.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Space, column, container, mouse_area, stack, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, alignment};
 
@@ -45,10 +47,17 @@ const HINT_SIZE: f32 = 12.0;
 const HINT_ALPHA: f32 = 0.9;
 
 /// `@tr("Connection failed")`.
-const HEADLINE: &str = "Connection failed";
+fn headline() -> &'static str {
+    tr("PanelFailure", "Connection failed")
+}
 
 /// `@tr("Check your connection, then click here to retry")`.
-const HINT: &str = "Check your connection, then click here to retry";
+fn hint() -> &'static str {
+    tr(
+        "PanelFailure",
+        "Check your connection, then click here to retry",
+    )
+}
 
 /// The panel's "nothing came back" cover.
 #[derive(Debug, Clone, PartialEq)]
@@ -98,14 +107,14 @@ impl PanelFailure {
                 .width(Length::Fill)
                 .align_x(alignment::Horizontal::Center)
                 .align_y(alignment::Vertical::Top),
-            text(HEADLINE)
+            text(headline())
                 .size(Pixels(HEADLINE_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())
                 .color(tokens.red)
                 .width(Length::Fill)
                 .align_x(alignment::Horizontal::Center),
-            text(HINT)
+            text(hint())
                 .size(Pixels(HINT_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, HINT_ALPHA))

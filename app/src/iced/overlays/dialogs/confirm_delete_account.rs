@@ -24,18 +24,27 @@ use super::panel;
 fn detail() -> &'static str {
     tr(
         "ConfirmDeleteAccount",
-        "The locally stored credentials will be removed. The account itself is not affected",
+        tr(
+            "ConfirmDeleteAccount",
+            "The locally stored credentials will be removed. The account itself is not affected",
+        ),
     )
 }
 
 /// `@tr("ConfirmDeleteAccount" => "Wait a moment…")`.
 fn cancel() -> &'static str {
-    tr("ConfirmDeleteAccount", "Wait a moment…")
+    tr(
+        "ConfirmDeleteAccount",
+        tr("ConfirmDeleteAccount", "Wait a moment…"),
+    )
 }
 
 /// `@tr("ConfirmDeleteAccount" => "Confirm delete")`.
 fn confirm() -> &'static str {
-    tr("ConfirmDeleteAccount", "Confirm delete")
+    tr(
+        "ConfirmDeleteAccount",
+        tr("ConfirmDeleteAccount", "Confirm delete"),
+    )
 }
 
 /// A "delete the account?" confirmation.

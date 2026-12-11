@@ -27,6 +27,8 @@
 //!   `button` reports no hover to a sibling, so the "View in browser" hint is
 //!   [`crate::iced_frontend::graphics::components::TooltipArea`]'s to place, on a hover the caller keeps.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::text::Wrapping;
 use iced::widget::{Space, button, column, container, image, row, stack, text};
 use iced::{

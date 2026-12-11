@@ -19,6 +19,8 @@
 //! `@tr()` strings are the catalogue's English source, since the iced frontend
 //! has no message catalogue yet.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{self, container, text};
 use iced::{Background, Border, Element, Length, Padding, Pixels};
 
@@ -55,21 +57,40 @@ const ACTIONS_SPACING: f32 = 12.0;
 const LABEL_ALPHA: f32 = 0.9;
 
 /// `@tr("Download the Conic Nexus extension")`.
-const TITLE: &str = "Download the Conic Nexus extension";
+fn title() -> &'static str {
+    tr("Multiplayer", "Download the Conic Nexus extension")
+}
 
 /// `@tr("The Conic Nexus extension is built on EasyTier and implements the
 /// Scaffolding protocol, …")`.
-const FIRST: &str = "The Conic Nexus extension is built on EasyTier and implements the Scaffolding protocol, so it can play together with many other launchers, HMCL included.";
+fn first() -> &'static str {
+    tr(
+        "Multiplayer",
+        "The Conic Nexus extension is built on EasyTier and implements the Scaffolding protocol, so it can play together with many other launchers, HMCL included.",
+    )
+}
 
 /// `@tr("Conic Nexus only uses P2P connections. …")`.
-const SECOND: &str = "Conic Nexus only uses P2P connections. Once the room is up, its members connect to each other directly; no third-party server relays your traffic. How well it works depends on the network conditions of everyone taking part.";
+fn second() -> &'static str {
+    tr(
+        "Multiplayer",
+        "Conic Nexus only uses P2P connections. Once the room is up, its members connect to each other directly; no third-party server relays your traffic. How well it works depends on the network conditions of everyone taking part.",
+    )
+}
 
 /// `@tr("Please note that you must strictly obey all laws and regulations …")`.
-const NOTE: &str = "Please note that you must strictly obey all laws and regulations of your country and region throughout the whole multiplayer session.";
+fn note() -> &'static str {
+    tr(
+        "Multiplayer",
+        "Please note that you must strictly obey all laws and regulations of your country and region throughout the whole multiplayer session.",
+    )
+}
 
 /// `@tr("Cancel")` and `@tr("Start download")`.
 const CANCEL: &str = "Cancel";
-const START: &str = "Start download";
+fn start() -> &'static str {
+    tr("Multiplayer", "Start download")
+}
 
 /// `MultiplayerDownloadDescription`'s callbacks.
 #[derive(Debug, Clone, PartialEq)]
@@ -104,7 +125,7 @@ impl MultiplayerDownloadDescription {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'_, MultiplayerDownloadDescriptionMessage> {
-        let title = text(TITLE)
+        let title = text(title())
             .size(Pixels(TITLE_SIZE))
             .line_height(1.0)
             .font(tokens.body_font())
@@ -116,7 +137,7 @@ impl MultiplayerDownloadDescription {
             Button::new(tokens, CANCEL)
                 .width(Some(self.action_width()))
                 .on_press(MultiplayerDownloadDescriptionMessage::Close),
-            Button::new(tokens, START)
+            Button::new(tokens, start())
                 .width(Some(self.action_width()))
                 .text_color(tokens.text_inverse)
                 .background(tokens.blue)
@@ -127,9 +148,9 @@ impl MultiplayerDownloadDescription {
         widget::column![
             title,
             widget::space().height(Length::Fixed(GAP)),
-            paragraph(tokens, FIRST),
+            paragraph(tokens, first()),
             widget::space().height(Length::Fixed(GAP)),
-            paragraph(tokens, SECOND),
+            paragraph(tokens, second()),
             widget::space().height(Length::Fixed(GAP)),
             self.note(tokens),
             widget::space().height(Length::Fixed(GAP)),
@@ -143,7 +164,7 @@ impl MultiplayerDownloadDescription {
     /// text in `Theme.red`.
     fn note(&self, tokens: Tokens) -> Element<'_, MultiplayerDownloadDescriptionMessage> {
         container(
-            text(NOTE)
+            text(note())
                 .size(Pixels(BODY_SIZE))
                 .line_height(BODY_LINE_FACTOR)
                 .font(tokens.body_font())
