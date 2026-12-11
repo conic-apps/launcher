@@ -13,18 +13,23 @@
 //! | `macos/dock_icon.rs` | 98 | **moved**: AppKit, not Slint |
 //! | `macos/terminate.rs` | 163 | moved, with its callback sending into the shell's quit channel |
 //! | `macos/traffic_lights.rs` | 858 | **partly moved**: the buttons are put at the bar's inset, through the fork's window hook (`libs/iced_winit`); the `NSThemeFrame` subclass that also changed AppKit's title-bar height is not |
-//! | `windows/caption.rs` | 858 | **owed**: the same hook now hands over the `HWND`, so this is the next one |
+//! | `windows/caption.rs` | 858 | **partly moved**: DWM is told the palette's caption, border and dark mode through the same hook; the rest of that file drew the controls' hit areas, which iced's own decoration policy handles |
 //! | `windows/cjk_font.rs` | 122 | **replaced**: it patches Slint's fontique; iced picks its own fallbacks |
 //! | `fonts.rs` | 78 | replaced with the above |
 //!
 //! iced keeps its winit integration private: no task hands out a window handle, so
 //! the two files that need one had nowhere to run. The fork in `libs/iced_winit`
 //! adds exactly that — a callback handed the raw handle as soon as the window
-//! exists — and the traffic lights use it. The Windows caption and the CJK font
-//! take the same hook.
+//! exists — and both the traffic lights and the Windows caption use it.
+//!
+//! What is still owed is the Windows CJK font: the `.slint` build patched
+//! `fontique` to prefer a Chinese face for Han characters, and iced picks its own
+//! fallbacks from the font data it is given. Nothing in the hook reaches that.
 
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "windows")]
+mod windows;
 
 /// The one channel a native terminate request is reported through, for the same
 /// reason the task centre has one: the request arrives on a foreign callback and
@@ -70,6 +75,25 @@ pub fn install() {
         macos::dock_icon::install();
         macos::traffic_lights::install();
     }
+
+    #[cfg(target_os = "windows")]
+    windows::caption::install();
+}
+
+/// Hands the palette to whatever the platform draws outside the client area.
+///
+/// Windows paints its own caption, so the theme has to reach it; every other
+/// platform ignores this.
+pub fn sync_theme(tokens: crate::iced_frontend::graphics::Tokens) {
+    #[cfg(target_os = "windows")]
+    windows::caption::sync(windows::caption::Colors::from_iced(
+        tokens.crust,
+        tokens.surface_0,
+        tokens.flavor.is_dark(),
+    ));
+
+    #[cfg(not(target_os = "windows"))]
+    let _ = tokens;
 }
 
 /// Installs what has to be in place once the window does.

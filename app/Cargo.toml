@@ -67,6 +67,9 @@ objc2-foundation = { version = "0.2", features = [
 ] }
 block2 = "0.5"
 
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+
 [package.metadata.deb]
 maintainer = "ConicMC developers <dev@conicmc.app>"
 copyright = "2022-2026 ConicMC developers"

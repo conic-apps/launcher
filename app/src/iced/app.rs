@@ -422,6 +422,9 @@ impl App {
         let wizard = self.setup.data(&self.shared);
         self.screens.setup.set_data(wizard);
 
+        // Windows paints its own caption; every theme change has to reach it.
+        super::platform::sync_theme(self.shared.tokens);
+
         // The crash prompt, from the report the crash binding holds.
         self.overlays.set_crash(self.shared.crash.prompt());
 
