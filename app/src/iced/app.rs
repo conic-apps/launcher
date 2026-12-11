@@ -295,15 +295,15 @@ impl App {
                 _ => None,
             };
 
-            if surface == "menu" {
-                if let Some(id) = app.game.list.current_id().map(str::to_owned) {
-                    tasks.push(Task::perform(
-                        async {
-                            std::thread::sleep(std::time::Duration::from_millis(1600));
-                        },
-                        move |()| Message::Game(screens::game::Message::InstanceMenu(id.clone())),
-                    ));
-                }
+            if surface == "menu"
+                && let Some(id) = app.game.list.current_id().map(str::to_owned)
+            {
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(1600));
+                    },
+                    move |()| Message::Game(screens::game::Message::InstanceMenu(id.clone())),
+                ));
             }
 
             if let Some(message) = message {
