@@ -449,6 +449,58 @@ fn shared_id(id: TaskId) -> u64 {
     u64::try_from(id).unwrap_or_default()
 }
 
+/// What this binding reports: one event from the centre, which it projects into
+/// `Shared::tasks`.
+#[derive(Debug, Clone)]
+pub enum Message {
+    /// One event from the centre.
+    Event(TaskEvent),
+}
+
+/// The one channel the centre reports into.
+///
+/// A `Subscription` is built from a function, so the stream cannot be a receiver
+/// the app holds: the sending end is a static and the receiving end is taken out of
+/// its slot by the builder. The recipe's identity is the builder's function
+/// pointer, so iced builds the stream once — which is why taking it here is safe.
+static EVENT_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<TaskEvent>> =
+    std::sync::OnceLock::new();
+static EVENT_RECEIVER: std::sync::Mutex<
+    Option<futures::channel::mpsc::UnboundedReceiver<TaskEvent>>,
+> = std::sync::Mutex::new(None);
+
+/// The sink the task centre reports through.
+pub fn sink() -> shared::task::TaskSink {
+    let sender = EVENT_SENDER.get_or_init(|| {
+        let (sender, receiver) = futures::channel::mpsc::unbounded();
+
+        if let Ok(mut slot) = EVENT_RECEIVER.lock() {
+            *slot = Some(receiver);
+        }
+
+        sender
+    });
+    let sender = sender.clone();
+
+    std::sync::Arc::new(move |event| {
+        let _ = sender.unbounded_send(event);
+    })
+}
+
+/// Every event the centre reports, as one stream.
+pub fn subscription() -> iced::Subscription<Message> {
+    iced::Subscription::run(|| {
+        let receiver = EVENT_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
+
+        futures::stream::unfold(receiver, |state| async move {
+            let mut receiver = state?;
+            let event = futures::StreamExt::next(&mut receiver).await?;
+
+            Some((Message::Event(event), Some(receiver)))
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use shared::task::{

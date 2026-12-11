@@ -64,6 +64,13 @@ pub struct App {
     notifications: bindings::notifications::Notifications,
     news: bindings::news::News,
     background: bindings::background::Background,
+    /// The task centre: the one registry of downloads and installs. The shell
+    /// owns it, as `main` did on the Slint side, and the launch binding is what
+    /// will take its exclusive lane.
+    #[allow(dead_code)]
+    centre: std::sync::Arc<crate::usecases::tasks::TaskCenter>,
+    /// What the centre reports, projected into `Shared::tasks`.
+    tasks: bindings::tasks::Tasks,
     /// `GameState`, projected. Its `data` takes `&mut self` because it caches the
     /// rows it built, so the shell refreshes it once per update and the screen
     /// draws it from `Shared`.
@@ -128,6 +135,8 @@ pub enum Message {
     News(bindings::news::Message),
     /// The window background's own.
     Background(bindings::background::Message),
+    /// The task centre's own.
+    Tasks(bindings::tasks::Message),
     Game(screens::game::Message),
     Launch(screens::launch::Message),
     Setup(screens::setup::Message),
@@ -151,6 +160,20 @@ impl App {
     /// whose language decides the catalogue.
     pub fn new(config: config::Config) -> Self {
         let mut shared = Shared::new(config);
+
+        // The centre reports into the task binding's channel, which the shell
+        // reads in its `subscription`: that is how a `Task`-less registry reaches
+        // a `view`. A notice is logged until the notification centre's producer is
+        // wired, and says so rather than disappearing.
+        let sink: shared::task::TaskSink = bindings::tasks::sink();
+        let notice_sink: shared::notification::NoticeSink = std::sync::Arc::new(|notice| {
+            log::debug!(target: "app", "the task centre raised a notice: {:?}", notice.kind);
+        });
+        // A finished task's notice carries no action: the rows the centre draws
+        // are what a press goes to, and that is the notification binding's.
+        let action: crate::usecases::tasks::TaskNoticeAction = std::sync::Arc::new(|_target| None);
+
+        let centre = crate::usecases::tasks::TaskCenter::new(sink, notice_sink, action);
         let tokens = shared.tokens;
         let title_bar = TitleBar::new();
         let screens = Screens::new(&shared);
@@ -171,6 +194,8 @@ impl App {
             news: bindings::news::News::default(),
             background: bindings::background::Background::new(),
             game: bindings::game::Game::new(),
+            centre,
+            tasks: bindings::tasks::Tasks::new(),
             config: bindings::config::ConfigBinding::new(),
             title_bar,
             screens,
@@ -196,11 +221,10 @@ impl App {
         let wizard = self.setup.data(&self.shared);
         self.screens.setup.set_data(wizard);
 
-        match &message {
+        match message {
             // `Navigation.navigate`: leaving `launch` keeps the previous screen,
             // so back returns to wherever the launch was started from.
             Message::Navigate(screen) => {
-                let screen = *screen;
                 self.shared.navigation.navigate(screen);
                 self.screens.leaving = self.shared.navigation.leaving;
 
@@ -225,11 +249,7 @@ impl App {
             Message::TitleBar(title_bar::Message::Close) => {
                 iced::window::latest().and_then(iced::window::close)
             }
-            Message::TitleBar(inner) => {
-                let inner = inner.clone();
-
-                self.title_bar.update(inner, &mut self.shared)
-            }
+            Message::TitleBar(inner) => self.title_bar.update(inner, &mut self.shared),
             // The overlay layers' flags are the shell's: a press on a dim closes
             // what is above it, and everything else is the layer's own.
             Message::Overlay(overlays::Message::AppScrim) => {
@@ -252,9 +272,15 @@ impl App {
             }
             // A layer's own messages: the overlay reports the component's type,
             // and each domain is joined to its binding below.
-            Message::Overlay(inner) => {
-                let inner = inner.clone();
+            Message::Tasks(bindings::tasks::Message::Event(event)) => {
+                // The centre's own open flag is the notification binding's; until
+                // it is wired the rows land as if it were closed, which is the
+                // state the game screen opens in.
+                self.tasks.apply(&mut self.shared, false, event);
 
+                Task::none()
+            }
+            Message::Overlay(inner) => {
                 match inner {
                     overlays::Message::Settings(inner) => self.drawer(inner),
                     overlays::Message::Palette(inner) => self.palette(inner),
@@ -277,83 +303,49 @@ impl App {
                 }
             }
             Message::ConfigChanged => self.config.changed(&mut self.shared).map(Message::Config),
-            Message::Config(inner) => {
-                let inner = *inner;
-
-                self.config
-                    .update(inner, &mut self.shared)
-                    .map(Message::Config)
-            }
+            Message::Config(inner) => self
+                .config
+                .update(inner, &mut self.shared)
+                .map(Message::Config),
             // The binding layer's own, each in its own module.
             Message::Accounts(inner) => {
-                let inner = inner.clone();
-
                 bindings::accounts::update(&mut self.shared, inner).map(Message::Accounts)
             }
             Message::Palette(inner) => {
-                let inner = inner.clone();
-
                 bindings::command_palette::update(&mut self.shared, inner).map(Message::Palette)
             }
-            Message::Music(inner) => {
-                let inner = *inner;
-
-                self.music
-                    .update(inner, &mut self.shared)
-                    .map(Message::Music)
-            }
-            Message::Settings(inner) => {
-                let inner = inner.clone();
-
-                self.settings
-                    .update(inner, &mut self.shared)
-                    .map(Message::Settings)
-            }
-            Message::Crash(inner) => {
-                let inner = *inner;
-
-                self.crash
-                    .update(&mut self.shared, inner)
-                    .map(Message::Crash)
-            }
-            Message::Dialogs(inner) => {
-                let inner = inner.clone();
-
-                self.dialogs
-                    .update(inner, &mut self.shared)
-                    .map(Message::Dialogs)
-            }
-            Message::InstanceSettings(inner) => {
-                let inner = inner.clone();
-
-                self.instance_settings
-                    .update(inner, &mut self.shared)
-                    .map(Message::InstanceSettings)
-            }
-            Message::Wizard(inner) => {
-                let inner = inner.clone();
-
-                self.setup
-                    .update(inner, &mut self.shared)
-                    .map(Message::Wizard)
-            }
+            Message::Music(inner) => self
+                .music
+                .update(inner, &mut self.shared)
+                .map(Message::Music),
+            Message::Settings(inner) => self
+                .settings
+                .update(inner, &mut self.shared)
+                .map(Message::Settings),
+            Message::Crash(inner) => self
+                .crash
+                .update(&mut self.shared, inner)
+                .map(Message::Crash),
+            Message::Dialogs(inner) => self
+                .dialogs
+                .update(inner, &mut self.shared)
+                .map(Message::Dialogs),
+            Message::InstanceSettings(inner) => self
+                .instance_settings
+                .update(inner, &mut self.shared)
+                .map(Message::InstanceSettings),
+            Message::Wizard(inner) => self
+                .setup
+                .update(inner, &mut self.shared)
+                .map(Message::Wizard),
             Message::Notifications(inner) => {
-                let inner = *inner;
-
                 self.notifications.update(inner).map(Message::Notifications)
             }
-            Message::News(inner) => {
-                let inner = inner.clone();
-
-                self.news.update(inner, &self.shared).map(Message::News)
-            }
-            Message::Background(inner) => {
-                let inner = inner.clone();
-
-                self.background
-                    .update(inner, &mut self.shared)
-                    .map(Message::Background)
-            }
+            Message::News(inner) => self.news.update(inner, &self.shared).map(Message::News),
+            Message::Background(inner) => self
+                .background
+                .update(inner, &mut self.shared)
+                .map(Message::Background),
             // The game screen's presses go through its binding first: the list and
             // the summary keep view state the binding owns, and it answers with
             // what is the shell's to do.
@@ -623,6 +615,7 @@ impl App {
             self.background
                 .subscription(&self.shared)
                 .map(Message::Background),
+            bindings::tasks::subscription().map(Message::Tasks),
         ])
     }
 
