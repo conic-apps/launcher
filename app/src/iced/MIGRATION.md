@@ -255,13 +255,10 @@ was empty, the notification centre had no rows. Those four are fixed by building
 its binding and handing the layer the result (`SettingsBinding::view`,
 `command_palette::palette`, `Music::overlay`, and the centre's items and previews).
 
-**The content manager's remote lists** are missing their filter form. `FilterPanel` is ported
-and `ContentSearch`'s rows are projected (`FilterRowView` with its chips and heights), but no
-caller builds the element: `FilterPanel::view(&self)` borrows the panel, so it has to be kept
-alive by whoever mounts it, and `mods_panel`/`resourcepacks_panel`/`packs_panel` take it as an
-`Option<Element>`. The local lists are complete — `saves-panel.slint` has no filter row at all
-(`if ContentState.source != "local": FilterPanel { }` in the other three), which is why the
-saves panel reads correctly with a header and an empty state and nothing between them.
+~~**The content manager's filter form**~~ Closed: `Overlays::set_filter_panel` mounts the
+projection and the three platform panels take it. What the remote lists still cannot show is
+their results, which need the network: `CONIC_CONTENT_SOURCE=modrinth` opens the form and the
+cards stay empty on a machine with no route out.
 
 ~~**Account details**~~ Closed. `bindings/account_details.rs` carries what the store does
 not — the cape faces cut out of their textures, the one-year launch window with its month

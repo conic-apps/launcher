@@ -49,16 +49,23 @@ fn background_image() -> &'static str {
     tr("SettingsAppearance", "Background image")
 }
 
-/// `@tr("Follow system dark mode")` and its description.
-const FOLLOW_SYSTEM: &str = "Follow system dark mode";
-const FOLLOW_SYSTEM_DESCRIPTION: &str =
-    "Uses Latte when the system is set to light mode, otherwise uses Mocha";
+fn follow_system() -> &'static str {
+    tr("SettingsAppearance", "Follow system dark mode")
+}
+fn follow_system_description() -> &'static str {
+    tr(
+        "SettingsAppearance",
+        "Uses Latte when the system is set to light mode, otherwise uses Mocha",
+    )
+}
 
 /// `@tr("Custom background image")`, and the remove button beside it.
 fn custom_background() -> &'static str {
     tr("SettingsAppearance", "Custom background image")
 }
-const REMOVE_IMAGE: &str = "Remove image";
+fn remove_image() -> &'static str {
+    tr("SettingsAppearance", "Remove image")
+}
 
 /// `@tr("Background dim")`.
 fn background_dim() -> &'static str {
@@ -121,8 +128,8 @@ impl<'a> SettingsAppearance<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let follow_system = SettingItem::new(tokens, FOLLOW_SYSTEM)
-            .description(FOLLOW_SYSTEM_DESCRIPTION)
+        let follow_system = SettingItem::new(tokens, follow_system())
+            .description(follow_system_description())
             .icon("moon")
             .icon_outline(true)
             .group_first(true)
@@ -152,7 +159,7 @@ impl<'a> SettingsAppearance<'a> {
             custom
         } else {
             custom.trailing(
-                Button::new(tokens, REMOVE_IMAGE)
+                Button::new(tokens, remove_image())
                     .text_color(tokens.red)
                     .on_press(Message::RemoveBackgroundImage),
             )

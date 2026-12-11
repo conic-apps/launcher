@@ -28,6 +28,7 @@
 //! * The dismiss area's `scroll-event => accept`, which keeps a wheel over the
 //!   dim from scrolling the screen below. iced's `mouse_area` reports no wheel.
 
+use crate::iced_frontend::i18n::tr;
 use iced::widget::{Space, column, container, mouse_area, row, text};
 use iced::{
     Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Vector, alignment,
@@ -69,19 +70,37 @@ const WINDOW_MARGIN: f32 = 8.0;
 /// `transparentize(0.1)` on a row's label.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// The primary row's four labels, as the `.slint` writes them.
-const LAUNCH: &str = "Launch";
-const STOP: &str = "Stop";
-const DOWNLOAD: &str = "Download";
-const CANCEL: &str = "Cancel";
+fn launch() -> &'static str {
+    tr("CommandText", "Launch")
+}
+fn stop() -> &'static str {
+    tr("InstanceSummary", "Stop")
+}
+fn download() -> &'static str {
+    tr("DetailPill", "Download")
+}
+fn cancel() -> &'static str {
+    tr("AccountAddMicrosoft", "Cancel")
+}
 
-/// The other rows.
-const INSTANCE_SETTINGS: &str = "Instance settings";
-const ADD_TO_FAVORITES: &str = "Add to favorites";
-const REMOVE_FROM_FAVORITES: &str = "Remove from favorites";
-const OPEN_FOLDER: &str = "Open instance folder";
-const REPAIR: &str = "Repair install";
-const DELETE: &str = "Delete instance";
+fn instance_settings() -> &'static str {
+    tr("InstanceSettings", "Instance settings")
+}
+fn add_to_favorites() -> &'static str {
+    tr("DetailBody", "Add to favorites")
+}
+fn remove_from_favorites() -> &'static str {
+    tr("DetailBody", "Remove from favorites")
+}
+fn open_folder() -> &'static str {
+    tr("InstanceSummary", "Open instance folder")
+}
+fn repair() -> &'static str {
+    tr("InstanceSettings", "Repair install")
+}
+fn delete() -> &'static str {
+    tr("InstanceSettings", "Delete instance")
+}
 
 /// What the instance is doing, which decides the primary row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,16 +165,16 @@ impl InstanceMenuOverlay {
             anchor_y: 0.0,
             window_width: 0.0,
             window_height: 0.0,
-            launch_label: LAUNCH.to_owned(),
-            stop_label: STOP.to_owned(),
-            download_label: DOWNLOAD.to_owned(),
-            cancel_label: CANCEL.to_owned(),
-            settings_label: INSTANCE_SETTINGS.to_owned(),
-            add_favorite_label: ADD_TO_FAVORITES.to_owned(),
-            remove_favorite_label: REMOVE_FROM_FAVORITES.to_owned(),
-            open_folder_label: OPEN_FOLDER.to_owned(),
-            repair_label: REPAIR.to_owned(),
-            delete_label: DELETE.to_owned(),
+            launch_label: launch().to_owned(),
+            stop_label: stop().to_owned(),
+            download_label: download().to_owned(),
+            cancel_label: cancel().to_owned(),
+            settings_label: instance_settings().to_owned(),
+            add_favorite_label: add_to_favorites().to_owned(),
+            remove_favorite_label: remove_from_favorites().to_owned(),
+            open_folder_label: open_folder().to_owned(),
+            repair_label: repair().to_owned(),
+            delete_label: delete().to_owned(),
         }
     }
 

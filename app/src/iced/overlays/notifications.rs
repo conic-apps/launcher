@@ -149,8 +149,9 @@ const PANEL_SHADOW_BLUR: f32 = 10.0;
 /// A queued task's `opacity: 0.75`, carried by its colours.
 const QUEUED_ALPHA: f32 = 0.75;
 
-/// `@tr("Notifications")`, `@tr("Clear all")` and `@tr("Active tasks")`.
-const TITLE: &str = "Notifications";
+fn title() -> &'static str {
+    tr("NotificationOverlay", "Notifications")
+}
 fn clear_all() -> &'static str {
     tr(
         "NotificationOverlay",
@@ -1123,7 +1124,10 @@ impl NotificationOverlay {
 
         container(
             row![
-                text(TITLE).size(HEADING_SIZE).font(bold).color(tokens.text),
+                text(title())
+                    .size(HEADING_SIZE)
+                    .font(bold)
+                    .color(tokens.text),
                 text(format!("{}", self.notifications.len()))
                     .size(HEADING_SIZE)
                     .font(bold)

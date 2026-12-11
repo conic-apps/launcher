@@ -65,8 +65,9 @@ const DETAIL_ICON_SPACING: f32 = 6.0;
 const DETAIL_SIZE: f32 = 12.0;
 const DETAIL_ALPHA: f32 = 0.65;
 
-/// `@tr("AccountDetails" => "Never")`.
-const NEVER: &str = "Never";
+fn never() -> &'static str {
+    tr("AccountDetails", "Never")
+}
 
 /// One meta line of the head band: the glyph names the field and the value
 /// elides rather than growing the band.

@@ -26,8 +26,9 @@ use crate::iced_frontend::graphics::theme::Tokens;
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
 
-/// `@tr("Accessibility")`.
-const ACCESSIBILITY: &str = "Accessibility";
+fn accessibility() -> &'static str {
+    tr("SettingsAccessibility", "Accessibility")
+}
 
 /// `@tr("Game update reminder")`, `@tr("Auto-change game language")` and its
 /// description.
@@ -145,7 +146,7 @@ impl<'a> SettingsAccessibility<'a> {
                     .on_toggle(Message::AutoGameLang(!self.config.auto_game_lang)),
             );
 
-        let language = SettingGroup::new(tokens, [reminder, auto_game_lang]).title(ACCESSIBILITY);
+        let language = SettingGroup::new(tokens, [reminder, auto_game_lang]).title(accessibility());
 
         let contrast = SettingGroup::new(
             tokens,

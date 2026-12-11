@@ -61,7 +61,9 @@ fn show_visualizer() -> &'static str {
 fn pause_on_launch() -> &'static str {
     tr("SettingsAudio", "Pause on game launch")
 }
-const OPEN_MUSIC_FOLDER: &str = "Open music folder";
+fn open_music_folder() -> &'static str {
+    tr("SettingsAudio", "Open music folder")
+}
 fn open_music_folder_description() -> &'static str {
     tr(
         "SettingsAudio",
@@ -143,7 +145,7 @@ impl SettingsAudio {
                 ),
             )
             .push(
-                SettingItem::new(tokens, OPEN_MUSIC_FOLDER)
+                SettingItem::new(tokens, open_music_folder())
                     .description(open_music_folder_description())
                     .group_last(true)
                     .navigable(true)

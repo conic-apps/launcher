@@ -105,8 +105,9 @@ fn other_accounts() -> &'static str {
 const SECTION_SIZE: f32 = 10.5;
 const SECTION_ALPHA: f32 = 0.5;
 
-/// `@tr("AccountSummary" => "Add account")`.
-const ADD_ACCOUNT: &str = "Add account";
+fn add_account() -> &'static str {
+    tr("AccountSummary", "Add account")
+}
 
 /// The sentences the card and the rows share, in the overlay's `@tr` context.
 pub mod summary_text {
@@ -605,7 +606,7 @@ fn add_account_row(tokens: Tokens) -> Element<'static, Message> {
         AppIcon::new(tokens, "user-add")
             .size(ADD_ICON)
             .color(fade(tokens.default_text_color, 0.85)),
-        text(ADD_ACCOUNT)
+        text(add_account())
             .size(Pixels(ROW_NAME_SIZE))
             .font(tokens.body_font())
             .color(fade(tokens.default_text_color, 0.9))

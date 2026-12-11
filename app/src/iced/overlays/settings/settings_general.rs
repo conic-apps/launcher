@@ -66,10 +66,18 @@ fn follow_system() -> &'static str {
 }
 
 /// `@tr("Data storage")`, and the three roots under it.
-const DATA_STORAGE: &str = "Data storage";
-const LAUNCHER_DATA: &str = "Launcher data";
-const MINECRAFT_INSTALL: &str = "Minecraft install";
-const INSTANCE_DATA: &str = "Instances and game data";
+fn data_storage() -> &'static str {
+    tr("SettingsGeneral", "Data storage")
+}
+fn launcher_data() -> &'static str {
+    tr("SettingsGeneral", "Launcher data")
+}
+fn minecraft_install() -> &'static str {
+    tr("SettingsGeneral", "Minecraft install")
+}
+fn instance_data() -> &'static str {
+    tr("SettingsGeneral", "Instances and game data")
+}
 
 /// The language keys and their own names, in the `.slint` `options` order.
 const LANGUAGE_KEYS: [(&str, &str); 12] = [
@@ -231,23 +239,23 @@ impl<'a> SettingsGeneral<'a> {
 
         // These roots live outside `config.toml`, so changing one writes the
         // bootstrap file and asks for a restart.
-        let storage = SettingCollapse::new(tokens, DATA_STORAGE)
+        let storage = SettingCollapse::new(tokens, data_storage())
             .push(
-                SettingItem::new(tokens, LAUNCHER_DATA)
+                SettingItem::new(tokens, launcher_data())
                     .description(self.config.launcher_location)
                     .description_lines(1)
                     .navigable(true)
                     .on_press(Message::PickDataLocation(DataRoot::Launcher)),
             )
             .push(
-                SettingItem::new(tokens, MINECRAFT_INSTALL)
+                SettingItem::new(tokens, minecraft_install())
                     .description(self.config.minecraft_location)
                     .description_lines(1)
                     .navigable(true)
                     .on_press(Message::PickDataLocation(DataRoot::Minecraft)),
             )
             .push(
-                SettingItem::new(tokens, INSTANCE_DATA)
+                SettingItem::new(tokens, instance_data())
                     .description(self.config.instances_location)
                     .description_lines(1)
                     .group_last(true)

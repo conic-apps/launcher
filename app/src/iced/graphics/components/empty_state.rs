@@ -81,9 +81,9 @@ const LEAVE_DURATION: Duration = Duration::from_millis(250);
 const SHOW_EASING: Easing = Easing::Custom(spring);
 const LEAVE_EASING: Easing = Easing::Custom(leave);
 
-/// `@tr("Search failed, please try again")`. The iced frontend has no message
-/// catalogue yet, so the source string stands in for the translation.
-const FAILED_TITLE: &str = "Search failed, please try again";
+fn failed_title() -> &'static str {
+    tr("EmptyState", "Search failed, please try again")
+}
 
 /// `@tr("No results match the current filter")`.
 fn empty_title() -> &'static str {
@@ -154,14 +154,18 @@ where
             block_height: BLOCK_HEIGHT,
             on_retry: None,
             icon: icon.into(),
-            title: iced::widget::text(if failed { FAILED_TITLE } else { empty_title() })
-                .size(Pixels(TITLE_SIZE))
-                .font(tokens.body_font())
-                .width(Length::Fill)
-                .height(Length::Fixed(TITLE_HEIGHT))
-                .align_x(iced::alignment::Horizontal::Center)
-                .wrapping(Wrapping::None)
-                .into(),
+            title: iced::widget::text(if failed {
+                failed_title()
+            } else {
+                empty_title()
+            })
+            .size(Pixels(TITLE_SIZE))
+            .font(tokens.body_font())
+            .width(Length::Fill)
+            .height(Length::Fixed(TITLE_HEIGHT))
+            .align_x(iced::alignment::Horizontal::Center)
+            .wrapping(Wrapping::None)
+            .into(),
             description,
         }
     }

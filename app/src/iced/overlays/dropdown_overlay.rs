@@ -25,6 +25,7 @@
 //! key, which is what `Dropdown.chosen` plus the `choose-serial` bump used to
 //! say.
 
+use crate::iced_frontend::i18n::tr;
 use iced::widget::{column, container, mouse_area, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Vector};
 
@@ -89,8 +90,9 @@ impl DropdownAccount {
 /// `Dropdown.chosen`'s stand-in for the "Add account" row.
 pub const ADD_ACCOUNT_KEY: &str = "__add_account__";
 
-/// `@tr("Add account")`.
-const ADD_ACCOUNT: &str = "Add account";
+fn add_account() -> &'static str {
+    tr("DropdownOverlay", "Add account")
+}
 
 /// The list a dropdown opens.
 #[derive(Debug, Clone, PartialEq)]
@@ -238,7 +240,7 @@ impl DropdownOverlay {
             }
 
             if self.include_add_account {
-                let label = text(ADD_ACCOUNT)
+                let label = text(add_account())
                     .size(Pixels(LABEL_SIZE))
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, LABEL_ALPHA))

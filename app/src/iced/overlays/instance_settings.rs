@@ -79,18 +79,30 @@ const NARROW_GAP: f32 = 8.0;
 const DARKNESS_MAX: i32 = 100;
 const DARKNESS_STEP: i32 = 5;
 
-/// `@tr("…")` in the `.slint`, as the catalogue keeps it.
-const TITLE: &str = "Instance settings";
-const SET_BACKGROUND: &str = "Set background image";
-const REMOVE_BACKGROUND: &str = "Remove image";
+fn title() -> &'static str {
+    tr("InstanceSettings", "Instance settings")
+}
+fn set_background() -> &'static str {
+    tr("InstanceSettings", "Set background image")
+}
+fn remove_background() -> &'static str {
+    tr("InstanceSettings", "Remove image")
+}
 fn background_dim() -> &'static str {
     tr("InstanceSettings", "Background dim")
 }
-const USE_AS_LAUNCHER_BACKGROUND: &str = "Use instance background as launcher background";
+fn use_as_launcher_background() -> &'static str {
+    tr(
+        "InstanceSettings",
+        "Use instance background as launcher background",
+    )
+}
 fn minecraft() -> &'static str {
     tr("NotificationText", "Minecraft")
 }
-const SELECTED: &str = "Selected {}";
+fn selected() -> &'static str {
+    tr("InstanceSettings", "Selected {}")
+}
 fn enable_specific() -> &'static str {
     tr("InstanceSettings", "Enable instance-specific settings")
 }
@@ -103,37 +115,103 @@ fn window_size() -> &'static str {
 fn window_size_description() -> &'static str {
     tr("InstanceSettings", "Initial game window size")
 }
-const WIDTH_PLACEHOLDER: &str = "W";
-const HEIGHT_PLACEHOLDER: &str = "H";
-const FULLSCREEN: &str = "Fullscreen";
-const QUIT_AFTER_LAUNCH: &str = "Quit launcher after launching game";
-const SKIP_FILE_CHECK: &str = "Skip game file check";
-const MEMORY: &str = "Memory";
-const AUTO_MEMORY: &str = "Auto-allocate memory";
-const MAX_MEMORY: &str = "Manual memory allocation";
-const MAX_MEMORY_DESCRIPTION: &str = "Manually set the maximum Java heap size";
+fn width_placeholder() -> &'static str {
+    tr("InstanceSettings", "W")
+}
+fn height_placeholder() -> &'static str {
+    tr("InstanceSettings", "H")
+}
+fn fullscreen() -> &'static str {
+    tr("InstanceSettings", "Fullscreen")
+}
+fn quit_after_launch() -> &'static str {
+    tr("InstanceSettings", "Quit launcher after launching game")
+}
+fn skip_file_check() -> &'static str {
+    tr("InstanceSettings", "Skip game file check")
+}
+fn memory() -> &'static str {
+    tr("InstanceSettings", "Memory")
+}
+fn auto_memory() -> &'static str {
+    tr("InstanceSettings", "Auto-allocate memory")
+}
+fn max_memory() -> &'static str {
+    tr("InstanceSettings", "Manual memory allocation")
+}
+fn max_memory_description() -> &'static str {
+    tr(
+        "InstanceSettings",
+        "Manually set the maximum Java heap size",
+    )
+}
 const MEGABYTES: &str = "MB";
-const ADVANCED: &str = "Advanced launch options";
-const GC: &str = "Java garbage collector";
-const EXTRA_JVM_ARGS: &str = "Extra JVM arguments";
-const EXTRA_JVM_ARGS_DESCRIPTION: &str = "Appended after default JVM arguments";
-const EXTRA_MC_ARGS: &str = "Extra game arguments";
-const EXTRA_MC_ARGS_DESCRIPTION: &str = "Additional arguments for the game";
-const EXTRA_CLASS_PATHS: &str = "Extra class paths";
-const EXTRA_CLASS_PATHS_DESCRIPTION: &str =
-    "Separated by semicolons on Windows, colons on other systems";
-const BEFORE_LAUNCH: &str = "Execute before launch";
-const BEFORE_LAUNCH_DESCRIPTION: &str = "Added before the launch command";
-const WRAP_COMMAND: &str = "Wrap command";
-const WRAP_COMMAND_DESCRIPTION: &str = "Added at the beginning of the launch command";
-const AFTER_LAUNCH: &str = "Execute after launch";
-const AFTER_LAUNCH_DESCRIPTION: &str = "Added at the end of the launch script";
-const IGNORE_CERTS: &str = "Ignore invalid Minecraft certificates";
-const IGNORE_CERTS_DESCRIPTION: &str =
-    "Adds -Dfml.ignoreInvalidMinecraftCertificates=true to JVM arguments";
-const IGNORE_PATCHES: &str = "Ignore patch discrepancies";
-const IGNORE_PATCHES_DESCRIPTION: &str =
-    "Adds -Dfml.ignorePatchDiscrepancies=true to JVM arguments";
+fn advanced() -> &'static str {
+    tr("InstanceSettings", "Advanced launch options")
+}
+fn gc() -> &'static str {
+    tr("InstanceSettings", "Java garbage collector")
+}
+fn extra_jvm_args() -> &'static str {
+    tr("InstanceSettings", "Extra JVM arguments")
+}
+fn extra_jvm_args_description() -> &'static str {
+    tr("InstanceSettings", "Appended after default JVM arguments")
+}
+fn extra_mc_args() -> &'static str {
+    tr("InstanceSettings", "Extra game arguments")
+}
+fn extra_mc_args_description() -> &'static str {
+    tr("InstanceSettings", "Additional arguments for the game")
+}
+fn extra_class_paths() -> &'static str {
+    tr("InstanceSettings", "Extra class paths")
+}
+fn extra_class_paths_description() -> &'static str {
+    tr(
+        "InstanceSettings",
+        "Separated by semicolons on Windows, colons on other systems",
+    )
+}
+fn before_launch() -> &'static str {
+    tr("InstanceSettings", "Execute before launch")
+}
+fn before_launch_description() -> &'static str {
+    tr("InstanceSettings", "Added before the launch command")
+}
+fn wrap_command() -> &'static str {
+    tr("InstanceSettings", "Wrap command")
+}
+fn wrap_command_description() -> &'static str {
+    tr(
+        "InstanceSettings",
+        "Added at the beginning of the launch command",
+    )
+}
+fn after_launch() -> &'static str {
+    tr("InstanceSettings", "Execute after launch")
+}
+fn after_launch_description() -> &'static str {
+    tr("InstanceSettings", "Added at the end of the launch script")
+}
+fn ignore_certs() -> &'static str {
+    tr("InstanceSettings", "Ignore invalid Minecraft certificates")
+}
+fn ignore_certs_description() -> &'static str {
+    tr(
+        "InstanceSettings",
+        "Adds -Dfml.ignoreInvalidMinecraftCertificates=true to JVM arguments",
+    )
+}
+fn ignore_patches() -> &'static str {
+    tr("InstanceSettings", "Ignore patch discrepancies")
+}
+fn ignore_patches_description() -> &'static str {
+    tr(
+        "InstanceSettings",
+        "Adds -Dfml.ignorePatchDiscrepancies=true to JVM arguments",
+    )
+}
 fn maintenance() -> &'static str {
     tr("InstanceSettings", "Maintenance")
 }
@@ -289,7 +367,7 @@ impl<'a> InstanceSettings<'a> {
                 .align_y(iced::Alignment::Center)
                 .spacing(TITLE_BAR_GAP)
                 .push(AppIcon::new(tokens, "settings").size(TITLE_ICON).view())
-                .push(text(TITLE).size(TITLE_SIZE).color(ink)),
+                .push(text(title()).size(TITLE_SIZE).color(ink)),
         )
         .width(Length::Fill)
         .height(Length::Fixed(TITLE_BAR_HEIGHT))
@@ -363,7 +441,7 @@ impl<'a> InstanceSettings<'a> {
     fn background_group(&self, tokens: Tokens) -> Element<'_, Message> {
         let config = &self.config;
 
-        let mut pick = SettingItem::new(tokens, SET_BACKGROUND)
+        let mut pick = SettingItem::new(tokens, set_background())
             .icon("image")
             .group_first(true)
             // The chevron replaces the row's contents, so the button shows
@@ -373,7 +451,7 @@ impl<'a> InstanceSettings<'a> {
 
         if config.has_background {
             pick = pick.trailing(
-                Button::new(tokens, REMOVE_BACKGROUND)
+                Button::new(tokens, remove_background())
                     .text_color(tokens.red)
                     .on_press(Message::RemoveBackground),
             );
@@ -391,7 +469,7 @@ impl<'a> InstanceSettings<'a> {
                     .value(config.background_darkness),
             );
 
-        let as_background = SettingItem::new(tokens, USE_AS_LAUNCHER_BACKGROUND)
+        let as_background = SettingItem::new(tokens, use_as_launcher_background())
             .group_last(true)
             .item_disabled(!config.has_background)
             .trailing(
@@ -413,7 +491,7 @@ impl<'a> InstanceSettings<'a> {
             .group_last(true)
             .icon("minecraft")
             .description(
-                SELECTED.replace(tr("NotificationText", "{}"), self.config.minecraft_version),
+                selected().replace(tr("NotificationText", "{}"), self.config.minecraft_version),
             )
             .navigable(true);
 
@@ -447,7 +525,7 @@ impl<'a> InstanceSettings<'a> {
             .push(
                 Input::new(tokens)
                     .input_width(SMALL_INPUT)
-                    .placeholder(WIDTH_PLACEHOLDER)
+                    .placeholder(width_placeholder())
                     .number_only(true)
                     // Disabled by the launcher's fullscreen setting, not the
                     // instance's.
@@ -460,7 +538,7 @@ impl<'a> InstanceSettings<'a> {
             .push(
                 Input::new(tokens)
                     .input_width(SMALL_INPUT)
-                    .placeholder(HEIGHT_PLACEHOLDER)
+                    .placeholder(height_placeholder())
                     .number_only(true)
                     .input_enabled(!config.launch_fullscreen)
                     .value(config.height)
@@ -469,7 +547,7 @@ impl<'a> InstanceSettings<'a> {
             )
             .push(Space::new().width(Length::Fixed(NARROW_GAP)))
             .push(
-                text(format!("{FULLSCREEN}:"))
+                text(format!("{}:", fullscreen()))
                     .size(INLINE_LABEL_SIZE)
                     .font(tokens.body_font())
                     .color(ink),
@@ -485,13 +563,13 @@ impl<'a> InstanceSettings<'a> {
             .description(window_size_description())
             .trailing(sizes);
 
-        let quit = SettingItem::new(tokens, QUIT_AFTER_LAUNCH).trailing(
+        let quit = SettingItem::new(tokens, quit_after_launch()).trailing(
             Switch::new(tokens)
                 .checked(config.quit_after_launch)
                 .on_toggle(Message::QuitAfterLaunchToggled(!config.quit_after_launch)),
         );
 
-        let skip = SettingItem::new(tokens, SKIP_FILE_CHECK)
+        let skip = SettingItem::new(tokens, skip_file_check())
             .group_last(true)
             .trailing(
                 Switch::new(tokens)
@@ -511,7 +589,7 @@ impl<'a> InstanceSettings<'a> {
         let mut ink = tokens.default_text_color;
         ink.a = INK_ALPHA;
 
-        let auto = SettingItem::new(tokens, AUTO_MEMORY)
+        let auto = SettingItem::new(tokens, auto_memory())
             .group_first(true)
             .trailing(
                 Switch::new(tokens)
@@ -519,9 +597,9 @@ impl<'a> InstanceSettings<'a> {
                     .on_toggle(Message::AutoMemoryToggled(!config.auto_memory)),
             );
 
-        let manual = SettingItem::new(tokens, MAX_MEMORY)
+        let manual = SettingItem::new(tokens, max_memory())
             .group_last(true)
-            .description(MAX_MEMORY_DESCRIPTION)
+            .description(max_memory_description())
             .item_disabled(config.auto_memory)
             .trailing(
                 Row::new()
@@ -545,7 +623,7 @@ impl<'a> InstanceSettings<'a> {
             );
 
         SettingGroup::new(tokens, [auto, manual])
-            .title(MEMORY)
+            .title(memory())
             .group_disabled(!config.specific_enabled())
             .into()
     }
@@ -554,63 +632,63 @@ impl<'a> InstanceSettings<'a> {
     fn advanced_group(&self, tokens: Tokens) -> Element<'_, Message> {
         let config = &self.config;
 
-        let gc = SettingItem::new(tokens, GC).trailing(
+        let gc = SettingItem::new(tokens, gc()).trailing(
             Select::new(tokens, &self.gc_options)
                 .value(config.gc)
                 .on_selected(Message::GcSelected)
                 .view(),
         );
 
-        let mut collapse = SettingCollapse::new(tokens, ADVANCED)
+        let mut collapse = SettingCollapse::new(tokens, advanced())
             .collapse_disabled(!config.specific_enabled())
             .resetable(config.advanced_changed())
             .on_reset(|| Message::AdvancedReset)
             .push(gc)
             .push(text_row(
                 tokens,
-                EXTRA_JVM_ARGS,
-                EXTRA_JVM_ARGS_DESCRIPTION,
+                extra_jvm_args(),
+                extra_jvm_args_description(),
                 config.extra_jvm_args,
                 Message::ExtraJvmArgsChanged,
             ))
             .push(text_row(
                 tokens,
-                EXTRA_MC_ARGS,
-                EXTRA_MC_ARGS_DESCRIPTION,
+                extra_mc_args(),
+                extra_mc_args_description(),
                 config.extra_mc_args,
                 Message::ExtraMcArgsChanged,
             ))
             .push(text_row(
                 tokens,
-                EXTRA_CLASS_PATHS,
-                EXTRA_CLASS_PATHS_DESCRIPTION,
+                extra_class_paths(),
+                extra_class_paths_description(),
                 config.extra_class_paths,
                 Message::ExtraClassPathsChanged,
             ))
             .push(text_row(
                 tokens,
-                BEFORE_LAUNCH,
-                BEFORE_LAUNCH_DESCRIPTION,
+                before_launch(),
+                before_launch_description(),
                 config.before_launch,
                 Message::BeforeLaunchChanged,
             ))
             .push(text_row(
                 tokens,
-                WRAP_COMMAND,
-                WRAP_COMMAND_DESCRIPTION,
+                wrap_command(),
+                wrap_command_description(),
                 config.wrap_command,
                 Message::WrapCommandChanged,
             ))
             .push(text_row(
                 tokens,
-                AFTER_LAUNCH,
-                AFTER_LAUNCH_DESCRIPTION,
+                after_launch(),
+                after_launch_description(),
                 config.after_launch,
                 Message::AfterLaunchChanged,
             ))
             .push(
-                SettingItem::new(tokens, IGNORE_CERTS)
-                    .description(IGNORE_CERTS_DESCRIPTION)
+                SettingItem::new(tokens, ignore_certs())
+                    .description(ignore_certs_description())
                     .trailing(
                         Switch::new(tokens)
                             .checked(config.ignore_invalid_certs)
@@ -620,9 +698,9 @@ impl<'a> InstanceSettings<'a> {
                     ),
             )
             .push(
-                SettingItem::new(tokens, IGNORE_PATCHES)
+                SettingItem::new(tokens, ignore_patches())
                     .group_last(true)
-                    .description(IGNORE_PATCHES_DESCRIPTION)
+                    .description(ignore_patches_description())
                     .trailing(
                         Switch::new(tokens)
                             .checked(config.ignore_patch_discrepancies)

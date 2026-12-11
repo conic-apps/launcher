@@ -127,11 +127,12 @@ const ICON_PACKS: &str = "sparkles";
 const ICON_PACKAGE: &str = "package";
 const ICON_ADD: &str = "add";
 
-/// `@tr("Saves")`, `@tr("Mods")` and `@tr("Resource packs")`. The iced frontend
-/// has no message catalogue yet, so the source strings stand in for the
-/// translations.
-const LABEL_SAVES: &str = "Saves";
-const LABEL_MODS: &str = "Mods";
+fn label_saves() -> &'static str {
+    tr("ContentSavesPanel", "Saves")
+}
+fn label_mods() -> &'static str {
+    tr("ContentModsPanel", "Mods")
+}
 fn label_packs() -> &'static str {
     tr("GameFooterBar", "Resource packs")
 }
@@ -454,7 +455,7 @@ impl<'a> GameFooterBar<'a> {
         let saves = ContentTile::new()
             .icon(ICON_SAVE)
             .accent(tokens.green)
-            .label(LABEL_SAVES)
+            .label(label_saves())
             .disabled(!self.has_current)
             .on_press(Message::OpenContent(ContentKind::Saves));
 
@@ -462,7 +463,7 @@ impl<'a> GameFooterBar<'a> {
         let mods = ContentTile::new()
             .icon(ICON_MODS)
             .accent(tokens.blue)
-            .label(LABEL_MODS)
+            .label(label_mods())
             .disabled(!self.has_current || !self.has_loader)
             .on_press(Message::OpenContent(ContentKind::Mods));
 

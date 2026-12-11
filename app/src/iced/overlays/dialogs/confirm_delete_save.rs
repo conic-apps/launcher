@@ -33,8 +33,9 @@ fn detail() -> &'static str {
     )
 }
 
-/// `@tr("ConfirmDeleteSave" => "稍等一下...")`.
-const CANCEL: &str = "稍等一下...";
+fn cancel() -> &'static str {
+    tr("ConfirmDeleteSave", "稍等一下...")
+}
 
 /// `@tr("ConfirmDeleteSave" => "确认删除")`.
 fn confirm() -> &'static str {
@@ -98,7 +99,7 @@ impl<'a> ConfirmDeleteSave<'a> {
         let body = ConfirmWarningBody::new()
             .title_text(title(self.save_name()))
             .detail_text(detail())
-            .cancel_text(CANCEL)
+            .cancel_text(cancel())
             .confirm_text(confirm())
             .confirm_enabled(!self.deleting)
             .on_cancel(Message::Cancel)

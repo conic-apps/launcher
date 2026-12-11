@@ -86,8 +86,9 @@ fn note() -> &'static str {
     )
 }
 
-/// `@tr("Cancel")` and `@tr("Start download")`.
-const CANCEL: &str = "Cancel";
+fn cancel() -> &'static str {
+    tr("AccountAddMicrosoft", "Cancel")
+}
 fn start() -> &'static str {
     tr("Multiplayer", "Start download")
 }
@@ -134,7 +135,7 @@ impl MultiplayerDownloadDescription {
             .align_x(iced::alignment::Horizontal::Center);
 
         let actions = widget::row![
-            Button::new(tokens, CANCEL)
+            Button::new(tokens, cancel())
                 .width(Some(self.action_width()))
                 .on_press(MultiplayerDownloadDescriptionMessage::Close),
             Button::new(tokens, start())
