@@ -146,6 +146,60 @@ impl Probe {
                     view.view()
                 }
             }
+            // iced's own button, the way the group row wraps its title.
+            10 => {
+                let label: Element<'_, Message> = container(
+                    iced::widget::row![
+                        iced::widget::text("Vanilla").size(14.0),
+                        iced::widget::text("10").size(10.0),
+                    ]
+                    .spacing(8.0)
+                    .height(Length::Fixed(14.0))
+                    .align_y(iced::Alignment::Center),
+                )
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .padding(iced::Padding {
+                    top: 0.0,
+                    right: 0.0,
+                    bottom: 0.0,
+                    left: 16.0,
+                })
+                .into();
+
+                let card: Element<'_, Message> = iced::widget::button(label)
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .padding(0)
+                    .style(|_theme, _status| iced::widget::button::Style {
+                        background: None,
+                        ..Default::default()
+                    })
+                    .on_press(Message::Capture)
+                    .into();
+
+                let frame: Element<'_, Message> = container(card)
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .padding(iced::Padding {
+                        top: 1.0,
+                        right: 14.0,
+                        bottom: 1.0,
+                        left: 20.0,
+                    })
+                    .style(|_| container::Style {
+                        background: Some(iced::Color::from_rgb(0.65, 0.89, 0.63).into()),
+                        ..container::Style::default()
+                    })
+                    .into();
+
+                let row: Element<'_, Message> = container(frame)
+                    .width(Length::Fixed(480.0))
+                    .height(Length::Fixed(40.0))
+                    .into();
+
+                column![row].width(Length::Fill).padding(24).into()
+            }
             // The launcher's nesting for the list: its scrollable, the container
             // that reserves the 320px overhang, and the stack the screen mounts.
             9 => {
