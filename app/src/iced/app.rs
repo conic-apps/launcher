@@ -70,6 +70,8 @@ pub struct App {
     news: bindings::news::News,
     /// The changelog detail, which is the second half of the news browser.
     news_detail: bindings::news_detail::NewsDetail,
+    /// The Conic Nexus dialog.
+    multiplayer: bindings::multiplayer::Multiplayer,
     background: bindings::background::Background,
     /// The task centre: the one registry of downloads and installs. The shell
     /// owns it, as `main` did on the Slint side, and the launch binding is what
@@ -215,6 +217,8 @@ pub enum Message {
     News(bindings::news::Message),
     /// The changelog detail's own: its body and hero landing, its scroller, a link.
     NewsDetail(bindings::news_detail::Message),
+    /// The Conic Nexus dialog's own.
+    Multiplayer(bindings::multiplayer::Message),
     /// The window background's own.
     Background(bindings::background::Message),
     /// The window's size, which the background renders at and the layers that
@@ -304,6 +308,7 @@ impl App {
             notifications: bindings::notifications::Notifications::new(),
             news: bindings::news::News::default(),
             news_detail: bindings::news_detail::NewsDetail::default(),
+            multiplayer: bindings::multiplayer::Multiplayer::new(),
             background: bindings::background::Background::new(),
             game: bindings::game::Game::new(),
             launch: bindings::launch::LaunchBinding::new(),
@@ -547,6 +552,7 @@ impl App {
         // The notification centre and its previews, likewise from their projection.
         self.overlays.set_notifications(
             iced_ui_notifications::NotificationOverlay::new()
+                .top_inset(super::window::title_bar::HEIGHT)
                 .visible(self.notifications.visible())
                 .clearing(self.notifications.clearing())
                 .notifications(self.notifications.items())
@@ -677,12 +683,7 @@ impl App {
                         Task::done(Message::Music(bindings::music::Message::TogglePanel))
                     }
                     Bar::OpenMultiplayer => {
-                        // `MultiplayerState.visible` has no binding yet; the
-                        // overlay itself is ported. Logged so the gap is visible
-                        // rather than a button that does nothing.
-                        log::debug!("the multiplayer button asked for its overlay");
-
-                        Task::none()
+                        Task::done(Message::Multiplayer(bindings::multiplayer::Message::Open))
                     }
                     other => self.title_bar.update(other, &mut self.shared),
                 }
@@ -884,6 +885,15 @@ impl App {
             }
             Message::News(inner) => self.news.update(inner, &self.shared).map(Message::News),
             Message::NewsDetail(inner) => self.news_detail.update(inner).map(Message::NewsDetail),
+            Message::Multiplayer(inner) => {
+                // The dialog reads `Shared` and submits through the task centre, so
+                // both are handed in rather than reached for.
+                let mut dialog = std::mem::take(&mut self.multiplayer);
+                let task = dialog.update(inner, &mut self.shared, &self.centre);
+                self.multiplayer = dialog;
+
+                task.map(Message::Multiplayer)
+            }
             Message::Background(inner) => self
                 .background
                 .update(inner, &mut self.shared)
@@ -1487,6 +1497,9 @@ impl App {
             // Nothing else reports the window's size, and the background renders
             // at it: without this the sky and the world are one pixel wide.
             iced::window::resize_events().map(|(_id, size)| Message::Resized(size)),
+            // The Conic Nexus session's notices, its download's readings and its
+            // peer clock: three streams the dialog cannot own.
+            self.multiplayer.subscription().map(Message::Multiplayer),
         ])
     }
 
@@ -1614,7 +1627,10 @@ impl App {
                 });
 
             NewsRoot::new(self.shared.tokens)
-                .window_size(self.shared.window_size)
+                .window_size(iced::Size::new(
+                    self.shared.window_size.width,
+                    (self.shared.window_size.height - super::window::title_bar::HEIGHT).max(0.0),
+                ))
                 .list(list)
                 .detail(detail)
                 .list_visible(true)
@@ -1639,6 +1655,41 @@ impl App {
             Message::Overlay,
         );
 
+        // The Conic Nexus dialog is the shell's rather than the layer's, because its
+        // element borrows the binding that drives it: `Overlays` holds no state of
+        // its own and receives finished elements only.
+        let extension = self.multiplayer.overlay();
+        let layers: Element<'_, Message> = if self.multiplayer.visible() {
+            // `MultiplayerExtension` is the dialog's *body*: `Dialog` is what mounts
+            // it over the scrim, centres it and closes on a press outside, exactly as
+            // `multiplayer-extension.slint` wraps it.
+            let dialog_width = extension.dialog_width();
+            let body = extension.view(self.shared.tokens).map(|inner| {
+                Message::Multiplayer(bindings::multiplayer::Message::Extension(inner))
+            });
+
+            let dialog =
+                crate::iced_frontend::overlays::dialogs::shell::Dialog::new(self.shared.tokens, body)
+                    .dialog_visible(true)
+                    .dialog_width(dialog_width)
+                    .dismissible(true)
+                    .on_dismiss(Message::Multiplayer(
+                        bindings::multiplayer::Message::Extension(
+                            crate::iced_frontend::overlays::multiplayer::MultiplayerExtensionMessage::Manager(
+                                crate::iced_frontend::overlays::multiplayer::MultiplayerManagerMessage::LeaveRoom,
+                            ),
+                        ),
+                    ))
+                    .view();
+
+            iced::widget::stack![layers, dialog]
+                .width(iced::Length::Fill)
+                .height(iced::Length::Fill)
+                .into()
+        } else {
+            layers
+        };
+
         // `stack!` is `Length::Shrink` by construction, and a shrinking stack lays
         // its layers out inside the base layer's intrinsic size: a `Fill` background
         // resolves to nothing and every later layer is clamped to nothing. The
@@ -1659,7 +1710,7 @@ impl App {
         title_bar::TitleBarData {
             settings_open: self.shared.shell.open,
             command_palette_open: self.shared.palette.visible(),
-            multiplayer_open: false,
+            multiplayer_open: self.multiplayer.visible(),
             news_open: self.news.visible(),
             notifications_open: self.notifications.visible(),
             account_summary_open: self.account_summary_open,

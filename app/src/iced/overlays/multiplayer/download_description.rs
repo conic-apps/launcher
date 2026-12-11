@@ -125,7 +125,7 @@ impl MultiplayerDownloadDescription {
         ((self.content_width - ACTIONS_SPACING) / 2.0).max(0.0)
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, MultiplayerDownloadDescriptionMessage> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerDownloadDescriptionMessage> {
         let title = text(title())
             .size(Pixels(TITLE_SIZE))
             .line_height(1.0)
@@ -149,9 +149,9 @@ impl MultiplayerDownloadDescription {
         widget::column![
             title,
             widget::space().height(Length::Fixed(GAP)),
-            paragraph(tokens, first()),
+            paragraph(tokens, first().to_owned()),
             widget::space().height(Length::Fixed(GAP)),
-            paragraph(tokens, second()),
+            paragraph(tokens, second().to_owned()),
             widget::space().height(Length::Fixed(GAP)),
             self.note(tokens),
             widget::space().height(Length::Fixed(GAP)),
@@ -163,7 +163,7 @@ impl MultiplayerDownloadDescription {
 
     /// The red note: 15% `Theme.red` behind it, a `Theme.red` border and the
     /// text in `Theme.red`.
-    fn note(&self, tokens: Tokens) -> Element<'_, MultiplayerDownloadDescriptionMessage> {
+    fn note(&self, tokens: Tokens) -> Element<'static, MultiplayerDownloadDescriptionMessage> {
         container(
             text(note())
                 .size(Pixels(BODY_SIZE))
@@ -188,11 +188,11 @@ impl MultiplayerDownloadDescription {
     }
 }
 
-fn paragraph<'a>(
+fn paragraph(
     tokens: Tokens,
-    body: &'a str,
-) -> Element<'a, MultiplayerDownloadDescriptionMessage> {
-    text(body)
+    body: impl Into<String>,
+) -> Element<'static, MultiplayerDownloadDescriptionMessage> {
+    text(body.into())
         .size(Pixels(BODY_SIZE))
         .line_height(BODY_LINE_FACTOR)
         .font(tokens.body_font())

@@ -73,16 +73,16 @@ pub enum MultiplayerExtensionMessage {
 
 /// The dialog body: the mounted component inside its left slide.
 #[derive(Debug, Clone)]
-pub struct MultiplayerConnect<'a> {
+pub struct MultiplayerConnect {
     shown: Component,
     phase: SlidePhase,
     content_width: f32,
     description: MultiplayerDownloadDescription,
-    progress: MultiplayerDownloadProgress<'a>,
-    manager: MultiplayerManager<'a>,
+    progress: MultiplayerDownloadProgress,
+    manager: MultiplayerManager,
 }
 
-impl<'a> MultiplayerConnect<'a> {
+impl MultiplayerConnect {
     /// The `.slint` component's defaults: nothing mounted, at rest.
     pub fn new() -> Self {
         Self {
@@ -123,13 +123,13 @@ impl<'a> MultiplayerConnect<'a> {
     }
 
     /// The `downloadProgress` screen.
-    pub fn progress(mut self, progress: MultiplayerDownloadProgress<'a>) -> Self {
+    pub fn progress(mut self, progress: MultiplayerDownloadProgress) -> Self {
         self.progress = progress;
         self
     }
 
     /// The `multiplayerManager` screen.
-    pub fn manager(mut self, manager: MultiplayerManager<'a>) -> Self {
+    pub fn manager(mut self, manager: MultiplayerManager) -> Self {
         self.manager = manager;
         self
     }
@@ -141,7 +141,7 @@ impl<'a> MultiplayerConnect<'a> {
         (self.content_width - 2.0 * CONNECT_PADDING).max(0.0)
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, MultiplayerExtensionMessage> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerExtensionMessage> {
         let screen: Element<'_, MultiplayerExtensionMessage> = match self.shown {
             Component::DownloadDescription => self
                 .description
@@ -170,7 +170,7 @@ impl<'a> MultiplayerConnect<'a> {
     }
 }
 
-impl Default for MultiplayerConnect<'_> {
+impl Default for MultiplayerConnect {
     fn default() -> Self {
         Self::new()
     }
@@ -178,12 +178,12 @@ impl Default for MultiplayerConnect<'_> {
 
 /// The multiplayer dialog's content.
 #[derive(Debug, Clone)]
-pub struct MultiplayerExtension<'a> {
+pub struct MultiplayerExtension {
     component: Component,
-    connect: MultiplayerConnect<'a>,
+    connect: MultiplayerConnect,
 }
 
-impl<'a> MultiplayerExtension<'a> {
+impl MultiplayerExtension {
     /// The `.slint` component's defaults: the description screen's 580px panel.
     pub fn new() -> Self {
         Self {
@@ -200,7 +200,7 @@ impl<'a> MultiplayerExtension<'a> {
     }
 
     /// The dialog body, with the phase and the two widths this panel gives it.
-    pub fn connect(mut self, connect: MultiplayerConnect<'a>) -> Self {
+    pub fn connect(mut self, connect: MultiplayerConnect) -> Self {
         self.connect = connect;
         self
     }
@@ -221,12 +221,12 @@ impl<'a> MultiplayerExtension<'a> {
         (self.dialog_width() - 2.0 * DIALOG_PADDING).max(0.0)
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, MultiplayerExtensionMessage> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerExtensionMessage> {
         self.connect.view(tokens)
     }
 }
 
-impl Default for MultiplayerExtension<'_> {
+impl Default for MultiplayerExtension {
     fn default() -> Self {
         Self::new()
     }

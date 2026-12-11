@@ -1011,6 +1011,9 @@ impl NotificationToasts {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct NotificationOverlay {
     visible: bool,
+    /// The band's top edge. The `.slint` mounts the centre inside the band under
+    /// the title bar, so a panel at `y: 0` of the band starts below the bar.
+    top_inset: f32,
     clearing: bool,
     tasks: Vec<TaskItem>,
     notifications: Vec<NotificationItem>,
@@ -1020,6 +1023,12 @@ impl NotificationOverlay {
     /// The `.slint` default: closed.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The band's top edge, which the panel starts at.
+    pub fn top_inset(mut self, top_inset: f32) -> Self {
+        self.top_inset = top_inset;
+        self
     }
 
     /// `NotificationState.visible`, and with it whether the panel is drawn.
@@ -1085,6 +1094,10 @@ impl NotificationOverlay {
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .align_x(alignment::Horizontal::Right)
+                .padding(Padding {
+                    top: self.top_inset,
+                    ..Padding::ZERO
+                })
         ]
         .into()
     }

@@ -25,6 +25,7 @@ pub mod game_quick_join;
 pub mod html_to_markdown;
 pub mod instance_settings;
 pub mod launch;
+pub mod multiplayer;
 pub mod music;
 pub mod news;
 pub mod news_detail;

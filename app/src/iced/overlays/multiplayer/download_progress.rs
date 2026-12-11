@@ -56,18 +56,18 @@ pub enum MultiplayerDownloadProgressMessage {
 
 /// The library download screen.
 #[derive(Debug, Clone, Default)]
-pub struct MultiplayerDownloadProgress<'a> {
+pub struct MultiplayerDownloadProgress {
     content_width: f32,
-    download_phase_text: &'a str,
+    download_phase_text: String,
     show_download_bytes: bool,
-    download_value_text: &'a str,
-    download_max_text: &'a str,
+    download_value_text: String,
+    download_max_text: String,
     download_loading: bool,
     download_value: f32,
     download_max: f32,
 }
 
-impl<'a> MultiplayerDownloadProgress<'a> {
+impl MultiplayerDownloadProgress {
     /// The `.slint` component's defaults: the preparing phase, a loading bar at
     /// zero, no byte counter.
     pub fn new() -> Self {
@@ -84,8 +84,8 @@ impl<'a> MultiplayerDownloadProgress<'a> {
     }
 
     /// `MultiplayerState.download-phase-text`.
-    pub fn download_phase_text(mut self, download_phase_text: &'a str) -> Self {
-        self.download_phase_text = download_phase_text;
+    pub fn download_phase_text(mut self, download_phase_text: impl Into<String>) -> Self {
+        self.download_phase_text = download_phase_text.into();
         self
     }
 
@@ -97,14 +97,14 @@ impl<'a> MultiplayerDownloadProgress<'a> {
     }
 
     /// `MultiplayerState.download-value-text`.
-    pub fn download_value_text(mut self, download_value_text: &'a str) -> Self {
-        self.download_value_text = download_value_text;
+    pub fn download_value_text(mut self, download_value_text: impl Into<String>) -> Self {
+        self.download_value_text = download_value_text.into();
         self
     }
 
     /// `MultiplayerState.download-max-text`.
-    pub fn download_max_text(mut self, download_max_text: &'a str) -> Self {
-        self.download_max_text = download_max_text;
+    pub fn download_max_text(mut self, download_max_text: impl Into<String>) -> Self {
+        self.download_max_text = download_max_text.into();
         self
     }
 
@@ -126,11 +126,11 @@ impl<'a> MultiplayerDownloadProgress<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, MultiplayerDownloadProgressMessage> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerDownloadProgressMessage> {
         // The phase text wraps rather than pushing the counter out of the panel,
         // so it takes the free space and the counter keeps its own width.
         let mut header = widget::row![
-            text(self.download_phase_text)
+            text(self.download_phase_text.clone())
                 .size(Pixels(PHASE_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())

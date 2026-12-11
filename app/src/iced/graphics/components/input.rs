@@ -28,6 +28,8 @@
 
 use std::rc::Rc;
 
+use std::borrow::Cow;
+
 use iced::advanced::text::{LineHeight, Shaping};
 use iced::border::Radius;
 use iced::widget::{Stack, button, column, container, text, text_input};
@@ -90,7 +92,7 @@ pub struct Input<'a, Message> {
     number_only: bool,
     input_enabled: bool,
     error: bool,
-    value: &'a str,
+    value: Cow<'a, str>,
     on_input: Option<Rc<dyn Fn(String) -> Message + 'a>>,
     on_edited: Option<Message>,
 }
@@ -106,7 +108,7 @@ impl<'a, Message> Input<'a, Message> {
             number_only: false,
             input_enabled: true,
             error: false,
-            value: "",
+            value: Cow::Borrowed(""),
             on_input: None,
             on_edited: None,
         }
@@ -146,8 +148,8 @@ impl<'a, Message> Input<'a, Message> {
     }
 
     /// `value`: the field's text, owned by the caller and handed in per frame.
-    pub fn value(mut self, value: &'a str) -> Self {
-        self.value = value;
+    pub fn value(mut self, value: impl Into<Cow<'a, str>>) -> Self {
+        self.value = value.into();
         self
     }
 
@@ -173,29 +175,30 @@ impl<'a, Message> Input<'a, Message> {
         let enabled = self.input_enabled;
         let number_only = self.number_only;
         let on_input = self.on_input.clone();
-        let current = self.value.to_owned();
+        let current = self.value.clone().into_owned();
 
-        let field: Element<'a, Message, Theme, Renderer> = text_input(self.placeholder, self.value)
-            .padding(Padding {
-                top: PADDING_Y,
-                right: if number_only {
-                    TEXT_INSET + SPINNER_WIDTH
-                } else {
-                    TEXT_INSET
-                },
-                bottom: PADDING_Y,
-                left: TEXT_INSET,
-            })
-            .line_height(LineHeight::Relative(LINE_HEIGHT))
-            .size(Pixels(TEXT_SIZE))
-            .font(tokens.body_font())
-            .width(self.input_width)
-            .style(move |_, status| field_style(tokens, error, enabled, status))
-            .on_input_maybe(on_input.map(|on_input| {
-                move |text: String| on_input(accepted_text(number_only, &current, text))
-            }))
-            .on_submit_maybe(self.on_edited.clone())
-            .into();
+        let field: Element<'a, Message, Theme, Renderer> =
+            text_input(self.placeholder, self.value.as_ref())
+                .padding(Padding {
+                    top: PADDING_Y,
+                    right: if number_only {
+                        TEXT_INSET + SPINNER_WIDTH
+                    } else {
+                        TEXT_INSET
+                    },
+                    bottom: PADDING_Y,
+                    left: TEXT_INSET,
+                })
+                .line_height(LineHeight::Relative(LINE_HEIGHT))
+                .size(Pixels(TEXT_SIZE))
+                .font(tokens.body_font())
+                .width(self.input_width)
+                .style(move |_, status| field_style(tokens, error, enabled, status))
+                .on_input_maybe(on_input.map(|on_input| {
+                    move |text: String| on_input(accepted_text(number_only, &current, text))
+                }))
+                .on_submit_maybe(self.on_edited.clone())
+                .into();
 
         if !number_only {
             return field;
@@ -206,17 +209,21 @@ impl<'a, Message> Input<'a, Message> {
                 tokens,
                 true,
                 enabled,
-                self.on_input
-                    .clone()
-                    .and_then(|on_input| step_message(&*on_input, self.value, 1)),
+                self.on_input.clone().and_then(|on_input| step_message(
+                    &*on_input,
+                    self.value.as_ref(),
+                    1
+                )),
             ),
             stepper_button::<Message, Renderer>(
                 tokens,
                 false,
                 enabled,
-                self.on_input
-                    .clone()
-                    .and_then(|on_input| step_message(&*on_input, self.value, -1)),
+                self.on_input.clone().and_then(|on_input| step_message(
+                    &*on_input,
+                    self.value.as_ref(),
+                    -1
+                )),
             ),
         ];
 

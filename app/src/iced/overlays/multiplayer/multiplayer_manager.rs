@@ -345,12 +345,12 @@ pub fn screen_direction(screen: Screen) -> SlideDirection {
 
 /// One member of the room, `MultiplayerPlayer` from `globals/multiplayer.slint`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MultiplayerPlayer<'a> {
-    pub machine_id: &'a str,
-    pub name: &'a str,
-    pub vendor: &'a str,
+pub struct MultiplayerPlayer {
+    pub machine_id: String,
+    pub name: String,
+    pub vendor: String,
     /// `"HOST"`, `"LOCAL"` or `"GUEST"`.
-    pub kind: &'a str,
+    pub kind: String,
 }
 
 /// Every callback of the manager and the components it is made of.
@@ -377,24 +377,24 @@ pub enum MultiplayerManagerMessage {
 
 /// `PlayerRow`: a name, a "Host" tag and the vendor line.
 #[derive(Debug, Clone)]
-pub struct PlayerRow<'a> {
-    player: &'a MultiplayerPlayer<'a>,
+pub struct PlayerRow {
+    player: MultiplayerPlayer,
 }
 
-impl<'a> PlayerRow<'a> {
-    pub fn new(player: &'a MultiplayerPlayer<'a>) -> Self {
+impl PlayerRow {
+    pub fn new(player: MultiplayerPlayer) -> Self {
         Self { player }
     }
 
     /// `player`.
-    pub fn player(mut self, player: &'a MultiplayerPlayer<'a>) -> Self {
+    pub fn player(mut self, player: MultiplayerPlayer) -> Self {
         self.player = player;
         self
     }
 
-    pub fn view(self, tokens: Tokens) -> Element<'a, MultiplayerManagerMessage> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         let mut name_row = widget::row![
-            text(self.player.name)
+            text(self.player.name.clone())
                 .size(Pixels(PLAYER_NAME_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())
@@ -434,7 +434,7 @@ impl<'a> PlayerRow<'a> {
 
         // As tall as the text needs, so a wrapping vendor string grows the row.
         let vendor = container(
-            text(self.player.vendor)
+            text(self.player.vendor.clone())
                 .size(Pixels(VENDOR_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())
@@ -459,41 +459,41 @@ impl<'a> PlayerRow<'a> {
 /// `WaitAction`: the glyph, the label and the description of one of the two
 /// waiting-screen cards.
 #[derive(Debug, Clone)]
-pub struct WaitAction<'a> {
-    icon: &'a str,
-    label: &'a str,
-    description: &'a str,
+pub struct WaitAction {
+    icon: String,
+    label: String,
+    description: String,
     width: f32,
     on_press: Option<MultiplayerManagerMessage>,
 }
 
-impl<'a> WaitAction<'a> {
+impl WaitAction {
     /// `icon: "add-circle"`, an empty label and description.
     pub fn new() -> Self {
         Self {
-            icon: "add-circle",
-            label: "",
-            description: "",
+            icon: "add-circle".into(),
+            label: "".into(),
+            description: "".into(),
             width: 0.0,
             on_press: None,
         }
     }
 
     /// `icon`.
-    pub fn icon(mut self, icon: &'a str) -> Self {
-        self.icon = icon;
+    pub fn icon(mut self, icon: impl Into<String>) -> Self {
+        self.icon = icon.into();
         self
     }
 
     /// `label`.
-    pub fn label(mut self, label: &'a str) -> Self {
-        self.label = label;
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        self.label = label.into();
         self
     }
 
     /// `description`.
-    pub fn description(mut self, description: &'a str) -> Self {
-        self.description = description;
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = description.into();
         self
     }
 
@@ -509,15 +509,15 @@ impl<'a> WaitAction<'a> {
         self
     }
 
-    pub fn view(self, tokens: Tokens) -> Element<'a, MultiplayerManagerMessage> {
-        let label = text(self.label)
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
+        let label = text(self.label.clone())
             .size(Pixels(ACTION_LABEL_SIZE))
             .line_height(1.0)
             .font(tokens.body_font())
             .color(fade(tokens.default_text_color, LABEL_ALPHA))
             .width(Length::Fill);
 
-        let description = text(self.description)
+        let description = text(self.description.clone())
             .size(Pixels(ACTION_DESCRIPTION_SIZE))
             .line_height(1.0)
             .font(tokens.body_font())
@@ -528,7 +528,7 @@ impl<'a> WaitAction<'a> {
             .width(Length::Fill);
 
         let content = widget::row![
-            AppIcon::new(tokens, self.icon).size(ACTION_ICON),
+            AppIcon::new(tokens, self.icon.clone()).size(ACTION_ICON),
             widget::column![label, description]
                 .spacing(ACTION_TEXT_SPACING)
                 .align_x(alignment::Horizontal::Left)
@@ -568,14 +568,14 @@ impl<'a> WaitAction<'a> {
             action.width(Length::Fill)
         };
 
-        match self.on_press {
+        match self.on_press.clone() {
             Some(message) => action.on_press(message).into(),
             None => action.into(),
         }
     }
 }
 
-impl Default for WaitAction<'_> {
+impl Default for WaitAction {
     fn default() -> Self {
         Self::new()
     }
@@ -583,20 +583,23 @@ impl Default for WaitAction<'_> {
 
 /// `InfoNote`: the blue bordered note above the two waiting cards.
 #[derive(Debug, Clone)]
-pub struct InfoNote<'a> {
-    note: &'a str,
+pub struct InfoNote {
+    note: String,
     tone: Option<Color>,
 }
 
-impl<'a> InfoNote<'a> {
+impl InfoNote {
     /// `note: ""`, `tone: Theme.blue`.
-    pub fn new(note: &'a str) -> Self {
-        Self { note, tone: None }
+    pub fn new(note: impl Into<String>) -> Self {
+        Self {
+            note: note.into(),
+            tone: None,
+        }
     }
 
     /// `note`.
-    pub fn note(mut self, note: &'a str) -> Self {
-        self.note = note;
+    pub fn note(mut self, note: impl Into<String>) -> Self {
+        self.note = note.into();
         self
     }
 
@@ -606,33 +609,33 @@ impl<'a> InfoNote<'a> {
         self
     }
 
-    pub fn view(self, tokens: Tokens) -> Element<'a, MultiplayerManagerMessage> {
-        note_box(tokens, self.note, self.tone.unwrap_or(tokens.blue))
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
+        note_box(tokens, &self.note, self.tone.unwrap_or(tokens.blue))
     }
 }
 
 /// `ScanProgress`: the status line, the indeterminate bar and the Cancel
 /// button.
 #[derive(Debug, Clone)]
-pub struct ScanProgress<'a> {
-    status: &'a str,
+pub struct ScanProgress {
+    status: String,
     show_countdown: bool,
     remaining: i32,
 }
 
-impl<'a> ScanProgress<'a> {
+impl ScanProgress {
     /// `status: ""`, no countdown, nothing remaining.
-    pub fn new(status: &'a str) -> Self {
+    pub fn new(status: impl Into<String>) -> Self {
         Self {
-            status,
+            status: status.into(),
             show_countdown: false,
             remaining: 0,
         }
     }
 
     /// `status`.
-    pub fn status(mut self, status: &'a str) -> Self {
-        self.status = status;
+    pub fn status(mut self, status: impl Into<String>) -> Self {
+        self.status = status.into();
         self
     }
 
@@ -648,9 +651,9 @@ impl<'a> ScanProgress<'a> {
         self
     }
 
-    pub fn view(self, tokens: Tokens) -> Element<'a, MultiplayerManagerMessage> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         let mut status_row = widget::row![
-            text(self.status)
+            text(self.status.clone())
                 .size(Pixels(SCAN_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())
@@ -829,15 +832,15 @@ impl HostScanScreen {
 
 /// `HostReadyScreen`: the invite code, the "Copied!" bubble and the guest list.
 #[derive(Debug, Clone, Default)]
-pub struct HostReadyScreen<'a> {
+pub struct HostReadyScreen {
     content_width: f32,
-    room_code: &'a str,
+    room_code: String,
     code_copied: bool,
     copy_phase: Phase,
-    players: &'a [MultiplayerPlayer<'a>],
+    players: Vec<MultiplayerPlayer>,
 }
 
-impl<'a> HostReadyScreen<'a> {
+impl HostReadyScreen {
     pub fn new() -> Self {
         Self::default()
     }
@@ -849,8 +852,8 @@ impl<'a> HostReadyScreen<'a> {
     }
 
     /// `MultiplayerState.room-code`.
-    pub fn room_code(mut self, room_code: &'a str) -> Self {
-        self.room_code = room_code;
+    pub fn room_code(mut self, room_code: impl Into<String>) -> Self {
+        self.room_code = room_code.into();
         self
     }
 
@@ -868,7 +871,7 @@ impl<'a> HostReadyScreen<'a> {
     }
 
     /// `MultiplayerState.players`.
-    pub fn players(mut self, players: &'a [MultiplayerPlayer<'a>]) -> Self {
+    pub fn players(mut self, players: Vec<MultiplayerPlayer>) -> Self {
         self.players = players;
         self
     }
@@ -883,12 +886,12 @@ impl<'a> HostReadyScreen<'a> {
         (actions, guests)
     }
 
-    pub fn view(self, tokens: Tokens) -> Element<'a, MultiplayerManagerMessage> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         let (actions_width, guests_width) = self.split();
 
         // The code swaps out and "Copied!" in, both zoomed the way the `.slint`
         // zooms them.
-        let line: Element<'a, MultiplayerManagerMessage> = if self.code_copied {
+        let line: Element<'static, MultiplayerManagerMessage> = if self.code_copied {
             container(
                 text(copied())
                     .size(Pixels(CODE_VALUE_SIZE))
@@ -901,7 +904,7 @@ impl<'a> HostReadyScreen<'a> {
         } else {
             widget::mouse_area(
                 container(
-                    text(self.room_code)
+                    text(self.room_code.clone())
                         .size(Pixels(CODE_VALUE_SIZE))
                         .line_height(1.0)
                         .font(tokens.body_font())
@@ -915,7 +918,7 @@ impl<'a> HostReadyScreen<'a> {
             .into()
         };
 
-        let copy: Element<'a, MultiplayerManagerMessage> = ZoomTransition::new(line)
+        let copy: Element<'static, MultiplayerManagerMessage> = ZoomTransition::new(line)
             .phase(self.copy_phase)
             .direction(if self.code_copied {
                 Direction::Out
@@ -971,8 +974,8 @@ impl<'a> HostReadyScreen<'a> {
             .spacing(GUESTS_SPACING)
             .width(Length::Fill);
 
-        for player in self.players {
-            guests_list = guests_list.push(PlayerRow::new(player).view(tokens));
+        for player in &self.players {
+            guests_list = guests_list.push(PlayerRow::new(player.clone()).view(tokens));
         }
 
         if self.players.is_empty() {
@@ -1037,13 +1040,13 @@ impl<'a> HostReadyScreen<'a> {
 
 /// `GuestCodeInputScreen`: the invite code field and the Join button.
 #[derive(Debug, Clone, Default)]
-pub struct GuestCodeInputScreen<'a> {
+pub struct GuestCodeInputScreen {
     content_width: f32,
-    code_input: &'a str,
+    code_input: String,
     code_input_valid: bool,
 }
 
-impl<'a> GuestCodeInputScreen<'a> {
+impl GuestCodeInputScreen {
     pub fn new() -> Self {
         Self::default()
     }
@@ -1055,8 +1058,8 @@ impl<'a> GuestCodeInputScreen<'a> {
     }
 
     /// `MultiplayerState.code-input`.
-    pub fn code_input(mut self, code_input: &'a str) -> Self {
-        self.code_input = code_input;
+    pub fn code_input(mut self, code_input: impl Into<String>) -> Self {
+        self.code_input = code_input.into();
         self
     }
 
@@ -1067,7 +1070,7 @@ impl<'a> GuestCodeInputScreen<'a> {
         self
     }
 
-    pub fn view(self, tokens: Tokens) -> Element<'a, MultiplayerManagerMessage> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         let card = container(
             widget::column![
                 text(enter_code())
@@ -1081,7 +1084,7 @@ impl<'a> GuestCodeInputScreen<'a> {
                 widget::row![
                     Input::new(tokens)
                         .placeholder(code_placeholder())
-                        .value(self.code_input)
+                        .value(self.code_input.clone())
                         .input_width(Length::Fill)
                         .on_input(MultiplayerManagerMessage::CodeInput)
                         .view(),
@@ -1136,12 +1139,12 @@ impl GuestJoiningScreen {
 
 /// `GuestReadyScreen`: the room's players and the way out.
 #[derive(Debug, Clone, Default)]
-pub struct GuestReadyScreen<'a> {
+pub struct GuestReadyScreen {
     content_width: f32,
-    players: &'a [MultiplayerPlayer<'a>],
+    players: Vec<MultiplayerPlayer>,
 }
 
-impl<'a> GuestReadyScreen<'a> {
+impl GuestReadyScreen {
     pub fn new() -> Self {
         Self::default()
     }
@@ -1154,18 +1157,18 @@ impl<'a> GuestReadyScreen<'a> {
     }
 
     /// `MultiplayerState.players`.
-    pub fn players(mut self, players: &'a [MultiplayerPlayer<'a>]) -> Self {
+    pub fn players(mut self, players: Vec<MultiplayerPlayer>) -> Self {
         self.players = players;
         self
     }
 
-    pub fn view(self, tokens: Tokens) -> Element<'a, MultiplayerManagerMessage> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         let mut list = widget::column![]
             .spacing(PLAYERS_SPACING)
             .width(Length::Fill);
 
-        for player in self.players {
-            list = list.push(PlayerRow::new(player).view(tokens));
+        for player in &self.players {
+            list = list.push(PlayerRow::new(player.clone()).view(tokens));
         }
 
         let inner = (self.content_width - 2.0 * GUESTS_PADDING_HORIZONTAL).max(0.0);
@@ -1202,13 +1205,13 @@ impl<'a> GuestReadyScreen<'a> {
 
 /// `ExceptionScreen`: what went wrong, and the way to start over.
 #[derive(Debug, Clone, Default)]
-pub struct ExceptionScreen<'a> {
+pub struct ExceptionScreen {
     has_fault: bool,
     fault_code: i32,
-    fault_message: &'a str,
+    fault_message: String,
 }
 
-impl<'a> ExceptionScreen<'a> {
+impl ExceptionScreen {
     pub fn new() -> Self {
         Self::default()
     }
@@ -1227,14 +1230,14 @@ impl<'a> ExceptionScreen<'a> {
     }
 
     /// `MultiplayerState.fault-message`.
-    pub fn fault_message(mut self, fault_message: &'a str) -> Self {
-        self.fault_message = fault_message;
+    pub fn fault_message(mut self, fault_message: impl Into<String>) -> Self {
+        self.fault_message = fault_message.into();
         self
     }
 
-    pub fn view(self, tokens: Tokens) -> Element<'a, MultiplayerManagerMessage> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         let line = if self.has_fault {
-            fault_line(self.fault_code, self.fault_message)
+            fault_line(self.fault_code, &self.fault_message)
         } else {
             fault_plain().to_owned()
         };
@@ -1269,27 +1272,27 @@ impl<'a> ExceptionScreen<'a> {
 
 /// `MultiplayerManager`: the title row, the mounted screen and the bar under it.
 #[derive(Debug, Clone)]
-pub struct MultiplayerManager<'a> {
+pub struct MultiplayerManager {
     shown: Screen,
     phase: SlidePhase,
     direction: SlideDirection,
     content_width: f32,
     show_nat: bool,
-    local_nat_label: &'a str,
-    room_code: &'a str,
+    local_nat_label: String,
+    room_code: String,
     code_copied: bool,
     copy_phase: Phase,
-    players: &'a [MultiplayerPlayer<'a>],
-    code_input: &'a str,
+    players: Vec<MultiplayerPlayer>,
+    code_input: String,
     code_input_valid: bool,
     scan_remaining: i32,
     show_countdown: bool,
     has_fault: bool,
     fault_code: i32,
-    fault_message: &'a str,
+    fault_message: String,
 }
 
-impl<'a> MultiplayerManager<'a> {
+impl MultiplayerManager {
     /// The `.slint` component's defaults: the waiting screen, at rest.
     pub fn new() -> Self {
         Self {
@@ -1298,18 +1301,18 @@ impl<'a> MultiplayerManager<'a> {
             direction: SlideDirection::default(),
             content_width: 0.0,
             show_nat: false,
-            local_nat_label: "",
-            room_code: "",
+            local_nat_label: String::new(),
+            room_code: String::new(),
             code_copied: false,
             copy_phase: Phase::default(),
-            players: &[],
-            code_input: "",
+            players: Vec::new(),
+            code_input: String::new(),
             code_input_valid: false,
             scan_remaining: 0,
             show_countdown: false,
             has_fault: false,
             fault_code: 0,
-            fault_message: "",
+            fault_message: String::new(),
         }
     }
 
@@ -1346,14 +1349,14 @@ impl<'a> MultiplayerManager<'a> {
     }
 
     /// `MultiplayerState.local-nat-label`.
-    pub fn local_nat_label(mut self, local_nat_label: &'a str) -> Self {
-        self.local_nat_label = local_nat_label;
+    pub fn local_nat_label(mut self, local_nat_label: impl Into<String>) -> Self {
+        self.local_nat_label = local_nat_label.into();
         self
     }
 
     /// `MultiplayerState.room-code`.
-    pub fn room_code(mut self, room_code: &'a str) -> Self {
-        self.room_code = room_code;
+    pub fn room_code(mut self, room_code: impl Into<String>) -> Self {
+        self.room_code = room_code.into();
         self
     }
 
@@ -1370,14 +1373,14 @@ impl<'a> MultiplayerManager<'a> {
     }
 
     /// `MultiplayerState.players`.
-    pub fn players(mut self, players: &'a [MultiplayerPlayer<'a>]) -> Self {
+    pub fn players(mut self, players: Vec<MultiplayerPlayer>) -> Self {
         self.players = players;
         self
     }
 
     /// `MultiplayerState.code-input`.
-    pub fn code_input(mut self, code_input: &'a str) -> Self {
-        self.code_input = code_input;
+    pub fn code_input(mut self, code_input: impl Into<String>) -> Self {
+        self.code_input = code_input.into();
         self
     }
 
@@ -1412,13 +1415,13 @@ impl<'a> MultiplayerManager<'a> {
     }
 
     /// `MultiplayerState.fault-message`.
-    pub fn fault_message(mut self, fault_message: &'a str) -> Self {
-        self.fault_message = fault_message;
+    pub fn fault_message(mut self, fault_message: impl Into<String>) -> Self {
+        self.fault_message = fault_message.into();
         self
     }
 
     /// The mounted screen, built from the state the manager holds.
-    fn screen(&self, tokens: Tokens) -> Element<'a, MultiplayerManagerMessage> {
+    fn screen(&self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         match self.shown {
             Screen::Waiting => WaitingScreen::new()
                 .content_width(self.content_width)
@@ -1429,30 +1432,30 @@ impl<'a> MultiplayerManager<'a> {
                 .view(tokens),
             Screen::HostReady => HostReadyScreen::new()
                 .content_width(self.content_width)
-                .room_code(self.room_code)
+                .room_code(self.room_code.clone())
                 .code_copied(self.code_copied)
                 .copy_phase(self.copy_phase)
-                .players(self.players)
+                .players(self.players.clone())
                 .view(tokens),
             Screen::GuestCodeInput => GuestCodeInputScreen::new()
                 .content_width(self.content_width)
-                .code_input(self.code_input)
+                .code_input(self.code_input.clone())
                 .code_input_valid(self.code_input_valid)
                 .view(tokens),
             Screen::GuestJoining => GuestJoiningScreen::new().view(tokens),
             Screen::GuestReady => GuestReadyScreen::new()
                 .content_width(self.content_width)
-                .players(self.players)
+                .players(self.players.clone())
                 .view(tokens),
             Screen::Exception => ExceptionScreen::new()
                 .has_fault(self.has_fault)
                 .fault_code(self.fault_code)
-                .fault_message(self.fault_message)
+                .fault_message(self.fault_message.clone())
                 .view(tokens),
         }
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, MultiplayerManagerMessage> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         let mut header = widget::row![
             text(title())
                 .size(Pixels(TITLE_SIZE))
@@ -1488,7 +1491,7 @@ impl<'a> MultiplayerManager<'a> {
             })
             .width(Length::Fill);
 
-        let screen: Element<'a, MultiplayerManagerMessage> =
+        let screen: Element<'static, MultiplayerManagerMessage> =
             SlideTransition::new(self.screen(tokens))
                 .phase(self.phase)
                 .direction(self.direction)
@@ -1498,7 +1501,7 @@ impl<'a> MultiplayerManager<'a> {
     }
 }
 
-impl Default for MultiplayerManager<'_> {
+impl Default for MultiplayerManager {
     fn default() -> Self {
         Self::new()
     }
@@ -1508,13 +1511,13 @@ impl Default for MultiplayerManager<'_> {
 /// string as the `.slint` keeps it.
 /// The blue note: 15% of `tone` behind it, a `tone` border and the text in
 /// `tone`.
-fn note_box<'a>(
+fn note_box(
     tokens: Tokens,
-    note: &'a str,
+    note: impl Into<String>,
     tone: Color,
-) -> Element<'a, MultiplayerManagerMessage> {
+) -> Element<'static, MultiplayerManagerMessage> {
     container(
-        text(note)
+        text(note.into())
             .size(Pixels(NOTE_SIZE))
             .line_height(NOTE_LINE_FACTOR)
             .font(tokens.body_font())
@@ -1562,14 +1565,14 @@ mod tests {
     use crate::iced_frontend::graphics::Tokens;
     use crate::iced_frontend::graphics::components::slide_transition::{Direction, Phase};
 
-    fn players() -> Vec<MultiplayerPlayer<'static>> {
+    fn players() -> Vec<MultiplayerPlayer> {
         ["host", "guest"]
             .into_iter()
             .map(|name| MultiplayerPlayer {
-                machine_id: name,
-                name,
-                vendor: "Conic Nexus 0.2",
-                kind: "HOST",
+                machine_id: name.to_owned(),
+                name: name.to_owned(),
+                vendor: "Conic Nexus 0.2".to_owned(),
+                kind: "HOST".to_owned(),
             })
             .collect()
     }
@@ -1607,7 +1610,7 @@ mod tests {
             .show_nat(true)
             .local_nat_label("FullCone")
             .room_code("U/BBBB-AAAA-KKKK-AAAA")
-            .players(&players);
+            .players(players.clone());
 
         let element: Element<'_, MultiplayerManagerMessage, Theme> =
             manager.view(Tokens::default());

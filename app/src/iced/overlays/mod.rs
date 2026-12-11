@@ -42,7 +42,7 @@
 
 use iced::Size;
 use iced::widget::stack;
-use iced::{Element, Length};
+use iced::{Element, Length, Padding};
 
 use crate::iced_frontend::graphics::Tokens;
 use crate::iced_frontend::graphics::components::Scrim;
@@ -390,26 +390,29 @@ impl<'a> Overlays<'a> {
             );
         }
 
+        // The four layers that `app.slint` mounts at `y: title-bar-height` with
+        // the window's remaining height, so the bar stays above them: the music
+        // card, the browser, the account page and the centre.
         if self.data.music_open {
-            layers = layers.push(
+            layers = layers.push(below_bar(
                 self.music
                     .view(tokens)
                     .map(move |inner| wrap(Message::Music(inner))),
-            );
+            ));
         }
 
         // The browser is composed by its binding — the list's cards, its title and
         // its kind — and mounted here.
         if let Some(news) = news.filter(|_| self.data.news_open) {
-            layers = layers.push(news);
+            layers = layers.push(below_bar(news));
         }
 
         if self.data.account_details_open {
-            layers = layers.push(
+            layers = layers.push(below_bar(
                 self.account_details
                     .view(tokens)
                     .map(move |inner| wrap(Message::AccountDetails(inner))),
-            );
+            ));
         }
 
         if self.data.account_summary_open {
@@ -421,19 +424,19 @@ impl<'a> Overlays<'a> {
         }
 
         if self.data.notifications_open {
-            layers = layers.push(
+            layers = layers.push(below_bar(
                 self.notifications
                     .view(tokens)
                     .map(move |inner| wrap(Message::Notifications(inner))),
-            );
+            ));
         }
 
         // The floating previews ride above the centre panel but under the bar.
-        layers = layers.push(Element::from(
+        layers = layers.push(below_bar(Element::from(
             self.toasts
                 .view(tokens)
                 .map(move |inner| wrap(Message::Notifications(inner))),
-        ));
+        )));
 
         if self.data.crash_visible {
             layers = layers.push(
@@ -476,6 +479,19 @@ impl<'a> Overlays<'a> {
 
         layers.width(Length::Fill).height(Length::Fill).into()
     }
+}
+
+/// A layer that `app.slint` mounts at `y: title-bar-height`, filling what is left
+/// of the window. iced has no `y` on a child, so the band is a padding instead.
+fn below_bar<'a, M: 'a>(element: Element<'a, M>) -> Element<'a, M> {
+    iced::widget::container(element)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .padding(Padding {
+            top: crate::iced_frontend::window::title_bar::HEIGHT,
+            ..Padding::ZERO
+        })
+        .into()
 }
 
 // The surfaces themselves, one module per `ui/overlays/` file. They read no
