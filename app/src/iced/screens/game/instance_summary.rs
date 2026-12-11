@@ -970,7 +970,7 @@ mod tests {
     }
 
     #[test]
-    fn the_card_fills_the_width_it_is_given() {
+    fn the_card_is_as_wide_as_what_it_holds() {
         let summary = InstanceSummary::new()
             .name("1.21")
             .has_current(true)
@@ -990,7 +990,8 @@ mod tests {
             summary.view(Tokens::default());
         let size = element.as_widget().size_hint();
 
-        assert_eq!(size.width, Length::Fill);
+        // `width: layout.preferred-width`: content-sized, like the `.slint` root.
+        assert_eq!(size.width, Length::Shrink);
         assert_eq!(size.height, Length::Shrink);
     }
 }
