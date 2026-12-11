@@ -23,6 +23,8 @@
 
 use std::time::Duration;
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Space, column, row};
 use iced::{Color, Element, Length};
 
@@ -203,7 +205,10 @@ impl<'a> SetupImportInstances<'a> {
             self.release_error,
             self.creating_release,
             self.created_release,
-            "Create instance with latest release",
+            tr(
+                "SetupImportInstances",
+                "Create instance with latest release",
+            ),
         ))
         .error(self.release_error)
         .inactive(self.creating_release || self.release_error)
@@ -214,7 +219,10 @@ impl<'a> SetupImportInstances<'a> {
             self.snapshot_error,
             self.creating_snapshot,
             self.created_snapshot,
-            "Create instance with latest snapshot",
+            tr(
+                "SetupImportInstances",
+                "Create instance with latest snapshot",
+            ),
         ))
         .error(self.snapshot_error)
         .inactive(self.creating_snapshot || self.snapshot_error)
@@ -222,16 +230,16 @@ impl<'a> SetupImportInstances<'a> {
         .view(tokens);
 
         column![
-            WizardTitle::new("Import instances").view(tokens),
+            WizardTitle::new(tr("SetupImportInstances", "Import instances")).view(tokens),
             WizardMessage::new(
-                "Import previously played instances from other launchers to get started quickly"
+                tr("SetupImportInstances", "Import previously played instances from other launchers to get started quickly")
             )
             .view(tokens),
             margin(),
-            centred(ImportButton::new("Import instances").view(tokens)),
+            centred(ImportButton::new(tr("SetupImportInstances", "Import instances")).view(tokens)),
             margin(),
             WizardMessage::new(
-                "If you're new to Minecraft, you can also create a blank instance with the latest version right away"
+                tr("SetupImportInstances", "If you're new to Minecraft, you can also create a blank instance with the latest version right away")
             )
             .view(tokens),
             margin(),
@@ -253,9 +261,9 @@ impl Default for SetupImportInstances<'_> {
 /// created, or its own name.
 fn create_label<'a>(error: bool, creating: bool, created: &'a str, idle: &'a str) -> &'a str {
     if error {
-        "An error occurred"
+        tr("SetupImportInstances", "An error occurred")
     } else if creating {
-        "Creating..."
+        tr("SetupImportInstances", "Creating...")
     } else if created.is_empty() {
         idle
     } else {

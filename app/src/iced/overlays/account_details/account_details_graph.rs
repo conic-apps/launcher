@@ -18,6 +18,8 @@
 //! is exactly `column_count * 13px` wide: a graph that fits is drawn left-aligned
 //! with no scrollbar, which is the same picture the `.slint` ends up with.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::canvas::{self, Canvas};
 use iced::widget::{Space, column, container, row, text};
 use iced::{
@@ -60,8 +62,12 @@ const LEGEND_ALPHA: f32 = 0.65;
 const LEGEND_SWATCH: f32 = 10.0;
 
 /// `@tr("AccountDetails" => "Less")` and `@tr("AccountDetails" => "More")`.
-const LESS: &str = "Less";
-const MORE: &str = "More";
+fn less() -> &'static str {
+    tr("AccountDetails", "Less")
+}
+fn more() -> &'static str {
+    tr("AccountDetails", "More")
+}
 
 /// `weekday-label(row)`: only rows 1, 3 and 5 are labelled, like GitHub's graph.
 const WEEKDAYS: [(usize, &str); 3] = [(1, "Mon"), (3, "Wed"), (5, "Fri")];
@@ -186,13 +192,13 @@ impl<'a> AccountDetailsGraph<'a> {
                 .color(fade(tokens.default_text_color, LEGEND_ALPHA))
                 .wrapping(iced::widget::text::Wrapping::None)
                 .width(Length::Fill),
-            text(LESS)
+            text(less())
                 .size(Pixels(CAPTION_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, CAPTION_ALPHA))
                 .wrapping(iced::widget::text::Wrapping::None),
             swatches,
-            text(MORE)
+            text(more())
                 .size(Pixels(CAPTION_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, CAPTION_ALPHA))

@@ -3769,10 +3769,23 @@ def hardcoded_strings(pairs: set[tuple[str, str]], catalogues: list[Path]) -> in
             if msgid:
                 wanted.add(msgid)
 
-    sources = "\n".join(
-        path.read_text(encoding="utf-8").split("#[cfg(test)]")[0]
-        for path in sorted(ICED.rglob("*.rs"))
-    )
+    # A region marked `i18n-keys` holds lookup keys rather than text a `view`
+    # draws: the table's words are the catalogue's own, resolved by a function that
+    # reads the table, so they are translated without a call site that says so.
+    def without_keys(path: Path) -> str:
+        body = path.read_text(encoding="utf-8").split("#[cfg(test)]")[0]
+        kept, skipping = [], False
+        for line in body.split("\n"):
+            if "i18n-keys-begin" in line:
+                skipping = True
+            if not skipping:
+                kept.append(line)
+            if "i18n-keys-end" in line:
+                skipping = False
+
+        return "\n".join(kept)
+
+    sources = "\n".join(without_keys(path) for path in sorted(ICED.rglob("*.rs")))
 
     # A sentence some call site does ask for is translated where it matters, even
     # if the same words are also spelled out elsewhere.

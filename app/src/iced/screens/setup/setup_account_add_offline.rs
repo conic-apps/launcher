@@ -25,6 +25,8 @@
 //! `Button` is as wide as its label unless it is given a width, and the stretched
 //! width is whatever the card is.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{Space, column, row, text};
 use iced::{Color, Element, Length, Padding};
@@ -124,11 +126,11 @@ impl<'a> SetupAccountAddOffline<'a> {
 
         let form = column![
             row![
-                row_label(tokens, "Username"),
+                row_label(tokens, tr("AccountAddOffline", "Username")),
                 Space::new().width(Length::Fill),
                 Input::new(tokens)
                     .input_width(Length::Fixed(INPUT_WIDTH))
-                    .placeholder("Username")
+                    .placeholder(tr("AccountAddOffline", "Username"))
                     .value(self.username)
                     .on_input(Message::Username)
                     .view(),
@@ -136,7 +138,7 @@ impl<'a> SetupAccountAddOffline<'a> {
             .align_y(iced::alignment::Vertical::Center)
             .width(Length::Fill),
             row![
-                row_label(tokens, "Enable advanced settings"),
+                row_label(tokens, tr("AccountAddOffline", "Enable advanced settings")),
                 Space::new().width(Length::Fill),
                 Switch::new(tokens)
                     .checked(self.advanced)
@@ -146,14 +148,17 @@ impl<'a> SetupAccountAddOffline<'a> {
             .width(Length::Fill),
             row![
                 column![
-                    text("UUID")
+                    text(tr("AccountAddOffline", "UUID"))
                         .size(ROW_LABEL_SIZE)
                         .font(tokens.body_font())
                         .color(fade(label, alpha)),
                     text(if self.uuid_invalid {
-                        "The UUID you entered is not valid"
+                        tr("AccountAddOffline", "The UUID you entered is not valid")
                     } else {
-                        "The unique identifier of a Minecraft player"
+                        tr(
+                            "AccountAddOffline",
+                            "The unique identifier of a Minecraft player",
+                        )
                     })
                     .size(HINT_SIZE)
                     .font(tokens.body_font())
@@ -168,7 +173,7 @@ impl<'a> SetupAccountAddOffline<'a> {
                 Space::new().width(Length::Fill),
                 Input::new(tokens)
                     .input_width(Length::Fixed(INPUT_WIDTH))
-                    .placeholder("UUID")
+                    .placeholder(tr("AccountAddOffline", "UUID"))
                     .input_enabled(self.advanced)
                     .error(self.uuid_invalid)
                     .value(self.uuid)
@@ -186,7 +191,7 @@ impl<'a> SetupAccountAddOffline<'a> {
         .width(Length::Fill);
 
         column![
-            text("Log in without any auth service. Skins are usually invisible in multiplayer, and servers with online-mode enabled will not let you join.")
+            text(tr("AccountAddOffline", "Log in without any auth service. Skins are usually invisible in multiplayer, and servers with online-mode enabled will not let you join."))
                 .size(DESCRIPTION_SIZE)
                 .font(tokens.body_font())
                 .color(label)
@@ -194,7 +199,7 @@ impl<'a> SetupAccountAddOffline<'a> {
                 .line_height(LineHeight::Relative(DESCRIPTION_LINE_FACTOR))
                 .width(Length::Fill),
             form,
-            row![Button::new(tokens, "Create offline profile")
+            row![Button::new(tokens, tr("AccountAddOffline", "Create offline profile"))
                 .background(tokens.latte_lavender)
                 .text_color(Color::BLACK)
                 .enabled(self.can_submit)

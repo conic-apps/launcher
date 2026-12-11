@@ -2541,6 +2541,8 @@ fn chip_label(
 /// The table is data rather than a chain of `if`s because a lookup is what it is;
 /// the context travels with the row so a translator's `msgctxt` stays the one the
 /// `.slint` extractor wrote.
+// i18n-keys-begin: these are `ContentText.category` keys, not text a `view`
+// draws — `category()` looks each one up in the catalogue when it is shown.
 const CATEGORIES: &[(&str, &str, &str, &str, &str)] = &[
     (
         "mods",
@@ -3134,6 +3136,7 @@ const CATEGORIES: &[(&str, &str, &str, &str, &str)] = &[
         "Technology",
     ),
 ];
+// i18n-keys-end
 
 /// The catalogue's word for `key`, if it has one.
 fn category<'a>(
