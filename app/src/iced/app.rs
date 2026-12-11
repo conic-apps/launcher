@@ -7,6 +7,8 @@
 use iced::widget::column;
 use iced::{Element, Task, Theme};
 
+use conic_iced_ui::components::overlays::account_details as iced_ui_account_details;
+use conic_iced_ui::components::overlays::account_summary as iced_ui_account_summary;
 use conic_iced_ui::components::overlays::command_palette as iced_ui_palette;
 use conic_iced_ui::components::overlays::crash::crash_root as iced_ui_crash;
 use conic_iced_ui::components::overlays::music_player as iced_ui_music;
@@ -71,6 +73,10 @@ pub struct App {
     centre: std::sync::Arc<crate::usecases::tasks::TaskCenter>,
     /// What the centre reports, projected into `Shared::tasks`.
     tasks: bindings::tasks::Tasks,
+    /// The two account panels' open state, which the title bar's chip reaches from
+    /// every screen.
+    account_summary_open: bool,
+    account_details_open: bool,
     /// `LaunchState`: the flow that takes the task centre's exclusive lane.
     launch: bindings::launch::LaunchBinding,
     /// `GameState`, projected. Its `data` takes `&mut self` because it caches the
@@ -201,6 +207,8 @@ impl App {
             background: bindings::background::Background::new(),
             game: bindings::game::Game::new(),
             launch: bindings::launch::LaunchBinding::new(),
+            account_summary_open: false,
+            account_details_open: false,
             centre,
             tasks: bindings::tasks::Tasks::new(),
             config: bindings::config::ConfigBinding::new(),
@@ -328,6 +336,8 @@ impl App {
                     overlays::Message::Palette(inner) => self.palette(inner),
                     overlays::Message::Notifications(inner) => self.notice(inner),
                     overlays::Message::Music(inner) => self.player(inner),
+                    overlays::Message::AccountSummary(inner) => self.account_summary(inner),
+                    overlays::Message::AccountDetails(inner) => self.account_details(inner),
                     // The crash prompt has one press: the close, which the
                     // binding names the same way.
                     overlays::Message::Crash(iced_ui_crash::Message::Close) => self
@@ -490,6 +500,61 @@ impl App {
                 .settings
                 .update(bindings::settings::Message::Footer(inner), &mut self.shared)
                 .map(Message::Settings),
+        }
+    }
+
+    /// The account chip's menu.
+    ///
+    /// Its four presses are navigation between the two account panels, a change of
+    /// the current account — which is the accounts binding's — and the add-account
+    /// flow, which is a dialog.
+    fn account_summary(&mut self, message: iced_ui_account_summary::Message) -> Task<Message> {
+        use iced_ui_account_summary::Message as Menu;
+
+        match message {
+            Menu::Close => {
+                self.account_summary_open = false;
+
+                Task::none()
+            }
+            Menu::Details => {
+                self.account_summary_open = false;
+                self.account_details_open = true;
+
+                Task::none()
+            }
+            Menu::SelectAccount(key) => {
+                self.account_summary_open = false;
+
+                bindings::accounts::select(&mut self.shared, &key).map(Message::Accounts)
+            }
+            Menu::AddAccount => {
+                self.account_summary_open = false;
+                self.shared.dialogs.open = Some(super::shared::Dialog::AccountAdd);
+
+                Task::none()
+            }
+        }
+    }
+
+    /// The account page.
+    ///
+    /// Everything but its close is the accounts binding's or a dialog's; the page
+    /// draws the account it was opened on.
+    fn account_details(&mut self, message: iced_ui_account_details::Message) -> Task<Message> {
+        use iced_ui_account_details::Message as Page;
+
+        match message {
+            Page::Close => {
+                self.account_details_open = false;
+
+                Task::none()
+            }
+            other => {
+                log::debug!(target: "app", "the account page reported {other:?}; nothing routes it yet");
+
+                Task::none()
+            }
         }
     }
 
@@ -713,6 +778,8 @@ impl App {
             palette_open: self.shared.palette.visible(),
             music_open: self.shared.music.panel_open,
             crash_visible: self.shared.crash.visible,
+            account_summary_open: self.account_summary_open,
+            account_details_open: self.account_details_open,
             notifications_open: self.notifications.visible(),
             // The account panels, the news browser and the tooltips keep their
             // own open state in the bindings that have not landed yet; until they
