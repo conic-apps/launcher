@@ -286,6 +286,30 @@ impl App {
 
         let mut tasks = vec![size, accounts, instances];
 
+        // A launch to photograph: the launch screen is only ever reached during a
+        // launch, so with no game to start it would draw its empty state.
+        if std::env::var_os("CONIC_FAKE_LAUNCH").is_some() {
+            let account = app.shared.accounts.current.as_ref();
+            app.shared.launch = screens::launch::LaunchData {
+                has_instance: true,
+                instance_name: "26.3-quilt0.31.0-beta.6".to_owned(),
+                minecraft_version: "26.3".to_owned(),
+                has_loader: true,
+                loader_type: "quilt".to_owned(),
+                loader_version: "0.31.0-beta.6".to_owned(),
+                account_avatar: account.and_then(|account| account.heads.chip.clone()),
+                account_kind: account.map_or_else(String::new, |account| account.kind.to_owned()),
+                profile_name: account.map_or_else(String::new, |account| account.name.clone()),
+                error: false,
+                progress_kind: screens::launch::ProgressKind::DownloadFiles,
+                progress_current: "128 MiB".to_owned(),
+                progress_total: "512 MiB".to_owned(),
+                error_message: String::new(),
+                progress_loading: false,
+                ..screens::launch::LaunchData::default()
+            };
+        }
+
         // A screen to photograph: `CONIC_SCREEN=launch` navigates the way the shell
         // does, so what is captured is the screen as the app mounts it.
         if let Ok(screen) = std::env::var("CONIC_SCREEN") {
