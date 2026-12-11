@@ -48,7 +48,6 @@ use conic_iced_ui::components::overlays::dialog_root::DialogRoot;
 use conic_iced_ui::components::overlays::dropdown_overlay::DropdownOverlay;
 use conic_iced_ui::components::overlays::instance_menu::InstanceMenuOverlay;
 use conic_iced_ui::components::overlays::music_player::MusicPlayerOverlay;
-use conic_iced_ui::components::overlays::news::news_root::NewsRoot;
 use conic_iced_ui::components::overlays::notifications::{NotificationOverlay, NotificationToasts};
 use conic_iced_ui::components::overlays::tooltip_overlay::TooltipOverlay;
 
@@ -148,7 +147,9 @@ pub struct OverlayData {
     pub description_tooltip: Option<crate::iced_frontend::shared::DescriptionTooltip>,
     /// The two dims.
     pub shadow: Shadow,
-    /// The window the panels are measured against.
+    /// The window the panels are measured against. The browser is composed by its
+    /// binding now, which reads the size itself, so this is a record.
+    #[allow(dead_code)]
     pub window_size: Size,
 }
 
