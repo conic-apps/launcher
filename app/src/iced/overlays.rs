@@ -23,6 +23,12 @@
 //! * `Animation` on the quit flow (`quit-alpha`, `quit-scale` over 250ms, then a
 //!   `Timer` that closes 500ms later): the shell's, and recorded in
 //!   `screens/mod.rs`'s screen-swap note.
+//! * **The three layers iced may not need.** The `.slint` drew its floating list
+//!   and its tooltips as app-root overlays because the language has no popup;
+//!   iced's `pick_list` and `tooltip` draw their own, in the tree. Both are still
+//!   mounted here from `Shared`, so a surface that wants the old behaviour gets
+//!   it, and neither is a live caller yet — which is a difference in how the two
+//!   frameworks place a popup, not a missing feature.
 //! * `Scrim`'s `wanted` flags come from `OverlayShadow`, which is computed from
 //!   the layers themselves in the `.slint`; here the shell sets the two flags on
 //!   the way in, which is the same value one step earlier.
@@ -139,6 +145,12 @@ pub struct OverlayData {
     pub tooltip_visible: bool,
     /// The description tooltip's own.
     pub description_tooltip_visible: bool,
+    /// `Dropdown`: the floating list a select opens.
+    pub dropdown: crate::iced_frontend::shared::DropdownState,
+    /// The two tooltips' own state.
+    pub tooltip: Option<crate::iced_frontend::shared::Tooltip>,
+    /// …and the description tooltip's.
+    pub description_tooltip: Option<crate::iced_frontend::shared::DescriptionTooltip>,
     /// The two dims.
     pub shadow: Shadow,
     /// The window the panels are measured against.
@@ -229,6 +241,31 @@ impl<'a> Overlays<'a> {
         self.data = data;
     }
 
+    /// Rebuilds the three layers that hold their own state from what the shell
+    /// now knows: the floating list and the two tooltips are configured rather
+    /// than built per frame, because each draws from `&self` and an element cannot
+    /// outlive the widget it came from.
+    pub fn sync(&mut self, shared: &crate::iced_frontend::shared::Shared) {
+        let dropdown = &shared.dropdown;
+
+        self.dropdown = DropdownOverlay::new()
+            .open(dropdown.open)
+            .account_mode(dropdown.account_mode)
+            .current(dropdown.current.clone())
+            .options(dropdown.options.clone())
+            .anchor(dropdown.anchor.0, dropdown.anchor.1, dropdown.anchor.2);
+
+        let tooltip = shared.tooltips.generic.clone().unwrap_or_default();
+
+        self.tooltip = TooltipOverlay::new().text(tooltip.text).shown(true);
+
+        let description = shared.tooltips.description.clone().unwrap_or_default();
+
+        self.description_tooltip = DescriptionTooltipOverlay::new()
+            .text(description.text)
+            .shown(true);
+    }
+
     /// Every layer, in the order the `.slint` declares them.
     ///
     /// The caller stacks this above the window background and the screens, which
@@ -274,7 +311,7 @@ impl<'a> Overlays<'a> {
             );
         }
 
-        if self.data.dropdown_open {
+        if self.data.dropdown.open {
             layers = layers.push(
                 self.dropdown
                     .view(tokens)
@@ -290,7 +327,7 @@ impl<'a> Overlays<'a> {
             );
         }
 
-        if self.data.description_tooltip_visible {
+        if self.data.description_tooltip.is_some() {
             layers = layers.push(
                 self.description_tooltip
                     .view(tokens)
@@ -378,7 +415,7 @@ impl<'a> Overlays<'a> {
         // The dialogs, above the palette and the music player.
         layers = layers.push(dialogs.view());
 
-        if self.data.tooltip_visible {
+        if self.data.tooltip.is_some() {
             layers = layers.push(self.tooltip.view(tokens).map(|never| match never {}));
         }
 

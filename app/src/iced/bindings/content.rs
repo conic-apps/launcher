@@ -105,8 +105,8 @@ use content::mods::{ModLoader, ResolvedMod};
 use content::resourcepack::Resourcepack;
 use content::saves::LevelSummary;
 use futures::{StreamExt, stream};
-use iced::widget::image::Handle;
 use iced::Task;
+use iced::widget::image::Handle;
 use serde_json::{Value, json};
 
 use crate::iced_frontend::bindings::config::resolve_locale;

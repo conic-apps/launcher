@@ -75,6 +75,8 @@ pub struct Shared {
     /// `Dialogs`: at most one of the confirmation dialogs is up, and which one is
     /// a value rather than eight booleans.
     pub dialogs: Dialogs,
+    /// `Dropdown`: the floating list a select opens, drawn above everything.
+    pub dropdown: DropdownState,
     /// `TooltipState` and `DescriptionTooltip`: the generic pointer tooltip and
     /// the one that follows a truncated description.
     pub tooltips: Tooltips,
@@ -125,6 +127,7 @@ impl Shared {
             shadow: Shadow::default(),
             tasks: TaskState::default(),
             dialogs: Dialogs::default(),
+            dropdown: DropdownState::default(),
             tooltips: Tooltips::default(),
             window: WindowState::default(),
             accounts: Accounts::default(),
@@ -363,6 +366,25 @@ pub enum Dialog {
     InstanceImport,
     /// `ModInstallState.visible`.
     ModInstall,
+}
+
+/// `globals/dropdown.slint`: the floating list a `Select` opens.
+///
+/// It is app-wide because the list is drawn above everything — a settings row's
+/// select cannot draw its own list, the `.slint` put it in its own overlay for
+/// exactly that reason.
+#[derive(Debug, Clone, Default)]
+pub struct DropdownState {
+    /// `Dropdown.open`.
+    pub open: bool,
+    /// `Dropdown.account-mode`: the list is the account picker, which adds its row.
+    pub account_mode: bool,
+    /// `Dropdown.options`.
+    pub options: Vec<conic_iced_ui::components::dropdown::DropdownOption>,
+    /// `Dropdown.chosen`, so the list can mark the row in effect.
+    pub current: String,
+    /// `Dropdown.anchor-x`, `-y` and `-width`: where the row that opened it sits.
+    pub anchor: (f32, f32, f32),
 }
 
 /// `globals/tooltip.slint` and `globals/description-tooltip`: the generic pointer

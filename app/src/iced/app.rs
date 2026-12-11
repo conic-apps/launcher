@@ -249,6 +249,11 @@ impl App {
         let data = self.game.data(&self.shared);
         self.shared.game = data;
 
+        // The three layers that hold their own state are rebuilt from what the
+        // shell now knows, before the frame that follows.
+        self.overlays.sync(&self.shared);
+        self.overlays.set_data(self.overlays_data());
+
         // The wizard's own state lives in its binding; the screen draws it.
         let wizard = self.setup.data(&self.shared);
         self.screens.setup.set_data(wizard);
@@ -901,6 +906,9 @@ impl App {
             palette_open: self.shared.palette.visible(),
             music_open: self.shared.music.panel_open,
             crash_visible: self.shared.crash.visible,
+            dropdown: self.shared.dropdown.clone(),
+            tooltip: self.shared.tooltips.generic.clone(),
+            description_tooltip: self.shared.tooltips.description.clone(),
             account_summary_open: self.account_summary_open,
             account_details_open: self.account_details_open,
             instance_menu_open: self.instance_menu_open,
