@@ -321,16 +321,6 @@ impl App {
                     ))
                 },
             ));
-
-            // …and the platform source, so the remote half and its filter form are up.
-            if std::env::var("CONIC_CONTENT_SOURCE").is_ok() {
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(2200));
-                    },
-                    |()| Message::Content(bindings::content::Message::SetSource("modrinth".into())),
-                ));
-            }
         }
 
         // A screen to photograph: `CONIC_SCREEN=launch` navigates the way the shell

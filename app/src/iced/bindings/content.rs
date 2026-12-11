@@ -839,6 +839,13 @@ impl Content {
                 self.session.form = SearchForm::default();
                 self.search.query.clear();
 
+                // The audit hook opens a list on a platform source instead, so the
+                // remote half — its filter form and its cards — can be looked at
+                // without a press that the headless harness cannot make.
+                if let Ok(source) = std::env::var("CONIC_CONTENT_SOURCE") {
+                    self.session.source = source;
+                }
+
                 let instance = self.session.instance_id.clone();
                 read_runtime(self.session.source_generation, &instance)
             }
