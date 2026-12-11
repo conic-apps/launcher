@@ -27,3 +27,5 @@ pub mod raster;
 pub mod scene;
 #[allow(dead_code)] // the controller that draws it is the last step
 pub mod sky;
+#[allow(dead_code)] // likewise
+pub mod world;
