@@ -281,15 +281,14 @@ than half-applied.
 
 Two more things, and neither is a piece of the UI that went missing:
 
-1. **Three OS window details.** The traffic lights' custom inset on macOS, the Windows
-   caption colour, and the Windows CJK font patch. Each needs a handle on the native
-   window — `NSWindow`, `HWND` — and iced keeps its winit integration to itself:
-   `raw_window_handle` is re-exported but no task hands one out. What stands in is
-   iced's own per-platform settings (the content fills the title bar, the window keeps a
-   shadow, the app gets an id) and the header's 90px macOS inset, which clears AppKit's
-   default traffic-light position rather than moving them. Closing these needs a window
-   hook on iced's side, not a change here. The table in
-   `app/src/iced/platform/mod.rs` names each one and what it costs.
+1. ~~**Three OS window details.**~~ Closed. `libs/iced_winit` is the pinned shell with
+   one addition — `hook::on_window_created`, a callback handed the raw window handle as soon
+   as the window exists — and both of the details that needed it use it: the macOS traffic
+   lights move to the bar's own 16px inset, and the Windows caption takes the palette's
+   colours and dark-mode flag through DWM. The third, the Windows CJK font, turned out not
+   to need anything: `.slint` patched `fontique` because that build loaded only the embedded
+   faces, while iced's text stack calls `load_system_fonts` and falls back per script.
+
 2. **The GPU world, unexercised.** `window/background/gpu.rs` builds the two world
    passes as an iced shader primitive — its own colour and depth targets, then a
    composite — and compiles, with the WGSL the Slint renderer used. It has not run on a
