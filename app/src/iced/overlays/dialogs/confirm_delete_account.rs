@@ -8,6 +8,8 @@
 //! The body is [`ConfirmWarningBody`] on the shared dialog shell; see
 //! `super::panel` for what the shell's enter and leave cost the port.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::Element;
 use iced::widget::space;
 
@@ -19,14 +21,22 @@ use super::panel;
 /// `@tr("ConfirmDeleteAccount" => "The locally stored credentials will be
 /// removed. The account itself is not affected")`. The iced frontend has no
 /// message catalogue yet, so the source string stands in for the translation.
-const DETAIL: &str =
-    "The locally stored credentials will be removed. The account itself is not affected";
+fn detail() -> &'static str {
+    tr(
+        "ConfirmDeleteAccount",
+        "The locally stored credentials will be removed. The account itself is not affected",
+    )
+}
 
 /// `@tr("ConfirmDeleteAccount" => "Wait a moment…")`.
-const CANCEL: &str = "Wait a moment…";
+fn cancel() -> &'static str {
+    tr("ConfirmDeleteAccount", "Wait a moment…")
+}
 
 /// `@tr("ConfirmDeleteAccount" => "Confirm delete")`.
-const CONFIRM: &str = "Confirm delete";
+fn confirm() -> &'static str {
+    tr("ConfirmDeleteAccount", "Confirm delete")
+}
 
 /// A "delete the account?" confirmation.
 #[derive(Default)]
@@ -69,9 +79,9 @@ impl<'a> ConfirmDeleteAccount<'a> {
 
         let body = ConfirmWarningBody::new()
             .title_text(title(self.name))
-            .detail_text(DETAIL)
-            .cancel_text(CANCEL)
-            .confirm_text(CONFIRM)
+            .detail_text(detail())
+            .cancel_text(cancel())
+            .confirm_text(confirm())
             .confirm_enabled(!self.deleting)
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm);
@@ -91,7 +101,7 @@ pub enum Message {
 
 /// `@tr("ConfirmDeleteAccount" => "Delete the account「{}」?", …)`, the `「`/`」`
 /// being CJK quotation marks, with the name interpolated into the source string
-/// for the reason [`DETAIL`] gives.
+/// for the reason [`detail()`] gives.
 fn title(name: &str) -> String {
     format!("Delete the account「{}」?", name)
 }

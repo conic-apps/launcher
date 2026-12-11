@@ -12,6 +12,8 @@
 //! `super::panel` for the shell's height, which comes from the body there for
 //! the reason the `.slint` gives: `Dialog` has no `fit-content`.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::Element;
 use iced::widget::space;
 
@@ -21,7 +23,12 @@ use super::confirm_warning::ConfirmWarningBody;
 use super::panel;
 
 /// `@tr("ConfirmDeleteSave" => "存档文件夹将永久删除，这是最后的反悔机会")`.
-const DETAIL: &str = "存档文件夹将永久删除，这是最后的反悔机会";
+fn detail() -> &'static str {
+    tr(
+        "ConfirmDeleteSave",
+        "存档文件夹将永久删除，这是最后的反悔机会",
+    )
+}
 
 /// `@tr("ConfirmDeleteSave" => "稍等一下...")`.
 const CANCEL: &str = "稍等一下...";
@@ -85,7 +92,7 @@ impl<'a> ConfirmDeleteSave<'a> {
 
         let body = ConfirmWarningBody::new()
             .title_text(title(self.save_name()))
-            .detail_text(DETAIL)
+            .detail_text(detail())
             .cancel_text(CANCEL)
             .confirm_text(CONFIRM)
             .confirm_enabled(!self.deleting)

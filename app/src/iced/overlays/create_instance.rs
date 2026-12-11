@@ -47,6 +47,8 @@ pub mod mod_loader_choose;
 
 mod version_list;
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::advanced::text::Wrapping;
 use iced::font::{Font, Weight};
 use iced::gradient::{Gradient, Linear};
@@ -156,25 +158,41 @@ const REMOVE_LABEL: &str = "Remove image";
 
 /// `@tr("Version settings")`, `"Minecraft"`, `@tr("Mod loader")` and
 /// `@tr("Loader version")`.
-const VERSION_GROUP_TITLE: &str = "Version settings";
-const MINECRAFT_LABEL: &str = "Minecraft";
+fn version_group_title() -> &'static str {
+    tr("CreateInstance", "Version settings")
+}
+fn minecraft_label() -> &'static str {
+    tr("NotificationText", "Minecraft")
+}
 const LOADER_LABEL: &str = "Mod loader";
-const LOADER_VERSION_LABEL: &str = "Loader version";
+fn loader_version_label() -> &'static str {
+    tr("CreateInstance", "Loader version")
+}
 
 /// `@tr("Selected {}")`, `@tr("Click to select a mod loader version")` and
 /// `@tr("Select a Minecraft version first")`.
 const SELECTED: &str = "Selected {}";
-const SELECT_LOADER_VERSION: &str = "Click to select a mod loader version";
-const SELECT_MINECRAFT_FIRST: &str = "Select a Minecraft version first";
+fn select_loader_version() -> &'static str {
+    tr("CreateInstance", "Click to select a mod loader version")
+}
+fn select_minecraft_first() -> &'static str {
+    tr("CreateInstance", "Select a Minecraft version first")
+}
 
 /// `@tr("Create instance")` and `@tr("Creating...")`.
 const CREATE_LABEL: &str = "Create instance";
 const CREATING_LABEL: &str = "Creating...";
 
 /// The dialog's three titles.
-const TITLE_MINECRAFT: &str = "Select Minecraft version";
-const TITLE_LOADER: &str = "Select mod loader";
-const TITLE_CREATE: &str = "Create new instance";
+fn title_minecraft() -> &'static str {
+    tr("CreateInstance", "Select Minecraft version")
+}
+fn title_loader() -> &'static str {
+    tr("CreateInstance", "Select mod loader")
+}
+fn title_create() -> &'static str {
+    tr("CreateInstance", "Create new instance")
+}
 
 /// `CreateInstanceState.step`: which of the dialog's screens is asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -254,13 +272,20 @@ impl<'a> SettingsStep<'a> {
             content_width: 0.0,
             name_id: widget::Id::unique(),
             options: [
-                "None".to_owned(),
+                tr("CreateInstance", "None").to_owned(),
                 "Fabric".to_owned(),
                 "Quilt".to_owned(),
                 "Neoforge".to_owned(),
                 "Forge".to_owned(),
             ],
-            display_name: ["None", "Fabric", "Quilt", "Neoforge", "Forge"].map(str::to_owned),
+            display_name: [
+                tr("CreateInstance", "None"),
+                "Fabric",
+                "Quilt",
+                "Neoforge",
+                "Forge",
+            ]
+            .map(str::to_owned),
         }
     }
 
@@ -538,7 +563,7 @@ impl<'a> SettingsStep<'a> {
     /// `details`: the loader tag and, once a version is picked, the Minecraft
     /// line.
     fn details(&self, tokens: Tokens) -> Element<'_, SettingsStepMessage> {
-        let loader = if self.mod_loader_type == "None" {
+        let loader = if self.mod_loader_type == tr("CreateInstance", "None") {
             "Vanilla"
         } else {
             self.mod_loader_type
@@ -628,7 +653,7 @@ impl<'a> SettingsStep<'a> {
     }
 
     fn version_group(&self, tokens: Tokens) -> Element<'_, SettingsStepMessage> {
-        let minecraft = SettingItem::new(tokens, MINECRAFT_LABEL)
+        let minecraft = SettingItem::new(tokens, minecraft_label())
             .icon("minecraft")
             .description(selected(self.minecraft_version))
             .navigable(true)
@@ -647,16 +672,19 @@ impl<'a> SettingsStep<'a> {
             );
 
         // Selecting a loader clears the version, which the message reports.
-        let loader_version = SettingItem::new(tokens, LOADER_VERSION_LABEL)
+        let loader_version = SettingItem::new(tokens, loader_version_label())
             .icon("extension-puzzle-outline")
             .description(self.loader_version_description())
             .navigable(true)
-            .item_disabled(self.minecraft_version.is_empty() || self.mod_loader_type == "None")
+            .item_disabled(
+                self.minecraft_version.is_empty()
+                    || self.mod_loader_type == tr("CreateInstance", "None"),
+            )
             .group_last(true)
             .on_press(SettingsStepMessage::Step(Step::ModLoaderChoose));
 
         SettingGroup::new(tokens, [minecraft, loader, loader_version])
-            .title(VERSION_GROUP_TITLE)
+            .title(version_group_title())
             .into()
     }
 
@@ -664,11 +692,11 @@ impl<'a> SettingsStep<'a> {
     /// nests.
     fn loader_version_description(&self) -> String {
         if self.minecraft_version.is_empty() {
-            return SELECT_MINECRAFT_FIRST.to_owned();
+            return select_minecraft_first().to_owned();
         }
 
         if self.mod_loader_version.is_empty() {
-            return SELECT_LOADER_VERSION.to_owned();
+            return select_loader_version().to_owned();
         }
 
         selected(&format!(
@@ -687,7 +715,8 @@ impl<'a> SettingsStep<'a> {
         // Needs a version, and a loader version when modded.
         let enabled = !self.creating
             && !self.minecraft_version.is_empty()
-            && (self.mod_loader_type == "None" || !self.mod_loader_version.is_empty());
+            && (self.mod_loader_type == tr("CreateInstance", "None")
+                || !self.mod_loader_version.is_empty());
 
         let button = Button::new(tokens, label)
             .enabled(enabled)
@@ -859,9 +888,9 @@ impl<'a> CreateInstance<'a> {
     /// The title follows [`CreateInstance::step`], not the mounted screen.
     fn title(&self, tokens: Tokens) -> Element<'_, CreateInstanceMessage> {
         let label = match self.step {
-            Step::MinecraftChoose => TITLE_MINECRAFT,
-            Step::ModLoaderChoose => TITLE_LOADER,
-            _ => TITLE_CREATE,
+            Step::MinecraftChoose => title_minecraft(),
+            Step::ModLoaderChoose => title_loader(),
+            _ => title_create(),
         };
 
         widget::container(
@@ -894,7 +923,7 @@ impl Default for CreateInstance<'_> {
 
 /// `@tr("Selected {}", value)`.
 fn selected(value: &str) -> String {
-    SELECTED.replacen("{}", value, 1)
+    SELECTED.replacen(tr("NotificationText", "{}"), value, 1)
 }
 
 /// No per-widget opacity in iced: each colour carries the alpha instead.

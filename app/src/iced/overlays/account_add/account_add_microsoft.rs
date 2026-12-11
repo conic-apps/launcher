@@ -50,6 +50,8 @@
 //! at a time. Both key on the mounted view, which is the `shown` this component
 //! is given.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::advanced::text::Wrapping;
 use iced::widget::{Space, column, container, rich_text, row, span, text};
 use iced::{Border, Color, Element, Font, Length, Padding, alignment, font};
@@ -131,14 +133,14 @@ pub fn direction_for(view: &str) -> Direction {
 /// The progress step's label, named after its `LoginEvent`.
 fn progress_text(job: &str) -> &'static str {
     match job {
-        "prepare" => "Preparing to log in",
-        "request-device-code" => "Requesting a device code",
-        "redeem-access-token" => "Getting the access token",
-        "xbox-authenticate" => "Signing in to Xbox",
-        "xsts-authenticate" => "Verifying XSTS",
-        "minecraft-authenticate" => "Getting the Minecraft access token",
-        "get-profile" => "Getting the game profile",
-        "save-account" => "Saving the account",
+        "prepare" => tr("AccountAddMicrosoft", "Preparing to log in"),
+        "request-device-code" => tr("AccountAddMicrosoft", "Requesting a device code"),
+        "redeem-access-token" => tr("AccountAddMicrosoft", "Getting the access token"),
+        "xbox-authenticate" => tr("AccountAddMicrosoft", "Signing in to Xbox"),
+        "xsts-authenticate" => tr("AccountAddMicrosoft", "Verifying XSTS"),
+        "minecraft-authenticate" => tr("AccountAddMicrosoft", "Getting the Minecraft access token"),
+        "get-profile" => tr("AccountAddMicrosoft", "Getting the game profile"),
+        "save-account" => tr("AccountAddMicrosoft", "Saving the account"),
         _ => "",
     }
 }
@@ -311,7 +313,10 @@ impl<'a> AccountAddMicrosoft<'a> {
         // `StyledText` is the only Slint element that can hold a link inside a
         // wrapping paragraph; `rich_text` is iced's.
         let paragraph = rich_text(vec![
-            span("Open a web page on any device — "),
+            span(tr(
+                "AccountAddMicrosoft",
+                "Open a web page on any device — ",
+            )),
             span(self.verification_uri)
                 .color(tokens.blue)
                 .link(Link::OpenVerification),
@@ -319,10 +324,13 @@ impl<'a> AccountAddMicrosoft<'a> {
                 ", enter the device code below and sign in. It expires in {}. ",
                 countdown_text(self.expires_in)
             )),
-            span("Click here")
+            span(tr("AccountAddMicrosoft", "Click here"))
                 .color(tokens.blue)
                 .link(Link::UseAuthCode),
-            span(" to sign in with your browser instead."),
+            span(tr(
+                "AccountAddMicrosoft",
+                " to sign in with your browser instead.",
+            )),
         ])
         .size(PARAGRAPH_SIZE)
         .font(tokens.body_font())
@@ -382,14 +390,17 @@ impl<'a> AccountAddMicrosoft<'a> {
     fn auth_code(&self, tokens: Tokens) -> Element<'a, Message> {
         let paragraph = rich_text(vec![
             span("Clicking \"Log in\" opens your browser to sign in. You can also "),
-            span("click to copy the link below")
+            span(tr("AccountAddMicrosoft", "click to copy the link below"))
                 .color(tokens.blue)
                 .link(Link::Copy),
-            span(". To finish signing in on another device, "),
-            span("use a device code")
+            span(tr(
+                "AccountAddMicrosoft",
+                ". To finish signing in on another device, ",
+            )),
+            span(tr("AccountAddMicrosoft", "use a device code"))
                 .color(tokens.blue)
                 .link(Link::UseDeviceCode),
-            span(" instead."),
+            span(tr("AccountAddMicrosoft", " instead.")),
         ])
         .size(PARAGRAPH_SIZE)
         .font(tokens.body_font())
@@ -427,7 +438,7 @@ impl<'a> AccountAddMicrosoft<'a> {
         column![
             paragraph,
             row![
-                text("Login link:")
+                text(tr("AccountAddMicrosoft", "Login link:"))
                     .size(LINK_LABEL_SIZE)
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA)),
@@ -448,7 +459,7 @@ impl<'a> AccountAddMicrosoft<'a> {
                 ),
                 Space::new().width(Length::Fixed(BUTTON_GAP)),
                 super::stretched(
-                    Button::new(tokens, "Log in")
+                    Button::new(tokens, tr("AccountAddMicrosoft", "Log in"))
                         .background(tokens.blue)
                         .text_color(tokens.text_inverse)
                         .on_press(Message::OpenLoginUrl)
@@ -473,10 +484,17 @@ impl<'a> AccountAddMicrosoft<'a> {
         copied: bool,
         boxed: PressableFill<'b, Message>,
     ) -> Element<'b, Message> {
-        TooltipArea::new(tokens, if copied { "Copied!" } else { "Click to copy" })
-            .wrap(true)
-            .show_on_press(false)
-            .view(boxed)
+        TooltipArea::new(
+            tokens,
+            if copied {
+                "Copied!"
+            } else {
+                tr("AccountAddMicrosoft", "Click to copy")
+            },
+        )
+        .wrap(true)
+        .show_on_press(false)
+        .view(boxed)
     }
 }
 
