@@ -12,6 +12,7 @@
 pub mod app;
 pub mod bindings;
 pub mod content_view;
+pub mod graphics;
 pub mod i18n;
 pub mod overlays;
 pub mod platform;
@@ -22,7 +23,7 @@ pub mod window;
 use std::borrow::Cow;
 
 pub use app::App;
-use conic_iced_ui::{Flavor, Tokens};
+use graphics::{Flavor, Tokens};
 
 /// Parses the configured flavor, following the platform's scheme when the
 /// setting asks for it.
@@ -119,7 +120,7 @@ pub fn run() -> iced::Result {
         .subscription(App::subscription)
         .window(window);
 
-    let application = conic_iced_ui::fonts::all()
+    let application = crate::iced_frontend::graphics::fonts::all()
         .into_iter()
         .fold(application, |application, font| {
             application.font(Cow::Borrowed(font))

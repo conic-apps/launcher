@@ -25,8 +25,8 @@
 //!   showing an edge: `Scaled` draws the subtree at 1.08,
 //!   centred, which is the same spill of 4% past each edge.
 
-use conic_iced_ui::Scaled;
-use conic_iced_ui::Tokens;
+use crate::iced_frontend::graphics::Scaled;
+use crate::iced_frontend::graphics::Tokens;
 use iced::widget::{container, image, stack};
 use iced::{ContentFit, Element, Length};
 

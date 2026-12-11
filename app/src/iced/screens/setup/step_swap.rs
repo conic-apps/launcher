@@ -20,7 +20,7 @@
 
 use std::time::Duration;
 
-use conic_iced_ui::components::slide_transition::{Direction, Phase};
+use crate::iced_frontend::graphics::components::slide_transition::{Direction, Phase};
 
 /// The `leave-timer`'s interval: the outgoing screen plays its exit first.
 pub const LEAVE: Duration = Duration::from_millis(80);

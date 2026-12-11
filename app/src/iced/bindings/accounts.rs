@@ -106,8 +106,8 @@ impl Accounts {
 /// owned; the only thing the shell adds is whether it is up.
 pub fn summary(
     shared: &Shared,
-) -> conic_iced_ui::components::overlays::account_summary::AccountSummaryRoot {
-    use conic_iced_ui::components::overlays::account_summary::{
+) -> crate::iced_frontend::overlays::account_summary::AccountSummaryRoot {
+    use crate::iced_frontend::overlays::account_summary::{
         AccountSummaryRoot, CurrentAccountCard, SummaryAccount,
     };
 

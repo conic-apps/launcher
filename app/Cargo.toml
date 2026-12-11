@@ -10,13 +10,13 @@ homepage = "https://github.com/conic-apps/launcher"
 
 [build-dependencies]
 embed-resource.workspace = true
+usvg.workspace = true
 
 [[bin]]
 name = "conic-launcher"
 path = "src/iced_main.rs"
 
 [dependencies]
-conic-iced-ui.workspace = true
 iced.workspace = true
 bytemuck.workspace = true
 wgpu.workspace = true

@@ -17,7 +17,7 @@
 use iced::widget::{Space, column};
 use iced::{Element, Length};
 
-use conic_iced_ui::Tokens;
+use crate::iced_frontend::graphics::Tokens;
 
 use super::wizard_text::{WizardMessage, WizardTitle};
 

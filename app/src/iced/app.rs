@@ -7,15 +7,15 @@
 use iced::widget::column;
 use iced::{Element, Task, Theme};
 
-use conic_iced_ui::components::overlays::account_details as iced_ui_account_details;
-use conic_iced_ui::components::overlays::account_summary as iced_ui_account_summary;
-use conic_iced_ui::components::overlays::command_palette as iced_ui_palette;
-use conic_iced_ui::components::overlays::crash::crash_root as iced_ui_crash;
-use conic_iced_ui::components::overlays::instance_menu as iced_ui_instance_menu;
-use conic_iced_ui::components::overlays::music_player as iced_ui_music;
-use conic_iced_ui::components::overlays::news::news_root as iced_ui_news;
-use conic_iced_ui::components::overlays::notifications as iced_ui_notifications;
-use conic_iced_ui::components::overlays::settings as iced_ui_settings;
+use crate::iced_frontend::overlays::account_details as iced_ui_account_details;
+use crate::iced_frontend::overlays::account_summary as iced_ui_account_summary;
+use crate::iced_frontend::overlays::command_palette as iced_ui_palette;
+use crate::iced_frontend::overlays::crash::crash_root as iced_ui_crash;
+use crate::iced_frontend::overlays::instance_menu as iced_ui_instance_menu;
+use crate::iced_frontend::overlays::music_player as iced_ui_music;
+use crate::iced_frontend::overlays::news::news_root as iced_ui_news;
+use crate::iced_frontend::overlays::notifications as iced_ui_notifications;
+use crate::iced_frontend::overlays::settings as iced_ui_settings;
 
 use super::bindings;
 use super::overlays::{self, Overlays};
@@ -1326,7 +1326,7 @@ impl App {
 
         // No dialog is raised yet: each one is a layer the dialog state fills, and
         // that state is the app's to seed.
-        let dialogs = conic_iced_ui::components::overlays::dialog_root::DialogRoot::new();
+        let dialogs = crate::iced_frontend::overlays::dialog_root::DialogRoot::new();
 
         // The content manager's overlay sits over the screens and under the bar,
         // which is where the `.slint` mounted it.
@@ -1343,8 +1343,8 @@ impl App {
         // carries the search row and the detail; both are named in MIGRATION.md as
         // still to wire.
         let news: Option<Element<'_, Message>> = self.news.visible().then(|| {
-            use conic_iced_ui::components::overlays::news::news_panel::NewsListPanel;
-            use conic_iced_ui::components::overlays::news::news_root::{Message as Root, NewsRoot};
+            use crate::iced_frontend::overlays::news::news_panel::NewsListPanel;
+            use crate::iced_frontend::overlays::news::news_root::{Message as Root, NewsRoot};
 
             let list = NewsListPanel::new(self.shared.tokens)
                 .panel_width(NEWS_PANEL_WIDTH)

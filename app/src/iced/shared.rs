@@ -34,7 +34,7 @@
 
 use std::time::Duration;
 
-use conic_iced_ui::Tokens;
+use crate::iced_frontend::graphics::Tokens;
 
 use super::app::Screen;
 use super::bindings::accounts::{Accounts, Sessions};
@@ -387,7 +387,7 @@ pub struct DropdownState {
     /// `Dropdown.account-mode`: the list is the account picker, which adds its row.
     pub account_mode: bool,
     /// `Dropdown.options`.
-    pub options: Vec<conic_iced_ui::components::dropdown::DropdownOption>,
+    pub options: Vec<crate::iced_frontend::graphics::components::dropdown::DropdownOption>,
     /// `Dropdown.chosen`, so the list can mark the row in effect.
     pub current: String,
     /// `Dropdown.anchor-x`, `-y` and `-width`: where the row that opened it sits.

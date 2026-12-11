@@ -27,7 +27,7 @@ Each layer calls the one below it and nothing else.
    platform/                 app/src/support/native/        what only the OS can answer
 ```
 
-The design system is a crate of its own, `iced-ui/`, which is what `ui/graphics/` was: it holds no
+The design system is a crate of its own, `app/src/iced/graphics/`, which is what `ui/graphics/` was: it holds no
 application state, so it can be checked on its own and does not depend on `app`. The assets
 (`assets/`) and the twelve `.po` catalogues (`i18n/`) sit at the workspace root, because the design
 system's build script reads the icons and the i18n tooling reads the catalogues.
@@ -91,12 +91,12 @@ to reset a debug install.
 
 - **`app/`** — the application crate (`conic-launcher`), the binary everything ships. Its layers and
   the Markdown/HTML renderer are in [`app/README.md`](./app/README.md).
-- **`iced-ui/`** — the design-system crate (`conic-iced-ui`): the tokens, the styles and the
+- **`app/src/iced/graphics/`** — the design-system crate (`conic-iced-ui`): the tokens, the styles and the
   widgets, with no application state. Its build script turns `assets/icons/` into a geometry table
-  with `usvg`, so an icon is a file drop rather than a transcription. [`iced-ui/README.md`](./iced-ui/README.md)
-  describes the layout and [`iced-ui/MIGRATION.md`](./iced-ui/MIGRATION.md) records what came from
+  with `usvg`, so an icon is a file drop rather than a transcription. [`app/src/iced/graphics/README.md`](./iced-ui/README.md)
+  describes the layout and [`app/src/iced/MIGRATION.md`](./iced-ui/MIGRATION.md) records what came from
   where and what iced cannot express.
-- **`assets/`** — the icon set, the images, the fonts and the default skins. Read by `iced-ui`'s
+- **`assets/`** — the icon set, the images, the fonts and the default skins. Read by `app/src/iced/graphics`'s
   build script, not shipped as files.
 - **`i18n/`** — the twelve `.po` catalogues, the single source of truth for every user-visible
   string; `tools/update-i18n.py` maintains them.
@@ -141,7 +141,7 @@ crash overlay and the game screen; a second `subscribe` would silently replace t
   in a memory of its own, and answers `activate`/`cancel_requested` while the submit and cancel
   decisions stay with the shell. The centre reports through a channel this module owns, because a
   `Subscription` is built from a function rather than from something the app holds.
-- `app/src/iced/bindings/notifications.rs` and `iced-ui/src/components/overlays/notifications.rs` —
+- `app/src/iced/bindings/notifications.rs` and `app/src/iced/graphics/components/overlays/notifications.rs` —
   the "Active tasks" section above the notices, its 4px bottom progress strip, the queued card and
   the ten-second confirmation.
 

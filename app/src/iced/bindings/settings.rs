@@ -45,8 +45,8 @@
 
 use iced::{Element, Task};
 
-use conic_iced_ui::components::overlays::settings::Message as Drawer;
-use conic_iced_ui::components::overlays::settings::{
+use crate::iced_frontend::overlays::settings::Message as Drawer;
+use crate::iced_frontend::overlays::settings::{
     SettingsOverlay,
     settings_about::{self, SettingsAbout},
     settings_accessibility::{self, AccessibilityConfig, SettingsAccessibility},
@@ -543,7 +543,7 @@ impl SettingsBinding {
 #[derive(Debug, Clone)]
 pub enum Message {
     /// The drawer itself: the sidebar's selection and a click outside it.
-    Drawer(conic_iced_ui::components::overlays::settings::Message),
+    Drawer(crate::iced_frontend::overlays::settings::Message),
     /// `SettingsGeneral`'s own messages.
     General(settings_general::Message),
     /// `SettingsGame`'s own messages.
@@ -603,11 +603,11 @@ fn gc_from_name(name: &str) -> config::launch::GC {
 #[cfg(test)]
 mod tests {
     use super::{Message, SettingsBinding, TITLES, gc_from_name, gc_name, percent};
-    use crate::iced_frontend::shared::Shared;
-    use conic_iced_ui::components::overlays::settings::{
+    use crate::iced_frontend::overlays::settings::{
         Message as Drawer, settings_accessibility, settings_audio, settings_game, settings_general,
         settings_jvm,
     };
+    use crate::iced_frontend::shared::Shared;
 
     fn binding() -> (Shared, SettingsBinding) {
         let shared = Shared::new(config::Config::default());

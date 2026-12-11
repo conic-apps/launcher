@@ -39,7 +39,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::convert::identity;
 
-use conic_iced_ui::Tokens;
+use crate::iced_frontend::graphics::Tokens;
 use iced::Task;
 use instance::{Instance, ModLoaderType, SortBy};
 
@@ -514,7 +514,7 @@ fn sort_key(sort: SortBy) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::{CARD_HEIGHT, GAP_TOP, GROUP_HEIGHT, Group, Listing, sort_key, sort_of};
-    use conic_iced_ui::Tokens;
+    use crate::iced_frontend::graphics::Tokens;
     use instance::{Instance, InstanceConfig, ModLoaderType, SortBy};
 
     use crate::iced_frontend::i18n::Catalog;

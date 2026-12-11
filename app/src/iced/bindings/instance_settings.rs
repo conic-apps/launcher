@@ -59,7 +59,7 @@ use std::time::Duration;
 use iced::Task;
 use iced::advanced::image::Handle;
 
-use conic_iced_ui::components::overlays::instance_settings as overlay;
+use crate::iced_frontend::overlays::instance_settings as overlay;
 use instance::{Instance, InstanceConfig, InstanceLaunchConfig};
 
 use super::config::{gc_from_str, gc_to_str};

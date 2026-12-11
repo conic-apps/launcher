@@ -328,8 +328,8 @@ fn close_confirmation(shared: &mut Shared) {
 /// `NotificationState.tasks` and `TaskState.tasks` are the same list on the Slint
 /// side; here the projection keeps the task fields and the centre's widget wants
 /// its own struct, so the two are joined at the boundary.
-pub fn card(item: &TaskItem) -> conic_iced_ui::components::overlays::notifications::TaskItem {
-    conic_iced_ui::components::overlays::notifications::TaskItem::new(item.id)
+pub fn card(item: &TaskItem) -> crate::iced_frontend::overlays::notifications::TaskItem {
+    crate::iced_frontend::overlays::notifications::TaskItem::new(item.id)
         .icon(item.icon)
         .title(item.title.clone())
         .detail(item.detail.clone())

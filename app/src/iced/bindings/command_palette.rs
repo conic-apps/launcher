@@ -104,7 +104,7 @@
 
 use std::time::Duration;
 
-use conic_iced_ui::components::overlays::command_palette::{
+use crate::iced_frontend::overlays::command_palette::{
     CommandPaletteOverlay, EmptyKind, PaletteItem,
 };
 use iced::keyboard::{Key, key};

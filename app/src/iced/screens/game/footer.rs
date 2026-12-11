@@ -38,8 +38,8 @@
 //!   ([`AudioVisualizer::opacity`](super::audio_visualizer::AudioVisualizer::opacity)),
 //!   since iced has no subtree opacity.
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::AppIcon;
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::AppIcon;
 use iced::widget::{Stack, button, column, container, row, space, text};
 use iced::{
     Alignment, Background, Border, Color, Element, Length, Padding, Shadow, Vector, alignment,
@@ -641,7 +641,7 @@ fn fade_color(color: Color, opacity: f32) -> Color {
 #[cfg(test)]
 mod tests {
     use super::{BAR_HEIGHT, GameFooterBar, TILE_HEIGHT, over};
-    use conic_iced_ui::Tokens;
+    use crate::iced_frontend::graphics::Tokens;
     use iced::{Color, Length, Theme};
 
     /// The block is the tiles' 56px, with the bar's 42px at the bottom of it.

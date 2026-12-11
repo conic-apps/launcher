@@ -28,8 +28,8 @@
 //! * `item.icon` with `image-fit: cover` clips square in iced, where the `.slint`
 //!   file's rounded `clip: true` keeps the box's 6px corners.
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::{AppIcon, Loading, ScrollView};
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::{AppIcon, Loading, ScrollView};
 use iced::widget::text::Wrapping;
 use iced::widget::{
     Column, Row, Stack, button, column, container, image, mouse_area, row, space, text,
@@ -627,7 +627,7 @@ fn fade_color(color: Color, opacity: f32) -> Color {
 #[cfg(test)]
 mod tests {
     use super::{Kind, QuickJoinItem, QuickJoinPanel, Support};
-    use conic_iced_ui::Tokens;
+    use crate::iced_frontend::graphics::Tokens;
     use iced::Theme;
 
     fn items(kind: Kind) -> Vec<QuickJoinItem<'static>> {

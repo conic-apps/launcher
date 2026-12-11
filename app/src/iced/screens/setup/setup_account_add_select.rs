@@ -20,8 +20,8 @@
 use iced::widget::{row, text};
 use iced::{Color, Element, Length, Padding};
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::AppIcon;
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::AppIcon;
 
 use super::pointer_fill::{Durations, PointerFill};
 

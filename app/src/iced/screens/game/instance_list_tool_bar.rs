@@ -37,8 +37,8 @@ use iced::widget::text_input::{self, TextInput};
 use iced::widget::{MouseArea, button, column, container, row, space};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels};
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::AppIcon;
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::AppIcon;
 
 use super::instance_list_dropdown::{self, InstanceListDropdown};
 

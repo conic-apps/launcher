@@ -59,9 +59,9 @@ pub mod wizard_text;
 
 use std::time::Duration;
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::slide_transition::SlideTransition;
-use conic_iced_ui::components::{AppIcon, ScrollView};
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::slide_transition::SlideTransition;
+use crate::iced_frontend::graphics::components::{AppIcon, ScrollView};
 use iced::alignment::Vertical;
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Task};
@@ -387,9 +387,9 @@ impl SetupScreen {
         self.wanted = index;
 
         let direction = if towards_left {
-            conic_iced_ui::components::slide_transition::Direction::Left
+            crate::iced_frontend::graphics::components::slide_transition::Direction::Left
         } else {
-            conic_iced_ui::components::slide_transition::Direction::Right
+            crate::iced_frontend::graphics::components::slide_transition::Direction::Right
         };
 
         match self.swap.go(self.step().name(), direction) {

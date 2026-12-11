@@ -25,7 +25,7 @@ use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{container, text};
 use iced::{Color, Element, Length, Padding};
 
-use conic_iced_ui::Tokens;
+use crate::iced_frontend::graphics::Tokens;
 
 /// The title's `font-size`.
 const TITLE_SIZE: f32 = 22.0;

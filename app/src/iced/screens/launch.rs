@@ -31,8 +31,8 @@
 
 use std::borrow::Cow;
 
-use conic_iced_ui::components::{AccountAvatar, Progress};
-use conic_iced_ui::{ContainerClass, Tokens};
+use crate::iced_frontend::graphics::components::{AccountAvatar, Progress};
+use crate::iced_frontend::graphics::{ContainerClass, Tokens};
 use iced::alignment::Vertical;
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Task};

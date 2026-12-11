@@ -84,7 +84,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use conic_iced_ui::components::overlays::crash::crash_panel::{CrashLogLine, CrashReason};
+use crate::iced_frontend::overlays::crash::crash_panel::{CrashLogLine, CrashReason};
 use iced::Task;
 use launch::crash::{CrashReport, Reason};
 use launch::running::SessionEvent;
@@ -105,7 +105,7 @@ const DEBUG_CRASH: &str = "DEBUG_CRASH";
 ///
 /// A field that is not here is one neither the panel nor the report reads.
 /// `mono-family` is not one: Slint needed it named at runtime, and iced's
-/// [`Tokens::mono_font`](conic_iced_ui::Tokens::mono_font) already resolves the
+/// [`Tokens::mono_font`](crate::iced_frontend::graphics::Tokens::mono_font) already resolves the
 /// embedded face.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Crash {
@@ -226,9 +226,9 @@ impl Crash {
     ///
     /// Every field the panel draws is already projected into `Crash`; this only
     /// joins the rows and the report's lines to it.
-    pub fn prompt(&self) -> conic_iced_ui::components::overlays::crash::crash_root::CrashRoot {
-        use conic_iced_ui::components::overlays::crash::crash_panel::CrashPanel;
-        use conic_iced_ui::components::overlays::crash::crash_root::CrashRoot;
+    pub fn prompt(&self) -> crate::iced_frontend::overlays::crash::crash_root::CrashRoot {
+        use crate::iced_frontend::overlays::crash::crash_panel::CrashPanel;
+        use crate::iced_frontend::overlays::crash::crash_root::CrashRoot;
 
         let panel = CrashPanel::new()
             .instance_name(self.instance_name.clone())

@@ -19,7 +19,7 @@ resource behind the logo Explorer draws for the executable. The layer chain is d
   frontend used to wire with a `setup` of its own. `shared.rs` is the state those projections write
   and the screens read.
 
-The Markdown renderer is iced's `markdown` feature, which `iced-ui` enables: the content panels and
+The Markdown renderer is iced's `markdown` feature, which `app/src/iced/graphics` enables: the content panels and
 the news body hand it a document and it draws the whole flow. The HTML a changelog arrives as is
 reduced to markdown first, because the widget drops raw HTML blocks — see
 `bindings/html_to_markdown.rs` and the gaps it lists.

@@ -82,35 +82,35 @@
 // wired the binding layer yet; the allow goes away with the last area.
 #![allow(dead_code)]
 
-use account::Account;
-use conic_iced_ui::components::overlays::dialog_root::{DialogRoot, Layer};
-use conic_iced_ui::components::overlays::dialogs::confirm_cancel_task::{
+use crate::iced_frontend::overlays::dialog_root::{DialogRoot, Layer};
+use crate::iced_frontend::overlays::dialogs::confirm_cancel_task::{
     ConfirmCancelTask, Message as CancelTaskMessage,
 };
-use conic_iced_ui::components::overlays::dialogs::confirm_delete_account::{
+use crate::iced_frontend::overlays::dialogs::confirm_delete_account::{
     ConfirmDeleteAccount, Message as DeleteAccountMessage,
 };
-use conic_iced_ui::components::overlays::dialogs::confirm_delete_instance::{
+use crate::iced_frontend::overlays::dialogs::confirm_delete_instance::{
     ConfirmDeleteBody, ConfirmDeleteInstance, Message as DeleteInstanceMessage,
 };
-use conic_iced_ui::components::overlays::dialogs::confirm_delete_save::{
+use crate::iced_frontend::overlays::dialogs::confirm_delete_save::{
     ConfirmDeleteSave, Message as DeleteSaveMessage,
 };
-use conic_iced_ui::components::overlays::dialogs::confirm_quit_app::{
+use crate::iced_frontend::overlays::dialogs::confirm_quit_app::{
     ConfirmQuitApp, Message as QuitMessage,
 };
-use conic_iced_ui::components::overlays::dialogs::confirm_stop_game::{
+use crate::iced_frontend::overlays::dialogs::confirm_stop_game::{
     ConfirmStopGame, Message as StopGameMessage,
 };
-use conic_iced_ui::components::overlays::dialogs::launch_errors::{
+use crate::iced_frontend::overlays::dialogs::launch_errors::{
     LaunchError, LaunchErrorDialogs, Message as LaunchErrorMessage,
 };
-use conic_iced_ui::components::overlays::dialogs::licenses::{
+use crate::iced_frontend::overlays::dialogs::licenses::{
     LicenseEntry, LicensesDialog, Message as LicensesMessage,
 };
-use conic_iced_ui::components::overlays::dialogs::restart_required::{
+use crate::iced_frontend::overlays::dialogs::restart_required::{
     Message as RestartMessage, RestartRequired,
 };
+use account::Account;
 use iced::widget::image::Handle;
 use iced::{Element, Task};
 use instance::Instance;

@@ -22,9 +22,9 @@ use iced::advanced::text::Wrapping;
 use iced::widget::{column, row, text};
 use iced::{Color, Element, Length, Padding, alignment};
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::SlideTransition;
-use conic_iced_ui::components::slide_transition::{Direction, Phase};
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::SlideTransition;
+use crate::iced_frontend::graphics::components::slide_transition::{Direction, Phase};
 
 use super::setup_account_add_microsoft::SetupAccountAddMicrosoft;
 use super::setup_account_add_offline::SetupAccountAddOffline;

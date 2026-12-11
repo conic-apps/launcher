@@ -18,8 +18,8 @@
 use iced::widget::{Space, column, container, text};
 use iced::{Color, Element, Length, alignment};
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::AccountAvatar;
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::AccountAvatar;
 
 use super::setup_account_add::SetupAccountAdd;
 use super::wizard_text::{WizardMessage, WizardTitle};

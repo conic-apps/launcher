@@ -22,11 +22,13 @@
 //!   the window controls. A `view` cannot measure a sibling, so the chip takes the
 //!   slot before the group and the group takes the slot before the inset.
 
-use conic_iced_ui::components::window_control::{
+use crate::iced_frontend::graphics::components::window_control::{
     LinuxWindowControlButton, SystemWindowControl, WindowControl,
 };
-use conic_iced_ui::components::{QuickActionButton, TitleBarAccountButton, TitleBarActionButton};
-use conic_iced_ui::{ContainerClass, Tokens};
+use crate::iced_frontend::graphics::components::{
+    QuickActionButton, TitleBarAccountButton, TitleBarActionButton,
+};
+use crate::iced_frontend::graphics::{ContainerClass, Tokens};
 use iced::alignment::Vertical;
 use iced::widget::{container, mouse_area, row};
 use iced::{Color, Element, Length, Task};

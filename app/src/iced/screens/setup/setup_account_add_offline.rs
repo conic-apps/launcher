@@ -29,8 +29,8 @@ use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{Space, column, row, text};
 use iced::{Color, Element, Length, Padding};
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::{Button, Input, Switch};
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::{Button, Input, Switch};
 
 /// The description's `font-size` and `line-height-factor`.
 const DESCRIPTION_SIZE: f32 = 14.0;

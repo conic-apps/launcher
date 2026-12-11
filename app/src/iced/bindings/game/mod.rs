@@ -160,8 +160,8 @@ impl Game {
 pub fn instance_menu(
     shared: &Shared,
     anchor: (f32, f32),
-) -> conic_iced_ui::components::overlays::instance_menu::InstanceMenuOverlay {
-    use conic_iced_ui::components::overlays::instance_menu::InstanceMenuOverlay;
+) -> crate::iced_frontend::overlays::instance_menu::InstanceMenuOverlay {
+    use crate::iced_frontend::overlays::instance_menu::InstanceMenuOverlay;
 
     let catalog = &shared.i18n;
     let data = &shared.game;

@@ -16,8 +16,8 @@
 use iced::widget::column;
 use iced::{Element, Length};
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::{SettingGroup, SettingItem};
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::{SettingGroup, SettingItem};
 
 use super::wizard_text::{WizardMessage, WizardTitle};
 

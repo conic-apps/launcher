@@ -41,9 +41,9 @@ use iced::advanced::text::Wrapping;
 use iced::widget::{Space, column, container, rich_text, row, span, text};
 use iced::{Color, Element, Length, Padding, alignment};
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::slide_transition::{Direction, Phase};
-use conic_iced_ui::components::{Button, Loading, SlideTransition, TooltipArea};
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::slide_transition::{Direction, Phase};
+use crate::iced_frontend::graphics::components::{Button, Loading, SlideTransition, TooltipArea};
 
 use super::pointer_fill::{Durations, PointerFill};
 use super::step_swap::StepSwap;

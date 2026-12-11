@@ -43,8 +43,8 @@ pub mod instances_list;
 #[allow(dead_code)] // the app that drives it is not wired yet
 pub mod quick_join;
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::Scrim;
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::Scrim;
 use iced::widget::{column, container, stack};
 use iced::{Color, Element, Length, Padding, Task};
 

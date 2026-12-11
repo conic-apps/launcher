@@ -39,8 +39,8 @@ use iced::widget::pick_list::{self, Handle, Icon, PickList};
 use iced::widget::{Stack, container, row, text};
 use iced::{Background, Border, Color, Element, Font, Length, Padding, Pixels, Shadow, Vector};
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::{AppIcon, DropdownOption};
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::{AppIcon, DropdownOption};
 
 /// `height: 25px`.
 const HEIGHT: f32 = 25.0;

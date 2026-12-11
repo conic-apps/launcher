@@ -14,8 +14,8 @@
 //! was opened — the binding knows which card, not yet the rows either body draws,
 //! so the slots stay empty and are named as the last piece of this overlay.
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::overlays::content::{
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::overlays::content::{
     content_root::ContentRoot, details_panel, mods_panel, packs_panel, resourcepacks_panel,
     save_details_panel, saves_panel,
 };
@@ -34,8 +34,8 @@ pub fn view<'a>(
     // The `.slint` hands each panel the enclosing `OverlayPanel`'s own size, which
     // is the window less its margin; a panel built without one is zero-sized and
     // draws nothing.
-    let probe: conic_iced_ui::components::overlays::overlay_panel::OverlayPanel<'_, Message> =
-        conic_iced_ui::components::overlays::overlay_panel::OverlayPanel::new(
+    let probe: crate::iced_frontend::overlays::overlay_panel::OverlayPanel<'_, Message> =
+        crate::iced_frontend::overlays::overlay_panel::OverlayPanel::new(
             tokens,
             iced::widget::Space::new(),
         )

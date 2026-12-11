@@ -77,7 +77,7 @@
 
 use std::sync::Arc;
 
-use conic_iced_ui::components::overlays::music_player::MusicPlayerOverlay;
+use crate::iced_frontend::overlays::music_player::MusicPlayerOverlay;
 use iced::time::Duration;
 use iced::{Subscription, Task};
 

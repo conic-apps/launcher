@@ -26,7 +26,7 @@ use std::time::Duration;
 use iced::widget::{Space, column, row};
 use iced::{Color, Element, Length};
 
-use conic_iced_ui::Tokens;
+use crate::iced_frontend::graphics::Tokens;
 
 use super::pointer_fill::{Durations, PointerFill, centred};
 use super::wizard_text::{WizardMessage, WizardTitle};

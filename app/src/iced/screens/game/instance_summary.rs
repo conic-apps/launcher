@@ -48,8 +48,8 @@
 
 use std::borrow::Cow;
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::{AppIcon, Progress, TooltipArea};
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::{AppIcon, Progress, TooltipArea};
 use iced::widget::text::Wrapping;
 use iced::widget::{button, column, container, row, space, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shadow, alignment};
@@ -932,7 +932,7 @@ mod tests {
         InstallStrip, InstanceSummary, Loader, META_FILLED_ALPHA, META_HEIGHT, PILL_PADDING,
         PILL_SPACING, ROW3_HEIGHT, loader_accent, loader_icon,
     };
-    use conic_iced_ui::{Flavor, Tokens};
+    use crate::iced_frontend::graphics::{Flavor, Tokens};
     use iced::{Length, Theme};
 
     /// `GameLoader.accent` tints the four loaders and falls back to the theme's

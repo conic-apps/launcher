@@ -49,11 +49,11 @@
 
 use std::sync::Arc;
 
-use conic_iced_ui::components::markdown_view::MarkdownDocument;
-use conic_iced_ui::components::overlays::news::news_body::NewsBody;
-use conic_iced_ui::components::overlays::news::news_detail::{self, NewsDetailPanel};
-use conic_iced_ui::components::scroll_view::content_y;
-use conic_iced_ui::theme::Tokens;
+use crate::iced_frontend::graphics::components::markdown_view::MarkdownDocument;
+use crate::iced_frontend::graphics::components::scroll_view::content_y;
+use crate::iced_frontend::graphics::theme::Tokens;
+use crate::iced_frontend::overlays::news::news_body::NewsBody;
+use crate::iced_frontend::overlays::news::news_detail::{self, NewsDetailPanel};
 use iced::widget::image::Handle;
 use iced::widget::scrollable::Viewport;
 use iced::{Element, Task};

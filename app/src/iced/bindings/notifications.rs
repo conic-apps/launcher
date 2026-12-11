@@ -47,7 +47,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use conic_iced_ui::components::overlays::notifications::NotificationItem;
+use crate::iced_frontend::overlays::notifications::NotificationItem;
 use iced::Task;
 use shared::notification::{Notice, NoticeAction, NoticeKind};
 

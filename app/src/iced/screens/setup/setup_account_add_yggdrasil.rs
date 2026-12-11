@@ -31,8 +31,8 @@ use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{Space, column, container, image, row, text};
 use iced::{Color, Element, Length, Padding, alignment};
 
-use conic_iced_ui::Tokens;
-use conic_iced_ui::components::{Button, Checkbox, Input, Loading, ScrollView};
+use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::components::{Button, Checkbox, Input, Loading, ScrollView};
 
 use super::pointer_fill::{Durations, PointerFill};
 

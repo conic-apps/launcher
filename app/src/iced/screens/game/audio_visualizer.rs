@@ -38,7 +38,7 @@ use iced::{
     window,
 };
 
-use conic_iced_ui::Tokens;
+use crate::iced_frontend::graphics::Tokens;
 
 /// The height `states [ block when !root.fill { height: 48px } ]` gives the block
 /// when it does not fill its parent.
@@ -368,7 +368,7 @@ fn mix(from: Color, to: Color, factor: f32) -> Color {
 #[cfg(test)]
 mod tests {
     use super::{AudioVisualizer, MAX_BAR_COUNT, MIN_BAR_COUNT};
-    use conic_iced_ui::Tokens;
+    use crate::iced_frontend::graphics::Tokens;
     use iced::{Element, Length};
 
     #[test]

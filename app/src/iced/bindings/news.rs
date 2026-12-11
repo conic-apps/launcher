@@ -64,7 +64,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use conic_iced_ui::components::overlays::news::NewsCard;
+use crate::iced_frontend::overlays::news::NewsCard;
 use futures::{StreamExt, stream};
 use iced::Task;
 use iced::widget::image::Handle;

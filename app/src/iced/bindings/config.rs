@@ -258,7 +258,7 @@ pub fn parse_u8_keep(value: i32, previous: u8) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use conic_iced_ui::Flavor;
+    use crate::iced_frontend::graphics::Flavor;
 
     use super::{
         ConfigBinding, gc_from_str, gc_to_str, parse_u8_keep, parse_usize_keep, resolve_locale,

@@ -92,9 +92,9 @@ use iced::{
     Shadow, Task,
 };
 
-use conic_iced_ui::components::AppIcon;
-use conic_iced_ui::components::scroll_view::{ScrollView, content_y};
-use conic_iced_ui::{Scaled, Tokens};
+use crate::iced_frontend::graphics::components::AppIcon;
+use crate::iced_frontend::graphics::components::scroll_view::{ScrollView, content_y};
+use crate::iced_frontend::graphics::{Scaled, Tokens};
 
 use super::instance_list_tool_bar::{self, InstancesListToolBar};
 
@@ -1147,7 +1147,7 @@ fn alpha(mut color: Color, alpha: f32) -> Color {
 mod tests {
     use iced::{Element, Length, Theme};
 
-    use conic_iced_ui::Tokens;
+    use crate::iced_frontend::graphics::Tokens;
 
     use super::{
         CURRENT_SHIFT, GROUP_HEIGHT, InstanceGroupRow, InstanceListCard, InstanceListContent,

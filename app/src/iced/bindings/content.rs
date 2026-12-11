@@ -99,9 +99,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::iced_frontend::overlays::content::card::{CardTag, ContentCard};
+use crate::iced_frontend::overlays::content::save_details_panel::{SaveChip, SaveDetail};
 use chrono::{Datelike, Local, TimeZone};
-use conic_iced_ui::components::overlays::content::card::{CardTag, ContentCard};
-use conic_iced_ui::components::overlays::content::save_details_panel::{SaveChip, SaveDetail};
 use content::mods::{ModLoader, ResolvedMod};
 use content::resourcepack::Resourcepack;
 use content::saves::LevelSummary;
