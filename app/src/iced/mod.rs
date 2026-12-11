@@ -13,6 +13,7 @@ pub mod app;
 pub mod bindings;
 pub mod i18n;
 pub mod overlays;
+pub mod platform;
 pub mod screens;
 pub mod shared;
 pub mod window;
@@ -86,6 +87,10 @@ fn platform_window() -> iced::window::settings::PlatformSpecific {
 /// Starts the iced frontend.
 pub fn run() -> iced::Result {
     env_logger::init();
+
+    // AppKit's Dock icon and terminate request, which have to be installed before
+    // any window exists.
+    platform::install();
 
     storage::LOCATIONS.init();
 

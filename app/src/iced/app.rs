@@ -141,6 +141,8 @@ pub enum Message {
     Tasks(bindings::tasks::Message),
     /// The launch flow's own.
     LaunchFlow(bindings::launch::Message),
+    /// The platform asked the app to quit: `⌘Q`, the application menu, a logout.
+    QuitRequested,
     Game(screens::game::Message),
     Launch(screens::launch::Message),
     Setup(screens::setup::Message),
@@ -277,6 +279,19 @@ impl App {
             }
             // A layer's own messages: the overlay reports the component's type,
             // and each domain is joined to its binding below.
+            // A terminate request runs the same close flow as the window's own
+            // button: ask first when a task is running, then leave.
+            Message::QuitRequested => {
+                // A terminate request runs the same close flow as the window's own
+                // button: a running task asks first, and nothing running leaves.
+                if self.shared.tasks.running() {
+                    self.shared.dialogs.confirm_quit();
+
+                    Task::none()
+                } else {
+                    iced::exit()
+                }
+            }
             Message::LaunchFlow(inner) => {
                 let centre = std::sync::Arc::clone(&self.centre);
                 // A request opens the launch screen; the flow's own cancel and its
@@ -647,6 +662,7 @@ impl App {
                 .subscription(&self.shared)
                 .map(Message::Background),
             bindings::tasks::subscription().map(Message::Tasks),
+            super::platform::quit_requests().map(|()| Message::QuitRequested),
         ])
     }
 
