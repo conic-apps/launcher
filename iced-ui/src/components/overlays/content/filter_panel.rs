@@ -96,41 +96,41 @@ const DISABLED_ALPHA: f32 = 0.4;
 
 /// One chip of a filter row, `FilterChip` in `ui/globals/content.slint`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FilterChip<'a> {
+pub struct FilterChip {
     /// The option itself, or a CurseForge category's numeric id as a string.
-    pub value: &'a str,
+    pub value: String,
     /// The words on the chip. The `.slint` resolved them through
     /// `ContentText.chip-label` under a binding, so the caller resolves them
     /// here and a language change is its own re-layout.
-    pub label: &'a str,
+    pub label: String,
     pub selected: bool,
     /// `""` (lavender) | `"fabric"` | `"forge"` | `"neoforge"` | `"quilt"`
     /// | `"minecraft-version"` | `"favorites"`: the selected fill.
-    pub accent: &'a str,
+    pub accent: String,
 }
 
-impl<'a> FilterChip<'a> {
+impl FilterChip {
     /// An unselected chip of `value` labelled `label`.
-    pub fn new(value: &'a str, label: &'a str) -> Self {
+    pub fn new(value: impl Into<String>, label: impl Into<String>) -> Self {
         Self {
-            value,
-            label,
+            value: value.into(),
+            label: label.into(),
             selected: false,
-            accent: "",
+            accent: String::new(),
         }
     }
 
     /// `selected` and `accent`: the two decide the fill.
-    pub fn selected(mut self, selected: bool, accent: &'a str) -> Self {
+    pub fn selected(mut self, selected: bool, accent: impl Into<String>) -> Self {
         self.selected = selected;
-        self.accent = accent;
+        self.accent = accent.into();
         self
     }
 
     /// The fill of a selected chip: the accent's hue, or lavender for the ones
     /// the `.slint` listed without a colour of their own.
     fn fill(&self, tokens: Tokens) -> Color {
-        match self.accent {
+        match self.accent.as_str() {
             "fabric" | "favorites" => tokens.yellow,
             "forge" => tokens.blue,
             "neoforge" => tokens.peach,
@@ -143,29 +143,29 @@ impl<'a> FilterChip<'a> {
 
 /// One filter row, `FilterRow` in `ui/globals/content.slint`.
 #[derive(Debug, Clone, PartialEq)]
-pub struct FilterRow<'a> {
+pub struct FilterRow {
     /// `"loader"` | `"version"` | `"category"`, already resolved through
     /// `ContentText.row-label`.
-    pub label: &'a str,
-    pub chips: &'a [FilterChip<'a>],
+    pub label: String,
+    pub chips: Vec<FilterChip>,
     /// The height Rust computed from the chips' measured widths. A wrapping row
     /// cannot measure itself at the width it is given, and iced cannot measure
     /// the chips for it either.
     pub height: f32,
 }
 
-impl<'a> FilterRow<'a> {
+impl FilterRow {
     /// An empty row 20px tall, as the `.slint` defaults to.
-    pub fn new(label: &'a str) -> Self {
+    pub fn new(label: impl Into<String>) -> Self {
         Self {
-            label,
-            chips: &[],
+            label: label.into(),
+            chips: Vec::new(),
             height: CHIP_HEIGHT,
         }
     }
 
     /// `chips` and the `height` they wrap to.
-    pub fn chips(mut self, chips: &'a [FilterChip<'a>], height: f32) -> Self {
+    pub fn chips(mut self, chips: Vec<FilterChip>, height: f32) -> Self {
         self.chips = chips;
         self.height = height;
         self
@@ -242,19 +242,20 @@ impl ChipPager {
 /// `FilterChipView`: one 20px chip, filled by its accent when selected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FilterChipView<'a> {
-    chip: &'a FilterChip<'a>,
+    chip: &'a FilterChip,
 }
 
 impl<'a> FilterChipView<'a> {
-    pub fn new(chip: &'a FilterChip<'a>) -> Self {
+    pub fn new(chip: &'a FilterChip) -> Self {
         Self { chip }
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
+    /// The chip owns what it draws, so the element outlives the view.
+    pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let selected = self.chip.selected;
         let fill = self.chip.fill(tokens);
 
-        let label = text(self.chip.label)
+        let label = text(self.chip.label.clone())
             .size(Pixels(CHIP_SIZE))
             .font(tokens.body_font())
             .line_height(1.0)
@@ -304,16 +305,16 @@ impl<'a> FilterChipView<'a> {
 /// `VersionCarousel`: a `ChipPager` at each end and the whole track of version
 /// chips, clipped to the window and shifted by [`VersionCarousel::offset`].
 #[derive(Debug, Clone, PartialEq)]
-pub struct VersionCarousel<'a> {
-    chips: &'a [FilterChip<'a>],
+pub struct VersionCarousel {
+    chips: Vec<FilterChip>,
     page: i32,
     page_count: i32,
     offset: f32,
 }
 
-impl<'a> VersionCarousel<'a> {
+impl VersionCarousel {
     /// `ContentSearch.version-chips`, page 0 of no pages, at the track's start.
-    pub fn new(chips: &'a [FilterChip<'a>]) -> Self {
+    pub fn new(chips: Vec<FilterChip>) -> Self {
         Self {
             chips,
             page: 0,
@@ -336,7 +337,7 @@ impl<'a> VersionCarousel<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
         let mut track = row![]
             .spacing(CHIP_SPACING)
             .align_y(Vertical::Center)
@@ -347,7 +348,7 @@ impl<'a> VersionCarousel<'a> {
                 ..Padding::ZERO
             });
 
-        for chip in self.chips {
+        for chip in &self.chips {
             track = track.push(FilterChipView::new(chip).view(tokens));
         }
 
@@ -374,29 +375,30 @@ impl<'a> VersionCarousel<'a> {
 /// row's own chips.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FilterRowView<'a> {
-    row: &'a FilterRow<'a>,
-    version: Option<&'a VersionCarousel<'a>>,
+    row: &'a FilterRow,
+    version: Option<&'a VersionCarousel>,
 }
 
 impl<'a> FilterRowView<'a> {
     /// A row of its own chips.
-    pub fn new(row: &'a FilterRow<'a>) -> Self {
+    pub fn new(row: &'a FilterRow) -> Self {
         Self { row, version: None }
     }
 
     /// `is-version-row`: the version row draws the whole track from the carousel
     /// rather than its own `FilterRow` chips.
-    pub fn carousel(mut self, carousel: &'a VersionCarousel<'a>) -> Self {
+    pub fn carousel(mut self, carousel: &'a VersionCarousel) -> Self {
         self.version = Some(carousel);
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
+    /// The row owns what it draws, so the element outlives the view.
+    pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
         let inner: Element<'a, Message> = match self.version {
             Some(carousel) => carousel.view(tokens),
             None => {
                 let mut chips = row![].spacing(CHIP_SPACING).align_y(Vertical::Center);
-                for chip in self.row.chips {
+                for chip in &self.row.chips {
                     chips = chips.push(FilterChipView::new(chip).view(tokens));
                 }
                 chips.into()
@@ -404,7 +406,7 @@ impl<'a> FilterRowView<'a> {
         };
 
         row![
-            text(self.row.label)
+            text(self.row.label.clone())
                 .size(Pixels(ROW_LABEL_SIZE))
                 .font(tokens.body_font())
                 .color(tokens.subtext_0)
@@ -423,54 +425,54 @@ impl<'a> FilterRowView<'a> {
 
 /// A remote list's search header, over the panel the grid scrolls behind.
 #[derive(Debug, Clone, PartialEq)]
-pub struct FilterPanel<'a> {
-    query: &'a str,
-    placeholder: &'a str,
-    filters: &'a [FilterRow<'a>],
+pub struct FilterPanel {
+    query: String,
+    placeholder: String,
+    filters: Vec<FilterRow>,
     version_row: i32,
-    carousel: Option<&'a VersionCarousel<'a>>,
+    carousel: Option<VersionCarousel>,
 }
 
-impl<'a> FilterPanel<'a> {
+impl FilterPanel {
     /// An empty query, no rows and no carousel.
-    pub fn new(query: &'a str) -> Self {
+    pub fn new(query: impl Into<String>) -> Self {
         Self {
-            query,
-            placeholder: "",
-            filters: &[],
+            query: query.into(),
+            placeholder: String::new(),
+            filters: Vec::new(),
             version_row: -1,
             carousel: None,
         }
     }
 
     /// `ContentSearch.query`.
-    pub fn query(mut self, query: &'a str) -> Self {
-        self.query = query;
+    pub fn query(mut self, query: impl Into<String>) -> Self {
+        self.query = query.into();
         self
     }
 
     /// `ContentText.search-placeholder`: the words over the empty field.
-    pub fn placeholder(mut self, placeholder: &'a str) -> Self {
-        self.placeholder = placeholder;
+    pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
+        self.placeholder = placeholder.into();
         self
     }
 
     /// `ContentSearch.filters`.
-    pub fn filters(mut self, filters: &'a [FilterRow<'a>]) -> Self {
+    pub fn filters(mut self, filters: Vec<FilterRow>) -> Self {
         self.filters = filters;
         self
     }
 
     /// `version-row`: which row index draws the carousel, `-1` for none, and the
     /// carousel itself.
-    pub fn version_row(mut self, version_row: i32, carousel: &'a VersionCarousel<'a>) -> Self {
+    pub fn version_row(mut self, version_row: i32, carousel: VersionCarousel) -> Self {
         self.version_row = version_row;
         self.carousel = Some(carousel);
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let field = text_input(self.placeholder, self.query)
+    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+        let field = text_input(&self.placeholder, &self.query)
             .size(Pixels(FIELD_SIZE))
             .font(tokens.body_font())
             .padding(Padding::from([0.0, FIELD_INSET]))
@@ -525,7 +527,7 @@ impl<'a> FilterPanel<'a> {
 
             // The version row's chips are the carousel's, so a row is only both
             // when the carousel is there.
-            let view = match self.carousel {
+            let view = match &self.carousel {
                 Some(carousel) if index as i32 == self.version_row => view.carousel(carousel),
                 _ => view,
             };
@@ -608,7 +610,7 @@ mod tests {
     use super::{FilterChip, FilterPanel, FilterRow, Message, VersionCarousel};
     use crate::Tokens;
 
-    fn chips() -> Vec<FilterChip<'static>> {
+    fn chips() -> Vec<FilterChip> {
         vec![
             FilterChip::new("fabric", "Fabric").selected(true, "fabric"),
             FilterChip::new("forge", "Forge"),
@@ -618,7 +620,7 @@ mod tests {
     #[test]
     fn a_filter_row_takes_the_height_the_caller_measured() {
         let chips = chips();
-        let row = FilterRow::new("Loader").chips(&chips, 46.0);
+        let row = FilterRow::new("Loader").chips(chips.clone(), 46.0);
         let view: Element<'_, Message, Theme> =
             super::FilterRowView::new(&row).view(Tokens::default());
 
@@ -628,7 +630,7 @@ mod tests {
     #[test]
     fn the_version_row_draws_the_carousel_at_26px() {
         let chips = chips();
-        let carousel = VersionCarousel::new(&chips).page(1, 4).offset(18.0);
+        let carousel = VersionCarousel::new(chips.clone()).page(1, 4).offset(18.0);
         let view: Element<'_, Message, Theme> = carousel.view(Tokens::default());
 
         assert_eq!(view.as_widget().size_hint().height, Length::Fixed(26.0));
@@ -637,8 +639,8 @@ mod tests {
     #[test]
     fn the_panel_is_full_width_and_keeps_the_query_it_was_given() {
         let chips = chips();
-        let rows = vec![FilterRow::new("Loader").chips(&chips, 26.0)];
-        let panel = FilterPanel::new("sodium").filters(&rows);
+        let rows = vec![FilterRow::new("Loader").chips(chips.clone(), 26.0)];
+        let panel = FilterPanel::new("sodium").filters(rows);
         let view: Element<'_, Message, Theme> = panel.view(Tokens::default());
 
         assert_eq!(view.as_widget().size_hint().width, Length::Fill);
