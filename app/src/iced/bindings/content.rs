@@ -349,6 +349,9 @@ impl<'a> Text<'a> {
 /// What the background work and the overlay's presses report back.
 #[derive(Clone)]
 pub(crate) enum Message {
+    /// `ContentState.open-panel`: which of the four lists the manager shows, and
+    /// with it the local source it reads.
+    Open(String),
     /// `ContentState.set-source(source)`.
     SetSource(String),
     /// `ContentState.close`: the content screen without a list.
@@ -791,6 +794,19 @@ impl Content {
     /// Applies what the overlay pressed or the background work reported.
     pub(crate) fn update(&mut self, shared: &mut Shared, message: Message) -> Task<Message> {
         match message {
+            // `ContentState.open-panel` and `source` are two properties: the panel
+            // says which of the four grids is up, the source says local or remote.
+            // Opening from the footer sets both.
+            Message::Open(key) => {
+                self.panel = Panel::from_key(&key);
+                self.session.source_generation += 1;
+                self.session.source = "local".to_owned();
+                self.session.form = SearchForm::default();
+                self.search.query.clear();
+
+                let instance = self.session.instance_id.clone();
+                read_runtime(self.session.source_generation, &instance)
+            }
             Message::SetSource(source) => self.set_source(&source),
             Message::Close => {
                 self.session.source_generation += 1;

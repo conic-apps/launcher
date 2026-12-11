@@ -346,6 +346,19 @@ impl App {
                 _ => None,
             };
 
+            if surface == "content" {
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(1600));
+                    },
+                    |()| {
+                        Message::Game(screens::game::Message::OpenContent(
+                            screens::game::footer::ContentKind::Saves,
+                        ))
+                    },
+                ));
+            }
+
             if surface == "menu"
                 && let Some(id) = app.game.list.current_id().map(str::to_owned)
             {
@@ -1202,7 +1215,7 @@ impl App {
 
                 self.content_open = true;
 
-                Task::done(Message::Content(bindings::content::Message::SetSource(
+                Task::done(Message::Content(bindings::content::Message::Open(
                     panel.key().to_owned(),
                 )))
             }
