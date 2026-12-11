@@ -255,7 +255,15 @@ was empty, the notification centre had no rows. Those four are fixed by building
 its binding and handing the layer the result (`SettingsBinding::view`,
 `command_palette::palette`, `Music::overlay`, and the centre's items and previews).
 
-Still bare: **account summary, account details, crash prompt, instance menu, news browser**.
+Still bare: **account details** — and it is the largest remaining piece rather than a
+missing wire. The `.slint` tree's Rust for it is 940 lines across six modules
+(`profile`, `skins`, `capes`, `stats`, `delete`, `wiring`), and the port has no binding for
+any of them: capes and skins come from the account's Minecraft profile, the graph and the
+activity list from the statistics crate, the delete flow from the override dialog. Mounting
+the panel with empty sub-panels would draw a header over three empty boxes, so it stays
+unmounted until its projection exists.
+
+Fixed since: account summary, crash prompt, instance menu and news browser.
 The first four have no projection in their bindings at all. The account summary needs a
 decision first: its `SummaryAccount` and `CurrentAccountCard` hold `&'a str` and a row is
 rebuilt every frame from the account store, so either those components take owned strings or
