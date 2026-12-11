@@ -254,6 +254,14 @@ Established:
   instances of that class have already been found and fixed (`Scaled` indexing
   `tree.children[0]`, and a probe wrapper that did not forward `tag`/`state`).
 
+It reproduces outside the launcher, which is what makes it actionable: `cargo run
+--example probe` with `PROBE_STEP=16` draws a `scrollable` holding three padded
+containers and paints nothing, while the same boxes outside a `scrollable` (step 1)
+paint. A `container` whose child is a `Space` inside a `scrollable` does the same
+(step 15). Whatever iced 0.14.0 is doing with a measured scrollable content, the list
+must stop feeding it that shape — a manual offset, or a scrollable whose content is
+built from plain rows, are the two candidates.
+
 The same harness produced both outcomes for the same element in two builds: a
 hand-built copy of the group row painted in one and drew nothing in the next, with no
 change to that element. A defect that follows the surrounding code rather than the
