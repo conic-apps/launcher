@@ -235,6 +235,11 @@ impl<'a> Overlays<'a> {
     }
 
     /// The flags, replaced in place.
+    /// Replaces the music player the layer mounts.
+    pub fn set_music(&mut self, music: MusicPlayerOverlay) {
+        self.music = music;
+    }
+
     /// Replaces the palette the layer mounts.
     pub fn set_palette(&mut self, palette: CommandPaletteOverlay) {
         self.palette = palette;

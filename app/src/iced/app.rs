@@ -344,6 +344,10 @@ impl App {
         let wizard = self.setup.data(&self.shared);
         self.screens.setup.set_data(wizard);
 
+        // The player is the same: the layer mounts what its projection built.
+        self.overlays
+            .set_music(self.shared.music.overlay(self.shared.window_size.height));
+
         // The palette's overlay is built from its binding each frame, so the layer
         // mounts one that already knows the query, the rows and the selection.
         self.overlays
