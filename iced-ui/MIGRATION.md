@@ -171,6 +171,31 @@ The state these areas write is in `app/src/iced/shared.rs`, split by the ledger 
 `tools/iced-globals.tsv`: what more than one surface reads is a field there, and
 everything else stays with the screen or overlay that owns it.
 
+### Where the binding layer stands
+
+Twenty modules, 20,294 lines — two thirds of `app/src/ui/`'s 31,016. Every domain
+the `.slint` side wired has a module, and the shell drives the ones that take their
+own state: the music player, the settings drawer, the crash prompt, the dialog
+layer, the per-instance drawer, the wizard, the notification centre, the news
+browser, the game screen and the window background.
+
+What that leaves, in the order it should be taken:
+
+1. **The five remaining conversions.** An overlay reports its component's message
+   and its binding takes its own; the settings drawer is joined end to end, and the
+   palette, the music player, the news browser, the notification centre and the
+   crash prompt each need the same mapping. It is mechanical now that one exists to
+   copy.
+2. **The GPU program.** `gpu.rs` is 1,034 lines of wgpu pipeline and WGSL. The
+   rasteriser draws the same two calls and is what runs today, so the picture is
+   complete and only its cost is not.
+3. **The launch controller.** Its presenter is ported and tested; the flow that
+   takes the exclusive lane, holds the run's token and stops the session on cancel
+   is documented in `bindings/launch.rs` and not written.
+4. **M7.** Delete `ui/`, drop Slint from the package, take out the `slint-format`
+   CI job, update `AGENTS.md`'s UI conventions, and measure the binary on macOS and
+   in a Windows VM. None of it can start before 1 and 3 land.
+
 ## Order
 
 | Wave | Scope | State |
