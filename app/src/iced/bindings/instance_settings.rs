@@ -93,12 +93,35 @@ pub enum Request {
 }
 
 /// One of the overlay's rows, or the answer to the read it asked for.
+/// The instance a read handed back.
+///
+/// `instance::Instance` holds no `Debug` impl, and the message it travels in has
+/// to: the wrapper prints the id, which is what a log of a message needs anyway.
+#[derive(Clone)]
+pub struct Loaded(pub Box<Instance>);
+
+impl std::fmt::Debug for Loaded {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_tuple("Loaded").field(&self.0.id).finish()
+    }
+}
+
+impl std::ops::Deref for Loaded {
+    type Target = Instance;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+#[derive(Debug, Clone)]
 pub enum Message {
     /// The instance was read off the runtime, with its picture decoded.
     Opened {
         // Boxed: an `Instance` is a whole config, and every other message here is
-        // a word or two.
-        instance: Box<Instance>,
+        // a word or two. Wrapped because `Instance` is not `Debug` and this
+        // message has to be.
+        instance: Loaded,
         background: Option<Handle>,
     },
     /// There is no instance with that id, which leaves the overlay closed.
@@ -467,7 +490,7 @@ impl InstanceSettings {
                 };
                 let background = picture_of(&instance);
                 Message::Opened {
-                    instance: Box::new(instance),
+                    instance: Loaded(Box::new(instance)),
                     background,
                 }
             },
@@ -496,9 +519,10 @@ impl InstanceSettings {
                 instance,
                 background,
             } => {
+                let instance = *instance.0;
                 self.carried = instance.config.launch_config.clone();
                 self.form = Some(Form::open(&instance, background));
-                self.stored = Some(*instance);
+                self.stored = Some(instance);
                 Task::none()
             }
             Message::Unavailable => {
@@ -701,7 +725,7 @@ impl InstanceSettings {
                 // `has_background` — which is the file's existence, not a field.
                 Message::Opened {
                     background,
-                    instance: Box::new(instance),
+                    instance: Loaded(Box::new(instance)),
                 }
             },
             |message| message,
@@ -806,11 +830,13 @@ mod tests {
     }
 
     fn opened(instance: Instance) -> (InstanceSettings, Shared) {
+        use super::Loaded;
+
         let mut controller = InstanceSettings::new();
         let mut shared = shared();
         let _ = controller.update(
             Message::Opened {
-                instance: Box::new(instance),
+                instance: Loaded(Box::new(instance)),
                 background: None,
             },
             &mut shared,

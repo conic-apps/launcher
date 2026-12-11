@@ -47,6 +47,17 @@ impl Screen {
 
 pub struct App {
     shared: Shared,
+    /// The binding layer: one state per area, each projecting a domain into
+    /// `Shared` or into the surface it fills.
+    music: bindings::music::MusicBinding,
+    settings: bindings::settings::SettingsBinding,
+    crash: bindings::crash::CrashBinding,
+    dialogs: bindings::dialogs::DialogState,
+    instance_settings: bindings::instance_settings::InstanceSettings,
+    setup: bindings::setup::Setup,
+    notifications: bindings::notifications::Notifications,
+    news: bindings::news::News,
+    background: bindings::background::Background,
     /// `AppConfig.changed`: re-resolves the theme and the catalogue, then writes
     /// the config back after a delay. The drawer and every other surface that
     /// edits a setting publish [`Message::ConfigChanged`].
@@ -62,6 +73,11 @@ pub struct App {
 /// `Navigate`/`Escape` are `Navigation`'s two actions; the ports of the screens
 /// are what will publish them, and `tools/check-iced-parity.py` counts those
 /// screens as missing until they do.
+///
+/// Every domain's variant is routed below. Several have no surface raising them
+/// yet — the screens publish their own messages through the binding layer once
+/// they are wired — so the enum carries an allow with that reason.
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub enum Message {
     /// `Navigation.navigate`. The shell answers a screen's own request with it
@@ -80,6 +96,28 @@ pub enum Message {
     ConfigChanged,
     /// The write-back window elapsed.
     Config(bindings::config::Message),
+    /// The account store's own.
+    Accounts(bindings::accounts::Message),
+    /// The command palette's own.
+    Palette(bindings::command_palette::Message),
+    /// The music player's own.
+    Music(bindings::music::Message),
+    /// The settings drawer's own.
+    Settings(bindings::settings::Message),
+    /// The crash prompt's own.
+    Crash(bindings::crash::Message),
+    /// The dialog layer's own.
+    Dialogs(bindings::dialogs::Message),
+    /// The per-instance drawer's own.
+    InstanceSettings(bindings::instance_settings::Message),
+    /// The first-run wizard's binding.
+    Wizard(bindings::setup::Message),
+    /// The notification centre's own.
+    Notifications(bindings::notifications::Message),
+    /// The news browser's own.
+    News(bindings::news::Message),
+    /// The window background's own.
+    Background(bindings::background::Message),
     Game(screens::game::Message),
     Launch(screens::launch::Message),
     Setup(screens::setup::Message),
@@ -102,14 +140,26 @@ impl App {
     /// The shell over the loaded config, whose appearance decides the theme and
     /// whose language decides the catalogue.
     pub fn new(config: config::Config) -> Self {
-        let shared = Shared::new(config);
+        let mut shared = Shared::new(config);
         let tokens = shared.tokens;
         let title_bar = TitleBar::new();
         let screens = Screens::new(&shared);
         let overlays = Overlays::new(tokens, SETTINGS_TITLES);
 
+        let music = bindings::music::MusicBinding::new(&mut shared);
+        let settings = bindings::settings::SettingsBinding::new(&shared);
+
         Self {
             shared,
+            music,
+            settings,
+            crash: bindings::crash::CrashBinding::new(),
+            dialogs: bindings::dialogs::DialogState::new(),
+            instance_settings: bindings::instance_settings::InstanceSettings::new(),
+            setup: bindings::setup::Setup::new(),
+            notifications: bindings::notifications::Notifications::new(),
+            news: bindings::news::News::default(),
+            background: bindings::background::Background::new(),
             config: bindings::config::ConfigBinding::new(),
             title_bar,
             screens,
@@ -189,10 +239,96 @@ impl App {
                     .update(inner, &mut self.shared)
                     .map(Message::Config)
             }
+            // The binding layer's own, each in its own module.
+            Message::Accounts(inner) => {
+                let inner = inner.clone();
+
+                bindings::accounts::update(&mut self.shared, inner).map(Message::Accounts)
+            }
+            Message::Palette(inner) => {
+                let inner = inner.clone();
+
+                bindings::command_palette::update(&mut self.shared, inner).map(Message::Palette)
+            }
+            Message::Music(inner) => {
+                let inner = *inner;
+
+                self.music
+                    .update(inner, &mut self.shared)
+                    .map(Message::Music)
+            }
+            Message::Settings(inner) => {
+                let inner = inner.clone();
+
+                self.settings
+                    .update(inner, &mut self.shared)
+                    .map(Message::Settings)
+            }
+            Message::Crash(inner) => {
+                let inner = *inner;
+
+                self.crash
+                    .update(&mut self.shared, inner)
+                    .map(Message::Crash)
+            }
+            Message::Dialogs(inner) => {
+                let inner = inner.clone();
+
+                self.dialogs
+                    .update(inner, &mut self.shared)
+                    .map(Message::Dialogs)
+            }
+            Message::InstanceSettings(inner) => {
+                let inner = inner.clone();
+
+                self.instance_settings
+                    .update(inner, &mut self.shared)
+                    .map(Message::InstanceSettings)
+            }
+            Message::Wizard(inner) => {
+                let inner = inner.clone();
+
+                self.setup
+                    .update(inner, &mut self.shared)
+                    .map(Message::Wizard)
+            }
+            Message::Notifications(inner) => {
+                let inner = *inner;
+
+                self.notifications.update(inner).map(Message::Notifications)
+            }
+            Message::News(inner) => {
+                let inner = inner.clone();
+
+                self.news.update(inner, &self.shared).map(Message::News)
+            }
+            Message::Background(inner) => {
+                let inner = inner.clone();
+
+                self.background
+                    .update(inner, &mut self.shared)
+                    .map(Message::Background)
+            }
             Message::Game(_) | Message::Launch(_) | Message::Setup(_) => {
                 self.screens.update(message, &mut self.shared)
             }
         }
+    }
+
+    /// What the shell listens to: the account store's session events, the
+    /// palette's keys, the music player's clock and the background's camera.
+    ///
+    /// Each of those is a stream a `view` cannot own, which is why they are here
+    /// and not in the surface that shows them.
+    pub fn subscription(&self) -> iced::Subscription<Message> {
+        iced::Subscription::batch([
+            bindings::accounts::subscription().map(Message::Accounts),
+            bindings::command_palette::subscription().map(Message::Palette),
+            self.music.subscription().map(Message::Music),
+            self.background
+                .subscription(&self.shared)
+                .map(Message::Background),
+        ])
     }
 
     /// `app.slint`: the title bar over the screen stack, both inside the window's

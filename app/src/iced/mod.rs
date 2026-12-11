@@ -77,6 +77,7 @@ pub fn run() -> iced::Result {
     let application = iced::application(move || App::new(config.clone()), App::update, App::view)
         .title(|app: &App| app.title())
         .theme(App::theme)
+        .subscription(App::subscription)
         .window(window);
 
     let application = conic_iced_ui::fonts::all()
