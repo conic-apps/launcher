@@ -166,6 +166,8 @@ pub enum Message {
     /// The window's size, which the background renders at and the layers that
     /// size themselves to it need.
     Resized(iced::Size),
+    /// The screen swap's 250ms elapsed: the outgoing screen unmounts.
+    Settled,
     /// `CONIC_SCREENSHOT` was set: take one frame once the first paint has
     /// settled.
     Capture,
@@ -283,6 +285,26 @@ impl App {
             .map(|instances| Message::Instances(std::sync::Arc::new(instances)));
 
         let mut tasks = vec![size, accounts, instances];
+
+        // A screen to photograph: `CONIC_SCREEN=launch` navigates the way the shell
+        // does, so what is captured is the screen as the app mounts it.
+        if let Ok(screen) = std::env::var("CONIC_SCREEN") {
+            let target = match screen.as_str() {
+                "launch" => Some(Screen::Launch),
+                "setup" => Some(Screen::Setup),
+                "game" => Some(Screen::Game),
+                _ => None,
+            };
+
+            if let Some(target) = target {
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(900));
+                    },
+                    move |()| Message::Navigate(target),
+                ));
+            }
+        }
 
         // A surface to photograph: `CONIC_OPEN=settings` presses the title bar's own
         // button, so what is captured is the interface's own path in and not a
@@ -433,6 +455,22 @@ impl App {
             Message::Navigate(screen) => {
                 self.shared.navigation.navigate(screen);
                 self.screens.leaving = self.shared.navigation.leaving;
+
+                // `app.slint`: the swap is at most the 250ms any screen's exit is
+                // allowed, and clearing `leaving-screen` is what unmounts the
+                // screen that played it — without it a transparent screen would
+                // keep the one it left visible behind it.
+                Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(250));
+                    },
+                    |()| Message::Settled,
+                )
+            }
+            Message::Settled => {
+                self.shared.navigation.leaving = None;
+                self.shared.navigation.stage = super::shared::TransitionStage::Idle;
+                self.screens.leaving = None;
 
                 Task::none()
             }
