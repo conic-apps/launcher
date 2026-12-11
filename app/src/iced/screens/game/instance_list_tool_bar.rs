@@ -32,7 +32,6 @@
 //!   panel's own space reports [`Message::BackgroundPressed`], which is where a
 //!   screen runs `operation::focusable::unfocus()`.
 
-use crate::iced_frontend::i18n::tr;
 
 use iced::border::Radius;
 use iced::widget::text_input::{self, TextInput};
