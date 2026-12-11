@@ -25,8 +25,36 @@ use super::app::Message;
 use super::bindings::content::{Content, Message as Binding, Panel};
 
 /// The overlay, at `window_size`, drawing whichever of the four panels is open.
-pub fn view(content: &Content, tokens: Tokens, window_size: Size) -> Element<'_, Message> {
+pub fn view<'a>(
+    content: &'a Content,
+    tokens: Tokens,
+    window_size: Size,
+    catalog: &'a crate::iced_frontend::i18n::Catalog,
+) -> Element<'a, Message> {
+    // The `.slint` hands each panel the enclosing `OverlayPanel`'s own size, which
+    // is the window less its margin; a panel built without one is zero-sized and
+    // draws nothing.
+    let probe: conic_iced_ui::components::overlays::overlay_panel::OverlayPanel<'_, Message> =
+        conic_iced_ui::components::overlays::overlay_panel::OverlayPanel::new(
+            tokens,
+            iced::widget::Space::new(),
+        )
+        .window_size(window_size);
+    let panel_width = probe.panel_width();
+    let panel_height = window_size.height;
+
     let saves = saves_panel::ContentSavesPanel::new(tokens)
+        .panel_width(panel_width)
+        .panel_height(panel_height)
+        .title(catalog.t("ContentSavesPanel", "Saves").to_owned())
+        .empty_description(
+            catalog
+                .t(
+                    "ContentSavesPanel",
+                    "Consider launching the game and creating some saves",
+                )
+                .to_owned(),
+        )
         .cards(&content.saves.cards)
         .grid_height(content.saves.height)
         .view()
@@ -45,6 +73,9 @@ pub fn view(content: &Content, tokens: Tokens, window_size: Size) -> Element<'_,
         });
 
     let mods = mods_panel::ContentModsPanel::new(tokens)
+        .panel_width(panel_width)
+        .panel_height(panel_height)
+        .title(catalog.t("ContentModsPanel", "Mods").to_owned())
         .local_cards(&content.local_mods.cards)
         .local_grid_height(content.local_mods.height)
         .remote_cards(&content.remote.cards)
@@ -68,6 +99,13 @@ pub fn view(content: &Content, tokens: Tokens, window_size: Size) -> Element<'_,
         });
 
     let resourcepacks = resourcepacks_panel::ContentResourcepacksPanel::new(tokens)
+        .panel_width(panel_width)
+        .panel_height(panel_height)
+        .title(
+            catalog
+                .t("ContentResourcepacksPanel", "Resource packs")
+                .to_owned(),
+        )
         .local_cards(&content.local_resourcepacks.cards)
         .local_grid_height(content.local_resourcepacks.height)
         .remote_cards(&content.remote.cards)
@@ -91,6 +129,9 @@ pub fn view(content: &Content, tokens: Tokens, window_size: Size) -> Element<'_,
         });
 
     let packs = packs_panel::ContentPacksPanel::new(tokens)
+        .panel_width(panel_width)
+        .panel_height(panel_height)
+        .title(catalog.t("ContentModpacksPanel", "Mod packs").to_owned())
         .remote_cards(&content.remote.cards)
         .remote_loading(content.remote_loading)
         .remote_failed(content.remote_failed)
@@ -185,5 +226,16 @@ pub fn view(content: &Content, tokens: Tokens, window_size: Size) -> Element<'_,
             .on_close_save_detail(Message::Content(Binding::CloseDetail));
     }
 
-    root.view()
+    // `app.slint` mounts the screens below the title bar's 44px and the content
+    // layer with them, so the panel's own top edge is under the bar.
+    iced::widget::container(root.view())
+        .width(iced::Length::Fill)
+        .height(iced::Length::Fill)
+        .padding(iced::Padding {
+            top: super::screens::game::TITLE_BAR_HEIGHT,
+            right: 0.0,
+            bottom: 0.0,
+            left: 0.0,
+        })
+        .into()
 }

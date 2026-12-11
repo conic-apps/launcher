@@ -1334,7 +1334,8 @@ impl App {
             super::content_view::view(
                 &self.content,
                 self.shared.tokens,
-                iced::Size::new(840.0, 532.0),
+                self.shared.window_size,
+                &self.shared.i18n,
             )
         });
 
