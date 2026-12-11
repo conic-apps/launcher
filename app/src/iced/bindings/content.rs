@@ -66,12 +66,10 @@
 //! * **`save_detail.rs`** — `SaveDetailState`: the world's name, folder, chips,
 //!   spawn coordinates and its close. `Message::OpenSave` fills it from the parse
 //!   (`build_save`), and the shell opens the map the detail names.
-//! * **`body.rs`** — the detail panel's document, and its gallery and version rows.
-//!   The panel draws the card's own title, icon and description; what the page's
-//!   request adds — the Markdown body, the gallery, the version rows — is filed
-//!   but not projected, because a CurseForge body has to come through
-//!   `bindings::html_to_markdown::reduce` and neither can be checked without the
-//!   network. Its Markdown half is `iced::widget::markdown`, which exists.
+//! * **`body.rs`'s version rows** — the page's body, its stats, its source and its
+//!   gallery are `bindings/content_detail.rs` (see below); the version rows under
+//!   them are not, because the release request they come from is filed with the
+//!   list rather than with the project.
 //! * **`chip-measured`** — the `.slint` chips reported their width, and the version
 //!   track's offset was a sum over those widths. iced publishes no measured width,
 //!   so the track steps in [`estimate_chip_width`]'s per character. The filter rows
@@ -353,6 +351,13 @@ pub(crate) enum Message {
     Close,
     /// `ContentState.close-detail`.
     CloseDetail,
+    /// `ContentState.select-card`: a card was pressed, so its detail page opens.
+    OpenDetail(String),
+    /// The fetch behind that page answered, or failed.
+    DetailLoaded {
+        seq: u64,
+        result: Box<Result<crate::iced_frontend::bindings::content_detail::Fetched, String>>,
+    },
     /// `SaveDetailState.open`: a save's card was pressed, so its details — and its
     /// map — are what the panel draws.
     OpenSave(String),
@@ -487,6 +492,10 @@ pub(crate) struct Content {
     pub(crate) remote_offline: bool,
     /// The save whose detail is open, projected for the panel to borrow.
     pub(crate) save_detail: Option<SaveDetail>,
+    /// The remote project whose detail page is open, fetched. `detail_seq` drops a
+    /// reply that lands after the reader moved on.
+    pub(crate) detail: Option<crate::iced_frontend::bindings::content_detail::LoadedDetail>,
+    detail_seq: u64,
     /// The save whose details are open, which is what the map is drawn for.
     open_save: Option<String>,
     search: SearchView,
@@ -625,6 +634,8 @@ impl Content {
             remote_offline: false,
             save_detail: None,
             open_save: None,
+            detail: None,
+            detail_seq: 0,
             search: SearchView::default(),
             version_page: 0,
             grid_width: 0.0,
@@ -866,6 +877,28 @@ impl Content {
                 self.session.detail = None;
                 self.save_detail = None;
                 self.open_save = None;
+                self.detail = None;
+                self.detail_seq += 1;
+
+                Task::none()
+            }
+            Message::OpenDetail(id) => self.open_detail(id),
+            Message::DetailLoaded { seq, result } => {
+                // A reply that raced another card belongs to a page nobody is
+                // looking at.
+                if seq != self.detail_seq {
+                    return Task::none();
+                }
+
+                match *result {
+                    // The document is parsed here, on the event loop: it holds a
+                    // `RefCell`, so it cannot cross a thread.
+                    Ok(fetched) => self.detail = Some(fetched.into_detail()),
+                    Err(error) => {
+                        log::error!("failed to load the detail panel: {error}");
+                        self.detail = None;
+                    }
+                }
 
                 Task::none()
             }
@@ -1342,6 +1375,26 @@ impl Content {
     }
 
     /// Puts the favourites as they are now into the remote grid.
+    /// `select-card`: the project's page opens empty and fills when its fetch
+    /// lands, so a second card pressed before the first answered is not overridden.
+    fn open_detail(&mut self, id: String) -> Task<Message> {
+        use crate::iced_frontend::bindings::content_detail::{self, Platform};
+
+        self.detail = None;
+        self.detail_seq += 1;
+        let seq = self.detail_seq;
+        let platform = Platform::from_key(self.session.platform.key());
+
+        let owned = id.clone();
+        Task::perform(
+            async move { content_detail::load(platform, &owned).await },
+            move |result| Message::DetailLoaded {
+                seq,
+                result: Box::new(result),
+            },
+        )
+    }
+
     /// Re-reads the open save's details, which is what a parse landing while its
     /// panel is up has to do.
     fn refresh_save_detail(&mut self, text: &crate::iced_frontend::i18n::Catalog) {
@@ -3212,7 +3265,7 @@ fn load_icons(grid: Grid, icons: Vec<(String, Vec<(usize, String)>)>) -> Task<Me
 
 /// Fetches and decodes one icon: a local `data:` URL is decoded here, everything
 /// else goes through `shared::http_cache`.
-async fn fetch_icon(url: &str) -> Option<PendingImage> {
+pub(crate) async fn fetch_icon(url: &str) -> Option<PendingImage> {
     let bytes = fetch_icon_bytes(url).await?;
     if let Some(image) = decode_icon(url, bytes) {
         return Some(image);
@@ -3255,7 +3308,7 @@ fn decode_icon(url: &str, bytes: Vec<u8>) -> Option<PendingImage> {
 
 /// Builds the handle, memoised by key: a card is rebuilt on every relayout, so
 /// without this a resize would re-make every icon on screen.
-fn resolve_icon(image: PendingImage) -> Option<Handle> {
+pub(crate) fn resolve_icon(image: PendingImage) -> Option<Handle> {
     if let Some(cached) = cached_icon(&image.key) {
         return Some(cached);
     }

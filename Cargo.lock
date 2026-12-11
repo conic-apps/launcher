@@ -804,6 +804,7 @@ dependencies = [
  "tilemap",
  "tokio",
  "update",
+ "url",
  "usvg 0.49.0",
  "uuid",
  "version",

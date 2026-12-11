@@ -17,6 +17,7 @@ pub mod background;
 pub mod command_palette;
 pub mod config;
 pub mod content;
+pub mod content_detail;
 pub mod crash;
 pub mod dialogs;
 pub mod game;

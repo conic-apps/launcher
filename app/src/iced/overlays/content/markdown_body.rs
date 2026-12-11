@@ -104,7 +104,7 @@ impl<'a> MarkdownBody<'a> {
     }
 
     /// The README body as one padded, rounded box.
-    pub fn view(&self) -> Element<'_, Message> {
+    pub fn view(self) -> Element<'a, Message> {
         let mut view = MarkdownView::new(self.tokens, self.document)
             .palette(self.palette)
             .family(self.tokens.body_font())

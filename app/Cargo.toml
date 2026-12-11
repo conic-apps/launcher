@@ -45,6 +45,7 @@ music.workspace = true
 news.workspace = true
 update.workspace = true
 base64.workspace = true
+url.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "webp", "jpeg", "gif"] }
 uuid.workspace = true
 chrono.workspace = true

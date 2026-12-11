@@ -17,8 +17,8 @@
 use crate::iced_frontend::graphics::Tokens;
 use crate::iced_frontend::overlays::content::filter_panel::FilterPanel;
 use crate::iced_frontend::overlays::content::{
-    content_root::ContentRoot, details_panel, mods_panel, packs_panel, resourcepacks_panel,
-    save_details_panel, saves_panel,
+    content_root::ContentRoot, details_panel, markdown_body, mods_panel, packs_panel,
+    resourcepacks_panel, save_details_panel, saves_panel,
 };
 use iced::{Element, Size};
 
@@ -121,7 +121,7 @@ pub fn view<'a>(
             Message::Content(match message {
                 mods_panel::Message::Filter(_) => Binding::Search,
                 mods_panel::Message::SourceSelected(source) => Binding::SetSource(source),
-                mods_panel::Message::SelectCard(id) => Binding::ToggleFavorite(id),
+                mods_panel::Message::SelectCard(id) => Binding::OpenDetail(id),
                 mods_panel::Message::OpenPath(path) => Binding::OpenPath(path),
                 mods_panel::Message::OpenUrl(url) => Binding::OpenPath(url),
                 mods_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
@@ -161,7 +161,7 @@ pub fn view<'a>(
             Message::Content(match message {
                 resourcepacks_panel::Message::Filter(_) => Binding::Search,
                 resourcepacks_panel::Message::SourceSelected(source) => Binding::SetSource(source),
-                resourcepacks_panel::Message::SelectCard(id) => Binding::ToggleFavorite(id),
+                resourcepacks_panel::Message::SelectCard(id) => Binding::OpenDetail(id),
                 resourcepacks_panel::Message::OpenPath(path) => Binding::OpenPath(path),
                 resourcepacks_panel::Message::OpenUrl(url) => Binding::OpenPath(url),
                 resourcepacks_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
@@ -195,7 +195,7 @@ pub fn view<'a>(
             Message::Content(match message {
                 packs_panel::Message::Filter(_) => Binding::Search,
                 packs_panel::Message::SourceSelected(source) => Binding::SetSource(source),
-                packs_panel::Message::SelectCard(id) => Binding::ToggleFavorite(id),
+                packs_panel::Message::SelectCard(id) => Binding::OpenDetail(id),
                 packs_panel::Message::OpenPath(path) => Binding::OpenPath(path),
                 packs_panel::Message::OpenUrl(url) => Binding::OpenPath(url),
                 packs_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
@@ -226,12 +226,55 @@ pub fn view<'a>(
         .on_close_detail(Message::Content(Binding::CloseDetail));
 
     if let Some(card) = &content.open_card() {
-        let body = details_panel::DetailBody::new(tokens)
+        let mut detail = details_panel::DetailBody::new(tokens)
             .title(card.title.clone())
             .icon(card.icon.clone())
             .description(card.description.clone())
-            .favorited(card.favorited)
-            .view();
+            .favorited(card.favorited);
+
+        // The fetched half: what the project's own page adds to the card the list
+        // already had. The body is the one element iced measures, so it is built
+        // here from the parsed document.
+        let document = content
+            .detail
+            .as_ref()
+            .and_then(|detail| detail.body.as_ref());
+        if let Some(loaded) = content.detail.as_ref() {
+            detail = detail
+                .title(loaded.title.clone())
+                .icon(loaded.icon.clone())
+                .description(loaded.description.clone())
+                .source(loaded.source_url.clone())
+                .source_label(loaded.source_label.clone())
+                .source_is_github(loaded.source_is_github)
+                .downloads(loaded.downloads.clone())
+                .followers(loaded.followers.clone())
+                .has_followers(loaded.has_followers)
+                .gallery(&loaded.gallery);
+        }
+
+        // The body's own three presses are the panel's: a link opens, a
+        // `<details>` row toggles, and a re-wrap is iced's to do.
+        if let Some(document) = document {
+            detail = detail.body(
+                markdown_body::MarkdownBody::new(tokens, document)
+                    .view()
+                    .map(|message| match message {
+                        markdown_body::Message::LinkClicked(url) => {
+                            details_panel::Message::LinkClicked(url)
+                        }
+                        markdown_body::Message::SectionToggled(index) => {
+                            details_panel::Message::SectionToggled(index)
+                        }
+                        // iced relays a document out itself; nothing produces this.
+                        markdown_body::Message::Resized(_) => {
+                            details_panel::Message::SectionToggled(usize::MAX)
+                        }
+                    }),
+            );
+        }
+
+        let body = detail.view();
 
         let id = card.id.clone();
 
