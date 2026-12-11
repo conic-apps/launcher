@@ -50,7 +50,6 @@ use conic_iced_ui::components::overlays::instance_menu::InstanceMenuOverlay;
 use conic_iced_ui::components::overlays::music_player::MusicPlayerOverlay;
 use conic_iced_ui::components::overlays::news::news_root::NewsRoot;
 use conic_iced_ui::components::overlays::notifications::{NotificationOverlay, NotificationToasts};
-use conic_iced_ui::components::overlays::settings::SettingsOverlay;
 use conic_iced_ui::components::overlays::tooltip_overlay::TooltipOverlay;
 
 /// The title bar's height, which is where the layers below the bar start and
@@ -118,7 +117,9 @@ pub struct Shadow {
 pub struct OverlayData {
     /// `SettingsShell.overlay-open`.
     pub settings_open: bool,
-    /// `SettingsShell.active-section`.
+    /// `SettingsShell.active-section`. The drawer reads it from `Shared` now that the
+    /// binding composes it, so this is a record of the state and not a draw input.
+    #[allow(dead_code)]
     pub settings_section: usize,
     /// `CommandPaletteState.visible`.
     pub palette_open: bool,
@@ -199,6 +200,9 @@ pub struct Overlays<'a> {
     pub description_tooltip: DescriptionTooltipOverlay,
     data: OverlayData,
     /// The settings drawer's eight section titles.
+    /// The drawer's eight titles. The binding composes the drawer itself, so this
+    /// is only what a caller can hand over; it is kept for that caller.
+    #[allow(dead_code)]
     settings_titles: [&'a str; 8],
 }
 
@@ -268,6 +272,7 @@ impl<'a> Overlays<'a> {
     /// `app.slint` declares: the screens first, then the dim and the panels above
     /// them, then the title bar — which is why the bar is a parameter and not part
     /// of the caller's screen column.
+    #[allow(clippy::too_many_arguments)]
     pub fn view<'b, M: 'b>(
         &'b self,
         tokens: Tokens,
