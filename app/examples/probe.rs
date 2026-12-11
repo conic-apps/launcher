@@ -132,10 +132,74 @@ impl Probe {
 
                 let tokens = Tokens::default();
 
-                ScrollView::new(tokens, rows)
+                let view = ScrollView::new(tokens, rows)
+                    .on_scroll(|_| Message::Capture)
+                    .on_background_clicked(Message::Capture);
+
+                // The launcher gives the list an `Id` so it can be scrolled to;
+                // the probe leaves it out unless asked, to see whether the id is
+                // what stops the content painting.
+                if std::env::var_os("PROBE_ID").is_some() {
+                    view.id(iced::widget::Id::new("conic-instances-list"))
+                        .view()
+                } else {
+                    view.view()
+                }
+            }
+            // The launcher's nesting for the list: its scrollable, the container
+            // that reserves the 320px overhang, and the stack the screen mounts.
+            9 => {
+                use conic_iced_ui::components::scroll_view::ScrollView;
+                use conic_iced_ui::theme::Tokens;
+
+                let tokens = Tokens::default();
+
+                let scrollable: Element<'_, Message> = ScrollView::new(tokens, rows)
+                    .id(iced::widget::Id::new("conic-instances-list"))
                     .on_scroll(|_| Message::Capture)
                     .on_background_clicked(Message::Capture)
-                    .view()
+                    .view();
+
+                let padded: Element<'_, Message> = container(scrollable)
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .padding(iced::Padding {
+                        top: 0.0,
+                        right: 320.0,
+                        bottom: 0.0,
+                        left: 0.0,
+                    })
+                    .into();
+
+                let stacked: Element<'_, Message> = iced::widget::Stack::new()
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .push(padded)
+                    .into();
+
+                let list: Element<'_, Message> = container(stacked)
+                    .width(Length::Fixed(680.0))
+                    .height(Length::Fill)
+                    .into();
+
+                // The screen maps the list's messages twice, as the shell does.
+                let list: Element<'_, Message> = if std::env::var_os("PROBE_MAP").is_some() {
+                    list.map(|_| ())
+                        .map(|()| Message::Capture)
+                } else {
+                    list
+                };
+
+                return iced::widget::row![
+                    container(iced::widget::Space::new())
+                        .width(Length::Fill)
+                        .height(Length::Fill),
+                    list,
+                ]
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .padding(24)
+                .into();
             }
             // The group row's shape: a two-layer stack in a fixed box.
             6 => {
