@@ -17,6 +17,8 @@
 //! frontend draws until an i18n runtime is chosen (`MIGRATION.md`, open
 //! decisions).
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Column, container, row, text};
 use iced::{Element, Length, Padding, Pixels};
 
@@ -44,10 +46,14 @@ const SIDE_LABEL_SIZE: f32 = 12.0;
 const LABEL_ALPHA: f32 = 0.9;
 
 /// `@tr("Basic settings")`.
-const GROUP_BASIC: &str = "Basic settings";
+fn group_basic() -> &'static str {
+    tr("SettingsGame", "Basic settings")
+}
 
 /// `@tr("Game window size")`, `@tr("Quit launcher after launching game")`.
-const WINDOW_SIZE: &str = "Game window size";
+fn window_size() -> &'static str {
+    tr("SettingsGame", "Game window size")
+}
 const QUIT_AFTER_LAUNCH: &str = "Quit launcher after launching game";
 
 /// `@tr("Fullscreen")`.
@@ -231,7 +237,7 @@ impl<'a> SettingsGame<'a> {
         let basics = SettingGroup::new(
             tokens,
             [
-                SettingItem::new(tokens, WINDOW_SIZE)
+                SettingItem::new(tokens, window_size())
                     .group_first(true)
                     .trailing(size_row),
                 SettingItem::new(tokens, QUIT_AFTER_LAUNCH)
@@ -243,7 +249,7 @@ impl<'a> SettingsGame<'a> {
                     ),
             ],
         )
-        .title(GROUP_BASIC);
+        .title(group_basic());
 
         let heap_row = row![
             Input::new(tokens)

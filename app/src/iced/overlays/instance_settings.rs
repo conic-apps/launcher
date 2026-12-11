@@ -26,6 +26,8 @@
 //! frontend draws until an i18n runtime is chosen (`MIGRATION.md`, open
 //! decisions).
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Column, Row, Space, container, text};
 use iced::{Element, Length, Padding};
 
@@ -83,12 +85,22 @@ const SET_BACKGROUND: &str = "Set background image";
 const REMOVE_BACKGROUND: &str = "Remove image";
 const BACKGROUND_DIM: &str = "Background dim";
 const USE_AS_LAUNCHER_BACKGROUND: &str = "Use instance background as launcher background";
-const MINECRAFT: &str = "Minecraft";
+fn minecraft() -> &'static str {
+    tr("NotificationText", "Minecraft")
+}
 const SELECTED: &str = "Selected {}";
-const ENABLE_SPECIFIC: &str = "Enable instance-specific settings";
-const LAUNCH_OPTIONS: &str = "Launch options";
-const WINDOW_SIZE: &str = "Window size";
-const WINDOW_SIZE_DESCRIPTION: &str = "Initial game window size";
+fn enable_specific() -> &'static str {
+    tr("InstanceSettings", "Enable instance-specific settings")
+}
+fn launch_options() -> &'static str {
+    tr("InstanceSettings", "Launch options")
+}
+fn window_size() -> &'static str {
+    tr("InstanceSettings", "Window size")
+}
+fn window_size_description() -> &'static str {
+    tr("InstanceSettings", "Initial game window size")
+}
 const WIDTH_PLACEHOLDER: &str = "W";
 const HEIGHT_PLACEHOLDER: &str = "H";
 const FULLSCREEN: &str = "Fullscreen";
@@ -120,17 +132,42 @@ const IGNORE_CERTS_DESCRIPTION: &str =
 const IGNORE_PATCHES: &str = "Ignore patch discrepancies";
 const IGNORE_PATCHES_DESCRIPTION: &str =
     "Adds -Dfml.ignorePatchDiscrepancies=true to JVM arguments";
-const MAINTENANCE: &str = "Maintenance";
-const GAME_LOGS: &str = "View game logs";
-const GAME_LOGS_DESCRIPTION: &str = "Opens the instance's logs folder";
-const REPAIR: &str = "Repair install";
-const REPAIR_DESCRIPTION: &str =
-    "Verifies and re-downloads the game files. It does not start the game";
-const DELETE: &str = "Delete instance";
-const DELETE_DESCRIPTION: &str =
-    "Deleting this instance will permanently lose all saves, resource packs, and other game data";
-const RESET: &str = "Reset instance";
-const RESET_DESCRIPTION: &str = "Resetting this instance will lose all saves, resource packs, and other game data. Only instance configuration will be preserved";
+fn maintenance() -> &'static str {
+    tr("InstanceSettings", "Maintenance")
+}
+fn game_logs() -> &'static str {
+    tr("InstanceSettings", "View game logs")
+}
+fn game_logs_description() -> &'static str {
+    tr("InstanceSettings", "Opens the instance's logs folder")
+}
+fn repair() -> &'static str {
+    tr("InstanceSettings", "Repair install")
+}
+fn repair_description() -> &'static str {
+    tr(
+        "InstanceSettings",
+        "Verifies and re-downloads the game files. It does not start the game",
+    )
+}
+fn delete() -> &'static str {
+    tr("InstanceSettings", "Delete instance")
+}
+fn delete_description() -> &'static str {
+    tr(
+        "InstanceSettings",
+        "Deleting this instance will permanently lose all saves, resource packs, and other game data",
+    )
+}
+fn reset() -> &'static str {
+    tr("InstanceSettings", "Reset instance")
+}
+fn reset_description() -> &'static str {
+    tr(
+        "InstanceSettings",
+        "Resetting this instance will lose all saves, resource packs, and other game data. Only instance configuration will be preserved",
+    )
+}
 
 /// `@tr("Images")`: the label `pick-background` passes to the native picker, so
 /// the caller hands its picker the same word.
@@ -367,11 +404,13 @@ impl<'a> InstanceSettings<'a> {
     /// The one row naming the Minecraft version. It is navigable but binds no
     /// handler: the row is a dead end.
     fn minecraft_group(&self, tokens: Tokens) -> Element<'_, Message> {
-        let row = SettingItem::new(tokens, MINECRAFT)
+        let row = SettingItem::new(tokens, minecraft())
             .group_first(true)
             .group_last(true)
             .icon("minecraft")
-            .description(SELECTED.replace("{}", self.config.minecraft_version))
+            .description(
+                SELECTED.replace(tr("NotificationText", "{}"), self.config.minecraft_version),
+            )
             .navigable(true);
 
         SettingGroup::new(tokens, [row]).into()
@@ -380,7 +419,7 @@ impl<'a> InstanceSettings<'a> {
     fn specific_group(&self, tokens: Tokens) -> Element<'_, Message> {
         let enable = self.config.enable_specific;
 
-        let row = SettingItem::new(tokens, ENABLE_SPECIFIC)
+        let row = SettingItem::new(tokens, enable_specific())
             .group_first(true)
             .group_last(true)
             .icon("settings")
@@ -437,9 +476,9 @@ impl<'a> InstanceSettings<'a> {
                     .on_toggle(Message::FullscreenToggled(!config.fullscreen)),
             );
 
-        let window = SettingItem::new(tokens, WINDOW_SIZE)
+        let window = SettingItem::new(tokens, window_size())
             .group_first(true)
-            .description(WINDOW_SIZE_DESCRIPTION)
+            .description(window_size_description())
             .trailing(sizes);
 
         let quit = SettingItem::new(tokens, QUIT_AFTER_LAUNCH).trailing(
@@ -457,7 +496,7 @@ impl<'a> InstanceSettings<'a> {
             );
 
         SettingGroup::new(tokens, [window, quit, skip])
-            .title(LAUNCH_OPTIONS)
+            .title(launch_options())
             .group_disabled(!config.specific_enabled())
             .into()
     }
@@ -598,38 +637,38 @@ impl<'a> InstanceSettings<'a> {
 
     /// The two maintenance rows.
     fn maintenance_group(&self, tokens: Tokens) -> Element<'_, Message> {
-        let logs = SettingItem::new(tokens, GAME_LOGS)
+        let logs = SettingItem::new(tokens, game_logs())
             .group_first(true)
-            .description(GAME_LOGS_DESCRIPTION)
+            .description(game_logs_description())
             .icon("folder-outline")
             .navigable(true)
             .on_press(Message::OpenGameLogFolder);
 
-        let repair = SettingItem::new(tokens, REPAIR)
+        let repair = SettingItem::new(tokens, repair())
             .group_last(true)
-            .description(REPAIR_DESCRIPTION)
+            .description(repair_description())
             .icon("build")
             .navigable(true)
             .on_press(Message::RepairInstall);
 
         SettingGroup::new(tokens, [logs, repair])
-            .title(MAINTENANCE)
+            .title(maintenance())
             .into()
     }
 
     /// The danger group: deleting the instance, and a reset row that is
     /// navigable and inert — no handler is bound to it.
     fn danger_group(&self, tokens: Tokens) -> Element<'_, Message> {
-        let delete = SettingItem::new(tokens, DELETE)
+        let delete = SettingItem::new(tokens, delete())
             .group_first(true)
-            .description(DELETE_DESCRIPTION)
+            .description(delete_description())
             .icon("trash")
             .navigable(true)
             .on_press(Message::OpenDelete);
 
-        let reset = SettingItem::new(tokens, RESET)
+        let reset = SettingItem::new(tokens, reset())
             .group_last(true)
-            .description(RESET_DESCRIPTION)
+            .description(reset_description())
             .icon("refresh")
             .navigable(true);
 
