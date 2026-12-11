@@ -269,6 +269,11 @@ widget is not a widget bug; it needs a debugger on a machine with a display, and
 from-scratch composition verified one screen at a time is the safer route than more
 bisection here.
 
+Two more facts worth having: the listing arrives about two seconds after the first frame,
+so an early capture photographs the empty state — the screenshots that showed nothing were
+sometimes just early. And a flat, data-driven list of plain containers paints nothing while
+an identical loop over literal rows paints, with owned labels making no difference.
+
 The next instrument is a layout test with a fake renderer: assert, for every custom
 widget, that the trees `children()` reports match the nodes `layout()` builds and the
 indices `draw()` reads. That can run without a window, which is what this machine has.
