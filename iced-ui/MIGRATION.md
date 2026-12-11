@@ -218,6 +218,29 @@ against the `.slint` tree), and the `slint-format` CI job. Their work is now the
 tests: `iced-ui`'s `every_icon_parses` proves every icon name resolves, and the parity the gate
 counted was 221 of 221 when the tree went.
 
+## Where it ended
+
+| Measure | Value |
+| ------- | ----- |
+| `.slint` declarations with an iced counterpart | 221 of 221 when the tree was deleted |
+| Global state audited | 51 of 51 |
+| Design system | `iced-ui`: 22 modules, 375 + 278 tests |
+| Binding layer | `app/src/iced/bindings/`: 20 modules, 20,294 lines against the Slint adapter's 31,016 |
+| Release binary, stripped, macOS arm64 | 10.56 MiB |
+| Gates | `cargo fmt --check`, `clippy --workspace --all-targets --release -- -D warnings`, 51 test binaries, `rustdoc -D warnings`, `cargo shear`, `tools/update-i18n.py` — all clean |
+
+What is left, all of it named where it lives rather than only here:
+
+1. **The content manager's overlay.** Its binding is ported (4,164 lines) and its components are
+   ported, but nothing mounts `ContentRoot` yet: the game screen's footer raises `OpenContent`,
+   and the four grids have no screen-level layer to open into.
+2. **The four layers with a component and no binding** — the floating dropdown, the instance menu
+   and the two tooltips. Their open state is held by the surfaces that draw them.
+3. **The GPU background program.** The rasteriser draws the same two calls and is what runs; the
+   GPU path would be the same picture for less CPU.
+4. **Three OS details**: the traffic lights' inset on macOS, the Windows caption colour, and the
+   CJK font patch — each needs the native window handle, which iced keeps to itself.
+
 ## Order
 
 | Wave | Scope | State |
