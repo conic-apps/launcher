@@ -276,6 +276,32 @@ impl App {
 
         let mut tasks = vec![size, accounts, instances];
 
+        // A surface to photograph: `CONIC_OPEN=settings` presses the title bar's own
+        // button, so what is captured is the interface's own path in and not a
+        // state seeded behind it.
+        if let Ok(surface) = std::env::var("CONIC_OPEN") {
+            let message = match surface.as_str() {
+                "settings" => Some(title_bar::Message::OpenSettings),
+                "search" => Some(title_bar::Message::OpenSearch),
+                "news" => Some(title_bar::Message::OpenNews),
+                "notifications" => Some(title_bar::Message::OpenNotifications),
+                "multiplayer" => Some(title_bar::Message::OpenMultiplayer),
+                "music" => Some(title_bar::Message::ToggleMusic),
+                "account" => Some(title_bar::Message::OpenAccount),
+                "home" => Some(title_bar::Message::OpenHome),
+                _ => None,
+            };
+
+            if let Some(message) = message {
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(1200));
+                    },
+                    move |()| Message::TitleBar(message.clone()),
+                ));
+            }
+        }
+
         // A frame to look at, for a machine whose screen cannot be read: the
         // compositor hands back what it drew, which needs no permission at all.
         if std::env::var_os("CONIC_SCREENSHOT").is_some() {
@@ -355,7 +381,57 @@ impl App {
             Message::TitleBar(title_bar::Message::Close) => {
                 iced::window::latest().and_then(iced::window::close)
             }
-            Message::TitleBar(inner) => self.title_bar.update(inner, &mut self.shared),
+            // The bar's own actions. Each one opens the surface the same button
+            // opens in `title-bar.slint`; the bar itself answers only its window
+            // controls.
+            Message::TitleBar(inner) => {
+                use title_bar::Message as Bar;
+
+                match inner {
+                    Bar::OpenSettings => {
+                        self.shared.shell.toggle();
+
+                        Task::none()
+                    }
+                    Bar::OpenHome => Task::done(Message::Navigate(Screen::Game)),
+                    Bar::OpenSearch => self.shared.palette.toggle().map(Message::Palette),
+                    Bar::OpenNotifications => {
+                        self.notifications.toggle();
+
+                        Task::none()
+                    }
+                    Bar::OpenAccount => {
+                        if self.shared.accounts.has_account() {
+                            self.account_summary_open = true;
+                            self.account_details_open = false;
+
+                            bindings::accounts::load(&mut self.shared).map(Message::Accounts)
+                        } else {
+                            // Nobody is signed in: `title-bar.slint` opens the
+                            // add-account dialog from here, and the dialog layer has
+                            // no arm that raises it yet. Named rather than silently
+                            // ignored — it is the one button this route cannot
+                            // answer.
+                            log::debug!("the account chip asked for the add-account dialog");
+
+                            Task::none()
+                        }
+                    }
+                    Bar::OpenNews => Task::done(Message::News(bindings::news::Message::Opened)),
+                    Bar::ToggleMusic => {
+                        Task::done(Message::Music(bindings::music::Message::TogglePanel))
+                    }
+                    Bar::OpenMultiplayer => {
+                        // `MultiplayerState.visible` has no binding yet; the
+                        // overlay itself is ported. Logged so the gap is visible
+                        // rather than a button that does nothing.
+                        log::debug!("the multiplayer button asked for its overlay");
+
+                        Task::none()
+                    }
+                    other => self.title_bar.update(other, &mut self.shared),
+                }
+            }
             // The overlay layers' flags are the shell's: a press on a dim closes
             // what is above it, and everything else is the layer's own.
             Message::Overlay(overlays::Message::AppScrim) => {
@@ -1082,6 +1158,10 @@ impl App {
             self.shared.tokens,
             screens,
             content,
+            self.shared
+                .shell
+                .open
+                .then(|| self.settings.view(&self.shared).map(Message::Settings)),
             self.title_bar.view(&self.shared),
             dialogs,
             Message::Overlay,

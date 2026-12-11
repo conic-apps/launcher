@@ -230,6 +230,7 @@ impl SettingsBinding {
         };
 
         SettingsOverlay::new(tokens, TITLES)
+            .window_width(shared.window_size.width)
             .open(shared.shell.open)
             .active_index(shared.shell.active_section)
             .section(

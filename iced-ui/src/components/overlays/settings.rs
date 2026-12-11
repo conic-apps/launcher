@@ -296,6 +296,8 @@ pub struct SettingsOverlay<'a> {
     titles: [&'a str; 8],
     sections: [Option<Element<'a, Message>>; 8],
     footer: Option<Element<'a, Message>>,
+    /// The window's width, which decides how wide the drawer is.
+    window_width: f32,
 }
 
 impl<'a> SettingsOverlay<'a> {
@@ -308,6 +310,8 @@ impl<'a> SettingsOverlay<'a> {
             titles,
             sections: std::array::from_fn(|_| None),
             footer: None,
+            // A drawer built before the window is measured takes the minimum.
+            window_width: 840.0,
         }
     }
 
@@ -332,6 +336,13 @@ impl<'a> SettingsOverlay<'a> {
     }
 
     /// The drawer's own footer, below every section.
+    /// The window's width, which the drawer measures itself against.
+    pub fn window_width(mut self, width: f32) -> Self {
+        self.window_width = width;
+
+        self
+    }
+
     pub fn footer(mut self, footer: impl Into<Element<'a, Message>>) -> Self {
         self.footer = Some(footer.into());
         self
@@ -395,8 +406,29 @@ impl<'a> SettingsOverlay<'a> {
 
         // The content is declared before the sidebar so the sidebar stays above
         // it while the two cross during the entrance.
+        // `content-width: min(min(max(root.width * 0.60, 520px), 680px),
+        //   max(0px, root.width - root.sidebar-width - 80px))`, and the panel is the
+        // `Theme.base` rectangle the shadow sits behind: without it the settings
+        // draw straight over the game.
+        let width = (self.window_width * 0.6).clamp(520.0, 680.0);
+        let width = width.min((self.window_width - SIDEBAR_WIDTH - 80.0).max(0.0));
+
+        let body = container(scroller)
+            .width(Length::Fixed(width))
+            .height(Length::Fill)
+            .style(move |_| container::Style {
+                background: Some(tokens.base.into()),
+                shadow: iced::Shadow {
+                    color: iced::Color::from_rgba(0.0, 0.0, 0.0, 0.2),
+                    offset: iced::Vector::new(0.0, 0.0),
+                    blur_radius: 10.0,
+                },
+                ..container::Style::default()
+            });
+
         Row::new()
-            .push(container(scroller).width(Length::Fill).height(Length::Fill))
+            .push(Space::new().width(Length::Fill))
+            .push(body)
             .push(sidebar)
             .into()
     }

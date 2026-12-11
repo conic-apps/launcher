@@ -273,6 +273,7 @@ impl<'a> Overlays<'a> {
         tokens: Tokens,
         screens: Element<'b, M>,
         content: Option<Element<'b, M>>,
+        settings: Option<Element<'b, M>>,
         title_bar: Element<'b, M>,
         dialogs: DialogRoot<'b, M>,
         wrap: impl Fn(Message) -> M + Copy + 'b,
@@ -297,14 +298,11 @@ impl<'a> Overlays<'a> {
             );
         }
 
-        if self.data.settings_open {
-            layers = layers.push(
-                SettingsOverlay::new(tokens, self.settings_titles)
-                    .open(true)
-                    .active_index(self.data.settings_section)
-                    .view()
-                    .map(move |inner| wrap(Message::Settings(inner))),
-            );
+        // The drawer is composed by its binding, which owns the eight sections and
+        // the footer; this layer only mounts it. A drawer drawn from the component
+        // alone would be eight headings over nothing.
+        if let Some(settings) = settings.filter(|_| self.data.settings_open) {
+            layers = layers.push(settings);
         }
 
         if self.data.dropdown.open {
