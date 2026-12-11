@@ -14,7 +14,7 @@
 //! | `macos/terminate.rs` | 163 | moved, with its callback sending into the shell's quit channel |
 //! | `macos/traffic_lights.rs` | 858 | **partly moved**: the buttons are put at the bar's inset, through the fork's window hook (`libs/iced_winit`); the `NSThemeFrame` subclass that also changed AppKit's title-bar height is not |
 //! | `windows/caption.rs` | 858 | **partly moved**: DWM is told the palette's caption, border and dark mode through the same hook; the rest of that file drew the controls' hit areas, which iced's own decoration policy handles |
-//! | `windows/cjk_font.rs` | 122 | **replaced**: it patches Slint's fontique; iced picks its own fallbacks |
+//! | `windows/cjk_font.rs` | 122 | **not needed**: it patched Slint's fontique because that build loaded only the bundled faces. iced's text stack calls `load_system_fonts` and falls back per script, and the wizard's 简体中文 / 繁體中文 / 日本語 / 한국어 render from it |
 //! | `fonts.rs` | 78 | replaced with the above |
 //!
 //! iced keeps its winit integration private: no task hands out a window handle, so
@@ -22,9 +22,9 @@
 //! adds exactly that — a callback handed the raw handle as soon as the window
 //! exists — and both the traffic lights and the Windows caption use it.
 //!
-//! What is still owed is the Windows CJK font: the `.slint` build patched
-//! `fontique` to prefer a Chinese face for Han characters, and iced picks its own
-//! fallbacks from the font data it is given. Nothing in the hook reaches that.
+//! With that, none of the three is owed: the traffic lights and the caption have
+//! the hook, and the CJK font turned out not to need one — `cosmic-text` loads the
+//! system's faces and picks a fallback per script, which the language grid shows.
 
 #[cfg(target_os = "macos")]
 mod macos;
