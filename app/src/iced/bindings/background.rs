@@ -180,6 +180,71 @@ pub fn is_burst(now: Instant, last_change: Instant) -> bool {
     now.duration_since(last_change) < BURST_WINDOW
 }
 
+/// The camera's clock: the world advances while nothing covers it and the setting
+/// allows it.
+///
+/// The `.slint` side ran this off a runtime task rather than a Slint `Timer`,
+/// because a timer stops when rendering does — which is exactly what a camera
+/// clock must not do. In iced the same tick is a `Subscription` over
+/// `iced::time::every`.
+#[derive(Debug, Clone, Copy)]
+pub struct Camera {
+    /// How far down the world the camera is.
+    pub cam_z: f32,
+    /// When it last advanced, which is what makes the step independent of the
+    /// frame rate.
+    pub last_tick: Instant,
+}
+
+/// The tick interval, `TICK_MS` on the `.slint` side.
+pub const TICK: Duration = Duration::from_millis(8);
+
+/// A step longer than this is clamped: a window that was asleep must not jump the
+/// camera across the world when it wakes.
+pub const MAX_STEP: f32 = 0.05;
+
+impl Camera {
+    /// A camera at the start of the world.
+    pub fn new(now: Instant) -> Self {
+        Self {
+            cam_z: 0.0,
+            last_tick: now,
+        }
+    }
+
+    /// Advances to `now` if `moving`, and answers how far it went.
+    ///
+    /// The step is clamped, so a stall shows as a pause rather than a jump.
+    pub fn advance(&mut self, now: Instant, moving: bool) -> f32 {
+        let dt = now
+            .duration_since(self.last_tick)
+            .as_secs_f32()
+            .clamp(0.0, MAX_STEP);
+        self.last_tick = now;
+
+        if !moving {
+            return 0.0;
+        }
+
+        let step = crate::iced_frontend::window::background::scene::CAMERA_SPEED * dt;
+        self.cam_z += step;
+
+        step
+    }
+}
+
+/// Whether the camera may advance: only while the world is what the window shows,
+/// and only while the setting allows it.
+pub fn camera_moves(software_only: bool, shown_is_none: bool, camera_move_setting: bool) -> bool {
+    !software_only && shown_is_none && camera_move_setting
+}
+
+/// Whether the world has to be drawn: it is, and there is no opaque picture in
+/// front of it — a translucent one does not cover it, and a fade still shows it.
+pub fn world_visible(shown_is_none: bool, fading: bool, shown_alpha: Option<Alpha>) -> bool {
+    shown_is_none || fading || shown_alpha.is_some_and(|alpha| alpha != Alpha::Opaque)
+}
+
 /// Whether a source was already found unreadable, and so must not be retried.
 pub type Failed = Option<(PathBuf, SystemTime)>;
 
@@ -420,6 +485,65 @@ mod tests {
         assert!(
             !fade.may_retarget(started + std::time::Duration::from_millis(300), true),
             "past the half, the fade finishes first"
+        );
+    }
+
+    #[test]
+    fn the_camera_advances_only_while_it_may_and_clamps_a_stall() {
+        let start = std::time::Instant::now();
+        let mut camera = super::Camera::new(start);
+
+        assert_eq!(camera.advance(start, true), 0.0, "no time has passed");
+
+        let eighth = start + std::time::Duration::from_millis(8);
+        let step = camera.advance(eighth, true);
+        assert!(step > 0.0);
+        assert_eq!(
+            camera.cam_z, step,
+            "the camera is where its one step put it"
+        );
+
+        let stalled = eighth + std::time::Duration::from_secs(3);
+        let step = camera.advance(stalled, true);
+        assert!(
+            step <= super::MAX_STEP * crate::iced_frontend::window::background::scene::CAMERA_SPEED,
+            "a three-second stall is clamped to one step"
+        );
+
+        let frozen = camera.cam_z;
+        let later = stalled + std::time::Duration::from_millis(8);
+        assert_eq!(camera.advance(later, false), 0.0);
+        assert_eq!(camera.cam_z, frozen, "a still camera does not move");
+    }
+
+    #[test]
+    fn the_camera_moves_only_over_a_world_that_is_shown_and_allowed() {
+        assert!(super::camera_moves(false, true, true));
+        assert!(
+            !super::camera_moves(true, true, true),
+            "no device, no world"
+        );
+        assert!(
+            !super::camera_moves(false, false, true),
+            "a picture covers the world"
+        );
+        assert!(
+            !super::camera_moves(false, true, false),
+            "the setting is off"
+        );
+    }
+
+    #[test]
+    fn the_world_is_drawn_behind_a_translucent_picture_and_under_a_fade() {
+        use super::Alpha;
+
+        assert!(super::world_visible(true, false, None), "nothing in front");
+        assert!(super::world_visible(false, true, None), "a fade shows it");
+        assert!(super::world_visible(false, false, Some(Alpha::Translucent)));
+        assert!(super::world_visible(false, false, Some(Alpha::Unknown)));
+        assert!(
+            !super::world_visible(false, false, Some(Alpha::Opaque)),
+            "an opaque picture hides it"
         );
     }
 
