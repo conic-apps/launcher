@@ -60,7 +60,10 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
+use iced::Task;
+
 use crate::iced_frontend::shared::Shared;
+use crate::iced_frontend::window::background::world::{FrameRequest, WorldRenderer};
 
 /// How long two consecutive changes still count as one gesture, so a burst
 /// retargets the fade instead of restarting it.
@@ -323,6 +326,318 @@ pub fn debounce_until(now: Instant) -> Instant {
     now + BURST_WINDOW
 }
 
+/// The background's messages.
+#[derive(Debug, Clone)]
+pub enum Message {
+    /// The camera's tick, once per [`TICK`] while something is moving.
+    Tick,
+    /// The window changed size: the sky and the world are re-rendered once it
+    /// settles.
+    Resized(u32, u32),
+    /// The current instance changed, or the game screen opened or closed one.
+    Instance(Option<InstanceBackground>),
+    /// A setting that decides what is drawn changed.
+    SettingsChanged,
+}
+
+/// What the window draws, and what drives it.
+///
+/// The pieces this holds are the ones ported above — the precedence rule, the two
+/// slots and their fade, the camera, the cache, the two delays — plus the
+/// rasteriser that turns the camera into a picture. The GPU program is the one
+/// part still owed; until it lands the rasteriser draws the world, which is the
+/// same two draw calls and only slower.
+pub struct Background {
+    /// The camera and the renderer that follows it.
+    camera: Camera,
+    renderer: WorldRenderer,
+    /// The two custom slots and the fade between them.
+    slots: [Slot; 2],
+    shown: Option<usize>,
+    fade: Option<Fade>,
+    /// What the configuration resolves to, and what is fully on screen.
+    target: Source,
+    settled: Source,
+    /// What the game screen says about the current instance.
+    instance: Option<InstanceBackground>,
+    /// The `(path, modified)` last found unreadable.
+    failed: Failed,
+    cache: ImageCache,
+    /// No device, so the world is not drawn at all.
+    software_only: bool,
+    /// Something other than the camera needs a fresh frame.
+    dirty: bool,
+    /// When the last resize ended, and when the last edit that re-resolves
+    /// happened.
+    resized_at: Option<Instant>,
+    debounce: Option<Instant>,
+    /// The buffer the pictures are drawn at.
+    size: (u32, u32),
+    /// The pictures themselves.
+    sky: Option<iced::widget::image::Handle>,
+    world: Option<iced::widget::image::Handle>,
+    /// The last resize the sky was rendered at, so a settled drag renders once.
+    sky_size: (u32, u32),
+}
+
+impl Background {
+    /// The background with nothing drawn yet.
+    pub fn new() -> Self {
+        Self {
+            camera: Camera {
+                cam_z: 0.0,
+                last_tick: Instant::now(),
+            },
+            renderer: WorldRenderer::new(),
+            slots: [Slot::default(), Slot::default()],
+            shown: None,
+            fade: None,
+            target: Source::World,
+            settled: Source::World,
+            instance: None,
+            failed: None,
+            cache: ImageCache::default(),
+            software_only: false,
+            dirty: true,
+            resized_at: None,
+            debounce: None,
+            size: (1, 1),
+            sky: None,
+            world: None,
+            sky_size: (0, 0),
+        }
+    }
+
+    /// The camera's tick, while something is moving.
+    ///
+    /// A `view` cannot own a timer and a `Task` cannot be cancelled, so the tick
+    /// is a `Subscription`: it exists while the world moves and disappears when
+    /// it stops, which is what the `.slint` side's stop flag came to.
+    pub fn subscription(&self, shared: &Shared) -> iced::Subscription<Message> {
+        let moving = camera_moves(
+            self.software_only,
+            self.shown.is_none(),
+            shared.config.appearance.background_camera_move,
+        ) || self.fade.is_some()
+            || self.debounce.is_some();
+
+        if moving {
+            iced::time::every(TICK).map(|_| Message::Tick)
+        } else {
+            iced::Subscription::none()
+        }
+    }
+
+    /// One message, and what follows from it.
+    pub fn update(&mut self, message: Message, shared: &mut Shared) -> Task<Message> {
+        match message {
+            Message::Tick => {
+                let now = Instant::now();
+                let moving = camera_moves(
+                    self.software_only,
+                    self.shown.is_none(),
+                    shared.config.appearance.background_camera_move,
+                );
+                let step = self.camera.advance(now, moving);
+
+                if step > 0.0 {
+                    // The world is rebuilt when the camera crosses a block, not per
+                    // frame; `render` asks the scene and redraws what changed.
+                    self.dirty = true;
+                }
+
+                self.apply_fade(now);
+                self.render(shared);
+            }
+            Message::Resized(width, height) => {
+                self.size = (width.max(1), height.max(1));
+                self.resized_at = Some(Instant::now());
+                self.dirty = true;
+            }
+            Message::Instance(instance) => {
+                self.instance = instance;
+                self.resolve_and_apply(shared);
+            }
+            Message::SettingsChanged => {
+                self.debounce = Some(debounce_until(Instant::now()));
+                self.resolve_and_apply(shared);
+            }
+        }
+
+        Task::none()
+    }
+
+    /// Re-resolves what should be shown and starts a fade if it changed.
+    fn resolve_and_apply(&mut self, shared: &Shared) {
+        let target = resolve(&shared.config, self.instance.as_ref(), &self.failed);
+
+        if target == self.target {
+            return;
+        }
+
+        self.target = target.clone();
+
+        match &target {
+            // The world needs no slot: it goes when nothing opaque covers it, which
+            // the window decides from the slot alphas.
+            Source::World => self.start_fade(None),
+            Source::Image { .. } => {
+                // A picture not decoded yet cannot fade: the load in flight may be
+                // for another path, so the fade waits for its bytes.
+                let slot = self.shown.map(|shown| 1 - shown).unwrap_or(0);
+                self.slots[slot].source = Some(target.clone());
+                self.slots[slot].alpha = Alpha::Unknown;
+                self.slots[slot].target = 1.0;
+                self.start_fade(Some(slot));
+            }
+        }
+    }
+
+    /// Starts a cross-fade from what is shown to `incoming`.
+    fn start_fade(&mut self, incoming: Option<usize>) {
+        let outgoing = self
+            .shown
+            .filter(|shown| Some(*shown) != incoming)
+            .filter(|_| incoming.is_some());
+
+        self.fade = Some(Fade {
+            incoming,
+            outgoing,
+            incoming_from: incoming.map_or(0.0, |slot| self.slots[slot].opacity),
+            outgoing_from: outgoing.map_or(0.0, |slot| self.slots[slot].opacity),
+            started: Instant::now(),
+        });
+    }
+
+    /// Moves both halves of the fade, and settles it when the clock runs out.
+    fn apply_fade(&mut self, now: Instant) {
+        let Some(fade) = self.fade else {
+            return;
+        };
+
+        let (incoming, outgoing, done) = fade.alphas(now);
+
+        if let (Some(slot), Some(opacity)) = (fade.incoming, incoming) {
+            self.slots[slot].opacity = opacity;
+        }
+
+        if let (Some(slot), Some(opacity)) = (fade.outgoing, outgoing) {
+            self.slots[slot].opacity = opacity;
+        }
+
+        if done {
+            self.fade = None;
+
+            if let Some(slot) = fade.incoming {
+                self.shown = Some(slot);
+                self.settled = self.slots[slot].source.clone().unwrap_or(Source::World);
+                self.slots[slot].opacity = 1.0;
+            }
+
+            if let Some(slot) = fade.outgoing {
+                self.slots[slot].opacity = 0.0;
+                self.slots[slot].source = None;
+            }
+        }
+    }
+
+    /// Draws the sky and the world at the current size, once whatever needed a
+    /// frame is ready.
+    fn render(&mut self, shared: &Shared) {
+        if !self.dirty {
+            return;
+        }
+
+        let (width, height) = self.size;
+        let settling = self
+            .resized_at
+            .is_none_or(|ended| resize_settled(Instant::now(), ended));
+
+        if !settling {
+            // The old pictures stretch until the drag ends, which is the whole
+            // point of the settle.
+            return;
+        }
+
+        if self.sky_size != (width, height) {
+            let request = crate::iced_frontend::window::background::sky::SkyRequest {
+                width,
+                height,
+                scale: 1.0,
+                dark: shared.tokens.flavor.is_dark(),
+            };
+
+            self.sky = Some(iced::widget::image::Handle::from_rgba(
+                width,
+                height,
+                crate::iced_frontend::window::background::sky::render(&request).into_raw(),
+            ));
+            self.sky_size = (width, height);
+        }
+
+        let world_visible = world_visible(
+            self.shown.is_none(),
+            self.fade.is_some(),
+            self.shown.map(|slot| self.slots[slot].alpha),
+        );
+
+        if world_visible && !self.software_only {
+            let request = FrameRequest {
+                width,
+                height,
+                edge_scale: 1.0,
+                cam_z: self.camera.cam_z,
+                crust: [
+                    shared.tokens.crust.r,
+                    shared.tokens.crust.g,
+                    shared.tokens.crust.b,
+                ],
+                dark: shared.tokens.flavor.is_dark(),
+            };
+
+            self.world = Some(self.renderer.render(&request));
+        }
+
+        self.dirty = false;
+        self.resized_at = None;
+    }
+
+    /// What the window draws.
+    pub fn data(&self, shared: &Shared) -> crate::iced_frontend::window::BackgroundData {
+        let incoming = self.fade.and_then(|fade| fade.incoming);
+        let outgoing = self.fade.and_then(|fade| fade.outgoing);
+
+        let slot_image = |slot: usize| self.slots[slot].source.is_some().then_some(slot);
+
+        let _ = (incoming, outgoing, slot_image);
+
+        crate::iced_frontend::window::BackgroundData {
+            sky_image: self.sky.clone(),
+            world_image: self.world.clone(),
+            // Until the two slots are decoded into handles by the loader, a slot
+            // with a source draws nothing; the world behind it is what shows.
+            custom_a: None,
+            custom_b: None,
+            custom_a_alpha: self.slots[0].opacity,
+            custom_b_alpha: self.slots[1].opacity,
+            dim_alpha: f32::from(dim_percent(&shared.config, self.instance.as_ref())) / 100.0,
+            world_shown: world_visible(
+                self.shown.is_none(),
+                self.fade.is_some(),
+                self.shown.map(|slot| self.slots[slot].alpha),
+            ),
+            software_only: self.software_only,
+            parallax: (0.0, 0.0),
+        }
+    }
+}
+
+impl Default for Background {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Whether a source was already found unreadable, and so must not be retried.
 pub type Failed = Option<(PathBuf, SystemTime)>;
 
@@ -426,7 +741,7 @@ pub fn current(shared: &Shared, instance: Option<&InstanceBackground>, failed: &
 
 #[cfg(test)]
 mod tests {
-    use super::{BURST_MS, InstanceBackground, Source, dim_percent, resolve, world_available};
+    use super::{BURST_MS, Source, dim_percent, resolve, world_available};
 
     fn config_with(image: Option<&str>, darkness: u8) -> config::Config {
         let mut config = config::Config::default();
