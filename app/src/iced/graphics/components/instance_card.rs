@@ -803,7 +803,9 @@ where
         ),
     );
 
-    frame.scale(EDIT_ICON_SIZE / glyph.viewbox);
+    // View-box units against frame pixels: see `AppIcon`.
+    let stroke_scale = EDIT_ICON_SIZE / glyph.viewbox;
+    frame.scale(stroke_scale);
     frame.fill(&glyph.fill, color);
 
     if let Some(width) = glyph.stroke_width {
@@ -811,7 +813,7 @@ where
             &glyph.stroke,
             canvas::Stroke::default()
                 .with_color(color)
-                .with_width(width)
+                .with_width(width * stroke_scale)
                 .with_line_cap(canvas::LineCap::Round)
                 .with_line_join(canvas::LineJoin::Round),
         );

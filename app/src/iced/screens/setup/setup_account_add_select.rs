@@ -17,6 +17,8 @@
 //! exact here, since every colour in this file is one of them — and the buttons
 //! are built disabled, which is the pointer half of the cover.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{row, text};
 use iced::{Color, Element, Length, Padding};
 
@@ -202,9 +204,21 @@ impl<'a> SetupAccountAddSelect<'a> {
         };
 
         row![
-            button("Microsoft", "logo-microsoft", "microsoft"),
-            button("External", "extension-puzzle-outline", "yggdrasil"),
-            button("Offline", "cloud-offline-outline", "offline"),
+            button(
+                tr("SetupAddAccount", "Microsoft"),
+                "logo-microsoft",
+                "microsoft",
+            ),
+            button(
+                tr("SetupAddAccount", "External"),
+                "extension-puzzle-outline",
+                "yggdrasil",
+            ),
+            button(
+                tr("SetupAddAccount", "Offline"),
+                "cloud-offline-outline",
+                "offline",
+            ),
         ]
         .spacing(SELECT_SPACING)
         .align_y(iced::alignment::Vertical::Center)

@@ -669,6 +669,10 @@ fn draw_glyph<Renderer>(
 
     let mut frame = canvas::Frame::new(renderer, Size::new(size, size));
     frame.scale(size / glyph.viewbox);
+    // The file's widths are in view-box units, and a stroke is drawn in frame
+    // pixels: an unscaled 32-unit Ionicons stroke over a 20px glyph is a solid
+    // square. `AppIcon` scales it; this copy of the drawing did not.
+    let stroke_scale = size / glyph.viewbox;
 
     if !no_fill {
         frame.fill(&glyph.fill, color);
@@ -679,7 +683,7 @@ fn draw_glyph<Renderer>(
             &glyph.stroke,
             canvas::Stroke::default()
                 .with_color(color)
-                .with_width(width)
+                .with_width(width * stroke_scale)
                 .with_line_cap(canvas::LineCap::Round)
                 .with_line_join(canvas::LineJoin::Round),
         );

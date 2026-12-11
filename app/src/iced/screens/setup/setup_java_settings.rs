@@ -59,14 +59,16 @@ impl SetupJavaSettings {
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let note: Element<'_, Message> = if self.auto_install_supported {
-            WizardMessage::new(
-                "Conic Launcher can greatly simplify Java environment configuration. Enable \"Auto-install Java runtime\" to avoid manual installation!"
-            )
+            WizardMessage::new(tr(
+                "SetupJavaSettings",
+                "Conic Launcher can greatly simplify Java environment configuration. Enable \"Auto-install Java runtime\" to avoid manual installation!",
+            ))
             .view(tokens)
         } else {
-            WizardWarning::new(
-                "Note: Auto-installation of Java may not be available on the current platform. It is recommended to install Java manually and disable \"Auto-install Java runtime\""
-            )
+            WizardWarning::new(tr(
+                "SetupJavaSettings",
+                "Note: Auto-installation of Java may not be available on the current platform. It is recommended to install Java manually and disable \"Auto-install Java runtime\"",
+            ))
             .view(tokens)
         };
 

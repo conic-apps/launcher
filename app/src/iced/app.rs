@@ -253,16 +253,18 @@ pub enum Message {
 
 /// The settings drawer's eight sections, which the `.slint` translated where it
 /// declared them.
-const SETTINGS_TITLES: [&str; 8] = [
-    "General",
-    "Download",
-    "Game",
-    "Java",
-    "Appearance",
-    "Audio",
-    "Accessibility",
-    "About",
-];
+fn settings_titles() -> [&'static str; 8] {
+    [
+        i18n::tr("SettingsGeneral", "General"),
+        i18n::tr("SettingsDownload", "Download"),
+        i18n::tr("SettingsGame", "Game"),
+        i18n::tr("SettingsJvm", "Java"),
+        i18n::tr("SettingsAppearance", "Appearance"),
+        i18n::tr("SettingsAudio", "Audio"),
+        i18n::tr("SettingsAccessibility", "Accessibility"),
+        i18n::tr("SettingsAbout", "About"),
+    ]
+}
 
 impl App {
     /// The shell over the loaded config, whose appearance decides the theme and
@@ -286,7 +288,7 @@ impl App {
         let tokens = shared.tokens;
         let title_bar = TitleBar::new();
         let screens = Screens::new(&shared);
-        let overlays = Overlays::new(tokens, SETTINGS_TITLES);
+        let overlays = Overlays::new(tokens, settings_titles());
 
         let music = bindings::music::MusicBinding::new(&mut shared);
         let settings = bindings::settings::SettingsBinding::new(&shared);

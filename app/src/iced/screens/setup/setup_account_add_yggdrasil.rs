@@ -220,13 +220,16 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
             if self.server_name.is_empty() {
                 Element::from(Space::new())
             } else {
-                text(format!("Auth service: {}", self.server_name))
-                    .size(HINT_SIZE)
-                    .font(tokens.body_font())
-                    .color(fade(tokens.default_text_color, HINT_ALPHA))
-                    .width(Length::Fixed(SERVER_NAME_WIDTH))
-                    .wrapping(Wrapping::None)
-                    .into()
+                text(
+                    tr("SetupAddAccountYggdrasil", "Auth service: {}")
+                        .replace("{}", self.server_name),
+                )
+                .size(HINT_SIZE)
+                .font(tokens.body_font())
+                .color(fade(tokens.default_text_color, HINT_ALPHA))
+                .width(Length::Fixed(SERVER_NAME_WIDTH))
+                .wrapping(Wrapping::None)
+                .into()
             },
         ]
         .spacing(2)
