@@ -60,6 +60,8 @@ use crate::iced_frontend::shared::Shared;
 /// The footer bar's `height`, which is the room the instance list leaves at the
 /// bottom of both columns.
 const FOOTER_HEIGHT: f32 = 48.0;
+/// The title bar's height, which the app root reserves above every screen.
+const TITLE_BAR_HEIGHT: f32 = 44.0;
 /// The summary's `y: 8px`, shared with the list's toolbar so the two cards keep
 /// one top edge.
 const COLUMN_TOP: f32 = 8.0;
@@ -299,7 +301,7 @@ impl GameScreen {
 
         let body = row![
             self.left_column(tokens, data),
-            container(self.instance_list(tokens, data))
+            container(self.instance_list(tokens, data, shared.window_size.height))
                 .width(Length::Fixed(LIST_WIDTH))
                 .height(Length::Fill),
         ]
@@ -432,7 +434,12 @@ impl GameScreen {
     }
 
     /// The grouped list, at its fixed 680px so the 320px overhang stays.
-    fn instance_list<'d>(&'d self, tokens: Tokens, data: &'d GameData) -> Element<'d, AppMessage> {
+    fn instance_list<'d>(
+        &'d self,
+        tokens: Tokens,
+        data: &'d GameData,
+        window_height: f32,
+    ) -> Element<'d, AppMessage> {
         let rows: Vec<InstanceListRow<'_>> = data
             .rows
             .iter()
@@ -483,6 +490,9 @@ impl GameScreen {
             .collect();
 
         InstancesList::new()
+            // The list fills what the footer leaves: the `.slint` root read its
+            // own `height`, and iced cannot.
+            .height((window_height - TITLE_BAR_HEIGHT - FOOTER_HEIGHT).max(0.0))
             .rows(rows)
             .view(tokens)
             .map(|message| match message {

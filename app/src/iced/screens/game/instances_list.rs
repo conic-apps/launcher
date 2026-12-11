@@ -867,6 +867,12 @@ impl Default for InstanceListContent<'_> {
 /// Grouped instance list, anchored so the cards peek in from the right.
 pub struct InstancesList<'a> {
     content: InstanceListContent<'a>,
+    /// The height the list is drawn at.
+    ///
+    /// The `.slint` element read its own `height`; iced hands a widget limits, and
+    /// a `scrollable` laid out against a `Fill` limit resolves to nothing here, so
+    /// the screen states the height it has to fill.
+    height: Option<f32>,
     show_placeholder: bool,
     placeholder_title: &'a str,
     placeholder_hint: &'a str,
@@ -878,11 +884,19 @@ impl<'a> InstancesList<'a> {
     pub fn new() -> Self {
         Self {
             content: InstanceListContent::new(),
+            height: None,
             show_placeholder: false,
             placeholder_title: "",
             placeholder_hint: "",
             tool_bar: None,
         }
+    }
+
+    /// The height the list fills.
+    pub fn height(mut self, height: f32) -> Self {
+        self.height = Some(height);
+
+        self
     }
 
     /// `GameState.rows`.
@@ -953,6 +967,8 @@ impl<'a> InstancesList<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
+        let height = self.height.map_or(Length::Fill, Length::Fixed);
+
         let scrollable = ScrollView::new(tokens, self.content.view(tokens))
             .id(Id::new(SCROLL_ID))
             .scrollbar_top(SCROLLBAR_TOP)
@@ -961,6 +977,8 @@ impl<'a> InstancesList<'a> {
             .on_background_clicked(Message::FocusCleared)
             .view();
 
+        let scrollable = container(scrollable).width(Length::Fill).height(height);
+
         // The `.slint` root is 680px wide and the screen places it 320px past the
         // window's right edge, so that strip is never seen and the `.slint` pins
         // its scrollbar 8px its side of it. Narrowing the viewport by the same
@@ -968,13 +986,17 @@ impl<'a> InstancesList<'a> {
         // exactly what the window clips.
         let scrollable = container(scrollable)
             .width(Length::Fill)
-            .height(Length::Fill)
+            .height(height)
             .padding(Padding {
                 top: 0.0,
                 right: OVERHANG,
                 bottom: 0.0,
                 left: 0.0,
             });
+
+        if !self.show_placeholder && self.tool_bar.is_none() {
+            return scrollable.into();
+        }
 
         let mut body = Stack::new()
             .width(Length::Fill)

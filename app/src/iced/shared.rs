@@ -48,6 +48,12 @@ use super::overlays::Shadow;
 /// that port the `.slint` controllers write them, and the surfaces that read them
 /// are already ported.
 pub struct Shared {
+    /// The window's size in logical units.
+    ///
+    /// A `.slint` element reads its own `width`/`height`; an iced widget is handed
+    /// limits instead, and one that must state a size — a scrollable whose parent
+    /// only offers `Fill` resolves to nothing — takes it from here.
+    pub window_size: iced::Size,
     /// `AppConfig`: the persisted settings, which the settings drawer writes field
     /// by field and every surface reads.
     pub config: config::Config,
@@ -118,6 +124,7 @@ impl Shared {
         let locale = super::bindings::config::select_locale(config.language.as_deref());
 
         Self {
+            window_size: iced::Size::new(840.0, 532.0),
             config,
             locale,
             tokens,

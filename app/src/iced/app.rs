@@ -559,6 +559,8 @@ impl App {
                 Task::none()
             }
             Message::Resized(size) => {
+                self.shared.window_size = size;
+
                 if !self.window_hooks {
                     self.window_hooks = true;
                     super::platform::install_window_hooks();
