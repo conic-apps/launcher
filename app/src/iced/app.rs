@@ -344,6 +344,32 @@ impl App {
         let wizard = self.setup.data(&self.shared);
         self.screens.setup.set_data(wizard);
 
+        // The notification centre and its previews, likewise from their projection.
+        self.overlays.set_notifications(
+            iced_ui_notifications::NotificationOverlay::new()
+                .visible(self.notifications.visible())
+                .clearing(self.notifications.clearing())
+                .notifications(self.notifications.items())
+                .tasks(
+                    self.shared
+                        .tasks
+                        .items
+                        .iter()
+                        .map(bindings::tasks::card)
+                        .collect(),
+                ),
+            iced_ui_notifications::NotificationToasts::new()
+                .notifications(self.notifications.previews())
+                .tasks(
+                    self.shared
+                        .tasks
+                        .previews
+                        .iter()
+                        .map(bindings::tasks::card)
+                        .collect(),
+                ),
+        );
+
         // The player is the same: the layer mounts what its projection built.
         self.overlays
             .set_music(self.shared.music.overlay(self.shared.window_size.height));

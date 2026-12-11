@@ -235,6 +235,12 @@ impl<'a> Overlays<'a> {
     }
 
     /// The flags, replaced in place.
+    /// Replaces the notification centre and its previews.
+    pub fn set_notifications(&mut self, centre: NotificationOverlay, toasts: NotificationToasts) {
+        self.notifications = centre;
+        self.toasts = toasts;
+    }
+
     /// Replaces the music player the layer mounts.
     pub fn set_music(&mut self, music: MusicPlayerOverlay) {
         self.music = music;
