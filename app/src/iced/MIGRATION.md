@@ -276,6 +276,12 @@ root built from it every frame. Three notes worth keeping:
   is `max(0px, root.width - 150px)` at `x: 0`, 150 off in total and flush left. The account
   page is where it showed.
 
+~~**The Conic Nexus dialog**~~ Closed: `bindings/multiplayer.rs` drives the four
+screens, the session, the peer clock and the extension's download. What it cannot
+show on this machine is a *live* session — with no node to reach, the dialog sits
+on `waiting`, or on its download screen when the library is missing, which are the
+`.slint`'s own two answers.
+
 Fixed since: account summary, crash prompt, instance menu and news browser.
 The first four have no projection in their bindings at all. The account summary needs a
 decision first: its `SummaryAccount` and `CurrentAccountCard` hold `&'a str` and a row is
