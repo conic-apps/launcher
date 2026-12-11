@@ -51,6 +51,38 @@ fn tokens_for(config: &config::Config) -> Tokens {
     Tokens::new(flavor, config.accessibility.high_contrast_mode)
 }
 
+/// What each platform needs beyond the plain window.
+///
+/// On macOS the frame stays and the title bar is drawn inside it, so the window is
+/// asked to hide its own title and let the content fill the whole title bar: that
+/// is what puts the traffic lights over the header. On Windows the frame is gone,
+/// and the shadow is what a frameless window keeps so it does not look pasted on
+/// the desktop. Linux needs an application id so the window is grouped with its
+/// `.desktop` entry.
+fn platform_window() -> iced::window::settings::PlatformSpecific {
+    #[allow(unused_mut)]
+    let mut specific = iced::window::settings::PlatformSpecific::default();
+
+    #[cfg(target_os = "macos")]
+    {
+        specific.title_hidden = true;
+        specific.titlebar_transparent = true;
+        specific.fullsize_content_view = true;
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        specific.undecorated_shadow = true;
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        specific.application_id = "io.github.conic_apps.conic_launcher".to_owned();
+    }
+
+    specific
+}
+
 /// Starts the iced frontend.
 pub fn run() -> iced::Result {
     env_logger::init();
@@ -71,6 +103,7 @@ pub fn run() -> iced::Result {
         min_size: Some(iced::Size::new(840.0, 532.0)),
         resizable: true,
         decorations: cfg!(target_os = "macos"),
+        platform_specific: platform_window(),
         ..iced::window::Settings::default()
     };
 
