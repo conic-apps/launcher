@@ -35,7 +35,8 @@
 //!   caller laid it out at — `width` and `height`, which is also what the tile
 //!   range is computed from.
 
-use iced::widget::{Space, container, image, row, stack, text};
+use iced::Point as MapPoint;
+use iced::widget::{Space, container, image, mouse_area, row, stack, text};
 use iced::{Background, Border, Color, ContentFit, Element, Length, Padding, Pixels, alignment};
 
 use crate::iced_frontend::graphics::components::{AppIcon, Loading};
@@ -262,7 +263,7 @@ impl WorldMap {
             layers.push(self.coordinates(tokens, x, z));
         }
 
-        container(stack(layers).width(Length::Fill).height(Length::Fill))
+        let frame = container(stack(layers).width(Length::Fill).height(Length::Fill))
             .width(Length::Fixed(self.width))
             .height(Length::Fixed(self.height))
             .clip(true)
@@ -273,6 +274,19 @@ impl WorldMap {
                     ..Border::default()
                 },
                 ..container::Style::default()
+            });
+
+        // The three gestures the `.slint`'s `TouchArea` reported: where the
+        // pointer is, when a drag starts and stops, and how far the wheel turned.
+        mouse_area(frame)
+            .on_move(Message::Hover)
+            .on_press(Message::Pressed)
+            .on_release(Message::Released)
+            .on_scroll(|delta| {
+                Message::Scrolled(match delta {
+                    iced::mouse::ScrollDelta::Lines { y, .. } => y,
+                    iced::mouse::ScrollDelta::Pixels { y, .. } => y / 40.0,
+                })
             })
             .into()
     }
@@ -403,12 +417,24 @@ impl WorldMap {
     }
 }
 
-/// `WorldMap`'s callbacks: the `.slint` had none. Every gesture and every
-/// request went through the `WorldMapState` global, and the fades and the glide
-/// through three timers, so a map reports nothing and takes its transform back
-/// from the caller.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Message {}
+/// `WorldMap`'s callbacks.
+///
+/// The `.slint` had none — every gesture went through the `WorldMapState` global
+/// from a `TouchArea` of its own — so a map reports the three a caller needs to
+/// drive its transform and takes the transform back as a field.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Message {
+    /// The pointer moved, in the map's own coordinates.
+    Hover(MapPoint),
+    /// A press started a drag. The position is the last [`Message::Hover`], which
+    /// is why a caller that wants to pan keeps one.
+    Pressed,
+    /// The drag ended.
+    Released,
+    /// The wheel turned over the map: `delta` is in notches, positive away from
+    /// the reader.
+    Scrolled(f32),
+}
 
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;

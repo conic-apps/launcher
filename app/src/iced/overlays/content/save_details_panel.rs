@@ -143,6 +143,8 @@ pub enum Message {
     Close,
     /// `ContentState.open-path(folder)`: the folder pill was pressed.
     OpenPath(String),
+    /// The map's own: the pointer, a drag, the wheel.
+    Map(super::world_map::Message),
 }
 
 /// One pill.
@@ -564,8 +566,7 @@ impl<'a> SaveDetailsPanel<'a> {
                     .cursor_coordinates("bottom-center")
             });
 
-            map.view(tokens)
-                .map(|never: super::world_map::Message| match never {})
+            map.view(tokens).map(Message::Map)
         } else {
             column![
                 container(

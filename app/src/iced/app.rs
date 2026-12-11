@@ -769,6 +769,10 @@ impl App {
                     self.shared.world_map.close();
                 }
 
+                let gesture = match &inner {
+                    bindings::content::Message::Map(gesture) => Some(*gesture),
+                    _ => None,
+                };
                 let task = self
                     .content
                     .update(&mut self.shared, inner)
@@ -778,6 +782,16 @@ impl App {
                 // its file reports.
                 if opened {
                     return Task::batch([task, self.open_save_map()]);
+                }
+
+                // The map's gestures are the world-map binding's, and the panel
+                // speaks the component's: the translation is here.
+                if let Some(gesture) = gesture {
+                    let mut map = std::mem::take(&mut self.shared.world_map);
+                    let task = map.gesture(gesture);
+                    self.shared.world_map = map;
+
+                    return task.map(Message::WorldMap);
                 }
 
                 task

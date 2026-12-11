@@ -255,12 +255,13 @@ was empty, the notification centre had no rows. Those four are fixed by building
 its binding and handing the layer the result (`SettingsBinding::view`,
 `command_palette::palette`, `Music::overlay`, and the centre's items and previews).
 
-~~**The world map**~~ Closed, except its gestures. `bindings/world_map.rs` carries
-`world_map/`'s three modules — the tile cache, the render queue, the eviction order
-and the sequence that drops a tile belonging to a world the reader has left — and
-tiles render on the blocking pool. What is not ported is the drag and the zoom
-glide: the ported component's `Message` is empty, so there is nothing for a gesture
-to report through, and the map draws the range its transform describes.
+~~**The world map**~~ Closed. `bindings/world_map.rs` carries `world_map/`'s three
+modules — the tile cache, the render queue, the eviction order and the sequence
+that drops a tile belonging to a world the reader has left — with tiles rendered on
+the blocking pool. The drag and the wheel are the component's four messages now: a
+hover, a press, a release and a scroll delta, which the binding turns into an
+offset and a scale about the pointer. What it does not have is the `.slint`'s glide
+and fade: a zoom steps rather than animating, because the transform arrives whole.
 
 ~~**The content manager's filter form**~~ Closed: `Overlays::set_filter_panel` mounts the
 projection and the three platform panels take it. What the remote lists still cannot show is

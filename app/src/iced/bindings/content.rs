@@ -73,10 +73,6 @@
 //!   module deliberately carries no second copy: the detail panel takes that one
 //!   line when both are merged. Until then a CurseForge body has no projection at
 //!   all, which is why it is listed here rather than half-written.
-//! * **`world_map.rs`'s gestures** — the tile cache and the render queue are
-//!   `bindings/world_map.rs`; the drag and the zoom glide are not, because the
-//!   ported component has no gesture callbacks to report them with. The map fills
-//!   the range its transform describes, and nothing yet changes that transform.
 //! * **`chip-measured`** — the `.slint` chips reported their width, and the rows'
 //!   heights and the version track's offset were sums over those widths. iced
 //!   publishes no measured width, so both are [`estimate_chip_width`]'s per
@@ -363,6 +359,10 @@ pub(crate) enum Message {
     /// `SaveDetailState.open`: a save's card was pressed, so its details — and its
     /// map — are what the panel draws.
     OpenSave(String),
+    /// The map's own: a pointer move, a drag, the wheel. The shell translates it
+    /// into the world-map binding's vocabulary, because the panel speaks the
+    /// component's.
+    Map(crate::iced_frontend::overlays::content::world_map::Message),
     /// The filter field was written to.
     Input(String),
     /// `ContentSearch.search`: the field's Enter, or the magnifier.
@@ -950,6 +950,9 @@ impl Content {
                 self.toggle_favorite(&id);
                 Task::none()
             }
+            // The map's gestures belong to the world-map binding; the shell routes
+            // them there rather than this module growing a second copy of it.
+            Message::Map(_) => Task::none(),
             Message::OpenPath(id) => {
                 self.open_path(&id);
                 Task::none()

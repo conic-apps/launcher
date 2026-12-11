@@ -272,6 +272,7 @@ pub fn view<'a>(
                 Message::Content(match message {
                     save_details_panel::Message::Close => Binding::CloseDetail,
                     save_details_panel::Message::OpenPath(folder) => Binding::OpenPath(folder),
+                    save_details_panel::Message::Map(message) => Binding::Map(message),
                 })
             });
 

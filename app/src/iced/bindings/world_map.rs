@@ -27,7 +27,9 @@ use iced::Task;
 use iced::widget::image::Handle;
 use tilemap::{RenderOptions, TileKey, TileRequest, TileSource, WorldId};
 
-use crate::iced_frontend::overlays::content::world_map::{Tile, WorldMap};
+use crate::iced_frontend::overlays::content::world_map::{
+    Message as ComponentMessage, Tile, WorldMap,
+};
 
 /// How many tiles may be rendering at once: a render walks every block column in
 /// a tile, so a few dozen in flight saturate the disk and everything past that is
@@ -125,6 +127,11 @@ pub struct WorldMapBinding {
     size: (f32, f32),
     loading: bool,
     error: String,
+    /// Where the pointer last was, in the map's own coordinates, and whether a
+    /// press is holding a drag: a map reports the pointer and the press, and the
+    /// delta between two moves is the drag.
+    hover: Option<(f32, f32)>,
+    dragging: bool,
 }
 
 impl Default for WorldMapBinding {
@@ -147,6 +154,8 @@ impl Default for WorldMapBinding {
             size: (0.0, 0.0),
             loading: false,
             error: String::new(),
+            hover: None,
+            dragging: false,
         }
     }
 }
@@ -334,6 +343,49 @@ impl WorldMapBinding {
         })
     }
 
+    /// One gesture off the map: a pointer move, a press, a release, the wheel.
+    ///
+    /// The transform is the binding's because the component reports no coordinates
+    /// with a press and holds no state between frames: the last
+    /// [`ComponentMessage::Hover`] is what a drag is measured from.
+    pub fn gesture(&mut self, message: ComponentMessage) -> Task<Message> {
+        match message {
+            ComponentMessage::Hover(point) => {
+                let previous = self.hover.replace((point.x, point.y));
+
+                if let (true, Some((last_x, last_y))) = (self.dragging, previous) {
+                    let (dx, dy) = (point.x - last_x, point.y - last_y);
+                    self.moved(
+                        self.scale,
+                        self.offset_x + dx,
+                        self.offset_y + dy,
+                        self.size,
+                    );
+                }
+            }
+            ComponentMessage::Pressed => self.dragging = true,
+            ComponentMessage::Released => self.dragging = false,
+            ComponentMessage::Scrolled(delta) => {
+                // A wheel notch is 10% of the scale, and the block under the
+                // pointer stays under it: the zoom is about the pointer, not the
+                // corner the transform is measured from.
+                let next = (self.scale * (1.0 + 0.1 * delta)).clamp(0.25, 8.0);
+                if (next - self.scale).abs() > f32::EPSILON {
+                    let (ax, ay) = self.hover.unwrap_or((0.0, 0.0));
+                    let ratio = next / self.scale;
+                    self.moved(
+                        next,
+                        ax - (ax - self.offset_x) * ratio,
+                        ay - (ay - self.offset_y) * ratio,
+                        self.size,
+                    );
+                }
+            }
+        }
+
+        self.pump()
+    }
+
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Opened { seq, source, world } => {
@@ -477,7 +529,7 @@ fn nearest_job(queue: &[Job], centre: (i32, i32), tile_size: i32) -> Option<usiz
 
 #[cfg(test)]
 mod tests {
-    use super::{Job, Range, WorldMapBinding, nearest_job};
+    use super::{ComponentMessage, Job, Range, WorldMapBinding, nearest_job};
 
     fn job(key: (i32, i32)) -> Job {
         Job {
@@ -533,6 +585,40 @@ mod tests {
                 z1: 1,
             })
         );
+    }
+
+    /// A drag is the delta between two pointer moves while a press holds, which is
+    /// why the press carries no position of its own.
+    #[test]
+    fn a_drag_moves_the_transform_by_what_the_pointer_travelled() {
+        let mut map = WorldMapBinding::new();
+        map.moved(1.0, 0.0, 0.0, (128.0, 128.0));
+
+        let _ = map.gesture(ComponentMessage::Hover(iced::Point::new(10.0, 10.0)));
+        let _ = map.gesture(ComponentMessage::Pressed);
+        let _ = map.gesture(ComponentMessage::Hover(iced::Point::new(40.0, 25.0)));
+
+        assert_eq!((map.offset_x, map.offset_y), (30.0, 15.0));
+
+        // Released, the next move is only a hover.
+        let _ = map.gesture(ComponentMessage::Released);
+        let _ = map.gesture(ComponentMessage::Hover(iced::Point::new(80.0, 80.0)));
+        assert_eq!((map.offset_x, map.offset_y), (30.0, 15.0));
+    }
+
+    #[test]
+    fn the_wheel_zooms_about_the_pointer() {
+        let mut map = WorldMapBinding::new();
+        map.moved(1.0, 0.0, 0.0, (128.0, 128.0));
+        let _ = map.gesture(ComponentMessage::Hover(iced::Point::new(64.0, 64.0)));
+        let _ = map.gesture(ComponentMessage::Scrolled(1.0));
+
+        // The block under the pointer stays under it: the offset scales the other
+        // way from the map.
+        assert!((map.scale - 1.1).abs() < 1e-6);
+        // f32: the ratio is not exact, so the offset is `-6.4` to within a
+        // hundredth of a pixel.
+        assert!((map.offset_x + 6.4).abs() < 1e-4);
     }
 
     #[test]
