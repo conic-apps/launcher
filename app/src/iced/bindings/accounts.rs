@@ -100,6 +100,56 @@ impl Accounts {
     }
 }
 
+/// The account summary panel, as the overlay mounts it.
+///
+/// The panel is rebuilt every frame from the store, so everything it draws is
+/// owned; the only thing the shell adds is whether it is up.
+pub fn summary(
+    shared: &Shared,
+) -> conic_iced_ui::components::overlays::account_summary::AccountSummaryRoot {
+    use conic_iced_ui::components::overlays::account_summary::{
+        AccountSummaryRoot, CurrentAccountCard, SummaryAccount,
+    };
+
+    let accounts = &shared.accounts;
+
+    let card = accounts
+        .current
+        .as_ref()
+        .map_or_else(CurrentAccountCard::new, |current| {
+            CurrentAccountCard::new()
+                .name(current.name.clone())
+                .avatar(current.heads.card.clone())
+                .kind(current.kind)
+                .auth_server(current.auth_server.clone())
+                .uuid(current.uuid.clone())
+                .refresh(
+                    current.refresh.kind,
+                    current.refresh.year,
+                    current.refresh.month,
+                    current.refresh.day,
+                )
+        });
+
+    let others: Vec<SummaryAccount> = accounts
+        .others
+        .iter()
+        .map(|other| SummaryAccount {
+            key: other.id.to_string(),
+            name: other.name.clone(),
+            kind: other.kind.to_owned(),
+            avatar: other.avatar.clone(),
+        })
+        .collect();
+
+    AccountSummaryRoot::new()
+        .top(crate::iced_frontend::screens::game::TITLE_BAR_HEIGHT)
+        .window_size(shared.window_size)
+        .has_account(accounts.has_account())
+        .card(card)
+        .others(others)
+}
+
 /// The current account, as the chip, the summary card and the details header
 /// draw it.
 #[derive(Clone)]

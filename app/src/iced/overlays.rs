@@ -242,6 +242,11 @@ impl<'a> Overlays<'a> {
         self.toasts = toasts;
     }
 
+    /// Replaces the account summary the layer mounts.
+    pub fn set_account_summary(&mut self, summary: AccountSummaryRoot) {
+        self.account_summary = summary;
+    }
+
     /// Replaces the instance list's context menu.
     pub fn set_instance_menu(&mut self, menu: InstanceMenuOverlay) {
         self.instance_menu = menu;

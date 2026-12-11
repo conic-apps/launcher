@@ -363,6 +363,11 @@ impl App {
         let wizard = self.setup.data(&self.shared);
         self.screens.setup.set_data(wizard);
 
+        // The account summary, from the store the accounts binding projected.
+        self.overlays.set_account_summary(
+            bindings::accounts::summary(&self.shared).visible(self.account_summary_open),
+        );
+
         // The context menu, from the instance it was raised over and the catalogue
         // its rows are named in.
         self.overlays
