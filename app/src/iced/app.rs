@@ -71,6 +71,8 @@ pub struct App {
     centre: std::sync::Arc<crate::usecases::tasks::TaskCenter>,
     /// What the centre reports, projected into `Shared::tasks`.
     tasks: bindings::tasks::Tasks,
+    /// `LaunchState`: the flow that takes the task centre's exclusive lane.
+    launch: bindings::launch::LaunchBinding,
     /// `GameState`, projected. Its `data` takes `&mut self` because it caches the
     /// rows it built, so the shell refreshes it once per update and the screen
     /// draws it from `Shared`.
@@ -137,6 +139,8 @@ pub enum Message {
     Background(bindings::background::Message),
     /// The task centre's own.
     Tasks(bindings::tasks::Message),
+    /// The launch flow's own.
+    LaunchFlow(bindings::launch::Message),
     Game(screens::game::Message),
     Launch(screens::launch::Message),
     Setup(screens::setup::Message),
@@ -194,6 +198,7 @@ impl App {
             news: bindings::news::News::default(),
             background: bindings::background::Background::new(),
             game: bindings::game::Game::new(),
+            launch: bindings::launch::LaunchBinding::new(),
             centre,
             tasks: bindings::tasks::Tasks::new(),
             config: bindings::config::ConfigBinding::new(),
@@ -272,6 +277,13 @@ impl App {
             }
             // A layer's own messages: the overlay reports the component's type,
             // and each domain is joined to its binding below.
+            Message::LaunchFlow(inner) => {
+                let centre = std::sync::Arc::clone(&self.centre);
+
+                self.launch
+                    .update(inner, &mut self.shared, &centre)
+                    .map(Message::LaunchFlow)
+            }
             Message::Tasks(bindings::tasks::Message::Event(event)) => {
                 // The centre's own open flag is the notification binding's; until
                 // it is wired the rows land as if it were closed, which is the
@@ -586,13 +598,17 @@ impl App {
                     None => Task::none(),
                 }
             }
+            // The summary's pill is the launch: the flow opens its own screen and
+            // takes the task centre's lane.
             GameMessage::SummaryPress => {
-                log::debug!(
-                    target: "app",
-                    "the summary's pill was pressed; the launch flow is the launch binding's"
-                );
+                let id = self.game.list.current_id().map(str::to_owned);
 
-                Task::none()
+                match id {
+                    Some(id) => {
+                        Task::done(Message::LaunchFlow(bindings::launch::Message::Request(id)))
+                    }
+                    None => Task::none(),
+                }
             }
             other => {
                 log::debug!(target: "app", "the game screen reported {other:?}; nothing routes it yet");

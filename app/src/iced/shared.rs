@@ -93,6 +93,8 @@ pub struct Shared {
     /// `CommandPaletteState`: the four modes, the rows they build, the query and
     /// the selection, and the search the debounce fires.
     pub palette: super::bindings::command_palette::CommandPalette,
+    /// `LaunchState`, projected: what the launch screen draws.
+    pub launch: crate::iced_frontend::screens::launch::LaunchData,
     /// `GameState`, projected: the instance list's rows with their geometry and
     /// the current instance's summary. The game screen draws from here, which is
     /// what lets its binding produce the data once per update instead of per
@@ -129,6 +131,7 @@ impl Shared {
             sessions: Sessions::default(),
             music: Music::default(),
             palette: super::bindings::command_palette::CommandPalette::default(),
+            launch: crate::iced_frontend::screens::launch::LaunchData::default(),
             game: crate::iced_frontend::screens::game::GameData::default(),
             news: super::bindings::news::News::default(),
             crash: super::bindings::crash::Crash::default(),

@@ -281,10 +281,12 @@ impl LaunchScreen {
         }
     }
 
-    pub fn view(&self, shared: &Shared) -> Element<'_, AppMessage> {
+    pub fn view<'v>(&'v self, shared: &'v Shared) -> Element<'v, AppMessage> {
         let tokens = shared.tokens;
+        // The flow's projection, refreshed by the shell once per update.
+        let data = &shared.launch;
 
-        if !self.data.has_instance {
+        if !data.has_instance {
             return container(Space::new())
                 .width(Length::Fill)
                 .height(Length::Fill)
@@ -293,17 +295,17 @@ impl LaunchScreen {
         }
 
         let body = column![
-            self.avatar(tokens),
+            self.avatar(tokens, data),
             Space::new().height(Length::Fixed(NAME_GAP)),
-            self.name(tokens),
+            self.name(tokens, data),
             Space::new().height(Length::Fixed(INFO_GAP)),
-            self.info(tokens),
+            self.info(tokens, data),
             Space::new().height(Length::Fixed(PROGRESS_GAP)),
-            self.progress(tokens),
+            self.progress(tokens, data),
             Space::new().height(Length::Fixed(LOGIN_GAP)),
-            self.account(tokens),
+            self.account(tokens, data),
             Space::new().height(Length::Fixed(BUTTON_GAP)),
-            self.cancel(tokens),
+            self.cancel(tokens, data),
         ]
         .align_x(Alignment::Center)
         .width(Length::Shrink);
@@ -330,11 +332,11 @@ impl LaunchScreen {
 
     /// The 52px empty slot the hero lands in, with the 48px avatar already at
     /// rest inside it.
-    fn avatar(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+    fn avatar<'d>(&'d self, tokens: Tokens, data: &'d LaunchData) -> Element<'d, AppMessage> {
         let avatar: Element<'_, AppMessage> = AccountAvatar::new(tokens)
             .size(HERO_SIZE)
-            .skin(self.data.account_avatar.clone())
-            .kind(&self.data.account_kind)
+            .skin(data.account_avatar.clone())
+            .kind(&data.account_kind)
             .view()
             .map(AppMessage::Launch);
 
@@ -347,9 +349,9 @@ impl LaunchScreen {
     }
 
     /// `instance-name` at 32px.
-    fn name(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+    fn name<'d>(&'d self, tokens: Tokens, data: &'d LaunchData) -> Element<'d, AppMessage> {
         container(
-            text(self.data.instance_name.clone())
+            text(data.instance_name.clone())
                 .size(NAME_SIZE)
                 .font(tokens.body_font())
                 .color(with_alpha(tokens.default_text_color, TEXT_ALPHA))
@@ -360,7 +362,7 @@ impl LaunchScreen {
     }
 
     /// `Minecraft {version}` and, with a loader, `{type} {version}` 16px apart.
-    fn info(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+    fn info<'d>(&'d self, tokens: Tokens, data: &'d LaunchData) -> Element<'d, AppMessage> {
         let faded = with_alpha(tokens.default_text_color, TEXT_ALPHA);
 
         let mut info = row![]
@@ -369,23 +371,20 @@ impl LaunchScreen {
             .height(Length::Fixed(INFO_BOX));
 
         info = info.push(
-            text(format!("Minecraft {}", self.data.minecraft_version))
+            text(format!("Minecraft {}", data.minecraft_version))
                 .size(INFO_SIZE)
                 .font(tokens.body_font())
                 .color(faded)
                 .align_y(Vertical::Center),
         );
 
-        if self.data.has_loader {
+        if data.has_loader {
             info = info.push(
-                text(format!(
-                    "{} {}",
-                    self.data.loader_type, self.data.loader_version
-                ))
-                .size(INFO_SIZE)
-                .font(tokens.body_font())
-                .color(faded)
-                .align_y(Vertical::Center),
+                text(format!("{} {}", data.loader_type, data.loader_version))
+                    .size(INFO_SIZE)
+                    .font(tokens.body_font())
+                    .color(faded)
+                    .align_y(Vertical::Center),
             );
         }
 
@@ -394,8 +393,8 @@ impl LaunchScreen {
 
     /// The 340px panel: the description, and the bar under it unless the launch
     /// failed.
-    fn progress(&self, tokens: Tokens) -> Element<'_, AppMessage> {
-        let description_color = if self.data.error {
+    fn progress<'d>(&'d self, tokens: Tokens, data: &'d LaunchData) -> Element<'d, AppMessage> {
+        let description_color = if data.error {
             tokens.red
         } else {
             with_alpha(tokens.default_text_color, TEXT_ALPHA)
@@ -408,7 +407,7 @@ impl LaunchScreen {
 
         lines = lines.push(
             container(
-                text(self.data.description().into_owned())
+                text(data.description().into_owned())
                     .size(DESCRIPTION_SIZE)
                     .font(tokens.body_font())
                     .color(description_color)
@@ -420,13 +419,13 @@ impl LaunchScreen {
             .center_y(Length::Fill),
         );
 
-        if !self.data.error {
+        if !data.error {
             lines = lines.push(
                 Element::from(
                     Progress::new(tokens)
-                        .loading(self.data.progress_loading)
-                        .value(self.data.progress_value)
-                        .max(self.data.progress_max),
+                        .loading(data.progress_loading)
+                        .value(data.progress_value)
+                        .max(data.progress_max),
                 )
                 .map(AppMessage::Launch),
             );
@@ -434,7 +433,7 @@ impl LaunchScreen {
 
         container(lines)
             .width(Length::Fixed(PROGRESS_WIDTH))
-            .height(Length::Fixed(if self.data.error {
+            .height(Length::Fixed(if data.error {
                 PROGRESS_ERROR_HEIGHT
             } else {
                 PROGRESS_HEIGHT
@@ -450,12 +449,12 @@ impl LaunchScreen {
             .style(move |_| container::Style {
                 background: Some(with_alpha(tokens.overlay_2, PROGRESS_ALPHA).into()),
                 border: Border {
-                    color: if self.data.error {
+                    color: if data.error {
                         tokens.red
                     } else {
                         Color::TRANSPARENT
                     },
-                    width: if self.data.error {
+                    width: if data.error {
                         PROGRESS_ERROR_BORDER
                     } else {
                         0.0
@@ -468,7 +467,7 @@ impl LaunchScreen {
     }
 
     /// The two right-aligned labels and their values.
-    fn account(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+    fn account<'d>(&'d self, tokens: Tokens, data: &'d LaunchData) -> Element<'d, AppMessage> {
         let label_color = with_alpha(tokens.default_text_color, TEXT_ALPHA);
         let label_alpha = with_alpha(tokens.default_text_color, TEXT_ALPHA * LOGIN_LABEL_ALPHA);
 
@@ -504,7 +503,7 @@ impl LaunchScreen {
                 .align_x(Alignment::End)
                 .width(Length::Fixed(label_width)),
                 Space::new().width(Length::Fixed(LOGIN_SPACING_X)),
-                cell(self.data.account_kind.clone(), label_color, None),
+                cell(data.account_kind.clone(), label_color, None),
             ]
             .align_y(Vertical::Center),
             Space::new().height(Length::Fixed(LOGIN_SPACING_Y)),
@@ -517,7 +516,7 @@ impl LaunchScreen {
                 .align_x(Alignment::End)
                 .width(Length::Fixed(label_width)),
                 Space::new().width(Length::Fixed(LOGIN_SPACING_X)),
-                cell(self.data.profile_name.clone(), label_color, None),
+                cell(data.profile_name.clone(), label_color, None),
             ]
             .align_y(Vertical::Center),
         ]
@@ -529,7 +528,7 @@ impl LaunchScreen {
 
     /// The 240x30 cancel button: a `red` border on `surface-0`, filled with `red`
     /// while hovered.
-    fn cancel(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+    fn cancel<'d>(&'d self, tokens: Tokens, _data: &'d LaunchData) -> Element<'d, AppMessage> {
         let label = text("Cancel launch")
             .size(BUTTON_LABEL_SIZE)
             .font(tokens.body_font())
