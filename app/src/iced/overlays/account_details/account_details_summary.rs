@@ -24,6 +24,8 @@
 
 use std::borrow::Cow;
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{column, container, image, mouse_area, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels};
 
@@ -314,9 +316,10 @@ fn auth_icon(kind: &str) -> &'static str {
 /// `auth-text()`.
 fn auth_text(kind: &str, auth_server: &str) -> String {
     match kind {
-        "Microsoft" => "Microsoft (auth service)".to_owned(),
-        "Yggdrasil" => format!("{auth_server} (third-party Yggdrasil)"),
-        _ => "No auth service (offline account)".to_owned(),
+        "Microsoft" => tr("AccountDetails", "Microsoft (auth service)").to_owned(),
+        "Yggdrasil" => tr("AccountDetails", "{server} (third-party Yggdrasil)")
+            .replace("{server}", auth_server),
+        _ => tr("AccountDetails", "No auth service (offline account)").to_owned(),
     }
 }
 
@@ -325,7 +328,7 @@ fn refresh_text(kind: &str, year: i32, month: i32, day: i32) -> String {
     if kind == "year-month-day" {
         format!("{month}/{day}/{year}")
     } else {
-        NEVER.to_owned()
+        tr("AccountDetails", "Never").to_owned()
     }
 }
 

@@ -34,7 +34,9 @@
 use crate::iced_frontend::graphics::components::AppIcon;
 use crate::iced_frontend::graphics::components::header_bar::HeaderBar;
 use crate::iced_frontend::graphics::theme::Tokens;
+use crate::iced_frontend::i18n::tr;
 use crate::iced_frontend::overlays::overlay_panel::OverlayPanel;
+
 use iced::alignment::Vertical;
 use iced::widget::{Space, column, container, image, row, text};
 use iced::{Alignment, Border, Color, ContentFit, Element, Length, Padding};
@@ -370,7 +372,7 @@ impl<'a> SaveDetailsPanel<'a> {
     /// `pill-label`: the page's own words, and only for the version pill.
     fn pill_label(chip: &SaveChip) -> &'static str {
         if chip.kind == "version" {
-            "Version"
+            tr("SaveDetailsPanel", "Version")
         } else {
             ""
         }
@@ -402,7 +404,7 @@ impl<'a> SaveDetailsPanel<'a> {
         let mut body = column![];
 
         body = body.push(
-            HeaderBar::new(tokens, "Save info")
+            HeaderBar::new(tokens, tr("SaveDetailsPanel", "Save info"))
                 .icon("save-outline")
                 .view(),
         );
@@ -467,7 +469,7 @@ impl<'a> SaveDetailsPanel<'a> {
         if detail.has_last_played {
             lines = lines.push(
                 row![
-                    text("Last played at")
+                    text(tr("SaveDetailsPanel", "Last played at"))
                         .size(LAST_PLAYED_SIZE)
                         .font(tokens.body_font())
                         .color(tokens.subtext_1)
@@ -549,7 +551,7 @@ impl<'a> SaveDetailsPanel<'a> {
         } else {
             column![
                 container(
-                    text("Map preview not supported")
+                    text(tr("SaveDetailsPanel", "Map preview not supported"))
                         .size(UNSUPPORTED_TITLE)
                         .font(tokens.body_font())
                         .color(with_alpha(tokens.default_text_color, TEXT_ALPHA)),
@@ -558,10 +560,13 @@ impl<'a> SaveDetailsPanel<'a> {
                 .center_x(Length::Fill),
                 Space::new().height(Length::Fixed(UNSUPPORTED_GAP)),
                 container(
-                    text("This world's format is not supported by the map preview.")
-                        .size(UNSUPPORTED_BODY)
-                        .font(tokens.body_font())
-                        .color(tokens.subtext_0),
+                    text(tr(
+                        "SaveDetailsPanel",
+                        "This world's format is not supported by the map preview.",
+                    ))
+                    .size(UNSUPPORTED_BODY)
+                    .font(tokens.body_font())
+                    .color(tokens.subtext_0),
                 )
                 .width(Length::Fill)
                 .center_x(Length::Fill),
@@ -648,7 +653,7 @@ mod tests {
     fn only_the_version_pill_carries_a_caption() {
         assert_eq!(
             SaveDetailsPanel::pill_label(&chip("version", "version", "1.21.1")),
-            "Version"
+            tr("SaveDetailsPanel", "Version")
         );
         assert_eq!(SaveDetailsPanel::pill_label(&chip("cheats", "", "On")), "");
     }
