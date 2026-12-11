@@ -653,7 +653,7 @@ mod tests {
     fn only_the_version_pill_carries_a_caption() {
         assert_eq!(
             SaveDetailsPanel::pill_label(&chip("version", "version", "1.21.1")),
-            tr("SaveDetailsPanel", "Version")
+            "Version"
         );
         assert_eq!(SaveDetailsPanel::pill_label(&chip("cheats", "", "On")), "");
     }
