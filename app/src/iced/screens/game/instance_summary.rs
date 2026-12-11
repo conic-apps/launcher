@@ -50,6 +50,7 @@ use std::borrow::Cow;
 
 use crate::iced_frontend::graphics::Tokens;
 use crate::iced_frontend::graphics::components::{AppIcon, Progress, TooltipArea};
+
 use crate::iced_frontend::i18n::tr;
 
 use iced::widget::text::Wrapping;
