@@ -279,10 +279,25 @@ impl App {
             // and each domain is joined to its binding below.
             Message::LaunchFlow(inner) => {
                 let centre = std::sync::Arc::clone(&self.centre);
-
-                self.launch
+                // A request opens the launch screen; the flow's own cancel and its
+                // reports leave the navigation where it is.
+                let requested = matches!(inner, bindings::launch::Message::Request(_));
+                let task = self
+                    .launch
                     .update(inner, &mut self.shared, &centre)
-                    .map(Message::LaunchFlow)
+                    .map(Message::LaunchFlow);
+
+                if requested {
+                    task.chain(Task::done(Message::Navigate(Screen::Launch)))
+                } else if self.launch.phase() == bindings::launch::Phase::Idle
+                    && self.shared.navigation.current == Screen::Launch
+                {
+                    // A cancel leaves nothing behind, so the screen it owned goes
+                    // with it.
+                    task.chain(Task::done(Message::Navigate(Screen::Game)))
+                } else {
+                    task
+                }
             }
             Message::Tasks(bindings::tasks::Message::Event(event)) => {
                 // The centre's own open flag is the notification binding's; until
