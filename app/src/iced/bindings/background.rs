@@ -57,7 +57,7 @@
 #![allow(dead_code)] // the controller that drives them is the rest of this port
 
 use std::path::PathBuf;
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::iced_frontend::shared::Shared;
 
@@ -86,6 +86,99 @@ pub enum Source {
 /// `(id, use_as_launcher_background, has_background, background_darkness)`: what
 /// the controller keeps about the current instance.
 pub type InstanceBackground = (String, bool, bool, u8);
+
+/// How long a cross-fade takes, from the `.slint` side.
+pub const FADE_MS: f32 = 400.0;
+
+/// Whether a picture hides the world behind it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Alpha {
+    /// Fully opaque: nothing behind it needs drawing.
+    Opaque,
+    /// Has transparent pixels, so the world stays behind it.
+    Translucent,
+    /// Not decoded yet: assumed translucent, so the world is kept behind it
+    /// rather than showing through a gap.
+    #[default]
+    Unknown,
+}
+
+/// One of the two custom-background slots.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Slot {
+    /// What is drawn in it, or `None` while it is empty.
+    pub source: Option<Source>,
+    /// Whether it hides the world.
+    pub alpha: Alpha,
+    /// The opacity last written, and where the slot is heading. A fade
+    /// interpolates from the value the slot had when the fade began; at rest the
+    /// two are equal.
+    pub opacity: f32,
+    /// Where the opacity is heading.
+    pub target: f32,
+}
+
+/// A cross-fade in flight. Both halves read one clock so their curves and their
+/// instant agree; either may be absent when only one side is an image.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fade {
+    /// The slot fading in, if the target is a picture.
+    pub incoming: Option<usize>,
+    /// The slot fading out, if what is being replaced was one.
+    pub outgoing: Option<usize>,
+    /// Where each half started, which is what makes a retarget continue from
+    /// where it was rather than jumping back to zero.
+    pub incoming_from: f32,
+    /// …and the outgoing half's.
+    pub outgoing_from: f32,
+    /// When the fade began.
+    pub started: Instant,
+}
+
+/// The `.slint`'s smoothstep, which is what both halves ride.
+pub fn ease_in_out(progress: f32) -> f32 {
+    let t = progress.clamp(0.0, 1.0);
+
+    t * t * (3.0 - 2.0 * t)
+}
+
+impl Fade {
+    /// The two opacities at `now`, and whether the fade has run out.
+    ///
+    /// The incoming half eases from where it was to 1, the outgoing one from where
+    /// it was to 0 — both off one clock, which is what keeps them from drifting
+    /// apart when a frame is late.
+    pub fn alphas(&self, now: Instant) -> (Option<f32>, Option<f32>, bool) {
+        let elapsed = now.duration_since(self.started).as_secs_f32() * 1000.0;
+        let eased = ease_in_out(elapsed / FADE_MS);
+
+        let incoming = self
+            .incoming
+            .map(|_| self.incoming_from + (1.0 - self.incoming_from) * eased);
+        let outgoing = self.outgoing.map(|_| self.outgoing_from * (1.0 - eased));
+
+        (incoming, outgoing, elapsed >= FADE_MS)
+    }
+
+    /// Whether a new target may replace the one still fading in: only during the
+    /// first half, and only when the loader has it cached — otherwise the load in
+    /// flight may be for a different path.
+    pub fn may_retarget(&self, now: Instant, cached: bool) -> bool {
+        let progress = now.duration_since(self.started).as_secs_f32() * 1000.0 / FADE_MS;
+
+        self.incoming.is_some() && cached && progress <= 0.5
+    }
+}
+
+/// The two changes that still count as one gesture: a burst inside this window
+/// retargets the fade instead of restarting it.
+pub const BURST_WINDOW: Duration = Duration::from_millis(BURST_MS);
+
+/// Whether a change landing at `now`, with the last one at `last_change`, is part
+/// of the same gesture.
+pub fn is_burst(now: Instant, last_change: Instant) -> bool {
+    now.duration_since(last_change) < BURST_WINDOW
+}
 
 /// Whether a source was already found unreadable, and so must not be retried.
 pub type Failed = Option<(PathBuf, SystemTime)>;
@@ -275,5 +368,68 @@ mod tests {
     #[test]
     fn the_burst_window_is_the_one_the_slint_side_used() {
         assert_eq!(BURST_MS, 320);
+    }
+
+    #[test]
+    fn a_fade_moves_both_halves_off_one_clock() {
+        let started = std::time::Instant::now();
+        let fade = super::Fade {
+            incoming: Some(0),
+            outgoing: Some(1),
+            incoming_from: 0.2,
+            outgoing_from: 0.8,
+            started,
+        };
+
+        let (incoming, outgoing, done) = fade.alphas(started);
+        assert_eq!(incoming, Some(0.2));
+        assert_eq!(outgoing, Some(0.8));
+        assert!(!done);
+
+        let half = started + std::time::Duration::from_millis(200);
+        let (incoming, outgoing, done) = fade.alphas(half);
+        // Smoothstep is 0.5 at the halfway point, so each half has moved half the
+        // remaining distance.
+        assert!((incoming.expect("incoming") - 0.6).abs() < 1e-3);
+        assert!((outgoing.expect("outgoing") - 0.4).abs() < 1e-3);
+        assert!(!done);
+
+        let ended = started + std::time::Duration::from_millis(400);
+        let (incoming, outgoing, done) = fade.alphas(ended);
+        assert_eq!(incoming, Some(1.0));
+        assert_eq!(outgoing, Some(0.0));
+        assert!(done);
+    }
+
+    #[test]
+    fn a_retarget_is_only_allowed_early_and_only_when_cached() {
+        let started = std::time::Instant::now();
+        let fade = super::Fade {
+            incoming: Some(0),
+            outgoing: None,
+            incoming_from: 0.0,
+            outgoing_from: 0.0,
+            started,
+        };
+
+        assert!(fade.may_retarget(started, true));
+        assert!(
+            !fade.may_retarget(started, false),
+            "an uncached target waits"
+        );
+        assert!(
+            !fade.may_retarget(started + std::time::Duration::from_millis(300), true),
+            "past the half, the fade finishes first"
+        );
+    }
+
+    #[test]
+    fn two_changes_inside_the_burst_window_are_one_gesture() {
+        let now = std::time::Instant::now();
+        let just_before = now - std::time::Duration::from_millis(100);
+        let long_ago = now - std::time::Duration::from_millis(2_000);
+
+        assert!(super::is_burst(now, just_before));
+        assert!(!super::is_burst(now, long_ago));
     }
 }
