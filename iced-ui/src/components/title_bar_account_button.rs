@@ -82,7 +82,7 @@ pub struct TitleBarAccountButton<'a, Message> {
 
 impl<'a, Message> TitleBarAccountButton<'a, Message>
 where
-    Message: 'a,
+    Message: 'a + 'static,
 {
     /// `name` and `skin` are arguments rather than builders because the row's two
     /// children are built from them, and an iced element cannot be changed once
@@ -173,13 +173,13 @@ where
 }
 
 /// The head: 24px, cut to a 5px corner, with no account-type ring.
-fn avatar<'a, Message>(
+fn avatar<Message>(
     tokens: Tokens,
     skin: Option<image::Handle>,
     unlogged: bool,
-) -> Element<'a, Message>
+) -> Element<'static, Message>
 where
-    Message: 'a,
+    Message: 'static,
 {
     AccountAvatar::new(tokens)
         .size(AVATAR_SIZE)
@@ -219,7 +219,7 @@ impl State {
     }
 }
 
-impl<Message> Widget<Message, Theme, Renderer> for TitleBarAccountButton<'_, Message> {
+impl<Message: 'static> Widget<Message, Theme, Renderer> for TitleBarAccountButton<'_, Message> {
     fn size(&self) -> Size<Length> {
         Size::new(Length::Shrink, Length::Fixed(HEIGHT))
     }
@@ -430,7 +430,7 @@ impl<Message> Widget<Message, Theme, Renderer> for TitleBarAccountButton<'_, Mes
 
 impl<'a, Message> From<TitleBarAccountButton<'a, Message>> for Element<'a, Message>
 where
-    Message: 'a,
+    Message: 'a + 'static,
 {
     fn from(button: TitleBarAccountButton<'a, Message>) -> Self {
         button.view()

@@ -41,23 +41,23 @@ const RING_INSET: f32 = 4.0;
 const UNLOGGED_BACKDROP: f32 = 0.4;
 
 /// A player head: a rounded image inside a ring tinted by the account type.
-pub struct AccountAvatar<'a> {
+pub struct AccountAvatar {
     tokens: Tokens,
     size: f32,
     skin: Option<image::Handle>,
-    kind: &'a str,
+    kind: String,
     unlogged: bool,
     corner_radius: f32,
     ring_width: f32,
 }
 
-impl<'a> AccountAvatar<'a> {
+impl AccountAvatar {
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
             size: SIZE,
             skin: None,
-            kind: "",
+            kind: String::new(),
             unlogged: false,
             corner_radius: CORNER_RADIUS,
             ring_width: RING_WIDTH,
@@ -77,8 +77,8 @@ impl<'a> AccountAvatar<'a> {
     }
 
     /// `kind`: the account type the ring is tinted by.
-    pub fn kind(mut self, kind: &'a str) -> Self {
-        self.kind = kind;
+    pub fn kind(mut self, kind: impl Into<String>) -> Self {
+        self.kind = kind.into();
         self
     }
 
@@ -106,7 +106,7 @@ impl<'a> AccountAvatar<'a> {
         if self.unlogged {
             self.tokens.overlay_0
         } else {
-            match self.kind {
+            match self.kind.as_str() {
                 "Microsoft" => self.tokens.green,
                 "Yggdrasil" => self.tokens.yellow,
                 "Offline" => self.tokens.red,
@@ -131,16 +131,18 @@ impl<'a> AccountAvatar<'a> {
         self.corner_radius.clamp(0.0, side / 2.0)
     }
 
-    pub fn view<Message>(&self) -> Element<'a, Message>
+    /// The avatar owns everything it draws, so a caller can build it inline and
+    /// hand the element on without keeping the struct alive.
+    pub fn view<Message>(self) -> Element<'static, Message>
     where
-        Message: 'a,
+        Message: 'static,
     {
         let tokens = self.tokens;
         let inset = self.inset();
         let head_side = (self.size - 2.0 * inset).max(0.0);
         let head_radius = self.radius(head_side);
 
-        let head: Element<'a, Message> = match &self.skin {
+        let head: Element<'static, Message> = match self.skin.clone() {
             Some(handle) => image(handle.clone())
                 .width(Length::Fill)
                 .height(Length::Fill)
