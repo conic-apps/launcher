@@ -11,7 +11,7 @@
 //! and both types lay a pixel out as r, g, b, a. What was `make_mut_slice` is
 //! `as_mut`, and what was `Rgba8Pixel::default` is a zeroed `[u8; 4]`.
 //!
-//! A frame leaves as an [`image::Handle`], which is what iced's `image` widget and
+//! A frame leaves as an `image::Handle`, which is what iced's `image` widget and
 //! its `shader` program both take.
 
 use iced::widget::image::Handle;

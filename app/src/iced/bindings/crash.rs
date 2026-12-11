@@ -16,7 +16,7 @@
 //!
 //! * `setup`'s `on_close` and `on_open_report` — [`Message::Close`] and
 //!   [`Message::OpenReport`], the two things the layer reports.
-//! * [`show`], which wrote twenty `CrashState` properties — [`Crash::show`], the
+//! * `show`, which wrote twenty `CrashState` properties — `Crash::show`, the
 //!   same writes against the projection. `exit-code` is kept apart from the
 //!   panel's `exit-code-number`/`exit-kind` because the `.slint` kept it apart:
 //!   the panel builds its own sentence through `CrashText.exit-line`, and the

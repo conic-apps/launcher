@@ -7,7 +7,7 @@
 //! the `.slint` placed them at — that the list draws.
 //!
 //! The list is the domain's: [`instance::list_instances`] reads one
-//! `instance.toml` per instance, so [`reload`] runs it on the runtime and
+//! `instance.toml` per instance, so `reload` runs it on the runtime and
 //! [`Listing::land`] applies the answer. Everything else here is pure: the
 //! filter, the groups, the row geometry, and the persisted view state
 //! (`usecases::game`), which is written on a sort, a grouping, a group toggle and
