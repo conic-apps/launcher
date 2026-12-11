@@ -66,7 +66,7 @@ use iced::alignment::Vertical;
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Task};
 
-use crate::iced_frontend::app::{Message as AppMessage, Screen};
+use crate::iced_frontend::app::Message as AppMessage;
 use crate::iced_frontend::shared::Shared;
 
 use pointer_fill::PointerFill;
@@ -235,6 +235,9 @@ pub struct SetupScreen {
     jvm_auto_install_supported: bool,
     /// `SetupWizardState.storage-configured`.
     storage_configured: bool,
+    /// `SetupWizardState.creating-release` and its four siblings, which the
+    /// import step's two buttons print.
+    import: ImportState,
     /// `AccountAddState.auth-service` and what the select step shows.
     account_service: String,
     /// `AccountAddState`'s inner swap: the mounted service, one beat behind the
@@ -251,28 +254,64 @@ impl SetupScreen {
     }
 
     /// The wizard with what Rust knows filled in. Everything stays editable by
-    /// the composition root through the setters below, because a wizard
+    /// the composition root through [`Self::set_data`], because a wizard
     /// reopened after a language change must not print the old language.
     pub fn with_data(_shared: &Shared, data: WizardData) -> Self {
         let mut screen = Self {
             steps: Vec::new(),
             wanted: 0,
             swap: StepSwap::new(""),
-            language: data.language,
-            launcher_location: data.launcher_location,
-            minecraft_location: data.minecraft_location,
-            instances_location: data.instances_location,
-            follow_system: data.follow_system,
-            jvm_auto_install_supported: data.jvm_auto_install_supported,
-            storage_configured: data.storage_configured,
+            language: String::new(),
+            launcher_location: String::new(),
+            minecraft_location: String::new(),
+            instances_location: String::new(),
+            follow_system: false,
+            jvm_auto_install_supported: false,
+            storage_configured: false,
+            import: ImportState::default(),
             account_service: "microsoft".to_owned(),
             account_swap: StepSwap::new("microsoft"),
         };
 
+        screen.seed(data);
         screen.steps = screen.rebuild_steps();
         screen.swap = StepSwap::new(screen.step().name());
 
         screen
+    }
+
+    /// Re-seeds what the steps print, keeping the step the user is standing on and
+    /// the beat it is in.
+    ///
+    /// Three of these values move while the wizard is open — a language tile
+    /// writes `AppConfig.language`, a storage row's chooser answers, and the
+    /// import step's two buttons report while they run — so rebuilding the screen
+    /// for one of them would restart the step it is on.
+    #[allow(dead_code)] // the wizard's binding is what calls it
+    pub fn set_data(&mut self, data: WizardData) {
+        if self.seed(data) {
+            // `storage_configured` is whether the storage step is in the list at
+            // all, so it is the one value whose change moves the requested step.
+            self.steps = self.rebuild_steps();
+            self.wanted = self.wanted.min(self.steps.len().saturating_sub(1));
+            self.swap = StepSwap::new(self.step().name());
+        }
+    }
+
+    /// Takes `data`, and answers whether it moved the step list.
+    fn seed(&mut self, data: WizardData) -> bool {
+        self.language = data.language;
+        self.launcher_location = data.launcher_location;
+        self.minecraft_location = data.minecraft_location;
+        self.instances_location = data.instances_location;
+        self.follow_system = data.follow_system;
+        self.jvm_auto_install_supported = data.jvm_auto_install_supported;
+        self.import = data.import;
+
+        let moved = self.storage_configured != data.storage_configured;
+        self.storage_configured = data.storage_configured;
+
+        moved
     }
 
     /// `init => { root.shown = root.phases[0] }` and the `phases` list the
@@ -367,7 +406,7 @@ impl SetupScreen {
         self.shown() == Step::AddAccount && self.step_at(next) != Some(Step::AddAccount)
     }
 
-    pub fn update(&mut self, message: Message, shared: &mut Shared) -> Task<AppMessage> {
+    pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Task<AppMessage> {
         match message {
             Message::Back => {
                 let next = self.wanted.saturating_sub(1);
@@ -383,11 +422,14 @@ impl SetupScreen {
                     .map(AppMessage::Setup)
                     .chain(self.leaving_teardown(next))
             }
-            // The last step: `SetupWizardState.finish()` commits the storage
-            // choice and the setup flag, then leaves for the game screen.
-            Message::Next => self.finish(shared),
+            // The last step: the wizard's two ways out are
+            // `bindings::setup`'s `Finish` and `Skip`. Committing the storage
+            // choice writes the config and the bootstrap file and can restart the
+            // process, none of which a screen may do, so the press is republished
+            // unchanged and the shell routes it there.
+            Message::Next => Task::none(),
             // Closing skips the wizard: Rust keeps its defaults.
-            Message::Close => self.finish(shared),
+            Message::Close => Task::none(),
             Message::Beat(Beat::Leave) => match self.swap.leave_elapsed(self.step().name()) {
                 Some(duration) => Task::perform(sleep(duration), |()| Message::Beat(Beat::Enter))
                     .map(AppMessage::Setup),
@@ -422,14 +464,6 @@ impl SetupScreen {
     /// task it owes arrives with the flow that owns it.
     fn leaving_teardown(&self, _next: usize) -> Task<AppMessage> {
         Task::none()
-    }
-
-    /// `SetupWizardState.finish` / `skip`: the wizard is over either way, so the
-    /// screen hands the decision to the shell.
-    fn finish(&mut self, shared: &mut Shared) -> Task<AppMessage> {
-        shared.navigation.navigate(Screen::Game);
-
-        Task::done(AppMessage::Navigate(Screen::Game))
     }
 
     pub fn view(&self, shared: &Shared) -> Element<'_, AppMessage> {
@@ -644,6 +678,12 @@ impl SetupScreen {
                 .map(|_message| Message::Next)
                 .map(AppMessage::Setup),
             Step::ImportInstances => setup_import_instances::SetupImportInstances::new()
+                .creating_release(self.import.creating_release)
+                .creating_snapshot(self.import.creating_snapshot)
+                .release_error(self.import.release_error)
+                .snapshot_error(self.import.snapshot_error)
+                .created_release(&self.import.created_release)
+                .created_snapshot(&self.import.created_snapshot)
                 .view(tokens)
                 .map(|message| match message {
                     setup_import_instances::Message::CreateRelease => Message::CreateRelease,
@@ -699,6 +739,27 @@ impl SetupScreen {
     }
 }
 
+/// What the import step's two buttons print: `SetupWizardState`'s five flags,
+/// which Rust sets while it fetches the Mojang manifest and writes the
+/// `instance.toml`.
+#[derive(Debug, Clone, Default)]
+pub struct ImportState {
+    /// `creating-release`.
+    pub creating_release: bool,
+    /// `creating-snapshot`.
+    pub creating_snapshot: bool,
+    /// `release-error`: never cleared, so a failed attempt stays red for the rest
+    /// of the session.
+    pub release_error: bool,
+    /// `snapshot-error`.
+    pub snapshot_error: bool,
+    /// `created-release`: the version the instance is on, the button's label once
+    /// it has, or empty.
+    pub created_release: String,
+    /// `created-snapshot`.
+    pub created_snapshot: String,
+}
+
 /// What Rust knows that the wizard prints, so a reopened wizard shows the
 /// answers already given. Every field is a `SetupWizardState` property or an
 /// `AppConfig` one.
@@ -720,6 +781,8 @@ pub struct WizardData {
     /// `SetupWizardState.storage-configured`: a `locations.toml` marked
     /// `initialized`.
     pub storage_configured: bool,
+    /// The import step's five flags.
+    pub import: ImportState,
 }
 
 /// `screens/setup-screen.slint`'s private `FooterButton`: a 40px bar of `blue`

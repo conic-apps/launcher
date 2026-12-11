@@ -756,7 +756,7 @@ fn decimal(value: f64) -> String {
 
 /// An instance's background, decoded and faded at its left edge, because neither
 /// `.slint` nor iced can put a gradient over a picture.
-fn decode_background(path: &std::path::Path) -> Option<Handle> {
+pub(crate) fn decode_background(path: &std::path::Path) -> Option<Handle> {
     let bytes = std::fs::read(path).ok()?;
     let mut rgba = image::load_from_memory(&bytes).ok()?.to_rgba8();
     let (width, height) = rgba.dimensions();
@@ -774,7 +774,7 @@ fn decode_background(path: &std::path::Path) -> Option<Handle> {
 
 /// The mod loader's display name, empty for a vanilla instance — which is what the
 /// card reads as "Vanilla".
-fn loader_name(instance: &Instance) -> String {
+pub(crate) fn loader_name(instance: &Instance) -> String {
     instance
         .config
         .runtime

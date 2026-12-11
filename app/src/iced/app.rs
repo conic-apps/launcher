@@ -64,6 +64,9 @@ pub struct App {
 /// screens as missing until they do.
 #[derive(Debug, Clone)]
 pub enum Message {
+    /// `Navigation.navigate`. The shell answers a screen's own request with it
+    /// once the screens' bindings publish one.
+    #[allow(dead_code)]
     Navigate(Screen),
     Escape,
     /// The window chrome's own, which `window/title-bar.slint` raised.

@@ -93,6 +93,9 @@ pub struct Shared {
     /// `CommandPaletteState`: the four modes, the rows they build, the query and
     /// the selection, and the search the debounce fires.
     pub palette: super::bindings::command_palette::CommandPalette,
+    /// `CrashState`: the report a game that died abnormally left behind, which the
+    /// crash overlay draws and its one button writes out.
+    pub crash: super::bindings::crash::Crash,
 }
 
 impl Shared {
@@ -118,6 +121,7 @@ impl Shared {
             sessions: Sessions::default(),
             music: Music::default(),
             palette: super::bindings::command_palette::CommandPalette::default(),
+            crash: super::bindings::crash::Crash::default(),
         }
     }
 
