@@ -61,20 +61,23 @@ use crate::iced_frontend::overlays::settings::{
 
 use super::config::ConfigBinding;
 use crate::iced_frontend::app::Screen;
+use crate::iced_frontend::i18n::tr;
 use crate::iced_frontend::shared::Shared;
 
 /// The drawer's eight titles, in the sidebar's order: the same source strings
 /// the `.slint` reads through `@tr()`.
-pub const TITLES: [&str; 8] = [
-    "General",
-    "Launch",
-    "Java",
-    "Appearance",
-    "Audio",
-    "Download",
-    "Accessibility",
-    "About",
-];
+pub fn titles() -> [&'static str; 8] {
+    [
+        tr("SettingsOverlay", "General"),
+        tr("SettingsOverlay", "Launch"),
+        tr("SettingsOverlay", "Java"),
+        tr("SettingsOverlay", "Appearance"),
+        tr("SettingsOverlay", "Audio"),
+        tr("SettingsOverlay", "Download"),
+        tr("SettingsOverlay", "Accessibility"),
+        tr("SettingsOverlay", "About"),
+    ]
+}
 
 /// The sidebar's order, as `SettingsOverlay::section`'s index.
 mod section {
@@ -229,7 +232,7 @@ impl SettingsBinding {
             high_contrast: config.accessibility.high_contrast_mode,
         };
 
-        SettingsOverlay::new(tokens, TITLES)
+        SettingsOverlay::new(tokens, titles())
             .window_width(shared.window_size.width)
             .open(shared.shell.open)
             .active_index(shared.shell.active_section)
@@ -602,7 +605,7 @@ fn gc_from_name(name: &str) -> config::launch::GC {
 
 #[cfg(test)]
 mod tests {
-    use super::{Message, SettingsBinding, TITLES, gc_from_name, gc_name, percent};
+    use super::{Message, SettingsBinding, gc_from_name, gc_name, percent, titles};
     use crate::iced_frontend::overlays::settings::{
         Message as Drawer, settings_accessibility, settings_audio, settings_game, settings_general,
         settings_jvm,
@@ -618,9 +621,9 @@ mod tests {
     /// The drawer carries the eight titles the sidebar reads, in order.
     #[test]
     fn the_drawer_carries_the_eight_titles() {
-        assert_eq!(TITLES.len(), 8);
-        assert_eq!(TITLES[0], "General");
-        assert_eq!(TITLES[7], "About");
+        assert_eq!(titles().len(), 8);
+        assert_eq!(titles()[0], "General");
+        assert_eq!(titles()[7], "About");
     }
 
     /// A language pick writes the config and arms a save window.

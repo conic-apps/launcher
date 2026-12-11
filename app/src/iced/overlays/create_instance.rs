@@ -152,9 +152,18 @@ const DIALOG_HEIGHT: f32 = 480.0;
 
 /// `@tr("Set background image")`, `@tr("Use instance background as launcher
 /// background")`, `@tr("Remove image")`.
-const PICK_LABEL: &str = "Set background image";
-const USE_LABEL: &str = "Use instance background as launcher background";
-const REMOVE_LABEL: &str = "Remove image";
+fn pick_label() -> &'static str {
+    tr("CreateInstance", "Set background image")
+}
+fn use_label() -> &'static str {
+    tr(
+        "CreateInstance",
+        "Use instance background as launcher background",
+    )
+}
+fn remove_label() -> &'static str {
+    tr("CreateInstance", "Remove image")
+}
 
 /// `@tr("Version settings")`, `"Minecraft"`, `@tr("Mod loader")` and
 /// `@tr("Loader version")`.
@@ -164,14 +173,18 @@ fn version_group_title() -> &'static str {
 fn minecraft_label() -> &'static str {
     tr("NotificationText", "Minecraft")
 }
-const LOADER_LABEL: &str = "Mod loader";
+fn loader_label() -> &'static str {
+    tr("CreateInstance", "Mod loader")
+}
 fn loader_version_label() -> &'static str {
     tr("CreateInstance", "Loader version")
 }
 
 /// `@tr("Selected {}")`, `@tr("Click to select a mod loader version")` and
 /// `@tr("Select a Minecraft version first")`.
-const SELECTED: &str = "Selected {}";
+fn selected_label() -> &'static str {
+    tr("CreateInstance", "Selected {}")
+}
 fn select_loader_version() -> &'static str {
     tr("CreateInstance", "Click to select a mod loader version")
 }
@@ -180,8 +193,12 @@ fn select_minecraft_first() -> &'static str {
 }
 
 /// `@tr("Create instance")` and `@tr("Creating...")`.
-const CREATE_LABEL: &str = "Create instance";
-const CREATING_LABEL: &str = "Creating...";
+fn create_label() -> &'static str {
+    tr("CreateInstance", "Create instance")
+}
+fn creating_label() -> &'static str {
+    tr("CreateInstance", "Creating...")
+}
 
 /// The dialog's three titles.
 fn title_minecraft() -> &'static str {
@@ -628,7 +645,7 @@ impl<'a> SettingsStep<'a> {
     }
 
     fn background_group(&self, tokens: Tokens) -> Element<'_, SettingsStepMessage> {
-        let mut pick = SettingItem::new(tokens, PICK_LABEL)
+        let mut pick = SettingItem::new(tokens, pick_label())
             .icon("image")
             .navigable(self.background_path.is_empty())
             .group_first(true)
@@ -637,14 +654,14 @@ impl<'a> SettingsStep<'a> {
         // Once a file is picked, a "Remove image" button replaces the chevron.
         if !self.background_path.is_empty() {
             pick = pick.trailing(
-                Button::new(tokens, REMOVE_LABEL)
+                Button::new(tokens, remove_label())
                     .text_color(tokens.red)
                     .on_press(SettingsStepMessage::RemoveBackground),
             );
         }
 
         // The switch is inert, as in the `.slint`: the choice is not persisted.
-        let use_as_launcher = SettingItem::new(tokens, USE_LABEL)
+        let use_as_launcher = SettingItem::new(tokens, use_label())
             .group_last(true)
             .item_disabled(self.background_path.is_empty())
             .trailing(Switch::new(tokens));
@@ -660,7 +677,7 @@ impl<'a> SettingsStep<'a> {
             .group_first(true)
             .on_press(SettingsStepMessage::Step(Step::MinecraftChoose));
 
-        let loader = SettingItem::new(tokens, LOADER_LABEL)
+        let loader = SettingItem::new(tokens, loader_label())
             .loading(self.mod_loader_loading)
             .trailing(
                 Select::new(tokens, &self.options)
@@ -707,9 +724,9 @@ impl<'a> SettingsStep<'a> {
 
     fn create_button(&self, tokens: Tokens) -> Element<'_, SettingsStepMessage> {
         let label = if self.creating {
-            CREATING_LABEL
+            creating_label()
         } else {
-            CREATE_LABEL
+            create_label()
         };
 
         // Needs a version, and a loader version when modded.
@@ -923,7 +940,7 @@ impl Default for CreateInstance<'_> {
 
 /// `@tr("Selected {}", value)`.
 fn selected(value: &str) -> String {
-    SELECTED.replacen(tr("NotificationText", "{}"), value, 1)
+    selected_label().replace("{}", value)
 }
 
 /// No per-widget opacity in iced: each colour carries the alpha instead.
