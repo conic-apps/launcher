@@ -65,11 +65,21 @@ pub fn quit_requests() -> iced::Subscription<()> {
     })
 }
 
-/// Installs what this platform needs. Called once, before the window exists.
+/// Installs what has to be in place before the window exists.
 pub fn install() {
     #[cfg(target_os = "macos")]
+    macos::dock_icon::install();
+}
+
+/// Installs what has to be in place once the window does.
+///
+/// AppKit answers a terminate request through the application delegate, and the
+/// delegate is winit's, created with the event loop rather than before it: asking
+/// earlier finds nothing to attach to and the hook is silently absent. The shell
+/// calls this from the first frame, which is after the loop exists.
+pub fn install_window_hooks() {
+    #[cfg(target_os = "macos")]
     {
-        macos::dock_icon::install();
         // Both AppKit callbacks land on the shell's quit channel; a logout also
         // has to let the app's exit work run first, which the shell does when it
         // handles the message.

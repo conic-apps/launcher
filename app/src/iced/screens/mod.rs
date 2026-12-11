@@ -16,7 +16,7 @@ pub mod game;
 pub mod launch;
 pub mod setup;
 
-use iced::{Element, Task};
+use iced::{Element, Length, Task};
 
 use super::app::{Message, Screen};
 use super::shared::Shared;
@@ -61,7 +61,10 @@ impl Screens {
                 Screen::Setup => self.setup.view(shared),
             };
 
-            return iced::widget::stack![outgoing, self.current(shared)].into();
+            return iced::widget::stack![outgoing, self.current(shared)]
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into();
         }
 
         self.current(shared)

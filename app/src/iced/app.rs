@@ -96,6 +96,9 @@ pub struct App {
     /// edits a setting publish [`Message::ConfigChanged`].
     config: bindings::config::ConfigBinding,
     title_bar: TitleBar,
+    /// Whether the window's own platform hooks are installed, which waits for the
+    /// window to exist.
+    window_hooks: bool,
     screens: Screens,
     /// `app.slint`'s overlay layers, above every screen.
     overlays: Overlays<'static>,
@@ -154,6 +157,13 @@ pub enum Message {
     /// The window's size, which the background renders at and the layers that
     /// size themselves to it need.
     Resized(iced::Size),
+    /// `CONIC_SCREENSHOT` was set: take one frame once the first paint has
+    /// settled.
+    Capture,
+    /// That frame, which is written and then ends the run.
+    Captured(Box<iced::window::Screenshot>),
+    /// Take the frame of this window, once it has drawn one.
+    CaptureNow(iced::window::Id),
     /// The listing the game screen's reload produced.
     ///
     /// Behind an `Arc` because a message is cloned per route and an instance is
@@ -238,6 +248,7 @@ impl App {
             tasks: bindings::tasks::Tasks::new(),
             config: bindings::config::ConfigBinding::new(),
             title_bar,
+            window_hooks: false,
             screens,
             overlays,
         }
@@ -260,7 +271,25 @@ impl App {
         let instances = bindings::game::instances::Listing::reload(app.game.list.sort())
             .map(|instances| Message::Instances(std::sync::Arc::new(instances)));
 
-        (app, Task::batch([size, accounts, instances]))
+        let mut tasks = vec![size, accounts, instances];
+
+        // A frame to look at, for a machine whose screen cannot be read: the
+        // compositor hands back what it drew, which needs no permission at all.
+        if std::env::var_os("CONIC_SCREENSHOT").is_some() {
+            tasks.push(Task::perform(
+                async {
+                    let delay = std::env::var("CONIC_SCREENSHOT_DELAY")
+                        .ok()
+                        .and_then(|value| value.parse().ok())
+                        .unwrap_or(1200);
+
+                    std::thread::sleep(std::time::Duration::from_millis(delay));
+                },
+                |()| Message::Capture,
+            ));
+        }
+
+        (app, Task::batch(tasks))
     }
 
     pub fn title(&self) -> String {
@@ -272,20 +301,25 @@ impl App {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
-        // The game screen's projection is refreshed before anything else, so the
-        // frame that follows a message draws the state that message produced.
+        let task = self.route(message);
+
+        // Everything a surface draws is projected after the message, not before
+        // it: a listing that just landed, a setting that was just written and an
+        // overlay that just opened are all in the frame that follows them.
         let data = self.game.data(&self.shared);
         self.shared.game = data;
 
-        // The three layers that hold their own state are rebuilt from what the
-        // shell now knows, before the frame that follows.
         self.overlays.sync(&self.shared);
         self.overlays.set_data(self.overlays_data());
 
-        // The wizard's own state lives in its binding; the screen draws it.
         let wizard = self.setup.data(&self.shared);
         self.screens.setup.set_data(wizard);
 
+        task
+    }
+
+    /// One message, and what the shell does about it.
+    fn route(&mut self, message: Message) -> Task<Message> {
         match message {
             // `Navigation.navigate`: leaving `launch` keeps the previous screen,
             // so back returns to wherever the launch was started from.
@@ -470,6 +504,53 @@ impl App {
                 .background
                 .update(inner, &mut self.shared)
                 .map(Message::Background),
+            // The compositor hands back the last frame it drew, so a state change
+            // that landed without a repaint would be photographed as it was: the
+            // window is nudged into a frame first, then the shot is taken.
+            // The compositor hands back the frame it drew last, so a state change
+            // that landed without a repaint would be photographed as it was: the
+            // window is pushed into a frame first, then the shot is taken.
+            Message::Capture => iced::window::latest().and_then(|window| {
+                Task::batch([
+                    iced::window::resize(window, iced::Size::new(840.0, 532.0)),
+                    Task::perform(
+                        async {
+                            std::thread::sleep(std::time::Duration::from_millis(400));
+                        },
+                        move |()| Message::CaptureNow(window),
+                    ),
+                ])
+            }),
+            Message::CaptureNow(window) => {
+                iced::window::screenshot(window).map(|shot| Message::Captured(Box::new(shot)))
+            }
+            Message::Captured(shot) => {
+                let Some(path) = std::env::var_os("CONIC_SCREENSHOT") else {
+                    return Task::none();
+                };
+
+                let size = shot.size;
+                let written =
+                    image::RgbaImage::from_raw(size.width, size.height, shot.rgba.to_vec())
+                        .ok_or_else(|| "the frame is not the size it claims".to_owned())
+                        .and_then(|image| {
+                            image.save(&path).map_err(|error| {
+                                format!("could not write {}: {error}", path.display())
+                            })
+                        });
+
+                match written {
+                    Ok(()) => log::info!(
+                        "wrote {}x{} to {}",
+                        size.width,
+                        size.height,
+                        std::path::Path::new(&path).display()
+                    ),
+                    Err(error) => log::error!("the screenshot failed: {error}"),
+                }
+
+                iced::exit()
+            }
             Message::Instances(instances) => {
                 self.game
                     .list
@@ -478,6 +559,11 @@ impl App {
                 Task::none()
             }
             Message::Resized(size) => {
+                if !self.window_hooks {
+                    self.window_hooks = true;
+                    super::platform::install_window_hooks();
+                }
+
                 let mut tasks = vec![
                     self.background
                         .update(
@@ -962,7 +1048,15 @@ impl App {
             Message::Overlay,
         );
 
-        iced::widget::stack![background, layers].into()
+        // `stack!` is `Length::Shrink` by construction, and a shrinking stack lays
+        // its layers out inside the base layer's intrinsic size: a `Fill` background
+        // resolves to nothing and every later layer is clamped to nothing. The
+        // `.slint` root is a rectangle over the whole window, so the stack states
+        // that size itself.
+        iced::widget::stack![background, layers]
+            .width(iced::Length::Fill)
+            .height(iced::Length::Fill)
+            .into()
     }
 
     /// `OverlayShadow` and the globals the layers read, gathered from the shell's

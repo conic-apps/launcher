@@ -95,7 +95,10 @@ impl<'a> WindowBackground<'a> {
     /// The composited layer: the pictures in the `.slint`'s order, then the dim,
     /// all inside the 1.08 wrapper the parallax moves.
     pub fn view(self) -> Element<'a, ()> {
-        let mut layers = stack![];
+        // `stack!` shrinks unless told otherwise, and a shrinking stack clamps its
+        // layers to the base layer's intrinsic size: a `Fill` picture would have
+        // none. The `.slint` layer covers the window.
+        let mut layers = stack![].width(Length::Fill).height(Length::Fill);
 
         if let Some(sky) = self
             .data

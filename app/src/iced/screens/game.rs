@@ -321,7 +321,10 @@ impl GameScreen {
         if self.screen_open {
             let dim: Element<'_, AppMessage> = Element::from(Scrim::new().wanted(true));
 
-            return stack![screen, dim].into();
+            return stack![screen, dim]
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into();
         }
 
         screen

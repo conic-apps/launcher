@@ -759,7 +759,6 @@ impl<'a> InstanceSummary<'a> {
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let kind = self.kind();
-
         let title = text(if self.has_current {
             self.name
         } else {

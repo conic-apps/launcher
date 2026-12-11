@@ -277,7 +277,9 @@ impl<'a> Overlays<'a> {
         dialogs: DialogRoot<'b, M>,
         wrap: impl Fn(Message) -> M + Copy + 'b,
     ) -> Element<'b, M> {
-        let mut layers = stack![];
+        // Filling: `stack!` shrinks by default and would clamp every layer to the
+        // base layer's intrinsic size.
+        let mut layers = stack![].width(Length::Fill).height(Length::Fill);
 
         layers = layers.push(screens);
 
