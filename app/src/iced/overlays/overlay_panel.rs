@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! `shell/overlay-panel.slint`: the full-window panel overlays slide in with —
-//! a container the width of the window less 150px on each side, and the four
+//! a container 150px narrower than the window, flush left, and the four
 //! sheared bands that lead it in.
 //!
 //! The `.slint` runs a phase machine (`closed`/`starting`/`shown`/`leaving`)
@@ -37,7 +37,8 @@ use iced::{
 
 use crate::iced_frontend::graphics::theme::Tokens;
 
-/// The container's size: the window less this much on each side.
+/// How much narrower than the window the container is, all of it taken from
+/// the right: `panel-width: max(0px, root.width - 150px)` at `x: 0`.
 const PANEL_MARGIN: f32 = 150.0;
 
 /// `drop-shadow-color: #00000033`, `drop-shadow-blur: 10px`.
@@ -337,9 +338,9 @@ impl<'a, Message> OverlayPanel<'a, Message> {
         self
     }
 
-    /// `panel-width`: the window less 150px on each side.
+    /// `panel-width`: the window less 150px, taken from the right.
     pub fn panel_width(&self) -> f32 {
-        (self.window_size.width - 2.0 * PANEL_MARGIN).max(0.0)
+        (self.window_size.width - PANEL_MARGIN).max(0.0)
     }
 
     /// `panel-height`: the window's own height.
@@ -405,9 +406,9 @@ mod tests {
     use super::{OverlayPanel, OverlayWaves, WaveSheet};
     use crate::iced_frontend::graphics::theme::Tokens;
 
-    /// The container is the window less 300px, and as tall as the window.
+    /// The container is the window less 150px, and as tall as the window.
     #[test]
-    fn the_panel_is_the_window_less_150px_each_side() {
+    fn the_panel_is_the_window_less_150px() {
         let panel: Element<'_, ()> = OverlayPanel::new(Tokens::default(), iced::widget::space())
             .window_size(Size::new(1280.0, 720.0))
             .panel_visible(true)
@@ -418,13 +419,13 @@ mod tests {
         let closed: OverlayPanel<'_, ()> =
             OverlayPanel::new(Tokens::default(), iced::widget::space())
                 .window_size(Size::new(1280.0, 720.0));
-        assert!((closed.panel_width() - 980.0).abs() < f32::EPSILON);
+        assert!((closed.panel_width() - 1130.0).abs() < f32::EPSILON);
         assert!((closed.panel_height() - 720.0).abs() < f32::EPSILON);
 
-        // A window narrower than the two margins leaves no container at all.
+        // A window narrower than the margin leaves no container at all.
         let narrow: OverlayPanel<'_, ()> =
             OverlayPanel::new(Tokens::default(), iced::widget::space())
-                .window_size(Size::new(200.0, 100.0));
+                .window_size(Size::new(100.0, 100.0));
         assert!((narrow.panel_width() - 0.0).abs() < f32::EPSILON);
     }
 

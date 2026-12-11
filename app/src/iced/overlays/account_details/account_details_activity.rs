@@ -17,6 +17,8 @@
 
 use crate::iced_frontend::i18n::tr;
 
+use std::borrow::Cow;
+
 use iced::widget::{column, container, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels};
 
@@ -73,10 +75,10 @@ fn empty() -> &'static str {
 /// `kind`/`hours`/`month`/`day`/`year` are what `GameTime.last-played` needs, so
 /// the relative time is formatted (and translated) here rather than being handed
 /// in as a finished sentence.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AccountActivity<'a> {
-    pub name: &'a str,
-    pub kind: &'a str,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccountActivity {
+    pub name: String,
+    pub kind: &'static str,
     pub hours: i32,
     pub month: i32,
     pub day: i32,
@@ -87,8 +89,8 @@ pub struct AccountActivity<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccountDetailsActivity<'a> {
     /// `AccountDetailsState.name`: whose launches these are, printed on each row.
-    name: &'a str,
-    activities: &'a [AccountActivity<'a>],
+    name: Cow<'a, str>,
+    activities: Cow<'a, [AccountActivity]>,
     /// `activities-empty`: the list can be empty for a reason worth saying.
     activities_empty: bool,
 }
@@ -97,21 +99,21 @@ impl<'a> AccountDetailsActivity<'a> {
     /// The `.slint` defaults: no name, no rows, and an empty list.
     pub fn new() -> Self {
         Self {
-            name: "",
-            activities: &[],
+            name: Cow::Borrowed(""),
+            activities: Cow::Borrowed(&[]),
             activities_empty: true,
         }
     }
 
     /// `AccountDetailsState.name`.
-    pub fn name(mut self, name: &'a str) -> Self {
-        self.name = name;
+    pub fn name(mut self, name: impl Into<Cow<'a, str>>) -> Self {
+        self.name = name.into();
         self
     }
 
     /// `AccountDetailsState.activities`.
-    pub fn activities(mut self, activities: &'a [AccountActivity<'a>]) -> Self {
-        self.activities = activities;
+    pub fn activities(mut self, activities: impl Into<Cow<'a, [AccountActivity]>>) -> Self {
+        self.activities = activities.into();
         self
     }
 
@@ -133,13 +135,13 @@ impl<'a> AccountDetailsActivity<'a> {
             );
         }
 
-        for activity in self.activities {
+        for activity in self.activities.iter() {
             rows = rows.push(
                 row![
                     AppIcon::new(tokens, ICON)
                         .size(ICON_SIZE)
                         .color(tokens.green),
-                    text(self.name)
+                    text(self.name.as_ref())
                         .size(Pixels(NAME_SIZE))
                         .font(tokens.body_font())
                         .color(tokens.lavender)
@@ -151,7 +153,7 @@ impl<'a> AccountDetailsActivity<'a> {
                         .wrapping(iced::widget::text::Wrapping::None),
                     // The instance takes the slack, so the time stays against the
                     // right edge.
-                    text(activity.name)
+                    text(activity.name.as_str())
                         .size(Pixels(NAME_SIZE))
                         .font(tokens.body_font())
                         .color(tokens.lavender)
@@ -265,7 +267,7 @@ mod tests {
     #[test]
     fn every_row_prints_its_relative_time() {
         let activities = [AccountActivity {
-            name: "1.20.1",
+            name: "1.20.1".to_owned(),
             kind: "hours-ago",
             hours: 3,
             month: 6,

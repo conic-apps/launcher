@@ -799,6 +799,7 @@ dependencies = [
  "serde",
  "serde_json",
  "shared",
+ "statistics",
  "storage",
  "tilemap",
  "tokio",

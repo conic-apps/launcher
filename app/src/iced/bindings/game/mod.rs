@@ -244,7 +244,7 @@ fn decimal(value: f64) -> String {
 /// day, year)`.
 ///
 /// A launch script stores the timestamp in milliseconds.
-fn relative_time(timestamp: Option<u64>) -> (&'static str, i32, i32, i32, i32) {
+pub(crate) fn relative_time(timestamp: Option<u64>) -> (&'static str, i32, i32, i32, i32) {
     let Some(date) =
         timestamp.and_then(|timestamp| Local.timestamp_millis_opt(timestamp as i64).single())
     else {

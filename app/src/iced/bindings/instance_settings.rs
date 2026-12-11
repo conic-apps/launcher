@@ -78,7 +78,7 @@ pub enum Request {
     PickBackground {
         instance_id: String,
         /// The picker's filter name, which the `.slint` passed on as
-        /// [`overlay::PICK_BACKGROUND_LABEL`].
+        /// [`overlay::pick_background_label`].
         label: &'static str,
     },
     /// "View game logs": the instance's `logs` folder, or its root when the game

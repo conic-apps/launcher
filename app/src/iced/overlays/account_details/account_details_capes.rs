@@ -27,6 +27,8 @@
 
 use crate::iced_frontend::i18n::tr;
 
+use std::borrow::Cow;
+
 use iced::widget::canvas::{self, Canvas};
 use iced::widget::{Space, column, container, image, mouse_area, row, stack, text};
 use iced::{
@@ -83,14 +85,14 @@ const RING_WIDTH: f32 = 2.0;
 
 /// One cape in the "Select cape" list.
 #[derive(Debug, Clone, PartialEq)]
-pub struct CapeItem<'a> {
+pub struct CapeItem {
     /// The cape's front face, already cut to its rounded corners in the pixels.
     /// `None` for the leading "no cape" entry.
     pub image: Option<image::Handle>,
     /// The leading entry: no cape.
     pub none: bool,
     /// The Mojang cape UUID; empty for the "no cape" entry.
-    pub id: &'a str,
+    pub id: String,
     /// Whether this is the account's active cape (or the active "no cape").
     pub selected: bool,
 }
@@ -99,7 +101,7 @@ pub struct CapeItem<'a> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AccountDetailsCapes<'a> {
     /// `AccountDetailsState.capes`.
-    capes: &'a [CapeItem<'a>],
+    capes: Cow<'a, [CapeItem]>,
     /// `AccountDetailsState.cape-loading`.
     loading: bool,
 }
@@ -108,14 +110,14 @@ impl<'a> AccountDetailsCapes<'a> {
     /// The `.slint` defaults: no capes, nothing in flight.
     pub fn new() -> Self {
         Self {
-            capes: &[],
+            capes: Cow::Borrowed(&[]),
             loading: false,
         }
     }
 
     /// `AccountDetailsState.capes`.
-    pub fn capes(mut self, capes: &'a [CapeItem<'a>]) -> Self {
-        self.capes = capes;
+    pub fn capes(mut self, capes: impl Into<Cow<'a, [CapeItem]>>) -> Self {
+        self.capes = capes.into();
         self
     }
 
@@ -195,7 +197,7 @@ impl<'a> AccountDetailsCapes<'a> {
 
     /// One 44×72 tile: the frame, the texture or ban glyph, and — for the leading
     /// entry while it is not selected — the dashed ring.
-    fn tile(&self, tokens: Tokens, index: usize, cape: &CapeItem<'_>) -> Element<'_, Message> {
+    fn tile(&self, tokens: Tokens, index: usize, cape: &CapeItem) -> Element<'_, Message> {
         let frame = if cape.selected {
             tokens.blue
         } else {
@@ -441,18 +443,18 @@ mod tests {
     use super::{AccountDetailsCapes, CapeItem, RING_COMMANDS, ring_segments};
     use crate::iced_frontend::graphics::Tokens;
 
-    fn capes() -> Vec<CapeItem<'static>> {
+    fn capes() -> Vec<CapeItem> {
         vec![
             CapeItem {
                 image: None,
                 none: true,
-                id: "",
+                id: String::new(),
                 selected: false,
             },
             CapeItem {
                 image: None,
                 none: false,
-                id: "migrator",
+                id: "migrator".to_owned(),
                 selected: true,
             },
         ]

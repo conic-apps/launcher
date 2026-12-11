@@ -111,6 +111,9 @@ pub struct Shared {
     /// `NewsState` and `NewsSearch`, minus the detail panel: the two feeds, the
     /// flow of cards over the active one, and the images they draw.
     pub news: super::bindings::news::News,
+    /// The account page's own state: the cape faces, the launch graph and the
+    /// recent-launch list, which the store does not carry.
+    pub account_details: super::bindings::account_details::AccountDetailsPage,
     /// `CrashState`: the report a game that died abnormally left behind, which the
     /// crash overlay draws and its one button writes out.
     pub crash: super::bindings::crash::Crash,
@@ -148,6 +151,7 @@ impl Shared {
             launch: crate::iced_frontend::screens::launch::LaunchData::default(),
             game: crate::iced_frontend::screens::game::GameData::default(),
             news: super::bindings::news::News::default(),
+            account_details: super::bindings::account_details::AccountDetailsPage::default(),
             crash: super::bindings::crash::Crash::default(),
         }
     }

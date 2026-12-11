@@ -143,6 +143,8 @@ pub enum Message {
     Config(bindings::config::Message),
     /// The account store's own.
     Accounts(bindings::accounts::Message),
+    /// The account page's own.
+    Details(bindings::account_details::Message),
     /// The command palette's own.
     Palette(bindings::command_palette::Message),
     /// The music player's own.
@@ -391,6 +393,27 @@ impl App {
                     move |()| Message::TitleBar(message.clone()),
                 ));
             }
+
+            // The account page is one step further in: the chip opens the summary,
+            // whose "details" row is what opens it.
+            if surface == "details" {
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(400));
+                    },
+                    |()| Message::TitleBar(title_bar::Message::OpenAccount),
+                ));
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(1600));
+                    },
+                    |()| {
+                        Message::Overlay(overlays::Message::AccountSummary(
+                            iced_ui_account_summary::Message::Details,
+                        ))
+                    },
+                ));
+            }
         }
 
         // A frame to look at, for a machine whose screen cannot be read: the
@@ -444,6 +467,14 @@ impl App {
 
         // The crash prompt, from the report the crash binding holds.
         self.overlays.set_crash(self.shared.crash.prompt());
+
+        // The account page, from the store the accounts binding projected and the
+        // page's own graph, capes and recent launches.
+        self.overlays.set_account_details(
+            self.shared
+                .account_details
+                .view(&self.shared, self.shared.window_size),
+        );
 
         // The account summary, from the store the accounts binding projected.
         self.overlays.set_account_summary(
@@ -728,6 +759,15 @@ impl App {
                 .update(inner, &mut self.shared)
                 .map(Message::Config),
             // The binding layer's own, each in its own module.
+            Message::Details(inner) => {
+                // The page both reads and writes `Shared`, so it is lifted out for
+                // the call and put back: one borrow at a time.
+                let mut page = std::mem::take(&mut self.shared.account_details);
+                let task = page.update(inner, &mut self.shared);
+                self.shared.account_details = page;
+
+                task.map(Message::Details)
+            }
             Message::Accounts(inner) => {
                 bindings::accounts::update(&mut self.shared, inner).map(Message::Accounts)
             }
@@ -1058,7 +1098,11 @@ impl App {
                 self.account_summary_open = false;
                 self.account_details_open = true;
 
-                Task::none()
+                let mut page = std::mem::take(&mut self.shared.account_details);
+                let task = page.open(&mut self.shared);
+                self.shared.account_details = page;
+
+                task.map(Message::Details)
             }
             Menu::SelectAccount(key) => {
                 self.account_summary_open = false;
@@ -1087,11 +1131,40 @@ impl App {
 
                 Task::none()
             }
-            other => {
-                log::debug!(target: "app", "the account page reported {other:?}; nothing routes it yet");
+            // The band's switcher is the chip's menu: the same panel, opened from
+            // inside the page it was opened from.
+            Page::Summary(
+                iced_ui_account_details::account_details_summary::Message::SwitchAccount,
+            ) => {
+                self.account_summary_open = true;
 
                 Task::none()
             }
+            Page::Capes(iced_ui_account_details::account_details_capes::Message::SelectCape(
+                index,
+            )) => {
+                let mut page = std::mem::take(&mut self.shared.account_details);
+                let task = page.select_cape(&mut self.shared, index);
+                self.shared.account_details = page;
+
+                task.map(Message::Details)
+            }
+            // The danger card raises the confirmation; the dialogs binding owns the
+            // removal, and the store is what the page re-reads afterwards.
+            Page::Danger(iced_ui_account_details::account_details_danger::Message::Delete) => {
+                let page = std::mem::take(&mut self.shared.account_details);
+                page.open_delete(&mut self.shared, &mut self.dialogs);
+                self.shared.account_details = page;
+
+                Task::none()
+            }
+            Page::Empty(iced_ui_account_details::account_details_empty::Message::AddAccount) => {
+                self.shared.dialogs.open = Some(super::shared::Dialog::AccountAdd);
+
+                Task::none()
+            }
+            Page::Graph(never) => match never {},
+            Page::Activity(never) => match never {},
         }
     }
 

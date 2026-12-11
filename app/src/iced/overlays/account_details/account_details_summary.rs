@@ -123,15 +123,15 @@ impl<'a> DetailItem<'a> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AccountDetailsSummary<'a> {
     /// `AccountDetailsState.name`.
-    name: &'a str,
+    name: Cow<'a, str>,
     /// `AccountDetailsState.kind`: `"Microsoft"`, `"Yggdrasil"` or `"Offline"`.
-    kind: &'a str,
+    kind: Cow<'a, str>,
     /// `AccountDetailsState.auth-server`: a third-party server's name, if any.
-    auth_server: &'a str,
+    auth_server: Cow<'a, str>,
     /// `AccountDetailsState.uuid`.
-    uuid: &'a str,
+    uuid: Cow<'a, str>,
     /// `AccountDetailsState.refresh-kind` with its parts.
-    refresh_kind: &'a str,
+    refresh_kind: Cow<'a, str>,
     refresh_year: i32,
     refresh_month: i32,
     refresh_day: i32,
@@ -143,11 +143,11 @@ impl<'a> AccountDetailsSummary<'a> {
     /// The `.slint` defaults: an offline account with nothing filled in.
     pub fn new() -> Self {
         Self {
-            name: "",
-            kind: "",
-            auth_server: "",
-            uuid: "",
-            refresh_kind: "never",
+            name: Cow::Borrowed(""),
+            kind: Cow::Borrowed(""),
+            auth_server: Cow::Borrowed(""),
+            uuid: Cow::Borrowed(""),
+            refresh_kind: Cow::Borrowed("never"),
             refresh_year: 0,
             refresh_month: 0,
             refresh_day: 0,
@@ -156,32 +156,38 @@ impl<'a> AccountDetailsSummary<'a> {
     }
 
     /// `AccountDetailsState.name`.
-    pub fn name(mut self, name: &'a str) -> Self {
-        self.name = name;
+    pub fn name(mut self, name: impl Into<Cow<'a, str>>) -> Self {
+        self.name = name.into();
         self
     }
 
     /// `AccountDetailsState.kind`.
-    pub fn kind(mut self, kind: &'a str) -> Self {
-        self.kind = kind;
+    pub fn kind(mut self, kind: impl Into<Cow<'a, str>>) -> Self {
+        self.kind = kind.into();
         self
     }
 
     /// `AccountDetailsState.auth-server`.
-    pub fn auth_server(mut self, auth_server: &'a str) -> Self {
-        self.auth_server = auth_server;
+    pub fn auth_server(mut self, auth_server: impl Into<Cow<'a, str>>) -> Self {
+        self.auth_server = auth_server.into();
         self
     }
 
     /// `AccountDetailsState.uuid`.
-    pub fn uuid(mut self, uuid: &'a str) -> Self {
-        self.uuid = uuid;
+    pub fn uuid(mut self, uuid: impl Into<Cow<'a, str>>) -> Self {
+        self.uuid = uuid.into();
         self
     }
 
     /// `AccountDetailsState.refresh-kind`, `-year`, `-month`, `-day`.
-    pub fn refresh(mut self, kind: &'a str, year: i32, month: i32, day: i32) -> Self {
-        self.refresh_kind = kind;
+    pub fn refresh(
+        mut self,
+        kind: impl Into<Cow<'a, str>>,
+        year: i32,
+        month: i32,
+        day: i32,
+    ) -> Self {
+        self.refresh_kind = kind.into();
         self.refresh_year = year;
         self.refresh_month = month;
         self.refresh_day = day;
@@ -229,7 +235,7 @@ impl<'a> AccountDetailsSummary<'a> {
         .center_y(Length::Fixed(SWITCH_SIZE.height));
 
         let name_row = row![
-            text(self.name)
+            text(self.name.clone())
                 .size(Pixels(NAME_SIZE))
                 .font(iced::Font {
                     weight: tokens.font_weight_bold,
@@ -243,19 +249,22 @@ impl<'a> AccountDetailsSummary<'a> {
         .align_y(Alignment::Center);
 
         let details = row![
-            DetailItem::new(auth_icon(self.kind), auth_text(self.kind, self.auth_server))
-                .view(tokens),
+            DetailItem::new(
+                auth_icon(&self.kind),
+                auth_text(&self.kind, &self.auth_server)
+            )
+            .view(tokens),
             DetailItem::new(
                 "time",
                 refresh_text(
-                    self.refresh_kind,
+                    &self.refresh_kind,
                     self.refresh_year,
                     self.refresh_month,
                     self.refresh_day,
                 )
             )
             .view(tokens),
-            DetailItem::new("finger-print", self.uuid)
+            DetailItem::new("finger-print", self.uuid.clone())
                 .flexible(true)
                 .view(tokens),
         ]

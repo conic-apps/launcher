@@ -720,7 +720,7 @@ impl<'a> InstanceSettingsRoot<'a> {
     }
 
     /// The window the container is measured against: `panel-width` is that much
-    /// less 150px on each side, `panel-height` is its height.
+    /// less 150px, `panel-height` is its height.
     pub fn window_size(mut self, window_size: iced::Size) -> Self {
         // The container measures itself from the window, so its size is known
         // here rather than at draw time: the body is sized to it and a `view`

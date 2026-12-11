@@ -11,6 +11,7 @@
 //! domain's events into the state a surface reads, reports every press back as a
 //! message, and schedules the beats a component cannot own.
 
+pub mod account_details;
 pub mod accounts;
 pub mod background;
 pub mod command_palette;

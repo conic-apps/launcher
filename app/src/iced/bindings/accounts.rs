@@ -589,7 +589,7 @@ fn account_skin_url(account: &Account) -> Option<String> {
 
 /// Decodes a `data:` URL, which is how a downloaded skin is stored. A skin that
 /// could not be downloaded stays an http URL, which is not one of these.
-fn decode_skin_url(url: &str) -> Option<image::RgbaImage> {
+pub(crate) fn decode_skin_url(url: &str) -> Option<image::RgbaImage> {
     if !url.starts_with("data:") {
         return None;
     }

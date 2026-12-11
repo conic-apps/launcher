@@ -20,6 +20,8 @@
 
 use crate::iced_frontend::i18n::tr;
 
+use std::borrow::Cow;
+
 use iced::widget::canvas::{self, Canvas};
 use iced::widget::{Space, column, container, row, text};
 use iced::{
@@ -106,9 +108,9 @@ pub struct AccountMonthLabel {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccountDetailsGraph<'a> {
     /// `AccountDetailsState.days`.
-    days: &'a [AccountDay],
+    days: Cow<'a, [AccountDay]>,
     /// `AccountDetailsState.months`.
-    months: &'a [AccountMonthLabel],
+    months: Cow<'a, [AccountMonthLabel]>,
     /// `AccountDetailsState.column-count`.
     column_count: i32,
     /// `AccountDetailsState.total-launches`.
@@ -119,22 +121,22 @@ impl<'a> AccountDetailsGraph<'a> {
     /// The `.slint` defaults: no days, no captions, no columns, no launches.
     pub fn new() -> Self {
         Self {
-            days: &[],
-            months: &[],
+            days: Cow::Borrowed(&[]),
+            months: Cow::Borrowed(&[]),
             column_count: 0,
             total_launches: 0,
         }
     }
 
     /// `AccountDetailsState.days`.
-    pub fn days(mut self, days: &'a [AccountDay]) -> Self {
-        self.days = days;
+    pub fn days(mut self, days: impl Into<Cow<'a, [AccountDay]>>) -> Self {
+        self.days = days.into();
         self
     }
 
     /// `AccountDetailsState.months`.
-    pub fn months(mut self, months: &'a [AccountMonthLabel]) -> Self {
-        self.months = months;
+    pub fn months(mut self, months: impl Into<Cow<'a, [AccountMonthLabel]>>) -> Self {
+        self.months = months.into();
         self
     }
 
@@ -154,8 +156,8 @@ impl<'a> AccountDetailsGraph<'a> {
         let content_width = (self.column_count.max(0) as f32) * PITCH;
 
         let grid = Canvas::new(GraphCanvas {
-            days: self.days,
-            months: self.months,
+            days: self.days.as_ref(),
+            months: self.months.as_ref(),
             font: tokens.body_font(),
             text_color: fade(tokens.default_text_color, CAPTION_ALPHA),
             colors: [
@@ -349,7 +351,7 @@ impl canvas::Program<Message> for GraphCanvas<'_> {
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-        for label in self.months {
+        for label in self.months.iter() {
             frame.fill_text(canvas::Text {
                 content: month_label(label.month),
                 position: Point::new(label.column as f32 * PITCH, CAPTION_TOP),
@@ -360,7 +362,7 @@ impl canvas::Program<Message> for GraphCanvas<'_> {
             });
         }
 
-        for day in self.days {
+        for day in self.days.iter() {
             let level = day.level.clamp(0, 4) as usize;
             let x = day.column as f32 * PITCH;
             let y = ROWS_TOP + day.row as f32 * PITCH;

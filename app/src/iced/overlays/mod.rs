@@ -265,6 +265,11 @@ impl<'a> Overlays<'a> {
         self.crash = crash;
     }
 
+    /// Replaces the account page the layer mounts.
+    pub fn set_account_details(&mut self, details: AccountDetailsRoot<'a>) {
+        self.account_details = details;
+    }
+
     /// Replaces the account summary the layer mounts.
     pub fn set_account_summary(&mut self, summary: AccountSummaryRoot) {
         self.account_summary = summary;
