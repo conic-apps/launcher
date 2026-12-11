@@ -32,7 +32,7 @@
 //! "last played:" label and `GameTime.last-played`) are the caller's: it hands
 //! the finished words in [`CardTag::label`] and [`CardTag::text`].
 
-use iced::widget::{Space, column, container, image, mouse_area, row, text};
+use iced::widget::{Space, column, container, image, mouse_area, rich_text, row, span, text};
 use iced::{Background, Border, Color, ContentFit, Element, Length, Padding, Pixels};
 
 use crate::iced_frontend::graphics::components::{AppIcon, Loading};
@@ -66,6 +66,11 @@ const CARD_ALPHA: f32 = 0.4;
 /// description at 10px, each `default-text-color` at 90 / 90 / 60 percent.
 const NAME_SIZE: f32 = 14.0;
 const SUBTITLE_SIZE: f32 = 11.0;
+
+/// `ContentText.disabled-prefix`: the marker before a disabled mod's name.
+fn disabled_prefix() -> &'static str {
+    crate::iced_frontend::i18n::tr("ContentText", "[Disabled] ")
+}
 const SUBTITLE_FOLDER_SIZE: f32 = 10.0;
 const DESCRIPTION_SIZE: f32 = 10.0;
 const NAME_ALPHA: f32 = 0.9;
@@ -378,18 +383,48 @@ impl Card {
 
         let mut lines: Vec<Element<'static, Message>> = Vec::new();
 
-        lines.push(
-            text(self.card.title.clone())
+        // `[Disabled] ` in front of a disabled mod's name, struck through: the
+        // `.slint` had no text decoration and drew a hairline over the drawn
+        // width, so the strike here is the glyphs' own.
+        let name = if self.card.mod_disabled {
+            format!("{}{}", disabled_prefix(), self.card.title)
+        } else {
+            self.card.title.clone()
+        };
+
+        // A `Text` carries no decoration in iced; a `Span` does, which is why a
+        // disabled row is drawn as rich text and an enabled one as plain.
+        let ink = fade(tokens.default_text_color, NAME_ALPHA);
+        let font = iced::Font {
+            weight: tokens.font_weight_bold,
+            ..tokens.body_font()
+        };
+
+        let title: Element<'static, Message> = if self.card.mod_disabled {
+            rich_text::<(), Message, _, _>(vec![
+                span(name)
+                    .size(Pixels(NAME_SIZE))
+                    .font(font)
+                    .color(ink)
+                    .strikethrough(true),
+            ])
+            .size(Pixels(NAME_SIZE))
+            .font(font)
+            .color(ink)
+            .width(Length::Fill)
+            .height(Length::Fixed(NAME_LINE))
+            .into()
+        } else {
+            text(name)
                 .size(Pixels(NAME_SIZE))
-                .font(iced::Font {
-                    weight: tokens.font_weight_bold,
-                    ..tokens.body_font()
-                })
-                .color(fade(tokens.default_text_color, NAME_ALPHA))
+                .font(font)
+                .color(ink)
                 .width(Length::Fill)
                 .height(Length::Fixed(NAME_LINE))
-                .into(),
-        );
+                .into()
+        };
+
+        lines.push(title);
 
         if self.card.has_subtitle {
             let (size, line, alpha) = match self.subtitle_style {

@@ -82,9 +82,6 @@
 //!   documented gap), and the carousel steps in estimated pixels. The form is
 //!   shown once both filter requests have settled rather than after the last chip
 //!   reported.
-//! * **`ContentText.disabled-prefix`** — the `[Disabled]` marker the `.slint` put in
-//!   front of a disabled mod's name. `ContentCard::mod_disabled` carries the flag
-//!   and `card.rs` draws neither the prefix nor the strike-through yet.
 //! * **`quick_join::invalidate`/`ensure`** after a save is deleted — those two
 //!   calls re-read the game screen's quick-join rows, which is that screen's
 //!   binding; this module only re-reads the saves list.
