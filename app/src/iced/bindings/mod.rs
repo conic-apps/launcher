@@ -33,3 +33,4 @@ pub mod notifications;
 pub mod settings;
 pub mod setup;
 pub mod tasks;
+pub mod world_map;

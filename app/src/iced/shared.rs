@@ -114,6 +114,9 @@ pub struct Shared {
     /// The account page's own state: the cape faces, the launch graph and the
     /// recent-launch list, which the store does not carry.
     pub account_details: super::bindings::account_details::AccountDetailsPage,
+    /// The world map's tile cache and render queue, which a save's detail page
+    /// draws from.
+    pub world_map: super::bindings::world_map::WorldMapBinding,
     /// `CrashState`: the report a game that died abnormally left behind, which the
     /// crash overlay draws and its one button writes out.
     pub crash: super::bindings::crash::Crash,
@@ -152,6 +155,7 @@ impl Shared {
             game: crate::iced_frontend::screens::game::GameData::default(),
             news: super::bindings::news::News::default(),
             account_details: super::bindings::account_details::AccountDetailsPage::default(),
+            world_map: super::bindings::world_map::WorldMapBinding::new(),
             crash: super::bindings::crash::Crash::default(),
         }
     }

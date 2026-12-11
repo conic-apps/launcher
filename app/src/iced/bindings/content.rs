@@ -73,7 +73,10 @@
 //!   module deliberately carries no second copy: the detail panel takes that one
 //!   line when both are merged. Until then a CurseForge body has no projection at
 //!   all, which is why it is listed here rather than half-written.
-//! * **`world_map.rs`** — the map tile fetch and the waypoints over it.
+//! * **`world_map.rs`'s gestures** — the tile cache and the render queue are
+//!   `bindings/world_map.rs`; the drag and the zoom glide are not, because the
+//!   ported component has no gesture callbacks to report them with. The map fills
+//!   the range its transform describes, and nothing yet changes that transform.
 //! * **`chip-measured`** — the `.slint` chips reported their width, and the rows'
 //!   heights and the version track's offset were sums over those widths. iced
 //!   publishes no measured width, so both are [`estimate_chip_width`]'s per
@@ -357,6 +360,9 @@ pub(crate) enum Message {
     Close,
     /// `ContentState.close-detail`.
     CloseDetail,
+    /// `SaveDetailState.open`: a save's card was pressed, so its details — and its
+    /// map — are what the panel draws.
+    OpenSave(String),
     /// The filter field was written to.
     Input(String),
     /// `ContentSearch.search`: the field's Enter, or the magnifier.
@@ -484,6 +490,8 @@ pub(crate) struct Content {
     pub(crate) remote_offline: bool,
     /// The save whose detail is open, projected for the panel to borrow.
     pub(crate) save_detail: Option<SaveDetail>,
+    /// The save whose details are open, which is what the map is drawn for.
+    open_save: Option<String>,
     search: SearchView,
     version_page: usize,
     /// `grid-resized`'s two numbers: the panel's own width and height.
@@ -619,6 +627,7 @@ impl Content {
             remote_failed: false,
             remote_offline: false,
             save_detail: None,
+            open_save: None,
             search: SearchView::default(),
             version_page: 0,
             grid_width: 0.0,
@@ -858,6 +867,17 @@ impl Content {
             }
             Message::CloseDetail => {
                 self.session.detail = None;
+                self.save_detail = None;
+                self.open_save = None;
+
+                Task::none()
+            }
+            Message::OpenSave(folder) => {
+                let text = Text::of(shared);
+                self.session.detail = None;
+                self.open_save = Some(folder);
+                self.save_detail = self.build_save(text.catalog);
+
                 Task::none()
             }
             Message::Input(query) => {
@@ -974,6 +994,9 @@ impl Content {
 
                 self.cache.file_parsed(&instance, lists);
                 let text = Text::of(shared);
+                // The open save's chips and spawn come from the parse, so a panel
+                // that is already up is re-read rather than left on the old file.
+                self.refresh_save_detail(text.catalog);
                 self.repanel(&text, &instance, grid)
             }
             Message::Saves { instance, cards } => {
@@ -1319,6 +1342,14 @@ impl Content {
     }
 
     /// Puts the favourites as they are now into the remote grid.
+    /// Re-reads the open save's details, which is what a parse landing while its
+    /// panel is up has to do.
+    fn refresh_save_detail(&mut self, text: &crate::iced_frontend::i18n::Catalog) {
+        if self.open_save.is_some() {
+            self.save_detail = self.build_save(text);
+        }
+    }
+
     fn refresh_favorite_flags(&mut self) {
         let session = &self.session;
         for card in &mut self.remote.cards {

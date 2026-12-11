@@ -219,6 +219,8 @@ pub enum Message {
     NewsDetail(bindings::news_detail::Message),
     /// The Conic Nexus dialog's own.
     Multiplayer(bindings::multiplayer::Message),
+    /// The world map's tile queue and its renders.
+    WorldMap(bindings::world_map::Message),
     /// The window background's own.
     Background(bindings::background::Message),
     /// The window's size, which the background renders at and the layers that
@@ -756,15 +758,29 @@ impl App {
             }
             Message::Content(inner) => {
                 let inner = inner.clone();
-                let closing = matches!(inner, bindings::content::Message::Close);
+                let closing = matches!(
+                    inner,
+                    bindings::content::Message::Close | bindings::content::Message::CloseDetail
+                );
+                let opened = matches!(inner, bindings::content::Message::OpenSave(_));
 
                 if closing {
-                    self.content_open = false;
+                    self.content_open = !matches!(inner, bindings::content::Message::CloseDetail);
+                    self.shared.world_map.close();
                 }
 
-                self.content
+                let task = self
+                    .content
                     .update(&mut self.shared, inner)
-                    .map(Message::Content)
+                    .map(Message::Content);
+
+                // A save's details open its map: the world it names, at the spawn
+                // its file reports.
+                if opened {
+                    return Task::batch([task, self.open_save_map()]);
+                }
+
+                task
             }
             Message::Tasks(bindings::tasks::Message::Event(event)) => {
                 // The centre's own open flag is the notification binding's; until
@@ -889,6 +905,13 @@ impl App {
             }
             Message::News(inner) => self.news.update(inner, &self.shared).map(Message::News),
             Message::NewsDetail(inner) => self.news_detail.update(inner).map(Message::NewsDetail),
+            Message::WorldMap(inner) => {
+                let mut map = std::mem::take(&mut self.shared.world_map);
+                let task = map.update(inner);
+                self.shared.world_map = map;
+
+                task.map(Message::WorldMap)
+            }
             Message::Multiplayer(inner) => {
                 // The dialog reads `Shared` and submits through the task centre, so
                 // both are handed in rather than reached for.
@@ -1174,6 +1197,27 @@ impl App {
                 Task::none()
             }
         }
+    }
+
+    /// The save whose details just opened, and its map with it.
+    fn open_save_map(&mut self) -> Task<Message> {
+        let Some(detail) = self.content.save_detail.as_ref() else {
+            return Task::none();
+        };
+        if !detail.map_supported {
+            return Task::none();
+        }
+
+        let spawn = detail.has_spawn.then_some((detail.spawn_x, detail.spawn_z));
+        let size = (
+            (self.shared.window_size.width - 300.0).max(0.0),
+            super::overlays::content::save_details_panel::MAP_HEIGHT,
+        );
+
+        self.shared
+            .world_map
+            .open(&detail.instance_id, &detail.folder, spawn, size)
+            .map(Message::WorldMap)
     }
 
     /// A card in the flow was pressed: a changelog opens over the list, a news
@@ -1544,6 +1588,7 @@ impl App {
                 self.shared.window_size,
                 &self.shared.i18n,
                 self.overlays.filter_panel.as_ref(),
+                &self.shared.world_map,
             )
         });
 

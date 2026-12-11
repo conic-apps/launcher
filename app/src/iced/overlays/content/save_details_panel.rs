@@ -85,6 +85,8 @@ const MAP_RADIUS: f32 = 8.0;
 const MAP_BORDER: f32 = 1.0;
 /// `min-height: 160px`: a window short enough for the header to eat the page
 /// loses the map's bottom, not its top.
+/// The map's own height, which a caller that renders tiles has to know.
+pub const MAP_HEIGHT: f32 = MAP_MIN_HEIGHT;
 const MAP_MIN_HEIGHT: f32 = 160.0;
 /// The "not supported" column's 24px insets and 6px spacing; its two lines are
 /// 16px and 12px.
@@ -328,6 +330,9 @@ pub struct SaveDetailsPanel<'a> {
     detail: &'a SaveDetail,
     open: bool,
     window_size: iced::Size,
+    /// The live map the world-map binding projected, with the tiles it has drawn.
+    /// `None` draws the empty frame, which is what a map with no binding was.
+    map: Option<WorldMap>,
 }
 
 impl<'a> SaveDetailsPanel<'a> {
@@ -338,7 +343,14 @@ impl<'a> SaveDetailsPanel<'a> {
             detail,
             open: false,
             window_size: iced::Size::ZERO,
+            map: None,
         }
+    }
+
+    /// The map's tiles and transform, from the world-map binding.
+    pub fn live_map(mut self, map: Option<WorldMap>) -> Self {
+        self.map = map;
+        self
     }
 
     /// `SaveDetailState.open`.
@@ -535,18 +547,24 @@ impl<'a> SaveDetailsPanel<'a> {
     /// The map, or the two lines that say why there is none.
     fn map(&self, tokens: Tokens, detail: &'a SaveDetail) -> Element<'a, Message> {
         let frame: Element<'a, Message> = if detail.map_supported {
-            let (center_x, center_z) = if detail.has_spawn {
-                (detail.spawn_x, detail.spawn_z)
-            } else {
-                // `0, 0` means no `spawn.pos`; Rust falls back to the world's own
-                // spawn.
-                (0, 0)
-            };
+            // The binding's projection when there is one, which carries the tiles
+            // it has drawn and the transform it was given; the bare frame otherwise,
+            // which is a save whose map has not been asked for.
+            let map = self.map.clone().unwrap_or_else(|| {
+                let (center_x, center_z) = if detail.has_spawn {
+                    (detail.spawn_x, detail.spawn_z)
+                } else {
+                    // `0, 0` means no `spawn.pos`; Rust falls back to the world's
+                    // own spawn.
+                    (0, 0)
+                };
 
-            WorldMap::new(&detail.folder, &detail.instance_id)
-                .center(center_x, center_z)
-                .cursor_coordinates("bottom-center")
-                .view(tokens)
+                WorldMap::new(detail.folder.clone(), detail.instance_id.clone())
+                    .center(center_x, center_z)
+                    .cursor_coordinates("bottom-center")
+            });
+
+            map.view(tokens)
                 .map(|never: super::world_map::Message| match never {})
         } else {
             column![

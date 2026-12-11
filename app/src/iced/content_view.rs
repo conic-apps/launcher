@@ -50,6 +50,7 @@ pub fn view<'a>(
     window_size: Size,
     catalog: &'a crate::iced_frontend::i18n::Catalog,
     filter: Option<&'a FilterPanel>,
+    world_map: &'a crate::iced_frontend::bindings::world_map::WorldMapBinding,
 ) -> Element<'a, Message> {
     // The `.slint` hands each panel the enclosing `OverlayPanel`'s own size, which
     // is the window less its margin; a panel built without one is zero-sized and
@@ -82,7 +83,7 @@ pub fn view<'a>(
             Message::Content(match message {
                 // The save's detail panel is the piece this overlay still owes, so
                 // opening one has nowhere to go yet.
-                saves_panel::Message::OpenSave(_) => return Message::ContentIgnored,
+                saves_panel::Message::OpenSave(folder) => Binding::OpenSave(folder),
                 saves_panel::Message::OpenPath(path) => Binding::OpenPath(path),
                 saves_panel::Message::RequestDeleteSave(folder, name) => {
                     Binding::RequestDeleteSave { folder, name }
@@ -263,6 +264,7 @@ pub fn view<'a>(
 
     if let Some(detail) = &content.save_detail {
         let panel = save_details_panel::SaveDetailsPanel::new(tokens, detail)
+            .live_map(world_map.view(&detail.folder, &detail.instance_id))
             .open(true)
             .window_size(window_size)
             .view()

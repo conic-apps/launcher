@@ -80,16 +80,16 @@ pub struct Tile {
 /// A save's live map: the tiles, the transform that places them, and the status
 /// the renderer left the map in.
 #[derive(Debug, Clone, PartialEq)]
-pub struct WorldMap<'a> {
+pub struct WorldMap {
     /// The save's folder name — the world's own identifier in the saves list.
-    pub folder_name: &'a str,
+    pub folder_name: String,
     /// The instance the save belongs to.
-    pub instance_id: &'a str,
+    pub instance_id: String,
     /// `(0, 0)` asks the renderer for the world's own spawn.
     pub center_x: i32,
     pub center_z: i32,
     /// A namespaced id, or `""` for the overworld.
-    pub dimension: &'a str,
+    pub dimension: String,
     /// Blocks per tile edge.
     pub tile_size: i32,
     pub water: bool,
@@ -100,7 +100,7 @@ pub struct WorldMap<'a> {
     pub max_scale: f32,
     pub show_cursor_coords: bool,
     /// `"bottom-center"` unless the overlay says otherwise.
-    pub cursor_coordinates_position: &'a str,
+    pub cursor_coordinates_position: String,
     /// Pixels per block, and the screen position of block (0, 0) — the two
     /// `in-out` properties the zoom glide and the drag wrote.
     pub scale: f32,
@@ -112,21 +112,21 @@ pub struct WorldMap<'a> {
     pub height: f32,
     /// The block the pointer is over, when the caller tracks it.
     pub cursor: Option<(i32, i32)>,
-    tiles: &'a [Tile],
+    tiles: Vec<Tile>,
     loading: bool,
-    error: &'a str,
+    error: String,
 }
 
-impl<'a> WorldMap<'a> {
+impl WorldMap {
     /// A map of `folder_name` in `instance_id`, 64-block tiles, every shading
     /// option on, at 1 pixel per block and the origin in the top-left corner.
-    pub fn new(folder_name: &'a str, instance_id: &'a str) -> Self {
+    pub fn new(folder_name: String, instance_id: String) -> Self {
         Self {
             folder_name,
             instance_id,
             center_x: 0,
             center_z: 0,
-            dimension: "",
+            dimension: String::new(),
             tile_size: 64,
             water: true,
             shading: true,
@@ -134,16 +134,16 @@ impl<'a> WorldMap<'a> {
             min_scale: 0.15,
             max_scale: 64.0,
             show_cursor_coords: false,
-            cursor_coordinates_position: "bottom-center",
+            cursor_coordinates_position: "bottom-center".to_owned(),
             scale: 1.0,
             offset_x: 0.0,
             offset_y: 0.0,
             width: 0.0,
             height: 0.0,
             cursor: None,
-            tiles: &[],
+            tiles: Vec::new(),
             loading: false,
-            error: "",
+            error: String::new(),
         }
     }
 
@@ -155,7 +155,7 @@ impl<'a> WorldMap<'a> {
     }
 
     /// `dimension`.
-    pub fn dimension(mut self, dimension: &'a str) -> Self {
+    pub fn dimension(mut self, dimension: String) -> Self {
         self.dimension = dimension;
         self
     }
@@ -199,21 +199,21 @@ impl<'a> WorldMap<'a> {
     }
 
     /// `show-cursor-coords` and `cursor-coordinates-position`.
-    pub fn cursor_coordinates(mut self, position: &'a str) -> Self {
+    pub fn cursor_coordinates(mut self, position: impl Into<String>) -> Self {
         self.show_cursor_coords = true;
-        self.cursor_coordinates_position = position;
+        self.cursor_coordinates_position = position.into();
         self
     }
 
     /// `WorldMapState.tiles`.
-    pub fn tiles(mut self, tiles: &'a [Tile]) -> Self {
-        self.tiles = tiles;
+    pub fn tiles(mut self, tiles: impl Into<Vec<Tile>>) -> Self {
+        self.tiles = tiles.into();
         self
     }
 
     /// `WorldMapState.loading` and `WorldMapState.error`, which share one status
     /// overlay.
-    pub fn status(mut self, loading: bool, error: &'a str) -> Self {
+    pub fn status(mut self, loading: bool, error: String) -> Self {
         self.loading = loading;
         self.error = error;
         self
@@ -247,10 +247,10 @@ impl<'a> WorldMap<'a> {
         )
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let mut layers: Vec<Element<'a, Message>> = Vec::with_capacity(self.tiles.len() + 1);
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
+        let mut layers: Vec<Element<'static, Message>> = Vec::with_capacity(self.tiles.len() + 1);
 
-        for tile in self.tiles {
+        for tile in &self.tiles {
             layers.push(self.tile(tile));
         }
 
@@ -280,13 +280,13 @@ impl<'a> WorldMap<'a> {
     /// One tile, at the pixel the transform puts it on. iced has no absolute
     /// positioning, so the offset is the container's own padding inside a
     /// full-size layer.
-    fn tile(&self, tile: &Tile) -> Element<'a, Message> {
+    fn tile(&self, tile: &Tile) -> Element<'static, Message> {
         let left = self.snap(tile.tx, self.offset_x);
         let top = self.snap(tile.tz, self.offset_y);
         let width = (self.snap(tile.tx + 1, self.offset_x) - left).max(0.0);
         let height = (self.snap(tile.tz + 1, self.offset_y) - top).max(0.0);
 
-        let content: Element<'a, Message> = match &tile.image {
+        let content: Element<'static, Message> = match &tile.image {
             // `image-rendering: pixelated` has no iced equivalent, so a tile
             // magnifies smoothly rather than staying a grid of hard pixels.
             Some(handle) => image(handle.clone())
@@ -316,7 +316,7 @@ impl<'a> WorldMap<'a> {
     }
 
     /// The spinner and the error share one element, centred 22px tall.
-    fn status_overlay(&self, tokens: Tokens) -> Element<'a, Message> {
+    fn status_overlay(&self, tokens: Tokens) -> Element<'static, Message> {
         let mut parts = row![]
             .spacing(STATUS_SPACING)
             .align_y(alignment::Vertical::Center);
@@ -338,7 +338,7 @@ impl<'a> WorldMap<'a> {
                     .view(),
             );
             parts = parts.push(
-                text(self.error)
+                text(self.error.clone())
                     .size(Pixels(ERROR_TEXT))
                     .font(tokens.body_font())
                     .color(tokens.red),
@@ -359,8 +359,8 @@ impl<'a> WorldMap<'a> {
 
     /// The block under the pointer, pinned to one of the nine positions the
     /// overlay named.
-    fn coordinates(&self, tokens: Tokens, x: i32, z: i32) -> Element<'a, Message> {
-        let position = self.cursor_coordinates_position;
+    fn coordinates(&self, tokens: Tokens, x: i32, z: i32) -> Element<'static, Message> {
+        let position = self.cursor_coordinates_position.as_str();
         let horizontal = if position.ends_with("left") {
             alignment::Horizontal::Left
         } else if position.ends_with("right") {
@@ -424,7 +424,7 @@ mod tests {
 
     #[test]
     fn the_map_takes_the_size_the_caller_laid_it_out_at() {
-        let map = WorldMap::new("World", "instance").size(320.0, 200.0);
+        let map = WorldMap::new("World".to_owned(), "instance".to_owned()).size(320.0, 200.0);
         let view: Element<'_, Message, Theme> = map.view(Tokens::default());
 
         assert_eq!(view.as_widget().size_hint().width, Length::Fixed(320.0));
@@ -434,7 +434,7 @@ mod tests {
     #[test]
     fn the_visible_range_follows_the_transform() {
         // Two 64px tiles across 128px, with the origin in the top-left corner.
-        let map = WorldMap::new("World", "instance").size(128.0, 128.0);
+        let map = WorldMap::new("World".to_owned(), "instance".to_owned()).size(128.0, 128.0);
         assert_eq!(map.visible_range(), (0, 2, 0, 2));
 
         // Panned half a tile left, so the tile at column 0 half shows and column
@@ -451,10 +451,10 @@ mod tests {
             image: None,
             appear_ms: 0.0,
         }];
-        let map = WorldMap::new("World", "instance")
+        let map = WorldMap::new("World".to_owned(), "instance".to_owned())
             .size(64.0, 64.0)
-            .tiles(&tiles)
-            .status(true, "");
+            .tiles(tiles.clone())
+            .status(true, String::new());
         let _: Element<'_, Message, Theme> = map.view(Tokens::default());
     }
 }
