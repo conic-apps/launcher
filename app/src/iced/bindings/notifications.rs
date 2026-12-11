@@ -397,14 +397,16 @@ fn body(kind: NoticeKind, literal: Option<&str>, args: &[String]) -> String {
         NoticeKind::TaskFailed => arg(0).to_owned(),
         NoticeKind::TaskFinished => match arg(1) {
             "content-download" | "library-download" => {
-                format!("{} downloaded. Click here to view", arg(0))
+                tr("NotificationText", "{} downloaded. Click here to view").replace("{}", arg(0))
             }
             "instance-import" | "game-install" => {
-                format!("{} installed. Click here to view", arg(0))
+                tr("NotificationText", "{} installed. Click here to view").replace("{}", arg(0))
             }
             // A dropped file has no project page behind it, so only the copy the
             // other kinds add would be a dead link.
-            "content-install" => format!("{} installed", arg(0)),
+            "content-install" => {
+                tr("NotificationText", "{} installed").replace("{}", arg(0))
+            }
             _ => tr("NotificationText", "The task finished").to_owned(),
         },
         NoticeKind::SetupSkipped => tr("NotificationText", "Click here to return to first-run setup").to_owned(),

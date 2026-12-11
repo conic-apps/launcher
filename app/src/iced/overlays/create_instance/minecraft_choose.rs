@@ -88,7 +88,13 @@ fn category_label() -> &'static str {
 }
 
 /// `@tr("Releases")`, `@tr("Snapshots")`, `@tr("Old versions")`.
-const CATEGORY_NAMES: [&str; 3] = ["Releases", "Snapshots", "Old versions"];
+fn category_names() -> [&'static str; 3] {
+    [
+        tr("MinecraftChoose", "Releases"),
+        tr("MinecraftChoose", "Snapshots"),
+        tr("MinecraftChoose", "Old versions"),
+    ]
+}
 
 /// A row of the version chooser: `MinecraftVersionItem` from `globals/dialogs.slint`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,7 +174,7 @@ impl<'a> MinecraftChoose<'a> {
                 "snapshot".to_owned(),
                 "old".to_owned(),
             ],
-            display_name: CATEGORY_NAMES.map(str::to_owned),
+            display_name: category_names().map(str::to_owned),
         }
     }
 

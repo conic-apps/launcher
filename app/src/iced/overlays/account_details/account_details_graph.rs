@@ -39,7 +39,7 @@ const GRID_HEIGHT: f32 = 112.0;
 const CAPTION_TOP: f32 = 0.0;
 const ROWS_TOP: f32 = 16.0;
 /// The weekday captions' `width: 26px`.
-const WEEKDAYS_WIDTH: f32 = 26.0;
+const WEEKDAY_WIDTH: f32 = 26.0;
 /// A cell's `border-radius: 2px`.
 const CELL_RADIUS: f32 = 2.0;
 
@@ -76,7 +76,13 @@ fn more() -> &'static str {
 }
 
 /// `weekday-label(row)`: only rows 1, 3 and 5 are labelled, like GitHub's graph.
-const WEEKDAYS: [(usize, &str); 3] = [(1, "Mon"), (3, "Wed"), (5, "Fri")];
+fn weekdays() -> [(usize, &'static str); 3] {
+    [
+        (1, tr("AccountDetails", "Mon")),
+        (3, tr("AccountDetails", "Wed")),
+        (5, tr("AccountDetails", "Fri")),
+    ]
+}
 
 /// One day of the contribution graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -261,7 +267,7 @@ fn weekday_column<'a>(tokens: Tokens) -> Element<'a, Message> {
     ];
 
     for row in 0..7 {
-        let label = WEEKDAYS
+        let label = weekdays()
             .iter()
             .find(|(labelled, _)| *labelled == row)
             .map(|(_, label)| *label);
@@ -288,7 +294,7 @@ fn weekday_column<'a>(tokens: Tokens) -> Element<'a, Message> {
     }
 
     container(gutter)
-        .width(Length::Fixed(WEEKDAYS_WIDTH))
+        .width(Length::Fixed(WEEKDAY_WIDTH))
         .height(Length::Fixed(GRID_HEIGHT))
         .into()
 }
@@ -307,7 +313,11 @@ fn level_color(tokens: Tokens, level: i32) -> Color {
 /// `@tr("AccountDetails" => "Launched this account {} times in the past year",
 /// total-launches)`.
 fn launched_sentence(total_launches: i32) -> String {
-    format!("Launched this account {total_launches} times in the past year")
+    tr(
+        "AccountDetails",
+        "Launched this account {} times in the past year",
+    )
+    .replace("{}", &total_launches.to_string())
 }
 
 /// `@tr("AccountDetails" => "{}月", month)`: the caption is Chinese in the source
