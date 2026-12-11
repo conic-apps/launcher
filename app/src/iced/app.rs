@@ -7,6 +7,8 @@
 use iced::widget::column;
 use iced::{Element, Task, Theme};
 
+use conic_iced_ui::components::overlays::settings as iced_ui_settings;
+
 use super::bindings;
 use super::overlays::{self, Overlays};
 use super::screens::{self, Screens};
@@ -244,11 +246,23 @@ impl App {
 
                 Task::none()
             }
-            // A layer's own messages. Each overlay reports the *component's*
-            // message type, and the binding that owns the state behind it takes
-            // its own — the two are joined by a conversion per domain, which is
-            // the one piece of the wiring still owed.
-            Message::Overlay(_) => Task::none(),
+            // A layer's own messages: the overlay reports the component's type,
+            // and each domain is joined to its binding below.
+            Message::Overlay(inner) => {
+                let inner = inner.clone();
+
+                match inner {
+                    overlays::Message::Settings(inner) => self.drawer(inner),
+                    // The layers whose binding takes the component's own type
+                    // directly are wired; the rest are named so a missing one is
+                    // visible rather than swallowed.
+                    other => {
+                        log::debug!(target: "app", "an overlay reported {other:?}; its binding is not wired yet");
+
+                        Task::none()
+                    }
+                }
+            }
             Message::ConfigChanged => self.config.changed(&mut self.shared).map(Message::Config),
             Message::Config(inner) => {
                 let inner = *inner;
@@ -358,6 +372,77 @@ impl App {
                 }
             }
             Message::Launch(_) => self.screens.update(message, &mut self.shared),
+        }
+    }
+
+    /// The settings drawer's press.
+    ///
+    /// The component and the binding name their messages apart: the drawer's own
+    /// two — which section is showing, and the outside press that closes it — are
+    /// the shell's, and the eight sections' are the binding's, which is why this
+    /// is a mapping and not a `map` on the element.
+    fn drawer(&mut self, message: iced_ui_settings::Message) -> Task<Message> {
+        use iced_ui_settings::Message as Drawer;
+
+        match message {
+            Drawer::NavSelected(index) => {
+                self.shared.shell.active_section = index;
+
+                Task::none()
+            }
+            Drawer::Closed => {
+                self.shared.shell.close();
+
+                Task::none()
+            }
+            Drawer::General(inner) => self
+                .settings
+                .update(
+                    bindings::settings::Message::General(inner),
+                    &mut self.shared,
+                )
+                .map(Message::Settings),
+            Drawer::Game(inner) => self
+                .settings
+                .update(bindings::settings::Message::Game(inner), &mut self.shared)
+                .map(Message::Settings),
+            Drawer::Jvm(inner) => self
+                .settings
+                .update(bindings::settings::Message::Jvm(inner), &mut self.shared)
+                .map(Message::Settings),
+            Drawer::Appearance(inner) => self
+                .settings
+                .update(
+                    bindings::settings::Message::Appearance(inner),
+                    &mut self.shared,
+                )
+                .map(Message::Settings),
+            Drawer::Audio(inner) => self
+                .settings
+                .update(bindings::settings::Message::Audio(inner), &mut self.shared)
+                .map(Message::Settings),
+            Drawer::Download(inner) => self
+                .settings
+                .update(
+                    bindings::settings::Message::Download(inner),
+                    &mut self.shared,
+                )
+                .map(Message::Settings),
+            Drawer::Accessibility(inner) => self
+                .settings
+                .update(
+                    bindings::settings::Message::Accessibility(inner),
+                    &mut self.shared,
+                )
+                .map(Message::Settings),
+            Drawer::About(inner) => self
+                .settings
+                .update(bindings::settings::Message::About(inner), &mut self.shared)
+                .map(Message::Settings),
+            Drawer::Footer(inner) => self
+                .settings
+                .update(bindings::settings::Message::Footer(inner), &mut self.shared)
+                .map(Message::Settings),
         }
     }
 
