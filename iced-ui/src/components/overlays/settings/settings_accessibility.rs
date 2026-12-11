@@ -61,7 +61,7 @@ pub struct AccessibilityConfig<'a> {
 mod tables {
     use std::sync::OnceLock;
 
-    use super::{REMINDERS, REMINDER_NAMES};
+    use super::{REMINDER_NAMES, REMINDERS};
 
     pub(super) fn reminders() -> &'static [String] {
         static TABLE: OnceLock<Vec<String>> = OnceLock::new();

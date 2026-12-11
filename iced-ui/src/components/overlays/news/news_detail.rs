@@ -347,12 +347,19 @@ fn fade(mut color: Color, alpha: f32) -> Color {
 }
 
 /// `NewsDetailPanel`'s callbacks: its body's.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum Message {
     /// `open-url`: a link in the body.
     OpenUrl(String),
     /// A `<details>` row in the body was clicked.
     SectionToggled(usize),
+    /// `scroller.moved`: the body's offset, which the `.slint` read as
+    /// `scroller.content-y` to place its culling window. The panel reports it so
+    /// a caller can cull; nothing inside the panel needs it.
+    ///
+    /// `Viewport` is not `Clone`, so this variant is why the enum is not either;
+    /// a caller that needs to keep the value reads it out and stores the offset.
+    Scrolled(Viewport),
 }
 
 #[cfg(test)]

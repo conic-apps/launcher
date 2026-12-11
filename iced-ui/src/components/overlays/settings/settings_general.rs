@@ -104,7 +104,12 @@ mod tables {
     pub(super) fn language_keys() -> &'static [String] {
         static TABLE: OnceLock<Vec<String>> = OnceLock::new();
 
-        TABLE.get_or_init(|| LANGUAGE_KEYS.iter().map(|(key, _)| (*key).to_owned()).collect())
+        TABLE.get_or_init(|| {
+            LANGUAGE_KEYS
+                .iter()
+                .map(|(key, _)| (*key).to_owned())
+                .collect()
+        })
     }
 
     pub(super) fn channels() -> &'static [String] {
