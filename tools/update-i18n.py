@@ -3752,6 +3752,39 @@ def iced_call_sites() -> set[tuple[str, str]]:
     return pairs
 
 
+def hardcoded_strings(pairs: set[tuple[str, str]], catalogues: list[Path]) -> int:
+    """Count the catalogue's sentences the frontend spells out instead of asking for.
+
+    A ported component that writes `text("Sign in")` where the `.slint` wrote
+    `@tr("AccountAdd" => "Sign in")` translates into nothing: the catalogue carries
+    the sentence, the call site never asks for it, and every language reads the
+    source string. The check above cannot see that — it only looks at calls that
+    exist — so this counts the ones that do not, which is the number that has to
+    fall for the port to be translated at all.
+    """
+    wanted: set[str] = set()
+
+    for path in catalogues:
+        for _context, msgid, _msgstr in parse_po(path)[0]:
+            if msgid:
+                wanted.add(msgid)
+
+    sources = "\n".join(
+        path.read_text(encoding="utf-8").split("#[cfg(test)]")[0]
+        for path in sorted(ICED.rglob("*.rs"))
+    )
+
+    # A sentence some call site does ask for is translated where it matters, even
+    # if the same words are also spelled out elsewhere.
+    asked = {msgid for _context, msgid in pairs}
+
+    return sum(
+        1
+        for msgid in wanted
+        if msgid not in asked and f'"{msgid}"' in sources
+    )
+
+
 def parse_po(path: Path) -> tuple[list[tuple[str | None, str, str]], str]:
     """Reads a catalogue into an ordered list of `(context, msgid, msgstr)` and
     the header that preceded them.
@@ -3918,6 +3951,16 @@ def main() -> int:
         print("\nthe iced frontend asks for pairs no catalogue carries:")
         for context, msgid in sorted(unanswered):
             print(f"    ({context!r}, {msgid!r})")
+
+    # The sentences the frontend spells out instead of asking for. They are not a
+    # failure — the port is mid-migration and a gate that blocks on it would block
+    # every commit — but the number has to fall, and printing it is what makes that
+    # visible. It is the one measure of how much of the interface is translated.
+    spelled_out = hardcoded_strings(
+        calls,
+        [I18N / language / "LC_MESSAGES" / f"{DOMAIN}.po" for language in LANGUAGES],
+    )
+    print(f"\nsentences the iced frontend spells out instead of asking for: {spelled_out}")
 
     return 1 if untranslated or unanswered else 0
 

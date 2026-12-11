@@ -136,7 +136,7 @@ pub fn view<'a>(
         .panel_height(panel_height)
         .title(
             catalog
-                .t("ContentResourcepacksPanel", "Resource packs")
+                .t("ContentResourcepacksPanel", "Resource Packs")
                 .to_owned(),
         )
         .source(content.source())
@@ -174,7 +174,7 @@ pub fn view<'a>(
     let packs = packs_panel::ContentPacksPanel::new(tokens)
         .panel_width(panel_width)
         .panel_height(panel_height)
-        .title(catalog.t("ContentModpacksPanel", "Mod packs").to_owned())
+        .title(catalog.t("ContentPacksPanel", "Modpacks").to_owned())
         .source(content.source())
         .filter_panel(filter.map_or_else(
             || iced::widget::space().into(),

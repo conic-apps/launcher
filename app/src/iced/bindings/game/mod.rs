@@ -191,9 +191,13 @@ pub fn instance_menu(
                 .t("InstanceSummary", "Remove from favorites")
                 .to_owned(),
         )
-        .open_folder_label(catalog.t("InstanceSummary", "Open folder").to_owned())
-        .repair_label(catalog.t("InstanceSummary", "Repair").to_owned())
-        .delete_label(catalog.t("InstanceSummary", "Delete").to_owned())
+        .open_folder_label(
+            catalog
+                .t("InstanceSummary", "Open instance folder")
+                .to_owned(),
+        )
+        .repair_label(catalog.t("InstanceSettings", "Repair install").to_owned())
+        .delete_label(catalog.t("InstanceSettings", "Delete instance").to_owned())
 }
 
 /// `GameTime.last-played`, over the parts [`relative_time`] produced.
