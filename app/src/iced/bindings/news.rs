@@ -97,6 +97,8 @@ const MIN_VIEWPORT: f32 = 600.0;
 /// asked for.
 #[derive(Default)]
 pub struct News {
+    /// `NewsState.visible`: the overlay is up.
+    visible: bool,
     session: NewsSession,
     /// The active feed's filtered entries as cards, geometry included.
     cards: Vec<NewsCard>,
@@ -111,6 +113,11 @@ pub struct News {
 }
 
 impl News {
+    /// `NewsState.visible`.
+    pub fn visible(&self) -> bool {
+        self.visible
+    }
+
     /// `NewsState.cards`: the whole flow, in the feed's own newest-first order,
     /// with the ones outside the window flagged rather than dropped.
     pub fn cards(&self) -> &[NewsCard] {
@@ -152,12 +159,17 @@ impl News {
             // Opening the overlay is the whole of this: the fetch is claimed
             // once, and a reopened panel draws what it already has.
             Message::Opened => {
+                self.visible = true;
                 self.scrolled(0.0, 0.0);
                 Task::batch([self.relayout(catalog), self.load()])
             }
             // Closing keeps whatever is in flight: a spinner that comes back on
             // the reopen is the honest thing to draw.
-            Message::Closed => Task::none(),
+            Message::Closed => {
+                self.visible = false;
+
+                Task::none()
+            }
             Message::Resized(height) => {
                 self.viewport_height = height;
                 self.relayout(catalog)

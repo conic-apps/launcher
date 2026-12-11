@@ -1197,7 +1197,7 @@ impl App {
             settings_open: self.shared.shell.open,
             command_palette_open: self.shared.palette.visible(),
             multiplayer_open: false,
-            news_open: false,
+            news_open: self.shared.news.visible(),
             notifications_open: self.notifications.visible(),
             account_summary_open: self.account_summary_open,
             account_name: account
@@ -1233,9 +1233,10 @@ impl App {
             account_details_open: self.account_details_open,
             instance_menu_open: self.instance_menu_open,
             notifications_open: self.notifications.visible(),
-            // The account panels, the news browser and the tooltips keep their
-            // own open state in the bindings that have not landed yet; until they
-            // do these stay closed rather than opening on a guess.
+            news_open: self.shared.news.visible(),
+            // The multiplayer overlay keeps its open state in a binding that has
+            // not landed yet; until it does it stays closed rather than opening on
+            // a guess.
             ..overlays::OverlayData::default()
         }
     }
