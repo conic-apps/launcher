@@ -48,7 +48,9 @@ fn label() -> &'static str {
 }
 
 /// `@tr("AccountDetails" => "Add account")`.
-const ADD_ACCOUNT: &str = "Add account";
+fn add_account() -> &'static str {
+    tr("AccountDetails", "Add account")
+}
 
 /// The overlay's "no account" card.
 #[derive(Debug, Clone, Copy, Default)]
@@ -70,7 +72,7 @@ impl AccountDetailsEmpty {
                 .size(Pixels(LABEL_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, LABEL_ALPHA)),
-            Button::new(tokens, ADD_ACCOUNT)
+            Button::new(tokens, add_account())
                 .width(BUTTON_WIDTH)
                 .on_press(Message::AddAccount),
         ]

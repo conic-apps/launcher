@@ -99,7 +99,9 @@ const DETAIL_SIZE: f32 = 11.0;
 const DETAIL_ALPHA: f32 = 0.75;
 
 /// `@tr("AccountSummary" => "Other accounts")` and its 10.5px line.
-const OTHER_ACCOUNTS: &str = "Other accounts";
+fn other_accounts() -> &'static str {
+    tr("AccountSummary", "Other accounts")
+}
 const SECTION_SIZE: f32 = 10.5;
 const SECTION_ALPHA: f32 = 0.5;
 
@@ -504,7 +506,7 @@ impl AccountSummaryRoot {
 
         if !self.others.is_empty() {
             let mut rows = column![
-                text(OTHER_ACCOUNTS)
+                text(other_accounts())
                     .size(Pixels(SECTION_SIZE))
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, SECTION_ALPHA))

@@ -71,7 +71,9 @@ const CARDS_SPACING: f32 = 16.0;
 const TRAILING: f32 = 16.0;
 
 /// `@tr("AccountDetails" => "Account details")`.
-const TITLE: &str = "Account details";
+fn title() -> &'static str {
+    tr("AccountDetails", "Account details")
+}
 
 /// The account details overlay: the head and the launch graph on one edge-to-edge
 /// band, then the activity, cape and danger cards.
@@ -149,7 +151,7 @@ impl<'a> AccountDetails<'a> {
         let band = container(
             row![
                 AppIcon::new(tokens, "person-circle-outline").size(BAND_ICON),
-                text(TITLE)
+                text(title())
                     .size(Pixels(BAND_TEXT))
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, BAND_ALPHA)),
