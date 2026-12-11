@@ -248,9 +248,10 @@ impl WorldMapBinding {
 
     /// The transform moved: the visible range follows it, and the queue with it.
     ///
-    /// The debounce is the caller's clock — [`Message::Pump`] after
-    /// [`LOAD_DEBOUNCE`] — so a drag that moves every frame asks for the range it
-    /// ends on rather than every range it passed.
+    /// A caller that moves this every frame of a drag should debounce first: the
+    /// range that matters is the one the drag ends on, and every intermediate one
+    /// would otherwise queue renders for ground nobody is looking at. The debounce
+    /// is the caller's clock because the gesture, when it exists, will be too.
     pub fn moved(&mut self, scale: f32, offset_x: f32, offset_y: f32, size: (f32, f32)) {
         self.scale = scale;
         self.offset_x = offset_x;
