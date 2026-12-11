@@ -229,6 +229,35 @@ counted was 221 of 221 when the tree went.
 | Release binary, stripped, macOS arm64 | 11.04 MiB |
 | Gates | `cargo fmt --check`, `clippy --workspace --all-targets --release -- -D warnings`, 51 test binaries, `rustdoc -D warnings`, `cargo shear`, `tools/update-i18n.py` — all clean |
 
+### The open defect: the instance list does not paint
+
+The data arrives, the layout is right, and the draw calls run — the rows are laid out at
+their computed rects and drawn with the whole window as their viewport — yet nothing of
+the list reaches the frame. Everything else on the same screen (the summary card, the
+quick-join panel, the footer) paints normally.
+
+Ruled out, each by a change that would have shown it: the row widgets (a plain amber
+container in the row's place draws nothing either), the group and card views, the
+`Stack` around the scrollable, conic's `ScrollView` against iced's plain `scrollable`,
+the scrollbar, the `MouseArea` wrapper, the canvas icons, the badge's 100px radius, the
+theme, the fonts, the row padding, the spacers, and — by patching `iced_graphics` — layer
+merging.
+
+Established:
+
+- A `scrollable` laid out against a `Length::Fill` height resolves to nothing here; at a
+  stated height it paints. The shell now keeps the window's size and the game screen
+  hands the list what the footer leaves.
+- The same element flips between painting and not painting when a transparent wrapper is
+  added above it or when it is built one call deeper. That is the signature of a widget
+  tree whose state and element trees disagree, not of a widget that draws wrongly — two
+  instances of that class have already been found and fixed (`Scaled` indexing
+  `tree.children[0]`, and a probe wrapper that did not forward `tag`/`state`).
+
+The next instrument is a layout test with a fake renderer: assert, for every custom
+widget, that the trees `children()` reports match the nodes `layout()` builds and the
+indices `draw()` reads. That can run without a window, which is what this machine has.
+
 ### What is left
 
 Two things, and neither is a piece of the UI that went missing:
