@@ -56,7 +56,8 @@
 
 #![allow(dead_code)] // the controller that drives them is the rest of this port
 
-use std::path::PathBuf;
+use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::iced_frontend::shared::Shared;
@@ -243,6 +244,83 @@ pub fn camera_moves(software_only: bool, shown_is_none: bool, camera_move_settin
 /// front of it — a translucent one does not cover it, and a fade still shows it.
 pub fn world_visible(shown_is_none: bool, fading: bool, shown_alpha: Option<Alpha>) -> bool {
     shown_is_none || fading || shown_alpha.is_some_and(|alpha| alpha != Alpha::Opaque)
+}
+
+/// How many decoded pictures are kept.
+///
+/// The fixed on-disk names mean a path seen before is normally the same picture,
+/// so a kept decode makes clicking back through instances instant; the bound keeps
+/// a long session from holding every wallpaper it ever showed.
+pub const CACHE_LIMIT: usize = 6;
+
+/// One decoded picture.
+#[derive(Debug, Clone)]
+pub struct Cached {
+    /// The modification time it was decoded from, which is what tells a replaced
+    /// file from the same one asked for again.
+    pub modified: SystemTime,
+    /// Whether it hides the world.
+    pub alpha: Alpha,
+    /// The decoded, scaled picture.
+    pub image: iced::widget::image::Handle,
+}
+
+/// The decoded pictures, oldest first so the bound drops the right one.
+#[derive(Debug, Default)]
+pub struct ImageCache {
+    entries: HashMap<PathBuf, Cached>,
+    order: VecDeque<PathBuf>,
+}
+
+impl ImageCache {
+    /// The decode for `path`, or `None` when the file on disk is no longer the one
+    /// that was decoded.
+    pub fn get(&self, path: &Path, modified: SystemTime) -> Option<&Cached> {
+        self.entries
+            .get(path)
+            .filter(|cached| cached.modified == modified)
+    }
+
+    /// Keeps a decode, dropping the oldest once the limit is reached. A path
+    /// already in the map keeps its place in the queue, so re-showing a picture
+    /// does not evict a newer one.
+    pub fn insert(&mut self, path: PathBuf, cached: Cached) {
+        if self.entries.insert(path.clone(), cached).is_none() {
+            self.order.push_back(path);
+        }
+
+        while self.order.len() > CACHE_LIMIT {
+            if let Some(oldest) = self.order.pop_front() {
+                self.entries.remove(&oldest);
+            }
+        }
+    }
+
+    /// How many pictures are held, which is what the tests assert on.
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+}
+
+/// A resize this long before the sky is redrawn at the new size.
+///
+/// The old picture stretches in the meantime: a full-resolution sky pass for every
+/// intermediate size is what makes a live resize crawl, so the whole background
+/// updates once after the drag.
+pub const SKY_SETTLE: Duration = Duration::from_millis(350);
+
+/// Whether a resize that ended at `settled` has settled by `now`.
+pub fn resize_settled(now: Instant, settled: Instant) -> bool {
+    now.duration_since(settled) >= SKY_SETTLE
+}
+
+/// Whether the pending picture may be decoded now, given the last edit.
+///
+/// An edit arms this so dragging a colour slider does not re-decode per tick; a
+/// change that arrives while it is armed moves the deadline rather than adding a
+/// second one.
+pub fn debounce_until(now: Instant) -> Instant {
+    now + BURST_WINDOW
 }
 
 /// Whether a source was already found unreadable, and so must not be retried.
@@ -544,6 +622,110 @@ mod tests {
         assert!(
             !super::world_visible(false, false, Some(Alpha::Opaque)),
             "an opaque picture hides it"
+        );
+    }
+
+    fn cached(modified: std::time::SystemTime) -> super::Cached {
+        super::Cached {
+            modified,
+            alpha: super::Alpha::Opaque,
+            image: iced::widget::image::Handle::from_rgba(1, 1, vec![0; 4]),
+        }
+    }
+
+    #[test]
+    fn a_decode_is_only_reused_for_the_same_modification_time() {
+        let mut cache = super::ImageCache::default();
+        let path = std::path::PathBuf::from("/tmp/wallpaper.png");
+        let decoded_at = std::time::UNIX_EPOCH;
+
+        cache.insert(path.clone(), cached(decoded_at));
+        assert!(cache.get(&path, decoded_at).is_some());
+        assert!(
+            cache
+                .get(&path, decoded_at + std::time::Duration::from_secs(1))
+                .is_none(),
+            "the file on disk is no longer the one that was decoded"
+        );
+    }
+
+    #[test]
+    fn the_cache_keeps_the_newest_and_drops_the_oldest() {
+        let mut cache = super::ImageCache::default();
+        let at = std::time::UNIX_EPOCH;
+
+        for index in 0..super::CACHE_LIMIT + 2 {
+            cache.insert(
+                std::path::PathBuf::from(format!("/tmp/w{index}.png")),
+                cached(at),
+            );
+        }
+
+        assert_eq!(cache.len(), super::CACHE_LIMIT);
+        assert!(
+            cache.get(std::path::Path::new("/tmp/w0.png"), at).is_none(),
+            "the oldest was dropped"
+        );
+        assert!(
+            cache.get(std::path::Path::new("/tmp/w1.png"), at).is_none(),
+            "and so was the next oldest"
+        );
+    }
+
+    #[test]
+    fn re_showing_a_picture_does_not_evict_a_newer_one() {
+        let mut cache = super::ImageCache::default();
+        let at = std::time::UNIX_EPOCH;
+        let first = std::path::PathBuf::from("/tmp/first.png");
+
+        cache.insert(first.clone(), cached(at));
+        for index in 0..super::CACHE_LIMIT - 1 {
+            cache.insert(
+                std::path::PathBuf::from(format!("/tmp/x{index}.png")),
+                cached(at),
+            );
+        }
+        // Re-inserting the first keeps its place, so nothing is dropped yet.
+        cache.insert(first.clone(), cached(at));
+
+        assert_eq!(cache.len(), super::CACHE_LIMIT);
+        assert!(
+            cache.get(&first, at).is_some(),
+            "the re-shown picture kept its slot"
+        );
+    }
+
+    #[test]
+    fn a_resize_settles_after_its_window() {
+        let settled = std::time::Instant::now();
+
+        assert!(!super::resize_settled(settled, settled));
+        assert!(!super::resize_settled(
+            settled + std::time::Duration::from_millis(300),
+            settled
+        ));
+        assert!(super::resize_settled(
+            settled + std::time::Duration::from_millis(350),
+            settled
+        ));
+    }
+
+    #[test]
+    fn an_edit_arms_a_debounce_that_another_edit_moves_forward() {
+        let first = std::time::Instant::now();
+        let first_deadline = super::debounce_until(first);
+
+        assert_eq!(
+            first_deadline.duration_since(first),
+            super::BURST_WINDOW,
+            "the deadline is the burst window out"
+        );
+
+        let second = first + std::time::Duration::from_millis(100);
+        let second_deadline = super::debounce_until(second);
+        assert!(
+            second_deadline > first_deadline,
+            "a later edit moves the deadline rather than adding a second one"
         );
     }
 
