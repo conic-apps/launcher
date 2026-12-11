@@ -64,23 +64,20 @@
 //!   command palette, `open_task_target` from a running task). `close-detail`
 //!   clears the session's detail here so the state it opens into exists.
 //! * **`save_detail.rs`** — `SaveDetailState`: the world's name, folder, chips,
-//!   spawn coordinates, play time and size, and its close. The save details panel
-//!   is ported in `iced-ui`; what it draws is not projected yet.
-//! * **`body.rs`** — the detail panel's document. Its Markdown half is
-//!   `iced::widget::markdown` (MIGRATION.md's markdown row); its HTML half —
-//!   `body.rs:233`, a CurseForge description — converges on
-//!   `bindings::html_to_markdown::reduce`, the reducer the news line lands. This
-//!   module deliberately carries no second copy: the detail panel takes that one
-//!   line when both are merged. Until then a CurseForge body has no projection at
-//!   all, which is why it is listed here rather than half-written.
-//! * **`chip-measured`** — the `.slint` chips reported their width, and the rows'
-//!   heights and the version track's offset were sums over those widths. iced
-//!   publishes no measured width, so both are [`estimate_chip_width`]'s per
-//!   character: a row that would wrap in the `.slint` is one line tall here and
-//!   clips (iced has no wrapping row either, which is `FilterPanel`'s own
-//!   documented gap), and the carousel steps in estimated pixels. The form is
-//!   shown once both filter requests have settled rather than after the last chip
-//!   reported.
+//!   spawn coordinates and its close. `Message::OpenSave` fills it from the parse
+//!   (`build_save`), and the shell opens the map the detail names.
+//! * **`body.rs`** — the detail panel's document, and its gallery and version rows.
+//!   The panel draws the card's own title, icon and description; what the page's
+//!   request adds — the Markdown body, the gallery, the version rows — is filed
+//!   but not projected, because a CurseForge body has to come through
+//!   `bindings::html_to_markdown::reduce` and neither can be checked without the
+//!   network. Its Markdown half is `iced::widget::markdown`, which exists.
+//! * **`chip-measured`** — the `.slint` chips reported their width, and the version
+//!   track's offset was a sum over those widths. iced publishes no measured width,
+//!   so the track steps in [`estimate_chip_width`]'s per character. The filter rows
+//!   do wrap: `graphics::components::wrap_row` decides their line breaks from the
+//!   same estimate, which is what the `.slint`'s `FlexboxLayout` did with the
+//!   reported widths.
 //! * **`quick_join::invalidate`/`ensure`** after a save is deleted — those two
 //!   calls re-read the game screen's quick-join rows, which is that screen's
 //!   binding; this module only re-reads the saves list.
