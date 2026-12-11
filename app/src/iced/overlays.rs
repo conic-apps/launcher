@@ -137,14 +137,8 @@ pub struct OverlayData {
     /// not a question of whether the layer is mounted.
     /// `CrashState.visible`.
     pub crash_visible: bool,
-    /// `Dropdown.open`.
-    pub dropdown_open: bool,
     /// `InstanceMenu.visible`.
     pub instance_menu_open: bool,
-    /// The tooltip's own.
-    pub tooltip_visible: bool,
-    /// The description tooltip's own.
-    pub description_tooltip_visible: bool,
     /// `Dropdown`: the floating list a select opens.
     pub dropdown: crate::iced_frontend::shared::DropdownState,
     /// The two tooltips' own state.
