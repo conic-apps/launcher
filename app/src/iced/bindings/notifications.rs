@@ -387,12 +387,12 @@ fn body(kind: NoticeKind, literal: Option<&str>, args: &[String]) -> String {
     let arg = |index: usize| args.get(index).map(String::as_str).unwrap_or("");
 
     match kind {
-        NoticeKind::GameCrashed => tr("NotificationText", "{} seems to have crashed. Click here to view the crash report").replace("{}", &(arg(0))
+        NoticeKind::GameCrashed => tr("NotificationText", "{} seems to have crashed. Click here to view the crash report").replace("{}", arg(0)
         ),
         NoticeKind::UpdateReady => {
             tr("NotificationText", "An update is ready to install. Click here to restart the launcher!").to_owned()
         }
-        NoticeKind::UpdateApplied => tr("NotificationText", "Conic Launcher has been updated to version {}.\n\nClick here to view the release notes!").replace("{}", &(arg(0))
+        NoticeKind::UpdateApplied => tr("NotificationText", "Conic Launcher has been updated to version {}.\n\nClick here to view the release notes!").replace("{}", arg(0)
         ),
         NoticeKind::TaskFailed => arg(0).to_owned(),
         NoticeKind::TaskFinished => match arg(1) {
@@ -408,7 +408,7 @@ fn body(kind: NoticeKind, literal: Option<&str>, args: &[String]) -> String {
             _ => tr("NotificationText", "The task finished").to_owned(),
         },
         NoticeKind::SetupSkipped => tr("NotificationText", "Click here to return to first-run setup").to_owned(),
-        NoticeKind::MinecraftReleased => tr("NotificationText", "Minecraft {} has been released. Click here for details").replace("{}", &(arg(0))
+        NoticeKind::MinecraftReleased => tr("NotificationText", "Minecraft {} has been released. Click here for details").replace("{}", arg(0)
         ),
         NoticeKind::Custom => String::new(),
     }
