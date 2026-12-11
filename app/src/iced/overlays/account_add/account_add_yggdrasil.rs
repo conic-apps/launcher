@@ -238,7 +238,7 @@ impl<'a> AccountAddYggdrasil<'a> {
             if self.server_name.is_empty() {
                 Element::from(Space::new())
             } else {
-                text(tr("AccountAddYggdrasil", "Auth service: {}").replace("{}", &self.server_name))
+                text(tr("AccountAddYggdrasil", "Auth service: {}").replace("{}", self.server_name))
                     .size(HINT_SIZE)
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, HINT_ALPHA))

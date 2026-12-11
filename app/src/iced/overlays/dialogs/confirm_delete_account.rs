@@ -112,5 +112,5 @@ pub enum Message {
 /// being CJK quotation marks, with the name interpolated into the source string
 /// for the reason [`detail()`] gives.
 fn title(name: &str) -> String {
-    tr("ConfirmDeleteAccount", "Delete the account「{}」?").replace("{}", &name)
+    tr("ConfirmDeleteAccount", "Delete the account「{}」?").replace("{}", name)
 }

@@ -180,8 +180,6 @@ impl<'a, Message> ConfirmDeleteBody<'a, Message> {
             card = card.card_background(background);
         }
 
-        let on_confirm = self.on_confirm.clone().filter(|_| !self.deleting);
-
         let buttons = Row::new()
             .width(Length::Fill)
             .spacing(BUTTON_GAP)

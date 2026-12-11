@@ -264,7 +264,7 @@ impl<'a> AccountAddMicrosoft<'a> {
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let body: Element<'a, Message> = match self.shown {
             "error" => {
-                text(tr("AccountAddMicrosoft", "Login failed: {}").replace("{}", &self.error))
+                text(tr("AccountAddMicrosoft", "Login failed: {}").replace("{}", self.error))
                     .size(PARAGRAPH_SIZE)
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
