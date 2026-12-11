@@ -66,9 +66,11 @@ where
         renderer: &Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        self.content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits)
+        // The content's tree is this widget's tree: `tag`, `state` and `children`
+        // all come from the content, so layout has to be handed the same node.
+        // Reaching into `tree.children[0]` would pass the content's own child to it
+        // and index past the end whenever the content has none.
+        self.content.as_widget_mut().layout(tree, renderer, limits)
     }
 
     fn tag(&self) -> tree::Tag {

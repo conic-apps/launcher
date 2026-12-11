@@ -52,15 +52,16 @@ impl Screens {
         // Two screens are mounted during a swap: the outgoing one below, the
         // incoming one above.
         if let Some(leaving) = self.leaving {
-            let outgoing = match leaving {
-                Screen::Game => Some(self.game.view(shared)),
-                Screen::Launch => Some(self.launch.view(shared)),
-                Screen::Setup => Some(self.setup.view(shared)),
+            // The outgoing screen is drawn under the incoming one. `Stack` keeps its
+            // children's tree between frames, so the count has to be the same every
+            // time: a swap with nothing to leave draws an empty box in that slot.
+            let outgoing: Element<'_, Message> = match leaving {
+                Screen::Game => self.game.view(shared),
+                Screen::Launch => self.launch.view(shared),
+                Screen::Setup => self.setup.view(shared),
             };
 
-            if let Some(outgoing) = outgoing {
-                return iced::widget::stack![outgoing, self.current(shared)].into();
-            }
+            return iced::widget::stack![outgoing, self.current(shared)].into();
         }
 
         self.current(shared)
