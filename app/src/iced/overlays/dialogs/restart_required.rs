@@ -12,6 +12,8 @@
 //! The body is [`ConfirmWarningBody`] on the shared dialog shell; see
 //! `super::panel` for what the shell's enter and leave cost the port.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::Element;
 use iced::widget::space;
 
@@ -22,16 +24,27 @@ use super::panel;
 
 /// `@tr("Restart required")`. The iced frontend has no message catalogue yet, so
 /// the source string stands in for the translation.
-const TITLE: &str = "Restart required";
+fn title() -> &'static str {
+    tr("RestartRequired", "Restart required")
+}
 
 /// `@tr("The launcher must restart before the new storage location is used.")`.
-const DETAIL: &str = "The launcher must restart before the new storage location is used.";
+fn detail() -> &'static str {
+    tr(
+        "RestartRequired",
+        "The launcher must restart before the new storage location is used.",
+    )
+}
 
 /// `@tr("Later")`.
-const CANCEL: &str = "Later";
+fn cancel() -> &'static str {
+    tr("RestartRequired", "Later")
+}
 
 /// `@tr("Restart now")`.
-const CONFIRM: &str = "Restart now";
+fn confirm() -> &'static str {
+    tr("RestartRequired", "Restart now")
+}
 
 /// A "restart the launcher?" prompt.
 #[derive(Default)]
@@ -57,10 +70,10 @@ impl RestartRequired {
         }
 
         let body = ConfirmWarningBody::new()
-            .title_text(TITLE)
-            .detail_text(DETAIL)
-            .cancel_text(CANCEL)
-            .confirm_text(CONFIRM)
+            .title_text(title())
+            .detail_text(detail())
+            .cancel_text(cancel())
+            .confirm_text(confirm())
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm);
 

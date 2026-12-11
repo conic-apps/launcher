@@ -9,6 +9,8 @@
 //! The body is [`ConfirmWarningBody`] on the shared dialog shell; see
 //! `super::panel` for what the shell's enter and leave cost the port.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::Element;
 use iced::widget::space;
 
@@ -20,13 +22,22 @@ use super::panel;
 /// `@tr("ConfirmCancelTask" => "It has been running for a while. Stopping it may
 /// leave unfinished files or a half-created instance.")`. The iced frontend has no
 /// message catalogue yet, so the source string stands in for the translation.
-const DETAIL: &str = "It has been running for a while. Stopping it may leave unfinished files or a half-created instance.";
+fn detail() -> &'static str {
+    tr(
+        "ConfirmCancelTask",
+        "It has been running for a while. Stopping it may leave unfinished files or a half-created instance.",
+    )
+}
 
 /// `@tr("ConfirmCancelTask" => "Keep waiting")`.
-const CANCEL: &str = "Keep waiting";
+fn cancel() -> &'static str {
+    tr("ConfirmCancelTask", "Keep waiting")
+}
 
 /// `@tr("ConfirmCancelTask" => "Stop task")`.
-const CONFIRM: &str = "Stop task";
+fn confirm() -> &'static str {
+    tr("ConfirmCancelTask", "Stop task")
+}
 
 /// A "stop the task?" confirmation.
 #[derive(Default)]
@@ -61,9 +72,9 @@ impl<'a> ConfirmCancelTask<'a> {
 
         let body = ConfirmWarningBody::new()
             .title_text(title(self.subject))
-            .detail_text(DETAIL)
-            .cancel_text(CANCEL)
-            .confirm_text(CONFIRM)
+            .detail_text(detail())
+            .cancel_text(cancel())
+            .confirm_text(confirm())
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm);
 
@@ -81,7 +92,7 @@ pub enum Message {
 }
 
 /// `@tr("ConfirmCancelTask" => "Stop the task「{}」?", …)`, with the subject
-/// interpolated into the source string for the reason [`DETAIL`] gives.
+/// interpolated into the source string for the reason [`detail()`] gives.
 fn title(subject: &str) -> String {
     format!("Stop the task「{}」?", subject)
 }

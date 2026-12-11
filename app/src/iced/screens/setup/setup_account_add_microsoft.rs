@@ -121,14 +121,38 @@ pub fn direction_for(view: &str) -> Direction {
 /// The progress step's label.
 fn progress_text(job: &str) -> &'static str {
     match job {
-        "prepare" => tr("AccountAddMicrosoft", "Preparing to log in"),
-        "request-device-code" => tr("AccountAddMicrosoft", "Requesting a device code"),
-        "redeem-access-token" => tr("AccountAddMicrosoft", "Getting the access token"),
-        "xbox-authenticate" => tr("AccountAddMicrosoft", "Signing in to Xbox"),
-        "xsts-authenticate" => tr("AccountAddMicrosoft", "Verifying XSTS"),
-        "minecraft-authenticate" => tr("AccountAddMicrosoft", "Getting the Minecraft access token"),
-        "get-profile" => tr("AccountAddMicrosoft", "Getting the game profile"),
-        "save-account" => tr("AccountAddMicrosoft", "Saving the account"),
+        "prepare" => tr(
+            "AccountAddMicrosoft",
+            tr("AccountAddMicrosoft", "Preparing to log in"),
+        ),
+        "request-device-code" => tr(
+            "AccountAddMicrosoft",
+            tr("AccountAddMicrosoft", "Requesting a device code"),
+        ),
+        "redeem-access-token" => tr(
+            "AccountAddMicrosoft",
+            tr("AccountAddMicrosoft", "Getting the access token"),
+        ),
+        "xbox-authenticate" => tr(
+            "AccountAddMicrosoft",
+            tr("AccountAddMicrosoft", "Signing in to Xbox"),
+        ),
+        "xsts-authenticate" => tr(
+            "AccountAddMicrosoft",
+            tr("AccountAddMicrosoft", "Verifying XSTS"),
+        ),
+        "minecraft-authenticate" => tr(
+            "AccountAddMicrosoft",
+            tr("AccountAddMicrosoft", "Getting the Minecraft access token"),
+        ),
+        "get-profile" => tr(
+            "AccountAddMicrosoft",
+            tr("AccountAddMicrosoft", "Getting the game profile"),
+        ),
+        "save-account" => tr(
+            "AccountAddMicrosoft",
+            tr("AccountAddMicrosoft", "Saving the account"),
+        ),
         _ => "",
     }
 }
@@ -299,7 +323,7 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
         let paragraph = rich_text(vec![
             span(tr(
                 "AccountAddMicrosoft",
-                "Open a web page on any device — ",
+                tr("AccountAddMicrosoft", "Open a web page on any device — "),
             )),
             span(self.verification_uri)
                 .color(tokens.blue)
@@ -308,12 +332,18 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
                 ", enter the device code below and sign in. It expires in {}. ",
                 countdown_text(self.expires_in)
             )),
-            span(tr("AccountAddMicrosoft", "Click here"))
-                .color(tokens.blue)
-                .link(Link::UseAuthCode),
             span(tr(
                 "AccountAddMicrosoft",
-                " to sign in with your browser instead.",
+                tr("AccountAddMicrosoft", "Click here"),
+            ))
+            .color(tokens.blue)
+            .link(Link::UseAuthCode),
+            span(tr(
+                "AccountAddMicrosoft",
+                tr(
+                    "AccountAddMicrosoft",
+                    " to sign in with your browser instead.",
+                ),
             )),
         ])
         .size(PARAGRAPH_SIZE)
@@ -347,9 +377,12 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
             .on_press(Message::CopyCode);
 
         let hint = if self.copied_code {
-            "Copied!"
+            tr("AccountAddMicrosoft", "Copied!")
         } else {
-            tr("AccountAddMicrosoft", "Click to copy")
+            tr(
+                "AccountAddMicrosoft",
+                tr("AccountAddMicrosoft", "Click to copy"),
+            )
         };
 
         let box_with_tooltip = TooltipArea::new(tokens, hint)
@@ -374,17 +407,29 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
     fn auth_code(&self, tokens: Tokens) -> Element<'a, Message> {
         let paragraph = rich_text(vec![
             span("Clicking \"Log in\" opens your browser to sign in. You can also "),
-            span(tr("AccountAddMicrosoft", "click to copy the link below"))
-                .color(tokens.blue)
-                .link(Link::Copy),
             span(tr(
                 "AccountAddMicrosoft",
-                ". To finish signing in on another device, ",
+                tr("AccountAddMicrosoft", "click to copy the link below"),
+            ))
+            .color(tokens.blue)
+            .link(Link::Copy),
+            span(tr(
+                "AccountAddMicrosoft",
+                tr(
+                    "AccountAddMicrosoft",
+                    ". To finish signing in on another device, ",
+                ),
             )),
-            span(tr("AccountAddMicrosoft", "use a device code"))
-                .color(tokens.blue)
-                .link(Link::UseDeviceCode),
-            span(tr("AccountAddMicrosoft", " instead.")),
+            span(tr(
+                "AccountAddMicrosoft",
+                tr("AccountAddMicrosoft", "use a device code"),
+            ))
+            .color(tokens.blue)
+            .link(Link::UseDeviceCode),
+            span(tr(
+                "AccountAddMicrosoft",
+                tr("AccountAddMicrosoft", " instead."),
+            )),
         ])
         .size(PARAGRAPH_SIZE)
         .font(tokens.body_font())
@@ -418,18 +463,24 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
         .on_press(Message::Link(Link::Copy));
 
         let hint = if self.copied {
-            "Copied!"
+            tr("AccountAddMicrosoft", "Copied!")
         } else {
-            tr("AccountAddMicrosoft", "Click to copy")
+            tr(
+                "AccountAddMicrosoft",
+                tr("AccountAddMicrosoft", "Click to copy"),
+            )
         };
 
         column![
             paragraph,
             row![
-                text(tr("AccountAddMicrosoft", "Login link:"))
-                    .size(LINK_LABEL_SIZE)
-                    .font(tokens.body_font())
-                    .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA)),
+                text(tr(
+                    "AccountAddMicrosoft",
+                    tr("AccountAddMicrosoft", "Login link:")
+                ))
+                .size(LINK_LABEL_SIZE)
+                .font(tokens.body_font())
+                .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA)),
                 Space::new().width(Length::Fixed(8.0)),
                 TooltipArea::new(tokens, hint)
                     .wrap(true)
@@ -443,10 +494,13 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
             .align_y(alignment::Vertical::Center)
             .width(Length::Fill),
             row![
-                Button::new(tokens, tr("AccountAddMicrosoft", "Log in"))
-                    .background(tokens.blue)
-                    .text_color(tokens.text_inverse)
-                    .on_press(Message::OpenLoginUrl)
+                Button::new(
+                    tokens,
+                    tr("AccountAddMicrosoft", tr("AccountAddMicrosoft", "Log in"))
+                )
+                .background(tokens.blue)
+                .text_color(tokens.text_inverse)
+                .on_press(Message::OpenLoginUrl)
             ]
             .padding(Padding {
                 top: LINK_MARGIN,

@@ -50,6 +50,8 @@ use std::borrow::Cow;
 
 use crate::iced_frontend::graphics::Tokens;
 use crate::iced_frontend::graphics::components::{AppIcon, Progress, TooltipArea};
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::text::Wrapping;
 use iced::widget::{button, column, container, row, space, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shadow, alignment};
@@ -165,23 +167,41 @@ const ICON_PLAY_TIME: &str = "speedometer";
 
 /// `@tr("no instance selected!")`. The iced frontend has no message catalogue
 /// yet, so the source string stands in for the translation.
-const NO_INSTANCE: &str = "no instance selected!";
+fn no_instance() -> &'static str {
+    tr("InstanceSummary", "no instance selected!")
+}
 
 /// `@tr("Minecraft version")`.
-const HINT_MINECRAFT: &str = "Minecraft version";
+fn hint_minecraft() -> &'static str {
+    tr("InstanceSummary", "Minecraft version")
+}
 /// `@tr("version")`, which the loader item's hint is built from.
-const HINT_VERSION: &str = "version";
+fn hint_version() -> &'static str {
+    tr("InstanceSummary", "version")
+}
 /// `@tr("Last played date")`.
-const HINT_LAST_PLAYED: &str = "Last played date";
+fn hint_last_played() -> &'static str {
+    tr("InstanceSummary", "Last played date")
+}
 /// `@tr("Play time")`.
-const HINT_PLAY_TIME: &str = "Play time";
+fn hint_play_time() -> &'static str {
+    tr("InstanceSummary", "Play time")
+}
 /// `@tr("Open instance folder")`.
-const HINT_OPEN_FOLDER: &str = "Open instance folder";
+fn hint_open_folder() -> &'static str {
+    tr("InstanceSummary", "Open instance folder")
+}
 /// `@tr("Instance settings")`.
-const HINT_SETTINGS: &str = "Instance settings";
+fn hint_settings() -> &'static str {
+    tr("InstanceSummary", "Instance settings")
+}
 /// `@tr("Add to favorites")` and `@tr("Remove from favorites")`.
-const HINT_STAR: &str = "Add to favorites";
-const HINT_UNSTAR: &str = "Remove from favorites";
+fn hint_star() -> &'static str {
+    tr("InstanceSummary", "Add to favorites")
+}
+fn hint_unstar() -> &'static str {
+    tr("InstanceSummary", "Remove from favorites")
+}
 
 /// This panel's messages. Each is one of the `GameState` calls the `.slint` file
 /// makes from its `TouchArea`s.
@@ -580,14 +600,14 @@ impl<'a> InstanceSummary<'a> {
             .filled(true)
             .icon(ICON_MINECRAFT)
             .value(self.minecraft)
-            .hint(HINT_MINECRAFT);
+            .hint(hint_minecraft());
 
         let mut versions = row![minecraft.view(tokens)]
             .spacing(VERSIONS_SPACING)
             .align_y(Alignment::Center);
 
         if let Some(loader) = &self.loader {
-            let hint = Cow::Owned(format!("{} {}", loader.name, HINT_VERSION));
+            let hint = Cow::Owned(format!("{} {}", loader.name, hint_version()));
             let item = MetaItem::new()
                 .tinted(true)
                 .tint(loader_accent(tokens, loader.key))
@@ -606,7 +626,7 @@ impl<'a> InstanceSummary<'a> {
         let last_played = MetaItem::new()
             .icon(ICON_TIME)
             .value(self.last_played)
-            .hint(HINT_LAST_PLAYED);
+            .hint(hint_last_played());
 
         let mut played = row![last_played.view(tokens)]
             .spacing(PLAYED_SPACING)
@@ -616,7 +636,7 @@ impl<'a> InstanceSummary<'a> {
             let item = MetaItem::new()
                 .icon(ICON_PLAY_TIME)
                 .value(playtime)
-                .hint(HINT_PLAY_TIME);
+                .hint(hint_play_time());
 
             played = played.push(item.view(tokens));
         }
@@ -704,13 +724,17 @@ impl<'a> InstanceSummary<'a> {
         };
 
         // The icon names the state, so the hint names the action that changes it.
-        let star_hint = if self.starred { HINT_UNSTAR } else { HINT_STAR };
+        let star_hint = if self.starred {
+            hint_unstar()
+        } else {
+            hint_star()
+        };
 
         row![
             self.action(
                 tokens,
                 ICON_FOLDER,
-                HINT_OPEN_FOLDER,
+                hint_open_folder(),
                 Message::OpenFolder,
                 opacity
             ),
@@ -718,7 +742,7 @@ impl<'a> InstanceSummary<'a> {
             self.action(
                 tokens,
                 ICON_SETTINGS,
-                HINT_SETTINGS,
+                hint_settings(),
                 Message::OpenSettings,
                 opacity
             ),
@@ -762,7 +786,7 @@ impl<'a> InstanceSummary<'a> {
         let title = text(if self.has_current {
             self.name
         } else {
-            NO_INSTANCE
+            no_instance()
         })
         .size(TITLE_SIZE)
         .font(tokens.body_font())

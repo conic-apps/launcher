@@ -10,6 +10,8 @@
 //! The body is [`ConfirmWarningBody`] on the shared dialog shell; see
 //! `super::panel` for what the shell's enter and leave cost the port.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::Element;
 use iced::widget::space;
 
@@ -21,16 +23,27 @@ use super::panel;
 /// `@tr("ConfirmStopGame" => "This may corrupt your game data. Only use it when
 /// Minecraft is stuck.")`. The iced frontend has no message catalogue yet, so the
 /// source string stands in for the translation.
-const DETAIL: &str = "This may corrupt your game data. Only use it when Minecraft is stuck.";
+fn detail() -> &'static str {
+    tr(
+        "ConfirmStopGame",
+        "This may corrupt your game data. Only use it when Minecraft is stuck.",
+    )
+}
 
 /// `@tr("ConfirmStopGame" => "Keep playing")`.
-const CANCEL: &str = "Keep playing";
+fn cancel() -> &'static str {
+    tr("ConfirmStopGame", "Keep playing")
+}
 
 /// `@tr("ConfirmStopGame" => "Stop game")`.
-const CONFIRM: &str = "Stop game";
+fn confirm() -> &'static str {
+    tr("ConfirmStopGame", "Stop game")
+}
 
 /// `@tr("ConfirmStopGame" => "Stop the running game?")`.
-const TITLE: &str = "Stop the running game?";
+fn title() -> &'static str {
+    tr("ConfirmStopGame", "Stop the running game?")
+}
 
 /// A "stop the game?" confirmation.
 #[derive(Default)]
@@ -56,10 +69,10 @@ impl ConfirmStopGame {
         }
 
         let body = ConfirmWarningBody::new()
-            .title_text(TITLE)
-            .detail_text(DETAIL)
-            .cancel_text(CANCEL)
-            .confirm_text(CONFIRM)
+            .title_text(title())
+            .detail_text(detail())
+            .cancel_text(cancel())
+            .confirm_text(confirm())
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm);
 
