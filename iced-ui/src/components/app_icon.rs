@@ -17,7 +17,7 @@ use crate::theme::Tokens;
 /// An icon from the set, tinted and scaled to the size asked for.
 pub struct AppIcon<'a, Message> {
     tokens: Tokens,
-    name: &'a str,
+    name: std::borrow::Cow<'a, str>,
     size: f32,
     color: Option<Color>,
     stroke_width: Option<f32>,
@@ -28,7 +28,7 @@ pub struct AppIcon<'a, Message> {
 }
 
 impl<'a, Message> AppIcon<'a, Message> {
-    pub fn new(tokens: Tokens, name: impl Into<&'a str>) -> Self {
+    pub fn new(tokens: Tokens, name: impl Into<std::borrow::Cow<'a, str>>) -> Self {
         Self {
             tokens,
             name: name.into(),
@@ -88,7 +88,7 @@ impl<'a, Message> AppIcon<'a, Message> {
 }
 
 struct GlyphCanvas<'a> {
-    name: &'a str,
+    name: std::borrow::Cow<'a, str>,
     color: Color,
     stroke_width: Option<f32>,
     no_fill: bool,
@@ -107,7 +107,7 @@ impl<Message> canvas::Program<Message> for GlyphCanvas<'_> {
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-        let Some(glyph): Option<&'static Glyph> = icons::glyph(self.name) else {
+        let Some(glyph): Option<&'static Glyph> = icons::glyph(self.name.as_ref()) else {
             // A missing icon draws nothing, exactly as the `.slint` `AppIcon`
             // does — but the name reaching here is a typo the caller cannot see,
             // so the check in `tools/check-icon-names.py` has an iced twin: see

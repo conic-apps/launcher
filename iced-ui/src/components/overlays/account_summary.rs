@@ -131,35 +131,35 @@ pub mod summary_text {
 
 /// One stored account that is not the current one.
 #[derive(Debug, Clone, PartialEq)]
-pub struct SummaryAccount<'a> {
+pub struct SummaryAccount {
     /// Stable account key (`microsoft-<uuid>` etc.); what a row reports back.
-    pub key: &'a str,
-    pub name: &'a str,
+    pub key: String,
+    pub name: String,
     /// `"Microsoft"` | `"Offline"` | `"Yggdrasil"`.
-    pub kind: &'a str,
+    pub kind: String,
     /// The head the row's avatar shows, cropped by Rust.
     pub avatar: Option<iced::widget::image::Handle>,
 }
 
 /// One meta line of the card: the glyph names the field and the value elides.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SummaryDetail<'a> {
-    icon: &'a str,
+pub struct SummaryDetail {
+    icon: String,
     value: String,
 }
 
-impl<'a> SummaryDetail<'a> {
+impl SummaryDetail {
     /// The `.slint`'s two properties.
-    pub fn new(icon: &'a str, value: impl Into<String>) -> Self {
+    pub fn new(icon: impl Into<String>, value: impl Into<String>) -> Self {
         Self {
-            icon,
+            icon: icon.into(),
             value: value.into(),
         }
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         iced::widget::row![
-            AppIcon::new(tokens, self.icon)
+            AppIcon::new(tokens, self.icon.clone())
                 .size(DETAIL_ICON)
                 .color(fade(tokens.default_text_color, DETAIL_ICON_ALPHA)),
             text(self.value.clone())
@@ -178,29 +178,29 @@ impl<'a> SummaryDetail<'a> {
 
 /// The current account: who is signed in, how, and whether the login still holds.
 #[derive(Debug, Clone, PartialEq)]
-pub struct CurrentAccountCard<'a> {
-    name: &'a str,
+pub struct CurrentAccountCard {
+    name: String,
     avatar: Option<iced::widget::image::Handle>,
-    kind: &'a str,
-    auth_server: &'a str,
-    uuid: &'a str,
-    refresh_kind: &'a str,
+    kind: String,
+    auth_server: String,
+    uuid: String,
+    refresh_kind: String,
     refresh_year: i32,
     refresh_month: i32,
     refresh_day: i32,
     hovered: bool,
 }
 
-impl<'a> CurrentAccountCard<'a> {
+impl CurrentAccountCard {
     /// The `.slint` defaults: no name, no head, an offline login.
     pub fn new() -> Self {
         Self {
-            name: "",
+            name: String::new(),
             avatar: None,
-            kind: "",
-            auth_server: "",
-            uuid: "",
-            refresh_kind: "never",
+            kind: String::new(),
+            auth_server: String::new(),
+            uuid: String::new(),
+            refresh_kind: "never".to_owned(),
             refresh_year: 0,
             refresh_month: 0,
             refresh_day: 0,
@@ -209,8 +209,8 @@ impl<'a> CurrentAccountCard<'a> {
     }
 
     /// `AccountSummaryState.name`.
-    pub fn name(mut self, name: &'a str) -> Self {
-        self.name = name;
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.name = name.into();
         self
     }
 
@@ -221,26 +221,26 @@ impl<'a> CurrentAccountCard<'a> {
     }
 
     /// `AccountSummaryState.kind`.
-    pub fn kind(mut self, kind: &'a str) -> Self {
-        self.kind = kind;
+    pub fn kind(mut self, kind: impl Into<String>) -> Self {
+        self.kind = kind.into();
         self
     }
 
     /// `AccountSummaryState.auth-server`.
-    pub fn auth_server(mut self, auth_server: &'a str) -> Self {
-        self.auth_server = auth_server;
+    pub fn auth_server(mut self, auth_server: impl Into<String>) -> Self {
+        self.auth_server = auth_server.into();
         self
     }
 
     /// `AccountSummaryState.uuid`.
-    pub fn uuid(mut self, uuid: &'a str) -> Self {
-        self.uuid = uuid;
+    pub fn uuid(mut self, uuid: impl Into<String>) -> Self {
+        self.uuid = uuid.into();
         self
     }
 
     /// `AccountSummaryState.refresh-kind`, `-year`, `-month`, `-day`.
-    pub fn refresh(mut self, kind: &'a str, year: i32, month: i32, day: i32) -> Self {
-        self.refresh_kind = kind;
+    pub fn refresh(mut self, kind: impl Into<String>, year: i32, month: i32, day: i32) -> Self {
+        self.refresh_kind = kind.into();
         self.refresh_year = year;
         self.refresh_month = month;
         self.refresh_day = day;
@@ -259,12 +259,12 @@ impl<'a> CurrentAccountCard<'a> {
             AccountAvatar::new(tokens)
                 .size(CARD_AVATAR)
                 .skin(self.avatar.clone())
-                .kind(self.kind)
+                .kind(self.kind.clone())
                 .ring_width(CARD_AVATAR_RING)
                 .corner_radius(CARD_AVATAR_RADIUS)
                 .view(),
             column![
-                text(self.name)
+                text(self.name.clone())
                     .size(Pixels(CARD_NAME_SIZE))
                     .font(iced::Font {
                         weight: tokens.font_weight_bold,
@@ -272,7 +272,7 @@ impl<'a> CurrentAccountCard<'a> {
                     })
                     .color(fade(tokens.default_text_color, 0.95))
                     .wrapping(iced::widget::text::Wrapping::None),
-                text(summary_text::kind(self.kind, self.auth_server))
+                text(summary_text::kind(&self.kind, &self.auth_server))
                     .size(Pixels(CARD_KIND_SIZE))
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, 0.7))
@@ -292,7 +292,7 @@ impl<'a> CurrentAccountCard<'a> {
             .spacing(CARD_SPACING)
             .padding(Padding::from(CARD_INSET));
 
-        body = body.push(SummaryDetail::new("finger-print", self.uuid).view(tokens));
+        body = body.push(SummaryDetail::new("finger-print", &self.uuid).view(tokens));
 
         // An offline account has no token to refresh.
         if self.kind != "Offline" {
@@ -300,7 +300,7 @@ impl<'a> CurrentAccountCard<'a> {
                 SummaryDetail::new(
                     "time",
                     summary_text::refreshed(
-                        self.refresh_kind,
+                        &self.refresh_kind,
                         self.refresh_year,
                         self.refresh_month,
                         self.refresh_day,
@@ -330,7 +330,7 @@ impl<'a> CurrentAccountCard<'a> {
     }
 }
 
-impl Default for CurrentAccountCard<'_> {
+impl Default for CurrentAccountCard {
     fn default() -> Self {
         Self::new()
     }
@@ -339,7 +339,7 @@ impl Default for CurrentAccountCard<'_> {
 /// One stored account that is not the current one: a single 36px row.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SummaryAccountRow<'a> {
-    account: SummaryAccount<'a>,
+    account: &'a SummaryAccount,
     /// `kind-text`: the sentence under the name in the card, here beside it.
     kind_text: String,
     /// `row-touch.has-hover`.
@@ -347,8 +347,9 @@ pub struct SummaryAccountRow<'a> {
 }
 
 impl<'a> SummaryAccountRow<'a> {
-    /// The `.slint`'s `account` property.
-    pub fn new(account: SummaryAccount<'a>) -> Self {
+    /// The `.slint`'s `account` property. The row borrows it, so an element built
+    /// from the row lives as long as the account does and not as long as the row.
+    pub fn new(account: &'a SummaryAccount) -> Self {
         Self {
             account,
             kind_text: String::new(),
@@ -379,11 +380,11 @@ impl<'a> SummaryAccountRow<'a> {
             AccountAvatar::new(tokens)
                 .size(ROW_AVATAR)
                 .skin(self.account.avatar.clone())
-                .kind(self.account.kind)
+                .kind(self.account.kind.clone())
                 .ring_width(ROW_AVATAR_RING)
                 .corner_radius(ROW_AVATAR_RADIUS)
                 .view(),
-            text(self.account.name)
+            text(self.account.name.clone())
                 .size(Pixels(ROW_NAME_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, 0.9))
@@ -421,7 +422,7 @@ impl<'a> SummaryAccountRow<'a> {
 
 /// The account summary panel.
 #[derive(Debug, Clone, PartialEq)]
-pub struct AccountSummaryRoot<'a> {
+pub struct AccountSummaryRoot {
     /// `top`: the height of the title bar the panel starts under.
     top: f32,
     /// `AccountSummaryState.visible`.
@@ -430,12 +431,12 @@ pub struct AccountSummaryRoot<'a> {
     window_size: Size,
     /// `AccountSummaryState.has-account`.
     has_account: bool,
-    card: CurrentAccountCard<'a>,
+    card: CurrentAccountCard,
     /// `AccountSummaryState.others`.
-    others: &'a [SummaryAccount<'a>],
+    others: Vec<SummaryAccount>,
 }
 
-impl<'a> AccountSummaryRoot<'a> {
+impl AccountSummaryRoot {
     /// The `.slint` defaults: no top inset, closed, no account.
     pub fn new() -> Self {
         Self {
@@ -444,7 +445,7 @@ impl<'a> AccountSummaryRoot<'a> {
             window_size: Size::ZERO,
             has_account: false,
             card: CurrentAccountCard::new(),
-            others: &[],
+            others: Vec::new(),
         }
     }
 
@@ -473,13 +474,13 @@ impl<'a> AccountSummaryRoot<'a> {
     }
 
     /// The current account's card.
-    pub fn card(mut self, card: CurrentAccountCard<'a>) -> Self {
+    pub fn card(mut self, card: CurrentAccountCard) -> Self {
         self.card = card;
         self
     }
 
     /// `AccountSummaryState.others`.
-    pub fn others(mut self, others: &'a [SummaryAccount<'a>]) -> Self {
+    pub fn others(mut self, others: Vec<SummaryAccount>) -> Self {
         self.others = others;
         self
     }
@@ -508,16 +509,11 @@ impl<'a> AccountSummaryRoot<'a> {
             ]
             .spacing(OTHER_ACCOUNTS_SPACING);
 
-            for account in self.others {
+            for account in &self.others {
                 rows = rows.push(
-                    SummaryAccountRow::new(SummaryAccount {
-                        key: account.key,
-                        name: account.name,
-                        kind: account.kind,
-                        avatar: account.avatar.clone(),
-                    })
-                    .kind_text(summary_text::kind(account.kind, ""))
-                    .view(tokens),
+                    SummaryAccountRow::new(account)
+                        .kind_text(summary_text::kind(&account.kind, ""))
+                        .view(tokens),
                 );
             }
 
@@ -579,7 +575,7 @@ impl<'a> AccountSummaryRoot<'a> {
     }
 }
 
-impl Default for AccountSummaryRoot<'_> {
+impl Default for AccountSummaryRoot {
     fn default() -> Self {
         Self::new()
     }
@@ -672,9 +668,9 @@ mod tests {
     #[test]
     fn an_open_panel_builds_with_a_card_and_other_accounts() {
         let others = [SummaryAccount {
-            key: "offline-2",
-            name: "Second",
-            kind: "Offline",
+            key: "offline-2".to_owned(),
+            name: "Second".to_owned(),
+            kind: "Offline".to_owned(),
             avatar: None,
         }];
 
@@ -690,7 +686,7 @@ mod tests {
                     .uuid("0000")
                     .refresh("year-month-day", 2026, 5, 20),
             )
-            .others(&others);
+            .others(others.to_vec());
 
         let element: Element<'_, Message, Theme> = panel.view(Tokens::default());
         assert_eq!(element.as_widget().size_hint().width, Length::Fill);
@@ -702,14 +698,15 @@ mod tests {
             SummaryDetail::new("time", "5/20/2026").view(Tokens::default());
         assert_eq!(detail.as_widget().size_hint().height, Length::Fixed(16.0));
 
-        let row = SummaryAccountRow::new(SummaryAccount {
-            key: "offline-2",
-            name: "Second",
-            kind: "Offline",
+        let account = SummaryAccount {
+            key: "offline-2".to_owned(),
+            name: "Second".to_owned(),
+            kind: "Offline".to_owned(),
             avatar: None,
-        })
-        .kind_text("Offline account")
-        .hovered(true);
+        };
+        let row = SummaryAccountRow::new(&account)
+            .kind_text("Offline account")
+            .hovered(true);
         let _: Element<'_, Message, Theme> = row.view(Tokens::default());
     }
 

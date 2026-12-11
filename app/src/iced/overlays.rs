@@ -184,7 +184,7 @@ pub struct Overlays<'a> {
     /// `AccountDetailsState` and the account page.
     pub account_details: AccountDetailsRoot<'a>,
     /// `AccountSummaryState` and the chip's menu.
-    pub account_summary: AccountSummaryRoot<'a>,
+    pub account_summary: AccountSummaryRoot,
     /// `NotificationState`, the centre and its floating previews.
     pub notifications: NotificationOverlay,
     /// The floating previews.
