@@ -84,7 +84,7 @@ const RELEASE_OPACITY: f32 = 0.8;
 
 /// `@tr("Version category")`.
 fn category_label() -> &'static str {
-    tr("MinecraftChoose", "Version category")
+    tr("MinecraftChoose", tr("MinecraftChoose", "Version category"))
 }
 
 /// `@tr("Releases")`, `@tr("Snapshots")`, `@tr("Old versions")`.

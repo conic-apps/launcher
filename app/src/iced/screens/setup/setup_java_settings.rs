@@ -21,6 +21,8 @@
 //! `platform::PLATFORM_INFO`, so it arrives as a property rather than being
 //! worked out here.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Space, column};
 use iced::{Element, Length};
 
@@ -69,7 +71,7 @@ impl SetupJavaSettings {
         };
 
         column![
-            WizardTitle::new("Java settings").view(tokens),
+            WizardTitle::new(tr("SetupJavaSettings", "Java settings")).view(tokens),
             note,
             Space::new().height(Length::Fixed(GAP)),
         ]

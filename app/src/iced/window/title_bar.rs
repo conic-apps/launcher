@@ -29,6 +29,8 @@ use crate::iced_frontend::graphics::components::{
     QuickActionButton, TitleBarAccountButton, TitleBarActionButton,
 };
 use crate::iced_frontend::graphics::{ContainerClass, Tokens};
+use crate::iced_frontend::i18n::tr;
+
 use iced::alignment::Vertical;
 use iced::widget::{container, mouse_area, row};
 use iced::{Color, Element, Length, Task};
@@ -320,13 +322,13 @@ impl TitleBar {
             TitleBarActionButton::new(tokens, "settings")
                 .stroke_width(STROKED_ICON_WIDTH)
                 .selected(self.data.settings_open)
-                .label("Settings")
+                .label(tr("TitleBar", "Settings"))
                 .on_press(AppMessage::TitleBar(Message::OpenSettings))
                 .view(),
             iced::widget::Space::new().width(Length::Fixed(LEFT_ACTION_GAP)),
             TitleBarActionButton::new(tokens, "house")
                 .stroke_width(STROKED_ICON_WIDTH)
-                .label("Home")
+                .label(tr("TitleBar", "Home"))
                 .on_press(AppMessage::TitleBar(Message::OpenHome))
                 .view(),
         ]
@@ -347,7 +349,7 @@ impl TitleBar {
             TitleBarActionButton::new(tokens, "globe")
                 .stroke_width(STROKED_ICON_WIDTH)
                 .selected(self.data.multiplayer_open)
-                .label("Multiplayer")
+                .label(tr("TitleBar", "Multiplayer"))
                 .on_press(AppMessage::TitleBar(Message::OpenMultiplayer))
                 .view(),
         );
@@ -355,7 +357,7 @@ impl TitleBar {
             TitleBarActionButton::new(tokens, "newspaper")
                 .stroke_width(STROKED_ICON_WIDTH)
                 .selected(self.data.news_open)
-                .label("News")
+                .label(tr("TitleBar", "News"))
                 .on_press(AppMessage::TitleBar(Message::OpenNews))
                 .view(),
         );
@@ -364,7 +366,7 @@ impl TitleBar {
             actions = actions.push(
                 TitleBarActionButton::new(tokens, "musical-notes")
                     .stroke_width(STROKED_ICON_WIDTH)
-                    .label("Music")
+                    .label(tr("TitleBar", "Music"))
                     .on_press(AppMessage::TitleBar(Message::ToggleMusic))
                     .view(),
             );
@@ -374,7 +376,7 @@ impl TitleBar {
             TitleBarActionButton::new(tokens, "bell")
                 .stroke_width(STROKED_ICON_WIDTH)
                 .selected(self.data.notifications_open)
-                .label("Notifications")
+                .label(tr("TitleBar", "Notifications"))
                 .on_press(AppMessage::TitleBar(Message::OpenNotifications))
                 .view(),
         );

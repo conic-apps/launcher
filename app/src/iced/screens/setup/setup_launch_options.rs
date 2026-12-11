@@ -14,6 +14,8 @@
 //! The step has no properties of its own — the `.slint` passes none down — so it
 //! needs no state and reports nothing.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Space, column};
 use iced::{Element, Length};
 
@@ -40,9 +42,9 @@ impl SetupLaunchOptions {
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         column![
-            WizardTitle::new("Game launch options").view(tokens),
+            WizardTitle::new(tr("SetupLaunchOptions", "Game launch options")).view(tokens),
             WizardMessage::new(
-                "Here are some basic launch options. You can change more options later in Settings and instance-specific settings."
+                tr("SetupLaunchOptions", "Here are some basic launch options. You can change more options later in Settings and instance-specific settings.")
             )
             .view(tokens),
             Space::new().height(Length::Fixed(GAP)),
