@@ -226,20 +226,33 @@ counted was 221 of 221 when the tree went.
 | Global state audited | 51 of 51 |
 | Design system | `iced-ui`: 22 modules, 375 + 278 tests |
 | Binding layer | `app/src/iced/bindings/`: 20 modules, 20,294 lines against the Slint adapter's 31,016 |
-| Release binary, stripped, macOS arm64 | 10.56 MiB |
+| Release binary, stripped, macOS arm64 | 11.04 MiB |
 | Gates | `cargo fmt --check`, `clippy --workspace --all-targets --release -- -D warnings`, 51 test binaries, `rustdoc -D warnings`, `cargo shear`, `tools/update-i18n.py` — all clean |
 
-What is left, all of it named where it lives rather than only here:
+### What is left
 
-1. **The content manager's overlay.** Its binding is ported (4,164 lines) and its components are
-   ported, but nothing mounts `ContentRoot` yet: the game screen's footer raises `OpenContent`,
-   and the four grids have no screen-level layer to open into.
-2. **The four layers with a component and no binding** — the floating dropdown, the instance menu
-   and the two tooltips. Their open state is held by the surfaces that draw them.
-3. **The GPU background program.** The rasteriser draws the same two calls and is what runs; the
-   GPU path would be the same picture for less CPU.
-4. **Three OS details**: the traffic lights' inset on macOS, the Windows caption colour, and the
-   CJK font patch — each needs the native window handle, which iced keeps to itself.
+Two things, and neither is a piece of the UI that went missing:
+
+1. **Three OS window details.** The traffic lights' custom inset on macOS, the Windows
+   caption colour, and the Windows CJK font patch. Each needs a handle on the native
+   window — `NSWindow`, `HWND` — and iced keeps its winit integration to itself:
+   `raw_window_handle` is re-exported but no task hands one out. What stands in is
+   iced's own per-platform settings (the content fills the title bar, the window keeps a
+   shadow, the app gets an id) and the header's 90px macOS inset, which clears AppKit's
+   default traffic-light position rather than moving them. Closing these needs a window
+   hook on iced's side, not a change here. The table in
+   `app/src/iced/platform/mod.rs` names each one and what it costs.
+2. **The GPU world, unexercised.** `window/background/gpu.rs` builds the two world
+   passes as an iced shader primitive — its own colour and depth targets, then a
+   composite — and compiles, with the WGSL the Slint renderer used. It has not run on a
+   device, because the environment this was written in has no window, so `USE_GPU` is
+   false and the rasteriser draws: the same two calls, only the cost differs. Turning it
+   on is that one flag and a session on a real machine.
+
+Everything else the `.slint` tree drew is ported and reachable: the three screens, the
+app-root layers, the content manager with its four grids and both detail panels, the
+account menu and page, the per-instance drawer, the wizard, the news browser, the music
+player, the task centre and the window chrome.
 
 ## Order
 
