@@ -65,6 +65,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use crate::iced_frontend::overlays::news::NewsCard;
+use crate::iced_frontend::overlays::news::NewsChip;
 use futures::{StreamExt, stream};
 use iced::Task;
 use iced::widget::image::Handle;
@@ -110,6 +111,26 @@ pub struct News {
     /// so a rebuild does not queue the same dead URL again; the feeds carry a
     /// few dozen images, which is bound enough that nothing evicts.
     images: HashMap<String, Option<Handle>>,
+    /// `NewsSearch.query`.
+    query: String,
+    /// The three filter rows, rebuilt whenever the filter can have moved.
+    chips: NewsChips,
+}
+
+/// The three filter rows the list's search panel draws.
+#[derive(Debug, Default, Clone)]
+pub struct NewsChips {
+    pub type_chips: Vec<NewsChip>,
+    pub year_chips: Vec<NewsChip>,
+    pub month_chips: Vec<NewsChip>,
+}
+
+fn chip(value: String, text: String, selected: bool) -> NewsChip {
+    NewsChip {
+        value,
+        text,
+        selected,
+    }
 }
 
 impl News {
@@ -125,8 +146,64 @@ impl News {
     }
 
     /// `NewsState.list-height`: the flow's height, padding included.
+    /// `NewsSearch.query`: the search field's text, which is also what the
+    /// session filters on.
+    pub fn query(&self) -> &str {
+        &self.query
+    }
+
+    /// `NewsSearch.type-chips`, `year-chips`, `month-chips`, in that order.
+    ///
+    /// The geometry the `.slint` measured from the chips' preferred widths is not
+    /// here: iced publishes no measured width, so the rows size themselves.
+    pub fn chips(&self) -> &NewsChips {
+        &self.chips
+    }
+
+    /// The three rows as the session's filter now stands.
+    fn build_chips(&self) -> NewsChips {
+        let type_chips = [NewsKind::News, NewsKind::Changelog]
+            .into_iter()
+            .map(|kind| NewsChip {
+                value: kind.key().to_owned(),
+                text: String::new(),
+                selected: kind == self.session.kind(),
+            })
+            .collect();
+
+        let selected_year = self.session.year();
+        let mut year_chips = vec![chip(String::new(), String::new(), selected_year.is_none())];
+        year_chips.extend(self.session.years().into_iter().map(|year| {
+            let value = year.to_string();
+            chip(value.clone(), value, selected_year == Some(year))
+        }));
+
+        let selected_month = self.session.month();
+        let mut month_chips = vec![chip(String::new(), String::new(), selected_month.is_none())];
+        month_chips.extend((1..=12u8).map(|month| {
+            let value = month.to_string();
+            chip(value.clone(), value, selected_month == Some(month))
+        }));
+
+        NewsChips {
+            type_chips,
+            year_chips,
+            month_chips,
+        }
+    }
+
     pub fn list_height(&self) -> f32 {
         self.list_height
+    }
+
+    /// The changelog an id names, for a card press that opens its detail.
+    pub fn changelog(&self, id: &str) -> Option<&ChangelogEntry> {
+        self.session.changelog(id)
+    }
+
+    /// The news item an id names, whose link a card press opens.
+    pub fn news_item(&self, id: &str) -> Option<&NewsItem> {
+        self.session.news_item(id)
     }
 
     /// `NewsState.loading`: whether the one fetch is still out. A feed that has
@@ -154,7 +231,13 @@ impl News {
     /// reads `Shared` — its catalogue — so a write here would be a sign the
     /// detail half's state had drifted into this one.
     pub fn update(&mut self, message: Message, shared: &Shared) -> Task<Message> {
-        let catalog = &shared.i18n;
+        let task = self.apply(message, &shared.i18n);
+        self.chips = self.build_chips();
+
+        task
+    }
+
+    fn apply(&mut self, message: Message, catalog: &Catalog) -> Task<Message> {
         match message {
             // Opening the overlay is the whole of this: the fetch is claimed
             // once, and a reopened panel draws what it already has.
@@ -191,6 +274,7 @@ impl News {
                 self.relayout(catalog)
             }
             Message::SetQuery(query) => {
+                self.query = query.clone();
                 self.session.set_query(query);
                 self.relayout(catalog)
             }

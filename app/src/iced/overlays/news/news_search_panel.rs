@@ -181,6 +181,9 @@ pub struct NewsFilterRow<'a, Message> {
     label: Cow<'a, str>,
     chips: &'a [NewsChip],
     row_height: f32,
+    /// The width the chips wrap inside. Zero draws them on one line, which is
+    /// what a caller that never set it gets.
+    available_width: f32,
     label_of: Option<LabelOf<'a>>,
     on_clicked: Option<OnChipClicked<'a, Message>>,
 }
@@ -193,6 +196,7 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
             row_key,
             label: label.into(),
             chips: &[],
+            available_width: 0.0,
             row_height: CHIP_HEIGHT,
             label_of: None,
             on_clicked: None,
@@ -214,6 +218,13 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
     /// `chips`.
     pub fn chips(mut self, chips: &'a [NewsChip]) -> Self {
         self.chips = chips;
+        self
+    }
+
+    /// The width the chips wrap inside, which the `.slint` took from the flex
+    /// row's own layout. Zero keeps them on one line.
+    pub fn available_width(mut self, available_width: f32) -> Self {
+        self.available_width = available_width;
         self
     }
 
@@ -245,20 +256,25 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
         let tokens = self.tokens;
         let row_key = self.row_key;
 
-        let mut chips: Vec<Element<'a, Message>> = Vec::with_capacity(self.chips.len());
+        // Each chip keeps the width its label needs, because the line breaks are
+        // decided before the elements exist: iced measures no text.
+        let mut chips: Vec<(f32, Element<'a, Message>)> = Vec::with_capacity(self.chips.len());
 
         for chip in self.chips {
             let mut view = NewsChipView::new(tokens, chip);
+            let mut label = chip.text.clone();
 
             if let Some(label_of) = &self.label_of {
-                view = view.label(label_of(chip));
+                label = label_of(chip);
+                view = view.label(label.clone());
             }
 
             if let Some(on_clicked) = &self.on_clicked {
                 view = view.on_clicked(on_clicked(row_key, chip.value.as_str()));
             }
 
-            chips.push(view.view());
+            let width = estimated_text_width(&label) + 2.0 * CHIP_PADDING_X;
+            chips.push((width, view.view()));
         }
 
         let label = text(self.label)
@@ -269,16 +285,86 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
             .width(Length::Fixed(ROW_LABEL_WIDTH))
             .height(Length::Fixed(CHIP_HEIGHT));
 
-        row![
-            label,
-            iced::widget::Row::with_children(chips).spacing(CHIP_SPACING)
-        ]
-        .spacing(ROW_SPACING)
-        .align_y(alignment::Vertical::Center)
-        .height(Length::Fixed(self.row_height))
-        .width(Length::Fill)
-        .into()
+        let lines = wrap_chips(chips, self.available_width);
+        // The `.slint` computed `row-height` from the measured widths, because a
+        // wrapping row cannot report its own height. The line count here is the
+        // same measure, so the row grows to hold every chip instead of clipping
+        // the ones that wrapped.
+        let wrapped_height = lines.len() as f32 * CHIP_HEIGHT
+            + (lines.len().saturating_sub(1)) as f32 * CHIP_SPACING;
+        let height = self.row_height.max(wrapped_height);
+
+        let mut grid = iced::widget::column![].spacing(CHIP_SPACING);
+        for line in lines {
+            grid = grid.push(iced::widget::Row::with_children(line).spacing(CHIP_SPACING));
+        }
+
+        row![label, grid]
+            .spacing(ROW_SPACING)
+            .align_y(alignment::Vertical::Center)
+            .height(Length::Fixed(height))
+            .width(Length::Fill)
+            .into()
     }
+}
+
+/// A label's width at the chip's font size, which is what stands in for the
+/// measurement iced does not do: a Latin glyph averages 0.62 of the size, a CJK
+/// one the full size.
+fn estimated_text_width(label: &str) -> f32 {
+    label
+        .chars()
+        .map(|character| {
+            if character.is_ascii() {
+                0.62 * CHIP_SIZE
+            } else {
+                CHIP_SIZE
+            }
+        })
+        .sum()
+}
+
+/// Splits the chips into the lines a wrapping flex row would draw.
+///
+/// A width of zero, or a row that fits on one line, is one line. A chip wider
+/// than the row still gets a line of its own rather than being dropped.
+fn wrap_chips<'a, Message>(
+    chips: Vec<(f32, Element<'a, Message>)>,
+    available_width: f32,
+) -> Vec<Vec<Element<'a, Message>>> {
+    if available_width <= 0.0 {
+        return vec![chips.into_iter().map(|(_, chip)| chip).collect()];
+    }
+
+    let mut lines: Vec<Vec<Element<'a, Message>>> = Vec::new();
+    let mut line: Vec<Element<'a, Message>> = Vec::new();
+    let mut used = 0.0;
+
+    for (width, chip) in chips {
+        let needed = if line.is_empty() {
+            width
+        } else {
+            width + CHIP_SPACING
+        };
+
+        if used + needed > available_width && !line.is_empty() {
+            lines.push(std::mem::take(&mut line));
+            used = 0.0;
+        }
+
+        used += if line.is_empty() {
+            width
+        } else {
+            width + CHIP_SPACING
+        };
+        line.push(chip);
+    }
+
+    if !line.is_empty() {
+        lines.push(line);
+    }
+
+    lines
 }
 
 /// The news browser's search header.
@@ -291,6 +377,8 @@ pub struct NewsSearchPanel<'a, Message> {
     month_row: NewsFilterRow<'a, Message>,
     on_input: Option<OnInput<'a, Message>>,
     on_search: Option<Message>,
+    /// The width the three chip rows wrap inside.
+    available_width: f32,
 }
 
 impl<'a, Message> NewsSearchPanel<'a, Message> {
@@ -305,7 +393,18 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
             month_row: NewsFilterRow::new(tokens, "month", ""),
             on_input: None,
             on_search: None,
+            available_width: 0.0,
         }
+    }
+
+    /// The width the chip rows wrap inside: the panel's own less its padding and
+    /// the rows' inset.
+    pub fn available_width(mut self, available_width: f32) -> Self {
+        self.available_width = available_width;
+        self.type_row = self.type_row.available_width(available_width);
+        self.year_row = self.year_row.available_width(available_width);
+        self.month_row = self.month_row.available_width(available_width);
+        self
     }
 
     /// `NewsSearch.query`.

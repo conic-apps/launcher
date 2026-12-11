@@ -139,7 +139,7 @@ impl<'a, Message> NewsRoot<'a, Message> {
 
 /// The news overlay's own edge. The panels report theirs through the messages
 /// the caller gives them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum Message {
     /// `disappeared`: the detail has finished leaving, so its body can be
     /// dropped. The `.slint` sent this itself; a `view` sees no time pass.
@@ -150,6 +150,17 @@ pub enum Message {
     CardClicked(String),
     /// The detail's close button, which leaves the list open.
     CloseDetail,
+    /// The search field's text, as the reader types it.
+    Query(String),
+    /// A filter chip in one of the three rows: the row's key (`type`, `year` or
+    /// `month`) and the chip's value, empty for "all".
+    ChipClicked { row: String, value: String },
+    /// The detail's body moved: the scroller's viewport.
+    DetailScrolled(iced::widget::scrollable::Viewport),
+    /// A link in the detail's body was pressed.
+    DetailLink(String),
+    /// A `<details>` row in the detail's body was toggled, by index.
+    DetailSection(usize),
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@
 use iced::widget::column;
 use iced::{Element, Task, Theme};
 
+use crate::iced_frontend::i18n;
 use crate::iced_frontend::overlays::account_details as iced_ui_account_details;
 use crate::iced_frontend::overlays::account_summary as iced_ui_account_summary;
 use crate::iced_frontend::overlays::command_palette as iced_ui_palette;
@@ -67,6 +68,8 @@ pub struct App {
     setup: bindings::setup::Setup,
     notifications: bindings::notifications::Notifications,
     news: bindings::news::News,
+    /// The changelog detail, which is the second half of the news browser.
+    news_detail: bindings::news_detail::NewsDetail,
     background: bindings::background::Background,
     /// The task centre: the one registry of downloads and installs. The shell
     /// owns it, as `main` did on the Slint side, and the launch binding is what
@@ -115,6 +118,53 @@ const NEWS_PANEL_WIDTH: f32 = 420.0;
 
 /// The shell's messages: its own navigation, and each screen's.
 ///
+/// A filter chip in one of the news panel's three rows, as the binding's own
+/// message. An empty value on the year and month rows is "all".
+fn chip_filter(row: &str, value: &str) -> bindings::news::Message {
+    match row {
+        "type" => {
+            bindings::news::Message::SetKind(crate::usecases::news::NewsKind::from_key(value))
+        }
+        "year" => bindings::news::Message::SetYear(value.parse().ok()),
+        "month" => bindings::news::Message::SetMonth(value.parse().ok()),
+        _ => bindings::news::Message::SetQuery(String::new()),
+    }
+}
+
+/// `NewsText.month-label`: the twelve abbreviations, over the chip's own number.
+fn month_label(value: &str) -> String {
+    let name = match value {
+        "1" => i18n::tr("NewsText", "Jan"),
+        "2" => i18n::tr("NewsText", "Feb"),
+        "3" => i18n::tr("NewsText", "Mar"),
+        "4" => i18n::tr("NewsText", "Apr"),
+        "5" => i18n::tr("NewsText", "May"),
+        "6" => i18n::tr("NewsText", "Jun"),
+        "7" => i18n::tr("NewsText", "Jul"),
+        "8" => i18n::tr("NewsText", "Aug"),
+        "9" => i18n::tr("NewsText", "Sep"),
+        "10" => i18n::tr("NewsText", "Oct"),
+        "11" => i18n::tr("NewsText", "Nov"),
+        "12" => i18n::tr("NewsText", "Dec"),
+        other => other,
+    };
+
+    name.to_owned()
+}
+
+/// Opens `url` in the reader's browser, reporting a refusal rather than dropping
+/// it.
+fn open_external_url(url: &str) -> Task<Message> {
+    if url.is_empty() {
+        return Task::none();
+    }
+    if let Err(error) = open::that_detached(url) {
+        log::warn!("failed to open '{url}': {error}");
+    }
+
+    Task::none()
+}
+
 /// `Navigate`/`Escape` are `Navigation`'s two actions; the ports of the screens
 /// are what will publish them, and `tools/check-iced-parity.py` counts those
 /// screens as missing until they do.
@@ -163,6 +213,8 @@ pub enum Message {
     Notifications(bindings::notifications::Message),
     /// The news browser's own.
     News(bindings::news::Message),
+    /// The changelog detail's own: its body and hero landing, its scroller, a link.
+    NewsDetail(bindings::news_detail::Message),
     /// The window background's own.
     Background(bindings::background::Message),
     /// The window's size, which the background renders at and the layers that
@@ -249,6 +301,7 @@ impl App {
             setup: bindings::setup::Setup::new(),
             notifications: bindings::notifications::Notifications::new(),
             news: bindings::news::News::default(),
+            news_detail: bindings::news_detail::NewsDetail::default(),
             background: bindings::background::Background::new(),
             game: bindings::game::Game::new(),
             launch: bindings::launch::LaunchBinding::new(),
@@ -732,15 +785,41 @@ impl App {
                     // The browser's own three: closing it, a card pressed, and the
                     // detail leaving. The card's detail needs the entry the list
                     // does not hand over yet, which MIGRATION.md names.
+                    // The browser's own: closing it, the search row's two, a card
+                    // pressed, and the detail's three. A card is a changelog's
+                    // detail opening; a news card opens its link instead.
                     overlays::Message::News(news) => match news {
                         iced_ui_news::Message::Close => {
                             Task::done(Message::News(bindings::news::Message::Closed))
                         }
-                        other => {
-                            log::debug!(target: "app", "the news browser asked for {other:?}");
+                        iced_ui_news::Message::Query(query) => {
+                            Task::done(Message::News(bindings::news::Message::SetQuery(query)))
+                        }
+                        iced_ui_news::Message::ChipClicked { row, value } => {
+                            Task::done(Message::News(chip_filter(&row, &value)))
+                        }
+                        iced_ui_news::Message::CardClicked(id) => self.open_news_card(&id),
+                        iced_ui_news::Message::CloseDetail => {
+                            self.news_detail.hidden();
 
                             Task::none()
                         }
+                        iced_ui_news::Message::DetailHidden => {
+                            self.news_detail.hidden();
+
+                            Task::none()
+                        }
+                        iced_ui_news::Message::DetailScrolled(viewport) => self
+                            .news_detail
+                            .update(bindings::news_detail::Message::Scrolled(viewport))
+                            .map(Message::NewsDetail),
+                        iced_ui_news::Message::DetailLink(url) => Task::done(Message::NewsDetail(
+                            bindings::news_detail::Message::Link(url),
+                        )),
+                        iced_ui_news::Message::DetailSection(index) => self
+                            .news_detail
+                            .update(bindings::news_detail::Message::SectionToggled(index))
+                            .map(Message::NewsDetail),
                     },
                     // The floating dropdown, the instance menu and the two
                     // tooltips have components but no binding yet: their open
@@ -802,6 +881,7 @@ impl App {
                 self.notifications.update(inner).map(Message::Notifications)
             }
             Message::News(inner) => self.news.update(inner, &self.shared).map(Message::News),
+            Message::NewsDetail(inner) => self.news_detail.update(inner).map(Message::NewsDetail),
             Message::Background(inner) => self
                 .background
                 .update(inner, &mut self.shared)
@@ -1078,6 +1158,21 @@ impl App {
                 Task::none()
             }
         }
+    }
+
+    /// A card in the flow was pressed: a changelog opens over the list, a news
+    /// card opens its link in the browser.
+    fn open_news_card(&mut self, id: &str) -> Task<Message> {
+        let Some(entry) = self.news.changelog(id).cloned() else {
+            return match self.news.news_item(id) {
+                Some(item) => open_external_url(&item.read_more),
+                None => Task::none(),
+            };
+        };
+
+        self.news_detail
+            .update(bindings::news_detail::Message::open(&entry))
+            .map(Message::NewsDetail)
     }
 
     /// The account chip's menu.
@@ -1433,28 +1528,97 @@ impl App {
             )
         });
 
-        // The news browser's list, from the feed the binding built. The panel also
-        // carries the search row and the detail; both are named in MIGRATION.md as
-        // still to wire.
+        // The news browser: the flow its binding built, the search row over it, and
+        // the changelog detail the second half of the binding reads.
         let news: Option<Element<'_, Message>> = self.news.visible().then(|| {
             use crate::iced_frontend::overlays::news::news_panel::NewsListPanel;
             use crate::iced_frontend::overlays::news::news_root::{Message as Root, NewsRoot};
+            use crate::iced_frontend::overlays::news::news_search_panel::NewsSearchPanel;
+
+            let catalog = &self.shared.i18n;
+            let height = (self.shared.window_size.height - 44.0).max(0.0);
+
+            // The chips borrow from this projection, so it is kept alive for as long
+            // as the elements built below.
+            let chips = self.news.chips();
+            let search = NewsSearchPanel::new(self.shared.tokens)
+                // The rows wrap inside the panel's padding and the rows' own inset,
+                // less the 52px label column and the 10px after it.
+                .available_width((NEWS_PANEL_WIDTH - 2.0 * 24.0 - 2.0 * 8.0 - 52.0 - 10.0).max(0.0))
+                .query(self.news.query().to_owned())
+                .placeholder(catalog.t("NewsText", "Search...").to_owned())
+                .type_chips(&chips.type_chips)
+                .year_chips(&chips.year_chips)
+                .month_chips(&chips.month_chips)
+                .row_labels([
+                    catalog.t("NewsText", "Type"),
+                    catalog.t("NewsText", "Year"),
+                    catalog.t("NewsText", "Month"),
+                ])
+                // `NewsText`'s three label functions: an empty value is the "All"
+                // chip, a type chip names its feed, a month chip its abbreviation,
+                // and a year chip prints its own year.
+                .label_of(|row, chip| {
+                    if chip.value.is_empty() {
+                        return catalog.t("NewsText", "All").to_owned();
+                    }
+
+                    match row {
+                        "type" if chip.value == "changelog" => {
+                            catalog.t("NewsText", "Java changelog").to_owned()
+                        }
+                        "type" => catalog.t("NewsText", "Mojang news").to_owned(),
+                        "month" => month_label(&chip.value),
+                        _ => chip.text.clone(),
+                    }
+                })
+                .on_chip_clicked(|row, value| Root::ChipClicked {
+                    row: row.to_owned(),
+                    value: value.to_owned(),
+                })
+                .on_input(Root::Query);
 
             let list = NewsListPanel::new(self.shared.tokens)
                 .panel_width(NEWS_PANEL_WIDTH)
-                .panel_height((self.shared.window_size.height - 44.0).max(0.0))
-                .title(self.news.title(&self.shared.i18n).to_owned())
-                .kind_label(self.news.title(&self.shared.i18n).to_owned())
+                .panel_height(height)
+                .title(self.news.title(catalog).to_owned())
+                .kind_label(self.news.title(catalog).to_owned())
+                .search(search)
                 .cards(self.news.cards())
                 .loading(self.news.loading())
                 .on_card_clicked(|card| Root::CardClicked(card.id.clone()))
                 .view();
 
+            let detail_open = self.news_detail.is_open();
+            let detail = self
+                .news_detail
+                .view(
+                    self.shared.tokens,
+                    catalog,
+                    (self.shared.window_size.width - NEWS_PANEL_WIDTH).max(0.0),
+                    height,
+                )
+                .map(|inner| match inner {
+                    bindings::news_detail::Message::Scrolled(viewport) => {
+                        Root::DetailScrolled(viewport)
+                    }
+                    bindings::news_detail::Message::Link(url) => Root::DetailLink(url),
+                    bindings::news_detail::Message::SectionToggled(index) => {
+                        Root::DetailSection(index)
+                    }
+                    // The rest are the panel's own replies, which its `Task` carries
+                    // to the binding rather than through the element.
+                    _ => Root::DetailSection(usize::MAX),
+                });
+
             NewsRoot::new(self.shared.tokens)
                 .window_size(self.shared.window_size)
                 .list(list)
+                .detail(detail)
                 .list_visible(true)
+                .detail_visible(detail_open)
                 .on_close(Root::Close)
+                .on_close_detail(Root::CloseDetail)
                 .view()
                 .map(|inner| Message::Overlay(overlays::Message::News(inner)))
         });

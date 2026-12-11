@@ -263,13 +263,21 @@ alive by whoever mounts it, and `mods_panel`/`resourcepacks_panel`/`packs_panel`
 (`if ContentState.source != "local": FilterPanel { }` in the other three), which is why the
 saves panel reads correctly with a header and an empty state and nothing between them.
 
-Still bare: **account details** — and it is the largest remaining piece rather than a
-missing wire. The `.slint` tree's Rust for it is 940 lines across six modules
-(`profile`, `skins`, `capes`, `stats`, `delete`, `wiring`), and the port has no binding for
-any of them: capes and skins come from the account's Minecraft profile, the graph and the
-activity list from the statistics crate, the delete flow from the override dialog. Mounting
-the panel with empty sub-panels would draw a header over three empty boxes, so it stays
-unmounted until its projection exists.
+~~**Account details**~~ Closed. `bindings/account_details.rs` carries what the store does
+not — the cape faces cut out of their textures, the one-year launch window with its month
+captions, and the last thirty launches with their instance names — and the shell mounts a
+root built from it every frame. Three notes worth keeping:
+
+* `has-skin`, `skin-model`, `can-save-skin`, `can-set-skin`, `can-clear-skin` and the
+  `skin-action` callback are **not** ported: `ui/overlays/account_details/skins.rs` wrote all
+  six and no `.slint` file read any of them, so the model composition they fed was never
+  drawn. What is ported is `cape_image`, which the picker does draw.
+* The month captions keep the `.slint`'s own arithmetic — `.rem_euclid(12) + 1` over a
+  `year * 12 + month` key, which answers the month *after* the column's — because the
+  objective is parity, not correction. A one-line fix would shift every caption back.
+* `OverlayPanel::panel_width` was 150px too narrow for every full-window panel: the `.slint`
+  is `max(0px, root.width - 150px)` at `x: 0`, 150 off in total and flush left. The account
+  page is where it showed.
 
 Fixed since: account summary, crash prompt, instance menu and news browser.
 The first four have no projection in their bindings at all. The account summary needs a

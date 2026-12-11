@@ -296,7 +296,7 @@ async fn fetch_hero(url: String) -> Option<Handle> {
 
 /// What the detail panel reports back: its two fetches, the scroller and its body's
 /// press messages.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Message {
     /// A card chose this changelog.
     Open(Arc<ChangelogEntry>),
