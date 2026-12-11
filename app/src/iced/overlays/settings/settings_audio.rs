@@ -17,6 +17,8 @@
 //! frontend draws until an i18n runtime is chosen (`MIGRATION.md`, open
 //! decisions).
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
@@ -35,27 +37,48 @@ const VOLUME_MAX: i32 = 100;
 const VOLUME_STEP: i32 = 5;
 
 /// `@tr("Background music")` and `@tr("Volume")`.
-const BACKGROUND_MUSIC: &str = "Background music";
-const VOLUME: &str = "Volume";
+fn background_music() -> &'static str {
+    tr("SettingsAudio", "Background music")
+}
+fn volume() -> &'static str {
+    tr("SettingsAudio", "Volume")
+}
 
 /// `@tr("Enable background music")`.
-const ENABLE_MUSIC: &str = "Enable background music";
+fn enable_music() -> &'static str {
+    tr("SettingsAudio", "Enable background music")
+}
 
 /// `@tr("Resume on start")`, `@tr("Show background music animation")`,
 /// `@tr("Pause on game launch")` and `@tr("Open music folder")` with its
 /// description.
-const RESUME_ON_START: &str = "Resume on start";
-const SHOW_VISUALIZER: &str = "Show background music animation";
-const PAUSE_ON_LAUNCH: &str = "Pause on game launch";
+fn resume_on_start() -> &'static str {
+    tr("SettingsAudio", "Resume on start")
+}
+fn show_visualizer() -> &'static str {
+    tr("SettingsAudio", "Show background music animation")
+}
+fn pause_on_launch() -> &'static str {
+    tr("SettingsAudio", "Pause on game launch")
+}
 const OPEN_MUSIC_FOLDER: &str = "Open music folder";
-const OPEN_MUSIC_FOLDER_DESCRIPTION: &str = "Place the music you want to play in this folder.";
+fn open_music_folder_description() -> &'static str {
+    tr(
+        "SettingsAudio",
+        "Place the music you want to play in this folder.",
+    )
+}
 
 /// The `music` root the folder row's `AppConfig.open-path` names.
 pub const MUSIC_PATH: &str = "music";
 
 /// `@tr("Master volume")` and `@tr("Master volume (window inactive)")`.
-const MASTER_VOLUME: &str = "Master volume";
-const BACKGROUND_VOLUME: &str = "Master volume (window inactive)";
+fn master_volume() -> &'static str {
+    tr("SettingsAudio", "Master volume")
+}
+fn background_volume() -> &'static str {
+    tr("SettingsAudio", "Master volume (window inactive)")
+}
 
 /// The `AppConfig` keys this section reads.
 #[derive(Debug, Clone, Copy, Default)]
@@ -87,7 +110,7 @@ impl SettingsAudio {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let music = SettingItem::new(tokens, ENABLE_MUSIC)
+        let music = SettingItem::new(tokens, enable_music())
             .group_first(true)
             .group_last(!self.config.music_enabled)
             .trailing(
@@ -99,21 +122,21 @@ impl SettingsAudio {
         let options = SettingReveal::new()
             .shown(self.config.music_enabled)
             .push(
-                SettingItem::new(tokens, RESUME_ON_START).trailing(
+                SettingItem::new(tokens, resume_on_start()).trailing(
                     Switch::new(tokens)
                         .checked(self.config.resume_on_startup)
                         .on_toggle(Message::ResumeOnStartup(!self.config.resume_on_startup)),
                 ),
             )
             .push(
-                SettingItem::new(tokens, SHOW_VISUALIZER).trailing(
+                SettingItem::new(tokens, show_visualizer()).trailing(
                     Switch::new(tokens)
                         .checked(self.config.show_visualizer)
                         .on_toggle(Message::ShowVisualizer(!self.config.show_visualizer)),
                 ),
             )
             .push(
-                SettingItem::new(tokens, PAUSE_ON_LAUNCH).trailing(
+                SettingItem::new(tokens, pause_on_launch()).trailing(
                     Switch::new(tokens)
                         .checked(self.config.pause_on_launch)
                         .on_toggle(Message::PauseOnLaunch(!self.config.pause_on_launch)),
@@ -121,7 +144,7 @@ impl SettingsAudio {
             )
             .push(
                 SettingItem::new(tokens, OPEN_MUSIC_FOLDER)
-                    .description(OPEN_MUSIC_FOLDER_DESCRIPTION)
+                    .description(open_music_folder_description())
                     .group_last(true)
                     .navigable(true)
                     .on_press(Message::OpenMusicFolder),
@@ -132,12 +155,12 @@ impl SettingsAudio {
             .push(Element::from(music))
             .push(Element::from(options));
 
-        let music_group = SettingGroup::new(tokens, [music_rows]).title(BACKGROUND_MUSIC);
+        let music_group = SettingGroup::new(tokens, [music_rows]).title(background_music());
 
         let volumes = SettingGroup::new(
             tokens,
             [
-                SettingItem::new(tokens, MASTER_VOLUME)
+                SettingItem::new(tokens, master_volume())
                     .description(format!("{}%", self.config.main_volume))
                     .group_first(true)
                     .trailing(
@@ -147,7 +170,7 @@ impl SettingsAudio {
                             .step(VOLUME_STEP)
                             .value(self.config.main_volume),
                     ),
-                SettingItem::new(tokens, BACKGROUND_VOLUME)
+                SettingItem::new(tokens, background_volume())
                     .description(format!("{}%", self.config.background_volume))
                     .group_last(true)
                     .trailing(
@@ -159,7 +182,7 @@ impl SettingsAudio {
                     ),
             ],
         )
-        .title(VOLUME);
+        .title(volume());
 
         let rows = Column::new()
             .width(Length::Fill)

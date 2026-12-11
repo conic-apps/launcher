@@ -14,6 +14,8 @@
 //! frontend draws until an i18n runtime is chosen (`MIGRATION.md`, open
 //! decisions).
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
@@ -29,19 +31,39 @@ const SECTION_SPACING: f32 = 16.0;
 
 /// `@tr("Language")`, `@tr("Auto update")`, `@tr("Update channel")` and
 /// `@tr("Open setup wizard")`.
-const LANGUAGE: &str = "Language";
-const AUTO_UPDATE: &str = "Auto update";
-const UPDATE_CHANNEL: &str = "Update channel";
-const OPEN_SETUP_WIZARD: &str = "Open setup wizard";
+fn language() -> &'static str {
+    tr("SettingsGeneral", "Language")
+}
+fn auto_update() -> &'static str {
+    tr("SettingsGeneral", "Auto update")
+}
+fn update_channel() -> &'static str {
+    tr("SettingsGeneral", "Update channel")
+}
+fn open_setup_wizard() -> &'static str {
+    tr("SettingsGeneral", "Open setup wizard")
+}
 
 /// `@tr("Updates are provided by your package manager")`.
-const PACKAGE_MANAGER: &str = "Updates are provided by your package manager";
+fn package_manager() -> &'static str {
+    tr(
+        "SettingsGeneral",
+        "Updates are provided by your package manager",
+    )
+}
 
 /// `@tr("Controls how frequently the launcher receives updates")`.
-const CHANNEL_DESCRIPTION: &str = "Controls how frequently the launcher receives updates";
+fn channel_description() -> &'static str {
+    tr(
+        "SettingsGeneral",
+        "Controls how frequently the launcher receives updates",
+    )
+}
 
 /// `@tr("Follow system")`.
-const FOLLOW_SYSTEM: &str = "Follow system";
+fn follow_system() -> &'static str {
+    tr("SettingsGeneral", "Follow system")
+}
 
 /// `@tr("Data storage")`, and the three roots under it.
 const DATA_STORAGE: &str = "Data storage";
@@ -86,7 +108,7 @@ pub struct GeneralConfig<'a> {
 mod tables {
     use std::sync::OnceLock;
 
-    use super::{BETA, CHANNELS, DropdownOption, LANGUAGE_KEYS, STABLE};
+    use super::{CHANNELS, DropdownOption, LANGUAGE_KEYS, beta, stable};
 
     pub(super) fn languages() -> &'static [DropdownOption] {
         static TABLE: OnceLock<Vec<DropdownOption>> = OnceLock::new();
@@ -127,8 +149,8 @@ mod tables {
             CHANNELS
                 .iter()
                 .map(|name| match *name {
-                    "beta" => BETA.to_owned(),
-                    _ => STABLE.to_owned(),
+                    "beta" => beta().to_owned(),
+                    _ => stable().to_owned(),
                 })
                 .collect()
         })
@@ -166,21 +188,21 @@ impl<'a> SettingsGeneral<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let language = SettingItem::new(tokens, LANGUAGE)
+        let language = SettingItem::new(tokens, language())
             .icon("language")
             .group_first(true)
             .trailing(
                 DropdownSelect::new(tokens, self.languages, Message::Language)
-                    .placeholder(FOLLOW_SYSTEM)
+                    .placeholder(follow_system())
                     .value(self.config.language)
                     .view(),
             );
 
-        let auto_update = SettingItem::new(tokens, AUTO_UPDATE)
+        let auto_update = SettingItem::new(tokens, auto_update())
             .description(if self.config.update_self_updating {
                 ""
             } else {
-                PACKAGE_MANAGER
+                package_manager()
             })
             .item_disabled(!self.config.update_self_updating)
             .trailing(
@@ -189,8 +211,8 @@ impl<'a> SettingsGeneral<'a> {
                     .on_toggle(Message::AutoUpdate(!self.config.auto_update)),
             );
 
-        let channel = SettingItem::new(tokens, UPDATE_CHANNEL)
-            .description(CHANNEL_DESCRIPTION)
+        let channel = SettingItem::new(tokens, update_channel())
+            .description(channel_description())
             .item_disabled(!self.config.auto_update || !self.config.update_self_updating)
             .trailing(
                 Select::new(tokens, self.channels)
@@ -200,7 +222,7 @@ impl<'a> SettingsGeneral<'a> {
                     .view(),
             );
 
-        let wizard = SettingItem::new(tokens, OPEN_SETUP_WIZARD)
+        let wizard = SettingItem::new(tokens, open_setup_wizard())
             .group_last(true)
             .navigable(true)
             .on_press(Message::OpenSetupWizard);
@@ -288,8 +310,12 @@ pub enum Message {
 }
 
 /// `@tr("Stable")` and `@tr("Beta")`, the channel labels.
-const STABLE: &str = "Stable";
-const BETA: &str = "Beta";
+fn stable() -> &'static str {
+    tr("SettingsGeneral", "Stable")
+}
+fn beta() -> &'static str {
+    tr("SettingsGeneral", "Beta")
+}
 
 #[cfg(test)]
 mod tests {

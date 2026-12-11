@@ -19,6 +19,8 @@
 //! frontend draws until an i18n runtime is chosen (`MIGRATION.md`, open
 //! decisions).
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
@@ -35,21 +37,34 @@ const SECTION_SPACING: f32 = 16.0;
 const LIST_SPACING: f32 = 1.0;
 
 /// `@tr("Auto-install Java runtime")` and its description.
-const AUTO_INSTALL: &str = "Auto-install Java runtime";
+fn auto_install() -> &'static str {
+    tr("SettingsJvm", "Auto-install Java runtime")
+}
 const AUTO_INSTALL_DESCRIPTION: &str = "When enabled, the launcher will automatically download \
                                         the appropriate Java runtime before launching. When \
                                         disabled, only system-installed Java will be used";
 
 /// `@tr("Allow launching the game with these system Java runtimes")`.
-const ALLOW_SYSTEM: &str = "Allow launching the game with these system Java runtimes";
+fn allow_system() -> &'static str {
+    tr(
+        "SettingsJvm",
+        "Allow launching the game with these system Java runtimes",
+    )
+}
 
 /// `@tr("Scanning for installed Java runtimes")`.
-const SCANNING: &str = "Scanning for installed Java runtimes";
+fn scanning() -> &'static str {
+    tr("SettingsJvm", "Scanning for installed Java runtimes")
+}
 
 /// `@tr("Scan failed")` and `@tr("No installed Java runtimes detected")` with its
 /// description.
-const SCAN_FAILED: &str = "Scan failed";
-const NO_RUNTIMES: &str = "No installed Java runtimes detected";
+fn scan_failed() -> &'static str {
+    tr("JavaRuntimeList", "Scan failed")
+}
+fn no_runtimes() -> &'static str {
+    tr("JavaRuntimeList", "No installed Java runtimes detected")
+}
 const NO_RUNTIMES_DESCRIPTION: &str = "After enabling \"Prefer Mojang-provided Java runtime\", \
                                        Conic Launcher will automatically download the required \
                                        Java from Mojang servers";
@@ -124,7 +139,7 @@ impl<'a> SettingsJvm<'a> {
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let auto_install = SettingGroup::new(
             tokens,
-            [SettingItem::new(tokens, AUTO_INSTALL)
+            [SettingItem::new(tokens, auto_install())
                 .description(AUTO_INSTALL_DESCRIPTION)
                 .group_first(true)
                 .group_last(true)
@@ -136,7 +151,7 @@ impl<'a> SettingsJvm<'a> {
         );
 
         let list: Element<'_, Message> = if self.config.scanning {
-            SettingItem::new(tokens, SCANNING)
+            SettingItem::new(tokens, scanning())
                 .group_last(true)
                 .trailing(
                     Loading::new(tokens)
@@ -149,7 +164,7 @@ impl<'a> SettingsJvm<'a> {
             JavaRuntimeList::new(tokens, self.runtimes, self.config.scan_error).view()
         };
 
-        let runtimes = SettingCollapse::new(tokens, ALLOW_SYSTEM).push(list);
+        let runtimes = SettingCollapse::new(tokens, allow_system()).push(list);
 
         let rows = Column::new()
             .width(Length::Fill)
@@ -201,7 +216,7 @@ impl<'a> JavaRuntimeList<'a> {
         if !self.scan_error.is_empty() {
             return column
                 .push(
-                    SettingItem::new(tokens, SCAN_FAILED)
+                    SettingItem::new(tokens, scan_failed())
                         .description(self.scan_error)
                         .group_last(self.group_last),
                 )
@@ -211,7 +226,7 @@ impl<'a> JavaRuntimeList<'a> {
         if self.runtimes.is_empty() {
             return column
                 .push(
-                    SettingItem::new(tokens, NO_RUNTIMES)
+                    SettingItem::new(tokens, no_runtimes())
                         .description(NO_RUNTIMES_DESCRIPTION)
                         .group_last(self.group_last),
                 )

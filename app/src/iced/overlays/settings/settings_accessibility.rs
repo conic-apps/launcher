@@ -14,6 +14,8 @@
 //! frontend draws until an i18n runtime is chosen (`MIGRATION.md`, open
 //! decisions).
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
@@ -29,22 +31,38 @@ const ACCESSIBILITY: &str = "Accessibility";
 
 /// `@tr("Game update reminder")`, `@tr("Auto-change game language")` and its
 /// description.
-const GAME_UPDATE_REMINDER: &str = "Game update reminder";
-const AUTO_GAME_LANG: &str = "Auto-change game language";
-const AUTO_GAME_LANG_DESCRIPTION: &str =
-    "Set the game language to your launcher language on first launch";
+fn game_update_reminder() -> &'static str {
+    tr("SettingsAccessibility", "Game update reminder")
+}
+fn auto_game_lang() -> &'static str {
+    tr("SettingsAccessibility", "Auto-change game language")
+}
+fn auto_game_lang_description() -> &'static str {
+    tr(
+        "SettingsAccessibility",
+        "Set the game language to your launcher language on first launch",
+    )
+}
 
 /// The second group's title, untranslated in the `.slint`.
 const A11Y_GROUP: &str = "无障碍";
 
 /// `@tr("High contrast mode")`.
-const HIGH_CONTRAST: &str = "High contrast mode";
+fn high_contrast() -> &'static str {
+    tr("SettingsAccessibility", "High contrast mode")
+}
 
 /// The `version-reminder` options, which are the values `AppConfig` stores.
 const REMINDERS: [&str; 3] = ["off", "release", "all"];
 
 /// The same three, as the select reads them.
-const REMINDER_NAMES: [&str; 3] = ["Off", "Release", "Release and snapshots"];
+fn reminder_names() -> [&'static str; 3] {
+    [
+        tr("SettingsAccessibility", "Off"),
+        tr("SettingsAccessibility", "Release"),
+        tr("SettingsAccessibility", "Release and snapshots"),
+    ]
+}
 
 /// The `AppConfig` keys this section reads.
 #[derive(Debug, Clone, Copy, Default)]
@@ -61,7 +79,7 @@ pub struct AccessibilityConfig<'a> {
 mod tables {
     use std::sync::OnceLock;
 
-    use super::{REMINDER_NAMES, REMINDERS};
+    use super::REMINDERS;
 
     pub(super) fn reminders() -> &'static [String] {
         static TABLE: OnceLock<Vec<String>> = OnceLock::new();
@@ -73,7 +91,7 @@ mod tables {
         static TABLE: OnceLock<Vec<String>> = OnceLock::new();
 
         TABLE.get_or_init(|| {
-            REMINDER_NAMES
+            super::reminder_names()
                 .iter()
                 .map(|name| (*name).to_owned())
                 .collect()
@@ -84,7 +102,7 @@ mod tables {
 /// The accessibility section of the settings drawer.
 pub struct SettingsAccessibility<'a> {
     config: AccessibilityConfig<'a>,
-    /// `REMINDERS` and `REMINDER_NAMES`, materialised once. Held as `'static`
+    /// `REMINDERS` and `reminder_names()`, materialised once. Held as `'static`
     /// slices rather than owned vectors so a `view` borrows the tables and not the
     /// section: a caller that builds a section per frame can then mount the
     /// element it returns.
@@ -108,7 +126,7 @@ impl<'a> SettingsAccessibility<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let reminder = SettingItem::new(tokens, GAME_UPDATE_REMINDER)
+        let reminder = SettingItem::new(tokens, game_update_reminder())
             .group_first(true)
             .trailing(
                 Select::new(tokens, self.reminders)
@@ -118,8 +136,8 @@ impl<'a> SettingsAccessibility<'a> {
                     .view(),
             );
 
-        let auto_game_lang = SettingItem::new(tokens, AUTO_GAME_LANG)
-            .description(AUTO_GAME_LANG_DESCRIPTION)
+        let auto_game_lang = SettingItem::new(tokens, auto_game_lang())
+            .description(auto_game_lang_description())
             .group_last(true)
             .trailing(
                 Switch::new(tokens)
@@ -131,7 +149,7 @@ impl<'a> SettingsAccessibility<'a> {
 
         let contrast = SettingGroup::new(
             tokens,
-            [SettingItem::new(tokens, HIGH_CONTRAST)
+            [SettingItem::new(tokens, high_contrast())
                 .icon("contrast")
                 .group_first(true)
                 .group_last(true)

@@ -18,6 +18,8 @@
 //! frontend draws until an i18n runtime is chosen (`MIGRATION.md`, open
 //! decisions).
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::advanced::image;
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
@@ -30,38 +32,69 @@ const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
 
 /// `@tr("Feedback")` and `@tr("Credits")`.
-const FEEDBACK: &str = "Feedback";
-const CREDITS: &str = "Credits";
+fn feedback_line() -> &'static str {
+    tr("SettingsAbout", "Feedback")
+}
+fn credits() -> &'static str {
+    tr("SettingsAbout", "Credits")
+}
 
 /// `@tr("Submit feedback")` and its description.
-const SUBMIT_FEEDBACK: &str = "Submit feedback";
-const SUBMIT_FEEDBACK_DESCRIPTION: &str =
-    "Open a GitHub Issue. Remember to upload launcher logs when reporting bugs";
+fn submit_feedback() -> &'static str {
+    tr("SettingsAbout", "Submit feedback")
+}
+fn submit_feedback_description() -> &'static str {
+    tr(
+        "SettingsAbout",
+        "Open a GitHub Issue. Remember to upload launcher logs when reporting bugs",
+    )
+}
 
 /// `@tr("View source code")` and its description.
-const VIEW_SOURCE: &str = "View source code";
-const VIEW_SOURCE_DESCRIPTION: &str = "View the launcher source code on GitHub";
+fn view_source() -> &'static str {
+    tr("SettingsAbout", "View source code")
+}
+fn view_source_description() -> &'static str {
+    tr("SettingsAbout", "View the launcher source code on GitHub")
+}
 
 /// `@tr("View launcher logs")` and its description.
-const VIEW_LOGS: &str = "View launcher logs";
-const VIEW_LOGS_DESCRIPTION: &str =
-    "Open the launcher log folder. Please upload logs when reporting issues";
+fn view_logs() -> &'static str {
+    tr("SettingsAbout", "View launcher logs")
+}
+fn view_logs_description() -> &'static str {
+    tr(
+        "SettingsAbout",
+        "Open the launcher log folder. Please upload logs when reporting issues",
+    )
+}
 
 /// `osu!`, untranslated.
 const OSU: &str = "osu!";
 
 /// `@tr("The UI interaction style of Conic Launcher is inspired by osu!")`.
-const OSU_DESCRIPTION: &str = "The UI interaction style of Conic Launcher is inspired by osu!";
+fn osu_description() -> &'static str {
+    tr(
+        "SettingsAbout",
+        "The UI interaction style of Conic Launcher is inspired by osu!",
+    )
+}
 
 /// `Catppuccin`, untranslated.
 const CATPPUCCIN: &str = "Catppuccin";
 
 /// `@tr("The four built-in color schemes of Conic Launcher come from Catppuccin")`.
-const CATPPUCCIN_DESCRIPTION: &str =
-    "The four built-in color schemes of Conic Launcher come from Catppuccin";
+fn catppuccin_description() -> &'static str {
+    tr(
+        "SettingsAbout",
+        "The four built-in color schemes of Conic Launcher come from Catppuccin",
+    )
+}
 
 /// `@tr("Open source projects")`.
-const OPEN_SOURCE: &str = "Open source projects";
+fn open_source() -> &'static str {
+    tr("LicensesDialog", "Open source projects")
+}
 
 /// The target of the feedback row's `AppConfig.open-url`.
 pub const ISSUES_URL: &str = "https://github.com/conic-apps/launcher/issues/new/choose";
@@ -108,32 +141,32 @@ impl SettingsAbout {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let mut feedback = SettingGroup::new(
+        let feedback = SettingGroup::new(
             tokens,
             [
-                SettingItem::new(tokens, SUBMIT_FEEDBACK)
-                    .description(SUBMIT_FEEDBACK_DESCRIPTION)
+                SettingItem::new(tokens, submit_feedback())
+                    .description(submit_feedback_description())
                     .icon("flag")
                     .group_first(true)
                     .navigable(true)
                     .on_press(Message::OpenUrl(ISSUES_URL)),
-                SettingItem::new(tokens, VIEW_SOURCE)
-                    .description(VIEW_SOURCE_DESCRIPTION)
+                SettingItem::new(tokens, view_source())
+                    .description(view_source_description())
                     .icon("github")
                     .navigable(true)
                     .on_press(Message::OpenUrl(SOURCE_URL)),
-                SettingItem::new(tokens, VIEW_LOGS)
-                    .description(VIEW_LOGS_DESCRIPTION)
+                SettingItem::new(tokens, view_logs())
+                    .description(view_logs_description())
                     .icon("document-text")
                     .group_last(true)
                     .navigable(true)
                     .on_press(Message::OpenPath(LOGS_PATH)),
             ],
         );
-        feedback = feedback.title(FEEDBACK);
+        let feedback = feedback.title(feedback_line());
 
         let osu = SettingItem::new(tokens, OSU)
-            .description(OSU_DESCRIPTION)
+            .description(osu_description())
             .group_first(true)
             .navigable(true)
             .on_press(Message::OpenUrl(OSU_URL));
@@ -143,7 +176,7 @@ impl SettingsAbout {
         };
 
         let catppuccin = SettingItem::new(tokens, CATPPUCCIN)
-            .description(CATPPUCCIN_DESCRIPTION)
+            .description(catppuccin_description())
             .navigable(true)
             .on_press(Message::OpenUrl(CATPPUCCIN_URL));
         let catppuccin = match self.catppuccin_mark.clone() {
@@ -156,14 +189,14 @@ impl SettingsAbout {
             [
                 osu,
                 catppuccin,
-                SettingItem::new(tokens, OPEN_SOURCE)
+                SettingItem::new(tokens, open_source())
                     .icon("code-slash-outline")
                     .group_last(true)
                     .navigable(true)
                     .on_press(Message::ShowLicenses),
             ],
         )
-        .title(CREDITS);
+        .title(credits());
 
         let rows = Column::new()
             .width(Length::Fill)

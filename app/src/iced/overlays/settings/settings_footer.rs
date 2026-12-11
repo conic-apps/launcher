@@ -12,6 +12,8 @@
 //! a `Style::Link` span unconditionally; iced's text has no underline, so the
 //! link is the same blue without one (`MIGRATION.md`, capability gaps).
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::advanced::image;
 use iced::widget::{Column, Row, Space, container, image as image_widget, text};
 use iced::{Element, Length, Padding};
@@ -40,7 +42,9 @@ const LABEL_ALPHA: f32 = 0.9;
 const DISCLAIMER_INSET: f32 = 96.0;
 
 /// `Conic Launcher`.
-const NAME: &str = "Conic Launcher";
+fn name() -> &'static str {
+    tr("App", "Conic Launcher")
+}
 
 /// `Copyright 2022-2026 ConicMC developers. All rights reserved.`
 const COPYRIGHT: &str = "Copyright 2022-2026 ConicMC developers. All rights reserved.";
@@ -50,8 +54,12 @@ const DISCLAIMER: &str = "Conic Launcher is not an official Minecraft product an
                          approved or associated with Mojang Studios. \"Minecraft\" is a \
                          trademark of Mojang AB. Any use of the Minecraft brand in this project \
                          complies with the Mojang Studios ";
-const DISCLAIMER_LINK: &str = "Brand and Asset Guidelines";
-const DISCLAIMER_END: &str = ".";
+fn disclaimer_link() -> &'static str {
+    tr("SettingsAbout", "Brand and Asset Guidelines")
+}
+fn disclaimer_end() -> &'static str {
+    tr("SettingsAbout", ".")
+}
 
 /// The link's target, which `AppConfig.open-url` receives.
 pub const GUIDELINES_URL: &str = "https://www.minecraft.net/en-us/usage-guidelines";
@@ -113,7 +121,7 @@ impl<'a> Footer<'a> {
         let disclaimer = Row::new()
             .push(text(DISCLAIMER).size(FINE_SIZE).color(ink))
             .push(
-                iced::widget::button(text(DISCLAIMER_LINK).size(FINE_SIZE).color(tokens.blue))
+                iced::widget::button(text(disclaimer_link()).size(FINE_SIZE).color(tokens.blue))
                     .padding(0)
                     .style(|_, _| iced::widget::button::Style {
                         background: None,
@@ -121,13 +129,13 @@ impl<'a> Footer<'a> {
                     })
                     .on_press(Message::OpenUrl(GUIDELINES_URL)),
             )
-            .push(text(DISCLAIMER_END).size(FINE_SIZE).color(ink))
+            .push(text(disclaimer_end()).size(FINE_SIZE).color(ink))
             .width(Length::Fill)
             .wrap();
 
         column = column
             .push(
-                text(NAME)
+                text(name())
                     .size(NAME_SIZE)
                     .font(iced::Font {
                         weight: iced::font::Weight::Semibold,

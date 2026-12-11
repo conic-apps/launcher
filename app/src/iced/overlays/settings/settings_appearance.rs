@@ -19,6 +19,8 @@
 //! frontend draws until an i18n runtime is chosen (`MIGRATION.md`, open
 //! decisions).
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::advanced::image;
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
@@ -40,8 +42,12 @@ const DIM_MAX: i32 = 100;
 const DIM_STEP: i32 = 5;
 
 /// `@tr("Theme")` and `@tr("Background image")`.
-const THEME: &str = "Theme";
-const BACKGROUND_IMAGE: &str = "Background image";
+fn theme() -> &'static str {
+    tr("SettingsAppearance", "Theme")
+}
+fn background_image() -> &'static str {
+    tr("SettingsAppearance", "Background image")
+}
 
 /// `@tr("Follow system dark mode")` and its description.
 const FOLLOW_SYSTEM: &str = "Follow system dark mode";
@@ -49,20 +55,26 @@ const FOLLOW_SYSTEM_DESCRIPTION: &str =
     "Uses Latte when the system is set to light mode, otherwise uses Mocha";
 
 /// `@tr("Custom background image")`, and the remove button beside it.
-const CUSTOM_BACKGROUND: &str = "Custom background image";
+fn custom_background() -> &'static str {
+    tr("SettingsAppearance", "Custom background image")
+}
 const REMOVE_IMAGE: &str = "Remove image";
 
 /// `@tr("Background dim")`.
 const BACKGROUND_DIM: &str = "Background dim";
 
 /// `@tr("3D background camera movement")` and its description.
-const CAMERA_MOVEMENT: &str = "3D background camera movement";
+fn camera_movement() -> &'static str {
+    tr("SettingsAppearance", "3D background camera movement")
+}
 const CAMERA_MOVEMENT_DESCRIPTION: &str = "When disabled, the camera stops moving forward and \
                                           the background stops updating after rendering, \
                                           completely eliminating background overhead";
 
 /// `@tr("Background image follows mouse")`.
-const PARALLAX: &str = "Background image follows mouse";
+fn parallax() -> &'static str {
+    tr("SettingsAppearance", "Background image follows mouse")
+}
 
 /// The `AppConfig` keys and the one `Background` flag this section reads.
 #[derive(Debug, Clone, Copy, Default)]
@@ -126,10 +138,10 @@ impl<'a> SettingsAppearance<'a> {
             .previews(self.previews.clone());
 
         let tile_view: Element<'_, Message> = tiles.view(tokens).map(Message::from);
-        let theme = SettingGroup::new(tokens, [follow_system.into(), tile_view]).title(THEME);
+        let theme = SettingGroup::new(tokens, [follow_system.into(), tile_view]).title(theme());
 
         let custom: SettingItem<'_, Message, iced::Renderer> =
-            SettingItem::new(tokens, CUSTOM_BACKGROUND)
+            SettingItem::new(tokens, custom_background())
                 .icon("image")
                 .group_first(true)
                 .navigable(self.config.background_image.is_empty())
@@ -159,7 +171,7 @@ impl<'a> SettingsAppearance<'a> {
             );
 
         let camera: SettingItem<'_, Message, iced::Renderer> =
-            SettingItem::new(tokens, CAMERA_MOVEMENT)
+            SettingItem::new(tokens, camera_movement())
                 .description(CAMERA_MOVEMENT_DESCRIPTION)
                 .item_disabled(self.config.software_only)
                 .trailing(
@@ -170,19 +182,20 @@ impl<'a> SettingsAppearance<'a> {
                         )),
                 );
 
-        let parallax: SettingItem<'_, Message, iced::Renderer> = SettingItem::new(tokens, PARALLAX)
-            .group_last(true)
-            .trailing(
-                Switch::new(tokens)
-                    .checked(self.config.background_parallax)
-                    .on_toggle(Message::BackgroundParallax(
-                        !self.config.background_parallax,
-                    )),
-            );
+        let parallax: SettingItem<'_, Message, iced::Renderer> =
+            SettingItem::new(tokens, parallax())
+                .group_last(true)
+                .trailing(
+                    Switch::new(tokens)
+                        .checked(self.config.background_parallax)
+                        .on_toggle(Message::BackgroundParallax(
+                            !self.config.background_parallax,
+                        )),
+                );
 
         let background_rows: Vec<Element<'_, Message>> =
             vec![custom.into(), dim.into(), camera.into(), parallax.into()];
-        let background = SettingGroup::new(tokens, background_rows).title(BACKGROUND_IMAGE);
+        let background = SettingGroup::new(tokens, background_rows).title(background_image());
 
         let rows = Column::new()
             .width(Length::Fill)

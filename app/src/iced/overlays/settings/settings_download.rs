@@ -20,6 +20,8 @@
 //! frontend draws until an i18n runtime is chosen (`MIGRATION.md`, open
 //! decisions).
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
@@ -41,18 +43,33 @@ pub const SPEED_STEPS: [i32; 9] = [
 pub const UNLIMITED_STEP: usize = SPEED_STEPS.len() - 1;
 
 /// `@tr("Download options")` and `@tr("Proxy")`.
-const DOWNLOAD_OPTIONS: &str = "Download options";
-const PROXY: &str = "Proxy";
+fn download_options() -> &'static str {
+    tr("SettingsDownload", "Download options")
+}
+fn proxy() -> &'static str {
+    tr("SettingsDownload", "Proxy")
+}
 
 /// `@tr("Concurrent downloads")` and `@tr("Max download speed")`.
-const CONCURRENT_DOWNLOADS: &str = "Concurrent downloads";
-const MAX_SPEED: &str = "Max download speed";
+fn concurrent_downloads() -> &'static str {
+    tr("SettingsDownload", "Concurrent downloads")
+}
+fn max_speed() -> &'static str {
+    tr("SettingsDownload", "Max download speed")
+}
 
 /// `@tr("Unlimited")`.
-const UNLIMITED: &str = "Unlimited";
+fn unlimited() -> &'static str {
+    tr("SettingsDownload", "Unlimited")
+}
 
 /// `@tr("Use system proxy (requires app restart)")`.
-const USE_SYSTEM_PROXY: &str = "Use system proxy (requires app restart)";
+fn use_system_proxy() -> &'static str {
+    tr(
+        "SettingsDownload",
+        "Use system proxy (requires app restart)",
+    )
+}
 
 /// The rung a stored rate falls on, by geometric neighbour: a rate from before
 /// the ladder existed lands on its nearest rung instead of at an end. A rate at
@@ -139,14 +156,14 @@ impl<'a> SettingsDownload<'a> {
     /// The rung as the row and the slider's own label both read it.
     pub fn speed_readout(&self) -> String {
         if self.speed_step == UNLIMITED_STEP {
-            UNLIMITED.to_owned()
+            unlimited().to_owned()
         } else {
             speed_label(SPEED_STEPS[self.speed_step])
         }
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let concurrent = SettingItem::new(tokens, CONCURRENT_DOWNLOADS)
+        let concurrent = SettingItem::new(tokens, concurrent_downloads())
             .group_first(true)
             .trailing(
                 Switch::new(tokens)
@@ -157,7 +174,7 @@ impl<'a> SettingsDownload<'a> {
             );
 
         let readout = self.speed_readout();
-        let speed = SettingItem::new(tokens, MAX_SPEED)
+        let speed = SettingItem::new(tokens, max_speed())
             .description(readout.clone())
             .group_last(true)
             .trailing(
@@ -169,11 +186,11 @@ impl<'a> SettingsDownload<'a> {
                     .value_label(readout),
             );
 
-        let options = SettingGroup::new(tokens, [concurrent, speed]).title(DOWNLOAD_OPTIONS);
+        let options = SettingGroup::new(tokens, [concurrent, speed]).title(download_options());
 
         let proxy = SettingGroup::new(
             tokens,
-            [SettingItem::new(tokens, USE_SYSTEM_PROXY)
+            [SettingItem::new(tokens, use_system_proxy())
                 .group_first(true)
                 .group_last(true)
                 .trailing(
@@ -182,7 +199,7 @@ impl<'a> SettingsDownload<'a> {
                         .on_toggle(Message::UseSystemProxy(!self.config.use_system_proxy)),
                 )],
         )
-        .title(PROXY);
+        .title(proxy());
 
         let rows = Column::new()
             .width(Length::Fill)
