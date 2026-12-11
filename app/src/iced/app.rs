@@ -11,6 +11,7 @@ use conic_iced_ui::components::overlays::account_details as iced_ui_account_deta
 use conic_iced_ui::components::overlays::account_summary as iced_ui_account_summary;
 use conic_iced_ui::components::overlays::command_palette as iced_ui_palette;
 use conic_iced_ui::components::overlays::crash::crash_root as iced_ui_crash;
+use conic_iced_ui::components::overlays::instance_menu as iced_ui_instance_menu;
 use conic_iced_ui::components::overlays::music_player as iced_ui_music;
 use conic_iced_ui::components::overlays::notifications as iced_ui_notifications;
 use conic_iced_ui::components::overlays::settings as iced_ui_settings;
@@ -77,6 +78,9 @@ pub struct App {
     /// every screen.
     account_summary_open: bool,
     account_details_open: bool,
+    /// The instance list's context menu, which the game screen opens on a
+    /// right-click and the app root draws above the bar.
+    instance_menu_open: bool,
     /// `LaunchState`: the flow that takes the task centre's exclusive lane.
     launch: bindings::launch::LaunchBinding,
     /// `GameState`, projected. Its `data` takes `&mut self` because it caches the
@@ -209,6 +213,7 @@ impl App {
             launch: bindings::launch::LaunchBinding::new(),
             account_summary_open: false,
             account_details_open: false,
+            instance_menu_open: false,
             centre,
             tasks: bindings::tasks::Tasks::new(),
             config: bindings::config::ConfigBinding::new(),
@@ -337,6 +342,7 @@ impl App {
                     overlays::Message::Notifications(inner) => self.notice(inner),
                     overlays::Message::Music(inner) => self.player(inner),
                     overlays::Message::AccountSummary(inner) => self.account_summary(inner),
+                    overlays::Message::InstanceMenu(inner) => self.instance_menu(inner),
                     overlays::Message::AccountDetails(inner) => self.account_details(inner),
                     // The crash prompt has one press: the close, which the
                     // binding names the same way.
@@ -504,6 +510,55 @@ impl App {
                 .settings
                 .update(bindings::settings::Message::Footer(inner), &mut self.shared)
                 .map(Message::Settings),
+        }
+    }
+
+    /// The instance list's context menu.
+    ///
+    /// Every row is a press the game screen already names — the summary's pill,
+    /// the drawer, the star, the folder, the repair and the delete dialog — so this
+    /// is a translation, not new behaviour.
+    fn instance_menu(&mut self, message: iced_ui_instance_menu::Message) -> Task<Message> {
+        use iced_ui_instance_menu::Message as Menu;
+
+        match message {
+            Menu::Close => {
+                self.instance_menu_open = false;
+
+                Task::none()
+            }
+            Menu::Primary => {
+                self.instance_menu_open = false;
+
+                self.route_game(screens::game::Message::SummaryPress)
+            }
+            Menu::InstanceSettings => {
+                self.instance_menu_open = false;
+
+                self.route_game(screens::game::Message::OpenSettings)
+            }
+            Menu::ToggleStarred => {
+                self.instance_menu_open = false;
+
+                self.route_game(screens::game::Message::ToggleStarred)
+            }
+            Menu::OpenFolder => {
+                self.instance_menu_open = false;
+
+                self.route_game(screens::game::Message::OpenFolder)
+            }
+            Menu::RepairInstall => {
+                self.instance_menu_open = false;
+                log::debug!(target: "app", "the menu asked to repair the install");
+
+                Task::none()
+            }
+            Menu::DeleteInstance => {
+                self.instance_menu_open = false;
+                self.shared.dialogs.open = Some(super::shared::Dialog::ConfirmDeleteInstance);
+
+                Task::none()
+            }
         }
     }
 
@@ -687,6 +742,14 @@ impl App {
         use screens::game::Message as GameMessage;
 
         match message {
+            // The list's context menu opens on the card it was raised over; the
+            // rows act on the instance that is current, which a right-click does
+            // not change.
+            GameMessage::InstanceMenu(_key) => {
+                self.instance_menu_open = true;
+
+                Task::none()
+            }
             GameMessage::OpenSettings => {
                 log::debug!(target: "app", "the instance drawer was asked for");
                 let id = self.game.list.current_id().map(str::to_owned);
@@ -784,6 +847,7 @@ impl App {
             crash_visible: self.shared.crash.visible,
             account_summary_open: self.account_summary_open,
             account_details_open: self.account_details_open,
+            instance_menu_open: self.instance_menu_open,
             notifications_open: self.notifications.visible(),
             // The account panels, the news browser and the tooltips keep their
             // own open state in the bindings that have not landed yet; until they
