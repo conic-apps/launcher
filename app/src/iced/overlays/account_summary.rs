@@ -33,6 +33,8 @@
 //!   `iced-ui/MIGRATION.md`; the strings a caller would hand to a screen reader
 //!   are `summary_text::kind`'s and the account's own name.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Space, column, container, mouse_area, text};
 use iced::{
     Alignment, Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Size, Vector,
@@ -107,24 +109,25 @@ const ADD_ACCOUNT: &str = "Add account";
 /// The sentences the card and the rows share, in the overlay's `@tr` context.
 pub mod summary_text {
     use super::year_month_day;
+    use crate::iced_frontend::i18n::tr;
 
     /// `kind(kind, server)`: a Yggdrasil account is named by its server once the
     /// API has answered, because that is what tells two of them apart.
     pub fn kind(kind: &str, server: &str) -> String {
         match kind {
-            "Microsoft" => "Microsoft account".to_owned(),
+            "Microsoft" => tr("AccountSummary", "Microsoft account").to_owned(),
             "Yggdrasil" if !server.is_empty() => server.to_owned(),
-            "Yggdrasil" => "Yggdrasil account".to_owned(),
-            _ => "Offline account".to_owned(),
+            "Yggdrasil" => tr("AccountSummary", "Yggdrasil account").to_owned(),
+            _ => tr("AccountSummary", "Offline account").to_owned(),
         }
     }
 
     /// `refreshed(kind, year, month, day)`: the last token refresh.
     pub fn refreshed(kind: &str, year: i32, month: i32, day: i32) -> String {
         if kind == "year-month-day" {
-            format!("Refreshed {}", year_month_day(month, day, year))
+            tr("AccountSummary", "Refreshed {}").replace("{}", &year_month_day(month, day, year))
         } else {
-            "Never refreshed".to_owned()
+            tr("AccountSummary", "Never refreshed").to_owned()
         }
     }
 }

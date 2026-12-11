@@ -15,6 +15,8 @@
 //! Its fill is raw `surface-0` rather than a token: the setting-item background is
 //! remapped to mantle in Latte, and the card is not meant to move with it.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Space, column, container, text};
 use iced::{Color, Element, Length, alignment};
 
@@ -109,9 +111,18 @@ impl<'a> SetupAddAccount<'a> {
 
         // Matches the ring colours `AccountAvatar` uses.
         let kind = match self.kind {
-            "Microsoft" => ("Microsoft (Official account)", tokens.green),
-            "Yggdrasil" => ("Yggdrasil (External login)", tokens.yellow),
-            _ => ("No auth service (Offline account)", tokens.red),
+            "Microsoft" => (
+                tr("AccountAddSelect", "Microsoft (Official account)"),
+                tokens.green,
+            ),
+            "Yggdrasil" => (
+                tr("AccountAddSelect", "Yggdrasil (External login)"),
+                tokens.yellow,
+            ),
+            _ => (
+                tr("AccountAddSelect", "No auth service (Offline account)"),
+                tokens.red,
+            ),
         };
 
         let card = container(
