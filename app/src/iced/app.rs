@@ -372,6 +372,16 @@ impl App {
     fn overlays_data(&self) -> overlays::OverlayData {
         overlays::OverlayData {
             window_size: iced::Size::new(840.0, 532.0),
+            // The four whose state the shell already holds.
+            settings_open: self.shared.shell.open,
+            settings_section: self.shared.shell.active_section,
+            palette_open: self.shared.palette.visible(),
+            music_open: self.shared.music.panel_open,
+            crash_visible: self.shared.crash.visible,
+            notifications_open: self.notifications.visible(),
+            // The account panels, the news browser and the tooltips keep their
+            // own open state in the bindings that have not landed yet; until they
+            // do these stay closed rather than opening on a guess.
             ..overlays::OverlayData::default()
         }
     }
