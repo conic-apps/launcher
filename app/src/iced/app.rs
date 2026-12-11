@@ -1258,17 +1258,17 @@ impl App {
         // The news browser's list, from the feed the binding built. The panel also
         // carries the search row and the detail; both are named in MIGRATION.md as
         // still to wire.
-        let news: Option<Element<'_, Message>> = self.shared.news.visible().then(|| {
+        let news: Option<Element<'_, Message>> = self.news.visible().then(|| {
             use conic_iced_ui::components::overlays::news::news_panel::NewsListPanel;
             use conic_iced_ui::components::overlays::news::news_root::{Message as Root, NewsRoot};
 
             let list = NewsListPanel::new(self.shared.tokens)
                 .panel_width(NEWS_PANEL_WIDTH)
                 .panel_height((self.shared.window_size.height - 44.0).max(0.0))
-                .title(self.shared.news.title(&self.shared.i18n).to_owned())
-                .kind_label(self.shared.news.title(&self.shared.i18n).to_owned())
-                .cards(self.shared.news.cards())
-                .loading(self.shared.news.loading())
+                .title(self.news.title(&self.shared.i18n).to_owned())
+                .kind_label(self.news.title(&self.shared.i18n).to_owned())
+                .cards(self.news.cards())
+                .loading(self.news.loading())
                 .on_card_clicked(|card| Root::CardClicked(card.id.clone()))
                 .view();
 
@@ -1316,7 +1316,7 @@ impl App {
             settings_open: self.shared.shell.open,
             command_palette_open: self.shared.palette.visible(),
             multiplayer_open: false,
-            news_open: self.shared.news.visible(),
+            news_open: self.news.visible(),
             notifications_open: self.notifications.visible(),
             account_summary_open: self.account_summary_open,
             account_name: account
@@ -1352,7 +1352,7 @@ impl App {
             account_details_open: self.account_details_open,
             instance_menu_open: self.instance_menu_open,
             notifications_open: self.notifications.visible(),
-            news_open: self.shared.news.visible(),
+            news_open: self.news.visible(),
             // The multiplayer overlay keeps its open state in a binding that has
             // not landed yet; until it does it stays closed rather than opening on
             // a guess.
