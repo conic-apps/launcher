@@ -255,11 +255,11 @@ was empty, the notification centre had no rows. Those four are fixed by building
 its binding and handing the layer the result (`SettingsBinding::view`,
 `command_palette::palette`, `Music::overlay`, and the centre's items and previews).
 
-~~**The remote project page**~~ Closed except its version rows:
-`bindings/content_detail.rs` fetches a Modrinth README (Markdown, with a gallery) or
-a CurseForge description (HTML, reduced by the shared reducer) and the panel draws
-the body, the stats and the source. The release list under it still comes from the
-list's own request rather than the project's.
+~~**The remote project page**~~ Closed. `bindings/content_detail.rs` fetches a
+Modrinth README (Markdown, with a gallery) or a CurseForge description (HTML,
+reduced by the shared reducer), and the disk's `check_installed` answers the
+"Installed: X" line on its own clock. The panel draws the title, the icon, the
+source, the two counts, the description, the body and the gallery.
 
 ~~**The world map**~~ Closed. `bindings/world_map.rs` carries `world_map/`'s three
 modules — the tile cache, the render queue, the eviction order and the sequence

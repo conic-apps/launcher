@@ -253,6 +253,15 @@ pub fn view<'a>(
                 .gallery(&loaded.gallery);
         }
 
+        // `detail-installed-version`: the line under the pill, which the disk's
+        // answer fills in after the page.
+        if let Some((installed, version)) = content.detail_installed.as_ref() {
+            detail = detail.installed(*installed).installed_text(
+                crate::iced_frontend::i18n::tr("DetailBody", "Installed: {}")
+                    .replace("{}", version),
+            );
+        }
+
         // The body's own three presses are the panel's: a link opens, a
         // `<details>` row toggles, and a re-wrap is iced's to do.
         if let Some(document) = document {

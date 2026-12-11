@@ -358,6 +358,12 @@ pub(crate) enum Message {
         seq: u64,
         result: Box<Result<crate::iced_frontend::bindings::content_detail::Fetched, String>>,
     },
+    /// Whether the project is already installed, and which version's file says so.
+    DetailInstalled {
+        seq: u64,
+        installed: bool,
+        version: String,
+    },
     /// `SaveDetailState.open`: a save's card was pressed, so its details — and its
     /// map — are what the panel draws.
     OpenSave(String),
@@ -495,6 +501,9 @@ pub(crate) struct Content {
     /// The remote project whose detail page is open, fetched. `detail_seq` drops a
     /// reply that lands after the reader moved on.
     pub(crate) detail: Option<crate::iced_frontend::bindings::content_detail::LoadedDetail>,
+    /// `detail-installed` and `detail-installed-version`: the disk's answer, which
+    /// lands after the page and is `None` until it does.
+    pub(crate) detail_installed: Option<(bool, String)>,
     detail_seq: u64,
     /// The save whose details are open, which is what the map is drawn for.
     open_save: Option<String>,
@@ -635,6 +644,7 @@ impl Content {
             save_detail: None,
             open_save: None,
             detail: None,
+            detail_installed: None,
             detail_seq: 0,
             search: SearchView::default(),
             version_page: 0,
@@ -878,11 +888,23 @@ impl Content {
                 self.save_detail = None;
                 self.open_save = None;
                 self.detail = None;
+                self.detail_installed = None;
                 self.detail_seq += 1;
 
                 Task::none()
             }
             Message::OpenDetail(id) => self.open_detail(id),
+            Message::DetailInstalled {
+                seq,
+                installed,
+                version,
+            } => {
+                if seq == self.detail_seq {
+                    self.detail_installed = Some((installed, version));
+                }
+
+                Task::none()
+            }
             Message::DetailLoaded { seq, result } => {
                 // A reply that raced another card belongs to a page nobody is
                 // looking at.
@@ -1381,18 +1403,50 @@ impl Content {
         use crate::iced_frontend::bindings::content_detail::{self, Platform};
 
         self.detail = None;
+        self.detail_installed = None;
         self.detail_seq += 1;
         let seq = self.detail_seq;
         let platform = Platform::from_key(self.session.platform.key());
 
         let owned = id.clone();
-        Task::perform(
+        let page = Task::perform(
             async move { content_detail::load(platform, &owned).await },
             move |result| Message::DetailLoaded {
                 seq,
                 result: Box::new(result),
             },
-        )
+        );
+
+        // The disk is asked separately: a project page is worth drawing before its
+        // installed state is known, and a modpack has no folder to ask about.
+        let installed = self.session.kind.content_kind().map(|kind| {
+            let scope = content::remote::ContentScope::new(self.session.instance_id.clone(), kind);
+            let api = remote_api(self.session.platform);
+            let id = id.clone();
+
+            Task::perform(
+                async move {
+                    let checked = content::remote::check_installed(&scope, api, &id).await;
+                    let version = checked
+                        .files
+                        .first()
+                        .and_then(|file| file.version.clone())
+                        .unwrap_or_default();
+
+                    (checked.installed, version)
+                },
+                move |(installed, version)| Message::DetailInstalled {
+                    seq,
+                    installed,
+                    version,
+                },
+            )
+        });
+
+        match installed {
+            Some(installed) => Task::batch([page, installed]),
+            None => page,
+        }
     }
 
     /// Re-reads the open save's details, which is what a parse landing while its
@@ -2154,6 +2208,14 @@ fn filter_row_height_of(available: f32, widths: impl Iterator<Item = f32>) -> f3
 
 /// A chip's width, estimated from its label: iced shapes text during layout and
 /// publishes no width back, so [`CHIP_CHAR_WIDTH`] stands in for the shaping.
+/// The content crate's own spelling of a platform, which its remote calls take.
+fn remote_api(platform: Platform) -> content::remote::RemotePlatform {
+    match platform {
+        Platform::Modrinth => content::remote::RemotePlatform::Modrinth,
+        Platform::CurseForge => content::remote::RemotePlatform::CurseForge,
+    }
+}
+
 fn estimate_chip_width(label: &str) -> f32 {
     label.chars().count() as f32 * CHIP_CHAR_WIDTH + 2.0 * CHIP_PADDING_X
 }
