@@ -12,6 +12,7 @@
 //! message, and schedules the beats a component cannot own.
 
 pub mod accounts;
+pub mod background;
 pub mod command_palette;
 pub mod config;
 pub mod content;
