@@ -244,6 +244,10 @@ impl App {
 
                 Task::none()
             }
+            // A layer's own messages. Each overlay reports the *component's*
+            // message type, and the binding that owns the state behind it takes
+            // its own — the two are joined by a conversion per domain, which is
+            // the one piece of the wiring still owed.
             Message::Overlay(_) => Task::none(),
             Message::ConfigChanged => self.config.changed(&mut self.shared).map(Message::Config),
             Message::Config(inner) => {
