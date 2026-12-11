@@ -229,54 +229,22 @@ counted was 221 of 221 when the tree went.
 | Release binary, stripped, macOS arm64 | 11.04 MiB |
 | Gates | `cargo fmt --check`, `clippy --workspace --all-targets --release -- -D warnings`, 51 test binaries, `rustdoc -D warnings`, `cargo shear`, `tools/update-i18n.py` — all clean |
 
-### The open defect: the instance list does not paint
+### The instrument, and the false alarm it caused
 
-The data arrives, the layout is right, and the draw calls run — the rows are laid out at
-their computed rects and drawn with the whole window as their viewport — yet nothing of
-the list reaches the frame. Everything else on the same screen (the summary card, the
-quick-join panel, the footer) paints normally.
+`CONIC_SCREENSHOT` photographs the frame the compositor drew last, not the interface as it
+stands: `iced::window::screenshot` re-renders the *current primitives*, and those are
+whatever the last `present` recorded. The listing arrives about two seconds after the first
+frame, so a capture taken at 1.2s photographed an empty list — and everything built on top
+of that reading (a "rounding" of bisections, a hunt through widgets, layers and fonts) was
+chasing a photograph of the wrong moment.
 
-Ruled out, each by a change that would have shown it: the row widgets (a plain amber
-container in the row's place draws nothing either), the group and card views, the
-`Stack` around the scrollable, conic's `ScrollView` against iced's plain `scrollable`,
-the scrollbar, the `MouseArea` wrapper, the canvas icons, the badge's 100px radius, the
-theme, the fonts, the row padding, the spacers, and — by patching `iced_graphics` — layer
-merging.
+The helper now takes two frames, 400ms apart, and the second is the one to read. With
+that, the launcher draws its game screen in full: the summary card with its name, chips
+and launch pill, the quick-join panel, the parallax world behind them, the instance list
+with its three groups and their accent colours, and the footer.
 
-Established:
-
-- A `scrollable` laid out against a `Length::Fill` height resolves to nothing here; at a
-  stated height it paints. The shell now keeps the window's size and the game screen
-  hands the list what the footer leaves.
-- The same element flips between painting and not painting when a transparent wrapper is
-  added above it or when it is built one call deeper. That is the signature of a widget
-  tree whose state and element trees disagree, not of a widget that draws wrongly — two
-  instances of that class have already been found and fixed (`Scaled` indexing
-  `tree.children[0]`, and a probe wrapper that did not forward `tag`/`state`).
-
-A shape that once reproduced it outside the launcher — `cargo run --example probe` with
-`PROBE_STEP=16`, a `scrollable` over three padded containers — paints again in the next
-build. So does step 15, a container whose child is a `Space` inside a `scrollable`. The
-probe is therefore not a reproduction yet: it paints every shape the launcher's list is
-made of, while the launcher paints none of them, deterministically over six runs. The
-difference is somewhere in the launcher's own tree, and the instrument that can find it
-without a display is the layout test described below.
-
-The same harness produced both outcomes for the same element in two builds: a
-hand-built copy of the group row painted in one and drew nothing in the next, with no
-change to that element. A defect that follows the surrounding code rather than the
-widget is not a widget bug; it needs a debugger on a machine with a display, and a
-from-scratch composition verified one screen at a time is the safer route than more
-bisection here.
-
-Two more facts worth having: the listing arrives about two seconds after the first frame,
-so an early capture photographs the empty state — the screenshots that showed nothing were
-sometimes just early. And a flat, data-driven list of plain containers paints nothing while
-an identical loop over literal rows paints, with owned labels making no difference.
-
-The next instrument is a layout test with a fake renderer: assert, for every custom
-widget, that the trees `children()` reports match the nodes `layout()` builds and the
-indices `draw()` reads. That can run without a window, which is what this machine has.
+The lesson is written here because it will be needed again: a capture that disagrees with
+the code is a broken instrument until proven otherwise. Two frames that differ prove it.
 
 ### What is left
 

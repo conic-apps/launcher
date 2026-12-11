@@ -99,6 +99,8 @@ pub struct App {
     /// Whether the window's own platform hooks are installed, which waits for the
     /// window to exist.
     window_hooks: bool,
+    /// How many frames this run has captured.
+    shots: u32,
     screens: Screens,
     /// `app.slint`'s overlay layers, above every screen.
     overlays: Overlays<'static>,
@@ -249,6 +251,7 @@ impl App {
             config: bindings::config::ConfigBinding::new(),
             title_bar,
             window_hooks: false,
+            shots: 0,
             screens,
             overlays,
         }
@@ -529,6 +532,27 @@ impl App {
                     return Task::none();
                 };
 
+                // `CONIC_SHOTS=n` takes n frames in one run, so a frame that differs
+                // from the next is the capture's doing and not the interface's.
+                let wanted: u32 = std::env::var("CONIC_SHOTS")
+                    .ok()
+                    .and_then(|value| value.parse().ok())
+                    .unwrap_or(2);
+                let taken = self.shots + 1;
+                self.shots = taken;
+
+                let path = if wanted > 1 {
+                    let mut numbered = std::path::PathBuf::from(&path);
+                    let stem = numbered
+                        .file_stem()
+                        .map(|stem| stem.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    numbered.set_file_name(format!("{stem}-{taken}.png"));
+                    numbered.into_os_string()
+                } else {
+                    path
+                };
+
                 let size = shot.size;
                 let written =
                     image::RgbaImage::from_raw(size.width, size.height, shot.rgba.to_vec())
@@ -547,6 +571,15 @@ impl App {
                         std::path::Path::new(&path).display()
                     ),
                     Err(error) => log::error!("the screenshot failed: {error}"),
+                }
+
+                if taken < wanted {
+                    return Task::perform(
+                        async {
+                            std::thread::sleep(std::time::Duration::from_millis(400));
+                        },
+                        |()| Message::Capture,
+                    );
                 }
 
                 iced::exit()
