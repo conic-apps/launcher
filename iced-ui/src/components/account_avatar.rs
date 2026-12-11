@@ -210,7 +210,7 @@ mod tests {
     use super::*;
     use crate::theme::Flavor;
 
-    fn avatar<'a>() -> AccountAvatar<'a> {
+    fn avatar() -> AccountAvatar {
         AccountAvatar::new(Tokens::default())
     }
 
@@ -245,7 +245,7 @@ mod tests {
     #[test]
     fn the_ring_is_tinted_by_the_account_type() {
         let tokens = Tokens::new(Flavor::Mocha, false);
-        let ring = |kind: &'static str| AccountAvatar::new(tokens).kind(kind).ring_color();
+        let ring = |kind: &str| AccountAvatar::new(tokens).kind(kind).ring_color();
 
         assert_eq!(ring(""), tokens.overlay_0);
         assert_eq!(ring("Microsoft"), tokens.green);
