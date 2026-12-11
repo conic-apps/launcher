@@ -17,8 +17,6 @@ use crate::iced_frontend::overlays::news::news_root as iced_ui_news;
 use crate::iced_frontend::overlays::notifications as iced_ui_notifications;
 use crate::iced_frontend::overlays::settings as iced_ui_settings;
 
-use crate::iced_frontend::overlays::content::filter_panel as conic_iced_ui_filter;
-
 use super::bindings;
 use super::overlays::{self, Overlays};
 use super::screens::{self, Screens};
@@ -109,21 +107,6 @@ pub struct App {
     screens: Screens,
     /// `app.slint`'s overlay layers, above every screen.
     overlays: Overlays<'static>,
-}
-
-/// The filter form's own presses, in the content binding's words.
-fn filter_message(message: conic_iced_ui_filter::Message) -> bindings::content::Message {
-    use conic_iced_ui_filter::Message as Filter;
-
-    match message {
-        Filter::Input(query) => bindings::content::Message::Input(query),
-        Filter::Search => bindings::content::Message::Search,
-        Filter::ChipClicked(value) => bindings::content::Message::ChipClicked(value),
-        Filter::VersionPagePrev => bindings::content::Message::VersionPagePrev,
-        Filter::VersionPageNext => bindings::content::Message::VersionPageNext,
-        // The form measures its own chips; the binding already knows their height.
-        Filter::ChipMeasured(_, _) => bindings::content::Message::Search,
-    }
 }
 
 /// `NewsListPanel`'s `panel-width`: `.slint`'s

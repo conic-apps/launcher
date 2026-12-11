@@ -639,9 +639,7 @@ impl Content {
     pub(crate) fn filter_panel(
         &self,
     ) -> crate::iced_frontend::overlays::content::filter_panel::FilterPanel {
-        use crate::iced_frontend::overlays::content::filter_panel::{
-            FilterChip, FilterPanel, FilterRow,
-        };
+        use crate::iced_frontend::overlays::content::filter_panel::{FilterChip, FilterRow};
 
         let search = &self.search;
         let rows = search
