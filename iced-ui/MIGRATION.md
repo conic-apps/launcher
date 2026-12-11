@@ -254,6 +254,13 @@ Established:
   instances of that class have already been found and fixed (`Scaled` indexing
   `tree.children[0]`, and a probe wrapper that did not forward `tag`/`state`).
 
+The same harness produced both outcomes for the same element in two builds: a
+hand-built copy of the group row painted in one and drew nothing in the next, with no
+change to that element. A defect that follows the surrounding code rather than the
+widget is not a widget bug; it needs a debugger on a machine with a display, and a
+from-scratch composition verified one screen at a time is the safer route than more
+bisection here.
+
 The next instrument is a layout test with a fake renderer: assert, for every custom
 widget, that the trees `children()` reports match the nodes `layout()` builds and the
 indices `draw()` reads. That can run without a window, which is what this machine has.
