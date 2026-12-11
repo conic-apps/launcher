@@ -45,7 +45,7 @@ pub mod quick_join;
 
 use conic_iced_ui::Tokens;
 use conic_iced_ui::components::Scrim;
-use iced::widget::{column, container, row, stack};
+use iced::widget::{column, container, stack};
 use iced::{Color, Element, Length, Padding, Task};
 
 use super::game::footer::GameFooterBar;
@@ -69,7 +69,9 @@ const COLUMN_TOP: f32 = 8.0;
 const SUMMARY_GAP: f32 = 4.0;
 /// `x: parent.width - self.width + 320px` on a 680px list: the visible slice is
 /// the window's rightmost 360px.
-const LIST_WIDTH: f32 = 680.0;
+/// `InstancesList { x: parent.width - self.width + 320px }` on an 840px window: the
+/// list starts here, and the window shows the 360px it has room for.
+const LIST_LEFT: f32 = 480.0;
 
 /// This screen's messages.
 ///
@@ -299,14 +301,30 @@ impl GameScreen {
         let tokens = shared.tokens;
         let data = &shared.game;
 
-        let body = row![
-            self.left_column(tokens, data),
+        // The `.slint` root places the two as siblings: the column at the left edge
+        // and the list 480px in, running past the window. Laid out side by side the
+        // list would start at 160 and the window would show the wrong slice of it.
+        let list: Element<'_, AppMessage> =
             container(self.instance_list(tokens, data, shared.window_size.height))
-                .width(Length::Fixed(LIST_WIDTH))
-                .height(Length::Fill),
-        ]
-        .width(Length::Fill)
-        .height(Length::Fill);
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .padding(Padding {
+                    top: 0.0,
+                    right: 0.0,
+                    bottom: 0.0,
+                    left: LIST_LEFT,
+                })
+                .into();
+
+        let column: Element<'_, AppMessage> = container(self.left_column(tokens, data))
+            .width(Length::Fixed(LIST_LEFT))
+            .height(Length::Fill)
+            .into();
+
+        let body: Element<'_, AppMessage> = stack![list, column]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
 
         let footer: Element<'_, AppMessage> = container(self.footer(tokens, data))
             .width(Length::Fill)
@@ -493,6 +511,9 @@ impl GameScreen {
             // The list fills what the footer leaves: the `.slint` root read its
             // own `height`, and iced cannot.
             .height((window_height - TITLE_BAR_HEIGHT - FOOTER_HEIGHT).max(0.0))
+            // `rail-x` measures a row against the list's own height, which the
+            // `.slint` root read from itself.
+            .viewport_height((window_height - TITLE_BAR_HEIGHT - FOOTER_HEIGHT).max(0.0))
             .rows(rows)
             .view(tokens)
             .map(|message| match message {

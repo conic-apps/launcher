@@ -984,15 +984,7 @@ impl<'a> InstancesList<'a> {
         // its scrollbar 8px its side of it. Narrowing the viewport by the same
         // 320px puts iced's rail where the `.slint` draws its track and clips
         // exactly what the window clips.
-        let scrollable = container(scrollable)
-            .width(Length::Fill)
-            .height(height)
-            .padding(Padding {
-                top: 0.0,
-                right: OVERHANG,
-                bottom: 0.0,
-                left: 0.0,
-            });
+        let scrollable = container(scrollable).width(Length::Fill).height(height);
 
         if !self.show_placeholder && self.tool_bar.is_none() {
             return scrollable.into();
