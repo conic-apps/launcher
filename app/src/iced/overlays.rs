@@ -235,6 +235,11 @@ impl<'a> Overlays<'a> {
     }
 
     /// The flags, replaced in place.
+    /// Replaces the palette the layer mounts.
+    pub fn set_palette(&mut self, palette: CommandPaletteOverlay) {
+        self.palette = palette;
+    }
+
     pub fn set_data(&mut self, data: OverlayData) {
         self.data = data;
     }
@@ -403,6 +408,9 @@ impl<'a> Overlays<'a> {
             );
         }
 
+        // The overlay is built by the palette's binding, which resolves every key
+        // against the catalogue and knows the selection; the layer mounts what it
+        // was last handed.
         if self.data.palette_open {
             layers = layers.push(
                 self.palette

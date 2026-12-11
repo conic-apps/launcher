@@ -344,6 +344,15 @@ impl App {
         let wizard = self.setup.data(&self.shared);
         self.screens.setup.set_data(wizard);
 
+        // The palette's overlay is built from its binding each frame, so the layer
+        // mounts one that already knows the query, the rows and the selection.
+        self.overlays
+            .set_palette(bindings::command_palette::palette(
+                &self.shared,
+                None,
+                self.shared.window_size.width,
+            ));
+
         // The bar's own projection: the chip, the field's placeholder and the
         // hotkey, none of which the widget can read for itself.
         self.title_bar.set_data(self.title_bar_data());
