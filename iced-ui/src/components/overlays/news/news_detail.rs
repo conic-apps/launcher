@@ -20,6 +20,8 @@
 //! The 112px loading block is drawn unchanged; the spinner's `y: 40px` is its own
 //! padding, since iced offsets a child inside its parent rather than from it.
 
+use std::sync::Arc;
+
 use iced::widget::text::{LineHeight, Wrapping};
 use iced::widget::{Space, column, container, image, row, text};
 use iced::{Background, Border, Color, ContentFit, Element, Length, Padding, Pixels, Shadow, font};
@@ -83,7 +85,7 @@ pub struct NewsDetailPanel<'a> {
     tag_label: String,
     date: String,
     body: NewsBody<'a>,
-    on_scroll: Option<Box<dyn Fn(Viewport) -> Message + 'a>>,
+    on_scroll: Option<Arc<dyn Fn(Viewport) -> Message + 'a>>,
 }
 
 impl<'a> NewsDetailPanel<'a> {
@@ -162,11 +164,11 @@ impl<'a> NewsDetailPanel<'a> {
     /// The scroller's viewport, which the `.slint` read as `scroller.content-y`
     /// and `scroller.height` to place the body's culling window.
     pub fn on_scroll(mut self, on_scroll: impl Fn(Viewport) -> Message + 'a) -> Self {
-        self.on_scroll = Some(Box::new(on_scroll));
+        self.on_scroll = Some(Arc::from(on_scroll));
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let header = HeaderBar::new(tokens, self.title.clone())
             .icon("newspaper")
             .view();
@@ -201,9 +203,12 @@ impl<'a> NewsDetailPanel<'a> {
 
         let mut scroller = ScrollView::new(tokens, content).scrollbar_disabled(false);
 
+        // Cloned rather than borrowed: a `view` that returned an element borrowing
+        // its own field could not be mounted by a caller that builds the panel per
+        // frame, which is every caller with a document to borrow.
         if let Some(on_scroll) = &self.on_scroll {
-            let on_scroll: &dyn Fn(Viewport) -> Message = on_scroll.as_ref();
-            scroller = scroller.on_scroll(on_scroll);
+            let on_scroll = Arc::clone(on_scroll);
+            scroller = scroller.on_scroll(move |viewport| on_scroll(viewport));
         }
 
         container(scroller.view())
@@ -219,7 +224,7 @@ impl<'a> NewsDetailPanel<'a> {
     }
 
     /// The hero row and, under it, the body.
-    fn details(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn details(&self, tokens: Tokens) -> Element<'a, Message> {
         let hero_image: Element<'_, Message> = match &self.hero {
             Some(handle) => image(handle.clone())
                 .content_fit(ContentFit::Cover)
