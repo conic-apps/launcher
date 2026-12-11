@@ -248,7 +248,22 @@ the code is a broken instrument until proven otherwise. Two frames that differ p
 
 ### What is left
 
-Two things, and neither is a piece of the UI that went missing:
+**Overlays that still mount a bare component.** Half the layers mounted
+`Component::new()` and nothing else, because their projection was never handed over: the
+settings drawer drew eight headings over nothing, the palette drew a `Space`, the music card
+was empty, the notification centre had no rows. Those four are fixed by building each from
+its binding and handing the layer the result (`SettingsBinding::view`,
+`command_palette::palette`, `Music::overlay`, and the centre's items and previews).
+
+Still bare: **account summary, account details, crash prompt, instance menu, news browser**.
+The first four have no projection in their bindings at all. The account summary needs a
+decision first: its `SummaryAccount` and `CurrentAccountCard` hold `&'a str` and a row is
+rebuilt every frame from the account store, so either those components take owned strings or
+the shell keeps the projection alive as long as the element. An attempt at the former spread
+a `'static` bound through `AccountAvatar` and the title bar's chip, and was reverted rather
+than half-applied.
+
+Two more things, and neither is a piece of the UI that went missing:
 
 1. **Three OS window details.** The traffic lights' custom inset on macOS, the Windows
    caption colour, and the Windows CJK font patch. Each needs a handle on the native
