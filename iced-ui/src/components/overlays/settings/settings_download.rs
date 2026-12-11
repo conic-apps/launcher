@@ -145,7 +145,7 @@ impl<'a> SettingsDownload<'a> {
         }
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let concurrent = SettingItem::new(tokens, CONCURRENT_DOWNLOADS)
             .group_first(true)
             .trailing(
@@ -187,8 +187,8 @@ impl<'a> SettingsDownload<'a> {
         let rows = Column::new()
             .width(Length::Fill)
             .spacing(SECTION_SPACING)
-            .push(Element::<'_, Message>::from(options))
-            .push(Element::<'_, Message>::from(proxy));
+            .push(Element::from(options))
+            .push(Element::from(proxy));
 
         container(rows)
             .width(Length::Fill)

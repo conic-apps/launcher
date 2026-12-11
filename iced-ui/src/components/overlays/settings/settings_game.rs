@@ -142,11 +142,25 @@ impl Default for GameConfig<'_> {
     }
 }
 
+/// `COLLECTORS`, materialised once so a section borrows the table and not itself.
+mod tables {
+    use std::sync::OnceLock;
+
+    use super::COLLECTORS;
+
+    pub(super) fn collectors() -> &'static [String] {
+        static TABLE: OnceLock<Vec<String>> = OnceLock::new();
+
+        TABLE.get_or_init(|| COLLECTORS.iter().map(|name| (*name).to_owned()).collect())
+    }
+}
+
 /// The launch section of the settings drawer.
 pub struct SettingsGame<'a> {
     config: GameConfig<'a>,
     group_inset: f32,
-    collectors: Vec<String>,
+    /// `COLLECTORS`, materialised once; see the note in `settings_accessibility`.
+    collectors: &'static [String],
 }
 
 impl<'a> SettingsGame<'a> {
@@ -154,7 +168,7 @@ impl<'a> SettingsGame<'a> {
         Self {
             config,
             group_inset: GROUP_INSET,
-            collectors: COLLECTORS.iter().map(|name| (*name).to_owned()).collect(),
+            collectors: tables::collectors(),
         }
     }
 
@@ -185,7 +199,7 @@ impl<'a> SettingsGame<'a> {
             || self.config.ignore_patch_discrepancies
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let size_row = row![
             Input::new(tokens)
                 .input_width(FIELD_WIDTH)
@@ -266,8 +280,8 @@ impl<'a> SettingsGame<'a> {
             .on_reset(|| Message::ResetAdvanced)
             .push(
                 SettingItem::new(tokens, GC).trailing(
-                    Select::new(tokens, &self.collectors)
-                        .display_name(&self.collectors)
+                    Select::new(tokens, self.collectors)
+                        .display_name(self.collectors)
                         .value(self.config.gc)
                         .on_selected(Message::Gc)
                         .view(),
@@ -350,9 +364,9 @@ impl<'a> SettingsGame<'a> {
         let rows = Column::new()
             .width(Length::Fill)
             .spacing(SECTION_SPACING)
-            .push(Element::<'_, Message>::from(basics))
-            .push(Element::<'_, Message>::from(memory))
-            .push(Element::<'_, Message>::from(advanced));
+            .push(Element::from(basics))
+            .push(Element::from(memory))
+            .push(Element::from(advanced));
 
         container(rows)
             .width(Length::Fill)

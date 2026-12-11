@@ -104,7 +104,7 @@ impl<'a> SettingsAppearance<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let follow_system = SettingItem::new(tokens, FOLLOW_SYSTEM)
             .description(FOLLOW_SYSTEM_DESCRIPTION)
             .icon("moon")
@@ -185,8 +185,8 @@ impl<'a> SettingsAppearance<'a> {
         let rows = Column::new()
             .width(Length::Fill)
             .spacing(SECTION_SPACING)
-            .push(Element::<'_, Message>::from(theme))
-            .push(Element::<'_, Message>::from(background));
+            .push(Element::from(theme))
+            .push(Element::from(background));
 
         container(rows)
             .width(Length::Fill)

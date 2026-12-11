@@ -55,22 +55,49 @@ pub struct AccessibilityConfig<'a> {
     pub high_contrast: bool,
 }
 
+/// The `.slint`'s option tables, materialised once: `Select` and the dropdowns
+/// take slices, and a slice owned by a per-frame struct would tie every element to
+/// it.
+mod tables {
+    use std::sync::OnceLock;
+
+    use super::{REMINDERS, REMINDER_NAMES};
+
+    pub(super) fn reminders() -> &'static [String] {
+        static TABLE: OnceLock<Vec<String>> = OnceLock::new();
+
+        TABLE.get_or_init(|| REMINDERS.iter().map(|name| (*name).to_owned()).collect())
+    }
+
+    pub(super) fn reminder_names() -> &'static [String] {
+        static TABLE: OnceLock<Vec<String>> = OnceLock::new();
+
+        TABLE.get_or_init(|| {
+            REMINDER_NAMES
+                .iter()
+                .map(|name| (*name).to_owned())
+                .collect()
+        })
+    }
+}
+
 /// The accessibility section of the settings drawer.
 pub struct SettingsAccessibility<'a> {
     config: AccessibilityConfig<'a>,
-    reminders: Vec<String>,
-    reminder_names: Vec<String>,
+    /// `REMINDERS` and `REMINDER_NAMES`, materialised once. Held as `'static`
+    /// slices rather than owned vectors so a `view` borrows the tables and not the
+    /// section: a caller that builds a section per frame can then mount the
+    /// element it returns.
+    reminders: &'static [String],
+    reminder_names: &'static [String],
 }
 
 impl<'a> SettingsAccessibility<'a> {
     pub fn new(config: AccessibilityConfig<'a>) -> Self {
         Self {
             config,
-            reminders: REMINDERS.iter().map(|name| (*name).to_owned()).collect(),
-            reminder_names: REMINDER_NAMES
-                .iter()
-                .map(|name| (*name).to_owned())
-                .collect(),
+            reminders: tables::reminders(),
+            reminder_names: tables::reminder_names(),
         }
     }
 
@@ -80,12 +107,12 @@ impl<'a> SettingsAccessibility<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let reminder = SettingItem::new(tokens, GAME_UPDATE_REMINDER)
             .group_first(true)
             .trailing(
-                Select::new(tokens, &self.reminders)
-                    .display_name(&self.reminder_names)
+                Select::new(tokens, self.reminders)
+                    .display_name(self.reminder_names)
                     .value(self.config.version_reminder)
                     .on_selected(Message::VersionReminder)
                     .view(),
@@ -119,8 +146,8 @@ impl<'a> SettingsAccessibility<'a> {
         let rows = Column::new()
             .width(Length::Fill)
             .spacing(SECTION_SPACING)
-            .push(Element::<'_, Message>::from(language))
-            .push(Element::<'_, Message>::from(contrast));
+            .push(Element::from(language))
+            .push(Element::from(contrast));
 
         container(rows)
             .width(Length::Fill)

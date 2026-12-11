@@ -107,7 +107,7 @@ impl SettingsAbout {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let mut feedback = SettingGroup::new(
             tokens,
             [
@@ -168,8 +168,8 @@ impl SettingsAbout {
         let rows = Column::new()
             .width(Length::Fill)
             .spacing(SECTION_SPACING)
-            .push(Element::<'_, Message>::from(feedback))
-            .push(Element::<'_, Message>::from(credits));
+            .push(Element::from(feedback))
+            .push(Element::from(credits));
 
         container(rows)
             .width(Length::Fill)

@@ -80,41 +80,75 @@ pub struct GeneralConfig<'a> {
     pub instances_location: &'a str,
 }
 
-/// The general section of the settings drawer.
-pub struct SettingsGeneral<'a> {
-    config: GeneralConfig<'a>,
-    languages: Vec<DropdownOption>,
-    #[allow(dead_code)] // the language step owns the tiles; this is the drawer's copy
-    language_keys: Vec<String>,
-    channels: Vec<String>,
-    channel_names: Vec<String>,
-}
+/// The `.slint`'s option tables, materialised once.
+mod tables {
+    use std::sync::OnceLock;
 
-impl<'a> SettingsGeneral<'a> {
-    pub fn new(config: GeneralConfig<'a>) -> Self {
-        Self {
-            config,
-            languages: LANGUAGE_KEYS
+    use super::{BETA, CHANNELS, DropdownOption, LANGUAGE_KEYS, STABLE};
+
+    pub(super) fn languages() -> &'static [DropdownOption] {
+        static TABLE: OnceLock<Vec<DropdownOption>> = OnceLock::new();
+
+        TABLE.get_or_init(|| {
+            LANGUAGE_KEYS
                 .iter()
                 .map(|(key, label)| DropdownOption {
                     key: (*key).to_owned(),
                     label: (*label).to_owned(),
                     icon: String::new(),
                 })
-                .collect(),
-            #[allow(dead_code)] // the language step owns the tiles; this is the drawer's copy
-    language_keys: LANGUAGE_KEYS
-                .iter()
-                .map(|(key, _)| (*key).to_owned())
-                .collect(),
-            channels: CHANNELS.iter().map(|name| (*name).to_owned()).collect(),
-            channel_names: CHANNELS
+                .collect()
+        })
+    }
+
+    pub(super) fn language_keys() -> &'static [String] {
+        static TABLE: OnceLock<Vec<String>> = OnceLock::new();
+
+        TABLE.get_or_init(|| LANGUAGE_KEYS.iter().map(|(key, _)| (*key).to_owned()).collect())
+    }
+
+    pub(super) fn channels() -> &'static [String] {
+        static TABLE: OnceLock<Vec<String>> = OnceLock::new();
+
+        TABLE.get_or_init(|| CHANNELS.iter().map(|name| (*name).to_owned()).collect())
+    }
+
+    pub(super) fn channel_names() -> &'static [String] {
+        static TABLE: OnceLock<Vec<String>> = OnceLock::new();
+
+        TABLE.get_or_init(|| {
+            CHANNELS
                 .iter()
                 .map(|name| match *name {
                     "beta" => BETA.to_owned(),
                     _ => STABLE.to_owned(),
                 })
-                .collect(),
+                .collect()
+        })
+    }
+}
+
+/// The general section of the settings drawer.
+pub struct SettingsGeneral<'a> {
+    config: GeneralConfig<'a>,
+    /// The four tables, materialised once and held as `'static` slices: a `view`
+    /// must borrow the tables and not the section, or a caller that builds a
+    /// section per frame cannot mount what it returns.
+    languages: &'static [DropdownOption],
+    #[allow(dead_code)] // the language step owns the tiles; this is the drawer's copy
+    language_keys: &'static [String],
+    channels: &'static [String],
+    channel_names: &'static [String],
+}
+
+impl<'a> SettingsGeneral<'a> {
+    pub fn new(config: GeneralConfig<'a>) -> Self {
+        Self {
+            config,
+            languages: tables::languages(),
+            language_keys: tables::language_keys(),
+            channels: tables::channels(),
+            channel_names: tables::channel_names(),
         }
     }
 
@@ -124,12 +158,12 @@ impl<'a> SettingsGeneral<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let language = SettingItem::new(tokens, LANGUAGE)
             .icon("language")
             .group_first(true)
             .trailing(
-                DropdownSelect::new(tokens, &self.languages, Message::Language)
+                DropdownSelect::new(tokens, self.languages, Message::Language)
                     .placeholder(FOLLOW_SYSTEM)
                     .value(self.config.language)
                     .view(),
@@ -152,8 +186,8 @@ impl<'a> SettingsGeneral<'a> {
             .description(CHANNEL_DESCRIPTION)
             .item_disabled(!self.config.auto_update || !self.config.update_self_updating)
             .trailing(
-                Select::new(tokens, &self.channels)
-                    .display_name(&self.channel_names)
+                Select::new(tokens, self.channels)
+                    .display_name(self.channel_names)
                     .value(self.config.update_channel)
                     .on_selected(Message::UpdateChannel)
                     .view(),
@@ -197,7 +231,7 @@ impl<'a> SettingsGeneral<'a> {
             .width(Length::Fill)
             .spacing(SECTION_SPACING)
             .push(section)
-            .push(Element::<'_, Message>::from(storage));
+            .push(Element::from(storage));
 
         container(rows)
             .width(Length::Fill)

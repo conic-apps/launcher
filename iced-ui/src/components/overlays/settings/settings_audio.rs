@@ -84,7 +84,7 @@ impl SettingsAudio {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let music = SettingItem::new(tokens, ENABLE_MUSIC)
             .group_first(true)
             .group_last(!self.config.music_enabled)
@@ -127,8 +127,8 @@ impl SettingsAudio {
 
         let music_rows = Column::new()
             .width(Length::Fill)
-            .push(Element::<'_, Message>::from(music))
-            .push(Element::<'_, Message>::from(options));
+            .push(Element::from(music))
+            .push(Element::from(options));
 
         let music_group = SettingGroup::new(tokens, [music_rows]).title(BACKGROUND_MUSIC);
 
@@ -162,8 +162,8 @@ impl SettingsAudio {
         let rows = Column::new()
             .width(Length::Fill)
             .spacing(SECTION_SPACING)
-            .push(Element::<'_, Message>::from(music_group))
-            .push(Element::<'_, Message>::from(volumes));
+            .push(Element::from(music_group))
+            .push(Element::from(volumes));
 
         container(rows)
             .width(Length::Fill)

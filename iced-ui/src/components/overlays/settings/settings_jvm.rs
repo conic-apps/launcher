@@ -119,7 +119,7 @@ impl<'a> SettingsJvm<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let auto_install = SettingGroup::new(
             tokens,
             [SettingItem::new(tokens, AUTO_INSTALL)
@@ -152,8 +152,8 @@ impl<'a> SettingsJvm<'a> {
         let rows = Column::new()
             .width(Length::Fill)
             .spacing(SECTION_SPACING)
-            .push(Element::<'_, Message>::from(auto_install))
-            .push(Element::<'_, Message>::from(runtimes));
+            .push(Element::from(auto_install))
+            .push(Element::from(runtimes));
 
         container(rows)
             .width(Length::Fill)
