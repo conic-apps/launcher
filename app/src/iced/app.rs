@@ -7,6 +7,8 @@
 use iced::widget::column;
 use iced::{Element, Task, Theme};
 
+use conic_iced_ui::components::overlays::command_palette as iced_ui_palette;
+use conic_iced_ui::components::overlays::notifications as iced_ui_notifications;
 use conic_iced_ui::components::overlays::settings as iced_ui_settings;
 
 use super::bindings;
@@ -253,6 +255,8 @@ impl App {
 
                 match inner {
                     overlays::Message::Settings(inner) => self.drawer(inner),
+                    overlays::Message::Palette(inner) => self.palette(inner),
+                    overlays::Message::Notifications(inner) => self.notice(inner),
                     // The layers whose binding takes the component's own type
                     // directly are wired; the rest are named so a missing one is
                     // visible rather than swallowed.
@@ -443,6 +447,71 @@ impl App {
                 .settings
                 .update(bindings::settings::Message::Footer(inner), &mut self.shared)
                 .map(Message::Settings),
+        }
+    }
+
+    /// The command palette's press.
+    ///
+    /// The component reports three the palette's own state machine answers —
+    /// which row the pointer is over, which one was pressed, and the submit that
+    /// acts on it — and the binding, whose rows come from the modes, has no
+    /// counterpart for them yet.
+    fn palette(&mut self, message: iced_ui_palette::Message) -> Task<Message> {
+        use bindings::command_palette::Message as Binding;
+        use iced_ui_palette::Message as Palette;
+
+        let converted = match message {
+            Palette::Close => Some(Binding::Close),
+            Palette::MoveSelection(delta) => Some(Binding::MoveSelection(delta)),
+            Palette::BackToRoot => Some(Binding::BackToRoot),
+            Palette::ClearQuery => Some(Binding::ClearQuery),
+            Palette::Escape => Some(Binding::Escape),
+            Palette::QueryChanged(query) => Some(Binding::QueryChanged(query)),
+            Palette::Submit | Palette::Hover(_) | Palette::Press(_) => None,
+        };
+
+        match converted {
+            Some(message) => {
+                bindings::command_palette::update(&mut self.shared, message).map(Message::Palette)
+            }
+            None => Task::none(),
+        }
+    }
+
+    /// The notification centre's press.
+    ///
+    /// A task's cancel is the task binding's — it owns the confirmation — so the
+    /// centre reports it and the shell does not answer it here.
+    fn notice(&mut self, message: iced_ui_notifications::Message) -> Task<Message> {
+        use bindings::notifications::Message as Binding;
+        use iced_ui_notifications::Message as Centre;
+
+        let converted = match message {
+            Centre::Close => Some(Binding::Close),
+            Centre::ClearAll => Some(Binding::ClearAll),
+            Centre::TaskActivate(id) | Centre::NotificationActivate(id) => {
+                Some(Binding::Activate(id))
+            }
+            Centre::TaskExpireToast(id) | Centre::NotificationExpire(id) => {
+                Some(Binding::Expire(id))
+            }
+            Centre::NotificationDismiss(id) => Some(Binding::Dismiss(id)),
+            Centre::TaskCancel(id) => {
+                log::debug!(
+                    target: "app",
+                    "the centre asked to cancel task {id}; the task binding owns that"
+                );
+
+                None
+            }
+        };
+
+        match converted {
+            Some(message) => self
+                .notifications
+                .update(message)
+                .map(Message::Notifications),
+            None => Task::none(),
         }
     }
 
