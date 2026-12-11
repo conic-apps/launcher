@@ -3722,7 +3722,7 @@ def escape(text: str) -> str:
 # newline. A call in a doc comment would match too, which is why comment lines are
 # dropped before the scan rather than after it.
 CALL_SITE = re.compile(
-    r'\bt(?:_args)?\s*\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"'
+    r'\btr?(?:_args)?\s*\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"'
 )
 
 

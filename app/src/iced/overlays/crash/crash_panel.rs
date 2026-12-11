@@ -27,7 +27,9 @@
 
 use std::borrow::Cow;
 
+use crate::iced_frontend::i18n::tr;
 use iced::widget::{column, container, row, text};
+
 use iced::{Alignment, Background, Border, Color, Element, Font, Length, Padding, font};
 
 use crate::iced_frontend::graphics::components::HeaderBar;
@@ -37,13 +39,23 @@ use crate::iced_frontend::graphics::theme::Tokens;
 
 /// The header's `icon: "warning"` and `title`.
 const HEADER_ICON: &str = "warning";
-const HEADER_TITLE: &str = "Crash report";
+fn header_title() -> &'static str {
+    tr("CrashView", "Crash report")
+}
 
 /// `CrashView`'s three meta labels and the keywords lead-in.
-const LAUNCHER_VERSION: &str = "Launcher version";
-const HEAP: &str = "Heap / RAM";
-const JAVA_VERSION: &str = "Java version";
-const KEYWORDS: &str = "Suspicious keywords:";
+fn launcher_version() -> &'static str {
+    tr("CrashText", "Launcher version")
+}
+fn heap() -> &'static str {
+    tr("CrashText", "Heap / RAM")
+}
+fn java_version() -> &'static str {
+    tr("CrashText", "Java version")
+}
+fn keywords() -> &'static str {
+    tr("CrashView", "Suspicious keywords:")
+}
 
 /// `body { padding: 32px; spacing: 14px }`.
 const BODY_PADDING: f32 = 32.0;
@@ -233,11 +245,11 @@ impl CrashPanel {
 
         body = body.push(
             row![
-                MetaColumn::new(LAUNCHER_VERSION, &self.launcher_version).view(tokens),
+                MetaColumn::new(launcher_version(), &self.launcher_version).view(tokens),
                 MetaSeparator::new().view::<Message>(tokens),
-                MetaColumn::new(HEAP, memory).view(tokens),
+                MetaColumn::new(heap(), memory).view(tokens),
                 MetaSeparator::new().view::<Message>(tokens),
-                MetaColumn::new(JAVA_VERSION, &self.java_version).view(tokens),
+                MetaColumn::new(java_version(), &self.java_version).view(tokens),
             ]
             .spacing(0)
             .align_y(Alignment::Center)
@@ -280,7 +292,7 @@ impl CrashPanel {
 
         if !self.keywords.is_empty() {
             body = body.push(
-                text(format!("{KEYWORDS} {}", self.keywords.clone()))
+                text(format!("{} {}", keywords(), self.keywords.clone()))
                     .size(KEYWORDS_SIZE)
                     .font(tokens.body_font())
                     .wrapping(iced::widget::text::Wrapping::Word)
@@ -293,7 +305,7 @@ impl CrashPanel {
         let content = container(body).padding(BODY_PADDING).width(Length::Fill);
 
         let scrolling = column![
-            HeaderBar::new(tokens, HEADER_TITLE)
+            HeaderBar::new(tokens, header_title())
                 .icon(HEADER_ICON)
                 .view(),
             content,
@@ -444,7 +456,7 @@ pub fn summary(source: &str) -> &str {
 /// sentence and the kind's name can both be translated.
 pub fn exit_line(code: &str, kind: &str) -> String {
     if code.is_empty() {
-        format!("Exit: {}", exit_kind(kind))
+        tr("CrashText", "Exit: {}").replace("{}", exit_kind(kind))
     } else {
         format!("Exit code: {code} ({})", exit_kind(kind))
     }
@@ -453,11 +465,11 @@ pub fn exit_line(code: &str, kind: &str) -> String {
 /// `CrashText.exit-kind`.
 pub fn exit_kind(kind: &str) -> &str {
     match kind {
-        "JVM_ERROR" => "JVM error",
-        "APPLICATION_ERROR" => "application error",
-        "SIGKILL" => "killed by the system",
-        "INTERRUPTED" => "interrupted",
-        "NORMAL" => "normal exit",
+        "JVM_ERROR" => tr("CrashText", "JVM error"),
+        "APPLICATION_ERROR" => tr("CrashText", "application error"),
+        "SIGKILL" => tr("CrashText", "killed by the system"),
+        "INTERRUPTED" => tr("CrashText", "interrupted"),
+        "NORMAL" => tr("CrashText", "normal exit"),
         other => other,
     }
 }
@@ -476,65 +488,75 @@ pub fn reason_line(rule: &str, fields: &str) -> String {
 /// can act on it.
 pub fn reason(rule: &str) -> &str {
     match rule {
-        "OPENJ9" => "OpenJ9 is not supported",
-        "NEED_JDK11" => "Java 11 is required",
-        "TOO_OLD_JAVA" => "Java is too old",
-        "JVM_32BIT" => "32-bit Java memory limit",
-        "GL_OPERATION_FAILURE" => "OpenGL operation failed",
-        "OPENGL_NOT_SUPPORTED" => "OpenGL is not supported",
-        "GRAPHICS_DRIVER" => "Graphics driver problem",
-        "MACOS_FAILED_TO_FIND_SERVICE_PORT_FOR_DISPLAY" => "OpenGL window failed to start",
-        "OUT_OF_MEMORY" => "Out of memory",
-        "MEMORY_EXCEEDED" => "Memory exhausted",
-        "RESOLUTION_TOO_HIGH" => "Texture pack resolution too high",
-        "JDK_9" => "Java version is too new",
-        "MAC_JDK_8U261" => "macOS Java incompatibility",
-        "FILE_CHANGED" => "Game files changed",
-        "NO_SUCH_METHOD_ERROR" => "Missing method in a mod",
-        "NO_CLASS_DEF_FOUND_ERROR" => "Missing class in a mod",
-        "ILLEGAL_ACCESS_ERROR" => "Illegal access in a mod",
-        "DUPLICATED_MOD" => "Duplicate mods",
-        "MOD_RESOLUTION" => "Mod dependency problem",
-        "FORGEMOD_RESOLUTION" => "Forge mod dependency problem",
-        "FORGE_FOUND_DUPLICATE_MODS" => "Duplicate Forge mods",
-        "MOD_RESOLUTION_CONFLICT" => "Conflicting mods",
-        "MOD_RESOLUTION_MISSING" => "Missing mod dependency",
-        "MOD_RESOLUTION_MISSING_MINECRAFT" => "Mod needs another Minecraft version",
-        "MOD_RESOLUTION_COLLECTION" => "Mod collection cannot be resolved",
-        "FILE_ALREADY_EXISTS" => "File already exists",
-        "LOADING_CRASHED_FORGE" => "Forge mod failed to load",
-        "BOOTSTRAP_FAILED" => "Mod failed to start",
-        "LOADING_CRASHED_FABRIC" => "Fabric mod failed to load",
-        "FABRIC_VERSION_0_12" => "Fabric Loader 0.12 incompatibility",
-        "MODLAUNCHER_8" => "Forge and Java incompatibility",
-        "DEBUG_CRASH" => "Manually triggered debug crash",
-        "CONFIG" => "Mod config could not be read",
-        "FABRIC_WARNINGS" => "Fabric mod warnings",
-        "ENTITY" => "Entity caused the crash",
-        "BLOCK" => "Block caused the crash",
-        "UNSATISFIED_LINK_ERROR" => "Missing native library",
-        "OPTIFINE_IS_NOT_COMPATIBLE_WITH_FORGE" => "OptiFine is incompatible with Forge",
-        "MOD_FILES_ARE_DECOMPRESSED" => "Mod jar was extracted",
-        "OPTIFINE_CAUSES_THE_WORLD_TO_FAIL_TO_LOAD" => "OptiFine prevents world loading",
-        "TOO_MANY_MODS_LEAD_TO_EXCEEDING_THE_ID_LIMIT" => "Too many mods (ID limit)",
-        "MODMIXIN_FAILURE" => "Mixin injection failed",
-        "MIXIN_APPLY_MOD_FAILED" => "Mixin could not be applied",
-        "FORGE_ERROR" => "Forge reported an error",
-        "MOD_RESOLUTION0" => "Mod loading problem",
-        "FORGE_REPEAT_INSTALLATION" => "Forge installed twice",
-        "OPTIFINE_REPEAT_INSTALLATION" => "OptiFine installed twice",
-        "JAVA_VERSION_IS_TOO_HIGH" => "Java is too new",
-        "INSTALL_MIXINBOOTSTRAP" => "MixinBootstrap is missing",
-        "MOD_NAME" => "Invalid mod filename",
-        "INCOMPLETE_FORGE_INSTALLATION" => "Incomplete Forge installation",
-        "NIGHT_CONFIG_FIXES" => "Night Config error",
-        "SHADERS_MOD" => "Shaders Mod conflicts with OptiFine",
-        "MOD_FOREST_OPTIFINE" => "Forest mod conflicts with OptiFine",
-        "PERFORMANT_FOREST_OPTIFINE" => "Performant conflicts with OptiFine",
-        "TWILIGHT_FOREST_OPTIFINE" => "Twilight Forest conflicts with OptiFine",
-        "JADE_FOREST_OPTIFINE" => "Jade conflicts with OptiFine",
-        "NEOFORGE_FOREST_OPTIFINE" => "NeoForge rejects OptiFine",
-        "RTSS_FOREST_SODIUM" => "RTSS conflicts with Sodium",
+        "OPENJ9" => tr("CrashText", "OpenJ9 is not supported"),
+        "NEED_JDK11" => tr("CrashText", "Java 11 is required"),
+        "TOO_OLD_JAVA" => tr("CrashText", "Java is too old"),
+        "JVM_32BIT" => tr("CrashText", "32-bit Java memory limit"),
+        "GL_OPERATION_FAILURE" => tr("CrashText", "OpenGL operation failed"),
+        "OPENGL_NOT_SUPPORTED" => tr("CrashText", "OpenGL is not supported"),
+        "GRAPHICS_DRIVER" => tr("CrashText", "Graphics driver problem"),
+        "MACOS_FAILED_TO_FIND_SERVICE_PORT_FOR_DISPLAY" => {
+            tr("CrashText", "OpenGL window failed to start")
+        }
+        "OUT_OF_MEMORY" => tr("CrashText", "Out of memory"),
+        "MEMORY_EXCEEDED" => tr("CrashText", "Memory exhausted"),
+        "RESOLUTION_TOO_HIGH" => tr("CrashText", "Texture pack resolution too high"),
+        "JDK_9" => tr("CrashText", "Java version is too new"),
+        "MAC_JDK_8U261" => tr("CrashText", "macOS Java incompatibility"),
+        "FILE_CHANGED" => tr("CrashText", "Game files changed"),
+        "NO_SUCH_METHOD_ERROR" => tr("CrashText", "Missing method in a mod"),
+        "NO_CLASS_DEF_FOUND_ERROR" => tr("CrashText", "Missing class in a mod"),
+        "ILLEGAL_ACCESS_ERROR" => tr("CrashText", "Illegal access in a mod"),
+        "DUPLICATED_MOD" => tr("CrashText", "Duplicate mods"),
+        "MOD_RESOLUTION" => tr("CrashText", "Mod dependency problem"),
+        "FORGEMOD_RESOLUTION" => tr("CrashText", "Forge mod dependency problem"),
+        "FORGE_FOUND_DUPLICATE_MODS" => tr("CrashText", "Duplicate Forge mods"),
+        "MOD_RESOLUTION_CONFLICT" => tr("CrashText", "Conflicting mods"),
+        "MOD_RESOLUTION_MISSING" => tr("CrashText", "Missing mod dependency"),
+        "MOD_RESOLUTION_MISSING_MINECRAFT" => {
+            tr("CrashText", "Mod needs another Minecraft version")
+        }
+        "MOD_RESOLUTION_COLLECTION" => tr("CrashText", "Mod collection cannot be resolved"),
+        "FILE_ALREADY_EXISTS" => tr("CrashText", "File already exists"),
+        "LOADING_CRASHED_FORGE" => tr("CrashText", "Forge mod failed to load"),
+        "BOOTSTRAP_FAILED" => tr("CrashText", "Mod failed to start"),
+        "LOADING_CRASHED_FABRIC" => tr("CrashText", "Fabric mod failed to load"),
+        "FABRIC_VERSION_0_12" => tr("CrashText", "Fabric Loader 0.12 incompatibility"),
+        "MODLAUNCHER_8" => tr("CrashText", "Forge and Java incompatibility"),
+        "DEBUG_CRASH" => tr("CrashText", "Manually triggered debug crash"),
+        "CONFIG" => tr("CrashText", "Mod config could not be read"),
+        "FABRIC_WARNINGS" => tr("CrashText", "Fabric mod warnings"),
+        "ENTITY" => tr("CrashText", "Entity caused the crash"),
+        "BLOCK" => tr("CrashText", "Block caused the crash"),
+        "UNSATISFIED_LINK_ERROR" => tr("CrashText", "Missing native library"),
+        "OPTIFINE_IS_NOT_COMPATIBLE_WITH_FORGE" => {
+            tr("CrashText", "OptiFine is incompatible with Forge")
+        }
+        "MOD_FILES_ARE_DECOMPRESSED" => tr("CrashText", "Mod jar was extracted"),
+        "OPTIFINE_CAUSES_THE_WORLD_TO_FAIL_TO_LOAD" => {
+            tr("CrashText", "OptiFine prevents world loading")
+        }
+        "TOO_MANY_MODS_LEAD_TO_EXCEEDING_THE_ID_LIMIT" => {
+            tr("CrashText", "Too many mods (ID limit)")
+        }
+        "MODMIXIN_FAILURE" => tr("CrashText", "Mixin injection failed"),
+        "MIXIN_APPLY_MOD_FAILED" => tr("CrashText", "Mixin could not be applied"),
+        "FORGE_ERROR" => tr("CrashText", "Forge reported an error"),
+        "MOD_RESOLUTION0" => tr("CrashText", "Mod loading problem"),
+        "FORGE_REPEAT_INSTALLATION" => tr("CrashText", "Forge installed twice"),
+        "OPTIFINE_REPEAT_INSTALLATION" => tr("CrashText", "OptiFine installed twice"),
+        "JAVA_VERSION_IS_TOO_HIGH" => tr("CrashText", "Java is too new"),
+        "INSTALL_MIXINBOOTSTRAP" => tr("CrashText", "MixinBootstrap is missing"),
+        "MOD_NAME" => tr("CrashText", "Invalid mod filename"),
+        "INCOMPLETE_FORGE_INSTALLATION" => tr("CrashText", "Incomplete Forge installation"),
+        "NIGHT_CONFIG_FIXES" => tr("CrashText", "Night Config error"),
+        "SHADERS_MOD" => tr("CrashText", "Shaders Mod conflicts with OptiFine"),
+        "MOD_FOREST_OPTIFINE" => tr("CrashText", "Forest mod conflicts with OptiFine"),
+        "PERFORMANT_FOREST_OPTIFINE" => tr("CrashText", "Performant conflicts with OptiFine"),
+        "TWILIGHT_FOREST_OPTIFINE" => tr("CrashText", "Twilight Forest conflicts with OptiFine"),
+        "JADE_FOREST_OPTIFINE" => tr("CrashText", "Jade conflicts with OptiFine"),
+        "NEOFORGE_FOREST_OPTIFINE" => tr("CrashText", "NeoForge rejects OptiFine"),
+        "RTSS_FOREST_SODIUM" => tr("CrashText", "RTSS conflicts with Sodium"),
         other => other,
     }
 }

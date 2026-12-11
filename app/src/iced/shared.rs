@@ -122,13 +122,17 @@ impl Shared {
     pub fn new(config: config::Config) -> Self {
         let tokens = super::tokens_for(&config);
         let locale = super::bindings::config::select_locale(config.language.as_deref());
+        // The components that cannot be handed a catalogue read the active one, so
+        // it is resolved here, once, and outlives every element built from it.
+        let i18n = Catalog::load(locale);
+        super::i18n::set_active(i18n.clone());
 
         Self {
             window_size: iced::Size::new(840.0, 532.0),
             config,
             locale,
             tokens,
-            i18n: Catalog::default(),
+            i18n,
             navigation: Navigation::default(),
             shell: SettingsShell::default(),
             shadow: Shadow::default(),

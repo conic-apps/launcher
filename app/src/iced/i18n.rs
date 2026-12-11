@@ -209,6 +209,43 @@ impl Catalog {
     }
 }
 
+/// The catalogue the interface is drawn in, for the components that cannot be
+/// handed one.
+///
+/// A `view` returns an [`iced::Element`], and the design system's components are
+/// built from tokens and plain data; threading a catalogue through all of them
+/// would change every signature for one lookup per sentence. The catalogue is
+/// resolved once at startup and lives as long as the process, so it sits in a
+/// `OnceLock` and [`tr`] borrows it from there — a sentence reached this way is
+/// `'static`, which is what a widget needs.
+static ACTIVE: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+
+/// Makes `catalog` the one [`tr`] reads. Called once, when the shell resolves the
+/// language.
+pub fn set_active(catalog: Catalog) {
+    let _ = ACTIVE.set(catalog);
+}
+
+/// The sentence `msgid` names under `context`, in the active language.
+///
+/// `msgid` itself when no catalogue carries it, which is what a missing
+/// translation should read as.
+#[allow(dead_code)]
+pub fn tr(context: &str, msgid: &'static str) -> &'static str {
+    ACTIVE
+        .get()
+        .map_or(msgid, |catalog| catalog.t(context, msgid))
+}
+
+/// [`tr`] with the sentence's placeholders filled.
+#[allow(dead_code)]
+pub fn tr_args(context: &str, msgid: &str, args: &[&dyn std::fmt::Display]) -> String {
+    ACTIVE.get().map_or_else(
+        || msgid.to_owned(),
+        |catalog| catalog.t_args(context, msgid, args),
+    )
+}
+
 /// Substitutes the placeholders of `template`, in [`Catalog::t_args`]'s grammar.
 fn fill(template: &str, args: &[&dyn fmt::Display]) -> String {
     use std::fmt::Write as _;
