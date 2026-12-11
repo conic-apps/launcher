@@ -249,6 +249,14 @@ pub fn world_visible(shown_is_none: bool, fading: bool, shown_alpha: Option<Alph
     shown_is_none || fading || shown_alpha.is_some_and(|alpha| alpha != Alpha::Opaque)
 }
 
+/// Whether the world is drawn by the GPU program rather than the rasteriser.
+///
+/// Off because the program has not been exercised on a device yet — this
+/// environment has no window — and the rasteriser draws the same two calls. Flipping
+/// it is what turns the GPU path on: everything it needs (`world::gpu`) is written
+/// and compiled.
+pub const USE_GPU: bool = false;
+
 /// How many decoded pictures are kept.
 ///
 /// The fixed on-disk names mean a path seen before is normally the same picture,
@@ -581,7 +589,7 @@ impl Background {
             self.shown.map(|slot| self.slots[slot].alpha),
         );
 
-        if world_visible && !self.software_only {
+        if world_visible && !self.software_only && !USE_GPU {
             let request = FrameRequest {
                 width,
                 height,

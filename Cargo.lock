@@ -685,6 +685,7 @@ dependencies = [
  "account",
  "base64 0.22.1",
  "block2 0.5.1",
+ "bytemuck",
  "chrono",
  "config",
  "conic-iced-ui",
@@ -720,6 +721,7 @@ dependencies = [
  "update",
  "uuid",
  "version",
+ "wgpu",
 ]
 
 [[package]]

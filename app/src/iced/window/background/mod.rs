@@ -22,9 +22,12 @@
 //! chance of a transcription error.
 
 #[allow(dead_code)] // the sky and the world draw into it once they are ported
+pub mod gpu;
+#[allow(dead_code)] // the rasteriser draws by default; see gpu.rs's note
 pub mod raster;
 #[allow(dead_code)] // the shader program that draws it is the next step
 pub mod scene;
+pub mod shaders;
 #[allow(dead_code)] // the controller that draws it is the last step
 pub mod sky;
 #[allow(dead_code)] // likewise

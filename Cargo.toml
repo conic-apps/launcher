@@ -84,6 +84,10 @@ base64 = "0.22"
 chrono = "0.4"
 conic-worldmap = "0.2"
 env_logger = "0.11.5"
+bytemuck = "1"
+# The background's GPU path builds its own pipelines against iced's wgpu; the
+# version has to be the one iced re-exports.
+wgpu = "27"
 futures = "0.3"
 image = { version = "0.25", default-features = false, features = ["png", "webp"] }
 log = "0.4"

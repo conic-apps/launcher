@@ -18,6 +18,8 @@ path = "src/iced_main.rs"
 [dependencies]
 conic-iced-ui.workspace = true
 iced.workspace = true
+bytemuck.workspace = true
+wgpu.workspace = true
 platform.workspace = true
 config.workspace = true
 storage.workspace = true
