@@ -17,7 +17,7 @@
 use conic_iced_ui::Tokens;
 use conic_iced_ui::components::overlays::content::{
     content_root::ContentRoot, details_panel, mods_panel, packs_panel, resourcepacks_panel,
-    saves_panel,
+    save_details_panel, saves_panel,
 };
 use iced::{Element, Size};
 
@@ -165,6 +165,24 @@ pub fn view(content: &Content, tokens: Tokens, window_size: Size) -> Element<'_,
             .detail(panel)
             .detail_visible(true)
             .on_close_detail(Message::Content(Binding::CloseDetail));
+    }
+
+    if let Some(detail) = &content.save_detail {
+        let panel = save_details_panel::SaveDetailsPanel::new(tokens, detail)
+            .open(true)
+            .window_size(window_size)
+            .view()
+            .map(|message| {
+                Message::Content(match message {
+                    save_details_panel::Message::Close => Binding::CloseDetail,
+                    save_details_panel::Message::OpenPath(folder) => Binding::OpenPath(folder),
+                })
+            });
+
+        root = root
+            .save_detail(panel)
+            .save_detail_visible(true)
+            .on_close_save_detail(Message::Content(Binding::CloseDetail));
     }
 
     root.view()

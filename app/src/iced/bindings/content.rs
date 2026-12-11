@@ -101,6 +101,7 @@ use std::time::{Duration, Instant};
 
 use chrono::{Datelike, Local, TimeZone};
 use conic_iced_ui::components::overlays::content::card::{CardTag, ContentCard};
+use conic_iced_ui::components::overlays::content::save_details_panel::{SaveChip, SaveDetail};
 use content::mods::{ModLoader, ResolvedMod};
 use content::resourcepack::Resourcepack;
 use content::saves::LevelSummary;
@@ -479,6 +480,8 @@ pub(crate) struct Content {
     pub(crate) remote_loading: bool,
     pub(crate) remote_failed: bool,
     pub(crate) remote_offline: bool,
+    /// The save whose detail is open, projected for the panel to borrow.
+    pub(crate) save_detail: Option<SaveDetail>,
     search: SearchView,
     version_page: usize,
     /// `grid-resized`'s two numbers: the panel's own width and height.
@@ -497,6 +500,84 @@ impl Default for Content {
 }
 
 impl Content {
+    /// The save whose detail is open, as the panel wants it.
+    ///
+    /// The session keeps the detail's id — a save's folder name — and the parsed
+    /// summary is in the cache under the current instance, so the two are joined
+    /// here rather than in the panel.
+    fn build_save(&self, text: &crate::iced_frontend::i18n::Catalog) -> Option<SaveDetail> {
+        let detail = self.session.detail.as_ref()?;
+        let instance = &self.session.instance_id;
+        let cached = self.cache.instances.get(instance)?.saves.as_ref()?;
+        let (folder, summary) = cached
+            .data
+            .iter()
+            .find(|(folder, _)| *folder == detail.id)?;
+
+        let mode = match summary.game_type {
+            Some(0) => "survival",
+            Some(1) => "creative",
+            Some(2) => "adventure",
+            Some(3) => "spectator",
+            _ => "",
+        };
+
+        let mut chips = Vec::new();
+
+        if !mode.is_empty() {
+            chips.push(SaveChip {
+                kind: "game-mode".to_owned(),
+                key: mode.to_owned(),
+                text: mode.to_owned(),
+            });
+        }
+
+        if summary.allow_commands {
+            chips.push(SaveChip {
+                kind: "cheats".to_owned(),
+                key: "cheats".to_owned(),
+                text: "On".to_owned(),
+            });
+        }
+
+        if let Some(version) = &summary.version {
+            chips.push(SaveChip {
+                kind: "version".to_owned(),
+                key: "version".to_owned(),
+                text: version.clone(),
+            });
+        }
+
+        chips.push(SaveChip {
+            kind: "folder".to_owned(),
+            key: "folder".to_owned(),
+            text: folder.clone(),
+        });
+
+        let (spawn_x, spawn_z, has_spawn) = match summary.spawn {
+            Some([x, _, z]) => (x, z, true),
+            None => (0, 0, false),
+        };
+
+        Some(SaveDetail {
+            name: summary.name.clone().unwrap_or_else(|| folder.clone()),
+            has_last_played: summary.last_played.is_some(),
+            last_played_text: crate::iced_frontend::bindings::game::last_played(
+                text,
+                summary.last_played,
+            ),
+            chips,
+            folder: folder.clone(),
+            instance_id: instance.clone(),
+            has_spawn,
+            spawn_x,
+            spawn_z,
+            // Missing in worlds older than 1.9, and the map cannot read those.
+            map_supported: summary.data_version.is_some(),
+            icon: None,
+        })
+    }
+
     /// The card whose detail is open, out of whichever grid holds it.
     ///
     /// The session keeps the detail's identity — platform, kind, id — and the card
@@ -535,6 +616,7 @@ impl Content {
             remote_loading: false,
             remote_failed: false,
             remote_offline: false,
+            save_detail: None,
             search: SearchView::default(),
             version_page: 0,
             grid_width: 0.0,
