@@ -61,7 +61,9 @@ fn custom_background() -> &'static str {
 const REMOVE_IMAGE: &str = "Remove image";
 
 /// `@tr("Background dim")`.
-const BACKGROUND_DIM: &str = "Background dim";
+fn background_dim() -> &'static str {
+    tr("SettingsAppearance", "Background dim")
+}
 
 /// `@tr("3D background camera movement")` and its description.
 fn camera_movement() -> &'static str {
@@ -159,7 +161,7 @@ impl<'a> SettingsAppearance<'a> {
         let dim = SettingReveal::new()
             .shown(!self.config.background_image.is_empty())
             .push(
-                SettingItem::new(tokens, BACKGROUND_DIM)
+                SettingItem::new(tokens, background_dim())
                     .description(format!("{}%", self.config.background_darkness))
                     .trailing(
                         SliderBar::new(tokens, Message::BackgroundDarkness)

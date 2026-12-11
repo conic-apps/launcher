@@ -170,94 +170,74 @@ const EXCEPTION_SIZE: f32 = 14.0;
 
 /// `@tr("Conic Nexus cross-LAN multiplayer")`.
 fn title() -> &'static str {
-    tr(
-        "Multiplayer",
-        tr("Multiplayer", "Conic Nexus cross-LAN multiplayer"),
-    )
+    tr("Multiplayer", "Conic Nexus cross-LAN multiplayer")
 }
 
 /// `@tr("Host")`.
 fn host_tag() -> &'static str {
-    tr("Multiplayer", tr("Multiplayer", "Host"))
+    tr("Multiplayer", "Host")
 }
 
 /// `@tr("How well multiplayer works depends on your network environment …")`.
 fn network_note() -> &'static str {
     tr(
         "Multiplayer",
-        tr(
-            "Multiplayer",
-            "How well multiplayer works depends on your network environment and the other participants'. If it fails, try improving your NAT type, or connect to a network with IPv6 to make it more likely to succeed.",
-        ),
+        "How well multiplayer works depends on your network environment and the other participants'. If it fails, try improving your NAT type, or connect to a network with IPv6 to make it more likely to succeed.",
     )
 }
 
 /// `@tr("Create a group")` and `@tr("Create a group and get an invite code")`.
 fn create_group() -> &'static str {
-    tr("Multiplayer", tr("Multiplayer", "Create a group"))
+    tr("Multiplayer", "Create a group")
 }
 fn create_group_detail() -> &'static str {
-    tr(
-        "Multiplayer",
-        tr("Multiplayer", "Create a group and get an invite code"),
-    )
+    tr("Multiplayer", "Create a group and get an invite code")
 }
 
 /// `@tr("Join a group")` and `@tr("Join with an invite code and enter the
 /// world")`.
 fn join_group() -> &'static str {
-    tr("Multiplayer", tr("Multiplayer", "Join a group"))
+    tr("Multiplayer", "Join a group")
 }
 fn join_group_detail() -> &'static str {
     tr(
         "Multiplayer",
-        tr(
-            "Multiplayer",
-            "Join with an invite code and enter the world",
-        ),
+        "Join with an invite code and enter the world",
     )
 }
 
 /// `@tr("Start the game, open a single-player save and press ESC, …")`.
-const LAN_FIRST: &str =
-    "Start the game, open a single-player save and press ESC, then choose \"Open to LAN\".";
+fn lan_first() -> &'static str {
+    tr(
+        "Multiplayer",
+        "Start the game, open a single-player save and press ESC, then choose \"Open to LAN\".",
+    )
+}
 
 /// `@tr("The room code appears once a Minecraft world has been found.")`.
 fn lan_second() -> &'static str {
     tr(
         "Multiplayer",
-        tr(
-            "Multiplayer",
-            "The room code appears once a Minecraft world has been found.",
-        ),
+        "The room code appears once a Minecraft world has been found.",
     )
 }
 
 /// `@tr("Scanning for LAN worlds...")`.
 fn scanning() -> &'static str {
-    tr(
-        "Multiplayer",
-        tr("Multiplayer", "Scanning for LAN worlds..."),
-    )
+    tr("Multiplayer", "Scanning for LAN worlds...")
 }
 
 /// `@tr("Send the invite code below to your friends …")`.
 fn invite_note() -> &'static str {
     tr(
         "Multiplayer",
-        tr(
-            "Multiplayer",
-            "Send the invite code below to your friends and remind them to enter it in the launcher to join the group.",
-        ),
+        "Send the invite code below to your friends and remind them to enter it in the launcher to join the group.",
     )
 }
 
 /// `@tr("Invite code (click to copy)")` and `@tr("Copied!")`.
 fn invite_code() -> &'static str {
-    tr(
-        "Multiplayer",
-        tr("Multiplayer", "Invite code (click to copy)"),
-    )
+    tr("Multiplayer", "Invite code (click to copy)")
 }
 fn copied() -> &'static str {
     tr("Multiplayer", "Copied!")
@@ -265,15 +245,12 @@ fn copied() -> &'static str {
 
 /// `@tr("Close connection")`.
 fn close_connection() -> &'static str {
-    tr("Multiplayer", tr("Multiplayer", "Close connection"))
+    tr("Multiplayer", "Close connection")
 }
 
 /// `@tr("Waiting for other players to join...")`.
 fn waiting_for_players() -> &'static str {
-    tr(
-        "Multiplayer",
-        tr("Multiplayer", "Waiting for other players to join..."),
-    )
+    tr("Multiplayer", "Waiting for other players to join...")
 }
 
 /// `@tr("Enter the invite code your friend sent you to connect")` and
@@ -281,22 +258,16 @@ fn waiting_for_players() -> &'static str {
 fn enter_code() -> &'static str {
     tr(
         "Multiplayer",
-        tr(
-            "Multiplayer",
-            "Enter the invite code your friend sent you to connect",
-        ),
+        "Enter the invite code your friend sent you to connect",
     )
 }
 fn code_placeholder() -> &'static str {
-    tr(
-        "Multiplayer",
-        tr("Multiplayer", "Invite code format: U/BBBB-AAAA-KKKK-AAAA"),
-    )
+    tr("Multiplayer", "Invite code format: U/BBBB-AAAA-KKKK-AAAA")
 }
 
 /// `@tr("Join")` and `@tr("Back")`.
 fn join() -> &'static str {
-    tr("Multiplayer", tr("Multiplayer", "Join"))
+    tr("Multiplayer", "Join")
 }
 fn back() -> &'static str {
     tr("Multiplayer", "Back")
@@ -304,34 +275,25 @@ fn back() -> &'static str {
 
 /// `@tr("Trying to join the group...")`.
 fn joining() -> &'static str {
-    tr(
-        "Multiplayer",
-        tr("Multiplayer", "Trying to join the group..."),
-    )
+    tr("Multiplayer", "Trying to join the group...")
 }
 
 /// `@tr("Leave group")`.
 fn leave_group() -> &'static str {
-    tr("Multiplayer", tr("Multiplayer", "Leave group"))
+    tr("Multiplayer", "Leave group")
 }
-
-/// `@tr("Connection problem ({}): {}", code, message)`.
-const FAULT_LINE: &str = "Connection problem ({}) {}";
 
 /// `@tr("Something went wrong with the connection. Please start over.")`.
 fn fault_plain() -> &'static str {
     tr(
         "Multiplayer",
-        tr(
-            "Multiplayer",
-            "Something went wrong with the connection. Please start over.",
-        ),
+        "Something went wrong with the connection. Please start over.",
     )
 }
 
 /// `@tr("Start over")`.
 fn start_over() -> &'static str {
-    tr("Multiplayer", tr("Multiplayer", "Start over"))
+    tr("Multiplayer", "Start over")
 }
 
 /// The manager's seven screens, matching `MultiplayerState.screen`.
@@ -823,7 +785,7 @@ impl HostScanScreen {
         // first's measured height, which a column does for free here.
         let instructions = container(
             widget::column![
-                text(LAN_FIRST)
+                text(lan_first())
                     .size(Pixels(NOTE_SIZE))
                     .line_height(NOTE_LINE_FACTOR)
                     .font(tokens.body_font())
@@ -1574,17 +1536,11 @@ fn note_box<'a>(
 
 /// `@tr("Connection problem ({}): {}", code, message)`.
 fn fault_line(code: i32, message: &str) -> String {
-    FAULT_LINE
-        .replacen(
-            tr("NotificationText", tr("NotificationText", "{}")),
-            &code.to_string(),
-            1,
-        )
-        .replacen(
-            tr("NotificationText", tr("NotificationText", "{}")),
-            message,
-            1,
-        )
+    crate::iced_frontend::i18n::tr_args(
+        "Multiplayer",
+        "Connection problem ({}): {}",
+        &[&code, &message],
+    )
 }
 
 /// No per-widget opacity in iced: each colour carries the alpha instead.

@@ -236,7 +236,10 @@ impl LaunchData {
             ProgressKind::GameStarted => {
                 Cow::Borrowed(tr("LaunchView", tr("LaunchView", "Game started")))
             }
-            ProgressKind::Error => Cow::Owned(format!("Error: {}", self.error_message)),
+            ProgressKind::Error => Cow::Owned(
+                crate::iced_frontend::i18n::tr("LaunchView", "Error: {}")
+                    .replace("{}", &self.error_message),
+            ),
             ProgressKind::Preparing => Cow::Borrowed(tr("LaunchView", "Preparing")),
         }
     }

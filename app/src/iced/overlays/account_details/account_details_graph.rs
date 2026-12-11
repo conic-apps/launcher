@@ -323,7 +323,7 @@ fn launched_sentence(total_launches: i32) -> String {
 /// `@tr("AccountDetails" => "{}月", month)`: the caption is Chinese in the source
 /// text, so the月份 numbering is not a translated pattern.
 fn month_label(month: i32) -> String {
-    format!("{month}月")
+    tr("AccountDetails", "{}月").replace("{}", &month.to_string())
 }
 
 /// The cells and their month captions, placed by column and row.

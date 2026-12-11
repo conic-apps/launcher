@@ -83,7 +83,9 @@ const DARKNESS_STEP: i32 = 5;
 const TITLE: &str = "Instance settings";
 const SET_BACKGROUND: &str = "Set background image";
 const REMOVE_BACKGROUND: &str = "Remove image";
-const BACKGROUND_DIM: &str = "Background dim";
+fn background_dim() -> &'static str {
+    tr("InstanceSettings", "Background dim")
+}
 const USE_AS_LAUNCHER_BACKGROUND: &str = "Use instance background as launcher background";
 fn minecraft() -> &'static str {
     tr("NotificationText", "Minecraft")
@@ -171,7 +173,9 @@ fn reset_description() -> &'static str {
 
 /// `@tr("Images")`: the label `pick-background` passes to the native picker, so
 /// the caller hands its picker the same word.
-pub const PICK_BACKGROUND_LABEL: &str = "Images";
+pub fn pick_background_label() -> &'static str {
+    tr("InstanceSettings", "Images")
+}
 
 /// The `.slint`'s `options` and `display-name` of the garbage-collector select.
 const GC_OPTIONS: [&str; 4] = ["G1", "Z", "Parallel", "Serial"];
@@ -375,7 +379,7 @@ impl<'a> InstanceSettings<'a> {
             );
         }
 
-        let dim = SettingItem::new(tokens, BACKGROUND_DIM)
+        let dim = SettingItem::new(tokens, background_dim())
             .description(format!("{}%", config.background_darkness))
             .item_disabled(!config.has_background)
             .trailing(
@@ -760,7 +764,7 @@ pub enum Message {
     NameEditStarted,
     /// `name-edited`: the field was committed, which is `changed()`.
     NameEdited,
-    /// `pick-background(@tr("Images"))`; see [`PICK_BACKGROUND_LABEL`].
+    /// `pick-background(@tr("Images"))`; see [`pick_background_label()`].
     PickBackground,
     RemoveBackground,
     BackgroundDarknessChanged(i32),

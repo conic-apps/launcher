@@ -579,7 +579,7 @@ impl InstanceSettings {
                 };
                 return Message::request(Request::PickBackground {
                     instance_id,
-                    label: overlay::PICK_BACKGROUND_LABEL,
+                    label: overlay::pick_background_label(),
                 });
             }
             overlay::Message::RemoveBackground => return self.remove_background(),

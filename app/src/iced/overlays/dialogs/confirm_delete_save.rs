@@ -120,5 +120,5 @@ pub enum Message {
 /// `@tr("ConfirmDeleteSave" => "是否确认删除存档「{}」？", root.save-name)`, the
 /// `「`/`」` being CJK quotation marks and not braces.
 fn title(save_name: &str) -> String {
-    format!("是否确认删除存档「{}」？", save_name)
+    tr("ConfirmDeleteSave", "是否确认删除存档「{}」？").replace("{}", &save_name)
 }
