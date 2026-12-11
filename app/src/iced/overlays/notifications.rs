@@ -152,10 +152,16 @@ const QUEUED_ALPHA: f32 = 0.75;
 /// `@tr("Notifications")`, `@tr("Clear all")` and `@tr("Active tasks")`.
 const TITLE: &str = "Notifications";
 fn clear_all() -> &'static str {
-    tr("NotificationOverlay", "Clear all")
+    tr(
+        "NotificationOverlay",
+        tr("NotificationOverlay", "Clear all"),
+    )
 }
 fn active_tasks() -> &'static str {
-    tr("NotificationOverlay", "Active tasks")
+    tr(
+        "NotificationOverlay",
+        tr("NotificationOverlay", "Active tasks"),
+    )
 }
 
 /// The two dismiss glyphs.

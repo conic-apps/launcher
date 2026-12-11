@@ -11,6 +11,8 @@
 //! `panel-open`'s scroll reset and the unported `FilterPanel` are the caller's, as
 //! there.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{Space, column, container, stack};
 use iced::{Element, Length};
 
