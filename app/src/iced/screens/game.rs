@@ -243,7 +243,9 @@ impl Default for GameData {
 
 /// The game screen.
 pub struct GameScreen {
-    /// `GameState`.
+    /// `GameState`. The shell fills it from the game binding once per update; the
+    /// screen draws it and never writes it, which is what keeps a view free of
+    /// `&mut`.
     data: GameData,
     /// `GameIntro.played`, which the caller sets once the entrance has run. The
     /// entrance's offsets are exact but its delay ladder is not, so the screen
@@ -291,19 +293,20 @@ impl GameScreen {
         Task::done(AppMessage::Game(message))
     }
 
-    pub fn view(&self, shared: &Shared) -> Element<'_, AppMessage> {
+    pub fn view<'v>(&'v self, shared: &'v Shared) -> Element<'v, AppMessage> {
         let tokens = shared.tokens;
+        let data = &shared.game;
 
         let body = row![
-            self.left_column(tokens),
-            container(self.instance_list(tokens))
+            self.left_column(tokens, data),
+            container(self.instance_list(tokens, data))
                 .width(Length::Fixed(LIST_WIDTH))
                 .height(Length::Fill),
         ]
         .width(Length::Fill)
         .height(Length::Fill);
 
-        let footer: Element<'_, AppMessage> = container(self.footer(tokens))
+        let footer: Element<'_, AppMessage> = container(self.footer(tokens, data))
             .width(Length::Fill)
             .height(Length::Fixed(FOOTER_HEIGHT))
             .into();
@@ -325,8 +328,8 @@ impl GameScreen {
     }
 
     /// The summary and, under it, the quick-join panel.
-    fn left_column(&self, tokens: Tokens) -> Element<'_, AppMessage> {
-        let summary = self.summary(tokens);
+    fn left_column<'d>(&'d self, tokens: Tokens, data: &'d GameData) -> Element<'d, AppMessage> {
+        let summary = self.summary(tokens, data);
 
         let mut content = column![container(summary).padding(Padding {
             top: COLUMN_TOP,
@@ -335,9 +338,9 @@ impl GameScreen {
         .width(Length::Fill)
         .height(Length::Fill);
 
-        if self.data.has_current {
+        if data.has_current {
             content = content.push(
-                container(self.quick_join(tokens))
+                container(self.quick_join(tokens, data))
                     .width(Length::Fill)
                     .height(Length::Fill)
                     .padding(Padding {
@@ -350,23 +353,23 @@ impl GameScreen {
         content.into()
     }
 
-    fn summary(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+    fn summary<'d>(&'d self, tokens: Tokens, data: &'d GameData) -> Element<'d, AppMessage> {
         let mut summary = InstanceSummary::new()
-            .name(&self.data.current_name)
-            .has_current(self.data.has_current)
-            .minecraft(&self.data.minecraft)
-            .last_played(&self.data.last_played)
-            .starred(self.data.starred)
-            .running(self.data.running)
-            .installed(self.data.installed)
-            .task_active(self.data.task_active)
-            .button_label(&self.data.button_label);
+            .name(&data.current_name)
+            .has_current(data.has_current)
+            .minecraft(&data.minecraft)
+            .last_played(&data.last_played)
+            .starred(data.starred)
+            .running(data.running)
+            .installed(data.installed)
+            .task_active(data.task_active)
+            .button_label(&data.button_label);
 
-        if let Some((key, name, version)) = &self.data.loader {
+        if let Some((key, name, version)) = &data.loader {
             summary = summary.loader(Loader { key, name, version });
         }
 
-        if let Some(playtime) = &self.data.playtime {
+        if let Some(playtime) = &data.playtime {
             summary = summary.playtime(playtime);
         }
 
@@ -382,7 +385,7 @@ impl GameScreen {
     }
 
     /// The worlds and servers under the summary.
-    fn quick_join(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+    fn quick_join<'d>(&'d self, tokens: Tokens, data: &'d GameData) -> Element<'d, AppMessage> {
         let worlds: Vec<QuickJoinItem<'_>> = self
             .data
             .worlds
@@ -410,13 +413,13 @@ impl GameScreen {
             .collect();
 
         QuickJoinPanel::new()
-            .mode(self.data.quick_join_kind)
+            .mode(data.quick_join_kind)
             .worlds(worlds)
             .servers(servers)
-            .loading(self.data.quick_join_loading)
-            .installed(self.data.installed)
-            .running(self.data.running)
-            .task_active(self.data.task_active)
+            .loading(data.quick_join_loading)
+            .installed(data.installed)
+            .running(data.running)
+            .task_active(data.task_active)
             .view(tokens)
             .map(|message| match message {
                 quick_join::Message::SelectTab(kind) => Message::QuickJoinTab(kind),
@@ -426,7 +429,7 @@ impl GameScreen {
     }
 
     /// The grouped list, at its fixed 680px so the 320px overhang stays.
-    fn instance_list(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+    fn instance_list<'d>(&'d self, tokens: Tokens, data: &'d GameData) -> Element<'d, AppMessage> {
         let rows: Vec<InstanceListRow<'_>> = self
             .data
             .rows
@@ -489,13 +492,13 @@ impl GameScreen {
             .map(AppMessage::Game)
     }
 
-    fn footer(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+    fn footer<'d>(&'d self, tokens: Tokens, data: &'d GameData) -> Element<'d, AppMessage> {
         GameFooterBar::new()
-            .has_current(self.data.has_current)
-            .has_loader(self.data.has_loader)
-            .show_visualizer(self.data.music_live)
-            .levels(&self.data.levels)
-            .music_live(self.data.music_live)
+            .has_current(data.has_current)
+            .has_loader(data.has_loader)
+            .show_visualizer(data.music_live)
+            .levels(&data.levels)
+            .music_live(data.music_live)
             .view(tokens)
             .map(|message| match message {
                 footer::Message::OpenContent(kind) => Message::OpenContent(kind),

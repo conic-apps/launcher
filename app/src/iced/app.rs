@@ -58,6 +58,10 @@ pub struct App {
     notifications: bindings::notifications::Notifications,
     news: bindings::news::News,
     background: bindings::background::Background,
+    /// `GameState`, projected. Its `data` takes `&mut self` because it caches the
+    /// rows it built, so the shell refreshes it once per update and the screen
+    /// draws it from `Shared`.
+    game: bindings::game::Game,
     /// `AppConfig.changed`: re-resolves the theme and the catalogue, then writes
     /// the config back after a delay. The drawer and every other surface that
     /// edits a setting publish [`Message::ConfigChanged`].
@@ -160,6 +164,7 @@ impl App {
             notifications: bindings::notifications::Notifications::new(),
             news: bindings::news::News::default(),
             background: bindings::background::Background::new(),
+            game: bindings::game::Game::new(),
             config: bindings::config::ConfigBinding::new(),
             title_bar,
             screens,
@@ -176,6 +181,11 @@ impl App {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        // The game screen's projection is refreshed before anything else, so the
+        // frame that follows a message draws the state that message produced.
+        let data = self.game.data(&self.shared);
+        self.shared.game = data;
+
         match &message {
             // `Navigation.navigate`: leaving `launch` keeps the previous screen,
             // so back returns to wherever the launch was started from.
@@ -309,8 +319,58 @@ impl App {
                     .update(inner, &mut self.shared)
                     .map(Message::Background)
             }
-            Message::Game(_) | Message::Launch(_) | Message::Setup(_) => {
+            // The game screen's presses go through its binding first: the list and
+            // the summary keep view state the binding owns, and it answers with
+            // what is the shell's to do.
+            Message::Game(inner) => {
+                let inner = inner.clone();
+                let rest = self.game.update(inner.clone(), &mut self.shared);
+                let task = self.screens.update(Message::Game(inner), &mut self.shared);
+
+                match rest {
+                    Some(rest) => task.chain(self.route_game(rest)),
+                    None => task,
+                }
+            }
+            Message::Launch(_) | Message::Setup(_) => {
                 self.screens.update(message, &mut self.shared)
+            }
+        }
+    }
+
+    /// The game screen's presses that the binding did not take.
+    ///
+    /// A launch and the per-instance drawer are the two the shell can already
+    /// answer; the rest are the surfaces that have not landed — the content
+    /// panels, the new-instance dialog and the instance menu — and each is named
+    /// here rather than falling through a wildcard, so a missing one is a compile
+    /// error the day it is added.
+    fn route_game(&mut self, message: screens::game::Message) -> Task<Message> {
+        use screens::game::Message as GameMessage;
+
+        match message {
+            GameMessage::OpenSettings => {
+                log::debug!(target: "app", "the instance drawer was asked for");
+                let id = self.game.list.current_id().map(str::to_owned);
+
+                match id {
+                    Some(id) => bindings::instance_settings::InstanceSettings::open(&id)
+                        .map(Message::InstanceSettings),
+                    None => Task::none(),
+                }
+            }
+            GameMessage::SummaryPress => {
+                log::debug!(
+                    target: "app",
+                    "the summary's pill was pressed; the launch flow is the launch binding's"
+                );
+
+                Task::none()
+            }
+            other => {
+                log::debug!(target: "app", "the game screen reported {other:?}; nothing routes it yet");
+
+                Task::none()
             }
         }
     }

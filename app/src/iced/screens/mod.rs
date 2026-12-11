@@ -48,7 +48,7 @@ impl Screens {
         }
     }
 
-    pub fn view(&self, shared: &Shared) -> Element<'_, Message> {
+    pub fn view<'v>(&'v self, shared: &'v Shared) -> Element<'v, Message> {
         // Two screens are mounted during a swap: the outgoing one below, the
         // incoming one above.
         if let Some(leaving) = self.leaving {
@@ -66,7 +66,7 @@ impl Screens {
         self.current(shared)
     }
 
-    fn current(&self, shared: &Shared) -> Element<'_, Message> {
+    fn current<'v>(&'v self, shared: &'v Shared) -> Element<'v, Message> {
         match shared.navigation.current {
             Screen::Game => self.game.view(shared),
             Screen::Launch => self.launch.view(shared),
