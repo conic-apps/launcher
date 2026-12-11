@@ -779,7 +779,8 @@ impl<'a> InstanceSummary<'a> {
                 .width(Length::Fill)
                 .align_x(alignment::Horizontal::Left),
         )
-        .width(Length::Fill)
+        // `width: layout.preferred-width`: the card is as wide as what it holds.
+        .width(Length::Shrink)
         .padding(STACK_PADDING)
         .clip(true)
         .style(move |_| card_style(tokens))
