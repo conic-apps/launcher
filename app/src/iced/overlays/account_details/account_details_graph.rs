@@ -429,6 +429,11 @@ mod tests {
 
     #[test]
     fn a_month_caption_is_the_month_number_and_its_unit() {
-        assert_eq!(month_label(2), "2月");
+        // The unit is the catalogue's: Chinese carries 月, English the number alone.
+        assert_eq!(
+            month_label(2),
+            super::tr("AccountDetails", "{}月").replace("{}", "2")
+        );
+        assert!(month_label(2).starts_with('2'));
     }
 }
