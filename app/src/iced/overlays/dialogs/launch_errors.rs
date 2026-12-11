@@ -14,6 +14,8 @@
 //! The body is the shared dialog shell; see [`super::shell`] for what its enter
 //! and leave cost the port.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::advanced::text::Wrapping;
 use iced::widget::{column, container, row, text};
 use iced::{Element, Length, Pixels, alignment};
@@ -47,13 +49,36 @@ const JAVA_HINT_SIZE: f32 = 12.0;
 const JAVA_SPACING: f32 = 8.0;
 
 /// The `.slint` strings, kept as written for an untranslated locale.
-const NO_ACCOUNT: &str = "To launch the game, you must have added at least one account";
-const NO_MICROSOFT_ACCOUNT: &str =
-    "To launch the game, you must have added at least one Microsoft account";
-const REFRESH_FAILED: &str = "Failed to refresh the account. Check your network connection and try again, or log in to the account again";
-const NO_JAVA: &str = "Could not find a suitable Java runtime";
-const NO_JAVA_HINT: &str = "You can set one manually in the instance settings";
-const CANCEL_LAUNCH: &str = "Cancel launch";
+fn no_account() -> &'static str {
+    tr(
+        "LaunchDialogs",
+        "To launch the game, you must have added at least one account",
+    )
+}
+fn no_microsoft_account() -> &'static str {
+    tr(
+        "LaunchDialogs",
+        "To launch the game, you must have added at least one Microsoft account",
+    )
+}
+fn refresh_failed() -> &'static str {
+    tr(
+        "LaunchDialogs",
+        "Failed to refresh the account. Check your network connection and try again, or log in to the account again",
+    )
+}
+fn no_java() -> &'static str {
+    tr("LaunchDialogs", "Could not find a suitable Java runtime")
+}
+fn no_java_hint() -> &'static str {
+    tr(
+        "LaunchDialogs",
+        "You can set one manually in the instance settings",
+    )
+}
+fn cancel_launch() -> &'static str {
+    tr("LaunchDialogs", "Cancel launch")
+}
 
 /// Which of the four launch errors a panel is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -70,12 +95,12 @@ pub enum LaunchError {
 
 impl LaunchError {
     /// The message the panel draws, or the two lines the Java one splits into.
-    const fn message(self) -> &'static str {
+    fn message(self) -> &'static str {
         match self {
-            Self::NoAccount => NO_ACCOUNT,
-            Self::NoMicrosoftAccount => NO_MICROSOFT_ACCOUNT,
-            Self::AccountRefreshFailed => REFRESH_FAILED,
-            Self::NoSuitableJava => NO_JAVA,
+            Self::NoAccount => no_account(),
+            Self::NoMicrosoftAccount => no_microsoft_account(),
+            Self::AccountRefreshFailed => refresh_failed(),
+            Self::NoSuitableJava => no_java(),
         }
     }
 
@@ -124,12 +149,12 @@ impl LaunchErrorDialogs {
 
         let message = match self.error {
             LaunchError::NoSuitableJava => column![
-                text(NO_JAVA)
+                text(no_java())
                     .size(Pixels(JAVA_TITLE_SIZE))
                     .font(tokens.body_font())
                     .color(label)
                     .wrapping(Wrapping::Word),
-                text(NO_JAVA_HINT)
+                text(no_java_hint())
                     .size(Pixels(JAVA_HINT_SIZE))
                     .font(tokens.body_font())
                     .color(label)
@@ -158,7 +183,7 @@ impl LaunchErrorDialogs {
 
         // The Java panel's button takes the launch blue; the other three keep the
         // component's own fill.
-        let button = Button::new(tokens, CANCEL_LAUNCH)
+        let button = Button::new(tokens, cancel_launch())
             .width(Some(WIDTH - PADDING * 4.0))
             .on_press(Message::CancelLaunch);
 

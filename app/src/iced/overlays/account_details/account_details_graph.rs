@@ -63,10 +63,10 @@ const LEGEND_SWATCH: f32 = 10.0;
 
 /// `@tr("AccountDetails" => "Less")` and `@tr("AccountDetails" => "More")`.
 fn less() -> &'static str {
-    tr("AccountDetails", "Less")
+    tr("AccountDetails", tr("AccountDetails", "Less"))
 }
 fn more() -> &'static str {
-    tr("AccountDetails", "More")
+    tr("AccountDetails", tr("AccountDetails", "More"))
 }
 
 /// `weekday-label(row)`: only rows 1, 3 and 5 are labelled, like GitHub's graph.

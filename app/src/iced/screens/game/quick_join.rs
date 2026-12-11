@@ -30,6 +30,8 @@
 
 use crate::iced_frontend::graphics::Tokens;
 use crate::iced_frontend::graphics::components::{AppIcon, Loading, ScrollView};
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::text::Wrapping;
 use iced::widget::{
     Column, Row, Stack, button, column, container, image, mouse_area, row, space, text,
@@ -106,15 +108,28 @@ const ICON_WARNING: &str = "warning";
 
 /// `@tr("Recent worlds")` and `@tr("Recent servers")`. The iced frontend has no
 /// message catalogue yet, so the source strings stand in for the translations.
-const TAB_WORLDS: &str = "Recent worlds";
-const TAB_SERVERS: &str = "Recent servers";
+fn tab_worlds() -> &'static str {
+    tr("QuickJoinPanel", "Recent worlds")
+}
+fn tab_servers() -> &'static str {
+    tr("QuickJoinPanel", "Recent servers")
+}
 
 /// `@tr("No worlds yet")` and `@tr("No servers yet")`.
-const NO_WORLDS: &str = "No worlds yet";
-const NO_SERVERS: &str = "No servers yet";
+fn no_worlds() -> &'static str {
+    tr("QuickJoinPanel", "No worlds yet")
+}
+fn no_servers() -> &'static str {
+    tr("QuickJoinPanel", "No servers yet")
+}
 
 /// `@tr("Quick join is not available for this version")`.
-const UNAVAILABLE: &str = "Quick join is not available for this version";
+fn unavailable() -> &'static str {
+    tr(
+        "QuickJoinPanel",
+        "Quick join is not available for this version",
+    )
+}
 
 /// This panel's messages. Both are `GameState` writes the `.slint` file makes
 /// from its own areas.
@@ -405,11 +420,11 @@ impl<'a> QuickJoinPanel<'a> {
         // The worlds tab is hidden for a server-only version, and both are hidden
         // when the version supports neither.
         if self.support == Support::Both {
-            tabs = tabs.push(self.tab(tokens, Kind::World, TAB_WORLDS));
+            tabs = tabs.push(self.tab(tokens, Kind::World, tab_worlds()));
         }
 
         if self.support != Support::Unsupported {
-            tabs = tabs.push(self.tab(tokens, Kind::Server, TAB_SERVERS));
+            tabs = tabs.push(self.tab(tokens, Kind::Server, tab_servers()));
         }
 
         // The tabs keep their height; the list below takes the rest.
@@ -484,7 +499,7 @@ impl<'a> QuickJoinPanel<'a> {
                 .color(tokens.overlay_1)
                 .view();
 
-            let message = text(UNAVAILABLE)
+            let message = text(unavailable())
                 .size(PLACEHOLDER_SIZE)
                 .width(Length::Fixed(WARNING_TEXT_WIDTH))
                 .font(tokens.body_font())
@@ -504,9 +519,9 @@ impl<'a> QuickJoinPanel<'a> {
             .into()
         } else if items.is_empty() {
             let message = if self.mode == Kind::Server {
-                NO_SERVERS
+                no_servers()
             } else {
-                NO_WORLDS
+                no_worlds()
             };
 
             container(

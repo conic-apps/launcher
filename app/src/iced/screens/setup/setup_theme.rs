@@ -18,6 +18,8 @@
 //! change and the screen is what arms the fade, exactly as `AppConfig.changed`
 //! is the screen's to raise.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::column;
 use iced::{Element, Length, Padding};
 
@@ -57,18 +59,22 @@ impl SetupTheme {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let row: Element<'_, Message> = SettingItem::new(tokens, "Follow system dark mode")
-            .description("Uses Latte when the system is set to light mode, otherwise uses Mocha")
-            .icon("moon")
-            .icon_outline(true)
-            .group_first(true)
-            .group_last(true)
-            .trailing(
-                Switch::new(tokens)
-                    .checked(self.follow_system)
-                    .on_toggle(Message::FollowSystem(!self.follow_system)),
-            )
-            .into();
+        let row: Element<'_, Message> =
+            SettingItem::new(tokens, tr("SetupTheme", "Follow system dark mode"))
+                .description(tr(
+                    "SetupTheme",
+                    "Uses Latte when the system is set to light mode, otherwise uses Mocha",
+                ))
+                .icon("moon")
+                .icon_outline(true)
+                .group_first(true)
+                .group_last(true)
+                .trailing(
+                    Switch::new(tokens)
+                        .checked(self.follow_system)
+                        .on_toggle(Message::FollowSystem(!self.follow_system)),
+                )
+                .into();
 
         let group = iced::widget::container(SettingGroup::new(tokens, [row]))
             .padding(Padding {
@@ -78,10 +84,11 @@ impl SetupTheme {
             .width(Length::Fill);
 
         column![
-            WizardTitle::new("Choose a color scheme").view(tokens),
-            WizardMessage::new(
+            WizardTitle::new(tr("SetupTheme", "Choose a color scheme")).view(tokens),
+            WizardMessage::new(tr(
+                "SetupTheme",
                 "Conic Launcher supports multiple color schemes. Pick one that suits your style."
-            )
+            ))
             .view(tokens),
             group,
         ]

@@ -13,6 +13,8 @@
 //! callback belongs to the wizard's Rust side, which is why this step only names
 //! the root that was asked for.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::column;
 use iced::{Element, Length};
 
@@ -79,20 +81,20 @@ impl<'a> SetupStorage<'a> {
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let rows: Vec<Element<'_, Message>> = vec![
-            SettingItem::new(tokens, "Launcher data")
+            SettingItem::new(tokens, tr("SetupStorage", "Launcher data"))
                 .description(self.launcher_location)
                 .navigable(true)
                 .description_lines(1)
                 .group_first(true)
                 .on_press(Message::Pick(PickStorage::Launcher))
                 .into(),
-            SettingItem::new(tokens, "Minecraft install")
+            SettingItem::new(tokens, tr("SetupStorage", "Minecraft install"))
                 .description(self.minecraft_location)
                 .navigable(true)
                 .description_lines(1)
                 .on_press(Message::Pick(PickStorage::Minecraft))
                 .into(),
-            SettingItem::new(tokens, "Instances and game data")
+            SettingItem::new(tokens, tr("SetupStorage", "Instances and game data"))
                 .description(self.instances_location)
                 .navigable(true)
                 .description_lines(1)
@@ -102,10 +104,11 @@ impl<'a> SetupStorage<'a> {
         ];
 
         column![
-            WizardTitle::new("Data storage").view(tokens),
-            WizardMessage::new(
+            WizardTitle::new(tr("SetupStorage", "Data storage")).view(tokens),
+            WizardMessage::new(tr(
+                "SetupStorage",
                 "Choose where Conic Launcher keeps its data. You can change this later in Settings."
-            )
+            ))
             .view(tokens),
             SettingGroup::new(tokens, rows),
         ]

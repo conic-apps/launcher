@@ -22,6 +22,8 @@
 
 use std::time::Duration;
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{column, responsive, row, text};
 use iced::{Color, Element, Length, Padding};
 
@@ -229,14 +231,14 @@ impl<'a> SetupLanguage<'a> {
         .into();
 
         column![
-            WizardTitle::new("Welcome").view(tokens),
-            WizardMessage::new("Welcome to the first-run setup wizard!").view(tokens),
+            WizardTitle::new(tr("SetupLanguage", "Welcome")).view(tokens),
+            WizardMessage::new(tr("SetupLanguage", "Welcome to the first-run setup wizard!")).view(tokens),
             WizardMessage::new(
-                "Conic Launcher is highly customizable, but the complex settings might be overwhelming."
+                tr("SetupLanguage", "Conic Launcher is highly customizable, but the complex settings might be overwhelming.")
             )
             .view(tokens),
             WizardMessage::new(
-                "This wizard will quickly walk you through some important settings so you can start playing right away."
+                tr("SetupLanguage", "This wizard will quickly walk you through some important settings so you can start playing right away.")
             )
             .view(tokens),
             grid,
