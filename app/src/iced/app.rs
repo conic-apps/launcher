@@ -13,6 +13,7 @@ use conic_iced_ui::components::overlays::command_palette as iced_ui_palette;
 use conic_iced_ui::components::overlays::crash::crash_root as iced_ui_crash;
 use conic_iced_ui::components::overlays::instance_menu as iced_ui_instance_menu;
 use conic_iced_ui::components::overlays::music_player as iced_ui_music;
+use conic_iced_ui::components::overlays::news::news_root as iced_ui_news;
 use conic_iced_ui::components::overlays::notifications as iced_ui_notifications;
 use conic_iced_ui::components::overlays::settings as iced_ui_settings;
 
@@ -107,6 +108,10 @@ pub struct App {
     /// `app.slint`'s overlay layers, above every screen.
     overlays: Overlays<'static>,
 }
+
+/// `NewsListPanel`'s `panel-width`: `.slint`'s
+/// `min(max(root.width * 0.42, 380px), 560px)`, at the 840px minimum.
+const NEWS_PANEL_WIDTH: f32 = 420.0;
 
 /// The shell's messages: its own navigation, and each screen's.
 ///
@@ -590,9 +595,19 @@ impl App {
                         .crash
                         .update(&mut self.shared, bindings::crash::Message::Close)
                         .map(Message::Crash),
-                    // The news browser's detail has finished leaving: the panel
-                    // can drop the body it kept for the exit.
-                    overlays::Message::News(_) => Task::none(),
+                    // The browser's own three: closing it, a card pressed, and the
+                    // detail leaving. The card's detail needs the entry the list
+                    // does not hand over yet, which MIGRATION.md names.
+                    overlays::Message::News(news) => match news {
+                        iced_ui_news::Message::Close => {
+                            Task::done(Message::News(bindings::news::Message::Closed))
+                        }
+                        other => {
+                            log::debug!(target: "app", "the news browser asked for {other:?}");
+
+                            Task::none()
+                        }
+                    },
                     // The floating dropdown, the instance menu and the two
                     // tooltips have components but no binding yet: their open
                     // state and their rows are the game screen's and the settings
@@ -1240,6 +1255,32 @@ impl App {
             )
         });
 
+        // The news browser's list, from the feed the binding built. The panel also
+        // carries the search row and the detail; both are named in MIGRATION.md as
+        // still to wire.
+        let news: Option<Element<'_, Message>> = self.shared.news.visible().then(|| {
+            use conic_iced_ui::components::overlays::news::news_panel::NewsListPanel;
+            use conic_iced_ui::components::overlays::news::news_root::{Message as Root, NewsRoot};
+
+            let list = NewsListPanel::new(self.shared.tokens)
+                .panel_width(NEWS_PANEL_WIDTH)
+                .panel_height((self.shared.window_size.height - 44.0).max(0.0))
+                .title(self.shared.news.title(&self.shared.i18n).to_owned())
+                .kind_label(self.shared.news.title(&self.shared.i18n).to_owned())
+                .cards(self.shared.news.cards())
+                .loading(self.shared.news.loading())
+                .on_card_clicked(|card| Root::CardClicked(card.id.clone()))
+                .view();
+
+            NewsRoot::new(self.shared.tokens)
+                .window_size(self.shared.window_size)
+                .list(list)
+                .list_visible(true)
+                .on_close(Root::Close)
+                .view()
+                .map(|inner| Message::Overlay(overlays::Message::News(inner)))
+        });
+
         let layers: Element<'_, Message> = self.overlays.view(
             self.shared.tokens,
             screens,
@@ -1248,6 +1289,7 @@ impl App {
                 .shell
                 .open
                 .then(|| self.settings.view(&self.shared).map(Message::Settings)),
+            news,
             self.title_bar.view(&self.shared),
             dialogs,
             Message::Overlay,

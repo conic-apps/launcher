@@ -139,11 +139,17 @@ impl<'a, Message> NewsRoot<'a, Message> {
 
 /// The news overlay's own edge. The panels report theirs through the messages
 /// the caller gives them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
     /// `disappeared`: the detail has finished leaving, so its body can be
     /// dropped. The `.slint` sent this itself; a `view` sees no time pass.
     DetailHidden,
+    /// The list's close button, which the caller maps to `NewsState.close`.
+    Close,
+    /// A card was pressed, carrying the entry's own key.
+    CardClicked(String),
+    /// The detail's close button, which leaves the list open.
+    CloseDetail,
 }
 
 #[cfg(test)]

@@ -300,6 +300,7 @@ impl<'a> Overlays<'a> {
         screens: Element<'b, M>,
         content: Option<Element<'b, M>>,
         settings: Option<Element<'b, M>>,
+        news: Option<Element<'b, M>>,
         title_bar: Element<'b, M>,
         dialogs: DialogRoot<'b, M>,
         wrap: impl Fn(Message) -> M + Copy + 'b,
@@ -363,13 +364,10 @@ impl<'a> Overlays<'a> {
             );
         }
 
-        if self.data.news_open {
-            layers = layers.push(
-                NewsRoot::new(tokens)
-                    .window_size(self.data.window_size)
-                    .view()
-                    .map(move |inner| wrap(Message::News(inner))),
-            );
+        // The browser is composed by its binding — the list's cards, its title and
+        // its kind — and mounted here.
+        if let Some(news) = news.filter(|_| self.data.news_open) {
+            layers = layers.push(news);
         }
 
         if self.data.account_details_open {
