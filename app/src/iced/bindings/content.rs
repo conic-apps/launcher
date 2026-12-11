@@ -105,8 +105,8 @@ use content::mods::{ModLoader, ResolvedMod};
 use content::resourcepack::Resourcepack;
 use content::saves::LevelSummary;
 use futures::{StreamExt, stream};
-use iced::Task;
 use iced::widget::image::Handle;
+use iced::{Element, Size, Task};
 use serde_json::{Value, json};
 
 use crate::iced_frontend::bindings::config::resolve_locale;
@@ -346,6 +346,7 @@ impl<'a> Text<'a> {
 }
 
 /// What the background work and the overlay's presses report back.
+#[derive(Clone)]
 pub(crate) enum Message {
     /// `ContentState.set-source(source)`.
     SetSource(String),
@@ -391,7 +392,9 @@ pub(crate) enum Message {
         instance: String,
         grid: Grid,
         seq: u64,
-        lists: Parsed,
+        // `Arc` because the parsed lists come from the domain and are not
+        // `Clone`; the message still travels by clone, which the overlay requires.
+        lists: Arc<Parsed>,
     },
     /// The saves' cards were built, icons included.
     Saves {
@@ -466,15 +469,15 @@ pub(crate) struct Content {
     /// The UI-neutral session: which list is open, its query, the search caches,
     /// the favourites and the page numbers.
     session: ContentSession,
-    panel: Option<Panel>,
-    saves: GridView,
-    local_mods: GridView,
-    local_resourcepacks: GridView,
-    remote: GridView,
+    pub(crate) panel: Option<Panel>,
+    pub(crate) saves: GridView,
+    pub(crate) local_mods: GridView,
+    pub(crate) local_resourcepacks: GridView,
+    pub(crate) remote: GridView,
     cache: LocalCache,
-    remote_loading: bool,
-    remote_failed: bool,
-    remote_offline: bool,
+    pub(crate) remote_loading: bool,
+    pub(crate) remote_failed: bool,
+    pub(crate) remote_offline: bool,
     search: SearchView,
     version_page: usize,
     /// `grid-resized`'s two numbers: the panel's own width and height.
@@ -795,6 +798,14 @@ impl Content {
                 if !self.cache.land(&instance, grid, seq) {
                     return Task::none();
                 }
+
+                // The overlay clones the message to hand it to a panel; a clone
+                // still alive here would mean the lists are being filed twice, so
+                // the second arrival is dropped instead.
+                let Ok(lists) = Arc::try_unwrap(lists) else {
+                    return Task::none();
+                };
+
                 self.cache.file_parsed(&instance, lists);
                 let text = Text::of(shared);
                 self.repanel(&text, &instance, grid)
@@ -1790,7 +1801,7 @@ impl Content {
                 instance: reply_instance.clone(),
                 grid,
                 seq,
-                lists,
+                lists: Arc::new(lists),
             },
         ))
     }

@@ -81,6 +81,10 @@ pub struct App {
     /// The instance list's context menu, which the game screen opens on a
     /// right-click and the app root draws above the bar.
     instance_menu_open: bool,
+    /// The content manager: four grids, their filters and the two detail panels.
+    content: bindings::content::Content,
+    /// Whether the overlay is up, and which list it drew last.
+    content_open: bool,
     /// `LaunchState`: the flow that takes the task centre's exclusive lane.
     launch: bindings::launch::LaunchBinding,
     /// `GameState`, projected. Its `data` takes `&mut self` because it caches the
@@ -107,7 +111,7 @@ pub struct App {
 /// yet — the screens publish their own messages through the binding layer once
 /// they are wired — so the enum carries an allow with that reason.
 #[allow(dead_code)]
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub enum Message {
     /// `Navigation.navigate`. The shell answers a screen's own request with it
     /// once the screens' bindings publish one.
@@ -149,6 +153,12 @@ pub enum Message {
     Background(bindings::background::Message),
     /// The task centre's own.
     Tasks(bindings::tasks::Message),
+    /// The content manager's own.
+    Content(bindings::content::Message),
+    /// A press the content manager's panels report that its binding has no
+    /// counterpart for: deleting a modpack file, which the domain crate has no use
+    /// case for either.
+    ContentIgnored,
     /// The launch flow's own.
     LaunchFlow(bindings::launch::Message),
     /// The platform asked the app to quit: `⌘Q`, the application menu, a logout.
@@ -211,6 +221,8 @@ impl App {
             background: bindings::background::Background::new(),
             game: bindings::game::Game::new(),
             launch: bindings::launch::LaunchBinding::new(),
+            content: bindings::content::Content::default(),
+            content_open: false,
             account_summary_open: false,
             account_details_open: false,
             instance_menu_open: false,
@@ -326,6 +338,23 @@ impl App {
                 } else {
                     task
                 }
+            }
+            Message::ContentIgnored => {
+                log::debug!(target: "app", "a content panel press has no binding counterpart");
+
+                Task::none()
+            }
+            Message::Content(inner) => {
+                let inner = inner.clone();
+                let closing = matches!(inner, bindings::content::Message::Close);
+
+                if closing {
+                    self.content_open = false;
+                }
+
+                self.content
+                    .update(&mut self.shared, inner)
+                    .map(Message::Content)
             }
             Message::Tasks(bindings::tasks::Message::Event(event)) => {
                 // The centre's own open flag is the notification binding's; until
@@ -745,6 +774,22 @@ impl App {
             // The list's context menu opens on the card it was raised over; the
             // rows act on the instance that is current, which a right-click does
             // not change.
+            // The footer's four tiles open the content manager on their list.
+            GameMessage::OpenContent(kind) => {
+                let panel = match kind {
+                    screens::game::footer::ContentKind::Saves => bindings::content::Panel::Saves,
+                    screens::game::footer::ContentKind::Mods => bindings::content::Panel::Mods,
+                    screens::game::footer::ContentKind::ResourcePacks => {
+                        bindings::content::Panel::ResourcePacks
+                    }
+                };
+
+                self.content_open = true;
+
+                Task::done(Message::Content(bindings::content::Message::SetSource(
+                    panel.key().to_owned(),
+                )))
+            }
             GameMessage::InstanceMenu(_key) => {
                 self.instance_menu_open = true;
 
@@ -823,9 +868,20 @@ impl App {
         // that state is the app's to seed.
         let dialogs = conic_iced_ui::components::overlays::dialog_root::DialogRoot::new();
 
+        // The content manager's overlay sits over the screens and under the bar,
+        // which is where the `.slint` mounted it.
+        let content = self.content_open.then(|| {
+            super::content_view::view(
+                &self.content,
+                self.shared.tokens,
+                iced::Size::new(840.0, 532.0),
+            )
+        });
+
         let layers: Element<'_, Message> = self.overlays.view(
             self.shared.tokens,
             screens,
+            content,
             self.title_bar.view(&self.shared),
             dialogs,
             Message::Overlay,

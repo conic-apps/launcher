@@ -11,6 +11,7 @@
 
 pub mod app;
 pub mod bindings;
+pub mod content_view;
 pub mod i18n;
 pub mod overlays;
 pub mod platform;

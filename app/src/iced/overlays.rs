@@ -241,6 +241,7 @@ impl<'a> Overlays<'a> {
         &'b self,
         tokens: Tokens,
         screens: Element<'b, M>,
+        content: Option<Element<'b, M>>,
         title_bar: Element<'b, M>,
         dialogs: DialogRoot<'b, M>,
         wrap: impl Fn(Message) -> M + Copy + 'b,
@@ -248,6 +249,12 @@ impl<'a> Overlays<'a> {
         let mut layers = stack![];
 
         layers = layers.push(screens);
+
+        // The content manager draws over the screens and under everything else, so
+        // the bar, the palette and the dialogs still cover it.
+        if let Some(content) = content {
+            layers = layers.push(content);
+        }
 
         // The dim under the app root's own layers, starting below the title bar so
         // the bar keeps its ink.

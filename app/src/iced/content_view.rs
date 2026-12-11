@@ -1,0 +1,127 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The content manager's overlay, composed from the binding's four grids.
+//!
+//! The composition lives here rather than in `bindings::content` because
+//! `ContentRoot` clones the message it hands to each panel's backdrop, so its
+//! message has to be `Clone` — and it is the shell's message that is, which is why
+//! the panels are mapped into it here and not into the binding's own.
+//!
+//! What is not composed yet: the two detail panels. Their bodies are
+//! `details_panel` and `save_details_panel`, and what feeds them is the card that
+//! was opened — the binding knows which card, not yet the rows either body draws,
+//! so the slots stay empty and are named as the last piece of this overlay.
+
+use conic_iced_ui::Tokens;
+use conic_iced_ui::components::overlays::content::{
+    content_root::ContentRoot, mods_panel, packs_panel, resourcepacks_panel, saves_panel,
+};
+use iced::{Element, Size};
+
+use super::app::Message;
+use super::bindings::content::{Content, Message as Binding, Panel};
+
+/// The overlay, at `window_size`, drawing whichever of the four panels is open.
+pub fn view(content: &Content, tokens: Tokens, window_size: Size) -> Element<'_, Message> {
+    let saves = saves_panel::ContentSavesPanel::new(tokens)
+        .cards(&content.saves.cards)
+        .grid_height(content.saves.height)
+        .view()
+        .map(|message| {
+            Message::Content(match message {
+                // The save's detail panel is the piece this overlay still owes, so
+                // opening one has nowhere to go yet.
+                saves_panel::Message::OpenSave(_) => return Message::ContentIgnored,
+                saves_panel::Message::OpenPath(path) => Binding::OpenPath(path),
+                saves_panel::Message::RequestDeleteSave(folder, name) => {
+                    Binding::RequestDeleteSave { folder, name }
+                }
+                saves_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
+                saves_panel::Message::OpenLink(url) => Binding::OpenPath(url),
+            })
+        });
+
+    let mods = mods_panel::ContentModsPanel::new(tokens)
+        .local_cards(&content.local_mods.cards)
+        .local_grid_height(content.local_mods.height)
+        .remote_cards(&content.remote.cards)
+        .remote_loading(content.remote_loading)
+        .remote_failed(content.remote_failed)
+        .remote_offline(content.remote_offline)
+        .remote_grid_height(content.remote.height)
+        .view()
+        .map(|message| {
+            Message::Content(match message {
+                mods_panel::Message::SourceSelected(source) => Binding::SetSource(source),
+                mods_panel::Message::SelectCard(id) => Binding::ToggleFavorite(id),
+                mods_panel::Message::OpenPath(path) => Binding::OpenPath(path),
+                mods_panel::Message::OpenUrl(url) => Binding::OpenPath(url),
+                mods_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
+                mods_panel::Message::Search => Binding::Search,
+                mods_panel::Message::Retry => Binding::Retry,
+                mods_panel::Message::PageChange(page) => Binding::GoToPage(page),
+                mods_panel::Message::DeleteSave(folder) => Binding::OpenPath(folder),
+            })
+        });
+
+    let resourcepacks = resourcepacks_panel::ContentResourcepacksPanel::new(tokens)
+        .local_cards(&content.local_resourcepacks.cards)
+        .local_grid_height(content.local_resourcepacks.height)
+        .remote_cards(&content.remote.cards)
+        .remote_loading(content.remote_loading)
+        .remote_failed(content.remote_failed)
+        .remote_offline(content.remote_offline)
+        .remote_grid_height(content.remote.height)
+        .view()
+        .map(|message| {
+            Message::Content(match message {
+                resourcepacks_panel::Message::SourceSelected(source) => Binding::SetSource(source),
+                resourcepacks_panel::Message::SelectCard(id) => Binding::ToggleFavorite(id),
+                resourcepacks_panel::Message::OpenPath(path) => Binding::OpenPath(path),
+                resourcepacks_panel::Message::OpenUrl(url) => Binding::OpenPath(url),
+                resourcepacks_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
+                resourcepacks_panel::Message::Search => Binding::Search,
+                resourcepacks_panel::Message::Retry => Binding::Retry,
+                resourcepacks_panel::Message::PageChange(page) => Binding::GoToPage(page),
+                resourcepacks_panel::Message::DeleteSave(folder) => Binding::OpenPath(folder),
+            })
+        });
+
+    let packs = packs_panel::ContentPacksPanel::new(tokens)
+        .remote_cards(&content.remote.cards)
+        .remote_loading(content.remote_loading)
+        .remote_failed(content.remote_failed)
+        .remote_offline(content.remote_offline)
+        .remote_grid_height(content.remote.height)
+        .view()
+        .map(|message| {
+            Message::Content(match message {
+                packs_panel::Message::SourceSelected(source) => Binding::SetSource(source),
+                packs_panel::Message::SelectCard(id) => Binding::ToggleFavorite(id),
+                packs_panel::Message::OpenPath(path) => Binding::OpenPath(path),
+                packs_panel::Message::OpenUrl(url) => Binding::OpenPath(url),
+                packs_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
+                packs_panel::Message::Search => Binding::Search,
+                packs_panel::Message::Retry => Binding::Retry,
+                packs_panel::Message::PageChange(page) => Binding::GoToPage(page),
+                // No counterpart: the domain crates have no use case for deleting
+                // a modpack's file.
+                packs_panel::Message::DeleteFile(_, _) => return Message::ContentIgnored,
+            })
+        });
+
+    ContentRoot::new(tokens)
+        .window_size(window_size)
+        .saves(saves)
+        .mods(mods)
+        .resourcepacks(resourcepacks)
+        .packs(packs)
+        .saves_visible(content.panel() == Some(Panel::Saves))
+        .mods_visible(content.panel() == Some(Panel::Mods))
+        .resourcepacks_visible(content.panel() == Some(Panel::ResourcePacks))
+        .packs_visible(content.panel() == Some(Panel::Packs))
+        .on_close(Message::Content(Binding::Close))
+        .view()
+}
