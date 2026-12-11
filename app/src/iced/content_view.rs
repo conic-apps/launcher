@@ -15,6 +15,7 @@
 //! so the slots stay empty and are named as the last piece of this overlay.
 
 use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::overlays::content::filter_panel::FilterPanel;
 use crate::iced_frontend::overlays::content::{
     content_root::ContentRoot, details_panel, mods_panel, packs_panel, resourcepacks_panel,
     save_details_panel, saves_panel,
@@ -24,12 +25,31 @@ use iced::{Element, Size};
 use super::app::Message;
 use super::bindings::content::{Content, Message as Binding, Panel};
 
+/// The filter form's presses, in the content binding's words.
+fn filter_binding(
+    message: crate::iced_frontend::overlays::content::filter_panel::Message,
+) -> Binding {
+    use crate::iced_frontend::overlays::content::filter_panel::Message as Filter;
+
+    match message {
+        Filter::Input(query) => Binding::Input(query),
+        Filter::Search => Binding::Search,
+        Filter::ChipClicked(value) => Binding::ChipClicked(value),
+        Filter::VersionPagePrev => Binding::VersionPagePrev,
+        Filter::VersionPageNext => Binding::VersionPageNext,
+        // The form measures a chip to wrap its row; the binding already knows the
+        // heights, so a measurement has nothing to say.
+        Filter::ChipMeasured(_, _) => Binding::Search,
+    }
+}
+
 /// The overlay, at `window_size`, drawing whichever of the four panels is open.
 pub fn view<'a>(
     content: &'a Content,
     tokens: Tokens,
     window_size: Size,
     catalog: &'a crate::iced_frontend::i18n::Catalog,
+    filter: Option<&'a FilterPanel>,
 ) -> Element<'a, Message> {
     // The `.slint` hands each panel the enclosing `OverlayPanel`'s own size, which
     // is the window less its margin; a panel built without one is zero-sized and
@@ -76,6 +96,13 @@ pub fn view<'a>(
         .panel_width(panel_width)
         .panel_height(panel_height)
         .title(catalog.t("ContentModsPanel", "Mods").to_owned())
+        // `ContentState.source` decides whether the remote half — its filter form
+        // and its cards — is up at all.
+        .source(content.source())
+        .filter_panel(filter.map_or_else(
+            || iced::widget::space().into(),
+            |panel| panel.view(tokens).map(mods_panel::Message::Filter),
+        ))
         .local_cards(&content.local_mods.cards)
         .local_grid_height(content.local_mods.height)
         .remote_cards(&content.remote.cards)
@@ -85,7 +112,13 @@ pub fn view<'a>(
         .remote_grid_height(content.remote.height)
         .view()
         .map(|message| {
+            // `Filter` is the one arm that is already a binding message.
+            if let mods_panel::Message::Filter(inner) = message {
+                return Message::Content(filter_binding(inner));
+            }
+
             Message::Content(match message {
+                mods_panel::Message::Filter(_) => Binding::Search,
                 mods_panel::Message::SourceSelected(source) => Binding::SetSource(source),
                 mods_panel::Message::SelectCard(id) => Binding::ToggleFavorite(id),
                 mods_panel::Message::OpenPath(path) => Binding::OpenPath(path),
@@ -106,6 +139,11 @@ pub fn view<'a>(
                 .t("ContentResourcepacksPanel", "Resource packs")
                 .to_owned(),
         )
+        .source(content.source())
+        .filter_panel(filter.map_or_else(
+            || iced::widget::space().into(),
+            |panel| panel.view(tokens).map(resourcepacks_panel::Message::Filter),
+        ))
         .local_cards(&content.local_resourcepacks.cards)
         .local_grid_height(content.local_resourcepacks.height)
         .remote_cards(&content.remote.cards)
@@ -115,7 +153,12 @@ pub fn view<'a>(
         .remote_grid_height(content.remote.height)
         .view()
         .map(|message| {
+            if let resourcepacks_panel::Message::Filter(inner) = message {
+                return Message::Content(filter_binding(inner));
+            }
+
             Message::Content(match message {
+                resourcepacks_panel::Message::Filter(_) => Binding::Search,
                 resourcepacks_panel::Message::SourceSelected(source) => Binding::SetSource(source),
                 resourcepacks_panel::Message::SelectCard(id) => Binding::ToggleFavorite(id),
                 resourcepacks_panel::Message::OpenPath(path) => Binding::OpenPath(path),
@@ -132,6 +175,11 @@ pub fn view<'a>(
         .panel_width(panel_width)
         .panel_height(panel_height)
         .title(catalog.t("ContentModpacksPanel", "Mod packs").to_owned())
+        .source(content.source())
+        .filter_panel(filter.map_or_else(
+            || iced::widget::space().into(),
+            |panel| panel.view(tokens).map(packs_panel::Message::Filter),
+        ))
         .remote_cards(&content.remote.cards)
         .remote_loading(content.remote_loading)
         .remote_failed(content.remote_failed)
@@ -139,7 +187,12 @@ pub fn view<'a>(
         .remote_grid_height(content.remote.height)
         .view()
         .map(|message| {
+            if let packs_panel::Message::Filter(inner) = message {
+                return Message::Content(filter_binding(inner));
+            }
+
             Message::Content(match message {
+                packs_panel::Message::Filter(_) => Binding::Search,
                 packs_panel::Message::SourceSelected(source) => Binding::SetSource(source),
                 packs_panel::Message::SelectCard(id) => Binding::ToggleFavorite(id),
                 packs_panel::Message::OpenPath(path) => Binding::OpenPath(path),

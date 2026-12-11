@@ -631,6 +631,43 @@ impl Content {
     }
 
     /// `ContentState.open-panel`, or `None` while the content screen has no list.
+    /// The filter form, from the search header's own projection.
+    ///
+    /// Only a platform list has one: `mods-panel.slint` mounts `FilterPanel` under
+    /// `if ContentState.source != "local"`, so a local list gets its rows and
+    /// nothing else.
+    pub(crate) fn filter_panel(
+        &self,
+    ) -> crate::iced_frontend::overlays::content::filter_panel::FilterPanel {
+        use crate::iced_frontend::overlays::content::filter_panel::{
+            FilterChip, FilterPanel, FilterRow,
+        };
+
+        let search = &self.search;
+        let rows = search
+            .rows
+            .iter()
+            .map(|row| {
+                FilterRow::new(row.label).chips(
+                    row.chips
+                        .iter()
+                        .map(|chip| {
+                            FilterChip::new(chip.value.clone(), chip.label.clone())
+                                .selected(chip.selected, chip.accent)
+                        })
+                        .collect(),
+                    row.height,
+                )
+            })
+            .collect();
+
+        crate::iced_frontend::overlays::content::filter_panel::FilterPanel::new(
+            search.query.clone(),
+        )
+        .placeholder(search.placeholder.clone())
+        .filters(rows)
+    }
+
     pub(crate) fn panel(&self) -> Option<Panel> {
         self.panel
     }

@@ -332,6 +332,8 @@ fn grid_message(message: CardMessage) -> Message {
 /// The panel's callbacks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
+    /// The filter form's own presses, which the panel passes on untouched.
+    Filter(crate::iced_frontend::overlays::content::filter_panel::Message),
     /// `source-selected(source)`: `ContentState.set-source`.
     SourceSelected(String),
     /// `select(id)`: `ContentState.select-card`.

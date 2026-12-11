@@ -17,6 +17,8 @@ use crate::iced_frontend::overlays::news::news_root as iced_ui_news;
 use crate::iced_frontend::overlays::notifications as iced_ui_notifications;
 use crate::iced_frontend::overlays::settings as iced_ui_settings;
 
+use crate::iced_frontend::overlays::content::filter_panel as conic_iced_ui_filter;
+
 use super::bindings;
 use super::overlays::{self, Overlays};
 use super::screens::{self, Screens};
@@ -107,6 +109,21 @@ pub struct App {
     screens: Screens,
     /// `app.slint`'s overlay layers, above every screen.
     overlays: Overlays<'static>,
+}
+
+/// The filter form's own presses, in the content binding's words.
+fn filter_message(message: conic_iced_ui_filter::Message) -> bindings::content::Message {
+    use conic_iced_ui_filter::Message as Filter;
+
+    match message {
+        Filter::Input(query) => bindings::content::Message::Input(query),
+        Filter::Search => bindings::content::Message::Search,
+        Filter::ChipClicked(value) => bindings::content::Message::ChipClicked(value),
+        Filter::VersionPagePrev => bindings::content::Message::VersionPagePrev,
+        Filter::VersionPageNext => bindings::content::Message::VersionPageNext,
+        // The form measures its own chips; the binding already knows their height.
+        Filter::ChipMeasured(_, _) => bindings::content::Message::Search,
+    }
 }
 
 /// `NewsListPanel`'s `panel-width`: `.slint`'s
@@ -310,6 +327,29 @@ impl App {
             };
         }
 
+        if std::env::var("CONIC_OPEN").as_deref() == Ok("mods") {
+            tasks.push(Task::perform(
+                async {
+                    std::thread::sleep(std::time::Duration::from_millis(1600));
+                },
+                |()| {
+                    Message::Game(screens::game::Message::OpenContent(
+                        screens::game::footer::ContentKind::Mods,
+                    ))
+                },
+            ));
+
+            // …and the platform source, so the remote half and its filter form are up.
+            if std::env::var("CONIC_CONTENT_SOURCE").is_ok() {
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(2200));
+                    },
+                    |()| Message::Content(bindings::content::Message::SetSource("modrinth".into())),
+                ));
+            }
+        }
+
         // A screen to photograph: `CONIC_SCREEN=launch` navigates the way the shell
         // does, so what is captured is the screen as the app mounts it.
         if let Ok(screen) = std::env::var("CONIC_SCREEN") {
@@ -421,6 +461,10 @@ impl App {
 
         let wizard = self.setup.data(&self.shared);
         self.screens.setup.set_data(wizard);
+
+        // The content manager's filter form, from its own projection: only a
+        // platform list has one.
+        self.overlays.set_filter_panel(self.content.filter_panel());
 
         // Windows paints its own caption; every theme change has to reach it.
         super::platform::sync_theme(self.shared.tokens);
@@ -1339,6 +1383,7 @@ impl App {
                 self.shared.tokens,
                 self.shared.window_size,
                 &self.shared.i18n,
+                self.overlays.filter_panel.as_ref(),
             )
         });
 

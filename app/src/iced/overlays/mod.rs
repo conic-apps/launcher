@@ -184,6 +184,8 @@ impl OverlayData {
 /// from `&self`; the shell configures one through its own builders and assigns it
 /// here, the way it would write a global.
 pub struct Overlays<'a> {
+    /// The content manager's filter form, while a remote list is open.
+    pub filter_panel: Option<crate::iced_frontend::overlays::content::filter_panel::FilterPanel>,
     /// `MusicState` and the player panel.
     pub music: MusicPlayerOverlay,
     /// `CommandPaletteState`, likewise.
@@ -219,6 +221,7 @@ impl<'a> Overlays<'a> {
     pub fn new(tokens: Tokens, settings_titles: [&'a str; 8]) -> Self {
         let _ = tokens;
         Self {
+            filter_panel: None,
             palette: CommandPaletteOverlay::new(),
             music: MusicPlayerOverlay::new(),
             account_details: AccountDetailsRoot::new(),
@@ -247,6 +250,14 @@ impl<'a> Overlays<'a> {
     pub fn set_notifications(&mut self, centre: NotificationOverlay, toasts: NotificationToasts) {
         self.notifications = centre;
         self.toasts = toasts;
+    }
+
+    /// Replaces the content manager's filter form.
+    pub fn set_filter_panel(
+        &mut self,
+        filter: crate::iced_frontend::overlays::content::filter_panel::FilterPanel,
+    ) {
+        self.filter_panel = Some(filter);
     }
 
     /// Replaces the crash prompt the layer mounts.
