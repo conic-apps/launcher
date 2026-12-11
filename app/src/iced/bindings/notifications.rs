@@ -47,7 +47,9 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use crate::iced_frontend::i18n::tr;
 use crate::iced_frontend::overlays::notifications::NotificationItem;
+
 use iced::Task;
 use shared::notification::{Notice, NoticeAction, NoticeKind};
 
@@ -368,7 +370,9 @@ fn remove_from(cards: &mut Vec<Card>, id: u64) -> bool {
 fn title(kind: NoticeKind, literal: Option<&str>) -> String {
     match literal.filter(|title| !title.is_empty()) {
         Some(title) => title.to_owned(),
-        None if kind == NoticeKind::GameCrashed => "Game did not exit normally".to_owned(),
+        None if kind == NoticeKind::GameCrashed => {
+            tr("NotificationText", "Game did not exit normally").to_owned()
+        }
         None => String::new(),
     }
 }
@@ -383,16 +387,12 @@ fn body(kind: NoticeKind, literal: Option<&str>, args: &[String]) -> String {
     let arg = |index: usize| args.get(index).map(String::as_str).unwrap_or("");
 
     match kind {
-        NoticeKind::GameCrashed => format!(
-            "{} seems to have crashed. Click here to view the crash report",
-            arg(0)
+        NoticeKind::GameCrashed => tr("NotificationText", "{} seems to have crashed. Click here to view the crash report").replace("{}", &(arg(0))
         ),
         NoticeKind::UpdateReady => {
-            "An update is ready to install. Click here to restart the launcher!".to_owned()
+            tr("NotificationText", "An update is ready to install. Click here to restart the launcher!").to_owned()
         }
-        NoticeKind::UpdateApplied => format!(
-            "Conic Launcher has been updated to version {}.\n\nClick here to view the release notes!",
-            arg(0)
+        NoticeKind::UpdateApplied => tr("NotificationText", "Conic Launcher has been updated to version {}.\n\nClick here to view the release notes!").replace("{}", &(arg(0))
         ),
         NoticeKind::TaskFailed => arg(0).to_owned(),
         NoticeKind::TaskFinished => match arg(1) {
@@ -405,12 +405,10 @@ fn body(kind: NoticeKind, literal: Option<&str>, args: &[String]) -> String {
             // A dropped file has no project page behind it, so only the copy the
             // other kinds add would be a dead link.
             "content-install" => format!("{} installed", arg(0)),
-            _ => "The task finished".to_owned(),
+            _ => tr("NotificationText", "The task finished").to_owned(),
         },
-        NoticeKind::SetupSkipped => "Click here to return to first-run setup".to_owned(),
-        NoticeKind::MinecraftReleased => format!(
-            "Minecraft {} has been released. Click here for details",
-            arg(0)
+        NoticeKind::SetupSkipped => tr("NotificationText", "Click here to return to first-run setup").to_owned(),
+        NoticeKind::MinecraftReleased => tr("NotificationText", "Minecraft {} has been released. Click here for details").replace("{}", &(arg(0))
         ),
         NoticeKind::Custom => String::new(),
     }

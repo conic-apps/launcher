@@ -37,6 +37,8 @@
 //! * `drop-shadow` becomes [`Shadow`], which has no spread and no per-flavor
 //!   blur.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::font::Weight;
 use iced::widget::slider::{Handle, HandleShape, Rail, Style as SliderStyle};
 use iced::widget::{button, column, container, mouse_area, opaque, row, space, stack, text};
@@ -124,18 +126,38 @@ const PLAYLIST_ITEM_SIZE: f32 = 12.0;
 const PLAYLIST_ITEM_RADIUS: f32 = 8.0;
 
 /// `@tr("No music")` and `@tr("Nothing here")`.
-const NO_MUSIC: &str = "No music";
-const NOTHING_HERE: &str = "Nothing here";
+fn no_music() -> &'static str {
+    tr("MusicPlayerOverlay", "No music")
+}
+fn nothing_here() -> &'static str {
+    tr("MusicPlayerOverlay", "Nothing here")
+}
 
 /// `@tr()` on the four accessible labels and the two play labels.
-const SHUFFLE: &str = "Shuffle";
-const REPEAT: &str = "Repeat";
-const PREVIOUS: &str = "Previous";
-const NEXT: &str = "Next";
-const OPEN_FOLDER: &str = "Open music folder";
-const PLAYLIST: &str = "Playlist";
-const PLAY: &str = "Play";
-const PAUSE: &str = "Pause";
+fn shuffle() -> &'static str {
+    tr("MusicPlayerOverlay", "Shuffle")
+}
+fn repeat() -> &'static str {
+    tr("MusicPlayerOverlay", "Repeat")
+}
+fn previous() -> &'static str {
+    tr("MusicPlayerOverlay", "Previous")
+}
+fn next() -> &'static str {
+    tr("MusicPlayerOverlay", "Next")
+}
+fn open_folder() -> &'static str {
+    tr("MusicPlayerOverlay", "Open music folder")
+}
+fn playlist() -> &'static str {
+    tr("MusicPlayerOverlay", "Playlist")
+}
+fn play() -> &'static str {
+    tr("MusicPlayerOverlay", "Play")
+}
+fn pause() -> &'static str {
+    tr("MusicPlayerOverlay", "Pause")
+}
 
 /// One player control: `PlayerButton` in the `.slint` file.
 #[derive(Debug, Clone, PartialEq)]
@@ -495,7 +517,7 @@ impl MusicPlayerOverlay {
     /// `card`: the 340x125 player card.
     fn card(&self, tokens: Tokens) -> Element<'_, Message> {
         let name = if self.current_name.is_empty() {
-            NO_MUSIC
+            no_music()
         } else {
             self.current_name.as_str()
         };
@@ -577,20 +599,20 @@ impl MusicPlayerOverlay {
         } else {
             "play-circle-outline"
         };
-        let play_label = if self.playing { PAUSE } else { PLAY };
+        let play_label = if self.playing { pause() } else { play() };
 
         let controls = row![
             PlayerButton::new("shuffle")
                 .on(self.shuffle)
-                .label(SHUFFLE)
+                .label(shuffle())
                 .view(tokens, Message::ToggleShuffle),
             PlayerButton::new("repeat")
                 .on(self.repeat)
-                .label(REPEAT)
+                .label(repeat())
                 .view(tokens, Message::CycleRepeat),
             space().width(Length::Fill),
             PlayerButton::new("play-skip-back")
-                .label(PREVIOUS)
+                .label(previous())
                 .view(tokens, Message::Previous),
             PlayerButton::new(play_icon)
                 .size(BUTTON_PRIMARY_SIZE)
@@ -598,15 +620,15 @@ impl MusicPlayerOverlay {
                 .label(play_label)
                 .view(tokens, Message::TogglePlay),
             PlayerButton::new("play-skip-forward")
-                .label(NEXT)
+                .label(next())
                 .view(tokens, Message::Next),
             space().width(Length::Fill),
             PlayerButton::new("folder-outline")
-                .label(OPEN_FOLDER)
+                .label(open_folder())
                 .view(tokens, Message::OpenMusicFolder),
             PlayerButton::new("list")
                 .on(self.playlist_open)
-                .label(PLAYLIST)
+                .label(playlist())
                 .view(tokens, Message::TogglePlaylist),
         ]
         .spacing(CONTROLS_SPACING)
@@ -629,7 +651,7 @@ impl MusicPlayerOverlay {
         if self.tracks.is_empty() {
             list = list.push(
                 container(
-                    text(NOTHING_HERE)
+                    text(nothing_here())
                         .size(PLAYLIST_ITEM_SIZE)
                         .color(tokens.overlay_0),
                 )

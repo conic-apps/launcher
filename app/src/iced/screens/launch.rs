@@ -33,6 +33,8 @@ use std::borrow::Cow;
 
 use crate::iced_frontend::graphics::components::{AccountAvatar, Progress};
 use crate::iced_frontend::graphics::{ContainerClass, Tokens};
+use crate::iced_frontend::i18n::tr;
+
 use iced::alignment::Vertical;
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Task};
@@ -215,16 +217,21 @@ impl LaunchData {
     /// in its place.
     pub fn description(&self) -> Cow<'_, str> {
         match self.progress_kind {
-            ProgressKind::DownloadFiles => Cow::Owned(format!(
+            ProgressKind::DownloadFiles => Cow::Owned(crate::iced_frontend::i18n::tr_args(
+                "LaunchView",
                 "Downloading game files {} / {}",
-                self.progress_current, self.progress_total
+                &[&self.progress_current, &self.progress_total],
             )),
-            ProgressKind::PreparingLaunch => Cow::Borrowed("Preparing to launch"),
-            ProgressKind::GenerateScript => Cow::Borrowed("Generating launch script"),
-            ProgressKind::WaitForLaunch => Cow::Borrowed("Waiting for game process to start"),
-            ProgressKind::GameStarted => Cow::Borrowed("Game started"),
+            ProgressKind::PreparingLaunch => Cow::Borrowed(tr("LaunchView", "Preparing to launch")),
+            ProgressKind::GenerateScript => {
+                Cow::Borrowed(tr("LaunchView", "Generating launch script"))
+            }
+            ProgressKind::WaitForLaunch => {
+                Cow::Borrowed(tr("LaunchView", "Waiting for game process to start"))
+            }
+            ProgressKind::GameStarted => Cow::Borrowed(tr("LaunchView", "Game started")),
             ProgressKind::Error => Cow::Owned(format!("Error: {}", self.error_message)),
-            ProgressKind::Preparing => Cow::Borrowed("Preparing"),
+            ProgressKind::Preparing => Cow::Borrowed(tr("LaunchView", "Preparing")),
         }
     }
 }
@@ -496,7 +503,7 @@ impl LaunchScreen {
         let grid = column![
             row![
                 container(cell(
-                    "Auth service".to_owned(),
+                    tr("LaunchView", "Auth service").to_owned(),
                     label_alpha,
                     Some(label_width),
                 ))
@@ -509,7 +516,7 @@ impl LaunchScreen {
             Space::new().height(Length::Fixed(LOGIN_SPACING_Y)),
             row![
                 container(cell(
-                    "Profile name".to_owned(),
+                    tr("LaunchView", "Profile name").to_owned(),
                     label_alpha,
                     Some(label_width),
                 ))
@@ -529,7 +536,7 @@ impl LaunchScreen {
     /// The 240x30 cancel button: a `red` border on `surface-0`, filled with `red`
     /// while hovered.
     fn cancel<'d>(&'d self, tokens: Tokens, _data: &'d LaunchData) -> Element<'d, AppMessage> {
-        let label = text("Cancel launch")
+        let label = text(tr("LaunchView", "Cancel launch"))
             .size(BUTTON_LABEL_SIZE)
             .font(tokens.body_font())
             .color(tokens.red);

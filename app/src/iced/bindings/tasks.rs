@@ -96,6 +96,7 @@ use shared::task::{
     TaskTarget,
 };
 
+use crate::iced_frontend::i18n::tr;
 use crate::iced_frontend::shared::{Dialog, Shared, TaskItem};
 use crate::usecases::tasks::CancelDecision;
 
@@ -380,7 +381,7 @@ fn title_sentence(shared: &Shared, kind: TaskKind, subject: &str) -> String {
         TaskKind::InstanceImport => shared.i18n.t_args("TaskText", "Importing {}", &[&subject]),
         TaskKind::LibraryDownload => shared
             .i18n
-            .t("TaskText", "Downloading Conic Nexus")
+            .t("TaskText", tr("TaskText", "Downloading Conic Nexus"))
             .to_owned(),
     }
 }
@@ -389,12 +390,18 @@ fn title_sentence(shared: &Shared, kind: TaskKind, subject: &str) -> String {
 /// what it is waiting on.
 fn detail_sentence(shared: &Shared, snapshot: &TaskSnapshot) -> String {
     if snapshot.cancelling {
-        return shared.i18n.t("TaskText", "Stopping…").to_owned();
+        return shared
+            .i18n
+            .t("TaskText", tr("TaskText", "Stopping…"))
+            .to_owned();
     }
     if snapshot.state == TaskPhase::Queued {
         return shared
             .i18n
-            .t("TaskText", "Waiting for other tasks to finish")
+            .t(
+                "TaskText",
+                tr("TaskText", "Waiting for other tasks to finish"),
+            )
             .to_owned();
     }
 
@@ -418,15 +425,15 @@ fn detail_sentence(shared: &Shared, snapshot: &TaskSnapshot) -> String {
 /// `TaskText.stage`: the sentence the stage `TaskStage` names.
 fn stage_sentence(shared: &Shared, stage: TaskStage) -> &str {
     let msgid = match stage {
-        TaskStage::Preparing => "Preparing",
-        TaskStage::Verifying => "Verifying files",
-        TaskStage::Downloading => "Downloading",
-        TaskStage::InstallingGame => "Installing game",
-        TaskStage::InstallingJava => "Installing Java",
-        TaskStage::InstallingLoader => "Installing mod loader",
-        TaskStage::Extracting => "Extracting files",
-        TaskStage::Copying => "Copying files",
-        TaskStage::Finalizing => "Finishing",
+        TaskStage::Preparing => tr("TaskText", "Preparing"),
+        TaskStage::Verifying => tr("TaskText", "Verifying files"),
+        TaskStage::Downloading => tr("TaskText", "Downloading"),
+        TaskStage::InstallingGame => tr("TaskText", "Installing game"),
+        TaskStage::InstallingJava => tr("TaskText", "Installing Java"),
+        TaskStage::InstallingLoader => tr("TaskText", "Installing mod loader"),
+        TaskStage::Extracting => tr("TaskText", "Extracting files"),
+        TaskStage::Copying => tr("TaskText", "Copying files"),
+        TaskStage::Finalizing => tr("TaskText", "Finishing"),
     };
 
     shared.i18n.t("TaskText", msgid)

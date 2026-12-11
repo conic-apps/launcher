@@ -62,6 +62,7 @@ use std::time::Duration;
 use crate::iced_frontend::graphics::Tokens;
 use crate::iced_frontend::graphics::components::slide_transition::SlideTransition;
 use crate::iced_frontend::graphics::components::{AppIcon, ScrollView};
+
 use iced::alignment::Vertical;
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Task};
@@ -350,20 +351,30 @@ impl SetupScreen {
     /// because the optional storage step shifts every index behind it.
     pub fn next_label(&self) -> &'static str {
         if self.wanted == 0 {
-            return "Let's get started!";
+            return crate::iced_frontend::i18n::tr("SetupView", "Let's get started!");
         }
 
         if self.wanted + 1 >= self.steps.len() {
-            return "Finish";
+            return crate::iced_frontend::i18n::tr("SetupView", "Finish");
         }
 
         match self.step_at(self.wanted + 1) {
-            Some(Step::Palette) => "Next (Color scheme)",
-            Some(Step::AddAccount) => "Next (Add account)",
-            Some(Step::JavaSettings) => "Next (Java settings)",
-            Some(Step::LaunchOptions) => "Next (Launch options)",
-            Some(Step::ImportInstances) => "Next (Import instances)",
-            _ => "Next",
+            Some(Step::Palette) => {
+                crate::iced_frontend::i18n::tr("SetupView", "Next (Color scheme)")
+            }
+            Some(Step::AddAccount) => {
+                crate::iced_frontend::i18n::tr("SetupView", "Next (Add account)")
+            }
+            Some(Step::JavaSettings) => {
+                crate::iced_frontend::i18n::tr("SetupView", "Next (Java settings)")
+            }
+            Some(Step::LaunchOptions) => {
+                crate::iced_frontend::i18n::tr("SetupView", "Next (Launch options)")
+            }
+            Some(Step::ImportInstances) => {
+                crate::iced_frontend::i18n::tr("SetupView", "Next (Import instances)")
+            }
+            _ => crate::iced_frontend::i18n::tr("MusicPlayerOverlay", "Next"),
         }
     }
 
@@ -480,13 +491,19 @@ impl SetupScreen {
         let muted = with_alpha(tokens.default_text_color, HEADER_TEXT_ALPHA);
 
         let titles = column![
-            text(tr(SETUP_VIEW, "First-run setup"))
-                .size(TITLE_SIZE)
-                .font(tokens.body_font())
-                .color(muted),
             text(tr(
                 SETUP_VIEW,
-                "Customize Conic Launcher to suit your preferences"
+                crate::iced_frontend::i18n::tr("SetupView", "First-run setup")
+            ))
+            .size(TITLE_SIZE)
+            .font(tokens.body_font())
+            .color(muted),
+            text(tr(
+                SETUP_VIEW,
+                crate::iced_frontend::i18n::tr(
+                    "SetupView",
+                    "Customize Conic Launcher to suit your preferences"
+                )
             ))
             .size(SUBTITLE_SIZE)
             .font(tokens.body_font())
@@ -695,12 +712,18 @@ impl SetupScreen {
 
     /// The 48px bar the two buttons ride in.
     fn footer(&self, tokens: Tokens) -> Element<'_, AppMessage> {
-        let back = FooterButton::new(tokens, tr(SETUP_VIEW, "Back"))
-            .icon("chevron-back")
-            .fill(tokens.blue)
-            .width(FOOTER_BUTTON_WIDTH)
-            .disabled(self.wanted == 0)
-            .on_press(Message::Back);
+        let back = FooterButton::new(
+            tokens,
+            tr(
+                SETUP_VIEW,
+                crate::iced_frontend::i18n::tr("SetupView", "Back"),
+            ),
+        )
+        .icon("chevron-back")
+        .fill(tokens.blue)
+        .width(FOOTER_BUTTON_WIDTH)
+        .disabled(self.wanted == 0)
+        .on_press(Message::Back);
 
         let next = FooterButton::new(tokens, tr(SETUP_VIEW, self.next_label()))
             .fill(tokens.mauve)

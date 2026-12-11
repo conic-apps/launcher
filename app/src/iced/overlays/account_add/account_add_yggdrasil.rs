@@ -34,6 +34,8 @@
 //! opacity, so the factor multiplies into the row's fills and into the name and
 //! the checkbox — whose colours are fixed when it is built — keeps full strength.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{Space, column, container, image, row, text};
 use iced::{Border, Color, Element, Length, Padding, alignment};
@@ -229,7 +231,7 @@ impl<'a> AccountAddYggdrasil<'a> {
         let label = fade(tokens.default_text_color, LABEL_ALPHA);
 
         let server = column![
-            text("Auth server address (API root)")
+            text(tr("AccountAddYggdrasil", "Auth server address (API root)"))
                 .size(ROW_LABEL_SIZE)
                 .font(tokens.body_font())
                 .color(label),
@@ -263,7 +265,7 @@ impl<'a> AccountAddYggdrasil<'a> {
             .align_y(alignment::Vertical::Center)
             .width(Length::Fill),
             row![
-                field_label(tokens, "Username"),
+                field_label(tokens, tr("AccountAddYggdrasil", "Username")),
                 Space::new().width(Length::Fill),
                 Input::new(tokens)
                     .input_width(Length::Fixed(INPUT_WIDTH))
@@ -274,7 +276,7 @@ impl<'a> AccountAddYggdrasil<'a> {
             .align_y(alignment::Vertical::Center)
             .width(Length::Fill),
             row![
-                field_label(tokens, "Password"),
+                field_label(tokens, tr("AccountAddYggdrasil", "Password")),
                 Space::new().width(Length::Fill),
                 Input::new(tokens)
                     .input_width(Length::Fixed(INPUT_WIDTH))
@@ -293,7 +295,7 @@ impl<'a> AccountAddYggdrasil<'a> {
         .width(Length::Fill);
 
         column![
-            text("Sign in to a Minecraft account through a third-party Yggdrasil auth server — for skin sites, self-hosted auth servers and other unofficial account systems.")
+            text(tr("AccountAddYggdrasil", "Sign in to a Minecraft account through a third-party Yggdrasil auth server — for skin sites, self-hosted auth servers and other unofficial account systems."))
                 .size(DESCRIPTION_SIZE)
                 .font(tokens.body_font())
                 .color(label)
@@ -302,10 +304,10 @@ impl<'a> AccountAddYggdrasil<'a> {
                 .width(Length::Fill),
             form,
             row![
-                super::stretched(Button::new(tokens, "Cancel").on_press(Message::Close).into()),
+                super::stretched(Button::new(tokens, tr("AccountAddYggdrasil", "Cancel")).on_press(Message::Close).into()),
                 Space::new().width(Length::Fixed(BUTTON_GAP)),
                 super::stretched(
-                    Button::new(tokens, "Verify and add profile")
+                    Button::new(tokens, tr("AccountAddYggdrasil", "Verify and add profile"))
                         .background(tokens.latte_lavender)
                         .text_color(Color::BLACK)
                         .enabled(self.can_submit)
@@ -337,7 +339,7 @@ impl<'a> AccountAddYggdrasil<'a> {
         container(
             column![
                 container(spinner).center_x(Length::Fill),
-                text("Please wait")
+                text(tr("AccountAddYggdrasil", "Please wait"))
                     .size(DESCRIPTION_SIZE)
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, LABEL_ALPHA))
@@ -366,7 +368,7 @@ impl<'a> AccountAddYggdrasil<'a> {
                     .width(Length::Fill)
                     .align_x(alignment::Horizontal::Center)
                     .wrapping(Wrapping::Word),
-                Button::new(tokens, "Back")
+                Button::new(tokens, tr("AccountAddYggdrasil", "Back"))
                     .width(Some(BACK_BUTTON_WIDTH))
                     .on_press(Message::Back),
             ]
@@ -409,20 +411,27 @@ impl<'a> AccountAddYggdrasil<'a> {
             .height(Length::Fixed(list_height(self.profiles.len())));
 
         column![
-            text("This account has more than one profile — choose the ones to add")
-                .size(DESCRIPTION_SIZE)
-                .font(tokens.body_font())
-                .color(fade(tokens.default_text_color, LABEL_ALPHA))
-                .wrapping(Wrapping::Word)
-                .line_height(LineHeight::Relative(DESCRIPTION_LINE_FACTOR))
-                .width(Length::Fill),
+            text(tr(
+                "AccountAddYggdrasil",
+                "This account has more than one profile — choose the ones to add"
+            ))
+            .size(DESCRIPTION_SIZE)
+            .font(tokens.body_font())
+            .color(fade(tokens.default_text_color, LABEL_ALPHA))
+            .wrapping(Wrapping::Word)
+            .line_height(LineHeight::Relative(DESCRIPTION_LINE_FACTOR))
+            .width(Length::Fill),
             Space::new().height(Length::Fixed(PROFILES_TOP)),
             wrapper,
             row![
-                super::stretched(Button::new(tokens, "Back").on_press(Message::Back).into()),
+                super::stretched(
+                    Button::new(tokens, tr("AccountAddYggdrasil", "Back"))
+                        .on_press(Message::Back)
+                        .into()
+                ),
                 Space::new().width(Length::Fixed(BACK_GAP)),
                 super::stretched(
-                    Button::new(tokens, "Add profiles")
+                    Button::new(tokens, tr("AccountAddYggdrasil", "Add profiles"))
                         .background(tokens.latte_lavender)
                         .text_color(Color::BLACK)
                         .enabled(self.has_selection)
