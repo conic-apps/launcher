@@ -11,8 +11,14 @@ homepage = "https://github.com/conic-apps/launcher"
 [build-dependencies]
 embed-resource.workspace = true
 
+# The iced frontend is what `cargo run` starts now; the Slint one stays beside it
+# under its own name until `support/native` and `ui/` are gone.
 [[bin]]
-name = "conic-launcher-iced"
+name = "conic-launcher-slint"
+path = "src/main.rs"
+
+[[bin]]
+name = "conic-launcher"
 path = "src/iced_main.rs"
 
 [dev-dependencies]
