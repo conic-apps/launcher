@@ -31,12 +31,33 @@ from __future__ import annotations
 
 import re
 import sys
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-UI = ROOT / "ui"
-ICED_UI = ROOT / "iced-ui" / "src" / "components"
 APP_ICED = ROOT / "app" / "src" / "iced"
+
+
+def port_path(path: str) -> Path:
+    """Where a target named in an alias or a rename lives.
+
+    The iced tree moved under `app/src/iced` when the frontend became one crate,
+    so a path in the tables below is written relative to that root.
+    """
+
+    if path.startswith(("graphics/", "overlays/", "screens/", "window/")):
+        return APP_ICED / path
+
+    return ROOT / path
+# The `.slint` tree left the branch when the migration finished, so the audit reads
+# the reference worktree the ports were written against.
+UI = Path(
+    os.environ.get(
+        "CONIC_SLINT_REFERENCE",
+        Path.home() / "Desktop" / "Worktrees" / "conic-apps" / "launcher" / "slint-reference" / "ui",
+    )
+)
+ICED_UI = APP_ICED / "graphics" / "components"
 
 # The iced side is allowed to group a .slint file with a sibling — a tooltip is
 # `tooltip.rs`, the two scroll views live in `scroll_view.rs`. The audit needs
@@ -46,14 +67,14 @@ APP_ICED = ROOT / "app" / "src" / "iced"
 # Rust form is a better name. Both are recorded here; neither is exempt.
 ALIAS_TARGETS = {
     "graphics/markdown/markdown-view.slint": [
-        "iced-ui/src/components/markdown_view.rs",
-        "iced-ui/src/components/markdown_rows.rs",
+        "graphics/components/markdown_view.rs",
+        "graphics/components/markdown_rows.rs",
     ],
     "graphics/theme.slint": [
-        "iced-ui/src/components/theme.rs",
-        "iced-ui/src/theme/mod.rs",
-        "iced-ui/src/theme/palette.rs",
-        "iced-ui/src/components/theme_provider.rs",
+        "graphics/components/theme.rs",
+        "graphics/theme/mod.rs",
+        "graphics/theme/palette.rs",
+        "graphics/components/theme_provider.rs",
     ],
 }
 
@@ -66,15 +87,15 @@ RENAMES = {
 }
 
 ALIASES = {
-    "graphics/controls/tooltip-area.slint": "iced-ui/src/components/tooltip.rs",
-    "graphics/controls/dropdown-select.slint": "iced-ui/src/components/dropdown.rs",
-    "graphics/containers/scroll-view-horizontal.slint": "iced-ui/src/components/scroll_view.rs",
-    "graphics/display/pill-face.slint": "iced-ui/src/components/pill.rs",
+    "graphics/controls/tooltip-area.slint": "graphics/components/tooltip.rs",
+    "graphics/controls/dropdown-select.slint": "graphics/components/dropdown.rs",
+    "graphics/containers/scroll-view-horizontal.slint": "graphics/components/scroll_view.rs",
+    "graphics/display/pill-face.slint": "graphics/components/pill.rs",
     # The title bar's buttons are design-system widgets, so they live beside the
     # other components rather than in the shell's directory.
-    "window/title-bar/title-bar-action-button.slint": "iced-ui/src/components/title_bar_action_button.rs",
-    "window/title-bar/quick-action-button.slint": "iced-ui/src/components/quick_action_button.rs",
-    "window/title-bar/account-button.slint": "iced-ui/src/components/title_bar_account_button.rs",
+    "window/title-bar/title-bar-action-button.slint": "graphics/components/title_bar_action_button.rs",
+    "window/title-bar/quick-action-button.slint": "graphics/components/quick_action_button.rs",
+    "window/title-bar/account-button.slint": "graphics/components/title_bar_account_button.rs",
     # A screen's port is named after the screen, not after the `.slint` file:
     # `game-screen.slint` is the module that also holds `screens/game/*`, and the
     # stack itself is the dispatcher in `screens/mod.rs`.
@@ -84,9 +105,9 @@ ALIASES = {
     "screens/screens.slint": "app/src/iced/screens/mod.rs",
     # `tooltip.rs` holds `tooltip-area.slint`'s port, so the overlay is its own
     # module and the mapping names it.
-    "overlays/tooltip.slint": "iced-ui/src/components/overlays/tooltip_overlay.rs",
+    "overlays/tooltip.slint": "overlays/tooltip_overlay.rs",
     # The dialog shell is the module the dialogs share, next to their own files.
-    "overlays/shell/dialog.slint": "iced-ui/src/components/overlays/dialogs/shell.rs",
+    "overlays/shell/dialog.slint": "overlays/dialogs/shell.rs",
     # The list's toolbar is singular in Rust, the way its type is.
     "screens/game/instances-list-tool-bar.slint": "app/src/iced/screens/game/instance_list_tool_bar.rs",
 }
@@ -117,7 +138,7 @@ def candidate_targets(slint_path: Path) -> list[Path]:
 
     alias = ALIASES.get(relative.as_posix())
     if alias is not None:
-        return [ROOT / alias]
+        return [port_path(alias)]
 
     stem = relative.stem.replace("-", "_")
 
@@ -155,7 +176,7 @@ def target_for(slint_path: Path) -> Path:
 
     alias = ALIASES.get(relative.as_posix())
     if alias is not None:
-        return ROOT / alias
+        return port_path(alias)
 
     if relative.parent == Path("."):
         return APP_ICED / f"{relative.stem}.rs"
@@ -247,9 +268,9 @@ def main() -> int:
                 for candidate in candidate_targets(slint_path)
             ]
         source = "\n".join(
-            (ROOT / target).read_text()
+            port_path(target).read_text()
             for target in targets
-            if (ROOT / target).is_file()
+            if port_path(target).is_file()
         )
 
         is_global_file = relative.startswith("globals/")
@@ -272,7 +293,7 @@ def main() -> int:
             if source and has_item(source, rust_name):
                 ported += 1
             else:
-                missing.append((str(slint_path.relative_to(ROOT)), name, ", ".join(targets)))
+                missing.append((str(slint_path.relative_to(UI)), name, ", ".join(targets)))
 
     total = ported + len(missing)
     print(f"slint files: {len(slint_files)}")
