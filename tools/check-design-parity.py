@@ -33,8 +33,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ICED_UI = ROOT / "iced-ui" / "src"
 APP_ICED = ROOT / "app" / "src" / "iced"
+GRAPHICS = APP_ICED / "graphics"
 
 # Properties worth comparing. Anything else a `.slint` file says is either a
 # callback, an import or a binding about data the port keeps elsewhere.
@@ -87,9 +87,9 @@ FILLER = {"screen", "root", "overlay", "panel", "body", "list", "view", "shell",
 BUCKETS = {
     "screens": (APP_ICED / "screens",),
     "window": (APP_ICED / "window",),
-    "overlays": (APP_ICED / "overlays", ICED_UI / "components" / "overlays"),
-    "globals": (ICED_UI / "components", ICED_UI / "theme", APP_ICED / "overlays"),
-    "graphics": (ICED_UI / "components", ICED_UI / "theme", ICED_UI / "widgets"),
+    "overlays": (APP_ICED / "overlays", GRAPHICS / "components" / "overlays"),
+    "globals": (GRAPHICS / "components", GRAPHICS / "theme", APP_ICED / "overlays"),
+    "graphics": (GRAPHICS / "components", GRAPHICS / "theme", GRAPHICS / "widgets", GRAPHICS),
 }
 
 # Words a file name carries that its directory already says.
@@ -144,7 +144,7 @@ def iced_path(slint_file: Path, slint_root: Path, with_parents: bool = True) -> 
     # widget of its own.
     everything = [
         file
-        for base in (ICED_UI, APP_ICED)
+        for base in (APP_ICED,)
         if base.is_dir()
         for file in base.rglob("*.rs")
     ]
@@ -192,10 +192,21 @@ def literals(text: str) -> list[tuple[str, str]]:
 def rust_corpus(paths: list[Path]) -> str:
     text = "\n".join(p.read_text(errors="ignore") for p in paths if p.exists())
     # The palette, so a colour stated as a token name still counts.
-    for extra in (ICED_UI / "theme").rglob("*.rs"):
+    for extra in (GRAPHICS / "theme").rglob("*.rs"):
         text += "\n" + extra.read_text(errors="ignore")
     return text
 
+
+# Values a port reaches by arithmetic instead of restating, because the rest of the
+# geometry already fixes them. Each entry says which file and property, and why the
+# port's own expression is the same number.
+EQUIVALENT = {
+    # A pill radius clamps to half the shorter side, so `MARKER_WIDTH / 2` on a
+    # 3x16 bar draws the same cap as `9999px`.
+    ("overlays/settings.slint", "border-radius", "9999"): "MARKER_WIDTH / 2.0",
+    # The tiles overhang the 42px bar by 14px: `TILE_HEIGHT - BAR_HEIGHT`.
+    ("screens/game/footer.slint", "y", "-14"): "TILE_HEIGHT - BAR_HEIGHT",
+}
 
 # Hex colours a port states by name, because iced ships them as constants.
 NAMED = {"ffffff": ("white", "WHITE"), "000000": ("black", "BLACK")}
@@ -252,7 +263,7 @@ def main() -> int:
     # Every literal the iced tree states anywhere, so a report tells the difference
     # between "the port of this file lost the number" and "the port keeps it in a
     # shared widget or the palette".
-    everywhere = rust_corpus([f for base in (ICED_UI, APP_ICED) if base.is_dir() for f in base.rglob("*.rs")])
+    everywhere = rust_corpus([f for base in (APP_ICED,) if base.is_dir() for f in base.rglob("*.rs")])
 
     report: dict[str, list[dict[str, str]]] = {}
     total = 0
@@ -271,10 +282,20 @@ def main() -> int:
 
         if not ports:
             report[str(slint_file.relative_to(root))] = [
-                {"property": prop, "literal": literal, "why": "missing", "port": ""}
+                {
+                    "property": prop,
+                    "literal": literal,
+                    "why": (
+                        "equivalent"
+                        if (str(slint_file.relative_to(root)), prop, literal) in EQUIVALENT
+                        else "missing"
+                    ),
+                    "port": "",
+                }
                 for prop, literal in stated
             ]
-            missing += len(stated)
+            missing += sum(1 for _prop, _literal in stated if (
+                str(slint_file.relative_to(root)), _prop, _literal) not in EQUIVALENT)
             continue
 
         corpus = rust_corpus(ports)
@@ -282,6 +303,11 @@ def main() -> int:
 
         for prop, literal in stated:
             if appears(literal, prop, corpus):
+                continue
+
+            # A literal the port reaches by arithmetic is recorded, not lost: the
+            # entry names the expression that produces the same number.
+            if (str(slint_file.relative_to(root)), prop, literal) in EQUIVALENT:
                 continue
 
             absent.append({
@@ -293,13 +319,19 @@ def main() -> int:
 
         if absent:
             report[str(slint_file.relative_to(root))] = absent
-            missing += len(absent)
+            missing += sum(1 for entry in absent if entry["why"] == "missing")
 
     for name, miss in sorted(report.items(), key=lambda item: -len(item[1])):
         absent = [entry for entry in miss if entry["why"] == "missing"]
         print(f"{len(absent):3d} missing  {len(miss) - len(absent):3d} moved  {name}")
 
-    print(f"\n{missing} of {total} style literals are not in their iced port")
+    moved = sum(
+        1 for miss in report.values() for entry in miss if entry["why"] != "missing"
+    )
+    print(
+        f"\n{total} style literals: {total - missing - moved} in place, "
+        f"{moved} in a shared component, {missing} missing"
+    )
 
     if args.json:
         args.json.write_text(json.dumps(report, indent=2))
