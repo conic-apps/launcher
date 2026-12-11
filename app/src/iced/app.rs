@@ -363,6 +363,9 @@ impl App {
         let wizard = self.setup.data(&self.shared);
         self.screens.setup.set_data(wizard);
 
+        // The crash prompt, from the report the crash binding holds.
+        self.overlays.set_crash(self.shared.crash.prompt());
+
         // The account summary, from the store the accounts binding projected.
         self.overlays.set_account_summary(
             bindings::accounts::summary(&self.shared).visible(self.account_summary_open),

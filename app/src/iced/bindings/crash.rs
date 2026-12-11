@@ -222,27 +222,53 @@ impl Crash {
         self.visible = false;
     }
 
-    /// `CrashState.reason-items`, as the panel's borrowed rows.
+    /// The crash prompt, as the layer mounts it.
     ///
-    /// The panel keeps a slice, so its caller has to own the array; see this
-    /// module's gaps for why that is not a `view`'s to build.
-    pub fn reason_items(&self) -> Vec<CrashReason<'_>> {
+    /// Every field the panel draws is already projected into `Crash`; this only
+    /// joins the rows and the report's lines to it.
+    pub fn prompt(&self) -> conic_iced_ui::components::overlays::crash::crash_root::CrashRoot {
+        use conic_iced_ui::components::overlays::crash::crash_panel::CrashPanel;
+        use conic_iced_ui::components::overlays::crash::crash_root::CrashRoot;
+
+        let panel = CrashPanel::new()
+            .instance_name(self.instance_name.clone())
+            .loader(self.loader.clone())
+            .minecraft_version(self.minecraft_version.clone())
+            .launcher_version(self.launcher_version.clone())
+            .allocated_memory(self.allocated_memory.clone())
+            .total_memory(self.total_memory.clone())
+            .java_version(self.java_version.clone())
+            .summary(self.summary.clone())
+            .exit_code_number(self.exit_code_number.clone())
+            .exit_kind(self.exit_kind.clone())
+            .reason_items(self.reason_items())
+            .keywords(self.keywords.clone())
+            .detail_lines(self.detail_lines());
+
+        CrashRoot::new().visible(self.visible).panel(panel)
+    }
+
+    /// `CrashState.reason-items`, as the panel's rows.
+    ///
+    /// The panel owns them now, so a caller can build it and hand the element on
+    /// without keeping the store alive.
+    pub fn reason_items(&self) -> Vec<CrashReason> {
         self.reason_items
             .iter()
             .map(|row| CrashReason {
-                rule: row.rule.as_str(),
-                fields: row.fields.as_str(),
+                rule: row.rule.clone(),
+                fields: row.fields.clone(),
             })
             .collect()
     }
 
     /// `CrashState.detail-lines`, as the panel's borrowed rows.
-    pub fn detail_lines(&self) -> Vec<CrashLogLine<'_>> {
+    pub fn detail_lines(&self) -> Vec<CrashLogLine> {
         self.detail_lines
             .iter()
             .map(|row| CrashLogLine {
-                text: row.text.as_str(),
-                kind: row.kind,
+                text: row.text.clone(),
+                kind: row.kind.to_owned(),
             })
             .collect()
     }

@@ -98,130 +98,134 @@ const LOG_BACKGROUND_ALPHA: f32 = 0.72;
 const LOG_PADDING: f32 = 12.0;
 
 /// One crash-analysis match: `CrashReason.rule` and the fields it captured.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CrashReason<'a> {
-    pub rule: &'a str,
-    pub fields: &'a str,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CrashReason {
+    pub rule: String,
+    pub fields: String,
 }
 
 /// One row of `CrashState.detail-lines`: a line and the colour it deserves.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CrashLogLine<'a> {
-    pub text: &'a str,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CrashLogLine {
+    pub text: String,
     /// `error`, `warning`, `info`, `debug`, `trace`, `stack`, `caused`, `header`,
     /// `muted`, or anything else for the plain text colour.
-    pub kind: &'a str,
+    pub kind: String,
 }
 
 /// The crash report's panel.
 #[derive(Debug, Default)]
-pub struct CrashPanel<'a> {
-    instance_name: &'a str,
-    loader: &'a str,
-    minecraft_version: &'a str,
-    launcher_version: &'a str,
-    allocated_memory: &'a str,
-    total_memory: &'a str,
-    java_version: &'a str,
-    summary: &'a str,
-    exit_code_number: &'a str,
-    exit_kind: &'a str,
-    reason_items: &'a [CrashReason<'a>],
-    keywords: &'a str,
-    detail_lines: &'a [CrashLogLine<'a>],
+pub struct CrashPanel {
+    instance_name: String,
+    loader: String,
+    minecraft_version: String,
+    launcher_version: String,
+    allocated_memory: String,
+    total_memory: String,
+    java_version: String,
+    summary: String,
+    exit_code_number: String,
+    exit_kind: String,
+    reason_items: Vec<CrashReason>,
+    keywords: String,
+    detail_lines: Vec<CrashLogLine>,
 }
 
-impl<'a> CrashPanel<'a> {
+impl CrashPanel {
     pub fn new() -> Self {
         Self::default()
     }
 
     /// `CrashState.instance-name`: the crashed instance's card.
-    pub fn instance_name(mut self, instance_name: &'a str) -> Self {
-        self.instance_name = instance_name;
+    pub fn instance_name(mut self, instance_name: impl Into<String>) -> Self {
+        self.instance_name = instance_name.into();
         self
     }
 
     /// `CrashState.loader`: the instance's mod loader, empty for vanilla.
-    pub fn loader(mut self, loader: &'a str) -> Self {
-        self.loader = loader;
+    pub fn loader(mut self, loader: impl Into<String>) -> Self {
+        self.loader = loader.into();
         self
     }
 
     /// `CrashState.minecraft-version`.
-    pub fn minecraft_version(mut self, minecraft_version: &'a str) -> Self {
-        self.minecraft_version = minecraft_version;
+    pub fn minecraft_version(mut self, minecraft_version: impl Into<String>) -> Self {
+        self.minecraft_version = minecraft_version.into();
         self
     }
 
     /// `CrashState.launcher-version`.
-    pub fn launcher_version(mut self, launcher_version: &'a str) -> Self {
-        self.launcher_version = launcher_version;
+    pub fn launcher_version(mut self, launcher_version: impl Into<String>) -> Self {
+        self.launcher_version = launcher_version.into();
         self
     }
 
     /// `CrashState.allocated-memory`, shown against `total_memory`.
-    pub fn allocated_memory(mut self, allocated_memory: &'a str) -> Self {
-        self.allocated_memory = allocated_memory;
+    pub fn allocated_memory(mut self, allocated_memory: impl Into<String>) -> Self {
+        self.allocated_memory = allocated_memory.into();
         self
     }
 
     /// `CrashState.total-memory`.
-    pub fn total_memory(mut self, total_memory: &'a str) -> Self {
-        self.total_memory = total_memory;
+    pub fn total_memory(mut self, total_memory: impl Into<String>) -> Self {
+        self.total_memory = total_memory.into();
         self
     }
 
     /// `CrashState.java-version`.
-    pub fn java_version(mut self, java_version: &'a str) -> Self {
-        self.java_version = java_version;
+    pub fn java_version(mut self, java_version: impl Into<String>) -> Self {
+        self.java_version = java_version.into();
         self
     }
 
     /// `CrashState.summary`: one line naming the crash.
-    pub fn summary(mut self, summary: &'a str) -> Self {
-        self.summary = summary;
+    pub fn summary(mut self, summary: impl Into<String>) -> Self {
+        self.summary = summary.into();
         self
     }
 
     /// `CrashState.exit-code-number`.
-    pub fn exit_code_number(mut self, exit_code_number: &'a str) -> Self {
-        self.exit_code_number = exit_code_number;
+    pub fn exit_code_number(mut self, exit_code_number: impl Into<String>) -> Self {
+        self.exit_code_number = exit_code_number.into();
         self
     }
 
     /// `CrashState.exit-kind`: empty draws no exit line at all.
-    pub fn exit_kind(mut self, exit_kind: &'a str) -> Self {
-        self.exit_kind = exit_kind;
+    pub fn exit_kind(mut self, exit_kind: impl Into<String>) -> Self {
+        self.exit_kind = exit_kind.into();
         self
     }
 
     /// `CrashState.reason-items`.
-    pub fn reason_items(mut self, reason_items: &'a [CrashReason<'a>]) -> Self {
+    pub fn reason_items(mut self, reason_items: Vec<CrashReason>) -> Self {
         self.reason_items = reason_items;
         self
     }
 
     /// `CrashState.keywords`.
-    pub fn keywords(mut self, keywords: &'a str) -> Self {
-        self.keywords = keywords;
+    pub fn keywords(mut self, keywords: impl Into<String>) -> Self {
+        self.keywords = keywords.into();
         self
     }
 
     /// `CrashState.detail-lines`.
-    pub fn detail_lines(mut self, detail_lines: &'a [CrashLogLine<'a>]) -> Self {
+    pub fn detail_lines(mut self, detail_lines: Vec<CrashLogLine>) -> Self {
         self.detail_lines = detail_lines;
         self
     }
 
-    pub fn view<Message: Clone + 'a>(&self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view<Message: Clone + 'static>(&self, tokens: Tokens) -> Element<'_, Message> {
         let instance = InstanceCard::new(tokens)
-            .name(self.instance_name)
-            .loader(self.loader)
-            .minecraft_version(self.minecraft_version)
+            .name(&self.instance_name)
+            .loader(&self.loader)
+            .minecraft_version(&self.minecraft_version)
             .version_always(true);
 
-        let memory = format!("{} / {}", self.allocated_memory, self.total_memory);
+        let memory = format!(
+            "{} / {}",
+            self.allocated_memory.clone(),
+            self.total_memory.clone()
+        );
 
         let mut body = column![instance.view()]
             .spacing(BODY_SPACING)
@@ -229,11 +233,11 @@ impl<'a> CrashPanel<'a> {
 
         body = body.push(
             row![
-                MetaColumn::new(LAUNCHER_VERSION, self.launcher_version).view(tokens),
+                MetaColumn::new(LAUNCHER_VERSION, &self.launcher_version).view(tokens),
                 MetaSeparator::new().view::<Message>(tokens),
                 MetaColumn::new(HEAP, memory).view(tokens),
                 MetaSeparator::new().view::<Message>(tokens),
-                MetaColumn::new(JAVA_VERSION, self.java_version).view(tokens),
+                MetaColumn::new(JAVA_VERSION, &self.java_version).view(tokens),
             ]
             .spacing(0)
             .align_y(Alignment::Center)
@@ -241,7 +245,7 @@ impl<'a> CrashPanel<'a> {
         );
 
         body = body.push(
-            text(summary(self.summary))
+            text(summary(&self.summary))
                 .size(SUMMARY_SIZE)
                 .font(tokens.body_font())
                 .wrapping(iced::widget::text::Wrapping::Word)
@@ -250,7 +254,7 @@ impl<'a> CrashPanel<'a> {
 
         if !self.exit_kind.is_empty() {
             body = body.push(
-                text(exit_line(self.exit_code_number, self.exit_kind))
+                text(exit_line(&self.exit_code_number, &self.exit_kind))
                     .size(EXIT_SIZE)
                     .font(tokens.body_font())
                     .wrapping(iced::widget::text::Wrapping::Word)
@@ -261,9 +265,9 @@ impl<'a> CrashPanel<'a> {
         if !self.reason_items.is_empty() {
             let mut reasons = column![].spacing(REASONS_SPACING).width(Length::Fill);
 
-            for item in self.reason_items {
+            for item in &self.reason_items {
                 reasons = reasons.push(
-                    text(reason_line(item.rule, item.fields))
+                    text(reason_line(&item.rule, &item.fields))
                         .size(REASON_SIZE)
                         .font(tokens.body_font())
                         .wrapping(iced::widget::text::Wrapping::Word)
@@ -276,7 +280,7 @@ impl<'a> CrashPanel<'a> {
 
         if !self.keywords.is_empty() {
             body = body.push(
-                text(format!("{KEYWORDS} {}", self.keywords))
+                text(format!("{KEYWORDS} {}", self.keywords.clone()))
                     .size(KEYWORDS_SIZE)
                     .font(tokens.body_font())
                     .wrapping(iced::widget::text::Wrapping::Word)
@@ -301,11 +305,11 @@ impl<'a> CrashPanel<'a> {
 
     /// `log-card`: every line stacked at its own height, so the card grows with
     /// the report.
-    fn view_log<Message: 'a>(&self, tokens: Tokens) -> Element<'a, Message> {
+    fn view_log<Message: 'static>(&self, tokens: Tokens) -> Element<'_, Message> {
         let mut lines = column![].spacing(0).width(Length::Fill);
 
-        for line in self.detail_lines {
-            lines = lines.push(LogLine::new(*line).view(tokens));
+        for line in &self.detail_lines {
+            lines = lines.push(LogLine::new(line).view(tokens));
         }
 
         container(lines)
@@ -332,14 +336,17 @@ struct MetaColumn<'a> {
 }
 
 impl<'a> MetaColumn<'a> {
-    fn new(label: impl Into<Cow<'a, str>>, value: impl Into<Cow<'a, str>>) -> Self {
+    fn new(
+        label: impl Into<std::borrow::Cow<'a, str>>,
+        value: impl Into<std::borrow::Cow<'a, str>>,
+    ) -> Self {
         Self {
             label: label.into(),
             value: value.into(),
         }
     }
 
-    fn view<Message: 'a>(&self, tokens: Tokens) -> Element<'a, Message> {
+    fn view<Message: 'a>(self, tokens: Tokens) -> Element<'a, Message> {
         column![
             text(self.label.clone())
                 .size(META_LABEL_SIZE)
@@ -387,26 +394,25 @@ impl MetaSeparator {
 
 /// `LogLine`: one line of the report tail, in the monospace face and the colour
 /// its kind deserves.
-#[derive(Debug, Clone, Copy)]
 struct LogLine<'a> {
-    line: CrashLogLine<'a>,
+    line: &'a CrashLogLine,
 }
 
 impl<'a> LogLine<'a> {
-    fn new(line: CrashLogLine<'a>) -> Self {
+    fn new(line: &'a CrashLogLine) -> Self {
         Self { line }
     }
 
-    fn view<Message: 'a>(&self, tokens: Tokens) -> Element<'a, Message> {
+    fn view<Message>(&self, tokens: Tokens) -> Element<'a, Message> {
         // An empty line still takes a row; Slint's `Text` needs a glyph to
         // measure, and a space is what it was given.
-        let content = if self.line.text.is_empty() {
-            Cow::Borrowed(" ")
+        let content: std::borrow::Cow<'_, str> = if self.line.text.is_empty() {
+            std::borrow::Cow::Borrowed(" ")
         } else {
-            Cow::Borrowed(self.line.text)
+            std::borrow::Cow::Borrowed(self.line.text.as_str())
         };
 
-        let font = if line_italic(self.line.kind) {
+        let font = if line_italic(&self.line.kind) {
             Font {
                 style: font::Style::Italic,
                 ..tokens.mono_font()
@@ -419,7 +425,7 @@ impl<'a> LogLine<'a> {
             .size(LOG_SIZE)
             .font(font)
             .wrapping(iced::widget::text::Wrapping::Word)
-            .color(line_color(tokens, self.line.kind))
+            .color(line_color(tokens, &self.line.kind))
             .width(Length::Fill)
             .into()
     }
@@ -611,12 +617,12 @@ mod tests {
     fn the_report_builds_with_and_without_its_optional_blocks() {
         let tokens = Tokens::new(Flavor::Mocha, false);
         let reasons = [CrashReason {
-            rule: "OUT_OF_MEMORY",
-            fields: "",
+            rule: "OUT_OF_MEMORY".to_owned(),
+            fields: "".to_owned(),
         }];
         let lines = [CrashLogLine {
-            text: "java.lang.OutOfMemoryError",
-            kind: "error",
+            text: "java.lang.OutOfMemoryError".to_owned(),
+            kind: "error".to_owned(),
         }];
 
         let full = CrashPanel::new()
@@ -630,9 +636,9 @@ mod tests {
             .summary("Out of memory")
             .exit_code_number("1")
             .exit_kind("APPLICATION_ERROR")
-            .reason_items(&reasons)
+            .reason_items(reasons.to_vec())
             .keywords("OutOfMemoryError")
-            .detail_lines(&lines);
+            .detail_lines(lines.to_vec());
         let element: Element<'_, ()> = full.view(tokens);
         assert!(element.as_widget().size_hint().height != iced::Length::Fixed(0.0));
 

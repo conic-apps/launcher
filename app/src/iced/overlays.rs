@@ -190,7 +190,7 @@ pub struct Overlays<'a> {
     /// The floating previews.
     pub toasts: NotificationToasts,
     /// `CrashState`.
-    pub crash: CrashRoot<'a>,
+    pub crash: CrashRoot,
     /// `Dropdown` and its floating list.
     pub dropdown: DropdownOverlay,
     /// `InstanceMenu` and its context menu.
@@ -240,6 +240,11 @@ impl<'a> Overlays<'a> {
     pub fn set_notifications(&mut self, centre: NotificationOverlay, toasts: NotificationToasts) {
         self.notifications = centre;
         self.toasts = toasts;
+    }
+
+    /// Replaces the crash prompt the layer mounts.
+    pub fn set_crash(&mut self, crash: CrashRoot) {
+        self.crash = crash;
     }
 
     /// Replaces the account summary the layer mounts.

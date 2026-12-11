@@ -39,12 +39,12 @@ const PANEL_SHADOW: Shadow = Shadow {
 
 /// The crash overlay layer.
 #[derive(Debug, Default)]
-pub struct CrashRoot<'a> {
+pub struct CrashRoot {
     visible: bool,
-    panel: CrashPanel<'a>,
+    panel: CrashPanel,
 }
 
-impl<'a> CrashRoot<'a> {
+impl CrashRoot {
     /// `CrashState.visible`: down until a game exits abnormally.
     pub fn new() -> Self {
         Self::default()
@@ -57,7 +57,7 @@ impl<'a> CrashRoot<'a> {
     }
 
     /// The report the container holds.
-    pub fn panel(mut self, panel: CrashPanel<'a>) -> Self {
+    pub fn panel(mut self, panel: CrashPanel) -> Self {
         self.panel = panel;
         self
     }
