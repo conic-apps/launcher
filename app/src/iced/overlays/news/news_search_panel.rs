@@ -273,7 +273,9 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
                 view = view.on_clicked(on_clicked(row_key, chip.value.as_str()));
             }
 
-            let width = estimated_text_width(&label) + 2.0 * CHIP_PADDING_X;
+            let width = crate::iced_frontend::graphics::components::wrap_row::estimated_text_width(
+                &label, CHIP_SIZE,
+            ) + 2.0 * CHIP_PADDING_X;
             chips.push((width, view.view()));
         }
 
@@ -285,86 +287,22 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
             .width(Length::Fixed(ROW_LABEL_WIDTH))
             .height(Length::Fixed(CHIP_HEIGHT));
 
-        let lines = wrap_chips(chips, self.available_width);
-        // The `.slint` computed `row-height` from the measured widths, because a
-        // wrapping row cannot report its own height. The line count here is the
-        // same measure, so the row grows to hold every chip instead of clipping
-        // the ones that wrapped.
-        let wrapped_height = lines.len() as f32 * CHIP_HEIGHT
-            + (lines.len().saturating_sub(1)) as f32 * CHIP_SPACING;
-        let height = self.row_height.max(wrapped_height);
+        let rows = crate::iced_frontend::graphics::components::wrap_row::wrap(
+            chips,
+            self.available_width,
+            CHIP_SPACING,
+        );
+        // `row-height` was the `.slint`'s measurement of a row it could not ask; a
+        // column reports its own, so the wrapped rows set the height and the chip
+        // row can never clip.
 
-        let mut grid = iced::widget::column![].spacing(CHIP_SPACING);
-        for line in lines {
-            grid = grid.push(iced::widget::Row::with_children(line).spacing(CHIP_SPACING));
-        }
-
-        row![label, grid]
+        row![label, rows]
             .spacing(ROW_SPACING)
             .align_y(alignment::Vertical::Center)
-            .height(Length::Fixed(height))
+            .height(Length::Shrink)
             .width(Length::Fill)
             .into()
     }
-}
-
-/// A label's width at the chip's font size, which is what stands in for the
-/// measurement iced does not do: a Latin glyph averages 0.62 of the size, a CJK
-/// one the full size.
-fn estimated_text_width(label: &str) -> f32 {
-    label
-        .chars()
-        .map(|character| {
-            if character.is_ascii() {
-                0.62 * CHIP_SIZE
-            } else {
-                CHIP_SIZE
-            }
-        })
-        .sum()
-}
-
-/// Splits the chips into the lines a wrapping flex row would draw.
-///
-/// A width of zero, or a row that fits on one line, is one line. A chip wider
-/// than the row still gets a line of its own rather than being dropped.
-fn wrap_chips<'a, Message>(
-    chips: Vec<(f32, Element<'a, Message>)>,
-    available_width: f32,
-) -> Vec<Vec<Element<'a, Message>>> {
-    if available_width <= 0.0 {
-        return vec![chips.into_iter().map(|(_, chip)| chip).collect()];
-    }
-
-    let mut lines: Vec<Vec<Element<'a, Message>>> = Vec::new();
-    let mut line: Vec<Element<'a, Message>> = Vec::new();
-    let mut used = 0.0;
-
-    for (width, chip) in chips {
-        let needed = if line.is_empty() {
-            width
-        } else {
-            width + CHIP_SPACING
-        };
-
-        if used + needed > available_width && !line.is_empty() {
-            lines.push(std::mem::take(&mut line));
-            used = 0.0;
-        }
-
-        used += if line.is_empty() {
-            width
-        } else {
-            width + CHIP_SPACING
-        };
-        line.push(chip);
-    }
-
-    if !line.is_empty() {
-        lines.push(line);
-    }
-
-    lines
 }
 
 /// The news browser's search header.

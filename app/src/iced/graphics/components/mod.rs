@@ -40,6 +40,7 @@ pub mod title_bar_account_button;
 pub mod title_bar_action_button;
 pub mod tooltip;
 pub mod window_control;
+pub mod wrap_row;
 pub mod zoom_transition;
 
 pub use account_avatar::AccountAvatar;

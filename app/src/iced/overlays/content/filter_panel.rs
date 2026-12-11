@@ -377,12 +377,25 @@ impl VersionCarousel {
 pub struct FilterRowView<'a> {
     row: &'a FilterRow,
     version: Option<&'a VersionCarousel>,
+    /// The width the chips wrap inside. Zero keeps them on one line, which is
+    /// what a caller that never set it gets.
+    available_width: f32,
 }
 
 impl<'a> FilterRowView<'a> {
     /// A row of its own chips.
     pub fn new(row: &'a FilterRow) -> Self {
-        Self { row, version: None }
+        Self {
+            row,
+            version: None,
+            available_width: 0.0,
+        }
+    }
+
+    /// The width the chips wrap inside, which the `.slint` took from its flex row.
+    pub fn available_width(mut self, available_width: f32) -> Self {
+        self.available_width = available_width;
+        self
     }
 
     /// `is-version-row`: the version row draws the whole track from the carousel
@@ -397,11 +410,21 @@ impl<'a> FilterRowView<'a> {
         let inner: Element<'a, Message> = match self.version {
             Some(carousel) => carousel.view(tokens),
             None => {
-                let mut chips = row![].spacing(CHIP_SPACING).align_y(Vertical::Center);
+                let mut chips = Vec::with_capacity(self.row.chips.len());
                 for chip in &self.row.chips {
-                    chips = chips.push(FilterChipView::new(chip).view(tokens));
+                    let width =
+                        crate::iced_frontend::graphics::components::wrap_row::estimated_text_width(
+                            &chip.label,
+                            CHIP_SIZE,
+                        ) + 2.0 * CHIP_PADDING_X;
+                    chips.push((width, FilterChipView::new(chip).view(tokens)));
                 }
-                chips.into()
+
+                crate::iced_frontend::graphics::components::wrap_row::wrap(
+                    chips,
+                    self.available_width,
+                    CHIP_SPACING,
+                )
             }
         };
 
@@ -417,7 +440,9 @@ impl<'a> FilterRowView<'a> {
         ]
         .spacing(ROW_SPACING)
         .align_y(Vertical::Center)
-        .height(Length::Fixed(self.row.height))
+        // A wrapped row is taller than the `.slint`'s measured `height`, which is a
+        // floor rather than a cap.
+        .height(Length::Shrink)
         .width(Length::Fill)
         .into()
     }
@@ -431,6 +456,9 @@ pub struct FilterPanel {
     filters: Vec<FilterRow>,
     version_row: i32,
     carousel: Option<VersionCarousel>,
+    /// The width the chips wrap inside: the panel's own less its padding, the rows'
+    /// inset and a row's label column.
+    available_width: f32,
 }
 
 impl FilterPanel {
@@ -442,12 +470,20 @@ impl FilterPanel {
             filters: Vec::new(),
             version_row: -1,
             carousel: None,
+            available_width: 0.0,
         }
     }
 
     /// `ContentSearch.query`.
     pub fn query(mut self, query: impl Into<String>) -> Self {
         self.query = query.into();
+        self
+    }
+
+    /// The width the chip rows wrap inside, which the `.slint` took from its own
+    /// layout. Zero keeps each row on one line.
+    pub fn available_width(mut self, available_width: f32) -> Self {
+        self.available_width = available_width;
         self
     }
 
@@ -523,7 +559,8 @@ impl FilterPanel {
 
         let mut rows = column![].spacing(ROWS_SPACING);
         for (index, filter_row) in self.filters.iter().enumerate() {
-            let view = FilterRowView::new(filter_row);
+            let view = FilterRowView::new(filter_row)
+                .available_width((self.available_width - ROW_LABEL_WIDTH - ROW_SPACING).max(0.0));
 
             // The version row's chips are the carousel's, so a row is only both
             // when the carousel is there.
@@ -617,14 +654,18 @@ mod tests {
         ]
     }
 
+    /// The row's own `height` is what the `.slint` measured for a flex row that
+    /// could not report its own. The chips wrap here, so the column reports the
+    /// height and a wrapped row is taller than that measurement rather than cut
+    /// off at it.
     #[test]
-    fn a_filter_row_takes_the_height_the_caller_measured() {
+    fn a_filter_row_is_as_tall_as_the_chips_it_wrapped() {
         let chips = chips();
         let row = FilterRow::new("Loader").chips(chips.clone(), 46.0);
         let view: Element<'_, Message, Theme> =
             super::FilterRowView::new(&row).view(Tokens::default());
 
-        assert_eq!(view.as_widget().size_hint().height, Length::Fixed(46.0));
+        assert_eq!(view.as_widget().size_hint().height, Length::Shrink);
     }
 
     #[test]

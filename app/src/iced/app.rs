@@ -520,7 +520,11 @@ impl App {
 
         // The content manager's filter form, from its own projection: only a
         // platform list has one.
-        self.overlays.set_filter_panel(self.content.filter_panel());
+        // The form wraps its chips inside the panel's own width, which the overlay
+        // panel measures: the window less its 150px.
+        let form_width = (self.shared.window_size.width - 150.0).max(0.0);
+        self.overlays
+            .set_filter_panel(self.content.filter_panel().available_width(form_width));
 
         // Windows paints its own caption; every theme change has to reach it.
         super::platform::sync_theme(self.shared.tokens);
