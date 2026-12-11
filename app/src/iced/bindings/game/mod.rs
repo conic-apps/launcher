@@ -153,6 +153,49 @@ impl Game {
     }
 }
 
+/// The instance list's context menu, as the layer mounts it.
+///
+/// Every label is `@tr` in `instance-menu.slint`; the anchor is where the card was
+/// right-clicked, which the screen reports and the shell keeps.
+pub fn instance_menu(
+    shared: &Shared,
+    anchor: (f32, f32),
+) -> conic_iced_ui::components::overlays::instance_menu::InstanceMenuOverlay {
+    use conic_iced_ui::components::overlays::instance_menu::InstanceMenuOverlay;
+
+    let catalog = &shared.i18n;
+    let data = &shared.game;
+    let task = if data.task_active { "running" } else { "idle" };
+
+    InstanceMenuOverlay::new()
+        .visible(true)
+        .target(data.current_name.clone())
+        .task(task)
+        .running(data.running)
+        .installed(data.installed)
+        .starred(data.starred)
+        .anchor(anchor.0, anchor.1)
+        .window(shared.window_size.width, shared.window_size.height)
+        .launch_label(catalog.t("InstanceSummary", "Launch").to_owned())
+        .stop_label(catalog.t("InstanceSummary", "Stop").to_owned())
+        .download_label(catalog.t("InstanceSummary", "Download").to_owned())
+        .cancel_label(catalog.t("InstanceSummary", "Cancel").to_owned())
+        .settings_label(
+            catalog
+                .t("InstanceSettings", "Instance settings")
+                .to_owned(),
+        )
+        .add_favorite_label(catalog.t("InstanceSummary", "Add to favorites").to_owned())
+        .remove_favorite_label(
+            catalog
+                .t("InstanceSummary", "Remove from favorites")
+                .to_owned(),
+        )
+        .open_folder_label(catalog.t("InstanceSummary", "Open folder").to_owned())
+        .repair_label(catalog.t("InstanceSummary", "Repair").to_owned())
+        .delete_label(catalog.t("InstanceSummary", "Delete").to_owned())
+}
+
 /// `GameTime.last-played`, over the parts [`relative_time`] produced.
 pub fn last_played(catalog: &Catalog, timestamp: Option<u64>) -> String {
     let (kind, hours, month, day, year) = relative_time(timestamp);

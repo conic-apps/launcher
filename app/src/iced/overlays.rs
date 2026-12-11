@@ -241,6 +241,11 @@ impl<'a> Overlays<'a> {
         self.toasts = toasts;
     }
 
+    /// Replaces the instance list's context menu.
+    pub fn set_instance_menu(&mut self, menu: InstanceMenuOverlay) {
+        self.instance_menu = menu;
+    }
+
     /// Replaces the music player the layer mounts.
     pub fn set_music(&mut self, music: MusicPlayerOverlay) {
         self.music = music;

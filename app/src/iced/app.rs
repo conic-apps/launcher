@@ -81,6 +81,8 @@ pub struct App {
     /// The instance list's context menu, which the game screen opens on a
     /// right-click and the app root draws above the bar.
     instance_menu_open: bool,
+    /// Where that right-click landed, in window coordinates.
+    instance_menu_anchor: (f32, f32),
     /// The content manager: four grids, their filters and the two detail panels.
     content: bindings::content::Content,
     /// Whether the overlay is up, and which list it drew last.
@@ -246,6 +248,7 @@ impl App {
             account_summary_open: false,
             account_details_open: false,
             instance_menu_open: false,
+            instance_menu_anchor: (0.0, 0.0),
             centre,
             tasks: bindings::tasks::Tasks::new(),
             config: bindings::config::ConfigBinding::new(),
@@ -291,6 +294,17 @@ impl App {
                 "home" => Some(title_bar::Message::OpenHome),
                 _ => None,
             };
+
+            if surface == "menu" {
+                if let Some(id) = app.game.list.current_id().map(str::to_owned) {
+                    tasks.push(Task::perform(
+                        async {
+                            std::thread::sleep(std::time::Duration::from_millis(1600));
+                        },
+                        move |()| Message::Game(screens::game::Message::InstanceMenu(id.clone())),
+                    ));
+                }
+            }
 
             if let Some(message) = message {
                 tasks.push(Task::perform(
@@ -343,6 +357,14 @@ impl App {
 
         let wizard = self.setup.data(&self.shared);
         self.screens.setup.set_data(wizard);
+
+        // The context menu, from the instance it was raised over and the catalogue
+        // its rows are named in.
+        self.overlays
+            .set_instance_menu(bindings::game::instance_menu(
+                &self.shared,
+                self.instance_menu_anchor,
+            ));
 
         // The notification centre and its previews, likewise from their projection.
         self.overlays.set_notifications(
@@ -1101,6 +1123,31 @@ impl App {
             }
             GameMessage::InstanceMenu(_key) => {
                 self.instance_menu_open = true;
+                // `instance-menu.slint` is placed at the card that was
+                // right-clicked; `mouse_area` reports the press but not where, so
+                // the anchor is the current card's row and the list's own left
+                // edge, which is where the press lands in any case.
+                // The projection the screen drew this frame already carries the
+                // current card's offset, so the anchor needs no second layout.
+                let row_y = self
+                    .shared
+                    .game
+                    .rows
+                    .iter()
+                    .find_map(|row| match row {
+                        screens::game::RowData::Card {
+                            current: true,
+                            row_y,
+                            ..
+                        } => Some(*row_y),
+                        _ => None,
+                    })
+                    .unwrap_or(0.0);
+
+                self.instance_menu_anchor = (
+                    screens::game::LIST_LEFT + screens::game::instances_list::CONTENT_CARD_LEFT,
+                    screens::game::TITLE_BAR_HEIGHT + row_y,
+                );
 
                 Task::none()
             }

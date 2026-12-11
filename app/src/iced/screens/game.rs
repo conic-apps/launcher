@@ -61,7 +61,7 @@ use crate::iced_frontend::shared::Shared;
 /// bottom of both columns.
 const FOOTER_HEIGHT: f32 = 48.0;
 /// The title bar's height, which the app root reserves above every screen.
-const TITLE_BAR_HEIGHT: f32 = 44.0;
+pub const TITLE_BAR_HEIGHT: f32 = 44.0;
 /// The summary's `y: 8px`, shared with the list's toolbar so the two cards keep
 /// one top edge.
 const COLUMN_TOP: f32 = 8.0;
@@ -71,7 +71,7 @@ const SUMMARY_GAP: f32 = 4.0;
 /// the window's rightmost 360px.
 /// `InstancesList { x: parent.width - self.width + 320px }` on an 840px window: the
 /// list starts here, and the window shows the 360px it has room for.
-const LIST_LEFT: f32 = 480.0;
+pub const LIST_LEFT: f32 = 480.0;
 
 /// This screen's messages.
 ///

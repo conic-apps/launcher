@@ -116,7 +116,7 @@ const CONTENT_RADIUS: f32 = 6.0;
 
 /// `InstanceListCard`'s content card at `x: 16px`, and `InstanceGroupRow`'s at
 /// `x: 20px`.
-const CARD_LEFT: f32 = 16.0;
+pub const CARD_LEFT: f32 = 16.0;
 const GROUP_LEFT: f32 = 20.0;
 
 /// The frame's 1px above, below and to the right of both content cards.
@@ -181,8 +181,8 @@ const CURRENT_SCALE: f32 = 1.03;
 const CURRENT_SHIFT: f32 = -20.0;
 
 /// `card-left`, and `group-left` 40px to its left.
-const CONTENT_CARD_LEFT: f32 = 200.0;
-const CONTENT_GROUP_LEFT: f32 = 160.0;
+pub const CONTENT_CARD_LEFT: f32 = 200.0;
+pub const CONTENT_GROUP_LEFT: f32 = 160.0;
 
 /// `rail-offset`: how far a row is pulled left at the viewport's centre.
 const RAIL_OFFSET: f32 = 160.0;
