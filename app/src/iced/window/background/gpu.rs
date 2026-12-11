@@ -19,10 +19,10 @@
 //! # What is verified, and what is not
 //!
 //! This module compiles, its uniform layout is the shader's by construction, and
-//! the buffers it uploads are the ones [`scene`](super::scene) builds and the
+//! the buffers it uploads are the ones `scene` builds and the
 //! rasteriser reads — but the draw itself has not been exercised on a device here,
 //! because the environment this was written in has no window. The rasteriser is
-//! therefore still what [`super::Background`] draws by default: the picture is the
+//! therefore still what `bindings::background::Background` draws by default: the picture is the
 //! same either way, and only the cost differs. Enabling this path is a one-line
 //! change in `Background::render` and needs a session on a real machine.
 
