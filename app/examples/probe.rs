@@ -146,6 +146,64 @@ impl Probe {
                     view.view()
                 }
             }
+            // A canvas in the content, as every row has an icon.
+            13 => {
+                use conic_iced_ui::components::app_icon::AppIcon;
+                use conic_iced_ui::theme::Tokens;
+
+                let tokens = Tokens::default();
+                let icon: Element<'_, Message> = AppIcon::new(tokens, "chevron-forward")
+                    .size(14.0)
+                    .color(iced::Color::WHITE)
+                    .into();
+
+                let content: Element<'_, Message> = column![icon, rows].width(Length::Fill).into();
+
+                let inner: Element<'_, Message> = scrollable(content)
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .into();
+
+                iced::widget::Stack::new()
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .push(inner)
+                    .into()
+            }
+            // A stack around a scrollable, mapped the way the screen maps it.
+            12 => {
+                let inner: Element<'_, Message> = scrollable(rows)
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .into();
+
+                let stacked: Element<'_, Message> = iced::widget::Stack::new()
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .push(inner)
+                    .into();
+
+                stacked.map(|_| ()).map(|()| Message::Capture)
+            }
+            // A scrollable under several nested stacks, as the app has.
+            11 => {
+                let inner: Element<'_, Message> = scrollable(rows)
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .into();
+
+                let mut stack: Element<'_, Message> = inner;
+
+                for _ in 0..3 {
+                    stack = iced::widget::Stack::new()
+                        .width(Length::Fill)
+                        .height(Length::Fill)
+                        .push(stack)
+                        .into();
+                }
+
+                stack
+            }
             // iced's own button, the way the group row wraps its title.
             10 => {
                 let label: Element<'_, Message> = container(
