@@ -113,7 +113,7 @@ pub fn run() -> iced::Result {
         ..iced::window::Settings::default()
     };
 
-    let application = iced::application(move || App::new(config.clone()), App::update, App::view)
+    let application = iced::application(move || App::boot(config.clone()), App::update, App::view)
         .title(|app: &App| app.title())
         .theme(App::theme)
         .subscription(App::subscription)

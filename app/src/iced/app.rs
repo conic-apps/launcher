@@ -151,6 +151,14 @@ pub enum Message {
     News(bindings::news::Message),
     /// The window background's own.
     Background(bindings::background::Message),
+    /// The window's size, which the background renders at and the layers that
+    /// size themselves to it need.
+    Resized(iced::Size),
+    /// The listing the game screen's reload produced.
+    ///
+    /// Behind an `Arc` because a message is cloned per route and an instance is
+    /// not: the listing is read once and shared by every copy.
+    Instances(std::sync::Arc<Vec<instance::Instance>>),
     /// The task centre's own.
     Tasks(bindings::tasks::Message),
     /// The content manager's own.
@@ -233,6 +241,26 @@ impl App {
             screens,
             overlays,
         }
+    }
+
+    /// The shell with its first frames armed.
+    ///
+    /// A window reports its size only when it changes, so the first frame would
+    /// otherwise draw a background one pixel wide: the size is asked for once,
+    /// and what it answers is what everything that measures itself starts from.
+    pub fn boot(config: config::Config) -> (Self, Task<Message>) {
+        let mut app = Self::new(config);
+
+        let size = iced::window::latest()
+            .and_then(|window| iced::window::size(window).map(Message::Resized));
+
+        // What the first frame draws with. A window that loads nothing shows the
+        // chrome over an empty screen, which is not the interface.
+        let accounts = bindings::accounts::load(&mut app.shared).map(Message::Accounts);
+        let instances = bindings::game::instances::Listing::reload(app.game.list.sort())
+            .map(|instances| Message::Instances(std::sync::Arc::new(instances)));
+
+        (app, Task::batch([size, accounts, instances]))
     }
 
     pub fn title(&self) -> String {
@@ -442,6 +470,42 @@ impl App {
                 .background
                 .update(inner, &mut self.shared)
                 .map(Message::Background),
+            Message::Instances(instances) => {
+                self.game
+                    .list
+                    .land(std::sync::Arc::unwrap_or_clone(instances));
+
+                Task::none()
+            }
+            Message::Resized(size) => {
+                let mut tasks = vec![
+                    self.background
+                        .update(
+                            bindings::background::Message::Resized(
+                                size.width as u32,
+                                size.height as u32,
+                            ),
+                            &mut self.shared,
+                        )
+                        .map(Message::Background),
+                ];
+
+                if self.content_open {
+                    tasks.push(
+                        self.content
+                            .update(
+                                &mut self.shared,
+                                bindings::content::Message::Resized {
+                                    width: size.width,
+                                    height: size.height,
+                                },
+                            )
+                            .map(Message::Content),
+                    );
+                }
+
+                Task::batch(tasks)
+            }
             // The game screen's presses go through its binding first: the list and
             // the summary keep view state the binding owns, and it answers with
             // what is the shell's to do.
@@ -845,15 +909,21 @@ impl App {
                 .map(Message::Background),
             bindings::tasks::subscription().map(Message::Tasks),
             super::platform::quit_requests().map(|()| Message::QuitRequested),
+            // Nothing else reports the window's size, and the background renders
+            // at it: without this the sky and the world are one pixel wide.
+            iced::window::resize_events().map(|(_id, size)| Message::Resized(size)),
         ])
     }
 
     /// `app.slint`: the title bar over the screen stack, both inside the window's
     /// own background.
     pub fn view(&self) -> Element<'_, Message> {
+        // The layer the binding resolved: its sky, its world, its customs and the
+        // configured dim. An empty `BackgroundData` draws the window colour and
+        // nothing else, which is what a boot with no data looks like.
         let background = super::window::WindowBackground::new(
             self.shared.tokens,
-            super::window::BackgroundData::default(),
+            self.background.data(&self.shared),
         )
         .view()
         .map(|()| Message::Escape);

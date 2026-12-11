@@ -427,7 +427,8 @@ impl Background {
             self.shown.is_none(),
             shared.config.appearance.background_camera_move,
         ) || self.fade.is_some()
-            || self.debounce.is_some();
+            || self.debounce.is_some()
+            || self.target != self.settled;
 
         if moving {
             iced::time::every(TICK).map(|_| Message::Tick)
@@ -441,6 +442,22 @@ impl Background {
         match message {
             Message::Tick => {
                 let now = Instant::now();
+
+                if let Some(until) = self.debounce
+                    && now >= until
+                {
+                    self.debounce = None;
+
+                    if self.target != self.settled && self.fade.is_none() {
+                        let slot = self
+                            .shown
+                            .map(|shown| 1 - shown)
+                            .filter(|_| matches!(self.target, Source::Image { .. }));
+
+                        self.start_fade(slot);
+                    }
+                }
+
                 let moving = camera_moves(
                     self.software_only,
                     self.shown.is_none(),
@@ -461,6 +478,11 @@ impl Background {
                 self.size = (width.max(1), height.max(1));
                 self.resized_at = Some(Instant::now());
                 self.dirty = true;
+                // The pictures stretch until the drag ends, so the draw waits for
+                // the settle — and the tick that gets it there only exists while
+                // the debounce is armed.
+                self.debounce = Some(debounce_until(Instant::now()));
+                self.render(shared);
             }
             Message::Instance(instance) => {
                 self.instance = instance;
@@ -603,7 +625,13 @@ impl Background {
                 dark: shared.tokens.flavor.is_dark(),
             };
 
+            let started = Instant::now();
             self.world = Some(self.renderer.render(&request));
+            log::debug!(
+                target: "background",
+                "the world rendered at {width}x{height} in {:?}",
+                started.elapsed()
+            );
         }
 
         self.dirty = false;
