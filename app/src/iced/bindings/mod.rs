@@ -21,6 +21,8 @@ pub mod dialogs;
 pub mod html_to_markdown;
 pub mod launch;
 pub mod music;
+pub mod news;
 pub mod notifications;
+pub mod settings;
 pub mod setup;
 pub mod tasks;

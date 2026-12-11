@@ -1,0 +1,724 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `ui/overlays/news/`: the news overlay's list half — the two feeds, the flow
+//! of cards over them, its geometry and its images.
+//!
+//! The feeds and the filter over them are [`NewsSession`], the same domain the
+//! Slint adapter dereferenced to; what this module adds is the projection the
+//! `.slint` globals carried: `NewsState.cards`, `NewsState.list-height` and
+//! `NewsState.loading`, read back through [`News::cards`], [`News::list_height`]
+//! and [`News::loading`].
+//!
+//! # What the `.slint` did, and where each part becomes
+//!
+//! * `load-feeds` — [`Message::Opened`], which claims the one fetch through
+//!   `NewsSession::begin_load` and reports the two results as
+//!   [`Message::FeedsArrived`]. The `.slint` also reset the flow's scroll on
+//!   open; iced's `scrollable` owns its offset, so the caller keeps the
+//!   `scrollable::Id` and that one edge stays with it.
+//! * `rebuild` — [`News::relayout`], which walks the active feed's filtered
+//!   entries, gives every card its `y`, `height` and `in_view`, and memos the
+//!   images. The slint adapter positioned the cards absolutely because a Slint
+//!   layout cannot be asked which part of a long list a viewport is over;
+//!   [`NewsCard::in_view`] survives as the culling flag, and
+//!   `news_panel::NewsListPanel` filters on it before it stacks anything.
+//! * `list-resized` / `list-scrolled` — [`Message::Resized`] and
+//!   [`Message::Scrolled`], the second carrying the scroller's offset and height.
+//!   Only the height matters here: every card's height is fixed, so the panel's
+//!   width never enters the geometry.
+//! * `fetch_icon` / `ImageQueue` — [`News::image_for`] and
+//!   [`News::load_images`]: a card that scrolls into view is handed its decoded
+//!   picture if one is already in hand, and otherwise queued once per URL. The
+//!   fetch blocks on the round trip and the decode inside the task
+//!   (`shared::http_cache::fetch` then `image::load_from_memory`), the same trade
+//!   the content grid's icons make.
+//! * `open-card` — not a message here: a press is the panel's, and the shell
+//!   routes it, because a changelog opens the detail panel and a banner its
+//!   article.
+//!
+//! The dates are formatted here rather than in the view: `NewsCard.date` is what
+//! `GameTime.year-month-day` resolved to, and a catalogue lookup is a projection
+//! a `view` cannot do.
+//!
+//! # Gaps
+//!
+//! * **The search panel's chip rows.** `NewsSearch.type-chips`, `year-chips` and
+//!   `month-chips` were built here, and the `.slint` measured them so a wrapping
+//!   row's height could be a sum. iced publishes no measured width, so only the
+//!   models are missing rather than their geometry: [`Message::SetKind`],
+//!   [`Message::SetYear`], [`Message::SetMonth`] and [`Message::SetQuery`] are the
+//!   filters those chips drive, which leaves the labels and the selected flag to
+//!   the seam that composes `news_search_panel::NewsSearchPanel`.
+//! * **The panel-open scroll reset.** `iced::widget::scrollable` owns its offset
+//!   and scrolls only to a `scrollable::Id`, which belongs to the caller.
+//! * **The detail panel**, which is the other half of this directory's port: the
+//!   changelog viewer, its body, the HTML reducer it shares with the content
+//!   browser's descriptions, and `open-card`'s changelog branch.
+
+// No surface reads the flow yet: the overlay that draws it is composed by the
+// shell, which lands with the rest of the binding layer. The allow goes with it.
+#![allow(dead_code)]
+
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
+
+use conic_iced_ui::components::overlays::news::NewsCard;
+use futures::{StreamExt, stream};
+use iced::Task;
+use iced::widget::image::Handle;
+use news::{ChangelogEntry, NewsItem};
+
+use crate::iced_frontend::i18n::Catalog;
+use crate::iced_frontend::shared::Shared;
+use crate::usecases::news::{NewsKind, NewsSession};
+
+/// How many images one rebuild may have in flight.
+const IMAGE_FETCH_CONCURRENCY: usize = 8;
+
+/// The gap between two cards, and the flow's top and bottom padding.
+pub(crate) const FLOW_GAP: f32 = 12.0;
+pub(crate) const FLOW_PAD_TOP: f32 = 16.0;
+pub(crate) const FLOW_PAD_BOTTOM: f32 = 32.0;
+
+/// A news entry's banner height: the 200px picture plus the 110px copy block
+/// under it. Fixed rather than the image's own ratio, so the column reads as a
+/// column and a wide window does not turn every card into a billboard.
+pub(crate) const BANNER_HEIGHT: f32 = 310.0;
+/// A changelog row's height: the square image and the copy centred beside it.
+pub(crate) const CHANGELOG_HEIGHT: f32 = 96.0;
+
+/// A viewport shorter than this is treated as this tall, so a panel that has not
+/// reported its size yet still fills its first screen.
+const MIN_VIEWPORT: f32 = 600.0;
+
+/// The news flow: the feeds, the cards built from them, and the images they
+/// asked for.
+#[derive(Default)]
+pub struct News {
+    session: NewsSession,
+    /// The active feed's filtered entries as cards, geometry included.
+    cards: Vec<NewsCard>,
+    scroll_offset: f32,
+    viewport_height: f32,
+    /// The flow's own height, padding included.
+    list_height: f32,
+    /// The pictures already decoded, by URL. A failed download is kept as `None`
+    /// so a rebuild does not queue the same dead URL again; the feeds carry a
+    /// few dozen images, which is bound enough that nothing evicts.
+    images: HashMap<String, Option<Handle>>,
+}
+
+impl News {
+    /// `NewsState.cards`: the whole flow, in the feed's own newest-first order,
+    /// with the ones outside the window flagged rather than dropped.
+    pub fn cards(&self) -> &[NewsCard] {
+        &self.cards
+    }
+
+    /// `NewsState.list-height`: the flow's height, padding included.
+    pub fn list_height(&self) -> f32 {
+        self.list_height
+    }
+
+    /// `NewsState.loading`: whether the one fetch is still out. A feed that has
+    /// landed is never refetched, so this stays false once it is true.
+    pub fn loading(&self) -> bool {
+        !self.session.is_loaded()
+    }
+
+    /// Which of the two feeds the panel is showing, for its title and its
+    /// changelog pills.
+    pub fn kind(&self) -> NewsKind {
+        self.session.kind()
+    }
+
+    /// `@tr("News")` / `@tr("Changelogs")`: the header bar's title for the feed
+    /// on screen.
+    pub fn title<'a>(&self, catalog: &'a Catalog) -> &'a str {
+        match self.session.kind() {
+            NewsKind::News => catalog.t("NewsText", "News"),
+            NewsKind::Changelog => catalog.t("NewsText", "Changelogs"),
+        }
+    }
+
+    /// One of the flow's calls, or a beat it was waiting for. The list half only
+    /// reads `Shared` — its catalogue — so a write here would be a sign the
+    /// detail half's state had drifted into this one.
+    pub fn update(&mut self, message: Message, shared: &Shared) -> Task<Message> {
+        let catalog = &shared.i18n;
+        match message {
+            // Opening the overlay is the whole of this: the fetch is claimed
+            // once, and a reopened panel draws what it already has.
+            Message::Opened => {
+                self.scrolled(0.0, 0.0);
+                Task::batch([self.relayout(catalog), self.load()])
+            }
+            // Closing keeps whatever is in flight: a spinner that comes back on
+            // the reopen is the honest thing to draw.
+            Message::Closed => Task::none(),
+            Message::Resized(height) => {
+                self.viewport_height = height;
+                self.relayout(catalog)
+            }
+            Message::Scrolled { offset, viewport } => {
+                self.scrolled(offset, viewport);
+                self.relayout(catalog)
+            }
+            Message::SetKind(kind) => {
+                self.session.set_kind(kind);
+                self.relayout(catalog)
+            }
+            Message::SetYear(year) => {
+                self.session.set_year(year);
+                self.relayout(catalog)
+            }
+            Message::SetMonth(month) => {
+                self.session.set_month(month);
+                self.relayout(catalog)
+            }
+            Message::SetQuery(query) => {
+                self.session.set_query(query);
+                self.relayout(catalog)
+            }
+            Message::FeedsArrived { news, changelogs } => {
+                self.session.finish_load(news, changelogs);
+                self.relayout(catalog)
+            }
+            Message::ImageArrived { url, image } => {
+                self.images.insert(url, image);
+                self.relayout(catalog)
+            }
+        }
+    }
+
+    /// The scroll the flow was told about. A viewport height of zero is the panel
+    /// not having measured itself yet, which the cull already treats as a screen.
+    fn scrolled(&mut self, offset: f32, viewport: f32) {
+        self.scroll_offset = offset.max(0.0);
+        if viewport > 0.0 {
+            self.viewport_height = viewport;
+        }
+    }
+
+    /// The one fetch of both feeds. Returns immediately when one is in flight or
+    /// has landed, which is what makes a second open a no-op.
+    fn load(&mut self) -> Task<Message> {
+        if !self.session.begin_load() {
+            return Task::none();
+        }
+
+        log::info!("Fetching the Mojang news feed and the Java changelog index");
+        Task::perform(
+            async {
+                // Sequential, as the Slint adapter fetched them: the two hosts
+                // are different, and a failure in one must not cancel the other.
+                let news = news::fetch_news().await.map_err(|error| error.to_string());
+                let changelogs = news::fetch_changelogs()
+                    .await
+                    .map_err(|error| error.to_string());
+                Message::FeedsArrived { news, changelogs }
+            },
+            |feeds| feeds,
+        )
+    }
+
+    /// Rebuilds the flow from the session's current filter: the cards, their
+    /// heights and `y`, and the range the viewport touches. The flow culls, so an
+    /// off-screen card is neither drawn nor fetched.
+    fn relayout(&mut self, catalog: &Catalog) -> Task<Message> {
+        let mut built = self.build(catalog);
+        let heights: Vec<f32> = built.iter().map(|(card, _)| card.height).collect();
+        let positions = positions(&heights);
+        let range = visible_range(
+            &positions,
+            &heights,
+            self.scroll_offset,
+            self.viewport_height,
+            self.viewport_height.max(MIN_VIEWPORT),
+        );
+
+        let mut queue = ImageQueue::default();
+        for (index, (card, url)) in built.iter_mut().enumerate() {
+            card.y = positions.get(index).copied().unwrap_or_default();
+            card.in_view = range.contains(&index);
+            if card.in_view {
+                let (image, loading) = self.image_for(url, &mut queue);
+                card.image = image;
+                card.image_loading = loading;
+            } else {
+                card.image_loading = false;
+            }
+        }
+
+        self.list_height = total_height(&heights);
+        self.cards = built.into_iter().map(|(card, _)| card).collect();
+
+        self.load_images(queue.pending)
+    }
+
+    /// The active feed's filtered entries as `(card, image URL)`.
+    fn build(&self, catalog: &Catalog) -> Vec<(NewsCard, String)> {
+        match self.session.kind() {
+            NewsKind::News => self
+                .session
+                .filtered_news()
+                .map(|item| (banner_card(item, catalog), item.image_url.clone()))
+                .collect(),
+            NewsKind::Changelog => self
+                .session
+                .filtered_changelogs()
+                .map(|entry| (changelog_card(entry, catalog), entry.image_url.clone()))
+                .collect(),
+        }
+    }
+
+    /// The image to draw now — the decoded picture, or nothing while a fetch is
+    /// queued — and whether it is still on its way. `queue` folds the rebuild's
+    /// URLs so a repeated image is fetched once.
+    fn image_for(&self, url: &str, queue: &mut ImageQueue) -> (Option<Handle>, bool) {
+        if url.is_empty() {
+            return (None, false);
+        }
+        if let Some(decoded) = self.images.get(url) {
+            return (decoded.clone(), false);
+        }
+        if queue.seen.insert(url.to_string()) {
+            queue.pending.push(url.to_string());
+        }
+        (None, true)
+    }
+
+    /// Fetches and decodes the URLs a rebuild queued, dropping each picture in as
+    /// it arrives so the flow is on screen before a single image has landed.
+    fn load_images(&mut self, pending: Vec<String>) -> Task<Message> {
+        if pending.is_empty() {
+            return Task::none();
+        }
+
+        Task::stream(
+            stream::iter(pending)
+                .map(|url| async move {
+                    let image = fetch_image(&url).await;
+                    Message::ImageArrived { url, image }
+                })
+                .buffer_unordered(IMAGE_FETCH_CONCURRENCY),
+        )
+    }
+}
+
+/// `NewsState.cards`, `NewsSearch` and the flow's own measurements, as the
+/// messages [`News::update`] answers.
+#[derive(Debug, Clone)]
+pub enum Message {
+    /// The overlay was opened: claim the one fetch of both feeds and draw
+    /// whatever the session already has. The panel's scroll reset is the
+    /// caller's, because the `scrollable` is.
+    Opened,
+    /// The overlay was closed. Nothing is cancelled: a feed that lands while the
+    /// panel is shut is still drawn on the next open.
+    Closed,
+    /// `list-resized(height)`: the flow's visible height, which is the window the
+    /// culling pass uses.
+    Resized(f32),
+    /// `list-scrolled`: the scroller's offset and height, from
+    /// `news_panel::NewsListPanel`'s `on_scroll`.
+    Scrolled { offset: f32, viewport: f32 },
+    /// A press on the feed's type chip.
+    SetKind(NewsKind),
+    /// A press on a year chip; `None` is "all years".
+    SetYear(Option<u16>),
+    /// A press on a month chip; `None` is "all months".
+    SetMonth(Option<u8>),
+    /// The search field's text.
+    SetQuery(String),
+    /// Both feeds are back. Either may be absent if its request failed; the
+    /// other still shows, and a failed one is not retried.
+    FeedsArrived {
+        news: Result<Vec<NewsItem>, String>,
+        changelogs: Result<Vec<ChangelogEntry>, String>,
+    },
+    /// One card's picture was fetched and decoded, or could not be. A failure is
+    /// remembered so the same URL is not asked for again.
+    ImageArrived { url: String, image: Option<Handle> },
+}
+
+/// One news entry as the flow's banner.
+fn banner_card(item: &NewsItem, catalog: &Catalog) -> NewsCard {
+    NewsCard {
+        y: 0.0,
+        height: BANNER_HEIGHT,
+        in_view: false,
+        kind: NewsKind::News.key().to_string(),
+        id: item.id.clone(),
+        title: item.title.clone(),
+        subtitle: item.category.clone(),
+        tag: String::new(),
+        date: format_date(catalog, item.year, item.month, item.day),
+        description: item.text.clone(),
+        image: None,
+        image_ratio: image_ratio(item.image_width, item.image_height),
+        image_loading: false,
+        link: item.read_more.clone(),
+    }
+}
+
+/// One changelog entry as the flow's row. Its tag is the kind's machine key, so
+/// the view resolves the translated label.
+fn changelog_card(entry: &ChangelogEntry, catalog: &Catalog) -> NewsCard {
+    NewsCard {
+        y: 0.0,
+        height: CHANGELOG_HEIGHT,
+        in_view: false,
+        kind: NewsKind::Changelog.key().to_string(),
+        id: entry.id.clone(),
+        title: entry.title.clone(),
+        subtitle: entry.version.clone(),
+        tag: entry.kind.key().to_string(),
+        date: format_date(catalog, entry.year, entry.month, entry.day),
+        description: entry.short_text.clone(),
+        image: None,
+        image_ratio: image_ratio(entry.image_width, entry.image_height),
+        image_loading: false,
+        link: String::new(),
+    }
+}
+
+/// `GameTime.year-month-day`: the parts in the order the active catalogue writes
+/// them, which is why this is not a `chrono` format string.
+fn format_date(catalog: &Catalog, year: u16, month: u8, day: u8) -> String {
+    catalog.t_args("GameTime", "{}/{}/{}", &[&month, &day, &year])
+}
+
+/// The width-over-height of an image, with a missing height treated as square
+/// rather than as a division by zero.
+fn image_ratio(width: u32, height: u32) -> f32 {
+    width as f32 / height.max(1) as f32
+}
+
+/// The images a rebuild still has to fetch, folded by URL.
+#[derive(Default)]
+struct ImageQueue {
+    seen: HashSet<String>,
+    pending: Vec<String>,
+}
+
+/// Each card's top edge inside the flow, in order.
+fn positions(heights: &[f32]) -> Vec<f32> {
+    let mut y = FLOW_PAD_TOP;
+    heights
+        .iter()
+        .map(|height| {
+            let at = y;
+            y += height + FLOW_GAP;
+            at
+        })
+        .collect()
+}
+
+/// The flow's height, padding included. An empty flow keeps just the padding.
+fn total_height(heights: &[f32]) -> f32 {
+    if heights.is_empty() {
+        return FLOW_PAD_TOP + FLOW_PAD_BOTTOM;
+    }
+
+    let cards: f32 = heights.iter().sum();
+    FLOW_PAD_TOP + cards + FLOW_GAP * (heights.len() - 1) as f32 + FLOW_PAD_BOTTOM
+}
+
+/// The cards a viewport touches, as an index range: `offset` is the distance from
+/// the flow's top to the viewport's, and `margin` fetches a card before it is
+/// scrolled to. An empty range means nothing is visible, not the whole list.
+fn visible_range(
+    positions: &[f32],
+    heights: &[f32],
+    offset: f32,
+    viewport: f32,
+    margin: f32,
+) -> Range<usize> {
+    let top = offset - margin;
+    let bottom = offset + viewport + margin;
+    let mut start = positions.len();
+    let mut end = 0;
+    for (index, (&y, &height)) in positions.iter().zip(heights).enumerate() {
+        if y + height >= top && y <= bottom {
+            start = start.min(index);
+            end = index + 1;
+        }
+    }
+    start..end.max(start)
+}
+
+/// Fetches and decodes one picture. `shared::http_cache::fetch` is the disk
+/// cache every icon in the app goes through, so a card that was on screen once
+/// is decoded off the disk the next time rather than off the network.
+async fn fetch_image(url: &str) -> Option<Handle> {
+    let bytes = shared::http_cache::fetch(url).await?;
+    let decoded = image::load_from_memory(&bytes).ok()?.to_rgba8();
+    let (width, height) = decoded.dimensions();
+    Some(Handle::from_rgba(width, height, decoded.into_raw()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(id: &str, title: &str, year: u16, month: u8, day: u8) -> NewsItem {
+        NewsItem {
+            id: id.to_string(),
+            title: title.to_string(),
+            category: "Java Edition".to_string(),
+            news_type: Vec::new(),
+            date: String::new(),
+            year,
+            month,
+            day,
+            text: format!("{title} body"),
+            image_url: format!("https://example.invalid/{id}.png"),
+            image_width: 772,
+            image_height: 350,
+            read_more: format!("https://example.invalid/{id}"),
+        }
+    }
+
+    fn changelog(id: &str, version: &str) -> ChangelogEntry {
+        ChangelogEntry {
+            id: id.to_string(),
+            title: format!("{version} is here"),
+            version: version.to_string(),
+            kind: news::ChangelogKind::Snapshot,
+            date: String::new(),
+            year: 2026,
+            month: 3,
+            day: 14,
+            image_url: format!("https://example.invalid/{id}.png"),
+            image_width: 540,
+            image_height: 540,
+            short_text: "the short version".to_string(),
+            content_path: format!("javaPatchNotes/{id}.json"),
+        }
+    }
+
+    /// The same stacking with no gap and no top padding, so these tests exercise
+    /// the range's arithmetic and nothing else.
+    fn positions_of(heights: &[f32]) -> Vec<f32> {
+        let mut y = 0.0;
+        heights
+            .iter()
+            .map(|height| {
+                let at = y;
+                y += height;
+                at
+            })
+            .collect()
+    }
+
+    /// A flow with both feeds landed and no viewport yet, which is what the
+    /// panel draws on its first open.
+    fn loaded() -> News {
+        let mut news = News::default();
+        news.session.finish_load(
+            Ok(vec![
+                item("a", "First", 2026, 3, 14),
+                item("b", "Second", 2025, 1, 2),
+            ]),
+            Ok(vec![changelog("c", "26.4-snapshot-2")]),
+        );
+        let _ = news.relayout(&Catalog::default());
+        news
+    }
+
+    #[test]
+    fn the_two_feeds_draw_their_own_card_heights() {
+        assert_eq!(BANNER_HEIGHT, 310.0);
+        let mut news = loaded();
+        assert_eq!(news.cards().len(), 2);
+        let banner = &news.cards()[0];
+        assert_eq!(banner.kind, "news");
+        assert_eq!(banner.height, BANNER_HEIGHT);
+        // 772 / 350, kept for a view that wants the picture's own ratio.
+        assert!((banner.image_ratio - 2.2057).abs() < 0.001);
+
+        news.session.set_kind(NewsKind::Changelog);
+        let _ = news.relayout(&Catalog::default());
+        assert_eq!(news.cards().len(), 1);
+        let row = &news.cards()[0];
+        assert_eq!(row.kind, "changelog");
+        assert_eq!(row.height, CHANGELOG_HEIGHT);
+        assert_eq!(row.tag, "snapshot");
+        assert_eq!(row.subtitle, "26.4-snapshot-2");
+        assert!(row.link.is_empty());
+    }
+
+    #[test]
+    fn a_card_carries_its_date_in_the_catalogues_order() {
+        let news = loaded();
+        // The default catalogue falls back to the msgid, so the parts are in the
+        // source's order: month, day, year.
+        assert_eq!(news.cards()[0].date, "3/14/2026");
+    }
+
+    #[test]
+    fn the_flow_stacks_its_cards_with_the_gap_between_them() {
+        assert_eq!(positions(&[310.0, 310.0]), [16.0, 338.0]);
+        assert_eq!(positions(&[]), Vec::<f32>::new());
+        assert_eq!(total_height(&[310.0, 310.0]), 16.0 + 620.0 + 12.0 + 32.0);
+        assert_eq!(total_height(&[]), 48.0);
+
+        let news = loaded();
+        assert_eq!(news.cards()[0].y, FLOW_PAD_TOP);
+        assert_eq!(news.cards()[1].y, FLOW_PAD_TOP + BANNER_HEIGHT + FLOW_GAP);
+        let heights: Vec<f32> = news.cards().iter().map(|card| card.height).collect();
+        assert_eq!(news.list_height(), total_height(&heights));
+    }
+
+    #[test]
+    fn the_viewport_range_covers_what_it_touches() {
+        let heights = [100.0; 10];
+        let positions = positions_of(&heights);
+        // A 250px viewport at the top touches cards 0, 1 and 2; no margin.
+        assert_eq!(visible_range(&positions, &heights, 0.0, 250.0, 0.0), 0..3);
+        // Scrolled to 500 it covers y in 500..750, which cards 4 to 7 touch.
+        assert_eq!(visible_range(&positions, &heights, 500.0, 250.0, 0.0), 4..8);
+        // A 100px margin widens the window to 400..850: cards 3 to 8.
+        assert_eq!(
+            visible_range(&positions, &heights, 500.0, 250.0, 100.0),
+            3..9
+        );
+    }
+
+    #[test]
+    fn nothing_visible_is_an_empty_range_not_the_whole_list() {
+        let heights = [100.0; 4];
+        let positions = positions_of(&heights);
+        assert_eq!(
+            visible_range(&positions, &heights, 1000.0, 100.0, 0.0),
+            4..4
+        );
+    }
+
+    #[test]
+    fn a_scroll_draws_only_the_cards_the_window_reaches() {
+        let mut news = News::default();
+        let items: Vec<NewsItem> = (0..20)
+            .map(|index| item(&format!("n{index}"), "Row", 2026, 3, 14))
+            .collect();
+        news.session.finish_load(Ok(items), Ok(Vec::new()));
+
+        news.scrolled(0.0, MIN_VIEWPORT);
+        let _ = news.relayout(&Catalog::default());
+        let visible = news.cards().iter().filter(|card| card.in_view).count();
+        // A 600px window plus its own height of margin reaches four of the
+        // 310px banners, not all twenty.
+        assert_eq!(visible, 4);
+        assert!(news.cards().iter().skip(visible).all(|card| !card.in_view));
+
+        news.scrolled(MIN_VIEWPORT, MIN_VIEWPORT);
+        let _ = news.relayout(&Catalog::default());
+        assert!(news.cards()[0].in_view);
+    }
+
+    #[test]
+    fn only_the_cards_in_view_queue_an_image() {
+        let mut news = News::default();
+        let items: Vec<NewsItem> = (0..20)
+            .map(|index| item(&format!("n{index}"), "Row", 2026, 3, 14))
+            .collect();
+        news.session.finish_load(Ok(items), Ok(Vec::new()));
+
+        let _ = news.relayout(&Catalog::default());
+        let url = "https://example.invalid/n1.png".to_string();
+
+        let mut queue = ImageQueue::default();
+        assert_eq!(news.image_for(&url, &mut queue), (None, true));
+        assert_eq!(queue.pending.len(), 1);
+        // The same URL twice in one rebuild is one fetch.
+        let _ = news.image_for(&url, &mut queue);
+        assert_eq!(queue.pending.len(), 1);
+        // A card with no artwork has nothing to wait for.
+        assert_eq!(news.image_for("", &mut queue), (None, false));
+    }
+
+    #[test]
+    fn a_decoded_image_is_reused_rather_than_fetched_again() {
+        let mut news = News::default();
+        let first = item("a", "First", 2026, 3, 14);
+        let url = first.image_url.clone();
+        news.session.finish_load(Ok(vec![first]), Ok(Vec::new()));
+        let handle = Handle::from_rgba(1, 1, vec![0, 0, 0, 255]);
+        news.images.insert(url, Some(handle.clone()));
+        let _ = news.relayout(&Catalog::default());
+
+        let mut queue = ImageQueue::default();
+        assert_eq!(
+            news.image_for("https://example.invalid/a.png", &mut queue),
+            (Some(handle), false)
+        );
+        assert!(queue.pending.is_empty());
+        assert!(news.cards()[0].image.is_some());
+        assert!(!news.cards()[0].image_loading);
+    }
+
+    #[test]
+    fn a_failed_image_is_not_queued_twice() {
+        let mut news = loaded();
+        let url = "https://example.invalid/a.png".to_string();
+        news.images.insert(url.clone(), None);
+
+        let mut queue = ImageQueue::default();
+        assert_eq!(news.image_for(&url, &mut queue), (None, false));
+        assert!(queue.pending.is_empty());
+    }
+
+    #[test]
+    fn the_filter_narrows_the_flow_and_the_kind_clears_the_year() {
+        let mut news = loaded();
+        news.session.set_year(Some(2025));
+        let _ = news.relayout(&Catalog::default());
+        assert_eq!(news.cards().len(), 1);
+        assert_eq!(news.cards()[0].id, "b");
+
+        news.session.set_kind(NewsKind::Changelog);
+        let _ = news.relayout(&Catalog::default());
+        // The changelog feed has 2026 only, and the year was cleared with the
+        // kind, so its single entry shows.
+        assert_eq!(news.cards().len(), 1);
+        assert_eq!(news.cards()[0].id, "c");
+
+        news.session.set_query("snapshot".to_string());
+        let _ = news.relayout(&Catalog::default());
+        assert_eq!(news.cards().len(), 1);
+        news.session.set_query("nothing matches this".to_string());
+        let _ = news.relayout(&Catalog::default());
+        assert!(news.cards().is_empty());
+        assert_eq!(news.list_height(), FLOW_PAD_TOP + FLOW_PAD_BOTTOM);
+    }
+
+    #[test]
+    fn a_feed_that_failed_still_leaves_the_other_one() {
+        let mut news = News::default();
+        news.session
+            .finish_load(Ok(Vec::new()), Err("network is down".to_string()));
+        let _ = news.relayout(&Catalog::default());
+        assert!(news.cards().is_empty());
+        // A landed load is not retried, whatever it carried.
+        assert!(!news.loading());
+    }
+
+    #[test]
+    fn a_fit_screen_is_the_floor_before_the_panel_reports_its_size() {
+        let mut news = News::default();
+        news.session.finish_load(
+            Ok((0..20)
+                .map(|index| item(&format!("n{index}"), "Row", 2026, 3, 14))
+                .collect()),
+            Ok(Vec::new()),
+        );
+        // No `Resized` yet: the cull still fills the first screen rather than
+        // drawing nothing.
+        let _ = news.relayout(&Catalog::default());
+        assert_eq!(news.viewport_height, 0.0);
+        assert!(news.cards().iter().any(|card| card.in_view));
+    }
+}
