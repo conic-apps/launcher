@@ -255,6 +255,14 @@ was empty, the notification centre had no rows. Those four are fixed by building
 its binding and handing the layer the result (`SettingsBinding::view`,
 `command_palette::palette`, `Music::overlay`, and the centre's items and previews).
 
+**The content manager's remote lists** are missing their filter form. `FilterPanel` is ported
+and `ContentSearch`'s rows are projected (`FilterRowView` with its chips and heights), but no
+caller builds the element: `FilterPanel::view(&self)` borrows the panel, so it has to be kept
+alive by whoever mounts it, and `mods_panel`/`resourcepacks_panel`/`packs_panel` take it as an
+`Option<Element>`. The local lists are complete — `saves-panel.slint` has no filter row at all
+(`if ContentState.source != "local": FilterPanel { }` in the other three), which is why the
+saves panel reads correctly with a header and an empty state and nothing between them.
+
 Still bare: **account details** — and it is the largest remaining piece rather than a
 missing wire. The `.slint` tree's Rust for it is 940 lines across six modules
 (`profile`, `skins`, `capes`, `stats`, `delete`, `wiring`), and the port has no binding for
