@@ -25,3 +25,5 @@
 pub mod raster;
 #[allow(dead_code)] // the shader program that draws it is the next step
 pub mod scene;
+#[allow(dead_code)] // the controller that draws it is the last step
+pub mod sky;
