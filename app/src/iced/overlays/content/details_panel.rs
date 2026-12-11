@@ -1229,13 +1229,13 @@ mod tests {
     fn an_installed_pill_says_remove_only_while_the_pointer_is_on_it() {
         let resting = DetailPill::new(Tokens::default())
             .kind("installed")
-            .installed_label("Downloaded");
+            .installed_label(tr("DetailPill", "Downloaded"));
         assert_eq!(resting.face().0, "checkmark-outline");
 
         let hovered = DetailPill::new(Tokens::default())
             .kind("installed")
             .removing(true)
-            .remove_label("Remove");
+            .remove_label(tr("DetailPill", "Remove"));
         assert_eq!(hovered.face().0, "trash");
     }
 

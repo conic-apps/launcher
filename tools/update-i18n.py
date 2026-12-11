@@ -3778,7 +3778,10 @@ def hardcoded_strings(pairs: set[tuple[str, str]], catalogues: list[Path]) -> in
         for line in body.split("\n"):
             if "i18n-keys-begin" in line:
                 skipping = True
-            if not skipping:
+            # A doc comment quotes the `.slint`'s own `@tr("…")` to say which
+            # sentence it ported; that is a note about the sentence, not a copy of
+            # it that a view draws.
+            if not skipping and not line.lstrip().startswith("//"):
                 kept.append(line)
             if "i18n-keys-end" in line:
                 skipping = False

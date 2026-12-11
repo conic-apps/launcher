@@ -160,9 +160,10 @@ impl<'a> SetupAddAccount<'a> {
 
         column![
             WizardTitle::new(tr("SetupAddAccount", "Account added!")).view(tokens),
-            WizardMessage::new(
-                "The following profile has been set as default. The launcher will use this profile to log in to the game when no profile is assigned to an instance"
-            )
+            WizardMessage::new(tr(
+                "SetupAddAccount",
+                "The following profile has been set as default. The launcher will use this profile to log in to the game when no profile is assigned to an instance",
+            ))
             .view(tokens),
             container(card).center_x(Length::Fill),
             Space::new().height(Length::Fixed(CARD_GAP)),
