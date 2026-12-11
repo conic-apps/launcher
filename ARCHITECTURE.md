@@ -2,41 +2,40 @@
 
 ## Architecture map
 
-Two relations carry the app's layout: the layers under `app/src/` read one way, and `app/src/ui/…`
-mirrors `ui/…` bucket for bucket.
+Each layer calls the one below it and nothing else.
 
 ```text
-   app/src/main.rs     composition root: loads the config, wires every surface's setup
+   app/src/iced_main.rs   composition root: loads the config, installs the platform hooks, starts iced
           |
-   app/src/ui/         the Slint adapter — the only layer that names slint_backend
+   app/src/iced/          the frontend: the shell, the screens, the binding layer, the window chrome
           |
-   app/src/usecases/   UI-neutral orchestration — no file here mentions Slint or ui/
+   app/src/usecases/      UI-neutral orchestration — no file here mentions a widget
           |
-   crates/*            domain crates, one capability each, independent of the UI
+   crates/*               domain crates, one capability each, independent of the UI
 ```
 
-Each layer calls the one below it and nothing else. `app/src/support/` sits beside the chain rather
-than on it: `runtime`, `logs`, `json`, `formatting` and `native/` are usable from any layer, and
-`native/` is the only one of them that touches `slint_backend`.
+`app/src/iced/` is where a `.slint` file's port lives, and it is split the way the `.slint` tree was:
 
 ```text
-   app/src/ui/               ui/                         bucket
-   ----------------------   --------------------------  --------------------------------------
-   screens/<screen>      --> screens/<screen>.slint      the navigation destinations
-   overlays/<surface>    --> overlays/<surface>.slint    above a screen: dialogs/, news/, settings/
-   --                    --> graphics/<role>/*.slint     the design system: tokens and widgets
-   services/<concern>    --> globals/<domain>.slint      cross-surface state and delivery
+   app/src/iced/             came from                      role
+   ------------------------  -----------------------------  ----------------------------------
+   screens/<screen>.rs       screens/<screen>.slint         the navigation destinations
+   screens/<screen>/*.rs     screens/<screen>/*.slint       their parts
+   overlays.rs               app.slint                      the app-root layers, in z order
+   bindings/<area>.rs        app/src/ui/<area>              one area's projection into `Shared`
+   window/<part>.rs          window/<part>.slint            the window's own chrome
+   platform/                 app/src/support/native/        what only the OS can answer
 ```
 
-A surface is wired by reaching a `globals/` singleton or a property/callback of that surface:
-`slint_backend` offers no other way in. The way back is the report path, not a call — work off the
-event loop reaches the UI through `ui::services::report::{report, deliver}`, or through a crate's
-`Sink`, whose implementation is a `ui/` port.
+The design system is a crate of its own, `iced-ui/`, which is what `ui/graphics/` was: it holds no
+application state, so it can be checked on its own and does not depend on `app`. The assets
+(`assets/`) and the twelve `.po` catalogues (`i18n/`) sit at the workspace root, because the design
+system's build script reads the icons and the i18n tooling reads the catalogues.
 
-`ui/window/` and `ui/graphics/` are the buckets with no `app/src/ui/` counterpart, and neither is a
-surface: the first is the window's own chrome, whose Rust side is `app/src/support/native/` with
-`crates/window` behind it, and the second is the design system, reached from Rust only through a
-surface that uses it.
+A widget reports what happened and the binding layer decides what it means: a screen's `Message` is
+its own, the binding that owns the state behind it takes its own, and the shell joins the two. That
+is the direction the `.slint` side had reversed — a global could be written from anywhere, and here
+only what is given a `&mut Shared` can write anything at all.
 
 ## Crate map
 
@@ -92,10 +91,15 @@ to reset a debug install.
 
 - **`app/`** — the application crate (`conic-launcher`), the binary everything ships. Its layers and
   the Markdown/HTML renderer are in [`app/README.md`](./app/README.md).
-- **`ui/`** — the Slint interface crate (`conic-ui`): `ui/**.slint`, the assets and the twelve `.po`
-  catalogues. `ui/build.rs` compiles the interface into the Rust module `app` re-exports as
-  `slint_backend`, and the crate is separate from `app` so a change to the app's Rust does not
-  recompile it. The bucket layout is in [`ui/README.md`](./ui/README.md).
+- **`iced-ui/`** — the design-system crate (`conic-iced-ui`): the tokens, the styles and the
+  widgets, with no application state. Its build script turns `assets/icons/` into a geometry table
+  with `usvg`, so an icon is a file drop rather than a transcription. [`iced-ui/README.md`](./iced-ui/README.md)
+  describes the layout and [`iced-ui/MIGRATION.md`](./iced-ui/MIGRATION.md) records what came from
+  where and what iced cannot express.
+- **`assets/`** — the icon set, the images, the fonts and the default skins. Read by `iced-ui`'s
+  build script, not shipped as files.
+- **`i18n/`** — the twelve `.po` catalogues, the single source of truth for every user-visible
+  string; `tools/update-i18n.py` maintains them.
 - **`crates/*/`** — Rust domain crates, one per capability, independent of the UI. The interface
   talks to them directly; there is no IPC layer.
 - **`packaging/`** — see [`packaging/README.md`](./packaging/README.md).
@@ -132,14 +136,14 @@ crash overlay and the game screen; a second `subscribe` would silently replace t
   ten seconds unless the task has not started at all.
 - `app/src/usecases/progress.rs` — the one mapping from `DownloadSnapshot` and `InstallProgress` to
   `TaskProgress`/`TaskStage`.
-- `app/src/ui/services/tasks.rs` — the Slint adapter: it projects tasks into `TaskState`, mirrors a
-  content task's progress into an open detail panel, implements the card's targets, turns a
-  completed task's target into the action behind its "Click here to view" notice, and notifies its
-  observers so a surface can re-derive its own state after every event. New tasks also get a
-  five-second top-right preview while the centre keeps the ongoing card.
-- `ui/globals/tasks.slint`, `ui/overlays/notifications.slint` and
-  `ui/overlays/dialogs/confirm-cancel-task.slint` — the "Active tasks" section above the notices,
-  its 4px bottom progress strip, the queued card and the ten-second confirmation.
+- `app/src/iced/bindings/tasks.rs` — the projection: it turns the centre's events into the rows and
+  the toasts `Shared::tasks` holds, resolves each row's two sentences once, keeps the card's targets
+  in a memory of its own, and answers `activate`/`cancel_requested` while the submit and cancel
+  decisions stay with the shell. The centre reports through a channel this module owns, because a
+  `Subscription` is built from a function rather than from something the app holds.
+- `app/src/iced/bindings/notifications.rs` and `iced-ui/src/components/overlays/notifications.rs` —
+  the "Active tasks" section above the notices, its 4px bottom progress strip, the queued card and
+  the ten-second confirmation.
 
 ### Install and launch are separate
 
@@ -148,17 +152,15 @@ Installing is not a step inside a launch. The game screen's button is the whole 
 an install is queued or running, and the purple **Stop** while the instance's game process is alive
 (behind `confirm-stop-game.slint`, because a stop loses unsaved progress):
 
-- `screens/game/install.rs` turns an instance id into a `GameInstall` task and mirrors its progress
-  into the strip beside the button (`install_progress.rs`). It is also the repair path: instance
-  settings drops the lock and submits the same task, which then only installs.
-- `screens/launch/wiring.rs`'s `request` is the only way to start a launch. It opens the screen at
-  once, shows "Waiting for other tasks to finish" while the centre is busy, and starts
-  `usecases::launch::run` when `reserve_exclusive` hands it the lane. Leaving the screen cancels it
-  through `screen_left`, which `main`'s one `Navigation.screen-changed` handler calls — a Slint
-  callback keeps a single handler, so a surface that registers its own is silently replaced. A
-  cancel also stops a process the flow has already spawned, but only sessions whose pid was not
-  running when the request was made, so leaving the screen never kills an older game of the same
-  instance.
+- `app/src/iced/bindings/game_install.rs` turns an instance id into a `GameInstall` task and mirrors
+  its progress into the strip beside the button. It is also the repair path: instance settings drops
+  the lock and submits the same task, which then only installs.
+- `app/src/iced/bindings/launch.rs`'s `request` is the only way to start a launch. It opens the
+  screen at once and starts `usecases::launch::run` when `reserve_exclusive` hands it the lane; a
+  cancel from the screen or from leaving it stops a process the flow has already spawned, but only
+  sessions whose pid was not running when the request was made, so leaving the screen never kills an
+  older game of the same instance. iced cannot abort a `Task`, so the run's `Gate`/`Token` is what
+  drops a late report instead.
 - `screens/launch/ports.rs` runs on a worker thread and reaches the UI only through
   `deliver`/`report`. The controller is a thread-local, so a terminal report settles it on the event
   loop; settling it in the sink itself panics there and leaks the lane reservation.

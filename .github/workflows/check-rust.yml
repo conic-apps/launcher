@@ -65,32 +65,6 @@ jobs:
       - name: Run clippy
         run: cargo clippy --manifest-path ./Cargo.toml --all-targets -- -D warnings
 
-  slint-format:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install dependencies
-        run: |
-          sudo apt install libinput10
-
-      - name: Install slint-lsp
-        uses: taiki-e/install-action@v2
-        with:
-          tool: slint-lsp@1.19.0
-
-      - name: Run slint-lsp format check
-        shell: bash
-        run: |
-          status=0
-          while IFS= read -r file; do
-            if ! slint-lsp format "$file" | diff -q - "$file" > /dev/null; then
-              echo "::error file=$file::$file is not formatted; run 'slint-lsp format -i \"$file\"'"
-              status=1
-            fi
-          done < <(git ls-files '*.slint')
-          exit "$status"
-
   dependencies:
     runs-on: ubuntu-22.04
     steps:

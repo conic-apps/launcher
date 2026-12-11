@@ -1,7 +1,6 @@
 [workspace]
 members = [
     "app/",
-    "ui/",
     "iced-ui/",
     "crates/*",
 ]
@@ -16,11 +15,9 @@ rust-version = "1.95"
 [workspace.dependencies]
 # ----- local crates -----
 # NOTE: local crates that aren't published to crates.io. Their version stays `0.0.0`.
-conic-ui = { path = "./ui", version = "0.0.0" }
 conic-iced-ui = { path = "./iced-ui", version = "0.0.0" }
 shared = { path = "./crates/shared", version = "0.0.0" }
 platform = { path = "./crates/platform", version = "0.0.0" }
-window = { path = "./crates/window", version = "0.0.0" }
 config = { path = "./crates/config", version = "0.0.0" }
 storage = { path = "./crates/storage", version = "0.0.0" }
 account = { path = "./crates/account", version = "0.0.0" }
@@ -35,7 +32,6 @@ install = { path = "./crates/install", version = "0.0.0" }
 launch = { path = "./crates/launch", version = "0.0.0" }
 java-discovery = { path = "./crates/java-discovery", version = "0.0.0" }
 statistics = { path = "./crates/statistics", version = "0.0.0" }
-single-instance = { path = "./crates/single-instance", version = "0.0.0" }
 multiplayer = { path = "./crates/multiplayer", version = "0.0.0" }
 music = { path = "./crates/music", version = "0.0.0" }
 news = { path = "./crates/news", version = "0.0.0" }
@@ -53,15 +49,6 @@ update = { path = "./crates/update", version = "0.0.0" }
 # the render notifier the wgpu device Skia draws with, and a texture on that
 # device can be made into an image. Without it a surface reports only an
 # inaccessible API, the software one and the wgpu one alike.
-slint = { version = "1.19", default-features = false, features = [
-    "std",
-    "backend-winit",
-    "renderer-skia",
-    "unstable-wgpu-30",
-    "accessibility",
-    "compat-1-2",
-] }
-slint-build = "1.19"
 # The iced frontend (`iced-ui/`, `app/src/iced/`). `image-without-codecs` rather
 # than `image`: the workspace already depends on `image` with the four formats
 # the launcher decodes, and iced's `image` feature would pull that crate's
@@ -93,7 +80,6 @@ symphonia = { version = "0.5", default-features = false, features = [
 ] }
 cpal = "0.15"
 rustfft = "6.4"
-bytemuck = "1"
 base64 = "0.22"
 chrono = "0.4"
 conic-worldmap = "0.2"
@@ -117,7 +103,6 @@ semver = "1"
 minisign-verify = "0.3"
 sys-locale = "0.3"
 rfd = "0.17"
-arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 open = { version = "5", features = ["shellexecute-on-windows"] }
 thiserror = "2"
 toml = "1"
@@ -130,9 +115,6 @@ flate2 = "1"
 tar = "0.4"
 fastnbt = "2"
 sysinfo = "0.38"
-comrak = { version = "0.18", default-features = false }
-parley = "0.12"
-fontique = "0.12"
 embed-resource = "3"
 
 [profile.dev]

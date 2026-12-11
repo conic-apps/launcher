@@ -691,16 +691,15 @@ struct Licenses {
 
 impl Licenses {
     fn load() -> Self {
-        let document: Document =
-            match serde_json::from_str(crate::slint_backend::assets::LICENSES_JSON) {
-                Ok(document) => document,
-                // The credits list is not something to hold the app hostage for.
-                Err(error) => {
-                    log::error!("ui/assets/licenses.json is not readable: {error}");
+        let document: Document = match serde_json::from_str(crate::assets::LICENSES_JSON) {
+            Ok(document) => document,
+            // The credits list is not something to hold the app hostage for.
+            Err(error) => {
+                log::error!("ui/assets/licenses.json is not readable: {error}");
 
-                    return Self::default();
-                }
-            };
+                return Self::default();
+            }
+        };
 
         Self {
             crates: document.crates.into_iter().map(Row::entry).collect(),

@@ -19,12 +19,7 @@ mod support;
 #[allow(dead_code)]
 mod usecases;
 
-// `support::native` is the Slint window shell's driver, so it names the Slint
-// component. The re-export is what lets this bin share `support` unchanged; it
-// goes with `native` in M7.
-pub(crate) mod slint_backend {
-    pub use conic_ui::*;
-}
+mod assets;
 
 fn main() -> iced::Result {
     iced_frontend::run()

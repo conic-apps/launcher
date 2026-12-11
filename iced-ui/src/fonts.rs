@@ -16,10 +16,10 @@ pub const BODY_FAMILY: &str = "Comfortaa Nunito";
 pub const MONO_FAMILY: &str = "Fira Code";
 
 /// `ComfortaaNunito.ttf`, as registered by `Application::font`.
-pub const BODY_BYTES: &[u8] = include_bytes!("../../ui/assets/fonts/ComfortaaNunito.ttf");
+pub const BODY_BYTES: &[u8] = include_bytes!("../../assets/fonts/ComfortaaNunito.ttf");
 
 /// `FiraCode-VF.ttf`, as registered by `Application::font`.
-pub const MONO_BYTES: &[u8] = include_bytes!("../../ui/assets/fonts/FiraCode-VF.ttf");
+pub const MONO_BYTES: &[u8] = include_bytes!("../../assets/fonts/FiraCode-VF.ttf");
 
 /// Every embedded font, in registration order.
 pub fn all() -> [&'static [u8]; 2] {

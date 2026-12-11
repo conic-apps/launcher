@@ -3072,7 +3072,7 @@ fn unknown_icon() -> Option<Handle> {
     if let Some(cached) = UNKNOWN_ICON.with(|cached| cached.borrow().clone()) {
         return Some(cached);
     }
-    let bytes = crate::slint_backend::assets::UNKNOWN_SERVER_WEBP;
+    let bytes = crate::assets::UNKNOWN_SERVER_WEBP;
     let (width, height, rgba) = decode_to_rgba(bytes)?;
     let built = Handle::from_rgba(width, height, rgba);
     UNKNOWN_ICON.with(|cached| *cached.borrow_mut() = Some(built.clone()));

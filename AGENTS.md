@@ -2,8 +2,11 @@
 
 First of all, read ARCHITECTURE.md to get an overview of the project and follow it.
 
-The app is native Slint + Rust. Before updating any `.slint` files, read the Slint documentation
-first.
+The app is native iced (0.14) + Rust. Before updating any widget code, read
+`iced-ui/MIGRATION.md` — it carries the design rules the ports follow and the ledger of
+what iced cannot express — and check the API against the crate source in
+`~/.cargo/registry/src/index.crates.io-*/iced_*/src`, because most material online is
+for 0.13 and wrong.
 
 ## Contributions
 
@@ -34,7 +37,6 @@ in each directory that assembles the artifacts from it.
 
 ```bash
 cargo fmt --all -- --check
-slint-lsp format -i $(git ls-files '*.slint')   # no check mode; CI diffs the result
 cargo check
 cargo clippy --all-targets --release -- -D warnings   # warnings fail CI
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
@@ -45,9 +47,7 @@ cargo test
 ## Rust conventions
 
 - Workspace edition 2024, `rust-version = "1.95"`, resolver 3.
-- `#![deny(clippy::unwrap_used)]` applies to `app/src/main.rs` only. The Slint-generated module in
-  `ui/src/lib.rs` is opted out with `#[allow(clippy::unwrap_used)]` — keep that scoped, do not widen
-  it.
+- `#![deny(clippy::unwrap_used)]` applies to `app/src/iced_main.rs` only.
 - External deps are declared in the root `Cargo.toml` `[workspace.dependencies]` and pulled in with
   `workspace = true`; the local crates are declared there too and are not published. Platform-gated
   deps (winit, zbus, objc2, windows) are declared in the crate that needs them.
@@ -79,20 +79,27 @@ cargo test
 
 ## UI conventions
 
-- Slint: properties and bindings, `callback` for events, `@tr()` for translated strings,
-  `@image-url` for assets.
-- **Never** add `cursor: pointer`.
-- Rust touches a Slint component only from the event loop. From another thread, go through
-  `upgrade_in_event_loop` — a `Weak` crosses threads, a strong handle cannot.
-- Keep the winit backend hook (`app/src/support/native/`, reached through `native::install_backend`)
-  as the only place window attributes are set. It has to run before any winit window exists, which
-  is why `main` calls it before `App::new`.
-- Translations go through `@tr()`; never hardcode user-visible text. Add the string to all
-  catalogues via `tools/update-i18n.py`.
-- `ui/slint-project.json` carries the Slint edition the UI is written for. `ui/build.rs` compiles the
-  directory rather than `app.slint` so that the build and `slint-lsp` read it; an edition opts into
-  the layout and state semantics of its release, so raising it is a UI change that needs a visual
-  pass.
+- iced: a widget is a struct with builder methods and `view(&self, tokens) -> Element`, a
+  `Message` enum for what it reports, and no application state. `iced-ui/src/components/` holds
+  the design system; `app/src/iced/` holds the screens and the binding layer.
+- **Never** set `Interaction::Pointer` on a plain area that is not a control.
+- A `view` may not measure its window, hold a `Timer`, abort a `Task`, or dim a subtree:
+  `iced-ui/MIGRATION.md` lists what stands in for each, and a port that needs one of them hands
+  the state to its caller instead of guessing.
+- A widget's `view` returns an element that borrows its *data*, never the widget:
+  `Element<'a, Message>` when the struct is `Struct<'a>`, `Element<'static, Message>` when it owns
+  nothing borrowed. `Element<'_, _>` from `&self` cannot be composed by a caller that builds the
+  widget per frame.
+- Translations live in the `.po` catalogues under `i18n/`, which are the single source of truth;
+  `tools/update-i18n.py` maintains them. A component takes its text as a `&str` property — never
+  hardcode user-visible text.
+- The binding layer (`app/src/bindings/`) projects a domain into `Shared` or into the surface that
+  owns the value. It never holds `&mut App`, and transient UI state — focus, scroll, hover — never
+  enters `Shared`.
+- Window attributes and platform hooks are set where the window is created
+  (`app/src/iced/mod.rs`) and in `app/src/iced/platform/`; nothing else sets them.
+- `iced-ui` is the pinned iced release's design system: raising the iced version is a UI change
+  that needs a visual pass, and the API is large enough that a version bump touches every widget.
 
 ## License
 

@@ -3,7 +3,7 @@
 # Copyright 2022-2026 ConicMC developers. All rights reserved.
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Write `ui/assets/licenses.json`: the third-party credits list the About
+"""Write `assets/licenses.json`: the third-party credits list the About
 dialog shows, and that `ui/src/assets.rs` embeds into the binary.
 
 Two kinds of entry, kept apart because they are not the same claim:
@@ -34,9 +34,9 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "ui/assets/licenses.json"
+OUTPUT = ROOT / "assets/licenses.json"
 
-# Upstream projects of `ui/assets/fonts/ComfortaaNunito.ttf`, which
+# Upstream projects of `assets/fonts/ComfortaaNunito.ttf`, which
 # `tools/merge-digit-font.py` builds from `tools/fonts/*.woff2`. No version is
 # listed: the merged face is the launcher's own build product, and the two
 # variable sources do not carry versions a user could act on.

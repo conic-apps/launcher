@@ -11,26 +11,14 @@ homepage = "https://github.com/conic-apps/launcher"
 [build-dependencies]
 embed-resource.workspace = true
 
-# The iced frontend is what `cargo run` starts now; the Slint one stays beside it
-# under its own name until `support/native` and `ui/` are gone.
-[[bin]]
-name = "conic-launcher-slint"
-path = "src/main.rs"
-
 [[bin]]
 name = "conic-launcher"
 path = "src/iced_main.rs"
 
-[dev-dependencies]
-i-slint-backend-testing = "=1.19.0"
-
 [dependencies]
-slint = { workspace = true, features = ["unstable-fontique-012"] }
 conic-iced-ui.workspace = true
 iced.workspace = true
-conic-ui.workspace = true
 platform.workspace = true
-window.workspace = true
 config.workspace = true
 storage.workspace = true
 account.workspace = true
@@ -45,26 +33,12 @@ download.workspace = true
 install.workspace = true
 launch.workspace = true
 version.workspace = true
-java-discovery.workspace = true
-statistics.workspace = true
-single-instance.workspace = true
 multiplayer.workspace = true
-comrak.workspace = true
-parley.workspace = true
-fontique.workspace = true
 music.workspace = true
 news.workspace = true
 update.workspace = true
-
-bytemuck.workspace = true
-# The world's shaders are WGSL, which is not in the feature set Slint selects for
-# its own wgpu build. The version has to stay the one `slint::wgpu_30` re-exports
-# — a different major would put a second copy of the crate in the graph, whose
-# textures `Image::try_from` does not accept.
-wgpu = { version = "30", default-features = false, features = ["wgsl"] }
 base64.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "webp", "jpeg", "gif"] }
-url.workspace = true
 uuid.workspace = true
 chrono.workspace = true
 once_cell.workspace = true
@@ -75,11 +49,7 @@ env_logger.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 rfd.workspace = true
-arboard.workspace = true
 open.workspace = true
-
-i-slint-backend-winit = "1.19"
-winit = "0.30"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.5"
@@ -90,17 +60,6 @@ objc2-foundation = { version = "0.2", features = [
     "block2",
 ] }
 block2 = "0.5"
-
-[target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "0.62", features = [
-    "Win32_Foundation",
-    "Win32_Graphics_Dwm",
-    "Win32_Graphics_Gdi",
-    "Win32_UI_HiDpi",
-    "Win32_UI_Input_KeyboardAndMouse",
-    "Win32_UI_Shell",
-    "Win32_UI_WindowsAndMessaging",
-] }
 
 [package.metadata.deb]
 maintainer = "ConicMC developers <dev@conicmc.app>"

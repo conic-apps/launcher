@@ -10,8 +10,8 @@ two constraints:
 * **Committed, not generated at package time.** `iconutil` exists on macOS and
   nowhere else, so a build machine that is not macOS cannot produce the `.icns`
   — and the `.app` bundle is assembled from files in this directory.
-* **One master, downsampled.** `ui/assets/logo.png` is the 4267px artwork.
-  The 512px `ui/assets/images/app-icon.png` is a Dock icon and the wrong source
+* **One master, downsampled.** `assets/logo.png` is the 4267px artwork.
+  The 512px `assets/images/app-icon.png` is a Dock icon and the wrong source
   for a `.icns`: macOS asks for 1024px, so a `.icns` built from it is an upscale.
 
 `iconutil` takes a directory of pre-rendered PNGs in its own naming scheme rather
@@ -33,7 +33,7 @@ import tempfile
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MASTER = ROOT / "ui/assets/logo.png"
+MASTER = ROOT / "assets/logo.png"
 OUT = ROOT / "packaging/macos"
 ICONSET = OUT / "conic-launcher.iconset"
 

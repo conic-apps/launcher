@@ -1,0 +1,3919 @@
+# Conic Launcher — translations for the Slint app.
+# Generated from the @tr() strings under slint/app/ui and seeded from src/locales/*.ts.
+msgid ""
+msgstr ""
+"Language: fr_FR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: ui
+msgctxt "App"
+msgid "Conic Launcher"
+msgstr "Conic Launcher"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Settings"
+msgstr "Paramètres"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Home"
+msgstr "Accueil"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Music"
+msgstr "Musique"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "General"
+msgstr "Général"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "Launch"
+msgstr "Lancement"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "Java"
+msgstr "Java"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "Appearance"
+msgstr "Apparence"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "Audio"
+msgstr "Audio"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "Download"
+msgstr "Téléchargement"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "Accessibility"
+msgstr "Accessibilité"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "About"
+msgstr "À propos"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Feedback"
+msgstr "Commentaires"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Submit feedback"
+msgstr "Envoyer un commentaire"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Open a GitHub Issue. Remember to upload launcher logs when reporting bugs"
+msgstr "Ouvre un Issue GitHub. Pensez à joindre les journaux du lanceur lorsque vous signalez un bug"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "View source code"
+msgstr "Voir le code source"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "View the launcher source code on GitHub"
+msgstr "Consultez le code source du lanceur sur GitHub"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "View launcher logs"
+msgstr "Voir les journaux du lanceur"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Open the launcher log folder. Please upload logs when reporting issues"
+msgstr "Ouvre le dossier des journaux du lanceur. Merci de joindre les journaux lorsque vous signalez un problème"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Credits"
+msgstr "Crédits"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "The UI interaction style of Conic Launcher is inspired by osu!"
+msgstr "Le style d'interaction de l'interface de Conic Launcher s'inspire d'osu!"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "The four built-in color schemes of Conic Launcher come from Catppuccin"
+msgstr "Les quatre thèmes de couleurs intégrés de Conic Launcher proviennent de Catppuccin"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Conic Launcher is not an official Minecraft product and is not approved or associated with Mojang Studios. \"Minecraft\" is a trademark of Mojang AB. Any use of the Minecraft brand in this project complies with the Mojang Studios "
+msgstr "Conic Launcher n'est pas un produit officiel Minecraft et n'est ni approuvé ni associé à Mojang Studios. « Minecraft » est une marque déposée de Mojang AB. Toute utilisation de la marque Minecraft dans ce projet est conforme aux "
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Brand and Asset Guidelines"
+msgstr "consignes de marque et de ressources"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "."
+msgstr " de Mojang Studios."
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Accessibility"
+msgstr "Accessibilité"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Auto-change game language"
+msgstr "Langue du jeu automatique"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Set the game language to your launcher language on first launch"
+msgstr "Définit la langue du jeu sur celle du lanceur au premier lancement"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "High contrast mode"
+msgstr "Mode contraste élevé"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Follow system dark mode"
+msgstr "Suivre le mode sombre du système"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Uses Latte when the system is set to light mode, otherwise uses Mocha"
+msgstr "Utilise Latte lorsque le système est en mode clair, sinon Mocha"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background image"
+msgstr "Image de fond"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Custom background image"
+msgstr "Image de fond personnalisée"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Remove image"
+msgstr "Supprimer l'image"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "3D background camera movement"
+msgstr "Mouvement 3D de la caméra du fond"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "When disabled, the camera stops moving forward and the background stops updating after rendering, completely eliminating background overhead"
+msgstr "Lorsqu'il est désactivé, la caméra cesse d'avancer et le fond cesse d'être mis à jour après le rendu, éliminant totalement la charge liée au fond"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Background music"
+msgstr "Musique de fond"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Enable background music"
+msgstr "Activer la musique de fond"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Resume on start"
+msgstr "Reprendre au démarrage"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Pause on game launch"
+msgstr "Pause au lancement du jeu"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Open music folder"
+msgstr "Ouvrir le dossier de musique"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Place the music you want to play in this folder."
+msgstr "Placez la musique que vous souhaitez écouter dans ce dossier."
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Volume"
+msgstr "Volume"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Master volume"
+msgstr "Volume général"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Master volume (window inactive)"
+msgstr "Volume général (fenêtre inactive)"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Download options"
+msgstr "Options de téléchargement"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Proxy"
+msgstr "Proxy"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Use system proxy (requires app restart)"
+msgstr "Utilise le proxy système (redémarrage de l'application requis)"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Basic settings"
+msgstr "Paramètres de base"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "W"
+msgstr "L"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "H"
+msgstr "H"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Fullscreen"
+msgstr "Plein écran"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Quit launcher after launching game"
+msgstr "Quitter le lanceur après le lancement du jeu"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Memory"
+msgstr "Mémoire"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Auto-allocate memory"
+msgstr "Allocation automatique de la mémoire"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Manual memory allocation"
+msgstr "Allocation manuelle de la mémoire"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Advanced launch options"
+msgstr "Options de lancement avancées"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Java garbage collector"
+msgstr "Ramasse-miettes Java"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Extra JVM arguments"
+msgstr "Arguments JVM supplémentaires"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Appended after default JVM arguments"
+msgstr "Ajoutés après les arguments JVM par défaut"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Extra game arguments"
+msgstr "Arguments de jeu supplémentaires"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Additional arguments for the game"
+msgstr "Arguments additionnels pour le jeu"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Extra class paths"
+msgstr "Chemins de classes supplémentaires"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Separated by semicolons on Windows, colons on other systems"
+msgstr "Séparés par des points-virgules sous Windows, des deux-points sur les autres systèmes"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Execute before launch"
+msgstr "Exécuter avant le lancement"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Added before the launch command"
+msgstr "Ajouté avant la commande de lancement"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Wrap command"
+msgstr "Commande d'encapsulation"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Added at the beginning of the launch command"
+msgstr "Placée au début de la commande de lancement"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Execute after launch"
+msgstr "Exécuter après le lancement"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Added at the end of the launch script"
+msgstr "Ajoutée à la fin du script de lancement"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Ignore invalid Minecraft certificates"
+msgstr "Ignorer les certificats Minecraft invalides"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Adds -Dfml.ignoreInvalidMinecraftCertificates=true to JVM arguments"
+msgstr "Ajoute -Dfml.ignoreInvalidMinecraftCertificates=true aux arguments JVM"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Ignore patch discrepancies"
+msgstr "Ignorer les divergences de patchs"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Adds -Dfml.ignorePatchDiscrepancies=true to JVM arguments"
+msgstr "Ajoute -Dfml.ignorePatchDiscrepancies=true aux arguments JVM"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Skip game file check"
+msgstr "Ignorer la vérification des fichiers du jeu"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Language"
+msgstr "Langue"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Follow system"
+msgstr "Suivre le système"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Auto update"
+msgstr "Mise à jour automatique"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Update channel"
+msgstr "Canal de mise à jour"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Controls how frequently the launcher receives updates"
+msgstr "Contrôle la fréquence à laquelle le lanceur reçoit les mises à jour"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Stable"
+msgstr "Stable"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Beta"
+msgstr "Bêta"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Open setup wizard"
+msgstr "Ouvrir l'assistant de configuration"
+
+#: ui
+msgctxt "JavaRuntimeList"
+msgid "Scan failed"
+msgstr "Échec de la recherche"
+
+#: ui
+msgctxt "JavaRuntimeList"
+msgid "No installed Java runtimes detected"
+msgstr "Aucun runtime Java installé détecté"
+
+#: ui
+msgctxt "JavaRuntimeList"
+msgid "After enabling \"Prefer Mojang-provided Java runtime\", Conic Launcher will automatically download the required Java from Mojang servers"
+msgstr "Après avoir activé « Préférer le runtime Java fourni par Mojang », Conic Launcher téléchargera automatiquement le Java requis depuis les serveurs de Mojang"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "Auto-install Java runtime"
+msgstr "Installation automatique du runtime Java"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "When enabled, the launcher will automatically download the appropriate Java runtime before launching. When disabled, only system-installed Java will be used"
+msgstr "Lorsqu'elle est activée, cette option télécharge automatiquement le runtime Java approprié avant le lancement. Sinon, seuls les Java installés sur le système seront utilisés"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "Scanning for installed Java runtimes"
+msgstr "Recherche des runtimes Java installés"
+
+#: ui
+msgctxt "GameTime"
+msgid "Just now"
+msgstr "À l'instant"
+
+#: ui
+msgctxt "GameTime"
+msgid "1 hour ago"
+msgstr "il y a 1 heure"
+
+#: ui
+msgctxt "GameTime"
+msgid "{} hours ago"
+msgstr "il y a {} heures"
+
+#: ui
+msgctxt "GameTime"
+msgid "Yesterday"
+msgstr "Hier"
+
+#: ui
+msgctxt "GameTime"
+msgid "{}/{}"
+msgstr "{1}/{0}"
+
+#: ui
+msgctxt "GameTime"
+msgid "{}/{}/{}"
+msgstr "{1}/{0}/{2}"
+
+#: ui
+msgctxt "GameTime"
+msgid "Never played"
+msgstr "Jamais joué"
+
+#: ui
+msgctxt "GameTime"
+msgid "{} sec"
+msgstr "{} s"
+
+#: ui
+msgctxt "GameTime"
+msgid "{} min"
+msgstr "{} min"
+
+#: ui
+msgctxt "GameTime"
+msgid "{} hr"
+msgstr "{} h"
+
+#: ui
+msgctxt "InstanceGroupRow"
+msgid "Favorites"
+msgstr "Favoris"
+
+#: ui
+msgctxt "InstanceGroupRow"
+msgid "All instances"
+msgstr "Toutes les instances"
+
+#: ui
+msgctxt "InstanceListCard"
+msgid "Last played: "
+msgstr "Dernière partie : "
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Name"
+msgstr "Nom"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Version"
+msgstr "Version"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Play time"
+msgstr "Temps de jeu"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Last played"
+msgstr "Dernière partie"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Ungrouped"
+msgstr "Sans groupe"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Mod loader"
+msgstr "Loader de mods"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Search..."
+msgstr "Rechercher..."
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Sort"
+msgstr "Trier"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Group"
+msgstr "Grouper"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "no instance selected!"
+msgstr "no instance selected!"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Minecraft version"
+msgstr "Version de Minecraft"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "version"
+msgstr "version"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Last played date"
+msgstr "Date de dernière partie"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Play time"
+msgstr "Temps de jeu"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Launch"
+msgstr "Lancer le jeu"
+
+#: ui
+msgctxt "GameFooterBar"
+msgid "Saves"
+msgstr "Sauvegardes"
+
+#: ui
+msgctxt "GameFooterBar"
+msgid "Mods"
+msgstr "Mods"
+
+#: ui
+msgctxt "GameFooterBar"
+msgid "Resource packs"
+msgstr "Packs de ressources"
+
+#: ui
+msgctxt "TitleBarAccountButton"
+msgid "Not logged in"
+msgstr "Non connecté"
+
+#: ui
+msgctxt "GameFooterBar"
+msgid "New instance"
+msgstr "Nouvelle instance"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Select Minecraft version"
+msgstr "Choisir une version de Minecraft"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Select mod loader"
+msgstr "Choisir un mod loader"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Create new instance"
+msgstr "Créer une nouvelle instance"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Unnamed instance"
+msgstr "Instance sans nom"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Set background image"
+msgstr "Définir l'image de fond"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Images"
+msgstr "Images"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Remove image"
+msgstr "Supprimer l'image"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Use instance background as launcher background"
+msgstr "Utiliser le fond de l'instance comme fond du lanceur"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Version settings"
+msgstr "Paramètres de version"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Selected {}"
+msgstr "Version sélectionnée : {}"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Mod loader"
+msgstr "Mod loader"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "None"
+msgstr "Aucun"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Loader version"
+msgstr "Version du loader"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Click to select a mod loader version"
+msgstr "Cliquez pour choisir une version du mod loader"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Select a Minecraft version first"
+msgstr "Choisissez d'abord une version de Minecraft"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Creating..."
+msgstr "Création en cours..."
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Create instance"
+msgstr "Créer l'instance"
+
+#: ui
+msgctxt "MinecraftChoose"
+msgid "Version category"
+msgstr "Catégorie de version"
+
+#: ui
+msgctxt "MinecraftChoose"
+msgid "Releases"
+msgstr "Versions officielles"
+
+#: ui
+msgctxt "MinecraftChoose"
+msgid "Snapshots"
+msgstr "Instantanés"
+
+#: ui
+msgctxt "MinecraftChoose"
+msgid "Old versions"
+msgstr "Anciennes versions"
+
+#: ui
+msgctxt "AccountAddSelect"
+msgid "Microsoft"
+msgstr "Microsoft"
+
+#: ui
+msgctxt "AccountAddSelect"
+msgid "External"
+msgstr "Externe"
+
+#: ui
+msgctxt "AccountAddSelect"
+msgid "Offline"
+msgstr "Hors ligne"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "Log in without any auth service. Skins are usually invisible in multiplayer, and servers with online-mode enabled will not let you join."
+msgstr "Se connecter sans service d'authentification. En multijoueur, les skins sont généralement invisibles et les serveurs en mode en ligne vous refuseront l'accès."
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "Username"
+msgstr "Nom d'utilisateur"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "Enable advanced settings"
+msgstr "Activer les paramètres avancés"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "UUID"
+msgstr "UUID"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "The UUID you entered is not valid"
+msgstr "L'UUID saisi n'est pas valide"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "The unique identifier of a Minecraft player"
+msgstr "L'identifiant unique d'un joueur Minecraft"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "Cancel"
+msgstr "Annuler"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "Create offline profile"
+msgstr "Créer un profil hors ligne"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Preparing to log in"
+msgstr "Préparation de la connexion"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Requesting a device code"
+msgstr "Demande d'un code d'appareil"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Getting the access token"
+msgstr "Obtention du jeton d'accès"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Signing in to Xbox"
+msgstr "Connexion à Xbox"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Verifying XSTS"
+msgstr "Vérification de XSTS"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Getting the Minecraft access token"
+msgstr "Obtention du jeton d'accès Minecraft"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Getting the game profile"
+msgstr "Obtention du profil de jeu"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Saving the account"
+msgstr "Enregistrement du compte"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "{} sec"
+msgstr "{} s"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "{} min {} sec"
+msgstr "{} min {} s"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Login failed: {}"
+msgstr "Échec de la connexion : {}"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Open a web page on any device — "
+msgstr "Ouvrez une page web sur n'importe quel appareil — "
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid ", enter the device code below and sign in. It expires in {}."
+msgstr ", saisissez le code d'appareil ci-dessous et connectez-vous. Il expire dans {}."
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Click here"
+msgstr "Cliquez ici"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid " to sign in with your browser instead."
+msgstr " pour vous connecter avec votre navigateur à la place."
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Copied!"
+msgstr "Copié !"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Login link:"
+msgstr "Lien de connexion :"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Clicking \"Log in\" opens your browser to sign in. You can also "
+msgstr "Cliquer sur « Se connecter » ouvre votre navigateur. Vous pouvez aussi "
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "use a device code"
+msgstr "utiliser un code d'appareil"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid " instead."
+msgstr " à la place."
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Log in"
+msgstr "Se connecter"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Sign in to a Minecraft account through a third-party Yggdrasil auth server — for skin sites, self-hosted auth servers and other unofficial account systems."
+msgstr "Connectez-vous à un compte Minecraft via un serveur d'authentification Yggdrasil tiers — pour les sites de skins, les serveurs auto-hébergés et les autres systèmes de comptes non officiels."
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Auth server address (API root)"
+msgstr "Adresse du serveur d'authentification (API root)"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Auth service: {}"
+msgstr "Service d'authentification : {}"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Password"
+msgstr "Mot de passe"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Verify and add profile"
+msgstr "Vérifier et ajouter le profil"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Please wait"
+msgstr "Veuillez patienter"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Back"
+msgstr "Retour"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "This account has more than one profile — choose the ones to add"
+msgstr "Ce compte possède plusieurs profils — choisissez ceux à ajouter"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid " (added)"
+msgstr " (ajouté)"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Add profiles"
+msgstr "Ajouter les profils"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "This account has no game profile"
+msgstr "Ce compte n'a aucun profil de jeu"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Cancel"
+msgstr "Annuler"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Cancel"
+msgstr "Annuler"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Username"
+msgstr "Nom d'utilisateur"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Auth service"
+msgstr "Service d'authentification"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Profile name"
+msgstr "Nom du profil"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Cancel launch"
+msgstr "Annuler le lancement"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Preparing"
+msgstr "Préparation"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Preparing download"
+msgstr "Préparation du téléchargement"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Refreshing account"
+msgstr "Actualisation du compte"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Verifying game files"
+msgstr "Vérification des fichiers du jeu"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Downloading game files {} / {}"
+msgstr "Téléchargement des fichiers du jeu {0} / {1}"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Checking Java runtime"
+msgstr "Vérification du runtime Java"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Downloading Java {}/{}"
+msgstr "Téléchargement de Java {0}/{1}"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Installing {}"
+msgstr "Installation de {0}"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Downloading {} installer"
+msgstr "Téléchargement de l'installateur de {0}"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Downloading dependencies"
+msgstr "Téléchargement des dépendances"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Running {} installer: {}"
+msgstr "Exécution de l'installateur de {0} : {1}"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Preparing to launch"
+msgstr "Préparation du lancement"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Generating launch script"
+msgstr "Génération du script de lancement"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Waiting for game process to start"
+msgstr "En attente du démarrage du processus du jeu"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Game started"
+msgstr "Jeu lancé"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Error: {}"
+msgstr "Error: {}"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Done!"
+msgstr "Terminé !"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Downloading the Conic Nexus extension"
+msgstr "Téléchargement de l'extension Conic Nexus"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Preparing to download the Conic Nexus extension"
+msgstr "Préparation du téléchargement de l'extension Conic Nexus"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Download the Conic Nexus extension"
+msgstr "Télécharger l'extension Conic Nexus"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "The Conic Nexus extension is built on EasyTier and implements the Scaffolding protocol, so it can play together with many other launchers, HMCL included."
+msgstr "L'extension Conic Nexus est basée sur Easytier et implémente le protocole Scaffolding, ce qui permet de jouer avec de nombreux autres lanceurs, dont HMCL"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Conic Nexus only uses P2P connections. Once the room is up, its members connect to each other directly; no third-party server relays your traffic. How well it works depends on the network conditions of everyone taking part."
+msgstr "Conic Nexus n'utilise que des connexions P2P. Une fois la connexion établie, les membres de la salle se connectent directement entre eux ; aucun serveur tiers ne relaie votre trafic. La qualité dépend des conditions réseau de tous les participants."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Please note that you must strictly obey all laws and regulations of your country and region throughout the whole multiplayer session."
+msgstr "Veuillez noter que vous devez strictement respecter toutes les lois et réglementations de votre pays et de votre région pendant toute la session multijoueur."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Cancel"
+msgstr "Annuler"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Start download"
+msgstr "Commencer le téléchargement"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Stop download"
+msgstr "Arrêter le téléchargement"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Host"
+msgstr "Hôte"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "How well multiplayer works depends on your network environment and the other participants'. If it fails, try improving your NAT type, or connect to a network with IPv6 to make it more likely to succeed."
+msgstr "La qualité du multijoueur dépend de votre environnement réseau et de celui des autres participants. En cas d'échec, essayez d'améliorer votre type de NAT, ou connectez-vous à un réseau avec IPV6 pour augmenter vos chances"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Create a group"
+msgstr "Créer un groupe"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Create a group and get an invite code"
+msgstr "Créez un groupe et obtenez un code d'invitation"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Join a group"
+msgstr "Rejoindre un groupe"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Join with an invite code and enter the world"
+msgstr "Rejoindre avec un code d'invitation et entrer dans le monde"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Start the game, open a single-player save and press ESC, then choose \"Open to LAN\"."
+msgstr "Lancez le jeu, ouvrez une sauvegarde solo et appuyez sur ÉCHAP, puis choisissez « Ouvrir sur le LAN »"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "The room code appears once a Minecraft world has been found."
+msgstr "Le code de la salle s'affichera dès qu'un monde Minecraft sera détecté."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Scanning for LAN worlds..."
+msgstr "Recherche de mondes LAN..."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Send the invite code below to your friends and remind them to enter it in the launcher to join the group."
+msgstr "Envoyez le code d'invitation ci-dessous à vos amis et rappelez-leur de le saisir dans le lanceur pour rejoindre le groupe."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Invite code (click to copy)"
+msgstr "Code d'invitation (cliquer pour copier)"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Copied!"
+msgstr "Copié !"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Close connection"
+msgstr "Fermer la connexion"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Waiting for other players to join..."
+msgstr "En attente d'autres joueurs..."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Enter the invite code your friend sent you to connect"
+msgstr "Saisissez le code d'invitation envoyé par votre ami pour vous connecter"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Join"
+msgstr "Rejoindre"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Invite code format: U/BBBB-AAAA-KKKK-AAAA"
+msgstr "Format du code d'invitation : U/BBBB-AAAA-KKKK-AAAA"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Trying to join the group..."
+msgstr "Tentative de rejoindre le groupe..."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Leave group"
+msgstr "Quitter le groupe"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Connection problem ({}): {}"
+msgstr "Problème de connexion ({0}) : {1}"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Something went wrong with the connection. Please start over."
+msgstr "Un problème de connexion est survenu. Veuillez recommencer."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Start over"
+msgstr "Recommencer"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Back"
+msgstr "Retour"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Conic Nexus cross-LAN multiplayer"
+msgstr "Multijoueur Conic Nexus en réseau local"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Your network environment: {}"
+msgstr "Votre environnement réseau : {0}"
+
+#: ui
+msgctxt "ContentModsPanel"
+msgid "Mods"
+msgstr "Mods"
+
+#: ui
+msgctxt "ContentModsPanel"
+msgid "Consider downloading some mods from the internet"
+msgstr "Pensez à télécharger des mods depuis Internet"
+
+#: ui
+msgctxt "ContentResourcepacksPanel"
+msgid "Resource Packs"
+msgstr "Packs de ressources"
+
+#: ui
+msgctxt "ContentResourcepacksPanel"
+msgid "Consider downloading some resource packs from the internet"
+msgstr "Pensez à télécharger des packs de ressources depuis Internet"
+
+#: ui
+msgctxt "ContentPacksPanel"
+msgid "Modpacks"
+msgstr "Modpacks"
+
+#: ui
+msgctxt "ContentSavesPanel"
+msgid "Saves"
+msgstr "Sauvegardes"
+
+#: ui
+msgctxt "ContentSavesPanel"
+msgid "Consider launching the game and creating some saves"
+msgstr "Lancez le jeu et créez quelques sauvegardes"
+
+#: ui
+msgctxt "EmptyState"
+msgid "No results match the current filter"
+msgstr "Aucun résultat ne correspond au filtre actuel"
+
+#: ui
+msgctxt "DetailBody"
+msgid "Installed: {}"
+msgstr "Installé : {}"
+
+#: ui
+msgctxt "ContentText"
+msgid "Favorites"
+msgstr "Favoris"
+
+#: ui
+msgctxt "ContentText"
+msgid "[Disabled] "
+msgstr "[Désactivé] "
+
+#: ui
+msgctxt "ContentText"
+msgid "Loader"
+msgstr "Loader"
+
+#: ui
+msgctxt "ContentText"
+msgid "Version"
+msgstr "Version"
+
+#: ui
+msgctxt "ContentText"
+msgid "Category"
+msgstr "Catégorie"
+
+#: ui
+msgctxt "ContentText"
+msgid "Mod info"
+msgstr "Informations sur le mod"
+
+#: ui
+msgctxt "ContentText"
+msgid "Resource pack info"
+msgstr "Informations sur le pack de ressources"
+
+#: ui
+msgctxt "ContentText"
+msgid "Modpack info"
+msgstr "Informations sur le modpack"
+
+#: ui
+msgctxt "ContentText"
+msgid "Search mods..."
+msgstr "Rechercher des mods..."
+
+#: ui
+msgctxt "ContentText"
+msgid "Search resource packs..."
+msgstr "Rechercher des packs de ressources..."
+
+#: ui
+msgctxt "ContentText"
+msgid "Search modpacks..."
+msgstr "Rechercher des modpacks..."
+
+#: ui
+msgctxt "ContentText"
+msgid "Last played: "
+msgstr "Dernière partie : "
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Adventure & RPG"
+msgstr "Aventure & RPG"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Armor, Tools & Weapons"
+msgstr "Armures, outils & armes"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "World Generation"
+msgstr "Génération du monde"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Technology"
+msgstr "Technologie"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Magic"
+msgstr "Magie"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Storage"
+msgstr "Stockage"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Library & API"
+msgstr "Bibliothèque & API"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Maps & Info"
+msgstr "Cartes & informations"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Utility & QoL"
+msgstr "Utilitaires & confort de jeu"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Server Utility"
+msgstr "Utilitaires serveur"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Food"
+msgstr "Nourriture"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Performance"
+msgstr "Performances"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Bug Fixes"
+msgstr "Corrections de bugs"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Redstone"
+msgstr "Redstone"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Cosmetic"
+msgstr "Cosmétique"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Miscellaneous"
+msgstr "Divers"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Adventure"
+msgstr "Aventure"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Cursed"
+msgstr "Maudit"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Decoration"
+msgstr "Décoration"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Economy"
+msgstr "Économie"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Equipment"
+msgstr "Équipement"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Food"
+msgstr "Nourriture"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Game Mechanics"
+msgstr "Mécaniques de jeu"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Library"
+msgstr "Bibliothèque"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Magic"
+msgstr "Magie"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Management"
+msgstr "Gestion"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Minigame"
+msgstr "Mini-jeu"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Mobs"
+msgstr "Mobs"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Optimization"
+msgstr "Optimisation"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Social"
+msgstr "Social"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Storage"
+msgstr "Stockage"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Technology"
+msgstr "Technologie"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Transportation"
+msgstr "Transport"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Utility"
+msgstr "Utilitaire"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "World Generation"
+msgstr "Génération du monde"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Photorealistic"
+msgstr "Photoréaliste"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Traditional"
+msgstr "Traditionnel"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Animated"
+msgstr "Animé"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Modern"
+msgstr "Moderne"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Mod Support"
+msgstr "Compatibilité avec les mods"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Themed"
+msgstr "Thématique"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Utility"
+msgstr "Utilitaire"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Technology"
+msgstr "Technologie"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Magic"
+msgstr "Magie"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Sci-Fi"
+msgstr "Science-fiction"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Adventure & RPG"
+msgstr "Aventure & RPG"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Exploration"
+msgstr "Exploration"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Minigame"
+msgstr "Mini-jeu"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Quests"
+msgstr "Quêtes"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Hardcore"
+msgstr "Hardcore"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Map-Based"
+msgstr "Basés sur des cartes"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Lightweight"
+msgstr "Léger"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Extra Large"
+msgstr "Très volumineux"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Combat PvP"
+msgstr "Combat PvP"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Multiplayer"
+msgstr "Multijoueur"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "FTB Modpacks"
+msgstr "Modpacks FTB"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Skyblock"
+msgstr "Skyblock"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Vanilla Plus"
+msgstr "Vanilla Plus"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Horror"
+msgstr "Horreur"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Expert"
+msgstr "Expert"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Adventure"
+msgstr "Aventure"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Challenging"
+msgstr "Difficile"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Combat"
+msgstr "Combat"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Kitchen Sink"
+msgstr "Kitchen Sink"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Lightweight"
+msgstr "Léger"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Magic"
+msgstr "Magie"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Multiplayer"
+msgstr "Multijoueur"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Optimization"
+msgstr "Optimisation"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Quests"
+msgstr "Quêtes"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Technology"
+msgstr "Technologie"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "No music"
+msgstr "Aucune musique"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Shuffle"
+msgstr "Lecture aléatoire"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Repeat"
+msgstr "Répéter"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Previous"
+msgstr "Précédent"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Play"
+msgstr "Lecture"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Pause"
+msgstr "Pause"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Next"
+msgstr "Suivant"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Open music folder"
+msgstr "Ouvrir le dossier de musique"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Playlist"
+msgstr "Liste de lecture"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Nothing here"
+msgstr "Rien ici"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Instance settings"
+msgstr "Paramètres de l'instance"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Images"
+msgstr "Images"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Set background image"
+msgstr "Définir l'image de fond"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Remove image"
+msgstr "Supprimer l'image"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Use instance background as launcher background"
+msgstr "Utiliser le fond de l'instance comme fond du lanceur"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Selected {}"
+msgstr "Version sélectionnée : {}"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Enable instance-specific settings"
+msgstr "Activer les paramètres spécifiques à l'instance"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Launch options"
+msgstr "Options de lancement"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Window size"
+msgstr "Taille de la fenêtre"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Initial game window size"
+msgstr "Taille initiale de la fenêtre du jeu"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "W"
+msgstr "L"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "H"
+msgstr "H"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Fullscreen"
+msgstr "Plein écran"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Quit launcher after launching game"
+msgstr "Quitter le lanceur après le lancement du jeu"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Skip game file check"
+msgstr "Ignorer la vérification des fichiers du jeu"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Memory"
+msgstr "Mémoire"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Auto-allocate memory"
+msgstr "Allocation automatique de la mémoire"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Manual memory allocation"
+msgstr "Allocation manuelle de la mémoire"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Advanced launch options"
+msgstr "Options de lancement avancées"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Java garbage collector"
+msgstr "Ramasse-miettes Java"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Extra JVM arguments"
+msgstr "Arguments JVM supplémentaires"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Appended after default JVM arguments"
+msgstr "Ajoutés après les arguments JVM par défaut"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Extra game arguments"
+msgstr "Arguments de jeu supplémentaires"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Additional arguments for the game"
+msgstr "Arguments additionnels pour le jeu"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Extra class paths"
+msgstr "Chemins de classes supplémentaires"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Separated by semicolons on Windows, colons on other systems"
+msgstr "Séparés par des points-virgules sous Windows, des deux-points sur les autres systèmes"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Execute before launch"
+msgstr "Exécuter avant le lancement"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Added before the launch command"
+msgstr "Ajouté avant la commande de lancement"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Wrap command"
+msgstr "Commande d'encapsulation"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Added at the beginning of the launch command"
+msgstr "Placée au début de la commande de lancement"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Execute after launch"
+msgstr "Exécuter après le lancement"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Added at the end of the launch script"
+msgstr "Ajoutée à la fin du script de lancement"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Ignore invalid Minecraft certificates"
+msgstr "Ignorer les certificats Minecraft invalides"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Adds -Dfml.ignoreInvalidMinecraftCertificates=true to JVM arguments"
+msgstr "Ajoute -Dfml.ignoreInvalidMinecraftCertificates=true aux arguments JVM"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Ignore patch discrepancies"
+msgstr "Ignorer les divergences de patchs"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Adds -Dfml.ignorePatchDiscrepancies=true to JVM arguments"
+msgstr "Ajoute -Dfml.ignorePatchDiscrepancies=true aux arguments JVM"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Delete instance"
+msgstr "Supprimer l'instance"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Deleting this instance will permanently lose all saves, resource packs, and other game data"
+msgstr "La suppression de cette instance entraînera la perte définitive de toutes les sauvegardes, packs de ressources et autres données de jeu"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Reset instance"
+msgstr "Réinitialiser l'instance"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Resetting this instance will lose all saves, resource packs, and other game data. Only instance configuration will be preserved"
+msgstr "La réinitialisation de cette instance entraînera la perte de toutes les sauvegardes, packs de ressources et autres données de jeu. Seule la configuration de l'instance sera conservée"
+
+#: ui
+msgctxt "ConfirmDeleteInstance"
+msgid "是否确认删除此实例？实例下存档、资源包、Mod 等文件也将永久丢失 (真的很久！)"
+msgstr "Voulez-vous vraiment supprimer cette instance ? Les sauvegardes, les packs de ressources, les mods et les autres fichiers de l'instance seront définitivement perdus (cela prend vraiment du temps !)"
+
+#: ui
+msgctxt "ConfirmDeleteInstance"
+msgid "游戏时间："
+msgstr "Temps de jeu : "
+
+#: ui
+msgctxt "ConfirmDeleteInstance"
+msgid "取消"
+msgstr "Annuler"
+
+#: ui
+msgctxt "ConfirmDeleteInstance"
+msgid "确认删除"
+msgstr "Confirmer la suppression"
+
+#: ui
+msgctxt "SetupView"
+msgid "First-run setup"
+msgstr "Première configuration"
+
+#: ui
+msgctxt "SetupView"
+msgid "Customize Conic Launcher to suit your preferences"
+msgstr "Personnalisez Conic Launcher selon vos préférences"
+
+#: ui
+msgctxt "SetupView"
+msgid "Back"
+msgstr "Retour"
+
+#: ui
+msgctxt "SetupView"
+msgid "Let's get started!"
+msgstr "C'est parti !"
+
+#: ui
+msgctxt "SetupView"
+msgid "Next (Add account)"
+msgstr "Suivant (Ajouter un compte)"
+
+#: ui
+msgctxt "SetupView"
+msgid "Next (Java settings)"
+msgstr "Suivant (Paramètres Java)"
+
+#: ui
+msgctxt "SetupView"
+msgid "Next (Launch options)"
+msgstr "Suivant (Options de lancement)"
+
+#: ui
+msgctxt "SetupView"
+msgid "Next (Import instances)"
+msgstr "Suivant (Importer des instances)"
+
+#: ui
+msgctxt "SetupView"
+msgid "Finish"
+msgstr "Terminer"
+
+#: ui
+msgctxt "SetupLanguage"
+msgid "Welcome"
+msgstr "Bienvenue"
+
+#: ui
+msgctxt "SetupLanguage"
+msgid "Welcome to the first-run setup wizard!"
+msgstr "Bienvenue dans l'assistant de première configuration !"
+
+#: ui
+msgctxt "SetupLanguage"
+msgid "Conic Launcher is highly customizable, but the complex settings might be overwhelming."
+msgstr "Conic Launcher est hautement personnalisable, mais ses nombreux réglages peuvent être déroutants."
+
+#: ui
+msgctxt "SetupLanguage"
+msgid "This wizard will quickly walk you through some important settings so you can start playing right away."
+msgstr "Cet assistant vous présente rapidement quelques réglages importants afin que vous puissiez jouer sans attendre."
+
+#: ui
+msgctxt "SetupTheme"
+msgid "Choose a color scheme"
+msgstr "Choisissez un thème de couleurs"
+
+#: ui
+msgctxt "SetupTheme"
+msgid "Conic Launcher supports multiple color schemes. Pick one that suits your style."
+msgstr "Conic Launcher prend en charge plusieurs thèmes de couleurs. Choisissez celui qui correspond à votre style."
+
+#: ui
+msgctxt "SetupTheme"
+msgid "Follow system dark mode"
+msgstr "Suivre le mode sombre du système"
+
+#: ui
+msgctxt "SetupTheme"
+msgid "Uses Latte when the system is set to light mode, otherwise uses Mocha"
+msgstr "Utilise Latte lorsque le système est en mode clair, sinon Mocha"
+
+#: ui
+msgctxt "SetupAddAccount"
+msgid "Account added!"
+msgstr "Compte ajouté !"
+
+#: ui
+msgctxt "SetupAddAccount"
+msgid "The following profile has been set as default. The launcher will use this profile to log in to the game when no profile is assigned to an instance"
+msgstr "Le profil suivant a été défini par défaut. Le lanceur utilisera ce profil pour se connecter au jeu lorsqu'aucun profil n'est attribué à une instance"
+
+#: ui
+msgctxt "SetupAddAccount"
+msgid "Microsoft (Official account)"
+msgstr "Microsoft (compte officiel)"
+
+#: ui
+msgctxt "SetupAddAccount"
+msgid "Yggdrasil (External login)"
+msgstr "Yggdrasil (connexion externe)"
+
+#: ui
+msgctxt "SetupAddAccount"
+msgid "No auth service (Offline account)"
+msgstr "Aucun service d'authentification (compte hors ligne)"
+
+#: ui
+msgctxt "SetupJavaSettings"
+msgid "Java settings"
+msgstr "Paramètres Java"
+
+#: ui
+msgctxt "SetupJavaSettings"
+msgid "Conic Launcher can greatly simplify Java environment configuration. Enable \"Auto-install Java runtime\" to avoid manual installation!"
+msgstr "Conic Launcher peut grandement simplifier la configuration de l'environnement Java. Activez « Installation automatique du runtime Java » pour éviter une installation manuelle !"
+
+#: ui
+msgctxt "SetupJavaSettings"
+msgid "Note: Auto-installation of Java may not be available on the current platform. It is recommended to install Java manually and disable \"Auto-install Java runtime\""
+msgstr "Remarque : l'installation automatique de Java peut être indisponible sur la plateforme actuelle. Il est recommandé d'installer Java manuellement et de désactiver « Installation automatique du runtime Java »"
+
+#: ui
+msgctxt "SetupLaunchOptions"
+msgid "Game launch options"
+msgstr "Options de lancement du jeu"
+
+#: ui
+msgctxt "SetupLaunchOptions"
+msgid "Here are some basic launch options. You can change more options later in Settings and instance-specific settings."
+msgstr "Voici quelques options de lancement de base. Vous pourrez modifier davantage d'options plus tard dans les paramètres et dans les paramètres spécifiques à chaque instance."
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Import instances"
+msgstr "Importer des instances"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Import previously played instances from other launchers to get started quickly"
+msgstr "Importez les instances jouées précédemment depuis d'autres lanceurs pour démarrer rapidement"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "If you're new to Minecraft, you can also create a blank instance with the latest version right away"
+msgstr "Si vous découvrez Minecraft, vous pouvez aussi créer tout de suite une instance vierge avec la dernière version"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Latest release"
+msgstr "Dernière version stable"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Latest snapshot"
+msgstr "Dernier snapshot"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "An error occurred"
+msgstr "Une erreur est survenue"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Creating..."
+msgstr "Création..."
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Create instance with latest release"
+msgstr "Créer une instance avec la dernière version stable"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Create instance with latest snapshot"
+msgstr "Créer une instance avec le dernier snapshot"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Waiting for the sign-in"
+msgstr "En attente de la connexion"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Finish signing in in your browser — this page will change when it is done."
+msgstr "Terminez la connexion dans votre navigateur — cette page se mettra à jour dès que ce sera fait."
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Signed in"
+msgstr "Connexion réussie"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "You can close this tab and go back to Conic Launcher."
+msgstr "Vous pouvez fermer cet onglet et revenir à Conic Launcher."
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Sign-in failed"
+msgstr "Échec de la connexion"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Conic Launcher did not receive a valid sign-in. Close this tab and try again."
+msgstr "Conic Launcher n’a reçu aucune connexion valide. Fermez cet onglet et réessayez."
+
+#: ui
+msgctxt "CommandText"
+msgid "Launch instance"
+msgstr "Lancer l'instance"
+
+#: ui
+msgctxt "CommandText"
+msgid "Create instance"
+msgstr "Créer l'instance"
+
+#: ui
+msgctxt "CommandText"
+msgid "Add game profile"
+msgstr "Ajouter un profil de jeu"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search on Modrinth"
+msgstr "Rechercher sur Modrinth"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search on CurseForge"
+msgstr "Rechercher sur CurseForge"
+
+#: ui
+msgctxt "CommandText"
+msgid "by {}"
+msgstr "par {}"
+
+#: ui
+msgctxt "CommandText"
+msgid "Mod"
+msgstr "Mod"
+
+#: ui
+msgctxt "CommandText"
+msgid "Modpack"
+msgstr "Modpack"
+
+#: ui
+msgctxt "CommandText"
+msgid "Resource Pack"
+msgstr "Pack de ressources"
+
+#: ui
+msgctxt "CommandText"
+msgid "Shader"
+msgstr "Shader"
+
+#: ui
+msgctxt "CommandText"
+msgid "Launch"
+msgstr "Lancer"
+
+#: ui
+msgctxt "CommandText"
+msgid "Open"
+msgstr "Ouvrir"
+
+#: ui
+msgctxt "CommandText"
+msgid "Instances"
+msgstr "Instances"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search results"
+msgstr "Résultats de recherche"
+
+#: ui
+msgctxt "CommandText"
+msgid "Commands"
+msgstr "Commandes"
+
+#: ui
+msgctxt "CommandText"
+msgid "Select an instance to launch…"
+msgstr "Sélectionnez une instance à lancer…"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search on Modrinth…"
+msgstr "Rechercher sur Modrinth…"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search on CurseForge…"
+msgstr "Rechercher sur CurseForge…"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search commands or instances…"
+msgstr "Rechercher des commandes ou des instances…"
+
+#: ui
+msgctxt "CommandText"
+msgid "Back"
+msgstr "Retour"
+
+#: ui
+msgctxt "CommandText"
+msgid "Close"
+msgstr "Fermer"
+
+#: ui
+msgctxt "CommandText"
+msgid "Type keywords to search on CurseForge"
+msgstr "Saisissez des mots-clés pour rechercher sur CurseForge"
+
+#: ui
+msgctxt "CommandText"
+msgid "Type keywords to search on Modrinth"
+msgstr "Saisissez des mots-clés pour rechercher sur Modrinth"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search failed, please try again"
+msgstr "Échec de la recherche, veuillez réessayer"
+
+#: ui
+msgctxt "CommandText"
+msgid "No matching results"
+msgstr "Aucun résultat correspondant"
+
+#: ui
+msgctxt "ContentText"
+msgid "Survival"
+msgstr "Survie"
+
+#: ui
+msgctxt "ContentText"
+msgid "Creative"
+msgstr "Créatif"
+
+#: ui
+msgctxt "ContentText"
+msgid "Adventure"
+msgstr "Aventure"
+
+#: ui
+msgctxt "ContentText"
+msgid "Spectator"
+msgstr "Spectateur"
+
+#: ui
+msgctxt "ContentText"
+msgid "Cheats"
+msgstr "Triche"
+
+#: ui
+msgctxt "InstancesList"
+msgid "No matching instances"
+msgstr "Aucune instance correspondante"
+
+#: ui
+msgctxt "InstancesList"
+msgid "Consider creating a new instance"
+msgstr "Envisagez de créer une nouvelle instance"
+
+#: ui
+msgctxt "LaunchDialogs"
+msgid "To launch the game, you must have added at least one account"
+msgstr "Pour lancer le jeu, vous devez avoir ajouté au moins un compte"
+
+#: ui
+msgctxt "LaunchDialogs"
+msgid "To launch the game, you must have added at least one Microsoft account"
+msgstr "Pour lancer le jeu, vous devez avoir ajouté au moins un compte Microsoft"
+
+#: ui
+msgctxt "LaunchDialogs"
+msgid "Failed to refresh the account. Check your network connection and try again, or log in to the account again"
+msgstr "Échec de l'actualisation du compte. Vérifie ta connexion réseau et réessaie, ou reconnecte-toi au compte"
+
+#: ui
+msgctxt "LaunchDialogs"
+msgid "Could not find a suitable Java runtime"
+msgstr "Aucune version de Java adaptée n'a été trouvée"
+
+#: ui
+msgctxt "LaunchDialogs"
+msgid "You can set one manually in the instance settings"
+msgstr "Tu peux en définir une manuellement dans les paramètres de l'instance"
+
+#: ui
+msgctxt "LaunchDialogs"
+msgid "Cancel launch"
+msgstr "Annuler le lancement"
+
+#: ui
+msgctxt "ConfirmDeleteSave"
+msgid "是否确认删除存档「{}」？"
+msgstr "Supprimer la sauvegarde « {} » ?"
+
+#: ui
+msgctxt "ConfirmDeleteSave"
+msgid "存档文件夹将永久删除，这是最后的反悔机会"
+msgstr "Le dossier de sauvegarde sera définitivement supprimé — c'est ta dernière chance de changer d'avis"
+
+#: ui
+msgctxt "ConfirmDeleteSave"
+msgid "稍等一下..."
+msgstr "Attends un instant…"
+
+#: ui
+msgctxt "ConfirmDeleteSave"
+msgid "确认删除"
+msgstr "Confirmer la suppression"
+
+#: ui
+msgctxt "ConfirmQuitApp"
+msgid "正在进行的任务将被中止，你确定要退出吗？"
+msgstr "La tâche en cours sera interrompue. Es-tu sûr de vouloir quitter ?"
+
+#: ui
+msgctxt "ConfirmQuitApp"
+msgid "最后的反悔机会"
+msgstr "C'est ta dernière chance de changer d'avis"
+
+#: ui
+msgctxt "ConfirmQuitApp"
+msgid "稍等一下..."
+msgstr "Attends un instant…"
+
+#: ui
+msgctxt "ConfirmQuitApp"
+msgid "让我出去！"
+msgstr "Laissez-moi sortir !"
+
+#: ui
+msgctxt "ContentModsPanel"
+msgid "Try adjusting keywords or filters and search again"
+msgstr "Essayez d'ajuster les mots-clés ou les filtres, puis relancez la recherche"
+
+#: ui
+msgctxt "ContentResourcepacksPanel"
+msgid "Try adjusting keywords or filters and search again"
+msgstr "Essayez d'ajuster les mots-clés ou les filtres, puis relancez la recherche"
+
+#: ui
+msgctxt "ContentPacksPanel"
+msgid "Try adjusting keywords or filters and search again"
+msgstr "Essayez d'ajuster les mots-clés ou les filtres, puis relancez la recherche"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Data storage"
+msgstr "Stockage des données"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Launcher data"
+msgstr "Données du launcher"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Minecraft install"
+msgstr "Installation de Minecraft"
+
+#: ui
+msgctxt "RestartRequired"
+msgid "Restart required"
+msgstr "Redémarrage requis"
+
+#: ui
+msgctxt "RestartRequired"
+msgid "The launcher must restart before the new storage location is used."
+msgstr "Le launcher doit redémarrer avant que le nouvel emplacement de stockage soit utilisé."
+
+#: ui
+msgctxt "RestartRequired"
+msgid "Later"
+msgstr "Plus tard"
+
+#: ui
+msgctxt "RestartRequired"
+msgid "Restart now"
+msgstr "Redémarrer maintenant"
+
+#: ui
+msgctxt "SetupStorage"
+msgid "Data storage"
+msgstr "Stockage des données"
+
+#: ui
+msgctxt "SetupStorage"
+msgid "Choose where Conic Launcher keeps its data. You can change this later in Settings."
+msgstr "Choisissez où Conic Launcher conserve ses données. Vous pourrez modifier cela plus tard dans les paramètres."
+
+#: ui
+msgctxt "SetupStorage"
+msgid "Launcher data"
+msgstr "Données du launcher"
+
+#: ui
+msgctxt "SetupStorage"
+msgid "Minecraft install"
+msgstr "Installation de Minecraft"
+
+#: ui
+msgctxt "SetupView"
+msgid "Next (Color scheme)"
+msgstr "Suivant (Schéma de couleurs)"
+
+#: ui
+msgctxt "SetupStorage"
+msgid "Instances and game data"
+msgstr "Instances et données de jeu"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Instances and game data"
+msgstr "Instances et données de jeu"
+
+#: ui
+msgctxt "AccountAdd"
+msgid "Sign in"
+msgstr "Se connecter"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Account details"
+msgstr "Détails du compte"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Add account"
+msgstr "Ajouter un compte"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Clear skin"
+msgstr "Effacer le skin"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Delete account"
+msgstr "Supprimer le compte"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Delete from Conic Launcher"
+msgstr "Supprimer de Conic Launcher"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Launched this account {} times in the past year"
+msgstr "Ce compte a été utilisé {} fois cette année"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Less"
+msgstr "Moins"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Launch activity"
+msgstr "Activité de lancement"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Microsoft (auth service)"
+msgstr "Microsoft (service d'authentification)"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "More"
+msgstr "Plus"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Never"
+msgstr "Jamais"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "No account selected"
+msgstr "Aucun compte sélectionné"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "No auth service (offline account)"
+msgstr "Aucun service d'authentification (compte hors ligne)"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "No launches recorded yet"
+msgstr "Aucun lancement enregistré"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Recent activity"
+msgstr "Activité récente"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Restart Minecraft after changing your skin to see it in game"
+msgstr "Redémarrez Minecraft après avoir changé de skin pour le voir en jeu"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Save my Minecraft character skin"
+msgstr "Enregistrer mon skin Minecraft"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Set offline skin"
+msgstr "Définir un skin hors ligne"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Skin and cape"
+msgstr "Skin et cape"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "{} (third-party Yggdrasil)"
+msgstr "{} (Yggdrasil tiers)"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "{}月"
+msgstr "{}"
+
+#: ui
+msgctxt "ConfirmDeleteAccount"
+msgid "Confirm delete"
+msgstr "Confirmer la suppression"
+
+#: ui
+msgctxt "ConfirmDeleteAccount"
+msgid "Delete the account「{}」?"
+msgstr "Supprimer le compte「{}」?"
+
+#: ui
+msgctxt "ConfirmDeleteAccount"
+msgid "Wait a moment…"
+msgstr "Un instant…"
+
+#: ui
+msgctxt "ConfirmDeleteAccount"
+msgid "The locally stored credentials will be removed. The account itself is not affected"
+msgstr "Les identifiants stockés localement seront supprimés. Le compte lui-même n'est pas affecté"
+
+#: ui
+msgctxt "DropdownOverlay"
+msgid "Add account"
+msgstr "Ajouter un compte"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "launched"
+msgstr "a lancé"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "No capes available"
+msgstr "Aucune cape disponible"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Select cape"
+msgstr "Choisir la cape"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Mon"
+msgstr "Lun"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Wed"
+msgstr "Mer"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Fri"
+msgstr "Ven"
+
+#: ui
+msgctxt "TitleBar"
+msgid "News"
+msgstr "Actualités"
+
+#: ui
+msgctxt "NewsListPanel"
+msgid "News"
+msgstr "Actualités"
+
+#: ui
+msgctxt "NewsListPanel"
+msgid "Try adjusting the filters or search again"
+msgstr "Essayez d'ajuster les filtres ou de rechercher à nouveau"
+
+#: ui
+msgctxt "NewsText"
+msgid "Type"
+msgstr "Type"
+
+#: ui
+msgctxt "NewsText"
+msgid "Year"
+msgstr "Année"
+
+#: ui
+msgctxt "NewsText"
+msgid "Month"
+msgstr "Mois"
+
+#: ui
+msgctxt "NewsText"
+msgid "Mojang news"
+msgstr "Actualités Mojang"
+
+#: ui
+msgctxt "NewsText"
+msgid "Java changelog"
+msgstr "Journal des modifications Java"
+
+#: ui
+msgctxt "NewsText"
+msgid "Release"
+msgstr "Version stable"
+
+#: ui
+msgctxt "NewsText"
+msgid "Snapshot"
+msgstr "Snapshot"
+
+#: ui
+msgctxt "NewsText"
+msgid "Search news..."
+msgstr "Rechercher des actualités..."
+
+#: ui
+msgctxt "NewsText"
+msgid "All"
+msgstr "Tous"
+
+#: ui
+msgctxt "NewsText"
+msgid "Jan"
+msgstr "janv."
+
+#: ui
+msgctxt "NewsText"
+msgid "Feb"
+msgstr "févr."
+
+#: ui
+msgctxt "NewsText"
+msgid "Mar"
+msgstr "mars"
+
+#: ui
+msgctxt "NewsText"
+msgid "Apr"
+msgstr "avr."
+
+#: ui
+msgctxt "NewsText"
+msgid "May"
+msgstr "mai"
+
+#: ui
+msgctxt "NewsText"
+msgid "Jun"
+msgstr "juin"
+
+#: ui
+msgctxt "NewsText"
+msgid "Jul"
+msgstr "juil."
+
+#: ui
+msgctxt "NewsText"
+msgid "Aug"
+msgstr "août"
+
+#: ui
+msgctxt "NewsText"
+msgid "Sep"
+msgstr "sept."
+
+#: ui
+msgctxt "NewsText"
+msgid "Oct"
+msgstr "oct."
+
+#: ui
+msgctxt "NewsText"
+msgid "Nov"
+msgstr "nov."
+
+#: ui
+msgctxt "NewsText"
+msgid "Dec"
+msgstr "déc."
+
+#: ui
+msgctxt "NewsBannerCard"
+msgid "View in browser"
+msgstr "Ouvrir dans le navigateur"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "click to copy the link below"
+msgstr "cliquer pour copier le lien ci-dessous"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid ". To finish signing in on another device, "
+msgstr ". Pour terminer la connexion sur un autre appareil, "
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Click to copy"
+msgstr "Cliquer pour copier"
+
+#: ui
+msgctxt "CrashView"
+msgid "Close"
+msgstr "Fermer"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Notifications"
+msgstr "Notifications"
+
+#: ui
+msgctxt "NotificationOverlay"
+msgid "Notifications"
+msgstr "Notifications"
+
+#: ui
+msgctxt "NotificationOverlay"
+msgid "Active tasks"
+msgstr "Tâches actives"
+
+#: ui
+msgctxt "NotificationOverlay"
+msgid "History"
+msgstr "Historial"
+
+#: ui
+msgctxt "NotificationOverlay"
+msgid "Clear all"
+msgstr "Tout effacer"
+
+#: ui
+msgctxt "NotificationOverlay"
+msgid "No notifications"
+msgstr "Aucune notification"
+
+#: ui
+msgctxt "NotificationOverlay"
+msgid "In progress"
+msgstr "En cours"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{}"
+msgstr "{}"
+
+#: ui
+msgctxt "NotificationText"
+msgid "The task finished"
+msgstr "La tâche est terminée"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Downloading game files {} / {}"
+msgstr "Téléchargement des fichiers du jeu {} / {}"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Downloading Java {} / {}"
+msgstr "Téléchargement de Java {} / {}"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Downloading {} installer {} / {}"
+msgstr "Téléchargement de l’installeur {} {} / {}"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Downloading dependencies {} / {}"
+msgstr "Téléchargement des dépendances {} / {}"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Task failed: {}"
+msgstr "Échec de la tâche : {}"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Working"
+msgstr "Traitement en cours"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Minecraft"
+msgstr "Minecraft"
+
+#: ui
+msgctxt "App"
+msgid "Action"
+msgstr "Action"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Click here to return to first-run setup"
+msgstr "Cliquez ici pour revenir à la configuration initiale"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Some modpack files cannot be downloaded automatically"
+msgstr "Certains fichiers du modpack ne peuvent pas être téléchargés automatiquement"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Cancel"
+msgstr "Annuler"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Install this modpack?"
+msgstr "Installer ce modpack ?"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Instance name"
+msgstr "Nom de l'instance"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Checking files"
+msgstr "Vérification des fichiers"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Install"
+msgstr "Installer"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Install anyway"
+msgstr "Installer quand même"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Could not check the modpack files"
+msgstr "Impossible de vérifier les fichiers du modpack"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Retry"
+msgstr "Réessayer"
+
+#: ui
+msgctxt "EmptyState"
+msgid "Search failed, please try again"
+msgstr "Échec de la recherche, veuillez réessayer"
+
+#: ui
+msgctxt "EmptyState"
+msgid "Click here to retry"
+msgstr "Cliquez ici pour réessayer"
+
+#: ui
+msgctxt "CrashView"
+msgid "Crash report"
+msgstr "Rapport de plantage"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Game did not exit normally"
+msgstr "Le jeu ne s'est pas fermé correctement"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} seems to have crashed. Click here to view the crash report"
+msgstr "{} semble avoir planté. Cliquez ici pour afficher le rapport de plantage"
+
+#: ui
+msgctxt "CrashView"
+msgid "Suspicious keywords:"
+msgstr "Mots-clés suspects :"
+
+#: ui
+msgctxt "CrashText"
+msgid "Manually triggered debug crash"
+msgstr "Plantage de débogage déclenché manuellement"
+
+#: ui
+msgctxt "CrashText"
+msgid "OpenJ9 is not supported"
+msgstr "OpenJ9 n'est pas pris en charge"
+
+#: ui
+msgctxt "CrashText"
+msgid "Java 11 is required"
+msgstr "Java 11 est requis"
+
+#: ui
+msgctxt "CrashText"
+msgid "Java is too old"
+msgstr "Java est trop ancien"
+
+#: ui
+msgctxt "CrashText"
+msgid "32-bit Java memory limit"
+msgstr "Limite de mémoire de Java 32 bits"
+
+#: ui
+msgctxt "CrashText"
+msgid "OpenGL operation failed"
+msgstr "Échec d'une opération OpenGL"
+
+#: ui
+msgctxt "CrashText"
+msgid "OpenGL is not supported"
+msgstr "OpenGL n'est pas pris en charge"
+
+#: ui
+msgctxt "CrashText"
+msgid "Graphics driver problem"
+msgstr "Problème de pilote graphique"
+
+#: ui
+msgctxt "CrashText"
+msgid "OpenGL window failed to start"
+msgstr "Échec du démarrage de la fenêtre OpenGL"
+
+#: ui
+msgctxt "CrashText"
+msgid "Out of memory"
+msgstr "Mémoire insuffisante"
+
+#: ui
+msgctxt "CrashText"
+msgid "Memory exhausted"
+msgstr "Mémoire épuisée"
+
+#: ui
+msgctxt "CrashText"
+msgid "Texture pack resolution too high"
+msgstr "Résolution du pack de textures trop élevée"
+
+#: ui
+msgctxt "CrashText"
+msgid "Java version is too new"
+msgstr "Version de Java trop récente"
+
+#: ui
+msgctxt "CrashText"
+msgid "macOS Java incompatibility"
+msgstr "Incompatibilité entre macOS et Java"
+
+#: ui
+msgctxt "CrashText"
+msgid "Game files changed"
+msgstr "Les fichiers du jeu ont été modifiés"
+
+#: ui
+msgctxt "CrashText"
+msgid "Missing method in a mod"
+msgstr "Méthode manquante dans un mod"
+
+#: ui
+msgctxt "CrashText"
+msgid "Missing class in a mod"
+msgstr "Classe manquante dans un mod"
+
+#: ui
+msgctxt "CrashText"
+msgid "Illegal access in a mod"
+msgstr "Accès illégal dans un mod"
+
+#: ui
+msgctxt "CrashText"
+msgid "Duplicate mods"
+msgstr "Mods en double"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod dependency problem"
+msgstr "Problème de dépendance de mod"
+
+#: ui
+msgctxt "CrashText"
+msgid "Forge mod dependency problem"
+msgstr "Problème de dépendance de mod Forge"
+
+#: ui
+msgctxt "CrashText"
+msgid "Duplicate Forge mods"
+msgstr "Mods Forge en double"
+
+#: ui
+msgctxt "CrashText"
+msgid "Conflicting mods"
+msgstr "Mods en conflit"
+
+#: ui
+msgctxt "CrashText"
+msgid "Missing mod dependency"
+msgstr "Dépendance de mod manquante"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod needs another Minecraft version"
+msgstr "Le mod nécessite une autre version de Minecraft"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod collection cannot be resolved"
+msgstr "Impossible de résoudre la collection de mods"
+
+#: ui
+msgctxt "CrashText"
+msgid "File already exists"
+msgstr "Le fichier existe déjà"
+
+#: ui
+msgctxt "CrashText"
+msgid "Forge mod failed to load"
+msgstr "Échec du chargement d'un mod Forge"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod failed to start"
+msgstr "Échec du démarrage d'un mod"
+
+#: ui
+msgctxt "CrashText"
+msgid "Fabric mod failed to load"
+msgstr "Échec du chargement d'un mod Fabric"
+
+#: ui
+msgctxt "CrashText"
+msgid "Fabric Loader 0.12 incompatibility"
+msgstr "Fabric Loader 0.12 incompatible"
+
+#: ui
+msgctxt "CrashText"
+msgid "Forge and Java incompatibility"
+msgstr "Incompatibilité entre Forge et Java"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod config could not be read"
+msgstr "Impossible de lire la configuration du mod"
+
+#: ui
+msgctxt "CrashText"
+msgid "Fabric mod warnings"
+msgstr "Avertissements de mods Fabric"
+
+#: ui
+msgctxt "CrashText"
+msgid "Entity caused the crash"
+msgstr "Une entité a provoqué le plantage"
+
+#: ui
+msgctxt "CrashText"
+msgid "Block caused the crash"
+msgstr "Un bloc a provoqué le plantage"
+
+#: ui
+msgctxt "CrashText"
+msgid "Missing native library"
+msgstr "Bibliothèque native manquante"
+
+#: ui
+msgctxt "CrashText"
+msgid "OptiFine is incompatible with Forge"
+msgstr "OptiFine est incompatible avec Forge"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod jar was extracted"
+msgstr "Le JAR du mod a été extrait"
+
+#: ui
+msgctxt "CrashText"
+msgid "OptiFine prevents world loading"
+msgstr "OptiFine empêche le chargement du monde"
+
+#: ui
+msgctxt "CrashText"
+msgid "Too many mods (ID limit)"
+msgstr "Trop de mods (limite d'ID)"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mixin injection failed"
+msgstr "Échec de l'injection Mixin"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mixin could not be applied"
+msgstr "Impossible d'appliquer le Mixin"
+
+#: ui
+msgctxt "CrashText"
+msgid "Forge reported an error"
+msgstr "Forge a signalé une erreur"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod loading problem"
+msgstr "Problème de chargement de mod"
+
+#: ui
+msgctxt "CrashText"
+msgid "Forge installed twice"
+msgstr "Forge est installé deux fois"
+
+#: ui
+msgctxt "CrashText"
+msgid "OptiFine installed twice"
+msgstr "OptiFine est installé deux fois"
+
+#: ui
+msgctxt "CrashText"
+msgid "Java is too new"
+msgstr "Java est trop récent"
+
+#: ui
+msgctxt "CrashText"
+msgid "MixinBootstrap is missing"
+msgstr "MixinBootstrap est manquant"
+
+#: ui
+msgctxt "CrashText"
+msgid "Invalid mod filename"
+msgstr "Nom de fichier de mod non valide"
+
+#: ui
+msgctxt "CrashText"
+msgid "Incomplete Forge installation"
+msgstr "Installation de Forge incomplète"
+
+#: ui
+msgctxt "CrashText"
+msgid "Night Config error"
+msgstr "Erreur Night Config"
+
+#: ui
+msgctxt "CrashText"
+msgid "Shaders Mod conflicts with OptiFine"
+msgstr "Shaders Mod entre en conflit avec OptiFine"
+
+#: ui
+msgctxt "CrashText"
+msgid "Forest mod conflicts with OptiFine"
+msgstr "Le mod Forest entre en conflit avec OptiFine"
+
+#: ui
+msgctxt "CrashText"
+msgid "Performant conflicts with OptiFine"
+msgstr "Performant entre en conflit avec OptiFine"
+
+#: ui
+msgctxt "CrashText"
+msgid "Twilight Forest conflicts with OptiFine"
+msgstr "Twilight Forest entre en conflit avec OptiFine"
+
+#: ui
+msgctxt "CrashText"
+msgid "Jade conflicts with OptiFine"
+msgstr "Jade entre en conflit avec OptiFine"
+
+#: ui
+msgctxt "CrashText"
+msgid "NeoForge rejects OptiFine"
+msgstr "NeoForge rejette OptiFine"
+
+#: ui
+msgctxt "CrashText"
+msgid "RTSS conflicts with Sodium"
+msgstr "RTSS entre en conflit avec Sodium"
+
+#: ui
+msgctxt "CrashText"
+msgid "Exit code: {} ({})"
+msgstr "Code de sortie : {} ({})"
+
+#: ui
+msgctxt "CrashText"
+msgid "Exit: {}"
+msgstr "Sortie : {}"
+
+#: ui
+msgctxt "CrashText"
+msgid "JVM error"
+msgstr "Erreur JVM"
+
+#: ui
+msgctxt "CrashText"
+msgid "application error"
+msgstr "Erreur d'application"
+
+#: ui
+msgctxt "CrashText"
+msgid "killed by the system"
+msgstr "Arrêté par le système"
+
+#: ui
+msgctxt "CrashText"
+msgid "interrupted"
+msgstr "Interrompu"
+
+#: ui
+msgctxt "CrashText"
+msgid "normal exit"
+msgstr "Sortie normale"
+
+#: ui
+msgctxt "CrashText"
+msgid "Launcher version"
+msgstr "Version du lanceur"
+
+#: ui
+msgctxt "CrashText"
+msgid "Heap / RAM"
+msgstr "Tas / RAM"
+
+#: ui
+msgctxt "CrashText"
+msgid "Java version"
+msgstr "Version de Java"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} downloaded. Click here to view"
+msgstr "{} a été téléchargé. Cliquez ici pour l'afficher"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} installed. Click here to view"
+msgstr "{} a été installé. Cliquez ici pour l'afficher"
+
+#: ui
+msgctxt "TaskText"
+msgid "Downloading {}"
+msgstr "Téléchargement de {}"
+
+#: ui
+msgctxt "TaskText"
+msgid "Installing {}"
+msgstr "Installation de {}"
+
+#: ui
+msgctxt "TaskText"
+msgid "Downloading Conic Nexus"
+msgstr "Téléchargement de Conic Nexus"
+
+#: ui
+msgctxt "TaskText"
+msgid "Preparing"
+msgstr "Préparation"
+
+#: ui
+msgctxt "TaskText"
+msgid "Verifying files"
+msgstr "Vérification des fichiers"
+
+#: ui
+msgctxt "TaskText"
+msgid "Downloading"
+msgstr "Téléchargement"
+
+#: ui
+msgctxt "TaskText"
+msgid "Installing game"
+msgstr "Installation du jeu"
+
+#: ui
+msgctxt "TaskText"
+msgid "Installing Java"
+msgstr "Installation de Java"
+
+#: ui
+msgctxt "TaskText"
+msgid "Installing mod loader"
+msgstr "Installation du chargeur de mods"
+
+#: ui
+msgctxt "TaskText"
+msgid "Extracting files"
+msgstr "Extraction des fichiers"
+
+#: ui
+msgctxt "TaskText"
+msgid "Finishing"
+msgstr "Finalisation"
+
+#: ui
+msgctxt "TaskText"
+msgid "Stopping…"
+msgstr "Arrêt…"
+
+#: ui
+msgctxt "ConfirmCancelTask"
+msgid "Stop the task「{}」?"
+msgstr "Arrêter la tâche « {} » ?"
+
+#: ui
+msgctxt "ConfirmCancelTask"
+msgid "It has been running for a while. Stopping it may leave unfinished files or a half-created instance."
+msgstr "Cette tâche s'exécute depuis un moment. L'arrêter peut laisser des fichiers inachevés ou une instance partiellement créée."
+
+#: ui
+msgctxt "ConfirmCancelTask"
+msgid "Keep waiting"
+msgstr "Continuer d'attendre"
+
+#: ui
+msgctxt "ConfirmCancelTask"
+msgid "Stop task"
+msgstr "Arrêter la tâche"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Minecraft {} has been released. Click here for details"
+msgstr "Minecraft {} est sorti. Cliquez ici pour plus de détails"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Maintenance"
+msgstr "Maintenance"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "View game logs"
+msgstr "Voir les journaux du jeu"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Opens the instance's logs folder"
+msgstr "Ouvre le dossier des journaux de l'instance"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Repair install"
+msgstr "Réparer l'installation"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Verifies and re-downloads the game files. It does not start the game"
+msgstr "Vérifie et retélécharge les fichiers du jeu. Ne lance pas le jeu"
+
+#: ui
+msgctxt "TaskText"
+msgid "Waiting for other tasks to finish"
+msgstr "En attente d'autres tâches"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Download"
+msgstr "Télécharger"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Cancel"
+msgstr "Annuler"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Waiting"
+msgstr "En attente"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Waiting for other tasks to finish"
+msgstr "En attente d'autres tâches"
+
+#: ui
+msgctxt "CommandText"
+msgid "Open settings"
+msgstr "Ouvrir les paramètres"
+
+#: ui
+msgctxt "CommandText"
+msgid "Open saves list"
+msgstr "Ouvrir la liste des sauvegardes"
+
+#: ui
+msgctxt "CommandText"
+msgid "Open mods list"
+msgstr "Ouvrir la liste des mods"
+
+#: ui
+msgctxt "CommandText"
+msgid "Open resource packs list"
+msgstr "Ouvrir la liste des packs de ressources"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search actions…"
+msgstr "Rechercher des actions…"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Open instance folder"
+msgstr "Ouvrir le dossier de l'instance"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Add to favorites"
+msgstr "Ajouter aux favoris"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Remove from favorites"
+msgstr "Retirer des favoris"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Instance settings"
+msgstr "Paramètres de l'instance"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Stop"
+msgstr "Arrêter"
+
+#: ui
+msgctxt "ConfirmStopGame"
+msgid "Stop the running game?"
+msgstr "Arrêter le jeu en cours ?"
+
+#: ui
+msgctxt "ConfirmStopGame"
+msgid "This may corrupt your game data. Only use it when Minecraft is stuck."
+msgstr "Cela peut corrompre les données de votre jeu. À utiliser uniquement si Minecraft est bloqué."
+
+#: ui
+msgctxt "ConfirmStopGame"
+msgid "Keep playing"
+msgstr "Continuer à jouer"
+
+#: ui
+msgctxt "ConfirmStopGame"
+msgid "Stop game"
+msgstr "Arrêter le jeu"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "The pack lists files the launcher could not resolve. Continue without them, or cancel and download them manually."
+msgstr "Le modpack répertorie des fichiers que le lanceur n'a pas pu résoudre. Continuez sans eux ou annulez et téléchargez-les manuellement."
+
+#: ui
+msgctxt "InstanceImport"
+msgid "The modpack's file list could not be fetched. Check your connection, then retry."
+msgstr "La liste des fichiers du modpack n'a pas pu être récupérée. Vérifiez votre connexion, puis réessayez."
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Import this instance?"
+msgstr "Importer cette instance ?"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Import"
+msgstr "Importer"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Import anyway"
+msgstr "Importer quand même"
+
+#: ui
+msgctxt "TaskText"
+msgid "Importing {}"
+msgstr "Importation de {}"
+
+#: ui
+msgctxt "TaskText"
+msgid "Copying files"
+msgstr "Copie des fichiers"
+
+#: ui
+msgctxt "NotificationText"
+msgid "An update is ready to install. Click here to restart the launcher!"
+msgstr "Une mise à jour est prête à être installée. Cliquez ici pour redémarrer le launcher !"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Conic Launcher has been updated to version {}.\n\nClick here to view the release notes!"
+msgstr "Conic Launcher a été mis à jour vers la version {}.\n\nCliquez ici pour afficher les notes de version !"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Theme"
+msgstr "Palette"
+
+#: ui
+msgctxt "DetailPill"
+msgid "Download"
+msgstr "Télécharger"
+
+#: ui
+msgctxt "DetailPill"
+msgid "Cancel"
+msgstr "Annuler"
+
+#: ui
+msgctxt "DetailPill"
+msgid "Remove"
+msgstr "Supprimer"
+
+#: ui
+msgctxt "DetailBody"
+msgid "Add to favorites"
+msgstr "Ajouter aux favoris"
+
+#: ui
+msgctxt "DetailBody"
+msgid "Remove from favorites"
+msgstr "Retirer des favoris"
+
+#: ui
+msgctxt "DetailPill"
+msgid "Downloaded"
+msgstr "Téléchargé"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Save info"
+msgstr "Informations sur la sauvegarde"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Last played at"
+msgstr "Dernière partie le"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Version"
+msgstr "Version"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "Projets open source"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "License not declared"
+msgstr "Licence non déclarée"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} installed"
+msgstr "{} a été installé"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install this mod?"
+msgstr "Installer ce mod ?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install these mods?"
+msgstr "Installer ces mods ?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Instance"
+msgstr "Instance"
+
+#: ui
+msgctxt "ModInstall"
+msgid "The files are copied into this instance's mods folder."
+msgstr "Les fichiers sont copiés dans le dossier mods de cette instance."
+
+#: ui
+msgctxt "ModInstall"
+msgid "Cancel"
+msgstr "Annuler"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install"
+msgstr "Installer"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Multiplayer"
+msgstr "Multijoueur"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Addons"
+msgstr "Extensions"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Creative Mode"
+msgstr "Mode créatif"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Education"
+msgstr "Éducation"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Horror"
+msgstr "Horreur"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Data Packs"
+msgstr "Packs de données"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Font Packs"
+msgstr "Packs de polices"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Medieval"
+msgstr "Médiéval"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Miscellaneous"
+msgstr "Divers"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Steampunk"
+msgstr "Steampunk"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Combat"
+msgstr "Combat"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Cursed"
+msgstr "Maudit"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Decoration"
+msgstr "Décoration"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Modded"
+msgstr "Moddé"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Realistic"
+msgstr "Réaliste"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Simplistic"
+msgstr "Simpliste"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Tweaks"
+msgstr "Ajustements"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Vanilla Like"
+msgstr "Style vanilla"
+
+#: ui
+msgctxt "PanelFailure"
+msgid "Connection failed"
+msgstr "Échec de la connexion"
+
+#: ui
+msgctxt "PanelFailure"
+msgid "Check your connection, then click here to retry"
+msgstr "Vérifiez votre connexion, puis cliquez ici pour réessayer"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent worlds"
+msgstr "Mondes récents"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent servers"
+msgstr "Serveurs récents"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Quick join is not available for this version"
+msgstr "La connexion rapide n'est pas disponible pour cette version"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No servers yet"
+msgstr "Aucun serveur pour l'instant"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No worlds yet"
+msgstr "Aucun monde pour l'instant"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Map preview not supported"
+msgstr "Aperçu de la carte non pris en charge"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "This world's format is not supported by the map preview."
+msgstr "Le format de ce monde n'est pas pris en charge par l'aperçu de la carte."
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background image follows mouse"
+msgstr "L'image de fond suit la souris"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Game update reminder"
+msgstr "Rappel des mises à jour du jeu"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Off"
+msgstr "Désactivé"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release"
+msgstr "Version finale"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release and snapshots"
+msgstr "Versions finales et snapshots"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Game window size"
+msgstr "Taille de la fenêtre de jeu"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Show background music animation"
+msgstr "Afficher l'animation de la musique de fond"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Updates are provided by your package manager"
+msgstr "Les mises à jour sont fournies par votre gestionnaire de paquets"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Manually set the maximum Java heap size"
+msgstr "Définit manuellement la taille maximale du tas Java"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Manually set the maximum Java heap size"
+msgstr "Définit manuellement la taille maximale du tas Java"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "Allow launching the game with these system Java runtimes"
+msgstr "Autoriser le lancement du jeu avec ces environnements Java du système"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Max download speed"
+msgstr "Vitesse de téléchargement maximale"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background dim"
+msgstr "Assombrissement de l'arrière-plan"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Concurrent downloads"
+msgstr "Téléchargements simultanés"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Unlimited"
+msgstr "Illimité"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Background dim"
+msgstr "Assombrissement de l'arrière-plan"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Account details"
+msgstr "Détails du compte"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Add account"
+msgstr "Ajouter un compte"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Microsoft account"
+msgstr "Compte Microsoft"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Never refreshed"
+msgstr "Jamais actualisé"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Offline account"
+msgstr "Compte hors ligne"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Other accounts"
+msgstr "Autres comptes"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Refreshed {}"
+msgstr "Actualisé le {}"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Yggdrasil account"
+msgstr "Compte Yggdrasil"
+
+#: ui
+msgctxt "GameTime"
+msgid "{} s"
+msgstr ""
+
+#: ui
+msgctxt "NewsText"
+msgid "Changelogs"
+msgstr ""
+
+#: ui
+msgctxt "NewsText"
+msgid "News"
+msgstr ""

@@ -49,7 +49,7 @@ struct Localized {
 macro_rules! catalogue {
     ($language:literal) => {
         include_str!(concat!(
-            "../../../ui/i18n/",
+            "../../../i18n/",
             $language,
             "/LC_MESSAGES/conic-ui.po"
         ))

@@ -9,5 +9,4 @@
 pub(crate) mod formatting;
 pub(crate) mod json;
 pub(crate) mod logs;
-pub(crate) mod native;
 pub(crate) mod runtime;

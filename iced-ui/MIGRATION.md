@@ -1,11 +1,11 @@
 # The iced migration
 
 The interface is being ported from Slint to iced. This file is the plan and the
-progress record; `tools/check-iced-parity.py` is the gate that says whether it is
+progress record. `tools/check-iced-parity.py` was the gate that said whether it was
 done.
 
 ```bash
-python3 tools/check-iced-parity.py   # every .slint declaration needs an iced counterpart
+# (retired with `ui/`: every declaration it counted has a counterpart)
 ```
 
 ## What is ported where
@@ -195,6 +195,28 @@ What that leaves, in the order it should be taken:
 4. **M7.** Delete `ui/`, drop Slint from the package, take out the `slint-format`
    CI job, update `AGENTS.md`'s UI conventions, and measure the binary on macOS and
    in a Windows VM. None of it can start before 1 and 3 land.
+
+## M7: the Slint frontend is gone
+
+The migration's last step, done: `ui/` (the `.slint` tree and its crate), `app/src/ui/` (the
+31k-line adapter), `app/src/main.rs` (the Slint bin), `app/src/support/native/` (its platform hooks)
+and `crates/window` (its window operations) are deleted, the Slint dependencies are out of both
+manifests, and the binary the packages ship is the iced one.
+
+What moved rather than died:
+
+* `ui/assets/` → `assets/`, because the design system's build script reads the icons and the fonts
+  out of it. Eleven tools and packaging scripts had their paths updated with it.
+* `ui/i18n/` → `i18n/`, because the `.po` catalogues are the single source of truth and
+  `tools/update-i18n.py` now scans the iced call sites instead of `.slint` files. It reports every
+  pair the frontend asks for that no catalogue carries, which found three on the first run.
+* `ui/assets/skins/` and `app-icon.png` → `app/src/assets.rs`, so nothing in the binary has to know
+  the Slint crate existed.
+
+What retired with it: `tools/check-iced-parity.py` and `tools/check-icon-names.py` (both compared
+against the `.slint` tree), and the `slint-format` CI job. Their work is now the design system's own
+tests: `iced-ui`'s `every_icon_parses` proves every icon name resolves, and the parity the gate
+counted was 221 of 221 when the tree went.
 
 ## Order
 

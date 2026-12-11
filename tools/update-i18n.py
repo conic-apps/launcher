@@ -29,7 +29,7 @@ is better than a sentence nobody will notice is missing. A pair the iced fronten
 asks for that no catalogue ends up with is reported too: at runtime it reads as
 English in all twelve, with nothing logged.
 
-    app: find ui -name '*.slint' | xargs slint-tr-extractor -o messages.pot
+    (the `.slint` tree is gone; the iced call sites are what is left)
     python3 tools/update-i18n.py messages.pot
 
 The `.pot` is optional. Without it the wanted pairs are the iced call sites'
@@ -44,7 +44,7 @@ import sys
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent
-I18N = APP / "ui" / "i18n"
+I18N = APP / "i18n"
 DOMAIN = "conic-ui"
 # The iced frontend's modules, where the ported `.slint` strings are asked for.
 ICED = APP / "app" / "src" / "iced"

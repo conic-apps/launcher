@@ -1,0 +1,3919 @@
+# Conic Launcher — translations for the Slint app.
+# Generated from the @tr() strings under slint/app/ui and seeded from src/locales/*.ts.
+msgid ""
+msgstr ""
+"Language: tr_TR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: ui
+msgctxt "App"
+msgid "Conic Launcher"
+msgstr "Conic Launcher"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Home"
+msgstr "Ana Sayfa"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Music"
+msgstr "Müzik"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "General"
+msgstr "Genel"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "Launch"
+msgstr "Başlatma"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "Java"
+msgstr "Java"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "Appearance"
+msgstr "Görünüm"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "Audio"
+msgstr "Ses"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "Download"
+msgstr "İndirme"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "Accessibility"
+msgstr "Erişilebilirlik"
+
+#: ui
+msgctxt "SettingsOverlay"
+msgid "About"
+msgstr "Hakkında"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Feedback"
+msgstr "Geri bildirim"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Submit feedback"
+msgstr "Geri bildirim gönder"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Open a GitHub Issue. Remember to upload launcher logs when reporting bugs"
+msgstr "Bir GitHub Issue açar. Hata bildirirken başlatıcı günlüklerini yüklemeyi unutmayın"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "View source code"
+msgstr "Kaynak kodu görüntüle"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "View the launcher source code on GitHub"
+msgstr "Başlatıcının kaynak kodunu GitHub üzerinde görüntüler"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "View launcher logs"
+msgstr "Başlatıcı günlüklerini görüntüle"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Open the launcher log folder. Please upload logs when reporting issues"
+msgstr "Başlatıcı günlük klasörünü açar. Sorun bildirirken lütfen günlükleri yükleyin"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Credits"
+msgstr "Hazırlayanlar"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "The UI interaction style of Conic Launcher is inspired by osu!"
+msgstr "Conic Launcher'ın arayüz etkileşim tarzında osu!'dan ilham alınmıştır"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "The four built-in color schemes of Conic Launcher come from Catppuccin"
+msgstr "Conic Launcher'ın dört yerleşik renk şeması Catppuccin'den gelmektedir"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Conic Launcher is not an official Minecraft product and is not approved or associated with Mojang Studios. \"Minecraft\" is a trademark of Mojang AB. Any use of the Minecraft brand in this project complies with the Mojang Studios "
+msgstr "Conic Launcher resmi bir Minecraft ürünü değildir ve Mojang Studios tarafından onaylanmamıştır ya da Mojang Studios ile bağı yoktur. \"Minecraft\", Mojang AB'nin ticari markasıdır. Bu projede Minecraft markasının her türlü kullanımı Mojang Studios "
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "Brand and Asset Guidelines"
+msgstr "Marka ve Varlık Yönergeleri"
+
+#: ui
+msgctxt "SettingsAbout"
+msgid "."
+msgstr "'ne uygundur."
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Accessibility"
+msgstr "Erişilebilirlik"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Auto-change game language"
+msgstr "Oyun dilini otomatik değiştir"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Set the game language to your launcher language on first launch"
+msgstr "İlk açılışta oyun dilini başlatıcı dilinize ayarlar"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "High contrast mode"
+msgstr "Yüksek karşıtlık modu"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Follow system dark mode"
+msgstr "Sistem karanlık modunu takip et"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Uses Latte when the system is set to light mode, otherwise uses Mocha"
+msgstr "Sistem açık moddayken Latte kullanır, aksi halde Mocha kullanır"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background image"
+msgstr "Arka plan resmi"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Custom background image"
+msgstr "Özel arka plan resmi"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Remove image"
+msgstr "Resmi kaldır"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "3D background camera movement"
+msgstr "3D arka plan kamera hareketi"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "When disabled, the camera stops moving forward and the background stops updating after rendering, completely eliminating background overhead"
+msgstr "Devre dışı bırakıldığında, kamera ileri doğru hareket etmeyi bırakır ve arka plan işlemeden sonra güncellenmeyi durdurur; böylece arka plan yükü tamamen ortadan kalkar"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Background music"
+msgstr "Arka plan müziği"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Enable background music"
+msgstr "Arka plan müziğini etkinleştir"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Resume on start"
+msgstr "Başlangıçta devam et"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Pause on game launch"
+msgstr "Oyun başlarken duraklat"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Open music folder"
+msgstr "Müzik klasörünü aç"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Place the music you want to play in this folder."
+msgstr "Çalmasını istediğiniz müzikleri bu klasöre yerleştirin."
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Volume"
+msgstr "Ses düzeyi"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Master volume"
+msgstr "Ana ses düzeyi"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Master volume (window inactive)"
+msgstr "Ana ses düzeyi (pencere etkin değil)"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Download options"
+msgstr "İndirme seçenekleri"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Proxy"
+msgstr "Proxy"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Use system proxy (requires app restart)"
+msgstr "Sistem proxy'sini kullan (uygulamanın yeniden başlatılması gerekir)"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Basic settings"
+msgstr "Temel ayarlar"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "W"
+msgstr "G"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "H"
+msgstr "Y"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Fullscreen"
+msgstr "Tam ekran"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Quit launcher after launching game"
+msgstr "Oyun başlatıldıktan sonra başlatıcıdan çık"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Memory"
+msgstr "Bellek"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Auto-allocate memory"
+msgstr "Belleği otomatik ayır"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Manual memory allocation"
+msgstr "Elle bellek ayırma"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Advanced launch options"
+msgstr "Gelişmiş başlatma seçenekleri"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Java garbage collector"
+msgstr "Java çöp toplayıcı"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Extra JVM arguments"
+msgstr "Ek JVM argümanları"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Appended after default JVM arguments"
+msgstr "Varsayılan JVM argümanlarının sonuna eklenir"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Extra game arguments"
+msgstr "Ek oyun argümanları"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Additional arguments for the game"
+msgstr "Oyun için ek argümanlar"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Extra class paths"
+msgstr "Ek sınıf yolları"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Separated by semicolons on Windows, colons on other systems"
+msgstr "Windows'ta noktalı virgül, diğer sistemlerde iki nokta ile ayrılır"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Execute before launch"
+msgstr "Başlatmadan önce çalıştır"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Added before the launch command"
+msgstr "Başlatma komutundan önce eklenir"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Wrap command"
+msgstr "Komutu sarmala"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Added at the beginning of the launch command"
+msgstr "Başlatma komutunun başına eklenir"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Execute after launch"
+msgstr "Başlattıktan sonra çalıştır"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Added at the end of the launch script"
+msgstr "Başlatma betiğinin sonuna eklenir"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Ignore invalid Minecraft certificates"
+msgstr "Geçersiz Minecraft sertifikalarını yoksay"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Adds -Dfml.ignoreInvalidMinecraftCertificates=true to JVM arguments"
+msgstr "JVM argümanlarına -Dfml.ignoreInvalidMinecraftCertificates=true ekler"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Ignore patch discrepancies"
+msgstr "Yama tutarsızlıklarını yoksay"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Adds -Dfml.ignorePatchDiscrepancies=true to JVM arguments"
+msgstr "JVM argümanlarına -Dfml.ignorePatchDiscrepancies=true ekler"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Skip game file check"
+msgstr "Oyun dosyası kontrolünü atla"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Language"
+msgstr "Dil"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Follow system"
+msgstr "Sistemi takip et"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Auto update"
+msgstr "Otomatik güncelleme"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Update channel"
+msgstr "Güncelleme kanalı"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Controls how frequently the launcher receives updates"
+msgstr "Başlatıcının güncellemeleri ne sıklıkla alacağını belirler"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Stable"
+msgstr "Kararlı"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Beta"
+msgstr "Beta"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Open setup wizard"
+msgstr "Kurulum sihirbazını aç"
+
+#: ui
+msgctxt "JavaRuntimeList"
+msgid "Scan failed"
+msgstr "Tarama başarısız oldu"
+
+#: ui
+msgctxt "JavaRuntimeList"
+msgid "No installed Java runtimes detected"
+msgstr "Kurulu Java çalışma ortamı bulunamadı"
+
+#: ui
+msgctxt "JavaRuntimeList"
+msgid "After enabling \"Prefer Mojang-provided Java runtime\", Conic Launcher will automatically download the required Java from Mojang servers"
+msgstr "\"Mojang tarafından sağlanan Java çalışma ortamını tercih et\" seçeneği etkinleştirildikten sonra Conic Launcher, gerekli Java'yı Mojang sunucularından otomatik olarak indirecektir"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "Auto-install Java runtime"
+msgstr "Java çalışma ortamını otomatik kur"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "When enabled, the launcher will automatically download the appropriate Java runtime before launching. When disabled, only system-installed Java will be used"
+msgstr "Etkinleştirildiğinde, başlatıcı oyundan önce uygun Java çalışma ortamını otomatik olarak indirir. Devre dışı bırakıldığında yalnızca sisteme kurulmuş Java kullanılır"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "Scanning for installed Java runtimes"
+msgstr "Kurulu Java çalışma ortamları taranıyor"
+
+#: ui
+msgctxt "GameTime"
+msgid "Just now"
+msgstr "Az önce"
+
+#: ui
+msgctxt "GameTime"
+msgid "1 hour ago"
+msgstr "1 saat önce"
+
+#: ui
+msgctxt "GameTime"
+msgid "{} hours ago"
+msgstr "{} saat önce"
+
+#: ui
+msgctxt "GameTime"
+msgid "Yesterday"
+msgstr "Dün"
+
+#: ui
+msgctxt "GameTime"
+msgid "{}/{}"
+msgstr "{1}.{0}"
+
+#: ui
+msgctxt "GameTime"
+msgid "{}/{}/{}"
+msgstr "{1}.{0}.{2}"
+
+#: ui
+msgctxt "GameTime"
+msgid "Never played"
+msgstr "Hiç oynanmadı"
+
+#: ui
+msgctxt "GameTime"
+msgid "{} sec"
+msgstr "{} sn"
+
+#: ui
+msgctxt "GameTime"
+msgid "{} min"
+msgstr "{} dk"
+
+#: ui
+msgctxt "GameTime"
+msgid "{} hr"
+msgstr "{} sa"
+
+#: ui
+msgctxt "InstanceGroupRow"
+msgid "Favorites"
+msgstr "Favoriler"
+
+#: ui
+msgctxt "InstanceGroupRow"
+msgid "All instances"
+msgstr "Tüm örnekler"
+
+#: ui
+msgctxt "InstanceListCard"
+msgid "Last played: "
+msgstr "Son oynanma: "
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Name"
+msgstr "Ad"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Version"
+msgstr "Sürüm"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Play time"
+msgstr "Oynama süresi"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Last played"
+msgstr "Son oynanma"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Ungrouped"
+msgstr "Gruplanmamış"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Mod loader"
+msgstr "Mod yükleyici"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Search..."
+msgstr "Ara..."
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Sort"
+msgstr "Sırala"
+
+#: ui
+msgctxt "InstancesListToolBar"
+msgid "Group"
+msgstr "Grupla"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "no instance selected!"
+msgstr "no instance selected!"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Minecraft version"
+msgstr "Minecraft sürümü"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "version"
+msgstr "sürüm"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Last played date"
+msgstr "Son oynanma tarihi"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Play time"
+msgstr "Oynama süresi"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Launch"
+msgstr "Oyunu başlat"
+
+#: ui
+msgctxt "GameFooterBar"
+msgid "Saves"
+msgstr "Kayıtlar"
+
+#: ui
+msgctxt "GameFooterBar"
+msgid "Mods"
+msgstr "Modlar"
+
+#: ui
+msgctxt "GameFooterBar"
+msgid "Resource packs"
+msgstr "Kaynak paketleri"
+
+#: ui
+msgctxt "TitleBarAccountButton"
+msgid "Not logged in"
+msgstr "Oturum açılmadı"
+
+#: ui
+msgctxt "GameFooterBar"
+msgid "New instance"
+msgstr "Yeni örnek"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Select Minecraft version"
+msgstr "Minecraft sürümü seç"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Select mod loader"
+msgstr "Mod yükleyici seç"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Create new instance"
+msgstr "Yeni örnek oluştur"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Unnamed instance"
+msgstr "Adlandırılmamış örnek"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Set background image"
+msgstr "Arka plan resmi ayarla"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Images"
+msgstr "Görüntüler"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Remove image"
+msgstr "Resmi kaldır"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Use instance background as launcher background"
+msgstr "Örnek arka planını başlatıcı arka planı olarak kullan"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Version settings"
+msgstr "Sürüm ayarları"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Selected {}"
+msgstr "{} seçildi"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Mod loader"
+msgstr "Mod yükleyici"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "None"
+msgstr "Yok"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Loader version"
+msgstr "Yükleyici sürümü"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Click to select a mod loader version"
+msgstr "Mod yükleyici sürümü seçmek için tıklayın"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Select a Minecraft version first"
+msgstr "Önce bir Minecraft sürümü seçin"
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Creating..."
+msgstr "Oluşturuluyor..."
+
+#: ui
+msgctxt "CreateInstance"
+msgid "Create instance"
+msgstr "Örnek oluştur"
+
+#: ui
+msgctxt "MinecraftChoose"
+msgid "Version category"
+msgstr "Sürüm kategorisi"
+
+#: ui
+msgctxt "MinecraftChoose"
+msgid "Releases"
+msgstr "Resmi sürümler"
+
+#: ui
+msgctxt "MinecraftChoose"
+msgid "Snapshots"
+msgstr "Anlık görüntüler"
+
+#: ui
+msgctxt "MinecraftChoose"
+msgid "Old versions"
+msgstr "Eski sürümler"
+
+#: ui
+msgctxt "AccountAddSelect"
+msgid "Microsoft"
+msgstr "Microsoft"
+
+#: ui
+msgctxt "AccountAddSelect"
+msgid "External"
+msgstr "Harici"
+
+#: ui
+msgctxt "AccountAddSelect"
+msgid "Offline"
+msgstr "Çevrimdışı"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "Log in without any auth service. Skins are usually invisible in multiplayer, and servers with online-mode enabled will not let you join."
+msgstr "Kimlik doğrulama servisi olmadan giriş yapın. Çok oyunculu oyunlarda skinler genellikle görünmez ve çevrimiçi mod etkin sunucular sizi kabul etmez."
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "Username"
+msgstr "Kullanıcı adı"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "Enable advanced settings"
+msgstr "Gelişmiş ayarları etkinleştir"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "UUID"
+msgstr "UUID"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "The UUID you entered is not valid"
+msgstr "Girdiğiniz UUID geçersiz"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "The unique identifier of a Minecraft player"
+msgstr "Bir Minecraft oyuncusunun benzersiz kimliği"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "Cancel"
+msgstr "İptal"
+
+#: ui
+msgctxt "AccountAddOffline"
+msgid "Create offline profile"
+msgstr "Çevrimdışı profil oluştur"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Preparing to log in"
+msgstr "Giriş hazırlanıyor"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Requesting a device code"
+msgstr "Cihaz kodu isteniyor"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Getting the access token"
+msgstr "Erişim belirteci alınıyor"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Signing in to Xbox"
+msgstr "Xbox'a giriş yapılıyor"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Verifying XSTS"
+msgstr "XSTS doğrulanıyor"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Getting the Minecraft access token"
+msgstr "Minecraft erişim belirteci alınıyor"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Getting the game profile"
+msgstr "Oyun profili alınıyor"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Saving the account"
+msgstr "Hesap kaydediliyor"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "{} sec"
+msgstr "{} sn"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "{} min {} sec"
+msgstr "{} dk {} sn"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Login failed: {}"
+msgstr "Giriş başarısız: {}"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Open a web page on any device — "
+msgstr "Herhangi bir cihazda şu sayfayı açın — "
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid ", enter the device code below and sign in. It expires in {}."
+msgstr ", aşağıdaki cihaz kodunu girin ve oturum açın. {} içinde geçersiz olur."
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Click here"
+msgstr "Buraya tıklayın"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid " to sign in with your browser instead."
+msgstr ", bunun yerine tarayıcınızla oturum açmak için."
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Copied!"
+msgstr "Kopyalandı!"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Login link:"
+msgstr "Giriş bağlantısı:"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Clicking \"Log in\" opens your browser to sign in. You can also "
+msgstr "\"Oturum aç\"a tıklamak tarayıcınızı açar. Ayrıca bağlantıyı "
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "use a device code"
+msgstr "cihaz kodu kullanın"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid " instead."
+msgstr "."
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Log in"
+msgstr "Oturum aç"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Sign in to a Minecraft account through a third-party Yggdrasil auth server — for skin sites, self-hosted auth servers and other unofficial account systems."
+msgstr "Üçüncü taraf bir Yggdrasil kimlik doğrulama sunucusu üzerinden Minecraft hesabına giriş yapın — skin siteleri, kendi sunucularınız ve diğer resmî olmayan hesap sistemleri için."
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Auth server address (API root)"
+msgstr "Kimlik doğrulama sunucusu adresi (API root)"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Auth service: {}"
+msgstr "Kimlik doğrulama servisi: {}"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Password"
+msgstr "Parola"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Verify and add profile"
+msgstr "Doğrula ve profil ekle"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Please wait"
+msgstr "Lütfen bekleyin"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Back"
+msgstr "Geri"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "This account has more than one profile — choose the ones to add"
+msgstr "Bu hesapta birden fazla profil var — eklenecekleri seçin"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid " (added)"
+msgstr " (eklendi)"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Add profiles"
+msgstr "Profil ekle"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "This account has no game profile"
+msgstr "Bu hesapta hiç oyun profili yok"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Cancel"
+msgstr "İptal"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Cancel"
+msgstr "İptal"
+
+#: ui
+msgctxt "AccountAddYggdrasil"
+msgid "Username"
+msgstr "Kullanıcı adı"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Auth service"
+msgstr "Kimlik doğrulama servisi"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Profile name"
+msgstr "Profil adı"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Cancel launch"
+msgstr "Başlatmayı iptal et"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Preparing"
+msgstr "Hazırlanıyor"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Preparing download"
+msgstr "İndirme hazırlanıyor"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Refreshing account"
+msgstr "Hesap yenileniyor"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Verifying game files"
+msgstr "Oyun dosyaları doğrulanıyor"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Downloading game files {} / {}"
+msgstr "Oyun dosyaları indiriliyor {0} / {1}"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Checking Java runtime"
+msgstr "Java çalışma ortamı kontrol ediliyor"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Downloading Java {}/{}"
+msgstr "Java indiriliyor {0}/{1}"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Installing {}"
+msgstr "{0} kuruluyor"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Downloading {} installer"
+msgstr "{0} kurulum programı indiriliyor"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Downloading dependencies"
+msgstr "Bağımlılıklar indiriliyor"
+
+#: ui
+msgctxt "GameInstallText"
+msgid "Running {} installer: {}"
+msgstr "{0} kurulum programı çalıştırılıyor: {1}"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Preparing to launch"
+msgstr "Başlatmaya hazırlanılıyor"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Generating launch script"
+msgstr "Başlatma betiği oluşturuluyor"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Waiting for game process to start"
+msgstr "Oyun sürecinin başlaması bekleniyor"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Game started"
+msgstr "Oyun başladı"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Error: {}"
+msgstr "Error: {}"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Done!"
+msgstr "Tamamlandı!"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Downloading the Conic Nexus extension"
+msgstr "Conic Nexus uzantısı indiriliyor"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Preparing to download the Conic Nexus extension"
+msgstr "Conic Nexus uzantısı indirmesi hazırlanıyor"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Download the Conic Nexus extension"
+msgstr "Conic Nexus uzantısını indir"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "The Conic Nexus extension is built on EasyTier and implements the Scaffolding protocol, so it can play together with many other launchers, HMCL included."
+msgstr "Conic Nexus uzantısı Easytier üzerine kuruludur ve Scaffolding protokolünü uygular; bu sayede HMCL dahil birçok başlatıcıyla birlikte oynayabilir"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Conic Nexus only uses P2P connections. Once the room is up, its members connect to each other directly; no third-party server relays your traffic. How well it works depends on the network conditions of everyone taking part."
+msgstr "Conic Nexus yalnızca P2P bağlantı kullanır. Bağlantı kurulduktan sonra odadaki kullanıcılar doğrudan birbirine bağlanır; hiçbir üçüncü taraf sunucu trafiğinizi iletmez. Kalite, tüm katılımcıların ağ durumuna bağlıdır."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Please note that you must strictly obey all laws and regulations of your country and region throughout the whole multiplayer session."
+msgstr "Çok oyunculu oturum boyunca bulunduğunuz ülke ve bölgenin tüm yasa ve düzenlemelerine kesinlikle uymanız gerektiğini unutmayın."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Cancel"
+msgstr "İptal"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Start download"
+msgstr "İndirmeyi başlat"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Stop download"
+msgstr "İndirmeyi durdur"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Host"
+msgstr "Sunucu"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "How well multiplayer works depends on your network environment and the other participants'. If it fails, try improving your NAT type, or connect to a network with IPv6 to make it more likely to succeed."
+msgstr "Çok oyunculu deneyim sizin ve diğer katılımcıların ağ ortamına bağlıdır. Başarısız olursa NAT türünüzü iyileştirmeyi deneyin veya başarı şansını artırmak için IPV6 destekli bir ağa bağlanın"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Create a group"
+msgstr "Grup oluştur"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Create a group and get an invite code"
+msgstr "Grup oluştur ve davet kodu al"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Join a group"
+msgstr "Gruba katıl"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Join with an invite code and enter the world"
+msgstr "Davet koduyla katıl ve dünyaya gir"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Start the game, open a single-player save and press ESC, then choose \"Open to LAN\"."
+msgstr "Oyunu başlatın, tek oyunculu bir kaydı açın, ESC tuşuna basın ve «LAN'a aç» seçeneğini seçin"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "The room code appears once a Minecraft world has been found."
+msgstr "Bir Minecraft dünyası bulunduğunda oda kodu görünecek."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Scanning for LAN worlds..."
+msgstr "LAN dünyaları taranıyor..."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Send the invite code below to your friends and remind them to enter it in the launcher to join the group."
+msgstr "Aşağıdaki davet kodunu arkadaşlarınıza gönderin ve gruba katılmak için başlatıcıya kodu girmeleri gerektiğini hatırlatın."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Invite code (click to copy)"
+msgstr "Davet kodu (kopyalamak için tıklayın)"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Copied!"
+msgstr "Kopyalandı!"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Close connection"
+msgstr "Bağlantıyı kapat"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Waiting for other players to join..."
+msgstr "Diğer oyuncuların katılması bekleniyor..."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Enter the invite code your friend sent you to connect"
+msgstr "Bağlanmak için arkadaşınızın gönderdiği davet kodunu girin"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Join"
+msgstr "Katıl"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Invite code format: U/BBBB-AAAA-KKKK-AAAA"
+msgstr "Davet kodu biçimi: U/BBBB-AAAA-KKKK-AAAA"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Trying to join the group..."
+msgstr "Gruba katılmayı deniyorum..."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Leave group"
+msgstr "Gruptan ayrıl"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Connection problem ({}): {}"
+msgstr "Bağlantı sorunu ({0}): {1}"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Something went wrong with the connection. Please start over."
+msgstr "Bağlantıda bir sorun oluştu. Lütfen baştan başlayın."
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Start over"
+msgstr "Baştan başla"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Back"
+msgstr "Geri"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Conic Nexus cross-LAN multiplayer"
+msgstr "Conic Nexus LAN üzerinden çok oyunculu"
+
+#: ui
+msgctxt "Multiplayer"
+msgid "Your network environment: {}"
+msgstr "Ağ ortamınız: {0}"
+
+#: ui
+msgctxt "ContentModsPanel"
+msgid "Mods"
+msgstr "Modlar"
+
+#: ui
+msgctxt "ContentModsPanel"
+msgid "Consider downloading some mods from the internet"
+msgstr "İnternetten birkaç mod indirmeyi düşünebilirsiniz"
+
+#: ui
+msgctxt "ContentResourcepacksPanel"
+msgid "Resource Packs"
+msgstr "Kaynak Paketleri"
+
+#: ui
+msgctxt "ContentResourcepacksPanel"
+msgid "Consider downloading some resource packs from the internet"
+msgstr "İnternetten birkaç kaynak paketi indirmeyi düşünebilirsiniz"
+
+#: ui
+msgctxt "ContentPacksPanel"
+msgid "Modpacks"
+msgstr "Mod Paketleri"
+
+#: ui
+msgctxt "ContentSavesPanel"
+msgid "Saves"
+msgstr "Kayıtlar"
+
+#: ui
+msgctxt "ContentSavesPanel"
+msgid "Consider launching the game and creating some saves"
+msgstr "Oyunu başlatıp birkaç kayıt oluşturmayı düşünebilirsiniz"
+
+#: ui
+msgctxt "EmptyState"
+msgid "No results match the current filter"
+msgstr "Geçerli filtreyle eşleşen sonuç yok"
+
+#: ui
+msgctxt "DetailBody"
+msgid "Installed: {}"
+msgstr "Kurulu: {}"
+
+#: ui
+msgctxt "ContentText"
+msgid "Favorites"
+msgstr "Favoriler"
+
+#: ui
+msgctxt "ContentText"
+msgid "[Disabled] "
+msgstr "[Devre dışı] "
+
+#: ui
+msgctxt "ContentText"
+msgid "Loader"
+msgstr "Yükleyici"
+
+#: ui
+msgctxt "ContentText"
+msgid "Version"
+msgstr "Sürüm"
+
+#: ui
+msgctxt "ContentText"
+msgid "Category"
+msgstr "Kategori"
+
+#: ui
+msgctxt "ContentText"
+msgid "Mod info"
+msgstr "Mod bilgisi"
+
+#: ui
+msgctxt "ContentText"
+msgid "Resource pack info"
+msgstr "Kaynak paketi bilgisi"
+
+#: ui
+msgctxt "ContentText"
+msgid "Modpack info"
+msgstr "Mod paketi bilgisi"
+
+#: ui
+msgctxt "ContentText"
+msgid "Search mods..."
+msgstr "Mod ara..."
+
+#: ui
+msgctxt "ContentText"
+msgid "Search resource packs..."
+msgstr "Kaynak paketi ara..."
+
+#: ui
+msgctxt "ContentText"
+msgid "Search modpacks..."
+msgstr "Mod paketi ara..."
+
+#: ui
+msgctxt "ContentText"
+msgid "Last played: "
+msgstr "Son oynanma: "
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Adventure & RPG"
+msgstr "Macera ve RPG"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Armor, Tools & Weapons"
+msgstr "Zırh, Aletler ve Silahlar"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "World Generation"
+msgstr "Dünya Oluşturma"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Technology"
+msgstr "Teknoloji"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Magic"
+msgstr "Büyü"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Storage"
+msgstr "Depolama"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Library & API"
+msgstr "Kütüphane ve API"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Maps & Info"
+msgstr "Haritalar ve Bilgi"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Utility & QoL"
+msgstr "Yardımcı Araçlar ve Kolaylıklar"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Server Utility"
+msgstr "Sunucu Yardımcıları"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Food"
+msgstr "Yiyecek"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Performance"
+msgstr "Performans"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Bug Fixes"
+msgstr "Hata Düzeltmeleri"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Redstone"
+msgstr "Redstone"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Cosmetic"
+msgstr "Kozmetik"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Miscellaneous"
+msgstr "Çeşitli"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Adventure"
+msgstr "Macera"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Cursed"
+msgstr "Tuhaf"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Decoration"
+msgstr "Dekorasyon"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Economy"
+msgstr "Ekonomi"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Equipment"
+msgstr "Ekipman"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Food"
+msgstr "Yiyecek"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Game Mechanics"
+msgstr "Oyun Mekanikleri"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Library"
+msgstr "Kütüphane"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Magic"
+msgstr "Büyü"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Management"
+msgstr "Yönetim"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Minigame"
+msgstr "Mini oyun"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Mobs"
+msgstr "Moblar"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Optimization"
+msgstr "Optimizasyon"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Social"
+msgstr "Sosyal"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Storage"
+msgstr "Depolama"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Technology"
+msgstr "Teknoloji"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Transportation"
+msgstr "Ulaşım"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "Utility"
+msgstr "Yardımcı Araçlar"
+
+#: ui
+msgctxt "CategoryModsModrinth"
+msgid "World Generation"
+msgstr "Dünya Oluşturma"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Photorealistic"
+msgstr "Fotogerçekçi"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Traditional"
+msgstr "Geleneksel"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Animated"
+msgstr "Hareketli"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Modern"
+msgstr "Modern"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Mod Support"
+msgstr "Mod Desteği"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Themed"
+msgstr "Temalı"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Utility"
+msgstr "Yardımcı Araçlar"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Technology"
+msgstr "Teknoloji"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Magic"
+msgstr "Büyü"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Sci-Fi"
+msgstr "Bilim Kurgu"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Adventure & RPG"
+msgstr "Macera ve RPG"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Exploration"
+msgstr "Keşif"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Minigame"
+msgstr "Mini oyun"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Quests"
+msgstr "Görevler"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Hardcore"
+msgstr "Hardcore"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Map-Based"
+msgstr "Harita Tabanlı"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Lightweight"
+msgstr "Hafif"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Extra Large"
+msgstr "Çok Büyük"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Combat PvP"
+msgstr "Savaş PvP"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Multiplayer"
+msgstr "Çok Oyunculu"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "FTB Modpacks"
+msgstr "FTB Mod Paketleri"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Skyblock"
+msgstr "Skyblock"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Vanilla Plus"
+msgstr "Vanilla Artı"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Horror"
+msgstr "Korku"
+
+#: ui
+msgctxt "CategoryPacksCurseforge"
+msgid "Expert"
+msgstr "Uzman"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Adventure"
+msgstr "Macera"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Challenging"
+msgstr "Zorlu"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Combat"
+msgstr "Savaş"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Kitchen Sink"
+msgstr "Kitchen Sink"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Lightweight"
+msgstr "Hafif"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Magic"
+msgstr "Büyü"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Multiplayer"
+msgstr "Çok Oyunculu"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Optimization"
+msgstr "Optimizasyon"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Quests"
+msgstr "Görevler"
+
+#: ui
+msgctxt "CategoryPacksModrinth"
+msgid "Technology"
+msgstr "Teknoloji"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "No music"
+msgstr "Müzik yok"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Shuffle"
+msgstr "Karıştır"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Repeat"
+msgstr "Tekrarla"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Previous"
+msgstr "Önceki"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Play"
+msgstr "Oynat"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Pause"
+msgstr "Duraklat"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Next"
+msgstr "Sonraki"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Open music folder"
+msgstr "Müzik klasörünü aç"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Playlist"
+msgstr "Çalma listesi"
+
+#: ui
+msgctxt "MusicPlayerOverlay"
+msgid "Nothing here"
+msgstr "Burada bir şey yok"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Instance settings"
+msgstr "Örnek ayarları"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Images"
+msgstr "Görüntüler"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Set background image"
+msgstr "Arka plan resmi ayarla"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Remove image"
+msgstr "Resmi kaldır"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Use instance background as launcher background"
+msgstr "Örnek arka planını başlatıcı arka planı olarak kullan"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Selected {}"
+msgstr "{} seçildi"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Enable instance-specific settings"
+msgstr "Örneğe özel ayarları etkinleştir"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Launch options"
+msgstr "Başlatma seçenekleri"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Window size"
+msgstr "Pencere boyutu"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Initial game window size"
+msgstr "Oyunun başlangıç pencere boyutu"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "W"
+msgstr "G"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "H"
+msgstr "Y"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Fullscreen"
+msgstr "Tam ekran"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Quit launcher after launching game"
+msgstr "Oyun başlatıldıktan sonra başlatıcıdan çık"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Skip game file check"
+msgstr "Oyun dosyası kontrolünü atla"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Memory"
+msgstr "Bellek"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Auto-allocate memory"
+msgstr "Belleği otomatik ayır"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Manual memory allocation"
+msgstr "Elle bellek ayırma"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Advanced launch options"
+msgstr "Gelişmiş başlatma seçenekleri"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Java garbage collector"
+msgstr "Java çöp toplayıcı"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Extra JVM arguments"
+msgstr "Ek JVM argümanları"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Appended after default JVM arguments"
+msgstr "Varsayılan JVM argümanlarının sonuna eklenir"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Extra game arguments"
+msgstr "Ek oyun argümanları"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Additional arguments for the game"
+msgstr "Oyun için ek argümanlar"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Extra class paths"
+msgstr "Ek sınıf yolları"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Separated by semicolons on Windows, colons on other systems"
+msgstr "Windows'ta noktalı virgül, diğer sistemlerde iki nokta ile ayrılır"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Execute before launch"
+msgstr "Başlatmadan önce çalıştır"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Added before the launch command"
+msgstr "Başlatma komutundan önce eklenir"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Wrap command"
+msgstr "Komutu sarmala"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Added at the beginning of the launch command"
+msgstr "Başlatma komutunun başına eklenir"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Execute after launch"
+msgstr "Başlattıktan sonra çalıştır"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Added at the end of the launch script"
+msgstr "Başlatma betiğinin sonuna eklenir"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Ignore invalid Minecraft certificates"
+msgstr "Geçersiz Minecraft sertifikalarını yoksay"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Adds -Dfml.ignoreInvalidMinecraftCertificates=true to JVM arguments"
+msgstr "JVM argümanlarına -Dfml.ignoreInvalidMinecraftCertificates=true ekler"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Ignore patch discrepancies"
+msgstr "Yama tutarsızlıklarını yoksay"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Adds -Dfml.ignorePatchDiscrepancies=true to JVM arguments"
+msgstr "JVM argümanlarına -Dfml.ignorePatchDiscrepancies=true ekler"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Delete instance"
+msgstr "Örneği sil"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Deleting this instance will permanently lose all saves, resource packs, and other game data"
+msgstr "Bu örneğin silinmesi tüm kayıtları, kaynak paketlerini ve diğer oyun verilerini kalıcı olarak kaybettirir"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Reset instance"
+msgstr "Örneği sıfırla"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Resetting this instance will lose all saves, resource packs, and other game data. Only instance configuration will be preserved"
+msgstr "Bu örneğin sıfırlanması tüm kayıtları, kaynak paketlerini ve diğer oyun verilerini kaybettirir. Yalnızca örnek yapılandırması korunur"
+
+#: ui
+msgctxt "ConfirmDeleteInstance"
+msgid "是否确认删除此实例？实例下存档、资源包、Mod 等文件也将永久丢失 (真的很久！)"
+msgstr "Bu örneği silmek istediğinizden emin misiniz? Örnek altındaki kayıtlar, kaynak paketleri, modlar ve diğer dosyalar da kalıcı olarak kaybolacak (gerçekten çok uzun sürüyor!)"
+
+#: ui
+msgctxt "ConfirmDeleteInstance"
+msgid "游戏时间："
+msgstr "Oynama süresi: "
+
+#: ui
+msgctxt "ConfirmDeleteInstance"
+msgid "取消"
+msgstr "İptal"
+
+#: ui
+msgctxt "ConfirmDeleteInstance"
+msgid "确认删除"
+msgstr "Silmeyi onayla"
+
+#: ui
+msgctxt "SetupView"
+msgid "First-run setup"
+msgstr "İlk açılış kurulumu"
+
+#: ui
+msgctxt "SetupView"
+msgid "Customize Conic Launcher to suit your preferences"
+msgstr "Conic Launcher'ı tercihlerinize göre özelleştirin"
+
+#: ui
+msgctxt "SetupView"
+msgid "Back"
+msgstr "Geri"
+
+#: ui
+msgctxt "SetupView"
+msgid "Let's get started!"
+msgstr "Hadi başlayalım!"
+
+#: ui
+msgctxt "SetupView"
+msgid "Next (Add account)"
+msgstr "Sonraki (Hesap ekle)"
+
+#: ui
+msgctxt "SetupView"
+msgid "Next (Java settings)"
+msgstr "Sonraki (Java ayarları)"
+
+#: ui
+msgctxt "SetupView"
+msgid "Next (Launch options)"
+msgstr "Sonraki (Başlatma seçenekleri)"
+
+#: ui
+msgctxt "SetupView"
+msgid "Next (Import instances)"
+msgstr "Sonraki (Örnekleri içe aktar)"
+
+#: ui
+msgctxt "SetupView"
+msgid "Finish"
+msgstr "Bitir"
+
+#: ui
+msgctxt "SetupLanguage"
+msgid "Welcome"
+msgstr "Hoş geldiniz"
+
+#: ui
+msgctxt "SetupLanguage"
+msgid "Welcome to the first-run setup wizard!"
+msgstr "İlk açılış kurulum sihirbazına hoş geldiniz!"
+
+#: ui
+msgctxt "SetupLanguage"
+msgid "Conic Launcher is highly customizable, but the complex settings might be overwhelming."
+msgstr "Conic Launcher yüksek ölçüde özelleştirilebilir, ancak karmaşık ayarlar bunaltıcı olabilir."
+
+#: ui
+msgctxt "SetupLanguage"
+msgid "This wizard will quickly walk you through some important settings so you can start playing right away."
+msgstr "Bu sihirbaz, hemen oynamaya başlayabilmeniz için bazı önemli ayarlarda size hızlıca yol gösterecek."
+
+#: ui
+msgctxt "SetupTheme"
+msgid "Choose a color scheme"
+msgstr "Bir renk şeması seçin"
+
+#: ui
+msgctxt "SetupTheme"
+msgid "Conic Launcher supports multiple color schemes. Pick one that suits your style."
+msgstr "Conic Launcher birden fazla renk şemasını destekler. Tarzınıza uygun olanı seçin."
+
+#: ui
+msgctxt "SetupTheme"
+msgid "Follow system dark mode"
+msgstr "Sistem karanlık modunu takip et"
+
+#: ui
+msgctxt "SetupTheme"
+msgid "Uses Latte when the system is set to light mode, otherwise uses Mocha"
+msgstr "Sistem açık moddayken Latte kullanır, aksi halde Mocha kullanır"
+
+#: ui
+msgctxt "SetupAddAccount"
+msgid "Account added!"
+msgstr "Hesap eklendi!"
+
+#: ui
+msgctxt "SetupAddAccount"
+msgid "The following profile has been set as default. The launcher will use this profile to log in to the game when no profile is assigned to an instance"
+msgstr "Aşağıdaki profil varsayılan olarak ayarlandı. Bir örneğe profil atanmadığında başlatıcı, oyunda oturum açmak için bu profili kullanacak"
+
+#: ui
+msgctxt "SetupAddAccount"
+msgid "Microsoft (Official account)"
+msgstr "Microsoft (Resmi hesap)"
+
+#: ui
+msgctxt "SetupAddAccount"
+msgid "Yggdrasil (External login)"
+msgstr "Yggdrasil (Harici giriş)"
+
+#: ui
+msgctxt "SetupAddAccount"
+msgid "No auth service (Offline account)"
+msgstr "Kimlik doğrulama servisi yok (Çevrimdışı hesap)"
+
+#: ui
+msgctxt "SetupJavaSettings"
+msgid "Java settings"
+msgstr "Java ayarları"
+
+#: ui
+msgctxt "SetupJavaSettings"
+msgid "Conic Launcher can greatly simplify Java environment configuration. Enable \"Auto-install Java runtime\" to avoid manual installation!"
+msgstr "Conic Launcher, Java ortamı yapılandırmasını büyük ölçüde basitleştirebilir. Manuel kurulumdan kaçınmak için \"Java çalışma ortamını otomatik kur\" seçeneğini etkinleştirin!"
+
+#: ui
+msgctxt "SetupJavaSettings"
+msgid "Note: Auto-installation of Java may not be available on the current platform. It is recommended to install Java manually and disable \"Auto-install Java runtime\""
+msgstr "Not: Java otomatik kurulumu geçerli platformda kullanılamayabilir. Java\\'yı elle kurmanız ve \"Java çalışma ortamını otomatik kur\" seçeneğini devre dışı bırakmanız önerilir"
+
+#: ui
+msgctxt "SetupLaunchOptions"
+msgid "Game launch options"
+msgstr "Oyun başlatma seçenekleri"
+
+#: ui
+msgctxt "SetupLaunchOptions"
+msgid "Here are some basic launch options. You can change more options later in Settings and instance-specific settings."
+msgstr "Bunlar bazı temel başlatma seçenekleridir. Daha fazla seçeneği daha sonra Ayarlar'dan ve örneğe özel ayarlardan değiştirebilirsiniz."
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Import instances"
+msgstr "Örnekleri içe aktar"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Import previously played instances from other launchers to get started quickly"
+msgstr "Daha önce oynanan örnekleri diğer başlatıcılardan içe aktararak hızlıca başlayın"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "If you're new to Minecraft, you can also create a blank instance with the latest version right away"
+msgstr "Minecraft'ta yeniyseniz, en son sürümle hemen boş bir örnek de oluşturabilirsiniz"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Latest release"
+msgstr "En son kararlı sürüm"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Latest snapshot"
+msgstr "En son anlık görüntü"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "An error occurred"
+msgstr "Bir hata oluştu"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Creating..."
+msgstr "Oluşturuluyor..."
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Create instance with latest release"
+msgstr "En son kararlı sürümle örnek oluştur"
+
+#: ui
+msgctxt "SetupImportInstances"
+msgid "Create instance with latest snapshot"
+msgstr "En son anlık görüntüyle örnek oluştur"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Waiting for the sign-in"
+msgstr "Oturum açılıyor"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Finish signing in in your browser — this page will change when it is done."
+msgstr "Oturumunuzu tarayıcınızda tamamlayın — bitince bu sayfa değişecek."
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Signed in"
+msgstr "Oturum açıldı"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "You can close this tab and go back to Conic Launcher."
+msgstr "Bu sekmeyi kapatıp Conic Launcher’a geri dönebilirsiniz."
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Sign-in failed"
+msgstr "Oturum açılamadı"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Conic Launcher did not receive a valid sign-in. Close this tab and try again."
+msgstr "Conic Launcher geçerli bir oturum bilgisi alamadı. Bu sekmeyi kapatıp yeniden deneyin."
+
+#: ui
+msgctxt "CommandText"
+msgid "Launch instance"
+msgstr "Örneği başlat"
+
+#: ui
+msgctxt "CommandText"
+msgid "Create instance"
+msgstr "Örnek oluştur"
+
+#: ui
+msgctxt "CommandText"
+msgid "Add game profile"
+msgstr "Oyun profili ekle"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search on Modrinth"
+msgstr "Modrinth'te ara"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search on CurseForge"
+msgstr "CurseForge'ta ara"
+
+#: ui
+msgctxt "CommandText"
+msgid "by {}"
+msgstr "{} tarafından"
+
+#: ui
+msgctxt "CommandText"
+msgid "Mod"
+msgstr "Mod"
+
+#: ui
+msgctxt "CommandText"
+msgid "Modpack"
+msgstr "Mod paketi"
+
+#: ui
+msgctxt "CommandText"
+msgid "Resource Pack"
+msgstr "Kaynak paketi"
+
+#: ui
+msgctxt "CommandText"
+msgid "Shader"
+msgstr "Gölgelendirici"
+
+#: ui
+msgctxt "CommandText"
+msgid "Launch"
+msgstr "Başlat"
+
+#: ui
+msgctxt "CommandText"
+msgid "Open"
+msgstr "Aç"
+
+#: ui
+msgctxt "CommandText"
+msgid "Instances"
+msgstr "Örnekler"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search results"
+msgstr "Arama sonuçları"
+
+#: ui
+msgctxt "CommandText"
+msgid "Commands"
+msgstr "Komutlar"
+
+#: ui
+msgctxt "CommandText"
+msgid "Select an instance to launch…"
+msgstr "Başlatılacak örneği seç…"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search on Modrinth…"
+msgstr "Modrinth'te ara…"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search on CurseForge…"
+msgstr "CurseForge'ta ara…"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search commands or instances…"
+msgstr "Komut veya örnek ara…"
+
+#: ui
+msgctxt "CommandText"
+msgid "Back"
+msgstr "Geri"
+
+#: ui
+msgctxt "CommandText"
+msgid "Close"
+msgstr "Kapat"
+
+#: ui
+msgctxt "CommandText"
+msgid "Type keywords to search on CurseForge"
+msgstr "CurseForge'ta arama yapmak için anahtar kelimeler girin"
+
+#: ui
+msgctxt "CommandText"
+msgid "Type keywords to search on Modrinth"
+msgstr "Modrinth'te arama yapmak için anahtar kelimeler girin"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search failed, please try again"
+msgstr "Arama başarısız oldu, lütfen tekrar deneyin"
+
+#: ui
+msgctxt "CommandText"
+msgid "No matching results"
+msgstr "Eşleşen sonuç yok"
+
+#: ui
+msgctxt "ContentText"
+msgid "Survival"
+msgstr "Hayatta Kalma"
+
+#: ui
+msgctxt "ContentText"
+msgid "Creative"
+msgstr "Yaratıcı"
+
+#: ui
+msgctxt "ContentText"
+msgid "Adventure"
+msgstr "Macera"
+
+#: ui
+msgctxt "ContentText"
+msgid "Spectator"
+msgstr "İzleyici"
+
+#: ui
+msgctxt "ContentText"
+msgid "Cheats"
+msgstr "Hileler"
+
+#: ui
+msgctxt "InstancesList"
+msgid "No matching instances"
+msgstr "Eşleşen örnek yok"
+
+#: ui
+msgctxt "InstancesList"
+msgid "Consider creating a new instance"
+msgstr "Yeni bir örnek oluşturmayı düşünebilirsiniz"
+
+#: ui
+msgctxt "LaunchDialogs"
+msgid "To launch the game, you must have added at least one account"
+msgstr "Oyunu başlatmak için en az bir hesap eklemiş olmalısın"
+
+#: ui
+msgctxt "LaunchDialogs"
+msgid "To launch the game, you must have added at least one Microsoft account"
+msgstr "Oyunu başlatmak için en az bir Microsoft hesabı eklemiş olmalısın"
+
+#: ui
+msgctxt "LaunchDialogs"
+msgid "Failed to refresh the account. Check your network connection and try again, or log in to the account again"
+msgstr "Hesap yenilenemedi. Ağ bağlantını kontrol edip yeniden dene ya da hesaba yeniden giriş yap"
+
+#: ui
+msgctxt "LaunchDialogs"
+msgid "Could not find a suitable Java runtime"
+msgstr "Uygun bir Java çalışma zamanı bulunamadı"
+
+#: ui
+msgctxt "LaunchDialogs"
+msgid "You can set one manually in the instance settings"
+msgstr "Örnek ayarlarından elle bir tane belirtebilirsin"
+
+#: ui
+msgctxt "LaunchDialogs"
+msgid "Cancel launch"
+msgstr "Başlatmayı iptal et"
+
+#: ui
+msgctxt "ConfirmDeleteSave"
+msgid "是否确认删除存档「{}」？"
+msgstr "“{}” kaydı silinsin mi?"
+
+#: ui
+msgctxt "ConfirmDeleteSave"
+msgid "存档文件夹将永久删除，这是最后的反悔机会"
+msgstr "Kayıt klasörü kalıcı olarak silinecek — fikrini değiştirmek için son şansın"
+
+#: ui
+msgctxt "ConfirmDeleteSave"
+msgid "稍等一下..."
+msgstr "Biraz bekle…"
+
+#: ui
+msgctxt "ConfirmDeleteSave"
+msgid "确认删除"
+msgstr "Silmeyi onayla"
+
+#: ui
+msgctxt "ConfirmQuitApp"
+msgid "正在进行的任务将被中止，你确定要退出吗？"
+msgstr "Devam eden görev iptal edilecek. Çıkmak istediğinizden emin misiniz?"
+
+#: ui
+msgctxt "ConfirmQuitApp"
+msgid "最后的反悔机会"
+msgstr "Fikrini değiştirmek için son şansın"
+
+#: ui
+msgctxt "ConfirmQuitApp"
+msgid "稍等一下..."
+msgstr "Biraz bekle…"
+
+#: ui
+msgctxt "ConfirmQuitApp"
+msgid "让我出去！"
+msgstr "Beni çıkar!"
+
+#: ui
+msgctxt "ContentModsPanel"
+msgid "Try adjusting keywords or filters and search again"
+msgstr "Anahtar kelimeleri veya filtreleri ayarlayıp yeniden aramayı deneyin"
+
+#: ui
+msgctxt "ContentResourcepacksPanel"
+msgid "Try adjusting keywords or filters and search again"
+msgstr "Anahtar kelimeleri veya filtreleri ayarlayıp yeniden aramayı deneyin"
+
+#: ui
+msgctxt "ContentPacksPanel"
+msgid "Try adjusting keywords or filters and search again"
+msgstr "Anahtar kelimeleri veya filtreleri ayarlayıp yeniden aramayı deneyin"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Data storage"
+msgstr "Veri depolama"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Launcher data"
+msgstr "Başlatıcı verileri"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Minecraft install"
+msgstr "Minecraft kurulumu"
+
+#: ui
+msgctxt "RestartRequired"
+msgid "Restart required"
+msgstr "Yeniden başlatma gerekli"
+
+#: ui
+msgctxt "RestartRequired"
+msgid "The launcher must restart before the new storage location is used."
+msgstr "Yeni depolama konumunun kullanılması için başlatıcının yeniden başlatılması gerekir."
+
+#: ui
+msgctxt "RestartRequired"
+msgid "Later"
+msgstr "Daha sonra"
+
+#: ui
+msgctxt "RestartRequired"
+msgid "Restart now"
+msgstr "Şimdi yeniden başlat"
+
+#: ui
+msgctxt "SetupStorage"
+msgid "Data storage"
+msgstr "Veri depolama"
+
+#: ui
+msgctxt "SetupStorage"
+msgid "Choose where Conic Launcher keeps its data. You can change this later in Settings."
+msgstr "Conic Launcher'ın verilerini nerede saklayacağını seçin. Bunu daha sonra Ayarlar'dan değiştirebilirsiniz."
+
+#: ui
+msgctxt "SetupStorage"
+msgid "Launcher data"
+msgstr "Başlatıcı verileri"
+
+#: ui
+msgctxt "SetupStorage"
+msgid "Minecraft install"
+msgstr "Minecraft kurulumu"
+
+#: ui
+msgctxt "SetupView"
+msgid "Next (Color scheme)"
+msgstr "İleri (Renk şeması)"
+
+#: ui
+msgctxt "SetupStorage"
+msgid "Instances and game data"
+msgstr "Örnekler ve oyun verileri"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Instances and game data"
+msgstr "Örnekler ve oyun verileri"
+
+#: ui
+msgctxt "AccountAdd"
+msgid "Sign in"
+msgstr "Giriş yap"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Account details"
+msgstr "Hesap ayrıntıları"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Add account"
+msgstr "Hesap ekle"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Clear skin"
+msgstr "Skini temizle"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Delete account"
+msgstr "Hesabı sil"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Delete from Conic Launcher"
+msgstr "Conic Launcher'dan sil"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Launched this account {} times in the past year"
+msgstr "Bu hesap son bir yılda {} kez başlatıldı"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Less"
+msgstr "Az"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Launch activity"
+msgstr "Başlatma etkinliği"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Microsoft (auth service)"
+msgstr "Microsoft (kimlik doğrulama hizmeti)"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "More"
+msgstr "Çok"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Never"
+msgstr "Asla"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "No account selected"
+msgstr "Hesap seçilmedi"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "No auth service (offline account)"
+msgstr "Kimlik doğrulama hizmeti yok (çevrimdışı hesap)"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "No launches recorded yet"
+msgstr "Henüz başlatma kaydı yok"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Recent activity"
+msgstr "Son etkinlik"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Restart Minecraft after changing your skin to see it in game"
+msgstr "Skini değiştirdikten sonra oyunda görmek için Minecraft'ı yeniden başlatın"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Save my Minecraft character skin"
+msgstr "Minecraft karakter skinimi kaydet"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Set offline skin"
+msgstr "Çevrimdışı skin ayarla"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Skin and cape"
+msgstr "Skin ve pelerin"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "{} (third-party Yggdrasil)"
+msgstr "{} (üçüncü taraf Yggdrasil)"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "{}月"
+msgstr "{}"
+
+#: ui
+msgctxt "ConfirmDeleteAccount"
+msgid "Confirm delete"
+msgstr "Silmeyi onayla"
+
+#: ui
+msgctxt "ConfirmDeleteAccount"
+msgid "Delete the account「{}」?"
+msgstr "「{}」hesabı silinsin mi?"
+
+#: ui
+msgctxt "ConfirmDeleteAccount"
+msgid "Wait a moment…"
+msgstr "Bir saniye…"
+
+#: ui
+msgctxt "ConfirmDeleteAccount"
+msgid "The locally stored credentials will be removed. The account itself is not affected"
+msgstr "Yerel olarak saklanan kimlik bilgileri kaldırılır. Hesabın kendisi etkilenmez"
+
+#: ui
+msgctxt "DropdownOverlay"
+msgid "Add account"
+msgstr "Hesap ekle"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "launched"
+msgstr "başlattı"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "No capes available"
+msgstr "Kullanılabilir pelerin yok"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Select cape"
+msgstr "Pelerin seç"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Mon"
+msgstr "Pzt"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Wed"
+msgstr "Çar"
+
+#: ui
+msgctxt "AccountDetails"
+msgid "Fri"
+msgstr "Cum"
+
+#: ui
+msgctxt "TitleBar"
+msgid "News"
+msgstr "Haberler"
+
+#: ui
+msgctxt "NewsListPanel"
+msgid "News"
+msgstr "Haberler"
+
+#: ui
+msgctxt "NewsListPanel"
+msgid "Try adjusting the filters or search again"
+msgstr "Filtreleri ayarlamayı veya yeniden aramayı deneyin"
+
+#: ui
+msgctxt "NewsText"
+msgid "Type"
+msgstr "Tür"
+
+#: ui
+msgctxt "NewsText"
+msgid "Year"
+msgstr "Yıl"
+
+#: ui
+msgctxt "NewsText"
+msgid "Month"
+msgstr "Ay"
+
+#: ui
+msgctxt "NewsText"
+msgid "Mojang news"
+msgstr "Mojang haberleri"
+
+#: ui
+msgctxt "NewsText"
+msgid "Java changelog"
+msgstr "Java değişiklik günlüğü"
+
+#: ui
+msgctxt "NewsText"
+msgid "Release"
+msgstr "Sürüm"
+
+#: ui
+msgctxt "NewsText"
+msgid "Snapshot"
+msgstr "Snapshot"
+
+#: ui
+msgctxt "NewsText"
+msgid "Search news..."
+msgstr "Haberlerde ara..."
+
+#: ui
+msgctxt "NewsText"
+msgid "All"
+msgstr "Tümü"
+
+#: ui
+msgctxt "NewsText"
+msgid "Jan"
+msgstr "Oca"
+
+#: ui
+msgctxt "NewsText"
+msgid "Feb"
+msgstr "Şub"
+
+#: ui
+msgctxt "NewsText"
+msgid "Mar"
+msgstr "Mar"
+
+#: ui
+msgctxt "NewsText"
+msgid "Apr"
+msgstr "Nis"
+
+#: ui
+msgctxt "NewsText"
+msgid "May"
+msgstr "May"
+
+#: ui
+msgctxt "NewsText"
+msgid "Jun"
+msgstr "Haz"
+
+#: ui
+msgctxt "NewsText"
+msgid "Jul"
+msgstr "Tem"
+
+#: ui
+msgctxt "NewsText"
+msgid "Aug"
+msgstr "Ağu"
+
+#: ui
+msgctxt "NewsText"
+msgid "Sep"
+msgstr "Eyl"
+
+#: ui
+msgctxt "NewsText"
+msgid "Oct"
+msgstr "Eki"
+
+#: ui
+msgctxt "NewsText"
+msgid "Nov"
+msgstr "Kas"
+
+#: ui
+msgctxt "NewsText"
+msgid "Dec"
+msgstr "Ara"
+
+#: ui
+msgctxt "NewsBannerCard"
+msgid "View in browser"
+msgstr "Tarayıcıda aç"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "click to copy the link below"
+msgstr "kopyalamak için tıklayın"
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid ". To finish signing in on another device, "
+msgstr ". Başka bir cihazda tamamlamak için "
+
+#: ui
+msgctxt "AccountAddMicrosoft"
+msgid "Click to copy"
+msgstr "Kopyalamak için tıklayın"
+
+#: ui
+msgctxt "CrashView"
+msgid "Close"
+msgstr "Kapat"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Notifications"
+msgstr "Bildirimler"
+
+#: ui
+msgctxt "NotificationOverlay"
+msgid "Notifications"
+msgstr "Bildirimler"
+
+#: ui
+msgctxt "NotificationOverlay"
+msgid "Active tasks"
+msgstr "Etkin görevler"
+
+#: ui
+msgctxt "NotificationOverlay"
+msgid "History"
+msgstr "Geçmiş"
+
+#: ui
+msgctxt "NotificationOverlay"
+msgid "Clear all"
+msgstr "Tümünü temizle"
+
+#: ui
+msgctxt "NotificationOverlay"
+msgid "No notifications"
+msgstr "Bildirim yok"
+
+#: ui
+msgctxt "NotificationOverlay"
+msgid "In progress"
+msgstr "Devam ediyor"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{}"
+msgstr "{}"
+
+#: ui
+msgctxt "NotificationText"
+msgid "The task finished"
+msgstr "Görev tamamlandı"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Downloading game files {} / {}"
+msgstr "Oyun dosyaları indiriliyor {} / {}"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Downloading Java {} / {}"
+msgstr "Java indiriliyor {} / {}"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Downloading {} installer {} / {}"
+msgstr "{} yükleyicisi indiriliyor {} / {}"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Downloading dependencies {} / {}"
+msgstr "Bağımlılıklar indiriliyor {} / {}"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Task failed: {}"
+msgstr "Görev başarısız: {}"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Working"
+msgstr "Çalışıyor"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Minecraft"
+msgstr "Minecraft"
+
+#: ui
+msgctxt "App"
+msgid "Action"
+msgstr "Eylem"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Click here to return to first-run setup"
+msgstr "İlk kuruluma dönmek için buraya tıklayın"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Some modpack files cannot be downloaded automatically"
+msgstr "Bazı mod paketi dosyaları otomatik olarak indirilemiyor"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Cancel"
+msgstr "İptal"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Install this modpack?"
+msgstr "Bu mod paketi kurulsun mu?"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Instance name"
+msgstr "Örnek adı"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Checking files"
+msgstr "Dosyalar kontrol ediliyor"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Install"
+msgstr "Kur"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Install anyway"
+msgstr "Yine de kur"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Could not check the modpack files"
+msgstr "Mod paketi dosyaları kontrol edilemedi"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Retry"
+msgstr "Yeniden dene"
+
+#: ui
+msgctxt "EmptyState"
+msgid "Search failed, please try again"
+msgstr "Arama başarısız oldu, lütfen tekrar deneyin"
+
+#: ui
+msgctxt "EmptyState"
+msgid "Click here to retry"
+msgstr "Yeniden denemek için buraya tıklayın"
+
+#: ui
+msgctxt "CrashView"
+msgid "Crash report"
+msgstr "Çökme raporu"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Game did not exit normally"
+msgstr "Oyun düzgün kapanmadı"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} seems to have crashed. Click here to view the crash report"
+msgstr "{} çökmüş görünüyor. Çökme raporunu görüntülemek için buraya tıklayın"
+
+#: ui
+msgctxt "CrashView"
+msgid "Suspicious keywords:"
+msgstr "Şüpheli anahtar kelimeler:"
+
+#: ui
+msgctxt "CrashText"
+msgid "Manually triggered debug crash"
+msgstr "Elle tetiklenen hata ayıklama çökmesi"
+
+#: ui
+msgctxt "CrashText"
+msgid "OpenJ9 is not supported"
+msgstr "OpenJ9 desteklenmiyor"
+
+#: ui
+msgctxt "CrashText"
+msgid "Java 11 is required"
+msgstr "Java 11 gerekli"
+
+#: ui
+msgctxt "CrashText"
+msgid "Java is too old"
+msgstr "Java çok eski"
+
+#: ui
+msgctxt "CrashText"
+msgid "32-bit Java memory limit"
+msgstr "32 bit Java bellek sınırı"
+
+#: ui
+msgctxt "CrashText"
+msgid "OpenGL operation failed"
+msgstr "OpenGL işlemi başarısız"
+
+#: ui
+msgctxt "CrashText"
+msgid "OpenGL is not supported"
+msgstr "OpenGL desteklenmiyor"
+
+#: ui
+msgctxt "CrashText"
+msgid "Graphics driver problem"
+msgstr "Grafik sürücüsü sorunu"
+
+#: ui
+msgctxt "CrashText"
+msgid "OpenGL window failed to start"
+msgstr "OpenGL penceresi başlatılamadı"
+
+#: ui
+msgctxt "CrashText"
+msgid "Out of memory"
+msgstr "Bellek yetersiz"
+
+#: ui
+msgctxt "CrashText"
+msgid "Memory exhausted"
+msgstr "Bellek tükendi"
+
+#: ui
+msgctxt "CrashText"
+msgid "Texture pack resolution too high"
+msgstr "Doku paketi çözünürlüğü çok yüksek"
+
+#: ui
+msgctxt "CrashText"
+msgid "Java version is too new"
+msgstr "Java sürümü çok yeni"
+
+#: ui
+msgctxt "CrashText"
+msgid "macOS Java incompatibility"
+msgstr "macOS ve Java uyumsuzluğu"
+
+#: ui
+msgctxt "CrashText"
+msgid "Game files changed"
+msgstr "Oyun dosyaları değişti"
+
+#: ui
+msgctxt "CrashText"
+msgid "Missing method in a mod"
+msgstr "Bir modda eksik yöntem"
+
+#: ui
+msgctxt "CrashText"
+msgid "Missing class in a mod"
+msgstr "Bir modda eksik sınıf"
+
+#: ui
+msgctxt "CrashText"
+msgid "Illegal access in a mod"
+msgstr "Bir modda geçersiz erişim"
+
+#: ui
+msgctxt "CrashText"
+msgid "Duplicate mods"
+msgstr "Yinelenen modlar"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod dependency problem"
+msgstr "Mod bağımlılığı sorunu"
+
+#: ui
+msgctxt "CrashText"
+msgid "Forge mod dependency problem"
+msgstr "Forge mod bağımlılığı sorunu"
+
+#: ui
+msgctxt "CrashText"
+msgid "Duplicate Forge mods"
+msgstr "Yinelenen Forge modları"
+
+#: ui
+msgctxt "CrashText"
+msgid "Conflicting mods"
+msgstr "Çakışan modlar"
+
+#: ui
+msgctxt "CrashText"
+msgid "Missing mod dependency"
+msgstr "Eksik mod bağımlılığı"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod needs another Minecraft version"
+msgstr "Mod farklı bir Minecraft sürümü gerektiriyor"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod collection cannot be resolved"
+msgstr "Mod koleksiyonu çözümlenemiyor"
+
+#: ui
+msgctxt "CrashText"
+msgid "File already exists"
+msgstr "Dosya zaten var"
+
+#: ui
+msgctxt "CrashText"
+msgid "Forge mod failed to load"
+msgstr "Forge modu yüklenemedi"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod failed to start"
+msgstr "Mod başlatılamadı"
+
+#: ui
+msgctxt "CrashText"
+msgid "Fabric mod failed to load"
+msgstr "Fabric modu yüklenemedi"
+
+#: ui
+msgctxt "CrashText"
+msgid "Fabric Loader 0.12 incompatibility"
+msgstr "Fabric Loader 0.12 uyumsuz"
+
+#: ui
+msgctxt "CrashText"
+msgid "Forge and Java incompatibility"
+msgstr "Forge ve Java uyumsuz"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod config could not be read"
+msgstr "Mod yapılandırması okunamadı"
+
+#: ui
+msgctxt "CrashText"
+msgid "Fabric mod warnings"
+msgstr "Fabric mod uyarıları"
+
+#: ui
+msgctxt "CrashText"
+msgid "Entity caused the crash"
+msgstr "Çökmeye bir varlık neden oldu"
+
+#: ui
+msgctxt "CrashText"
+msgid "Block caused the crash"
+msgstr "Çökmeye bir blok neden oldu"
+
+#: ui
+msgctxt "CrashText"
+msgid "Missing native library"
+msgstr "Eksik yerel kitaplık"
+
+#: ui
+msgctxt "CrashText"
+msgid "OptiFine is incompatible with Forge"
+msgstr "OptiFine, Forge ile uyumlu değil"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod jar was extracted"
+msgstr "Mod JAR'ı çıkarılmış"
+
+#: ui
+msgctxt "CrashText"
+msgid "OptiFine prevents world loading"
+msgstr "OptiFine dünyanın yüklenmesini engelliyor"
+
+#: ui
+msgctxt "CrashText"
+msgid "Too many mods (ID limit)"
+msgstr "Çok fazla mod (ID sınırı)"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mixin injection failed"
+msgstr "Mixin enjeksiyonu başarısız"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mixin could not be applied"
+msgstr "Mixin uygulanamadı"
+
+#: ui
+msgctxt "CrashText"
+msgid "Forge reported an error"
+msgstr "Forge bir hata bildirdi"
+
+#: ui
+msgctxt "CrashText"
+msgid "Mod loading problem"
+msgstr "Mod yükleme sorunu"
+
+#: ui
+msgctxt "CrashText"
+msgid "Forge installed twice"
+msgstr "Forge iki kez kurulmuş"
+
+#: ui
+msgctxt "CrashText"
+msgid "OptiFine installed twice"
+msgstr "OptiFine iki kez kurulmuş"
+
+#: ui
+msgctxt "CrashText"
+msgid "Java is too new"
+msgstr "Java çok yeni"
+
+#: ui
+msgctxt "CrashText"
+msgid "MixinBootstrap is missing"
+msgstr "MixinBootstrap eksik"
+
+#: ui
+msgctxt "CrashText"
+msgid "Invalid mod filename"
+msgstr "Geçersiz mod dosya adı"
+
+#: ui
+msgctxt "CrashText"
+msgid "Incomplete Forge installation"
+msgstr "Forge kurulumu eksik"
+
+#: ui
+msgctxt "CrashText"
+msgid "Night Config error"
+msgstr "Night Config hatası"
+
+#: ui
+msgctxt "CrashText"
+msgid "Shaders Mod conflicts with OptiFine"
+msgstr "Shaders Mod, OptiFine ile çakışıyor"
+
+#: ui
+msgctxt "CrashText"
+msgid "Forest mod conflicts with OptiFine"
+msgstr "Forest modu OptiFine ile çakışıyor"
+
+#: ui
+msgctxt "CrashText"
+msgid "Performant conflicts with OptiFine"
+msgstr "Performant, OptiFine ile çakışıyor"
+
+#: ui
+msgctxt "CrashText"
+msgid "Twilight Forest conflicts with OptiFine"
+msgstr "Twilight Forest, OptiFine ile çakışıyor"
+
+#: ui
+msgctxt "CrashText"
+msgid "Jade conflicts with OptiFine"
+msgstr "Jade, OptiFine ile çakışıyor"
+
+#: ui
+msgctxt "CrashText"
+msgid "NeoForge rejects OptiFine"
+msgstr "NeoForge, OptiFine'ı reddediyor"
+
+#: ui
+msgctxt "CrashText"
+msgid "RTSS conflicts with Sodium"
+msgstr "RTSS, Sodium ile çakışıyor"
+
+#: ui
+msgctxt "CrashText"
+msgid "Exit code: {} ({})"
+msgstr "Çıkış kodu: {} ({})"
+
+#: ui
+msgctxt "CrashText"
+msgid "Exit: {}"
+msgstr "Çıkış: {}"
+
+#: ui
+msgctxt "CrashText"
+msgid "JVM error"
+msgstr "JVM hatası"
+
+#: ui
+msgctxt "CrashText"
+msgid "application error"
+msgstr "Uygulama hatası"
+
+#: ui
+msgctxt "CrashText"
+msgid "killed by the system"
+msgstr "Sistem tarafından sonlandırıldı"
+
+#: ui
+msgctxt "CrashText"
+msgid "interrupted"
+msgstr "Kesildi"
+
+#: ui
+msgctxt "CrashText"
+msgid "normal exit"
+msgstr "Normal çıkış"
+
+#: ui
+msgctxt "CrashText"
+msgid "Launcher version"
+msgstr "Başlatıcı sürümü"
+
+#: ui
+msgctxt "CrashText"
+msgid "Heap / RAM"
+msgstr "Yığın / RAM"
+
+#: ui
+msgctxt "CrashText"
+msgid "Java version"
+msgstr "Java sürümü"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} downloaded. Click here to view"
+msgstr "{} indirildi. Görüntülemek için buraya tıklayın"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} installed. Click here to view"
+msgstr "{} kuruldu. Görüntülemek için buraya tıklayın"
+
+#: ui
+msgctxt "TaskText"
+msgid "Downloading {}"
+msgstr "{} indiriliyor"
+
+#: ui
+msgctxt "TaskText"
+msgid "Installing {}"
+msgstr "{} kuruluyor"
+
+#: ui
+msgctxt "TaskText"
+msgid "Downloading Conic Nexus"
+msgstr "Conic Nexus indiriliyor"
+
+#: ui
+msgctxt "TaskText"
+msgid "Preparing"
+msgstr "Hazırlanıyor"
+
+#: ui
+msgctxt "TaskText"
+msgid "Verifying files"
+msgstr "Dosyalar doğrulanıyor"
+
+#: ui
+msgctxt "TaskText"
+msgid "Downloading"
+msgstr "İndiriliyor"
+
+#: ui
+msgctxt "TaskText"
+msgid "Installing game"
+msgstr "Oyun kuruluyor"
+
+#: ui
+msgctxt "TaskText"
+msgid "Installing Java"
+msgstr "Java kuruluyor"
+
+#: ui
+msgctxt "TaskText"
+msgid "Installing mod loader"
+msgstr "Mod yükleyici kuruluyor"
+
+#: ui
+msgctxt "TaskText"
+msgid "Extracting files"
+msgstr "Dosyalar çıkarılıyor"
+
+#: ui
+msgctxt "TaskText"
+msgid "Finishing"
+msgstr "Tamamlanıyor"
+
+#: ui
+msgctxt "TaskText"
+msgid "Stopping…"
+msgstr "Durduruluyor…"
+
+#: ui
+msgctxt "ConfirmCancelTask"
+msgid "Stop the task「{}」?"
+msgstr "\"{}\" görevi durdurulsun mu?"
+
+#: ui
+msgctxt "ConfirmCancelTask"
+msgid "It has been running for a while. Stopping it may leave unfinished files or a half-created instance."
+msgstr "Görev bir süredir çalışıyor. Durdurmak, tamamlanmamış dosyalar veya yarım oluşturulmuş bir örnek bırakabilir."
+
+#: ui
+msgctxt "ConfirmCancelTask"
+msgid "Keep waiting"
+msgstr "Beklemeye devam et"
+
+#: ui
+msgctxt "ConfirmCancelTask"
+msgid "Stop task"
+msgstr "Görevi durdur"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Minecraft {} has been released. Click here for details"
+msgstr "Minecraft {} yayınlandı. Ayrıntılar için buraya tıklayın"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Maintenance"
+msgstr "Bakım"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "View game logs"
+msgstr "Oyun günlüklerini görüntüle"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Opens the instance's logs folder"
+msgstr "Örneğin günlük klasörünü açar"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Repair install"
+msgstr "Kurulumu onar"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Verifies and re-downloads the game files. It does not start the game"
+msgstr "Oyun dosyalarını doğrular ve yeniden indirir. Oyunu başlatmaz"
+
+#: ui
+msgctxt "TaskText"
+msgid "Waiting for other tasks to finish"
+msgstr "Diğer görevlerin bitmesi bekleniyor"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Download"
+msgstr "İndir"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Cancel"
+msgstr "İptal"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Waiting"
+msgstr "Sırada"
+
+#: ui
+msgctxt "LaunchView"
+msgid "Waiting for other tasks to finish"
+msgstr "Diğer görevlerin bitmesi bekleniyor"
+
+#: ui
+msgctxt "CommandText"
+msgid "Open settings"
+msgstr "Ayarları aç"
+
+#: ui
+msgctxt "CommandText"
+msgid "Open saves list"
+msgstr "Kayıt listesini aç"
+
+#: ui
+msgctxt "CommandText"
+msgid "Open mods list"
+msgstr "Mod listesini aç"
+
+#: ui
+msgctxt "CommandText"
+msgid "Open resource packs list"
+msgstr "Kaynak paketleri listesini aç"
+
+#: ui
+msgctxt "CommandText"
+msgid "Search actions…"
+msgstr "İşlemlerde ara…"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Open instance folder"
+msgstr "Örnek klasörünü aç"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Add to favorites"
+msgstr "Favorilere ekle"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Remove from favorites"
+msgstr "Favorilerden kaldır"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Instance settings"
+msgstr "Örnek ayarları"
+
+#: ui
+msgctxt "InstanceSummary"
+msgid "Stop"
+msgstr "Durdur"
+
+#: ui
+msgctxt "ConfirmStopGame"
+msgid "Stop the running game?"
+msgstr "Çalışan oyun durdurulsun mu?"
+
+#: ui
+msgctxt "ConfirmStopGame"
+msgid "This may corrupt your game data. Only use it when Minecraft is stuck."
+msgstr "Bu, oyun verilerinize zarar verebilir. Yalnızca Minecraft takıldığında kullanın."
+
+#: ui
+msgctxt "ConfirmStopGame"
+msgid "Keep playing"
+msgstr "Oynamaya devam et"
+
+#: ui
+msgctxt "ConfirmStopGame"
+msgid "Stop game"
+msgstr "Oyunu durdur"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "The pack lists files the launcher could not resolve. Continue without them, or cancel and download them manually."
+msgstr "Mod paketi, başlatıcının çözümleyemediği dosyalar içeriyor. Bunlar olmadan devam edin veya iptal edip elle indirin."
+
+#: ui
+msgctxt "InstanceImport"
+msgid "The modpack's file list could not be fetched. Check your connection, then retry."
+msgstr "Mod paketinin dosya listesi alınamadı. Bağlantınızı kontrol edip yeniden deneyin."
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Import this instance?"
+msgstr "Bu örnek içe aktarılsın mı?"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Import"
+msgstr "İçe aktar"
+
+#: ui
+msgctxt "InstanceImport"
+msgid "Import anyway"
+msgstr "Yine de içe aktar"
+
+#: ui
+msgctxt "TaskText"
+msgid "Importing {}"
+msgstr "{} içe aktarılıyor"
+
+#: ui
+msgctxt "TaskText"
+msgid "Copying files"
+msgstr "Dosyalar kopyalanıyor"
+
+#: ui
+msgctxt "NotificationText"
+msgid "An update is ready to install. Click here to restart the launcher!"
+msgstr "Bir güncelleme yüklenmeye hazır. Başlatıcıyı yeniden başlatmak için buraya tıklayın!"
+
+#: ui
+msgctxt "NotificationText"
+msgid "Conic Launcher has been updated to version {}.\n\nClick here to view the release notes!"
+msgstr "Conic Launcher {} sürümüne güncellendi.\n\nSürüm notlarını görüntülemek için buraya tıklayın!"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Theme"
+msgstr "Renk şeması"
+
+#: ui
+msgctxt "DetailPill"
+msgid "Download"
+msgstr "İndir"
+
+#: ui
+msgctxt "DetailPill"
+msgid "Cancel"
+msgstr "İptal"
+
+#: ui
+msgctxt "DetailPill"
+msgid "Remove"
+msgstr "Kaldır"
+
+#: ui
+msgctxt "DetailBody"
+msgid "Add to favorites"
+msgstr "Favorilere ekle"
+
+#: ui
+msgctxt "DetailBody"
+msgid "Remove from favorites"
+msgstr "Favorilerden kaldır"
+
+#: ui
+msgctxt "DetailPill"
+msgid "Downloaded"
+msgstr "İndirildi"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Save info"
+msgstr "Kayıt bilgisi"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Last played at"
+msgstr "Son oynanma tarihi"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Version"
+msgstr "Sürüm"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "Open source projects"
+msgstr "Açık kaynak projeler"
+
+#: ui
+msgctxt "LicensesDialog"
+msgid "License not declared"
+msgstr "Lisans belirtilmemiş"
+
+#: ui
+msgctxt "NotificationText"
+msgid "{} installed"
+msgstr "{} kuruldu"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install this mod?"
+msgstr "Bu mod kurulsun mu?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install these mods?"
+msgstr "Bu modlar kurulsun mu?"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Instance"
+msgstr "Örnek"
+
+#: ui
+msgctxt "ModInstall"
+msgid "The files are copied into this instance's mods folder."
+msgstr "Dosyalar bu örneğin mods klasörüne kopyalanır."
+
+#: ui
+msgctxt "ModInstall"
+msgid "Cancel"
+msgstr "İptal"
+
+#: ui
+msgctxt "ModInstall"
+msgid "Install"
+msgstr "Kur"
+
+#: ui
+msgctxt "TitleBar"
+msgid "Multiplayer"
+msgstr "Çok oyunculu"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Addons"
+msgstr "Eklentiler"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Creative Mode"
+msgstr "Yaratıcı Mod"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Education"
+msgstr "Eğitim"
+
+#: ui
+msgctxt "CategoryModsCurseforge"
+msgid "Horror"
+msgstr "Korku"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Data Packs"
+msgstr "Veri Paketleri"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Font Packs"
+msgstr "Yazı Tipi Paketleri"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Medieval"
+msgstr "Orta Çağ"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Miscellaneous"
+msgstr "Çeşitli"
+
+#: ui
+msgctxt "CategoryResourcepacksCurseforge"
+msgid "Steampunk"
+msgstr "Steampunk"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Combat"
+msgstr "Savaş"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Cursed"
+msgstr "Lanetli"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Decoration"
+msgstr "Dekorasyon"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Modded"
+msgstr "Modlu"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Realistic"
+msgstr "Gerçekçi"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Simplistic"
+msgstr "Sade"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Tweaks"
+msgstr "Ayarlar"
+
+#: ui
+msgctxt "CategoryResourcepacksModrinth"
+msgid "Vanilla Like"
+msgstr "Vanilla Benzeri"
+
+#: ui
+msgctxt "PanelFailure"
+msgid "Connection failed"
+msgstr "Bağlantı başarısız"
+
+#: ui
+msgctxt "PanelFailure"
+msgid "Check your connection, then click here to retry"
+msgstr "Bağlantını kontrol edip yeniden denemek için buraya tıkla"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent worlds"
+msgstr "Son oynanan dünyalar"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Recent servers"
+msgstr "Son oynanan sunucular"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "Quick join is not available for this version"
+msgstr "Bu sürümde hızlı katılma kullanılamaz"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No servers yet"
+msgstr "Henüz sunucu yok"
+
+#: ui
+msgctxt "QuickJoinPanel"
+msgid "No worlds yet"
+msgstr "Henüz dünya yok"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "Map preview not supported"
+msgstr "Harita önizlemesi desteklenmiyor"
+
+#: ui
+msgctxt "SaveDetailsPanel"
+msgid "This world's format is not supported by the map preview."
+msgstr "Bu dünyanın biçimi harita önizlemesi tarafından desteklenmiyor."
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background image follows mouse"
+msgstr "Arka plan görseli fareyi izler"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Game update reminder"
+msgstr "Oyun güncellemesi hatırlatıcısı"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Off"
+msgstr "Kapalı"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release"
+msgstr "Sürüm"
+
+#: ui
+msgctxt "SettingsAccessibility"
+msgid "Release and snapshots"
+msgstr "Sürümler ve anlık görüntüler"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Game window size"
+msgstr "Oyun penceresi boyutu"
+
+#: ui
+msgctxt "SettingsAudio"
+msgid "Show background music animation"
+msgstr "Arka plan müziği animasyonunu göster"
+
+#: ui
+msgctxt "SettingsGeneral"
+msgid "Updates are provided by your package manager"
+msgstr "Güncellemeler paket yöneticiniz tarafından sağlanır"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Manually set the maximum Java heap size"
+msgstr "Maksimum Java heap boyutunu elle ayarlayın"
+
+#: ui
+msgctxt "SettingsGame"
+msgid "Manually set the maximum Java heap size"
+msgstr "Maksimum Java heap boyutunu elle ayarlayın"
+
+#: ui
+msgctxt "SettingsJvm"
+msgid "Allow launching the game with these system Java runtimes"
+msgstr "Oyunu sistemdeki bu Java ortamlarıyla başlatmaya izin ver"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Max download speed"
+msgstr "En fazla indirme hızı"
+
+#: ui
+msgctxt "SettingsAppearance"
+msgid "Background dim"
+msgstr "Arka planı karartma"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Concurrent downloads"
+msgstr "Eşzamanlı indirmeler"
+
+#: ui
+msgctxt "SettingsDownload"
+msgid "Unlimited"
+msgstr "Sınırsız"
+
+#: ui
+msgctxt "InstanceSettings"
+msgid "Background dim"
+msgstr "Arka planı karartma"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Account details"
+msgstr "Hesap ayrıntıları"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Add account"
+msgstr "Hesap ekle"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Microsoft account"
+msgstr "Microsoft hesabı"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Never refreshed"
+msgstr "Hiç yenilenmedi"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Offline account"
+msgstr "Çevrimdışı hesap"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Other accounts"
+msgstr "Diğer hesaplar"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Refreshed {}"
+msgstr "{} tarihinde yenilendi"
+
+#: ui
+msgctxt "AccountSummary"
+msgid "Yggdrasil account"
+msgstr "Yggdrasil hesabı"
+
+#: ui
+msgctxt "GameTime"
+msgid "{} s"
+msgstr ""
+
+#: ui
+msgctxt "NewsText"
+msgid "Changelogs"
+msgstr ""
+
+#: ui
+msgctxt "NewsText"
+msgid "News"
+msgstr ""

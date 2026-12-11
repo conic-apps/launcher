@@ -61,7 +61,7 @@ fn set() {
     use objc2::runtime::AnyObject;
     use objc2::{class, msg_send};
 
-    const ICON: &[u8] = conic_ui::assets::APP_ICON_PNG;
+    const ICON: &[u8] = crate::assets::APP_ICON_PNG;
 
     if bundle_names_icon() {
         log::debug!(target: "shell", "the bundle's icon is left to IconServices");
