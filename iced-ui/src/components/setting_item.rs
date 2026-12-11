@@ -533,6 +533,27 @@ where
     }
 }
 
+/// The parts, moved from the row's own coordinates into the window's.
+///
+/// `layout` builds the row at the origin and the parent moves the node, so what it
+/// records is local; a clip layer and a cursor are both in window coordinates.
+fn absolute(parts: Parts, origin: Point) -> Parts {
+    fn moved(rect: Rectangle, origin: Point) -> Rectangle {
+        Rectangle {
+            x: rect.x + origin.x,
+            y: rect.y + origin.y,
+            ..rect
+        }
+    }
+
+    Parts {
+        icon: moved(parts.icon, origin),
+        column: moved(parts.column, origin),
+        reset: moved(parts.reset, origin),
+        chevron: moved(parts.chevron, origin),
+    }
+}
+
 /// The index of each part among the row's children.
 #[derive(Debug, Clone, Copy)]
 struct Slots {
@@ -906,7 +927,10 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        let parts = tree.state.downcast_ref::<State>().parts;
+        let parts = absolute(
+            tree.state.downcast_ref::<State>().parts,
+            layout.bounds().position(),
+        );
         let hovered = !self.item_disabled && cursor.is_over(layout.bounds());
         let over_reset = self.resetable
             && parts.reset.width > 0.0
@@ -1005,7 +1029,10 @@ where
             return mouse::Interaction::default();
         }
 
-        let parts = tree.state.downcast_ref::<State>().parts;
+        let parts = absolute(
+            tree.state.downcast_ref::<State>().parts,
+            layout.bounds().position(),
+        );
 
         if self.resetable && cursor.is_over(parts.reset) {
             return mouse::Interaction::Pointer;
@@ -1045,7 +1072,7 @@ where
         let (hover, press) = state.progress;
         let tokens = &self.tokens;
         let dim = self.dim();
-        let parts = state.parts;
+        let parts = absolute(state.parts, layout.bounds().position());
 
         // `background: pressed ? active : hovered ? hover : base`, with the
         // 50ms animation showing as one mix per step.
