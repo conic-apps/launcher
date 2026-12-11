@@ -254,13 +254,13 @@ Established:
   instances of that class have already been found and fixed (`Scaled` indexing
   `tree.children[0]`, and a probe wrapper that did not forward `tag`/`state`).
 
-It reproduces outside the launcher, which is what makes it actionable: `cargo run
---example probe` with `PROBE_STEP=16` draws a `scrollable` holding three padded
-containers and paints nothing, while the same boxes outside a `scrollable` (step 1)
-paint. A `container` whose child is a `Space` inside a `scrollable` does the same
-(step 15). Whatever iced 0.14.0 is doing with a measured scrollable content, the list
-must stop feeding it that shape — a manual offset, or a scrollable whose content is
-built from plain rows, are the two candidates.
+A shape that once reproduced it outside the launcher — `cargo run --example probe` with
+`PROBE_STEP=16`, a `scrollable` over three padded containers — paints again in the next
+build. So does step 15, a container whose child is a `Space` inside a `scrollable`. The
+probe is therefore not a reproduction yet: it paints every shape the launcher's list is
+made of, while the launcher paints none of them, deterministically over six runs. The
+difference is somewhere in the launcher's own tree, and the instrument that can find it
+without a display is the layout test described below.
 
 The same harness produced both outcomes for the same element in two builds: a
 hand-built copy of the group row painted in one and drew nothing in the next, with no
