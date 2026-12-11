@@ -30,6 +30,8 @@
 //! `@tr()` strings are the catalogue's English source, since the iced frontend
 //! has no message catalogue yet.
 
+use crate::iced_frontend::i18n::tr;
+
 use iced::widget::{self, button, container, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, alignment};
 
@@ -167,69 +169,131 @@ const EXCEPTION_SPACING: f32 = 8.0;
 const EXCEPTION_SIZE: f32 = 14.0;
 
 /// `@tr("Conic Nexus cross-LAN multiplayer")`.
-const TITLE: &str = "Conic Nexus cross-LAN multiplayer";
+fn title() -> &'static str {
+    tr("Multiplayer", "Conic Nexus cross-LAN multiplayer")
+}
 
 /// `@tr("Host")`.
-const HOST_TAG: &str = "Host";
+fn host_tag() -> &'static str {
+    tr("Multiplayer", "Host")
+}
 
 /// `@tr("How well multiplayer works depends on your network environment …")`.
-const NETWORK_NOTE: &str = "How well multiplayer works depends on your network environment and the other participants'. If it fails, try improving your NAT type, or connect to a network with IPv6 to make it more likely to succeed.";
+fn network_note() -> &'static str {
+    tr(
+        "Multiplayer",
+        "How well multiplayer works depends on your network environment and the other participants'. If it fails, try improving your NAT type, or connect to a network with IPv6 to make it more likely to succeed.",
+    )
+}
 
 /// `@tr("Create a group")` and `@tr("Create a group and get an invite code")`.
-const CREATE_GROUP: &str = "Create a group";
-const CREATE_GROUP_DETAIL: &str = "Create a group and get an invite code";
+fn create_group() -> &'static str {
+    tr("Multiplayer", "Create a group")
+}
+fn create_group_detail() -> &'static str {
+    tr("Multiplayer", "Create a group and get an invite code")
+}
 
 /// `@tr("Join a group")` and `@tr("Join with an invite code and enter the
 /// world")`.
-const JOIN_GROUP: &str = "Join a group";
-const JOIN_GROUP_DETAIL: &str = "Join with an invite code and enter the world";
+fn join_group() -> &'static str {
+    tr("Multiplayer", "Join a group")
+}
+fn join_group_detail() -> &'static str {
+    tr(
+        "Multiplayer",
+        "Join with an invite code and enter the world",
+    )
+}
 
 /// `@tr("Start the game, open a single-player save and press ESC, …")`.
 const LAN_FIRST: &str =
     "Start the game, open a single-player save and press ESC, then choose \"Open to LAN\".";
 
 /// `@tr("The room code appears once a Minecraft world has been found.")`.
-const LAN_SECOND: &str = "The room code appears once a Minecraft world has been found.";
+fn lan_second() -> &'static str {
+    tr(
+        "Multiplayer",
+        "The room code appears once a Minecraft world has been found.",
+    )
+}
 
 /// `@tr("Scanning for LAN worlds...")`.
-const SCANNING: &str = "Scanning for LAN worlds...";
+fn scanning() -> &'static str {
+    tr("Multiplayer", "Scanning for LAN worlds...")
+}
 
 /// `@tr("Send the invite code below to your friends …")`.
-const INVITE_NOTE: &str = "Send the invite code below to your friends and remind them to enter it in the launcher to join the group.";
+fn invite_note() -> &'static str {
+    tr(
+        "Multiplayer",
+        "Send the invite code below to your friends and remind them to enter it in the launcher to join the group.",
+    )
+}
 
 /// `@tr("Invite code (click to copy)")` and `@tr("Copied!")`.
-const INVITE_CODE: &str = "Invite code (click to copy)";
-const COPIED: &str = "Copied!";
+fn invite_code() -> &'static str {
+    tr("Multiplayer", "Invite code (click to copy)")
+}
+fn copied() -> &'static str {
+    tr("Multiplayer", "Copied!")
+}
 
 /// `@tr("Close connection")`.
-const CLOSE_CONNECTION: &str = "Close connection";
+fn close_connection() -> &'static str {
+    tr("Multiplayer", "Close connection")
+}
 
 /// `@tr("Waiting for other players to join...")`.
-const WAITING_FOR_PLAYERS: &str = "Waiting for other players to join...";
+fn waiting_for_players() -> &'static str {
+    tr("Multiplayer", "Waiting for other players to join...")
+}
 
 /// `@tr("Enter the invite code your friend sent you to connect")` and
 /// `@tr("Invite code format: U/BBBB-AAAA-KKKK-AAAA")`.
-const ENTER_CODE: &str = "Enter the invite code your friend sent you to connect";
-const CODE_PLACEHOLDER: &str = "Invite code format: U/BBBB-AAAA-KKKK-AAAA";
+fn enter_code() -> &'static str {
+    tr(
+        "Multiplayer",
+        "Enter the invite code your friend sent you to connect",
+    )
+}
+fn code_placeholder() -> &'static str {
+    tr("Multiplayer", "Invite code format: U/BBBB-AAAA-KKKK-AAAA")
+}
 
 /// `@tr("Join")` and `@tr("Back")`.
-const JOIN: &str = "Join";
-const BACK: &str = "Back";
+fn join() -> &'static str {
+    tr("Multiplayer", "Join")
+}
+fn back() -> &'static str {
+    tr("Multiplayer", "Back")
+}
 
 /// `@tr("Trying to join the group...")`.
-const JOINING: &str = "Trying to join the group...";
+fn joining() -> &'static str {
+    tr("Multiplayer", "Trying to join the group...")
+}
 
 /// `@tr("Leave group")`.
-const LEAVE_GROUP: &str = "Leave group";
+fn leave_group() -> &'static str {
+    tr("Multiplayer", "Leave group")
+}
 
 /// `@tr("Connection problem ({}): {}", code, message)`.
 const FAULT_LINE: &str = "Connection problem ({}) {}";
 
 /// `@tr("Something went wrong with the connection. Please start over.")`.
-const FAULT_PLAIN: &str = "Something went wrong with the connection. Please start over.";
+fn fault_plain() -> &'static str {
+    tr(
+        "Multiplayer",
+        "Something went wrong with the connection. Please start over.",
+    )
+}
 
 /// `@tr("Start over")`.
-const START_OVER: &str = "Start over";
+fn start_over() -> &'static str {
+    tr("Multiplayer", "Start over")
+}
 
 /// The manager's seven screens, matching `MultiplayerState.screen`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -340,7 +404,7 @@ impl<'a> PlayerRow<'a> {
 
         if self.player.kind == "HOST" {
             let tag = container(
-                text(HOST_TAG)
+                text(host_tag())
                     .size(Pixels(TAG_SIZE))
                     .line_height(1.0)
                     .font(tokens.body_font())
@@ -615,7 +679,7 @@ impl<'a> ScanProgress<'a> {
         container(
             widget::row![
                 column,
-                Button::new(tokens, CANCEL).on_press(MultiplayerManagerMessage::LeaveRoom),
+                Button::new(tokens, cancel()).on_press(MultiplayerManagerMessage::LeaveRoom),
             ]
             .spacing(SCAN_SPACING)
             .align_y(alignment::Vertical::Top),
@@ -635,7 +699,9 @@ impl<'a> ScanProgress<'a> {
 }
 
 /// `@tr("Cancel")`.
-const CANCEL: &str = "Cancel";
+fn cancel() -> &'static str {
+    tr("Multiplayer", "Cancel")
+}
 
 /// `WaitingScreen`: the network note and the two cards.
 #[derive(Debug, Clone, Default)]
@@ -664,20 +730,20 @@ impl WaitingScreen {
         let width = self.action_width();
 
         widget::column![
-            InfoNote::new(NETWORK_NOTE).view(tokens),
+            InfoNote::new(network_note()).view(tokens),
             widget::space().height(Length::Fixed(NOTE_GAP)),
             widget::row![
                 WaitAction::new()
                     .icon("add-circle")
-                    .label(CREATE_GROUP)
-                    .description(CREATE_GROUP_DETAIL)
+                    .label(create_group())
+                    .description(create_group_detail())
                     .width(width)
                     .on_press(MultiplayerManagerMessage::CreateRoom)
                     .view(tokens),
                 WaitAction::new()
                     .icon("enter")
-                    .label(JOIN_GROUP)
-                    .description(JOIN_GROUP_DETAIL)
+                    .label(join_group())
+                    .description(join_group_detail())
                     .width(width)
                     .on_press(MultiplayerManagerMessage::OpenCodeInput)
                     .view(tokens),
@@ -725,7 +791,7 @@ impl HostScanScreen {
                     .color(tokens.blue)
                     .width(Length::Fill)
                     .align_y(alignment::Vertical::Top),
-                text(LAN_SECOND)
+                text(lan_second())
                     .size(Pixels(NOTE_SIZE))
                     .line_height(NOTE_LINE_FACTOR)
                     .font(tokens.body_font())
@@ -750,7 +816,7 @@ impl HostScanScreen {
         widget::column![
             instructions,
             widget::space().height(Length::Fixed(NOTE_GAP)),
-            ScanProgress::new(SCANNING)
+            ScanProgress::new(scanning())
                 .show_countdown(self.show_countdown)
                 .remaining(self.scan_remaining)
                 .view(tokens),
@@ -823,7 +889,7 @@ impl<'a> HostReadyScreen<'a> {
         // zooms them.
         let line: Element<'a, MultiplayerManagerMessage> = if self.code_copied {
             container(
-                text(COPIED)
+                text(copied())
                     .size(Pixels(CODE_VALUE_SIZE))
                     .line_height(1.0)
                     .font(tokens.body_font())
@@ -858,7 +924,7 @@ impl<'a> HostReadyScreen<'a> {
             .into();
 
         let code_block = widget::column![
-            text(INVITE_CODE)
+            text(invite_code())
                 .size(Pixels(CODE_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())
@@ -880,7 +946,7 @@ impl<'a> HostReadyScreen<'a> {
         let actions = container(
             widget::column![
                 code_block,
-                Button::new(tokens, CLOSE_CONNECTION)
+                Button::new(tokens, close_connection())
                     .width(Some((actions_width - 2.0 * ACTIONS_PADDING).max(0.0)))
                     .on_press(MultiplayerManagerMessage::LeaveRoom),
             ]
@@ -911,7 +977,7 @@ impl<'a> HostReadyScreen<'a> {
         if self.players.is_empty() {
             guests_list = guests_list.push(
                 widget::column![
-                    text(WAITING_FOR_PLAYERS)
+                    text(waiting_for_players())
                         .size(Pixels(EMPTY_SIZE))
                         .line_height(1.0)
                         .font(tokens.body_font())
@@ -947,7 +1013,7 @@ impl<'a> HostReadyScreen<'a> {
             });
 
         widget::column![
-            InfoNote::new(INVITE_NOTE).view(tokens),
+            InfoNote::new(invite_note()).view(tokens),
             widget::container(
                 widget::row![
                     container(actions).width(Length::Fixed(actions_width)),
@@ -1003,7 +1069,7 @@ impl<'a> GuestCodeInputScreen<'a> {
     pub fn view(self, tokens: Tokens) -> Element<'a, MultiplayerManagerMessage> {
         let card = container(
             widget::column![
-                text(ENTER_CODE)
+                text(enter_code())
                     .size(Pixels(NOTE_SIZE))
                     .line_height(NOTE_LINE_FACTOR)
                     .font(tokens.body_font())
@@ -1013,12 +1079,12 @@ impl<'a> GuestCodeInputScreen<'a> {
                 widget::space().height(Length::Fixed(CODE_CARD_GAP)),
                 widget::row![
                     Input::new(tokens)
-                        .placeholder(CODE_PLACEHOLDER)
+                        .placeholder(code_placeholder())
                         .value(self.code_input)
                         .input_width(Length::Fill)
                         .on_input(MultiplayerManagerMessage::CodeInput)
                         .view(),
-                    Button::new(tokens, JOIN)
+                    Button::new(tokens, join())
                         .enabled(self.code_input_valid)
                         .on_press(MultiplayerManagerMessage::JoinRoom),
                 ]
@@ -1044,7 +1110,7 @@ impl<'a> GuestCodeInputScreen<'a> {
         widget::column![
             card,
             widget::space().height(Length::Fixed(CODE_CARD_GAP)),
-            Button::new(tokens, BACK)
+            Button::new(tokens, back())
                 .width(Some(self.content_width))
                 .on_press(MultiplayerManagerMessage::CloseCodeInput),
         ]
@@ -1063,7 +1129,7 @@ impl GuestJoiningScreen {
     }
 
     pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
-        ScanProgress::new(JOINING).view(tokens)
+        ScanProgress::new(joining()).view(tokens)
     }
 }
 
@@ -1106,7 +1172,7 @@ impl<'a> GuestReadyScreen<'a> {
         let card = container(
             widget::column![
                 list,
-                Button::new(tokens, LEAVE_GROUP)
+                Button::new(tokens, leave_group())
                     .width(Some(inner))
                     .on_press(MultiplayerManagerMessage::LeaveRoom),
             ]
@@ -1169,7 +1235,7 @@ impl<'a> ExceptionScreen<'a> {
         let line = if self.has_fault {
             fault_line(self.fault_code, self.fault_message)
         } else {
-            FAULT_PLAIN.to_owned()
+            fault_plain().to_owned()
         };
 
         container(
@@ -1180,7 +1246,7 @@ impl<'a> ExceptionScreen<'a> {
                     .font(tokens.body_font())
                     .color(tokens.red)
                     .width(Length::Fill),
-                Button::new(tokens, START_OVER).on_press(MultiplayerManagerMessage::LeaveRoom),
+                Button::new(tokens, start_over()).on_press(MultiplayerManagerMessage::LeaveRoom),
             ]
             .spacing(EXCEPTION_SPACING)
             .align_y(alignment::Vertical::Center),
@@ -1387,7 +1453,7 @@ impl<'a> MultiplayerManager<'a> {
 
     pub fn view(&self, tokens: Tokens) -> Element<'_, MultiplayerManagerMessage> {
         let mut header = widget::row![
-            text(TITLE)
+            text(title())
                 .size(Pixels(TITLE_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())
@@ -1470,8 +1536,8 @@ fn note_box<'a>(
 /// `@tr("Connection problem ({}): {}", code, message)`.
 fn fault_line(code: i32, message: &str) -> String {
     FAULT_LINE
-        .replacen("{}", &code.to_string(), 1)
-        .replacen("{}", message, 1)
+        .replacen(tr("NotificationText", "{}"), &code.to_string(), 1)
+        .replacen(tr("NotificationText", "{}"), message, 1)
 }
 
 /// No per-widget opacity in iced: each colour carries the alpha instead.

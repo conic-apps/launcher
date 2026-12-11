@@ -104,9 +104,11 @@
 
 use std::time::Duration;
 
+use crate::iced_frontend::i18n::tr;
 use crate::iced_frontend::overlays::command_palette::{
     CommandPaletteOverlay, EmptyKind, PaletteItem,
 };
+
 use iced::keyboard::{Key, key};
 use iced::widget::image::Handle;
 use iced::{Subscription, Task};
@@ -1178,10 +1180,10 @@ fn instance_command_row(command: &InstanceCommand, id: &str) -> Row {
 /// A row's subtitle: the project type's name, or the data the row already holds.
 fn subtitle(catalog: &Catalog, kind: &str, subtitle: &str) -> String {
     let msgid = match kind {
-        "modpack" => "Modpack",
-        "resourcepack" => "Resource Pack",
-        "shader" => "Shader",
-        "mod" => "Mod",
+        "modpack" => tr("CommandText", "Modpack"),
+        "resourcepack" => tr("CommandText", "Resource Pack"),
+        "shader" => tr("CommandText", "Shader"),
+        "mod" => tr("CommandText", "Mod"),
         _ => return subtitle.to_owned(),
     };
 
@@ -1235,8 +1237,8 @@ impl std::fmt::Debug for Message {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Toggle => f.write_str("Toggle"),
-            Self::Open => f.write_str("Open"),
-            Self::Close => f.write_str("Close"),
+            Self::Open => f.write_str(tr("CommandText", "Open")),
+            Self::Close => f.write_str(tr("CommandText", "Close")),
             Self::QueryChanged(query) => f.debug_tuple("QueryChanged").field(query).finish(),
             Self::ClearQuery => f.write_str("ClearQuery"),
             Self::BackToRoot => f.write_str("BackToRoot"),
@@ -1244,9 +1246,10 @@ impl std::fmt::Debug for Message {
             Self::Backspace => f.write_str("Backspace"),
             Self::Escape => f.write_str("Escape"),
             Self::Search(beat) => f.debug_tuple("Search").field(beat).finish(),
-            Self::Instances(instances) => {
-                f.debug_tuple("Instances").field(&instances.len()).finish()
-            }
+            Self::Instances(instances) => f
+                .debug_tuple(tr("CommandText", "Instances"))
+                .field(&instances.len())
+                .finish(),
         }
     }
 }
@@ -1377,16 +1380,16 @@ fn on_key(
 /// `CommandText.title`: a row's title, resolved from the kind it carries.
 fn title(catalog: &Catalog, kind: &str, text: &str) -> String {
     let msgid = match kind {
-        "launch-instance" => "Launch instance",
-        "create-instance" => "Create instance",
-        "add-account" => "Add game profile",
-        "search-modrinth" => "Search on Modrinth",
-        "search-curseforge" => "Search on CurseForge",
-        "instance-launch" => "Launch",
-        "instance-settings" => "Open settings",
-        "instance-saves" => "Open saves list",
-        "instance-mods" => "Open mods list",
-        "instance-resourcepacks" => "Open resource packs list",
+        "launch-instance" => tr("CommandText", "Launch instance"),
+        "create-instance" => tr("CommandText", "Create instance"),
+        "add-account" => tr("CommandText", "Add game profile"),
+        "search-modrinth" => tr("CommandText", "Search on Modrinth"),
+        "search-curseforge" => tr("CommandText", "Search on CurseForge"),
+        "instance-launch" => tr("CommandText", "Launch"),
+        "instance-settings" => tr("CommandText", "Open settings"),
+        "instance-saves" => tr("CommandText", "Open saves list"),
+        "instance-mods" => tr("CommandText", "Open mods list"),
+        "instance-resourcepacks" => tr("CommandText", "Open resource packs list"),
         _ => return text.to_owned(),
     };
 
@@ -1399,15 +1402,15 @@ fn author(catalog: &Catalog, name: &str) -> String {
         return String::new();
     }
 
-    catalog.t_args(CONTEXT, "by {}", &[&name])
+    catalog.t_args(CONTEXT, tr("CommandText", "by {}"), &[&name])
 }
 
 /// `CommandText.section`: the heading above a section of results.
 fn section(catalog: &Catalog, kind: &str) -> String {
     let msgid = match kind {
-        "instances" => "Instances",
-        "results" => "Search results",
-        "commands" => "Commands",
+        "instances" => tr("CommandText", "Instances"),
+        "results" => tr("CommandText", "Search results"),
+        "commands" => tr("CommandText", "Commands"),
         _ => return String::new(),
     };
 
@@ -1417,8 +1420,8 @@ fn section(catalog: &Catalog, kind: &str) -> String {
 /// `CommandText.action`: the footer's hint for the selected row.
 fn action(catalog: &Catalog, kind: &str) -> String {
     let msgid = match kind {
-        "launch" => "Launch",
-        "open" => "Open",
+        "launch" => tr("CommandText", "Launch"),
+        "open" => tr("CommandText", "Open"),
         _ => return String::new(),
     };
 
@@ -1428,13 +1431,13 @@ fn action(catalog: &Catalog, kind: &str) -> String {
 /// `CommandText.placeholder`, which depends on the mode and, online, on the site.
 fn placeholder(catalog: &Catalog, mode: Mode, source: Source) -> String {
     let msgid = match mode {
-        Mode::LaunchInstance => "Select an instance to launch…",
-        Mode::InstanceActions => "Search actions…",
+        Mode::LaunchInstance => tr("CommandText", "Select an instance to launch…"),
+        Mode::InstanceActions => tr("CommandText", "Search actions…"),
         Mode::SearchOnline => match source {
-            Source::CurseForge => "Search on CurseForge…",
-            Source::Modrinth => "Search on Modrinth…",
+            Source::CurseForge => tr("CommandText", "Search on CurseForge…"),
+            Source::Modrinth => tr("CommandText", "Search on Modrinth…"),
         },
-        Mode::Root => "Search commands or instances…",
+        Mode::Root => tr("CommandText", "Search commands or instances…"),
     };
 
     catalog.t(CONTEXT, msgid).to_owned()
@@ -1445,12 +1448,18 @@ fn placeholder(catalog: &Catalog, mode: Mode, source: Source) -> String {
 fn breadcrumb(catalog: &Catalog, mode: Mode, source: Source, target: &str) -> String {
     match mode {
         Mode::InstanceActions => target.to_owned(),
-        Mode::LaunchInstance => catalog.t(CONTEXT, "Launch instance").to_owned(),
+        Mode::LaunchInstance => catalog
+            .t(CONTEXT, tr("CommandText", "Launch instance"))
+            .to_owned(),
         Mode::SearchOnline => match source {
-            Source::CurseForge => catalog.t(CONTEXT, "Search on CurseForge").to_owned(),
-            Source::Modrinth => catalog.t(CONTEXT, "Search on Modrinth").to_owned(),
+            Source::CurseForge => catalog
+                .t(CONTEXT, tr("CommandText", "Search on CurseForge"))
+                .to_owned(),
+            Source::Modrinth => catalog
+                .t(CONTEXT, tr("CommandText", "Search on Modrinth"))
+                .to_owned(),
         },
-        Mode::Root => catalog.t(CONTEXT, "Commands").to_owned(),
+        Mode::Root => catalog.t(CONTEXT, tr("CommandText", "Commands")).to_owned(),
     }
 }
 
@@ -1463,11 +1472,11 @@ fn empty(catalog: &Catalog, kind: EmptyKind, source: Source) -> String {
         EmptyKind::TypeToSearch => match source {
             // Name the site: only Enter performs a search, so do not promise that
             // a key does something here.
-            Source::CurseForge => "Type keywords to search on CurseForge",
-            Source::Modrinth => "Type keywords to search on Modrinth",
+            Source::CurseForge => tr("CommandText", "Type keywords to search on CurseForge"),
+            Source::Modrinth => tr("CommandText", "Type keywords to search on Modrinth"),
         },
-        EmptyKind::Failed => "Search failed, please try again",
-        EmptyKind::NoMatches | EmptyKind::None => "No matching results",
+        EmptyKind::Failed => tr("CommandText", "Search failed, please try again"),
+        EmptyKind::NoMatches | EmptyKind::None => tr("CommandText", "No matching results"),
         EmptyKind::Searching => return String::new(),
     };
 
@@ -1502,8 +1511,8 @@ pub fn palette(
             state.source(),
             state.target_name(),
         ))
-        .back_hint(catalog.t(CONTEXT, "Back"))
-        .close_hint(catalog.t(CONTEXT, "Close"))
+        .back_hint(catalog.t(CONTEXT, tr("CommandText", "Back")))
+        .close_hint(catalog.t(CONTEXT, tr("CommandText", "Close")))
         .action(action(catalog, state.selected_action_kind()))
         .items(
             state

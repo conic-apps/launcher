@@ -47,57 +47,120 @@ const LABEL_ALPHA: f32 = 0.9;
 
 /// `@tr("Basic settings")`.
 fn group_basic() -> &'static str {
-    tr("SettingsGame", "Basic settings")
+    tr("SettingsGame", tr("SettingsGame", "Basic settings"))
 }
 
 /// `@tr("Game window size")`, `@tr("Quit launcher after launching game")`.
 fn window_size() -> &'static str {
-    tr("SettingsGame", "Game window size")
+    tr("SettingsGame", tr("SettingsGame", "Game window size"))
 }
-const QUIT_AFTER_LAUNCH: &str = "Quit launcher after launching game";
+fn quit_after_launch() -> &'static str {
+    tr("SettingsGame", "Quit launcher after launching game")
+}
 
 /// `@tr("Fullscreen")`.
-const FULLSCREEN: &str = "Fullscreen";
+fn fullscreen() -> &'static str {
+    tr("SettingsGame", "Fullscreen")
+}
 
 /// `@tr("W")` and `@tr("H")`, the two size fields' placeholders.
-const WIDTH_PLACEHOLDER: &str = "W";
-const HEIGHT_PLACEHOLDER: &str = "H";
+fn width_placeholder() -> &'static str {
+    tr("SettingsGame", "W")
+}
+fn height_placeholder() -> &'static str {
+    tr("SettingsGame", "H")
+}
 
 /// `@tr("Memory")`, `@tr("Auto-allocate memory")`,
 /// `@tr("Manual memory allocation")` and its description.
-const MEMORY: &str = "Memory";
-const AUTO_MEMORY: &str = "Auto-allocate memory";
-const MANUAL_MEMORY: &str = "Manual memory allocation";
-const MANUAL_MEMORY_DESCRIPTION: &str = "Manually set the maximum Java heap size";
+fn memory() -> &'static str {
+    tr("SettingsGame", "Memory")
+}
+fn auto_memory() -> &'static str {
+    tr("SettingsGame", "Auto-allocate memory")
+}
+fn manual_memory() -> &'static str {
+    tr("SettingsGame", "Manual memory allocation")
+}
+fn manual_memory_description() -> &'static str {
+    tr("SettingsGame", "Manually set the maximum Java heap size")
+}
 
 /// `MB`, the unit label after the heap field.
 const MEGABYTES: &str = "MB";
 
 /// `@tr("Advanced launch options")`.
-const ADVANCED: &str = "Advanced launch options";
+fn advanced() -> &'static str {
+    tr("SettingsGame", "Advanced launch options")
+}
 
 /// The advanced rows' titles and descriptions, in the `.slint` order.
-const GC: &str = "Java garbage collector";
-const EXTRA_JVM: &str = "Extra JVM arguments";
-const EXTRA_JVM_DESCRIPTION: &str = "Appended after default JVM arguments";
-const EXTRA_MC: &str = "Extra game arguments";
-const EXTRA_MC_DESCRIPTION: &str = "Additional arguments for the game";
-const EXTRA_CLASS_PATHS: &str = "Extra class paths";
-const EXTRA_CLASS_PATHS_DESCRIPTION: &str =
-    "Separated by semicolons on Windows, colons on other systems";
-const BEFORE_LAUNCH: &str = "Execute before launch";
-const BEFORE_LAUNCH_DESCRIPTION: &str = "Added before the launch command";
-const WRAP_COMMAND: &str = "Wrap command";
-const WRAP_COMMAND_DESCRIPTION: &str = "Added at the beginning of the launch command";
-const AFTER_LAUNCH: &str = "Execute after launch";
-const AFTER_LAUNCH_DESCRIPTION: &str = "Added at the end of the launch script";
-const IGNORE_CERTS: &str = "Ignore invalid Minecraft certificates";
-const IGNORE_CERTS_DESCRIPTION: &str =
-    "Adds -Dfml.ignoreInvalidMinecraftCertificates=true to JVM arguments";
-const IGNORE_PATCHES: &str = "Ignore patch discrepancies";
-const IGNORE_PATCHES_DESCRIPTION: &str =
-    "Adds -Dfml.ignorePatchDiscrepancies=true to JVM arguments";
-const SKIP_FILE_CHECK: &str = "Skip game file check";
+fn gc() -> &'static str {
+    tr("SettingsGame", "Java garbage collector")
+}
+fn extra_jvm() -> &'static str {
+    tr("SettingsGame", "Extra JVM arguments")
+}
+fn extra_jvm_description() -> &'static str {
+    tr("SettingsGame", "Appended after default JVM arguments")
+}
+fn extra_mc() -> &'static str {
+    tr("SettingsGame", "Extra game arguments")
+}
+fn extra_mc_description() -> &'static str {
+    tr("SettingsGame", "Additional arguments for the game")
+}
+fn extra_class_paths() -> &'static str {
+    tr("SettingsGame", "Extra class paths")
+}
+fn extra_class_paths_description() -> &'static str {
+    tr(
+        "SettingsGame",
+        "Separated by semicolons on Windows, colons on other systems",
+    )
+}
+fn before_launch() -> &'static str {
+    tr("SettingsGame", "Execute before launch")
+}
+fn before_launch_description() -> &'static str {
+    tr("SettingsGame", "Added before the launch command")
+}
+fn wrap_command() -> &'static str {
+    tr("SettingsGame", "Wrap command")
+}
+fn wrap_command_description() -> &'static str {
+    tr(
+        "SettingsGame",
+        "Added at the beginning of the launch command",
+    )
+}
+fn after_launch() -> &'static str {
+    tr("SettingsGame", "Execute after launch")
+}
+fn after_launch_description() -> &'static str {
+    tr("SettingsGame", "Added at the end of the launch script")
+}
+fn ignore_certs() -> &'static str {
+    tr("SettingsGame", "Ignore invalid Minecraft certificates")
+}
+fn ignore_certs_description() -> &'static str {
+    tr(
+        "SettingsGame",
+        "Adds -Dfml.ignoreInvalidMinecraftCertificates=true to JVM arguments",
+    )
+}
+fn ignore_patches() -> &'static str {
+    tr("SettingsGame", "Ignore patch discrepancies")
+}
+fn ignore_patches_description() -> &'static str {
+    tr(
+        "SettingsGame",
+        "Adds -Dfml.ignorePatchDiscrepancies=true to JVM arguments",
+    )
+}
+fn skip_file_check() -> &'static str {
+    tr("SettingsGame", "Skip game file check")
+}
 
 /// The four garbage collectors `AppConfig.gc` picks between; the labels are the
 /// keys themselves.
@@ -211,7 +274,7 @@ impl<'a> SettingsGame<'a> {
         let size_row = row![
             Input::new(tokens)
                 .input_width(FIELD_WIDTH)
-                .placeholder(WIDTH_PLACEHOLDER)
+                .placeholder(width_placeholder())
                 .number_only(true)
                 .input_enabled(!self.config.launch_fullscreen)
                 .value(self.config.launch_width)
@@ -220,14 +283,14 @@ impl<'a> SettingsGame<'a> {
             iced::widget::Space::new().width(Length::Fixed(SPACER_16)),
             Input::new(tokens)
                 .input_width(FIELD_WIDTH)
-                .placeholder(HEIGHT_PLACEHOLDER)
+                .placeholder(height_placeholder())
                 .number_only(true)
                 .input_enabled(!self.config.launch_fullscreen)
                 .value(self.config.launch_height)
                 .on_input(Message::LaunchHeight)
                 .view(),
             iced::widget::Space::new().width(Length::Fixed(SPACER_8)),
-            side_label(tokens, FULLSCREEN),
+            side_label(tokens, fullscreen()),
             Switch::new(tokens)
                 .checked(self.config.launch_fullscreen)
                 .on_toggle(Message::LaunchFullscreen(!self.config.launch_fullscreen)),
@@ -240,7 +303,7 @@ impl<'a> SettingsGame<'a> {
                 SettingItem::new(tokens, window_size())
                     .group_first(true)
                     .trailing(size_row),
-                SettingItem::new(tokens, QUIT_AFTER_LAUNCH)
+                SettingItem::new(tokens, quit_after_launch())
                     .group_last(true)
                     .trailing(
                         Switch::new(tokens)
@@ -267,27 +330,27 @@ impl<'a> SettingsGame<'a> {
         let memory = SettingGroup::new(
             tokens,
             [
-                SettingItem::new(tokens, AUTO_MEMORY)
+                SettingItem::new(tokens, auto_memory())
                     .group_first(true)
                     .trailing(
                         Switch::new(tokens)
                             .checked(self.config.auto_memory)
                             .on_toggle(Message::AutoMemory(!self.config.auto_memory)),
                     ),
-                SettingItem::new(tokens, MANUAL_MEMORY)
-                    .description(MANUAL_MEMORY_DESCRIPTION)
+                SettingItem::new(tokens, manual_memory())
+                    .description(manual_memory_description())
                     .group_last(true)
                     .item_disabled(self.config.auto_memory)
                     .trailing(heap_row),
             ],
         )
-        .title(MEMORY);
+        .title(memory());
 
-        let advanced = SettingCollapse::new(tokens, ADVANCED)
+        let advanced = SettingCollapse::new(tokens, advanced())
             .resetable(self.advanced_changed())
             .on_reset(|| Message::ResetAdvanced)
             .push(
-                SettingItem::new(tokens, GC).trailing(
+                SettingItem::new(tokens, gc()).trailing(
                     Select::new(tokens, self.collectors)
                         .display_name(self.collectors)
                         .value(self.config.gc)
@@ -297,49 +360,49 @@ impl<'a> SettingsGame<'a> {
             )
             .push(advanced_text_row(
                 tokens,
-                EXTRA_JVM,
-                EXTRA_JVM_DESCRIPTION,
+                extra_jvm(),
+                extra_jvm_description(),
                 self.config.extra_jvm_args,
                 Message::ExtraJvmArgs,
             ))
             .push(advanced_text_row(
                 tokens,
-                EXTRA_MC,
-                EXTRA_MC_DESCRIPTION,
+                extra_mc(),
+                extra_mc_description(),
                 self.config.extra_mc_args,
                 Message::ExtraMcArgs,
             ))
             .push(advanced_text_row(
                 tokens,
-                EXTRA_CLASS_PATHS,
-                EXTRA_CLASS_PATHS_DESCRIPTION,
+                extra_class_paths(),
+                extra_class_paths_description(),
                 self.config.extra_class_paths,
                 Message::ExtraClassPaths,
             ))
             .push(advanced_text_row(
                 tokens,
-                BEFORE_LAUNCH,
-                BEFORE_LAUNCH_DESCRIPTION,
+                before_launch(),
+                before_launch_description(),
                 self.config.before_launch,
                 Message::BeforeLaunch,
             ))
             .push(advanced_text_row(
                 tokens,
-                WRAP_COMMAND,
-                WRAP_COMMAND_DESCRIPTION,
+                wrap_command(),
+                wrap_command_description(),
                 self.config.wrap_command,
                 Message::WrapCommand,
             ))
             .push(advanced_text_row(
                 tokens,
-                AFTER_LAUNCH,
-                AFTER_LAUNCH_DESCRIPTION,
+                after_launch(),
+                after_launch_description(),
                 self.config.after_launch,
                 Message::AfterLaunch,
             ))
             .push(
-                SettingItem::new(tokens, IGNORE_CERTS)
-                    .description(IGNORE_CERTS_DESCRIPTION)
+                SettingItem::new(tokens, ignore_certs())
+                    .description(ignore_certs_description())
                     .trailing(
                         Switch::new(tokens)
                             .checked(self.config.ignore_invalid_certs)
@@ -349,8 +412,8 @@ impl<'a> SettingsGame<'a> {
                     ),
             )
             .push(
-                SettingItem::new(tokens, IGNORE_PATCHES)
-                    .description(IGNORE_PATCHES_DESCRIPTION)
+                SettingItem::new(tokens, ignore_patches())
+                    .description(ignore_patches_description())
                     .trailing(
                         Switch::new(tokens)
                             .checked(self.config.ignore_patch_discrepancies)
@@ -360,7 +423,7 @@ impl<'a> SettingsGame<'a> {
                     ),
             )
             .push(
-                SettingItem::new(tokens, SKIP_FILE_CHECK)
+                SettingItem::new(tokens, skip_file_check())
                     .group_last(true)
                     .trailing(
                         Switch::new(tokens)
