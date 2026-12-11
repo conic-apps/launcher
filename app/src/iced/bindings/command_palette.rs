@@ -273,57 +273,59 @@ struct Command {
     action: Action,
 }
 
-const COMMANDS: [Command; 5] = [
-    Command {
-        key: "launch-instance",
-        title_kind: "launch-instance",
-        title: "Launch instance",
-        icon: "play",
-        has_children: true,
-        action: Action::EnterMode {
-            mode: Mode::LaunchInstance,
-            source: Source::Modrinth,
+fn commands() -> [Command; 5] {
+    [
+        Command {
+            key: "launch-instance",
+            title_kind: "launch-instance",
+            title: tr("CommandText", "Launch instance"),
+            icon: "play",
+            has_children: true,
+            action: Action::EnterMode {
+                mode: Mode::LaunchInstance,
+                source: Source::Modrinth,
+            },
         },
-    },
-    Command {
-        key: "create-instance",
-        title_kind: "create-instance",
-        title: "Create instance",
-        icon: "add",
-        has_children: false,
-        action: Action::CreateInstance,
-    },
-    Command {
-        key: "add-account",
-        title_kind: "add-account",
-        title: "Add game profile",
-        icon: "user-add",
-        has_children: false,
-        action: Action::AddAccount,
-    },
-    Command {
-        key: "search-modrinth",
-        title_kind: "search-modrinth",
-        title: "Search on Modrinth",
-        icon: "modrinth",
-        has_children: true,
-        action: Action::EnterMode {
-            mode: Mode::SearchOnline,
-            source: Source::Modrinth,
+        Command {
+            key: "create-instance",
+            title_kind: "create-instance",
+            title: tr("CommandText", "Create instance"),
+            icon: "add",
+            has_children: false,
+            action: Action::CreateInstance,
         },
-    },
-    Command {
-        key: "search-curseforge",
-        title_kind: "search-curseforge",
-        title: "Search on CurseForge",
-        icon: "curseforge",
-        has_children: true,
-        action: Action::EnterMode {
-            mode: Mode::SearchOnline,
-            source: Source::CurseForge,
+        Command {
+            key: "add-account",
+            title_kind: "add-account",
+            title: tr("CommandText", "Add game profile"),
+            icon: "user-add",
+            has_children: false,
+            action: Action::AddAccount,
         },
-    },
-];
+        Command {
+            key: "search-modrinth",
+            title_kind: "search-modrinth",
+            title: tr("CommandText", "Search on Modrinth"),
+            icon: "modrinth",
+            has_children: true,
+            action: Action::EnterMode {
+                mode: Mode::SearchOnline,
+                source: Source::Modrinth,
+            },
+        },
+        Command {
+            key: "search-curseforge",
+            title_kind: "search-curseforge",
+            title: tr("CommandText", "Search on CurseForge"),
+            icon: "curseforge",
+            has_children: true,
+            action: Action::EnterMode {
+                mode: Mode::SearchOnline,
+                source: Source::CurseForge,
+            },
+        },
+    ]
+}
 
 /// One operation of an instance's sub-menu.
 ///
@@ -338,43 +340,45 @@ struct InstanceCommand {
 }
 
 /// The five operations, in the order the sub-menu lists them.
-const INSTANCE_COMMANDS: [InstanceCommand; 5] = [
-    InstanceCommand {
-        key: "instance-launch",
-        title_kind: "instance-launch",
-        title: "Launch",
-        icon: "play",
-        kind: InstanceCommandKind::Launch,
-    },
-    InstanceCommand {
-        key: "instance-settings",
-        title_kind: "instance-settings",
-        title: "Open settings",
-        icon: "settings",
-        kind: InstanceCommandKind::Settings,
-    },
-    InstanceCommand {
-        key: "instance-saves",
-        title_kind: "instance-saves",
-        title: "Open saves list",
-        icon: "save-outline",
-        kind: InstanceCommandKind::Content("saves"),
-    },
-    InstanceCommand {
-        key: "instance-mods",
-        title_kind: "instance-mods",
-        title: "Open mods list",
-        icon: "extension-puzzle-outline",
-        kind: InstanceCommandKind::Content("mods"),
-    },
-    InstanceCommand {
-        key: "instance-resourcepacks",
-        title_kind: "instance-resourcepacks",
-        title: "Open resource packs list",
-        icon: "folder-outline",
-        kind: InstanceCommandKind::Content("resourcepacks"),
-    },
-];
+fn instance_commands() -> [InstanceCommand; 5] {
+    [
+        InstanceCommand {
+            key: "instance-launch",
+            title_kind: "instance-launch",
+            title: tr("CommandText", "Launch"),
+            icon: "play",
+            kind: InstanceCommandKind::Launch,
+        },
+        InstanceCommand {
+            key: "instance-settings",
+            title_kind: "instance-settings",
+            title: tr("CommandText", "Open settings"),
+            icon: "settings",
+            kind: InstanceCommandKind::Settings,
+        },
+        InstanceCommand {
+            key: "instance-saves",
+            title_kind: "instance-saves",
+            title: tr("CommandText", "Open saves list"),
+            icon: "save-outline",
+            kind: InstanceCommandKind::Content("saves"),
+        },
+        InstanceCommand {
+            key: "instance-mods",
+            title_kind: "instance-mods",
+            title: tr("CommandText", "Open mods list"),
+            icon: "extension-puzzle-outline",
+            kind: InstanceCommandKind::Content("mods"),
+        },
+        InstanceCommand {
+            key: "instance-resourcepacks",
+            title_kind: "instance-resourcepacks",
+            title: tr("CommandText", "Open resource packs list"),
+            icon: "folder-outline",
+            kind: InstanceCommandKind::Content("resourcepacks"),
+        },
+    ]
+}
 
 /// A row as the projection keeps it, before [`Row::item`] resolves its text.
 ///
@@ -975,7 +979,7 @@ impl CommandPalette {
             Mode::InstanceActions => {
                 let id = self.target.as_ref().map_or("", |target| target.id.as_str());
 
-                INSTANCE_COMMANDS
+                instance_commands()
                     .iter()
                     .filter(|command| {
                         query.is_empty() || command.title.to_lowercase().contains(query)
@@ -998,7 +1002,8 @@ impl CommandPalette {
                 // The commands whose title contains the query, or — when none of
                 // them does — the instances. It matches the *source* string; the
                 // row still shows the translation, resolved by `Row::item`.
-                let matched: Vec<&Command> = COMMANDS
+                let commands = commands();
+                let matched: Vec<&Command> = commands
                     .iter()
                     .filter(|command| {
                         query.is_empty() || command.title.to_lowercase().contains(query)
@@ -1180,10 +1185,10 @@ fn instance_command_row(command: &InstanceCommand, id: &str) -> Row {
 /// A row's subtitle: the project type's name, or the data the row already holds.
 fn subtitle(catalog: &Catalog, kind: &str, subtitle: &str) -> String {
     let msgid = match kind {
-        "modpack" => tr("CommandText", "Modpack"),
-        "resourcepack" => tr("CommandText", "Resource Pack"),
-        "shader" => tr("CommandText", "Shader"),
-        "mod" => tr("CommandText", "Mod"),
+        "modpack" => tr("CommandText", tr("CommandText", "Modpack")),
+        "resourcepack" => tr("CommandText", tr("CommandText", "Resource Pack")),
+        "shader" => tr("CommandText", tr("CommandText", "Shader")),
+        "mod" => tr("CommandText", tr("CommandText", "Mod")),
         _ => return subtitle.to_owned(),
     };
 
@@ -1237,8 +1242,8 @@ impl std::fmt::Debug for Message {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Toggle => f.write_str("Toggle"),
-            Self::Open => f.write_str(tr("CommandText", "Open")),
-            Self::Close => f.write_str(tr("CommandText", "Close")),
+            Self::Open => f.write_str(tr("CommandText", tr("CommandText", "Open"))),
+            Self::Close => f.write_str(tr("CommandText", tr("CommandText", "Close"))),
             Self::QueryChanged(query) => f.debug_tuple("QueryChanged").field(query).finish(),
             Self::ClearQuery => f.write_str("ClearQuery"),
             Self::BackToRoot => f.write_str("BackToRoot"),
@@ -1247,7 +1252,7 @@ impl std::fmt::Debug for Message {
             Self::Escape => f.write_str("Escape"),
             Self::Search(beat) => f.debug_tuple("Search").field(beat).finish(),
             Self::Instances(instances) => f
-                .debug_tuple(tr("CommandText", "Instances"))
+                .debug_tuple(tr("CommandText", tr("CommandText", "Instances")))
                 .field(&instances.len())
                 .finish(),
         }
@@ -1380,16 +1385,18 @@ fn on_key(
 /// `CommandText.title`: a row's title, resolved from the kind it carries.
 fn title(catalog: &Catalog, kind: &str, text: &str) -> String {
     let msgid = match kind {
-        "launch-instance" => tr("CommandText", "Launch instance"),
-        "create-instance" => tr("CommandText", "Create instance"),
-        "add-account" => tr("CommandText", "Add game profile"),
-        "search-modrinth" => tr("CommandText", "Search on Modrinth"),
-        "search-curseforge" => tr("CommandText", "Search on CurseForge"),
-        "instance-launch" => tr("CommandText", "Launch"),
-        "instance-settings" => tr("CommandText", "Open settings"),
-        "instance-saves" => tr("CommandText", "Open saves list"),
-        "instance-mods" => tr("CommandText", "Open mods list"),
-        "instance-resourcepacks" => tr("CommandText", "Open resource packs list"),
+        "launch-instance" => tr("CommandText", tr("CommandText", "Launch instance")),
+        "create-instance" => tr("CommandText", tr("CommandText", "Create instance")),
+        "add-account" => tr("CommandText", tr("CommandText", "Add game profile")),
+        "search-modrinth" => tr("CommandText", tr("CommandText", "Search on Modrinth")),
+        "search-curseforge" => tr("CommandText", tr("CommandText", "Search on CurseForge")),
+        "instance-launch" => tr("CommandText", tr("CommandText", "Launch")),
+        "instance-settings" => tr("CommandText", tr("CommandText", "Open settings")),
+        "instance-saves" => tr("CommandText", tr("CommandText", "Open saves list")),
+        "instance-mods" => tr("CommandText", tr("CommandText", "Open mods list")),
+        "instance-resourcepacks" => {
+            tr("CommandText", tr("CommandText", "Open resource packs list"))
+        }
         _ => return text.to_owned(),
     };
 
@@ -1402,15 +1409,19 @@ fn author(catalog: &Catalog, name: &str) -> String {
         return String::new();
     }
 
-    catalog.t_args(CONTEXT, tr("CommandText", "by {}"), &[&name])
+    catalog.t_args(
+        CONTEXT,
+        tr("CommandText", tr("CommandText", "by {}")),
+        &[&name],
+    )
 }
 
 /// `CommandText.section`: the heading above a section of results.
 fn section(catalog: &Catalog, kind: &str) -> String {
     let msgid = match kind {
-        "instances" => tr("CommandText", "Instances"),
-        "results" => tr("CommandText", "Search results"),
-        "commands" => tr("CommandText", "Commands"),
+        "instances" => tr("CommandText", tr("CommandText", "Instances")),
+        "results" => tr("CommandText", tr("CommandText", "Search results")),
+        "commands" => tr("CommandText", tr("CommandText", "Commands")),
         _ => return String::new(),
     };
 
@@ -1420,8 +1431,8 @@ fn section(catalog: &Catalog, kind: &str) -> String {
 /// `CommandText.action`: the footer's hint for the selected row.
 fn action(catalog: &Catalog, kind: &str) -> String {
     let msgid = match kind {
-        "launch" => tr("CommandText", "Launch"),
-        "open" => tr("CommandText", "Open"),
+        "launch" => tr("CommandText", tr("CommandText", "Launch")),
+        "open" => tr("CommandText", tr("CommandText", "Open")),
         _ => return String::new(),
     };
 
@@ -1431,13 +1442,19 @@ fn action(catalog: &Catalog, kind: &str) -> String {
 /// `CommandText.placeholder`, which depends on the mode and, online, on the site.
 fn placeholder(catalog: &Catalog, mode: Mode, source: Source) -> String {
     let msgid = match mode {
-        Mode::LaunchInstance => tr("CommandText", "Select an instance to launch…"),
-        Mode::InstanceActions => tr("CommandText", "Search actions…"),
+        Mode::LaunchInstance => tr(
+            "CommandText",
+            tr("CommandText", "Select an instance to launch…"),
+        ),
+        Mode::InstanceActions => tr("CommandText", tr("CommandText", "Search actions…")),
         Mode::SearchOnline => match source {
-            Source::CurseForge => tr("CommandText", "Search on CurseForge…"),
-            Source::Modrinth => tr("CommandText", "Search on Modrinth…"),
+            Source::CurseForge => tr("CommandText", tr("CommandText", "Search on CurseForge…")),
+            Source::Modrinth => tr("CommandText", tr("CommandText", "Search on Modrinth…")),
         },
-        Mode::Root => tr("CommandText", "Search commands or instances…"),
+        Mode::Root => tr(
+            "CommandText",
+            tr("CommandText", "Search commands or instances…"),
+        ),
     };
 
     catalog.t(CONTEXT, msgid).to_owned()
@@ -1449,17 +1466,28 @@ fn breadcrumb(catalog: &Catalog, mode: Mode, source: Source, target: &str) -> St
     match mode {
         Mode::InstanceActions => target.to_owned(),
         Mode::LaunchInstance => catalog
-            .t(CONTEXT, tr("CommandText", "Launch instance"))
+            .t(
+                CONTEXT,
+                tr("CommandText", tr("CommandText", "Launch instance")),
+            )
             .to_owned(),
         Mode::SearchOnline => match source {
             Source::CurseForge => catalog
-                .t(CONTEXT, tr("CommandText", "Search on CurseForge"))
+                .t(
+                    CONTEXT,
+                    tr("CommandText", tr("CommandText", "Search on CurseForge")),
+                )
                 .to_owned(),
             Source::Modrinth => catalog
-                .t(CONTEXT, tr("CommandText", "Search on Modrinth"))
+                .t(
+                    CONTEXT,
+                    tr("CommandText", tr("CommandText", "Search on Modrinth")),
+                )
                 .to_owned(),
         },
-        Mode::Root => catalog.t(CONTEXT, tr("CommandText", "Commands")).to_owned(),
+        Mode::Root => catalog
+            .t(CONTEXT, tr("CommandText", tr("CommandText", "Commands")))
+            .to_owned(),
     }
 }
 
@@ -1472,11 +1500,22 @@ fn empty(catalog: &Catalog, kind: EmptyKind, source: Source) -> String {
         EmptyKind::TypeToSearch => match source {
             // Name the site: only Enter performs a search, so do not promise that
             // a key does something here.
-            Source::CurseForge => tr("CommandText", "Type keywords to search on CurseForge"),
-            Source::Modrinth => tr("CommandText", "Type keywords to search on Modrinth"),
+            Source::CurseForge => tr(
+                "CommandText",
+                tr("CommandText", "Type keywords to search on CurseForge"),
+            ),
+            Source::Modrinth => tr(
+                "CommandText",
+                tr("CommandText", "Type keywords to search on Modrinth"),
+            ),
         },
-        EmptyKind::Failed => tr("CommandText", "Search failed, please try again"),
-        EmptyKind::NoMatches | EmptyKind::None => tr("CommandText", "No matching results"),
+        EmptyKind::Failed => tr(
+            "CommandText",
+            tr("CommandText", "Search failed, please try again"),
+        ),
+        EmptyKind::NoMatches | EmptyKind::None => {
+            tr("CommandText", tr("CommandText", "No matching results"))
+        }
         EmptyKind::Searching => return String::new(),
     };
 
@@ -1511,8 +1550,8 @@ pub fn palette(
             state.source(),
             state.target_name(),
         ))
-        .back_hint(catalog.t(CONTEXT, tr("CommandText", "Back")))
-        .close_hint(catalog.t(CONTEXT, tr("CommandText", "Close")))
+        .back_hint(catalog.t(CONTEXT, tr("CommandText", tr("CommandText", "Back"))))
+        .close_hint(catalog.t(CONTEXT, tr("CommandText", tr("CommandText", "Close"))))
         .action(action(catalog, state.selected_action_kind()))
         .items(
             state
@@ -1682,10 +1721,10 @@ mod tests {
 
         assert_eq!(palette.mode(), Mode::InstanceActions);
         assert_eq!(palette.target_name(), "World");
-        assert_eq!(INSTANCE_COMMANDS.len(), 5);
+        assert_eq!(instance_commands().len(), 5);
         assert_eq!(palette.rows().len(), 5);
 
-        for (row, command) in palette.rows().iter().zip(&INSTANCE_COMMANDS) {
+        for (row, command) in palette.rows().iter().zip(&instance_commands()) {
             assert_eq!(row.key, command.key);
             assert_eq!(row.action_kind, "open");
             assert!(matches!(

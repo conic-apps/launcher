@@ -99,6 +99,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::iced_frontend::i18n::tr;
 use crate::iced_frontend::overlays::content::card::{CardTag, ContentCard};
 use crate::iced_frontend::overlays::content::save_details_panel::{SaveChip, SaveDetail};
 use chrono::{Datelike, Local, TimeZone};
@@ -106,6 +107,7 @@ use content::mods::{ModLoader, ResolvedMod};
 use content::resourcepack::Resourcepack;
 use content::saves::LevelSummary;
 use futures::{StreamExt, stream};
+
 use iced::Task;
 use iced::widget::image::Handle;
 use serde_json::{Value, json};
@@ -545,8 +547,8 @@ impl Content {
 
         if let Some(version) = &summary.version {
             chips.push(SaveChip {
-                kind: "version".to_owned(),
-                key: "version".to_owned(),
+                kind: tr("InstanceSummary", "version").to_owned(),
+                key: tr("InstanceSummary", "version").to_owned(),
                 text: version.clone(),
             });
         }
@@ -1477,7 +1479,7 @@ impl Content {
         } else {
             let index = rows.len();
             rows.push(FilterRowView {
-                label: "version",
+                label: tr("InstanceSummary", "version"),
                 // Empty on purpose: the carousel draws the whole track, which is
                 // not a page's worth and so not what a row carries.
                 chips: Vec::new(),
@@ -2277,10 +2279,14 @@ fn last_played(
     match kind {
         "just-now" => catalog.t("GameTime", "Just now").to_string(),
         "hours-ago" if hours == 1 => catalog.t("GameTime", "1 hour ago").to_string(),
-        "hours-ago" => catalog.t_args("GameTime", "{} hours ago", &[&hours]),
+        "hours-ago" => catalog.t_args("GameTime", tr("GameTime", "{} hours ago"), &[&hours]),
         "yesterday" => catalog.t("GameTime", "Yesterday").to_string(),
-        "month-day" => catalog.t_args("GameTime", "{}/{}", &[&month, &day]),
-        "year-month-day" => catalog.t_args("GameTime", "{}/{}/{}", &[&month, &day, &year]),
+        "month-day" => catalog.t_args("GameTime", tr("GameTime", "{}/{}"), &[&month, &day]),
+        "year-month-day" => catalog.t_args(
+            "GameTime",
+            tr("GameTime", "{}/{}/{}"),
+            &[&month, &day, &year],
+        ),
         _ => catalog.t("GameTime", "Never played").to_string(),
     }
 }
@@ -2398,19 +2404,19 @@ fn local_mod_card(mod_info: &ResolvedMod) -> PendingCard {
         tags.push(plain_tag(&capitalize(key), &format!("loader-{key}")));
     }
     if let Some(version) = &mod_info.version {
-        tags.push(plain_tag(version, "version"));
+        tags.push(plain_tag(version, tr("InstanceSummary", "version")));
     }
     PendingCard {
         id: mod_info.path.to_string_lossy().to_string(),
         title: mod_info.name.clone(),
-        subtitle: format!(
-            "by {}",
-            mod_info
+        subtitle: tr("CommandText", "by {}").replace(
+            "{}",
+            &mod_info
                 .authors
                 .iter()
                 .map(|author| author.name.as_str())
                 .collect::<Vec<_>>()
-                .join(",")
+                .join(","),
         ),
         has_subtitle: true,
         description: mod_info.description.clone().unwrap_or_default(),
@@ -2443,7 +2449,7 @@ fn resourcepack_card(pack: &Resourcepack) -> PendingCard {
     };
     let mut tags: Vec<PendingTag> = Vec::new();
     if !range.is_empty() {
-        tags.push(plain_tag(&range, "version"));
+        tags.push(plain_tag(&range, tr("InstanceSummary", "version")));
     }
     PendingCard {
         id: pack.path.to_string_lossy().to_string(),
@@ -3847,7 +3853,7 @@ fn curseforge_card(entry: &Value) -> Option<BuiltCard> {
         .pointer("/latestFilesIndexes/0/gameVersion")
         .and_then(Value::as_str)
     {
-        tags.push(plain_tag(version, "version"));
+        tags.push(plain_tag(version, tr("InstanceSummary", "version")));
     }
     let authors = entry
         .get("authors")
