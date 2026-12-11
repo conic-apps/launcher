@@ -16,7 +16,8 @@
 
 use conic_iced_ui::Tokens;
 use conic_iced_ui::components::overlays::content::{
-    content_root::ContentRoot, mods_panel, packs_panel, resourcepacks_panel, saves_panel,
+    content_root::ContentRoot, details_panel, mods_panel, packs_panel, resourcepacks_panel,
+    saves_panel,
 };
 use iced::{Element, Size};
 
@@ -112,7 +113,11 @@ pub fn view(content: &Content, tokens: Tokens, window_size: Size) -> Element<'_,
             })
         });
 
-    ContentRoot::new(tokens)
+    // The project detail draws what the card already carries. Its gallery and its
+    // version rows come from the request the card's own page makes, which the
+    // binding files as a parsed list rather than as one item's detail — that is
+    // the last piece of this overlay.
+    let mut root = ContentRoot::new(tokens)
         .window_size(window_size)
         .saves(saves)
         .mods(mods)
@@ -123,5 +128,44 @@ pub fn view(content: &Content, tokens: Tokens, window_size: Size) -> Element<'_,
         .resourcepacks_visible(content.panel() == Some(Panel::ResourcePacks))
         .packs_visible(content.panel() == Some(Panel::Packs))
         .on_close(Message::Content(Binding::Close))
-        .view()
+        .on_close_detail(Message::Content(Binding::CloseDetail));
+
+    if let Some(card) = &content.open_card() {
+        let body = details_panel::DetailBody::new(tokens)
+            .title(card.title.clone())
+            .icon(card.icon.clone())
+            .description(card.description.clone())
+            .favorited(card.favorited)
+            .view();
+
+        let id = card.id.clone();
+
+        let panel = details_panel::DetailPanel::new(tokens, body)
+            .open(true)
+            .window_size(window_size)
+            .view()
+            .map(move |message| {
+                Message::Content(match message {
+                    details_panel::Message::OpenSource(url)
+                    | details_panel::Message::LinkClicked(url) => Binding::OpenPath(url),
+                    details_panel::Message::Close => Binding::CloseDetail,
+                    // A `<details>` row in the body is the body's own state.
+                    details_panel::Message::SectionToggled(_) => return Message::ContentIgnored,
+                    details_panel::Message::ToggleFavorite => Binding::ToggleFavorite(id.clone()),
+                    // The install and the cancel are the content-install use case's,
+                    // which has no iced caller yet; the panel reports them and the
+                    // shell names that rather than pretending to act.
+                    details_panel::Message::Download
+                    | details_panel::Message::Remove
+                    | details_panel::Message::RequestCancel => return Message::ContentIgnored,
+                })
+            });
+
+        root = root
+            .detail(panel)
+            .detail_visible(true)
+            .on_close_detail(Message::Content(Binding::CloseDetail));
+    }
+
+    root.view()
 }

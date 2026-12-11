@@ -470,6 +470,7 @@ pub(crate) struct Content {
     /// the favourites and the page numbers.
     session: ContentSession,
     pub(crate) panel: Option<Panel>,
+
     pub(crate) saves: GridView,
     pub(crate) local_mods: GridView,
     pub(crate) local_resourcepacks: GridView,
@@ -496,6 +497,32 @@ impl Default for Content {
 }
 
 impl Content {
+    /// The card whose detail is open, out of whichever grid holds it.
+    ///
+    /// The session keeps the detail's identity — platform, kind, id — and the card
+    /// keeps what the panel draws, so the two are joined here.
+    pub(crate) fn open_card(&self) -> Option<ContentCard> {
+        let id = self.session.detail.as_ref()?.id.clone();
+
+        self.card(&id)
+    }
+
+    /// The card with that id, out of whichever grid holds it.
+    fn card(&self, id: &str) -> Option<ContentCard> {
+        let grid = match self.panel? {
+            Panel::Saves => &self.saves,
+            Panel::Mods => &self.local_mods,
+            Panel::ResourcePacks => &self.local_resourcepacks,
+            Panel::Packs => &self.remote,
+        };
+
+        grid.cards
+            .iter()
+            .chain(self.remote.cards.iter())
+            .find(|card| card.id == id)
+            .cloned()
+    }
+
     pub(crate) fn new() -> Self {
         Self {
             session: ContentSession::default(),
