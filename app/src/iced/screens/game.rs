@@ -430,8 +430,7 @@ impl GameScreen {
 
     /// The grouped list, at its fixed 680px so the 320px overhang stays.
     fn instance_list<'d>(&'d self, tokens: Tokens, data: &'d GameData) -> Element<'d, AppMessage> {
-        let rows: Vec<InstanceListRow<'_>> = self
-            .data
+        let rows: Vec<InstanceListRow<'_>> = data
             .rows
             .iter()
             .map(|row| match row {

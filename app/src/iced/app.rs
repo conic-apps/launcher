@@ -186,6 +186,10 @@ impl App {
         let data = self.game.data(&self.shared);
         self.shared.game = data;
 
+        // The wizard's own state lives in its binding; the screen draws it.
+        let wizard = self.setup.data(&self.shared);
+        self.screens.setup.set_data(wizard);
+
         match &message {
             // `Navigation.navigate`: leaving `launch` keeps the previous screen,
             // so back returns to wherever the launch was started from.
@@ -332,9 +336,47 @@ impl App {
                     None => task,
                 }
             }
-            Message::Launch(_) | Message::Setup(_) => {
-                self.screens.update(message, &mut self.shared)
+            // The wizard's presses go to its binding, which owns the writes and
+            // the flows; the screen keeps the step machine and the slide.
+            Message::Setup(inner) => {
+                let inner = inner.clone();
+                let task = self
+                    .screens
+                    .update(Message::Setup(inner.clone()), &mut self.shared);
+
+                match self.route_setup(inner) {
+                    Some(binding) => task.chain(
+                        self.setup
+                            .update(binding, &mut self.shared)
+                            .map(Message::Wizard),
+                    ),
+                    None => task,
+                }
             }
+            Message::Launch(_) => self.screens.update(message, &mut self.shared),
+        }
+    }
+
+    /// The wizard's press, as its binding names it.
+    ///
+    /// `None` for the ones the screen owns: the step machine, the two halves of
+    /// the beat, and the add-account step, which is its own flow.
+    fn route_setup(&self, message: screens::setup::Message) -> Option<bindings::setup::Message> {
+        use screens::setup::Message as Wizard;
+
+        match message {
+            Wizard::Language(code) => Some(bindings::setup::Message::Language(code)),
+            Wizard::FollowSystem(follow) => Some(bindings::setup::Message::FollowSystem(follow)),
+            Wizard::PickStorage(which) => Some(bindings::setup::Message::PickStorage(which)),
+            Wizard::Close => Some(bindings::setup::Message::Skip),
+            Wizard::Next => Some(bindings::setup::Message::Finish),
+            Wizard::CreateRelease => Some(bindings::setup::Message::Create(
+                bindings::setup::Channel::Release,
+            )),
+            Wizard::CreateSnapshot => Some(bindings::setup::Message::Create(
+                bindings::setup::Channel::Snapshot,
+            )),
+            Wizard::Back | Wizard::Beat(_) | Wizard::AccountAdd(_) => None,
         }
     }
 
