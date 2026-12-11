@@ -8,6 +8,8 @@ use iced::widget::column;
 use iced::{Element, Task, Theme};
 
 use conic_iced_ui::components::overlays::command_palette as iced_ui_palette;
+use conic_iced_ui::components::overlays::crash::crash_root as iced_ui_crash;
+use conic_iced_ui::components::overlays::music_player as iced_ui_music;
 use conic_iced_ui::components::overlays::notifications as iced_ui_notifications;
 use conic_iced_ui::components::overlays::settings as iced_ui_settings;
 
@@ -257,6 +259,13 @@ impl App {
                     overlays::Message::Settings(inner) => self.drawer(inner),
                     overlays::Message::Palette(inner) => self.palette(inner),
                     overlays::Message::Notifications(inner) => self.notice(inner),
+                    overlays::Message::Music(inner) => self.player(inner),
+                    // The crash prompt has one press: the close, which the
+                    // binding names the same way.
+                    overlays::Message::Crash(iced_ui_crash::Message::Close) => self
+                        .crash
+                        .update(&mut self.shared, bindings::crash::Message::Close)
+                        .map(Message::Crash),
                     // The layers whose binding takes the component's own type
                     // directly are wired; the rest are named so a missing one is
                     // visible rather than swallowed.
@@ -448,6 +457,32 @@ impl App {
                 .update(bindings::settings::Message::Footer(inner), &mut self.shared)
                 .map(Message::Settings),
         }
+    }
+
+    /// The music player's press, which the binding takes almost verbatim: the
+    /// component draws the card and the transport, and the binding owns the player
+    /// behind them.
+    fn player(&mut self, message: iced_ui_music::Message) -> Task<Message> {
+        use bindings::music::Message as Binding;
+        use iced_ui_music::Message as Player;
+
+        let converted = match message {
+            Player::ClosePanel => Binding::ClosePanel,
+            Player::ToggleShuffle => Binding::ToggleShuffle,
+            Player::CycleRepeat => Binding::CycleRepeat,
+            Player::Previous => Binding::Previous,
+            Player::TogglePlay => Binding::TogglePlay,
+            Player::Next => Binding::Next,
+            Player::OpenMusicFolder => Binding::OpenMusicFolder,
+            Player::TogglePlaylist => Binding::TogglePlaylist,
+            Player::PlayIndex(index) => Binding::PlayIndex(index),
+            Player::SeekRatio(ratio) => Binding::SeekRatio(ratio),
+            Player::EndDrag => Binding::EndDrag,
+        };
+
+        self.music
+            .update(converted, &mut self.shared)
+            .map(Message::Music)
     }
 
     /// The command palette's press.
