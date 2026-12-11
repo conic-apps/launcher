@@ -439,7 +439,7 @@ fn profile_row<'a>(tokens: Tokens, index: usize, profile: &'a Profile) -> Elemen
     };
 
     let name = if profile.added {
-        tr("AccountAddYggdrasil", "{} (added)").replace("{}", &profile.name)
+        format!("{}{}", profile.name, tr("AccountAddYggdrasil", " (added)"))
     } else {
         profile.name.clone()
     };

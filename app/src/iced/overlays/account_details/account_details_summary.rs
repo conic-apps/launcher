@@ -317,8 +317,9 @@ fn auth_icon(kind: &str) -> &'static str {
 fn auth_text(kind: &str, auth_server: &str) -> String {
     match kind {
         "Microsoft" => tr("AccountDetails", "Microsoft (auth service)").to_owned(),
-        "Yggdrasil" => tr("AccountDetails", "{server} (third-party Yggdrasil)")
-            .replace("{server}", auth_server),
+        "Yggdrasil" => {
+            tr("AccountDetails", "{} (third-party Yggdrasil)").replace("{}", auth_server)
+        }
         _ => tr("AccountDetails", "No auth service (offline account)").to_owned(),
     }
 }

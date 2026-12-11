@@ -1466,12 +1466,16 @@ impl<'a> MultiplayerManager<'a> {
 
         if self.show_nat {
             header = header.push(
-                text(format!("{} {}", nat_label(), self.local_nat_label))
-                    .size(Pixels(NAT_SIZE))
-                    .line_height(1.0)
-                    .font(tokens.body_font())
-                    .color(fade(tokens.default_text_color, LABEL_ALPHA * NAT_OPACITY))
-                    .align_x(alignment::Horizontal::Right),
+                text(crate::iced_frontend::i18n::tr_args(
+                    "Multiplayer",
+                    "Your network environment: {}",
+                    &[&self.local_nat_label],
+                ))
+                .size(Pixels(NAT_SIZE))
+                .line_height(1.0)
+                .font(tokens.body_font())
+                .color(fade(tokens.default_text_color, LABEL_ALPHA * NAT_OPACITY))
+                .align_x(alignment::Horizontal::Right),
             );
         }
 
@@ -1502,10 +1506,6 @@ impl Default for MultiplayerManager<'_> {
 
 /// `@tr("Your network environment: {}"), split so the label can be its own
 /// string as the `.slint` keeps it.
-fn nat_label() -> &'static str {
-    tr("Multiplayer", "Your network environment:")
-}
-
 /// The blue note: 15% of `tone` behind it, a `tone` border and the text in
 /// `tone`.
 fn note_box<'a>(

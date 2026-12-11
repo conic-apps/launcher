@@ -112,15 +112,15 @@ impl<'a> SetupAddAccount<'a> {
         // Matches the ring colours `AccountAvatar` uses.
         let kind = match self.kind {
             "Microsoft" => (
-                tr("AccountAddSelect", "Microsoft (Official account)"),
+                tr("SetupAddAccount", "Microsoft (Official account)"),
                 tokens.green,
             ),
             "Yggdrasil" => (
-                tr("AccountAddSelect", "Yggdrasil (External login)"),
+                tr("SetupAddAccount", "Yggdrasil (External login)"),
                 tokens.yellow,
             ),
             _ => (
-                tr("AccountAddSelect", "No auth service (Offline account)"),
+                tr("SetupAddAccount", "No auth service (Offline account)"),
                 tokens.red,
             ),
         };
