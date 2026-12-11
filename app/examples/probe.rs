@@ -184,8 +184,7 @@ impl Probe {
 
                 // The screen maps the list's messages twice, as the shell does.
                 let list: Element<'_, Message> = if std::env::var_os("PROBE_MAP").is_some() {
-                    list.map(|_| ())
-                        .map(|()| Message::Capture)
+                    list.map(|_| ()).map(|()| Message::Capture)
                 } else {
                     list
                 };
