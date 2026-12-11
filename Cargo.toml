@@ -175,3 +175,11 @@ codegen-units = 1
 lto = true
 opt-level = "z"
 strip = true
+
+# The iced shell, forked for one thing: a hook that hands the frontend the native
+# window at creation. Three window details live in the platform's chrome — the macOS
+# traffic lights' inset, the Windows caption colour, the Windows CJK font — and none
+# of them is reachable through iced's own API. `libs/iced_winit` is the pinned
+# 0.14.1 with `src/hook.rs` added and one call site for it.
+[patch.crates-io]
+iced_winit = { path = "libs/iced_winit" }

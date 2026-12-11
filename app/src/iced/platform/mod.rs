@@ -12,18 +12,16 @@
 //! | ---- | ----- | ---- |
 //! | `macos/dock_icon.rs` | 98 | **moved**: AppKit, not Slint |
 //! | `macos/terminate.rs` | 163 | moved, with its callback sending into the shell's quit channel |
-//! | `macos/traffic_lights.rs` | 858 | **owed**: it needs the `NSWindow`, which iced owns |
-//! | `windows/caption.rs` | 858 | **owed**: likewise the `HWND` |
+//! | `macos/traffic_lights.rs` | 858 | **partly moved**: the buttons are put at the bar's inset, through the fork's window hook (`libs/iced_winit`); the `NSThemeFrame` subclass that also changed AppKit's title-bar height is not |
+//! | `windows/caption.rs` | 858 | **owed**: the same hook now hands over the `HWND`, so this is the next one |
 //! | `windows/cjk_font.rs` | 122 | **replaced**: it patches Slint's fontique; iced picks its own fallbacks |
 //! | `fonts.rs` | 78 | replaced with the above |
 //!
-//! The two owed files are the ones that reach the native window handle. iced keeps
-//! its winit integration private — `raw_window_handle` is re-exported but no task
-//! hands one out — so the traffic lights sit at AppKit's default inset rather than
-//! at the header's 16px, and the Windows caption colour is not synced with the
-//! palette. Both are visible differences and both are recorded rather than
-//! papered over; the way to close them is an iced-side window hook, which this
-//! tree does not have.
+//! iced keeps its winit integration private: no task hands out a window handle, so
+//! the two files that need one had nowhere to run. The fork in `libs/iced_winit`
+//! adds exactly that — a callback handed the raw handle as soon as the window
+//! exists — and the traffic lights use it. The Windows caption and the CJK font
+//! take the same hook.
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -68,7 +66,10 @@ pub fn quit_requests() -> iced::Subscription<()> {
 /// Installs what has to be in place before the window exists.
 pub fn install() {
     #[cfg(target_os = "macos")]
-    macos::dock_icon::install();
+    {
+        macos::dock_icon::install();
+        macos::traffic_lights::install();
+    }
 }
 
 /// Installs what has to be in place once the window does.

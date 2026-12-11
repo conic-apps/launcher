@@ -18,6 +18,10 @@ path = "src/iced_main.rs"
 
 [dependencies]
 iced.workspace = true
+# The forked shell: the window hook the chrome details need. See the workspace's
+# `[patch.crates-io]`.
+iced_winit = "0.14"
+raw-window-handle = "0.6"
 bytemuck.workspace = true
 wgpu.workspace = true
 platform.workspace = true
