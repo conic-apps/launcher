@@ -149,9 +149,13 @@ fn progress_text(job: &str) -> &'static str {
 /// minute.
 fn countdown_text(seconds: i32) -> String {
     if seconds < 60 {
-        format!("{seconds} sec")
+        tr("AccountAddMicrosoft", "{} sec").replace("{}", &seconds.to_string())
     } else {
-        format!("{} min {} sec", seconds / 60, seconds % 60)
+        crate::iced_frontend::i18n::tr_args(
+            "AccountAddMicrosoft",
+            "{} min {} sec",
+            &[&(seconds / 60), &(seconds % 60)],
+        )
     }
 }
 
@@ -259,13 +263,15 @@ impl<'a> AccountAddMicrosoft<'a> {
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let body: Element<'a, Message> = match self.shown {
-            "error" => text(format!("Login failed: {}", self.error))
-                .size(PARAGRAPH_SIZE)
-                .font(tokens.body_font())
-                .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
-                .wrapping(Wrapping::Word)
-                .width(Length::Fill)
-                .into(),
+            "error" => {
+                text(tr("AccountAddMicrosoft", "Login failed: {}").replace("{}", &self.error))
+                    .size(PARAGRAPH_SIZE)
+                    .font(tokens.body_font())
+                    .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
+                    .wrapping(Wrapping::Word)
+                    .width(Length::Fill)
+                    .into()
+            }
             "processing" => self.processing(tokens),
             "device-code" => self.device_code(tokens),
             _ => self.auth_code(tokens),
@@ -389,7 +395,10 @@ impl<'a> AccountAddMicrosoft<'a> {
 
     fn auth_code(&self, tokens: Tokens) -> Element<'a, Message> {
         let paragraph = rich_text(vec![
-            span("Clicking \"Log in\" opens your browser to sign in. You can also "),
+            span(tr(
+                "AccountAddMicrosoft",
+                "Clicking \"Log in\" opens your browser to sign in. You can also ",
+            )),
             span(tr("AccountAddMicrosoft", "click to copy the link below"))
                 .color(tokens.blue)
                 .link(Link::Copy),

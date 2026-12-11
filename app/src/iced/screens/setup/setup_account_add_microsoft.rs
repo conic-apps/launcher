@@ -161,9 +161,13 @@ fn progress_text(job: &str) -> &'static str {
 /// minute.
 fn countdown_text(seconds: i32) -> String {
     if seconds < 60 {
-        format!("{seconds} sec")
+        tr("AccountAddMicrosoft", "{} sec").replace("{}", &seconds.to_string())
     } else {
-        format!("{} min {} sec", seconds / 60, seconds % 60)
+        crate::iced_frontend::i18n::tr_args(
+            "AccountAddMicrosoft",
+            "{} min {} sec",
+            &[&(seconds / 60), &(seconds % 60)],
+        )
     }
 }
 
@@ -406,7 +410,10 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
 
     fn auth_code(&self, tokens: Tokens) -> Element<'a, Message> {
         let paragraph = rich_text(vec![
-            span("Clicking \"Log in\" opens your browser to sign in. You can also "),
+            span(tr(
+                "AccountAddMicrosoft",
+                "Clicking \"Log in\" opens your browser to sign in. You can also ",
+            )),
             span(tr(
                 "AccountAddMicrosoft",
                 tr("AccountAddMicrosoft", "click to copy the link below"),

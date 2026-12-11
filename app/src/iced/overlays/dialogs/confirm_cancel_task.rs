@@ -97,5 +97,5 @@ pub enum Message {
 /// `@tr("ConfirmCancelTask" => "Stop the task「{}」?", …)`, with the subject
 /// interpolated into the source string for the reason [`detail()`] gives.
 fn title(subject: &str) -> String {
-    format!("Stop the task「{}」?", subject)
+    tr("ConfirmCancelTask", "Stop the task「{}」?").replace("{}", &subject)
 }

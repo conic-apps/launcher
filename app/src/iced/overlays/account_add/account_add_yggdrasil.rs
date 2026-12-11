@@ -238,7 +238,7 @@ impl<'a> AccountAddYggdrasil<'a> {
             if self.server_name.is_empty() {
                 Element::from(Space::new())
             } else {
-                text(format!("Auth service: {}", self.server_name))
+                text(tr("AccountAddYggdrasil", "Auth service: {}").replace("{}", &self.server_name))
                     .size(HINT_SIZE)
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, HINT_ALPHA))
@@ -481,7 +481,7 @@ fn profile_row<'a>(
     };
 
     let name = if profile.added {
-        format!("{} (added)", profile.name)
+        tr("AccountAddYggdrasil", "{} (added)").replace("{}", &profile.name)
     } else {
         profile.name.clone()
     };

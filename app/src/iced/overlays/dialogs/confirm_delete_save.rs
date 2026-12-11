@@ -37,7 +37,9 @@ fn detail() -> &'static str {
 const CANCEL: &str = "稍等一下...";
 
 /// `@tr("ConfirmDeleteSave" => "确认删除")`.
-const CONFIRM: &str = "确认删除";
+fn confirm() -> &'static str {
+    tr("ConfirmDeleteSave", "确认删除")
+}
 
 /// A "delete the save?" confirmation.
 #[derive(Default)]
@@ -97,7 +99,7 @@ impl<'a> ConfirmDeleteSave<'a> {
             .title_text(title(self.save_name()))
             .detail_text(detail())
             .cancel_text(CANCEL)
-            .confirm_text(CONFIRM)
+            .confirm_text(confirm())
             .confirm_enabled(!self.deleting)
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm);

@@ -52,7 +52,9 @@ fn cancel() -> &'static str {
 }
 
 /// `@tr("ConfirmDeleteInstance" => "确认删除")`.
-const CONFIRM: &str = "确认删除";
+fn confirm() -> &'static str {
+    tr("ConfirmDeleteInstance", "确认删除")
+}
 
 /// The paragraph, the instance's card and the pair that answers.
 pub struct ConfirmDeleteBody<'a, Message> {
@@ -178,7 +180,7 @@ impl<'a, Message> ConfirmDeleteBody<'a, Message> {
             card = card.card_background(background);
         }
 
-        let confirm = self.on_confirm.clone().filter(|_| !self.deleting);
+        let on_confirm = self.on_confirm.clone().filter(|_| !self.deleting);
 
         let buttons = Row::new()
             .width(Length::Fill)
@@ -192,10 +194,10 @@ impl<'a, Message> ConfirmDeleteBody<'a, Message> {
             ))
             .push(dialog_button(
                 tokens,
-                CONFIRM,
+                confirm(),
                 tokens.red,
                 !self.deleting,
-                confirm,
+                self.on_confirm.clone(),
             ));
 
         Column::new()
