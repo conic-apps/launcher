@@ -222,8 +222,11 @@ impl News {
     /// on screen.
     pub fn title<'a>(&self, catalog: &'a Catalog) -> &'a str {
         match self.session.kind() {
-            NewsKind::News => catalog.t("NewsText", "News"),
-            NewsKind::Changelog => catalog.t("NewsText", "Changelogs"),
+            // The `.slint`'s `@tr("News")` has no explicit context, so it resolves
+            // in the panel's own: `NewsText` carries the pair with an empty
+            // translation, which would print English in every language.
+            NewsKind::News => catalog.t("NewsListPanel", "News"),
+            NewsKind::Changelog => catalog.t("NewsListPanel", "Changelogs"),
         }
     }
 
@@ -653,6 +656,19 @@ mod tests {
         // The default catalogue falls back to the msgid, so the parts are in the
         // source's order: month, day, year.
         assert_eq!(news.cards()[0].date, "3/14/2026");
+    }
+
+    /// The panel's title is the catalogue's, and the context is the panel's own:
+    /// `NewsText` carries the same sentence with an empty translation, so asking
+    /// there printed English inside a Chinese window.
+    #[test]
+    fn the_panel_title_is_translated() {
+        use crate::iced_frontend::i18n::Catalog;
+
+        let catalog = Catalog::load("zh_CN");
+        let news = News::default();
+
+        assert_eq!(news.title(&catalog), "新闻");
     }
 
     #[test]

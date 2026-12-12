@@ -3978,6 +3978,24 @@ def main() -> int:
     )
     print(f"\nsentences the iced frontend spells out instead of asking for: {spelled_out}")
 
+    # A pair whose translation is empty prints the English source in every
+    # language. The pair *exists*, so the check above cannot see it, and the port
+    # asking for the wrong context lands exactly there — which is how
+    # `NewsText/"News"` printed "News" in a Chinese window while
+    # `NewsListPanel/"News"` carried 新闻.
+    blank: list[tuple[str, str, str]] = []
+    for language in LANGUAGES:
+        path = I18N / language / "LC_MESSAGES" / f"{DOMAIN}.po"
+        for context, msgid, msgstr in parse_po(path)[0]:
+            if msgid and not msgstr and (context, msgid) in calls:
+                blank.append((language, context or "", msgid))
+
+    if blank:
+        print("\npairs the frontend asks for and a catalogue leaves in English:")
+        for language, context, msgid in sorted(set(blank)):
+            asked = " (asked)" if (context, msgid) in calls else ""
+            print(f"    {language} {context!r} {msgid!r}{asked}")
+
     return 1 if untranslated or unanswered else 0
 
 
