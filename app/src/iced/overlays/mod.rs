@@ -441,12 +441,13 @@ impl<'a> Overlays<'a> {
                 .map(move |inner| wrap(Message::Notifications(inner))),
         )));
 
+        // `CrashRoot` is mounted at `y: title-bar-height` too.
         if self.data.crash_visible {
-            layers = layers.push(
+            layers = layers.push(below_bar(
                 self.crash
                     .view(tokens)
                     .map(move |inner| wrap(Message::Crash(inner))),
-            );
+            ));
         }
 
         // The bar is mounted between the two halves: above the notification, news
