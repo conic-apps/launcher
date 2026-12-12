@@ -365,6 +365,44 @@ Lessons from the first fan-out, for the next one:
   `Dropdown` for `DropdownSelect`) breaks the audit for no gain: the gate treats
   the `.slint` name as authoritative.
 
+## Component parity, one by one
+
+The reference tree can be rendered offline — `slint-viewer --screenshot` draws a
+component, or the whole `App`, to a PNG without a display — so a component is
+compared by putting both frontends at the same size and reading the two pictures
+against a 10px ruler. Three differences found that way were systemic rather than
+local:
+
+| Found | Effect |
+| ----- | ------ |
+| `AppIcon` drew at its parent's box | every icon in the app ~40% too large |
+| Layers mounted at `y: 0` | the drawer's first section, the crash prompt, the news/music/notification panels all started under the bar |
+| `custom_a`/`custom_b` never decoded | the picture background never drew at all |
+
+Checked against their `.slint` after that, constant by constant and behaviour by
+behaviour (duration, easing, hover/press state, alpha, radius):
+
+| Component | Result |
+| --------- | ------ |
+| `button` | 30px, ±16px padding, 11px label, 150ms ease, 1.02/0.97 scale: match |
+| `switch` | 44x16, 32x16 track at x6, 10.5px thumb 3→19, 300ms cubic-bezier: match |
+| `checkbox` | 18px, 4px radius, 1.5px hairline, 150ms, 0.5 disabled: match |
+| `select` | 22px cells, 8px cell padding, 12px label, 0.9 alpha, 0.4 disabled: match |
+| `progress` | 1px track, 3px bar, 1.25s smoothstep sweep, 300ms width: match |
+| `scroll-view` | 6px track, 8px thumb, 8/4px insets, 0.35/0.55 alphas: match |
+| `setting-item` | 10/14/16px padding, 40x28 icon box, 13px title, 50ms hover, 0.6 disabled: match |
+| `setting-group` | title size, paddings, 8px radius, danger hairline: match |
+| `list-item` | 54/53px, 12/10px padding, 28px icon, 100ms ease: match |
+| `empty-state` | 150px block, 380px body, 64px icon, 350ms spring: match |
+| `header-bar` | 52px, 32px padding, 16px title, 32px switcher: match |
+| `pill-face` | 24px side padding, 4px spacing, 15px label: match |
+| `instance-card` | 60px, 16px frame inset, 8/6px radii, 0.8/0.4 alphas: match |
+| `input` | 30px, 13px text, 1.3 line height, 8px inset, 17px spinner: match |
+| `slider-bar` | 300x20, 3.5px rail, 12px thumb, 0.6 disabled: match |
+| `tooltip` | 400ms hover, 8px radius, 0.8 alpha, 12px label: match |
+| `command-palette` | 4px top, 12/11px radii, 600px minimum, alphas: match |
+| `title-bar` actions | 28px tile, 6px radius, 18px glyph, 1.125 stroke: match, after the icon fix |
+
 ## Where the audit stands
 
 `tools/check-iced-parity.py` reports 221 components across 170 files, of which
