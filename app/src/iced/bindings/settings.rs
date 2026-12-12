@@ -209,9 +209,10 @@ impl SettingsBinding {
             background_darkness: i32::from(config.appearance.background_darkness),
             background_camera_move: config.appearance.background_camera_move,
             background_parallax: config.appearance.background_parallax,
-            // `Background.software-only` belongs to the background controller,
-            // which knows whether a world can be drawn.
-            software_only: false,
+            // The 3D world is gone, so there is never a camera to move: the row
+            // stays where the `.slint` had it and greys out, which is what the
+            // original did on a machine with no OpenGL.
+            software_only: true,
         };
         let audio = AudioConfig {
             music_enabled: config.music.enabled,

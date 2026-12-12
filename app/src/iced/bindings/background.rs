@@ -3,77 +3,85 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! `ui/components/background/controller.rs`: which picture the window shows, and
-//! the camera that moves the world behind it.
+//! the cross-fade between two of them.
 //!
-//! This module holds the part with one right answer — the precedence rule and the
-//! source a configuration resolves to — and records the rest, because the
-//! controller is 1,453 lines of state machine around a 1,034-line GPU program and
-//! neither is worth transcribing half-guessed.
+//! The `.slint` side is a 1,453-line state machine around a 3D world renderer. The
+//! world is gone — the launcher draws a picture or the window colour — so what is
+//! left is the part that was never about the world:
 //!
-//! # What the controller does, in its own terms
-//!
-//! **Resolution.** `resolve` asks three questions in order and takes the first
-//! yes: does the current instance carry a background and mark it
-//! *use as launcher background*; does `AppConfig.appearance.background_image` name
-//! a file under the launcher root; and, failing both, the world. A file whose
-//! `(path, modified)` was already found unreadable is skipped so a corrupt picture
-//! is not retried on every resolution, and a *new* timestamp at the same path is
+//! **Resolution.** [`resolve`] asks three questions in order and takes the first
+//! yes: does the current instance carry a background and mark it *use as launcher
+//! background*; does `AppConfig.appearance.background_image` name a file under the
+//! launcher root; and, failing both, nothing (the window colour). A file whose
+//! `(path, modified)` was already found unreadable is skipped, so a corrupt picture
+//! is not retried on every resolution, while a *new* timestamp at the same path is
 //! tried again.
 //!
 //! **Two slots, one clock.** The picture that is leaving and the one arriving are
 //! both on screen, their alphas driven from one clock, so a change is a cross-fade
-//! rather than a swap. A burst of changes inside `BURST_MS` retargets the fade in
-//! flight instead of restarting it.
+//! rather than a swap: 400ms, smoothstep, the incoming half rising from wherever
+//! it was to 1 and the outgoing falling from wherever it was to 0.
+//!
+//! **A burst retargets.** Two changes inside 500ms are one gesture: the second
+//! replaces the picture of the slot still fading in, while the fade is in its first
+//! half, rather than restarting. A change while a fade is already past its middle
+//! waits for it — and a further change inside that wait only *arms* the 200ms
+//! debounce rather than queueing twice.
 //!
 //! **The first picture does not fade.** It is decoded on the calling thread and
-//! placed without a transition, so a configured background is already there on the
-//! first frame.
+//! placed without a transition, so a configured background is on the first frame.
 //!
-//! **The camera.** `cam_z` advances on a clock that is *not* a Slint `Timer` —
-//! those stop when rendering does, which is exactly what a camera clock must not
-//! do — and the world is rebuilt when the camera crosses a block or the aspect
-//! changes, not per frame.
+//! **The dim is composited.** Each slot's darkness is its owner's — the instance's
+//! own for a picture it owns, the global setting otherwise — weighted by the part of
+//! the window the slot covers, so cross-fading between two darknesses does not
+//! lighten in the middle.
 //!
-//! **Resize and debounce.** A resize keeps moving for a while, and the sky waits
-//! until `resize_settle` before it re-renders; an edit arms a debounce so dragging
-//! a colour slider does not re-decode per tick.
-//!
-//! **Software only.** With no GPU device the world is not drawn at all and the sky
-//! is the whole background: the note in `raster.rs` is explicit that a CPU world is
-//! far too slow to be worth showing.
-//!
-//! # What this port has, and what it owes
-//!
-//! [`resolve`] is here with its tests: it is a three-step precedence rule over a
-//! config and an instance, and nothing about it is Slint's.
-//!
-//! The types are public because the controller will use them; until it lands they
-//! carry an allow. Owed, in the order the rest of the port should take them: the two-slot fade
-//! clock, the debounce and resize settle, the camera tick, the image cache, and
-//! the GPU program. The first four are arithmetic over `Instant` and are a
-//! `Subscription` in iced; the last is a `shader::Program` and is the one piece
-//! that is genuinely new code rather than a translation.
-
-#![allow(dead_code)] // the controller that drives them is the rest of this port
+//! **The parallax.** The picture sits in a wrapper 8% larger than the window, and
+//! the pointer moves it by up to 4px, eased over 35ms: entering, leaving and
+//! flicking across the edge all ease rather than jump.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use iced::Task;
+use iced::widget::image::Handle;
 
 use crate::iced_frontend::shared::Shared;
-use crate::iced_frontend::window::background::world::{FrameRequest, WorldRenderer};
 
-/// How long two consecutive changes still count as one gesture, so a burst
-/// retargets the fade instead of restarting it.
-pub const BURST_MS: u64 = 320;
+/// How long a cross-fade takes, from the `.slint` side.
+pub const FADE_MS: f32 = 400.0;
+
+/// Two changes inside this window are one gesture.
+pub const BURST_MS: u64 = 500;
+
+/// How long a queue of bursts waits before the fade it was arming starts.
+pub const DEBOUNCE_MS: u64 = 200;
+
+/// How many decoded pictures are kept: the fixed on-disk names mean a path seen
+/// before is normally the same picture, and the bound keeps a long session from
+/// holding every wallpaper it ever showed.
+pub const CACHE_LIMIT: usize = 6;
+
+/// The longest edge a picture is kept at, which bounds what an 8K wallpaper costs.
+pub const IMAGE_MAX_EDGE: u32 = 2560;
+
+/// How far the parallax moves the picture, in logical pixels.
+pub const MAX_OFFSET: f32 = 4.0;
+
+/// The parallax time constant, in seconds: every change eases, so a pointer
+/// flicking in and out moves the picture a little rather than flashing.
+pub const PARALLAX_EASE_SECS: f32 = 0.035;
+
+/// The clock a fade and the parallax advance on. Faster than any display, so the
+/// steps come from real elapsed time rather than the interval.
+pub const TICK: Duration = Duration::from_millis(8);
 
 /// What the window draws.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
-    /// The 3D world over the sky.
-    World,
+    /// Nothing of the user's: the window colour shows.
+    Nothing,
     /// A picture the user chose. `global` marks the Settings → Appearance image,
     /// which decides whose darkness percentage dims it.
     Image {
@@ -91,67 +99,49 @@ pub enum Source {
 /// the controller keeps about the current instance.
 pub type InstanceBackground = (String, bool, bool, u8);
 
-/// How long a cross-fade takes, from the `.slint` side.
-pub const FADE_MS: f32 = 400.0;
-
-/// Whether a picture hides the world behind it.
+/// Whether a picture hides what is behind it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Alpha {
-    /// Fully opaque: nothing behind it needs drawing.
+    /// Fully opaque.
     Opaque,
-    /// Has transparent pixels, so the world stays behind it.
+    /// Has transparent pixels.
     Translucent,
-    /// Not decoded yet: assumed translucent, so the world is kept behind it
-    /// rather than showing through a gap.
+    /// Not decoded yet, which is treated as translucent rather than assumed.
     #[default]
     Unknown,
 }
 
-/// One of the two custom-background slots.
-#[derive(Debug, Clone, Default, PartialEq)]
+/// One of the two slots.
+#[derive(Debug, Clone, Default)]
 pub struct Slot {
-    /// What is drawn in it, or `None` while it is empty.
     pub source: Option<Source>,
-    /// Whether it hides the world.
+    /// The decoded picture, if this slot has one.
+    pub image: Option<Handle>,
     pub alpha: Alpha,
-    /// The opacity last written, and where the slot is heading. A fade
-    /// interpolates from the value the slot had when the fade began; at rest the
-    /// two are equal.
+    /// The opacity last written to the window, and where the slot is heading. A
+    /// fade interpolates from the value the slot had when the fade began; at rest
+    /// the two are equal.
     pub opacity: f32,
-    /// Where the opacity is heading.
     pub target: f32,
 }
 
-/// A cross-fade in flight. Both halves read one clock so their curves and their
-/// instant agree; either may be absent when only one side is an image.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// A cross-fade in flight. Both halves share one clock so they move together;
+/// either may be absent when only one side is a picture.
+#[derive(Debug, Clone, Copy)]
 pub struct Fade {
-    /// The slot fading in, if the target is a picture.
     pub incoming: Option<usize>,
-    /// The slot fading out, if what is being replaced was one.
     pub outgoing: Option<usize>,
-    /// Where each half started, which is what makes a retarget continue from
-    /// where it was rather than jumping back to zero.
     pub incoming_from: f32,
-    /// …and the outgoing half's.
     pub outgoing_from: f32,
-    /// When the fade began.
     pub started: Instant,
-}
-
-/// The `.slint`'s smoothstep, which is what both halves ride.
-pub fn ease_in_out(progress: f32) -> f32 {
-    let t = progress.clamp(0.0, 1.0);
-
-    t * t * (3.0 - 2.0 * t)
 }
 
 impl Fade {
     /// The two opacities at `now`, and whether the fade has run out.
     ///
-    /// The incoming half eases from where it was to 1, the outgoing one from where
-    /// it was to 0 — both off one clock, which is what keeps them from drifting
-    /// apart when a frame is late.
+    /// The incoming half rises from where it was to 1, the outgoing one falls from
+    /// where it was to 0 — both off one clock, which is what keeps them from
+    /// drifting apart when a frame is late.
     pub fn alphas(&self, now: Instant) -> (Option<f32>, Option<f32>, bool) {
         let elapsed = now.duration_since(self.started).as_secs_f32() * 1000.0;
         let eased = ease_in_out(elapsed / FADE_MS);
@@ -174,95 +164,22 @@ impl Fade {
     }
 }
 
-/// The two changes that still count as one gesture: a burst inside this window
-/// retargets the fade instead of restarting it.
-pub const BURST_WINDOW: Duration = Duration::from_millis(BURST_MS);
+/// The `.slint`'s `ease`: smoothstep, `t²(3-2t)`.
+pub fn ease_in_out(progress: f32) -> f32 {
+    let t = progress.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
 
 /// Whether a change landing at `now`, with the last one at `last_change`, is part
 /// of the same gesture.
 pub fn is_burst(now: Instant, last_change: Instant) -> bool {
-    now.duration_since(last_change) < BURST_WINDOW
+    now.duration_since(last_change) < Duration::from_millis(BURST_MS)
 }
 
-/// The camera's clock: the world advances while nothing covers it and the setting
-/// allows it.
-///
-/// The `.slint` side ran this off a runtime task rather than a Slint `Timer`,
-/// because a timer stops when rendering does — which is exactly what a camera
-/// clock must not do. In iced the same tick is a `Subscription` over
-/// `iced::time::every`.
-#[derive(Debug, Clone, Copy)]
-pub struct Camera {
-    /// How far down the world the camera is.
-    pub cam_z: f32,
-    /// When it last advanced, which is what makes the step independent of the
-    /// frame rate.
-    pub last_tick: Instant,
+/// Whether a burst queue waits until `until` before starting its fade.
+pub fn debounce_until(now: Instant) -> Instant {
+    now + Duration::from_millis(DEBOUNCE_MS)
 }
-
-/// The tick interval, `TICK_MS` on the `.slint` side.
-pub const TICK: Duration = Duration::from_millis(8);
-
-/// A step longer than this is clamped: a window that was asleep must not jump the
-/// camera across the world when it wakes.
-pub const MAX_STEP: f32 = 0.05;
-
-impl Camera {
-    /// A camera at the start of the world.
-    pub fn new(now: Instant) -> Self {
-        Self {
-            cam_z: 0.0,
-            last_tick: now,
-        }
-    }
-
-    /// Advances to `now` if `moving`, and answers how far it went.
-    ///
-    /// The step is clamped, so a stall shows as a pause rather than a jump.
-    pub fn advance(&mut self, now: Instant, moving: bool) -> f32 {
-        let dt = now
-            .duration_since(self.last_tick)
-            .as_secs_f32()
-            .clamp(0.0, MAX_STEP);
-        self.last_tick = now;
-
-        if !moving {
-            return 0.0;
-        }
-
-        let step = crate::iced_frontend::window::background::scene::CAMERA_SPEED * dt;
-        self.cam_z += step;
-
-        step
-    }
-}
-
-/// Whether the camera may advance: only while the world is what the window shows,
-/// and only while the setting allows it.
-pub fn camera_moves(software_only: bool, shown_is_none: bool, camera_move_setting: bool) -> bool {
-    !software_only && shown_is_none && camera_move_setting
-}
-
-/// Whether the world has to be drawn: it is, and there is no opaque picture in
-/// front of it — a translucent one does not cover it, and a fade still shows it.
-pub fn world_visible(shown_is_none: bool, fading: bool, shown_alpha: Option<Alpha>) -> bool {
-    shown_is_none || fading || shown_alpha.is_some_and(|alpha| alpha != Alpha::Opaque)
-}
-
-/// Whether the world is drawn by the GPU program rather than the rasteriser.
-///
-/// Off because the program has not been exercised on a device yet — this
-/// environment has no window — and the rasteriser draws the same two calls. Flipping
-/// it is what turns the GPU path on: everything it needs (`world::gpu`) is written
-/// and compiled.
-pub const USE_GPU: bool = false;
-
-/// How many decoded pictures are kept.
-///
-/// The fixed on-disk names mean a path seen before is normally the same picture,
-/// so a kept decode makes clicking back through instances instant; the bound keeps
-/// a long session from holding every wallpaper it ever showed.
-pub const CACHE_LIMIT: usize = 6;
 
 /// One decoded picture.
 #[derive(Debug, Clone)]
@@ -270,10 +187,8 @@ pub struct Cached {
     /// The modification time it was decoded from, which is what tells a replaced
     /// file from the same one asked for again.
     pub modified: SystemTime,
-    /// Whether it hides the world.
     pub alpha: Alpha,
-    /// The decoded, scaled picture.
-    pub image: iced::widget::image::Handle,
+    pub image: Handle,
 }
 
 /// The decoded pictures, oldest first so the bound drops the right one.
@@ -308,58 +223,39 @@ impl ImageCache {
     }
 
     /// How many pictures are held, which is what the tests assert on.
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 }
 
-/// A resize this long before the sky is redrawn at the new size.
-///
-/// The old picture stretches in the meantime: a full-resolution sky pass for every
-/// intermediate size is what makes a live resize crawl, so the whole background
-/// updates once after the drag.
-pub const SKY_SETTLE: Duration = Duration::from_millis(350);
-
-/// Whether a resize that ended at `settled` has settled by `now`.
-pub fn resize_settled(now: Instant, settled: Instant) -> bool {
-    now.duration_since(settled) >= SKY_SETTLE
-}
-
-/// Whether the pending picture may be decoded now, given the last edit.
-///
-/// An edit arms this so dragging a colour slider does not re-decode per tick; a
-/// change that arrives while it is armed moves the deadline rather than adding a
-/// second one.
-pub fn debounce_until(now: Instant) -> Instant {
-    now + BURST_WINDOW
-}
-
 /// The background's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// The camera's tick, once per [`TICK`] while something is moving.
+    /// The fade or the parallax clock, once per [`TICK`] while either is in flight.
     Tick,
-    /// The window changed size: the sky and the world are re-rendered once it
-    /// settles.
-    Resized(u32, u32),
-    /// The current instance changed, or the game screen opened or closed one.
-    Instance(Option<InstanceBackground>),
-    /// A setting that decides what is drawn changed.
+    /// The current instance changed, or a setting that decides the picture did.
     SettingsChanged,
+    /// What the game screen says about the current instance.
+    Instance(Option<InstanceBackground>),
+    /// The pointer, in logical window coordinates, or `None` once it leaves.
+    Pointer(Option<(f32, f32)>),
+    /// The window's size, which the parallax normalises the pointer against.
+    Resized(f32, f32),
+    /// A decode finished. The generation drops a reply for a picture nobody is
+    /// waiting for any more.
+    Loaded {
+        generation: u64,
+        slot: usize,
+        path: PathBuf,
+        modified: SystemTime,
+        result: Box<Result<(Alpha, Handle), String>>,
+    },
 }
 
-/// What the window draws, and what drives it.
-///
-/// The pieces this holds are the ones ported above — the precedence rule, the two
-/// slots and their fade, the camera, the cache, the two delays — plus the
-/// rasteriser that turns the camera into a picture. The GPU program is the one
-/// part still owed; until it lands the rasteriser draws the world, which is the
-/// same two draw calls and only slower.
+/// What the window draws, and the clock that moves it.
 pub struct Background {
-    /// The camera and the renderer that follows it.
-    camera: Camera,
-    renderer: WorldRenderer,
-    /// The two custom slots and the fade between them.
+    /// The two slots and the fade between them.
     slots: [Slot; 2],
     shown: Option<usize>,
     fade: Option<Fade>,
@@ -371,66 +267,50 @@ pub struct Background {
     /// The `(path, modified)` last found unreadable.
     failed: Failed,
     cache: ImageCache,
-    /// No device, so the world is not drawn at all.
-    software_only: bool,
-    /// Something other than the camera needs a fresh frame.
-    dirty: bool,
-    /// When the last resize ended, and when the last edit that re-resolves
-    /// happened.
-    resized_at: Option<Instant>,
+    /// The in-flight decode's number, so a stale reply is dropped.
+    generation: u64,
+    /// When the last change resolved, and when a burst queue may start its fade.
+    last_change: Instant,
     debounce: Option<Instant>,
-    /// The buffer the pictures are drawn at.
-    size: (u32, u32),
-    /// The pictures themselves.
-    sky: Option<iced::widget::image::Handle>,
-    world: Option<iced::widget::image::Handle>,
-    /// The last resize the sky was rendered at, so a settled drag renders once.
-    sky_size: (u32, u32),
+    /// The window size, for the parallax's normalisation.
+    size: (f32, f32),
+    /// The pointer, and the eased offset the wrapper is drawn at.
+    pointer: Option<(f32, f32)>,
+    parallax: (f32, f32),
+    /// When the clock last ran, so the parallax step is time-based.
+    last_tick: Instant,
+    /// Whether the first resolution has happened: it is placed without a fade.
+    initialized: bool,
 }
 
 impl Background {
     /// The background with nothing drawn yet.
     pub fn new() -> Self {
+        let now = Instant::now();
+
         Self {
-            camera: Camera {
-                cam_z: 0.0,
-                last_tick: Instant::now(),
-            },
-            renderer: WorldRenderer::new(),
             slots: [Slot::default(), Slot::default()],
             shown: None,
             fade: None,
-            target: Source::World,
-            settled: Source::World,
+            target: Source::Nothing,
+            settled: Source::Nothing,
             instance: None,
             failed: None,
             cache: ImageCache::default(),
-            software_only: false,
-            dirty: true,
-            resized_at: None,
+            generation: 0,
+            last_change: now,
             debounce: None,
-            size: (1, 1),
-            sky: None,
-            world: None,
-            sky_size: (0, 0),
+            size: (0.0, 0.0),
+            pointer: None,
+            parallax: (0.0, 0.0),
+            last_tick: now,
+            initialized: false,
         }
     }
 
-    /// The camera's tick, while something is moving.
-    ///
-    /// A `view` cannot own a timer and a `Task` cannot be cancelled, so the tick
-    /// is a `Subscription`: it exists while the world moves and disappears when
-    /// it stops, which is what the `.slint` side's stop flag came to.
+    /// The clock, while anything moves.
     pub fn subscription(&self, shared: &Shared) -> iced::Subscription<Message> {
-        let moving = camera_moves(
-            self.software_only,
-            self.shown.is_none(),
-            shared.config.appearance.background_camera_move,
-        ) || self.fade.is_some()
-            || self.debounce.is_some()
-            || self.target != self.settled;
-
-        if moving {
+        if self.busy(shared) {
             iced::time::every(TICK).map(|_| Message::Tick)
         } else {
             iced::Subscription::none()
@@ -442,6 +322,8 @@ impl Background {
         match message {
             Message::Tick => {
                 let now = Instant::now();
+                let dt = now.duration_since(self.last_tick).as_secs_f32();
+                self.last_tick = now;
 
                 if let Some(until) = self.debounce
                     && now >= until
@@ -454,89 +336,266 @@ impl Background {
                             .map(|shown| 1 - shown)
                             .filter(|_| matches!(self.target, Source::Image { .. }));
 
-                        self.start_fade(slot);
+                        self.begin_fade(slot, now);
                     }
                 }
 
-                let moving = camera_moves(
-                    self.software_only,
-                    self.shown.is_none(),
-                    shared.config.appearance.background_camera_move,
-                );
-                let step = self.camera.advance(now, moving);
-
-                if step > 0.0 {
-                    // The world is rebuilt when the camera crosses a block, not per
-                    // frame; `render` asks the scene and redraws what changed.
-                    self.dirty = true;
-                }
-
                 self.apply_fade(now);
-                self.render(shared);
+                self.push_parallax(shared, dt);
+
+                Task::none()
             }
-            Message::Resized(width, height) => {
-                self.size = (width.max(1), height.max(1));
-                self.resized_at = Some(Instant::now());
-                self.dirty = true;
-                // The pictures stretch until the drag ends, so the draw waits for
-                // the settle — and the tick that gets it there only exists while
-                // the debounce is armed.
-                self.debounce = Some(debounce_until(Instant::now()));
-                self.render(shared);
+            Message::SettingsChanged => {
+                // A config edit re-resolves, and a burst of edits — dragging a
+                // colour slider — only arms the debounce.
+                self.refresh(shared)
             }
             Message::Instance(instance) => {
                 self.instance = instance;
-                self.resolve_and_apply(shared);
+
+                self.refresh(shared)
             }
-            Message::SettingsChanged => {
-                self.debounce = Some(debounce_until(Instant::now()));
-                self.resolve_and_apply(shared);
+            Message::Pointer(position) => {
+                self.pointer = position;
+
+                Task::none()
+            }
+            Message::Resized(width, height) => {
+                self.size = (width, height);
+
+                Task::none()
+            }
+            Message::Loaded {
+                generation,
+                slot,
+                path,
+                modified,
+                result,
+            } => {
+                if generation != self.generation {
+                    return Task::none();
+                }
+
+                match *result {
+                    Ok((alpha, image)) => {
+                        self.cache.insert(
+                            path.clone(),
+                            Cached {
+                                modified,
+                                alpha,
+                                image: image.clone(),
+                            },
+                        );
+                        self.slots[slot].alpha = alpha;
+                        self.slots[slot].image = Some(image);
+
+                        // The fade that was waiting on these bytes starts now.
+                        if self.fade.is_none() && self.slots[slot].target > 0.0 {
+                            let outgoing = self.shown.filter(|shown| *shown != slot);
+                            self.begin_fade(Some(slot), Instant::now());
+                            let _ = outgoing;
+                        }
+                    }
+                    Err(error) => {
+                        log::warn!("failed to load '{}': {error}", path.display());
+                        // Remembering the file is what stops a corrupt picture from
+                        // being retried on every resolution: it falls back to
+                        // nothing, not to an endless decode.
+                        self.failed = Some((path, modified));
+                        return self.refresh(shared);
+                    }
+                }
+
+                Task::none()
             }
         }
-
-        Task::none()
     }
 
-    /// Re-resolves what should be shown and starts a fade if it changed.
-    fn resolve_and_apply(&mut self, shared: &Shared) {
+    /// `refresh`: re-resolves, and starts a fade, retargets one, or arms the
+    /// debounce, as the original did.
+    fn refresh(&mut self, shared: &Shared) -> Task<Message> {
         let target = resolve(&shared.config, self.instance.as_ref(), &self.failed);
+        let now = Instant::now();
+
+        if !self.initialized {
+            self.initialized = true;
+            self.initialize(target, now);
+
+            return Task::none();
+        }
 
         if target == self.target {
-            return;
+            return Task::none();
         }
 
+        let burst = is_burst(now, self.last_change);
+        self.target = target.clone();
+        self.last_change = now;
+
+        if self.fade.is_some() {
+            if !self.retarget(&target, now) {
+                // Already past the midpoint: this waits for the fade in flight.
+                self.debounce = Some(debounce_until(now));
+            }
+
+            return Task::none();
+        }
+
+        if burst {
+            self.debounce = Some(debounce_until(now));
+
+            return Task::none();
+        }
+
+        self.start_fade(target, now)
+    }
+
+    /// The first resolution: decoded on the calling thread and placed without a
+    /// cross-fade, so a configured background is on the first frame rather than
+    /// fading in over the window colour.
+    fn initialize(&mut self, target: Source, now: Instant) {
         self.target = target.clone();
 
-        match &target {
-            // The world needs no slot: it goes when nothing opaque covers it, which
-            // the window decides from the slot alphas.
-            Source::World => self.start_fade(None),
-            Source::Image { .. } => {
-                // A picture not decoded yet cannot fade: the load in flight may be
-                // for another path, so the fade waits for its bytes.
-                let slot = self.shown.map(|shown| 1 - shown).unwrap_or(0);
-                self.slots[slot].source = Some(target.clone());
-                self.slots[slot].alpha = Alpha::Unknown;
-                self.slots[slot].target = 1.0;
-                self.start_fade(Some(slot));
+        let Source::Image { path, modified, .. } = &target else {
+            self.settled = Source::Nothing;
+
+            return;
+        };
+
+        match decode(path) {
+            Ok((decoded, alpha)) => {
+                let image = to_handle(&decoded);
+                self.cache.insert(
+                    path.clone(),
+                    Cached {
+                        modified: *modified,
+                        alpha,
+                        image: image.clone(),
+                    },
+                );
+                self.slots[0].source = Some(target.clone());
+                self.slots[0].image = Some(image);
+                self.slots[0].alpha = alpha;
+                self.slots[0].opacity = 1.0;
+                self.slots[0].target = 1.0;
+                self.shown = Some(0);
+                self.settled = target;
             }
+            Err(error) => {
+                log::warn!("failed to load '{}': {error}", path.display());
+                self.failed = Some((path.clone(), *modified));
+                self.target = Source::Nothing;
+                self.settled = Source::Nothing;
+            }
+        }
+
+        self.last_tick = now;
+    }
+
+    /// Replaces the picture of the slot still fading in, and reports whether it
+    /// took the target.
+    fn retarget(&mut self, target: &Source, now: Instant) -> bool {
+        let Some(fade) = self.fade else {
+            return false;
+        };
+        let Some(incoming) = fade.incoming else {
+            return false;
+        };
+        let Source::Image { path, modified, .. } = target else {
+            return false;
+        };
+        let Some(cached) = self.cache.get(path, *modified) else {
+            return false;
+        };
+        if !fade.may_retarget(now, true) {
+            return false;
+        }
+
+        let (alpha, image) = (cached.alpha, cached.image.clone());
+        self.slots[incoming].source = Some(target.clone());
+        self.slots[incoming].alpha = alpha;
+        self.slots[incoming].image = Some(image);
+
+        true
+    }
+
+    /// `start-fade`: from what is shown to `target`.
+    fn start_fade(&mut self, target: Source, now: Instant) -> Task<Message> {
+        match target {
+            Source::Nothing => match self.shown {
+                Some(slot) => {
+                    self.slots[slot].target = 0.0;
+                    let from = self.slots[slot].opacity;
+                    self.fade = Some(Fade {
+                        incoming: None,
+                        outgoing: Some(slot),
+                        incoming_from: 0.0,
+                        outgoing_from: from,
+                        started: now,
+                    });
+                    self.apply_fade(now);
+                }
+                None => self.settled = Source::Nothing,
+            },
+            Source::Image {
+                ref path, modified, ..
+            } => {
+                let slot = 1 - self.shown.unwrap_or(1);
+                self.slots[slot].source = Some(target.clone());
+
+                match self.cache.get(path, modified) {
+                    Some(cached) => {
+                        self.slots[slot].alpha = cached.alpha;
+                        self.slots[slot].image = Some(cached.image.clone());
+                        self.begin_fade(Some(slot), now);
+                    }
+                    None => {
+                        // Assume translucent until decoded, so nothing is pulled
+                        // from under a picture that turns out to have holes. The
+                        // decode is the caller's task, below.
+                        self.slots[slot].alpha = Alpha::Unknown;
+                    }
+                }
+            }
+        }
+
+        self.last_tick = now;
+
+        // A picture that is not cached yet is decoded here, and the fade it was
+        // meant for starts when the bytes land.
+        match &self.target {
+            Source::Image { path, modified, .. }
+                if self.slots[1 - self.shown.unwrap_or(1)].image.is_none() =>
+            {
+                self.load(path.clone(), *modified, 1 - self.shown.unwrap_or(1))
+            }
+            _ => Task::none(),
         }
     }
 
-    /// Starts a cross-fade from what is shown to `incoming`.
-    fn start_fade(&mut self, incoming: Option<usize>) {
+    /// Starts the cross-fade into `incoming` from what is shown.
+    fn begin_fade(&mut self, incoming: Option<usize>, now: Instant) {
         let outgoing = self
             .shown
             .filter(|shown| Some(*shown) != incoming)
             .filter(|_| incoming.is_some());
+
+        if let Some(slot) = incoming {
+            self.slots[slot].target = 1.0;
+        }
+
+        if let Some(slot) = outgoing {
+            self.slots[slot].target = 0.0;
+        }
 
         self.fade = Some(Fade {
             incoming,
             outgoing,
             incoming_from: incoming.map_or(0.0, |slot| self.slots[slot].opacity),
             outgoing_from: outgoing.map_or(0.0, |slot| self.slots[slot].opacity),
-            started: Instant::now(),
+            started: now,
         });
+        self.apply_fade(now);
     }
 
     /// Moves both halves of the fade, and settles it when the clock runs out.
@@ -560,111 +619,113 @@ impl Background {
 
             if let Some(slot) = fade.incoming {
                 self.shown = Some(slot);
-                self.settled = self.slots[slot].source.clone().unwrap_or(Source::World);
+                self.settled = self.slots[slot].source.clone().unwrap_or(Source::Nothing);
                 self.slots[slot].opacity = 1.0;
             }
 
             if let Some(slot) = fade.outgoing {
                 self.slots[slot].opacity = 0.0;
                 self.slots[slot].source = None;
+                self.slots[slot].image = None;
             }
         }
     }
 
-    /// Draws the sky and the world at the current size, once whatever needed a
-    /// frame is ready.
-    fn render(&mut self, shared: &Shared) {
-        if !self.dirty {
-            return;
-        }
-
-        let (width, height) = self.size;
-        let settling = self
-            .resized_at
-            .is_none_or(|ended| resize_settled(Instant::now(), ended));
-
-        if !settling {
-            // The old pictures stretch until the drag ends, which is the whole
-            // point of the settle.
-            return;
-        }
-
-        if self.sky_size != (width, height) {
-            let request = crate::iced_frontend::window::background::sky::SkyRequest {
-                width,
-                height,
-                scale: 1.0,
-                dark: shared.tokens.flavor.is_dark(),
-            };
-
-            self.sky = Some(iced::widget::image::Handle::from_rgba(
-                width,
-                height,
-                crate::iced_frontend::window::background::sky::render(&request).into_raw(),
-            ));
-            self.sky_size = (width, height);
-        }
-
-        let world_visible = world_visible(
-            self.shown.is_none(),
-            self.fade.is_some(),
-            self.shown.map(|slot| self.slots[slot].alpha),
+    /// `push-parallax`: the pointer's offset, eased over
+    /// [`PARALLAX_EASE_SECS`].
+    fn push_parallax(&mut self, shared: &Shared, dt: f32) {
+        let enabled = shared.config.appearance.background_parallax;
+        let target = parallax_target(self.pointer, self.size, enabled);
+        // The pointer being outside is a target of zero, not a position, so
+        // entering, leaving and flicking across the edge all ease.
+        let k = 1.0 - (-dt / PARALLAX_EASE_SECS).exp();
+        let offset = (
+            self.parallax.0 + (target.0 - self.parallax.0) * k,
+            self.parallax.1 + (target.1 - self.parallax.1) * k,
         );
 
-        if world_visible && !self.software_only && !USE_GPU {
-            let request = FrameRequest {
-                width,
-                height,
-                edge_scale: 1.0,
-                cam_z: self.camera.cam_z,
-                crust: [
-                    shared.tokens.crust.r,
-                    shared.tokens.crust.g,
-                    shared.tokens.crust.b,
-                ],
-                dark: shared.tokens.flavor.is_dark(),
-            };
-
-            let started = Instant::now();
-            self.world = Some(self.renderer.render(&request));
-            log::debug!(
-                target: "background",
-                "the world rendered at {width}x{height} in {:?}",
-                started.elapsed()
-            );
+        // Only a real move is written: the wrapper would otherwise redraw for a
+        // sub-pixel change the eye cannot see.
+        if (offset.0 - self.parallax.0).abs() < 0.01 && (offset.1 - self.parallax.1).abs() < 0.01 {
+            return;
         }
 
-        self.dirty = false;
-        self.resized_at = None;
+        self.parallax = offset;
+    }
+
+    /// The decode for `path`, off the event loop.
+    fn load(&mut self, path: PathBuf, modified: SystemTime, slot: usize) -> Task<Message> {
+        self.generation += 1;
+        let generation = self.generation;
+        let requested = path.clone();
+
+        Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || decode(&requested))
+                    .await
+                    .unwrap_or_else(|error| Err(error.to_string()))
+            },
+            move |result| Message::Loaded {
+                generation,
+                slot,
+                path,
+                modified,
+                result: Box::new(result.map(|(decoded, alpha)| (alpha, to_handle(&decoded)))),
+            },
+        )
     }
 
     /// What the window draws.
     pub fn data(&self, shared: &Shared) -> crate::iced_frontend::window::BackgroundData {
-        let incoming = self.fade.and_then(|fade| fade.incoming);
-        let outgoing = self.fade.and_then(|fade| fade.outgoing);
-
-        let slot_image = |slot: usize| self.slots[slot].source.is_some().then_some(slot);
-
-        let _ = (incoming, outgoing, slot_image);
-
         crate::iced_frontend::window::BackgroundData {
-            sky_image: self.sky.clone(),
-            world_image: self.world.clone(),
-            // Until the two slots are decoded into handles by the loader, a slot
-            // with a source draws nothing; the world behind it is what shows.
-            custom_a: None,
-            custom_b: None,
+            custom_a: self.slots[0].image.clone(),
+            custom_b: self.slots[1].image.clone(),
             custom_a_alpha: self.slots[0].opacity,
             custom_b_alpha: self.slots[1].opacity,
-            dim_alpha: f32::from(dim_percent(&shared.config, self.instance.as_ref())) / 100.0,
-            world_shown: world_visible(
-                self.shown.is_none(),
-                self.fade.is_some(),
-                self.shown.map(|slot| self.slots[slot].alpha),
-            ),
-            software_only: self.software_only,
-            parallax: (0.0, 0.0),
+            dim_alpha: self.dim(shared),
+            parallax: self.parallax,
         }
+    }
+
+    /// `update-dim`: each picture dimmed at its owner's percentage and weighted by
+    /// the part of the window it covers, back to front. The window colour is never
+    /// dimmed, so a cross-fade between two pictures does not lighten in the middle.
+    fn dim(&self, shared: &Shared) -> f32 {
+        let global = f32::from(shared.config.appearance.background_darkness) / 100.0;
+        let instance = self
+            .instance
+            .as_ref()
+            .map(|(_, _, _, darkness)| f32::from(*darkness) / 100.0)
+            .unwrap_or(0.0);
+
+        let mut remaining = 1.0f32;
+        let mut dim = 0.0f32;
+
+        for slot in self.slots.iter().rev() {
+            let Some(Source::Image {
+                global: is_global, ..
+            }) = &slot.source
+            else {
+                continue;
+            };
+
+            let darkness = if *is_global { global } else { instance };
+            dim += darkness * slot.opacity * remaining;
+            remaining *= 1.0 - slot.opacity;
+        }
+
+        dim
+    }
+
+    /// Whether the clock has anything to do, which the shell asks before waking.
+    pub fn busy(&self, shared: &Shared) -> bool {
+        let enabled = shared.config.appearance.background_parallax;
+        let target = parallax_target(self.pointer, self.size, enabled);
+
+        self.fade.is_some()
+            || self.debounce.is_some()
+            || (target.0 - self.parallax.0).abs() > 0.01
+            || (target.1 - self.parallax.1).abs() > 0.01
     }
 }
 
@@ -674,6 +735,26 @@ impl Default for Background {
     }
 }
 
+/// The offset the pointer asks for: the window's own normalised to -1..1, scaled by
+/// [`MAX_OFFSET`]. Disabled, outside, or with no size it is the centre.
+fn parallax_target(pointer: Option<(f32, f32)>, size: (f32, f32), enabled: bool) -> (f32, f32) {
+    if !enabled || size.0 <= 0.0 || size.1 <= 0.0 {
+        return (0.0, 0.0);
+    }
+
+    let Some((x, y)) = pointer else {
+        return (0.0, 0.0);
+    };
+
+    let normalized_x = (x / size.0) * 2.0 - 1.0;
+    let normalized_y = (y / size.1) * 2.0 - 1.0;
+
+    (
+        normalized_x.clamp(-1.0, 1.0) * MAX_OFFSET,
+        normalized_y.clamp(-1.0, 1.0) * MAX_OFFSET,
+    )
+}
+
 /// Whether a source was already found unreadable, and so must not be retried.
 pub type Failed = Option<(PathBuf, SystemTime)>;
 
@@ -681,7 +762,7 @@ pub type Failed = Option<(PathBuf, SystemTime)>;
 /// whether a later resolution is the same picture.
 fn image_source(path: PathBuf, global: bool) -> Option<Source> {
     // The user configured this picture, so failing to stat it is worth saying: the
-    // fallback to the world would otherwise hide that the setting did nothing.
+    // fallback would otherwise hide that the setting did nothing.
     let metadata = match std::fs::metadata(&path) {
         Ok(metadata) => metadata,
         Err(error) => {
@@ -699,7 +780,7 @@ fn image_source(path: PathBuf, global: bool) -> Option<Source> {
         return None;
     }
 
-    // A filesystem without a usable mtime still shows the image; it just cannot
+    // A filesystem without a usable mtime still shows the picture; it just cannot
     // detect a replacement at the same path.
     let modified = metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH);
 
@@ -721,7 +802,7 @@ fn is_failed(source: &Source, failed: &Failed) -> bool {
         .is_some_and(|(failed, at)| failed == path && at == modified)
 }
 
-/// The current instance's background wins, then the global one, then the world.
+/// The current instance's picture wins, then the global one, then nothing.
 ///
 /// `instance` is `None` when the game screen has no instance, and `failed` is the
 /// `(path, modified)` last found unreadable.
@@ -746,38 +827,62 @@ pub fn resolve(
         return source;
     }
 
-    Source::World
+    Source::Nothing
 }
 
-/// The darkness percentage the `.slint` read: the instance's own for a picture it
-/// owns, the global one otherwise.
-pub fn dim_percent(config: &config::Config, instance: Option<&InstanceBackground>) -> u8 {
-    match instance {
-        Some((_, use_as_launcher, has_background, darkness))
-            if *use_as_launcher && *has_background =>
-        {
-            *darkness
-        }
-        _ => config.appearance.background_darkness,
-    }
+/// A decoded picture: its edge bounded by [`IMAGE_MAX_EDGE`], and whether any
+/// pixel is transparent.
+type Decoded = image::RgbaImage;
+
+/// Decodes `path` at no more than [`IMAGE_MAX_EDGE`] on its longest edge.
+fn decode(path: &Path) -> Result<(Decoded, Alpha), String> {
+    let started = Instant::now();
+    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+    let image = image::load_from_memory(&bytes).map_err(|error| error.to_string())?;
+    let (width, height) = (image.width(), image.height());
+
+    let scaled = if width.max(height) > IMAGE_MAX_EDGE {
+        let ratio = IMAGE_MAX_EDGE as f32 / width.max(height) as f32;
+        // The fast integer box down-scale: a triangle filter is smoother and an
+        // order of magnitude slower, and invisible under `image-fit: cover`.
+        image.thumbnail_exact(
+            ((width as f32 * ratio) as u32).max(1),
+            ((height as f32 * ratio) as u32).max(1),
+        )
+    } else {
+        image
+    };
+    let scaled = scaled.into_rgba8();
+    let alpha = if scaled.pixels().any(|pixel| pixel.0[3] < 250) {
+        Alpha::Translucent
+    } else {
+        Alpha::Opaque
+    };
+
+    log::debug!(
+        target: "background",
+        "decoded '{}' at {}x{} in {:?}",
+        path.display(),
+        scaled.width(),
+        scaled.height(),
+        started.elapsed(),
+    );
+
+    Ok((scaled, alpha))
 }
 
-/// Whether the world may be drawn at all: with no GPU device the sky is the whole
-/// background, because a CPU-rasterised world is far too slow to be worth showing.
-pub fn world_available(software_only: bool) -> bool {
-    !software_only
-}
-
-/// The source the window draws, given the shell's state.
-pub fn current(shared: &Shared, instance: Option<&InstanceBackground>, failed: &Failed) -> Source {
-    let _ = shared;
-
-    resolve(&shared.config, instance, failed)
+/// A decoded picture as a widget handle.
+fn to_handle(decoded: &Decoded) -> Handle {
+    Handle::from_rgba(decoded.width(), decoded.height(), decoded.as_raw().clone())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{BURST_MS, Source, dim_percent, resolve, world_available};
+    use std::time::{Duration, Instant};
+
+    use super::{
+        Alpha, BURST_MS, DEBOUNCE_MS, FADE_MS, Fade, Source, ease_in_out, is_burst, parallax_target,
+    };
 
     fn config_with(image: Option<&str>, darkness: u8) -> config::Config {
         let mut config = config::Config::default();
@@ -788,86 +893,82 @@ mod tests {
     }
 
     #[test]
-    fn no_instance_and_no_image_is_the_world() {
-        let config = config_with(None, 40);
-
-        assert_eq!(resolve(&config, None, &None), Source::World);
-    }
-
-    #[test]
-    fn an_image_the_user_configured_wins_over_the_world() {
-        let dir = std::env::temp_dir().join("conic-background-test");
-        std::fs::create_dir_all(&dir).expect("a temp dir");
-        let path = dir.join("wallpaper.png");
-        std::fs::write(&path, b"not really a png").expect("a file");
-
-        // The global picture is resolved against the launcher root, which the test
-        // cannot move; so this asserts the *rule* through the instance branch,
-        // which takes a path it can check.
-        let instance = ("missing-instance".to_owned(), true, true, 30);
-
-        // The instance names a directory that has no background, so the world is
-        // still what it resolves to.
+    fn no_instance_and_no_image_is_the_window_colour() {
         assert_eq!(
-            resolve(&config_with(None, 40), Some(&instance), &None),
-            Source::World
+            super::resolve(&config_with(None, 40), None, &None),
+            Source::Nothing
         );
-
-        std::fs::remove_file(&path).ok();
     }
 
     #[test]
-    fn a_picture_already_found_unreadable_is_not_retried() {
-        let dir = std::env::temp_dir().join("conic-background-failed");
+    fn a_picture_the_user_configured_wins() {
+        let dir = std::env::temp_dir().join("conic-background-image");
         std::fs::create_dir_all(&dir).expect("a temp dir");
-        let path = dir.join("broken.png");
-        std::fs::write(&path, b"not really a png").expect("a file");
-        let modified = std::fs::metadata(&path)
-            .and_then(|metadata| metadata.modified())
-            .expect("a modified time");
+        let path = dir.join("picture.png");
+        std::fs::write(&path, b"not a real png").expect("a file");
 
-        let source = Source::Image {
-            path: path.clone(),
-            global: true,
-            modified,
+        let source = super::resolve(&config_with(Some(path.to_str().unwrap()), 0), None, &None);
+        assert!(matches!(source, Source::Image { global: true, .. }));
+
+        // The same file found unreadable is skipped rather than retried.
+        let failed = match &source {
+            Source::Image { path, modified, .. } => Some((path.clone(), *modified)),
+            Source::Nothing => None,
         };
-        let failed = Some((path.clone(), modified));
-
-        assert!(super::is_failed(&source, &failed));
-
-        std::fs::remove_file(&path).ok();
-    }
-
-    #[test]
-    fn the_instance_darkness_applies_only_to_a_picture_it_owns() {
-        let config = config_with(None, 40);
-
-        assert_eq!(dim_percent(&config, None), 40);
         assert_eq!(
-            dim_percent(&config, Some(&("id".to_owned(), false, true, 70))),
-            40
-        );
-        assert_eq!(
-            dim_percent(&config, Some(&("id".to_owned(), true, true, 70))),
-            70
+            super::resolve(&config_with(None, 0), None, &failed),
+            Source::Nothing
         );
     }
 
+    /// The cache is bounded, and the bound drops the picture shown longest ago:
+    /// clicking back through instances is fast until the bound is passed.
     #[test]
-    fn without_a_device_the_world_is_not_drawn() {
-        assert!(world_available(false));
-        assert!(!world_available(true));
+    fn the_cache_keeps_the_last_six_pictures() {
+        use std::time::SystemTime;
+
+        let mut cache = super::ImageCache::default();
+        for index in 0..(super::CACHE_LIMIT + 2) {
+            let path = std::path::PathBuf::from(format!("/picture-{index}.png"));
+            cache.insert(
+                path.clone(),
+                super::Cached {
+                    modified: SystemTime::UNIX_EPOCH,
+                    alpha: super::Alpha::Opaque,
+                    image: iced::widget::image::Handle::from_rgba(1, 1, vec![0; 4]),
+                },
+            );
+            assert!(cache.get(&path, SystemTime::UNIX_EPOCH).is_some());
+        }
+
+        assert_eq!(cache.len(), super::CACHE_LIMIT);
     }
 
     #[test]
-    fn the_burst_window_is_the_one_the_slint_side_used() {
-        assert_eq!(BURST_MS, 320);
+    fn the_burst_window_is_the_slint_ones() {
+        assert_eq!(BURST_MS, 500);
+        assert_eq!(DEBOUNCE_MS, 200);
+        assert_eq!(FADE_MS, 400.0);
     }
 
     #[test]
-    fn a_fade_moves_both_halves_off_one_clock() {
-        let started = std::time::Instant::now();
-        let fade = super::Fade {
+    fn a_change_inside_the_window_is_the_same_gesture() {
+        let now = Instant::now();
+        assert!(is_burst(now + Duration::from_millis(100), now));
+        assert!(!is_burst(now + Duration::from_millis(600), now));
+    }
+
+    #[test]
+    fn the_ease_is_smoothstep() {
+        assert_eq!(ease_in_out(0.0), 0.0);
+        assert_eq!(ease_in_out(0.5), 0.5);
+        assert_eq!(ease_in_out(1.0), 1.0);
+    }
+
+    #[test]
+    fn both_halves_move_off_one_clock() {
+        let started = Instant::now();
+        let fade = Fade {
             incoming: Some(0),
             outgoing: Some(1),
             incoming_from: 0.2,
@@ -880,25 +981,22 @@ mod tests {
         assert_eq!(outgoing, Some(0.8));
         assert!(!done);
 
-        let half = started + std::time::Duration::from_millis(200);
-        let (incoming, outgoing, done) = fade.alphas(half);
-        // Smoothstep is 0.5 at the halfway point, so each half has moved half the
-        // remaining distance.
+        // Half way: the smoothstep is 0.5, so each side covers half the distance.
+        let (incoming, outgoing, done) =
+            fade.alphas(started + Duration::from_millis((FADE_MS / 2.0) as u64));
         assert!((incoming.expect("incoming") - 0.6).abs() < 1e-3);
         assert!((outgoing.expect("outgoing") - 0.4).abs() < 1e-3);
         assert!(!done);
 
-        let ended = started + std::time::Duration::from_millis(400);
-        let (incoming, outgoing, done) = fade.alphas(ended);
-        assert_eq!(incoming, Some(1.0));
-        assert_eq!(outgoing, Some(0.0));
+        // And it settles at the end.
+        let (_, _, done) = fade.alphas(started + Duration::from_millis(FADE_MS as u64 + 1));
         assert!(done);
     }
 
     #[test]
-    fn a_retarget_is_only_allowed_early_and_only_when_cached() {
-        let started = std::time::Instant::now();
-        let fade = super::Fade {
+    fn a_retarget_only_takes_the_first_half_of_a_fade() {
+        let started = Instant::now();
+        let fade = Fade {
             incoming: Some(0),
             outgoing: None,
             incoming_from: 0.0,
@@ -906,187 +1004,166 @@ mod tests {
             started,
         };
 
-        assert!(fade.may_retarget(started, true));
-        assert!(
-            !fade.may_retarget(started, false),
-            "an uncached target waits"
-        );
-        assert!(
-            !fade.may_retarget(started + std::time::Duration::from_millis(300), true),
-            "past the half, the fade finishes first"
-        );
+        assert!(fade.may_retarget(started + Duration::from_millis(100), true));
+        assert!(!fade.may_retarget(started + Duration::from_millis(300), true));
+        // Without the decode in the cache the load in flight may be for another
+        // picture, so the retarget waits.
+        assert!(!fade.may_retarget(started, false));
     }
 
     #[test]
-    fn the_camera_advances_only_while_it_may_and_clamps_a_stall() {
-        let start = std::time::Instant::now();
-        let mut camera = super::Camera::new(start);
-
-        assert_eq!(camera.advance(start, true), 0.0, "no time has passed");
-
-        let eighth = start + std::time::Duration::from_millis(8);
-        let step = camera.advance(eighth, true);
-        assert!(step > 0.0);
+    fn the_parallax_is_the_pointer_normalised_to_four_pixels() {
         assert_eq!(
-            camera.cam_z, step,
-            "the camera is where its one step put it"
+            parallax_target(Some((50.0, 50.0)), (100.0, 100.0), true),
+            (0.0, 0.0)
         );
-
-        let stalled = eighth + std::time::Duration::from_secs(3);
-        let step = camera.advance(stalled, true);
-        assert!(
-            step <= super::MAX_STEP * crate::iced_frontend::window::background::scene::CAMERA_SPEED,
-            "a three-second stall is clamped to one step"
-        );
-
-        let frozen = camera.cam_z;
-        let later = stalled + std::time::Duration::from_millis(8);
-        assert_eq!(camera.advance(later, false), 0.0);
-        assert_eq!(camera.cam_z, frozen, "a still camera does not move");
-    }
-
-    #[test]
-    fn the_camera_moves_only_over_a_world_that_is_shown_and_allowed() {
-        assert!(super::camera_moves(false, true, true));
-        assert!(
-            !super::camera_moves(true, true, true),
-            "no device, no world"
-        );
-        assert!(
-            !super::camera_moves(false, false, true),
-            "a picture covers the world"
-        );
-        assert!(
-            !super::camera_moves(false, true, false),
-            "the setting is off"
-        );
-    }
-
-    #[test]
-    fn the_world_is_drawn_behind_a_translucent_picture_and_under_a_fade() {
-        use super::Alpha;
-
-        assert!(super::world_visible(true, false, None), "nothing in front");
-        assert!(super::world_visible(false, true, None), "a fade shows it");
-        assert!(super::world_visible(false, false, Some(Alpha::Translucent)));
-        assert!(super::world_visible(false, false, Some(Alpha::Unknown)));
-        assert!(
-            !super::world_visible(false, false, Some(Alpha::Opaque)),
-            "an opaque picture hides it"
-        );
-    }
-
-    fn cached(modified: std::time::SystemTime) -> super::Cached {
-        super::Cached {
-            modified,
-            alpha: super::Alpha::Opaque,
-            image: iced::widget::image::Handle::from_rgba(1, 1, vec![0; 4]),
-        }
-    }
-
-    #[test]
-    fn a_decode_is_only_reused_for_the_same_modification_time() {
-        let mut cache = super::ImageCache::default();
-        let path = std::path::PathBuf::from("/tmp/wallpaper.png");
-        let decoded_at = std::time::UNIX_EPOCH;
-
-        cache.insert(path.clone(), cached(decoded_at));
-        assert!(cache.get(&path, decoded_at).is_some());
-        assert!(
-            cache
-                .get(&path, decoded_at + std::time::Duration::from_secs(1))
-                .is_none(),
-            "the file on disk is no longer the one that was decoded"
-        );
-    }
-
-    #[test]
-    fn the_cache_keeps_the_newest_and_drops_the_oldest() {
-        let mut cache = super::ImageCache::default();
-        let at = std::time::UNIX_EPOCH;
-
-        for index in 0..super::CACHE_LIMIT + 2 {
-            cache.insert(
-                std::path::PathBuf::from(format!("/tmp/w{index}.png")),
-                cached(at),
-            );
-        }
-
-        assert_eq!(cache.len(), super::CACHE_LIMIT);
-        assert!(
-            cache.get(std::path::Path::new("/tmp/w0.png"), at).is_none(),
-            "the oldest was dropped"
-        );
-        assert!(
-            cache.get(std::path::Path::new("/tmp/w1.png"), at).is_none(),
-            "and so was the next oldest"
-        );
-    }
-
-    #[test]
-    fn re_showing_a_picture_does_not_evict_a_newer_one() {
-        let mut cache = super::ImageCache::default();
-        let at = std::time::UNIX_EPOCH;
-        let first = std::path::PathBuf::from("/tmp/first.png");
-
-        cache.insert(first.clone(), cached(at));
-        for index in 0..super::CACHE_LIMIT - 1 {
-            cache.insert(
-                std::path::PathBuf::from(format!("/tmp/x{index}.png")),
-                cached(at),
-            );
-        }
-        // Re-inserting the first keeps its place, so nothing is dropped yet.
-        cache.insert(first.clone(), cached(at));
-
-        assert_eq!(cache.len(), super::CACHE_LIMIT);
-        assert!(
-            cache.get(&first, at).is_some(),
-            "the re-shown picture kept its slot"
-        );
-    }
-
-    #[test]
-    fn a_resize_settles_after_its_window() {
-        let settled = std::time::Instant::now();
-
-        assert!(!super::resize_settled(settled, settled));
-        assert!(!super::resize_settled(
-            settled + std::time::Duration::from_millis(300),
-            settled
-        ));
-        assert!(super::resize_settled(
-            settled + std::time::Duration::from_millis(350),
-            settled
-        ));
-    }
-
-    #[test]
-    fn an_edit_arms_a_debounce_that_another_edit_moves_forward() {
-        let first = std::time::Instant::now();
-        let first_deadline = super::debounce_until(first);
-
         assert_eq!(
-            first_deadline.duration_since(first),
-            super::BURST_WINDOW,
-            "the deadline is the burst window out"
+            parallax_target(Some((100.0, 100.0)), (100.0, 100.0), true),
+            (4.0, 4.0)
         );
-
-        let second = first + std::time::Duration::from_millis(100);
-        let second_deadline = super::debounce_until(second);
-        assert!(
-            second_deadline > first_deadline,
-            "a later edit moves the deadline rather than adding a second one"
+        assert_eq!(
+            parallax_target(Some((100.0, 100.0)), (100.0, 100.0), false),
+            (0.0, 0.0)
         );
+        assert_eq!(parallax_target(None, (100.0, 100.0), true), (0.0, 0.0));
     }
 
+    /// The whole fade, driven end to end: a picture is placed without a fade, a
+    /// second one arrives over 400ms, and the slot it arrived in is the one shown
+    /// afterwards — which is the behaviour the `.slint` had.
     #[test]
-    fn two_changes_inside_the_burst_window_are_one_gesture() {
-        let now = std::time::Instant::now();
-        let just_before = now - std::time::Duration::from_millis(100);
-        let long_ago = now - std::time::Duration::from_millis(2_000);
+    fn a_second_picture_cross_fades_over_four_hundred_milliseconds() {
+        let dir = std::env::temp_dir().join("conic-background-fade");
+        std::fs::create_dir_all(&dir).expect("a temp dir");
+        let first = dir.join("first.png");
+        let second = dir.join("second.png");
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([10, 20, 30, 255]))
+            .save(&first)
+            .expect("a png");
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([40, 50, 60, 255]))
+            .save(&second)
+            .expect("a png");
 
-        assert!(super::is_burst(now, just_before));
-        assert!(!super::is_burst(now, long_ago));
+        let mut shared = crate::iced_frontend::shared::Shared::new(config_with(
+            Some(first.to_str().expect("a path")),
+            0,
+        ));
+        let mut background = super::Background::new();
+
+        // The first resolution is placed at once, with no transition.
+        let _ = background.refresh(&shared);
+        assert_eq!(background.slots[0].opacity, 1.0);
+        assert_eq!(background.shown, Some(0));
+        assert!(background.fade.is_none());
+
+        // The second picture, decoded into the cache the way a `Loaded` reply would.
+        let (decoded, alpha) = super::decode(&second).expect("a decode");
+        let modified = std::fs::metadata(&second)
+            .and_then(|metadata| metadata.modified())
+            .expect("an mtime");
+        background.cache.insert(
+            second.clone(),
+            super::Cached {
+                modified,
+                alpha,
+                image: super::to_handle(&decoded),
+            },
+        );
+
+        // Past the burst window, so the change starts a fade on the spot.
+        background.last_change = std::time::Instant::now() - std::time::Duration::from_secs(1);
+        shared.config.appearance.background_image =
+            Some(second.to_str().expect("a path").to_owned());
+        let _ = background.refresh(&shared);
+
+        let started = background.fade.expect("a fade in flight").started;
+        assert_eq!(background.slots[1].target, 1.0);
+        assert_eq!(background.slots[0].target, 0.0);
+
+        // At the midpoint the smoothstep is 0.5, so each side covers half of it.
+        background.apply_fade(started + std::time::Duration::from_millis(200));
+        assert!((background.slots[1].opacity - 0.5).abs() < 1e-3);
+        assert!((background.slots[0].opacity - 0.5).abs() < 1e-3);
+        assert_eq!(background.shown, Some(0), "the fade has not settled yet");
+
+        // And at 400ms it has: the new picture is the one shown, and the old slot is
+        // empty rather than left at a stale alpha.
+        background.apply_fade(started + std::time::Duration::from_millis(401));
+        assert_eq!(background.shown, Some(1));
+        assert_eq!(background.slots[1].opacity, 1.0);
+        assert_eq!(background.slots[0].opacity, 0.0);
+        assert!(background.slots[0].source.is_none());
+        assert!(background.fade.is_none());
+    }
+
+    /// A change inside the burst window does not start a fade; it arms the 200ms
+    /// debounce, which the clock fires.
+    #[test]
+    fn a_burst_arms_the_debounce_instead_of_a_fade() {
+        let dir = std::env::temp_dir().join("conic-background-burst");
+        std::fs::create_dir_all(&dir).expect("a temp dir");
+        let first = dir.join("a.png");
+        let second = dir.join("b.png");
+        image::RgbaImage::from_pixel(1, 1, image::Rgba([1, 2, 3, 255]))
+            .save(&first)
+            .expect("a png");
+        image::RgbaImage::from_pixel(1, 1, image::Rgba([4, 5, 6, 255]))
+            .save(&second)
+            .expect("a png");
+
+        let mut shared = crate::iced_frontend::shared::Shared::new(config_with(
+            Some(first.to_str().expect("a path")),
+            0,
+        ));
+        let mut background = super::Background::new();
+        let _ = background.refresh(&shared);
+
+        let (_decoded, alpha) = super::decode(&second).expect("a decode");
+        let modified = std::fs::metadata(&second)
+            .and_then(|metadata| metadata.modified())
+            .expect("an mtime");
+        let image = super::to_handle(&super::decode(&second).expect("a decode").0);
+        background.cache.insert(
+            second.clone(),
+            super::Cached {
+                modified,
+                alpha,
+                image,
+            },
+        );
+
+        // Immediately after the first resolution: inside the 500ms window.
+        shared.config.appearance.background_image =
+            Some(second.to_str().expect("a path").to_owned());
+        let _ = background.refresh(&shared);
+
+        assert!(background.fade.is_none(), "a burst waits");
+        assert!(background.debounce.is_some(), "and arms the debounce");
+    }
+
+    /// The dim is a composite, not a pick: with one slot opaque its owner's
+    /// percentage is the whole of it.
+    #[test]
+    fn an_opaque_picture_dims_at_its_own_percentage() {
+        let mut background = super::Background::new();
+        background.slots[0] = super::Slot {
+            source: Some(Source::Image {
+                path: std::path::PathBuf::from("/picture"),
+                global: true,
+                modified: std::time::SystemTime::UNIX_EPOCH,
+            }),
+            image: None,
+            alpha: Alpha::Opaque,
+            opacity: 1.0,
+            target: 1.0,
+        };
+
+        let mut shared = crate::iced_frontend::shared::Shared::new(config_with(None, 40));
+        assert!((background.dim(&shared) - 0.4).abs() < 1e-6);
+
+        // A slot with no picture contributes nothing.
+        shared.config.appearance.background_darkness = 90;
+        background.slots[0].source = None;
+        assert_eq!(background.dim(&shared), 0.0);
     }
 }

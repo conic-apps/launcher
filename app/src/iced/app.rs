@@ -120,6 +120,27 @@ const NEWS_PANEL_WIDTH: f32 = 420.0;
 
 /// The shell's messages: its own navigation, and each screen's.
 ///
+/// The pointer, for the background's parallax: its position while it is inside the
+/// window, and `None` once it leaves — leaving is a target of zero, not a position,
+/// so the picture eases back rather than snapping.
+fn on_pointer(
+    event: iced::Event,
+    _status: iced::event::Status,
+    _window: iced::window::Id,
+) -> Option<Message> {
+    use bindings::background::Message as Background;
+
+    match event {
+        iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => Some(
+            Message::Background(Background::Pointer(Some((position.x, position.y)))),
+        ),
+        iced::Event::Mouse(iced::mouse::Event::CursorLeft) => {
+            Some(Message::Background(Background::Pointer(None)))
+        }
+        _ => None,
+    }
+}
+
 /// A filter chip in one of the news panel's three rows, as the binding's own
 /// message. An empty value on the year and month rows is "all".
 fn chip_filter(row: &str, value: &str) -> bindings::news::Message {
@@ -869,11 +890,31 @@ impl App {
                     }
                 }
             }
-            Message::ConfigChanged => self.config.changed(&mut self.shared).map(Message::Config),
-            Message::Config(inner) => self
-                .config
-                .update(inner, &mut self.shared)
-                .map(Message::Config),
+            Message::ConfigChanged => {
+                let task = self.config.changed(&mut self.shared).map(Message::Config);
+
+                // A setting that decides the background picture — the image, the
+                // darkness, the parallax — re-resolves it.
+                Task::batch([
+                    task,
+                    Task::done(Message::Background(
+                        bindings::background::Message::SettingsChanged,
+                    )),
+                ])
+            }
+            Message::Config(inner) => {
+                let task = self
+                    .config
+                    .update(inner, &mut self.shared)
+                    .map(Message::Config);
+
+                Task::batch([
+                    task,
+                    Task::done(Message::Background(
+                        bindings::background::Message::SettingsChanged,
+                    )),
+                ])
+            }
             // The binding layer's own, each in its own module.
             Message::Details(inner) => {
                 // The page both reads and writes `Shared`, so it is lifted out for
@@ -1021,7 +1062,9 @@ impl App {
                     .list
                     .land(std::sync::Arc::unwrap_or_clone(instances));
 
-                Task::none()
+                // The launcher background may be the current instance's picture,
+                // and until the listing lands there is no current instance.
+                self.push_background_instance()
             }
             Message::Resized(size) => {
                 self.shared.window_size = size;
@@ -1034,10 +1077,7 @@ impl App {
                 let mut tasks = vec![
                     self.background
                         .update(
-                            bindings::background::Message::Resized(
-                                size.width as u32,
-                                size.height as u32,
-                            ),
+                            bindings::background::Message::Resized(size.width, size.height),
                             &mut self.shared,
                         )
                         .map(Message::Background),
@@ -1211,6 +1251,26 @@ impl App {
                 Task::none()
             }
         }
+    }
+
+    /// Tells the background which instance is current, which is what decides
+    /// whether the instance's own picture is the one showing.
+    fn push_background_instance(&mut self) -> Task<Message> {
+        let id = self.game.list.current_id().map(str::to_owned);
+
+        Task::perform(
+            async move {
+                let instance = instance::get_instance_by_id(&id?).await?;
+
+                Some((
+                    instance.id.clone(),
+                    instance.config.use_as_launcher_background,
+                    instance.has_background,
+                    instance.config.background_darkness,
+                ))
+            },
+            |instance| Message::Background(bindings::background::Message::Instance(instance)),
+        )
     }
 
     /// The save whose details just opened, and its map with it.
@@ -1556,9 +1616,14 @@ impl App {
                 .map(Message::Background),
             bindings::tasks::subscription().map(Message::Tasks),
             super::platform::quit_requests().map(|()| Message::QuitRequested),
-            // Nothing else reports the window's size, and the background renders
-            // at it: without this the sky and the world are one pixel wide.
-            iced::window::resize_events().map(|(_id, size)| Message::Resized(size)),
+            // The pointer drives the background's parallax, and only while the
+            // setting asks for it: a listener that wakes on every motion for a
+            // feature that is off is a cost with no picture.
+            if self.shared.config.appearance.background_parallax {
+                iced::event::listen_with(on_pointer)
+            } else {
+                iced::Subscription::none()
+            },
             // The Conic Nexus session's notices, its download's readings and its
             // peer clock: three streams the dialog cannot own.
             self.multiplayer.subscription().map(Message::Multiplayer),

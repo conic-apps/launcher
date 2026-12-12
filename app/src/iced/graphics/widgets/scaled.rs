@@ -33,6 +33,10 @@ where
 {
     content: Element<'a, Message, Theme, Renderer>,
     scale: f32,
+    /// A translation applied inside the scale, which is what the background's
+    /// parallax needs: the picture is drawn larger than the window so it can move
+    /// without showing an edge.
+    shift: Vector,
 }
 
 impl<'a, Message, Theme, Renderer> Scaled<'a, Message, Theme, Renderer>
@@ -43,7 +47,15 @@ where
         Self {
             content: content.into(),
             scale,
+            shift: Vector::ZERO,
         }
+    }
+
+    /// Offsets the content inside the scaled box.
+    pub fn shift(mut self, shift: (f32, f32)) -> Self {
+        self.shift = Vector::new(shift.0, shift.1);
+
+        self
     }
 }
 
@@ -140,7 +152,7 @@ where
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        if self.scale == RESTING {
+        if self.scale == RESTING && self.shift == Vector::ZERO {
             self.content
                 .as_widget()
                 .draw(tree, renderer, theme, style, layout, cursor, viewport);
@@ -153,9 +165,10 @@ where
 
         // Scale about the center: the two translations move the center to the
         // origin and back, so the content grows or shrinks in place.
-        let transformation = Transformation::translate(center.x, center.y)
-            * Transformation::scale(self.scale)
-            * Transformation::translate(-center.x, -center.y);
+        let transformation =
+            Transformation::translate(center.x + self.shift.x, center.y + self.shift.y)
+                * Transformation::scale(self.scale)
+                * Transformation::translate(-center.x, -center.y);
 
         renderer.with_transformation(transformation, |renderer| {
             self.content

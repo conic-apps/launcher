@@ -22,8 +22,6 @@ iced.workspace = true
 # `[patch.crates-io]`.
 iced_winit = "0.14"
 raw-window-handle = "0.6"
-bytemuck.workspace = true
-wgpu.workspace = true
 platform.workspace = true
 config.workspace = true
 storage.workspace = true

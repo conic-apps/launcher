@@ -261,6 +261,14 @@ reduced by the shared reducer), and the disk's `check_installed` answers the
 "Installed: X" line on its own clock. The panel draws the title, the icon, the
 source, the two counts, the description, the body and the gallery.
 
+~~**The 3D background**~~ Removed by request. The hyperbola sky, the world
+renderer, the GPU shader program and the camera are gone — `window/background/`
+with them — and the window now draws the user's picture or its own colour. What
+stayed is everything the picture needed: the two slots and their 400ms smoothstep
+cross-fade, the burst/debounce rule, the composited dim, and the 1.08 wrapper the
+pointer moves by up to 4px. The camera row in Appearance stays where the `.slint`
+had it and greys out, exactly as the original did on a machine with no OpenGL.
+
 ~~**The world map**~~ Closed. `bindings/world_map.rs` carries `world_map/`'s three
 modules — the tile cache, the render queue, the eviction order and the sequence
 that drops a tile belonging to a world the reader has left — with tiles rendered on

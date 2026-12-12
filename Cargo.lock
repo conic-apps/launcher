@@ -768,7 +768,6 @@ dependencies = [
  "account",
  "base64 0.22.1",
  "block2 0.5.1",
- "bytemuck",
  "chrono",
  "config",
  "content",
@@ -808,7 +807,6 @@ dependencies = [
  "usvg 0.49.0",
  "uuid",
  "version",
- "wgpu",
  "windows-sys 0.61.2",
 ]
 

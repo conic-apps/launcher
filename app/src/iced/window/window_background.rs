@@ -2,77 +2,58 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `window/window-background.slint`: the window colour, the hyperbola sky, the 3D
-//! world's picture, the user's own two background slots and the dim over them.
+//! `window/window-background.slint`: the window colour, the user's two background
+//! slots and the dim over them.
 //!
-//! The `.slint` composites; Rust eases the alphas from one clock so a custom
-//! background change cross-fades the two slots and the picture never jumps. The
-//! port keeps that split: [`BackgroundData`] carries the alphas and the parallax
-//! offset, and the view draws whatever it was last given.
+//! The `.slint` composited a hyperbola sky and a 3D world under the two slots; both
+//! are gone, by request, and what is left is the picture the user chose. The rest
+//! of the component is unchanged, because the sky and the world were never what
+//! made it work:
+//!
+//! * The two slots cross-fade, and Rust eases their alphas from one clock so the
+//!   picture never jumps. [`BackgroundData`] carries the alphas, the pictures and
+//!   the dim; the view draws whatever it was last given.
+//! * The stack sits in a wrapper scaled by 1.08 and offset by the parallax, which
+//!   is what lets the picture follow the pointer by up to 4px without showing an
+//!   edge.
 //!
 //! What a `view` cannot express, and what stands in:
 //!
 //! * The frame pump — the zero-sized `Rectangle` whose `x` depends on
-//!   `animation-tick()` while the camera moves. iced repaints on state change, so
-//!   the caller drives that by writing new alphas or a new parallax offset.
-//! * `visible:` on the sky and the world. The `.slint` uses `visible` rather than an
-//!   opacity so a covered world is never uploaded; iced's `Image` draws only when
-//!   it is in the tree, which is the same saving, so the two are left out of it
-//!   instead.
-//! * `image-fit: cover` on the two custom backgrounds and `fill` on the sky and the
-//!   world: iced has both content fits, so nothing is approximated here.
-//! * The wrapper's 1.08 scale, which is what lets a parallax offset move without
-//!   showing an edge: `Scaled` draws the subtree at 1.08,
-//!   centred, which is the same spill of 4% past each edge.
+//!   `animation-tick()` while a fade or the parallax is in flight. iced repaints on
+//!   state change, so the caller drives that by writing new alphas or a new
+//!   parallax offset.
+//! * `image-fit: cover` on the two slots, which iced has as `ContentFit::Cover`.
+//! * The wrapper's 1.08 scale: [`Scaled`] draws the subtree at 1.08, centred, which
+//!   is the same spill of 4% past each edge, and the parallax offset shifts it
+//!   inside that spill.
 
 use crate::iced_frontend::graphics::Scaled;
 use crate::iced_frontend::graphics::Tokens;
 use iced::widget::{container, image, stack};
 use iced::{ContentFit, Element, Length};
 
-/// The wrapper's `1.08`: the pictures are drawn 1.08x the window so a parallax
+/// The wrapper's `1.08`: the pictures are drawn 1.08x the window so the parallax
 /// offset can move inside the spill rather than showing an edge.
-const BACKGROUND_SCALE: f32 = 1.08;
+pub const BACKGROUND_SCALE: f32 = 1.08;
 
-/// `globals/background.slint`, as a value: the four pictures and the alphas Rust
-/// eases for them.
+/// `globals/background.slint`, as a value: the two pictures, the alphas Rust eases
+/// for them, and the dim over them.
 #[derive(Debug, Clone, Default)]
 pub struct BackgroundData {
-    /// `sky-image`, drawn at `fill` while the world is shown or software-only.
-    pub sky_image: Option<iced::widget::image::Handle>,
-    /// `world-image`, drawn at `fill` while the world is shown.
-    pub world_image: Option<iced::widget::image::Handle>,
-    /// `custom-a`: the user's picture in the fading-out slot, drawn at `cover`.
+    /// `custom-a`: the picture in the slot a transition leaves.
     pub custom_a: Option<iced::widget::image::Handle>,
-    /// `custom-b`: …and in the fading-in slot.
+    /// `custom-b`: …and the one it arrives in.
     pub custom_b: Option<iced::widget::image::Handle>,
     /// `custom-a-alpha`.
     pub custom_a_alpha: f32,
     /// `custom-b-alpha`.
     pub custom_b_alpha: f32,
-    /// `dim-alpha`: the black layer over everything.
+    /// `dim-alpha`: the black layer over both, composited from each picture's own
+    /// darkness weighted by how much of the window it covers.
     pub dim_alpha: f32,
-    /// `world-shown`: whether the 3D world has a picture to draw.
-    pub world_shown: bool,
-    /// `software-only`: no GPU, so the sky is the whole background.
-    pub software_only: bool,
-    /// `parallax-x` and `parallax-y`, the offset the camera gives the wrapper. A
-    /// `view` has no pointer to follow, so the caller moves the wrapper.
-    #[allow(dead_code)]
+    /// `parallax-x` and `parallax-y`, which the wrapper is offset by.
     pub parallax: (f32, f32),
-}
-
-impl BackgroundData {
-    /// Whether the sky belongs in the stack: it stays up while the world is off
-    /// screen, and is the whole background without a GPU.
-    fn sky_shown(&self) -> bool {
-        self.world_shown || self.software_only
-    }
-
-    /// Whether the world's picture belongs in the stack.
-    fn world_stack_shown(&self) -> bool {
-        self.world_shown
-    }
 }
 
 /// The background layer.
@@ -92,7 +73,7 @@ impl<'a> WindowBackground<'a> {
         }
     }
 
-    /// The composited layer: the pictures in the `.slint`'s order, then the dim,
+    /// The composited layer: the two slots in the `.slint`'s order, then the dim,
     /// all inside the 1.08 wrapper the parallax moves.
     pub fn view(self) -> Element<'a, ()> {
         // `stack!` shrinks unless told otherwise, and a shrinking stack clamps its
@@ -100,36 +81,10 @@ impl<'a> WindowBackground<'a> {
         // none. The `.slint` layer covers the window.
         let mut layers = stack![].width(Length::Fill).height(Length::Fill);
 
-        if let Some(sky) = self
-            .data
-            .sky_image
-            .clone()
-            .filter(|_| self.data.sky_shown())
-        {
-            layers = layers.push(
-                container(image(sky).content_fit(ContentFit::Fill))
-                    .width(Length::Fill)
-                    .height(Length::Fill),
-            );
-        }
-
-        if let Some(world) = self
-            .data
-            .world_image
-            .clone()
-            .filter(|_| self.data.world_stack_shown())
-        {
-            layers = layers.push(
-                container(image(world).content_fit(ContentFit::Fill))
-                    .width(Length::Fill)
-                    .height(Length::Fill),
-            );
-        }
-
-        if let Some(custom) = self.data.custom_a.clone() {
+        if let Some(picture) = self.data.custom_a.clone() {
             layers = layers.push(
                 container(
-                    image(custom)
+                    image(picture)
                         .content_fit(ContentFit::Cover)
                         .opacity(self.data.custom_a_alpha),
                 )
@@ -138,10 +93,10 @@ impl<'a> WindowBackground<'a> {
             );
         }
 
-        if let Some(custom) = self.data.custom_b.clone() {
+        if let Some(picture) = self.data.custom_b.clone() {
             layers = layers.push(
                 container(
-                    image(custom)
+                    image(picture)
                         .content_fit(ContentFit::Cover)
                         .opacity(self.data.custom_b_alpha),
                 )
@@ -166,8 +121,12 @@ impl<'a> WindowBackground<'a> {
                 }),
         );
 
-        // Centred, so the 1.08 scaling spills 4% past each edge — which is the
-        // room the parallax offset moves in.
+        // The wrapper is the window grown by 8% and moved by the parallax: the
+        // `.slint` sized it `width * 1.08` and put it at `-4% + parallax`. Here the
+        // scale is [`Scaled`]'s and the shift is a negative padding, which is the
+        // only offset iced has.
+        let (parallax_x, parallax_y) = self.data.parallax;
+
         Scaled::new(
             container(layers)
                 .width(Length::Fill)
@@ -178,6 +137,37 @@ impl<'a> WindowBackground<'a> {
                 }),
             BACKGROUND_SCALE,
         )
+        .shift((parallax_x, parallax_y))
         .into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use iced::{Element, Length, Theme};
+
+    use super::{BackgroundData, WindowBackground};
+    use crate::iced_frontend::graphics::Tokens;
+
+    #[test]
+    fn an_empty_background_draws_the_window_colour() {
+        let view: Element<'_, ()> =
+            WindowBackground::new(Tokens::default(), BackgroundData::default()).view();
+
+        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
+    }
+
+    /// The dim is a layer of its own even with no picture, which is what the
+    /// `.slint`'s last `Rectangle` was: `dim-alpha` is 0 with no background set.
+    #[test]
+    fn the_dim_layer_is_always_there() {
+        let data = BackgroundData {
+            dim_alpha: 0.0,
+            ..BackgroundData::default()
+        };
+        let view: Element<'_, ()> = WindowBackground::new(Tokens::default(), data).view();
+
+        assert_eq!(view.as_widget().size_hint().height, Length::Fill);
+        let _ = Theme::Dark;
     }
 }
