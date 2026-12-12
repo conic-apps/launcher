@@ -362,8 +362,11 @@ impl<'a> Overlays<'a> {
         // The drawer is composed by its binding, which owns the eight sections and
         // the footer; this layer only mounts it. A drawer drawn from the component
         // alone would be eight headings over nothing.
+        // `app.slint` mounts the drawer at `y: title-bar-height` like the other
+        // full-window panels: without the band its first section row sits under the
+        // bar and the sidebar looks like it has seven entries.
         if let Some(settings) = settings.filter(|_| self.data.settings_open) {
-            layers = layers.push(settings);
+            layers = layers.push(below_bar(settings));
         }
 
         if self.data.dropdown.open {
