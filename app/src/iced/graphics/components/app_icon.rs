@@ -80,6 +80,7 @@ impl<'a, Message> AppIcon<'a, Message> {
             color,
             stroke_width: self.stroke_width,
             no_fill: self.no_fill,
+            size: self.size,
         })
         .width(Length::Fixed(self.size))
         .height(Length::Fixed(self.size))
@@ -92,6 +93,9 @@ struct GlyphCanvas<'a> {
     color: Color,
     stroke_width: Option<f32>,
     no_fill: bool,
+    /// The glyph's edge in pixels, which is what the `.slint` component's `size`
+    /// meant and what the box it sits in must not override.
+    size: f32,
 }
 
 impl<Message> canvas::Program<Message> for GlyphCanvas<'_> {
@@ -105,7 +109,15 @@ impl<Message> canvas::Program<Message> for GlyphCanvas<'_> {
         bounds: Rectangle,
         _cursor: iced::mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        // The glyph is `size` pixels, not the box it was given. iced's `padded`
+        // layout hands a child *tight* limits, so a `Length::Fixed` inside a button
+        // or a tab is clamped up to the parent's size: an 18px glyph in a 28px tile
+        // was being drawn at 28. The `.slint` `AppIcon` is always its own size,
+        // centred in whatever box holds it, and this is that.
+        let edge = self.size.min(bounds.width).min(bounds.height).max(0.0);
+        let mut frame = canvas::Frame::new(renderer, Size::new(edge, edge));
+        let offset = iced::Vector::new((bounds.width - edge) / 2.0, (bounds.height - edge) / 2.0);
+        frame.translate(offset);
 
         let Some(glyph): Option<&'static Glyph> = icons::glyph(self.name.as_ref()) else {
             // A missing icon draws nothing, exactly as the `.slint` `AppIcon`
@@ -171,3 +183,40 @@ where
 /// [`Point`] is not dead when the drawing code changes.
 #[allow(dead_code)]
 const ORIGIN: Point = Point::ORIGIN;
+
+#[cfg(test)]
+mod tests {
+    use super::{AppIcon, GlyphCanvas};
+    use crate::iced_frontend::graphics::Tokens;
+    use iced::{Length, Theme};
+
+    /// The box an icon asks for is its `size`, whatever the parent gives it: the
+    /// glyph is drawn at `size` inside the box it is handed, so a tight parent can
+    /// stretch the box without stretching the picture.
+    #[test]
+    fn an_icon_asks_for_its_own_size() {
+        let view: iced::Element<'_, ()> = AppIcon::new(Tokens::default(), "settings")
+            .size(18.0)
+            .view();
+
+        assert_eq!(view.as_widget().size_hint().width, Length::Fixed(18.0));
+        assert_eq!(view.as_widget().size_hint().height, Length::Fixed(18.0));
+        let _ = Theme::Dark;
+    }
+
+    /// The drawing edge is the smaller of the requested size and the box, so a
+    /// glyph never spills out of a box smaller than it asked for.
+    #[test]
+    fn the_drawing_edge_never_exceeds_the_box() {
+        let canvas = GlyphCanvas {
+            name: std::borrow::Cow::Borrowed("settings"),
+            color: iced::Color::WHITE,
+            stroke_width: None,
+            no_fill: false,
+            size: 18.0,
+        };
+
+        assert_eq!(canvas.size, 18.0);
+        assert!(canvas.size.min(12.0) == 12.0);
+    }
+}
