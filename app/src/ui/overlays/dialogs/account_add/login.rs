@@ -11,17 +11,19 @@ use account::authcode;
 /// Recomputes whether the offline form can be submitted. The test trims the
 /// username; Slint has no `trim`, so it lives here.
 pub(crate) fn refresh_offline_submit(state: &AccountAddState) {
-    let input_invalid =
-        state.get_offline_username().trim().is_empty() || state.get_offline_uuid_invalid();
-    state.set_offline_can_submit(input_invalid);
+    // An empty advanced UUID is not flagged as malformed, but there is nothing
+    // to create from it either.
+    let can_submit = !state.get_offline_username().trim().is_empty()
+        && Uuid::parse_str(state.get_offline_uuid().trim()).is_ok();
+    state.set_offline_can_submit(can_submit);
 }
 
 /// The same for the Yggdrasil form, whose three fields are trimmed as well.
 pub(crate) fn refresh_yggdrasil_submit(state: &AccountAddState) {
-    let input_invalid = state.get_yggdrasil_api_root().trim().is_empty()
-        || state.get_yggdrasil_username().trim().is_empty()
-        || state.get_yggdrasil_password().trim().is_empty();
-    state.set_yggdrasil_can_submit(input_invalid);
+    let can_submit = !state.get_yggdrasil_api_root().trim().is_empty()
+        && !state.get_yggdrasil_username().trim().is_empty()
+        && !state.get_yggdrasil_password().trim().is_empty();
+    state.set_yggdrasil_can_submit(can_submit);
 }
 
 /// Picks a default account, reloads the account list and dismisses the dialog after
