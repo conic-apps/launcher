@@ -446,23 +446,6 @@ where
         }
     }
 
-    fn mouse_interaction(
-        &self,
-        tree: &Tree,
-        _layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        _viewport: &Rectangle,
-        _renderer: &Renderer,
-    ) -> mouse::Interaction {
-        let state = tree.state.downcast_ref::<State>();
-
-        if self.retryable(state) && cursor.is_over(state.body) {
-            mouse::Interaction::None
-        } else {
-            mouse::Interaction::None
-        }
-    }
-
     fn draw(
         &self,
         tree: &Tree,

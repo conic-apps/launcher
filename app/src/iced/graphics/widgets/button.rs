@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! iced's [`button`](iced::widget::button), with the design system's cursor.
+//! iced's `button`, with the design system's cursor.
 //!
 //! The `.slint` tree never asked for a hand over a button — `TouchArea` defaults
 //! to the arrow — but iced's `button` reports [`mouse::Interaction::Pointer`] on

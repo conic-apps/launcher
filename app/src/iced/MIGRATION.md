@@ -246,7 +246,81 @@ with its three groups and their accent colours, and the footer.
 The lesson is written here because it will be needed again: a capture that disagrees with
 the code is a broken instrument until proven otherwise. Two frames that differ prove it.
 
+### The parity pass over the running app
+
+A session driving every surface and reading it against the `.slint` sources found
+five faults worth recording, each fixed in place:
+
+* **The icon box.** `AppIcon` created its canvas at the glyph's own size and then
+  translated the glyph into the centre of the box it was handed, so the clip was
+  the glyph's box while the glyph had been pushed out of it: every icon in a
+  larger tile (the title bar's 18px glyphs in 28px tiles, the setting rows' 26px
+  icons) was cut on two sides. The frame is now the whole box and the offset
+  centres the glyph inside it.
+* **`Color.mix`.** Slint's `a.mix(b, f)` weighs `a` by `f`; every ported helper had
+  been written as `a + (b - a) * f`, so each call site was inverted. The account
+  summary, the account details page and the panels that tint with lavender were
+  drawing 90% lavender instead of 10%. One `graphics::slint_mix` now carries the
+  exact sass-style formula (alphas included) and the call sites keep the `.slint`'s
+  own numbers.
+* **The settings drawer** was mounted mirrored — sidebar on the right, body to its
+  left — because the row ended with the sidebar. It is sidebar, body, spacer.
+* **The pointer.** The house rule is an arrow everywhere (`TouchArea`'s default);
+  the `.slint` asks for a hand in three places (a markdown link, the slider rail,
+  the world map's drag). iced's `button` reports a hand on hover with no switch, so
+  `graphics/widgets/button.rs` wraps it and turns that one interaction back into
+  the arrow, and the design system's own widgets do the same. The three exceptions
+  keep theirs.
+* **The setting row's title** was centred over the whole row instead of sitting at
+  the top of the text column, which read a description's title down into the
+  description underneath it.
+
+**The wiring the components were waiting for.** `DialogRoot` was mounted empty and
+`InstanceSettingsRoot` was never mounted at all, so the nine ported prompts and the
+per-instance drawer could not open; the game screen's `SelectInstance`,
+`ToggleGroup`, `OpenFolder`, `ToggleStarred`, `NewInstance`, `OpenPacks`,
+`QuickJoin` and `VisualizerResized` all fell through to a log line. Each now
+routes: the prompts mount from `DialogState::view`, the drawer from
+`InstanceSettings::config` with its four requests (pick, logs, repair, delete)
+carried out, and the game screen's presses reach the binding, the file manager, the
+starred group, the content manager and the launch flow's quick-join target. The
+quick-join panel's worlds and servers are read per selection.
+
+**The create-instance dialog** is ported and wired: `bindings/create_instance.rs`
+fetches the manifest and the four loader lists, holds the form, runs the step
+machine's two beats and writes the instance, and the footer's button and the
+palette both open it on `DialogRoot`'s first layer.
+
+**The empty state's glyph** was every caller passing `Space::new()` for the 64px
+icon; the component now draws its own `about` / `cloud-offline-outline` the way the
+`.slint` did, through `icons::draw_glyph` — which `SettingItem`'s icon column uses
+too.
+
+**The account summary** was drawn window-tall because its scroll area filled the
+panel; it shrinks to its content and caps at the window, like
+`min(content.preferred-height, …)`.
+
+**The news panel's width** is `OverlayPanel::panel_width` — the window less 150px —
+which is what `news-root.slint` hands both its panels, not a 420px constant.
+
+**The panel entrance.** `graphics/widgets/slide_in.rs` draws the travel
+`OverlayPanel` could not: the container slides up from two window heights over
+800ms `ease-out-quint`, clipped to its own box. The exit half and the four leading
+bands are still owed (iced unmounts a layer when it stops being asked for).
+
 ### What is left
+
+**The account-add dialog.** `overlays/account_add/` is ported and
+`Dialogs.account-add-visible` opens — but there is no binding behind it: the
+Microsoft device-code and browser flows, the Yggdrasil profile chooser and the
+offline form need `bindings/accounts.rs` to grow what `ui/overlays/dialogs/account_add/`
+had (a login task slot, the loopback `authcode` listener, the profile list), and
+the wizard's account step waits on the same code. Until it lands the dialog draws
+nothing, so "Add account" is inert.
+
+**The settings drawer's entrance** (sidebar sliding in from the left, body from
+under it) is the same kind of travel `slide_in.rs` does for the panels; the drawer
+is a plain `view` with no state yet.
 
 **Overlays that still mount a bare component.** Half the layers mounted
 `Component::new()` and nothing else, because their projection was never handed over: the

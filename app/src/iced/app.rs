@@ -510,6 +510,31 @@ impl App {
                 ));
             }
 
+            // The per-instance drawer is behind the summary's gear, which is a press
+            // the harness cannot make.
+            if surface == "instancesettings" {
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(1800));
+                    },
+                    |()| Message::Game(screens::game::Message::OpenSettings),
+                ));
+            }
+
+            // The delete prompt is two presses deep (the menu, then its last row).
+            if surface == "delete" {
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(1800));
+                    },
+                    |()| {
+                        Message::Overlay(overlays::Message::InstanceMenu(
+                            iced_ui_instance_menu::Message::DeleteInstance,
+                        ))
+                    },
+                ));
+            }
+
             // The create dialog is behind the footer's button, which is a press
             // the harness cannot make.
             if surface == "createinstance" {
@@ -1077,13 +1102,13 @@ impl App {
                         let written = id.clone();
                         let task = self.create_instance.update(inner, &mut self.shared);
 
-                        return Task::batch([
+                        Task::batch([
                             task.map(Message::CreateInstance),
                             match written {
                                 Some(id) => self.reload_selecting(id),
                                 None => self.reload_instances(),
                             },
-                        ]);
+                        ])
                     }
                     inner => self
                         .create_instance
@@ -1457,13 +1482,10 @@ impl App {
                         "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "svg", "ico",
                     ];
 
-                    let Some(file) = rfd::AsyncFileDialog::new()
+                    let file = rfd::AsyncFileDialog::new()
                         .add_filter(label, &IMAGE_EXTENSIONS)
                         .pick_file()
-                        .await
-                    else {
-                        return None;
-                    };
+                        .await?;
 
                     if let Err(error) =
                         instance::add_background_image(file.path(), &instance_id).await
@@ -2192,7 +2214,7 @@ impl App {
                     InstanceSettings, InstanceSettingsRoot, RootMessage,
                 };
 
-                InstanceSettingsRoot::new(InstanceSettings::new(config))
+                let layer = InstanceSettingsRoot::new(InstanceSettings::new(config))
                     .window_size(self.shared.window_size)
                     .visible(true)
                     .view(self.shared.tokens)
@@ -2201,7 +2223,20 @@ impl App {
                         RootMessage::Settings(inner) => {
                             Message::InstanceSettings(Inner::Edit(inner))
                         }
+                    });
+
+                // The drawer is mounted by `game-screen.slint`, which sits below the
+                // title bar's 44px: its own top edge is under the bar.
+                iced::widget::container(layer)
+                    .width(iced::Length::Fill)
+                    .height(iced::Length::Fill)
+                    .padding(iced::Padding {
+                        top: super::window::title_bar::HEIGHT,
+                        right: 0.0,
+                        bottom: 0.0,
+                        left: 0.0,
                     })
+                    .into()
             });
 
         let layers: Element<'_, Message> = self.overlays.view(
