@@ -2,8 +2,7 @@
 
 `PKGBUILD` builds Conic Launcher from **this checkout**, on `x86_64` or `aarch64` (Arch Linux ARM).
 There is no source download and no checksum: the recipe reads the version from `app/Cargo.toml` and
-compiles the tree it sits in. A Cargo version of `0.1.0-alpha.11` becomes the Arch package version
-`0.1.0alpha.11`, because `pkgver` may not contain a hyphen.
+compiles the tree it sits in.
 
 ## Build and install
 
@@ -68,10 +67,10 @@ terms are the text itself.
 ## Why there is no `.SRCINFO`
 
 `.SRCINFO` exists for exactly one reader, the AUR, and this recipe cannot go there: an AUR package
-is a lone `PKGBUILD` with no tree around it, while this one builds `packaging/arch/../..`. Publishing
-would mean a second recipe that downloads a release archive — and at that point `.SRCINFO` comes
-back, generated with `makepkg --printsrcinfo` rather than written by hand, because a hand-written one
-is the copy that goes stale.
+is a lone `PKGBUILD` with no tree around it, while this one builds `packaging/arch/../..`.
+Publishing would mean a second recipe that downloads a release archive — and at that point
+`.SRCINFO` comes back, generated with `makepkg --printsrcinfo` rather than written by hand, because
+a hand-written one is the copy that goes stale.
 
 ## What a release changes here
 
@@ -83,5 +82,5 @@ that has to ship without an upstream release.
 
 `makepkg` is part of pacman, so CI builds this in an `archlinux` container rather than on its Ubuntu
 runner — see the `build-arch` job in `.github/workflows/build.yml`. The container is started with
-`pacman-key --init`, a non-root `builder` user (`makepkg` refuses root), and `--syncdeps`, which also
-proves the `depends` list resolves against the real repositories.
+`pacman-key --init`, a non-root `builder` user (`makepkg` refuses root), and `--syncdeps`, which
+also proves the `depends` list resolves against the real repositories.
