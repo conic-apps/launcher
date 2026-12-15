@@ -386,7 +386,10 @@ impl<Message> Widget<Message, Theme, Renderer> for QuickActionButton<'_, Message
                 Quad {
                     bounds: Rectangle {
                         x: text_bounds.x - CHIP_PADDING / 2.0,
-                        y: (HEIGHT - CHIP_HEIGHT) / 2.0,
+                        // The chip is centred in the field, and a quad is drawn in
+                        // the window's own coordinates, so the field's top edge is
+                        // added to the local offset.
+                        y: bounds.y + (HEIGHT - CHIP_HEIGHT) / 2.0,
                         width: text_bounds.width + CHIP_PADDING,
                         height: CHIP_HEIGHT,
                     },

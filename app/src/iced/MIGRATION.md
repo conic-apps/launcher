@@ -308,7 +308,69 @@ which is what `news-root.slint` hands both its panels, not a 420px constant.
 800ms `ease-out-quint`, clipped to its own box. The exit half and the four leading
 bands are still owed (iced unmounts a layer when it stops being asked for).
 
+### The second pass over the running app
+
+A run of the release build turned up a fault the screenshot harness could not
+show, and a handful of layout and routing mistakes around it:
+
+* **Every press froze the app.** `GameScreen::update` (and the launch screen's
+  `Cancel`) republished the message they had just received as a task, and
+  `App::route` fed that task's message straight back into the same screen's
+  `update`: `Message::Game` re-emitted `Message::Game` forever. The event loop
+  never went idle again (the process sat at a full core) and no further press was
+  handled — the symptom was "no button works". The screens now own no
+  re-dispatch, and `App::route_game` is the one place a game press is applied
+  (`bindings::game` for select and group, `route_game_shell` for the rest).
+* **A button's content was parked at its top-left.** iced's `button` lays its
+  content out from the padding box's corner; every `.slint` button centres its
+  label. `graphics/widgets/button.rs` now centres the content node inside what
+  the padding leaves, which is what fixed the footer's "New instance" and
+  install-pack buttons and the summary's launch pill keeping their labels at the
+  top. Content that fills the box is left where it is, so a button with its own
+  alignment keeps it.
+* **The instance summary was 172px wide instead of 388.** Its third row was
+  `Length::Fill`, so with the card shrinking to its content it collapsed to the
+  pill plus the icons, and the action icons never got room. `row3` is the
+  `.slint`'s fixed 360px now, the left column shrinks to the summary's own width
+  so the quick-join panel takes it (as `quick-join-wrap: width:
+  instance-summary.width` says), and the list's left edge is `window.width - 360`
+  rather than a constant that only happens to match an 840px window.
+* **The footer block was 48px tall instead of 56.** The tiles are 56px sitting on
+  the window's bottom edge; a 48px slot pushed them 8px past it.
+* **The hotkey chip was drawn at the top of the window.** `QuickActionButton`
+  painted the chip's quad at the field-local `(26 - 17) / 2 = 4.5`, but a quad's
+  bounds are in window coordinates: the chip is offset by `bounds.y` now.
+* **The instance menu** had three faults. Its items acted on the current
+  instance instead of the right-clicked one (`InstanceMenu.target` in the
+  `.slint`); the routing now uses `instance_menu_key` for all of them, with
+  "Instance settings" selecting the target first and the primary row dispatching
+  by state (stop confirms, download and launch both open the launch flow). Its
+  dismiss area listened for a release, which let the press through to the screen
+  below; it takes a press now. And its 200ms reveal is
+  `graphics/widgets/reveal.rs`: a clipped band growing from the anchor (pinned to
+  the bottom edge when the menu flipped up), with the panel kept at its final
+  size behind it. The same animation's `panel-opacity` fade is not drawn (no
+  per-subtree opacity in iced); the shell keeps the layer mounted for the closing
+  half with an [`InstanceMenuSettled`] message 220ms later.
+* **The keyboard had no shortcuts.** `app.slint`'s `FocusScope` binds `⌘/`,
+  `⌘W`, Escape and Up/Down, and none of them were wired. `App::subscription` now
+  listens to `keyboard::listen()` with `on_key`: `⌘/` toggles the palette, `⌘W`
+  and `⌘Q` run the close flow (as does `window::close_requests()`, with
+  `exit_on_close_request: false` so the frame's button goes through the
+  confirm-quit prompt first), Escape hands off to the palette while it is open and
+  otherwise returns home, and the arrows walk the visible cards. `⌘Q` stays bound
+  here as well as on AppKit's terminate hook because an unpackaged run has no
+  application menu to give it to.
+
 ### What is left
+
+**The instance list's toolbar.** `screens/game/instance_list_tool_bar.rs` and
+`instance_list_dropdown.rs` are ported, but the screen never builds one: nothing
+mounts the 400×112 search-and-filter panel above the list, and no binding supplies
+its sort/group option labels, so the list has no search box, sort or group
+selector. The empty state (`show_placeholder`) is unset for the same reason.
+`InstancesList::scroll_to_current` is also never called: selecting a card does not
+centre it, and the list does not centre on the current instance at boot.
 
 **The account-add dialog.** `overlays/account_add/` is ported and
 `Dialogs.account-add-visible` opens — but there is no binding behind it: the

@@ -114,6 +114,10 @@ pub fn run() -> iced::Result {
         // window over whatever the person at the machine is doing: the frame is
         // rendered either way, and nothing needs to be on screen to capture it.
         visible: std::env::var_os("CONIC_SCREENSHOT").is_none(),
+        // Every close request — `⌘W`, the frame's button, the platform's terminate
+        // — runs the shell's own close flow, which asks first while a task is
+        // running, so the window must not close itself.
+        exit_on_close_request: false,
         platform_specific: platform_window(),
         ..iced::window::Settings::default()
     };

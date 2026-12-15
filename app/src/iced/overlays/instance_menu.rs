@@ -15,16 +15,15 @@
 //! What the `.slint` does that this port cannot:
 //!
 //! * The 200ms reveal — a clipped viewport growing from the anchor with the panel
-//!   kept at its final size behind it. iced has no clip box and no per-element
-//!   opacity, so the panel appears whole; the caller keeps the element mounted
-//!   and controls it with [`InstanceMenuOverlay::visible`]. The `.slint` also
-//!   keeps it mounted for one frame past `visible` so the fade-out can play.
+//!   kept at its final size behind it — is
+//!   [`crate::iced_frontend::graphics::widgets::Reveal`], which clips the
+//!   band as it grows. The same animation's `panel-opacity` fade is not drawn:
+//!   iced has no per-subtree opacity. The caller keeps the layer mounted for the
+//!   closing half, since iced unmounts an element the moment its layer stops
+//!   asking for it.
 //! * `MenuRow`'s hover and press fills (`surface-0` / `surface-1`). A ported
 //!   `container` does not track the pointer, so a row reports its press and keeps
 //!   its resting fill.
-//! * The `drop-shadow` on the box behind the viewport, which exists only because
-//!   the clip would cut a shadow cast by the panel. With no clip, the panel
-//!   carries its own shadow.
 //! * The dismiss area's `scroll-event => accept`, which keeps a wheel over the
 //!   dim from scrolling the screen below. iced's `mouse_area` reports no wheel.
 
@@ -36,6 +35,7 @@ use iced::{
 
 use crate::iced_frontend::graphics::components::AppIcon;
 use crate::iced_frontend::graphics::theme::Tokens;
+use crate::iced_frontend::graphics::widgets::Reveal;
 
 /// `menu-width: 224px`.
 const MENU_WIDTH: f32 = 224.0;
@@ -361,10 +361,6 @@ impl InstanceMenuOverlay {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
-        if !self.visible {
-            return Space::new().into();
-        }
-
         let primary_ink = match self.primary_kind() {
             PrimaryKind::Download => tokens.blue,
             PrimaryKind::Cancel | PrimaryKind::Stop => tokens.mauve,
@@ -453,10 +449,18 @@ impl InstanceMenuOverlay {
                 ..container::Style::default()
             });
 
+        // The clipped viewport growing from the anchor: `panel` stays at its final
+        // size behind it and the band is pinned to the bottom edge when the panel
+        // grew upwards.
+        let panel: Element<'_, Message> = panel.into();
+        let revealed: Element<'_, Message> = Reveal::new(panel, self.visible)
+            .flip_y(self.flip_y())
+            .into();
+
         // Any press outside the panel dismisses it; the press itself is swallowed
         // so it does not reach the screen below.
         let dismiss = mouse_area(
-            container(panel)
+            container(revealed)
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .align_x(alignment::Horizontal::Left)
@@ -468,7 +472,7 @@ impl InstanceMenuOverlay {
                     left: self.panel_x(),
                 }),
         )
-        .on_release(Message::Close);
+        .on_press(Message::Close);
 
         container(dismiss)
             .width(Length::Fill)
@@ -601,10 +605,11 @@ mod tests {
     }
 
     #[test]
-    fn a_closed_menu_draws_nothing() {
-        let closed = InstanceMenuOverlay::new();
-        let view: Element<'_, Message, Theme> = closed.view(Tokens::default());
-        assert_eq!(view.as_widget().size_hint().width, Length::Shrink);
+    fn the_menu_covers_the_window_it_is_placed_in() {
+        let menu = InstanceMenuOverlay::new();
+        let view: Element<'_, Message, Theme> = menu.view(Tokens::default());
+        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
+        assert_eq!(view.as_widget().size_hint().height, Length::Fill);
     }
 
     #[test]

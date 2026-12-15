@@ -94,6 +94,10 @@ pub struct App {
     /// The instance the context menu was raised over: a right-click does not
     /// select it, so the menu cannot read the current one.
     instance_menu_key: Option<String>,
+    /// The closing half of the menu's reveal: the layer stays mounted while the
+    /// band shrinks back, since iced unmounts an element the moment its layer
+    /// stops asking for it.
+    instance_menu_closing: bool,
     /// The content manager: four grids, their filters and the two detail panels.
     content: bindings::content::Content,
     /// Whether the overlay is up, and which list it drew last.
@@ -133,6 +137,47 @@ fn news_panel_width(window_width: f32) -> f32 {
 
 /// The shell's messages: its own navigation, and each screen's.
 ///
+/// `open-instance-folder`: the instance's own root, in the file manager.
+fn open_instance_folder(id: &str) {
+    let path = storage::LOCATIONS.instances.get_instance_root(id);
+
+    if let Err(error) = open::that(&path) {
+        log::warn!(
+            target: "app",
+            "failed to open the instance folder {}: {error}",
+            path.display()
+        );
+    }
+}
+
+/// The window's key shortcuts, which `app.slint`'s `FocusScope` binds.
+///
+/// Slint's `Control` is the command key on macOS and the control key everywhere
+/// else, which is what iced's [`Modifiers::command`](iced::keyboard::Modifiers::command)
+/// is too. `⌘Q` is bound here as well as on the platform's terminate hook: an
+/// unpackaged run has no application menu, so AppKit never sees the key.
+fn on_key(key: iced::keyboard::Key, modifiers: iced::keyboard::Modifiers) -> Option<Message> {
+    use iced::keyboard::Key;
+    use iced::keyboard::key::Named;
+
+    if modifiers.command() {
+        match key.as_ref() {
+            Key::Character("/") => {
+                return Some(Message::TitleBar(title_bar::Message::OpenSearch));
+            }
+            Key::Character("w" | "W" | "q" | "Q") => return Some(Message::QuitRequested),
+            _ => {}
+        }
+    }
+
+    match key {
+        Key::Named(Named::Escape) => Some(Message::Escape),
+        Key::Named(Named::ArrowUp) => Some(Message::MoveSelection(-1)),
+        Key::Named(Named::ArrowDown) => Some(Message::MoveSelection(1)),
+        _ => None,
+    }
+}
+
 /// The pointer, for the background's parallax: its position while it is inside the
 /// window, and `None` once it leaves — leaving is a target of zero, not a position,
 /// so the picture eases back rather than snapping.
@@ -302,6 +347,10 @@ pub enum Message {
     LaunchFlow(bindings::launch::Message),
     /// The platform asked the app to quit: `⌘Q`, the application menu, a logout.
     QuitRequested,
+    /// The instance menu's 200ms reveal has run its course: the layer unmounts.
+    InstanceMenuSettled,
+    /// `move-selection`: Up and Down walk the instance list.
+    MoveSelection(i32),
     Game(screens::game::Message),
     Launch(screens::launch::Message),
     Setup(screens::setup::Message),
@@ -374,6 +423,7 @@ impl App {
             instance_menu_open: false,
             instance_menu_anchor: (0.0, 0.0),
             instance_menu_key: None,
+            instance_menu_closing: false,
             centre,
             tasks: bindings::tasks::Tasks::new(),
             config: bindings::config::ConfigBinding::new(),
@@ -674,12 +724,10 @@ impl App {
                 .iter()
                 .find(|instance| instance.id == key)
         });
-        self.overlays
-            .set_instance_menu(bindings::game::instance_menu(
-                &self.shared,
-                menu_instance,
-                self.instance_menu_anchor,
-            ));
+        self.overlays.set_instance_menu(
+            bindings::game::instance_menu(&self.shared, menu_instance, self.instance_menu_anchor)
+                .visible(self.instance_menu_open),
+        );
 
         // The notification centre and its previews, likewise from their projection.
         self.overlays.set_notifications(
@@ -765,13 +813,65 @@ impl App {
 
                 Task::none()
             }
-            // `Navigation.escape` is the app-wide shortcut; the screens decide
-            // what it closes once they exist.
+            // `Navigation.escape` is the app-wide shortcut. The palette owns the
+            // key while it is open — `command-palette.slint`'s own `key-pressed`
+            // handler — and only otherwise does it return home.
             Message::Escape => {
+                if self.shared.palette.visible() {
+                    return bindings::command_palette::update(
+                        &mut self.shared,
+                        bindings::command_palette::Message::Escape,
+                    )
+                    .map(Message::Palette);
+                }
+
                 self.shared.navigation.escape();
                 self.screens.leaving = self.shared.navigation.leaving;
 
                 Task::none()
+            }
+            // The menu's reveal has finished shrinking back: its layer unmounts.
+            Message::InstanceMenuSettled => {
+                self.instance_menu_closing = false;
+
+                Task::none()
+            }
+            // `move-selection`: Up and Down walk the cards the list is showing.
+            Message::MoveSelection(delta) => {
+                if self.shared.navigation.current != Screen::Game || self.shared.palette.visible() {
+                    return Task::none();
+                }
+
+                let keys: Vec<String> = self
+                    .shared
+                    .game
+                    .rows
+                    .iter()
+                    .filter_map(|row| match row {
+                        screens::game::RowData::Card { key, .. } => Some(key.clone()),
+                        _ => None,
+                    })
+                    .collect();
+
+                if keys.is_empty() {
+                    return Task::none();
+                }
+
+                let last = keys.len() - 1;
+                let next = match self
+                    .game
+                    .list
+                    .current_id()
+                    .and_then(|id| keys.iter().position(|key| key == id))
+                {
+                    Some(index) => (index as i32 + delta).clamp(0, last as i32) as usize,
+                    None if delta >= 0 => 0,
+                    None => last,
+                };
+
+                Task::done(Message::Game(screens::game::Message::SelectInstance(
+                    keys[next].clone(),
+                )))
             }
             // The bar's own presses on its platform controls are window
             // operations, which iced runs against the window it is given.
@@ -1288,16 +1388,7 @@ impl App {
             // The game screen's presses go through its binding first: the list and
             // the summary keep view state the binding owns, and it answers with
             // what is the shell's to do.
-            Message::Game(inner) => {
-                let inner = inner.clone();
-                let rest = self.game.update(inner.clone(), &mut self.shared);
-                let task = self.screens.update(Message::Game(inner), &mut self.shared);
-
-                match rest {
-                    Some(rest) => task.chain(self.route_game(rest)),
-                    None => task,
-                }
-            }
+            Message::Game(inner) => self.route_game(inner),
             // The wizard's presses go to its binding, which owns the writes and
             // the flows; the screen keeps the step machine and the slide.
             Message::Setup(inner) => {
@@ -1315,7 +1406,19 @@ impl App {
                     None => task,
                 }
             }
-            Message::Launch(_) => self.screens.update(message, &mut self.shared),
+            // The launch screen's one press is the cancel: the binding owns what
+            // cancelling means, the screen owns the intro beats.
+            Message::Launch(inner) => {
+                let task = self
+                    .screens
+                    .update(Message::Launch(inner.clone()), &mut self.shared);
+
+                match inner {
+                    screens::launch::Message::Cancel => task.chain(Task::done(
+                        Message::LaunchFlow(bindings::launch::Message::Cancel),
+                    )),
+                }
+            }
         }
     }
 
@@ -1395,58 +1498,162 @@ impl App {
     /// Every row is a press the game screen already names — the summary's pill,
     /// the drawer, the star, the folder, the repair and the delete dialog — so this
     /// is a translation, not new behaviour.
+    /// Closes the menu over the 200ms its reveal takes to shrink back.
+    fn close_instance_menu(&mut self) -> Task<Message> {
+        self.instance_menu_open = false;
+        self.instance_menu_closing = true;
+
+        Task::perform(
+            async {
+                std::thread::sleep(std::time::Duration::from_millis(220));
+            },
+            |()| Message::InstanceMenuSettled,
+        )
+    }
+
     fn instance_menu(&mut self, message: iced_ui_instance_menu::Message) -> Task<Message> {
         use iced_ui_instance_menu::Message as Menu;
 
+        // Every item acts on the card the menu was raised over: a right-click
+        // does not select it, so the current instance is only the fallback.
+        let key = self
+            .instance_menu_key
+            .clone()
+            .or_else(|| self.game.list.current_id().map(str::to_owned));
+
         match message {
-            Menu::Close => {
-                self.instance_menu_open = false;
-
-                Task::none()
-            }
+            Menu::Close => self.close_instance_menu(),
             Menu::Primary => {
-                self.instance_menu_open = false;
+                let task = match key {
+                    Some(key) => self.menu_primary(&key),
+                    None => Task::none(),
+                };
 
-                self.route_game(screens::game::Message::SummaryPress)
+                Task::batch([self.close_instance_menu(), task])
             }
+            // `Instance settings` is the one item that switches the selection: the
+            // drawer edits the game screen's current instance.
             Menu::InstanceSettings => {
-                self.instance_menu_open = false;
+                let task = match key {
+                    Some(key) => {
+                        self.game.list.select(&key);
 
-                self.route_game(screens::game::Message::OpenSettings)
+                        Task::batch([
+                            self.refresh_quick_join(),
+                            self.push_background_instance(),
+                            bindings::instance_settings::InstanceSettings::open(&key)
+                                .map(Message::InstanceSettings),
+                        ])
+                    }
+                    None => Task::none(),
+                };
+
+                Task::batch([self.close_instance_menu(), task])
             }
             Menu::ToggleStarred => {
-                self.instance_menu_open = false;
+                let task = match key {
+                    Some(key) => self.toggle_starred(&key),
+                    None => Task::none(),
+                };
 
-                self.route_game(screens::game::Message::ToggleStarred)
+                Task::batch([self.close_instance_menu(), task])
             }
             Menu::OpenFolder => {
-                self.instance_menu_open = false;
+                if let Some(key) = &key {
+                    open_instance_folder(key);
+                }
 
-                self.route_game(screens::game::Message::OpenFolder)
+                self.close_instance_menu()
             }
             Menu::RepairInstall => {
-                self.instance_menu_open = false;
                 log::debug!(target: "app", "the menu asked to repair the install");
 
-                Task::none()
+                self.close_instance_menu()
             }
             Menu::DeleteInstance => {
-                self.instance_menu_open = false;
-
-                let id = self
-                    .instance_menu_key
-                    .clone()
-                    .or_else(|| self.game.list.current_id().map(str::to_owned));
-
-                match id {
+                let task = match key {
                     Some(id) => Task::perform(
                         async move { instance::get_instance_by_id(&id).await },
                         |instance| Message::OpenDeleteInstance(instance.map(Box::new)),
                     ),
                     None => Task::none(),
-                }
+                };
+
+                Task::batch([self.close_instance_menu(), task])
             }
         }
+    }
+
+    /// The instance menu's first row, which follows the state the menu named:
+    /// stop asks first, download and launch are the same flow, and cancel drops a
+    /// running task.
+    fn menu_primary(&mut self, key: &str) -> Task<Message> {
+        let Some(instance) = self
+            .game
+            .list
+            .instances()
+            .iter()
+            .find(|instance| instance.id == key)
+            .cloned()
+        else {
+            return Task::none();
+        };
+
+        if self
+            .shared
+            .sessions
+            .running
+            .iter()
+            .any(|s| s.id == instance.id)
+        {
+            self.dialogs.raise_stop_game(&mut self.shared, &instance.id);
+
+            return Task::none();
+        }
+
+        // Both `download` and `launch` open the launch flow: it installs what is
+        // missing before it starts the game.
+        Task::done(Message::LaunchFlow(bindings::launch::Message::Request(
+            instance.id,
+        )))
+    }
+
+    /// `toggle-starred` on one instance: the "starred" group is the marker, so
+    /// the write is the group list and the listing is re-read after it.
+    fn toggle_starred(&mut self, key: &str) -> Task<Message> {
+        let Some(instance) = self
+            .game
+            .list
+            .instances()
+            .iter()
+            .find(|instance| instance.id == key)
+            .cloned()
+        else {
+            return Task::none();
+        };
+
+        let mut config = instance.config.clone();
+        let mut groups = config.group.clone().unwrap_or_default();
+        if instance.is_starred() {
+            groups.retain(|group| group != "starred");
+        } else {
+            groups.push("starred".to_owned());
+        }
+        config.group = Some(groups);
+        let id = instance.id;
+        let sort = self.game.list.sort();
+
+        Task::perform(
+            async move {
+                if let Err(error) = instance::update_instance(config, &id).await {
+                    log::error!(target: "app", "failed to update instance: {error}");
+                    return Vec::new();
+                }
+
+                instance::list_instances(sort).await.unwrap_or_default()
+            },
+            |instances| Message::Instances(std::sync::Arc::new(instances)),
+        )
     }
 
     /// The presses the instance-settings drawer reports for the shell to carry
@@ -1822,27 +2029,25 @@ impl App {
         }
     }
 
-    /// The game screen's presses that the binding did not take.
-    ///
-    /// A launch and the per-instance drawer are the two the shell can already
-    /// answer; the rest are the surfaces that have not landed — the content
-    /// panels, the new-instance dialog and the instance menu — and each is named
-    /// here rather than falling through a wildcard, so a missing one is a compile
-    /// error the day it is added.
+    /// The game screen's presses: the list's own two the binding applies, the
+    /// rest the shell routes.
     fn route_game(&mut self, message: screens::game::Message) -> Task<Message> {
-        use screens::game::Message as GameMessage;
-
         // The list's own presses are the binding's: a card press selects, a group
         // header flips its group, and both are written to the saved view state
         // there. What comes back is the shell's to route.
-        let message = match self.game.update(message, &mut self.shared) {
-            Some(message) => message,
+        match self.game.update(message, &mut self.shared) {
+            Some(message) => self.route_game_shell(message),
             None => {
                 // The selection moved: the background and the quick-join targets
                 // are the new instance's.
-                return Task::batch([self.refresh_quick_join(), self.push_background_instance()]);
+                Task::batch([self.refresh_quick_join(), self.push_background_instance()])
             }
-        };
+        }
+    }
+
+    /// The game screen's presses that the binding did not take.
+    fn route_game_shell(&mut self, message: screens::game::Message) -> Task<Message> {
+        use screens::game::Message as GameMessage;
 
         match message {
             // The footer's tiles open the content manager on their list.
@@ -1877,6 +2082,7 @@ impl App {
             }
             GameMessage::InstanceMenu(key) => {
                 self.instance_menu_open = true;
+                self.instance_menu_closing = false;
                 self.instance_menu_key = Some(key.clone());
                 // `instance-menu.slint` is placed at the card that was
                 // right-clicked; `mouse_area` reports the press but not where, so
@@ -1897,7 +2103,8 @@ impl App {
                     .unwrap_or(0.0);
 
                 self.instance_menu_anchor = (
-                    screens::game::LIST_LEFT + screens::game::instances_list::CONTENT_CARD_LEFT,
+                    screens::game::list_left(self.shared.window_size.width)
+                        + screens::game::instances_list::CONTENT_CARD_LEFT,
                     screens::game::TITLE_BAR_HEIGHT + row_y,
                 );
 
@@ -1926,52 +2133,17 @@ impl App {
             }
             // `open-instance-folder`: the instance's own root, in the file manager.
             GameMessage::OpenFolder => {
-                let Some(id) = self.game.list.current_id().map(str::to_owned) else {
-                    return Task::none();
-                };
-
-                let path = storage::LOCATIONS.instances.get_instance_root(&id);
-                if let Err(error) = open::that(&path) {
-                    log::warn!(
-                        target: "app",
-                        "failed to open the instance folder {}: {error}",
-                        path.display()
-                    );
+                if let Some(id) = self.game.list.current_id() {
+                    open_instance_folder(id);
                 }
 
                 Task::none()
             }
-            // `toggle-starred`: the "starred" group is the marker, so the write is
-            // the group list, and the listing is re-read because a row is rebuilt
-            // from it.
-            GameMessage::ToggleStarred => {
-                let Some(instance) = self.game.list.current().cloned() else {
-                    return Task::none();
-                };
-
-                let mut config = instance.config.clone();
-                let mut groups = config.group.clone().unwrap_or_default();
-                if instance.is_starred() {
-                    groups.retain(|group| group != "starred");
-                } else {
-                    groups.push("starred".to_owned());
-                }
-                config.group = Some(groups);
-                let id = instance.id;
-                let sort = self.game.list.sort();
-
-                Task::perform(
-                    async move {
-                        if let Err(error) = instance::update_instance(config, &id).await {
-                            log::error!(target: "app", "failed to update instance: {error}");
-                            return Vec::new();
-                        }
-
-                        instance::list_instances(sort).await.unwrap_or_default()
-                    },
-                    |instances| Message::Instances(std::sync::Arc::new(instances)),
-                )
-            }
+            // `toggle-starred`: the "starred" group is the marker.
+            GameMessage::ToggleStarred => match self.game.list.current_id().map(str::to_owned) {
+                Some(id) => self.toggle_starred(&id),
+                None => Task::none(),
+            },
             // The footer's "new instance": the create dialog, which the dialog
             // layer mounts.
             GameMessage::NewInstance => {
@@ -2046,6 +2218,13 @@ impl App {
                 .map(Message::Background),
             bindings::tasks::subscription().map(Message::Tasks),
             super::platform::quit_requests().map(|()| Message::QuitRequested),
+            // A close button on the frame runs the same flow as `⌘W`.
+            iced::window::close_requests().map(|_| Message::QuitRequested),
+            // `app.slint`'s `FocusScope`: `⌘/`, `⌘W`, Escape and Up/Down.
+            iced::keyboard::listen().filter_map(|event| match event {
+                iced::keyboard::Event::KeyPressed { key, modifiers, .. } => on_key(key, modifiers),
+                _ => None,
+            }),
             // The pointer drives the background's parallax, and only while the
             // setting asks for it: a listener that wakes on every motion for a
             // feature that is off is a cost with no picture.
@@ -2344,7 +2523,7 @@ impl App {
             description_tooltip: self.shared.tooltips.description.clone(),
             account_summary_open: self.account_summary_open,
             account_details_open: self.account_details_open,
-            instance_menu_open: self.instance_menu_open,
+            instance_menu_open: self.instance_menu_open || self.instance_menu_closing,
             notifications_open: self.notifications.visible(),
             news_open: self.news.visible(),
             // The multiplayer overlay keeps its open state in a binding that has
@@ -2352,5 +2531,54 @@ impl App {
             // a guess.
             ..overlays::OverlayData::default()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use iced::keyboard::key::Named;
+    use iced::keyboard::{Key, Modifiers};
+
+    use super::{Message, on_key};
+
+    fn character(text: &str) -> Key {
+        Key::Character(text.to_owned().into())
+    }
+
+    /// `⌘/` opens the palette, `⌘W` and `⌘Q` close the app: the two bindings
+    /// `app.slint`'s `FocusScope` carries, on the platform's command key.
+    #[test]
+    fn the_command_keys_toggle_the_palette_and_close() {
+        assert!(matches!(
+            on_key(character("/"), Modifiers::COMMAND),
+            Some(Message::TitleBar(_))
+        ));
+        assert!(matches!(
+            on_key(character("w"), Modifiers::COMMAND),
+            Some(Message::QuitRequested)
+        ));
+        assert!(matches!(
+            on_key(character("q"), Modifiers::COMMAND),
+            Some(Message::QuitRequested)
+        ));
+        // Without the command key the letters are text, not shortcuts.
+        assert!(on_key(character("w"), Modifiers::NONE).is_none());
+    }
+
+    /// Escape and the two arrows are the other three the `.slint` binds.
+    #[test]
+    fn escape_and_the_arrows_are_bound() {
+        assert!(matches!(
+            on_key(Key::Named(Named::Escape), Modifiers::NONE),
+            Some(Message::Escape)
+        ));
+        assert!(matches!(
+            on_key(Key::Named(Named::ArrowUp), Modifiers::NONE),
+            Some(Message::MoveSelection(-1))
+        ));
+        assert!(matches!(
+            on_key(Key::Named(Named::ArrowDown), Modifiers::NONE),
+            Some(Message::MoveSelection(1))
+        ));
     }
 }

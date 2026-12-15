@@ -118,8 +118,11 @@ const ROW2_SPACING: f32 = 14.0;
 const VERSIONS_SPACING: f32 = 6.0;
 const PLAYED_SPACING: f32 = 16.0;
 
-/// `row3-cell`'s height.
+/// `row3-cell`'s height, and its fixed `preferred-width`: the action icons keep
+/// their place while a long instance name widens the title above, and the card is
+/// this wide even when the row is empty.
 const ROW3_HEIGHT: f32 = 36.0;
+const ROW3_WIDTH: f32 = 360.0;
 
 /// The launch button's own: `icon-size`, the face's `spacing`, its `side-padding`
 /// and the label's `font-size` are `display/pill-face.slint`'s.
@@ -668,7 +671,7 @@ impl<'a> InstanceSummary<'a> {
         } else {
             row![pill, space().width(ACTIONS_GAP), actions]
         }
-        .width(Length::Fill)
+        .width(Length::Fixed(ROW3_WIDTH))
         .height(Length::Fixed(ROW3_HEIGHT))
         .align_y(Alignment::Center)
         .into()

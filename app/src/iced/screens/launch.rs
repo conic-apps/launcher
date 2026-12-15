@@ -292,8 +292,8 @@ impl LaunchScreen {
     pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Task<AppMessage> {
         match message {
             // `LaunchState.cancel()`: the launch flow owns what cancelling means,
-            // so the screen only publishes the press.
-            Message::Cancel => Task::done(AppMessage::Launch(Message::Cancel)),
+            // so the shell maps this press to the flow's own cancel.
+            Message::Cancel => Task::none(),
         }
     }
 

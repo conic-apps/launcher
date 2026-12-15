@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! iced's `button`, with the design system's cursor.
+//! iced's `button`, with the design system's cursor and centred content.
 //!
 //! The `.slint` tree never asked for a hand over a button — `TouchArea` defaults
 //! to the arrow — but iced's `button` reports [`mouse::Interaction::Pointer`] on
@@ -11,14 +11,21 @@
 //! back into the arrow, so an import swap is the whole change at a call site.
 //! The module also re-exports [`Status`] and [`Style`] so `button::Style` paths
 //! keep resolving.
+//!
+//! iced parks a button's content at the padding box's top-left corner, while
+//! every `.slint` button centres its content — the `HorizontalLayout { alignment:
+//! center; cross-axis-alignment: center }` most of them wrap the label in. The
+//! wrapper therefore moves the content node into the middle of what the padding
+//! leaves: a content element that fills the box is left where it is, so a button
+//! with its own alignment keeps it.
 
-use iced::advanced::layout::{self, Layout};
+use iced::advanced::layout::{self, Layout, Node};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree};
 use iced::advanced::{Clipboard, Shell, Widget};
 use iced::{Element, Event, Length, Padding, Rectangle, Size, Vector, mouse};
 
-pub use iced::widget::button::{Status, Style};
+pub use iced::widget::button::{DEFAULT_PADDING, Status, Style};
 
 /// The iced button this wraps, with the design system's cursor.
 pub struct Button<'a, Message, Theme, Renderer>
@@ -27,6 +34,9 @@ where
     Theme: iced::widget::button::Catalog,
 {
     inner: iced::widget::Button<'a, Message, Theme, Renderer>,
+    /// The padding the inner button was given, kept because the inner does not
+    /// expose it and the content node has to be centred inside what it leaves.
+    padding: Padding,
 }
 
 /// A button with the arrow cursor: the `iced::widget::button` of this tree.
@@ -52,6 +62,7 @@ where
     pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
         Self {
             inner: iced::widget::button(content),
+            padding: DEFAULT_PADDING,
         }
     }
 
@@ -66,7 +77,9 @@ where
     }
 
     pub fn padding(mut self, padding: impl Into<Padding>) -> Self {
+        let padding = padding.into();
         self.inner = self.inner.padding(padding);
+        self.padding = padding;
         self
     }
 
@@ -144,7 +157,9 @@ where
         renderer: &Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        self.inner.layout(tree, renderer, limits)
+        let node = self.inner.layout(tree, renderer, limits);
+
+        centre_content(node, self.padding)
     }
 
     fn operate(
@@ -215,6 +230,31 @@ where
         self.inner
             .overlay(tree, layout, renderer, viewport, translation)
     }
+}
+
+/// Moves the button's one content node into the middle of the box its padding
+/// leaves. A content that already fills that box does not move; neither does a
+/// node that is not the single-child shape a button lays out.
+fn centre_content(node: Node, padding: Padding) -> Node {
+    let size = node.size();
+    let children = node.children();
+
+    let [content] = children else {
+        return node;
+    };
+
+    let bounds = content.bounds();
+    // `layout::padded` already fitted the padding to the content, so where the
+    // content sits is the padding actually used.
+    let inner_width = (size.width - padding.left - padding.right).max(bounds.width);
+    let inner_height = (size.height - padding.top - padding.bottom).max(bounds.height);
+
+    let x = bounds.x + (inner_width - bounds.width) / 2.0;
+    let y = bounds.y + (inner_height - bounds.height) / 2.0;
+
+    let moved = content.clone().move_to((x, y));
+
+    Node::with_children(size, vec![moved])
 }
 
 impl<'a, Message, Theme, Renderer> From<Button<'a, Message, Theme, Renderer>>

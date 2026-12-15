@@ -57,9 +57,11 @@ use super::game::quick_join::{QuickJoinItem, QuickJoinPanel};
 use crate::iced_frontend::app::Message as AppMessage;
 use crate::iced_frontend::shared::Shared;
 
-/// The footer bar's `height`, which is the room the instance list leaves at the
-/// bottom of both columns.
-const FOOTER_HEIGHT: f32 = 48.0;
+/// The footer block's height: the 56px tiles on the window's bottom edge, the
+/// bar's own 42px at the bottom of them. The `.slint` drew the tiles 14px above
+/// its 42px bar; a `view` cannot paint outside its box, so the block carries
+/// both.
+const FOOTER_HEIGHT: f32 = 56.0;
 /// The title bar's height, which the app root reserves above every screen.
 pub const TITLE_BAR_HEIGHT: f32 = 44.0;
 /// The summary's `y: 8px`, shared with the list's toolbar so the two cards keep
@@ -67,11 +69,15 @@ pub const TITLE_BAR_HEIGHT: f32 = 44.0;
 const COLUMN_TOP: f32 = 8.0;
 /// The 4px between the summary and the quick-join panel under it.
 const SUMMARY_GAP: f32 = 4.0;
-/// `x: parent.width - self.width + 320px` on a 680px list: the visible slice is
-/// the window's rightmost 360px.
-/// `InstancesList { x: parent.width - self.width + 320px }` on an 840px window: the
-/// list starts here, and the window shows the 360px it has room for.
-pub const LIST_LEFT: f32 = 480.0;
+/// `InstancesList { width: 680px }` and the `320px` it hangs past the window's
+/// right edge: the visible slice is the window's rightmost 360px.
+const LIST_WIDTH: f32 = 680.0;
+const LIST_OVERHANG: f32 = 320.0;
+/// `x: parent.width - self.width + 320px`: where the list starts in a window of
+/// this width.
+pub fn list_left(window_width: f32) -> f32 {
+    (window_width - (LIST_WIDTH - LIST_OVERHANG)).max(0.0)
+}
 
 /// This screen's messages.
 ///
@@ -291,10 +297,11 @@ impl GameScreen {
         self
     }
 
-    pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Task<AppMessage> {
-        // The app owns everything these mean, so the screen republishes them
-        // rather than absorbing them.
-        Task::done(AppMessage::Game(message))
+    pub fn update(&mut self, _message: Message, _shared: &mut Shared) -> Task<AppMessage> {
+        // The shell routes every press: the two the list owns are applied in
+        // `bindings::game`, the rest in the shell's own route. Republishing the
+        // message here would hand it back to the shell forever.
+        Task::none()
     }
 
     pub fn view<'v>(&'v self, shared: &'v Shared) -> Element<'v, AppMessage> {
@@ -302,8 +309,9 @@ impl GameScreen {
         let data = &shared.game;
 
         // The `.slint` root places the two as siblings: the column at the left edge
-        // and the list 480px in, running past the window. Laid out side by side the
-        // list would start at 160 and the window would show the wrong slice of it.
+        // and the list `parent.width - 360px` in, running past the window. Laid out
+        // side by side the list would start after the column and the window would
+        // show the wrong slice of it.
         let list: Element<'_, AppMessage> =
             container(self.instance_list(tokens, data, shared.window_size.height))
                 .width(Length::Fill)
@@ -312,12 +320,15 @@ impl GameScreen {
                     top: 0.0,
                     right: 0.0,
                     bottom: 0.0,
-                    left: LIST_LEFT,
+                    left: list_left(shared.window_size.width),
                 })
                 .into();
 
+        // `InstanceSummary` is as wide as its widest block and the quick-join panel
+        // takes that width: the column shrinks to the summary instead of claiming
+        // the list's left edge.
         let column: Element<'_, AppMessage> = container(self.left_column(tokens, data))
-            .width(Length::Fixed(LIST_LEFT))
+            .width(Length::Shrink)
             .height(Length::Fill)
             .into();
 
@@ -358,7 +369,7 @@ impl GameScreen {
             top: COLUMN_TOP,
             ..Padding::ZERO
         })]
-        .width(Length::Fill)
+        .width(Length::Shrink)
         .height(Length::Fill);
 
         if data.has_current {
