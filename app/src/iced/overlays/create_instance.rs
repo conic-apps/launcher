@@ -263,11 +263,44 @@ pub struct SettingsStep<'a> {
     mod_loader_type: &'a str,
     mod_loader_loading: bool,
     mod_loader_version: &'a str,
-    loader_option_enabled: [bool; 5],
+    loader_option_enabled: &'a [bool],
     content_width: f32,
     name_id: widget::Id,
-    options: [String; 5],
-    display_name: [String; 5],
+    options: &'a [String],
+    display_name: &'a [String],
+}
+
+/// The loader select's five options: "None" first, then the four loaders.
+///
+/// Built once and borrowed for the element's lifetime, so the select can hold a
+/// slice of them.
+fn loader_options() -> &'static [String] {
+    static OPTIONS: std::sync::OnceLock<[String; 5]> = std::sync::OnceLock::new();
+
+    OPTIONS.get_or_init(|| {
+        [
+            tr("CreateInstance", "None").to_owned(),
+            "Fabric".to_owned(),
+            "Quilt".to_owned(),
+            "Neoforge".to_owned(),
+            "Forge".to_owned(),
+        ]
+    })
+}
+
+/// The same options' display names.
+fn loader_display_name() -> &'static [String] {
+    static NAMES: std::sync::OnceLock<[String; 5]> = std::sync::OnceLock::new();
+
+    NAMES.get_or_init(|| {
+        [
+            tr("CreateInstance", "None").to_owned(),
+            "Fabric".to_owned(),
+            "Quilt".to_owned(),
+            "Neoforge".to_owned(),
+            "Forge".to_owned(),
+        ]
+    })
 }
 
 impl<'a> SettingsStep<'a> {
@@ -286,24 +319,11 @@ impl<'a> SettingsStep<'a> {
             mod_loader_type: "",
             mod_loader_loading: false,
             mod_loader_version: "",
-            loader_option_enabled: [true; 5],
+            loader_option_enabled: &[true; 5],
             content_width: 0.0,
             name_id: widget::Id::unique(),
-            options: [
-                tr("CreateInstance", "None").to_owned(),
-                "Fabric".to_owned(),
-                "Quilt".to_owned(),
-                "Neoforge".to_owned(),
-                "Forge".to_owned(),
-            ],
-            display_name: [
-                tr("CreateInstance", "None"),
-                "Fabric",
-                "Quilt",
-                "Neoforge",
-                "Forge",
-            ]
-            .map(str::to_owned),
+            options: loader_options(),
+            display_name: loader_display_name(),
         }
     }
 
@@ -388,7 +408,7 @@ impl<'a> SettingsStep<'a> {
     /// `CreateInstanceState.loader-option-enabled()`: one flag per option, in
     /// the select's order. Slint arrays have no `contains`, so the `.slint`
     /// derives one flag per option and so does the caller here.
-    pub fn loader_option_enabled(mut self, loader_option_enabled: [bool; 5]) -> Self {
+    pub fn loader_option_enabled(mut self, loader_option_enabled: &'a [bool]) -> Self {
         self.loader_option_enabled = loader_option_enabled;
         self
     }
@@ -407,7 +427,7 @@ impl<'a> SettingsStep<'a> {
         widget::operation::focus(self.name_id.clone())
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, SettingsStepMessage> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         let content = widget::column![
             widget::space().height(Length::Fixed(TOP_GAP)),
             self.card(tokens),
@@ -433,7 +453,7 @@ impl<'a> SettingsStep<'a> {
     /// `card`: the name, the loader tag and the picked picture. Slint has no
     /// masks, so its file lays the card colour over the image and fades right;
     /// iced's gradient stop does the same over the picture.
-    fn card(&self, tokens: Tokens) -> Element<'_, SettingsStepMessage> {
+    fn card(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         let bar = widget::container(widget::space())
             .width(Length::Fixed(BAR_WIDTH))
             .height(Length::Fill)
@@ -521,7 +541,7 @@ impl<'a> SettingsStep<'a> {
     /// The name, or the field that edits it. Slint's `TextInput` has no
     /// placeholder, so its file draws the default name over the field; iced's
     /// field has one, which is the same picture.
-    fn name_row(&self, tokens: Tokens) -> Element<'_, SettingsStepMessage> {
+    fn name_row(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         if self.name_editing {
             let field = text_input(self.default_name, self.custom_name)
                 .id(self.name_id.clone())
@@ -580,7 +600,7 @@ impl<'a> SettingsStep<'a> {
 
     /// `details`: the loader tag and, once a version is picked, the Minecraft
     /// line.
-    fn details(&self, tokens: Tokens) -> Element<'_, SettingsStepMessage> {
+    fn details(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         let loader = if self.mod_loader_type == tr("CreateInstance", "None") {
             "Vanilla"
         } else {
@@ -645,7 +665,7 @@ impl<'a> SettingsStep<'a> {
         details.into()
     }
 
-    fn background_group(&self, tokens: Tokens) -> Element<'_, SettingsStepMessage> {
+    fn background_group(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         let mut pick = SettingItem::new(tokens, pick_label())
             .icon("image")
             .navigable(self.background_path.is_empty())
@@ -670,7 +690,7 @@ impl<'a> SettingsStep<'a> {
         SettingGroup::new(tokens, [pick, use_as_launcher]).into()
     }
 
-    fn version_group(&self, tokens: Tokens) -> Element<'_, SettingsStepMessage> {
+    fn version_group(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         let minecraft = SettingItem::new(tokens, minecraft_label())
             .icon("minecraft")
             .description(selected(self.minecraft_version))
@@ -681,9 +701,9 @@ impl<'a> SettingsStep<'a> {
         let loader = SettingItem::new(tokens, loader_label())
             .loading(self.mod_loader_loading)
             .trailing(
-                Select::new(tokens, &self.options)
-                    .display_name(&self.display_name)
-                    .option_enabled(&self.loader_option_enabled)
+                Select::new(tokens, self.options)
+                    .display_name(self.display_name)
+                    .option_enabled(self.loader_option_enabled)
                     .value(self.mod_loader_type)
                     .on_selected(SettingsStepMessage::ModLoaderType)
                     .view(),
@@ -723,7 +743,7 @@ impl<'a> SettingsStep<'a> {
         ))
     }
 
-    fn create_button(&self, tokens: Tokens) -> Element<'_, SettingsStepMessage> {
+    fn create_button(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         let label = if self.creating {
             creating_label()
         } else {
@@ -861,7 +881,7 @@ impl<'a> CreateInstance<'a> {
         self.frame_height() - TITLE_HEIGHT
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, CreateInstanceMessage> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, CreateInstanceMessage> {
         let mut column = widget::column![self.title(tokens)].width(Length::Fill);
 
         match self.shown {
@@ -891,7 +911,7 @@ impl<'a> CreateInstance<'a> {
 
         // The dialog's scroll area; its scrollbar is hidden, as the `.slint`'s
         // `Flickable` has none.
-        let frame: Element<'_, CreateInstanceMessage> = ScrollView::new(tokens, column)
+        let frame: Element<'a, CreateInstanceMessage> = ScrollView::new(tokens, column)
             .scrollbar_disabled(true)
             .view();
 
@@ -904,7 +924,7 @@ impl<'a> CreateInstance<'a> {
     }
 
     /// The title follows [`CreateInstance::step`], not the mounted screen.
-    fn title(&self, tokens: Tokens) -> Element<'_, CreateInstanceMessage> {
+    fn title(&self, tokens: Tokens) -> Element<'a, CreateInstanceMessage> {
         let label = match self.step {
             Step::MinecraftChoose => title_minecraft(),
             Step::ModLoaderChoose => title_loader(),

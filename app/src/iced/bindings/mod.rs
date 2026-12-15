@@ -19,6 +19,7 @@ pub mod config;
 pub mod content;
 pub mod content_detail;
 pub mod crash;
+pub mod create_instance;
 pub mod dialogs;
 pub mod game;
 pub mod game_install;

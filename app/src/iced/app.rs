@@ -70,6 +70,8 @@ pub struct App {
     news: bindings::news::News,
     /// The changelog detail, which is the second half of the news browser.
     news_detail: bindings::news_detail::NewsDetail,
+    /// The create-instance dialog: its form, its manifest and its loader lists.
+    create_instance: bindings::create_instance::CreateInstance,
     /// The Conic Nexus dialog.
     multiplayer: bindings::multiplayer::Multiplayer,
     background: bindings::background::Background,
@@ -239,7 +241,7 @@ pub enum Message {
     Crash(bindings::crash::Message),
     /// The dialog layer's own.
     Dialogs(bindings::dialogs::Message),
-    /// The per-instance drawer's own.
+    /// The create-instance dialog's own.
     InstanceSettings(bindings::instance_settings::Message),
     /// The first-run wizard's binding.
     Wizard(bindings::setup::Message),
@@ -249,6 +251,8 @@ pub enum Message {
     News(bindings::news::Message),
     /// The changelog detail's own: its body and hero landing, its scroller, a link.
     NewsDetail(bindings::news_detail::Message),
+    /// The create-instance dialog's own.
+    CreateInstance(bindings::create_instance::Message),
     /// The Conic Nexus dialog's own.
     Multiplayer(bindings::multiplayer::Message),
     /// The audit hook's: open the first changelog's detail, since a card press is
@@ -275,6 +279,9 @@ pub enum Message {
     /// The instance whose picture just changed: the drawer re-reads it, because
     /// `has_background` is the file's existence.
     ReopenInstanceSettings(String),
+    /// A listing that also selects one instance as it lands: what the create
+    /// dialog asks for when the new instance is written.
+    InstancesSelecting(std::sync::Arc<Vec<instance::Instance>>, String),
     /// The quick-join read for one instance came back, behind an `Arc` because a
     /// message is cloned per route and a view holds every world's icon.
     QuickJoin(std::sync::Arc<(String, crate::usecases::quick_join::QuickJoinView)>),
@@ -353,6 +360,7 @@ impl App {
             notifications: bindings::notifications::Notifications::new(),
             news: bindings::news::News::default(),
             news_detail: bindings::news_detail::NewsDetail::default(),
+            create_instance: bindings::create_instance::CreateInstance::new(),
             multiplayer: bindings::multiplayer::Multiplayer::new(),
             background: bindings::background::Background::new(),
             game: bindings::game::Game::new(),
@@ -499,6 +507,17 @@ impl App {
                         std::thread::sleep(std::time::Duration::from_millis(1200));
                     },
                     move |()| Message::TitleBar(message.clone()),
+                ));
+            }
+
+            // The create dialog is behind the footer's button, which is a press
+            // the harness cannot make.
+            if surface == "createinstance" {
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(1500));
+                    },
+                    |()| Message::Game(screens::game::Message::NewInstance),
                 ));
             }
 
@@ -680,6 +699,16 @@ impl App {
         // The bar's own projection: the chip, the field's placeholder and the
         // hotkey, none of which the widget can read for itself.
         self.title_bar.set_data(self.title_bar_data());
+
+        // The create dialog's flag is the shell's: when it asks for that dialog the
+        // binding resets its form and starts the manifest fetch.
+        if self.shared.dialogs.open == Some(super::shared::Dialog::CreateInstance)
+            && !self.create_instance.is_open()
+        {
+            let opened = self.create_instance.opened().map(Message::CreateInstance);
+
+            return Task::batch([task, opened]);
+        }
 
         task
     }
@@ -1040,6 +1069,28 @@ impl App {
 
                 task.map(Message::WorldMap)
             }
+            Message::CreateInstance(inner) => {
+                use bindings::create_instance::Message as Create;
+
+                match inner {
+                    Create::Created(ref id) => {
+                        let written = id.clone();
+                        let task = self.create_instance.update(inner, &mut self.shared);
+
+                        return Task::batch([
+                            task.map(Message::CreateInstance),
+                            match written {
+                                Some(id) => self.reload_selecting(id),
+                                None => self.reload_instances(),
+                            },
+                        ]);
+                    }
+                    inner => self
+                        .create_instance
+                        .update(inner, &mut self.shared)
+                        .map(Message::CreateInstance),
+                }
+            }
             Message::Multiplayer(inner) => {
                 // The dialog reads `Shared` and submits through the task centre, so
                 // both are handed in rather than reached for.
@@ -1158,6 +1209,14 @@ impl App {
                 self.quick_join_for = Some(id.clone());
 
                 Task::none()
+            }
+            Message::InstancesSelecting(instances, id) => {
+                self.game
+                    .list
+                    .land(std::sync::Arc::unwrap_or_clone(instances));
+                self.game.list.select(&id);
+
+                Task::batch([self.push_background_instance(), self.refresh_quick_join()])
             }
             Message::Instances(instances) => {
                 self.game
@@ -1440,6 +1499,19 @@ impl App {
                 |instance| Message::OpenDeleteInstance(instance.map(Box::new)),
             ),
         }
+    }
+
+    /// Re-reads the listing, which is what the game screen draws.
+    fn reload_instances(&self) -> Task<Message> {
+        bindings::game::instances::Listing::reload(self.game.list.sort())
+            .map(|instances| Message::Instances(std::sync::Arc::new(instances)))
+    }
+
+    /// Re-reads the listing and makes `id` the current instance as it lands.
+    fn reload_selecting(&self, id: String) -> Task<Message> {
+        bindings::game::instances::Listing::reload(self.game.list.sort()).map(move |instances| {
+            Message::InstancesSelecting(std::sync::Arc::new(instances), id.clone())
+        })
     }
 
     /// Reads the quick-join targets for the current instance, once per selection.
@@ -1995,7 +2067,17 @@ impl App {
 
         // The prompts, in the layer order `dialog-root.slint` declares. The binding
         // fills every slot its prompt is ported for; a closed one draws nothing.
-        let dialogs = self.dialogs.view(&self.shared).map(Message::Dialogs);
+        // `dialog-root.slint`'s order: the create dialog is its first layer, so the
+        // prompts the binding composes draw over it.
+        let dialogs: Element<'_, Message> = iced::widget::stack![
+            self.create_instance
+                .view(self.shared.tokens)
+                .map(Message::CreateInstance),
+            self.dialogs.view(&self.shared).map(Message::Dialogs),
+        ]
+        .width(iced::Length::Fill)
+        .height(iced::Length::Fill)
+        .into();
 
         // The content manager's overlay sits over the screens and under the bar,
         // which is where the `.slint` mounted it.

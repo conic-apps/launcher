@@ -72,7 +72,7 @@ pub struct ModLoaderChoose<'a> {
     direction: Direction,
     screen_height: f32,
     loader_type: &'a str,
-    versions: &'a [&'a str],
+    versions: &'a [String],
     content_y: f32,
     viewport_height: f32,
     icons: LoaderIcons,
@@ -122,7 +122,7 @@ impl<'a> ModLoaderChoose<'a> {
     /// `versions`: the `.slint` picks it from `fabric-versions`,
     /// `quilt-versions`, `forge-versions` or `neoforge-versions` by
     /// `loader-type`, and so does the caller.
-    pub fn versions(mut self, versions: &'a [&'a str]) -> Self {
+    pub fn versions(mut self, versions: &'a [String]) -> Self {
         self.versions = versions;
         self
     }
@@ -156,7 +156,7 @@ impl<'a> ModLoaderChoose<'a> {
         }
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, ModLoaderChooseMessage> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, ModLoaderChooseMessage> {
         let (first, last) = version_list::visible_rows(
             self.versions.len(),
             self.content_y,
@@ -164,12 +164,12 @@ impl<'a> ModLoaderChoose<'a> {
             ROW_HEIGHT,
         );
 
-        let list: Element<'_, ModLoaderChooseMessage> = version_list::list(
+        let list: Element<'a, ModLoaderChooseMessage> = version_list::list(
             tokens,
             self.versions.len(),
             (first, last),
             ROW_HEIGHT,
-            |index| self.row(tokens, self.versions[index]),
+            |index| self.row(tokens, &self.versions[index]),
             |content_y, viewport_height| ModLoaderChooseMessage::Scrolled {
                 content_y,
                 viewport_height,
@@ -190,7 +190,7 @@ impl<'a> ModLoaderChoose<'a> {
             .into()
     }
 
-    fn row(&self, tokens: Tokens, version: &str) -> Element<'_, ModLoaderChooseMessage> {
+    fn row(&self, tokens: Tokens, version: &str) -> Element<'a, ModLoaderChooseMessage> {
         let mut row = ListItem::new(tokens, version.to_owned())
             .clickable(true)
             .on_press(ModLoaderChooseMessage::SelectVersion(version.to_owned()));
@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn a_screen_without_a_height_still_builds() {
-        let versions = ["0.15.11", "0.15.10"];
+        let versions = ["0.15.11".to_owned(), "0.15.10".to_owned()];
         let choose = ModLoaderChoose::new()
             .loader_type("Fabric")
             .versions(&versions)

@@ -98,11 +98,11 @@ fn category_names() -> [&'static str; 3] {
 
 /// A row of the version chooser: `MinecraftVersionItem` from `globals/dialogs.slint`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MinecraftVersionItem<'a> {
+pub struct MinecraftVersionItem {
     /// The version id, e.g. `1.20.1`.
-    pub id: &'a str,
+    pub id: String,
     /// `"release"`, `"snapshot"`, `"old_beta"` or `"old_alpha"`.
-    pub kind: &'a str,
+    pub kind: String,
     pub year: i32,
     pub month: i32,
     pub day: i32,
@@ -145,14 +145,35 @@ pub struct MinecraftChoose<'a> {
     phase: Phase,
     direction: Direction,
     screen_height: f32,
-    versions: &'a [MinecraftVersionItem<'a>],
+    versions: &'a [MinecraftVersionItem],
     version_category: &'a str,
     minecraft_loading: bool,
     content_y: f32,
     viewport_height: f32,
     icons: VersionIcons,
-    options: [String; 3],
-    display_name: [String; 3],
+    options: &'a [String],
+    display_name: &'a [String],
+}
+
+/// The three version categories the filter offers, built once so the select can
+/// borrow them.
+fn categories() -> &'static [String] {
+    static OPTIONS: std::sync::OnceLock<[String; 3]> = std::sync::OnceLock::new();
+
+    OPTIONS.get_or_init(|| {
+        [
+            "releases".to_owned(),
+            "snapshot".to_owned(),
+            "old".to_owned(),
+        ]
+    })
+}
+
+/// The three categories' display names.
+fn category_display_name() -> &'static [String] {
+    static NAMES: std::sync::OnceLock<[String; 3]> = std::sync::OnceLock::new();
+
+    NAMES.get_or_init(|| category_names().map(str::to_owned))
 }
 
 impl<'a> MinecraftChoose<'a> {
@@ -169,12 +190,8 @@ impl<'a> MinecraftChoose<'a> {
             content_y: 0.0,
             viewport_height: 0.0,
             icons: VersionIcons::default(),
-            options: [
-                "releases".to_owned(),
-                "snapshot".to_owned(),
-                "old".to_owned(),
-            ],
-            display_name: category_names().map(str::to_owned),
+            options: categories(),
+            display_name: category_display_name(),
         }
     }
 
@@ -200,7 +217,7 @@ impl<'a> MinecraftChoose<'a> {
 
     /// `CreateInstanceState.minecraft-versions`: already filtered by the
     /// category, which is what Rust does behind the `.slint`'s select.
-    pub fn versions(mut self, versions: &'a [MinecraftVersionItem<'a>]) -> Self {
+    pub fn versions(mut self, versions: &'a [MinecraftVersionItem]) -> Self {
         self.versions = versions;
         self
     }
@@ -257,7 +274,7 @@ impl<'a> MinecraftChoose<'a> {
         )
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, MinecraftChooseMessage> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, MinecraftChooseMessage> {
         let content = container(
             iced::widget::column![self.filter(tokens), self.list(tokens)]
                 .spacing(SPACING)
@@ -274,7 +291,7 @@ impl<'a> MinecraftChoose<'a> {
     }
 
     /// `filter`: the category row over `Theme.surface-0`.
-    fn filter(&self, tokens: Tokens) -> Element<'_, MinecraftChooseMessage> {
+    fn filter(&self, tokens: Tokens) -> Element<'a, MinecraftChooseMessage> {
         // The label takes the free space; a fixed select width left an empty
         // strip to its right.
         let label = text(category_label())
@@ -284,8 +301,8 @@ impl<'a> MinecraftChoose<'a> {
             .width(Length::Fill)
             .align_y(iced::alignment::Vertical::Center);
 
-        let select: Element<'_, MinecraftChooseMessage> = Select::new(tokens, &self.options)
-            .display_name(&self.display_name)
+        let select: Element<'a, MinecraftChooseMessage> = Select::new(tokens, self.options)
+            .display_name(self.display_name)
             .value(self.version_category)
             .on_selected(MinecraftChooseMessage::VersionCategory)
             .view();
@@ -313,8 +330,8 @@ impl<'a> MinecraftChoose<'a> {
 
     /// `list`: the bordered box the version list scrolls in, with the loading
     /// scrim over it.
-    fn list(&self, tokens: Tokens) -> Element<'_, MinecraftChooseMessage> {
-        let mut list: Element<'_, MinecraftChooseMessage> = version_list::list(
+    fn list(&self, tokens: Tokens) -> Element<'a, MinecraftChooseMessage> {
+        let mut list: Element<'a, MinecraftChooseMessage> = version_list::list(
             tokens,
             self.versions.len(),
             self.visible_rows(),
@@ -351,18 +368,18 @@ impl<'a> MinecraftChoose<'a> {
     fn row(
         &self,
         tokens: Tokens,
-        version: &MinecraftVersionItem<'_>,
-    ) -> Element<'_, MinecraftChooseMessage> {
+        version: &MinecraftVersionItem,
+    ) -> Element<'a, MinecraftChooseMessage> {
         let mut row = ListItem::new(tokens, format!("Minecraft {}", version.id))
             .description(year_month_day(version.month, version.day, version.year))
             .clickable(true)
-            .on_press(MinecraftChooseMessage::SelectVersion(version.id.to_owned()))
+            .on_press(MinecraftChooseMessage::SelectVersion(version.id.clone()))
             .trailing(about_button(
                 tokens,
-                MinecraftChooseMessage::OpenVersionWiki(version.id.to_owned()),
+                MinecraftChooseMessage::OpenVersionWiki(version.id.clone()),
             ));
 
-        if let Some(icon) = self.version_icon(version.kind) {
+        if let Some(icon) = self.version_icon(&version.kind) {
             let opacity = if version.kind == "release" {
                 RELEASE_OPACITY
             } else {
@@ -424,11 +441,11 @@ mod tests {
     use super::{MinecraftChoose, MinecraftVersionItem, ROW_HEIGHT};
     use crate::iced_frontend::graphics::Tokens;
 
-    fn versions(count: usize) -> Vec<MinecraftVersionItem<'static>> {
+    fn versions(count: usize) -> Vec<MinecraftVersionItem> {
         (0..count)
             .map(|index| MinecraftVersionItem {
-                id: "1.20.1",
-                kind: "release",
+                id: "1.20.1".to_owned(),
+                kind: "release".to_owned(),
                 year: 2023,
                 month: 6,
                 day: index as i32,
