@@ -220,6 +220,8 @@ impl Event {
 pub enum Message {
     /// A surface asked for a launch of that instance.
     Request(String),
+    /// A quick-join row asked for a launch that enters a world or a server.
+    RequestWithTarget(String, Box<launch::LaunchTarget>),
     /// `instance.toml` was read on the runtime.
     Read(Option<Box<instance::Instance>>),
     /// One report from the running flow, and the token of the run that sent it.
@@ -232,6 +234,10 @@ impl std::fmt::Debug for Message {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Request(id) => formatter.debug_tuple("Request").field(id).finish(),
+            Self::RequestWithTarget(id, _) => formatter
+                .debug_tuple("RequestWithTarget")
+                .field(&id)
+                .finish(),
             Self::Read(instance) => formatter
                 .debug_tuple("Read")
                 .field(&instance.as_ref().map(|instance| &instance.id))
@@ -258,6 +264,9 @@ pub struct LaunchBinding {
     /// The pids already running for that instance when the launch was asked for: a
     /// cancel stops only what this launch started.
     running_before: Vec<u32>,
+    /// The world or server the launch should enter, which only a quick-join row
+    /// asks for.
+    target: Option<launch::LaunchTarget>,
     /// The run whose reports still apply.
     token: Option<Token>,
     /// The one gate every run's token comes from.
@@ -274,6 +283,7 @@ impl LaunchBinding {
             phase: Phase::Idle,
             instance_id: None,
             running_before: Vec::new(),
+            target: None,
             token: None,
             gate: Gate::new(),
             reservation: None,
@@ -295,6 +305,16 @@ impl LaunchBinding {
     /// Idempotent: a second ask while one launch is waiting or running is dropped
     /// and logged, which is what the Slint adapter did.
     pub fn request(&mut self, instance_id: String) -> Task<Message> {
+        self.request_with_target(instance_id, None)
+    }
+
+    /// The same ask, entering a world or a server once the game is up: what a
+    /// quick-join row in the game screen's second column sends.
+    pub fn request_with_target(
+        &mut self,
+        instance_id: String,
+        target: Option<launch::LaunchTarget>,
+    ) -> Task<Message> {
         if self.busy() {
             log::warn!(
                 target: "launch",
@@ -305,6 +325,7 @@ impl LaunchBinding {
         }
 
         self.instance_id = Some(instance_id.clone());
+        self.target = target;
         self.phase = Phase::Waiting;
 
         Task::perform(
@@ -326,6 +347,9 @@ impl LaunchBinding {
     ) -> Task<Message> {
         match message {
             Message::Request(instance_id) => self.request(instance_id),
+            Message::RequestWithTarget(instance_id, target) => {
+                self.request_with_target(instance_id, Some(*target))
+            }
             Message::Read(read) => self.read(read, shared, centre),
             Message::Progress(token, event) => self.progress(token, event, shared),
             Message::Cancel => {
@@ -427,9 +451,11 @@ impl LaunchBinding {
             Message::Progress(token.clone(), event)
         }));
 
+        let target = self.target.take();
+
         Task::batch([
             Task::perform(
-                launch_usecase::run(config, Some(instance), None, sink),
+                launch_usecase::run(config, Some(instance), target, sink),
                 |()| Message::Cancel,
             )
             .discard(),
@@ -499,6 +525,7 @@ impl LaunchBinding {
         // A newer token makes every report from the run that was going stop being
         // current, which is this side's stand-in for aborting its task.
         self.token = None;
+        self.target = None;
         self.gate.invalidate();
         self.reservation = None;
         self.phase = Phase::Idle;

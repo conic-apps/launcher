@@ -115,7 +115,12 @@ impl<Message> canvas::Program<Message> for GlyphCanvas<'_> {
         // was being drawn at 28. The `.slint` `AppIcon` is always its own size,
         // centred in whatever box holds it, and this is that.
         let edge = self.size.min(bounds.width).min(bounds.height).max(0.0);
-        let mut frame = canvas::Frame::new(renderer, Size::new(edge, edge));
+
+        // The frame spans the whole box so the glyph is only clipped by the box it
+        // sits in; the offset is what centres the `edge`-sized glyph inside it.
+        // Clipping to `edge` and then translating by the offset pushed the glyph
+        // out of its own frame and cut a corner off every icon in a larger tile.
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
         let offset = iced::Vector::new((bounds.width - edge) / 2.0, (bounds.height - edge) / 2.0);
         frame.translate(offset);
 
@@ -127,7 +132,7 @@ impl<Message> canvas::Program<Message> for GlyphCanvas<'_> {
             return Vec::new();
         };
 
-        let scale = frame.width() / glyph.viewbox;
+        let scale = edge / glyph.viewbox;
         frame.scale(scale);
 
         if !self.no_fill {

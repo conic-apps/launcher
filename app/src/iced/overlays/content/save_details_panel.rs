@@ -313,10 +313,7 @@ impl<'a> SavePill<'a> {
             });
 
         match self.on_press.filter(|_| self.clickable) {
-            Some(message) => iced::widget::mouse_area(pill)
-                .on_press(message)
-                .interaction(iced::mouse::Interaction::Pointer)
-                .into(),
+            Some(message) => iced::widget::mouse_area(pill).on_press(message).into(),
             None => pill.into(),
         }
     }

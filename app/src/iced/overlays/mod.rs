@@ -76,6 +76,10 @@ pub enum Message {
     PaletteScrim,
     /// The settings drawer's own.
     Settings(crate::iced_frontend::overlays::settings::Message),
+    /// The per-instance settings drawer was closed from outside it.
+    InstanceSettingsClosed,
+    /// One of the per-instance drawer's rows.
+    InstanceSettingsEdit(crate::iced_frontend::overlays::instance_settings::Message),
     /// The command palette's own.
     Palette(crate::iced_frontend::overlays::command_palette::Message),
     /// The music player's own.
@@ -332,11 +336,12 @@ impl<'a> Overlays<'a> {
         &'b self,
         tokens: Tokens,
         screens: Element<'b, M>,
+        instance_settings: Option<Element<'b, M>>,
         content: Option<Element<'b, M>>,
         settings: Option<Element<'b, M>>,
         news: Option<Element<'b, M>>,
         title_bar: Element<'b, M>,
-        dialogs: DialogRoot<'b, M>,
+        dialogs: Element<'b, M>,
         wrap: impl Fn(Message) -> M + Copy + 'b,
     ) -> Element<'b, M> {
         // Filling: `stack!` shrinks by default and would clamp every layer to the
@@ -345,8 +350,13 @@ impl<'a> Overlays<'a> {
 
         layers = layers.push(screens);
 
-        // The content manager draws over the screens and under everything else, so
-        // the bar, the palette and the dialogs still cover it.
+        // `game-screen.slint` mounts the per-instance drawer and, above it, the
+        // content manager: both sit over the screen and under the app root's own
+        // layers, so the bar, the palette and the dialogs still cover them.
+        if let Some(instance_settings) = instance_settings {
+            layers = layers.push(instance_settings);
+        }
+
         if let Some(content) = content {
             layers = layers.push(content);
         }
@@ -474,8 +484,9 @@ impl<'a> Overlays<'a> {
             );
         }
 
-        // The dialogs, above the palette and the music player.
-        layers = layers.push(dialogs.view());
+        // The dialogs, above the palette and the music player. The binding builds
+        // the root: each prompt is mounted on its layer whether it is up or not.
+        layers = layers.push(dialogs);
 
         if self.data.tooltip.is_some() {
             layers = layers.push(self.tooltip.view(tokens).map(|never| match never {}));

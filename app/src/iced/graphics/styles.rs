@@ -16,8 +16,9 @@
 //! * There is no per-widget transform, so the press/hover scale of
 //!   `Rectangles`'s `transform-scale` lives in [`crate::iced_frontend::graphics::widgets::Scaled`].
 
+use crate::iced_frontend::graphics::widgets::button;
 use iced::widget::{
-    button, checkbox, container, pick_list, progress_bar, scrollable, slider, text_input, toggler,
+    checkbox, container, pick_list, progress_bar, scrollable, slider, text_input, toggler,
 };
 use iced::{Background, Border, Color, Shadow};
 

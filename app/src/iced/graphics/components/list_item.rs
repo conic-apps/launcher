@@ -589,7 +589,7 @@ where
         _renderer: &Renderer,
     ) -> mouse::Interaction {
         if self.clickable && self.hovered(layout, cursor) {
-            mouse::Interaction::Pointer
+            mouse::Interaction::None
         } else {
             mouse::Interaction::default()
         }

@@ -278,7 +278,7 @@ where
         _renderer: &Renderer,
     ) -> mouse::Interaction {
         if cursor.is_over(track_bounds(layout.bounds())) {
-            mouse::Interaction::Pointer
+            mouse::Interaction::None
         } else {
             mouse::Interaction::default()
         }

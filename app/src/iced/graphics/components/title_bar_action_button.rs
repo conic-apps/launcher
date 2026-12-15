@@ -16,7 +16,7 @@
 //! `components/button.rs` already demonstrates; it is listed as a gap in
 //! `iced-ui/MIGRATION.md` rather than hidden here.
 
-use iced::widget::button;
+use crate::iced_frontend::graphics::widgets::button;
 use iced::{Background, Border, Color, Element, Length, Shadow};
 
 use crate::iced_frontend::graphics::components::AppIcon;

@@ -65,6 +65,7 @@ use crate::iced_frontend::graphics::components::zoom_transition::{
 use crate::iced_frontend::graphics::components::{
     AppIcon, Button, ScrollView, Select, SettingGroup, SettingItem, Switch,
 };
+use crate::iced_frontend::graphics::slint_mix;
 use crate::iced_frontend::graphics::theme::Tokens;
 
 use minecraft_choose::{MinecraftChoose, MinecraftChooseMessage};
@@ -97,7 +98,7 @@ const BAR_ALPHA: f32 = 0.8;
 /// `x: 116px`: the picture starts there, which is [`BAR_WIDTH`] plus this gap.
 const IMAGE_INSET: f32 = 100.0;
 
-/// `Theme.dialog-background.mix(Theme.surface-0, 0.4)`, the gradient's opaque
+/// `Theme.dialog-background.slint_mix(Theme.surface-0, 0.4)`, the gradient's opaque
 /// end.
 const GRADIENT_MIX: f32 = 0.4;
 
@@ -457,7 +458,7 @@ impl<'a> SettingsStep<'a> {
                         Linear::new(Radians(std::f32::consts::FRAC_PI_2))
                             .add_stop(
                                 0.0,
-                                mix(tokens.dialog_background, tokens.surface_0, GRADIENT_MIX),
+                                slint_mix(tokens.dialog_background, tokens.surface_0, GRADIENT_MIX),
                             )
                             .add_stop(1.0, Color::TRANSPARENT),
                     ))),
@@ -947,15 +948,6 @@ fn selected(value: &str) -> String {
 fn with_alpha(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color
-}
-
-fn mix(from: Color, to: Color, t: f32) -> Color {
-    Color {
-        r: from.r + (to.r - from.r) * t,
-        g: from.g + (to.g - from.g) * t,
-        b: from.b + (to.b - from.b) * t,
-        a: from.a + (to.a - from.a) * t,
-    }
 }
 
 #[cfg(test)]

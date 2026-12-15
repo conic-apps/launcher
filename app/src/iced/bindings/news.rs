@@ -197,6 +197,12 @@ impl News {
     }
 
     /// The changelog an id names, for a card press that opens its detail.
+    /// The first changelog in the feed, for the audit hook that photographs the
+    /// detail panel without a pointer to press the card with.
+    pub fn first_changelog(&self) -> Option<ChangelogEntry> {
+        self.session.filtered_changelogs().next().cloned()
+    }
+
     pub fn changelog(&self, id: &str) -> Option<&ChangelogEntry> {
         self.session.changelog(id)
     }

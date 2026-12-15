@@ -37,6 +37,7 @@ use iced::{
 };
 
 use crate::iced_frontend::graphics::components::{AppIcon, Loading, ScrollViewHorizontal};
+use crate::iced_frontend::graphics::slint_mix;
 use crate::iced_frontend::graphics::theme::Tokens;
 
 /// The tile's `width: 44px`, `height: 72px`, `border-radius: 8px`, and the 2px
@@ -169,7 +170,7 @@ impl<'a> AccountDetailsCapes<'a> {
         let boxed = container(content)
             .width(Length::Fill)
             .style(move |_| container::Style {
-                background: Some(Background::Color(mix(
+                background: Some(Background::Color(slint_mix(
                     tokens.setting_item_background,
                     tokens.lavender,
                     BOX_TINT,
@@ -420,15 +421,6 @@ fn ring_segments(commands: &str) -> Vec<((f32, f32), (f32, f32))> {
     flush(command, &mut numbers, &mut start);
 
     segments
-}
-
-fn mix(from: Color, to: Color, t: f32) -> Color {
-    Color {
-        r: from.r + (to.r - from.r) * t,
-        g: from.g + (to.g - from.g) * t,
-        b: from.b + (to.b - from.b) * t,
-        a: from.a + (to.a - from.a) * t,
-    }
 }
 
 fn fade(mut color: Color, factor: f32) -> Color {

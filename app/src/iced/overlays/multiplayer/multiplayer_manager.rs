@@ -32,7 +32,8 @@
 
 use crate::iced_frontend::i18n::tr;
 
-use iced::widget::{self, button, container, text};
+use crate::iced_frontend::graphics::widgets::button;
+use iced::widget::{self, container, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, alignment};
 
 use crate::iced_frontend::graphics::components::slide_transition::SlideTransition;

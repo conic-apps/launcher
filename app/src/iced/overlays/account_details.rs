@@ -37,6 +37,7 @@ use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels, Size};
 
 use crate::iced_frontend::graphics::components::AppIcon;
+use crate::iced_frontend::graphics::slint_mix;
 use crate::iced_frontend::graphics::theme::Tokens;
 use crate::iced_frontend::overlays::overlay_panel::OverlayPanel;
 
@@ -168,7 +169,7 @@ impl<'a> AccountDetails<'a> {
         .width(Length::Fill)
         .height(Length::Fixed(BAND_HEIGHT))
         .style(move |_| container::Style {
-            background: Some(Background::Color(mix(
+            background: Some(Background::Color(slint_mix(
                 tokens.mantle,
                 tokens.lavender,
                 BAND_TINT,
@@ -276,8 +277,8 @@ impl<'a> AccountDetailsRoot<'a> {
         OverlayPanel::new(tokens, content)
             .window_size(self.window_size)
             .panel_visible(self.panel_visible)
-            // `Theme.base.mix(Theme.lavender, 0.9)`, the body's weaker ratio.
-            .panel_background(mix(tokens.base, tokens.lavender, 0.9))
+            // `Theme.base.slint_mix(Theme.lavender, 0.9)`, the body's weaker ratio.
+            .panel_background(slint_mix(tokens.base, tokens.lavender, 0.9))
             .on_closed(Message::Close)
             .view()
     }
@@ -306,15 +307,6 @@ pub enum Message {
     Danger(account_details_danger::Message),
     /// "Add account" was pressed in the empty card.
     Empty(account_details_empty::Message),
-}
-
-fn mix(from: Color, to: Color, t: f32) -> Color {
-    Color {
-        r: from.r + (to.r - from.r) * t,
-        g: from.g + (to.g - from.g) * t,
-        b: from.b + (to.b - from.b) * t,
-        a: from.a + (to.a - from.a) * t,
-    }
 }
 
 fn fade(mut color: Color, factor: f32) -> Color {

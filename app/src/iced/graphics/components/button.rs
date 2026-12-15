@@ -331,7 +331,7 @@ where
         _renderer: &Renderer,
     ) -> mouse::Interaction {
         if self.enabled && cursor.is_over(layout.bounds()) {
-            mouse::Interaction::Pointer
+            mouse::Interaction::None
         } else {
             mouse::Interaction::default()
         }

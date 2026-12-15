@@ -22,8 +22,9 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
+use crate::iced_frontend::graphics::widgets::button;
 use iced::widget::text::Wrapping;
-use iced::widget::{Space, button, column, container, row, text, text_input};
+use iced::widget::{Space, column, container, row, text, text_input};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, alignment};
 
 use crate::iced_frontend::graphics::components::AppIcon;

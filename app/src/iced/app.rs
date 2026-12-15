@@ -89,6 +89,9 @@ pub struct App {
     instance_menu_open: bool,
     /// Where that right-click landed, in window coordinates.
     instance_menu_anchor: (f32, f32),
+    /// The instance the context menu was raised over: a right-click does not
+    /// select it, so the menu cannot read the current one.
+    instance_menu_key: Option<String>,
     /// The content manager: four grids, their filters and the two detail panels.
     content: bindings::content::Content,
     /// Whether the overlay is up, and which list it drew last.
@@ -99,6 +102,12 @@ pub struct App {
     /// rows it built, so the shell refreshes it once per update and the screen
     /// draws it from `Shared`.
     game: bindings::game::Game,
+    /// The quick-join panel's worlds and servers, which are read off the current
+    /// instance on its own clock and written over the screen's data.
+    quick_join: bindings::game_quick_join::QuickJoin,
+    /// The instance whose quick-join targets are loaded (or loading), so a new
+    /// selection starts a fresh read and a late answer for the old one is dropped.
+    quick_join_for: Option<String>,
     /// `AppConfig.changed`: re-resolves the theme and the catalogue, then writes
     /// the config back after a delay. The drawer and every other surface that
     /// edits a setting publish [`Message::ConfigChanged`].
@@ -114,9 +123,11 @@ pub struct App {
     overlays: Overlays<'static>,
 }
 
-/// `NewsListPanel`'s `panel-width`: `.slint`'s
-/// `min(max(root.width * 0.42, 380px), 560px)`, at the 840px minimum.
-const NEWS_PANEL_WIDTH: f32 = 420.0;
+/// The news panel's width: `OverlayPanel`'s `max(0px, root.width - 150px)`,
+/// which is what `news-root.slint` hands both its panels.
+fn news_panel_width(window_width: f32) -> f32 {
+    (window_width - 150.0).max(0.0)
+}
 
 /// The shell's messages: its own navigation, and each screen's.
 ///
@@ -240,6 +251,9 @@ pub enum Message {
     NewsDetail(bindings::news_detail::Message),
     /// The Conic Nexus dialog's own.
     Multiplayer(bindings::multiplayer::Message),
+    /// The audit hook's: open the first changelog's detail, since a card press is
+    /// not something a screenshot can make.
+    AuditChangelog,
     /// The world map's tile queue and its renders.
     WorldMap(bindings::world_map::Message),
     /// The window background's own.
@@ -256,6 +270,14 @@ pub enum Message {
     Captured(Box<iced::window::Screenshot>),
     /// Take the frame of this window, once it has drawn one.
     CaptureNow(iced::window::Id),
+    /// The instance the delete prompt is about, read off the runtime.
+    OpenDeleteInstance(Option<Box<instance::Instance>>),
+    /// The instance whose picture just changed: the drawer re-reads it, because
+    /// `has_background` is the file's existence.
+    ReopenInstanceSettings(String),
+    /// The quick-join read for one instance came back, behind an `Arc` because a
+    /// message is cloned per route and a view holds every world's icon.
+    QuickJoin(std::sync::Arc<(String, crate::usecases::quick_join::QuickJoinView)>),
     /// The listing the game screen's reload produced.
     ///
     /// Behind an `Arc` because a message is cloned per route and an instance is
@@ -334,6 +356,8 @@ impl App {
             multiplayer: bindings::multiplayer::Multiplayer::new(),
             background: bindings::background::Background::new(),
             game: bindings::game::Game::new(),
+            quick_join: bindings::game_quick_join::QuickJoin::idle(),
+            quick_join_for: None,
             launch: bindings::launch::LaunchBinding::new(),
             content: bindings::content::Content::default(),
             content_open: false,
@@ -341,6 +365,7 @@ impl App {
             account_details_open: false,
             instance_menu_open: false,
             instance_menu_anchor: (0.0, 0.0),
+            instance_menu_key: None,
             centre,
             tasks: bindings::tasks::Tasks::new(),
             config: bindings::config::ConfigBinding::new(),
@@ -477,6 +502,33 @@ impl App {
                 ));
             }
 
+            // The changelog detail is behind a card press the harness cannot make,
+            // so the first changelog is opened once the feed lands.
+            if surface == "newsdetail" {
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(1200));
+                    },
+                    |()| Message::TitleBar(title_bar::Message::OpenNews),
+                ));
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(3200));
+                    },
+                    |()| {
+                        Message::News(bindings::news::Message::SetKind(
+                            crate::usecases::news::NewsKind::Changelog,
+                        ))
+                    },
+                ));
+                tasks.push(Task::perform(
+                    async {
+                        std::thread::sleep(std::time::Duration::from_millis(5200));
+                    },
+                    |()| Message::AuditChangelog,
+                ));
+            }
+
             // The account page is one step further in: the chip opens the summary,
             // whose "details" row is what opens it.
             if surface == "details" {
@@ -532,7 +584,8 @@ impl App {
         // Everything a surface draws is projected after the message, not before
         // it: a listing that just landed, a setting that was just written and an
         // overlay that just opened are all in the frame that follows them.
-        let data = self.game.data(&self.shared);
+        let mut data = self.game.data(&self.shared);
+        self.quick_join.apply(&mut data);
         self.shared.game = data;
 
         self.overlays.sync(&self.shared);
@@ -570,9 +623,17 @@ impl App {
 
         // The context menu, from the instance it was raised over and the catalogue
         // its rows are named in.
+        let menu_instance = self.instance_menu_key.as_deref().and_then(|key| {
+            self.game
+                .list
+                .instances()
+                .iter()
+                .find(|instance| instance.id == key)
+        });
         self.overlays
             .set_instance_menu(bindings::game::instance_menu(
                 &self.shared,
+                menu_instance,
                 self.instance_menu_anchor,
             ));
 
@@ -916,6 +977,13 @@ impl App {
                 ])
             }
             // The binding layer's own, each in its own module.
+            Message::AuditChangelog => match self.news.first_changelog() {
+                Some(entry) => self
+                    .news_detail
+                    .update(bindings::news_detail::Message::open(&entry))
+                    .map(Message::NewsDetail),
+                None => Task::none(),
+            },
             Message::Details(inner) => {
                 // The page both reads and writes `Shared`, so it is lifted out for
                 // the call and put back: one borrow at a time.
@@ -947,10 +1015,15 @@ impl App {
                 .dialogs
                 .update(inner, &mut self.shared)
                 .map(Message::Dialogs),
-            Message::InstanceSettings(inner) => self
-                .instance_settings
-                .update(inner, &mut self.shared)
-                .map(Message::InstanceSettings),
+            Message::InstanceSettings(inner) => {
+                if let bindings::instance_settings::Message::Request(request) = inner {
+                    return self.instance_settings_request(request);
+                }
+
+                self.instance_settings
+                    .update(inner, &mut self.shared)
+                    .map(Message::InstanceSettings)
+            }
             Message::Wizard(inner) => self
                 .setup
                 .update(inner, &mut self.shared)
@@ -1057,6 +1130,35 @@ impl App {
 
                 iced::exit()
             }
+            Message::ReopenInstanceSettings(id) => {
+                bindings::instance_settings::InstanceSettings::open(&id)
+                    .map(Message::InstanceSettings)
+            }
+            Message::OpenDeleteInstance(instance) => match instance {
+                Some(instance) => self
+                    .dialogs
+                    .open_delete_instance(&mut self.shared, &instance)
+                    .map(Message::Dialogs),
+                None => Task::none(),
+            },
+            Message::QuickJoin(read) => {
+                let (id, view) = read.as_ref();
+
+                // A late read of an instance the player already left is dropped,
+                // which is what the `.slint`'s `changed` guard did.
+                if self.game.list.current_id() != Some(id.as_str()) {
+                    return Task::none();
+                }
+
+                self.quick_join = bindings::game_quick_join::QuickJoin::project(
+                    view,
+                    &self.shared.i18n,
+                    chrono::Local::now(),
+                );
+                self.quick_join_for = Some(id.clone());
+
+                Task::none()
+            }
             Message::Instances(instances) => {
                 self.game
                     .list
@@ -1064,7 +1166,7 @@ impl App {
 
                 // The launcher background may be the current instance's picture,
                 // and until the listing lands there is no current instance.
-                self.push_background_instance()
+                Task::batch([self.push_background_instance(), self.refresh_quick_join()])
             }
             Message::Resized(size) => {
                 self.shared.window_size = size;
@@ -1246,11 +1348,126 @@ impl App {
             }
             Menu::DeleteInstance => {
                 self.instance_menu_open = false;
-                self.shared.dialogs.open = Some(super::shared::Dialog::ConfirmDeleteInstance);
+
+                let id = self
+                    .instance_menu_key
+                    .clone()
+                    .or_else(|| self.game.list.current_id().map(str::to_owned));
+
+                match id {
+                    Some(id) => Task::perform(
+                        async move { instance::get_instance_by_id(&id).await },
+                        |instance| Message::OpenDeleteInstance(instance.map(Box::new)),
+                    ),
+                    None => Task::none(),
+                }
+            }
+        }
+    }
+
+    /// The presses the instance-settings drawer reports for the shell to carry
+    /// out: the picks, the folders and the delete prompt.
+    fn instance_settings_request(
+        &mut self,
+        request: bindings::instance_settings::Request,
+    ) -> Task<Message> {
+        use bindings::instance_settings::Request;
+
+        match request {
+            Request::RefreshGameView => {
+                let sort = self.game.list.sort();
+                bindings::game::instances::Listing::reload(sort)
+                    .map(|instances| Message::Instances(std::sync::Arc::new(instances)))
+            }
+            Request::OpenGameLogFolder { path } => {
+                if let Err(error) = open::that(&path) {
+                    log::warn!(
+                        target: "app",
+                        "failed to open the game logs at {}: {error}",
+                        path.display()
+                    );
+                }
 
                 Task::none()
             }
+            // `pick-background`: the panel, then the copy into the instance, then a
+            // fresh read so the card and the window background show the picture.
+            Request::PickBackground { instance_id, label } => Task::perform(
+                async move {
+                    const IMAGE_EXTENSIONS: [&str; 9] = [
+                        "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "svg", "ico",
+                    ];
+
+                    let Some(file) = rfd::AsyncFileDialog::new()
+                        .add_filter(label, &IMAGE_EXTENSIONS)
+                        .pick_file()
+                        .await
+                    else {
+                        return None;
+                    };
+
+                    if let Err(error) =
+                        instance::add_background_image(file.path(), &instance_id).await
+                    {
+                        log::error!(
+                            target: "app",
+                            "failed to set the background of '{instance_id}': {error}"
+                        );
+                    }
+
+                    Some(instance_id)
+                },
+                |picked| match picked {
+                    Some(id) => Message::ReopenInstanceSettings(id),
+                    None => Message::InstanceSettings(bindings::instance_settings::Message::Closed),
+                },
+            ),
+            // "Repair install" needs the install producer, which is not ported yet:
+            // logged rather than half-done, so the lock is never dropped without
+            // the reinstall behind it.
+            Request::Repair { instance_id } => {
+                log::warn!(
+                    target: "app",
+                    "repairing '{instance_id}' needs the install producer, which is not wired yet"
+                );
+
+                Task::none()
+            }
+            // `open-delete-for`: the instance is read again on the runtime, then
+            // the confirm prompt is raised over it.
+            Request::Delete { instance_id } => Task::perform(
+                async move { instance::get_instance_by_id(&instance_id).await },
+                |instance| Message::OpenDeleteInstance(instance.map(Box::new)),
+            ),
         }
+    }
+
+    /// Reads the quick-join targets for the current instance, once per selection.
+    fn refresh_quick_join(&mut self) -> Task<Message> {
+        let id = self.game.list.current_id().map(str::to_owned);
+
+        if self.quick_join_for == id {
+            return Task::none();
+        }
+
+        self.quick_join_for = id.clone();
+
+        let Some(id) = id else {
+            self.quick_join = bindings::game_quick_join::QuickJoin::idle();
+            return Task::none();
+        };
+
+        let Some(instance) = self.game.list.current().cloned() else {
+            return Task::none();
+        };
+
+        Task::perform(
+            async move {
+                let view = crate::usecases::quick_join::load(&instance).await;
+                (id, view)
+            },
+            |(id, view)| Message::QuickJoin(std::sync::Arc::new((id, view))),
+        )
     }
 
     /// Tells the background which instance is current, which is what decides
@@ -1521,11 +1738,20 @@ impl App {
     fn route_game(&mut self, message: screens::game::Message) -> Task<Message> {
         use screens::game::Message as GameMessage;
 
+        // The list's own presses are the binding's: a card press selects, a group
+        // header flips its group, and both are written to the saved view state
+        // there. What comes back is the shell's to route.
+        let message = match self.game.update(message, &mut self.shared) {
+            Some(message) => message,
+            None => {
+                // The selection moved: the background and the quick-join targets
+                // are the new instance's.
+                return Task::batch([self.refresh_quick_join(), self.push_background_instance()]);
+            }
+        };
+
         match message {
-            // The list's context menu opens on the card it was raised over; the
-            // rows act on the instance that is current, which a right-click does
-            // not change.
-            // The footer's four tiles open the content manager on their list.
+            // The footer's tiles open the content manager on their list.
             GameMessage::OpenContent(kind) => {
                 let panel = match kind {
                     screens::game::footer::ContentKind::Saves => bindings::content::Panel::Saves,
@@ -1541,14 +1767,26 @@ impl App {
                     panel.key().to_owned(),
                 )))
             }
-            GameMessage::InstanceMenu(_key) => {
+            // The modpack tile: the remote list, seeded from the instance.
+            GameMessage::OpenPacks => {
+                let Some(instance) = self.game.list.current_id().map(str::to_owned) else {
+                    return Task::none();
+                };
+
+                self.content_open = true;
+
+                let mut content = std::mem::take(&mut self.content);
+                let task = content.open_packs(&instance);
+                self.content = content;
+
+                task.map(Message::Content)
+            }
+            GameMessage::InstanceMenu(key) => {
                 self.instance_menu_open = true;
+                self.instance_menu_key = Some(key.clone());
                 // `instance-menu.slint` is placed at the card that was
                 // right-clicked; `mouse_area` reports the press but not where, so
-                // the anchor is the current card's row and the list's own left
-                // edge, which is where the press lands in any case.
-                // The projection the screen drew this frame already carries the
-                // current card's offset, so the anchor needs no second layout.
+                // the anchor is that card's row and the list's own left edge.
                 let row_y = self
                     .shared
                     .game
@@ -1556,10 +1794,10 @@ impl App {
                     .iter()
                     .find_map(|row| match row {
                         screens::game::RowData::Card {
-                            current: true,
+                            key: row_key,
                             row_y,
                             ..
-                        } => Some(*row_y),
+                        } if *row_key == key => Some(*row_y),
                         _ => None,
                     })
                     .unwrap_or(0.0);
@@ -1572,7 +1810,6 @@ impl App {
                 Task::none()
             }
             GameMessage::OpenSettings => {
-                log::debug!(target: "app", "the instance drawer was asked for");
                 let id = self.game.list.current_id().map(str::to_owned);
 
                 match id {
@@ -1592,6 +1829,105 @@ impl App {
                     }
                     None => Task::none(),
                 }
+            }
+            // `open-instance-folder`: the instance's own root, in the file manager.
+            GameMessage::OpenFolder => {
+                let Some(id) = self.game.list.current_id().map(str::to_owned) else {
+                    return Task::none();
+                };
+
+                let path = storage::LOCATIONS.instances.get_instance_root(&id);
+                if let Err(error) = open::that(&path) {
+                    log::warn!(
+                        target: "app",
+                        "failed to open the instance folder {}: {error}",
+                        path.display()
+                    );
+                }
+
+                Task::none()
+            }
+            // `toggle-starred`: the "starred" group is the marker, so the write is
+            // the group list, and the listing is re-read because a row is rebuilt
+            // from it.
+            GameMessage::ToggleStarred => {
+                let Some(instance) = self.game.list.current().cloned() else {
+                    return Task::none();
+                };
+
+                let mut config = instance.config.clone();
+                let mut groups = config.group.clone().unwrap_or_default();
+                if instance.is_starred() {
+                    groups.retain(|group| group != "starred");
+                } else {
+                    groups.push("starred".to_owned());
+                }
+                config.group = Some(groups);
+                let id = instance.id;
+                let sort = self.game.list.sort();
+
+                Task::perform(
+                    async move {
+                        if let Err(error) = instance::update_instance(config, &id).await {
+                            log::error!(target: "app", "failed to update instance: {error}");
+                            return Vec::new();
+                        }
+
+                        instance::list_instances(sort).await.unwrap_or_default()
+                    },
+                    |instances| Message::Instances(std::sync::Arc::new(instances)),
+                )
+            }
+            // The footer's "new instance": the create dialog, which the dialog
+            // layer mounts.
+            GameMessage::NewInstance => {
+                self.shared.dialogs.open = Some(super::shared::Dialog::CreateInstance);
+
+                Task::none()
+            }
+            // A quick-join row enters a world or a server once the game is up.
+            GameMessage::QuickJoin { kind, index } => {
+                let Some(instance_id) = self.game.list.current_id().map(str::to_owned) else {
+                    return Task::none();
+                };
+
+                let row = match kind {
+                    screens::game::quick_join::Kind::World => self.shared.game.worlds.get(index),
+                    screens::game::quick_join::Kind::Server => self.shared.game.servers.get(index),
+                };
+
+                let Some(row) = row else {
+                    return Task::none();
+                };
+
+                let target = match kind {
+                    screens::game::quick_join::Kind::World => launch::LaunchTarget::World {
+                        folder: row.name.clone(),
+                    },
+                    screens::game::quick_join::Kind::Server => {
+                        launch::LaunchTarget::Server(launch::ServerTarget::parse(&row.description))
+                    }
+                };
+
+                Task::perform(
+                    async move { (instance_id, target) },
+                    |(instance_id, target)| {
+                        Message::LaunchFlow(bindings::launch::Message::RequestWithTarget(
+                            instance_id,
+                            Box::new(target),
+                        ))
+                    },
+                )
+            }
+            // The footer's visualiser: the width it has, which is how many bars
+            // the music binding samples.
+            GameMessage::VisualizerResized(bars) => {
+                Task::done(Message::Music(bindings::music::Message::Resized(bars)))
+            }
+            GameMessage::QuickJoinTab(kind) => {
+                self.quick_join.mode = kind;
+
+                Task::none()
             }
             other => {
                 log::debug!(target: "app", "the game screen reported {other:?}; nothing routes it yet");
@@ -1633,6 +1969,9 @@ impl App {
     /// `app.slint`: the title bar over the screen stack, both inside the window's
     /// own background.
     pub fn view(&self) -> Element<'_, Message> {
+        if std::env::var_os("CONIC_PROBE_VIEW").is_some() {
+            return probe_view(self.shared.tokens);
+        }
         // The layer the binding resolved: its sky, its world, its customs and the
         // configured dim. An empty `BackgroundData` draws the window colour and
         // nothing else, which is what a boot with no data looks like.
@@ -1654,9 +1993,9 @@ impl App {
         .height(iced::Length::Fill)
         .into();
 
-        // No dialog is raised yet: each one is a layer the dialog state fills, and
-        // that state is the app's to seed.
-        let dialogs = crate::iced_frontend::overlays::dialog_root::DialogRoot::new();
+        // The prompts, in the layer order `dialog-root.slint` declares. The binding
+        // fills every slot its prompt is ported for; a closed one draws nothing.
+        let dialogs = self.dialogs.view(&self.shared).map(Message::Dialogs);
 
         // The content manager's overlay sits over the screens and under the bar,
         // which is where the `.slint` mounted it.
@@ -1680,6 +2019,7 @@ impl App {
 
             let catalog = &self.shared.i18n;
             let height = (self.shared.window_size.height - 44.0).max(0.0);
+            let panel_width = news_panel_width(self.shared.window_size.width);
 
             // The chips borrow from this projection, so it is kept alive for as long
             // as the elements built below.
@@ -1687,7 +2027,7 @@ impl App {
             let search = NewsSearchPanel::new(self.shared.tokens)
                 // The rows wrap inside the panel's padding and the rows' own inset,
                 // less the 52px label column and the 10px after it.
-                .available_width((NEWS_PANEL_WIDTH - 2.0 * 24.0 - 2.0 * 8.0 - 52.0 - 10.0).max(0.0))
+                .available_width((panel_width - 2.0 * 24.0 - 2.0 * 8.0 - 52.0 - 10.0).max(0.0))
                 .query(self.news.query().to_owned())
                 .placeholder(catalog.t("NewsText", "Search...").to_owned())
                 .type_chips(&chips.type_chips)
@@ -1722,7 +2062,7 @@ impl App {
                 .on_input(Root::Query);
 
             let list = NewsListPanel::new(self.shared.tokens)
-                .panel_width(NEWS_PANEL_WIDTH)
+                .panel_width(panel_width)
                 .panel_height(height)
                 .title(self.news.title(catalog).to_owned())
                 .kind_label(self.news.title(catalog).to_owned())
@@ -1735,12 +2075,7 @@ impl App {
             let detail_open = self.news_detail.is_open();
             let detail = self
                 .news_detail
-                .view(
-                    self.shared.tokens,
-                    catalog,
-                    (self.shared.window_size.width - NEWS_PANEL_WIDTH).max(0.0),
-                    height,
-                )
+                .view(self.shared.tokens, catalog, panel_width, height)
                 .map(|inner| match inner {
                     bindings::news_detail::Message::Scrolled(viewport) => {
                         Root::DetailScrolled(viewport)
@@ -1769,9 +2104,31 @@ impl App {
                 .map(|inner| Message::Overlay(overlays::Message::News(inner)))
         });
 
+        // The per-instance drawer, from the draft the instance-settings binding
+        // holds: only an open form has anything to draw.
+        let instance_settings: Option<Element<'_, Message>> =
+            self.instance_settings.config(&self.shared).map(|config| {
+                use crate::iced_frontend::bindings::instance_settings::Message as Inner;
+                use crate::iced_frontend::overlays::instance_settings::{
+                    InstanceSettings, InstanceSettingsRoot, RootMessage,
+                };
+
+                InstanceSettingsRoot::new(InstanceSettings::new(config))
+                    .window_size(self.shared.window_size)
+                    .visible(true)
+                    .view(self.shared.tokens)
+                    .map(|root| match root {
+                        RootMessage::Closed => Message::InstanceSettings(Inner::Closed),
+                        RootMessage::Settings(inner) => {
+                            Message::InstanceSettings(Inner::Edit(inner))
+                        }
+                    })
+            });
+
         let layers: Element<'_, Message> = self.overlays.view(
             self.shared.tokens,
             screens,
+            instance_settings,
             content,
             self.shared
                 .shell
@@ -1882,4 +2239,93 @@ impl App {
             ..overlays::OverlayData::default()
         }
     }
+}
+
+/// A throwaway page of text probes, for measuring how the renderer places a
+/// glyph box. Only reachable with `CONIC_PROBE_VIEW`.
+fn probe_view(tokens: crate::iced_frontend::graphics::Tokens) -> Element<'static, Message> {
+    use iced::widget::{column, container, text};
+    use iced::{Color, Length, Padding};
+
+    let bgs = [
+        Color::from_rgb(0.4, 0.0, 0.0),
+        Color::from_rgb(0.0, 0.4, 0.0),
+        Color::from_rgb(0.0, 0.0, 0.4),
+        Color::from_rgb(0.4, 0.4, 0.0),
+    ];
+
+    let line_of = |t: iced::widget::Text<'static>, height: f32, bg: Color| {
+        container(t)
+            .width(Length::Fill)
+            .height(Length::Fixed(height))
+            .padding(Padding::ZERO)
+            .style(move |_| container::Style {
+                background: Some(bg.into()),
+                ..container::Style::default()
+            })
+    };
+
+    let line = |label: &'static str, size: f32, body: bool, height: f32, bg: Color| {
+        let mut t = text(label).size(size).color(Color::WHITE);
+        if body {
+            t = t.font(tokens.body_font());
+        }
+        container(t)
+            .width(Length::Fill)
+            .height(Length::Fixed(height))
+            .padding(Padding::ZERO)
+            .style(move |_| container::Style {
+                background: Some(bg.into()),
+                ..container::Style::default()
+            })
+    };
+
+    column![
+        // 1: plain text in a 16.9 box, as the title is given
+        line("更新通道", 13.0, true, 16.9, bgs[0]),
+        // 2: the same inside a clipped, fill-width container
+        container(
+            container(
+                text("更新通道")
+                    .size(13.0)
+                    .font(tokens.body_font())
+                    .color(Color::WHITE)
+                    .width(Length::Fill)
+                    .wrapping(iced::widget::text::Wrapping::None)
+            )
+            .width(Length::Fill)
+            .clip(true)
+        )
+        .width(Length::Fill)
+        .height(Length::Fixed(16.9))
+        .style(move |_| container::Style {
+            background: Some(bgs[1].into()),
+            ..container::Style::default()
+        }),
+        // 3: wrapping None, no container
+        line_of(
+            text("更新通道")
+                .size(13.0)
+                .font(tokens.body_font())
+                .color(Color::WHITE)
+                .wrapping(iced::widget::text::Wrapping::None),
+            16.9,
+            bgs[2]
+        ),
+        // 4: description-style: word wrap, line height 1.1
+        line_of(
+            text("控制启动器获取更新的频率")
+                .size(12.0)
+                .font(tokens.body_font())
+                .color(Color::WHITE)
+                .line_height(1.1)
+                .wrapping(iced::widget::text::Wrapping::Word)
+                .width(Length::Fill),
+            13.2,
+            bgs[3]
+        ),
+        line("更新通道", 13.0, true, 16.9, bgs[0]),
+    ]
+    .spacing(4.0)
+    .into()
 }

@@ -35,6 +35,7 @@ use iced::{
     Background, Color, Element, Length, Point, Rectangle, Renderer, Shadow, Size, Theme, Vector,
 };
 
+use crate::iced_frontend::graphics::slint_mix;
 use crate::iced_frontend::graphics::theme::Tokens;
 
 /// How much narrower than the window the container is, all of it taken from
@@ -233,10 +234,13 @@ impl OverlayWaves {
         WAVES
             .iter()
             .map(|&(tilt, rest, accent)| {
-                let sheet =
-                    WaveSheet::new(mix(self.tokens.base, self.tokens.lavender, 1.0 - accent))
-                        .band_width(self.band_width)
-                        .band_tilt(tilt * self.band_width);
+                let sheet = WaveSheet::new(slint_mix(
+                    self.tokens.base,
+                    self.tokens.lavender,
+                    1.0 - accent,
+                ))
+                .band_width(self.band_width)
+                .band_tilt(tilt * self.band_width);
 
                 (sheet, rest)
             })
@@ -385,17 +389,6 @@ impl<'a, Message> OverlayPanel<'a, Message> {
             Some(closed) => mouse_area(laid_out).on_press(closed).into(),
             None => laid_out,
         }
-    }
-}
-
-fn mix(from: Color, to: Color, t: f32) -> Color {
-    let t = t.clamp(0.0, 1.0);
-
-    Color {
-        r: from.r + (to.r - from.r) * t,
-        g: from.g + (to.g - from.g) * t,
-        b: from.b + (to.b - from.b) * t,
-        a: from.a + (to.a - from.a) * t,
     }
 }
 

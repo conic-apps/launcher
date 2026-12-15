@@ -50,11 +50,13 @@ use std::borrow::Cow;
 
 use crate::iced_frontend::graphics::Tokens;
 use crate::iced_frontend::graphics::components::{AppIcon, Progress, TooltipArea};
+use crate::iced_frontend::graphics::slint_mix;
 
 use crate::iced_frontend::i18n::tr;
 
+use crate::iced_frontend::graphics::widgets::button;
 use iced::widget::text::Wrapping;
-use iced::widget::{button, column, container, row, space, text};
+use iced::widget::{column, container, row, space, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shadow, alignment};
 
 /// `height: 25px` on a metadata item, the row's scale under the title.
@@ -79,7 +81,7 @@ const META_VALUE_SIZE: f32 = 13.0;
 /// `Theme.surface-1.with-alpha(0.4)`: the version items' fill.
 const META_FILLED_ALPHA: f32 = 0.4;
 
-/// `Theme.surface-1.mix(tint, 0.7).with-alpha(0.5)`: the loader item's tint over
+/// `Theme.surface-1.slint_mix(tint, 0.7).with-alpha(0.5)`: the loader item's tint over
 /// the neutral fill.
 const META_TINT_MIX: f32 = 0.7;
 const META_TINT_ALPHA: f32 = 0.5;
@@ -300,7 +302,10 @@ impl<'a> MetaItem<'a> {
         let padded = self.filled || self.tinted;
 
         let background = if self.tinted {
-            with_alpha(mix(tokens.surface_1, tint, META_TINT_MIX), META_TINT_ALPHA)
+            with_alpha(
+                slint_mix(tokens.surface_1, tint, META_TINT_MIX),
+                META_TINT_ALPHA,
+            )
         } else if self.filled {
             with_alpha(tokens.surface_1, META_FILLED_ALPHA)
         } else {
@@ -939,16 +944,6 @@ fn filled(background: Color, radius: f32) -> container::Style {
 fn with_alpha(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color
-}
-
-/// `Color.mix(other, factor)`, which Slint takes towards `other` by `factor`.
-fn mix(from: Color, to: Color, factor: f32) -> Color {
-    Color {
-        r: from.r + (to.r - from.r) * factor,
-        g: from.g + (to.g - from.g) * factor,
-        b: from.b + (to.b - from.b) * factor,
-        a: from.a + (to.a - from.a) * factor,
-    }
 }
 
 #[cfg(test)]

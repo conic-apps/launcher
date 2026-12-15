@@ -30,8 +30,9 @@
 //! report, exactly as it was under Slint, and it drives the track's negative
 //! padding inside the clipped window.
 
+use crate::iced_frontend::graphics::widgets::button;
 use iced::widget::text::Wrapping;
-use iced::widget::{button, column, container, row, text, text_input};
+use iced::widget::{column, container, row, text, text_input};
 use iced::{
     Background, Border, Color, Element, Length, Padding, Pixels, Shadow, alignment,
     alignment::Vertical,

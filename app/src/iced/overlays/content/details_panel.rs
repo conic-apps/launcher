@@ -50,8 +50,9 @@
 
 use crate::iced_frontend::i18n::tr;
 
+use crate::iced_frontend::graphics::widgets::button;
 use iced::widget::text::Wrapping;
-use iced::widget::{Space, button, column, container, image, row, text};
+use iced::widget::{Space, column, container, image, row, text};
 use iced::{
     Alignment, Background, Border, Color, ContentFit, Element, Font, Length, Padding, Pixels,
     Shadow, alignment, font,

@@ -784,7 +784,10 @@ where
         let content_height = (height - PADDING_TOP - PADDING_BOTTOM).max(content_height);
 
         let column_top = PADDING_TOP + (content_height - column_height) / 2.0;
-        let row_top = PADDING_TOP + (content_height - row_height) / 2.0;
+        // The title row is the first half of the text column, not a block of its
+        // own centred over the whole row: centring it there read the title down
+        // into the description underneath it.
+        let row_top = column_top;
 
         let icon_box = Rectangle {
             x: PADDING_LEFT,
@@ -1035,7 +1038,7 @@ where
         );
 
         if self.resetable && cursor.is_over(parts.reset) {
-            return mouse::Interaction::Pointer;
+            return mouse::Interaction::None;
         }
 
         // A control in the row keeps its own pointer, which is why the row's
@@ -1052,7 +1055,7 @@ where
         }
 
         if (self.navigable || self.clickable) && cursor.is_over(layout.bounds()) {
-            mouse::Interaction::Pointer
+            mouse::Interaction::None
         } else {
             mouse::Interaction::default()
         }

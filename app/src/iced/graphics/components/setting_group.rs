@@ -496,7 +496,7 @@ where
         let state = tree.state.downcast_ref::<State>();
 
         if self.resetable && self.title_view.is_some() && cursor.is_over(state.reset) {
-            return mouse::Interaction::Pointer;
+            return mouse::Interaction::None;
         }
 
         let children: Vec<Layout<'_>> = layout.children().collect();

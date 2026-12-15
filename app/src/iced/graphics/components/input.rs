@@ -30,9 +30,10 @@ use std::rc::Rc;
 
 use std::borrow::Cow;
 
+use crate::iced_frontend::graphics::widgets::button;
 use iced::advanced::text::{LineHeight, Shaping};
 use iced::border::Radius;
-use iced::widget::{Stack, button, column, container, text, text_input};
+use iced::widget::{Stack, column, container, text, text_input};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Theme, alignment};
 
 use crate::iced_frontend::graphics::theme::Tokens;

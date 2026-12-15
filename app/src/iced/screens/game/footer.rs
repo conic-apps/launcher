@@ -42,7 +42,8 @@ use crate::iced_frontend::graphics::Tokens;
 use crate::iced_frontend::graphics::components::AppIcon;
 use crate::iced_frontend::i18n::tr;
 
-use iced::widget::{Stack, button, column, container, row, space, text};
+use crate::iced_frontend::graphics::widgets::button;
+use iced::widget::{Stack, column, container, row, space, text};
 use iced::{
     Alignment, Background, Border, Color, Element, Length, Padding, Shadow, Vector, alignment,
 };

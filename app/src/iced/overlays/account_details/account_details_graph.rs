@@ -30,6 +30,7 @@ use iced::{
 };
 
 use crate::iced_frontend::graphics::components::ScrollViewHorizontal;
+use crate::iced_frontend::graphics::slint_mix;
 use crate::iced_frontend::graphics::theme::Tokens;
 
 /// `cell: 11px`, and the 13px pitch its 2px gap makes.
@@ -237,7 +238,7 @@ impl<'a> AccountDetailsGraph<'a> {
         )
         .width(Length::Fill)
         .style(move |_| container::Style {
-            background: Some(Background::Color(mix(
+            background: Some(Background::Color(slint_mix(
                 tokens.base,
                 tokens.lavender,
                 CARD_TINT,
@@ -371,15 +372,6 @@ impl canvas::Program<Message> for GraphCanvas<'_> {
         }
 
         vec![frame.into_geometry()]
-    }
-}
-
-fn mix(from: Color, to: Color, t: f32) -> Color {
-    Color {
-        r: from.r + (to.r - from.r) * t,
-        g: from.g + (to.g - from.g) * t,
-        b: from.b + (to.b - from.b) * t,
-        a: from.a + (to.a - from.a) * t,
     }
 }
 

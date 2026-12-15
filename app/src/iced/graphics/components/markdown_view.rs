@@ -36,11 +36,12 @@
 
 use std::collections::HashMap;
 
+use crate::iced_frontend::graphics::widgets::button;
 use iced::border::Radius;
 use iced::widget::markdown;
 use iced::widget::text::LineHeight;
 use iced::widget::{
-    button, canvas, column, container, image, mouse_area, rich_text, row, rule, scrollable, text,
+    canvas, column, container, image, mouse_area, rich_text, row, rule, scrollable, text,
 };
 use iced::{
     Background, Border, Color, ContentFit, Element, Font, Length, Padding, Pixels, Point,

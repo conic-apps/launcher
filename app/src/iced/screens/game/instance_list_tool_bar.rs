@@ -32,9 +32,10 @@
 //!   panel's own space reports [`Message::BackgroundPressed`], which is where a
 //!   screen runs `operation::focusable::unfocus()`.
 
+use crate::iced_frontend::graphics::widgets::button;
 use iced::border::Radius;
 use iced::widget::text_input::{self, TextInput};
-use iced::widget::{MouseArea, button, column, container, row, space};
+use iced::widget::{MouseArea, column, container, row, space};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels};
 
 use crate::iced_frontend::graphics::Tokens;

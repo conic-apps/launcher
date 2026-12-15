@@ -23,6 +23,7 @@ use iced::widget::{column, container, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels};
 
 use crate::iced_frontend::graphics::components::AppIcon;
+use crate::iced_frontend::graphics::slint_mix;
 use crate::iced_frontend::graphics::theme::Tokens;
 
 /// The card's heading and its box.
@@ -180,7 +181,7 @@ impl<'a> AccountDetailsActivity<'a> {
         let boxed = container(rows.padding(BOX_PADDING))
             .width(Length::Fill)
             .style(move |_| container::Style {
-                background: Some(Background::Color(mix(
+                background: Some(Background::Color(slint_mix(
                     tokens.setting_item_background,
                     tokens.lavender,
                     BOX_TINT,
@@ -233,15 +234,6 @@ fn last_played(kind: &str, hours: i32, month: i32, day: i32, year: i32) -> Strin
         "month-day" => format!("{month}/{day}"),
         "year-month-day" => format!("{month}/{day}/{year}"),
         _ => tr("GameTime", "Never played").to_owned(),
-    }
-}
-
-fn mix(from: Color, to: Color, t: f32) -> Color {
-    Color {
-        r: from.r + (to.r - from.r) * t,
-        g: from.g + (to.g - from.g) * t,
-        b: from.b + (to.b - from.b) * t,
-        a: from.a + (to.a - from.a) * t,
     }
 }
 

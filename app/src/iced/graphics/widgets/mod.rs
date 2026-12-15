@@ -4,7 +4,9 @@
 
 //! The widgets iced does not ship.
 
+pub mod button;
 pub mod ease;
 pub mod scaled;
 
+pub use button::{Button, button};
 pub use scaled::Scaled;

@@ -469,7 +469,7 @@ where
         let state = tree.state.downcast_ref::<State>();
 
         if self.retryable(state) && cursor.is_over(state.body) {
-            mouse::Interaction::Pointer
+            mouse::Interaction::None
         } else {
             mouse::Interaction::None
         }

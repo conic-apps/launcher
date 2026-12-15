@@ -35,6 +35,7 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
+use crate::iced_frontend::graphics::widgets::button;
 use iced::advanced::graphics::geometry::Renderer as _;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::widget::{Operation, Tree, tree};
@@ -43,7 +44,7 @@ use iced::animation::{Animation, Easing};
 use iced::border::Radius;
 use iced::time::{Duration, Instant};
 use iced::widget::text::Wrapping;
-use iced::widget::{Column, Row, Space, button, canvas, text};
+use iced::widget::{Column, Row, Space, canvas, text};
 use iced::{
     Background, Border, Color, Element, Event, Length, Padding, Pixels, Point, Radians, Rectangle,
     Renderer, Shadow, Size, Theme, Vector, alignment, mouse, window,
@@ -663,7 +664,7 @@ where
         let header = layout.children().next().unwrap_or(layout);
 
         if !self.collapse_disabled && cursor.is_over(header.bounds()) {
-            return mouse::Interaction::Pointer;
+            return mouse::Interaction::None;
         }
 
         if self.collapse_disabled {

@@ -30,6 +30,7 @@ use iced::widget::{column, container, image, mouse_area, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels};
 
 use crate::iced_frontend::graphics::components::AppIcon;
+use crate::iced_frontend::graphics::slint_mix;
 use crate::iced_frontend::graphics::theme::Tokens;
 
 /// The band's `height: 108px` and its lavender mix.
@@ -288,7 +289,7 @@ impl<'a> AccountDetailsSummary<'a> {
         .width(Length::Fill)
         .height(Length::Fixed(BAND_HEIGHT))
         .style(move |_| container::Style {
-            background: Some(Background::Color(mix(
+            background: Some(Background::Color(slint_mix(
                 tokens.mantle,
                 tokens.lavender,
                 BAND_TINT,
@@ -340,15 +341,6 @@ fn refresh_text(kind: &str, year: i32, month: i32, day: i32) -> String {
         format!("{month}/{day}/{year}")
     } else {
         tr("AccountDetails", "Never").to_owned()
-    }
-}
-
-fn mix(from: Color, to: Color, t: f32) -> Color {
-    Color {
-        r: from.r + (to.r - from.r) * t,
-        g: from.g + (to.g - from.g) * t,
-        b: from.b + (to.b - from.b) * t,
-        a: from.a + (to.a - from.a) * t,
     }
 }
 

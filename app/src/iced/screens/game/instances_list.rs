@@ -82,10 +82,11 @@
 //!   anchor itself. iced positions its own overlays, so the message carries the
 //!   row's key alone.
 
+use crate::iced_frontend::graphics::widgets::button;
 use iced::border::Radius;
 use iced::font::Weight;
 use iced::widget::text::Wrapping;
-use iced::widget::{Id, MouseArea, Row, Stack, button, column, container, image, space, text};
+use iced::widget::{Id, MouseArea, Row, Stack, column, container, image, space, text};
 use iced::widget::{operation, scrollable::AbsoluteOffset};
 use iced::{
     Alignment, Background, Border, Color, ContentFit, Element, Font, Length, Padding, Pixels,

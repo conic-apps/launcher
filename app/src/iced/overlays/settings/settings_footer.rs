@@ -121,13 +121,15 @@ impl<'a> Footer<'a> {
         let disclaimer = Row::new()
             .push(text(DISCLAIMER).size(FINE_SIZE).color(ink))
             .push(
-                iced::widget::button(text(disclaimer_link()).size(FINE_SIZE).color(tokens.blue))
-                    .padding(0)
-                    .style(|_, _| iced::widget::button::Style {
-                        background: None,
-                        ..Default::default()
-                    })
-                    .on_press(Message::OpenUrl(GUIDELINES_URL)),
+                crate::iced_frontend::graphics::widgets::button::button(
+                    text(disclaimer_link()).size(FINE_SIZE).color(tokens.blue),
+                )
+                .padding(0)
+                .style(|_, _| iced::widget::button::Style {
+                    background: None,
+                    ..Default::default()
+                })
+                .on_press(Message::OpenUrl(GUIDELINES_URL)),
             )
             .push(text(disclaimer_end()).size(FINE_SIZE).color(ink))
             .width(Length::Fill)

@@ -426,10 +426,12 @@ impl<'a> SettingsOverlay<'a> {
                 ..container::Style::default()
             });
 
+        // `sidebar-x`: the sidebar hugs the window's left edge and the body starts
+        // at its right edge; what is left over shows the game behind.
         Row::new()
-            .push(Space::new().width(Length::Fill))
-            .push(body)
             .push(sidebar)
+            .push(body)
+            .push(Space::new().width(Length::Fill))
             .into()
     }
 }

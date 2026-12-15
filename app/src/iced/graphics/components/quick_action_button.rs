@@ -314,7 +314,7 @@ impl<Message> Widget<Message, Theme, Renderer> for QuickActionButton<'_, Message
         _renderer: &Renderer,
     ) -> mouse::Interaction {
         if cursor.is_over(layout.bounds()) {
-            mouse::Interaction::Pointer
+            mouse::Interaction::None
         } else {
             mouse::Interaction::default()
         }

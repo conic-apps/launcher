@@ -41,6 +41,7 @@ use iced::{
 };
 
 use crate::iced_frontend::graphics::components::{AccountAvatar, AppIcon, ScrollView};
+use crate::iced_frontend::graphics::slint_mix;
 use crate::iced_frontend::graphics::theme::Tokens;
 
 /// `panel-width: 320px`, `panel-gap: 6px`, `panel-inset: 8px`, and the 1px border
@@ -322,7 +323,11 @@ impl CurrentAccountCard {
             container(body)
                 .width(Length::Fill)
                 .style(move |_| container::Style {
-                    background: Some(Background::Color(mix(tokens.mantle, tokens.lavender, tint))),
+                    background: Some(Background::Color(slint_mix(
+                        tokens.mantle,
+                        tokens.lavender,
+                        tint,
+                    ))),
                     border: Border {
                         color: Color::TRANSPARENT,
                         width: 0.0,
@@ -548,7 +553,7 @@ impl AccountSummaryRoot {
             .width(Length::Fixed(PANEL_WIDTH))
             .max_height(cap)
             .style(move |_| container::Style {
-                background: Some(Background::Color(mix(
+                background: Some(Background::Color(slint_mix(
                     tokens.base,
                     tokens.lavender,
                     PANEL_TINT,
@@ -638,15 +643,6 @@ fn add_account_row(tokens: Tokens) -> Element<'static, Message> {
 /// `GameTime.year-month-day(month, day, year)`.
 fn year_month_day(month: i32, day: i32, year: i32) -> String {
     format!("{month}/{day}/{year}")
-}
-
-fn mix(from: Color, to: Color, t: f32) -> Color {
-    Color {
-        r: from.r + (to.r - from.r) * t,
-        g: from.g + (to.g - from.g) * t,
-        b: from.b + (to.b - from.b) * t,
-        a: from.a + (to.a - from.a) * t,
-    }
 }
 
 fn fade(mut color: Color, factor: f32) -> Color {

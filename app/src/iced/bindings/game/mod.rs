@@ -159,6 +159,7 @@ impl Game {
 /// right-clicked, which the screen reports and the shell keeps.
 pub fn instance_menu(
     shared: &Shared,
+    instance: Option<&instance::Instance>,
     anchor: (f32, f32),
 ) -> crate::iced_frontend::overlays::instance_menu::InstanceMenuOverlay {
     use crate::iced_frontend::overlays::instance_menu::InstanceMenuOverlay;
@@ -167,13 +168,28 @@ pub fn instance_menu(
     let data = &shared.game;
     let task = if data.task_active { "running" } else { "idle" };
 
+    // The menu names the card it was raised over, which a right-click does not
+    // select; with no instance it falls back to the current one.
+    let name = instance
+        .map(|instance| instance.config.name.clone())
+        .unwrap_or_else(|| data.current_name.clone());
+    let installed = instance.map_or(data.installed, |instance| instance.installed);
+    let starred = instance.map_or(data.starred, |instance| instance.is_starred());
+    let running = instance.map_or(data.running, |instance| {
+        shared
+            .sessions
+            .running
+            .iter()
+            .any(|session| session.id == instance.id)
+    });
+
     InstanceMenuOverlay::new()
         .visible(true)
-        .target(data.current_name.clone())
+        .target(name)
         .task(task)
-        .running(data.running)
-        .installed(data.installed)
-        .starred(data.starred)
+        .running(running)
+        .installed(installed)
+        .starred(starred)
         .anchor(anchor.0, anchor.1)
         .window(shared.window_size.width, shared.window_size.height)
         .launch_label(catalog.t("InstanceSummary", "Launch").to_owned())

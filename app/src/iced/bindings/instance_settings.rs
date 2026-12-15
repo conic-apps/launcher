@@ -134,6 +134,9 @@ pub enum Message {
     Save(u64),
     /// The write landed; `touches` says whether the game screen draws it.
     Written { written: bool, touches: bool },
+    /// The overlay was closed from outside it — the scrim, or a row that hands
+    /// over to another dialog.
+    Closed,
     /// A press the shell carries out.
     Request(Request),
 }
@@ -546,6 +549,10 @@ impl InstanceSettings {
                 if touches {
                     return Message::request(Request::RefreshGameView);
                 }
+                Task::none()
+            }
+            Message::Closed => {
+                self.close();
                 Task::none()
             }
             // The shell's to carry out; nothing here to do.

@@ -38,6 +38,7 @@ use crate::iced_frontend::graphics::components::{
 use crate::iced_frontend::graphics::theme::Tokens;
 
 use super::overlay_panel::OverlayPanel;
+use std::sync::OnceLock;
 
 /// The title bar: `height: 52px`, its 32px padding, its `8px` gap, the 20px icon
 /// and the 16px label.
@@ -325,9 +326,22 @@ impl InstanceSettingsConfig<'_> {
 #[derive(Debug, Clone, Default)]
 pub struct InstanceSettings<'a> {
     config: InstanceSettingsConfig<'a>,
-    gc_options: Vec<String>,
     panel_width: f32,
     panel_height: f32,
+}
+
+/// The garbage collectors the advanced row offers, built once: the select borrows
+/// them for the element's own lifetime, so they cannot live in the struct that
+/// builds it.
+fn gc_options() -> &'static [String] {
+    static OPTIONS: OnceLock<Vec<String>> = OnceLock::new();
+
+    OPTIONS.get_or_init(|| {
+        GC_OPTIONS
+            .iter()
+            .map(|option| (*option).to_owned())
+            .collect()
+    })
 }
 
 impl<'a> InstanceSettings<'a> {
@@ -336,10 +350,6 @@ impl<'a> InstanceSettings<'a> {
     pub fn new(config: InstanceSettingsConfig<'a>) -> Self {
         Self {
             config,
-            gc_options: GC_OPTIONS
-                .iter()
-                .map(|option| (*option).to_owned())
-                .collect(),
             panel_width: 0.0,
             panel_height: 0.0,
         }
@@ -358,7 +368,7 @@ impl<'a> InstanceSettings<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let mut ink = tokens.default_text_color;
         ink.a = INK_ALPHA;
 
@@ -395,7 +405,7 @@ impl<'a> InstanceSettings<'a> {
             None => card,
         };
 
-        let card: Element<'_, Message> = card.view();
+        let card: Element<'a, Message> = card.view();
 
         let card_box = container(card)
             .width(Length::Fill)
@@ -438,7 +448,7 @@ impl<'a> InstanceSettings<'a> {
 
     /// The background group: the picker row, the dim slider and the launcher
     /// background switch, all inert until the instance has a picture.
-    fn background_group(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn background_group(&self, tokens: Tokens) -> Element<'a, Message> {
         let config = &self.config;
 
         let mut pick = SettingItem::new(tokens, set_background())
@@ -485,7 +495,7 @@ impl<'a> InstanceSettings<'a> {
 
     /// The one row naming the Minecraft version. It is navigable but binds no
     /// handler: the row is a dead end.
-    fn minecraft_group(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn minecraft_group(&self, tokens: Tokens) -> Element<'a, Message> {
         let row = SettingItem::new(tokens, minecraft())
             .group_first(true)
             .group_last(true)
@@ -498,7 +508,7 @@ impl<'a> InstanceSettings<'a> {
         SettingGroup::new(tokens, [row]).into()
     }
 
-    fn specific_group(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn specific_group(&self, tokens: Tokens) -> Element<'a, Message> {
         let enable = self.config.enable_specific;
 
         let row = SettingItem::new(tokens, enable_specific())
@@ -515,7 +525,7 @@ impl<'a> InstanceSettings<'a> {
     }
 
     /// The launch options: window size, quit after launch, the file check.
-    fn launch_group(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn launch_group(&self, tokens: Tokens) -> Element<'a, Message> {
         let config = &self.config;
         let mut ink = tokens.default_text_color;
         ink.a = INK_ALPHA;
@@ -584,7 +594,7 @@ impl<'a> InstanceSettings<'a> {
     }
 
     /// The memory group: the auto switch and the manual cap it disables.
-    fn memory_group(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn memory_group(&self, tokens: Tokens) -> Element<'a, Message> {
         let config = &self.config;
         let mut ink = tokens.default_text_color;
         ink.a = INK_ALPHA;
@@ -629,11 +639,11 @@ impl<'a> InstanceSettings<'a> {
     }
 
     /// The advanced options, folded behind their header.
-    fn advanced_group(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn advanced_group(&self, tokens: Tokens) -> Element<'a, Message> {
         let config = &self.config;
 
         let gc = SettingItem::new(tokens, gc()).trailing(
-            Select::new(tokens, &self.gc_options)
+            Select::new(tokens, gc_options())
                 .value(config.gc)
                 .on_selected(Message::GcSelected)
                 .view(),
@@ -718,7 +728,7 @@ impl<'a> InstanceSettings<'a> {
     }
 
     /// The two maintenance rows.
-    fn maintenance_group(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn maintenance_group(&self, tokens: Tokens) -> Element<'a, Message> {
         let logs = SettingItem::new(tokens, game_logs())
             .group_first(true)
             .description(game_logs_description())
@@ -740,7 +750,7 @@ impl<'a> InstanceSettings<'a> {
 
     /// The danger group: deleting the instance, and a reset row that is
     /// navigable and inert — no handler is bound to it.
-    fn danger_group(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn danger_group(&self, tokens: Tokens) -> Element<'a, Message> {
         let delete = SettingItem::new(tokens, delete())
             .group_first(true)
             .description(delete_description())
@@ -821,7 +831,7 @@ impl<'a> InstanceSettingsRoot<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, RootMessage> {
+    pub fn view(self, tokens: Tokens) -> Element<'a, RootMessage> {
         let body = self.settings.view(tokens).map(RootMessage::Settings);
 
         OverlayPanel::new(tokens, body)

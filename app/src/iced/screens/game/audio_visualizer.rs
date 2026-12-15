@@ -39,6 +39,7 @@ use iced::{
 };
 
 use crate::iced_frontend::graphics::Tokens;
+use crate::iced_frontend::graphics::slint_mix;
 
 /// The height `states [ block when !root.fill { height: 48px } ]` gives the block
 /// when it does not fill its parent.
@@ -316,7 +317,7 @@ where
                     radius(bar_height).into(),
                 );
 
-                // `@linear-gradient(0deg, lavender 0%, lavender.mix(blue, level)
+                // `@linear-gradient(0deg, lavender 0%, lavender.slint_mix(blue, level)
                 // 100%)`: from the bar's bottom to its top, so the taller the
                 // level the bluer its cap.
                 let gradient =
@@ -324,7 +325,7 @@ where
                         .add_stop(0.0, visualizer.faded(tokens.lavender))
                         .add_stop(
                             1.0,
-                            visualizer.faded(mix(tokens.lavender, tokens.blue, *level)),
+                            visualizer.faded(slint_mix(tokens.lavender, tokens.blue, *level)),
                         );
 
                 frame.fill(&path, gradient);
@@ -352,16 +353,6 @@ where
 impl<'a> From<Bars<'a>> for Element<'a, Message> {
     fn from(bars: Bars<'a>) -> Self {
         Self::new(bars)
-    }
-}
-
-/// `Color.mix(other, factor)`, which Slint takes towards `other` by `factor`.
-fn mix(from: Color, to: Color, factor: f32) -> Color {
-    Color {
-        r: from.r + (to.r - from.r) * factor,
-        g: from.g + (to.g - from.g) * factor,
-        b: from.b + (to.b - from.b) * factor,
-        a: from.a + (to.a - from.a) * factor,
     }
 }
 

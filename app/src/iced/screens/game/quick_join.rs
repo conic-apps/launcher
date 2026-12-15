@@ -32,10 +32,9 @@ use crate::iced_frontend::graphics::Tokens;
 use crate::iced_frontend::graphics::components::{AppIcon, Loading, ScrollView};
 use crate::iced_frontend::i18n::tr;
 
+use crate::iced_frontend::graphics::widgets::button;
 use iced::widget::text::Wrapping;
-use iced::widget::{
-    Column, Row, Stack, button, column, container, image, mouse_area, row, space, text,
-};
+use iced::widget::{Column, Row, Stack, column, container, image, mouse_area, row, space, text};
 use iced::{
     Alignment, Background, Border, Color, ContentFit, Element, Length, Padding, Shadow, alignment,
 };

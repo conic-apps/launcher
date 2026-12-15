@@ -18,7 +18,8 @@
 //! iced has no rotated glyph, so the port draws the set's `chevron-back`, whose
 //! path is that same geometry.
 
-use iced::widget::{button, container, row, text};
+use crate::iced_frontend::graphics::widgets::button;
+use iced::widget::{container, row, text};
 use iced::{
     Background, Border, Color, Element, Length, Padding, Pixels, alignment, alignment::Vertical,
 };

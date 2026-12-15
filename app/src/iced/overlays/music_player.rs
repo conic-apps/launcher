@@ -39,9 +39,10 @@
 
 use crate::iced_frontend::i18n::tr;
 
+use crate::iced_frontend::graphics::widgets::button;
 use iced::font::Weight;
 use iced::widget::slider::{Handle, HandleShape, Rail, Style as SliderStyle};
-use iced::widget::{button, column, container, mouse_area, opaque, row, space, stack, text};
+use iced::widget::{column, container, mouse_area, opaque, row, space, stack, text};
 use iced::{Background, Border, Color, Element, Font, Length, Padding, Shadow, Vector, alignment};
 
 use crate::iced_frontend::graphics::components::AppIcon;
