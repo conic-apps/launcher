@@ -549,23 +549,30 @@ impl AccountSummaryRoot {
         let cap = (self.window_size.height - self.top - PANEL_GAP - BOTTOM_CLEARANCE).max(0.0)
             + NATURAL_EXTRA;
 
-        let panel = container(ScrollView::new(tokens, content).view())
-            .width(Length::Fixed(PANEL_WIDTH))
-            .max_height(cap)
-            .style(move |_| container::Style {
-                background: Some(Background::Color(slint_mix(
-                    tokens.base,
-                    tokens.lavender,
-                    PANEL_TINT,
-                ))),
-                border: Border {
-                    color: tokens.controllers_border,
-                    width: PANEL_BORDER,
-                    radius: tokens.dialog_border_radius.into(),
-                },
-                shadow: PANEL_SHADOW,
-                ..container::Style::default()
-            });
+        // `panel-height: min(content.preferred-height, …)`: the panel grows to its
+        // content and scrolls once that passes the cap, which is what a shrink-
+        // wrapped scroll area inside a capped box does.
+        let panel = container(
+            ScrollView::new(tokens, content)
+                .height(Length::Shrink)
+                .view(),
+        )
+        .width(Length::Fixed(PANEL_WIDTH))
+        .max_height(cap)
+        .style(move |_| container::Style {
+            background: Some(Background::Color(slint_mix(
+                tokens.base,
+                tokens.lavender,
+                PANEL_TINT,
+            ))),
+            border: Border {
+                color: tokens.controllers_border,
+                width: PANEL_BORDER,
+                radius: tokens.dialog_border_radius.into(),
+            },
+            shadow: PANEL_SHADOW,
+            ..container::Style::default()
+        });
 
         // Everything but the panel closes it, the chip that opened it included.
         mouse_area(

@@ -141,11 +141,10 @@ impl<'a> ContentSavesPanel<'a> {
 
         // Outside the scroller and over the whole panel: an empty list says so in
         // the middle of the window, not the middle of the header's remainder.
-        let empty: Element<'a, Message> =
-            EmptyState::new(tokens, Space::new(), false, self.empty_description)
-                .show(!self.loading && self.cards.is_empty())
-                .block_height(panel_height)
-                .into();
+        let empty: Element<'a, Message> = EmptyState::new(tokens, false, self.empty_description)
+            .show(!self.loading && self.cards.is_empty())
+            .block_height(panel_height)
+            .into();
 
         stack![panel, empty]
             .width(Length::Fixed(self.panel_width))

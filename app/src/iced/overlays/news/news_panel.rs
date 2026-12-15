@@ -222,7 +222,6 @@ impl<'a, Message> NewsListPanel<'a, Message> {
             sections.push(
                 EmptyState::new(
                     tokens,
-                    Space::new(),
                     false,
                     self.empty_description.clone().unwrap_or_default(),
                 )

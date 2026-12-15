@@ -1103,7 +1103,7 @@ where
         // The custom icon is a child; a named one is a path from the icon set,
         // drawn here.
         if self.icon_view.is_none() && self.has_icon() && !self.icon.is_empty() {
-            draw_glyph(
+            icons::draw_glyph(
                 renderer,
                 parts.icon,
                 &self.icon,
@@ -1183,7 +1183,7 @@ where
                     1.0
                 };
 
-            draw_glyph(
+            icons::draw_glyph(
                 renderer,
                 Rectangle {
                     x: reset.x + (RESET_SIZE - RESET_ICON) / 2.0,
@@ -1199,7 +1199,7 @@ where
         }
 
         if self.navigable {
-            draw_glyph(
+            icons::draw_glyph(
                 renderer,
                 parts.chevron,
                 "chevron-forward",
@@ -1343,52 +1343,6 @@ where
         .wrapping(Wrapping::Word)
         .width(Length::Fill)
         .into()
-}
-
-/// Draws the glyph `name` into a `size`-sized box at `at`'s top-left corner,
-/// the way `AppIcon` does: the SVG's view box is scaled to the box, the fill is
-/// painted in `color` unless `no_fill`, and the stroke keeps it.
-fn draw_glyph<Renderer>(
-    renderer: &mut Renderer,
-    at: Rectangle,
-    name: &str,
-    size: f32,
-    color: Color,
-    no_fill: bool,
-) where
-    Renderer: geometry::Renderer,
-{
-    let Some(glyph) = icons::glyph(name) else {
-        return;
-    };
-
-    let mut frame = canvas::Frame::new(renderer, Size::new(size, size));
-    frame.scale(size / glyph.viewbox);
-    // The file's widths are in view-box units, and a stroke is drawn in frame
-    // pixels: an unscaled 32-unit Ionicons stroke over a 20px glyph is a solid
-    // square. `AppIcon` scales it; this copy of the drawing did not.
-    let stroke_scale = size / glyph.viewbox;
-
-    if !no_fill {
-        frame.fill(&glyph.fill, color);
-    }
-
-    if let Some(width) = glyph.stroke_width {
-        frame.stroke(
-            &glyph.stroke,
-            canvas::Stroke::default()
-                .with_color(color)
-                .with_width(width * stroke_scale)
-                .with_line_cap(canvas::LineCap::Round)
-                .with_line_join(canvas::LineJoin::Round),
-        );
-    }
-
-    let geometry = frame.into_geometry();
-
-    renderer.with_translation(Vector::new(at.x, at.y), |renderer| {
-        renderer.draw_geometry(geometry);
-    });
 }
 
 /// `opacity` multiplies the whole subtree in the `.slint`; with no per-widget

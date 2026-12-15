@@ -385,6 +385,12 @@ impl<'a, Message> OverlayPanel<'a, Message> {
             .align_y(iced::Alignment::Start)
             .into();
 
+        // The container arrives from two window heights below: the `.slint`'s
+        // `panel-y` travel, which is the one part of its entrance a `view` can
+        // still own.
+        let laid_out: Element<'a, Message> =
+            crate::iced_frontend::graphics::widgets::SlideIn::new(laid_out).into();
+
         match self.closed {
             Some(closed) => mouse_area(laid_out).on_press(closed).into(),
             None => laid_out,

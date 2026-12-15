@@ -232,7 +232,6 @@ impl<'a> ContentPacksPanel<'a> {
             sections.push(
                 EmptyState::new(
                     tokens,
-                    Space::new(),
                     self.remote_failed,
                     if self.remote_failed {
                         String::new()

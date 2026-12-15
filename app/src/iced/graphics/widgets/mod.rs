@@ -7,6 +7,8 @@
 pub mod button;
 pub mod ease;
 pub mod scaled;
+pub mod slide_in;
 
 pub use button::{Button, button};
 pub use scaled::Scaled;
+pub use slide_in::SlideIn;

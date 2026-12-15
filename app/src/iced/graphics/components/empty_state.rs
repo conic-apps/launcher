@@ -105,7 +105,6 @@ where
     show: bool,
     block_height: f32,
     on_retry: Option<Message>,
-    icon: Element<'a, Message, Theme, Renderer>,
     title: Element<'a, Message, Theme, Renderer>,
     description: Option<Element<'a, Message, Theme, Renderer>>,
 }
@@ -116,13 +115,10 @@ where
 {
     /// `failed` and `description` are arguments rather than builders because
     /// they decide the body's own text widgets, and an iced element cannot be
-    /// changed once it has been built.
-    pub fn new(
-        tokens: Tokens,
-        icon: impl Into<Element<'a, Message, Theme, Renderer>>,
-        failed: bool,
-        description: impl Into<Cow<'a, str>>,
-    ) -> Self {
+    /// changed once it has been built. The 64px glyph is the component's own —
+    /// `about`, or `cloud-offline-outline` on the failure variant — so a caller
+    /// cannot leave it out.
+    pub fn new(tokens: Tokens, failed: bool, description: impl Into<Cow<'a, str>>) -> Self {
         let description = description.into();
 
         // The description row is the failure variant's retry hint, and otherwise
@@ -153,7 +149,6 @@ where
             show: false,
             block_height: BLOCK_HEIGHT,
             on_retry: None,
-            icon: icon.into(),
             title: iced::widget::text(if failed {
                 failed_title()
             } else {
@@ -259,6 +254,8 @@ struct State {
     last_show: bool,
     /// The body's box, recorded by `layout` for the retry's hit test.
     body: Rectangle,
+    /// The glyph's box, recorded by `layout` for `draw`.
+    icon: Rectangle,
     /// Latched between the press and the release, so a drag off the body
     /// cancels the retry the way `TouchArea` does.
     pressed: bool,
@@ -275,6 +272,7 @@ impl State {
             progress: level,
             last_show: show,
             body: Rectangle::with_size(Size::ZERO),
+            icon: Rectangle::with_size(Size::ZERO),
             pressed: false,
         }
     }
@@ -282,7 +280,9 @@ impl State {
 
 impl<Message, Renderer> Widget<Message, Theme, Renderer> for EmptyState<'_, Message, Renderer>
 where
-    Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font>,
+    Renderer: iced::advanced::Renderer
+        + iced::advanced::text::Renderer<Font = iced::Font>
+        + iced::advanced::graphics::geometry::Renderer,
 {
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Fixed(self.block_height))
@@ -297,18 +297,11 @@ where
         let size = limits.resolve(Length::Fill, Length::Fixed(self.block_height), Size::ZERO);
         let x = (size.width - BODY_WIDTH) / 2.0;
 
-        let icon_limits = layout::Limits::new(Size::ZERO, Size::new(ICON_SIZE, ICON_SIZE));
-        let icon = self
-            .icon
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, &icon_limits);
-        let icon_size = icon.size();
-
         let title_limits = layout::Limits::new(Size::ZERO, Size::new(BODY_WIDTH, TITLE_HEIGHT));
         let title =
             self.title
                 .as_widget_mut()
-                .layout(&mut tree.children[1], renderer, &title_limits);
+                .layout(&mut tree.children[0], renderer, &title_limits);
 
         let mut height = ICON_SIZE + SPACING + TITLE_HEIGHT;
         let description = self.description.as_mut().map(|description| {
@@ -319,7 +312,7 @@ where
             let description =
                 description
                     .as_widget_mut()
-                    .layout(&mut tree.children[2], renderer, &limits);
+                    .layout(&mut tree.children[1], renderer, &limits);
 
             height += SPACING + description.size().height;
 
@@ -330,13 +323,7 @@ where
         // 64px row, and the body in the block.
         let y = (size.height - height) / 2.0;
 
-        let mut children = vec![
-            icon.move_to(Point::new(
-                x + (BODY_WIDTH - icon_size.width) / 2.0,
-                y + (ICON_SIZE - icon_size.height) / 2.0,
-            )),
-            title.move_to(Point::new(x, y + ICON_SIZE + SPACING)),
-        ];
+        let mut children = vec![title.move_to(Point::new(x, y + ICON_SIZE + SPACING))];
 
         if let Some(description) = description {
             children.push(description.move_to(Point::new(
@@ -345,8 +332,12 @@ where
             )));
         }
 
-        tree.state.downcast_mut::<State>().body =
-            Rectangle::new(Point::new(x, y), Size::new(BODY_WIDTH, height));
+        let state = tree.state.downcast_mut::<State>();
+        state.body = Rectangle::new(Point::new(x, y), Size::new(BODY_WIDTH, height));
+        state.icon = Rectangle::new(
+            Point::new(x + (BODY_WIDTH - ICON_SIZE) / 2.0, y),
+            Size::new(ICON_SIZE, ICON_SIZE),
+        );
 
         layout::Node::with_children(size, children)
     }
@@ -360,10 +351,7 @@ where
     }
 
     fn children(&self) -> Vec<Tree> {
-        let mut children = vec![
-            Tree::new(self.icon.as_widget()),
-            Tree::new(self.title.as_widget()),
-        ];
+        let mut children = vec![Tree::new(self.title.as_widget())];
 
         if let Some(description) = &self.description {
             children.push(Tree::new(description.as_widget()));
@@ -373,7 +361,7 @@ where
     }
 
     fn diff(&self, tree: &mut Tree) {
-        let mut children = vec![self.icon.as_widget(), self.title.as_widget()];
+        let mut children = vec![self.title.as_widget()];
 
         if let Some(description) = &self.description {
             children.push(description.as_widget());
@@ -503,9 +491,6 @@ where
             alpha(self.tokens.default_text_color, LABEL)
         };
 
-        let icon_style = renderer::Style {
-            text_color: alpha(headline, reveal),
-        };
         let title_style = renderer::Style {
             text_color: alpha(headline, reveal),
         };
@@ -525,21 +510,22 @@ where
         let mut children = layout.children();
 
         renderer.with_transformation(transformation, |renderer| {
-            if let Some(icon) = children.next() {
-                self.icon.as_widget().draw(
-                    &tree.children[0],
-                    renderer,
-                    theme,
-                    &icon_style,
-                    icon,
-                    cursor,
-                    viewport,
-                );
-            }
+            crate::iced_frontend::graphics::icons::draw_glyph(
+                renderer,
+                state.icon,
+                if self.failed {
+                    "cloud-offline-outline"
+                } else {
+                    "about"
+                },
+                ICON_SIZE,
+                alpha(headline, reveal),
+                false,
+            );
 
             if let Some(title) = children.next() {
                 self.title.as_widget().draw(
-                    &tree.children[1],
+                    &tree.children[0],
                     renderer,
                     theme,
                     &title_style,
@@ -551,7 +537,7 @@ where
 
             if let (Some(description), Some(row)) = (self.description.as_ref(), children.next()) {
                 description.as_widget().draw(
-                    &tree.children[2],
+                    &tree.children[1],
                     renderer,
                     theme,
                     &description_style,
@@ -568,7 +554,10 @@ impl<'a, Message, Renderer> From<EmptyState<'a, Message, Renderer>>
     for Element<'a, Message, Theme, Renderer>
 where
     Message: 'a,
-    Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font> + 'a,
+    Renderer: iced::advanced::Renderer
+        + iced::advanced::text::Renderer<Font = iced::Font>
+        + iced::advanced::graphics::geometry::Renderer
+        + 'a,
 {
     fn from(state: EmptyState<'a, Message, Renderer>) -> Self {
         Self::new(state)

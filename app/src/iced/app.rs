@@ -2041,9 +2041,6 @@ impl App {
     /// `app.slint`: the title bar over the screen stack, both inside the window's
     /// own background.
     pub fn view(&self) -> Element<'_, Message> {
-        if std::env::var_os("CONIC_PROBE_VIEW").is_some() {
-            return probe_view(self.shared.tokens);
-        }
         // The layer the binding resolved: its sky, its world, its customs and the
         // configured dim. An empty `BackgroundData` draws the window colour and
         // nothing else, which is what a boot with no data looks like.
@@ -2321,93 +2318,4 @@ impl App {
             ..overlays::OverlayData::default()
         }
     }
-}
-
-/// A throwaway page of text probes, for measuring how the renderer places a
-/// glyph box. Only reachable with `CONIC_PROBE_VIEW`.
-fn probe_view(tokens: crate::iced_frontend::graphics::Tokens) -> Element<'static, Message> {
-    use iced::widget::{column, container, text};
-    use iced::{Color, Length, Padding};
-
-    let bgs = [
-        Color::from_rgb(0.4, 0.0, 0.0),
-        Color::from_rgb(0.0, 0.4, 0.0),
-        Color::from_rgb(0.0, 0.0, 0.4),
-        Color::from_rgb(0.4, 0.4, 0.0),
-    ];
-
-    let line_of = |t: iced::widget::Text<'static>, height: f32, bg: Color| {
-        container(t)
-            .width(Length::Fill)
-            .height(Length::Fixed(height))
-            .padding(Padding::ZERO)
-            .style(move |_| container::Style {
-                background: Some(bg.into()),
-                ..container::Style::default()
-            })
-    };
-
-    let line = |label: &'static str, size: f32, body: bool, height: f32, bg: Color| {
-        let mut t = text(label).size(size).color(Color::WHITE);
-        if body {
-            t = t.font(tokens.body_font());
-        }
-        container(t)
-            .width(Length::Fill)
-            .height(Length::Fixed(height))
-            .padding(Padding::ZERO)
-            .style(move |_| container::Style {
-                background: Some(bg.into()),
-                ..container::Style::default()
-            })
-    };
-
-    column![
-        // 1: plain text in a 16.9 box, as the title is given
-        line("更新通道", 13.0, true, 16.9, bgs[0]),
-        // 2: the same inside a clipped, fill-width container
-        container(
-            container(
-                text("更新通道")
-                    .size(13.0)
-                    .font(tokens.body_font())
-                    .color(Color::WHITE)
-                    .width(Length::Fill)
-                    .wrapping(iced::widget::text::Wrapping::None)
-            )
-            .width(Length::Fill)
-            .clip(true)
-        )
-        .width(Length::Fill)
-        .height(Length::Fixed(16.9))
-        .style(move |_| container::Style {
-            background: Some(bgs[1].into()),
-            ..container::Style::default()
-        }),
-        // 3: wrapping None, no container
-        line_of(
-            text("更新通道")
-                .size(13.0)
-                .font(tokens.body_font())
-                .color(Color::WHITE)
-                .wrapping(iced::widget::text::Wrapping::None),
-            16.9,
-            bgs[2]
-        ),
-        // 4: description-style: word wrap, line height 1.1
-        line_of(
-            text("控制启动器获取更新的频率")
-                .size(12.0)
-                .font(tokens.body_font())
-                .color(Color::WHITE)
-                .line_height(1.1)
-                .wrapping(iced::widget::text::Wrapping::Word)
-                .width(Length::Fill),
-            13.2,
-            bgs[3]
-        ),
-        line("更新通道", 13.0, true, 16.9, bgs[0]),
-    ]
-    .spacing(4.0)
-    .into()
 }

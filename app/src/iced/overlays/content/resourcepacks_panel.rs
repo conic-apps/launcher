@@ -288,7 +288,6 @@ impl<'a> ContentResourcepacksPanel<'a> {
                 sections.push(
                     EmptyState::new(
                         tokens,
-                        Space::new(),
                         self.remote_failed,
                         if self.remote_failed {
                             String::new()
@@ -306,7 +305,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
             sections.push(loading_state(tokens));
         } else if self.local_cards.is_empty() {
             sections.push(
-                EmptyState::new(tokens, Space::new(), false, self.local_empty_description)
+                EmptyState::new(tokens, false, self.local_empty_description)
                     .show(true)
                     .block_height((panel_height - HEADER_HEIGHT).max(0.0))
                     .into(),

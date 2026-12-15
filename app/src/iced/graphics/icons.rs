@@ -49,6 +49,53 @@ pub fn glyph(name: &str) -> Option<&'static Glyph> {
         .get(name)
 }
 
+/// Draws `name` into `at`, a `size`-sided box, the way `AppIcon` does: the SVG's
+/// view box is scaled to the box, the fill is painted in `color` and the stroke
+/// keeps `no_fill` to suppress.
+///
+/// The components that own their draw pass — `SettingItem`'s icon column, the
+/// `EmptyState` block — cannot hold an `AppIcon` element (it is fixed to iced's
+/// own renderer), so they draw the glyph through this instead.
+pub fn draw_glyph<Renderer>(
+    renderer: &mut Renderer,
+    at: iced::Rectangle,
+    name: &str,
+    size: f32,
+    color: iced::Color,
+    no_fill: bool,
+) where
+    Renderer: iced::advanced::graphics::geometry::Renderer,
+{
+    let Some(glyph) = glyph(name) else {
+        return;
+    };
+
+    let mut frame = canvas::Frame::new(renderer, iced::Size::new(size, size));
+    let stroke_scale = size / glyph.viewbox;
+    frame.scale(stroke_scale);
+
+    if !no_fill {
+        frame.fill(&glyph.fill, color);
+    }
+
+    if let Some(width) = glyph.stroke_width {
+        frame.stroke(
+            &glyph.stroke,
+            canvas::Stroke::default()
+                .with_color(color)
+                .with_width(width * stroke_scale)
+                .with_line_cap(canvas::LineCap::Round)
+                .with_line_join(canvas::LineJoin::Round),
+        );
+    }
+
+    let geometry = frame.into_geometry();
+
+    renderer.with_translation(iced::Vector::new(at.x, at.y), |renderer| {
+        renderer.draw_geometry(geometry);
+    });
+}
+
 /// Every name in the set, for the table-driven call sites (`<icon-name>` props).
 pub fn names() -> impl Iterator<Item = &'static str> {
     ICONS.iter().map(|icon| icon.name)

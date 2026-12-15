@@ -83,6 +83,7 @@ where
     scrollbar_top: f32,
     scrollbar_bottom: f32,
     scrollbar_disabled: bool,
+    height: Length,
     on_scroll: Option<Box<dyn Fn(Viewport) -> Message + 'a>>,
     on_background_clicked: Option<Message>,
 }
@@ -100,9 +101,19 @@ where
             scrollbar_top: SCROLLBAR_INSET_VERTICAL,
             scrollbar_bottom: SCROLLBAR_INSET_VERTICAL,
             scrollbar_disabled: false,
+            height: Length::Fill,
             on_scroll: None,
             on_background_clicked: None,
         }
+    }
+
+    /// The height the scroll area takes. The `.slint`'s `height: 100%` is the
+    /// default; a panel that must hug its content instead — the account summary,
+    /// whose `.slint` grows its box to `content.preferred-height` — passes
+    /// [`Length::Shrink`] and caps it with the container's `max_height`.
+    pub fn height(mut self, height: Length) -> Self {
+        self.height = height;
+        self
     }
 
     /// `scrollbar-top`: how far the track stops short of the viewport's top edge.
@@ -202,11 +213,13 @@ where
 
         // `width: 100%; height: 100%; clip: true`. No `spacing`: the `.slint`
         // rail floats over the content rather than taking a column of its own.
+        let height = self.height;
+
         let scrollable = iced::widget::scrollable(self.content)
             .direction(Direction::Vertical(scrollbar))
             .id(self.id)
             .width(Length::Fill)
-            .height(Length::Fill)
+            .height(height)
             .style(move |_, status| rail_style(&tokens, status));
 
         let scrollable = match self.on_scroll {
