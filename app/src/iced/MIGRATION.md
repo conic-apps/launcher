@@ -402,6 +402,24 @@ behaviour (duration, easing, hover/press state, alpha, radius):
 | `tooltip` | 400ms hover, 8px radius, 0.8 alpha, 12px label: match |
 | `command-palette` | 4px top, 12/11px radii, 600px minimum, alphas: match |
 | `title-bar` actions | 28px tile, 6px radius, 18px glyph, 1.125 stroke: match, after the icon fix |
+| `card` (content) | 8px radius, 2px icon border, 12/16px paddings, 14/11/10px lines, 0.4 alpha, `[Disabled]` strike: match |
+| `card-grid` | 32px inset, 16px top, 72px icon default: match |
+| `pagination` | 30px cells, 6px radius, 12px label, 82px bar: match |
+| `panel-loading` / `panel-failure` | 64px box/icon, 8px radius, 32px spinner, 380px body, 52px bar: match |
+| `dialog` shell | 16px padding, 1px border, radius, shadow, 20px margin clamp: match |
+| `markdown-view` | 14px, 1.6 line, headings 2/1.5/1.25/1/0.83/0.67, 16px blocks, 28px list indent: match |
+| `slide-transition` | 80px travel, 80ms leave / 250ms enter, per-phase curves: match |
+| `dropdown-overlay` | 18px padding, 26px rows, 4px spacing, 1px border, 12px label: match |
+| `loading` | 48 view box, 1.9s period, 4-unit stroke, 0.9 alpha: match |
+
+**Not expressible, and therefore owed rather than done**: the entrance and exit
+*fades*. `dialog` (alpha 0→1 + scale 0.9→1 over 300ms), `command-palette` (150ms
+alpha + scale), `dropdown-overlay` (200ms height + alpha) and `slide-transition`'s
+opacity half all animate a subtree's opacity, and iced 0.14 has none — only images
+and SVGs take an alpha, and `with_layer` clips without compositing. The scale half
+of each is expressible and the opacity half is not, so animating only the scale
+would replace a snap with a different wrong picture; each component's module doc
+says so and names the two durations.
 
 ## Where the audit stands
 
