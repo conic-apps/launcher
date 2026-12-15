@@ -111,6 +111,17 @@ where
     Renderer: iced::advanced::text::Renderer + 'a,
     Theme: iced::widget::button::Catalog + 'a,
 {
+    // The inner button keeps the pressed flag in the tree, so the wrapper has to
+    // carry the inner's tag and state: delegating `update`/`draw` to a tree of its
+    // own would hand the inner a stateless node.
+    fn tag(&self) -> iced::advanced::widget::tree::Tag {
+        self.inner.tag()
+    }
+
+    fn state(&self) -> iced::advanced::widget::tree::State {
+        self.inner.state()
+    }
+
     fn size(&self) -> Size<Length> {
         self.inner.size()
     }
