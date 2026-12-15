@@ -15,17 +15,17 @@
 //! iced parks a button's content at the padding box's top-left corner, while
 //! every `.slint` button centres its content — the `HorizontalLayout { alignment:
 //! center; cross-axis-alignment: center }` most of them wrap the label in. The
-//! wrapper therefore moves the content node into the middle of what the padding
-//! leaves: a content element that fills the box is left where it is, so a button
-//! with its own alignment keeps it.
+//! content is therefore wrapped in a box that fills the button and centres what
+//! is inside it, which is what puts the footer's labelled buttons and the
+//! summary's launch pill back in the middle of their boxes.
 
-use iced::advanced::layout::{self, Layout, Node};
+use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree};
 use iced::advanced::{Clipboard, Shell, Widget};
 use iced::{Element, Event, Length, Padding, Rectangle, Size, Vector, mouse};
 
-pub use iced::widget::button::{DEFAULT_PADDING, Status, Style};
+pub use iced::widget::button::{Status, Style};
 
 /// The iced button this wraps, with the design system's cursor.
 pub struct Button<'a, Message, Theme, Renderer>
@@ -34,9 +34,6 @@ where
     Theme: iced::widget::button::Catalog,
 {
     inner: iced::widget::Button<'a, Message, Theme, Renderer>,
-    /// The padding the inner button was given, kept because the inner does not
-    /// expose it and the content node has to be centred inside what it leaves.
-    padding: Padding,
 }
 
 /// A button with the arrow cursor: the `iced::widget::button` of this tree.
@@ -61,8 +58,9 @@ where
 {
     pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
         Self {
-            inner: iced::widget::button(content),
-            padding: DEFAULT_PADDING,
+            inner: iced::widget::button(Centered {
+                content: content.into(),
+            }),
         }
     }
 
@@ -77,9 +75,7 @@ where
     }
 
     pub fn padding(mut self, padding: impl Into<Padding>) -> Self {
-        let padding = padding.into();
         self.inner = self.inner.padding(padding);
-        self.padding = padding;
         self
     }
 
@@ -157,9 +153,7 @@ where
         renderer: &Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        let node = self.inner.layout(tree, renderer, limits);
-
-        centre_content(node, self.padding)
+        self.inner.layout(tree, renderer, limits)
     }
 
     fn operate(
@@ -232,29 +226,171 @@ where
     }
 }
 
-/// Moves the button's one content node into the middle of the box its padding
-/// leaves. A content that already fills that box does not move; neither does a
-/// node that is not the single-child shape a button lays out.
-fn centre_content(node: Node, padding: Padding) -> Node {
-    let size = node.size();
-    let children = node.children();
+/// Fills the box it is given and centres its one child inside it, which is what
+/// a `.slint` button's layout does with its label.
+struct Centered<'a, Message, Theme, Renderer> {
+    content: Element<'a, Message, Theme, Renderer>,
+}
 
-    let [content] = children else {
-        return node;
-    };
+impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for Centered<'_, Message, Theme, Renderer>
+where
+    Renderer: iced::advanced::Renderer,
+{
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fill)
+    }
 
-    let bounds = content.bounds();
-    // `layout::padded` already fitted the padding to the content, so where the
-    // content sits is the padding actually used.
-    let inner_width = (size.width - padding.left - padding.right).max(bounds.width);
-    let inner_height = (size.height - padding.top - padding.bottom).max(bounds.height);
+    fn size_hint(&self) -> Size<Length> {
+        self.content.as_widget().size_hint()
+    }
 
-    let x = bounds.x + (inner_width - bounds.width) / 2.0;
-    let y = bounds.y + (inner_height - bounds.height) / 2.0;
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.content)]
+    }
 
-    let moved = content.clone().move_to((x, y));
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.content));
+    }
 
-    Node::with_children(size, vec![moved])
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let child =
+            self.content
+                .as_widget_mut()
+                .layout(&mut tree.children[0], renderer, &limits.loose());
+        let size = limits.resolve(Length::Fill, Length::Fill, child.size());
+
+        layout::Node::with_children(
+            size,
+            vec![child.align(iced::Alignment::Center, iced::Alignment::Center, size)],
+        )
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            if let Some(child) = layout.children().next() {
+                self.content.as_widget_mut().operate(
+                    &mut tree.children[0],
+                    child,
+                    renderer,
+                    operation,
+                );
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        if let Some(child) = layout.children().next() {
+            self.content.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                child,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        if let Some(child) = layout.children().next() {
+            self.content.as_widget().draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                child,
+                cursor,
+                viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &Renderer,
+    ) -> mouse::Interaction {
+        layout
+            .children()
+            .next()
+            .map_or(mouse::Interaction::None, |child| {
+                self.content.as_widget().mouse_interaction(
+                    &tree.children[0],
+                    child,
+                    cursor,
+                    viewport,
+                    renderer,
+                )
+            })
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<iced::advanced::overlay::Element<'b, Message, Theme, Renderer>> {
+        let child = layout.children().next()?;
+
+        self.content.as_widget_mut().overlay(
+            &mut tree.children[0],
+            child,
+            renderer,
+            viewport,
+            translation,
+        )
+    }
+}
+
+impl<'a, Message, Theme, Renderer> From<Centered<'a, Message, Theme, Renderer>>
+    for Element<'a, Message, Theme, Renderer>
+where
+    Message: 'a,
+    Theme: 'a,
+    Renderer: iced::advanced::Renderer + 'a,
+{
+    fn from(centered: Centered<'a, Message, Theme, Renderer>) -> Self {
+        Element::new(centered)
+    }
 }
 
 impl<'a, Message, Theme, Renderer> From<Button<'a, Message, Theme, Renderer>>

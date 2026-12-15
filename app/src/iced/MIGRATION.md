@@ -323,11 +323,11 @@ show, and a handful of layout and routing mistakes around it:
   (`bindings::game` for select and group, `route_game_shell` for the rest).
 * **A button's content was parked at its top-left.** iced's `button` lays its
   content out from the padding box's corner; every `.slint` button centres its
-  label. `graphics/widgets/button.rs` now centres the content node inside what
-  the padding leaves, which is what fixed the footer's "New instance" and
-  install-pack buttons and the summary's launch pill keeping their labels at the
-  top. Content that fills the box is left where it is, so a button with its own
-  alignment keeps it.
+  label. `graphics/widgets/button.rs` now wraps the content in a box that fills
+  the button and centres what is inside it. (The first attempt re-positioned the
+  laid-out content node; the inner button hands its content a minimum size of the
+  whole padded box, so the node already filled it and there was nothing to
+  centre.)
 * **The instance summary was 172px wide instead of 388.** Its third row was
   `Length::Fill`, so with the card shrinking to its content it collapsed to the
   pill plus the icons, and the action icons never got room. `row3` is the
@@ -361,6 +361,28 @@ show, and a handful of layout and routing mistakes around it:
   otherwise returns home, and the arrows walk the visible cards. `⌘Q` stays bound
   here as well as on AppKit's terminate hook because an unpackaged run has no
   application menu to give it to.
+
+### The third pass
+
+* **Every left press was swallowed.** `overlays/dialogs/shell.rs::Dialog::view`
+  returned its dim wrapped in `mouse_area(...).on_press(Close)` whenever the
+  dialog was `dismissible`, including when it was **closed**. The create-instance
+  dialog is built every frame with `dismissible(!creating)` and `visible(open)`, so
+  at rest a full-window mouse area sat in the dialogs layer above everything and
+  captured every left button press — buttons, cards, title bar, all of it. Only
+  right-clicks got through, which is why the instance menu still opened. The
+  shell now mirrors `shell/dialog.slint`: a closed dialog draws nothing and takes
+  no press, a shown one swallows presses with a plain `opaque` scrim, and only a
+  `dismissible` one reports the press.
+* **The instance menu's reveal** now uses the `.slint`'s `ease`
+  (`cubic-bezier(0.25, 0.1, 0.25, 1)`), and its drop shadow is cast from the
+  revealed band by `Reveal::shadow` instead of from the panel inside the clipped
+  layer, where the clip cut it off. The `panel-opacity` fade is still not drawn.
+* **The screenshot harness and the `CONIC_OPEN`/`CONIC_SCREEN`/`CONIC_FAKE_LAUNCH`
+  audit hooks are gone.** They photographed the frame and never a press, which is
+  how the swallowed left button survived them; a run with no harness now looks
+  like the application. `CONIC_LOCALE`, `CONIC_RELAUNCH` and `CONIC_CONTENT_SOURCE`
+  are still read: those are the interface's own switches, not test scaffolding.
 
 ### What is left
 

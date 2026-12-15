@@ -31,7 +31,7 @@
 //! starting a window drag when the press is not a dismissal — is the caller's:
 //! iced focus is moved by an operation, and the drag belongs to the window chrome.
 
-use iced::widget::{container, mouse_area};
+use iced::widget::{container, mouse_area, opaque};
 use iced::{Background, Border, Color, Element, Length, Shadow, Vector};
 
 use crate::iced_frontend::graphics::components::Scrim;
@@ -123,16 +123,21 @@ impl<'a, Message> Dialog<'a, Message> {
     {
         let tokens = self.tokens;
 
+        // `visible: phase != "closed"` in the `.slint`, and its `scrim-touch` is
+        // `enabled: root.visible`: a closed dialog draws nothing and takes no press.
+        // An armed dismiss area here would swallow every click on the window below.
+        if !self.dialog_visible {
+            return Scrim::new().wanted(false).into();
+        }
+
+        // A shown dialog's scrim swallows presses meant for the screen beneath it;
+        // with `dismissible` it reports them as the dismiss instead.
         let dim: Element<'a, Message> = match self.dismissed.filter(|_| self.dismissible) {
-            Some(message) => mouse_area(Scrim::new().wanted(self.dialog_visible))
+            Some(message) => mouse_area(Scrim::new().wanted(true))
                 .on_press(message)
                 .into(),
-            None => Scrim::new().wanted(self.dialog_visible).into(),
+            None => opaque(Scrim::new().wanted(true)),
         };
-
-        if !self.dialog_visible {
-            return dim;
-        }
 
         let panel = container(self.content)
             .padding(PADDING)

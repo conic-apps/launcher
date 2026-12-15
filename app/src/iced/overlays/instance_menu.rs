@@ -453,8 +453,18 @@ impl InstanceMenuOverlay {
         // size behind it and the band is pinned to the bottom edge when the panel
         // grew upwards.
         let panel: Element<'_, Message> = panel.into();
+        // The shadow follows the revealed band, as `instance-menu.slint` casts it
+        // from its own box rather than from inside the clipped viewport.
         let revealed: Element<'_, Message> = Reveal::new(panel, self.visible)
             .flip_y(self.flip_y())
+            .shadow(
+                Shadow {
+                    color: SHADOW,
+                    offset: Vector::ZERO,
+                    blur_radius: SHADOW_BLUR,
+                },
+                tokens.dialog_border_radius,
+            )
             .into();
 
         // Any press outside the panel dismisses it; the press itself is swallowed

@@ -110,10 +110,6 @@ pub fn run() -> iced::Result {
         min_size: Some(iced::Size::new(840.0, 532.0)),
         resizable: true,
         decorations: cfg!(target_os = "macos"),
-        // A run that only photographs itself (`CONIC_SCREENSHOT`) must not raise a
-        // window over whatever the person at the machine is doing: the frame is
-        // rendered either way, and nothing needs to be on screen to capture it.
-        visible: std::env::var_os("CONIC_SCREENSHOT").is_none(),
         // Every close request — `⌘W`, the frame's button, the platform's terminate
         // — runs the shell's own close flow, which asks first while a task is
         // running, so the window must not close itself.

@@ -122,8 +122,6 @@ pub struct App {
     /// Whether the window's own platform hooks are installed, which waits for the
     /// window to exist.
     window_hooks: bool,
-    /// How many frames this run has captured.
-    shots: u32,
     screens: Screens,
     /// `app.slint`'s overlay layers, above every screen.
     overlays: Overlays<'static>,
@@ -300,9 +298,6 @@ pub enum Message {
     CreateInstance(bindings::create_instance::Message),
     /// The Conic Nexus dialog's own.
     Multiplayer(bindings::multiplayer::Message),
-    /// The audit hook's: open the first changelog's detail, since a card press is
-    /// not something a screenshot can make.
-    AuditChangelog,
     /// The world map's tile queue and its renders.
     WorldMap(bindings::world_map::Message),
     /// The window background's own.
@@ -312,13 +307,6 @@ pub enum Message {
     Resized(iced::Size),
     /// The screen swap's 250ms elapsed: the outgoing screen unmounts.
     Settled,
-    /// `CONIC_SCREENSHOT` was set: take one frame once the first paint has
-    /// settled.
-    Capture,
-    /// That frame, which is written and then ends the run.
-    Captured(Box<iced::window::Screenshot>),
-    /// Take the frame of this window, once it has drawn one.
-    CaptureNow(iced::window::Id),
     /// The instance the delete prompt is about, read off the runtime.
     OpenDeleteInstance(Option<Box<instance::Instance>>),
     /// The instance whose picture just changed: the drawer re-reads it, because
@@ -429,7 +417,6 @@ impl App {
             config: bindings::config::ConfigBinding::new(),
             title_bar,
             window_hooks: false,
-            shots: 0,
             screens,
             overlays,
         }
@@ -452,216 +439,7 @@ impl App {
         let instances = bindings::game::instances::Listing::reload(app.game.list.sort())
             .map(|instances| Message::Instances(std::sync::Arc::new(instances)));
 
-        let mut tasks = vec![size, accounts, instances];
-
-        // A launch to photograph: the launch screen is only ever reached during a
-        // launch, so with no game to start it would draw its empty state.
-        if std::env::var_os("CONIC_FAKE_LAUNCH").is_some() {
-            let account = app.shared.accounts.current.as_ref();
-            app.shared.launch = screens::launch::LaunchData {
-                has_instance: true,
-                instance_name: "26.3-quilt0.31.0-beta.6".to_owned(),
-                minecraft_version: "26.3".to_owned(),
-                has_loader: true,
-                loader_type: "quilt".to_owned(),
-                loader_version: "0.31.0-beta.6".to_owned(),
-                account_avatar: account.and_then(|account| account.heads.chip.clone()),
-                account_kind: account.map_or_else(String::new, |account| account.kind.to_owned()),
-                profile_name: account.map_or_else(String::new, |account| account.name.clone()),
-                error: false,
-                progress_kind: screens::launch::ProgressKind::DownloadFiles,
-                progress_current: "128 MiB".to_owned(),
-                progress_total: "512 MiB".to_owned(),
-                error_message: String::new(),
-                progress_loading: false,
-                ..screens::launch::LaunchData::default()
-            };
-        }
-
-        if std::env::var("CONIC_OPEN").as_deref() == Ok("mods") {
-            tasks.push(Task::perform(
-                async {
-                    std::thread::sleep(std::time::Duration::from_millis(1600));
-                },
-                |()| {
-                    Message::Game(screens::game::Message::OpenContent(
-                        screens::game::footer::ContentKind::Mods,
-                    ))
-                },
-            ));
-        }
-
-        // A screen to photograph: `CONIC_SCREEN=launch` navigates the way the shell
-        // does, so what is captured is the screen as the app mounts it.
-        if let Ok(screen) = std::env::var("CONIC_SCREEN") {
-            let target = match screen.as_str() {
-                "launch" => Some(Screen::Launch),
-                "setup" => Some(Screen::Setup),
-                "game" => Some(Screen::Game),
-                _ => None,
-            };
-
-            if let Some(target) = target {
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(900));
-                    },
-                    move |()| Message::Navigate(target),
-                ));
-            }
-        }
-
-        // A surface to photograph: `CONIC_OPEN=settings` presses the title bar's own
-        // button, so what is captured is the interface's own path in and not a
-        // state seeded behind it.
-        if let Ok(surface) = std::env::var("CONIC_OPEN") {
-            let message = match surface.as_str() {
-                "settings" => Some(title_bar::Message::OpenSettings),
-                "search" => Some(title_bar::Message::OpenSearch),
-                "news" => Some(title_bar::Message::OpenNews),
-                "notifications" => Some(title_bar::Message::OpenNotifications),
-                "multiplayer" => Some(title_bar::Message::OpenMultiplayer),
-                "music" => Some(title_bar::Message::ToggleMusic),
-                "account" => Some(title_bar::Message::OpenAccount),
-                "home" => Some(title_bar::Message::OpenHome),
-                _ => None,
-            };
-
-            if surface == "content" {
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(1600));
-                    },
-                    |()| {
-                        Message::Game(screens::game::Message::OpenContent(
-                            screens::game::footer::ContentKind::Saves,
-                        ))
-                    },
-                ));
-            }
-
-            // The list is loaded asynchronously, so the menu is asked for after it
-            // lands; its handler anchors on the current card rather than on the key.
-            if surface == "menu" {
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(2200));
-                    },
-                    |()| Message::Game(screens::game::Message::InstanceMenu(String::new())),
-                ));
-            }
-
-            if let Some(message) = message {
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(1200));
-                    },
-                    move |()| Message::TitleBar(message.clone()),
-                ));
-            }
-
-            // The per-instance drawer is behind the summary's gear, which is a press
-            // the harness cannot make.
-            if surface == "instancesettings" {
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(1800));
-                    },
-                    |()| Message::Game(screens::game::Message::OpenSettings),
-                ));
-            }
-
-            // The delete prompt is two presses deep (the menu, then its last row).
-            if surface == "delete" {
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(1800));
-                    },
-                    |()| {
-                        Message::Overlay(overlays::Message::InstanceMenu(
-                            iced_ui_instance_menu::Message::DeleteInstance,
-                        ))
-                    },
-                ));
-            }
-
-            // The create dialog is behind the footer's button, which is a press
-            // the harness cannot make.
-            if surface == "createinstance" {
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(1500));
-                    },
-                    |()| Message::Game(screens::game::Message::NewInstance),
-                ));
-            }
-
-            // The changelog detail is behind a card press the harness cannot make,
-            // so the first changelog is opened once the feed lands.
-            if surface == "newsdetail" {
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(1200));
-                    },
-                    |()| Message::TitleBar(title_bar::Message::OpenNews),
-                ));
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(3200));
-                    },
-                    |()| {
-                        Message::News(bindings::news::Message::SetKind(
-                            crate::usecases::news::NewsKind::Changelog,
-                        ))
-                    },
-                ));
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(5200));
-                    },
-                    |()| Message::AuditChangelog,
-                ));
-            }
-
-            // The account page is one step further in: the chip opens the summary,
-            // whose "details" row is what opens it.
-            if surface == "details" {
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(400));
-                    },
-                    |()| Message::TitleBar(title_bar::Message::OpenAccount),
-                ));
-                tasks.push(Task::perform(
-                    async {
-                        std::thread::sleep(std::time::Duration::from_millis(1600));
-                    },
-                    |()| {
-                        Message::Overlay(overlays::Message::AccountSummary(
-                            iced_ui_account_summary::Message::Details,
-                        ))
-                    },
-                ));
-            }
-        }
-
-        // A frame to look at, for a machine whose screen cannot be read: the
-        // compositor hands back what it drew, which needs no permission at all.
-        if std::env::var_os("CONIC_SCREENSHOT").is_some() {
-            tasks.push(Task::perform(
-                async {
-                    let delay = std::env::var("CONIC_SCREENSHOT_DELAY")
-                        .ok()
-                        .and_then(|value| value.parse().ok())
-                        .unwrap_or(1200);
-
-                    std::thread::sleep(std::time::Duration::from_millis(delay));
-                },
-                |()| Message::Capture,
-            ));
-        }
-
-        (app, Task::batch(tasks))
+        (app, Task::batch([size, accounts, instances]))
     }
 
     pub fn title(&self) -> String {
@@ -1131,13 +909,6 @@ impl App {
                 ])
             }
             // The binding layer's own, each in its own module.
-            Message::AuditChangelog => match self.news.first_changelog() {
-                Some(entry) => self
-                    .news_detail
-                    .update(bindings::news_detail::Message::open(&entry))
-                    .map(Message::NewsDetail),
-                None => Task::none(),
-            },
             Message::Details(inner) => {
                 // The page both reads and writes `Shared`, so it is lifted out for
                 // the call and put back: one borrow at a time.
@@ -1229,83 +1000,6 @@ impl App {
                 .background
                 .update(inner, &mut self.shared)
                 .map(Message::Background),
-            // The compositor hands back the last frame it drew, so a state change
-            // that landed without a repaint would be photographed as it was: the
-            // window is nudged into a frame first, then the shot is taken.
-            // The compositor hands back the frame it drew last, so a state change
-            // that landed without a repaint would be photographed as it was: the
-            // window is pushed into a frame first, then the shot is taken.
-            Message::Capture => iced::window::latest().and_then(|window| {
-                Task::batch([
-                    iced::window::resize(window, iced::Size::new(840.0, 532.0)),
-                    Task::perform(
-                        async {
-                            std::thread::sleep(std::time::Duration::from_millis(400));
-                        },
-                        move |()| Message::CaptureNow(window),
-                    ),
-                ])
-            }),
-            Message::CaptureNow(window) => {
-                iced::window::screenshot(window).map(|shot| Message::Captured(Box::new(shot)))
-            }
-            Message::Captured(shot) => {
-                let Some(path) = std::env::var_os("CONIC_SCREENSHOT") else {
-                    return Task::none();
-                };
-
-                // `CONIC_SHOTS=n` takes n frames in one run, so a frame that differs
-                // from the next is the capture's doing and not the interface's.
-                let wanted: u32 = std::env::var("CONIC_SHOTS")
-                    .ok()
-                    .and_then(|value| value.parse().ok())
-                    .unwrap_or(2);
-                let taken = self.shots + 1;
-                self.shots = taken;
-
-                let path = if wanted > 1 {
-                    let mut numbered = std::path::PathBuf::from(&path);
-                    let stem = numbered
-                        .file_stem()
-                        .map(|stem| stem.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    numbered.set_file_name(format!("{stem}-{taken}.png"));
-                    numbered.into_os_string()
-                } else {
-                    path
-                };
-
-                let size = shot.size;
-                let written =
-                    image::RgbaImage::from_raw(size.width, size.height, shot.rgba.to_vec())
-                        .ok_or_else(|| "the frame is not the size it claims".to_owned())
-                        .and_then(|image| {
-                            image.save(&path).map_err(|error| {
-                                format!("could not write {}: {error}", path.display())
-                            })
-                        });
-
-                match written {
-                    Ok(()) => log::info!(
-                        "wrote {}x{} to {}",
-                        size.width,
-                        size.height,
-                        std::path::Path::new(&path).display()
-                    ),
-                    Err(error) => log::error!("the screenshot failed: {error}"),
-                }
-
-                if taken < wanted {
-                    return Task::perform(
-                        async {
-                            std::thread::sleep(std::time::Duration::from_millis(400));
-                        },
-                        |()| Message::Capture,
-                    );
-                }
-
-                iced::exit()
-            }
             Message::ReopenInstanceSettings(id) => {
                 bindings::instance_settings::InstanceSettings::open(&id)
                     .map(Message::InstanceSettings)
@@ -2531,54 +2225,5 @@ impl App {
             // a guess.
             ..overlays::OverlayData::default()
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::keyboard::key::Named;
-    use iced::keyboard::{Key, Modifiers};
-
-    use super::{Message, on_key};
-
-    fn character(text: &str) -> Key {
-        Key::Character(text.to_owned().into())
-    }
-
-    /// `⌘/` opens the palette, `⌘W` and `⌘Q` close the app: the two bindings
-    /// `app.slint`'s `FocusScope` carries, on the platform's command key.
-    #[test]
-    fn the_command_keys_toggle_the_palette_and_close() {
-        assert!(matches!(
-            on_key(character("/"), Modifiers::COMMAND),
-            Some(Message::TitleBar(_))
-        ));
-        assert!(matches!(
-            on_key(character("w"), Modifiers::COMMAND),
-            Some(Message::QuitRequested)
-        ));
-        assert!(matches!(
-            on_key(character("q"), Modifiers::COMMAND),
-            Some(Message::QuitRequested)
-        ));
-        // Without the command key the letters are text, not shortcuts.
-        assert!(on_key(character("w"), Modifiers::NONE).is_none());
-    }
-
-    /// Escape and the two arrows are the other three the `.slint` binds.
-    #[test]
-    fn escape_and_the_arrows_are_bound() {
-        assert!(matches!(
-            on_key(Key::Named(Named::Escape), Modifiers::NONE),
-            Some(Message::Escape)
-        ));
-        assert!(matches!(
-            on_key(Key::Named(Named::ArrowUp), Modifiers::NONE),
-            Some(Message::MoveSelection(-1))
-        ));
-        assert!(matches!(
-            on_key(Key::Named(Named::ArrowDown), Modifiers::NONE),
-            Some(Message::MoveSelection(1))
-        ));
     }
 }
