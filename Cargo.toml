@@ -178,6 +178,11 @@ strip = true
 # crates.io, since all of them resolve against the version it keeps.
 [patch.crates-io]
 iced_core = { path = "framework/core" }
+iced_debug = { path = "framework/debug" }
+iced_futures = { path = "framework/futures" }
 iced_graphics = { path = "framework/graphics" }
+iced_program = { path = "framework/program" }
 iced_renderer = { path = "framework/renderer" }
+iced_runtime = { path = "framework/runtime" }
 iced_wgpu = { path = "framework/wgpu" }
+iced_winit = { path = "framework/winit" }
