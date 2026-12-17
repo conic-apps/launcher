@@ -77,7 +77,7 @@ use iced::border::Radius;
 use iced::font::Weight;
 use iced::widget::canvas;
 use iced::widget::text::Wrapping;
-use iced::widget::{Id, Row, Stack, column, container, image, keyed_column, space, text};
+use iced::widget::{Id, Row, Stack, column, container, image, space, text};
 use iced::widget::{operation, scrollable::AbsoluteOffset};
 use iced::{
     Alignment, Background, Border, Color, ContentFit, Element, Event, Font, Length, Padding,
@@ -1458,7 +1458,7 @@ impl<'a> InstanceListContent<'a> {
                 .into(),
         ));
 
-        keyed_column(items).width(Length::Fill).into()
+        Element::new(RowColumn::new(items))
     }
 }
 
@@ -1688,6 +1688,190 @@ impl Default for InstancesList<'_> {
     }
 }
 
+/// A vertical column that keeps each child's state with its key across reorders
+/// and insertions.
+///
+/// iced's `keyed_column` reconciles its tree by position rather than by key, so
+/// inserting a row (expanding a group) shifts the trees onto the wrong widgets
+/// and the trailing spacer's stateless tree ends up backing a row whose `Animate`
+/// then downcasts its state and panics.
+struct RowColumn<'a> {
+    keys: Vec<u64>,
+    children: Vec<Element<'a, Message>>,
+}
+
+struct RowColumnState {
+    keys: Vec<u64>,
+}
+
+impl<'a> RowColumn<'a> {
+    fn new(items: Vec<(u64, Element<'a, Message>)>) -> Self {
+        let (keys, children) = items.into_iter().unzip();
+
+        Self { keys, children }
+    }
+}
+
+impl<'a> Widget<Message, Theme, iced::Renderer> for RowColumn<'a> {
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<RowColumnState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(RowColumnState {
+            keys: self.keys.clone(),
+        })
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        self.children.iter().map(Tree::new).collect()
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        let state = tree.state.downcast_mut::<RowColumnState>();
+        let old_keys = std::mem::replace(&mut state.keys, self.keys.clone());
+        let mut old_children: Vec<Option<Tree>> = std::mem::take(&mut tree.children)
+            .into_iter()
+            .map(Some)
+            .collect();
+        let mut children = Vec::with_capacity(self.children.len());
+
+        for (key, child) in self.keys.iter().zip(&self.children) {
+            let reused = old_keys
+                .iter()
+                .position(|old| old == key)
+                .and_then(|index| old_children[index].take());
+
+            match reused {
+                Some(mut old) => {
+                    old.diff(child);
+                    children.push(old);
+                }
+                None => children.push(Tree::new(child)),
+            }
+        }
+
+        tree.children = children;
+    }
+
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Shrink)
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let limits = limits.width(Length::Fill).height(Length::Shrink);
+
+        layout::flex::resolve(
+            layout::flex::Axis::Vertical,
+            renderer,
+            &limits,
+            Length::Fill,
+            Length::Shrink,
+            Padding::ZERO,
+            0.0,
+            Alignment::Start,
+            &mut self.children,
+            &mut tree.children,
+        )
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            self.children
+                .iter_mut()
+                .zip(&mut tree.children)
+                .zip(layout.children())
+                .for_each(|((child, state), layout)| {
+                    child
+                        .as_widget_mut()
+                        .operate(state, layout, renderer, operation);
+                });
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        for ((child, tree), layout) in self
+            .children
+            .iter_mut()
+            .zip(&mut tree.children)
+            .zip(layout.children())
+        {
+            child.as_widget_mut().update(
+                tree, event, layout, cursor, renderer, clipboard, shell, viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        self.children
+            .iter()
+            .zip(&tree.children)
+            .zip(layout.children())
+            .map(|((child, tree), layout)| {
+                child
+                    .as_widget()
+                    .mouse_interaction(tree, layout, cursor, viewport, renderer)
+            })
+            .max()
+            .unwrap_or_default()
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        for ((child, state), layout) in self
+            .children
+            .iter()
+            .zip(&tree.children)
+            .zip(layout.children())
+        {
+            child
+                .as_widget()
+                .draw(state, renderer, theme, style, layout, cursor, viewport);
+        }
+    }
+}
+
 /// A keyed column needs a `Copy` key; this stable hash of the row uid keeps the
 /// mapping identical across frames and reorders.
 fn stable_key(key: &str) -> u64 {
@@ -1766,13 +1950,16 @@ fn alpha(mut color: Color, alpha: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
+    use iced::advanced::Widget;
+    use iced::advanced::widget::Tree;
+    use iced::widget::space;
     use iced::{Element, Length, Theme};
 
     use crate::graphics::Tokens;
 
     use super::{
-        CURRENT_SHIFT, GROUP_HEIGHT, InstanceGroupRow, InstanceListCard, InstanceListContent,
-        Message, ROW_WIDTH, accent,
+        CURRENT_SHIFT, CardState, GROUP_HEIGHT, GroupState, InstanceGroupRow, InstanceListCard,
+        InstanceListContent, Message, ROW_WIDTH, RowColumn, accent,
     };
 
     /// `GameLoader.accent` and `InstanceListContent.accent`: a group is keyed by
@@ -1832,6 +2019,39 @@ mod tests {
         assert_eq!(
             group.as_widget().size_hint().height,
             Length::Fixed(GROUP_HEIGHT)
+        );
+    }
+
+    #[test]
+    fn inserting_a_row_keeps_each_child_tree_with_its_key() {
+        let tokens = Tokens::default();
+        let group = || InstanceGroupRow::new("Fabric").view(tokens);
+        let card = |name| InstanceListCard::new(name).view(tokens);
+        let spacer = || Element::from(space());
+
+        let old: Element<'_, Message, Theme, iced::Renderer> = Element::new(RowColumn::new(vec![
+            (1, group()),
+            (2, card("a")),
+            (u64::MAX, spacer()),
+        ]));
+        let new = RowColumn::new(vec![
+            (1, group()),
+            (3, card("b")),
+            (2, card("a")),
+            (u64::MAX, spacer()),
+        ]);
+
+        let mut tree = Tree::new(&old);
+        new.diff(&mut tree);
+
+        assert_eq!(tree.children.len(), new.children.len());
+        let _: &GroupState = tree.children[0].state.downcast_ref::<GroupState>();
+        let _: &CardState = tree.children[1].state.downcast_ref::<CardState>();
+        let _: &CardState = tree.children[2].state.downcast_ref::<CardState>();
+        assert_eq!(
+            tree.children[3].tag,
+            new.children[3].as_widget().tag(),
+            "the trailing spacer keeps its stateless tree"
         );
     }
 
