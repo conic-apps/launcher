@@ -321,6 +321,7 @@ impl Listing {
         for group in Group::of(&filtered, self.group) {
             let collapsed = !self.expanded(group.key);
             rows.push(RowData::Group {
+                uid: format!("group:{}", group.key),
                 key: group.key.to_string(),
                 title: group.title(catalog).to_string(),
                 count: group.members.len() as i32,
@@ -341,6 +342,7 @@ impl Listing {
             for instance in group.members {
                 let is_current = self.current.as_deref() == Some(instance.id.as_str());
                 rows.push(RowData::Card {
+                    uid: format!("{}:{}", group.key, instance.id),
                     key: instance.id.clone(),
                     name: instance.config.name.clone(),
                     loader: loader_name(instance),

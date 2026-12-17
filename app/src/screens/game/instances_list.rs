@@ -77,7 +77,7 @@ use iced::border::Radius;
 use iced::font::Weight;
 use iced::widget::canvas;
 use iced::widget::text::Wrapping;
-use iced::widget::{Id, Row, Stack, column, container, image, space, text};
+use iced::widget::{Id, Row, Stack, column, container, image, keyed_column, space, text};
 use iced::widget::{operation, scrollable::AbsoluteOffset};
 use iced::{
     Alignment, Background, Border, Color, ContentFit, Element, Event, Font, Length, Padding,
@@ -436,8 +436,10 @@ impl<'a> InstanceListCard<'a> {
         let tag = container(
             text(self.loader)
                 .size(Pixels(TAG_SIZE))
+                // 700 falls out of the merged face into the fallback family;
+                // 600 stays on Comfortaa Nunito at the boldest usable weight.
                 .font(Font {
-                    weight: Weight::Bold,
+                    weight: Weight::Semibold,
                     ..tokens.body_font()
                 })
                 .color(tokens.text_inverse),
@@ -886,8 +888,6 @@ impl<'a> InstanceGroupRow<'a> {
             )
             .push(badge);
 
-        // `HorizontalLayout { x: 20px + 16px; height: 14px }` with no `y`: the row
-        // starts at the content card's top edge.
         container(title)
             .width(Length::Fill)
             .height(Length::Fill)
@@ -897,6 +897,7 @@ impl<'a> InstanceGroupRow<'a> {
                 bottom: 0.0,
                 left: GROUP_TITLE_LEFT - GROUP_LEFT,
             })
+            .align_y(iced::alignment::Vertical::Center)
             .into()
     }
 }
@@ -1244,10 +1245,10 @@ fn chevron_geometry<Renderer: geometry::Renderer>(
 /// One flattened row of the list: a group header or an instance card, at the
 /// position Rust gave it.
 pub struct InstanceListRow<'a> {
+    key: String,
     row_y: f32,
     height: f32,
     opacity: f32,
-    appear: bool,
     body: RowBody<'a>,
 }
 
@@ -1261,10 +1262,10 @@ impl<'a> InstanceListRow<'a> {
     /// it.
     pub fn group(row_y: f32, height: f32, row: InstanceGroupRow<'a>) -> Self {
         Self {
+            key: String::new(),
             row_y,
             height,
             opacity: 1.0,
-            appear: true,
             body: RowBody::Group(row),
         }
     }
@@ -1273,10 +1274,10 @@ impl<'a> InstanceListRow<'a> {
     /// gives it.
     pub fn card(row_y: f32, height: f32, row: InstanceListCard<'a>) -> Self {
         Self {
+            key: String::new(),
             row_y,
             height,
             opacity: 1.0,
-            appear: true,
             body: RowBody::Card(row),
         }
     }
@@ -1288,9 +1289,10 @@ impl<'a> InstanceListRow<'a> {
         self
     }
 
-    /// `item.appear`: false while a row that was just added is being revealed.
-    pub fn appear(mut self, appear: bool) -> Self {
-        self.appear = appear;
+    /// Stable identity for the keyed column, so a reorder keeps each row's
+    /// animation and card state with its own instance.
+    pub fn key(mut self, key: impl Into<String>) -> Self {
+        self.key = key.into();
         self
     }
 
@@ -1321,6 +1323,8 @@ pub struct InstanceListContent<'a> {
     scroll_y: f32,
     viewport_height: f32,
     intro_played: bool,
+    list_intro: bool,
+    content_height: f32,
 }
 
 impl<'a> InstanceListContent<'a> {
@@ -1331,6 +1335,8 @@ impl<'a> InstanceListContent<'a> {
             scroll_y: 0.0,
             viewport_height: 0.0,
             intro_played: true,
+            list_intro: true,
+            content_height: 0.0,
         }
     }
 
@@ -1359,6 +1365,18 @@ impl<'a> InstanceListContent<'a> {
         self
     }
 
+    /// Whether this batch of rows is the first entrance or rows added later.
+    pub fn list_intro(mut self, list_intro: bool) -> Self {
+        self.list_intro = list_intro;
+        self
+    }
+
+    /// The total scrollable height of the content.
+    pub fn content_height(mut self, content_height: f32) -> Self {
+        self.content_height = content_height;
+        self
+    }
+
     /// `rail-x`: a row is pulled `rail-offset` left at the viewport's centre and
     /// rests near its top and bottom, along a parabola of its own `y`.
     pub fn rail_x(&self, viewport_center_y: f32) -> f32 {
@@ -1373,18 +1391,13 @@ impl<'a> InstanceListContent<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let mut rows = column![].width(Length::Fill);
         let intro_steps = (self.viewport_height / INTRO_ROW_PITCH).max(1.0);
 
-        // Rows carry the `y` Rust computed, so a gap between two of them is a gap
-        // here too, including the slot a fading row still holds.
+        let mut items: Vec<(u64, Element<'a, Message>)> = Vec::with_capacity(self.rows.len() + 1);
         let mut end = 0.0_f32;
 
-        for row in &self.rows {
-            if row.row_y > end {
-                rows = rows.push(space().height(Length::Fixed(row.row_y - end)));
-            }
-
+        for (index, row) in self.rows.iter().enumerate() {
+            let gap = (row.row_y - end).max(0.0);
             let center = row.row_y + row.height / 2.0 - self.scroll_y;
             let left = row.base_left() + self.rail_x(center);
 
@@ -1394,40 +1407,58 @@ impl<'a> InstanceListContent<'a> {
 
             let content: Element<'a, Message> = row.view(tokens);
 
-            // `appear-dx`/`appear-alpha`: 24px and 300ms `ease-out-quint`.
-            let content = Animate::new(content, f32::from(row.appear))
-                .offset(APPEAR_DX, 0.0)
-                .duration(std::time::Duration::from_millis(INTRO_DURATION))
-                .easing(Easing::EaseOutQuint);
-
-            // `intro-dx`/`intro-alpha`: 40px, staggered per card row.
-            let content = Animate::enter(content, self.intro_played)
-                .offset(INTRO_DX, 0.0)
-                .duration(std::time::Duration::from_millis(INTRO_DURATION))
-                .delay(delay)
-                .easing(Easing::EaseOutQuart);
+            // The first batch slides from 40px with the staggered ladder; a row
+            // added later replays only the 24px `appear` slide.
+            let content = if self.list_intro {
+                Animate::enter(content, self.intro_played)
+                    .offset(INTRO_DX, 0.0)
+                    .duration(std::time::Duration::from_millis(INTRO_DURATION))
+                    .delay(delay)
+                    .easing(Easing::EaseOutQuart)
+            } else {
+                Animate::enter(content, true)
+                    .offset(APPEAR_DX, 0.0)
+                    .duration(std::time::Duration::from_millis(INTRO_DURATION))
+                    .easing(Easing::EaseOutQuint)
+            };
 
             // `row-alpha`: the collapse fade.
             let content = Animate::new(content, row.opacity)
                 .duration(std::time::Duration::from_millis(300))
                 .easing(Easing::EaseOutCubic);
 
-            rows = rows.push(
-                container(content)
-                    .width(Length::Fill)
-                    .height(Length::Fixed(row.height))
-                    .padding(Padding {
-                        top: ROW_TOP,
-                        right: 0.0,
-                        bottom: 0.0,
-                        left: left.max(0.0),
-                    }),
-            );
+            let slot_height = gap + row.height;
+            let item: Element<'a, Message> = container(content)
+                .width(Length::Fill)
+                .height(Length::Fixed(slot_height))
+                .padding(Padding {
+                    top: gap + ROW_TOP,
+                    right: 0.0,
+                    bottom: 0.0,
+                    left: left.max(0.0),
+                })
+                .into();
+
+            let key = if row.key.is_empty() {
+                stable_key(&format!("row-{index}"))
+            } else {
+                stable_key(&row.key)
+            };
+            items.push((key, item));
 
             end = row.row_y + row.height;
         }
 
-        rows.into()
+        let bottom = (self.content_height - end).max(0.0);
+        items.push((
+            u64::MAX,
+            container(space())
+                .width(Length::Fill)
+                .height(Length::Fixed(bottom))
+                .into(),
+        ));
+
+        keyed_column(items).width(Length::Fill).into()
     }
 }
 
@@ -1494,6 +1525,18 @@ impl<'a> InstancesList<'a> {
     /// `GameIntro.played`.
     pub fn intro_played(mut self, intro_played: bool) -> Self {
         self.content = self.content.intro_played(intro_played);
+        self
+    }
+
+    /// Whether the rows are the first batch or rows added later.
+    pub fn list_intro(mut self, list_intro: bool) -> Self {
+        self.content = self.content.list_intro(list_intro);
+        self
+    }
+
+    /// The total scrollable height the list content must take.
+    pub fn content_height(mut self, content_height: f32) -> Self {
+        self.content = self.content.content_height(content_height);
         self
     }
 
@@ -1643,6 +1686,16 @@ impl Default for InstancesList<'_> {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// A keyed column needs a `Copy` key; this stable hash of the row uid keeps the
+/// mapping identical across frames and reorders.
+fn stable_key(key: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    key.hash(&mut hasher);
+    hasher.finish()
 }
 
 /// A piece of the last-played line: `font-weight` and the `.slint`'s two alphas

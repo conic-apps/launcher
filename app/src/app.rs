@@ -581,6 +581,10 @@ impl App {
             // `Navigation.navigate`: leaving `launch` keeps the previous screen,
             // so back returns to wherever the launch was started from.
             Message::Navigate(screen) => {
+                if screen == Screen::Game && self.shared.navigation.current != Screen::Game {
+                    self.game.restart_intro();
+                }
+
                 self.shared.navigation.navigate(screen);
                 self.screens.leaving = self.shared.navigation.leaving;
 
@@ -627,8 +631,13 @@ impl App {
                     .map(Message::Palette);
                 }
 
+                let was_game = self.shared.navigation.current == Screen::Game;
                 self.shared.navigation.escape();
                 self.screens.leaving = self.shared.navigation.leaving;
+
+                if !was_game && self.shared.navigation.current == Screen::Game {
+                    self.game.restart_intro();
+                }
 
                 Task::none()
             }
@@ -2081,6 +2090,9 @@ impl App {
             super::native::fullscreen_changes().map(Message::Fullscreen),
             // A close button on the frame runs the same flow as `⌘W`.
             iced::window::close_requests().map(|_| Message::QuitRequested),
+            // The window's size drives the background, the overlays and the game
+            // screen's right-aligned list.
+            iced::window::resize_events().map(|(_window, size)| Message::Resized(size)),
             // `app.slint`'s `FocusScope`: `⌘/`, `⌘W`, Escape and Up/Down.
             iced::keyboard::listen().filter_map(|event| match event {
                 iced::keyboard::Event::KeyPressed { key, modifiers, .. } => on_key(key, modifiers),

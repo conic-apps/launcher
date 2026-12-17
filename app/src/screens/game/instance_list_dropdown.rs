@@ -192,28 +192,27 @@ impl InstanceListDropdown {
             opened: self.opened,
         });
 
-        let selection = container(
-            row![
-                text(self.selected.clone())
-                    .size(Pixels(TEXT_SIZE))
-                    .font(tokens.body_font())
-                    .color(label)
-                    .wrapping(iced::widget::text::Wrapping::None)
-                    .width(Length::Fill),
-                chevron,
-            ]
-            .align_y(iced::Alignment::Center),
+        let selected = container(
+            text(self.selected.clone())
+                .size(Pixels(TEXT_SIZE))
+                .font(tokens.body_font())
+                .color(label)
+                .wrapping(iced::widget::text::Wrapping::None),
         )
         .width(Length::Fill)
-        .height(Length::Fill)
-        .padding(Padding {
-            top: 0.0,
-            right: SELECTED_PADDING_X,
-            bottom: 0.0,
-            left: SELECTED_PADDING_X,
-        })
-        .align_y(iced::alignment::Vertical::Center)
         .clip(true);
+
+        let selection = container(row![selected, chevron].align_y(iced::Alignment::Center))
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .padding(Padding {
+                top: 0.0,
+                right: SELECTED_PADDING_X,
+                bottom: 0.0,
+                left: SELECTED_PADDING_X,
+            })
+            .align_y(iced::alignment::Vertical::Center)
+            .clip(true);
 
         container(row![chip, selection].height(Length::Fixed(HEIGHT)))
             .width(Length::Fill)

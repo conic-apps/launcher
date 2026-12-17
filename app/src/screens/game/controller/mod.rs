@@ -61,6 +61,8 @@ use crate::shared::Shared;
 pub struct Game {
     /// The instance list and what it was left in.
     pub list: Listing,
+    /// Whether the first listing's entrance has already been handed to the view.
+    introduced: bool,
 }
 
 impl Game {
@@ -68,7 +70,13 @@ impl Game {
     pub fn new() -> Self {
         Self {
             list: Listing::new(),
+            introduced: false,
         }
+    }
+
+    /// Replays the full entrance the next time the screen draws its rows.
+    pub fn restart_intro(&mut self) {
+        self.introduced = false;
     }
 
     /// The screen's data for this frame: the summary of the current instance and
@@ -78,13 +86,20 @@ impl Game {
     /// per listing and memoised here.
     pub fn data(&mut self, shared: &Shared) -> GameData {
         let rows = self.list.rows(shared.tokens, shared.i18n);
+        let landed = self.list.landed();
+        let list_intro = landed && !self.introduced;
+        if landed {
+            self.introduced = true;
+        }
         let mut data = GameData {
             rows: rows.rows,
-            listing_ready: self.list.landed(),
+            content_height: rows.height,
+            listing_ready: landed,
+            list_intro,
             search_query: self.list.search().to_string(),
             sort_mode: self.list.sort_key().to_string(),
             group_mode: self.list.group_key().to_string(),
-            show_placeholder: self.list.landed() && self.list.show_placeholder(),
+            show_placeholder: landed && self.list.show_placeholder(),
             ..GameData::default()
         };
 

@@ -240,7 +240,12 @@ where
 
         let state = tree.state.downcast_ref::<State>();
         let (opacity, _, _) = self.effects(state.value);
-        if opacity <= 0.01 {
+        let redraw = matches!(event, Event::Window(window::Event::RedrawRequested(_)));
+
+        // A nested entrance still has to see redraw ticks while its ancestor is
+        // at zero opacity, or it only starts animating after the ancestor has
+        // finished and the whole entrance plays in two separate beats.
+        if opacity <= 0.01 && !redraw {
             return;
         }
 

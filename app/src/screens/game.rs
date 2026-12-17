@@ -165,6 +165,8 @@ pub enum Message {
 pub enum RowData {
     /// A group heading over the instances in it.
     Group {
+        /// Stable identity of this row across reorders, for keyed animation state.
+        uid: String,
         /// The key `group-clicked` reports.
         key: String,
         /// `title`.
@@ -182,6 +184,8 @@ pub enum RowData {
     },
     /// One instance.
     Card {
+        /// Stable identity of this row across reorders, for keyed animation state.
+        uid: String,
         /// The key `card-clicked` reports.
         key: String,
         /// `name`.
@@ -256,6 +260,11 @@ pub struct GameData {
     pub group_mode: String,
     /// `GameState.show-placeholder`: the empty state over the list.
     pub show_placeholder: bool,
+    /// The total scrollable height of the list content.
+    pub content_height: f32,
+    /// True for the first batch of rows, which plays the staggered entrance;
+    /// later rows use the shorter appear animation.
+    pub list_intro: bool,
     /// `has-loader`.
     pub has_loader: bool,
     /// `music-live`.
@@ -294,6 +303,8 @@ impl Default for GameData {
             sort_mode: "playtime".to_string(),
             group_mode: "none".to_string(),
             show_placeholder: false,
+            content_height: 0.0,
+            list_intro: false,
             has_loader: false,
             music_live: false,
             levels: Vec::new(),
@@ -550,6 +561,7 @@ impl GameScreen {
             .iter()
             .map(|row| match row {
                 RowData::Group {
+                    uid,
                     key,
                     title,
                     count,
@@ -565,8 +577,10 @@ impl GameScreen {
                         .accent(*accent)
                         .collapsed(*collapsed)
                         .on_clicked(instances_list::Message::GroupClicked(key.clone())),
-                ),
+                )
+                .key(uid.clone()),
                 RowData::Card {
+                    uid,
                     key,
                     name,
                     loader,
@@ -594,7 +608,7 @@ impl GameScreen {
                         card = card.background(background.clone());
                     }
 
-                    InstanceListRow::card(*row_y, *height, card)
+                    InstanceListRow::card(*row_y, *height, card).key(uid.clone())
                 }
             })
             .collect();
@@ -653,6 +667,8 @@ impl GameScreen {
             .viewport_height(viewport_height)
             .scroll_y(self.scroll_y)
             .intro_played(data.listing_ready)
+            .list_intro(data.list_intro)
+            .content_height(data.content_height)
             .show_placeholder(data.show_placeholder)
             .placeholder_title(crate::i18n::game::instances_list::no_matching_instances_in(
                 i18n,
