@@ -474,7 +474,7 @@ impl App {
             .set_filter_panel(self.content.filter_panel().available_width(form_width));
 
         // Windows paints its own caption; every theme change has to reach it.
-        super::platform::sync_theme(self.shared.tokens);
+        super::native::sync_theme(self.shared.tokens);
 
         // The crash prompt, from the report the crash binding holds.
         self.overlays.set_crash(self.shared.crash.prompt());
@@ -1050,7 +1050,7 @@ impl App {
 
                 if !self.window_hooks {
                     self.window_hooks = true;
-                    super::platform::install_window_hooks();
+                    super::native::install_window_hooks();
                 }
 
                 let mut tasks = vec![
@@ -1910,7 +1910,7 @@ impl App {
                 .subscription(&self.shared)
                 .map(Message::Background),
             bindings::tasks::subscription().map(Message::Tasks),
-            super::platform::quit_requests().map(|()| Message::QuitRequested),
+            super::native::quit_requests().map(|()| Message::QuitRequested),
             // A close button on the frame runs the same flow as `⌘W`.
             iced::window::close_requests().map(|_| Message::QuitRequested),
             // `app.slint`'s `FocusScope`: `⌘/`, `⌘W`, Escape and Up/Down.

@@ -98,7 +98,7 @@ cargo test
   owns the value. It never holds `&mut App`, and transient UI state — focus, scroll, hover — never
   enters `Shared`.
 - Window attributes and platform hooks are set where the window is created
-  (`app/src/main.rs`) and in `app/src/platform/`; nothing else sets them.
+  (`app/src/main.rs`) and in `app/src/native/`; nothing else sets them.
 - the design system in `app/src/graphics/` is the pinned iced release's: raising the iced version is a UI change
   that needs a visual pass, and the API is large enough that a version bump touches every widget.
 

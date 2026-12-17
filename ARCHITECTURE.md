@@ -24,7 +24,7 @@ Each layer calls the one below it and nothing else.
    overlays.rs               app.slint                      the app-root layers, in z order
    bindings/<area>.rs        app/src/ui/<area>              one area's projection into `Shared`
    window/<part>.rs          window/<part>.slint            the window's own chrome
-   platform/                 app/src/support/native/        what only the OS can answer
+   native/                   app/src/support/native/        what only the OS can answer
 ```
 
 The design system is a module of its own, `app/src/graphics/`, which is what `ui/graphics/` was: it holds no

@@ -17,8 +17,8 @@ mod bindings;
 mod content_view;
 mod graphics;
 mod i18n;
+mod native;
 mod overlays;
-mod platform;
 mod screens;
 mod shared;
 #[allow(dead_code)]
@@ -98,7 +98,7 @@ fn main() -> iced::Result {
 
     // AppKit's Dock icon and terminate request, which have to be installed before
     // any window exists.
-    platform::install();
+    native::install();
 
     storage::LOCATIONS.init();
 
@@ -143,6 +143,6 @@ fn main() -> iced::Result {
 /// resolves against.
 fn dark_mode_preference() -> bool {
     // The platform probe is not wired yet; until it is, the setting falls back to
-    // the configured flavor's own darkness. A probe belongs in `platform`.
+    // the configured flavor's own darkness. A probe belongs in `native`.
     true
 }

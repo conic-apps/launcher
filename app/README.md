@@ -15,7 +15,7 @@ behind the logo Explorer draws for the executable. The layer chain is drawn in
   reports progress through a `shared::Sink<T>` port and staleness through
   `usecases::generation::{Gate, Token}`.
 - **`app.rs`** — the shell. `screens/` holds the three screens, `overlays/` the app-root layers in
-  z order, `window/` the chrome, `platform/` what only the OS can answer, and `bindings/` the layer
+  z order, `window/` the chrome, `native/` what only the OS can answer, and `bindings/` the layer
   that projects a domain into `Shared` — one module per area the Slint frontend used to wire with a
   `setup` of its own. `shared.rs` is the state those projections write and the screens read.
 - **`graphics/`** — the design system: tokens, styles and widgets with no application state.
