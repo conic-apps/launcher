@@ -9,9 +9,9 @@
 //! the one place the two disagree. `windows/caption.rs` in the Slint tree did the
 //! same through the `HWND`; the values here are the same three attributes.
 //!
-//! The palette arrives after the window does — the config is read first, then the
-//! theme resolves — so the hook remembers the window and [`sync`] repaints it when
-//! the colours are known, and again whenever the theme changes.
+//! The palette arrives before the window does — the config is read first, then the
+//! theme resolves — so [`attach`] remembers the window and [`sync`] repaints it
+//! when the colours are known, and again whenever the theme changes.
 
 use std::sync::Mutex;
 
@@ -44,25 +44,23 @@ impl Colors {
     }
 }
 
-/// The window the hook was handed, and the colours to paint it with.
+/// The window iced handed over, and the colours to paint it with.
 static WINDOW: Mutex<Option<isize>> = Mutex::new(None);
 static COLORS: Mutex<Option<Colors>> = Mutex::new(None);
 
-/// Installs the hook that remembers the window. Called before any window exists.
-pub fn install() {
-    iced_winit::hook::on_window_created(|handle| {
-        let RawWindowHandle::Win32(win32) = handle else {
-            return;
-        };
+/// Remembers the window once iced has created it.
+pub fn attach(handle: RawWindowHandle) {
+    let RawWindowHandle::Win32(win32) = handle else {
+        return;
+    };
 
-        let hwnd = win32.hwnd.get();
+    let hwnd = win32.hwnd.get();
 
-        if let Ok(mut window) = WINDOW.lock() {
-            *window = Some(hwnd);
-        }
+    if let Ok(mut window) = WINDOW.lock() {
+        *window = Some(hwnd);
+    }
 
-        apply();
-    });
+    apply();
 }
 
 /// Paints the caption with `colors`, now or as soon as the window exists.

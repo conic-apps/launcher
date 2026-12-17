@@ -66,7 +66,7 @@ anywhere, and here only what is given a `&mut Shared` can write anything at all.
 | `tilemap`         | World-map tile source port (`TileSource`) and its plain data                                                                 |
 | `statistics`      | Playtime statistics                                                                                                          |
 | `version`         | Minecraft version metadata                                                                                                   |
-| `window`          | Window operations and the winit backend hook                                                                                 |
+| `window`          | Window operations and native window access through iced                                                                     |
 
 ## Data Location
 

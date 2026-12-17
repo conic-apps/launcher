@@ -61,18 +61,6 @@
       "url": "https://github.com/iced-rs/iced"
     },
     {
-      "name": "iced_debug",
-      "version": "0.14.0",
-      "license": "MIT",
-      "url": "https://github.com/iced-rs/iced"
-    },
-    {
-      "name": "iced_program",
-      "version": "0.14.0",
-      "license": "MIT",
-      "url": "https://github.com/iced-rs/iced"
-    },
-    {
       "name": "image",
       "version": "0.25.10",
       "license": "MIT OR Apache-2.0",
@@ -181,12 +169,6 @@
       "url": "https://github.com/PolyMeilex/rfd"
     },
     {
-      "name": "rustc-hash",
-      "version": "2.1.4",
-      "license": "Apache-2.0 OR MIT",
-      "url": "https://github.com/rust-lang/rustc-hash"
-    },
-    {
       "name": "rustfft",
       "version": "6.4.1",
       "license": "MIT OR Apache-2.0",
@@ -271,12 +253,6 @@
       "url": "https://github.com/toml-rs/toml"
     },
     {
-      "name": "tracing",
-      "version": "0.1.44",
-      "license": "MIT",
-      "url": "https://github.com/tokio-rs/tracing"
-    },
-    {
       "name": "url",
       "version": "2.5.9",
       "license": "MIT OR Apache-2.0",
@@ -287,24 +263,6 @@
       "version": "1.29.3",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/uuid-rs/uuid"
-    },
-    {
-      "name": "wasm-bindgen-futures",
-      "version": "0.4.80",
-      "license": "MIT OR Apache-2.0",
-      "url": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/futures"
-    },
-    {
-      "name": "web-sys",
-      "version": "0.3.107",
-      "license": "MIT OR Apache-2.0",
-      "url": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys"
-    },
-    {
-      "name": "window_clipboard",
-      "version": "0.5.1",
-      "license": "MIT",
-      "url": "https://github.com/hecrj/window_clipboard"
     },
     {
       "name": "windows",
@@ -323,12 +281,6 @@
       "version": "0.60.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs"
-    },
-    {
-      "name": "winit",
-      "version": "0.30.13",
-      "license": "Apache-2.0",
-      "url": "https://github.com/rust-windowing/winit"
     },
     {
       "name": "zbus",

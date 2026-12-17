@@ -190,6 +190,11 @@ impl TitleBar {
         self
     }
 
+    /// Updates the fullscreen flag without rebuilding the bar.
+    pub fn set_fullscreen(&mut self, fullscreen: bool) {
+        self.fullscreen = fullscreen;
+    }
+
     /// `window-controls-inset` and the controls themselves.
     #[allow(dead_code)] // the root that seeds it is not wired yet
     pub fn window_controls(mut self, inset: f32, controls: Vec<WindowControl>) -> Self {

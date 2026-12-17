@@ -117,9 +117,6 @@ pub struct App {
     /// edits a setting publish [`Message::ConfigChanged`].
     config: crate::services::config::ConfigBinding,
     title_bar: TitleBar,
-    /// Whether the window's own platform hooks are installed, which waits for the
-    /// window to exist.
-    window_hooks: bool,
     screens: Screens,
     /// `app.slint`'s overlay layers, above every screen.
     overlays: Overlays<'static>,
@@ -303,6 +300,12 @@ pub enum Message {
     /// The window's size, which the background renders at and the layers that
     /// size themselves to it need.
     Resized(iced::Size),
+    /// iced handed the shell its native window, so the platform hooks that need
+    /// the event loop can be installed.
+    WindowAttached,
+    /// The macOS window entered or left fullscreen, which hides the traffic
+    /// lights.
+    Fullscreen(bool),
     /// The screen swap's 250ms elapsed: the outgoing screen unmounts.
     Settled,
     /// The instance the delete prompt is about, read off the runtime.
@@ -415,7 +418,6 @@ impl App {
             tasks: crate::services::tasks::Tasks::new(),
             config: crate::services::config::ConfigBinding::new(),
             title_bar,
-            window_hooks: false,
             screens,
             overlays,
         }
@@ -438,8 +440,9 @@ impl App {
         let instances =
             crate::screens::game::controller::instances::Listing::reload(app.game.list.sort())
                 .map(|instances| Message::Instances(std::sync::Arc::new(instances)));
+        let attach = super::native::attach_window().map(|()| Message::WindowAttached);
 
-        (app, Task::batch([size, accounts, instances]))
+        (app, Task::batch([size, accounts, instances, attach]))
     }
 
     pub fn title(&self) -> String {
@@ -554,6 +557,7 @@ impl App {
         // The bar's own projection: the chip, the field's placeholder and the
         // hotkey, none of which the widget can read for itself.
         self.title_bar.set_data(self.title_bar_data());
+        self.title_bar.set_fullscreen(self.shared.window.fullscreen);
 
         // The create dialog's flag is the shell's: when it asks for that dialog the
         // binding resets its form and starts the manifest fetch.
@@ -1070,13 +1074,18 @@ impl App {
                 // and until the listing lands there is no current instance.
                 Task::batch([self.push_background_instance(), self.refresh_quick_join()])
             }
+            Message::WindowAttached => {
+                super::native::install_window_hooks();
+
+                Task::none()
+            }
+            Message::Fullscreen(fullscreen) => {
+                self.shared.window.fullscreen = fullscreen;
+
+                Task::none()
+            }
             Message::Resized(size) => {
                 self.shared.window_size = size;
-
-                if !self.window_hooks {
-                    self.window_hooks = true;
-                    super::native::install_window_hooks();
-                }
 
                 let mut tasks = vec![
                     self.background
@@ -1977,6 +1986,7 @@ impl App {
                 .map(Message::Background),
             crate::services::tasks::subscription().map(Message::Tasks),
             super::native::quit_requests().map(|()| Message::QuitRequested),
+            super::native::fullscreen_changes().map(Message::Fullscreen),
             // A close button on the frame runs the same flow as `⌘W`.
             iced::window::close_requests().map(|_| Message::QuitRequested),
             // `app.slint`'s `FocusScope`: `⌘/`, `⌘W`, Escape and Up/Down.

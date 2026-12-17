@@ -470,13 +470,13 @@ than half-applied.
 
 Two more things, and neither is a piece of the UI that went missing:
 
-1. ~~**Three OS window details.**~~ Closed. `libs/iced_winit` is the pinned shell with
-   one addition — `hook::on_window_created`, a callback handed the raw window handle as soon
-   as the window exists — and both of the details that needed it use it: the macOS traffic
-   lights move to the bar's own 16px inset, and the Windows caption takes the palette's
-   colours and dark-mode flag through DWM. The third, the Windows CJK font, turned out not
-   to need anything: `.slint` patched `fontique` because that build loaded only the embedded
-   faces, while iced's text stack calls `load_system_fonts` and falls back per script.
+1. ~~**Three OS window details.**~~ Closed without a fork. iced's `window::run` hands the
+   native window to a callback on the event loop thread, which is what `native::attach_window`
+   uses: the macOS traffic lights use the full Slint metric route (plus its frame-writing
+   fallback and fullscreen observer), and the Windows caption takes the palette's colours and
+   dark-mode flag through DWM. The Windows CJK font turned out not to need anything: `.slint`
+   patched `fontique` because that build loaded only the embedded faces, while iced's text
+   stack calls `load_system_fonts` and falls back per script.
 
 2. **The GPU world, unexercised.** `window/background/gpu.rs` builds the two world
    passes as an iced shader primitive — its own colour and depth targets, then a

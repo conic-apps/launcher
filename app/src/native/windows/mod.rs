@@ -3,6 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The Windows pieces `native/mod.rs`'s table lists: the caption's colours,
-//! which go through the fork's window hook.
+//! which acquire the native window through `iced::window::run`.
 
 pub(super) mod caption;
