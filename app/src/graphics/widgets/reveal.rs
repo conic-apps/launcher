@@ -12,11 +12,13 @@
 //! widget: the content is laid out at its final size and drawn through a layer
 //! clipped to the band that has been revealed so far.
 //!
-//! The `.slint` also faded the panel in over the same 200ms; iced has no
-//! per-subtree opacity, so the band is the whole of the animation here. The
-//! panel's shadow is cast here rather than by the panel: inside the clipped layer
-//! it would be cut away at the band's edge, so the `.slint` casts it from a
-//! separate box that follows the revealed band, and so does this.
+//! The `.slint` also faded the panel in over the same 200ms, and so does this:
+//! the band is drawn in a [`renderer::Group`] at the reveal's progress, which
+//! the patched renderer flattens into a texture and fades as one picture (see
+//! `framework/PATCHES.md`). The panel's shadow is cast here rather than by the
+//! panel: inside the clipped layer it would be cut away at the band's edge, so
+//! the `.slint` casts it from a separate box that follows the revealed band, and
+//! so does this — faded by the same progress.
 
 use std::time::Duration;
 
@@ -262,7 +264,10 @@ where
                         radius: radius.into(),
                         ..Border::default()
                     },
-                    shadow,
+                    shadow: Shadow {
+                        color: fade(shadow.color, value),
+                        ..shadow
+                    },
                     snap: true,
                 },
                 Background::Color(Color::TRANSPARENT),
@@ -283,7 +288,9 @@ where
             return;
         }
 
-        renderer.with_layer(clip, |renderer| {
+        // `panel-opacity`: the band clips the content to what has been revealed
+        // and fades what is inside it as one picture.
+        renderer.with_group(clip, renderer::Group::opacity(value), |renderer| {
             self.content.as_widget().draw(
                 &tree.children[0],
                 renderer,
@@ -346,6 +353,13 @@ where
     fn from(reveal: Reveal<'a, Message, Theme, Renderer>) -> Self {
         Element::new(reveal)
     }
+}
+
+/// `color` with its alpha scaled by `factor`.
+fn fade(mut color: Color, factor: f32) -> Color {
+    color.a *= factor;
+
+    color
 }
 
 #[allow(dead_code)]

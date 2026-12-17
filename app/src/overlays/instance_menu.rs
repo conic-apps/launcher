@@ -15,11 +15,10 @@
 //! What the `.slint` does that this port cannot:
 //!
 //! * The 200ms reveal — a clipped viewport growing from the anchor with the panel
-//!   kept at its final size behind it — is
-//!   [`crate::graphics::widgets::Reveal`], which clips the
-//!   band as it grows. The same animation's `panel-opacity` fade is not drawn:
-//!   iced has no per-subtree opacity. The caller keeps the layer mounted for the
-//!   closing half, since iced unmounts an element the moment its layer stops
+//!   kept at its final size behind it, faded by `panel-opacity` — is
+//!   [`crate::graphics::widgets::Reveal`], which clips the band as it grows and
+//!   fades what is in it as one picture. The caller keeps the layer mounted for
+//!   the closing half, since iced unmounts an element the moment its layer stops
 //!   asking for it.
 //! * `MenuRow`'s hover and press fills (`surface-0` / `surface-1`). A ported
 //!   `container` does not track the pointer, so a row reports its press and keeps

@@ -13,9 +13,10 @@
 //! What the `.slint` does that this port cannot:
 //!
 //! * The 200ms `panel-height`/`panel-opacity` reveal, and with it the clipped
-//!   viewport the rows grow out of. iced applies no per-element opacity, so the
-//!   panel appears whole at its final height; the caller keeps the element
-//!   mounted and controls it with [`DropdownOverlay::open`].
+//!   viewport the rows grow out of, is
+//!   [`crate::graphics::widgets::Reveal`]: the band clips the panel as it grows
+//!   and fades what is in it as one picture. The closing half is the caller's,
+//!   since iced unmounts an element the moment its layer stops asking for it.
 //! * The `animate background { duration: 30ms }` on a row, for the same reason.
 //! * The `scroll-event => accept` guards that keep a wheel from scrolling the
 //!   screen below. iced's `mouse_area` reports no wheel, so a wheel over the
@@ -30,6 +31,7 @@ use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, 
 
 use crate::graphics::components::{AccountAvatar, AppIcon, DropdownOption};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Reveal;
 
 /// `natural-height: 18px + count * 26px + max(0, count - 1) * 4px`.
 const PANEL_PADDING: f32 = 18.0;
@@ -308,6 +310,22 @@ impl DropdownOverlay {
                 },
                 ..container::Style::default()
             });
+
+        // `revealed`/`panel-opacity`: the panel is laid out at its natural height
+        // and drawn through a band that grows from the anchor, faded as it goes.
+        // The shadow is cast from the band itself, because the revealed layer
+        // would cut the panel's own shadow off at its edge.
+        let panel: Element<'_, Message> = Reveal::new(panel, true)
+            .flip_y(self.expand_upwards)
+            .shadow(
+                Shadow {
+                    color: SHADOW,
+                    offset: Vector::ZERO,
+                    blur_radius: SHADOW_BLUR,
+                },
+                tokens.dialog_border_radius,
+            )
+            .into();
 
         // While open, `panel-height` equals `natural-height`, so the viewport's
         // upward edge lands on the anchor either way.
