@@ -1,0 +1,116 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `dialogs/confirm-delete-save.slint`: the confirmation for deleting a save.
+//!
+//! The Chinese source text is kept inside `@tr`, so an untranslated locale still
+//! reads it.
+//!
+//! The body is [`ConfirmWarningBody`] on the shared dialog shell; see
+//! `super::panel` for the shell's height, which comes from the body there for
+//! the reason the `.slint` gives: `Dialog` has no `fit-content`.
+
+use iced::Element;
+use iced::widget::space;
+
+use crate::graphics::theme::Tokens;
+
+use super::confirm_warning::ConfirmWarningBody;
+use super::panel;
+
+/// `@tr("ConfirmDeleteSave" => "存档文件夹将永久删除，这是最后的反悔机会")`.
+fn detail() -> &'static str {
+    crate::i18n::dialogs::confirm_delete_save::delete_save_warning()
+}
+
+fn cancel() -> &'static str {
+    crate::i18n::dialogs::confirm_delete_save::wait_a_moment()
+}
+
+/// `@tr("ConfirmDeleteSave" => "确认删除")`.
+fn confirm() -> &'static str {
+    crate::i18n::dialogs::confirm_delete_save::confirm_delete()
+}
+
+/// A "delete the save?" confirmation.
+#[derive(Default)]
+pub struct ConfirmDeleteSave<'a> {
+    visible: bool,
+    level_name: &'a str,
+    folder: &'a str,
+    deleting: bool,
+}
+
+impl<'a> ConfirmDeleteSave<'a> {
+    /// The `.slint` defaults: closed, no name, no folder, and nothing in flight.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// `dialog-visible: Dialogs.confirm-delete-save-visible`.
+    pub fn visible(mut self, visible: bool) -> Self {
+        self.visible = visible;
+        self
+    }
+
+    /// `DeleteSaveState.level-name`: the name in `level.dat`.
+    pub fn level_name(mut self, level_name: &'a str) -> Self {
+        self.level_name = level_name;
+        self
+    }
+
+    /// `DeleteSaveState.folder`: the fallback name, and the folder being deleted.
+    pub fn folder(mut self, folder: &'a str) -> Self {
+        self.folder = folder;
+        self
+    }
+
+    /// `DeleteSaveState.deleting`: while the delete runs, the confirm button greys
+    /// out and stops reporting.
+    pub fn deleting(mut self, deleting: bool) -> Self {
+        self.deleting = deleting;
+        self
+    }
+
+    /// `save-name`: a save with no name in `level.dat` uses its folder.
+    fn save_name(&self) -> &'a str {
+        if self.level_name.is_empty() {
+            self.folder
+        } else {
+            self.level_name
+        }
+    }
+
+    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
+        if !self.visible {
+            return space().into();
+        }
+
+        let body = ConfirmWarningBody::new()
+            .title_text(title(self.save_name()))
+            .detail_text(detail())
+            .cancel_text(cancel())
+            .confirm_text(confirm())
+            .confirm_enabled(!self.deleting)
+            .on_cancel(Message::Cancel)
+            .on_confirm(Message::Confirm);
+
+        panel(tokens, body.view(tokens))
+    }
+}
+
+/// `ConfirmDeleteSave`'s two callbacks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Message {
+    /// `DeleteSaveState.cancel()`: the folder is kept.
+    Cancel,
+    /// `DeleteSaveState.confirm()`: the folder is deleted.
+    Confirm,
+}
+
+/// `@tr("ConfirmDeleteSave" => "是否确认删除存档「{}」？", root.save-name)`, the
+/// `「`/`」` being CJK quotation marks and not braces.
+fn title(save_name: &str) -> String {
+    crate::i18n::dialogs::confirm_delete_save::confirm_delete_save().replace("{}", save_name)
+}

@@ -13,10 +13,10 @@ frontend is supposed to keep them in, and reports the names it cannot find.
 Mapping, by bucket:
 
     ui/graphics/<area>/<name>.slint   -> iced-ui/src/components/<name>.rs
-    ui/screens/<name>.slint           -> app/src/iced/screens/<name>.rs
-    ui/overlays/<name>.slint          -> app/src/iced/overlays/<name>.rs
-    ui/window/<name>.slint            -> app/src/iced/window/<name>.rs
-    ui/<name>.slint                   -> app/src/iced/<name>.rs
+    ui/screens/<name>.slint           -> app/src/screens/<name>.rs
+    ui/overlays/<name>.slint          -> app/src/overlays/<name>.rs
+    ui/window/<name>.slint            -> app/src/window/<name>.rs
+    ui/<name>.slint                   -> app/src/<name>.rs
 
 A name counts as ported when the target file has an item of that name, in
 `SnakeCase` (`InstanceCard` -> `InstanceCard`, `instance-card` -> `InstanceCard`)
@@ -35,18 +35,18 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_ICED = ROOT / "app" / "src" / "iced"
+FRONTEND = ROOT / "app" / "src"
 
 
 def port_path(path: str) -> Path:
     """Where a target named in an alias or a rename lives.
 
-    The iced tree moved under `app/src/iced` when the frontend became one crate,
+    The iced tree moved under `app/src` when the frontend became one crate,
     so a path in the tables below is written relative to that root.
     """
 
     if path.startswith(("graphics/", "overlays/", "screens/", "window/")):
-        return APP_ICED / path
+        return FRONTEND / path
 
     return ROOT / path
 # The `.slint` tree left the branch when the migration finished, so the audit reads
@@ -57,7 +57,7 @@ UI = Path(
         Path.home() / "Desktop" / "Worktrees" / "conic-apps" / "launcher" / "slint-reference" / "ui",
     )
 )
-ICED_UI = APP_ICED / "graphics" / "components"
+ICED_UI = FRONTEND / "graphics" / "components"
 
 # The iced side is allowed to group a .slint file with a sibling — a tooltip is
 # `tooltip.rs`, the two scroll views live in `scroll_view.rs`. The audit needs
@@ -99,24 +99,24 @@ ALIASES = {
     # A screen's port is named after the screen, not after the `.slint` file:
     # `game-screen.slint` is the module that also holds `screens/game/*`, and the
     # stack itself is the dispatcher in `screens/mod.rs`.
-    "screens/game-screen.slint": "app/src/iced/screens/game.rs",
-    "screens/setup-screen.slint": "app/src/iced/screens/setup.rs",
-    "screens/launch-screen.slint": "app/src/iced/screens/launch.rs",
-    "screens/screens.slint": "app/src/iced/screens/mod.rs",
+    "screens/game-screen.slint": "app/src/screens/game.rs",
+    "screens/setup-screen.slint": "app/src/screens/setup.rs",
+    "screens/launch-screen.slint": "app/src/screens/launch.rs",
+    "screens/screens.slint": "app/src/screens/mod.rs",
     # `tooltip.rs` holds `tooltip-area.slint`'s port, so the overlay is its own
     # module and the mapping names it.
     "overlays/tooltip.slint": "overlays/tooltip_overlay.rs",
     # The dialog shell is the module the dialogs share, next to their own files.
     "overlays/shell/dialog.slint": "overlays/dialogs/shell.rs",
     # The list's toolbar is singular in Rust, the way its type is.
-    "screens/game/instances-list-tool-bar.slint": "app/src/iced/screens/game/instance_list_tool_bar.rs",
+    "screens/game/instances-list-tool-bar.slint": "app/src/screens/game/instance_list_tool_bar.rs",
 }
 
 MODULES = {
     "graphics": ICED_UI,
-    "screens": APP_ICED / "screens",
-    "overlays": APP_ICED / "overlays",
-    "window": APP_ICED / "window",
+    "screens": FRONTEND / "screens",
+    "overlays": FRONTEND / "overlays",
+    "window": FRONTEND / "window",
 }
 
 GLOBALS_TABLE = ROOT / "tools" / "iced-globals.tsv"
@@ -131,7 +131,7 @@ def candidate_targets(slint_path: Path) -> list[Path]:
 
     A port that is a pure widget can live in `iced-ui` (which does not depend on
     Slint, so checking it is cheaper and independent of the old frontend), while
-    one that needs the app state lives under `app/src/iced/`. The gate accepts
+    one that needs the app state lives under `app/src/`. The gate accepts
     either and reports where it found the item.
     """
     relative = slint_path.relative_to(UI)
@@ -144,13 +144,13 @@ def candidate_targets(slint_path: Path) -> list[Path]:
 
     # A file at the root of `ui/` (`app.slint`) has no bucket to name.
     if relative.parent == Path("."):
-        return [APP_ICED / f"{stem}.rs"]
+        return [FRONTEND / f"{stem}.rs"]
 
     bucket = relative.parts[0]
-    directory = MODULES.get(bucket, APP_ICED / bucket)
+    directory = MODULES.get(bucket, FRONTEND / bucket)
 
     # Keep the nested bucket directories: `screens/game/footer.slint` is
-    # `app/src/iced/screens/game/footer.rs`, not `.../screens/footer.rs`.
+    # `app/src/screens/game/footer.rs`, not `.../screens/footer.rs`.
     nested = relative.parent.relative_to(Path(bucket))
 
     candidates = [directory / nested / f"{stem}.rs"]
@@ -164,7 +164,7 @@ def candidate_targets(slint_path: Path) -> list[Path]:
     # group dialogs under `components/overlays/<family>/` rather than repeating
     # `overlays/dialogs/`. Any `<stem>.rs` under either frontend tree counts, and
     # the report names the file it found, so a wrong match is visible.
-    for root in (ICED_UI, APP_ICED):
+    for root in (ICED_UI, FRONTEND):
         if root.is_dir():
             candidates.extend(sorted(root.rglob(f"{stem}.rs")))
 
@@ -179,10 +179,10 @@ def target_for(slint_path: Path) -> Path:
         return port_path(alias)
 
     if relative.parent == Path("."):
-        return APP_ICED / f"{relative.stem}.rs"
+        return FRONTEND / f"{relative.stem}.rs"
 
     bucket = relative.parts[0]
-    directory = MODULES.get(bucket, APP_ICED / bucket)
+    directory = MODULES.get(bucket, FRONTEND / bucket)
     return directory / f"{relative.stem.replace('-', '_')}.rs"
 
 

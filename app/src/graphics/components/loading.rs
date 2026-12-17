@@ -1,0 +1,244 @@
+// Conic Launcher
+// Copyright 2022-2026 ConicMC developers. All rights reserved.
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `controls/loading.slint`: a 48-unit circle drawn as a stroked arc with a
+//! round cap and a gap, turned once every 1.9s.
+//!
+//! iced has no spinner and no arc outside its canvas geometry, so the arc is
+//! built with `iced::widget::canvas` primitives — a [`canvas::Path`] and a
+//! round-capped [`canvas::Stroke`] — and this widget draws the frame itself, the
+//! way iced's own `qr_code` does. A `canvas::Canvas` would add a second layer of
+//! per-widget state for the same result; drawing here keeps the rotation in the
+//! widget's own state, where [`Widget::update`] can advance it.
+
+use iced::advanced::graphics::geometry;
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::widget::{Tree, tree};
+use iced::advanced::{Clipboard, Shell, Widget};
+use iced::time::Instant;
+use iced::widget::canvas;
+use iced::{
+    Color, Element, Event, Length, Point, Radians, Rectangle, Size, Theme, Vector, mouse, window,
+};
+
+use crate::graphics::theme::Tokens;
+
+/// The SVG's 48-unit view box: what every length in `controls/loading.slint` is
+/// relative to.
+const VIEW_BOX: f32 = 48.0;
+
+/// The circle's radius in view box units; its centre is [`VIEW_BOX`] / 2.
+const RADIUS: f32 = 20.0;
+
+/// `mod(animation-tick(), 1.9s) / 1.9s`: one turn per 1.9s.
+const PERIOD: f64 = 1.9;
+
+/// `Theme.default-text-color.transparentize(0.1)`.
+const ICON_ALPHA: f32 = 0.9;
+
+/// A spinning arc, shown while something loads.
+#[derive(Debug, Clone, Copy)]
+pub struct Loading {
+    size: f32,
+    stroke_width: f32,
+    gap: f32,
+    icon_color: Color,
+}
+
+impl Loading {
+    pub fn new(tokens: Tokens) -> Self {
+        Self {
+            size: 32.0,
+            stroke_width: 4.0,
+            gap: 6.0,
+            icon_color: alpha(tokens.default_text_color, ICON_ALPHA),
+        }
+    }
+
+    /// `size`: the diameter of the circle, in pixels.
+    pub fn size(mut self, size: f32) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// `stroke-width`, in the SVG's 48-unit view box.
+    pub fn stroke_width(mut self, stroke_width: f32) -> Self {
+        self.stroke_width = stroke_width;
+        self
+    }
+
+    /// `gap`: how much of the ring the stroke leaves unpainted, in the same
+    /// view box units and split with the stroke width the way
+    /// `100 - (gap + strokeWidth)` splits it.
+    pub fn gap(mut self, gap: f32) -> Self {
+        self.gap = gap;
+        self
+    }
+
+    /// `icon-color`.
+    pub fn icon_color(mut self, icon_color: Color) -> Self {
+        self.icon_color = icon_color;
+        self
+    }
+
+    /// How much of the circle the dash covers, as an angle: `100 - (gap +
+    /// strokeWidth)` out of 100 of the circumference. Clamped at both ends
+    /// because the arithmetic is unclamped — a `gap` past 100 leaves nothing to
+    /// paint, and a negative one has no arc to draw.
+    ///
+    /// The dash is short by the stroke width as well as the gap because a round
+    /// cap straddles the dash's start and paints half its width on each side: a
+    /// dash shortened by only `gap` would close the ring. Normalising the
+    /// circumference to 100 keeps that arithmetic in the same units as the dash.
+    fn arc_sweep(&self) -> f32 {
+        ((100.0 - self.gap - self.stroke_width) * 3.6)
+            .clamp(0.0, 360.0)
+            .to_radians()
+    }
+
+    /// `width: size; height: size`.
+    fn extent(&self) -> Size<Length> {
+        Size::new(Length::Fixed(self.size), Length::Fixed(self.size))
+    }
+}
+
+#[derive(Debug)]
+struct State {
+    /// `mod(animation-tick(), 1.9s) / 1.9s`. iced has no process-wide animation
+    /// tick, so the phase is measured from this widget's first frame.
+    phase: f32,
+    tick: Option<Instant>,
+}
+
+impl State {
+    fn new() -> Self {
+        Self {
+            phase: 0.0,
+            tick: None,
+        }
+    }
+}
+
+impl<Message, Renderer> Widget<Message, Theme, Renderer> for Loading
+where
+    Renderer: geometry::Renderer,
+{
+    fn size(&self) -> Size<Length> {
+        self.extent()
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.extent()
+    }
+
+    fn layout(
+        &mut self,
+        _tree: &mut Tree,
+        _renderer: &Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        layout::atomic(limits, Length::Fixed(self.size), Length::Fixed(self.size))
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<State>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(State::new())
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _renderer: &Renderer,
+        _clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        _viewport: &Rectangle,
+    ) {
+        let Event::Window(window::Event::RedrawRequested(now)) = event else {
+            return;
+        };
+
+        let state = tree.state.downcast_mut::<State>();
+
+        let tick = *state.tick.get_or_insert(*now);
+        state.phase = ((*now - tick).as_secs_f64() / PERIOD).fract() as f32;
+
+        // A spinner never rests, so every frame asks for the next one.
+        shell.request_redraw();
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        _theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+
+        // An empty box has no geometry worth building, and the canvas widget
+        // skips it for the same reason.
+        if bounds.width < 1.0 || bounds.height < 1.0 {
+            return;
+        }
+
+        let state = tree.state.downcast_ref::<State>();
+
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+
+        // The `.slint` fits its 48-unit view box to the laid-out box, but takes
+        // the stroke width from the `size` property; the two only disagree where
+        // a parent has shrunk the spinner.
+        let scale = bounds.width / VIEW_BOX;
+        let start_angle = state.phase * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
+
+        // Clockwise from the top of the circle, where the rotation's centre puts
+        // the start. iced's arc takes the sweep as an angle, so the flags Slint's
+        // `ArcTo` needs past a half turn have no counterpart here.
+        let arc = canvas::path::Arc {
+            center: Point::new(bounds.width / 2.0, bounds.height / 2.0),
+            radius: RADIUS * scale,
+            start_angle: Radians(start_angle),
+            end_angle: Radians(start_angle + self.arc_sweep()),
+        };
+
+        let path = canvas::Path::new(|builder| builder.arc(arc));
+        let stroke = canvas::Stroke::default()
+            .with_color(self.icon_color)
+            .with_width(self.size * self.stroke_width / VIEW_BOX)
+            .with_line_cap(canvas::LineCap::Round);
+
+        frame.stroke(&path, stroke);
+
+        let geometry = frame.into_geometry();
+
+        renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
+            renderer.draw_geometry(geometry);
+        });
+    }
+}
+
+impl<'a, Message, Renderer> From<Loading> for Element<'a, Message, Theme, Renderer>
+where
+    Message: 'a,
+    Renderer: geometry::Renderer + 'a,
+{
+    fn from(loading: Loading) -> Self {
+        Self::new(loading)
+    }
+}
+
+fn alpha(mut color: Color, alpha: f32) -> Color {
+    color.a *= alpha;
+    color
+}

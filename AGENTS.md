@@ -3,7 +3,7 @@
 First of all, read ARCHITECTURE.md to get an overview of the project and follow it.
 
 The app is native iced (0.14) + Rust. Before updating any widget code, read
-`app/src/iced/MIGRATION.md` — it carries the design rules the ports follow and the ledger of
+`app/src/MIGRATION.md` — it carries the design rules the ports follow and the ledger of
 what iced cannot express — and check the API against the crate source in
 `~/.cargo/registry/src/index.crates.io-*/iced_*/src`, because most material online is
 for 0.13 and wrong.
@@ -28,7 +28,7 @@ cargo build --release       # what the packages ship
 ## Tools
 
 [`tools/README.md`](./tools/README.md) covers the scripts that regenerate the committed icon sets,
-the merged font and the `.po` catalogues: what each writes, what it needs installed, and the traps in
+the merged font and the credits list: what each writes, what it needs installed, and the traps in
 the formats they touch. None of them runs during `cargo build`, and no gate verifies their output.
 [`packaging/README.md`](./packaging/README.md) covers the per-platform payload alongside the script
 in each directory that assembles the artifacts from it.
@@ -47,7 +47,7 @@ cargo test
 ## Rust conventions
 
 - Workspace edition 2024, `rust-version = "1.95"`, resolver 3.
-- `#![deny(clippy::unwrap_used)]` applies to `app/src/iced_main.rs` only.
+- `#![deny(clippy::unwrap_used)]` applies to `app/src/main.rs` only.
 - External deps are declared in the root `Cargo.toml` `[workspace.dependencies]` and pulled in with
   `workspace = true`; the local crates are declared there too and are not published. Platform-gated
   deps (winit, zbus, objc2, windows) are declared in the crate that needs them.
@@ -80,25 +80,26 @@ cargo test
 ## UI conventions
 
 - iced: a widget is a struct with builder methods and `view(&self, tokens) -> Element`, a
-  `Message` enum for what it reports, and no application state. `app/src/iced/graphics/components/` holds
-  the design system; `app/src/iced/` holds the screens and the binding layer.
+  `Message` enum for what it reports, and no application state. `app/src/graphics/components/` holds
+  the design system; `app/src/` holds the shell, screens, overlays and the binding layer.
 - **Never** set `Interaction::Pointer` on a plain area that is not a control.
 - A `view` may not measure its window, hold a `Timer`, abort a `Task`, or dim a subtree:
-  `app/src/iced/MIGRATION.md` lists what stands in for each, and a port that needs one of them hands
+  `app/src/MIGRATION.md` lists what stands in for each, and a port that needs one of them hands
   the state to its caller instead of guessing.
 - A widget's `view` returns an element that borrows its *data*, never the widget:
   `Element<'a, Message>` when the struct is `Struct<'a>`, `Element<'static, Message>` when it owns
   nothing borrowed. `Element<'_, _>` from `&self` cannot be composed by a caller that builds the
   widget per frame.
-- Translations live in the `.po` catalogues under `i18n/`, which are the single source of truth;
-  `tools/update-i18n.py` maintains them. A component takes its text as a `&str` property — never
-  hardcode user-visible text.
+- Translations live in static Rust tables under `app/src/i18n/`, one module per interface area. Each
+  sentence has a no-argument accessor for the active language and an `_in(Lang)` accessor for a
+  caller with an explicit one; a component takes its text as a `&str` property — never hardcode
+  user-visible text.
 - The binding layer (`app/src/bindings/`) projects a domain into `Shared` or into the surface that
   owns the value. It never holds `&mut App`, and transient UI state — focus, scroll, hover — never
   enters `Shared`.
 - Window attributes and platform hooks are set where the window is created
-  (`app/src/iced/mod.rs`) and in `app/src/iced/platform/`; nothing else sets them.
-- the design system in `app/src/iced/graphics/` is the pinned iced release's: raising the iced version is a UI change
+  (`app/src/main.rs`) and in `app/src/platform/`; nothing else sets them.
+- the design system in `app/src/graphics/` is the pinned iced release's: raising the iced version is a UI change
   that needs a visual pass, and the API is large enough that a version bump touches every widget.
 
 ## License

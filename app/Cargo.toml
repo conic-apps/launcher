@@ -12,10 +12,6 @@ homepage = "https://github.com/conic-apps/launcher"
 embed-resource.workspace = true
 usvg.workspace = true
 
-[[bin]]
-name = "conic-launcher"
-path = "src/iced_main.rs"
-
 [dependencies]
 iced.workspace = true
 # The forked shell: the window hook the chrome details need. See the workspace's

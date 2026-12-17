@@ -27,7 +27,7 @@ AI to edit your comments for this purpose, please take the time to ensure it ref
 and ideas. If using AI for translation, we recommend writing in your native language and including
 the AI translation in a quote block.
 
-This project ships in twelve languages — twelve `.po` catalogues and twelve localized READMEs under
+This project ships in twelve languages — twelve static translation tables and twelve localized READMEs under
 `docs/readme/`. Machine translation is welcome there, and machine-generated comments are not: a
 locale's users are being asked to trust text nobody wrote, and a mistranslated string is
 indistinguishable from a broken feature.

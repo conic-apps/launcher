@@ -80,16 +80,16 @@ behind by a refactor has to go rather than stay.
 ## Testing
 
 Rust unit tests live beside the code they cover, under `app/src/` and in several crates; run
-`cargo test`. There is no UI test framework in use beyond `i-slint-backend-testing` as a
-dev-dependency of `app`.
+`cargo test`.
 
 ## Translations
 
 There are two translation surfaces, and they are updated differently:
 
-- **In-app strings** live in `ui/i18n/<locale>/LC_MESSAGES/conic-ui.po`, one catalogue per language.
-  `tools/update-i18n.py` re-keys them against `slint-tr-extractor`; do not hand-edit them. Adding a
-  string to the UI means adding it to all twelve catalogues through that tool.
+- **In-app strings** live in `app/src/i18n/`, one static Rust module per interface area. Every
+  sentence is a `[&'static str; Lang::COUNT]` table with one column per language, exposed through a
+  named accessor. Adding a string to the UI means adding its table in the right area module and
+  filling all twelve languages there.
 - **The READMEs and the desktop entry's `Comment`** are hand-maintained. The English
   [`README.md`](./README.md) is the source: when it changes, mirror the same structure into
   `docs/readme/README.<locale>.md`. The desktop entry's `Comment` carries one line per language; see

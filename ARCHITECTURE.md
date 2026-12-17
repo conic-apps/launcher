@@ -5,19 +5,19 @@
 Each layer calls the one below it and nothing else.
 
 ```text
-   app/src/iced_main.rs   composition root: loads the config, installs the platform hooks, starts iced
+   app/src/main.rs        composition root: loads the config, installs the platform hooks, starts iced
           |
-   app/src/iced/          the frontend: the shell, the screens, the binding layer, the window chrome
+   app/src/               the frontend: the shell, the screens, the binding layer, the window chrome
           |
    app/src/usecases/      UI-neutral orchestration — no file here mentions a widget
           |
    crates/*               domain crates, one capability each, independent of the UI
 ```
 
-`app/src/iced/` is where a `.slint` file's port lives, and it is split the way the `.slint` tree was:
+`app/src/` is where a `.slint` file's port lives, and it is split the way the `.slint` tree was:
 
 ```text
-   app/src/iced/             came from                      role
+   app/src/                  came from                      role
    ------------------------  -----------------------------  ----------------------------------
    screens/<screen>.rs       screens/<screen>.slint         the navigation destinations
    screens/<screen>/*.rs     screens/<screen>/*.slint       their parts
@@ -27,10 +27,11 @@ Each layer calls the one below it and nothing else.
    platform/                 app/src/support/native/        what only the OS can answer
 ```
 
-The design system is a crate of its own, `app/src/iced/graphics/`, which is what `ui/graphics/` was: it holds no
+The design system is a module of its own, `app/src/graphics/`, which is what `ui/graphics/` was: it holds no
 application state, so it can be checked on its own and does not depend on `app`. The assets
-(`assets/`) and the twelve `.po` catalogues (`i18n/`) sit at the workspace root, because the design
-system's build script reads the icons and the i18n tooling reads the catalogues.
+(`app/src/assets/`) and the static translation tables (`app/src/i18n/`, one module per interface
+area) sit inside the frontend: `assets/mod.rs` exports the embedded bytes, and `i18n/mod.rs` exports
+`Lang` and the lookups. `build.rs` reads the icon SVGs from `app/src/assets/` at build time.
 
 A widget reports what happened and the binding layer decides what it means: a screen's `Message` is
 its own, the binding that owns the state behind it takes its own, and the shell joins the two. That
@@ -91,20 +92,19 @@ to reset a debug install.
 
 - **`app/`** — the application crate (`conic-launcher`), the binary everything ships. Its layers and
   the Markdown/HTML renderer are in [`app/README.md`](./app/README.md).
-- **`app/src/iced/graphics/`** — the design-system crate (`conic-iced-ui`): the tokens, the styles and the
-  widgets, with no application state. Its build script turns `assets/icons/` into a geometry table
-  with `usvg`, so an icon is a file drop rather than a transcription. [`app/src/iced/graphics/README.md`](./iced-ui/README.md)
-  describes the layout and [`app/src/iced/MIGRATION.md`](./iced-ui/MIGRATION.md) records what came from
+- **`app/src/graphics/`** — the design system: the tokens, the styles and the
+  widgets, with no application state. `app/build.rs` turns `app/src/assets/icons/` into a geometry table
+  with `usvg`, so an icon is a file drop rather than a transcription. [`app/src/graphics/README.md`](./app/src/graphics/README.md)
+  describes the layout and [`app/src/MIGRATION.md`](./app/src/MIGRATION.md) records what came from
   where and what iced cannot express.
-- **`assets/`** — the icon set, the images, the fonts and the default skins. Read by `app/src/iced/graphics`'s
-  build script, not shipped as files.
-- **`i18n/`** — the twelve `.po` catalogues, the single source of truth for every user-visible
-  string; `tools/update-i18n.py` maintains them.
+- **`app/src/assets/`** — the icon set, the images, the fonts and the default skins. `assets/mod.rs`
+  exports the bytes the binary embeds; the icon SVGs are read by `app/build.rs`, not shipped as
+  files.
+- **`app/src/i18n/`** — the twelve languages as static Rust tables, one module per interface area;
+  `i18n/mod.rs` holds `Lang`, the active-language lookup and placeholder filling.
 - **`crates/*/`** — Rust domain crates, one per capability, independent of the UI. The interface
   talks to them directly; there is no IPC layer.
 - **`packaging/`** — see [`packaging/README.md`](./packaging/README.md).
-- **`ui/i18n/<locale>/LC_MESSAGES/conic-ui.po`** — owned by `tools/update-i18n.py`; do not
-  hand-edit.
 
 ## Task centre
 
@@ -136,12 +136,12 @@ crash overlay and the game screen; a second `subscribe` would silently replace t
   ten seconds unless the task has not started at all.
 - `app/src/usecases/progress.rs` — the one mapping from `DownloadSnapshot` and `InstallProgress` to
   `TaskProgress`/`TaskStage`.
-- `app/src/iced/bindings/tasks.rs` — the projection: it turns the centre's events into the rows and
+- `app/src/bindings/tasks.rs` — the projection: it turns the centre's events into the rows and
   the toasts `Shared::tasks` holds, resolves each row's two sentences once, keeps the card's targets
   in a memory of its own, and answers `activate`/`cancel_requested` while the submit and cancel
   decisions stay with the shell. The centre reports through a channel this module owns, because a
   `Subscription` is built from a function rather than from something the app holds.
-- `app/src/iced/bindings/notifications.rs` and `app/src/iced/graphics/components/overlays/notifications.rs` —
+- `app/src/bindings/notifications.rs` and `app/src/graphics/components/overlays/notifications.rs` —
   the "Active tasks" section above the notices, its 4px bottom progress strip, the queued card and
   the ten-second confirmation.
 
@@ -152,10 +152,10 @@ Installing is not a step inside a launch. The game screen's button is the whole 
 an install is queued or running, and the purple **Stop** while the instance's game process is alive
 (behind `confirm-stop-game.slint`, because a stop loses unsaved progress):
 
-- `app/src/iced/bindings/game_install.rs` turns an instance id into a `GameInstall` task and mirrors
+- `app/src/bindings/game_install.rs` turns an instance id into a `GameInstall` task and mirrors
   its progress into the strip beside the button. It is also the repair path: instance settings drops
   the lock and submits the same task, which then only installs.
-- `app/src/iced/bindings/launch.rs`'s `request` is the only way to start a launch. It opens the
+- `app/src/bindings/launch.rs`'s `request` is the only way to start a launch. It opens the
   screen at once and starts `usecases::launch::run` when `reserve_exclusive` hands it the lane; a
   cancel from the screen or from leaving it stops a process the flow has already spawned, but only
   sessions whose pid was not running when the request was made, so leaving the screen never kills an

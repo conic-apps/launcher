@@ -41,7 +41,7 @@ launch	LaunchState	state	screen:launch		planned
 licenses	Licenses	constant	iced-ui (license texts)		planned
 multiplayer	MultiplayerState	state	overlay:multiplayer		planned
 music	MusicState	state	overlay:music		planned
-navigation	Navigation	state	app/src/iced/shared.rs	Navigation	landed
+navigation	Navigation	state	app/src/shared.rs	Navigation	landed
 news	NewsState	state	overlay:news		planned
 news	NewsSearch	state	overlay:news		planned
 news	NewsText	i18n			planned
@@ -51,7 +51,7 @@ overlay-shadow	OverlayShadow	state	shell		planned
 screen-motion	ScreenMotion	state	iced-ui/src/components/slide_transition.rs		landed
 scroll	ScrollInput	widget	iced scrollable		planned
 settings-shell	SettingsShell	state	shell		planned
-settings	AppConfig	state	app/src/iced/shared.rs	Shared::config	landed
+settings	AppConfig	state	app/src/shared.rs	Shared::config	landed
 setup	SetupWizardState	state	screen:setup		planned
 tasks	TaskState	state	shell		planned
 tasks	TaskText	i18n			planned

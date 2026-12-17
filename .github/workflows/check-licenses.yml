@@ -9,7 +9,7 @@ on:
       - "Cargo.lock"
       - "deny.toml"
       - "tools/generate-licenses.py"
-      - "ui/assets/licenses.json"
+      - "app/src/assets/licenses.json"
   pull_request:
     branches: ["dev"]
     paths:
@@ -18,7 +18,7 @@ on:
       - "Cargo.lock"
       - "deny.toml"
       - "tools/generate-licenses.py"
-      - "ui/assets/licenses.json"
+      - "app/src/assets/licenses.json"
 
 permissions:
   contents: read

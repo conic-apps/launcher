@@ -33,8 +33,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_ICED = ROOT / "app" / "src" / "iced"
-GRAPHICS = APP_ICED / "graphics"
+FRONTEND = ROOT / "app" / "src"
+GRAPHICS = FRONTEND / "graphics"
 
 # Properties worth comparing. Anything else a `.slint` file says is either a
 # callback, an import or a binding about data the port keeps elsewhere.
@@ -85,10 +85,10 @@ FILLER = {"screen", "root", "overlay", "panel", "body", "list", "view", "shell",
 # tree closely enough that the bucket narrows the search, and the file name settles
 # it; nothing here reaches into `bindings/`, which holds projections, not design.
 BUCKETS = {
-    "screens": (APP_ICED / "screens",),
-    "window": (APP_ICED / "window",),
-    "overlays": (APP_ICED / "overlays", GRAPHICS / "components" / "overlays"),
-    "globals": (GRAPHICS / "components", GRAPHICS / "theme", APP_ICED / "overlays"),
+    "screens": (FRONTEND / "screens",),
+    "window": (FRONTEND / "window",),
+    "overlays": (FRONTEND / "overlays", GRAPHICS / "components" / "overlays"),
+    "globals": (GRAPHICS / "components", GRAPHICS / "theme", FRONTEND / "overlays"),
     "graphics": (GRAPHICS / "components", GRAPHICS / "theme", GRAPHICS / "widgets", GRAPHICS),
 }
 
@@ -118,7 +118,7 @@ def iced_path(slint_file: Path, slint_root: Path, with_parents: bool = True) -> 
     for part in parts[:-1]:
         directories |= tokens(part)
 
-    buckets = BUCKETS.get(parts[0], (APP_ICED,))
+    buckets = BUCKETS.get(parts[0], (FRONTEND,))
     candidates = [file for base in buckets if base.is_dir() for file in base.rglob("*.rs")]
 
     if not candidates:
@@ -144,7 +144,7 @@ def iced_path(slint_file: Path, slint_root: Path, with_parents: bool = True) -> 
     # widget of its own.
     everything = [
         file
-        for base in (APP_ICED,)
+        for base in (FRONTEND,)
         if base.is_dir()
         for file in base.rglob("*.rs")
     ]
@@ -263,7 +263,7 @@ def main() -> int:
     # Every literal the iced tree states anywhere, so a report tells the difference
     # between "the port of this file lost the number" and "the port keeps it in a
     # shared widget or the palette".
-    everywhere = rust_corpus([f for base in (APP_ICED,) if base.is_dir() for f in base.rglob("*.rs")])
+    everywhere = rust_corpus([f for base in (FRONTEND,) if base.is_dir() for f in base.rglob("*.rs")])
 
     report: dict[str, list[dict[str, str]]] = {}
     total = 0
