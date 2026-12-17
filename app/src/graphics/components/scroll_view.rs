@@ -220,6 +220,7 @@ where
             .id(self.id)
             .width(Length::Fill)
             .height(height)
+            .wheel_step(2.0)
             .style(move |_, status| rail_style(&tokens, status));
 
         let scrollable = match self.on_scroll {
@@ -373,6 +374,7 @@ where
             .id(self.id)
             .width(Length::Fill)
             .height(Length::Fill)
+            .wheel_step(2.0)
             .style(move |_, status| rail_style(&tokens, status));
 
         let scrollable = match self.on_scroll {

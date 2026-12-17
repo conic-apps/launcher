@@ -58,10 +58,6 @@ impl ConfirmStopGame {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        if !self.visible {
-            return space().into();
-        }
-
         let body = ConfirmWarningBody::new()
             .title_text(title())
             .detail_text(detail())
@@ -70,7 +66,7 @@ impl ConfirmStopGame {
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm);
 
-        panel(tokens, body.view(tokens))
+        panel(tokens, self.visible, body.view(tokens))
     }
 }
 

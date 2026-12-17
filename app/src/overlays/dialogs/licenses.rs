@@ -152,10 +152,6 @@ impl LicensesDialog {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        if !self.visible {
-            return iced::widget::space().into();
-        }
-
         let crates: Vec<Element<'_, Message>> = self
             .crates
             .iter()
@@ -216,7 +212,7 @@ impl LicensesDialog {
             .height(Length::Fill);
 
         Dialog::new(tokens, body)
-            .dialog_visible(true)
+            .dialog_visible(self.visible)
             .dialog_width(WIDTH)
             .dialog_height(HEIGHT)
             .dismissible(true)
@@ -277,9 +273,9 @@ mod tests {
     }
 
     #[test]
-    fn a_closed_dialog_draws_nothing() {
+    fn a_closed_dialog_stays_mounted_for_its_leave() {
         let closed = LicensesDialog::new();
         let view: Element<'_, Message, Theme> = closed.view(Tokens::default());
-        assert_eq!(view.as_widget().size_hint().width, Length::Shrink);
+        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
     }
 }

@@ -163,10 +163,13 @@ impl<'a> AccountDetails<'a> {
                 bottom: 0.0,
                 left: BAND_INSET,
             })
+            .width(Length::Fill)
+            .height(Length::Fill)
             .align_y(Alignment::Center),
         )
         .width(Length::Fill)
         .height(Length::Fixed(BAND_HEIGHT))
+        .align_y(Alignment::Center)
         .style(move |_| container::Style {
             background: Some(Background::Color(slint_mix(
                 tokens.mantle,
@@ -193,7 +196,11 @@ impl<'a> AccountDetails<'a> {
             .padding(CARDS_PADDING);
 
             body = body
-                .push(self.summary.view(tokens).map(Message::Summary))
+                .push(
+                    self.summary
+                        .view::<std::convert::Infallible>(tokens)
+                        .map(|never| match never {}),
+                )
                 .push(self.graph.view(tokens).map(Message::Graph))
                 .push(cards);
         } else {
@@ -293,8 +300,6 @@ impl Default for AccountDetailsRoot<'_> {
 pub enum Message {
     /// `AccountDetailsState.close()`: the backdrop was pressed.
     Close,
-    /// The head band's switcher.
-    Summary(account_details_summary::Message),
     /// The launch graph has no callbacks; the variant keeps one message type.
     Graph(account_details_graph::Message),
     /// The activity card has no callbacks.

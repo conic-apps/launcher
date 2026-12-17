@@ -60,9 +60,10 @@ use crate::graphics::theme::Tokens;
 /// defaults — the shorthand for the dialogs that set none of its properties.
 fn panel<'a, Message: Clone + 'a>(
     tokens: Tokens,
+    visible: bool,
     body: impl Into<Element<'a, Message>>,
 ) -> Element<'a, Message> {
-    Dialog::new(tokens, body).dialog_visible(true).view()
+    Dialog::new(tokens, body).dialog_visible(visible).view()
 }
 
 /// `ui/graphics/controls/button.slint`'s `height: 30px`, `font-size: 11px`, and the
@@ -188,8 +189,10 @@ mod tests {
     fn draws_nothing<Message: 'static>(element: Element<'_, Message>) {
         let size = element.as_widget().size_hint();
 
-        assert_eq!(size.width, Length::Shrink);
-        assert_eq!(size.height, Length::Shrink);
+        // The dialog stays mounted for its leave animation and gates input
+        // while closed, so it fills the window in layout terms.
+        assert_eq!(size.width, Length::Fill);
+        assert_eq!(size.height, Length::Fill);
     }
 }
 pub mod launch_errors;

@@ -188,23 +188,32 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        if let Event::Window(window::Event::RedrawRequested(now)) = event {
+        let redraw_now = match event {
+            Event::Window(window::Event::RedrawRequested(now)) => Some(*now),
+            _ => None,
+        };
+
+        {
             let state = tree.state.downcast_mut::<State>();
 
             if state.shown != self.shown || !state.started {
+                let now = redraw_now.unwrap_or_else(Instant::now);
                 state.shown = self.shown;
                 state.started = true;
                 state
                     .progress
-                    .go_mut(if self.shown { 1.0 } else { 0.0 }, *now);
+                    .go_mut(if self.shown { 1.0 } else { 0.0 }, now);
+                shell.request_redraw();
             }
 
-            state.value = state.progress.interpolate_with(|value| value, *now);
+            if let Some(now) = redraw_now {
+                state.value = state.progress.interpolate_with(|value| value, now);
 
-            if state.progress.is_animating(*now) {
-                shell.request_redraw();
-            } else {
-                state.value = if self.shown { 1.0 } else { 0.0 };
+                if state.progress.is_animating(now) {
+                    shell.request_redraw();
+                } else {
+                    state.value = if self.shown { 1.0 } else { 0.0 };
+                }
             }
         }
 

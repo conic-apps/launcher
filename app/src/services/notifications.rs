@@ -70,8 +70,10 @@ pub const CLEAR_LEAVE: Duration = Duration::from_millis(220);
 pub enum Message {
     /// `activate`: the notice's action runs, then the notice's own close policy.
     Activate(u64),
-    /// `dismiss`: the notice goes from the centre and from the previews.
+    /// `dismiss`: the notice starts leaving from the centre and the previews.
     Dismiss(u64),
+    /// The leave finished: the notice is dropped from both lists.
+    Remove(u64),
     /// `expire`: only the preview goes.
     Expire(u64),
     /// `expire-all`: every preview goes, every card stays.
@@ -201,7 +203,7 @@ impl Notifications {
             );
         }
 
-        Task::perform(sleep(PREVIEW_LIFETIME), move |()| Message::Deadline(id))
+        Task::none()
     }
 
     /// One of the centre's calls, or a beat it was waiting for.
@@ -213,6 +215,13 @@ impl Notifications {
                 Task::none()
             }
             Message::Dismiss(id) => {
+                if !self.mark_closing(id) {
+                    return Task::none();
+                }
+
+                Task::perform(sleep(PREVIEW_LEAVE), move |()| Message::Remove(id))
+            }
+            Message::Remove(id) => {
                 self.remove(id);
 
                 Task::none()
@@ -268,6 +277,22 @@ impl Notifications {
         } else {
             self.open();
         }
+    }
+
+    /// Marks a notice closing in both lists, reporting whether anything changed.
+    fn mark_closing(&mut self, id: u64) -> bool {
+        let mut changed = false;
+
+        for list in [&mut self.items, &mut self.previews] {
+            if let Some(card) = list.iter_mut().find(|card| card.id == id)
+                && !card.closing
+            {
+                card.closing = true;
+                changed = true;
+            }
+        }
+
+        changed
     }
 
     /// The preview's deadline passed: it leaves for [`PREVIEW_LEAVE`] and then
@@ -698,6 +723,12 @@ mod tests {
         let id = first(&notifications).id;
 
         let _ = notifications.update(Message::Dismiss(id));
+
+        // The card stays for its leave animation and is dropped afterwards.
+        assert!(first(&notifications).closing);
+        assert!(!dropped.load(Ordering::SeqCst));
+
+        let _ = notifications.update(Message::Remove(id));
 
         assert!(dropped.load(Ordering::SeqCst));
         assert_eq!(notifications.count(), 0);

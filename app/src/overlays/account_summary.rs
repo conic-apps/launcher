@@ -33,7 +33,9 @@
 //!   `iced-ui/MIGRATION.md`; the strings a caller would hand to a screen reader
 //!   are `summary_text::kind`'s and the account's own name.
 
-use iced::widget::{Space, column, container, mouse_area, text};
+use std::time::Duration;
+
+use iced::widget::{Space, column, container, mouse_area, opaque, space, stack, text};
 use iced::{
     Alignment, Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Size, Vector,
 };
@@ -41,6 +43,7 @@ use iced::{
 use crate::graphics::components::{AccountAvatar, AppIcon, ScrollView};
 use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{Animate, Reveal};
 
 /// `panel-width: 320px`, `panel-gap: 6px`, `panel-inset: 8px`, and the 1px border
 /// the content leaves on each side.
@@ -495,9 +498,7 @@ impl AccountSummaryRoot {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
-        if !self.visible {
-            return Space::new().into();
-        }
+        let visible = self.visible;
 
         let mut content = column![]
             .width(Length::Fill)
@@ -568,26 +569,42 @@ impl AccountSummaryRoot {
                 width: PANEL_BORDER,
                 radius: tokens.dialog_border_radius.into(),
             },
-            shadow: PANEL_SHADOW,
             ..container::Style::default()
         });
 
-        // Everything but the panel closes it, the chip that opened it included.
-        mouse_area(
-            container(panel)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .padding(Padding {
-                    top: self.top + PANEL_GAP,
-                    right: PANEL_INSET,
-                    bottom: 0.0,
-                    left: 0.0,
-                })
-                .align_x(iced::Alignment::End)
-                .align_y(iced::Alignment::Start),
-        )
-        .on_release(Message::Close)
-        .into()
+        let panel: Element<'_, Message> = Reveal::new(panel, visible)
+            .shadow(PANEL_SHADOW, tokens.dialog_border_radius)
+            .into();
+
+        let panel = container(opaque(panel))
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .padding(Padding {
+                top: self.top + PANEL_GAP,
+                right: PANEL_INSET,
+                bottom: 0.0,
+                left: 0.0,
+            })
+            .align_x(iced::Alignment::End)
+            .align_y(iced::Alignment::Start);
+
+        let dismiss: Element<'_, Message> =
+            mouse_area(space().width(Length::Fill).height(Length::Fill))
+                .on_press(Message::Close)
+                .into();
+
+        let root: Element<'_, Message> = stack![dismiss, panel]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
+        let root: Element<'_, Message> = opaque(root);
+
+        Animate::enter(root, visible)
+            .opacity(1.0, 1.0)
+            .enter_duration(Duration::from_millis(200))
+            .leave_duration(Duration::from_millis(200))
+            .gate(true)
+            .into()
     }
 }
 
@@ -666,10 +683,10 @@ mod tests {
     use crate::graphics::Tokens;
 
     #[test]
-    fn a_closed_panel_draws_nothing() {
+    fn a_closed_panel_stays_mounted_for_its_leave() {
         let closed = AccountSummaryRoot::new();
         let element: Element<'_, Message, Theme> = closed.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, Length::Shrink);
+        assert_eq!(element.as_widget().size_hint().width, Length::Fill);
     }
 
     #[test]

@@ -241,11 +241,7 @@ impl<'a, Message: Clone + 'a> ConfirmDeleteInstance<'a, Message> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        if !self.visible {
-            return space().into();
-        }
-
-        panel(tokens, self.body.view(tokens))
+        panel(tokens, self.visible, self.body.view(tokens))
     }
 }
 

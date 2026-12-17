@@ -37,7 +37,12 @@
 //! * `drop-shadow` becomes [`Shadow`], which has no spread and no per-flavor
 //!   blur.
 
+use std::time::Duration;
+
+use crate::graphics::widgets::Animate;
 use crate::graphics::widgets::button;
+use crate::graphics::widgets::ease::cubic_bezier;
+use iced::animation::Easing;
 use iced::font::Weight;
 use iced::widget::slider::{Handle, HandleShape, Rail, Style as SliderStyle};
 use iced::widget::{column, container, mouse_area, opaque, row, space, stack, text};
@@ -45,6 +50,14 @@ use iced::{Background, Border, Color, Element, Font, Length, Padding, Shadow, Ve
 
 use crate::graphics::components::AppIcon;
 use crate::graphics::theme::Tokens;
+
+const CARD_ENTER: Duration = Duration::from_millis(300);
+const CARD_LEAVE: Duration = Duration::from_millis(180);
+const PANEL_LEAVE: Duration = Duration::from_millis(300);
+
+fn card_enter_curve(x: f32) -> f32 {
+    cubic_bezier(0.34, 1.56, 0.64, 1.0, x)
+}
 
 /// `card-cell`'s width and the playlist viewport's.
 const CARD_WIDTH: f32 = 340.0;
@@ -490,11 +503,18 @@ impl MusicPlayerOverlay {
     /// The panel is drawn only while `open`: the `.slint` `visible` tracks a
     /// phase machine whose `closed` state is not the same frame the flag drops.
     pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
-        if !self.open {
-            return space().into();
-        }
+        let open = self.open;
 
-        let mut content = column![self.card(tokens)]
+        let card: Element<'_, Message> = Animate::enter(opaque(self.card(tokens)), open)
+            .opacity(0.0, 1.0)
+            .scale(0.9, 1.0)
+            .enter_duration(CARD_ENTER)
+            .enter_easing(Easing::Custom(card_enter_curve))
+            .leave_duration(CARD_LEAVE)
+            .leave_easing(Easing::EaseOutQuad)
+            .into();
+
+        let mut content = column![card]
             .spacing(CARD_GAP)
             .padding(OVERLAY_PADDING)
             .width(Length::Fill)
@@ -505,12 +525,24 @@ impl MusicPlayerOverlay {
             content = content.push(self.playlist(tokens));
         }
 
-        // A press on the scrim closes the panel; `opaque` keeps the cards' own
-        // presses off it, since a `mouse_area` only captures what it handles.
+        // A press on the scrim closes the panel; each card is `opaque`, so a
+        // press on a card never reaches this layer while the empty space around
+        // them falls through to it.
         let scrim = mouse_area(space().width(Length::Fill).height(Length::Fill))
             .on_press(Message::ClosePanel);
 
-        stack![scrim, opaque(content)].into()
+        let root: Element<'_, Message> = stack![scrim, content]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
+        let root: Element<'_, Message> = opaque(root);
+
+        Animate::enter(root, open)
+            .opacity(1.0, 1.0)
+            .enter_duration(CARD_ENTER)
+            .leave_duration(PANEL_LEAVE)
+            .gate(true)
+            .into()
     }
 
     /// `card`: the 340x125 player card.

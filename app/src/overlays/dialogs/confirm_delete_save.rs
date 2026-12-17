@@ -83,10 +83,6 @@ impl<'a> ConfirmDeleteSave<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        if !self.visible {
-            return space().into();
-        }
-
         let body = ConfirmWarningBody::new()
             .title_text(title(self.save_name()))
             .detail_text(detail())
@@ -96,7 +92,7 @@ impl<'a> ConfirmDeleteSave<'a> {
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm);
 
-        panel(tokens, body.view(tokens))
+        panel(tokens, self.visible, body.view(tokens))
     }
 }
 

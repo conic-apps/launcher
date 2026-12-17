@@ -39,19 +39,59 @@ const HIDE_DURATION: Duration = Duration::from_millis(200);
 const HIDE_DELAY: Duration = Duration::from_millis(100);
 
 /// The dim behind one band of the window's overlays.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub struct Scrim {
     wanted: bool,
+    dim: f32,
+    show_duration: Duration,
+    hide_duration: Duration,
+    hide_delay: Duration,
+}
+
+impl Default for Scrim {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Scrim {
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            wanted: false,
+            dim: DIM,
+            show_duration: SHOW_DURATION,
+            hide_duration: HIDE_DURATION,
+            hide_delay: HIDE_DELAY,
+        }
     }
 
     /// `wanted`: whether the overlay this band carries is asking for the dim.
     pub fn wanted(mut self, wanted: bool) -> Self {
         self.wanted = wanted;
+        self
+    }
+
+    /// The resting alpha, for a shell with its own dim strength.
+    pub fn dim(mut self, dim: f32) -> Self {
+        self.dim = dim;
+        self
+    }
+
+    /// How long the dim takes to arrive.
+    pub fn show_duration(mut self, duration: Duration) -> Self {
+        self.show_duration = duration;
+        self
+    }
+
+    /// How long the dim takes to leave, after [`Self::hide_delay`].
+    pub fn hide_duration(mut self, duration: Duration) -> Self {
+        self.hide_duration = duration;
+        self
+    }
+
+    /// The delay before the leave starts.
+    pub fn hide_delay(mut self, delay: Duration) -> Self {
+        self.hide_delay = delay;
         self
     }
 }
@@ -120,13 +160,13 @@ struct State {
 }
 
 impl State {
-    fn new(wanted: bool) -> Self {
-        let level = if wanted { SHOWN } else { HIDDEN };
-
+    fn new(_wanted: bool) -> Self {
+        // Always start dark-free so a scrim mounted already wanted (a dialog
+        // kept outside the app root's always-mounted one) plays its entrance.
         Self {
-            fade: Fade::rest(level),
-            level,
-            last_wanted: wanted,
+            fade: Fade::rest(HIDDEN),
+            level: HIDDEN,
+            last_wanted: false,
         }
     }
 }
@@ -160,33 +200,77 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        _layout: Layout<'_>,
-        _cursor: iced::mouse::Cursor,
+        layout: Layout<'_>,
+        cursor: iced::mouse::Cursor,
         _renderer: &Renderer,
         _clipboard: &mut dyn iced::advanced::Clipboard,
         shell: &mut iced::advanced::Shell<'_, Message>,
         _viewport: &Rectangle,
     ) {
-        let Event::Window(window::Event::RedrawRequested(now)) = event else {
-            return;
+        let redraw_now = match event {
+            Event::Window(window::Event::RedrawRequested(now)) => Some(*now),
+            _ => None,
         };
 
-        let state = tree.state.downcast_mut::<State>();
+        {
+            let state = tree.state.downcast_mut::<State>();
 
-        if state.last_wanted != self.wanted {
-            state.last_wanted = self.wanted;
+            if state.last_wanted != self.wanted {
+                let now = redraw_now.unwrap_or_else(Instant::now);
+                state.last_wanted = self.wanted;
 
-            if self.wanted {
-                state.fade.go(SHOWN, SHOW_DURATION, Duration::ZERO, *now);
-            } else {
-                state.fade.go(HIDDEN, HIDE_DURATION, HIDE_DELAY, *now);
+                if self.wanted {
+                    state
+                        .fade
+                        .go(SHOWN, self.show_duration, Duration::ZERO, now);
+                } else {
+                    state
+                        .fade
+                        .go(HIDDEN, self.hide_duration, self.hide_delay, now);
+                }
+
+                shell.request_redraw();
+            }
+
+            if let Some(now) = redraw_now {
+                state.level = state.fade.value(now);
+
+                if state.fade.in_progress(now) {
+                    shell.request_redraw();
+                }
             }
         }
 
-        state.level = state.fade.value(*now);
+        // While the dim is up, the surface behind it is inert: take presses and
+        // the wheel so the screen underneath neither clicks nor scrolls.
+        let state = tree.state.downcast_ref::<State>();
+        if state.level > 0.0 && cursor.is_over(layout.bounds()) {
+            match event {
+                Event::Mouse(
+                    iced::mouse::Event::ButtonPressed(_) | iced::mouse::Event::WheelScrolled { .. },
+                )
+                | Event::Touch(iced::touch::Event::FingerPressed { .. }) => {
+                    shell.capture_event();
+                }
+                _ => {}
+            }
+        }
+    }
 
-        if state.fade.in_progress(*now) {
-            shell.request_redraw();
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: iced::mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &Renderer,
+    ) -> iced::mouse::Interaction {
+        let state = tree.state.downcast_ref::<State>();
+
+        if state.level > 0.0 && cursor.is_over(layout.bounds()) && !cursor.is_levitating() {
+            iced::mouse::Interaction::Idle
+        } else {
+            iced::mouse::Interaction::None
         }
     }
 
@@ -202,6 +286,10 @@ where
     ) {
         let state = tree.state.downcast_ref::<State>();
 
+        if state.level <= 0.0 {
+            return;
+        }
+
         renderer.fill_quad(
             renderer::Quad {
                 bounds: layout.bounds(),
@@ -210,7 +298,7 @@ where
                 snap: true,
             },
             Background::Color(Color {
-                a: DIM * state.level,
+                a: self.dim * state.level,
                 ..Color::BLACK
             }),
         );

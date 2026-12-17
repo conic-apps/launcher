@@ -62,6 +62,7 @@ use crate::graphics::components::{
 };
 use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Faded;
 
 use minecraft_choose::{MinecraftChoose, MinecraftChooseMessage};
 use mod_loader_choose::{ModLoaderChoose, ModLoaderChooseMessage};
@@ -141,6 +142,10 @@ const VERSION_SCREEN_INSET: f32 = 42.0;
 
 /// `scroll`: x 4px, y 4px, the content minus 8px.
 const FRAME_INSET: f32 = 4.0;
+
+/// `Dialog.content-width`/`content-height`: the panel less its 16px padding and
+/// 1px border on both sides.
+const CONTENT_INSET: f32 = 32.0;
 
 /// `dialog-width: 480px`, `dialog-height: 480px`.
 const DIALOG_WIDTH: f32 = 480.0;
@@ -524,10 +529,14 @@ impl<'a> SettingsStep<'a> {
         .height(Length::Fill)
         .align_y(alignment::Vertical::Top);
 
-        widget::stack![shell, body]
-            .width(Length::Fill)
-            .height(Length::Fixed(CARD_HEIGHT))
-            .into()
+        Faded::new(
+            widget::stack![shell, body]
+                .width(Length::Fill)
+                .height(Length::Fixed(CARD_HEIGHT)),
+            1.0,
+        )
+        .radius(CARD_RADIUS)
+        .into()
     }
 
     /// The name, or the field that edits it. Slint's `TextInput` has no
@@ -851,17 +860,23 @@ impl<'a> CreateInstance<'a> {
         self
     }
 
-    /// `dialog.content-width - 8px - 2 * 8px`: the panel's inner width, less the
-    /// scroll frame and the step's own padding. What [`SettingsStep`] needs for
-    /// its full-width button.
+    /// `dialog.content-width - 8px - 2 * 8px`: the panel's inner width less its
+    /// chrome, the scroll frame and the step's own padding. What [`SettingsStep`]
+    /// needs for its full-width button.
     pub fn content_width(&self) -> f32 {
-        (self.dialog_width - 2.0 * FRAME_INSET - 2.0 * PADDING_HORIZONTAL).max(0.0)
+        (self.dialog_width - CONTENT_INSET - 2.0 * FRAME_INSET - 2.0 * PADDING_HORIZONTAL).max(0.0)
+    }
+
+    /// The content slot inside the dialog shell, before the scroll frame's own
+    /// 4px inset.
+    pub fn content_height(&self) -> f32 {
+        (self.dialog_height - CONTENT_INSET).max(0.0)
     }
 
     /// `flick.height`: the scroll frame the mounted screen fills, which the
     /// `.slint` derives each screen's `screen-height` from.
     pub fn frame_height(&self) -> f32 {
-        (self.dialog_height - 2.0 * FRAME_INSET).max(0.0)
+        (self.content_height() - 2.0 * FRAME_INSET).max(0.0)
     }
 
     /// The version chooser's `screen-height`: the inner area less the title.
@@ -912,7 +927,7 @@ impl<'a> CreateInstance<'a> {
         widget::container(frame)
             .padding(FRAME_INSET)
             .width(Length::Fill)
-            .height(Length::Fixed(self.dialog_height))
+            .height(Length::Fixed(self.content_height()))
             .clip(true)
             .into()
     }
@@ -980,7 +995,7 @@ mod tests {
             .default_name("1.20.1")
             .minecraft_version("1.20.1")
             .mod_loader_type("Fabric")
-            .content_width(456.0);
+            .content_width(424.0);
 
         let element: Element<'_, SettingsStepMessage, Theme> = settings.view(Tokens::default());
 
@@ -1011,9 +1026,9 @@ mod tests {
             .dialog_width(600.0)
             .dialog_height(480.0);
 
-        assert_eq!(dialog.frame_height(), 472.0);
-        assert_eq!(dialog.content_width(), 600.0 - 8.0 - 16.0);
-        assert_eq!(dialog.version_screen_height(), 472.0 - 42.0);
-        assert_eq!(dialog.loader_screen_height(), 472.0 - 40.0);
+        assert_eq!(dialog.frame_height(), 440.0);
+        assert_eq!(dialog.content_width(), 600.0 - 32.0 - 8.0 - 16.0);
+        assert_eq!(dialog.version_screen_height(), 440.0 - 42.0);
+        assert_eq!(dialog.loader_screen_height(), 440.0 - 40.0);
     }
 }

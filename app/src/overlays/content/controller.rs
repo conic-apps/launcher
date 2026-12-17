@@ -107,8 +107,8 @@ use crate::services::config::resolve_locale;
 use crate::shared::{Dialog, Shared};
 use crate::support::json;
 use crate::usecases::content::{
-    BuiltCard, CardTarget, CategoryOption, ContentSession, PendingCard, PendingImage, PendingTag,
-    Platform, RemoteKind, SearchForm, category_key, favorite_key,
+    BuiltCard, CardTarget, CategoryOption, ContentSession, OpenDetail, PendingCard, PendingImage,
+    PendingTag, Platform, RemoteKind, SearchForm, category_key, favorite_key,
 };
 
 /// `MODRINTH_PAGE_SIZE`: how many results one Modrinth page carries.
@@ -350,6 +350,8 @@ pub(crate) enum Message {
     Close,
     /// `ContentState.close-detail`.
     CloseDetail,
+    /// The detail's leave finished: its data can be dropped.
+    DetailSettled(u64),
     /// `ContentState.select-card`: a card was pressed, so its detail page opens.
     OpenDetail(String),
     /// The fetch behind that page answered, or failed.
@@ -506,6 +508,8 @@ pub(crate) struct Content {
     detail_seq: u64,
     /// The save whose details are open, which is what the map is drawn for.
     open_save: Option<String>,
+    detail_closing: Option<u64>,
+    detail_generation: u64,
     search: SearchView,
     version_page: usize,
     /// `grid-resized`'s two numbers: the panel's own width and height.
@@ -602,6 +606,56 @@ impl Content {
         })
     }
 
+    /// Whether either detail panel should be shown. While it is leaving the data
+    /// stays in place for the slide-out.
+    pub(crate) fn detail_visible(&self) -> bool {
+        self.detail_closing.is_none()
+            && (self.open_save.is_some()
+                || self.session.detail.is_some()
+                || self.save_detail.is_some())
+    }
+
+    fn has_detail(&self) -> bool {
+        self.open_save.is_some()
+            || self.session.detail.is_some()
+            || self.save_detail.is_some()
+            || self.detail.is_some()
+    }
+
+    fn cancel_detail_close(&mut self) {
+        if self.detail_closing.take().is_some() {
+            self.detail_generation = self.detail_generation.wrapping_add(1);
+        }
+    }
+
+    fn clear_detail(&mut self) {
+        self.session.detail = None;
+        self.save_detail = None;
+        self.open_save = None;
+        self.detail = None;
+        self.detail_installed = None;
+        self.detail_closing = None;
+        self.detail_seq += 1;
+    }
+
+    fn begin_close_detail(&mut self) -> Task<Message> {
+        if self.detail_closing.is_some() || !self.has_detail() {
+            return Task::none();
+        }
+
+        self.detail_generation = self.detail_generation.wrapping_add(1);
+        let generation = self.detail_generation;
+        self.detail_closing = Some(generation);
+
+        Task::perform(
+            async move {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                generation
+            },
+            Message::DetailSettled,
+        )
+    }
+
     /// The card whose detail is open, out of whichever grid holds it.
     ///
     /// The session keeps the detail's identity — platform, kind, id — and the card
@@ -642,6 +696,8 @@ impl Content {
             remote_offline: false,
             save_detail: None,
             open_save: None,
+            detail_closing: None,
+            detail_generation: 0,
             detail: None,
             detail_installed: None,
             detail_seq: 0,
@@ -874,17 +930,15 @@ impl Content {
             Message::Close => {
                 self.session.source_generation += 1;
                 self.panel = None;
-                self.session.detail = None;
                 self.deletion = SaveDeletion::default();
-                Task::none()
+
+                self.begin_close_detail()
             }
-            Message::CloseDetail => {
-                self.session.detail = None;
-                self.save_detail = None;
-                self.open_save = None;
-                self.detail = None;
-                self.detail_installed = None;
-                self.detail_seq += 1;
+            Message::CloseDetail => self.begin_close_detail(),
+            Message::DetailSettled(generation) => {
+                if self.detail_closing == Some(generation) {
+                    self.clear_detail();
+                }
 
                 Task::none()
             }
@@ -921,6 +975,7 @@ impl Content {
             }
             Message::OpenSave(folder) => {
                 let text = Text::of(shared);
+                self.cancel_detail_close();
                 self.session.detail = None;
                 self.open_save = Some(folder);
                 self.save_detail = self.build_save(text.catalog);
@@ -1397,6 +1452,15 @@ impl Content {
     fn open_detail(&mut self, id: String) -> Task<Message> {
         use crate::overlays::content::detail::{self, Platform};
 
+        self.cancel_detail_close();
+        self.save_detail = None;
+        self.open_save = None;
+        self.session.detail = Some(OpenDetail {
+            platform: self.session.platform,
+            kind: self.session.kind,
+            id: id.clone(),
+            installed_files: Vec::new(),
+        });
         self.detail = None;
         self.detail_installed = None;
         self.detail_seq += 1;

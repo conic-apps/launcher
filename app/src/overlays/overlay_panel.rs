@@ -3,43 +3,36 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! `shell/overlay-panel.slint`: the full-window panel overlays slide in with —
-//! a container 150px narrower than the window, flush left, and the four
-//! sheared bands that lead it in.
+//! a container 150px narrower than the window, centred, and the four sheared
+//! bands that lead it in.
 //!
-//! The `.slint` runs a phase machine (`closed`/`starting`/`shown`/`leaving`)
-//! with two timers, and the container's `y` — not its opacity or scale, which
-//! would put the subtree in a render layer the renderer gives up on above
-//! 8192px — carries the whole entrance. A `view` owns neither timers nor
-//! animation, so what the port cannot hold is the caller's:
+//! The panel owns its own entrance and leave now, the way osu's overlays own a
+//! persistent visibility state instead of being rebuilt by the shell. The
+//! widget stays mounted while it leaves, clips its own travel, and gates input
+//! once it has settled closed; the caller only reports `panel-visible`.
 //!
-//! * The phase machine, and with it `drawn` and `disappeared`. The caller keeps
-//!   the phase, drops the element on `closed`, and mounts its own `Scrim` — the
-//!   `.slint` mounts the scrim from the overlay's own band of the window, not
-//!   from this component.
-//! * The travel of the container and of the bands. [`OverlayPanel`] draws the
-//!   panel at its resting position, and [`OverlayWaves`] takes the fraction the
-//!   caller's 800ms/500ms track has reached, so a caller that wants the motion
-//!   mounts the waves itself above the resting panel. iced cannot offset a
-//!   container, only pad it inside its parent.
-//! * `clip: true` on the root, which cuts the part of the container that has not
-//!   arrived yet. Nothing needs it once the panel rests at `y: 0px`.
-//!
-//! What the port does keep: the panel's width, its `panel-background`, the
-//! 10px drop shadow, the press on the scrim reporting `closed`, and the press on
-//! the panel stopping there ([`opaque`]).
+//! The bands and the container share the `.slint` timings: 800ms
+//! `ease-out-quint`/`ease-out-sine` in, 500ms `ease-in-quad`/`ease-in-sine`
+//! out. The four bands live behind the container and disappear once it covers
+//! them.
 
+use std::f32::consts::FRAC_PI_2;
 use std::time::Duration;
 
-use iced::widget::{canvas, container, mouse_area, opaque, space};
+use iced::animation::{Animation, Easing};
+use iced::time::Instant;
+use iced::widget::{canvas, container, mouse_area, opaque, space, stack};
 use iced::{
-    Background, Color, Element, Length, Point, Rectangle, Renderer, Shadow, Size, Theme, Vector,
+    Background, Border, Color, Element, Event, Length, Point, Rectangle, Renderer, Shadow, Size,
+    Theme, Vector, Window, window,
 };
 
 use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Animate;
 
-/// How much narrower than the window the container is, all of it taken from
-/// the right: `panel-width: max(0px, root.width - 150px)` at `x: 0`.
+/// How much narrower than the window the container is: `panel-width:
+/// max(0px, root.width - 150px)`. It is centred rather than pinned to the left.
 const PANEL_MARGIN: f32 = 150.0;
 
 /// `drop-shadow-color: #00000033`, `drop-shadow-blur: 10px`.
@@ -60,6 +53,14 @@ const WAVES: [(f32, f32, f32); 4] = [
 /// The `.slint` `appear` / `disappear` defaults, shared with the container.
 const APPEAR: Duration = Duration::from_millis(800);
 const DISAPPEAR: Duration = Duration::from_millis(500);
+
+fn ease_out_sine(x: f32) -> f32 {
+    (x.clamp(0.0, 1.0) * FRAC_PI_2).sin()
+}
+
+fn ease_in_sine(x: f32) -> f32 {
+    1.0 - (x.clamp(0.0, 1.0) * FRAC_PI_2).cos()
+}
 
 /// One band of the entrance: a sheared strip as wide as the container, sized to
 /// its own bounds so the path is not scaled to fit.
@@ -142,11 +143,6 @@ impl WaveSheet {
 }
 
 /// The bands that lead the container in.
-///
-/// Each is a sheet one and a half windows tall, parked with its top edge at the
-/// window's bottom and drawn up to its own resting height. All four share one
-/// curve pair and differ only in how far they travel, which is what crosses
-/// their edges into a stack.
 #[derive(Debug, Clone, Copy)]
 pub struct OverlayWaves {
     tokens: Tokens,
@@ -179,8 +175,7 @@ impl OverlayWaves {
         self
     }
 
-    /// `leaving`: which of the two durations and easings the caller's track is
-    /// playing.
+    /// `leaving`: which of the two durations and easings the track is playing.
     pub fn leaving(mut self, leaving: bool) -> Self {
         self.leaving = leaving;
         self
@@ -204,16 +199,13 @@ impl OverlayWaves {
         self
     }
 
-    /// How far the caller's track has travelled: `0` parked a window below,
-    /// `1` at rest. The `.slint` animates it; a `view` cannot, so the caller
-    /// hands it back. Left unset, it follows `shown`.
+    /// How far the track has travelled: `0` parked a window below, `1` at rest.
     pub fn progress(mut self, progress: f32) -> Self {
         self.progress = Some(progress);
         self
     }
 
-    /// `duration: root.leaving ? root.disappear : root.appear`, for the caller's
-    /// timer.
+    /// `duration: root.leaving ? root.disappear : root.appear`.
     pub fn duration(&self) -> Duration {
         if self.leaving {
             self.disappear
@@ -222,7 +214,7 @@ impl OverlayWaves {
         }
     }
 
-    /// The fraction every band is drawn at.
+    /// The fraction every band is drawn at, for the tests and for static uses.
     fn reached(&self) -> f32 {
         self.progress
             .unwrap_or(if self.shown { 1.0 } else { 0.0 })
@@ -247,35 +239,105 @@ impl OverlayWaves {
             .collect()
     }
 
-    pub fn view<Message: 'static>(self) -> Element<'static, Message> {
+    pub fn view<'a, Message: 'a>(self) -> Element<'a, Message> {
         let band_width = self.band_width;
 
-        canvas(WaveCanvas { waves: self })
+        canvas(WaveProgram { waves: self })
             .width(Length::Fixed(band_width))
             .height(Length::Fill)
             .into()
     }
 }
 
-/// Draws the four bands at the height the caller's track has reached.
-struct WaveCanvas {
+/// The canvas state that keeps the bands' own entrance/leave track.
+struct WaveState {
+    progress: Animation<f32>,
+    value: f32,
+    started: bool,
+    last_shown: bool,
+}
+
+impl Default for WaveState {
+    fn default() -> Self {
+        Self {
+            progress: Animation::new(0.0),
+            value: 0.0,
+            started: false,
+            last_shown: false,
+        }
+    }
+}
+
+struct WaveProgram {
     waves: OverlayWaves,
 }
 
-impl<Message> canvas::Program<Message> for WaveCanvas {
-    type State = ();
+impl<Message> canvas::Program<Message> for WaveProgram {
+    type State = WaveState;
+
+    fn update(
+        &self,
+        state: &mut Self::State,
+        event: &canvas::Event,
+        _bounds: Rectangle,
+        _cursor: iced::mouse::Cursor,
+    ) -> Option<canvas::Action<Message>> {
+        let Event::Window(window::Event::RedrawRequested(now)) = event else {
+            return None;
+        };
+
+        if !state.started || state.last_shown != self.waves.shown {
+            state.started = true;
+            let target = if self.waves.shown { 1.0 } else { 0.0 };
+            let current = state.value;
+
+            if (current - target).abs() > f32::EPSILON {
+                let (duration, easing) = if self.waves.shown {
+                    (self.waves.appear, Easing::Custom(ease_out_sine))
+                } else {
+                    (self.waves.disappear, Easing::Custom(ease_in_sine))
+                };
+
+                state.progress = Animation::new(current).duration(duration).easing(easing);
+                state.progress.go_mut(target, *now);
+            } else {
+                state.progress = Animation::new(target);
+            }
+
+            state.last_shown = self.waves.shown;
+        }
+
+        state.value = state.progress.interpolate_with(|value| value, *now);
+
+        if state.progress.is_animating(*now) {
+            Some(canvas::Action::request_redraw())
+        } else {
+            state.value = if self.waves.shown { 1.0 } else { 0.0 };
+
+            None
+        }
+    }
 
     fn draw(
         &self,
-        _state: &Self::State,
+        state: &Self::State,
         renderer: &Renderer,
         _theme: &Theme,
         bounds: Rectangle,
         _cursor: iced::mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
+        let reached = self
+            .waves
+            .progress
+            .map(|progress| progress.clamp(0.0, 1.0))
+            .unwrap_or(state.value.clamp(0.0, 1.0));
+
+        if reached <= 0.0 || (reached >= 1.0 && self.waves.shown) {
+            return Vec::new();
+        }
+
         let mut frame = canvas::Frame::new(renderer, bounds.size());
         let height = frame.height();
-        let reached = self.waves.reached();
 
         for (sheet, rest) in self.waves.sheets() {
             let sheet = sheet.band_thickness(1.5 * height);
@@ -300,6 +362,7 @@ pub struct OverlayPanel<'a, Message> {
     content: Element<'a, Message>,
     panel_visible: bool,
     panel_background: Color,
+    tokens: Tokens,
     window_size: Size,
     closed: Option<Message>,
 }
@@ -311,6 +374,7 @@ impl<'a, Message> OverlayPanel<'a, Message> {
             content: content.into(),
             panel_visible: false,
             panel_background: tokens.base,
+            tokens,
             window_size: Size::ZERO,
             closed: None,
         }
@@ -342,7 +406,7 @@ impl<'a, Message> OverlayPanel<'a, Message> {
         self
     }
 
-    /// `panel-width`: the window less 150px, taken from the right.
+    /// `panel-width`: the window less 150px.
     pub fn panel_width(&self) -> f32 {
         (self.window_size.width - PANEL_MARGIN).max(0.0)
     }
@@ -356,12 +420,11 @@ impl<'a, Message> OverlayPanel<'a, Message> {
     where
         Message: Clone + 'a,
     {
-        if !self.panel_visible {
-            return space().into();
-        }
-
-        let background = self.panel_background;
         let width = self.panel_width();
+        let height = self.panel_height();
+        let tokens = self.tokens;
+        let visible = self.panel_visible;
+        let background = self.panel_background;
 
         let panel = opaque(
             container(self.content)
@@ -370,31 +433,65 @@ impl<'a, Message> OverlayPanel<'a, Message> {
                 .style(move |_| container::Style {
                     text_color: None,
                     background: Some(Background::Color(background)),
-                    border: iced::Border::default(),
+                    border: Border::default(),
                     shadow: PANEL_SHADOW,
                     snap: true,
                 }),
         );
 
-        // The container sits at the left edge; the rest of the window is the
-        // scrim's, which the caller mounts. A press there closes.
-        let laid_out: Element<'a, Message> = container(panel)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .align_x(iced::alignment::Horizontal::Left)
-            .align_y(iced::Alignment::Start)
+        let panel: Element<'a, Message> = Animate::enter(panel, visible)
+            .opacity(1.0, 1.0)
+            .translate((0.0, 2.0 * height), (0.0, 0.0))
+            .enter_duration(APPEAR)
+            .enter_easing(Easing::EaseOutQuint)
+            .leave_duration(DISAPPEAR)
+            .leave_easing(Easing::EaseInQuad)
+            .gate(true)
             .into();
 
-        // The container arrives from two window heights below: the `.slint`'s
-        // `panel-y` travel, which is the one part of its entrance a `view` can
-        // still own.
-        let laid_out: Element<'a, Message> =
-            crate::graphics::widgets::SlideIn::new(laid_out).into();
+        let panel = container(panel)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(iced::alignment::Horizontal::Center)
+            .align_y(iced::alignment::Vertical::Top);
 
-        match self.closed {
-            Some(closed) => mouse_area(laid_out).on_press(closed).into(),
-            None => laid_out,
-        }
+        let waves: Element<'a, Message> = OverlayWaves::new(tokens)
+            .shown(visible)
+            .leaving(!visible)
+            .band_width(width)
+            .view();
+
+        let waves = container(waves)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(iced::alignment::Horizontal::Center)
+            .align_y(iced::alignment::Vertical::Top);
+
+        let dismiss: Element<'a, Message> = match self.closed {
+            Some(closed) => mouse_area(space().width(Length::Fill).height(Length::Fill))
+                .on_press(closed)
+                .into(),
+            None => space().width(Length::Fill).height(Length::Fill).into(),
+        };
+
+        let root: Element<'a, Message> = stack![dismiss, waves, panel]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
+        let root: Element<'a, Message> = opaque(root);
+
+        let root: Element<'a, Message> = Animate::enter(root, visible)
+            .opacity(1.0, 1.0)
+            .enter_duration(APPEAR)
+            .leave_duration(DISAPPEAR)
+            .gate(true)
+            .into();
+
+        container(root)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .clip(true)
+            .into()
     }
 }
 
@@ -428,15 +525,15 @@ mod tests {
         assert!((narrow.panel_width() - 0.0).abs() < f32::EPSILON);
     }
 
-    /// A closed panel draws nothing, which is what `phase == "closed"` amounts
-    /// to once the leave is the caller's.
+    /// A closed panel is still laid out full-size so its state survives, but it
+    /// gates all input and draws nothing.
     #[test]
-    fn a_closed_panel_draws_nothing() {
+    fn a_closed_panel_fills_the_window_without_drawing() {
         let closed: Element<'_, ()> =
             OverlayPanel::new(Tokens::default(), iced::widget::space()).view();
 
-        assert_eq!(closed.as_widget().size_hint().width, Length::Shrink);
-        assert_eq!(closed.as_widget().size_hint().height, Length::Shrink);
+        assert_eq!(closed.as_widget().size_hint().width, Length::Fill);
+        assert_eq!(closed.as_widget().size_hint().height, Length::Fill);
     }
 
     /// The band's box carries the shear's fall above or below the band proper.

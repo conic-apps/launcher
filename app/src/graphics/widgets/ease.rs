@@ -39,6 +39,25 @@ pub fn css_ease(x: f32) -> f32 {
     bezier((low + high) / 2.0, Y1, Y2)
 }
 
+/// The `y` of a unit cubic Bézier `(x1, y1)`, `(x2, y2)` at `x`.
+pub fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32, x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    let mut low = 0.0;
+    let mut high = 1.0;
+
+    for _ in 0..24 {
+        let mid = (low + high) / 2.0;
+
+        if bezier(mid, x1, x2) < x {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+
+    bezier((low + high) / 2.0, y1, y2)
+}
+
 fn bezier(t: f32, p1: f32, p2: f32) -> f32 {
     let inverse = 1.0 - t;
 

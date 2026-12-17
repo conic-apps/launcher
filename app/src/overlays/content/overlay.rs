@@ -202,6 +202,8 @@ pub fn view<'a>(
     // version rows come from the request the card's own page makes, which the
     // binding files as a parsed list rather than as one item's detail — that is
     // the last piece of this overlay.
+    let detail_visible = content.detail_visible();
+
     let mut root = ContentRoot::new(tokens)
         .window_size(window_size)
         .saves(saves)
@@ -277,7 +279,7 @@ pub fn view<'a>(
         let id = card.id.clone();
 
         let panel = details_panel::DetailPanel::new(tokens, body)
-            .open(true)
+            .open(detail_visible)
             .window_size(window_size)
             .view()
             .map(move |message| {
@@ -299,14 +301,14 @@ pub fn view<'a>(
 
         root = root
             .detail(panel)
-            .detail_visible(true)
+            .detail_visible(detail_visible)
             .on_close_detail(Message::Content(Binding::CloseDetail));
     }
 
     if let Some(detail) = &content.save_detail {
         let panel = save_details_panel::SaveDetailsPanel::new(tokens, detail)
             .live_map(world_map.view(&detail.folder, &detail.instance_id))
-            .open(true)
+            .open(detail_visible)
             .window_size(window_size)
             .view()
             .map(|message| {
@@ -319,7 +321,7 @@ pub fn view<'a>(
 
         root = root
             .save_detail(panel)
-            .save_detail_visible(true)
+            .save_detail_visible(detail_visible)
             .on_close_save_detail(Message::Content(Binding::CloseDetail));
     }
 

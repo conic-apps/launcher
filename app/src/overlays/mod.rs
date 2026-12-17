@@ -116,6 +116,25 @@ pub struct Shadow {
     pub palette: bool,
 }
 
+/// Which layers are still mounted while their leave animation plays.
+///
+/// Visibility and lifetime are separate, as in osu's `VisibilityContainer`: the
+/// shell reports the open flag for the scrim and draw states, and keeps the
+/// element in the tree until its own phase machine has finished leaving.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Retain {
+    pub settings: bool,
+    pub news: bool,
+    pub account_details: bool,
+    pub content: bool,
+    pub crash: bool,
+    pub account_summary: bool,
+    pub music: bool,
+    pub multiplayer: bool,
+    pub palette: bool,
+    pub dropdown: bool,
+}
+
 /// The state every app-root layer reads.
 ///
 /// Every field is one of the `.slint` globals' properties: `SettingsShell`,
@@ -127,6 +146,10 @@ pub struct Shadow {
 pub struct OverlayData {
     /// `SettingsShell.overlay-open`.
     pub settings_open: bool,
+    /// `ContentState.open-panel != ""`.
+    pub content_open: bool,
+    /// `InstanceSettingsState.visible`.
+    pub instance_settings_open: bool,
     /// `SettingsShell.active-section`. The drawer reads it from `Shared` now that the
     /// binding composes it, so this is a record of the state and not a draw input.
     #[allow(dead_code)]
@@ -156,6 +179,8 @@ pub struct OverlayData {
     pub tooltip: Option<crate::shared::Tooltip>,
     /// …and the description tooltip's.
     pub description_tooltip: Option<crate::shared::DescriptionTooltip>,
+    /// Which layers are still mounted while their exit plays.
+    pub retain: Retain,
     /// The two dims.
     pub shadow: Shadow,
     /// The window the panels are measured against. The browser is composed by its
@@ -165,20 +190,31 @@ pub struct OverlayData {
 }
 
 impl OverlayData {
-    /// `OverlayShadow.app-open`: true while any of the five layers below the bar
-    /// is up.
+    /// `OverlayShadow.app-open`: true while an app-root layer is up and the
+    /// palette has not taken the dim over.
     pub fn app_shadow(&self) -> bool {
-        self.shadow.app
-            || self.settings_open
-            || self.news_open
-            || self.music_open
-            || self.account_details_open
-            || self.notifications_open
+        !self.palette_shadow()
+            && (self.shadow.app
+                || self.settings_open
+                || self.news_open
+                || self.music_open
+                || self.account_details_open
+                || self.account_summary_open
+                || self.notifications_open
+                || self.crash_visible)
     }
 
     /// `OverlayShadow.palette-open`.
     pub fn palette_shadow(&self) -> bool {
         self.shadow.palette || self.palette_open
+    }
+
+    /// `OverlayShadow.screen-open`: the game screen's own panels own the dim
+    /// while no app-root layer or palette is above them.
+    pub fn screen_shadow(&self) -> bool {
+        !self.palette_shadow()
+            && !self.app_shadow()
+            && (self.content_open || self.instance_settings_open)
     }
 }
 
@@ -350,6 +386,13 @@ impl<'a> Overlays<'a> {
 
         layers = layers.push(screens);
 
+        // The screen's own dim stays mounted so its fade plays in both
+        // directions. `OverlayShadow.screen-open` puts it above the screen and
+        // below the game-screen panels.
+        layers = layers.push(Element::from(
+            Scrim::new().wanted(self.data.screen_shadow()),
+        ));
+
         // `game-screen.slint` mounts the per-instance drawer and, above it, the
         // content manager: both sit over the screen and under the app root's own
         // layers, so the bar, the palette and the dialogs still cover them.
@@ -361,13 +404,10 @@ impl<'a> Overlays<'a> {
             layers = layers.push(content);
         }
 
-        // The dim under the app root's own layers, starting below the title bar so
-        // the bar keeps its ink.
-        if self.data.app_shadow() {
-            layers = layers.push(
-                Element::from(Scrim::new().wanted(true)).map(move |()| wrap(Message::AppScrim)),
-            );
-        }
+        // The dim under the app root's own layers, starting below the title bar
+        // so the bar keeps its ink. It is mounted at rest as well: mounting it
+        // only once an overlay opens would start every fade already at its end.
+        layers = layers.push(Element::from(Scrim::new().wanted(self.data.app_shadow())));
 
         // The drawer is composed by its binding, which owns the eight sections and
         // the footer; this layer only mounts it. A drawer drawn from the component
@@ -375,11 +415,11 @@ impl<'a> Overlays<'a> {
         // `app.slint` mounts the drawer at `y: title-bar-height` like the other
         // full-window panels: without the band its first section row sits under the
         // bar and the sidebar looks like it has seven entries.
-        if let Some(settings) = settings.filter(|_| self.data.settings_open) {
+        if let Some(settings) = settings.filter(|_| self.data.retain.settings) {
             layers = layers.push(below_bar(settings));
         }
 
-        if self.data.dropdown.open {
+        if self.data.retain.dropdown {
             layers = layers.push(
                 self.dropdown
                     .view(tokens)
@@ -406,7 +446,7 @@ impl<'a> Overlays<'a> {
         // The four layers that `app.slint` mounts at `y: title-bar-height` with
         // the window's remaining height, so the bar stays above them: the music
         // card, the browser, the account page and the centre.
-        if self.data.music_open {
+        if self.data.retain.music {
             layers = layers.push(below_bar(
                 self.music
                     .view(tokens)
@@ -416,11 +456,11 @@ impl<'a> Overlays<'a> {
 
         // The browser is composed by its binding — the list's cards, its title and
         // its kind — and mounted here.
-        if let Some(news) = news.filter(|_| self.data.news_open) {
+        if let Some(news) = news.filter(|_| self.data.retain.news) {
             layers = layers.push(below_bar(news));
         }
 
-        if self.data.account_details_open {
+        if self.data.retain.account_details {
             layers = layers.push(below_bar(
                 self.account_details
                     .view(tokens)
@@ -428,7 +468,7 @@ impl<'a> Overlays<'a> {
             ));
         }
 
-        if self.data.account_summary_open {
+        if self.data.retain.account_summary {
             layers = layers.push(
                 self.account_summary
                     .view(tokens)
@@ -436,13 +476,11 @@ impl<'a> Overlays<'a> {
             );
         }
 
-        if self.data.notifications_open {
-            layers = layers.push(below_bar(
-                self.notifications
-                    .view(tokens)
-                    .map(move |inner| wrap(Message::Notifications(inner))),
-            ));
-        }
+        layers = layers.push(below_bar(Element::from(
+            self.notifications
+                .view(tokens)
+                .map(move |inner| wrap(Message::Notifications(inner))),
+        )));
 
         // The floating previews ride above the centre panel but under the bar.
         layers = layers.push(below_bar(Element::from(
@@ -452,7 +490,7 @@ impl<'a> Overlays<'a> {
         )));
 
         // `CrashRoot` is mounted at `y: title-bar-height` too.
-        if self.data.crash_visible {
+        if self.data.retain.crash {
             layers = layers.push(below_bar(
                 self.crash
                     .view(tokens)
@@ -466,17 +504,16 @@ impl<'a> Overlays<'a> {
         layers = layers.push(title_bar);
 
         // The palette's dim covers the title bar, so it is drawn above the bar and
-        // not in the shared layer below it.
-        if self.data.palette_shadow() {
-            layers = layers.push(
-                Element::from(Scrim::new().wanted(true)).map(move |()| wrap(Message::PaletteScrim)),
-            );
-        }
+        // not in the shared layer below it. It stays mounted for the same reason
+        // as the app scrim.
+        layers = layers.push(Element::from(
+            Scrim::new().wanted(self.data.palette_shadow()),
+        ));
 
         // The overlay is built by the palette's binding, which resolves every key
         // against the catalogue and knows the selection; the layer mounts what it
         // was last handed.
-        if self.data.palette_open {
+        if self.data.retain.palette {
             layers = layers.push(
                 self.palette
                     .view(tokens)

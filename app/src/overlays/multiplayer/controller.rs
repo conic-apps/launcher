@@ -96,6 +96,9 @@ impl Download {
 pub enum Message {
     /// The title bar's globe: the library decides which screen opens.
     Open,
+    /// `MultiplayerState.close`: hides the dialog while the session keeps its
+    /// state, as a press on the scrim does.
+    Close,
     /// The library probe came back.
     Library(bool),
     /// A screen's own press.
@@ -281,6 +284,11 @@ impl Multiplayer {
     ) -> iced::Task<Message> {
         match message {
             Message::Open => self.open(),
+            Message::Close => {
+                self.visible = false;
+
+                iced::Task::none()
+            }
             Message::Library(ready) => {
                 self.visible = true;
                 self.screen = if ready {

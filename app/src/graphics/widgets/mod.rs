@@ -6,6 +6,7 @@
 
 pub mod animate;
 pub mod button;
+pub mod deadline;
 pub mod ease;
 pub mod faded;
 pub mod position;
@@ -15,6 +16,7 @@ pub mod slide_in;
 
 pub use animate::Animate;
 pub use button::{Button, button};
+pub use deadline::Deadline;
 pub use faded::Faded;
 pub use position::Position;
 pub use reveal::Reveal;

@@ -78,10 +78,21 @@ struct LoaderList {
     available: bool,
 }
 
+/// `Dialogs.create-instance-visible = false`, only when this dialog owns it.
+fn clear_dialog_flag(shared: &mut Shared) {
+    if shared.dialogs.open == Some(crate::shared::Dialog::CreateInstance) {
+        shared.dialogs.close();
+    }
+}
+
 /// The create-instance dialog's state.
 #[derive(Debug, Default)]
 pub struct CreateInstance {
     open: bool,
+    /// The generation of the pending close settle, or `None` while open. A timed
+    /// close keeps the panel content mounted until the shell's leave ends.
+    closing: Option<u64>,
+    generation: u64,
     /// The screen asked for; the title follows it at once.
     step: Step,
     /// The screen mounted, which follows `step` after the leave.
@@ -143,6 +154,8 @@ pub enum Message {
     Arrive,
     /// `create()` wrote the instance; the id is `None` when it failed.
     Created(Option<String>),
+    /// The dialog shell's leave finished; the form can be cleared.
+    Settled(u64),
 }
 
 impl CreateInstance {
@@ -167,7 +180,10 @@ impl CreateInstance {
             return Task::none();
         }
 
+        self.generation = self.generation.wrapping_add(1);
+        let generation = self.generation;
         *self = Self::new();
+        self.generation = generation;
         self.open = true;
         self.step = Step::MinecraftChoose;
         self.shown = Step::MinecraftChoose;
@@ -334,10 +350,18 @@ impl CreateInstance {
     }
 
     /// One message, applied to the form.
-    pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Task<Message> {
+    pub fn update(&mut self, message: Message, shared: &mut Shared) -> Task<Message> {
         match message {
             Message::Close => {
-                self.close();
+                clear_dialog_flag(shared);
+
+                self.begin_close()
+            }
+            Message::Settled(generation) => {
+                if self.closing == Some(generation) {
+                    self.closing = None;
+                    self.close();
+                }
 
                 Task::none()
             }
@@ -451,7 +475,7 @@ impl CreateInstance {
                     Task::none()
                 }
                 MinecraftChooseMessage::OpenVersionWiki(version) => {
-                    open_wiki(&version, _shared);
+                    open_wiki(&version, shared);
 
                     Task::none()
                 }
@@ -508,20 +532,44 @@ impl CreateInstance {
                 Task::none()
             }
             Message::Created(id) => {
-                self.close();
+                clear_dialog_flag(shared);
+                let task = self.begin_close();
 
                 // The shell reloads the listing with the id, which selects the new
                 // instance as it lands.
                 log::debug!(target: "app", "the create dialog finished: {id:?}");
 
-                Task::none()
+                task
             }
         }
     }
 
+    /// Starts the shell's leave; [`Message::Settled`] clears the form afterwards.
+    fn begin_close(&mut self) -> Task<Message> {
+        if self.closing.is_some() || !self.open {
+            return Task::none();
+        }
+
+        self.open = false;
+        self.leaving = false;
+        self.entering = false;
+        self.generation = self.generation.wrapping_add(1);
+        let generation = self.generation;
+        self.closing = Some(generation);
+
+        Task::perform(
+            async move {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+            },
+            move |()| Message::Settled(generation),
+        )
+    }
+
     /// Clears the form, as `changed open` did when the dialog closed.
     pub fn close(&mut self) {
+        let generation = self.generation;
         *self = Self::new();
+        self.generation = generation;
     }
 
     /// The screen's zoom phase, as the `.slint` passes it down.

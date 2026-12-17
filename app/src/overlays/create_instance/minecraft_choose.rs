@@ -21,9 +21,6 @@
 //!   when Slint builds. `iced-ui` has no pipeline for the photographs, so the
 //!   caller loads them into [`VersionIcons`].
 //! * `@tr()` — the strings below come from the static tables in `crate::i18n`.
-//! * `clip: true` on the rounded list box — iced's container clips to its
-//!   rectangle, not to the 8px radius, so a row's fill squares the corners the
-//!   border rounds.
 
 use iced::widget::{Stack, container, mouse_area, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels};
@@ -33,6 +30,7 @@ use crate::graphics::components::select::Select;
 use crate::graphics::components::zoom_transition::{Direction, Phase, ZoomTransition};
 use crate::graphics::components::{AppIcon, Loading};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Faded;
 
 use super::version_list;
 
@@ -357,7 +355,9 @@ impl<'a> MinecraftChoose<'a> {
                 .into();
         }
 
-        list
+        Faded::new(list, 1.0)
+            .radius(super::version_list::LIST_RADIUS)
+            .into()
     }
 
     fn row(
@@ -413,7 +413,7 @@ fn about_button<'a>(
             .align_x(iced::alignment::Horizontal::Center)
             .align_y(iced::alignment::Vertical::Center),
     )
-    .on_release(message)
+    .on_press(message)
     .into()
 }
 

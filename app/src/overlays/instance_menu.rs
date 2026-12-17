@@ -26,7 +26,7 @@
 //! * The dismiss area's `scroll-event => accept`, which keeps a wheel over the
 //!   dim from scrolling the screen below. iced's `mouse_area` reports no wheel.
 
-use iced::widget::{Space, column, container, mouse_area, row, text};
+use iced::widget::{Space, column, container, mouse_area, opaque, row, text};
 use iced::{
     Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Vector, alignment,
 };
@@ -453,17 +453,18 @@ impl InstanceMenuOverlay {
         let panel: Element<'_, Message> = panel.into();
         // The shadow follows the revealed band, as `instance-menu.slint` casts it
         // from its own box rather than from inside the clipped viewport.
-        let revealed: Element<'_, Message> = Reveal::new(panel, self.visible)
-            .flip_y(self.flip_y())
-            .shadow(
-                Shadow {
-                    color: SHADOW,
-                    offset: Vector::ZERO,
-                    blur_radius: SHADOW_BLUR,
-                },
-                tokens.dialog_border_radius,
-            )
-            .into();
+        let revealed: Element<'_, Message> = opaque(
+            Reveal::new(panel, self.visible)
+                .flip_y(self.flip_y())
+                .shadow(
+                    Shadow {
+                        color: SHADOW,
+                        offset: Vector::ZERO,
+                        blur_radius: SHADOW_BLUR,
+                    },
+                    tokens.dialog_border_radius,
+                ),
+        );
 
         // Any press outside the panel dismisses it; the press itself is swallowed
         // so it does not reach the screen below.
@@ -482,10 +483,7 @@ impl InstanceMenuOverlay {
         )
         .on_press(Message::Close);
 
-        container(dismiss)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .into()
+        opaque(container(dismiss).width(Length::Fill).height(Length::Fill))
     }
 }
 

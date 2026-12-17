@@ -33,6 +33,9 @@
 
 pub mod controller;
 
+use std::time::Duration;
+
+use iced::animation::Easing;
 use iced::widget::{
     column, container, image, mouse_area, opaque, row, scrollable, stack, text, text_input,
 };
@@ -40,6 +43,16 @@ use iced::{Background, Border, Color, Element, Length, Padding, Shadow, Vector, 
 
 use crate::graphics::components::{AppIcon, Loading};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Animate;
+use crate::graphics::widgets::ease::cubic_bezier;
+
+const PANEL_ENTER: Duration = Duration::from_millis(150);
+const PANEL_LEAVE: Duration = Duration::from_millis(120);
+const PALETTE_LEAVE: Duration = Duration::from_millis(210);
+
+fn panel_enter_curve(x: f32) -> f32 {
+    cubic_bezier(0.34, 1.56, 0.64, 1.0, x)
+}
 
 /// The panel's `y: 4px`, `border-radius: 12px` and the content box's 11px.
 const PANEL_TOP: f32 = 4.0;
@@ -727,9 +740,7 @@ impl CommandPaletteOverlay {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
-        if !self.visible {
-            return iced::widget::space().into();
-        }
+        let visible = self.visible;
 
         let empty_height = if self.empty_kind() == EmptyKind::Searching {
             EMPTY_SEARCHING_HEIGHT
@@ -764,7 +775,16 @@ impl CommandPaletteOverlay {
             ..container::Style::default()
         });
 
-        let placement = container(opaque(panel))
+        let panel: Element<'_, Message> = Animate::enter(opaque(panel), visible)
+            .opacity(0.0, 1.0)
+            .scale(0.96, 1.0)
+            .enter_duration(PANEL_ENTER)
+            .enter_easing(Easing::Custom(panel_enter_curve))
+            .leave_duration(PANEL_LEAVE)
+            .leave_easing(Easing::EaseOutQuad)
+            .into();
+
+        let placement = container(panel)
             .width(Length::Fill)
             .height(Length::Fill)
             .center_x(Length::Fill)
@@ -783,7 +803,18 @@ impl CommandPaletteOverlay {
         )
         .on_press(Message::Close);
 
-        stack![scrim, placement].into()
+        let root: Element<'_, Message> = stack![scrim, placement]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
+        let root: Element<'_, Message> = opaque(root);
+
+        Animate::enter(root, visible)
+            .opacity(1.0, 1.0)
+            .enter_duration(PANEL_ENTER)
+            .leave_duration(PALETTE_LEAVE)
+            .gate(true)
+            .into()
     }
 
     /// `input-row`: the search glyph, the placeholder and the text field.

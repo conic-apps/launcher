@@ -37,8 +37,6 @@ use crate::shared::Shared;
 
 /// `height: 44px`.
 pub const HEIGHT: f32 = 44.0;
-/// `background: Theme.titlebar-background.transparentize(0.2)`.
-const BACKGROUND_ALPHA: f32 = 0.8;
 /// The 28px the action buttons are, and the 4px between the two on the left.
 const ACTION_SIZE: f32 = 28.0;
 const LEFT_ACTION_GAP: f32 = 4.0;
@@ -306,7 +304,7 @@ impl TitleBar {
             .width(Length::Fill)
             .height(Length::Fixed(HEIGHT))
             .style(move |_| container::Style {
-                background: Some(with_alpha(tokens.titlebar_background, BACKGROUND_ALPHA).into()),
+                background: Some(solid(tokens.titlebar_background).into()),
                 border: iced::Border::default(),
                 ..container::Style::default()
             });
@@ -437,12 +435,11 @@ impl Default for TitleBar {
     }
 }
 
-/// `Theme.<color>.with-alpha(α)`.
-fn with_alpha(color: Color, alpha: f32) -> Color {
-    Color {
-        a: color.a * alpha,
-        ..color
-    }
+/// The title bar is intentionally opaque here, unlike the Slint version's
+/// translucent strip over the window background.
+fn solid(mut color: Color) -> Color {
+    color.a = 1.0;
+    color
 }
 
 /// The bar's container style, for a caller that draws it inside its own frame
@@ -450,7 +447,7 @@ fn with_alpha(color: Color, alpha: f32) -> Color {
 #[allow(dead_code)]
 pub fn style(tokens: Tokens) -> container::Style {
     container::Style {
-        background: Some(with_alpha(tokens.titlebar_background, BACKGROUND_ALPHA).into()),
+        background: Some(solid(tokens.titlebar_background).into()),
         ..tokens.container(ContainerClass::Transparent)
     }
 }

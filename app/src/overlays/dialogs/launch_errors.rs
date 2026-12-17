@@ -128,10 +128,6 @@ impl LaunchErrorDialogs {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        if !self.visible {
-            return iced::widget::space().into();
-        }
-
         let label = fade(tokens.default_text_color, MESSAGE_ALPHA);
 
         let message = match self.error {
@@ -181,7 +177,7 @@ impl LaunchErrorDialogs {
             .height(Length::Fill);
 
         Dialog::new(tokens, body)
-            .dialog_visible(true)
+            .dialog_visible(self.visible)
             .dialog_width(WIDTH)
             .dialog_height(self.error.height())
             .view()
@@ -208,10 +204,10 @@ mod tests {
     use crate::graphics::Tokens;
 
     #[test]
-    fn a_closed_panel_draws_nothing_and_an_open_one_takes_the_panel_size() {
+    fn a_closed_panel_stays_mounted_and_an_open_one_takes_the_panel_size() {
         let closed = LaunchErrorDialogs::new(LaunchError::NoAccount);
         let view: Element<'_, Message, Theme> = closed.view(Tokens::default());
-        assert_eq!(view.as_widget().size_hint().width, Length::Shrink);
+        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
 
         let open = LaunchErrorDialogs::new(LaunchError::NoSuitableJava).visible(true);
         let view: Element<'_, Message, Theme> = open.view(Tokens::default());

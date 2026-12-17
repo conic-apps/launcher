@@ -31,11 +31,16 @@
 //! starting a window drag when the press is not a dismissal — is the caller's:
 //! iced focus is moved by an operation, and the drag belongs to the window chrome.
 
-use iced::widget::{container, mouse_area, opaque};
+use std::time::Duration;
+
+use iced::animation::Easing;
+use iced::widget::{container, mouse_area, opaque, stack};
 use iced::{Background, Border, Color, Element, Length, Shadow, Vector};
 
 use crate::graphics::components::Scrim;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Animate;
+use crate::graphics::widgets::ease::cubic_bezier;
 
 /// The panel grows to the window minus this margin when `dialog-width` is 0.
 const MARGIN: f32 = 10.0;
@@ -50,6 +55,19 @@ const PADDING: f32 = 15.0;
 /// `drop-shadow-color: #00000071`, `drop-shadow-blur: 50px`.
 const SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 113.0 / 255.0);
 const SHADOW_BLUR: f32 = 50.0;
+
+/// `background: #000000.with-alpha(0.259 * scrim-alpha)`.
+const SCRIM_DIM: f32 = 0.259;
+const SCRIM_SHOW: Duration = Duration::from_millis(200);
+const SCRIM_HIDE: Duration = Duration::from_millis(200);
+const SCRIM_HIDE_DELAY: Duration = Duration::from_millis(100);
+const PANEL_ENTER: Duration = Duration::from_millis(300);
+const PANEL_LEAVE: Duration = Duration::from_millis(180);
+const DIALOG_LEAVE: Duration = Duration::from_millis(300);
+
+fn spring(x: f32) -> f32 {
+    cubic_bezier(0.34, 1.56, 0.64, 1.0, x)
+}
 
 /// The modal shell: a dim over the window with a panel in the middle.
 pub struct Dialog<'a, Message> {
@@ -122,22 +140,28 @@ impl<'a, Message> Dialog<'a, Message> {
         Message: Clone + 'a,
     {
         let tokens = self.tokens;
+        let visible = self.dialog_visible;
 
-        // `visible: phase != "closed"` in the `.slint`, and its `scrim-touch` is
-        // `enabled: root.visible`: a closed dialog draws nothing and takes no press.
-        // An armed dismiss area here would swallow every click on the window below.
-        if !self.dialog_visible {
-            return Scrim::new().wanted(false).into();
-        }
+        // The dim is `Scrim`, but at the dialog shell's own 200ms/100ms timing
+        // and 0.259 strength. It stays mounted through the leave.
+        let scrim = Scrim::new()
+            .wanted(visible)
+            .dim(SCRIM_DIM)
+            .show_duration(SCRIM_SHOW)
+            .hide_duration(SCRIM_HIDE)
+            .hide_delay(SCRIM_HIDE_DELAY);
 
-        // A shown dialog's scrim swallows presses meant for the screen beneath it;
-        // with `dismissible` it reports them as the dismiss instead.
-        let dim: Element<'a, Message> = match self.dismissed.filter(|_| self.dismissible) {
-            Some(message) => mouse_area(Scrim::new().wanted(true))
+        let dim: Element<'a, Message> = opaque(scrim);
+        let dismiss: Option<Element<'a, Message>> =
+            self.dismissed.filter(|_| self.dismissible).map(|message| {
+                mouse_area(
+                    iced::widget::space()
+                        .width(Length::Fill)
+                        .height(Length::Fill),
+                )
                 .on_press(message)
-                .into(),
-            None => opaque(Scrim::new().wanted(true)),
-        };
+                .into()
+            });
 
         let panel = container(self.content)
             .padding(PADDING)
@@ -165,13 +189,37 @@ impl<'a, Message> Dialog<'a, Message> {
                 snap: true,
             });
 
-        iced::widget::stack![
-            dim,
-            container(panel)
-                .padding(MARGIN)
-                .center_x(Length::Fill)
-                .center_y(Length::Fill)
-        ]
-        .into()
+        // `content-alpha` and `content-scale`: 0.9 -> 1 on the spring curve in,
+        // 180ms ease-out on the way back.
+        let panel: Element<'a, Message> = Animate::enter(opaque(panel), visible)
+            .opacity(0.0, 1.0)
+            .scale(0.9, 1.0)
+            .enter_duration(PANEL_ENTER)
+            .enter_easing(Easing::Custom(spring))
+            .leave_duration(PANEL_LEAVE)
+            .leave_easing(Easing::EaseOutQuad)
+            .into();
+
+        let centered = container(panel)
+            .padding(MARGIN)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .center_x(Length::Fill)
+            .center_y(Length::Fill);
+
+        let root: Element<'a, Message> = match dismiss {
+            Some(dismiss) => stack![dim, dismiss, centered].into(),
+            None => stack![dim, centered].into(),
+        };
+        let root: Element<'a, Message> = opaque(root);
+
+        // Keeps the whole dialog active until the longest leave (the scrim's
+        // 100ms delay plus 200ms fade) has finished.
+        Animate::enter(root, visible)
+            .opacity(1.0, 1.0)
+            .enter_duration(DIALOG_LEAVE)
+            .leave_duration(DIALOG_LEAVE)
+            .gate(true)
+            .into()
     }
 }

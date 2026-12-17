@@ -890,7 +890,7 @@ mod tests {
 
         let closed_root = root.clone();
         let closed: Element<'_, _> = closed_root.view(Tokens::default());
-        assert_eq!(closed.as_widget().size_hint().width, Length::Shrink);
+        assert_eq!(closed.as_widget().size_hint().width, Length::Fill);
 
         let open_root = root.visible(true);
         let open: Element<'_, _> = open_root.view(Tokens::default());

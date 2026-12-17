@@ -1277,7 +1277,7 @@ mod tests {
             .view();
         assert_eq!(
             closed.as_widget().size_hint(),
-            iced::Size::new(Length::Shrink, Length::Shrink)
+            iced::Size::new(Length::Fill, Length::Fill)
         );
 
         let body: Element<'_, Message, Theme> = DetailBody::new(Tokens::default()).view();

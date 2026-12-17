@@ -20,10 +20,11 @@ use iced::{Border, Color, Element, Length};
 
 use crate::graphics::components::scroll_view::{ScrollView, content_y};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Faded;
 
 /// `list.border-width` and `list.border-radius`, the box both choosers draw.
 const LIST_BORDER: f32 = 1.0;
-const LIST_RADIUS: f32 = 8.0;
+pub(super) const LIST_RADIUS: f32 = 8.0;
 
 /// `list.border-color: #00000029`, a literal in both `.slint` files.
 const LIST_BORDER_COLOR: Color = Color::from_rgba(0.0, 0.0, 0.0, 41.0 / 255.0);
@@ -83,10 +84,7 @@ where
         .on_scroll(move |viewport| on_scroll(content_y(&viewport), viewport.bounds().height))
         .view();
 
-    // `clip: true` on the rounded box: iced's container clips to its rectangle
-    // rather than to the radius, so a row's fill squares the corners the border
-    // rounds.
-    container(scroll)
+    let list = container(scroll)
         .width(Length::Fill)
         .height(Length::Fill)
         .clip(true)
@@ -97,8 +95,11 @@ where
                 radius: LIST_RADIUS.into(),
             },
             ..container::Style::default()
-        })
-        .into()
+        });
+
+    // The renderer's rounded group is the clip that actually follows the border
+    // radius; a rectangular scissor would square every row fill at the corners.
+    Faded::new(list, 1.0).radius(LIST_RADIUS).into()
 }
 
 #[cfg(test)]

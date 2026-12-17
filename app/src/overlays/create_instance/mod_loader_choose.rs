@@ -25,6 +25,7 @@ use iced::{Element, Length};
 use crate::graphics::components::list_item::{Icon, ListItem};
 use crate::graphics::components::zoom_transition::{Direction, Phase, ZoomTransition};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Faded;
 
 use super::version_list;
 
@@ -162,17 +163,22 @@ impl<'a> ModLoaderChoose<'a> {
             ROW_HEIGHT,
         );
 
-        let list: Element<'a, ModLoaderChooseMessage> = version_list::list(
-            tokens,
-            self.versions.len(),
-            (first, last),
-            ROW_HEIGHT,
-            |index| self.row(tokens, &self.versions[index]),
-            |content_y, viewport_height| ModLoaderChooseMessage::Scrolled {
-                content_y,
-                viewport_height,
-            },
-        );
+        let list: Element<'a, ModLoaderChooseMessage> = Faded::new(
+            version_list::list(
+                tokens,
+                self.versions.len(),
+                (first, last),
+                ROW_HEIGHT,
+                |index| self.row(tokens, &self.versions[index]),
+                |content_y, viewport_height| ModLoaderChooseMessage::Scrolled {
+                    content_y,
+                    viewport_height,
+                },
+            ),
+            1.0,
+        )
+        .radius(version_list::LIST_RADIUS)
+        .into();
 
         let content = container(
             iced::widget::column![iced::widget::space().height(Length::Fixed(TOP_GAP)), list]

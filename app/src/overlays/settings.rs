@@ -43,12 +43,18 @@ pub mod settings_general;
 pub mod settings_jvm;
 pub mod theme_row;
 
-use iced::widget::{Column, Row, Space, container, text};
+use std::time::Duration;
+
+use iced::animation::Easing;
+use iced::widget::{Column, Row, Space, container, mouse_area, opaque, space, stack, text};
 use iced::{Element, Length, Padding};
 
 use crate::graphics::components::AppIcon;
 use crate::graphics::components::scroll_view::ScrollView;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Animate;
+use crate::graphics::widgets::Position;
+use crate::graphics::widgets::ease::cubic_bezier;
 
 /// `sidebar-width: 180px`.
 pub const SIDEBAR_WIDTH: f32 = 180.0;
@@ -107,6 +113,19 @@ pub const SECTION_ICONS: [&str; 8] = [
 
 /// The body's scroller, for the caller's `scroll-to(index)`.
 pub const BODY_ID: &str = "settings-body";
+
+const SIDEBAR_ENTER: Duration = Duration::from_millis(260);
+const SIDEBAR_LEAVE: Duration = Duration::from_millis(200);
+const CONTENT_ENTER: Duration = Duration::from_millis(320);
+const CONTENT_LEAVE: Duration = Duration::from_millis(260);
+
+fn enter_curve(x: f32) -> f32 {
+    cubic_bezier(0.0, 0.65, 0.26, 1.0, x)
+}
+
+fn leave_curve(x: f32) -> f32 {
+    cubic_bezier(0.47, 0.0, 1.0, 0.75, x)
+}
 
 /// One row of the sidebar.
 pub struct NavItem<'a> {
@@ -347,11 +366,8 @@ impl<'a> SettingsOverlay<'a> {
     }
 
     pub fn view(self) -> Element<'a, Message> {
-        if !self.open {
-            return Space::new().into();
-        }
-
         let tokens = self.tokens;
+        let open = self.open;
 
         let mut body = Column::new()
             .width(Length::Fill)
@@ -394,43 +410,77 @@ impl<'a> SettingsOverlay<'a> {
             );
         }
 
-        let sidebar = container(nav)
-            .width(Length::Fixed(SIDEBAR_WIDTH))
-            .height(Length::Fill)
-            .style(move |_| container::Style {
-                background: Some(tokens.mantle.into()),
-                ..container::Style::default()
-            });
+        let sidebar = opaque(
+            container(nav)
+                .width(Length::Fixed(SIDEBAR_WIDTH))
+                .height(Length::Fill)
+                .style(move |_| container::Style {
+                    background: Some(tokens.mantle.into()),
+                    ..container::Style::default()
+                }),
+        );
 
-        // The content is declared before the sidebar so the sidebar stays above
-        // it while the two cross during the entrance.
-        // `content-width: min(min(max(root.width * 0.60, 520px), 680px),
-        //   max(0px, root.width - root.sidebar-width - 80px))`, and the panel is the
-        // `Theme.base` rectangle the shadow sits behind: without it the settings
-        // draw straight over the game.
         let width = (self.window_width * 0.6).clamp(520.0, 680.0);
         let width = width.min((self.window_width - SIDEBAR_WIDTH - 80.0).max(0.0));
 
-        let body = container(scroller)
-            .width(Length::Fixed(width))
-            .height(Length::Fill)
-            .style(move |_| container::Style {
-                background: Some(tokens.base.into()),
-                shadow: iced::Shadow {
-                    color: iced::Color::from_rgba(0.0, 0.0, 0.0, 0.2),
-                    offset: iced::Vector::new(0.0, 0.0),
-                    blur_radius: 10.0,
-                },
-                ..container::Style::default()
-            });
+        let body = opaque(
+            container(scroller)
+                .width(Length::Fixed(width))
+                .height(Length::Fill)
+                .style(move |_| container::Style {
+                    background: Some(tokens.base.into()),
+                    shadow: iced::Shadow {
+                        color: iced::Color::from_rgba(0.0, 0.0, 0.0, 0.2),
+                        offset: iced::Vector::new(0.0, 0.0),
+                        blur_radius: 10.0,
+                    },
+                    ..container::Style::default()
+                }),
+        );
 
-        // `sidebar-x`: the sidebar hugs the window's left edge and the body starts
-        // at its right edge; what is left over shows the game behind.
-        Row::new()
-            .push(sidebar)
-            .push(body)
-            .push(Space::new().width(Length::Fill))
-            .into()
+        let sidebar: Element<'a, Message> = Animate::enter(sidebar, open)
+            .opacity(0.0, 1.0)
+            .translate((-SIDEBAR_WIDTH, 0.0), (0.0, 0.0))
+            .enter_duration(SIDEBAR_ENTER)
+            .enter_easing(Easing::Custom(enter_curve))
+            .leave_duration(SIDEBAR_LEAVE)
+            .leave_easing(Easing::Custom(leave_curve))
+            .into();
+        let sidebar = Position::new(sidebar, 0.0, 0.0).width(SIDEBAR_WIDTH);
+
+        let body: Element<'a, Message> = Animate::enter(body, open)
+            .opacity(0.0, 1.0)
+            .translate((-width, 0.0), (0.0, 0.0))
+            .enter_duration(CONTENT_ENTER)
+            .enter_easing(Easing::Custom(enter_curve))
+            .leave_duration(CONTENT_LEAVE)
+            .leave_easing(Easing::Custom(leave_curve))
+            .into();
+        let body = Position::new(body, SIDEBAR_WIDTH, 0.0).width(width);
+
+        let dismiss: Element<'a, Message> =
+            mouse_area(space().width(Length::Fill).height(Length::Fill))
+                .on_press(Message::Closed)
+                .into();
+
+        let root: Element<'a, Message> = stack![dismiss, body, sidebar]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
+
+        let root: Element<'a, Message> = Animate::enter(root, open)
+            .opacity(1.0, 1.0)
+            .enter_duration(CONTENT_ENTER)
+            .leave_duration(Duration::from_millis(280))
+            .gate(true)
+            .into();
+
+        opaque(
+            container(root)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .clip(true),
+        )
     }
 }
 
@@ -483,13 +533,14 @@ mod tests {
         "About",
     ];
 
-    /// A closed drawer draws nothing at all.
+    /// A closed drawer keeps its full-window box for the leave animation but
+    /// gates input and draws nothing once settled.
     #[test]
-    fn a_closed_drawer_draws_nothing() {
+    fn a_closed_drawer_fills_the_window_without_drawing() {
         let drawer = SettingsOverlay::new(Tokens::default(), TITLES);
         let view: Element<'_, Message> = drawer.view();
 
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Shrink);
+        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
     }
 
     /// An open drawer is the sidebar beside the body, so it fills the width.

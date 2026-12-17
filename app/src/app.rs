@@ -54,6 +54,47 @@ impl Screen {
     }
 }
 
+/// The overlay layers whose exit animations need the element kept mounted
+/// after its open flag drops.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OverlaySlot {
+    Settings,
+    News,
+    NewsDetail,
+    AccountDetails,
+    Content,
+    Crash,
+    AccountSummary,
+    Music,
+    Multiplayer,
+    Palette,
+    Dropdown,
+}
+
+const OVERLAY_SLOTS: usize = 11;
+
+impl OverlaySlot {
+    const fn index(self) -> usize {
+        self as usize
+    }
+
+    /// How long the layer's own leave track runs before the shell may drop it.
+    const fn leave(self) -> std::time::Duration {
+        use std::time::Duration;
+
+        match self {
+            Self::Settings => Duration::from_millis(280),
+            Self::News | Self::NewsDetail | Self::AccountDetails | Self::Content | Self::Crash => {
+                Duration::from_millis(520)
+            }
+            Self::AccountSummary => Duration::from_millis(200),
+            Self::Music | Self::Multiplayer => Duration::from_millis(300),
+            Self::Palette => Duration::from_millis(210),
+            Self::Dropdown => Duration::from_millis(200),
+        }
+    }
+}
+
 pub struct App {
     shared: Shared,
     /// The feature controllers: one state per area, each projecting a domain
@@ -68,6 +109,9 @@ pub struct App {
     news: crate::overlays::news::controller::News,
     /// The changelog detail, which is the second half of the news browser.
     news_detail: crate::overlays::news::detail::NewsDetail,
+    /// The detail panel's visibility, kept apart from the document so the panel
+    /// can slide away before `detail-hidden` drops it.
+    news_detail_visible: bool,
     /// The create-instance dialog: its form, its manifest and its loader lists.
     create_instance: crate::overlays::create_instance::controller::CreateInstance,
     /// The Conic Nexus dialog.
@@ -96,6 +140,10 @@ pub struct App {
     /// band shrinks back, since iced unmounts an element the moment its layer
     /// stops asking for it.
     instance_menu_closing: bool,
+    /// Overlay layers still mounted for their exit animation, and the generation
+    /// that lets a stale settle timer be ignored after a reopen.
+    overlay_closing: [Option<u64>; OVERLAY_SLOTS],
+    overlay_generation: [u64; OVERLAY_SLOTS],
     /// The content manager: four grids, their filters and the two detail panels.
     content: crate::overlays::content::controller::Content,
     /// Whether the overlay is up, and which list it drew last.
@@ -120,6 +168,22 @@ pub struct App {
     screens: Screens,
     /// `app.slint`'s overlay layers, above every screen.
     overlays: Overlays<'static>,
+}
+
+fn overlay_slot(index: usize) -> OverlaySlot {
+    match index {
+        0 => OverlaySlot::Settings,
+        1 => OverlaySlot::News,
+        2 => OverlaySlot::NewsDetail,
+        3 => OverlaySlot::AccountDetails,
+        4 => OverlaySlot::Content,
+        5 => OverlaySlot::Crash,
+        6 => OverlaySlot::AccountSummary,
+        7 => OverlaySlot::Music,
+        8 => OverlaySlot::Multiplayer,
+        9 => OverlaySlot::Palette,
+        _ => OverlaySlot::Dropdown,
+    }
 }
 
 /// The news panel's width: `OverlayPanel`'s `max(0px, root.width - 150px)`,
@@ -341,6 +405,8 @@ pub enum Message {
     QuitRequested,
     /// The instance menu's 200ms reveal has run its course: the layer unmounts.
     InstanceMenuSettled,
+    /// An overlay layer's leave track has finished and the shell may drop it.
+    OverlaySettled(OverlaySlot, u64),
     /// `move-selection`: Up and Down walk the instance list.
     MoveSelection(i32),
     Game(screens::game::Message),
@@ -402,6 +468,7 @@ impl App {
             notifications: crate::services::notifications::Notifications::new(),
             news: crate::overlays::news::controller::News::default(),
             news_detail: crate::overlays::news::detail::NewsDetail::default(),
+            news_detail_visible: false,
             create_instance: crate::overlays::create_instance::controller::CreateInstance::new(),
             multiplayer: crate::overlays::multiplayer::controller::Multiplayer::new(),
             background: crate::services::background::Background::new(),
@@ -417,6 +484,8 @@ impl App {
             instance_menu_anchor: (0.0, 0.0),
             instance_menu_key: None,
             instance_menu_closing: false,
+            overlay_closing: [None; OVERLAY_SLOTS],
+            overlay_generation: [0; OVERLAY_SLOTS],
             centre,
             tasks: crate::services::tasks::Tasks::new(),
             config: crate::services::config::ConfigBinding::new(),
@@ -457,7 +526,9 @@ impl App {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        let open_before = self.overlay_open_snapshot();
         let task = self.route(message);
+        let settle = self.track_overlay_closes(open_before, self.overlay_open_snapshot());
 
         // Everything a surface draws is projected after the message, not before
         // it: a listing that just landed, a setting that was just written and an
@@ -484,15 +555,22 @@ impl App {
         super::native::sync_theme(self.shared.tokens);
 
         // The crash prompt, from the report the crash binding holds.
-        self.overlays.set_crash(self.shared.crash.prompt());
+        self.overlays.set_crash(
+            self.shared
+                .crash
+                .prompt()
+                .window_size(self.shared.window_size)
+                .visible(self.shared.crash.visible),
+        );
 
         // The account page, from the store the accounts binding projected and the
         // page's own graph, capes and recent launches.
-        self.overlays.set_account_details(
-            self.shared
-                .account_details
-                .view(&self.shared, self.shared.window_size),
-        );
+        let mut details = self
+            .shared
+            .account_details
+            .view(&self.shared, self.shared.window_size);
+        details = details.panel_visible(self.account_details_open);
+        self.overlays.set_account_details(details);
 
         // The account summary, from the store the accounts binding projected.
         self.overlays.set_account_summary(
@@ -520,7 +598,6 @@ impl App {
         // The notification centre and its previews, likewise from their projection.
         self.overlays.set_notifications(
             iced_ui_notifications::NotificationOverlay::new()
-                .top_inset(super::window::title_bar::HEIGHT)
                 .visible(self.notifications.visible())
                 .clearing(self.notifications.clearing())
                 .notifications(self.notifications.items())
@@ -569,10 +646,67 @@ impl App {
         {
             let opened = self.create_instance.opened().map(Message::CreateInstance);
 
-            return Task::batch([task, opened]);
+            return Task::batch([task, opened, settle]);
         }
 
-        task
+        Task::batch([task, settle])
+    }
+
+    /// Which overlay layers are open right now.
+    fn overlay_open_snapshot(&self) -> [bool; OVERLAY_SLOTS] {
+        [
+            self.shared.shell.open,
+            self.news.visible(),
+            self.news_detail_visible,
+            self.account_details_open,
+            self.content_open,
+            self.shared.crash.visible,
+            self.account_summary_open,
+            self.shared.music.panel_open,
+            self.multiplayer.visible(),
+            self.shared.palette.visible(),
+            self.shared.dropdown.open,
+        ]
+    }
+
+    /// Starts a settle timer when a layer closes, and keeps the layer mounted
+    /// until it fires. A reopen invalidates the old timer through the generation.
+    fn track_overlay_closes(
+        &mut self,
+        before: [bool; OVERLAY_SLOTS],
+        after: [bool; OVERLAY_SLOTS],
+    ) -> Task<Message> {
+        let mut tasks = Vec::new();
+
+        for (index, (&before, &after)) in before.iter().zip(after.iter()).enumerate() {
+            if before == after {
+                continue;
+            }
+
+            self.overlay_generation[index] = self.overlay_generation[index].wrapping_add(1);
+            let generation = self.overlay_generation[index];
+
+            if before && !after {
+                self.overlay_closing[index] = Some(generation);
+                let slot = overlay_slot(index);
+                let duration = slot.leave();
+                tasks.push(Task::perform(
+                    async move {
+                        tokio::time::sleep(duration).await;
+                    },
+                    move |()| Message::OverlaySettled(slot, generation),
+                ));
+            } else {
+                self.overlay_closing[index] = None;
+            }
+        }
+
+        Task::batch(tasks)
+    }
+
+    /// Whether `slot` is open or still playing its exit.
+    fn overlay_active(&self, slot: OverlaySlot, open: bool) -> bool {
+        open || self.overlay_closing[slot.index()].is_some()
     }
 
     /// One message, and what the shell does about it.
@@ -644,6 +778,16 @@ impl App {
             // The menu's reveal has finished shrinking back: its layer unmounts.
             Message::InstanceMenuSettled => {
                 self.instance_menu_closing = false;
+
+                Task::none()
+            }
+            Message::OverlaySettled(slot, generation) => {
+                if self.overlay_closing[slot.index()] == Some(generation) {
+                    self.overlay_closing[slot.index()] = None;
+                    if slot == OverlaySlot::NewsDetail && !self.news_detail_visible {
+                        self.news_detail.hidden();
+                    }
+                }
 
                 Task::none()
             }
@@ -791,12 +935,20 @@ impl App {
                     inner,
                     crate::overlays::content::controller::Message::OpenSave(_)
                 );
+                let detail_settled = matches!(
+                    inner,
+                    crate::overlays::content::controller::Message::DetailSettled(_)
+                );
 
                 if closing {
-                    self.content_open = !matches!(
+                    self.content_open = matches!(
                         inner,
                         crate::overlays::content::controller::Message::CloseDetail
                     );
+                }
+                if matches!(inner, crate::overlays::content::controller::Message::Close)
+                    || detail_settled
+                {
                     self.shared.world_map.close();
                 }
 
@@ -871,12 +1023,12 @@ impl App {
                         }
                         iced_ui_news::Message::CardClicked(id) => self.open_news_card(&id),
                         iced_ui_news::Message::CloseDetail => {
-                            self.news_detail.hidden();
+                            self.news_detail_visible = false;
 
                             Task::none()
                         }
                         iced_ui_news::Message::DetailHidden => {
-                            self.news_detail.hidden();
+                            self.news_detail_visible = false;
 
                             Task::none()
                         }
@@ -996,6 +1148,9 @@ impl App {
                 match inner {
                     Create::Created(ref id) => {
                         let written = id.clone();
+                        if self.shared.dialogs.open == Some(super::shared::Dialog::CreateInstance) {
+                            self.shared.dialogs.close();
+                        }
                         let task = self.create_instance.update(inner, &mut self.shared);
 
                         Task::batch([
@@ -1005,6 +1160,15 @@ impl App {
                                 None => self.reload_instances(),
                             },
                         ])
+                    }
+                    Create::Close => {
+                        if self.shared.dialogs.open == Some(super::shared::Dialog::CreateInstance) {
+                            self.shared.dialogs.close();
+                        }
+
+                        self.create_instance
+                            .update(inner, &mut self.shared)
+                            .map(Message::CreateInstance)
                     }
                     inner => self
                         .create_instance
@@ -1576,6 +1740,7 @@ impl App {
             };
         };
 
+        self.news_detail_visible = true;
         self.news_detail
             .update(crate::overlays::news::detail::Message::open(&entry))
             .map(Message::NewsDetail)
@@ -1629,15 +1794,6 @@ impl App {
         match message {
             Page::Close => {
                 self.account_details_open = false;
-
-                Task::none()
-            }
-            // The band's switcher is the chip's menu: the same panel, opened from
-            // inside the page it was opened from.
-            Page::Summary(
-                iced_ui_account_details::account_details_summary::Message::SwitchAccount,
-            ) => {
-                self.account_summary_open = true;
 
                 Task::none()
             }
@@ -1732,32 +1888,61 @@ impl App {
         use crate::services::notifications::Message as Binding;
         use iced_ui_notifications::Message as Centre;
 
-        let converted = match message {
-            Centre::Close => Some(Binding::Close),
-            Centre::ClearAll => Some(Binding::ClearAll),
-            Centre::TaskActivate(id) | Centre::NotificationActivate(id) => {
-                Some(Binding::Activate(id))
+        match message {
+            Centre::TaskActivate(id) => {
+                if let Some(target) = self.tasks.activate(id) {
+                    log::debug!(
+                        target: "app",
+                        "the centre asked to open task {id} at {target:?}; navigation is not wired yet"
+                    );
+                }
+
+                Task::none()
             }
-            Centre::TaskExpireToast(id) | Centre::NotificationExpire(id) => {
-                Some(Binding::Expire(id))
+            Centre::TaskDeadline(id) => {
+                crate::services::tasks::close_preview(&mut self.shared, id);
+
+                Task::none()
             }
-            Centre::NotificationDismiss(id) => Some(Binding::Dismiss(id)),
+            Centre::TaskExpireToast(id) => {
+                crate::services::tasks::expire_preview(&mut self.shared, id);
+
+                Task::none()
+            }
+            Centre::NotificationDeadline(id) => self
+                .notifications
+                .update(Binding::Deadline(id))
+                .map(Message::Notifications),
             Centre::TaskCancel(id) => {
                 log::debug!(
                     target: "app",
                     "the centre asked to cancel task {id}; the task binding owns that"
                 );
 
-                None
+                Task::none()
             }
-        };
+            other => {
+                let converted = match other {
+                    Centre::Close => Some(Binding::Close),
+                    Centre::ClearAll => Some(Binding::ClearAll),
+                    Centre::NotificationActivate(id) => Some(Binding::Activate(id)),
+                    Centre::NotificationExpire(id) => Some(Binding::Expire(id)),
+                    Centre::NotificationDismiss(id) => Some(Binding::Dismiss(id)),
+                    Centre::TaskActivate(_)
+                    | Centre::TaskCancel(_)
+                    | Centre::TaskDeadline(_)
+                    | Centre::TaskExpireToast(_)
+                    | Centre::NotificationDeadline(_) => None,
+                };
 
-        match converted {
-            Some(message) => self
-                .notifications
-                .update(message)
-                .map(Message::Notifications),
-            None => Task::none(),
+                match converted {
+                    Some(message) => self
+                        .notifications
+                        .update(message)
+                        .map(Message::Notifications),
+                    None => Task::none(),
+                }
+            }
         }
     }
 
@@ -2090,20 +2275,25 @@ impl App {
 
         // The content manager's overlay sits over the screens and under the bar,
         // which is where the `.slint` mounted it.
-        let content = self.content_open.then(|| {
-            crate::overlays::content::overlay::view(
-                &self.content,
-                self.shared.tokens,
-                self.shared.window_size,
-                self.shared.i18n,
-                self.overlays.filter_panel.as_ref(),
-                &self.shared.world_map,
-            )
-        });
+        let content = self
+            .overlay_active(OverlaySlot::Content, self.content_open)
+            .then(|| {
+                crate::overlays::content::overlay::view(
+                    &self.content,
+                    self.shared.tokens,
+                    self.shared.window_size,
+                    self.shared.i18n,
+                    self.overlays.filter_panel.as_ref(),
+                    &self.shared.world_map,
+                )
+            });
 
         // The news browser: the flow its binding built, the search row over it, and
         // the changelog detail the second half of the binding reads.
-        let news: Option<Element<'_, Message>> = self.news.visible().then(|| {
+        let news: Option<Element<'_, Message>> = (self
+            .overlay_active(OverlaySlot::News, self.news.visible())
+            || self.overlay_active(OverlaySlot::NewsDetail, self.news_detail_visible))
+        .then(|| {
             use crate::overlays::news::news_panel::NewsListPanel;
             use crate::overlays::news::news_root::{Message as Root, NewsRoot};
             use crate::overlays::news::news_search_panel::NewsSearchPanel;
@@ -2165,7 +2355,7 @@ impl App {
                 .on_card_clicked(|card| Root::CardClicked(card.id.clone()))
                 .view();
 
-            let detail_open = self.news_detail.is_open();
+            let detail_open = self.news_detail_visible;
             let detail = self
                 .news_detail
                 .view(self.shared.tokens, catalog, panel_width, height)
@@ -2189,7 +2379,7 @@ impl App {
                 ))
                 .list(list)
                 .detail(detail)
-                .list_visible(true)
+                .list_visible(self.news.visible())
                 .detail_visible(detail_open)
                 .on_close(Root::Close)
                 .on_close_detail(Root::CloseDetail)
@@ -2208,7 +2398,7 @@ impl App {
 
                 let layer = InstanceSettingsRoot::new(InstanceSettings::new(config))
                     .window_size(self.shared.window_size)
-                    .visible(true)
+                    .visible(self.instance_settings.panel_visible())
                     .view(self.shared.tokens)
                     .map(|root| match root {
                         RootMessage::Closed => Message::InstanceSettings(Inner::Closed),
@@ -2236,9 +2426,7 @@ impl App {
             screens,
             instance_settings,
             content,
-            self.shared
-                .shell
-                .open
+            self.overlay_active(OverlaySlot::Settings, self.shared.shell.open)
                 .then(|| self.settings.view(&self.shared).map(Message::Settings)),
             news,
             self.title_bar.view(&self.shared),
@@ -2250,44 +2438,40 @@ impl App {
         // element borrows the binding that drives it: `Overlays` holds no state of
         // its own and receives finished elements only.
         let extension = self.multiplayer.overlay();
-        let layers: Element<'_, Message> = if self.multiplayer.visible() {
-            // `MultiplayerExtension` is the dialog's *body*: `Dialog` is what mounts
-            // it over the scrim, centres it and closes on a press outside, exactly as
-            // `multiplayer-extension.slint` wraps it.
-            let dialog_width = extension.dialog_width();
-            let body = extension.view(self.shared.tokens).map(|inner| {
-                Message::Multiplayer(
-                    crate::overlays::multiplayer::controller::Message::Extension(inner),
-                )
-            });
+        let dialog: Element<'_, Message> =
+            if self.overlay_active(OverlaySlot::Multiplayer, self.multiplayer.visible()) {
+                // `MultiplayerExtension` is the dialog's *body*: `Dialog` is what mounts
+                // it over the scrim, centres it and closes on a press outside, exactly as
+                // `multiplayer-extension.slint` wraps it.
+                let dialog_width = extension.dialog_width();
+                let body = extension.view(self.shared.tokens).map(|inner| {
+                    Message::Multiplayer(
+                        crate::overlays::multiplayer::controller::Message::Extension(inner),
+                    )
+                });
 
-            let dialog = crate::overlays::dialogs::shell::Dialog::new(self.shared.tokens, body)
-                .dialog_visible(true)
-                .dialog_width(dialog_width)
-                .dismissible(true)
-                .on_dismiss(Message::Multiplayer(
-                    crate::overlays::multiplayer::controller::Message::Extension(
-                        crate::overlays::multiplayer::MultiplayerExtensionMessage::Manager(
-                            crate::overlays::multiplayer::MultiplayerManagerMessage::LeaveRoom,
-                        ),
-                    ),
-                ))
-                .view();
-
-            iced::widget::stack![layers, dialog]
-                .width(iced::Length::Fill)
-                .height(iced::Length::Fill)
-                .into()
-        } else {
-            layers
-        };
+                crate::overlays::dialogs::shell::Dialog::new(self.shared.tokens, body)
+                    .dialog_visible(self.multiplayer.visible())
+                    .dialog_width(dialog_width)
+                    .dismissible(true)
+                    .on_dismiss(Message::Multiplayer(
+                        crate::overlays::multiplayer::controller::Message::Close,
+                    ))
+                    .view()
+            } else {
+                iced::widget::Space::new()
+                    .width(iced::Length::Fill)
+                    .height(iced::Length::Fill)
+                    .into()
+            };
 
         // `stack!` is `Length::Shrink` by construction, and a shrinking stack lays
         // its layers out inside the base layer's intrinsic size: a `Fill` background
         // resolves to nothing and every later layer is clamped to nothing. The
         // `.slint` root is a rectangle over the whole window, so the stack states
-        // that size itself.
-        iced::widget::stack![background, layers]
+        // that size itself. The third slot stays present so opening the multiplayer
+        // dialog does not change the tree above the screens and replay their entrance.
+        iced::widget::stack![background, layers, dialog]
             .width(iced::Length::Fill)
             .height(iced::Length::Fill)
             .into()
@@ -2324,11 +2508,27 @@ impl App {
     }
 
     fn overlays_data(&self) -> overlays::OverlayData {
+        let active = |slot: OverlaySlot, open: bool| self.overlay_active(slot, open);
         overlays::OverlayData {
+            retain: overlays::Retain {
+                settings: active(OverlaySlot::Settings, self.shared.shell.open),
+                news: active(OverlaySlot::News, self.news.visible())
+                    || active(OverlaySlot::NewsDetail, self.news_detail_visible),
+                account_details: active(OverlaySlot::AccountDetails, self.account_details_open),
+                content: active(OverlaySlot::Content, self.content_open),
+                crash: active(OverlaySlot::Crash, self.shared.crash.visible),
+                account_summary: active(OverlaySlot::AccountSummary, self.account_summary_open),
+                music: active(OverlaySlot::Music, self.shared.music.panel_open),
+                multiplayer: active(OverlaySlot::Multiplayer, self.multiplayer.visible()),
+                palette: active(OverlaySlot::Palette, self.shared.palette.visible()),
+                dropdown: active(OverlaySlot::Dropdown, self.shared.dropdown.open),
+            },
             window_size: self.shared.window_size,
             // The four whose state the shell already holds.
             settings_open: self.shared.shell.open,
             settings_section: self.shared.shell.active_section,
+            content_open: self.content_open,
+            instance_settings_open: self.instance_settings.panel_visible(),
             palette_open: self.shared.palette.visible(),
             music_open: self.shared.music.panel_open,
             crash_visible: self.shared.crash.visible,

@@ -39,13 +39,46 @@
 //!   cut rather than ellipsized.
 //! * The 120ms `animate background` on a card's hover snaps.
 
+use std::time::Duration;
+
+use crate::graphics::widgets::Animate;
+use crate::graphics::widgets::Deadline;
 use crate::graphics::widgets::button;
+use crate::graphics::widgets::ease::cubic_bezier;
+use iced::animation::Easing;
 use iced::border::Radius;
-use iced::widget::{column, container, mouse_area, opaque, row, scrollable, space, stack, text};
+use iced::widget::{
+    column, container, keyed_column, mouse_area, opaque, row, scrollable, space, stack, text,
+};
 use iced::{Background, Border, Color, Element, Length, Padding, Shadow, Vector, alignment};
 
 use crate::graphics::components::AppIcon;
 use crate::graphics::theme::Tokens;
+
+const PANEL_ENTER: Duration = Duration::from_millis(220);
+const PANEL_LEAVE: Duration = Duration::from_millis(180);
+const ROW_ENTER: Duration = Duration::from_millis(240);
+const ROW_LEAVE: Duration = Duration::from_millis(200);
+const ROW_FADE_LEAVE: Duration = Duration::from_millis(160);
+const CLEAR_STAGGER: Duration = Duration::from_millis(40);
+const PREVIEW_LIFETIME: Duration = Duration::from_secs(5);
+const PREVIEW_LEAVE: Duration = Duration::from_millis(220);
+
+fn panel_enter_curve(x: f32) -> f32 {
+    cubic_bezier(0.0, 0.47, 0.25, 1.0, x)
+}
+
+fn panel_leave_curve(x: f32) -> f32 {
+    cubic_bezier(0.47, 0.0, 1.0, 0.75, x)
+}
+
+fn row_enter_curve(x: f32) -> f32 {
+    cubic_bezier(0.0, 0.55, 0.35, 1.0, x)
+}
+
+fn row_leave_curve(x: f32) -> f32 {
+    cubic_bezier(0.55, 0.0, 1.0, 0.45, x)
+}
 
 /// The toast column's `toast-width: 320px` and `toast-margin: 16px`.
 const TOAST_WIDTH: f32 = 320.0;
@@ -662,16 +695,32 @@ impl<'a> TaskToast<'a> {
         let item = self.item;
         let card = TaskRow::card(item, tokens, true);
 
-        let slot = container(card)
+        let slot: Element<'a, Message> = container(card)
             .width(Length::Fill)
-            .height(Length::Fixed(TASK_HEIGHT));
+            .height(Length::Fixed(TASK_HEIGHT))
+            .into();
 
-        if item.action_kind == "none" {
-            return slot.into();
-        }
+        let slot: Element<'a, Message> = if item.action_kind == "none" {
+            slot
+        } else {
+            mouse_area(slot)
+                .on_press(Message::TaskActivate(item.id))
+                .into()
+        };
 
-        mouse_area(slot)
-            .on_press(Message::TaskActivate(item.id))
+        let animated: Element<'a, Message> = Animate::enter(slot, !item.closing)
+            .opacity(0.0, 1.0)
+            .translate((48.0, 0.0), (0.0, 0.0))
+            .enter_duration(ROW_ENTER)
+            .enter_easing(Easing::Custom(row_enter_curve))
+            .leave_duration(ROW_LEAVE)
+            .leave_easing(Easing::Custom(row_leave_curve))
+            .gate(true)
+            .into();
+
+        Deadline::new(animated, PREVIEW_LIFETIME, Message::TaskDeadline(item.id))
+            .closing(item.closing)
+            .leave(PREVIEW_LEAVE, Message::TaskExpireToast(item.id))
             .into()
     }
 }
@@ -876,17 +925,46 @@ impl<'a> NotificationRow<'a> {
             ..container::Style::default()
         });
 
-        if self.fade_on_body_click && !item.has_action {
-            return card.into();
+        let content: Element<'a, Message> = if item.has_action {
+            mouse_area(card)
+                .on_press(Message::NotificationActivate(item.id))
+                .into()
+        } else {
+            card.into()
+        };
+
+        let closing = item.closing || self.clearing;
+        let fading_only = !self.slide_on_exit;
+        let leave = if self.clearing || fading_only {
+            ROW_FADE_LEAVE
+        } else {
+            ROW_LEAVE
+        };
+        let delay = if self.clearing {
+            CLEAR_STAGGER * self.clear_index as u32
+        } else {
+            Duration::ZERO
+        };
+        let easing = if self.clearing || fading_only {
+            Easing::EaseOutQuad
+        } else {
+            Easing::Custom(row_leave_curve)
+        };
+
+        let mut animate = Animate::enter(content, !closing)
+            .opacity(0.0, 1.0)
+            .enter_duration(ROW_ENTER)
+            .enter_easing(Easing::Custom(row_enter_curve))
+            .leave_duration(leave)
+            .leave_easing(easing)
+            .leave_delay(delay)
+            .gate(true);
+
+        if self.slide_on_exit {
+            animate = animate.translate((self.slide_distance, 0.0), (0.0, 0.0));
         }
 
-        if !item.has_action {
-            return card.into();
-        }
-
-        mouse_area(card)
-            .on_press(Message::NotificationActivate(item.id))
-            .into()
+        animate.into()
     }
 }
 
@@ -912,12 +990,22 @@ impl<'a> NotificationToast<'a> {
     /// `slide-distance: 48px`, floating, tossing on dismiss and fading before its
     /// action runs.
     pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
-        NotificationRow::new(self.item)
+        let item = self.item;
+        let content: Element<'a, Message> = NotificationRow::new(item)
             .slide_distance(48.0)
             .floating(true)
             .fall_on_dismiss(true)
             .fade_on_body_click(true)
-            .view(tokens)
+            .view(tokens);
+
+        Deadline::new(
+            content,
+            PREVIEW_LIFETIME,
+            Message::NotificationDeadline(item.id),
+        )
+        .closing(item.closing)
+        .leave(PREVIEW_LEAVE, Message::NotificationExpire(item.id))
+        .into()
     }
 }
 
@@ -957,30 +1045,36 @@ impl NotificationToasts {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
-        let mut column_ = column![].spacing(0.0);
-
-        for item in &self.tasks {
-            column_ = column_.push(
+        let tasks = keyed_column(self.tasks.iter().map(|item| {
+            (
+                item.id,
                 container(TaskToast::new(item).view(tokens))
                     .width(Length::Fill)
                     .height(Length::Fixed(TASK_TOAST_PITCH - 8.0))
                     .padding(Padding {
                         bottom: 8.0,
                         ..Padding::ZERO
-                    }),
-            );
-        }
+                    })
+                    .into(),
+            )
+        }))
+        .width(Length::Fill);
 
-        for item in &self.notifications {
-            column_ = column_.push(
+        let notices = keyed_column(self.notifications.iter().map(|item| {
+            (
+                item.id,
                 container(NotificationToast::new(item).view(tokens))
                     .width(Length::Fill)
                     .padding(Padding {
                         bottom: NOTICE_SPACING,
                         ..Padding::ZERO
-                    }),
-            );
-        }
+                    })
+                    .into(),
+            )
+        }))
+        .width(Length::Fill);
+
+        let column_ = column![tasks, notices].spacing(0.0);
 
         container(column_)
             .width(Length::Fixed(TOAST_WIDTH))
@@ -1002,9 +1096,6 @@ impl NotificationToasts {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct NotificationOverlay {
     visible: bool,
-    /// The band's top edge. The `.slint` mounts the centre inside the band under
-    /// the title bar, so a panel at `y: 0` of the band starts below the bar.
-    top_inset: f32,
     clearing: bool,
     tasks: Vec<TaskItem>,
     notifications: Vec<NotificationItem>,
@@ -1014,12 +1105,6 @@ impl NotificationOverlay {
     /// The `.slint` default: closed.
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// The band's top edge, which the panel starts at.
-    pub fn top_inset(mut self, top_inset: f32) -> Self {
-        self.top_inset = top_inset;
-        self
     }
 
     /// `NotificationState.visible`, and with it whether the panel is drawn.
@@ -1047,9 +1132,7 @@ impl NotificationOverlay {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
-        if !self.visible {
-            return space().into();
-        }
+        let visible = self.visible;
 
         let mut panel = column![self.heading(tokens)].spacing(PANEL_SPACING);
 
@@ -1061,36 +1144,59 @@ impl NotificationOverlay {
             panel = panel.push(self.notice_section(tokens));
         }
 
-        let panel = container(self.scroll(panel))
-            .width(Length::Fixed(PANEL_WIDTH))
-            .height(Length::Fill)
-            .style(move |_| container::Style {
-                background: Some(Background::Color(tokens.base)),
-                shadow: Shadow {
-                    color: PANEL_SHADOW,
-                    offset: Vector::ZERO,
-                    blur_radius: PANEL_SHADOW_BLUR,
-                },
-                ..container::Style::default()
-            });
-
-        // The scrim closes the centre; `opaque` keeps the panel's own presses off
-        // it.
-        let scrim =
-            mouse_area(space().width(Length::Fill).height(Length::Fill)).on_press(Message::Close);
-
-        stack![
-            scrim,
-            container(opaque(panel))
-                .width(Length::Fill)
+        let panel = opaque(
+            container(self.scroll(panel))
+                .width(Length::Fixed(PANEL_WIDTH))
                 .height(Length::Fill)
-                .align_x(alignment::Horizontal::Right)
-                .padding(Padding {
-                    top: self.top_inset,
-                    ..Padding::ZERO
-                })
-        ]
-        .into()
+                .style(move |_| container::Style {
+                    background: Some(Background::Color(tokens.base)),
+                    shadow: Shadow {
+                        color: PANEL_SHADOW,
+                        offset: Vector::ZERO,
+                        blur_radius: PANEL_SHADOW_BLUR,
+                    },
+                    ..container::Style::default()
+                }),
+        );
+
+        let panel: Element<'_, Message> = Animate::enter(panel, visible)
+            .opacity(1.0, 1.0)
+            .translate((PANEL_WIDTH, 0.0), (0.0, 0.0))
+            .enter_duration(PANEL_ENTER)
+            .enter_easing(Easing::Custom(panel_enter_curve))
+            .leave_duration(PANEL_LEAVE)
+            .leave_easing(Easing::Custom(panel_leave_curve))
+            .into();
+
+        let panel = container(panel)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(alignment::Horizontal::Right)
+            .align_y(alignment::Vertical::Top);
+
+        let dismiss: Element<'_, Message> =
+            mouse_area(space().width(Length::Fill).height(Length::Fill))
+                .on_press(Message::Close)
+                .into();
+
+        let root: Element<'_, Message> = stack![dismiss, panel]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
+        let root: Element<'_, Message> = opaque(root);
+
+        let root: Element<'_, Message> = Animate::enter(root, visible)
+            .opacity(1.0, 1.0)
+            .enter_duration(PANEL_ENTER)
+            .leave_duration(PANEL_LEAVE)
+            .gate(true)
+            .into();
+
+        container(root)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .clip(true)
+            .into()
     }
 
     /// The panel's `ScrollView`, 8px inset top and bottom.
@@ -1171,15 +1277,24 @@ impl NotificationOverlay {
         .width(Length::Fill)
         .height(Length::Fixed(HEADING_HEIGHT));
 
-        let mut rows = column![header].spacing(TASK_SPACING);
-
-        for item in &self.tasks {
-            rows = rows.push(
-                container(self.task_row(tokens, item))
-                    .width(Length::Fill)
-                    .height(Length::Fixed(TASK_ROW_PITCH - 8.0)),
-            );
-        }
+        let rows = column![header].spacing(TASK_SPACING).push(
+            keyed_column(self.tasks.iter().map(|item| {
+                let row: Element<'_, Message> = Animate::enter(
+                    container(self.task_row(tokens, item))
+                        .width(Length::Fill)
+                        .height(Length::Fixed(TASK_ROW_PITCH - 8.0)),
+                    true,
+                )
+                .opacity(0.0, 1.0)
+                .translate((24.0, 0.0), (0.0, 0.0))
+                .enter_duration(ROW_ENTER)
+                .enter_easing(Easing::Custom(row_enter_curve))
+                .into();
+                (item.id, row)
+            }))
+            .width(Length::Fill)
+            .spacing(TASK_SPACING),
+        );
 
         container(rows)
             .width(Length::Fill)
@@ -1194,17 +1309,16 @@ impl NotificationOverlay {
     /// The notices, each in its own slot: a card's height follows its text, so
     /// they stack in a column rather than at a pitch.
     fn notice_section(&self, tokens: Tokens) -> Element<'_, Message> {
-        let mut rows = column![].spacing(NOTICE_SPACING).width(Length::Fill);
-
-        for (index, item) in self.notifications.iter().enumerate() {
-            rows = rows.push(
-                NotificationRow::new(item)
-                    .clearing(self.clearing)
-                    .clear_index(index)
-                    .slide_on_exit(false)
-                    .view(tokens),
-            );
-        }
+        let rows = keyed_column(self.notifications.iter().enumerate().map(|(index, item)| {
+            let row: Element<'_, Message> = NotificationRow::new(item)
+                .clearing(self.clearing)
+                .clear_index(index)
+                .slide_on_exit(false)
+                .view(tokens);
+            (item.id, row)
+        }))
+        .spacing(NOTICE_SPACING)
+        .width(Length::Fill);
 
         container(rows)
             .width(Length::Fill)
@@ -1224,9 +1338,13 @@ pub enum Message {
     TaskActivate(u64),
     /// `TaskState.request-cancel`: the task's X was pressed.
     TaskCancel(u64),
+    /// A task preview's five seconds ran out with the pointer away.
+    TaskDeadline(u64),
     /// `TaskState.expire-toast`: the preview's deadline passed or it was
     /// dismissed.
     TaskExpireToast(u64),
+    /// A notice preview's five seconds ran out with the pointer away.
+    NotificationDeadline(u64),
     /// `NotificationState.activate`: the notice's action runs.
     NotificationActivate(u64),
     /// `NotificationState.dismiss`: the notice itself goes.

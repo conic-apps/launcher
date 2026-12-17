@@ -32,6 +32,13 @@ use crate::graphics::widgets::ease::EASE as CSS_EASE;
 /// The default duration for a transition that does not name one.
 const DEFAULT_DURATION: Duration = Duration::from_millis(200);
 
+#[derive(Debug, Clone, Copy)]
+struct Timing {
+    duration: Duration,
+    delay: Duration,
+    easing: Easing,
+}
+
 /// Draws `content` at an animated opacity and transform.
 pub struct Animate<'a, Message, Theme, Renderer>
 where
@@ -40,9 +47,9 @@ where
     content: Element<'a, Message, Theme, Renderer>,
     target: f32,
     replay: bool,
-    delay: Duration,
-    duration: Duration,
-    easing: Easing,
+    enter: Timing,
+    leave: Timing,
+    gate: bool,
     opacity: (f32, f32),
     translate: (Vector, Vector),
     scale: (f32, f32),
@@ -58,9 +65,17 @@ where
             content: content.into(),
             target,
             replay: false,
-            delay: Duration::ZERO,
-            duration: DEFAULT_DURATION,
-            easing: CSS_EASE,
+            enter: Timing {
+                duration: DEFAULT_DURATION,
+                delay: Duration::ZERO,
+                easing: CSS_EASE,
+            },
+            leave: Timing {
+                duration: DEFAULT_DURATION,
+                delay: Duration::ZERO,
+                easing: CSS_EASE,
+            },
+            gate: false,
             opacity: (0.0, 1.0),
             translate: (Vector::ZERO, Vector::ZERO),
             scale: (1.0, 1.0),
@@ -104,19 +119,64 @@ where
 
     /// `delay`.
     pub fn delay(mut self, delay: Duration) -> Self {
-        self.delay = delay;
+        self.enter.delay = delay;
+        self.leave.delay = delay;
         self
     }
 
     /// `duration`.
     pub fn duration(mut self, duration: Duration) -> Self {
-        self.duration = duration;
+        self.enter.duration = duration;
+        self.leave.duration = duration;
         self
     }
 
     /// `easing`.
     pub fn easing(mut self, easing: Easing) -> Self {
-        self.easing = easing;
+        self.enter.easing = easing;
+        self.leave.easing = easing;
+        self
+    }
+
+    /// The duration of the transition towards a higher target.
+    pub fn enter_duration(mut self, duration: Duration) -> Self {
+        self.enter.duration = duration;
+        self
+    }
+
+    /// The duration of the transition towards a lower target.
+    pub fn leave_duration(mut self, duration: Duration) -> Self {
+        self.leave.duration = duration;
+        self
+    }
+
+    /// The delay of the transition towards a higher target.
+    pub fn enter_delay(mut self, delay: Duration) -> Self {
+        self.enter.delay = delay;
+        self
+    }
+
+    /// The delay of the transition towards a lower target.
+    pub fn leave_delay(mut self, delay: Duration) -> Self {
+        self.leave.delay = delay;
+        self
+    }
+
+    /// The easing of the transition towards a higher target.
+    pub fn enter_easing(mut self, easing: Easing) -> Self {
+        self.enter.easing = easing;
+        self
+    }
+
+    /// The easing of the transition towards a lower target.
+    pub fn leave_easing(mut self, easing: Easing) -> Self {
+        self.leave.easing = easing;
+        self
+    }
+
+    /// Makes the wrapper non-interactive and undrawn once it settles at zero.
+    pub fn gate(mut self, gate: bool) -> Self {
+        self.gate = gate;
         self
     }
 
@@ -141,9 +201,9 @@ struct State {
 }
 
 impl State {
-    fn new(animation: Animation<f32>, initial: f32) -> Self {
+    fn new(initial: f32) -> Self {
         Self {
-            animation,
+            animation: Animation::new(initial),
             value: initial,
             started: false,
             last_target: initial,
@@ -178,12 +238,8 @@ where
 
     fn state(&self) -> tree::State {
         let initial = if self.replay { 0.0 } else { self.target };
-        let animation = Animation::new(initial)
-            .duration(self.duration)
-            .easing(self.easing)
-            .delay(self.delay);
 
-        tree::State::new(State::new(animation, initial))
+        tree::State::new(State::new(initial))
     }
 
     fn layout(
@@ -220,27 +276,69 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        if let Event::Window(window::Event::RedrawRequested(now)) = event {
+        let redraw_now = match event {
+            Event::Window(window::Event::RedrawRequested(now)) => Some(*now),
+            _ => None,
+        };
+        let redraw = redraw_now.is_some();
+
+        {
             let state = tree.state.downcast_mut::<State>();
 
-            if !state.started || state.last_target != self.target {
+            if !state.started {
                 state.started = true;
+
+                if (state.value - self.target).abs() > f32::EPSILON {
+                    let now = redraw_now.unwrap_or_else(Instant::now);
+                    let timing = if self.target > state.value {
+                        self.enter
+                    } else {
+                        self.leave
+                    };
+
+                    state.animation = Animation::new(state.value)
+                        .duration(timing.duration)
+                        .easing(timing.easing)
+                        .delay(timing.delay);
+                    state.animation.go_mut(self.target, now);
+                    shell.request_redraw();
+                }
+
                 state.last_target = self.target;
-                state.animation.go_mut(self.target, *now);
+            } else if state.last_target != self.target {
+                let now = redraw_now.unwrap_or_else(Instant::now);
+                let timing = if self.target > state.last_target {
+                    self.enter
+                } else {
+                    self.leave
+                };
+
+                state.animation = Animation::new(state.value)
+                    .duration(timing.duration)
+                    .easing(timing.easing)
+                    .delay(timing.delay);
+                state.animation.go_mut(self.target, now);
+                state.last_target = self.target;
+                shell.request_redraw();
             }
 
-            state.value = state.animation.interpolate_with(|value| value, *now);
+            if let Some(now) = redraw_now {
+                state.value = state.animation.interpolate_with(|value| value, now);
 
-            if state.animation.is_animating(*now) {
-                shell.request_redraw();
-            } else {
-                state.value = self.target;
+                if state.animation.is_animating(now) {
+                    shell.request_redraw();
+                } else {
+                    state.value = self.target;
+                }
             }
         }
 
         let state = tree.state.downcast_ref::<State>();
         let (opacity, _, _) = self.effects(state.value);
-        let redraw = matches!(event, Event::Window(window::Event::RedrawRequested(_)));
+
+        if self.gate && self.target <= 0.0 && state.value <= 0.001 {
+            return;
+        }
 
         // A nested entrance still has to see redraw ticks while its ancestor is
         // at zero opacity, or it only starts animating after the ancestor has
@@ -272,7 +370,7 @@ where
         let state = tree.state.downcast_ref::<State>();
         let (opacity, _, _) = self.effects(state.value);
 
-        if opacity <= 0.01 {
+        if opacity <= 0.01 || (self.gate && self.target <= 0.0 && state.value <= 0.001) {
             return mouse::Interaction::None;
         }
 
@@ -298,7 +396,7 @@ where
         let state = tree.state.downcast_ref::<State>();
         let (opacity, translate, scale) = self.effects(state.value);
 
-        if opacity <= 0.0 {
+        if opacity <= 0.0 || (self.gate && self.target <= 0.0 && state.value <= 0.001) {
             return;
         }
 

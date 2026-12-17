@@ -871,6 +871,7 @@ where
                         .width(settings.code_size.0 / 2.0)
                         .scroller_width(settings.code_size.0 / 2.0),
                 ))
+                .wheel_step(2.0)
                 .style(move |_, status| tokens.scrollable(status)),
         )
         .width(Length::Fill)

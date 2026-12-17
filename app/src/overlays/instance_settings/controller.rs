@@ -137,6 +137,8 @@ pub enum Message {
     /// The overlay was closed from outside it — the scrim, or a row that hands
     /// over to another dialog.
     Closed,
+    /// The leave animation finished, so the draft can be dropped.
+    Settled(u64),
     /// A press the shell carries out.
     Request(Request),
 }
@@ -458,6 +460,8 @@ pub struct InstanceSettings {
     touches_game_view: bool,
     /// The write window the last edit armed.
     revision: u64,
+    /// The scrim closed the overlay and its leave animation is playing.
+    closing: Option<u64>,
 }
 
 impl InstanceSettings {
@@ -466,9 +470,15 @@ impl InstanceSettings {
         Self::default()
     }
 
-    /// Whether the overlay is up.
+    /// Whether the overlay still holds a draft, including while it leaves.
     pub fn is_open(&self) -> bool {
         self.form.is_some()
+    }
+
+    /// `panel-visible`: false once the scrim closes it, while the draft outlives
+    /// the leave animation.
+    pub fn panel_visible(&self) -> bool {
+        self.form.is_some() && self.closing.is_none()
     }
 
     /// The instance being edited, which is what a write names.
@@ -509,6 +519,20 @@ impl InstanceSettings {
         };
     }
 
+    /// Starts the leave animation; [`Message::Settled`] drops the draft after it.
+    fn begin_close(&mut self) -> Task<Message> {
+        let generation = self.revision.wrapping_add(1);
+        self.closing = Some(generation);
+
+        Task::perform(
+            async move {
+                tokio::time::sleep(std::time::Duration::from_millis(520)).await;
+                generation
+            },
+            Message::Settled,
+        )
+    }
+
     /// The values [`overlay::InstanceSettings`] draws, or `None` while it is
     /// closed.
     pub fn config<'a>(&'a self, shared: &Shared) -> Option<overlay::InstanceSettingsConfig<'a>> {
@@ -526,6 +550,7 @@ impl InstanceSettings {
                 self.carried = instance.config.launch_config.clone();
                 self.form = Some(Form::open(&instance, background));
                 self.stored = Some(instance);
+                self.closing = None;
                 Task::none()
             }
             Message::Unavailable => {
@@ -552,7 +577,16 @@ impl InstanceSettings {
                 Task::none()
             }
             Message::Closed => {
-                self.close();
+                if self.form.is_none() || self.closing.is_some() {
+                    return Task::none();
+                }
+
+                self.begin_close()
+            }
+            Message::Settled(generation) => {
+                if self.closing == Some(generation) {
+                    self.close();
+                }
                 Task::none()
             }
             // The shell's to carry out; nothing here to do.

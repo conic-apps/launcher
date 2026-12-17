@@ -3,28 +3,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! `account-details/account-details-summary.slint`: the account's head band —
-//! the avatar, the name with its switcher, and the auth details — edge to edge
-//! under the title bar so the two read as one.
+//! the avatar, the name and the auth details — edge to edge under the title bar
+//! so the two read as one.
 //!
-//! two of the `.slint`'s jobs stay with the caller:
-//!
-//! * The shadow under the avatar. It is a bitmap `AvatarMask.drop-shadow` builds
-//!   in the pixels, following the head's alpha; `drop-shadow-*` would cast a
-//!   square from the box. iced has neither, and an `image` cannot carry a blurred
-//!   alpha, so the head is drawn alone.
-//! * The switcher's dropdown. The `.slint` writes eight `Dropdown` fields and then
-//!   mirrors the choice back into `select-account`/`add-account`. A `view` neither
-//!   writes global state nor owns a menu, so the 36×30 hit area reports
-//!   [`Message::SwitchAccount`] and the caller opens its own account menu at the
-//!   anchor and routes the choice.
-//!
-//! The switcher's 120ms `icon-color` fade and its 90% press scale are gone with
-//! the other per-element animations: the glyph keeps its resting alpha, and the
-//! hit area has no fill of its own to report the press.
+//! The shadow under the avatar stays with the caller: it is a bitmap built from
+//! the head's alpha, which iced's square drop shadow cannot express.
 
 use std::borrow::Cow;
 
-use iced::widget::{column, container, image, mouse_area, row, text};
+use iced::widget::{column, container, image, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels};
 
 use crate::graphics::components::AppIcon;
@@ -48,15 +35,11 @@ const BAND_SPACING: f32 = 18.0;
 const AVATAR_SIZE: f32 = 64.0;
 /// The name column's `spacing: 10px`, and the two rows inside it.
 const COLUMN_SPACING: f32 = 10.0;
-const NAME_ROW_SPACING: f32 = 8.0;
 const DETAIL_ROW_SPACING: f32 = 18.0;
 
-/// The name, its switcher, and the detail rows.
+/// The name and the detail rows.
 const NAME_SIZE: f32 = 20.0;
 const NAME_ALPHA: f32 = 0.95;
-const SWITCH_SIZE: iced::Size = iced::Size::new(36.0, 30.0);
-const SWITCH_ICON: f32 = 16.0;
-const SWITCH_ALPHA: f32 = 0.9;
 /// The detail rows' icon (16px, `with-alpha(0.509)`) and label (12px, alpha 0.65).
 const DETAIL_ICON: f32 = 16.0;
 const DETAIL_ICON_ALPHA: f32 = 0.509;
@@ -200,8 +183,8 @@ impl<'a> AccountDetailsSummary<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
-        let head: Element<'_, Message> = match &self.avatar {
+    pub fn view<Message: 'a>(&self, tokens: Tokens) -> Element<'a, Message> {
+        let head: Element<'a, Message> = match &self.avatar {
             Some(handle) => image(handle.clone())
                 .width(Length::Fill)
                 .height(Length::Fill)
@@ -224,29 +207,14 @@ impl<'a> AccountDetailsSummary<'a> {
             .width(Length::Fixed(AVATAR_SIZE))
             .height(Length::Fixed(AVATAR_SIZE));
 
-        let switcher = container(
-            AppIcon::new(tokens, "swap-horizontal-outline")
-                .size(SWITCH_ICON)
-                .color(fade(tokens.default_text_color, SWITCH_ALPHA)),
-        )
-        .width(Length::Fixed(SWITCH_SIZE.width))
-        .height(Length::Fixed(SWITCH_SIZE.height))
-        .center_x(Length::Fixed(SWITCH_SIZE.width))
-        .center_y(Length::Fixed(SWITCH_SIZE.height));
-
-        let name_row = row![
-            text(self.name.clone())
-                .size(Pixels(NAME_SIZE))
-                .font(iced::Font {
-                    weight: tokens.font_weight_bold,
-                    ..tokens.body_font()
-                })
-                .color(fade(tokens.default_text_color, NAME_ALPHA))
-                .wrapping(iced::widget::text::Wrapping::None),
-            mouse_area(switcher).on_release(Message::SwitchAccount),
-        ]
-        .spacing(NAME_ROW_SPACING)
-        .align_y(Alignment::Center);
+        let name_row = text(self.name.clone())
+            .size(Pixels(NAME_SIZE))
+            .font(iced::Font {
+                weight: tokens.font_weight_bold,
+                ..tokens.body_font()
+            })
+            .color(fade(tokens.default_text_color, NAME_ALPHA))
+            .wrapping(iced::widget::text::Wrapping::None);
 
         let details = row![
             DetailItem::new(
@@ -305,14 +273,6 @@ impl Default for AccountDetailsSummary<'_> {
     }
 }
 
-/// `AccountDetailsSummary`'s one callback.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Message {
-    /// The switcher was clicked: open the account menu under it. The `.slint`
-    /// also clears the focus manager, which iced does not have.
-    SwitchAccount,
-}
-
 /// `auth-icon()`.
 fn auth_icon(kind: &str) -> &'static str {
     match kind {
@@ -350,7 +310,7 @@ fn fade(mut color: Color, factor: f32) -> Color {
 mod tests {
     use iced::{Element, Length, Theme};
 
-    use super::{AccountDetailsSummary, DetailItem, Message, auth_icon, auth_text, refresh_text};
+    use super::{AccountDetailsSummary, DetailItem, auth_icon, auth_text, refresh_text};
     use crate::graphics::Tokens;
 
     #[test]
@@ -363,7 +323,7 @@ mod tests {
                 .uuid("0000")
                 .refresh("year-month-day", 2026, 5, 20);
 
-            let element: Element<'_, Message, Theme> = summary.view(Tokens::default());
+            let element: Element<'_, (), Theme> = summary.view(Tokens::default());
             assert_eq!(element.as_widget().size_hint().width, Length::Fill);
         }
     }
@@ -371,11 +331,11 @@ mod tests {
     #[test]
     fn a_flexible_detail_item_takes_the_slack() {
         let item = DetailItem::new("finger-print", "0000").flexible(true);
-        let element: Element<'_, Message, Theme> = item.view(Tokens::default());
+        let element: Element<'_, (), Theme> = item.view(Tokens::default());
         assert_eq!(element.as_widget().size_hint().width, Length::Fill);
 
         let plain = DetailItem::new("time", "Never");
-        let element: Element<'_, Message, Theme> = plain.view(Tokens::default());
+        let element: Element<'_, (), Theme> = plain.view(Tokens::default());
         assert_eq!(element.as_widget().size_hint().width, Length::Shrink);
     }
 
