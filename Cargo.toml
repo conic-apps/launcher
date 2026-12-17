@@ -4,8 +4,7 @@ members = [
     "crates/*",
 ]
 # `framework/` is iced, forked and checked out as a submodule. It carries its
-# own workspace, so the crates patched in below keep inheriting from it rather
-# than from here.
+# own workspace, so it stays out of this one.
 exclude = ["framework"]
 resolver = "3"
 
@@ -50,7 +49,11 @@ update = { path = "./crates/update", version = "0.0.0" }
 # than `image`: the workspace already depends on `image` with the four formats
 # the launcher decodes, and iced's `image` feature would pull that crate's
 # default set back in.
-iced = { version = "0.14", default-features = false, features = [
+# The interface is iced, forked for what its renderer does not have (see
+# `framework/PATCHES.md`) and pinned by the submodule's gitlink. Taking the
+# facade by path brings the whole toolkit from the fork, so no crate of it is
+# patched in from crates.io.
+iced = { path = "framework", default-features = false, features = [
     "wgpu",
     "image-without-codecs",
     "svg",
@@ -170,19 +173,3 @@ codegen-units = 1
 lto = true
 opt-level = "z"
 strip = true
-
-# The interface is iced, patched for what its renderer does not have: a
-# subtree's opacity, a rounded clip and a blurred backdrop. `framework` is
-# our fork of it, pinned by the gitlink. Only the crates the patch touches come
-# from the fork; the rest — the widgets, the runtime, the windowing — stay on
-# crates.io, since all of them resolve against the version it keeps.
-[patch.crates-io]
-iced_core = { path = "framework/core" }
-iced_debug = { path = "framework/debug" }
-iced_futures = { path = "framework/futures" }
-iced_graphics = { path = "framework/graphics" }
-iced_program = { path = "framework/program" }
-iced_renderer = { path = "framework/renderer" }
-iced_runtime = { path = "framework/runtime" }
-iced_wgpu = { path = "framework/wgpu" }
-iced_winit = { path = "framework/winit" }
