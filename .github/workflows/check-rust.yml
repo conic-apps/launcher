@@ -42,6 +42,8 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: install dependencies
         if: startsWith(matrix.platform, 'ubuntu')
@@ -67,6 +69,8 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -92,6 +96,8 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: install dependencies
         if: startsWith(matrix.platform, 'ubuntu')

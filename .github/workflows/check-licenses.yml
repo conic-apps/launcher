@@ -32,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       # Only the `[licenses]` check runs: vulnerability, ban and source checks
       # are deliberately left out, and `deny.toml` configures none of them. The

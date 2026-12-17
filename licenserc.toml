@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-3.0-only
 [files]
 root = "{{ config_dir }}"
 includes = ["**/*.rs", "**/*.slint", "**/*.py", "**/*.sh", "**/*.html", "**/*.wgsl", "**/*.ps1"]
-excludes = ["target/**"]
+excludes = ["target/**", "framework/**"]
 
 [[rules]]
 extensions = ["slint"]

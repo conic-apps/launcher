@@ -3,6 +3,10 @@ members = [
     "app/",
     "crates/*",
 ]
+# `framework/` is iced, forked and checked out as a submodule. It carries its
+# own workspace, so the crates patched in below keep inheriting from it rather
+# than from here.
+exclude = ["framework"]
 resolver = "3"
 
 [workspace.package]
@@ -166,3 +170,14 @@ codegen-units = 1
 lto = true
 opt-level = "z"
 strip = true
+
+# The interface is iced, patched for what its renderer does not have: a
+# subtree's opacity, a rounded clip and a blurred backdrop. `framework` is
+# our fork of it, pinned by the gitlink. Only the crates the patch touches come
+# from the fork; the rest — the widgets, the runtime, the windowing — stay on
+# crates.io, since all of them resolve against the version it keeps.
+[patch.crates-io]
+iced_core = { path = "framework/core" }
+iced_graphics = { path = "framework/graphics" }
+iced_renderer = { path = "framework/renderer" }
+iced_wgpu = { path = "framework/wgpu" }

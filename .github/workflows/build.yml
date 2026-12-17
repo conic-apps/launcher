@@ -72,6 +72,8 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       # The Slint/winit stack. None of these are declared anywhere in the
       # build, so a missing one only shows up as a link error deep in a release
@@ -242,6 +244,8 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -340,6 +344,8 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: install Rust stable
         uses: dtolnay/rust-toolchain@stable
