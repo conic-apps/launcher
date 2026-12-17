@@ -10,19 +10,12 @@
 //! worlds tab, a version with neither shows the placeholder, and a 1.20+ version
 //! shows both lists behind the toggle.
 //!
-//! What iced cannot express, and what stands in:
+//! What the port carries, and what stands in:
 //!
-//! * The underline is one rectangle in the `.slint` file whose `x` and `width`
-//!   animate together over 220ms `ease-out-quart`, so it slides and stretches as
-//!   one move. Here each tab carries its own 2px rule below it and only the active
-//!   one is drawn: the geometry at rest is the `.slint` file's, the slide is not.
-//! * The tabs' `animate color { duration: 160ms }` and the rows'
-//!   `animate background { duration: 120ms; easing: ease-out-quad }` are snaps,
-//!   since a `view` owns no state to ease with. iced reports a button's hover and
-//!   press as a status the style is asked for, which is where the four fills come
-//!   from.
-//! * `opacity: can-launch ? 1.0 : 0.55` on a row: iced has no per-subtree opacity,
-//!   so the value multiplies into every colour the row paints.
+//! * The tabs: one underline slides and stretches between them over 220ms
+//!   `ease-out-quart`, and the labels ease their colour over 160ms.
+//! * A row eases its background through rest, hover and press over 120ms
+//!   `ease-out-quad`; its disabled 55% is a renderer group over the whole row.
 //! * `overflow: elide` on the name and the description: a line too long is
 //!   clipped rather than ended in an ellipsis.
 //! * `item.icon` with `image-fit: cover` clips square in iced, where the `.slint`
@@ -31,12 +24,22 @@
 use crate::graphics::Tokens;
 use crate::graphics::components::{AppIcon, Loading, ScrollView};
 
-use crate::graphics::widgets::button;
+use std::time::Duration;
+
+use iced::advanced::Widget;
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Renderer as _, Shell};
+use iced::animation::{Animation, Easing};
 use iced::widget::text::Wrapping;
-use iced::widget::{Column, Row, Stack, column, container, image, mouse_area, row, space, text};
+use iced::widget::{Column, column, container, image, row, space, text};
 use iced::{
-    Alignment, Background, Border, Color, ContentFit, Element, Length, Padding, Shadow, alignment,
+    Alignment, Background, Border, Color, ContentFit, Element, Event, Length, Padding, Point,
+    Rectangle, Shadow, Size, Theme, alignment, mouse, window,
 };
+
+use crate::graphics::widgets::Faded;
 
 /// The panel's `padding` and `spacing`.
 const PANEL_PADDING: f32 = 14.0;
@@ -231,7 +234,7 @@ impl<'a> QuickJoinRow<'a> {
 
                 AppIcon::new(tokens, glyph)
                     .size(THUMB_GLYPH)
-                    .color(fade_color(tokens.subtext_0, fade))
+                    .color(tokens.subtext_0)
                     .view()
             }
         };
@@ -240,17 +243,14 @@ impl<'a> QuickJoinRow<'a> {
             .width(Length::Fixed(THUMB))
             .height(Length::Fixed(THUMB))
             .clip(true)
-            .style(move |_| filled(fade_color(tokens.surface_1, fade), THUMB_RADIUS));
+            .style(move |_| filled(tokens.surface_1, THUMB_RADIUS));
 
         let mut labels = column![
             text(item.name)
                 .width(Length::Fill)
                 .size(NAME_SIZE)
                 .font(tokens.body_font())
-                .color(fade_color(
-                    with_alpha(tokens.default_text_color, NAME_ALPHA),
-                    fade
-                ))
+                .color(with_alpha(tokens.default_text_color, NAME_ALPHA))
                 .wrapping(Wrapping::None)
                 .align_y(alignment::Vertical::Center)
         ]
@@ -264,7 +264,7 @@ impl<'a> QuickJoinRow<'a> {
                     .width(Length::Fill)
                     .size(DESCRIPTION_SIZE)
                     .font(tokens.body_font())
-                    .color(fade_color(tokens.subtext_0, fade))
+                    .color(tokens.subtext_0)
                     .wrapping(Wrapping::None)
                     .align_y(alignment::Vertical::Center),
             );
@@ -291,20 +291,258 @@ impl<'a> QuickJoinRow<'a> {
                 text(item.last_played)
                     .size(DESCRIPTION_SIZE)
                     .font(tokens.body_font())
-                    .color(fade_color(tokens.subtext_0, fade)),
+                    .color(tokens.subtext_0),
             );
         }
 
-        let press = if self.can_launch { self.on_press } else { None };
+        let row: Element<'a, Message> = Element::new(RowButton {
+            tokens,
+            child: content.into(),
+            on_press: if self.can_launch { self.on_press } else { None },
+        });
 
-        button(content)
+        Faded::new(row, fade).into()
+    }
+}
+
+/// The row's background, hover and press fill, animated over 120ms
+/// `ease-out-quad`.
+struct RowButton<'a> {
+    tokens: Tokens,
+    child: Element<'a, Message>,
+    on_press: Option<Message>,
+}
+
+#[derive(Debug)]
+struct RowState {
+    hovered: bool,
+    pressed: bool,
+    hover: Animation<f32>,
+    press: Animation<f32>,
+    hover_value: f32,
+    press_value: f32,
+    hover_target: f32,
+    press_target: f32,
+}
+
+impl RowState {
+    fn new() -> Self {
+        Self {
+            hovered: false,
+            pressed: false,
+            hover: Animation::new(0.0)
+                .duration(Duration::from_millis(120))
+                .easing(Easing::EaseOutQuad),
+            press: Animation::new(0.0)
+                .duration(Duration::from_millis(120))
+                .easing(Easing::EaseOutQuad),
+            hover_value: 0.0,
+            press_value: 0.0,
+            hover_target: 0.0,
+            press_target: 0.0,
+        }
+    }
+}
+
+impl<'a> Widget<Message, Theme, iced::Renderer> for RowButton<'a> {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(ROW_HEIGHT))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<RowState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(RowState::new())
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.child)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.child));
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let size = limits
             .width(Length::Fill)
             .height(Length::Fixed(ROW_HEIGHT))
-            .padding(Padding::ZERO)
-            .clip(true)
-            .style(move |_theme, status| row_style(tokens, status, fade))
-            .on_press_maybe(press)
-            .into()
+            .resolve(Length::Fill, Length::Fixed(ROW_HEIGHT), Size::ZERO);
+        let child = self.child.as_widget_mut().layout(
+            &mut tree.children[0],
+            renderer,
+            &layout::Limits::new(size, size),
+        );
+
+        layout::Node::with_children(size, vec![child])
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            if let Some(child) = layout.children().next() {
+                self.child.as_widget_mut().operate(
+                    &mut tree.children[0],
+                    child,
+                    renderer,
+                    operation,
+                );
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let hovered = cursor.is_over(bounds) && self.on_press.is_some();
+        let state = tree.state.downcast_mut::<RowState>();
+
+        if state.hovered != hovered {
+            state.hovered = hovered;
+            shell.request_redraw();
+        }
+
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+                if hovered && self.on_press.is_some() =>
+            {
+                state.pressed = true;
+                shell.request_redraw();
+                shell.capture_event();
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                if state.pressed {
+                    state.pressed = false;
+                    shell.request_redraw();
+
+                    if hovered && let Some(message) = self.on_press {
+                        shell.publish(message);
+                    }
+
+                    shell.capture_event();
+                }
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                let hover = f32::from(state.hovered);
+                let press = f32::from(state.pressed);
+                let now = *now;
+
+                if state.hover_target != hover {
+                    state.hover_target = hover;
+                    state.hover.go_mut(hover, now);
+                }
+                if state.press_target != press {
+                    state.press_target = press;
+                    state.press.go_mut(press, now);
+                }
+
+                state.hover_value = state.hover.interpolate_with(|value| value, now);
+                state.press_value = state.press.interpolate_with(|value| value, now);
+
+                if state.hover.is_animating(now) || state.press.is_animating(now) {
+                    shell.request_redraw();
+                }
+            }
+            _ => {}
+        }
+
+        if let Some(child) = layout.children().next() {
+            self.child.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                child,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        mouse::Interaction::None
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let state = tree.state.downcast_ref::<RowState>();
+        let tokens = self.tokens;
+        let bounds = layout.bounds();
+
+        let rest = with_alpha(tokens.surface_0, ROW_REST_ALPHA);
+        let hover = with_alpha(tokens.surface_1, ROW_HOVERED_ALPHA);
+        let press = with_alpha(tokens.surface_2, ROW_PRESSED_ALPHA);
+
+        let hovered = mix_color(rest, hover, state.hover_value);
+        let fill = mix_color(hovered, press, state.press_value);
+
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds,
+                border: Border {
+                    color: Color::TRANSPARENT,
+                    width: 0.0,
+                    radius: ROW_RADIUS.into(),
+                },
+                shadow: Shadow::default(),
+                snap: true,
+            },
+            Background::Color(fill),
+        );
+
+        if let Some(child) = layout.children().next() {
+            self.child.as_widget().draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                child,
+                cursor,
+                viewport,
+            );
+        }
     }
 }
 
@@ -410,69 +648,30 @@ impl<'a> QuickJoinPanel<'a> {
     /// Two tabs, not a title and a switch: the list below is one of the two recent
     /// lists, and the underline is what says which one.
     fn header(&self, tokens: Tokens) -> Element<'a, Message> {
-        let mut tabs = Row::new().spacing(TAB_GAP);
+        let worlds: Element<'a, Message> = text(tab_worlds())
+            .size(TAB_SIZE)
+            .font(tokens.body_font())
+            .wrapping(Wrapping::None)
+            .into();
+        let servers: Element<'a, Message> = text(tab_servers())
+            .size(TAB_SIZE)
+            .font(tokens.body_font())
+            .wrapping(Wrapping::None)
+            .into();
 
-        // The worlds tab is hidden for a server-only version, and both are hidden
-        // when the version supports neither.
-        if self.support == Support::Both {
-            tabs = tabs.push(self.tab(tokens, Kind::World, tab_worlds()));
-        }
-
-        if self.support != Support::Unsupported {
-            tabs = tabs.push(self.tab(tokens, Kind::Server, tab_servers()));
-        }
+        let tabs: Element<'a, Message> = Element::new(TabBar {
+            tokens,
+            support: self.support,
+            mode: self.mode,
+            worlds,
+            servers,
+        });
 
         // The tabs keep their height; the list below takes the rest.
         container(tabs)
             .width(Length::Fill)
             .height(Length::Fixed(TAB_HEIGHT + TAB_SPACING + UNDERLINE_HEIGHT))
             .align_y(alignment::Vertical::Top)
-            .into()
-    }
-
-    /// One tab: its label on a 20px row, and the underline 2px below it. The
-    /// underline spans the label's own width, which is why the tab is a stack
-    /// whose base layer measures the label.
-    fn tab(&self, tokens: Tokens, kind: Kind, label: &'a str) -> Element<'a, Message> {
-        let active = self.mode == kind;
-        let color = if active {
-            tokens.default_text_color
-        } else {
-            tokens.subtext_0
-        };
-
-        let rule = if active {
-            tokens.blue
-        } else {
-            Color::TRANSPARENT
-        };
-
-        let label = mouse_area(
-            container(
-                text(label)
-                    .size(TAB_SIZE)
-                    .font(tokens.body_font())
-                    .color(color)
-                    .wrapping(Wrapping::None),
-            )
-            .height(Length::Fixed(TAB_HEIGHT))
-            .align_y(alignment::Vertical::Center),
-        )
-        .on_press(Message::SelectTab(kind));
-
-        let underline = container(space())
-            .width(Length::Fill)
-            .height(Length::Fixed(UNDERLINE_HEIGHT))
-            .style(move |_| filled(rule, UNDERLINE_RADIUS));
-
-        Stack::new()
-            .push(column![label, space().height(TAB_SPACING)])
-            .push(
-                container(underline)
-                    .width(Length::Fill)
-                    .height(Length::Fill)
-                    .align_y(alignment::Vertical::Bottom),
-            )
             .into()
     }
 
@@ -580,32 +779,360 @@ impl<'a> QuickJoinPanel<'a> {
     }
 }
 
+/// The two switchable tabs, with the underline sliding and stretching between
+/// them over 220ms `ease-out-quart` and the label colours easing over 160ms.
+struct TabBar<'a> {
+    tokens: Tokens,
+    support: Support,
+    mode: Kind,
+    worlds: Element<'a, Message>,
+    servers: Element<'a, Message>,
+}
+
+#[derive(Debug)]
+struct TabState {
+    mode: Animation<f32>,
+    color: Animation<f32>,
+    mode_value: f32,
+    color_value: f32,
+    mode_target: f32,
+    color_target: f32,
+    rectangles: [Rectangle; 2],
+    pressed: Option<Kind>,
+}
+
+impl TabState {
+    fn new(mode: Kind) -> Self {
+        let target = match mode {
+            Kind::World => 0.0,
+            Kind::Server => 1.0,
+        };
+
+        Self {
+            mode: Animation::new(target)
+                .duration(Duration::from_millis(220))
+                .easing(Easing::EaseOutQuart),
+            color: Animation::new(target)
+                .duration(Duration::from_millis(160))
+                .easing(Easing::Linear),
+            mode_value: target,
+            color_value: target,
+            mode_target: target,
+            color_target: target,
+            rectangles: [Rectangle::default(); 2],
+            pressed: None,
+        }
+    }
+}
+
+impl<'a> Widget<Message, Theme, iced::Renderer> for TabBar<'a> {
+    fn size(&self) -> Size<Length> {
+        Size::new(
+            Length::Fill,
+            Length::Fixed(TAB_HEIGHT + TAB_SPACING + UNDERLINE_HEIGHT),
+        )
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<TabState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(TabState::new(self.mode))
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.worlds), Tree::new(&self.servers)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(&[self.worlds.as_widget(), self.servers.as_widget()]);
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let size = Size::new(
+            limits.max().width,
+            TAB_HEIGHT + TAB_SPACING + UNDERLINE_HEIGHT,
+        );
+        let loose = layout::Limits::new(Size::ZERO, Size::new(size.width, TAB_HEIGHT));
+        let mut worlds =
+            self.worlds
+                .as_widget_mut()
+                .layout(&mut tree.children[0], renderer, &loose);
+        let mut servers =
+            self.servers
+                .as_widget_mut()
+                .layout(&mut tree.children[1], renderer, &loose);
+
+        let ww = worlds.size().width;
+        let sw = servers.size().width;
+        let server_x = if self.support == Support::Both {
+            ww + TAB_GAP
+        } else {
+            0.0
+        };
+
+        let world_height = worlds.size().height;
+        let server_height = servers.size().height;
+        worlds = worlds.move_to(Point::new(0.0, (TAB_HEIGHT - world_height) / 2.0));
+        servers = servers.move_to(Point::new(server_x, (TAB_HEIGHT - server_height) / 2.0));
+
+        let state = tree.state.downcast_mut::<TabState>();
+        state.rectangles = [
+            Rectangle::new(Point::new(0.0, 0.0), Size::new(ww, TAB_HEIGHT)),
+            Rectangle::new(Point::new(server_x, 0.0), Size::new(sw, TAB_HEIGHT)),
+        ];
+
+        layout::Node::with_children(size, vec![worlds, servers])
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            let mut children = layout.children();
+            if let Some(child) = children.next() {
+                self.worlds.as_widget_mut().operate(
+                    &mut tree.children[0],
+                    child,
+                    renderer,
+                    operation,
+                );
+            }
+            if let Some(child) = children.next() {
+                self.servers.as_widget_mut().operate(
+                    &mut tree.children[1],
+                    child,
+                    renderer,
+                    operation,
+                );
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let state = tree.state.downcast_mut::<TabState>();
+        let world_rect = Rectangle {
+            x: bounds.x + state.rectangles[0].x,
+            y: bounds.y,
+            ..state.rectangles[0]
+        };
+        let server_rect = Rectangle {
+            x: bounds.x + state.rectangles[1].x,
+            y: bounds.y,
+            ..state.rectangles[1]
+        };
+
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
+                if self.support == Support::Both && cursor.is_over(world_rect) {
+                    state.pressed = Some(Kind::World);
+                    shell.capture_event();
+                } else if self.support != Support::Unsupported && cursor.is_over(server_rect) {
+                    state.pressed = Some(Kind::Server);
+                    shell.capture_event();
+                }
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                if let Some(kind) = state.pressed.take() {
+                    let hit = match kind {
+                        Kind::World => cursor.is_over(world_rect),
+                        Kind::Server => cursor.is_over(server_rect),
+                    };
+                    if hit {
+                        shell.publish(Message::SelectTab(kind));
+                    }
+                    shell.capture_event();
+                }
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                let target = match self.mode {
+                    Kind::World => 0.0,
+                    Kind::Server => 1.0,
+                };
+                let now = *now;
+
+                if state.mode_target != target {
+                    state.mode_target = target;
+                    state.color_target = target;
+                    state.mode.go_mut(target, now);
+                    state.color.go_mut(target, now);
+                }
+
+                state.mode_value = state.mode.interpolate_with(|value| value, now);
+                state.color_value = state.color.interpolate_with(|value| value, now);
+
+                if state.mode.is_animating(now) || state.color.is_animating(now) {
+                    shell.request_redraw();
+                }
+            }
+            _ => {}
+        }
+
+        let mut children = layout.children();
+        if let Some(child) = children.next() {
+            self.worlds.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                child,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+        if let Some(child) = children.next() {
+            self.servers.as_widget_mut().update(
+                &mut tree.children[1],
+                event,
+                child,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        mouse::Interaction::None
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let state = tree.state.downcast_ref::<TabState>();
+        let bounds = layout.bounds();
+        let tokens = self.tokens;
+
+        let mut children = layout.children();
+        let worlds = children.next();
+        let servers = children.next();
+
+        if self.support == Support::Both
+            && let Some(child) = worlds
+        {
+            let color = mix_color(
+                tokens.default_text_color,
+                tokens.subtext_0,
+                state.color_value,
+            );
+            let style = renderer::Style { text_color: color };
+            self.worlds.as_widget().draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                &style,
+                child,
+                cursor,
+                viewport,
+            );
+        }
+
+        if self.support != Support::Unsupported
+            && let Some(child) = servers
+        {
+            let color = mix_color(
+                tokens.subtext_0,
+                tokens.default_text_color,
+                state.color_value,
+            );
+            let style = renderer::Style { text_color: color };
+            self.servers.as_widget().draw(
+                &tree.children[1],
+                renderer,
+                theme,
+                &style,
+                child,
+                cursor,
+                viewport,
+            );
+        }
+
+        if self.support == Support::Unsupported {
+            return;
+        }
+
+        let world = state.rectangles[0];
+        let server = state.rectangles[1];
+        let x = world.x + (server.x - world.x) * state.mode_value;
+        let width = world.width + (server.width - world.width) * state.mode_value;
+
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds: Rectangle {
+                    x: bounds.x + x,
+                    y: bounds.y + TAB_HEIGHT + TAB_SPACING,
+                    width,
+                    height: UNDERLINE_HEIGHT,
+                },
+                border: Border {
+                    color: Color::TRANSPARENT,
+                    width: 0.0,
+                    radius: UNDERLINE_RADIUS.into(),
+                },
+                shadow: Shadow::default(),
+                snap: true,
+            },
+            Background::Color(tokens.blue),
+        );
+    }
+}
+
 impl Default for QuickJoinPanel<'_> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-/// The row's three fills, with the disabled row's 55% over all of them.
-fn row_style(tokens: Tokens, status: button::Status, fade: f32) -> button::Style {
-    let background = match status {
-        button::Status::Pressed => with_alpha(tokens.surface_2, ROW_PRESSED_ALPHA),
-        button::Status::Hovered => with_alpha(tokens.surface_1, ROW_HOVERED_ALPHA),
-        button::Status::Active | button::Status::Disabled => {
-            with_alpha(tokens.surface_0, ROW_REST_ALPHA)
-        }
-    };
-
-    button::Style {
-        background: Some(Background::Color(fade_color(background, fade))),
-        text_color: fade_color(tokens.default_text_color, fade),
-        border: Border {
-            color: Color::TRANSPARENT,
-            width: 0.0,
-            radius: ROW_RADIUS.into(),
-        },
-        shadow: Shadow::default(),
-        snap: true,
+/// `from` mixed towards `to` by `value`.
+fn mix_color(from: Color, to: Color, value: f32) -> Color {
+    Color {
+        r: from.r + (to.r - from.r) * value,
+        g: from.g + (to.g - from.g) * value,
+        b: from.b + (to.b - from.b) * value,
+        a: from.a + (to.a - from.a) * value,
     }
 }
 
@@ -627,11 +1154,6 @@ fn filled(background: Color, radius: f32) -> container::Style {
 fn with_alpha(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color
-}
-
-/// `opacity`, which iced has no per-subtree counterpart for: the colours carry it.
-fn fade_color(color: Color, opacity: f32) -> Color {
-    with_alpha(color, color.a * opacity)
 }
 
 #[cfg(test)]

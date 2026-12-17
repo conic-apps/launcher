@@ -11,30 +11,24 @@
 //! `GameIntro` arrives as properties, because the panel is a view over state the
 //! game screen owns; the strings `@tr()` builds are this module's constants.
 //!
-//! What iced cannot express, and what stands in:
+//! What the port carries:
 //!
-//! * The intro. Every block slides in from `-50px` and fades over 330ms
-//!   `ease-out-quart`, 30ms apart, and the card itself fades in on
-//!   `GameIntro.played`. A `view` can neither translate a block nor fade a
-//!   subtree — the second is the gap `MIGRATION.md` records for the screen
-//!   transitions — so the blocks are drawn in place at rest opacity. There is
-//!   therefore no `played` property: the flip has nothing to drive here.
-//! * The launch button. Its `animate background, width` (200ms `ease`) and the
-//!   three faces' 120ms cross-fade are drawn instead as the one face the state
-//!   names, in the fill that state owns, at the width that face measures. The
-//!   `opacity: pressed ? 0.9 : disabled ? 0.6 : 1` reaches the fill and the label
-//!   through the style iced hands a button; the glyph's colour is fixed when it
-//!   is built, so the glyph alone does not fade.
-//! * `PillFace` fills the box it is given and publishes no width of its own, so
-//!   the pill builds the face's row here — 18px glyph (16px for the cross), 4px
-//!   gap, 15px label, 20px either side — and lets a shrink-wrapped button measure
-//!   it, which is the `.slint` `pill-width` exactly.
-//! * The action icons' `actions-slide` (220ms `ease-out-quart`) between beside
-//!   the button and the row's right edge, and the install strip's 160ms fade.
-//!   Both are placed per state: the strip only exists while a task is active, and
-//!   the icons sit where that state puts them. The strip's contents are omitted
-//!   rather than faded when it is closed, which is what `opacity: 0` looks like at
-//!   rest.
+//! * The intro: the card fades in over 330ms `ease-out-quart` and its three rows
+//!   slide from `-50px` and fade, 30ms apart, all driven by `intro_played`.
+//! * The launch pill: its fill eases between the four states over 200ms `ease`,
+//!   the three faces cross-fade over 120ms `ease-out-quad`, and the pill as one
+//!   picture fades to 0.9 pressed and 0.6 disabled.
+//! * The install strip fades over 160ms `ease-out-quad`; the action icons fade as
+//!   one picture to 0.6 when no instance is current.
+//!
+//! What still differs:
+//!
+//! * The launch button's width: the pill measures the showing face at layout
+//!   time, so a change of state snaps the width rather than easing it over 200ms.
+//!   The faces cross-fade in that width instead of travelling into it.
+//! * The action icons' `actions-slide` (220ms `ease-out-quart`) between beside the
+//!   button and the row's right edge: the row places them per state rather than
+//!   animating between the two positions.
 //! * The card's own width is `stack.preferred-width` — the widest block, with
 //!   `row3-cell` pinned at 360px. A `view` cannot measure a sibling, so the card
 //!   fills the width the screen gives it and the row's pinned 360px is the
@@ -47,14 +41,26 @@
 
 use std::borrow::Cow;
 
+use std::time::Duration;
+
 use crate::graphics::Tokens;
 use crate::graphics::components::{AppIcon, Progress, TooltipArea};
 use crate::graphics::slint_mix;
 
-use crate::graphics::widgets::button;
+use crate::graphics::widgets::ease::EASE as CSS_EASE;
+use crate::graphics::widgets::{Animate, Faded, button};
+use iced::advanced::Widget;
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Renderer as _, Shell};
+use iced::animation::{Animation, Easing};
 use iced::widget::text::Wrapping;
 use iced::widget::{column, container, row, space, text};
-use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shadow, alignment};
+use iced::{
+    Alignment, Background, Border, Color, Element, Event, Length, Padding, Rectangle, Shadow, Size,
+    Theme, alignment, mouse, window,
+};
 
 /// `height: 25px` on a metadata item, the row's scale under the title.
 const META_HEIGHT: f32 = 25.0;
@@ -421,33 +427,41 @@ impl<'a> InstallStrip<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let body: Element<'a, Message> = if self.shown {
-            let label = text(self.text)
-                .size(STRIP_TEXT_SIZE)
-                .width(Length::Fill)
-                .height(Length::Fixed(STRIP_TEXT_HEIGHT))
-                .font(tokens.body_font())
-                .color(with_alpha(tokens.default_text_color, STRIP_TEXT_ALPHA))
-                .wrapping(Wrapping::None)
-                .align_y(alignment::Vertical::Center);
+        let label = text(self.text)
+            .size(STRIP_TEXT_SIZE)
+            .width(Length::Fill)
+            .height(Length::Fixed(STRIP_TEXT_HEIGHT))
+            .font(tokens.body_font())
+            .color(with_alpha(tokens.default_text_color, STRIP_TEXT_ALPHA))
+            .wrapping(Wrapping::None)
+            .align_y(alignment::Vertical::Center);
 
-            let progress = Progress::new(tokens)
-                .loading(self.queued || self.loading)
-                .value(self.value)
-                .max(self.max);
+        let progress = Progress::new(tokens)
+            .loading(self.queued || self.loading)
+            .value(self.value)
+            .max(self.max);
 
+        let content: Element<'a, Message> =
             container(column![label, progress].spacing(STRIP_SPACING))
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .align_y(alignment::Vertical::Center)
-                .into()
-        } else {
-            space().into()
-        };
+                .into();
+
+        // `opacity: shown ? 1.0 : 0.0; animate opacity { 160ms; delay: shown ? 60ms
+        // : 0ms; ease-out-quad }`.
+        let content = Animate::enter(content, self.shown)
+            .duration(std::time::Duration::from_millis(160))
+            .delay(std::time::Duration::from_millis(if self.shown {
+                60
+            } else {
+                0
+            }))
+            .easing(Easing::EaseOutQuad);
 
         // The box is clipped, so a sentence that grows past the strip is cut at
         // its edge instead of reflowing into a second line.
-        container(body)
+        container(content)
             .width(Length::Fill)
             .height(Length::Fixed(STRIP_HEIGHT))
             .clip(true)
@@ -476,6 +490,7 @@ pub struct InstanceSummary<'a> {
     installed: bool,
     task_active: bool,
     button_label: &'a str,
+    intro_played: bool,
     install: InstallStrip<'a>,
 }
 
@@ -495,6 +510,7 @@ impl<'a> InstanceSummary<'a> {
             installed: false,
             task_active: false,
             button_label: "",
+            intro_played: false,
             install: InstallStrip::new(),
         }
     }
@@ -564,6 +580,13 @@ impl<'a> InstanceSummary<'a> {
     /// `@tr("Cancel")` or `@tr("Stop")`, matching the state above.
     pub fn button_label(mut self, button_label: &'a str) -> Self {
         self.button_label = button_label;
+        self
+    }
+
+    /// `GameIntro.played`: the card fades in and its three rows fan out inside
+    /// it, 30ms apart.
+    pub fn intro_played(mut self, played: bool) -> Self {
+        self.intro_played = played;
         self
     }
 
@@ -675,53 +698,62 @@ impl<'a> InstanceSummary<'a> {
 
     /// The button's face and its fill, in the state the caller's data names.
     fn pill(&self, tokens: Tokens, kind: LaunchKind) -> Element<'a, Message> {
-        let (icon, icon_size) = match kind {
-            LaunchKind::Download => ("download", PILL_ICON),
-            LaunchKind::Launch => ("play", PILL_ICON),
-            LaunchKind::Cancel | LaunchKind::Stop => ("xmark", PILL_ICON_SMALL),
+        let face = |icon: &'a str, icon_size: f32, label: &'a str| -> Element<'a, Message> {
+            row![
+                AppIcon::new(tokens, icon)
+                    .size(icon_size)
+                    .color(tokens.text_inverse)
+                    .view(),
+                text(label)
+                    .size(PILL_LABEL_SIZE)
+                    .font(tokens.body_font())
+                    .color(tokens.text_inverse)
+                    .wrapping(Wrapping::None),
+            ]
+            .spacing(PILL_SPACING)
+            .align_y(Alignment::Center)
+            .into()
         };
 
-        let fill = self.fill(tokens, kind);
-        let label = tokens.text_inverse;
-        let enabled = self.has_current;
+        let idle_icon = if self.installed { "play" } else { "download" };
+        let idle_label = if self.installed {
+            crate::i18n::game::instance_summary::launch()
+        } else {
+            crate::i18n::game::instance_summary::download()
+        };
 
-        let face = row![
-            AppIcon::new(tokens, icon)
-                .size(icon_size)
-                .color(label)
-                .view(),
-            // The label inherits the style's colour, which is where the pressed and
-            // disabled fades reach it.
-            text(self.button_label)
-                .size(PILL_LABEL_SIZE)
-                .font(tokens.body_font())
-                .wrapping(Wrapping::None),
-        ]
-        .spacing(PILL_SPACING)
-        .align_y(Alignment::Center);
+        let faces = [
+            face(idle_icon, PILL_ICON, idle_label),
+            face(
+                "xmark",
+                PILL_ICON_SMALL,
+                crate::i18n::game::instance_summary::cancel(),
+            ),
+            face(
+                "xmark",
+                PILL_ICON_SMALL,
+                crate::i18n::game::instance_summary::stop(),
+            ),
+        ];
 
-        button(face)
-            .padding(Padding {
-                top: 0.0,
-                right: PILL_PADDING,
-                bottom: 0.0,
-                left: PILL_PADDING,
-            })
-            .height(Length::Fixed(ROW3_HEIGHT))
-            .clip(true)
-            .style(move |_theme, status| pill_style(fill, label, status))
-            .on_press_maybe(enabled.then_some(Message::Press))
-            .into()
+        let active = match kind {
+            LaunchKind::Download | LaunchKind::Launch => 0,
+            LaunchKind::Cancel => 1,
+            LaunchKind::Stop => 2,
+        };
+
+        Element::new(PillWidget {
+            tokens,
+            faces,
+            active,
+            fill: self.fill(tokens, kind),
+            enabled: self.has_current,
+            on_press: self.has_current.then_some(Message::Press),
+        })
     }
 
     /// The three action icons: the folder, the star and the settings.
     fn actions(&self, tokens: Tokens) -> Element<'a, Message> {
-        let opacity = if self.has_current {
-            1.0
-        } else {
-            ACTIONS_DISABLED_FADE
-        };
-
         let star = if self.starred {
             ICON_STAR
         } else {
@@ -735,28 +767,29 @@ impl<'a> InstanceSummary<'a> {
             hint_star()
         };
 
-        row![
-            self.action(
-                tokens,
-                ICON_FOLDER,
-                hint_open_folder(),
-                Message::OpenFolder,
-                opacity
-            ),
-            self.action(tokens, star, star_hint, Message::ToggleStarred, opacity),
+        let actions: Element<'a, Message> = row![
+            self.action(tokens, ICON_FOLDER, hint_open_folder(), Message::OpenFolder),
+            self.action(tokens, star, star_hint, Message::ToggleStarred),
             self.action(
                 tokens,
                 ICON_SETTINGS,
                 hint_settings(),
-                Message::OpenSettings,
-                opacity
+                Message::OpenSettings
             ),
         ]
         .spacing(ACTIONS_SPACING)
         .width(Length::Fixed(ACTIONS_WIDTH))
         .height(Length::Fixed(ACTIONS_HEIGHT))
         .align_y(Alignment::Center)
-        .into()
+        .into();
+
+        let opacity = if self.has_current {
+            1.0
+        } else {
+            ACTIONS_DISABLED_FADE
+        };
+
+        Faded::new(actions, opacity).into()
     }
 
     /// One action icon: a circular box that fills on hover, named by its tooltip
@@ -767,11 +800,10 @@ impl<'a> InstanceSummary<'a> {
         icon: &'a str,
         hint: &'a str,
         message: Message,
-        opacity: f32,
     ) -> Element<'a, Message> {
         let glyph = AppIcon::new(tokens, icon)
             .size(ACTION_GLYPH)
-            .color(with_alpha(tokens.default_text_color, GLYPH_ALPHA * opacity))
+            .color(with_alpha(tokens.default_text_color, GLYPH_ALPHA))
             .view();
 
         let enabled = self.has_current;
@@ -781,7 +813,7 @@ impl<'a> InstanceSummary<'a> {
                 .padding(Padding::ZERO)
                 .width(Length::Fixed(ACTION_BOX))
                 .height(Length::Fixed(ACTION_BOX))
-                .style(move |_theme, status| action_style(tokens, status, opacity))
+                .style(move |_theme, status| action_style(tokens, status))
                 .on_press_maybe(enabled.then_some(message)),
         )
     }
@@ -802,8 +834,21 @@ impl<'a> InstanceSummary<'a> {
             .spacing(ROW2_SPACING)
             .align_y(Alignment::Center);
 
-        container(
-            column![title, metadata, self.launch_row(tokens, kind)]
+        let row = |content: Element<'a, Message>, delay: u64| -> Element<'a, Message> {
+            Animate::enter(content, self.intro_played)
+                .offset(-50.0, 0.0)
+                .duration(std::time::Duration::from_millis(330))
+                .delay(std::time::Duration::from_millis(delay))
+                .easing(Easing::EaseOutQuart)
+                .into()
+        };
+
+        let title = row(title.into(), 0);
+        let metadata = row(metadata.into(), 30);
+        let launch = row(self.launch_row(tokens, kind), 60);
+
+        let card: Element<'a, Message> = container(
+            column![title, metadata, launch]
                 .spacing(STACK_SPACING)
                 .width(Length::Fill)
                 .align_x(alignment::Horizontal::Left),
@@ -813,13 +858,354 @@ impl<'a> InstanceSummary<'a> {
         .padding(STACK_PADDING)
         .clip(true)
         .style(move |_| card_style(tokens))
-        .into()
+        .into();
+
+        Animate::enter(card, self.intro_played)
+            .duration(std::time::Duration::from_millis(330))
+            .easing(Easing::EaseOutQuart)
+            .into()
     }
 }
 
 impl Default for InstanceSummary<'_> {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// The launch pill: its fill eases between the four states over 200ms `ease`,
+/// its faces cross-fade over 120ms `ease-out-quad`, and the whole pill fades to
+/// 0.9 while pressed and 0.6 while disabled.
+struct PillWidget<'a> {
+    tokens: Tokens,
+    faces: [Element<'a, Message>; 3],
+    active: usize,
+    fill: Color,
+    enabled: bool,
+    on_press: Option<Message>,
+}
+
+#[derive(Debug)]
+struct PillState {
+    pressed: bool,
+    hovered: bool,
+    from: Color,
+    to: Color,
+    fill_fraction: Animation<f32>,
+    current: Option<Color>,
+    fill_target: Color,
+    faces: [Animation<f32>; 3],
+    face_values: [f32; 3],
+    face_targets: [f32; 3],
+    sizes: [Size; 3],
+}
+
+impl PillState {
+    fn new(active: usize, fill: Color) -> Self {
+        let mut values = [0.0_f32; 3];
+        values[active] = 1.0;
+
+        let mut faces = [(); 3].map(|()| {
+            Animation::new(0.0)
+                .duration(Duration::from_millis(120))
+                .easing(Easing::EaseOutQuad)
+        });
+        for (index, face) in faces.iter_mut().enumerate() {
+            *face = Animation::new(values[index])
+                .duration(Duration::from_millis(120))
+                .easing(Easing::EaseOutQuad);
+        }
+
+        Self {
+            pressed: false,
+            hovered: false,
+            from: fill,
+            to: fill,
+            fill_fraction: Animation::new(1.0),
+            current: Some(fill),
+            fill_target: fill,
+            faces,
+            face_values: values,
+            face_targets: values,
+            sizes: [Size::ZERO; 3],
+        }
+    }
+}
+
+impl<'a> Widget<Message, Theme, iced::Renderer> for PillWidget<'a> {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Shrink, Length::Fixed(ROW3_HEIGHT))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<PillState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(PillState::new(self.active, self.fill))
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        self.faces.iter().map(Tree::new).collect()
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(&self.faces);
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let state = tree.state.downcast_mut::<PillState>();
+        let max_width = (limits.max().width - 2.0 * PILL_PADDING).max(0.0);
+        let loose = layout::Limits::new(Size::ZERO, Size::new(max_width, ROW3_HEIGHT));
+
+        let mut children = Vec::with_capacity(3);
+        let mut width = 0.0_f32;
+        for (index, face) in self.faces.iter_mut().enumerate() {
+            let child = face
+                .as_widget_mut()
+                .layout(&mut tree.children[index], renderer, &loose);
+            let size = child.size();
+            state.sizes[index] = size;
+            let visible = state.face_values[index] > 0.01 || index == self.active;
+            if visible {
+                width = width.max(size.width);
+            }
+            children.push(child);
+        }
+
+        let width = width + 2.0 * PILL_PADDING;
+        let size = Size::new(width, ROW3_HEIGHT);
+        let centered: Vec<_> = children
+            .into_iter()
+            .map(|child| {
+                let child_height = child.size().height;
+                child.move_to(iced::Point::new(
+                    PILL_PADDING,
+                    (ROW3_HEIGHT - child_height) / 2.0,
+                ))
+            })
+            .collect();
+
+        layout::Node::with_children(size, centered)
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            for (index, child) in layout.children().enumerate() {
+                if let Some(face) = self.faces.get_mut(index) {
+                    face.as_widget_mut().operate(
+                        &mut tree.children[index],
+                        child,
+                        renderer,
+                        operation,
+                    );
+                }
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let hovered = cursor.is_over(bounds);
+        let state = tree.state.downcast_mut::<PillState>();
+
+        if state.hovered != hovered {
+            state.hovered = hovered;
+        }
+
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+                if self.enabled && hovered =>
+            {
+                state.pressed = true;
+                shell.request_redraw();
+                shell.capture_event();
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                if state.pressed {
+                    state.pressed = false;
+                    shell.request_redraw();
+
+                    if hovered && let Some(message) = self.on_press.clone() {
+                        shell.publish(message);
+                    }
+
+                    shell.capture_event();
+                }
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                let now = *now;
+                if state.fill_target != self.fill {
+                    state.fill_target = self.fill;
+                    state.from = state.current.unwrap_or(self.fill);
+                    state.to = self.fill;
+                    state.fill_fraction = Animation::new(0.0)
+                        .duration(Duration::from_millis(200))
+                        .easing(CSS_EASE)
+                        .go(1.0, now);
+                }
+
+                let fraction = state.fill_fraction.interpolate_with(|value| value, now);
+                state.current = Some(mix_color(state.from, state.to, fraction));
+
+                let mut animating = state.fill_fraction.is_animating(now);
+                for index in 0..3 {
+                    let target = f32::from(index == self.active);
+                    if state.face_targets[index] != target {
+                        state.face_targets[index] = target;
+                        state.faces[index].go_mut(target, now);
+                    }
+                    state.face_values[index] =
+                        state.faces[index].interpolate_with(|value| value, now);
+                    animating |= state.faces[index].is_animating(now);
+                }
+
+                if animating {
+                    shell.request_redraw();
+                }
+            }
+            _ => {}
+        }
+
+        for (index, child) in layout.children().enumerate() {
+            if let Some(face) = self.faces.get_mut(index) {
+                face.as_widget_mut().update(
+                    &mut tree.children[index],
+                    event,
+                    child,
+                    cursor,
+                    renderer,
+                    clipboard,
+                    shell,
+                    viewport,
+                );
+            }
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        mouse::Interaction::None
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let state = tree.state.downcast_ref::<PillState>();
+        let bounds = layout.bounds();
+        let fill = state.current.unwrap_or(self.fill);
+        let opacity = if state.pressed {
+            PILL_PRESSED_FADE
+        } else if self.enabled {
+            1.0
+        } else {
+            PILL_DISABLED_FADE
+        };
+
+        let draw = |renderer: &mut iced::Renderer| {
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border {
+                        color: Color::TRANSPARENT,
+                        width: 0.0,
+                        radius: PILL_RADIUS.into(),
+                    },
+                    shadow: Shadow::default(),
+                    snap: true,
+                },
+                Background::Color(fill),
+            );
+
+            for (index, child) in layout.children().enumerate() {
+                let value = state.face_values[index].clamp(0.0, 1.0);
+                if value <= 0.01 {
+                    continue;
+                }
+                let face = &self.faces[index];
+                if value >= 0.999 {
+                    face.as_widget().draw(
+                        &tree.children[index],
+                        renderer,
+                        theme,
+                        style,
+                        child,
+                        cursor,
+                        viewport,
+                    );
+                } else {
+                    renderer.with_group(
+                        child.bounds(),
+                        renderer::Group::opacity(value),
+                        |renderer| {
+                            face.as_widget().draw(
+                                &tree.children[index],
+                                renderer,
+                                theme,
+                                style,
+                                child,
+                                cursor,
+                                viewport,
+                            );
+                        },
+                    );
+                }
+            }
+        };
+
+        if opacity >= 0.999 {
+            draw(renderer);
+        } else {
+            renderer.with_group(bounds, renderer::Group::opacity(opacity), draw);
+        }
+    }
+}
+
+fn mix_color(from: Color, to: Color, fraction: f32) -> Color {
+    Color {
+        r: from.r + (to.r - from.r) * fraction,
+        g: from.g + (to.g - from.g) * fraction,
+        b: from.b + (to.b - from.b) * fraction,
+        a: from.a + (to.a - from.a) * fraction,
     }
 }
 
@@ -862,27 +1248,7 @@ fn loader_icon(key: &str) -> &'static str {
     }
 }
 
-fn pill_style(fill: Color, label: Color, status: button::Status) -> button::Style {
-    let fade = match status {
-        button::Status::Pressed => PILL_PRESSED_FADE,
-        button::Status::Disabled => PILL_DISABLED_FADE,
-        button::Status::Active | button::Status::Hovered => 1.0,
-    };
-
-    button::Style {
-        background: Some(Background::Color(with_alpha(fill, fade))),
-        text_color: with_alpha(label, fade),
-        border: Border {
-            color: Color::TRANSPARENT,
-            width: 0.0,
-            radius: PILL_RADIUS.into(),
-        },
-        shadow: Shadow::default(),
-        snap: true,
-    }
-}
-
-fn action_style(tokens: Tokens, status: button::Status, opacity: f32) -> button::Style {
+fn action_style(tokens: Tokens, status: button::Status) -> button::Style {
     let background = match status {
         button::Status::Pressed => tokens.surface_0,
         button::Status::Hovered => tokens.surface_1,
@@ -890,11 +1256,8 @@ fn action_style(tokens: Tokens, status: button::Status, opacity: f32) -> button:
     };
 
     button::Style {
-        background: Some(Background::Color(with_alpha(
-            background,
-            background.a * opacity,
-        ))),
-        text_color: with_alpha(tokens.default_text_color, opacity),
+        background: Some(Background::Color(background)),
+        text_color: tokens.default_text_color,
         border: Border {
             color: Color::TRANSPARENT,
             width: 0.0,

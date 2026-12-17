@@ -19,28 +19,34 @@
 //!   which keeps the clicks, the menu and the keyboard in iced's widget while
 //!   the pixels are the `.slint`'s. Its padding makes that invisible field
 //!   exactly [`HEIGHT`] tall, so the whole head is live.
-//! * `animate chevron-flip { 200ms; ease-in-out }` and the opacity dip that
-//!   goes with it need per-widget state that a `view` does not have, so the
-//!   chevron swaps `chevron-down` for `chevron-up`, which is the flip's end
-//!   without the 200ms in between — and is what the icon set has instead of a
-//!   vertical scale iced cannot express.
+//! * The chevron is a small canvas widget that flips over 200ms `ease-in-out`
+//!   (a vertical scale from +100% to -100%) with the `.slint` opacity dip.
 //! * `overflow: elide` on the selected label: iced shapes no ellipsis, so the
 //!   label is one unwrapped line that the box clips.
 //! * `dropdown-id` names the dropdown to the `Dropdown` global so the global's
 //!   chosen key finds its way back. `pick_list` hands the choice to its own
 //!   closure, so the id is kept for the caller's bookkeeping and nothing else.
-//! * `out property <bool> opened` is read by nobody in `.slint` but the
-//!   viewport's collapse lock; iced's `pick_list` reports open and close as
-//!   [`Message::Opened`], which is where a screen keeps that.
+//! * `out property <bool> opened` is read by the screen, which hands it to the
+//!   chevron; iced's `pick_list` reports open and close as [`Message::Opened`].
 
+use iced::advanced::Widget;
+use iced::advanced::graphics::geometry::Renderer as _;
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
 use iced::advanced::text::{LineHeight, Shaping};
+use iced::advanced::widget::{Tree, tree};
+use iced::advanced::{Clipboard, Renderer as _, Shell};
+use iced::animation::{Animation, Easing};
 use iced::widget::overlay::menu;
 use iced::widget::pick_list::{self, Handle, Icon, PickList};
-use iced::widget::{Stack, container, row, text};
-use iced::{Background, Border, Color, Element, Font, Length, Padding, Pixels, Shadow, Vector};
+use iced::widget::{Stack, canvas, container, row, text};
+use iced::{
+    Background, Border, Color, Element, Event, Font, Length, Padding, Pixels, Rectangle, Shadow,
+    Size, Theme, Vector, mouse, window,
+};
 
 use crate::graphics::Tokens;
-use crate::graphics::components::{AppIcon, DropdownOption};
+use crate::graphics::components::DropdownOption;
 
 /// `height: 25px`.
 const HEIGHT: f32 = 25.0;
@@ -88,51 +94,51 @@ pub enum Message {
 }
 
 /// A sort or group selector.
-pub struct InstanceListDropdown<'a> {
-    label: &'a str,
-    selected: &'a str,
-    options: &'a [DropdownOption],
-    selected_key: &'a str,
-    dropdown_id: &'a str,
+pub struct InstanceListDropdown {
+    label: String,
+    selected: String,
+    options: Vec<DropdownOption>,
+    selected_key: String,
+    dropdown_id: String,
     opened: bool,
 }
 
-impl<'a> InstanceListDropdown<'a> {
+impl InstanceListDropdown {
     /// The `.slint` component's defaults: an empty label and selection, no
     /// options, no key and the `instance-list` id.
-    pub fn new(options: &'a [DropdownOption]) -> Self {
+    pub fn new(options: Vec<DropdownOption>) -> Self {
         Self {
-            label: "",
-            selected: "",
+            label: String::new(),
+            selected: String::new(),
             options,
-            selected_key: "",
-            dropdown_id: "instance-list",
+            selected_key: String::new(),
+            dropdown_id: "instance-list".to_string(),
             opened: false,
         }
     }
 
     /// `label`: the chip's text, `@tr("Sort")` or `@tr("Group")`.
-    pub fn label(mut self, label: &'a str) -> Self {
-        self.label = label;
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        self.label = label.into();
         self
     }
 
     /// `selected`: the display text of the current choice.
-    pub fn selected(mut self, selected: &'a str) -> Self {
-        self.selected = selected;
+    pub fn selected(mut self, selected: impl Into<String>) -> Self {
+        self.selected = selected.into();
         self
     }
 
     /// `selected-key`: the key the menu marks as current.
-    pub fn selected_key(mut self, selected_key: &'a str) -> Self {
-        self.selected_key = selected_key;
+    pub fn selected_key(mut self, selected_key: impl Into<String>) -> Self {
+        self.selected_key = selected_key.into();
         self
     }
 
     /// `dropdown-id`, kept for the caller: the port's menu does not route
     /// through a global.
-    pub fn dropdown_id(mut self, dropdown_id: &'a str) -> Self {
-        self.dropdown_id = dropdown_id;
+    pub fn dropdown_id(mut self, dropdown_id: impl Into<String>) -> Self {
+        self.dropdown_id = dropdown_id.into();
         self
     }
 
@@ -144,11 +150,11 @@ impl<'a> InstanceListDropdown<'a> {
 
     /// The id this dropdown was given; the `.slint` property is what the
     /// `Dropdown` global keyed on.
-    pub fn id(&self) -> &'a str {
-        self.dropdown_id
+    pub fn id(&self) -> &str {
+        &self.dropdown_id
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let field = self.field(tokens);
 
         Stack::new()
@@ -160,13 +166,13 @@ impl<'a> InstanceListDropdown<'a> {
     }
 
     /// The chip, the selection and the chevron: the pixels of the head.
-    fn head(&self, tokens: Tokens) -> Element<'a, Message> {
+    fn head(&self, tokens: Tokens) -> Element<'static, Message> {
         let label = alpha(tokens.default_text_color, LABEL_ALPHA);
 
         // `label-box`'s `padding-top`/`padding-bottom` centre a 13px text in a
         // 25px row, which is also what `vertical-stretch: 0` leaves it at.
         let chip = container(
-            text(self.label)
+            text(self.label.clone())
                 .size(Pixels(TEXT_SIZE))
                 .font(tokens.body_font())
                 .color(label),
@@ -181,21 +187,14 @@ impl<'a> InstanceListDropdown<'a> {
         .align_y(iced::alignment::Vertical::Center)
         .style(move |_| filled(tokens.surface_1, RADIUS));
 
-        let chevron = AppIcon::new(
+        let chevron: Element<'static, Message> = Element::new(FlipChevron {
             tokens,
-            if self.opened {
-                "chevron-up"
-            } else {
-                "chevron-down"
-            },
-        )
-        .size(CHEVRON_SIZE)
-        .color(label)
-        .view();
+            opened: self.opened,
+        });
 
         let selection = container(
             row![
-                text(self.selected)
+                text(self.selected.clone())
                     .size(Pixels(TEXT_SIZE))
                     .font(tokens.body_font())
                     .color(label)
@@ -225,13 +224,14 @@ impl<'a> InstanceListDropdown<'a> {
 
     /// iced's `pick_list`, drawn transparent and laid over the head so the
     /// clicks, the menu and the keyboard stay iced's.
-    fn field(&self, tokens: Tokens) -> Element<'a, Message> {
+    fn field(&self, tokens: Tokens) -> Element<'static, Message> {
         let selected = self
             .options
             .iter()
-            .find(|option| option.key == self.selected_key);
+            .find(|option| option.key == self.selected_key)
+            .cloned();
 
-        PickList::new(self.options, selected, |option: DropdownOption| {
+        PickList::new(self.options.clone(), selected, |option: DropdownOption| {
             Message::Select(option.key)
         })
         .width(Length::Fill)
@@ -260,6 +260,146 @@ impl<'a> InstanceListDropdown<'a> {
         .on_close(Message::Opened(false))
         .into()
     }
+}
+
+/// `AppIcon { name: "chevron-down"; transform-scale-y: (1.0 - 2.0 * flip) * 100%;
+/// opacity: 1.0 - 0.3 * (1.0 - abs(1.0 - 2.0 * flip)) }`, animated over 200ms
+/// `ease-in-out`.
+struct FlipChevron {
+    tokens: Tokens,
+    opened: bool,
+}
+
+#[derive(Debug)]
+struct FlipState {
+    progress: Animation<f32>,
+    value: f32,
+    target: f32,
+}
+
+impl FlipState {
+    fn new(opened: bool) -> Self {
+        let value = f32::from(opened);
+
+        Self {
+            progress: Animation::new(value)
+                .duration(std::time::Duration::from_millis(200))
+                .easing(Easing::EaseInOut),
+            value,
+            target: value,
+        }
+    }
+}
+
+impl Widget<Message, Theme, iced::Renderer> for FlipChevron {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fixed(CHEVRON_SIZE), Length::Fixed(CHEVRON_SIZE))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn layout(
+        &mut self,
+        _tree: &mut Tree,
+        _renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        layout::atomic(
+            limits,
+            Length::Fixed(CHEVRON_SIZE),
+            Length::Fixed(CHEVRON_SIZE),
+        )
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<FlipState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(FlipState::new(self.opened))
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _renderer: &iced::Renderer,
+        _clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        _viewport: &Rectangle,
+    ) {
+        let Event::Window(window::Event::RedrawRequested(now)) = event else {
+            return;
+        };
+
+        let state = tree.state.downcast_mut::<FlipState>();
+        let target = f32::from(self.opened);
+
+        if state.target != target {
+            state.target = target;
+            state.progress.go_mut(target, *now);
+        }
+
+        state.value = state.progress.interpolate_with(|value| value, *now);
+
+        if state.progress.is_animating(*now) {
+            shell.request_redraw();
+        }
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        _theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+    ) {
+        let state = tree.state.downcast_ref::<FlipState>();
+        let bounds = layout.bounds();
+        let scale_y = 1.0 - 2.0 * state.value;
+        let opacity = 1.0 - 0.3 * (1.0 - (1.0 - 2.0 * state.value).abs());
+        let color = alpha(fade_label(self.tokens), opacity);
+
+        let Some(glyph) = crate::graphics::icons::glyph("chevron-down") else {
+            return;
+        };
+
+        let mut frame = canvas::Frame::new(&*renderer, Size::new(CHEVRON_SIZE, CHEVRON_SIZE));
+        let center = frame.center();
+        frame.translate(Vector::new(center.x, center.y));
+        frame.scale_nonuniform(Vector::new(1.0, scale_y));
+        frame.translate(Vector::new(-center.x, -center.y));
+
+        let scale = CHEVRON_SIZE / glyph.viewbox;
+        frame.scale(scale);
+        frame.fill(&glyph.fill, color);
+
+        if let Some(width) = glyph.stroke_width {
+            frame.stroke(
+                &glyph.stroke,
+                canvas::Stroke::default()
+                    .with_color(color)
+                    .with_width(width * scale)
+                    .with_line_cap(canvas::LineCap::Round)
+                    .with_line_join(canvas::LineJoin::Round),
+            );
+        }
+
+        renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
+            renderer.draw_geometry(frame.into_geometry());
+        });
+    }
+}
+
+fn fade_label(tokens: Tokens) -> Color {
+    alpha(tokens.default_text_color, LABEL_ALPHA)
 }
 
 /// The head draws the chevron, so the field's own handle is the one iced insists

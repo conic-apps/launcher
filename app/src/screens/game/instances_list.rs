@@ -13,55 +13,37 @@
 //! computed for it.
 //!
 //! Rows are placed at the `row-y` they were given rather than stacked end to end,
-//! so a gap in the model stays a gap, and a row that is fading out keeps its slot
-//! until the model drops the row.
+//! so a gap in the model stays a gap.
 //!
 //! The view fills the box it is given, which is the `.slint` root's 680px: the
 //! screen places it so that its rightmost 320px hangs past the window, and that
 //! overhang is what the toolbar, the empty state and the scrollbar are inset from.
 //!
-//! What a `view` cannot express, and what stands in:
+//! What the port carries, and what stands in:
 //!
-//! * `opacity` on a row, and the three values the entrance multiplies into it
-//!   (`intro-alpha`, `appear-alpha`, `row-alpha`): iced has no per-widget
-//!   opacity. The `.slint` removes a row once `opacity > 0.01` fails, which is the
-//!   test the port applies, so the entrance, the collapse and the empty state's
-//!   own `enter` (350ms, `ease-out-back`, with its 0.9 to 1.0 scale) all jump to
-//!   their ends instead of playing — the one gap every gathered `animate` below
-//!   shares, since they are all widget state and this is a `view`.
-//! * The entrance's delay ladder (`intro-card-delay` 165ms, `intro-stagger` 30ms
-//!   per card row, `intro-top` captured when it starts): the offsets (`intro-dx`
-//!   40px, `appear-dx` 24px, and the scrollbar's own `intro-dx`) are exact, the
-//!   easing and the stagger are not.
-//! * The two `Path`s: each row's frame is one path with the content card punched
-//!   out of it, so the card's translucent fill lands on whatever is behind the
-//!   row. Two nested boxes paint the frame first and the fill over it, which
-//!   leaves the card body tinted where the punch-out keeps it clear — the same
-//!   two-box stand-in `components/instance_card.rs` uses.
-//! * `changed dropdown-open => { root.target-y = root.scroll-y }`, which freezes
-//!   the glide while a menu is down: iced's scrollable only moves on a gesture, so
-//!   there is no glide to freeze.
-//! * The FLIP: `y` animates 400ms on a reorder and 300ms on a collapse, which is
-//!   what makes a row glide along the rail. A row is drawn where the model put
-//!   it, and the rail's `rail-x` follows it there.
-//! * `transform-scale-x/y` on a card: 0.99 while pressed and 1.03 while it is the
-//!   current one, over 100ms. The current card's 1.03 is
-//!   `Scaled`'s; the 0.99 is the pointer's state, which
-//!   a `view` cannot read.
-//! * `InstanceListCard`'s `TouchArea` covers the frame's left strip as well as
-//!   the content card, and a press anywhere on it counts. iced's `button` hovers
-//!   over its own bounds only, so the strip is a `MouseArea` that reports the
-//!   same press but lights no fill; the content card keeps the three fills
-//!   (`has-hover` 0.8, `pressed` 1.0, at rest 0.4).
-//! * The group row's `animate background { 200ms }`, its chevron's
-//!   `transform-rotation` over 200ms and the dropdown's `chevron-flip`: a
-//!   `button`'s status style and an `AppIcon` are drawn once per frame, so the
-//!   group's fill snaps and the chevron swaps `chevron-forward` for
-//!   `chevron-down`, which is where its 90 degrees end.
-//! * `Image`'s `animate opacity { 200ms }` on a card's background: a picture that
-//!   is decoded after the row is up pops instead of fading. An `image::Handle`
-//!   cannot be measured from a `view` either, so `background.width > 0` is read
-//!   as "the caller passed a handle".
+//! * Rows animate their entrance with the `.slint` offsets and ladder: `intro-dx`
+//!   40px over 300ms `ease-out-quart`, 165ms in plus 30ms per card row, then
+//!   `appear-dx` 24px over 300ms `ease-out-quint`; the three opacities multiply
+//!   through nested renderer groups.
+//! * Each row's frame is the `.slint` path: a rounded outer rectangle with the
+//!   rounded content card punched out by the even-odd rule, so the translucent
+//!   content fill sits on the background rather than on a tinted second box.
+//! * A card owns its hover, press and current state: the current nudge (`-20px`,
+//!   200ms `ease`), the current scale (`1.03`) and the pressed scale (`0.99`,
+//!   100ms), the three content fills, and a background picture that fades in over
+//!   200ms `ease-out` when it arrives.
+//! * A group row eases its hover fill over 200ms and turns its chevron 90° over
+//!   200ms `ease`. Both rows take presses across the frame strip too, and a
+//!   right press reports the context menu on the card.
+//! * The dropdown's chevron flip lives with the dropdown.
+//!
+//! What is still not expressed:
+//!
+//! * The FLIP: `y` animates 400ms on a reorder and 300ms on a collapse in Slint.
+//!   Here a row is drawn where the model put it, so a reorder moves the row and
+//!   its rail in one frame. A row's `opacity` is animated by [`Animate`] when a
+//!   caller supplies one, but the controller drops a collapsed group's cards
+//!   rather than keeping them at zero.
 //! * The scroll smoothing (`lerp: 0.16` per 60Hz frame, `wheel-step: 2`, the
 //!   trackpad's direct offset), the collapse lock (`settling`, `toggle-locked`)
 //!   and the Alt-wheel selection step are the shell's: iced's scrollable moves by
@@ -76,26 +58,37 @@
 //!   is shortened by the 320px overhang, so the rail lands where the `.slint`
 //!   pins its track. The thumb keeps its resting width and scale, and neither
 //!   inset moves it: iced runs the rail the whole length of the viewport.
+//! * `changed dropdown-open => { root.target-y = root.scroll-y }` had nothing to
+//!   freeze: iced's scrollable only moves on a gesture.
 //! * `GameTime.last-played` and the group titles are `@tr` lookups; like every
 //!   other translated string here they arrive as props.
 //! * `right-clicked(x, y)` reports the window position so the global dropdown can
 //!   anchor itself. iced positions its own overlays, so the message carries the
 //!   row's key alone.
 
-use crate::graphics::widgets::button;
+use iced::advanced::Widget;
+use iced::advanced::graphics::geometry::{self, Renderer as _};
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Renderer as _, Shell};
+use iced::animation::{Animation, Easing};
 use iced::border::Radius;
 use iced::font::Weight;
+use iced::widget::canvas;
 use iced::widget::text::Wrapping;
-use iced::widget::{Id, MouseArea, Row, Stack, column, container, image, space, text};
+use iced::widget::{Id, Row, Stack, column, container, image, space, text};
 use iced::widget::{operation, scrollable::AbsoluteOffset};
 use iced::{
-    Alignment, Background, Border, Color, ContentFit, Element, Font, Length, Padding, Pixels,
-    Shadow, Task,
+    Alignment, Background, Border, Color, ContentFit, Element, Event, Font, Length, Padding,
+    Pixels, Point, Rectangle, Shadow, Size, Task, Theme, Transformation, Vector, mouse, window,
 };
 
+use crate::graphics::Tokens;
 use crate::graphics::components::AppIcon;
 use crate::graphics::components::scroll_view::{ScrollView, content_y};
-use crate::graphics::{Scaled, Tokens};
+use crate::graphics::widgets::Animate;
+use crate::graphics::widgets::ease::EASE as CSS_EASE;
 
 use super::instance_list_tool_bar::{self, InstancesListToolBar};
 
@@ -178,6 +171,9 @@ const BACKGROUND_INSET: f32 = 100.0 - CARD_LEFT;
 /// `transform-scale-x/y` of the card the list is on.
 const CURRENT_SCALE: f32 = 1.03;
 
+/// `transform-scale-x/y` of a non-current card while pressed.
+const PRESSED_SCALE: f32 = 0.99;
+
 /// `current-shift`: the current card's `x` nudge.
 const CURRENT_SHIFT: f32 = -20.0;
 
@@ -193,8 +189,12 @@ const RAIL_OFFSET: f32 = 160.0;
 const INTRO_DX: f32 = 40.0;
 const APPEAR_DX: f32 = 24.0;
 
-/// `visible: self.opacity > 0.01`.
-const ROW_VISIBLE: f32 = 0.01;
+/// The entrance ladder: cards start 165ms in, staggered 30ms per card row over
+/// the rows the viewport holds.
+const INTRO_CARD_DELAY: u64 = 165;
+const INTRO_STAGGER: u64 = 30;
+const INTRO_ROW_PITCH: f32 = 58.0;
+const INTRO_DURATION: u64 = 300;
 
 /// `InstanceGroupRow`'s `AppIcon { size: 14px }`, at `x: 4px`.
 const GROUP_CHEVRON: f32 = 14.0;
@@ -216,9 +216,12 @@ const PLACEHOLDER_WIDTH: f32 = 380.0;
 const PLACEHOLDER_TITLE_SIZE: f32 = 16.0;
 const PLACEHOLDER_HINT_SIZE: f32 = 14.0;
 
-/// The 320px the `.slint` keeps the toolbar, the placeholder and the scrollbar
-/// away from its root's right edge, since the root overhangs the window.
+/// The `.slint` root's 680px width and the 320px it hangs past the window's
+/// right edge.
+const ROOT_WIDTH: f32 = 680.0;
 const OVERHANG: f32 = 320.0;
+/// The visible slice of the list inside the window.
+const VIEWPORT_WIDTH: f32 = ROOT_WIDTH - OVERHANG;
 
 /// The toolbar's `y: 8px`.
 const TOOL_BAR_TOP: f32 = 8.0;
@@ -348,89 +351,38 @@ impl<'a> InstanceListCard<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let current = self.current;
-        let frame = if current {
-            alpha(tokens.lavender, FRAME_ALPHA)
-        } else {
-            alpha(tokens.surface_1, FRAME_ALPHA)
-        };
-
-        let frame = container(self.content(tokens))
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .padding(Padding {
-                top: FRAME_EDGE,
-                right: FRAME_RIGHT,
-                bottom: FRAME_EDGE,
-                left: CARD_LEFT,
-            })
-            .style(move |_| filled(frame, FRAME_RADIUS));
-
-        let row = container(frame)
-            .width(Length::Fixed(ROW_WIDTH))
-            .height(Length::Fixed(CARD_HEIGHT));
-
-        // `card-touch` covers the frame as well as the content card, so a press
-        // on the colour strip counts too.
-        let row: Element<'a, Message> = match &self.on_right_clicked {
-            Some(message) => MouseArea::new(row).on_right_press(message.clone()).into(),
-            None => row.into(),
-        };
-
-        let row = match &self.on_clicked {
-            Some(message) => MouseArea::new(row).on_press(message.clone()).into(),
-            None => row,
-        };
-
-        // `transform-scale-x: root.item.current ? 1.03 : 1.0`.
-        if current {
-            Scaled::new(row, CURRENT_SCALE).into()
-        } else {
-            row
-        }
+        Element::new(CardWidget {
+            tokens,
+            current: self.current,
+            child: self.content(tokens),
+            on_clicked: self.on_clicked.clone(),
+            on_right_clicked: self.on_right_clicked.clone(),
+        })
     }
 
-    /// The content card: the fill the pointer changes, the picture, the name and
-    /// the details.
+    /// The content card's children: the picture, the name and the details. The
+    /// card's own fill and the punched-out frame are painted by [`CardWidget`],
+    /// so a translucent content card lets the background through where the
+    /// `.slint` path punches the frame out.
     fn content(&self, tokens: Tokens) -> Element<'a, Message> {
-        let mut card = Stack::new().width(Length::Fill).height(Length::Fill);
+        let target = if self.background.is_some() { 1.0 } else { 0.0 };
+        let picture: Element<'a, Message> = match &self.background {
+            Some(handle) => image(handle.clone())
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .content_fit(ContentFit::Cover)
+                // iced's rounded clip is rectangular, so the picture carries the
+                // corners the content card would have clipped it to.
+                .border_radius(Radius {
+                    top_right: CONTENT_RADIUS,
+                    bottom_right: CONTENT_RADIUS,
+                    ..Radius::default()
+                })
+                .into(),
+            None => space().width(Length::Fill).height(Length::Fill).into(),
+        };
 
-        if let Some(background) = self.background.clone() {
-            card = card.push(self.background_layer(background));
-        }
-
-        card = card.push(self.name_layer(tokens));
-        card = card.push(self.details_layer(tokens));
-
-        let current = self.current;
-        let card = button(card)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .padding(0)
-            .style(move |_, status| content_fill(tokens, current, status));
-
-        match &self.on_clicked {
-            Some(message) => card.on_press(message.clone()).into(),
-            None => card.into(),
-        }
-    }
-
-    /// `Image { x: 100px; width: parent.width - 100px; height: 100%;
-    /// image-fit: cover }`, flush with the content card's right edge.
-    fn background_layer(&self, handle: image::Handle) -> Element<'a, Message> {
-        let picture = image(handle)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .content_fit(ContentFit::Cover)
-            // iced's rounded clip is rectangular, so the picture carries the two
-            // corners the content card would have clipped it to.
-            .border_radius(Radius {
-                top_right: CONTENT_RADIUS,
-                bottom_right: CONTENT_RADIUS,
-                ..Radius::default()
-            });
-
-        container(picture)
+        let picture = container(picture)
             .width(Length::Fill)
             .height(Length::Fill)
             .padding(Padding {
@@ -438,7 +390,21 @@ impl<'a> InstanceListCard<'a> {
                 right: 0.0,
                 bottom: 0.0,
                 left: BACKGROUND_INSET,
-            })
+            });
+
+        // `opacity: has-background && background.width > 0 ? 1 : 0; animate
+        // opacity { 200ms; ease-out }`: `Animate` starts at rest when the picture
+        // is already there and fades it in when it lands later.
+        let picture = Animate::new(picture, target)
+            .duration(std::time::Duration::from_millis(200))
+            .easing(Easing::Custom(css_ease_out));
+
+        Stack::new()
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .push(picture)
+            .push(self.name_layer(tokens))
+            .push(self.details_layer(tokens))
             .into()
     }
 
@@ -524,6 +490,309 @@ impl<'a> InstanceListCard<'a> {
     }
 }
 
+/// The card's box, its frame ring and its interaction state.
+struct CardWidget<'a> {
+    tokens: Tokens,
+    current: bool,
+    child: Element<'a, Message>,
+    on_clicked: Option<Message>,
+    on_right_clicked: Option<Message>,
+}
+
+#[derive(Debug)]
+struct CardState {
+    hovered: bool,
+    pressed: bool,
+    scale: Animation<f32>,
+    shift: Animation<f32>,
+    scale_value: f32,
+    shift_value: f32,
+    scale_target: f32,
+    shift_target: f32,
+}
+
+impl CardState {
+    fn new(current: bool) -> Self {
+        let scale = if current { CURRENT_SCALE } else { 1.0 };
+        let shift = if current { CURRENT_SHIFT } else { 0.0 };
+
+        Self {
+            hovered: false,
+            pressed: false,
+            scale: Animation::new(scale)
+                .duration(std::time::Duration::from_millis(100))
+                .easing(Easing::Linear),
+            shift: Animation::new(shift)
+                .duration(std::time::Duration::from_millis(200))
+                .easing(CSS_EASE),
+            scale_value: scale,
+            shift_value: shift,
+            scale_target: scale,
+            shift_target: shift,
+        }
+    }
+
+    fn hit_bounds(&self, bounds: Rectangle) -> Rectangle {
+        Rectangle {
+            x: bounds.x + self.shift_value,
+            y: bounds.y,
+            ..bounds
+        }
+    }
+}
+
+impl<'a> Widget<Message, Theme, iced::Renderer> for CardWidget<'a> {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fixed(ROW_WIDTH), Length::Fixed(CARD_HEIGHT))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<CardState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(CardState::new(self.current))
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.child)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.child));
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        _limits: &layout::Limits,
+    ) -> layout::Node {
+        let size = Size::new(ROW_WIDTH, CARD_HEIGHT);
+        let content = Size::new(
+            ROW_WIDTH - CARD_LEFT - FRAME_RIGHT,
+            CARD_HEIGHT - 2.0 * FRAME_EDGE,
+        );
+        let child = self.child.as_widget_mut().layout(
+            &mut tree.children[0],
+            renderer,
+            &layout::Limits::new(content, content),
+        );
+
+        layout::Node::with_children(size, vec![child.move_to(Point::new(CARD_LEFT, FRAME_EDGE))])
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            if let Some(child) = layout.children().next() {
+                self.child.as_widget_mut().operate(
+                    &mut tree.children[0],
+                    child,
+                    renderer,
+                    operation,
+                );
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let state = tree.state.downcast_mut::<CardState>();
+        let hit = state.hit_bounds(bounds);
+        let hovered = cursor.is_over(hit);
+
+        if state.hovered != hovered {
+            state.hovered = hovered;
+            shell.request_redraw();
+        }
+
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
+                state.pressed = true;
+                shell.request_redraw();
+                shell.capture_event();
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                if state.pressed {
+                    state.pressed = false;
+                    shell.request_redraw();
+
+                    if hovered && let Some(message) = self.on_clicked.clone() {
+                        shell.publish(message);
+                    }
+
+                    shell.capture_event();
+                }
+            }
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right)) if hovered => {
+                if let Some(message) = self.on_right_clicked.clone() {
+                    shell.publish(message);
+                }
+
+                shell.capture_event();
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                let scale = if state.pressed && !self.current {
+                    PRESSED_SCALE
+                } else if self.current {
+                    CURRENT_SCALE
+                } else {
+                    1.0
+                };
+                let shift = if self.current { CURRENT_SHIFT } else { 0.0 };
+                let now = *now;
+
+                if state.scale_target != scale {
+                    state.scale_target = scale;
+                    state.scale.go_mut(scale, now);
+                }
+                if state.shift_target != shift {
+                    state.shift_target = shift;
+                    state.shift.go_mut(shift, now);
+                }
+
+                state.scale_value = state.scale.interpolate_with(|value| value, now);
+                state.shift_value = state.shift.interpolate_with(|value| value, now);
+
+                if state.scale.is_animating(now) || state.shift.is_animating(now) {
+                    shell.request_redraw();
+                }
+            }
+            _ => {}
+        }
+
+        if let Some(child) = layout.children().next() {
+            self.child.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                child,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        mouse::Interaction::None
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let state = tree.state.downcast_ref::<CardState>();
+        let tokens = self.tokens;
+
+        let frame_color = if self.current {
+            alpha(tokens.lavender, FRAME_ALPHA)
+        } else {
+            alpha(tokens.surface_1, FRAME_ALPHA)
+        };
+        let content_color = if state.pressed && !self.current {
+            tokens.surface_0
+        } else if state.hovered && !self.current {
+            alpha(tokens.surface_0, CONTENT_HOVER_ALPHA)
+        } else {
+            alpha(tokens.surface_0, CONTENT_ALPHA)
+        };
+
+        let ring = ring_geometry(
+            renderer,
+            bounds.size(),
+            FRAME_RADIUS,
+            Point::new(CARD_LEFT, FRAME_EDGE),
+            Size::new(
+                ROW_WIDTH - CARD_LEFT - FRAME_RIGHT,
+                CARD_HEIGHT - 2.0 * FRAME_EDGE,
+            ),
+            CONTENT_RADIUS,
+            frame_color,
+        );
+
+        let center = bounds.center();
+        let transformation = Transformation::translate(center.x + state.shift_value, center.y)
+            * Transformation::scale(state.scale_value)
+            * Transformation::translate(-center.x, -center.y);
+
+        renderer.with_transformation(transformation, |renderer| {
+            renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
+                renderer.draw_geometry(ring);
+            });
+
+            let content = Rectangle {
+                x: bounds.x + CARD_LEFT,
+                y: bounds.y + FRAME_EDGE,
+                width: ROW_WIDTH - CARD_LEFT - FRAME_RIGHT,
+                height: CARD_HEIGHT - 2.0 * FRAME_EDGE,
+            };
+
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds: content,
+                    border: Border {
+                        color: Color::TRANSPARENT,
+                        width: 0.0,
+                        radius: Radius::from(CONTENT_RADIUS),
+                    },
+                    shadow: Shadow::default(),
+                    snap: true,
+                },
+                Background::Color(content_color),
+            );
+
+            if let Some(child) = layout.children().next() {
+                self.child.as_widget().draw(
+                    &tree.children[0],
+                    renderer,
+                    theme,
+                    style,
+                    child,
+                    cursor,
+                    viewport,
+                );
+            }
+        });
+    }
+}
+
 /// A group header: the accent bar, the collapse chevron, the title and the count
 /// badge.
 pub struct InstanceGroupRow<'a> {
@@ -572,61 +841,16 @@ impl<'a> InstanceGroupRow<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let accent = self.accent;
-
-        let frame = container(self.content(tokens))
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .padding(Padding {
-                top: FRAME_EDGE,
-                right: FRAME_RIGHT,
-                bottom: FRAME_EDGE,
-                left: GROUP_LEFT,
-            })
-            .style(move |_| filled(alpha(accent, GROUP_FRAME_ALPHA), FRAME_RADIUS));
-
-        // `AppIcon { name: "chevron-forward" }` at `x: 4px`, over the accent
-        // strip. An open group turns it 90 degrees into `chevron-down`.
-        let chevron = container(
-            AppIcon::new(
-                tokens,
-                if self.collapsed {
-                    "chevron-forward"
-                } else {
-                    "chevron-down"
-                },
-            )
-            .size(GROUP_CHEVRON)
-            .color(tokens.text_inverse)
-            .view(),
-        )
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .padding(Padding {
-            top: (GROUP_HEIGHT - GROUP_CHEVRON) / 2.0,
-            right: 0.0,
-            bottom: 0.0,
-            left: GROUP_CHEVRON_LEFT,
-        });
-
-        let row = Stack::new()
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .push(chevron)
-            .push(frame);
-
-        let row = container(row)
-            .width(Length::Fixed(ROW_WIDTH))
-            .height(Length::Fixed(GROUP_HEIGHT));
-
-        // `group-touch` covers the accent strip as well as the content card.
-        match &self.on_clicked {
-            Some(message) => MouseArea::new(row).on_press(message.clone()).into(),
-            None => row.into(),
-        }
+        Element::new(GroupWidget {
+            tokens,
+            accent: self.accent,
+            collapsed: self.collapsed,
+            child: self.content(tokens),
+            on_clicked: self.on_clicked.clone(),
+        })
     }
 
-    /// The card's fill and the title row over it.
+    /// The card's title row, over the fill [`GroupWidget`] paints.
     fn content(&self, tokens: Tokens) -> Element<'a, Message> {
         let accent = self.accent;
 
@@ -664,7 +888,7 @@ impl<'a> InstanceGroupRow<'a> {
 
         // `HorizontalLayout { x: 20px + 16px; height: 14px }` with no `y`: the row
         // starts at the content card's top edge.
-        let title = container(title)
+        container(title)
             .width(Length::Fill)
             .height(Length::Fill)
             .padding(Padding {
@@ -672,19 +896,349 @@ impl<'a> InstanceGroupRow<'a> {
                 right: 0.0,
                 bottom: 0.0,
                 left: GROUP_TITLE_LEFT - GROUP_LEFT,
-            });
+            })
+            .into()
+    }
+}
 
-        let card = button(title)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .padding(0)
-            .style(move |_, status| group_fill(tokens, status));
+/// The group row's box, its frame ring, its hover fill and its turning chevron.
+struct GroupWidget<'a> {
+    tokens: Tokens,
+    accent: Color,
+    collapsed: bool,
+    child: Element<'a, Message>,
+    on_clicked: Option<Message>,
+}
 
-        match &self.on_clicked {
-            Some(message) => card.on_press(message.clone()).into(),
-            None => card.into(),
+#[derive(Debug)]
+struct GroupState {
+    hovered: bool,
+    pressed: bool,
+    hover: Animation<f32>,
+    chevron: Animation<f32>,
+    hover_value: f32,
+    chevron_value: f32,
+    hover_target: f32,
+    chevron_target: f32,
+}
+
+impl GroupState {
+    fn new(collapsed: bool) -> Self {
+        let chevron = if collapsed { 0.0 } else { 1.0 };
+
+        Self {
+            hovered: false,
+            pressed: false,
+            hover: Animation::new(0.0)
+                .duration(std::time::Duration::from_millis(200))
+                .easing(Easing::Linear),
+            chevron: Animation::new(chevron)
+                .duration(std::time::Duration::from_millis(200))
+                .easing(CSS_EASE),
+            hover_value: 0.0,
+            chevron_value: chevron,
+            hover_target: 0.0,
+            chevron_target: chevron,
         }
     }
+}
+
+impl<'a> Widget<Message, Theme, iced::Renderer> for GroupWidget<'a> {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fixed(ROW_WIDTH), Length::Fixed(GROUP_HEIGHT))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<GroupState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(GroupState::new(self.collapsed))
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.child)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.child));
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        _limits: &layout::Limits,
+    ) -> layout::Node {
+        let size = Size::new(ROW_WIDTH, GROUP_HEIGHT);
+        let content = Size::new(
+            ROW_WIDTH - GROUP_LEFT - FRAME_RIGHT,
+            GROUP_HEIGHT - 2.0 * FRAME_EDGE,
+        );
+        let child = self.child.as_widget_mut().layout(
+            &mut tree.children[0],
+            renderer,
+            &layout::Limits::new(content, content),
+        );
+
+        layout::Node::with_children(
+            size,
+            vec![child.move_to(Point::new(GROUP_LEFT, FRAME_EDGE))],
+        )
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            if let Some(child) = layout.children().next() {
+                self.child.as_widget_mut().operate(
+                    &mut tree.children[0],
+                    child,
+                    renderer,
+                    operation,
+                );
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let state = tree.state.downcast_mut::<GroupState>();
+        let hovered = cursor.is_over(bounds);
+
+        if state.hovered != hovered {
+            state.hovered = hovered;
+            shell.request_redraw();
+        }
+
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
+                state.pressed = true;
+                shell.request_redraw();
+                shell.capture_event();
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                if state.pressed {
+                    state.pressed = false;
+                    shell.request_redraw();
+
+                    if hovered && let Some(message) = self.on_clicked.clone() {
+                        shell.publish(message);
+                    }
+
+                    shell.capture_event();
+                }
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                let hover = f32::from(state.hovered);
+                let chevron = if self.collapsed { 0.0 } else { 1.0 };
+                let now = *now;
+
+                if state.hover_target != hover {
+                    state.hover_target = hover;
+                    state.hover.go_mut(hover, now);
+                }
+                if state.chevron_target != chevron {
+                    state.chevron_target = chevron;
+                    state.chevron.go_mut(chevron, now);
+                }
+
+                state.hover_value = state.hover.interpolate_with(|value| value, now);
+                state.chevron_value = state.chevron.interpolate_with(|value| value, now);
+
+                if state.hover.is_animating(now) || state.chevron.is_animating(now) {
+                    shell.request_redraw();
+                }
+            }
+            _ => {}
+        }
+
+        if let Some(child) = layout.children().next() {
+            self.child.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                child,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        mouse::Interaction::None
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let state = tree.state.downcast_ref::<GroupState>();
+        let tokens = self.tokens;
+
+        let ring = ring_geometry(
+            renderer,
+            bounds.size(),
+            FRAME_RADIUS,
+            Point::new(GROUP_LEFT, FRAME_EDGE),
+            Size::new(
+                ROW_WIDTH - GROUP_LEFT - FRAME_RIGHT,
+                GROUP_HEIGHT - 2.0 * FRAME_EDGE,
+            ),
+            CONTENT_RADIUS,
+            alpha(self.accent, GROUP_FRAME_ALPHA),
+        );
+
+        let rest = alpha(tokens.surface_0, CONTENT_ALPHA);
+        let hover = alpha(tokens.surface_0, CONTENT_HOVER_ALPHA);
+        let fill = mix_color(rest, hover, state.hover_value);
+
+        let chevron_angle = state.chevron_value * std::f32::consts::FRAC_PI_2;
+        let chevron = chevron_geometry(renderer, tokens, chevron_angle);
+
+        renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
+            renderer.draw_geometry(ring);
+
+            let content = Rectangle {
+                x: GROUP_LEFT,
+                y: FRAME_EDGE,
+                width: ROW_WIDTH - GROUP_LEFT - FRAME_RIGHT,
+                height: GROUP_HEIGHT - 2.0 * FRAME_EDGE,
+            };
+
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds: content,
+                    border: Border {
+                        color: Color::TRANSPARENT,
+                        width: 0.0,
+                        radius: Radius::from(CONTENT_RADIUS),
+                    },
+                    shadow: Shadow::default(),
+                    snap: true,
+                },
+                Background::Color(fill),
+            );
+
+            renderer.with_translation(
+                Vector::new(GROUP_CHEVRON_LEFT, (GROUP_HEIGHT - GROUP_CHEVRON) / 2.0),
+                |renderer| {
+                    renderer.draw_geometry(chevron);
+                },
+            );
+        });
+
+        if let Some(child) = layout.children().next() {
+            self.child.as_widget().draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                child,
+                cursor,
+                viewport,
+            );
+        }
+    }
+}
+
+/// The outer rounded rectangle with the content card's rounded rectangle
+/// punched out, using the even-odd rule so only the frame and its 16px left
+/// strip are filled.
+fn ring_geometry<Renderer: geometry::Renderer>(
+    renderer: &Renderer,
+    size: Size,
+    outer_radius: f32,
+    inner_pos: Point,
+    inner_size: Size,
+    inner_radius: f32,
+    color: Color,
+) -> Renderer::Geometry {
+    let mut frame = canvas::Frame::new(renderer, size);
+    let path = canvas::Path::new(|builder| {
+        builder.rounded_rectangle(Point::ORIGIN, size, outer_radius.into());
+        builder.rounded_rectangle(inner_pos, inner_size, inner_radius.into());
+    });
+
+    frame.fill(
+        &path,
+        canvas::Fill {
+            style: canvas::Style::Solid(color),
+            rule: canvas::fill::Rule::EvenOdd,
+        },
+    );
+
+    frame.into_geometry()
+}
+
+/// The group chevron, turned by its progress: 0° points right, 90° down.
+fn chevron_geometry<Renderer: geometry::Renderer>(
+    renderer: &Renderer,
+    tokens: Tokens,
+    angle: f32,
+) -> Renderer::Geometry {
+    let size = Size::new(GROUP_CHEVRON, GROUP_CHEVRON);
+    let mut frame = canvas::Frame::new(renderer, size);
+
+    if let Some(glyph) = crate::graphics::icons::glyph("chevron-forward") {
+        let center = frame.center();
+        frame.translate(Vector::new(center.x, center.y));
+        frame.rotate(angle);
+        frame.translate(Vector::new(-center.x, -center.y));
+
+        let scale = GROUP_CHEVRON / glyph.viewbox;
+        frame.scale(scale);
+        frame.fill(&glyph.fill, tokens.text_inverse);
+
+        if let Some(width) = glyph.stroke_width {
+            frame.stroke(
+                &glyph.stroke,
+                canvas::Stroke::default()
+                    .with_color(tokens.text_inverse)
+                    .with_width(width * scale)
+                    .with_line_cap(canvas::LineCap::Round)
+                    .with_line_join(canvas::LineJoin::Round),
+            );
+        }
+    }
+
+    frame.into_geometry()
 }
 
 /// One flattened row of the list: a group header or an instance card, at the
@@ -746,7 +1300,8 @@ impl<'a> InstanceListRow<'a> {
         match &self.body {
             RowBody::Group(_) => CONTENT_GROUP_LEFT,
             RowBody::Card(card) => {
-                CONTENT_CARD_LEFT + if card.current { CURRENT_SHIFT } else { 0.0 }
+                let _ = card;
+                CONTENT_CARD_LEFT
             }
         }
     }
@@ -819,7 +1374,7 @@ impl<'a> InstanceListContent<'a> {
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let mut rows = column![].width(Length::Fill);
-        let intro_dx = if self.intro_played { 0.0 } else { INTRO_DX };
+        let intro_steps = (self.viewport_height / INTRO_ROW_PITCH).max(1.0);
 
         // Rows carry the `y` Rust computed, so a gap between two of them is a gap
         // here too, including the slot a fading row still holds.
@@ -830,27 +1385,44 @@ impl<'a> InstanceListContent<'a> {
                 rows = rows.push(space().height(Length::Fixed(row.row_y - end)));
             }
 
-            // `visible: self.opacity > 0.01`: a fading row must not take a press
-            // from what it covers, and keeps its slot while it goes.
-            if row.opacity <= ROW_VISIBLE {
-                rows = rows.push(space().height(Length::Fixed(row.height)));
-            } else {
-                let center = row.row_y + row.height / 2.0 - self.scroll_y;
-                let appear_dx = if row.appear { 0.0 } else { APPEAR_DX };
-                let left = intro_dx + appear_dx + row.base_left() + self.rail_x(center);
+            let center = row.row_y + row.height / 2.0 - self.scroll_y;
+            let left = row.base_left() + self.rail_x(center);
 
-                rows = rows.push(
-                    container(row.view(tokens))
-                        .width(Length::Fill)
-                        .height(Length::Fixed(row.height))
-                        .padding(Padding {
-                            top: ROW_TOP,
-                            right: 0.0,
-                            bottom: 0.0,
-                            left: left.max(0.0),
-                        }),
-                );
-            }
+            let rank = ((row.row_y - self.scroll_y) / INTRO_ROW_PITCH).clamp(0.0, intro_steps);
+            let delay =
+                std::time::Duration::from_millis(INTRO_CARD_DELAY + (rank as u64) * INTRO_STAGGER);
+
+            let content: Element<'a, Message> = row.view(tokens);
+
+            // `appear-dx`/`appear-alpha`: 24px and 300ms `ease-out-quint`.
+            let content = Animate::new(content, f32::from(row.appear))
+                .offset(APPEAR_DX, 0.0)
+                .duration(std::time::Duration::from_millis(INTRO_DURATION))
+                .easing(Easing::EaseOutQuint);
+
+            // `intro-dx`/`intro-alpha`: 40px, staggered per card row.
+            let content = Animate::enter(content, self.intro_played)
+                .offset(INTRO_DX, 0.0)
+                .duration(std::time::Duration::from_millis(INTRO_DURATION))
+                .delay(delay)
+                .easing(Easing::EaseOutQuart);
+
+            // `row-alpha`: the collapse fade.
+            let content = Animate::new(content, row.opacity)
+                .duration(std::time::Duration::from_millis(300))
+                .easing(Easing::EaseOutCubic);
+
+            rows = rows.push(
+                container(content)
+                    .width(Length::Fill)
+                    .height(Length::Fixed(row.height))
+                    .padding(Padding {
+                        top: ROW_TOP,
+                        right: 0.0,
+                        bottom: 0.0,
+                        left: left.max(0.0),
+                    }),
+            );
 
             end = row.row_y + row.height;
         }
@@ -877,7 +1449,7 @@ pub struct InstancesList<'a> {
     show_placeholder: bool,
     placeholder_title: &'a str,
     placeholder_hint: &'a str,
-    tool_bar: Option<InstancesListToolBar<'a>>,
+    tool_bar: Option<InstancesListToolBar>,
 }
 
 impl<'a> InstancesList<'a> {
@@ -945,7 +1517,7 @@ impl<'a> InstancesList<'a> {
 
     /// The `InstancesListToolBar` the `.slint` places itself. The port takes the
     /// one its caller built, because the toolbar reads `GameState`.
-    pub fn tool_bar(mut self, tool_bar: InstancesListToolBar<'a>) -> Self {
+    pub fn tool_bar(mut self, tool_bar: InstancesListToolBar) -> Self {
         self.tool_bar = Some(tool_bar);
         self
     }
@@ -978,21 +1550,25 @@ impl<'a> InstancesList<'a> {
             .on_background_clicked(Message::FocusCleared)
             .view();
 
-        let scrollable = container(scrollable).width(Length::Fill).height(height);
+        let scrollable = container(scrollable)
+            .width(Length::Fixed(VIEWPORT_WIDTH))
+            .height(height);
 
         // The `.slint` root is 680px wide and the screen places it 320px past the
-        // window's right edge, so that strip is never seen and the `.slint` pins
-        // its scrollbar 8px its side of it. Narrowing the viewport by the same
-        // 320px puts iced's rail where the `.slint` draws its track and clips
-        // exactly what the window clips.
-        let scrollable = container(scrollable).width(Length::Fill).height(height);
+        // window's right edge, so only the first 360px are ever seen. The
+        // scrollable is narrowed to that slice so iced's rail lands 8px inside
+        // the window edge, where the `.slint` pins its track; the rows keep their
+        // 480px width and are clipped at the same line the window clips them.
 
         if !self.show_placeholder && self.tool_bar.is_none() {
-            return scrollable.into();
+            return container(scrollable)
+                .width(Length::Fixed(ROOT_WIDTH))
+                .height(height)
+                .into();
         }
 
         let mut body = Stack::new()
-            .width(Length::Fill)
+            .width(Length::Fixed(ROOT_WIDTH))
             .height(Length::Fill)
             .push(scrollable);
 
@@ -1003,18 +1579,15 @@ impl<'a> InstancesList<'a> {
         if let Some(tool_bar) = &self.tool_bar {
             // `x: root.width - 320px - self.width`, `y: 8px`, and above both the
             // list and the empty state.
+            let x = ROOT_WIDTH - OVERHANG - instance_list_tool_bar::WIDTH;
             body = body.push(
-                container(tool_bar.view(tokens).map(Message::ToolBar))
-                    .width(Length::Fill)
-                    .height(Length::Fill)
-                    .padding(Padding {
-                        top: TOOL_BAR_TOP,
-                        right: OVERHANG,
-                        bottom: 0.0,
-                        left: 0.0,
-                    })
-                    .align_x(iced::alignment::Horizontal::Right)
-                    .align_y(iced::alignment::Vertical::Top),
+                crate::graphics::widgets::Position::new(
+                    tool_bar.view(tokens).map(Message::ToolBar),
+                    x,
+                    TOOL_BAR_TOP,
+                )
+                .width(instance_list_tool_bar::WIDTH)
+                .height(instance_list_tool_bar::HEIGHT),
             );
         }
 
@@ -1033,7 +1606,7 @@ impl<'a> InstancesList<'a> {
                 .align_x(iced::alignment::Horizontal::Center)
         };
 
-        container(
+        let placeholder: Element<'a, Message> = container(
             column![
                 container(AppIcon::new(tokens, "about").size(PLACEHOLDER_ICON).view())
                     .width(Length::Fill)
@@ -1056,7 +1629,13 @@ impl<'a> InstancesList<'a> {
         })
         .align_x(iced::alignment::Horizontal::Right)
         .align_y(iced::alignment::Vertical::Center)
-        .into()
+        .into();
+
+        Animate::enter(placeholder, self.show_placeholder)
+            .scale(0.9, 1.0)
+            .duration(std::time::Duration::from_millis(350))
+            .easing(Easing::EaseOutBack)
+            .into()
     }
 }
 
@@ -1084,47 +1663,35 @@ fn detail_text<'a>(
         .into()
 }
 
-/// `card-touch.pressed && !current ? Theme.surface-0 : has-hover ?
-/// Theme.surface-0.with-alpha(0.8) : Theme.surface-0.with-alpha(0.4)`.
-fn content_fill(tokens: Tokens, current: bool, status: button::Status) -> button::Style {
-    // The `.slint` leaves the pressed fill alone for the card the list is on, so
-    // a current card keeps the hover fill under the pointer.
-    let fill = match status {
-        button::Status::Pressed if !current => tokens.surface_0,
-        button::Status::Pressed | button::Status::Hovered => {
-            alpha(tokens.surface_0, CONTENT_HOVER_ALPHA)
-        }
-        button::Status::Active | button::Status::Disabled => alpha(tokens.surface_0, CONTENT_ALPHA),
-    };
-
-    button_style(tokens, fill, CONTENT_RADIUS)
-}
-
-/// `group-touch.has-hover ? Theme.surface-0.with-alpha(0.8) :
-/// Theme.surface-0.with-alpha(0.4)`.
-fn group_fill(tokens: Tokens, status: button::Status) -> button::Style {
-    let fill = match status {
-        button::Status::Hovered | button::Status::Pressed => {
-            alpha(tokens.surface_0, CONTENT_HOVER_ALPHA)
-        }
-        button::Status::Active | button::Status::Disabled => alpha(tokens.surface_0, CONTENT_ALPHA),
-    };
-
-    button_style(tokens, fill, CONTENT_RADIUS)
-}
-
-fn button_style(tokens: Tokens, fill: Color, radius: f32) -> button::Style {
-    button::Style {
-        background: Some(Background::Color(fill)),
-        text_color: tokens.default_text_color,
-        border: Border {
-            color: Color::TRANSPARENT,
-            width: 0.0,
-            radius: radius.into(),
-        },
-        shadow: Shadow::default(),
-        snap: true,
+/// `fill` mixed `factor` of the way from `rest` to `hover`.
+fn mix_color(rest: Color, hover: Color, factor: f32) -> Color {
+    Color {
+        r: rest.r + (hover.r - rest.r) * factor,
+        g: rest.g + (hover.g - rest.g) * factor,
+        b: rest.b + (hover.b - rest.b) * factor,
+        a: rest.a + (hover.a - rest.a) * factor,
     }
+}
+
+/// CSS `ease-out`: `cubic-bezier(0, 0, 0.58, 1)`.
+fn css_ease_out(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    let (mut low, mut high) = (0.0_f32, 1.0_f32);
+
+    for _ in 0..24 {
+        let t = (low + high) / 2.0;
+        let cx = 3.0 * (1.0 - t).powi(2) * t * 0.58 + t * t * t;
+
+        if cx < x {
+            low = t;
+        } else {
+            high = t;
+        }
+    }
+
+    let t = (low + high) / 2.0;
+
+    3.0 * (1.0 - t).powi(2) * t + 3.0 * (1.0 - t) * t * t + t * t * t
 }
 
 fn filled(color: Color, radius: f32) -> iced::widget::container::Style {
@@ -1235,10 +1802,7 @@ mod tests {
             Length::Fixed(ROW_WIDTH)
         );
 
-        let row = super::InstanceListRow::card(0.0, 58.0, InstanceListCard::new("Latest"));
-        let nudge =
-            super::InstanceListRow::card(0.0, 58.0, InstanceListCard::new("Latest").current(true));
-
-        assert_eq!(nudge.base_left(), row.base_left() + CURRENT_SHIFT);
+        assert_eq!(super::CardState::new(false).shift_value, 0.0);
+        assert_eq!(super::CardState::new(true).shift_value, CURRENT_SHIFT);
     }
 }

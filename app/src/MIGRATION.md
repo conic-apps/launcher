@@ -54,7 +54,7 @@ never `&mut App`; `view` takes a narrow view model, not `&App`; transient UI sta
 | Slint | iced | Filled by |
 | ----- | ---- | --------- |
 | `transform-scale` on any element | none | `app/src/graphics/src/widgets/scaled.rs`, and each animated component own `State` |
-| `opacity` on any element | none | colors carry the alpha (see `tokens.button(.., enabled = false, ..)`) |
+| `opacity` on any element | renderer groups (patched iced) | `graphics/widgets/faded.rs` (`Faded`) and `graphics/widgets/animate.rs` (`Animate`) |
 | `animate` | `Animation<T>` + `RedrawRequested` | the widget's `State`, asking for frames while in flight |
 | `@tr()` + bundled gettext | none | i18n runtime choice is open (section below) |
 | `@image-url` SVG at build time | `svg` widget (resvg at runtime) or `canvas::Path` | icons go through `app/src/graphics/build.rs` + `canvas`; user SVGs need the `svg` feature |
@@ -63,9 +63,9 @@ never `&mut App`; `view` takes a narrow view model, not `&App`; transient UI sta
 ### Gaps found while porting (each one tracked, none dropped silently)
 
 * **`transform-scale`** — filled by `widgets/scaled.rs` and per-widget `State`.
-* **`opacity`** — no iced equivalent at all (`with_layer` only clips). Colours
-  carry the alpha instead; for a full-subtree fade (the screen transitions) the
-  fade is a gap and belongs to the shell, where the backdrop colour is known.
+* **`opacity`** — filled by the forked renderer's groups (`framework/PATCHES.md`)
+  and the `Faded` / `Animate` wrappers, which flatten a subtree into one picture
+  before applying the opacity.
 * **`animation-tick()`** — each animated widget derives its phase from its own
   origin `Instant`, so two spinners are no longer phase-locked.
 * **`overflow: elide`** — no ellipsis shaping in iced; text is clipped instead.
@@ -384,13 +384,16 @@ show, and a handful of layout and routing mistakes around it:
 
 ### What is left
 
-**The instance list's toolbar.** `screens/game/instance_list_tool_bar.rs` and
-`instance_list_dropdown.rs` are ported, but the screen never builds one: nothing
-mounts the 400×112 search-and-filter panel above the list, and no binding supplies
-its sort/group option labels, so the list has no search box, sort or group
-selector. The empty state (`show_placeholder`) is unset for the same reason.
-`InstancesList::scroll_to_current` is also never called: selecting a card does not
-centre it, and the list does not centre on the current instance at boot.
+~~**The instance list's toolbar.**~~ Closed: the game screen builds the 400×112
+search-and-filter panel above the list from its own projection, wires the search
+query, sort and grouping through the binding, shows the empty state when there is
+nothing to list, and centres the current card on landing and selection through
+`InstancesList::scroll_to_current`. The list's cards are drawn with the `.slint`
+punched-out frame path, own their hover/press/current animations, and the whole
+game screen uses `Animate`/`Faded` renderer groups for its opacity, stagger and
+transition work. Still owed there: the launch pill's width animation and the
+action icons' slide, the list's FLIP/scroll smoothing and the scrollbar thumb's
+hover widening.
 
 **The account-add dialog.** `overlays/account_add/` is ported and
 `Dialogs.account-add-visible` opens — but there is no binding behind it: the

@@ -36,10 +36,11 @@
 //! * **The music bar's levels**, `music_live` and the footer's visualiser: the
 //!   music binding projects them, and a caller that has them overwrites the two
 //!   fields after [`Game::data`] returns.
-//! * **`GameIntro.played`, `listing_ready` and the `intro-timer`.** The
-//!   `.slint`'s timer centred the current instance once the listing landed; a
-//!   `view` owns no timer, so [`Listing::rows`] hands back the current card's
-//!   bounds and the screen's `intro_played` stays the caller's to set.
+//! * **`GameIntro.played`, `listing_ready` and the `intro-timer`.** The screen's
+//!   blocks animate off `GameData::listing_ready`; the shell runs the centring
+//!   the `.slint` timer did through `InstancesList::scroll_to_current` when a
+//!   listing lands and when the selection moves, using the bounds [`Listing::rows`]
+//!   reports.
 
 // The screen that reads this is ported but the shell does not route to it yet;
 // the allow goes away with the last of the controllers.
@@ -80,6 +81,10 @@ impl Game {
         let mut data = GameData {
             rows: rows.rows,
             listing_ready: self.list.landed(),
+            search_query: self.list.search().to_string(),
+            sort_mode: self.list.sort_key().to_string(),
+            group_mode: self.list.group_key().to_string(),
+            show_placeholder: self.list.landed() && self.list.show_placeholder(),
             ..GameData::default()
         };
 

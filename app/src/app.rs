@@ -306,6 +306,9 @@ pub enum Message {
     /// The macOS window entered or left fullscreen, which hides the traffic
     /// lights.
     Fullscreen(bool),
+    /// The screen swap's 16ms start hold elapsed: the outgoing screen begins its
+    /// exit.
+    SwapRunning,
     /// The screen swap's 250ms elapsed: the outgoing screen unmounts.
     Settled,
     /// The instance the delete prompt is about, read off the runtime.
@@ -581,16 +584,29 @@ impl App {
                 self.shared.navigation.navigate(screen);
                 self.screens.leaving = self.shared.navigation.leaving;
 
-                // `app.slint`: the swap is at most the 250ms any screen's exit is
-                // allowed, and clearing `leaving-screen` is what unmounts the
-                // screen that played it — without it a transparent screen would
-                // keep the one it left visible behind it.
-                Task::perform(
+                // `app.slint`: the arriving screen is held one 16ms frame at its
+                // start values, then the outgoing screen plays its exit over the
+                // 250ms it is allowed before clearing `leaving-screen` unmounts
+                // it.
+                let running = Task::perform(
                     async {
-                        std::thread::sleep(std::time::Duration::from_millis(250));
+                        std::thread::sleep(super::shared::SETTLE);
+                    },
+                    |()| Message::SwapRunning,
+                );
+                let settled = Task::perform(
+                    async {
+                        std::thread::sleep(super::shared::SETTLE + super::shared::SWAP);
                     },
                     |()| Message::Settled,
-                )
+                );
+
+                Task::batch([running, settled])
+            }
+            Message::SwapRunning => {
+                self.shared.navigation.stage = super::shared::TransitionStage::Running;
+
+                Task::none()
             }
             Message::Settled => {
                 self.shared.navigation.leaving = None;
@@ -1063,7 +1079,11 @@ impl App {
                     .land(std::sync::Arc::unwrap_or_clone(instances));
                 self.game.list.select(&id);
 
-                Task::batch([self.push_background_instance(), self.refresh_quick_join()])
+                Task::batch([
+                    self.push_background_instance(),
+                    self.refresh_quick_join(),
+                    self.center_current(),
+                ])
             }
             Message::Instances(instances) => {
                 self.game
@@ -1071,8 +1091,13 @@ impl App {
                     .land(std::sync::Arc::unwrap_or_clone(instances));
 
                 // The launcher background may be the current instance's picture,
-                // and until the listing lands there is no current instance.
-                Task::batch([self.push_background_instance(), self.refresh_quick_join()])
+                // and until the listing lands there is no current instance. The
+                // list centres on that instance before the entrance plays.
+                Task::batch([
+                    self.push_background_instance(),
+                    self.refresh_quick_join(),
+                    self.center_current(),
+                ])
             }
             Message::WindowAttached => {
                 super::native::install_window_hooks();
@@ -1115,7 +1140,13 @@ impl App {
             // The game screen's presses go through its binding first: the list and
             // the summary keep view state the binding owns, and it answers with
             // what is the shell's to do.
-            Message::Game(inner) => self.route_game(inner),
+            Message::Game(inner) => {
+                let screen = self
+                    .screens
+                    .update(Message::Game(inner.clone()), &mut self.shared);
+
+                screen.chain(self.route_game(inner))
+            }
             // The wizard's presses go to its binding, which owns the writes and
             // the flows; the screen keeps the step machine and the slide.
             Message::Setup(inner) => {
@@ -1792,6 +1823,48 @@ impl App {
     /// The game screen's presses: the list's own two the binding applies, the
     /// rest the shell routes.
     fn route_game(&mut self, message: screens::game::Message) -> Task<Message> {
+        use screens::game::Message as GameMessage;
+
+        // The screen keeps its own transient state (scroll offset, open menus,
+        // focus) in `GameScreen::update`; these have no shell route.
+        match &message {
+            GameMessage::Scrolled(_)
+            | GameMessage::SortOpened(_)
+            | GameMessage::GroupOpened(_)
+            | GameMessage::FocusCleared
+            | GameMessage::Ignored => return Task::none(),
+            GameMessage::SearchChanged(query) => {
+                let query = query.clone();
+                self.game.list.set_search(&query);
+
+                return Task::none();
+            }
+            GameMessage::SetGroup(key) => {
+                let group = if key == "loader" {
+                    crate::usecases::game::GroupMode::Loader
+                } else {
+                    crate::usecases::game::GroupMode::None
+                };
+                self.game.list.set_group(group);
+
+                return Task::none();
+            }
+            GameMessage::SetSort(key) => {
+                let sort = match key.as_str() {
+                    "name" => instance::SortBy::Name,
+                    "version" => instance::SortBy::Version,
+                    "lastplay" => instance::SortBy::LastPlayed,
+                    _ => instance::SortBy::Playtime,
+                };
+                self.game.list.set_sort(sort);
+
+                return self.reload_instances();
+            }
+            _ => {}
+        }
+
+        let selecting = matches!(&message, GameMessage::SelectInstance(_));
+
         // The list's own presses are the binding's: a card press selects, a group
         // header flips its group, and both are written to the saved view state
         // there. What comes back is the shell's to route.
@@ -1799,10 +1872,29 @@ impl App {
             Some(message) => self.route_game_shell(message),
             None => {
                 // The selection moved: the background and the quick-join targets
-                // are the new instance's.
-                Task::batch([self.refresh_quick_join(), self.push_background_instance()])
+                // are the new instance's, and the list glides its current card to
+                // the middle.
+                let mut tasks = vec![self.refresh_quick_join(), self.push_background_instance()];
+                if selecting {
+                    tasks.push(self.center_current());
+                }
+
+                Task::batch(tasks)
             }
         }
+    }
+
+    /// `InstancesList::scroll-to-current(true)`: centres the current card in the
+    /// list's viewport.
+    fn center_current(&self) -> Task<Message> {
+        let rows = self.game.list.rows(self.shared.tokens, self.shared.i18n);
+        let Some((row_y, row_height)) = rows.current else {
+            return Task::none();
+        };
+        let viewport = screens::game::list_height(self.shared.window_size.height);
+
+        screens::game::instances_list::InstancesList::scroll_to_current(row_y, row_height, viewport)
+            .discard()
     }
 
     /// The game screen's presses that the binding did not take.

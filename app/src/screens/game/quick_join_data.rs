@@ -95,14 +95,14 @@ impl QuickJoin {
         }
     }
 
-    /// Writes the panel into the screen's data. The support is not one of its
-    /// fields: the panel derives it from the two lists, which is why the rows of
-    /// the tab that cannot exist are already empty here.
+    /// Writes the panel into the screen's data, including the support the tabs
+    /// read.
     pub(crate) fn apply(&self, data: &mut crate::screens::game::GameData) {
         data.worlds.clone_from(&self.worlds);
         data.servers.clone_from(&self.servers);
         data.quick_join_loading = self.loading;
         data.quick_join_kind = self.mode;
+        data.quick_join_support = self.support;
     }
 }
 

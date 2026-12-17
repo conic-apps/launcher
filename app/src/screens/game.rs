@@ -12,21 +12,22 @@
 //! past the window — that overhang is what its toolbar, empty state and scrollbar
 //! are inset from, so it is kept rather than trimmed.
 //!
-//! What a `view` cannot express, and what stands in:
+//! What the port carries, and what stands in:
 //!
-//! * `opacity` on the whole screen (`ScreenMotion.phase("game") == "leave"`), and
-//!   the intro: `GameIntro.played` drives a staggered entrance whose offsets are
-//!   exact but whose delay ladder (165ms, then 30ms per card row) is not. The
-//!   screen is drawn at rest, and `GameIntro.played` is the caller's to set.
-//! * The `intro-timer` that centres the current instance before the entrance:
-//!   it repeats every 50ms until the listing is ready and the list has height,
-//!   which is a `Subscription` a `view` cannot own. `GameData::listing_ready` is
-//!   what the screen needs; centring is `InstancesList::scroll_to_current`.
-//! * `FocusManager.clear()` on a press on empty space: iced moves focus with an
-//!   operation on a widget id, and the field that owns it is the overlay's.
+//! * The screen's own `opacity` on `ScreenMotion.phase("game") == "leave"`: the
+//!   whole screen fades out over 200ms `ease-out-quad` once the swap's 16ms start
+//!   hold has passed, and stays mounted until the 250ms exit is over.
+//! * The intro: `GameIntro.played` drives the summary, quick-join, list, toolbar
+//!   and footer entrances through `Animate`. The `.slint`'s `intro-timer` that
+//!   waited for the listing before centring is replaced by the shell's
+//!   `center_current` task, which runs `InstancesList::scroll_to_current` when a
+//!   listing lands and when the selection moves.
+//! * `FocusManager.clear()` on a press on empty space: iced moves focus with
+//!   `operation::focusable::unfocus()`.
 //! * The z-order the `.slint` gets from declaration order — the dim, then the
 //!   instance settings, then the content panels. `stack!` draws in that order, and
-//!   the two overlay roots are not ported yet, so the screen draws the dim alone.
+//!   the two overlay roots are still the app root's layers, so the screen draws
+//!   the dim alone.
 
 #[allow(dead_code)] // the app that drives it is not wired yet
 pub mod audio_visualizer;
@@ -48,26 +49,36 @@ pub mod quick_join;
 pub mod quick_join_data;
 
 use crate::graphics::Tokens;
-use crate::graphics::components::Scrim;
+use crate::graphics::components::{DropdownOption, Scrim};
+use crate::graphics::widgets::Animate;
+use iced::animation::Easing;
 use iced::widget::{column, container, stack};
 use iced::{Color, Element, Length, Padding, Task};
 
 use super::game::footer::GameFooterBar;
+use super::game::instance_list_dropdown::InstanceListDropdown;
+use super::game::instance_list_tool_bar::InstancesListToolBar;
 use super::game::instance_summary::{InstanceSummary, Loader};
 use super::game::instances_list::{
     InstanceGroupRow, InstanceListCard, InstanceListRow, InstancesList,
 };
 use super::game::quick_join::{QuickJoinItem, QuickJoinPanel};
 use crate::app::Message as AppMessage;
-use crate::shared::Shared;
+use crate::shared::{Shared, TransitionStage};
 
 /// The footer block's height: the 56px tiles on the window's bottom edge, the
 /// bar's own 42px at the bottom of them. The `.slint` drew the tiles 14px above
 /// its 42px bar; a `view` cannot paint outside its box, so the block carries
 /// both.
-const FOOTER_HEIGHT: f32 = 56.0;
+pub const FOOTER_HEIGHT: f32 = 56.0;
 /// The title bar's height, which the app root reserves above every screen.
 pub const TITLE_BAR_HEIGHT: f32 = 44.0;
+
+/// The height the instance list fills: the window less the title bar and the
+/// footer.
+pub fn list_height(window_height: f32) -> f32 {
+    (window_height - TITLE_BAR_HEIGHT - FOOTER_HEIGHT).max(0.0)
+}
 /// The summary's `y: 8px`, shared with the list's toolbar so the two cards keep
 /// one top edge.
 const COLUMN_TOP: f32 = 8.0;
@@ -81,6 +92,15 @@ const LIST_OVERHANG: f32 = 320.0;
 /// this width.
 pub fn list_left(window_width: f32) -> f32 {
     (window_width - (LIST_WIDTH - LIST_OVERHANG)).max(0.0)
+}
+
+/// A toolbar selector option.
+fn option(key: &str, label: &str) -> DropdownOption {
+    DropdownOption {
+        key: key.to_string(),
+        label: label.to_string(),
+        icon: String::new(),
+    }
 }
 
 /// This screen's messages.
@@ -120,6 +140,22 @@ pub enum Message {
     },
     /// The quick-join panel asked for the other list.
     QuickJoinTab(quick_join::Kind),
+    /// The toolbar's search field was edited.
+    SearchChanged(String),
+    /// The toolbar's sort selector picked a key.
+    SetSort(String),
+    /// The toolbar's group selector picked a key.
+    SetGroup(String),
+    /// The sort dropdown opened or closed.
+    SortOpened(bool),
+    /// The group dropdown opened or closed.
+    GroupOpened(bool),
+    /// The list reported its scroll offset.
+    Scrolled(f32),
+    /// A press on empty space clears focus.
+    FocusCleared,
+    /// A press that has no action of its own, such as the search button.
+    Ignored,
 }
 
 /// One row of the list, as the caller computed it: the geometry is Rust's, the
@@ -212,6 +248,14 @@ pub struct GameData {
     /// timer to watch it with, so it is the caller's to act on.
     #[allow(dead_code)]
     pub listing_ready: bool,
+    /// `GameState.search-query`.
+    pub search_query: String,
+    /// `GameState.sort-mode`: "name" | "version" | "playtime" | "lastplay".
+    pub sort_mode: String,
+    /// `GameState.group-mode`: "none" | "loader".
+    pub group_mode: String,
+    /// `GameState.show-placeholder`: the empty state over the list.
+    pub show_placeholder: bool,
     /// `has-loader`.
     pub has_loader: bool,
     /// `music-live`.
@@ -226,6 +270,8 @@ pub struct GameData {
     pub quick_join_loading: bool,
     /// `quick-join-mode`.
     pub quick_join_kind: quick_join::Kind,
+    /// `quick-join-support`.
+    pub quick_join_support: quick_join::Support,
 }
 
 impl Default for GameData {
@@ -244,6 +290,10 @@ impl Default for GameData {
             button_label: String::new(),
             rows: Vec::new(),
             listing_ready: false,
+            search_query: String::new(),
+            sort_mode: "playtime".to_string(),
+            group_mode: "none".to_string(),
+            show_placeholder: false,
             has_loader: false,
             music_live: false,
             levels: Vec::new(),
@@ -251,6 +301,7 @@ impl Default for GameData {
             servers: Vec::new(),
             quick_join_loading: false,
             quick_join_kind: quick_join::Kind::World,
+            quick_join_support: quick_join::Support::Unsupported,
         }
     }
 }
@@ -261,13 +312,13 @@ pub struct GameScreen {
     /// screen draws it and never writes it, which is what keeps a view free of
     /// `&mut`.
     data: GameData,
-    /// `GameIntro.played`, which the caller sets once the entrance has run. The
-    /// entrance's offsets are exact but its delay ladder is not, so the screen
-    /// draws the rest state.
-    #[allow(dead_code)]
-    intro_played: bool,
     /// `OverlayShadow.screen-open`: whether the dim behind the overlay is up.
     screen_open: bool,
+    /// `scroll-y`: the offset the list last reported.
+    scroll_y: f32,
+    /// Which dropdown is open, so its chevron plays its flip.
+    sort_open: bool,
+    group_open: bool,
 }
 
 impl GameScreen {
@@ -275,8 +326,10 @@ impl GameScreen {
     pub fn new(_shared: &Shared) -> Self {
         Self {
             data: GameData::default(),
-            intro_played: false,
             screen_open: false,
+            scroll_y: 0.0,
+            sort_open: false,
+            group_open: false,
         }
     }
 
@@ -287,13 +340,6 @@ impl GameScreen {
         self
     }
 
-    /// `GameIntro.played`.
-    #[allow(dead_code)] // the app that seeds it is not wired yet
-    pub fn intro_played(mut self, played: bool) -> Self {
-        self.intro_played = played;
-        self
-    }
-
     /// `OverlayShadow.screen-open`.
     #[allow(dead_code)] // the app that seeds it is not wired yet
     pub fn screen_open(mut self, open: bool) -> Self {
@@ -301,10 +347,19 @@ impl GameScreen {
         self
     }
 
-    pub fn update(&mut self, _message: Message, _shared: &mut Shared) -> Task<AppMessage> {
-        // The shell routes every press: the two the list owns are applied in
-        // `crate::screens::game::controller`, the rest in the shell's own route. Republishing the
-        // message here would hand it back to the shell forever.
+    pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Task<AppMessage> {
+        match message {
+            Message::Scrolled(y) => self.scroll_y = y,
+            Message::SortOpened(open) => self.sort_open = open,
+            Message::GroupOpened(open) => self.group_open = open,
+            Message::FocusCleared => {
+                return iced::advanced::widget::operate(
+                    iced::advanced::widget::operation::focusable::unfocus(),
+                );
+            }
+            _ => {}
+        }
+
         Task::none()
     }
 
@@ -316,17 +371,14 @@ impl GameScreen {
         // and the list `parent.width - 360px` in, running past the window. Laid out
         // side by side the list would start after the column and the window would
         // show the wrong slice of it.
-        let list: Element<'_, AppMessage> =
-            container(self.instance_list(tokens, data, shared.window_size.height))
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .padding(Padding {
-                    top: 0.0,
-                    right: 0.0,
-                    bottom: 0.0,
-                    left: list_left(shared.window_size.width),
-                })
-                .into();
+        let list: Element<'_, AppMessage> = crate::graphics::widgets::Position::new(
+            self.instance_list(tokens, data, shared.i18n, shared.window_size.height),
+            list_left(shared.window_size.width),
+            0.0,
+        )
+        .width(LIST_WIDTH)
+        .clip(true)
+        .into();
 
         // `InstanceSummary` is as wide as its widest block and the quick-join panel
         // takes that width: the column shrinks to the summary instead of claiming
@@ -349,6 +401,15 @@ impl GameScreen {
         let screen: Element<'_, AppMessage> = column![body, footer]
             .width(Length::Fill)
             .height(Length::Fill)
+            .into();
+
+        // `opacity: ScreenMotion.phase("game") == "leave" ? 0.0 : 1.0; animate
+        // opacity { 200ms; ease-out-quad }`.
+        let leaving = shared.navigation.leaving == Some(crate::app::Screen::Game)
+            && shared.navigation.stage == TransitionStage::Running;
+        let screen: Element<'_, AppMessage> = Animate::new(screen, if leaving { 0.0 } else { 1.0 })
+            .duration(std::time::Duration::from_millis(200))
+            .easing(Easing::EaseOutQuad)
             .into();
 
         // `Scrim` is the layer the overlays mount above. The instance-settings and
@@ -377,8 +438,14 @@ impl GameScreen {
         .height(Length::Fill);
 
         if data.has_current {
+            let quick_join = Animate::enter(self.quick_join(tokens, data), data.listing_ready)
+                .offset(-30.0, 0.0)
+                .duration(std::time::Duration::from_millis(330))
+                .delay(std::time::Duration::from_millis(90))
+                .easing(Easing::EaseOutQuart);
+
             content = content.push(
-                container(self.quick_join(tokens, data))
+                container(quick_join)
                     .width(Length::Fill)
                     .height(Length::Fill)
                     .padding(Padding {
@@ -401,7 +468,8 @@ impl GameScreen {
             .running(data.running)
             .installed(data.installed)
             .task_active(data.task_active)
-            .button_label(&data.button_label);
+            .button_label(&data.button_label)
+            .intro_played(data.listing_ready);
 
         if let Some((key, name, version)) = &data.loader {
             summary = summary.loader(Loader { key, name, version });
@@ -451,6 +519,7 @@ impl GameScreen {
             .collect();
 
         QuickJoinPanel::new()
+            .support(data.quick_join_support)
             .mode(data.quick_join_kind)
             .worlds(worlds)
             .servers(servers)
@@ -471,8 +540,11 @@ impl GameScreen {
         &'d self,
         tokens: Tokens,
         data: &'d GameData,
+        i18n: crate::i18n::Lang,
         window_height: f32,
     ) -> Element<'d, AppMessage> {
+        use crate::i18n::game::instances_list_tool_bar as text;
+
         let rows: Vec<InstanceListRow<'_>> = data
             .rows
             .iter()
@@ -509,6 +581,11 @@ impl GameScreen {
                         .loader(loader)
                         .accent(*accent)
                         .last_played(last_played)
+                        .last_played_label(crate::i18n::game::instance_list_card::last_played_in(
+                            i18n,
+                        ));
+                    // `last_played_label` is @tr("Last played: ").
+                    card = card
                         .current(*current)
                         .on_clicked(instances_list::Message::CardClicked(key.clone()))
                         .on_right_clicked(instances_list::Message::CardRightClicked(key.clone()));
@@ -522,20 +599,96 @@ impl GameScreen {
             })
             .collect();
 
+        let sort_options = vec![
+            option("name", text::name_in(i18n)),
+            option("version", text::version_in(i18n)),
+            option("playtime", text::play_time_in(i18n)),
+            option("lastplay", text::last_played_in(i18n)),
+        ];
+        let group_options = vec![
+            option("none", text::ungrouped_in(i18n)),
+            option("loader", text::mod_loader_in(i18n)),
+        ];
+        let sort_label = match data.sort_mode.as_str() {
+            "name" => text::name_in(i18n),
+            "version" => text::version_in(i18n),
+            "lastplay" => text::last_played_in(i18n),
+            _ => text::play_time_in(i18n),
+        };
+        let group_label = if data.group_mode == "loader" {
+            text::mod_loader_in(i18n)
+        } else {
+            text::ungrouped_in(i18n)
+        };
+
+        let tool_bar = InstancesListToolBar::new()
+            .search_query(data.search_query.clone())
+            .search_placeholder(text::search_in(i18n))
+            .sort_dropdown(
+                InstanceListDropdown::new(sort_options)
+                    .label(text::sort_in(i18n))
+                    .selected(sort_label)
+                    .selected_key(data.sort_mode.clone())
+                    .dropdown_id("instance-sort")
+                    .opened(self.sort_open),
+            )
+            .group_dropdown(
+                InstanceListDropdown::new(group_options)
+                    .label(text::group_in(i18n))
+                    .selected(group_label)
+                    .selected_key(data.group_mode.clone())
+                    .dropdown_id("instance-group")
+                    .opened(self.group_open),
+            )
+            .intro_played(data.listing_ready);
+
+        let viewport_height = list_height(window_height);
+
         InstancesList::new()
             // The list fills what the footer leaves: the `.slint` root read its
             // own `height`, and iced cannot.
-            .height((window_height - TITLE_BAR_HEIGHT - FOOTER_HEIGHT).max(0.0))
+            .height(viewport_height)
             // `rail-x` measures a row against the list's own height, which the
             // `.slint` root read from itself.
-            .viewport_height((window_height - TITLE_BAR_HEIGHT - FOOTER_HEIGHT).max(0.0))
+            .viewport_height(viewport_height)
+            .scroll_y(self.scroll_y)
+            .intro_played(data.listing_ready)
+            .show_placeholder(data.show_placeholder)
+            .placeholder_title(crate::i18n::game::instances_list::no_matching_instances_in(
+                i18n,
+            ))
+            .placeholder_hint(
+                crate::i18n::game::instances_list::consider_creating_a_new_instance_in(i18n),
+            )
             .rows(rows)
+            .tool_bar(tool_bar)
             .view(tokens)
             .map(|message| match message {
                 instances_list::Message::CardClicked(key) => Message::SelectInstance(key),
                 instances_list::Message::GroupClicked(key) => Message::ToggleGroup(key),
                 instances_list::Message::CardRightClicked(key) => Message::InstanceMenu(key),
-                _ => Message::SelectInstance(String::new()),
+                instances_list::Message::Scrolled(y) => Message::Scrolled(y),
+                instances_list::Message::FocusCleared => Message::FocusCleared,
+                instances_list::Message::ToolBar(toolbar) => match toolbar {
+                    instance_list_tool_bar::Message::SearchChanged(query) => {
+                        Message::SearchChanged(query)
+                    }
+                    instance_list_tool_bar::Message::Sort(
+                        instance_list_dropdown::Message::Select(key),
+                    ) => Message::SetSort(key),
+                    instance_list_tool_bar::Message::Group(
+                        instance_list_dropdown::Message::Select(key),
+                    ) => Message::SetGroup(key),
+                    instance_list_tool_bar::Message::Sort(
+                        instance_list_dropdown::Message::Opened(open),
+                    ) => Message::SortOpened(open),
+                    instance_list_tool_bar::Message::Group(
+                        instance_list_dropdown::Message::Opened(open),
+                    ) => Message::GroupOpened(open),
+                    instance_list_tool_bar::Message::BackgroundPressed => Message::FocusCleared,
+                    instance_list_tool_bar::Message::SearchPressed
+                    | instance_list_tool_bar::Message::WheelSwallowed => Message::Ignored,
+                },
             })
             .map(AppMessage::Game)
     }
@@ -547,6 +700,7 @@ impl GameScreen {
             .show_visualizer(data.music_live)
             .levels(&data.levels)
             .music_live(data.music_live)
+            .intro_played(data.listing_ready)
             .view(tokens)
             .map(|message| match message {
                 footer::Message::OpenContent(kind) => Message::OpenContent(kind),

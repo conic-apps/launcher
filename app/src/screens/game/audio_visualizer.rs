@@ -21,8 +21,9 @@
 //! * The zero-sized frame pump (`if root.visible && root.live`) asked Slint for a
 //!   frame per tick, so Rust could push a new spectrum every frame. `update` asks
 //!   for the next frame for as long as `live` is set, which is the same request.
-//! * `opacity: 0.3` on the footer's copy: iced has no per-subtree opacity, so the
-//!   value is a property here and multiplies into every fill this block draws.
+//! * `opacity: 0.3` on the footer's copy is carried by wrapping this block in
+//!   [`crate::graphics::widgets::Faded`], which fades the bar and its geometry as
+//!   one picture.
 //! * `animation-tick()` is not in the port: the live bars are drawn from the
 //!   levels they were handed, which is what the `.slint` file drew too — the tick
 //!   only existed to schedule the frames.
@@ -80,7 +81,6 @@ pub struct AudioVisualizer<'a> {
     live: bool,
     levels: &'a [f32],
     min_bar_width: f32,
-    opacity: f32,
 }
 
 impl<'a> AudioVisualizer<'a> {
@@ -93,7 +93,6 @@ impl<'a> AudioVisualizer<'a> {
             live: false,
             levels: &[],
             min_bar_width: MIN_BAR_WIDTH,
-            opacity: 1.0,
         }
     }
 
@@ -127,13 +126,6 @@ impl<'a> AudioVisualizer<'a> {
         self
     }
 
-    /// The alpha every fill takes. The `.slint` file's footer sets `opacity: 0.3`
-    /// on this block; iced has no subtree opacity, so it is carried per colour.
-    pub fn opacity(mut self, opacity: f32) -> Self {
-        self.opacity = opacity;
-        self
-    }
-
     /// The block's box, as [`Widget::size`] reports it.
     fn extent(&self) -> Size<Length> {
         Size::new(
@@ -162,13 +154,6 @@ impl<'a> AudioVisualizer<'a> {
     /// `bar-gap: max(1px, floor(bar-width * gap-ratio / 1px) * 1px)`.
     fn bar_gap(bar_width: f32) -> f32 {
         (bar_width * GAP_RATIO).floor().max(1.0)
-    }
-
-    /// The colours carry the caller's opacity, since neither renderer fades a
-    /// subtree.
-    fn faded(&self, mut color: Color) -> Color {
-        color.a *= self.opacity;
-        color
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
@@ -287,7 +272,7 @@ where
                     shadow: Shadow::default(),
                     snap: true,
                 },
-                visualizer.faded(tokens.mantle),
+                tokens.mantle,
             );
         }
 
@@ -322,11 +307,8 @@ where
                 // level the bluer its cap.
                 let gradient =
                     canvas::gradient::Linear::new(Point::new(0.0, height), Point::new(0.0, top))
-                        .add_stop(0.0, visualizer.faded(tokens.lavender))
-                        .add_stop(
-                            1.0,
-                            visualizer.faded(slint_mix(tokens.lavender, tokens.blue, *level)),
-                        );
+                        .add_stop(0.0, tokens.lavender)
+                        .add_stop(1.0, slint_mix(tokens.lavender, tokens.blue, *level));
 
                 frame.fill(&path, gradient);
             }
@@ -338,7 +320,7 @@ where
                     radius(IDLE_HEIGHT).into(),
                 );
 
-                frame.fill(&path, visualizer.faded(tokens.surface_2));
+                frame.fill(&path, tokens.surface_2);
             }
         }
 

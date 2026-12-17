@@ -7,10 +7,28 @@
       "url": "https://github.com/marshallpierce/rust-base64"
     },
     {
+      "name": "bitflags",
+      "version": "2.13.2",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/bitflags/bitflags"
+    },
+    {
       "name": "block2",
       "version": "0.5.1",
       "license": "MIT",
       "url": "https://github.com/madsmtm/objc2"
+    },
+    {
+      "name": "bytemuck",
+      "version": "1.25.2",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "url": "https://github.com/Lokathor/bytemuck"
+    },
+    {
+      "name": "bytes",
+      "version": "1.12.2",
+      "license": "MIT",
+      "url": "https://github.com/tokio-rs/bytes"
     },
     {
       "name": "chrono",
@@ -25,10 +43,22 @@
       "url": "https://github.com/conic-apps/conic-worldmap"
     },
     {
+      "name": "cosmic-text",
+      "version": "0.15.0",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/pop-os/cosmic-text"
+    },
+    {
       "name": "cpal",
       "version": "0.15.3",
       "license": "Apache-2.0",
       "url": "https://github.com/rustaudio/cpal"
+    },
+    {
+      "name": "cryoglyph",
+      "version": "0.1.0",
+      "license": "MIT OR Apache-2.0 OR Zlib",
+      "url": "https://github.com/iced-rs/cryoglyph"
     },
     {
       "name": "env_logger",
@@ -55,6 +85,24 @@
       "url": "https://github.com/rust-lang/futures-rs"
     },
     {
+      "name": "glam",
+      "version": "0.25.0",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/bitshifter/glam-rs"
+    },
+    {
+      "name": "guillotiere",
+      "version": "0.6.2",
+      "license": "MIT/Apache-2.0",
+      "url": "https://github.com/nical/guillotiere"
+    },
+    {
+      "name": "half",
+      "version": "2.7.1",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/VoidStarKat/half-rs"
+    },
+    {
       "name": "iced",
       "version": "0.14.0",
       "license": "MIT",
@@ -65,6 +113,18 @@
       "version": "0.25.10",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/image-rs/image"
+    },
+    {
+      "name": "kamadak-exif",
+      "version": "0.6.2",
+      "license": "BSD-2-Clause",
+      "url": "https://github.com/kamadak/exif-rs"
+    },
+    {
+      "name": "kurbo",
+      "version": "0.10.4",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/linebender/kurbo"
     },
     {
       "name": "libc",
@@ -79,10 +139,28 @@
       "url": "https://github.com/nagisa/rust_libloading/"
     },
     {
+      "name": "lilt",
+      "version": "0.8.2",
+      "license": "MIT",
+      "url": "https://github.com/cyypherus/lilt"
+    },
+    {
       "name": "log",
       "version": "0.4.35",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/log"
+    },
+    {
+      "name": "lyon",
+      "version": "1.0.19",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/nical/lyon"
+    },
+    {
+      "name": "lyon_path",
+      "version": "1.0.19",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/nical/lyon"
     },
     {
       "name": "md-5",
@@ -101,6 +179,12 @@
       "version": "0.3.0",
       "license": "MIT",
       "url": "https://github.com/jedisct1/rust-minisign-verify"
+    },
+    {
+      "name": "num-traits",
+      "version": "0.2.19",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/rust-num/num-traits"
     },
     {
       "name": "num_cpus",
@@ -163,10 +247,22 @@
       "url": "https://github.com/seanmonstar/reqwest"
     },
     {
+      "name": "resvg",
+      "version": "0.45.1",
+      "license": "Apache-2.0 OR MIT",
+      "url": "https://github.com/linebender/resvg"
+    },
+    {
       "name": "rfd",
       "version": "0.17.2",
       "license": "MIT",
       "url": "https://github.com/PolyMeilex/rfd"
+    },
+    {
+      "name": "rustc-hash",
+      "version": "2.1.4",
+      "license": "Apache-2.0 OR MIT",
+      "url": "https://github.com/rust-lang/rustc-hash"
     },
     {
       "name": "rustfft",
@@ -211,6 +307,18 @@
       "url": "https://github.com/RustCrypto/hashes"
     },
     {
+      "name": "smol_str",
+      "version": "0.2.2",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/rust-analyzer/smol_str"
+    },
+    {
+      "name": "softbuffer",
+      "version": "0.4.8",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/rust-windowing/softbuffer"
+    },
+    {
       "name": "symphonia",
       "version": "0.5.5",
       "license": "MPL-2.0",
@@ -241,6 +349,12 @@
       "url": "https://github.com/dtolnay/thiserror"
     },
     {
+      "name": "tiny-skia",
+      "version": "0.11.4",
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/RazrFalcon/tiny-skia"
+    },
+    {
       "name": "tokio",
       "version": "1.54.1",
       "license": "MIT",
@@ -253,6 +367,12 @@
       "url": "https://github.com/toml-rs/toml"
     },
     {
+      "name": "unicode-segmentation",
+      "version": "1.14.0",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/unicode-rs/unicode-segmentation"
+    },
+    {
       "name": "url",
       "version": "2.5.9",
       "license": "MIT OR Apache-2.0",
@@ -263,6 +383,30 @@
       "version": "1.29.3",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/uuid-rs/uuid"
+    },
+    {
+      "name": "wasm-bindgen-futures",
+      "version": "0.4.80",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/futures"
+    },
+    {
+      "name": "wasmtimer",
+      "version": "0.4.5",
+      "license": "MIT",
+      "url": "https://github.com/whizsid/wasmtimer-rs"
+    },
+    {
+      "name": "web-time",
+      "version": "1.1.0",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/daxpedda/web-time"
+    },
+    {
+      "name": "wgpu",
+      "version": "27.0.1",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/gfx-rs/wgpu"
     },
     {
       "name": "windows",

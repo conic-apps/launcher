@@ -27,11 +27,9 @@
 //!   [`dialogs::decode_background`](crate::overlays::dialogs::controller) is
 //!   the decode half, and it must not run per frame, so a row draws no picture
 //!   until the cache lands.
-//! * **The reveal and the FLIP.** A new row was appended hidden and revealed
-//!   `50ms` later so the list animated it in; iced has no per-widget opacity and
-//!   a `view` cannot own a timer, so a row is drawn as soon as the model has it.
-//!   The rows are rebuilt whole rather than reconciled in place, which is what
-//!   the FLIP needed.
+//! * **The reveal and the FLIP.** The screen's entrance animates rows when they
+//!   mount; this controller does not keep a 50ms reveal timer or reconcile the
+//!   previous row order, so a reorder is drawn in one frame rather than gliding.
 //! * **Playtime is read lazily and memoised** by [`Listing::playtime`], the way
 //!   the controller cached it, so a frame that draws the summary costs one
 //!   `instance/` walk the first time and nothing after it.
@@ -222,6 +220,25 @@ impl Listing {
         &self.search
     }
 
+    /// The sort key the toolbar's selector shows.
+    pub fn sort_key(&self) -> &'static str {
+        sort_key(self.sort)
+    }
+
+    /// The grouping key the toolbar's selector shows.
+    pub fn group_key(&self) -> &'static str {
+        match self.group {
+            GroupMode::Loader => "loader",
+            GroupMode::None => "none",
+        }
+    }
+
+    /// `GameState.show-placeholder`: no instances at all, or a search that matches
+    /// none.
+    pub fn show_placeholder(&self) -> bool {
+        self.instances.is_empty() || (!self.search.trim().is_empty() && self.filtered().is_empty())
+    }
+
     /// Sets the sort and writes it. The caller re-reads the listing with
     /// [`Listing::reload`], which is what applies the new order.
     pub fn set_sort(&mut self, sort: SortBy) {
@@ -314,9 +331,9 @@ impl Listing {
             });
             row_y += GROUP_HEIGHT;
 
-            // A collapsed group's cards are not drawn at all: the `.slint` kept
-            // them in the model at `opacity: 0` so the gap closed by gliding, and
-            // the port's row test drops a row it cannot fade.
+            // A collapsed group's cards are dropped: the model has no FLIP
+            // animation to keep them in place while the rows below glide up, so a
+            // hidden card would hold the same slot as an open one.
             if collapsed {
                 continue;
             }
@@ -648,6 +665,19 @@ mod tests {
             assert_eq!(sort_key(sort_of(mode)), key);
             assert_eq!(sort_key(sort), key);
         }
+    }
+
+    #[test]
+    fn the_placeholder_is_empty_only_after_listing_or_an_unmatched_search() {
+        let mut listing = Listing::default();
+        assert!(!listing.landed());
+        assert!(listing.show_placeholder());
+
+        listing.land(vec![instance("a", None)]);
+        assert!(!listing.show_placeholder());
+
+        listing.set_search("missing");
+        assert!(listing.show_placeholder());
     }
 
     #[test]

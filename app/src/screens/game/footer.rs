@@ -12,39 +12,44 @@
 //! `@tr()` builds are this module's constants, since the iced frontend has no
 //! message catalogue yet.
 //!
-//! What iced cannot express, and what stands in:
+//! What the port carries, and what stands in:
 //!
 //! * The bar's own box is `height: 42px` with the tiles and the two buttons drawn
 //!   *above* it — a child of a Slint element is not clipped to it. A `view` cannot
 //!   paint outside the box it is given, so this block is 56px tall: the 14px the
 //!   tiles rise above the bar, over the bar's own 42px at the bottom. The caller
 //!   stacks it on the window's bottom edge, where nothing else moves.
-//! * The intro. The bar slides up from `56px` over 600ms, the tiles fade in over
-//!   300ms from their own `intro-delay`, and the two buttons fade and step in from
-//!   `+10px` over 200ms on a shared `item-duration`; all of it hangs off
-//!   `GameIntro.played`. A `view` can neither translate a block nor fade a
-//!   subtree — the second is the gap `MIGRATION.md` records for the screen
-//!   transitions — so the entries are drawn at rest and there is no `played`
-//!   property. `intro-delay` therefore has nothing to stagger and is not a prop.
+//! * The intro: the bar slides up from 56px over 600ms, the tiles fade in over
+//!   300ms from their 60/100/140ms delays, and the two buttons fade and step in
+//!   from `+10px` over 200ms; all of it hangs off `intro_played`.
+//! * A tile animates its hover shell over 140ms and its pressed fill over 100ms,
+//!   and its disabled 55% is a renderer group around the whole tile.
+//! * The visualiser is wrapped in a renderer group at 0.3, so the bars and their
+//!   geometry fade as one picture.
 //! * `drop-shadow-*`: iced's [`Shadow`] has one blur radius and one offset, which
-//!   is what each of these carries; the two fills that change on hover snap
-//!   instead of easing, since a `view` owns no state to ease with.
+//!   is what each of these carries.
 //! * The `shield`: it exists so presses on the bar's empty space do not reach the
 //!   card underneath, and to swallow the wheel so the instance list does not
 //!   scroll under the bar. Neither applies here: iced only sends a press to a
 //!   widget that claimed it, and the bar is a sibling below the list rather than an
 //!   overlay over it, so nothing underneath is reachable through it.
-//! * `opacity: 0.3` on the visualiser is carried by the block itself
-//!   ([`AudioVisualizer::opacity`](super::audio_visualizer::AudioVisualizer::opacity)),
-//!   since iced has no subtree opacity.
 
 use crate::graphics::Tokens;
 use crate::graphics::components::AppIcon;
 
-use crate::graphics::widgets::button;
+use std::time::Duration;
+
+use crate::graphics::widgets::{Animate, Faded, button};
+use iced::advanced::Widget;
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Renderer as _, Shell};
+use iced::animation::{Animation, Easing};
 use iced::widget::{Stack, column, container, row, space, text};
 use iced::{
-    Alignment, Background, Border, Color, Element, Length, Padding, Shadow, Vector, alignment,
+    Alignment, Background, Border, Color, Element, Event, Length, Padding, Rectangle, Shadow, Size,
+    Theme, Vector, alignment, mouse, window,
 };
 
 use super::audio_visualizer::{self, AudioVisualizer};
@@ -292,7 +297,7 @@ impl<'a> ContentTile<'a> {
         self
     }
 
-    /// `disabled`: the tile still draws, at 55% of its colours, and takes no
+    /// `disabled`: the tile still draws, through a 55% group, and takes no
     /// press.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
@@ -304,7 +309,7 @@ impl<'a> ContentTile<'a> {
         self
     }
 
-    /// `opacity: disabled ? 0.55 : 1.0`, which iced carries in the colours.
+    /// `opacity: disabled ? 0.55 : 1.0`, applied as a renderer group.
     fn fade(&self) -> f32 {
         if self.disabled {
             TILE_DISABLED_FADE
@@ -314,19 +319,18 @@ impl<'a> ContentTile<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let fade = self.fade();
         let accent = self.accent.unwrap_or(tokens.default_text_color);
 
         let glyph = AppIcon::new(tokens, self.icon)
             .size(TILE_GLYPH)
-            .color(fade_color(accent, fade))
+            .color(accent)
             .view();
 
         let label = text(self.label)
             .width(Length::Fill)
             .size(TILE_LABEL_SIZE)
             .font(tokens.body_font())
-            .color(fade_color(tokens.default_text_color, fade))
+            .color(tokens.default_text_color)
             .align_x(alignment::Horizontal::Center);
 
         let content = column![
@@ -339,21 +343,293 @@ impl<'a> ContentTile<'a> {
         .width(Length::Fill)
         .align_x(alignment::Horizontal::Center);
 
-        let press = if self.disabled { None } else { self.on_press };
+        let child: Element<'a, Message> = container(content)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_y(alignment::Vertical::Center)
+            .into();
 
-        button(
-            container(content)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .align_y(alignment::Vertical::Center),
-        )
-        .width(Length::Fixed(TILE_WIDTH))
-        .height(Length::Fixed(TILE_HEIGHT))
-        .padding(Padding::ZERO)
-        .clip(true)
-        .style(move |_theme, status| tile_style(tokens, status, fade))
-        .on_press_maybe(press)
-        .into()
+        let tile: Element<'a, Message> = Element::new(TileWidget {
+            tokens,
+            child,
+            enabled: !self.disabled,
+            on_press: if self.disabled { None } else { self.on_press },
+        });
+
+        Faded::new(tile, self.fade()).into()
+    }
+}
+
+/// The tile's base fill, hover shell and press, with the 100ms background and
+/// 140ms hover-shell animations.
+struct TileWidget<'a> {
+    tokens: Tokens,
+    child: Element<'a, Message>,
+    enabled: bool,
+    on_press: Option<Message>,
+}
+
+#[derive(Debug)]
+struct TileState {
+    hovered: bool,
+    pressed: bool,
+    press: Animation<f32>,
+    hover: Animation<f32>,
+    press_value: f32,
+    hover_value: f32,
+    press_target: f32,
+    hover_target: f32,
+}
+
+impl TileState {
+    fn new() -> Self {
+        Self {
+            hovered: false,
+            pressed: false,
+            press: Animation::new(0.0)
+                .duration(Duration::from_millis(100))
+                .easing(Easing::Linear),
+            hover: Animation::new(0.0)
+                .duration(Duration::from_millis(140))
+                .easing(Easing::Linear),
+            press_value: 0.0,
+            hover_value: 0.0,
+            press_target: 0.0,
+            hover_target: 0.0,
+        }
+    }
+}
+
+impl<'a> Widget<Message, Theme, iced::Renderer> for TileWidget<'a> {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fixed(TILE_WIDTH), Length::Fixed(TILE_HEIGHT))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<TileState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(TileState::new())
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.child)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.child));
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let size = limits
+            .width(Length::Fixed(TILE_WIDTH))
+            .height(Length::Fixed(TILE_HEIGHT))
+            .resolve(
+                Length::Fixed(TILE_WIDTH),
+                Length::Fixed(TILE_HEIGHT),
+                Size::ZERO,
+            );
+        let child = self.child.as_widget_mut().layout(
+            &mut tree.children[0],
+            renderer,
+            &layout::Limits::new(size, size),
+        );
+
+        layout::Node::with_children(size, vec![child])
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            if let Some(child) = layout.children().next() {
+                self.child.as_widget_mut().operate(
+                    &mut tree.children[0],
+                    child,
+                    renderer,
+                    operation,
+                );
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let hovered = self.enabled && cursor.is_over(bounds);
+        let state = tree.state.downcast_mut::<TileState>();
+
+        if state.hovered != hovered {
+            state.hovered = hovered;
+            shell.request_redraw();
+        }
+
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+                if hovered && self.on_press.is_some() =>
+            {
+                state.pressed = true;
+                shell.request_redraw();
+                shell.capture_event();
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                if state.pressed {
+                    state.pressed = false;
+                    shell.request_redraw();
+
+                    if hovered && let Some(message) = self.on_press {
+                        shell.publish(message);
+                    }
+
+                    shell.capture_event();
+                }
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                let hover = if self.enabled && state.hovered {
+                    1.0
+                } else {
+                    0.0
+                };
+                let press = f32::from(state.pressed);
+                let now = *now;
+
+                if state.hover_target != hover {
+                    state.hover_target = hover;
+                    state.hover.go_mut(hover, now);
+                }
+                if state.press_target != press {
+                    state.press_target = press;
+                    state.press.go_mut(press, now);
+                }
+
+                state.hover_value = state.hover.interpolate_with(|value| value, now);
+                state.press_value = state.press.interpolate_with(|value| value, now);
+
+                if state.hover.is_animating(now) || state.press.is_animating(now) {
+                    shell.request_redraw();
+                }
+            }
+            _ => {}
+        }
+
+        if let Some(child) = layout.children().next() {
+            self.child.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                child,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        mouse::Interaction::None
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let state = tree.state.downcast_ref::<TileState>();
+        let tokens = self.tokens;
+        let bounds = layout.bounds();
+        let radius = iced::border::Radius {
+            top_left: TILE_RADIUS,
+            top_right: TILE_RADIUS,
+            ..iced::border::Radius::default()
+        };
+
+        let rest = with_alpha(tokens.surface_1, TILE_ALPHA);
+        let pressed = with_alpha(tokens.surface_2, TILE_PRESSED_ALPHA);
+        let base = mix_color(rest, pressed, state.press_value);
+
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds,
+                border: Border {
+                    color: Color::TRANSPARENT,
+                    width: 0.0,
+                    radius,
+                },
+                shadow: Shadow {
+                    color: TILE_SHADOW,
+                    offset: Vector::new(0.0, TILE_SHADOW_OFFSET),
+                    blur_radius: TILE_SHADOW_BLUR,
+                },
+                snap: true,
+            },
+            Background::Color(base),
+        );
+
+        let shell = with_alpha(tokens.surface_2, TILE_HOVER_ALPHA * state.hover_value);
+        if shell.a > 0.0 {
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border {
+                        color: Color::TRANSPARENT,
+                        width: 0.0,
+                        radius,
+                    },
+                    shadow: Shadow::default(),
+                    snap: true,
+                },
+                Background::Color(shell),
+            );
+        }
+
+        if let Some(child) = layout.children().next() {
+            self.child.as_widget().draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                child,
+                cursor,
+                viewport,
+            );
+        }
     }
 }
 
@@ -371,6 +647,7 @@ pub struct GameFooterBar<'a> {
     show_visualizer: bool,
     levels: &'a [f32],
     music_live: bool,
+    intro_played: bool,
 }
 
 impl<'a> GameFooterBar<'a> {
@@ -383,6 +660,7 @@ impl<'a> GameFooterBar<'a> {
             show_visualizer: false,
             levels: &[],
             music_live: false,
+            intro_played: false,
         }
     }
 
@@ -416,13 +694,18 @@ impl<'a> GameFooterBar<'a> {
         self
     }
 
+    /// `GameIntro.played`: the bar slides up from 56px over 600ms.
+    pub fn intro_played(mut self, played: bool) -> Self {
+        self.intro_played = played;
+        self
+    }
+
     /// The bar's own fill, with the tiles' 14px of overhang above it left clear.
     fn bar(&self, tokens: Tokens) -> Element<'a, Message> {
         let visualizer: Element<'a, Message> = if self.show_visualizer {
-            AudioVisualizer::new()
+            let visualizer = AudioVisualizer::new()
                 .fill(true)
                 .transparent(true)
-                .opacity(VISUALIZER_OPACITY)
                 .live(self.music_live)
                 .levels(self.levels)
                 .view(tokens)
@@ -430,7 +713,9 @@ impl<'a> GameFooterBar<'a> {
                     let audio_visualizer::Message::Resized(count) = message;
 
                     Message::VisualizerResized(count)
-                })
+                });
+
+            Faded::new(visualizer, VISUALIZER_OPACITY).into()
         } else {
             space().into()
         };
@@ -474,8 +759,21 @@ impl<'a> GameFooterBar<'a> {
             .disabled(!self.has_current)
             .on_press(Message::OpenContent(ContentKind::ResourcePacks));
 
+        let tile = |content: Element<'a, Message>, delay: u64| -> Element<'a, Message> {
+            Animate::enter(content, self.intro_played)
+                .duration(Duration::from_millis(300))
+                .delay(Duration::from_millis(delay))
+                .easing(Easing::EaseOutQuart)
+                .into()
+        };
+
         container(
-            row![saves.view(tokens), mods.view(tokens), packs.view(tokens)].spacing(TILES_SPACING),
+            row![
+                tile(saves.view(tokens), 60),
+                tile(mods.view(tokens), 100),
+                tile(packs.view(tokens), 140),
+            ]
+            .spacing(TILES_SPACING),
         )
         .width(Length::Fill)
         .height(Length::Fill)
@@ -502,12 +800,21 @@ impl<'a> GameFooterBar<'a> {
             .icon(ICON_PACKAGE)
             .on_press(Message::OpenPacks);
 
+        let button = |content: Element<'a, Message>, delay: u64| -> Element<'a, Message> {
+            Animate::enter(content, self.intro_played)
+                .offset(0.0, 10.0)
+                .duration(Duration::from_millis(200))
+                .delay(Duration::from_millis(delay))
+                .easing(Easing::EaseOutQuart)
+                .into()
+        };
+
         container(
             row![
                 space().width(Length::Fill),
-                new_instance.view(tokens),
+                button(new_instance.view(tokens), 150),
                 space().width(BUTTONS_GAP),
-                packs.view(tokens),
+                button(packs.view(tokens), 100),
             ]
             .align_y(Alignment::Center),
         )
@@ -526,7 +833,7 @@ impl<'a> GameFooterBar<'a> {
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         // The bar's 42px sit on the window's bottom edge; the tiles rise 14px
         // above it, which is why this block is 56px tall.
-        Stack::new()
+        let bar: Element<'a, Message> = Stack::new()
             .width(Length::Fill)
             .height(Length::Fixed(TILE_HEIGHT))
             .push(
@@ -536,6 +843,12 @@ impl<'a> GameFooterBar<'a> {
             )
             .push(self.tiles(tokens))
             .push(self.buttons(tokens))
+            .into();
+
+        Animate::enter(bar, self.intro_played)
+            .offset(0.0, 56.0)
+            .duration(Duration::from_millis(600))
+            .easing(Easing::EaseOutQuart)
             .into()
     }
 }
@@ -570,39 +883,13 @@ fn footer_button_style(tokens: Tokens, status: button::Status) -> button::Style 
     }
 }
 
-/// The tile's two fills, with the hover shell composited over the base one: the
-/// `.slint` file draws `surface-2` at 35% on top of the card rather than
-/// replacing it, and a quad carries one fill.
-fn tile_style(tokens: Tokens, status: button::Status, fade: f32) -> button::Style {
-    let base = match status {
-        button::Status::Pressed => with_alpha(tokens.surface_2, TILE_PRESSED_ALPHA),
-        _ => with_alpha(tokens.surface_1, TILE_ALPHA),
-    };
-
-    let background = if matches!(status, button::Status::Pressed | button::Status::Hovered) {
-        over(with_alpha(tokens.surface_2, TILE_HOVER_ALPHA), base)
-    } else {
-        base
-    };
-
-    button::Style {
-        background: Some(Background::Color(fade_color(background, fade))),
-        text_color: fade_color(tokens.default_text_color, fade),
-        border: Border {
-            color: Color::TRANSPARENT,
-            width: 0.0,
-            radius: iced::border::Radius {
-                top_left: TILE_RADIUS,
-                top_right: TILE_RADIUS,
-                ..iced::border::Radius::default()
-            },
-        },
-        shadow: Shadow {
-            color: fade_color(TILE_SHADOW, fade),
-            offset: Vector::new(0.0, TILE_SHADOW_OFFSET),
-            blur_radius: TILE_SHADOW_BLUR,
-        },
-        snap: true,
+/// `from` mixed towards `to` by `value`.
+fn mix_color(from: Color, to: Color, value: f32) -> Color {
+    Color {
+        r: from.r + (to.r - from.r) * value,
+        g: from.g + (to.g - from.g) * value,
+        b: from.b + (to.b - from.b) * value,
+        a: from.a + (to.a - from.a) * value,
     }
 }
 
@@ -638,11 +925,6 @@ fn filled(background: Color) -> container::Style {
 fn with_alpha(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color
-}
-
-/// `opacity`, which iced has no per-subtree counterpart for: the colours carry it.
-fn fade_color(color: Color, opacity: f32) -> Color {
-    with_alpha(color, color.a * opacity)
 }
 
 #[cfg(test)]

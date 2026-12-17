@@ -10,12 +10,10 @@
 //! Its two dropdowns are the caller's: the `.slint` builds them from
 //! `GameState`, which a `view` may not read.
 //!
-//! What a `view` cannot express, and what stands in:
+//! What the port carries, and what stands in:
 //!
-//! * `opacity: root.intro-alpha` and `visible: root.intro-alpha > 0.01`: iced
-//!   has no per-widget opacity (`with_layer` clips, it does not blend), so the
-//!   panel is drawn whole once the entrance has passed [`INTRO_VISIBLE`] and not
-//!   at all before it. The `x: root.intro-dx` slide is exact.
+//! * The entrance slides in from `100px` and fades over 500ms `ease-out-quart`,
+//!   50ms after the footer and summary, as one renderer group.
 //! * `search-touch` above the field has no handler: it takes the press so the
 //!   card underneath does not. iced's `button` is `Disabled` — and so draws the
 //!   wrong fill with no hover or press — when it has no message, so the press
@@ -32,10 +30,13 @@
 //!   panel's own space reports [`Message::BackgroundPressed`], which is where a
 //!   screen runs `operation::focusable::unfocus()`.
 
-use crate::graphics::widgets::button;
+use std::time::Duration;
+
+use crate::graphics::widgets::{Animate, button};
+use iced::animation::Easing;
 use iced::border::Radius;
 use iced::widget::text_input::{self, TextInput};
-use iced::widget::{MouseArea, column, container, row, space};
+use iced::widget::{MouseArea, column, container, row};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels};
 
 use crate::graphics::Tokens;
@@ -44,10 +45,10 @@ use crate::graphics::components::AppIcon;
 use super::instance_list_dropdown::{self, InstanceListDropdown};
 
 /// `width: 400px`.
-const WIDTH: f32 = 400.0;
+pub const WIDTH: f32 = 400.0;
 
 /// `height: 112px`.
-const HEIGHT: f32 = 112.0;
+pub const HEIGHT: f32 = 112.0;
 
 /// The `VerticalLayout`'s `padding`.
 const PADDING: f32 = 16.0;
@@ -98,9 +99,6 @@ const PANEL_ALPHA: f32 = 0.4;
 /// `Theme.surface-2.transparentize(0.2)`, the pressed-out search button's hover.
 const SEARCH_HOVER_ALPHA: f32 = 0.8;
 
-/// `visible: root.intro-alpha > 0.01`.
-const INTRO_VISIBLE: f32 = 0.01;
-
 /// This toolbar's messages.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
@@ -122,72 +120,59 @@ pub enum Message {
 }
 
 /// The search field and the two selectors above the instance list.
-pub struct InstancesListToolBar<'a> {
-    search_query: &'a str,
-    search_placeholder: &'a str,
-    sort_dropdown: InstanceListDropdown<'a>,
-    group_dropdown: InstanceListDropdown<'a>,
-    intro_dx: f32,
-    intro_alpha: f32,
+pub struct InstancesListToolBar {
+    search_query: String,
+    search_placeholder: String,
+    sort_dropdown: InstanceListDropdown,
+    group_dropdown: InstanceListDropdown,
+    intro_played: bool,
 }
 
-impl<'a> InstancesListToolBar<'a> {
+impl InstancesListToolBar {
     /// The `.slint` component's defaults: an empty query, no placeholder and
     /// two empty dropdowns, at rest with no entrance left to play.
     pub fn new() -> Self {
         Self {
-            search_query: "",
-            search_placeholder: "",
-            sort_dropdown: InstanceListDropdown::new(&[]),
-            group_dropdown: InstanceListDropdown::new(&[]),
-            intro_dx: 0.0,
-            intro_alpha: 1.0,
+            search_query: String::new(),
+            search_placeholder: String::new(),
+            sort_dropdown: InstanceListDropdown::new(Vec::new()),
+            group_dropdown: InstanceListDropdown::new(Vec::new()),
+            intro_played: true,
         }
     }
 
     /// `GameState.search-query`.
-    pub fn search_query(mut self, search_query: &'a str) -> Self {
-        self.search_query = search_query;
+    pub fn search_query(mut self, search_query: impl Into<String>) -> Self {
+        self.search_query = search_query.into();
         self
     }
 
     /// `@tr(crate::i18n::game::instances_list_tool_bar::search())`, drawn while the field is empty.
-    pub fn search_placeholder(mut self, search_placeholder: &'a str) -> Self {
-        self.search_placeholder = search_placeholder;
+    pub fn search_placeholder(mut self, search_placeholder: impl Into<String>) -> Self {
+        self.search_placeholder = search_placeholder.into();
         self
     }
 
     /// The `InstanceListDropdown` the `.slint` fills with `sort-options`.
-    pub fn sort_dropdown(mut self, sort_dropdown: InstanceListDropdown<'a>) -> Self {
+    pub fn sort_dropdown(mut self, sort_dropdown: InstanceListDropdown) -> Self {
         self.sort_dropdown = sort_dropdown;
         self
     }
 
     /// The `InstanceListDropdown` the `.slint` fills with `group-options`.
-    pub fn group_dropdown(mut self, group_dropdown: InstanceListDropdown<'a>) -> Self {
+    pub fn group_dropdown(mut self, group_dropdown: InstanceListDropdown) -> Self {
         self.group_dropdown = group_dropdown;
         self
     }
 
-    /// `intro-dx`: `GameIntro.played ? 0px : 100px`.
-    pub fn intro_dx(mut self, intro_dx: f32) -> Self {
-        self.intro_dx = intro_dx;
+    /// `GameIntro.played`: the panel slides in from 100px and fades over 500ms,
+    /// 50ms after the footer and summary.
+    pub fn intro_played(mut self, played: bool) -> Self {
+        self.intro_played = played;
         self
     }
 
-    /// `intro-alpha`: `GameIntro.played ? 1.0 : 0.0`.
-    pub fn intro_alpha(mut self, intro_alpha: f32) -> Self {
-        self.intro_alpha = intro_alpha;
-        self
-    }
-
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        // `visible: root.intro-alpha > 0.01`: the box the panel sits in is the
-        // list's to keep, so an invisible entrance takes no space of its own.
-        if self.intro_alpha <= INTRO_VISIBLE {
-            return space().into();
-        }
-
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let body =
             container(column![self.search_row(tokens), self.other_row(tokens)].spacing(SPACING))
                 .width(Length::Fixed(WIDTH))
@@ -206,16 +191,17 @@ impl<'a> InstancesListToolBar<'a> {
             .on_press(Message::BackgroundPressed)
             .on_scroll(|_| Message::WheelSwallowed);
 
-        // `x: root.intro-dx`, and the panel keeps its width rather than
-        // narrowing: it overhangs the box the way the `.slint` element does.
-        row![space().width(Length::Fixed(self.intro_dx)), shielded,]
-            .height(Length::Fixed(HEIGHT))
+        Animate::enter(shielded, self.intro_played)
+            .offset(100.0, 0.0)
+            .duration(Duration::from_millis(500))
+            .delay(Duration::from_millis(50))
+            .easing(Easing::EaseOutQuart)
             .into()
     }
 
     /// The field and the search button, 40px tall.
-    fn search_row(&self, tokens: Tokens) -> Element<'a, Message> {
-        let field = TextInput::new(self.search_placeholder, self.search_query)
+    fn search_row(&self, tokens: Tokens) -> Element<'static, Message> {
+        let field = TextInput::new(&self.search_placeholder, &self.search_query)
             // The `.slint`'s inner `HorizontalLayout` pads the field on the left
             // only, so the text may run to the button.
             .padding(Padding {
@@ -258,7 +244,7 @@ impl<'a> InstancesListToolBar<'a> {
     }
 
     /// `sort` and `group`, each with half the row.
-    fn other_row(&self, tokens: Tokens) -> Element<'a, Message> {
+    fn other_row(&self, tokens: Tokens) -> Element<'static, Message> {
         row![
             self.sort_dropdown.view(tokens).map(Message::Sort),
             self.group_dropdown.view(tokens).map(Message::Group),
@@ -269,7 +255,7 @@ impl<'a> InstancesListToolBar<'a> {
     }
 }
 
-impl Default for InstancesListToolBar<'_> {
+impl Default for InstancesListToolBar {
     fn default() -> Self {
         Self::new()
     }
