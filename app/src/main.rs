@@ -6,20 +6,20 @@
 //! window and the shell.
 //!
 //! The layers below are declared here once: `app` is the shell, `screens` and
-//! `overlays` what it draws, `bindings` the layer that projects a domain into
-//! `Shared`, `graphics` the design system, and `usecases`/`support` the UI-neutral
-//! machinery underneath them.
+//! `overlays` what it draws together with the controllers that own their state,
+//! `services` the controllers shared across surfaces, `shared` the state more than
+//! one screen reads, `graphics` the design system, and `usecases`/`support` the
+//! UI-neutral machinery underneath them.
 
 mod anim;
 mod app;
 mod assets;
-mod bindings;
-mod content_view;
 mod graphics;
 mod i18n;
 mod native;
 mod overlays;
 mod screens;
+mod services;
 mod shared;
 #[allow(dead_code)]
 mod support;

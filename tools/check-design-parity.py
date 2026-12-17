@@ -83,7 +83,8 @@ FILLER = {"screen", "root", "overlay", "panel", "body", "list", "view", "shell",
 
 # Where a bucket's ports live. A port keeps the directory structure of the `.slint`
 # tree closely enough that the bucket narrows the search, and the file name settles
-# it; nothing here reaches into `bindings/`, which holds projections, not design.
+# it; feature controllers live under screens/, overlays/ and services/, which hold
+# projections, not design.
 BUCKETS = {
     "screens": (FRONTEND / "screens",),
     "window": (FRONTEND / "window",),

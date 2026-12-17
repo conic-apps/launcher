@@ -9,7 +9,7 @@
 //!
 //! The step machine is [`crate::screens::setup`]'s: which step is
 //! *mounted* lags the one that was *asked for* by the 80ms beat in
-//! [`super::super::screens::setup::step_swap`], and a press that changes a step is
+//! [`super::step_swap`], and a press that changes a step is
 //! the screen's. What is here is what the `.slint` kept in Rust beside it.
 //!
 //! # Where each piece went
@@ -88,7 +88,7 @@
 //! `support::native` names the Slint component.
 
 // The shell that routes these messages is the composition root, which has not
-// wired the binding layer yet; the allow goes away with the last area.
+// wired the controllers yet; the allow goes away with the last area.
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
@@ -165,7 +165,7 @@ pub enum Message {
     /// The visit ran out without finishing or skipping, so the reminder is due.
     Abandoned,
     /// A setting this module wrote. `AppConfig.changed()` re-resolved what the
-    /// config decides and armed its write-back; both are `bindings::config`'s,
+    /// config decides and armed its write-back; both are `crate::services::config`'s,
     /// so the shell routes this there.
     ConfigChanged,
     /// The wizard is over and `Shared::navigation` already names the game screen.
@@ -455,7 +455,7 @@ impl Setup {
             return self.leave(shared);
         }
 
-        super::config::save(shared);
+        crate::services::config::save(shared);
 
         self.leave(shared)
     }
@@ -476,7 +476,7 @@ impl Setup {
         if let Err(error) = storage::save_overrides(&overrides) {
             log::error!("failed to save the storage locations: {error}");
         }
-        super::config::save(shared);
+        crate::services::config::save(shared);
 
         self.leave(shared).chain(Task::done(Message::Abandoned))
     }
@@ -695,7 +695,7 @@ fn copy_recursively(from: &Path, to: &Path) -> std::io::Result<()> {
 /// `app_config::relaunch`: the next run, carrying the flag that tells it to wait
 /// for this process's single-instance claim.
 ///
-/// The same helper as `bindings::dialogs`'s. It is module-private in both, as the
+/// The same helper as `crate::overlays::dialogs::controller`'s. It is module-private in both, as the
 /// two areas reached their own copy of `ui/services/app_config.rs`'s; a third
 /// caller is where it moves out.
 fn relaunch() -> bool {

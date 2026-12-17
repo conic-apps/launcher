@@ -31,6 +31,8 @@
 //! * **The catalogue.** Every `CommandText.*` and `ContentText.loader` call is
 //!   `@tr()`, so the strings arrive resolved.
 
+pub mod controller;
+
 use iced::widget::{
     column, container, image, mouse_area, opaque, row, scrollable, stack, text, text_input,
 };

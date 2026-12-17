@@ -30,7 +30,9 @@
 //! shaping in iced, so a long translation is clipped, and the tooltip that would
 //! show it in full needs the row's hover state, which this crate does not track.
 
+pub mod controller;
 pub mod settings_about;
+
 pub mod settings_accessibility;
 pub mod settings_appearance;
 pub mod settings_audio;

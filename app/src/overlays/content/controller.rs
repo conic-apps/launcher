@@ -67,7 +67,7 @@
 //!   spawn coordinates and its close. `Message::OpenSave` fills it from the parse
 //!   (`build_save`), and the shell opens the map the detail names.
 //! * **`body.rs`'s version rows** — the page's body, its stats, its source and its
-//!   gallery are `bindings/content_detail.rs` (see below); the version rows under
+//!   gallery are `overlays/content/detail.rs` (see below); the version rows under
 //!   them are not, because the release request they come from is filed with the
 //!   list rather than with the project.
 //! * **`chip-measured`** — the `.slint` chips reported their width, and the version
@@ -83,7 +83,7 @@
 //! This bin still links Slint until M7: `usecases` reaches `support`.
 
 // No surface reads the browser yet: the overlay that draws it is composed by the
-// shell, which lands with the rest of the binding layer. The allow goes with it.
+// shell, which lands with the rest of the feature controllers. The allow goes with it.
 #![allow(dead_code)]
 
 use std::collections::{HashMap, HashSet};
@@ -102,8 +102,8 @@ use iced::Task;
 use iced::widget::image::Handle;
 use serde_json::{Value, json};
 
-use crate::bindings::config::resolve_locale;
 use crate::i18n::Lang;
+use crate::services::config::resolve_locale;
 use crate::shared::{Dialog, Shared};
 use crate::support::json;
 use crate::usecases::content::{
@@ -355,7 +355,7 @@ pub(crate) enum Message {
     /// The fetch behind that page answered, or failed.
     DetailLoaded {
         seq: u64,
-        result: Box<Result<crate::bindings::content_detail::Fetched, String>>,
+        result: Box<Result<crate::overlays::content::detail::Fetched, String>>,
     },
     /// Whether the project is already installed, and which version's file says so.
     DetailInstalled {
@@ -499,7 +499,7 @@ pub(crate) struct Content {
     pub(crate) save_detail: Option<SaveDetail>,
     /// The remote project whose detail page is open, fetched. `detail_seq` drops a
     /// reply that lands after the reader moved on.
-    pub(crate) detail: Option<crate::bindings::content_detail::LoadedDetail>,
+    pub(crate) detail: Option<crate::overlays::content::detail::LoadedDetail>,
     /// `detail-installed` and `detail-installed-version`: the disk's answer, which
     /// lands after the page and is `None` until it does.
     pub(crate) detail_installed: Option<(bool, String)>,
@@ -586,7 +586,10 @@ impl Content {
         Some(SaveDetail {
             name: summary.name.clone().unwrap_or_else(|| folder.clone()),
             has_last_played: summary.last_played.is_some(),
-            last_played_text: crate::bindings::game::last_played(text, summary.last_played),
+            last_played_text: crate::screens::game::controller::last_played(
+                text,
+                summary.last_played,
+            ),
             chips,
             folder: folder.clone(),
             instance_id: instance.clone(),
@@ -1392,7 +1395,7 @@ impl Content {
     /// `select-card`: the project's page opens empty and fills when its fetch
     /// lands, so a second card pressed before the first answered is not overridden.
     fn open_detail(&mut self, id: String) -> Task<Message> {
-        use crate::bindings::content_detail::{self, Platform};
+        use crate::overlays::content::detail::{self, Platform};
 
         self.detail = None;
         self.detail_installed = None;
@@ -1402,7 +1405,7 @@ impl Content {
 
         let owned = id.clone();
         let page = Task::perform(
-            async move { content_detail::load(platform, &owned).await },
+            async move { detail::load(platform, &owned).await },
             move |result| Message::DetailLoaded {
                 seq,
                 result: Box::new(result),

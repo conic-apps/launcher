@@ -16,20 +16,20 @@
 //! say `shell` are the fields below; the rest stay with the surface that owns
 //! them.
 //!
-//! # The binding layer's shape
+//! # Feature controllers
 //!
 //! The Slint frontend bound each domain to the `.slint` globals through one
-//! `setup(&ui, shared)` per area — twenty of them in `main.rs`. That binding layer
-//! is what `app/src/ui/` is, 31k lines of it, and the port keeps its seams: one
-//! module per area, each given `&mut Shared` and the surface it fills. What
-//! changes is the direction. A `.slint` controller wrote into a global and the
-//! view read it back; a port writes into a field here or into a screen's own
-//! state, and the `view` renders from it — so a value that used to be reachable
-//! from anywhere is now only reachable from what is given a `&mut Shared`.
+//! `setup(&ui, shared)` per area — twenty of them in `main.rs`. Each controller now
+//! lives beside the screen, overlay or service it drives under `screens/`,
+//! `overlays/` or `services/`, given `&mut Shared` and the surface it fills. A
+//! `.slint` controller wrote into a global and the view read it back; a port
+//! writes into a field here or into a surface's own state, and the `view` renders
+//! from it — so a value that used to be reachable from anywhere is now only
+//! reachable from what is given a `&mut Shared`.
 
-// The binding layer that fills and reads this state is being ported area by area
-// (`app/src/ui/` is 31k lines of it); until each area lands, its fields here have
-// no caller. The allow goes away with the last one.
+// The controllers that fill and read this state are still being ported area by
+// area; until each area lands, its fields here have no caller. The allow goes away
+// with the last one.
 #![allow(dead_code)]
 
 use std::time::Duration;
@@ -37,16 +37,16 @@ use std::time::Duration;
 use crate::graphics::Tokens;
 
 use super::app::Screen;
-use super::bindings::accounts::{Accounts, Sessions};
-use super::bindings::music::Music;
 use super::i18n::Lang;
 use super::overlays::Shadow;
+use crate::services::accounts::{Accounts, Sessions};
+use crate::services::music::Music;
 
 /// State more than one screen reads.
 ///
-/// The fields below `navigation` are the binding layer's to fill: the modules
-/// that port the `.slint` controllers write them, and the surfaces that read them
-/// are already ported.
+/// The fields below `navigation` are the feature controllers' to fill: the
+/// modules that port the `.slint` controllers write them, and the surfaces that
+/// read them are already ported.
 pub struct Shared {
     /// The window's size in logical units.
     ///
@@ -100,26 +100,26 @@ pub struct Shared {
     pub music: Music,
     /// `CommandPaletteState`: the four modes, the rows they build, the query and
     /// the selection, and the search the debounce fires.
-    pub palette: super::bindings::command_palette::CommandPalette,
+    pub palette: crate::overlays::command_palette::controller::CommandPalette,
     /// `LaunchState`, projected: what the launch screen draws.
     pub launch: crate::screens::launch::LaunchData,
     /// `GameState`, projected: the instance list's rows with their geometry and
     /// the current instance's summary. The game screen draws from here, which is
-    /// what lets its binding produce the data once per update instead of per
+    /// what lets its controller produce the data once per update instead of per
     /// frame.
     pub game: crate::screens::game::GameData,
     /// `NewsState` and `NewsSearch`, minus the detail panel: the two feeds, the
     /// flow of cards over the active one, and the images they draw.
-    pub news: super::bindings::news::News,
+    pub news: crate::overlays::news::controller::News,
     /// The account page's own state: the cape faces, the launch graph and the
     /// recent-launch list, which the store does not carry.
-    pub account_details: super::bindings::account_details::AccountDetailsPage,
+    pub account_details: crate::overlays::account_details::controller::AccountDetailsPage,
     /// The world map's tile cache and render queue, which a save's detail page
     /// draws from.
-    pub world_map: super::bindings::world_map::WorldMapBinding,
+    pub world_map: crate::overlays::content::world_map_data::WorldMapBinding,
     /// `CrashState`: the report a game that died abnormally left behind, which the
     /// crash overlay draws and its one button writes out.
-    pub crash: super::bindings::crash::Crash,
+    pub crash: crate::overlays::crash::controller::Crash,
 }
 
 impl Shared {
@@ -127,7 +127,7 @@ impl Shared {
     /// and the catalogue its language names.
     pub fn new(config: config::Config) -> Self {
         let tokens = super::tokens_for(&config);
-        let locale = super::bindings::config::select_locale(config.language.as_deref());
+        let locale = crate::services::config::select_locale(config.language.as_deref());
         // The components that cannot be handed a language read the active one, so
         // it is set here, once, before any element is built.
         let i18n = Lang::parse(locale).unwrap_or_default();
@@ -150,13 +150,14 @@ impl Shared {
             accounts: Accounts::default(),
             sessions: Sessions::default(),
             music: Music::default(),
-            palette: super::bindings::command_palette::CommandPalette::default(),
+            palette: crate::overlays::command_palette::controller::CommandPalette::default(),
             launch: crate::screens::launch::LaunchData::default(),
             game: crate::screens::game::GameData::default(),
-            news: super::bindings::news::News::default(),
-            account_details: super::bindings::account_details::AccountDetailsPage::default(),
-            world_map: super::bindings::world_map::WorldMapBinding::new(),
-            crash: super::bindings::crash::Crash::default(),
+            news: crate::overlays::news::controller::News::default(),
+            account_details:
+                crate::overlays::account_details::controller::AccountDetailsPage::default(),
+            world_map: crate::overlays::content::world_map_data::WorldMapBinding::new(),
+            crash: crate::overlays::crash::controller::Crash::default(),
         }
     }
 

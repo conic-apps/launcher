@@ -4,7 +4,9 @@
 
 //! `ui/overlays/crash/`: the crash report and the overlay layer that raises it.
 
+pub mod controller;
 pub mod crash_panel;
+
 pub mod crash_root;
 
 pub use crash_panel::{CrashLogLine, CrashPanel, CrashReason};

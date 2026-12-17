@@ -67,7 +67,7 @@
 //!   `DeleteSave`/`DeleteAccount` for `…State.visible`, a property none of the
 //!   globals ever had. The flags the `.slint` raised are the three
 //!   `confirm-delete-…-visible` ones, so the layer reads `ConfirmDeleteInstance`,
-//!   `DeleteSave` and `DeleteAccount` — the last because `bindings::accounts`
+//!   `DeleteSave` and `DeleteAccount` — the last because `crate::services::accounts`
 //!   already closes on it when a removal lands.
 //! * `decode_background` also lives in the instance settings overlay, which
 //!   draws the same card's picture; the two decodes move together when that
@@ -79,7 +79,7 @@
 //! `support::native` names the Slint component.
 
 // The shell that routes these messages is the composition root, which has not
-// wired the binding layer yet; the allow goes away with the last area.
+// wired the controllers yet; the allow goes away with the last area.
 #![allow(dead_code)]
 
 use crate::overlays::dialog_root::{DialogRoot, Layer};
@@ -113,7 +113,7 @@ use shared::task::TaskId;
 use uuid::Uuid;
 
 use crate::app::Screen;
-use crate::bindings::accounts;
+use crate::services::accounts;
 use crate::shared::{Dialog, Shared};
 
 /// `DeleteInstanceState.warning`, the paragraph above the instance card.

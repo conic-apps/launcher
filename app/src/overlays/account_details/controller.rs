@@ -26,12 +26,12 @@ use iced::widget::image::Handle;
 use statistics::{StatisticsEntry, StatisticsProfile};
 use uuid::Uuid;
 
-use crate::bindings::accounts;
-use crate::bindings::dialogs::DialogState;
 use crate::overlays::account_details::{
     AccountActivity, AccountDay, AccountDetails, AccountDetailsCapes, AccountDetailsGraph,
     AccountDetailsRoot, AccountDetailsSummary, CapeItem,
 };
+use crate::overlays::dialogs::controller::DialogState;
+use crate::services::accounts;
 use crate::shared::Shared;
 
 /// Pixels per skin pixel in a rendered texture; a cape face is 16×32 skin pixels,
@@ -333,7 +333,9 @@ impl AccountDetailsPage {
                     .cloned()
                     .unwrap_or_else(|| entry.instance_id.clone());
                 let (kind, hours, month, day, year) =
-                    crate::bindings::game::relative_time(Some(entry.launch_at_unix_secs * 1000));
+                    crate::screens::game::controller::relative_time(Some(
+                        entry.launch_at_unix_secs * 1000,
+                    ));
 
                 AccountActivity {
                     name,

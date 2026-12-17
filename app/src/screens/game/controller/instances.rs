@@ -24,7 +24,7 @@
 //! * **The card backgrounds.** `GameRow.background` was decoded off the event
 //!   loop and cached per instance id against the file's stamp. That cache, and
 //!   the decode, are the remaining work: the server's sync
-//!   [`dialogs::decode_background`](crate::bindings::dialogs) is
+//!   [`dialogs::decode_background`](crate::overlays::dialogs::controller) is
 //!   the decode half, and it must not run per frame, so a row draws no picture
 //!   until the cache lands.
 //! * **The reveal and the FLIP.** A new row was appended hidden and revealed

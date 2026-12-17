@@ -51,7 +51,7 @@
 //! iced's image pipeline blends with `SrcAlpha`/`OneMinusSrcAlpha`.
 
 // The surfaces that read this are ported but the shell does not route to them yet;
-// the allow goes away with the last of the binding layer.
+// the allow goes away with the last of the controllers.
 #![allow(dead_code)]
 
 use std::convert::identity;

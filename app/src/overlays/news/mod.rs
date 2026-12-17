@@ -27,7 +27,10 @@
 //! * **The panel-open scroll reset**: iced's `scrollable` owns its offset, so the
 //!   caller keeps the [`iced::widget::Id`] and scrolls it on the same edge.
 
+pub mod controller;
+pub mod detail;
 pub mod news_body;
+
 pub mod news_card;
 pub mod news_detail;
 pub mod news_panel;

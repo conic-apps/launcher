@@ -17,7 +17,6 @@ use crate::overlays::news::news_root as iced_ui_news;
 use crate::overlays::notifications as iced_ui_notifications;
 use crate::overlays::settings as iced_ui_settings;
 
-use super::bindings;
 use super::overlays::{self, Overlays};
 use super::screens::{self, Screens};
 use super::shared::Shared;
@@ -57,30 +56,30 @@ impl Screen {
 
 pub struct App {
     shared: Shared,
-    /// The binding layer: one state per area, each projecting a domain into
-    /// `Shared` or into the surface it fills.
-    music: bindings::music::MusicBinding,
-    settings: bindings::settings::SettingsBinding,
-    crash: bindings::crash::CrashBinding,
-    dialogs: bindings::dialogs::DialogState,
-    instance_settings: bindings::instance_settings::InstanceSettings,
-    setup: bindings::setup::Setup,
-    notifications: bindings::notifications::Notifications,
-    news: bindings::news::News,
+    /// The feature controllers: one state per area, each projecting a domain
+    /// into `Shared` or into the surface it fills.
+    music: crate::services::music::MusicBinding,
+    settings: crate::overlays::settings::controller::SettingsBinding,
+    crash: crate::overlays::crash::controller::CrashBinding,
+    dialogs: crate::overlays::dialogs::controller::DialogState,
+    instance_settings: crate::overlays::instance_settings::controller::InstanceSettings,
+    setup: crate::screens::setup::controller::Setup,
+    notifications: crate::services::notifications::Notifications,
+    news: crate::overlays::news::controller::News,
     /// The changelog detail, which is the second half of the news browser.
-    news_detail: bindings::news_detail::NewsDetail,
+    news_detail: crate::overlays::news::detail::NewsDetail,
     /// The create-instance dialog: its form, its manifest and its loader lists.
-    create_instance: bindings::create_instance::CreateInstance,
+    create_instance: crate::overlays::create_instance::controller::CreateInstance,
     /// The Conic Nexus dialog.
-    multiplayer: bindings::multiplayer::Multiplayer,
-    background: bindings::background::Background,
+    multiplayer: crate::overlays::multiplayer::controller::Multiplayer,
+    background: crate::services::background::Background,
     /// The task centre: the one registry of downloads and installs. The shell
     /// owns it, as `main` did on the Slint side, and the launch binding is what
     /// will take its exclusive lane.
     #[allow(dead_code)]
     centre: std::sync::Arc<crate::usecases::tasks::TaskCenter>,
     /// What the centre reports, projected into `Shared::tasks`.
-    tasks: bindings::tasks::Tasks,
+    tasks: crate::services::tasks::Tasks,
     /// The two account panels' open state, which the title bar's chip reaches from
     /// every screen.
     account_summary_open: bool,
@@ -98,25 +97,25 @@ pub struct App {
     /// stops asking for it.
     instance_menu_closing: bool,
     /// The content manager: four grids, their filters and the two detail panels.
-    content: bindings::content::Content,
+    content: crate::overlays::content::controller::Content,
     /// Whether the overlay is up, and which list it drew last.
     content_open: bool,
     /// `LaunchState`: the flow that takes the task centre's exclusive lane.
-    launch: bindings::launch::LaunchBinding,
+    launch: crate::screens::launch::controller::LaunchBinding,
     /// `GameState`, projected. Its `data` takes `&mut self` because it caches the
     /// rows it built, so the shell refreshes it once per update and the screen
     /// draws it from `Shared`.
-    game: bindings::game::Game,
+    game: crate::screens::game::controller::Game,
     /// The quick-join panel's worlds and servers, which are read off the current
     /// instance on its own clock and written over the screen's data.
-    quick_join: bindings::game_quick_join::QuickJoin,
+    quick_join: crate::screens::game::quick_join_data::QuickJoin,
     /// The instance whose quick-join targets are loaded (or loading), so a new
     /// selection starts a fresh read and a late answer for the old one is dropped.
     quick_join_for: Option<String>,
     /// `AppConfig.changed`: re-resolves the theme and the catalogue, then writes
     /// the config back after a delay. The drawer and every other surface that
     /// edits a setting publish [`Message::ConfigChanged`].
-    config: bindings::config::ConfigBinding,
+    config: crate::services::config::ConfigBinding,
     title_bar: TitleBar,
     /// Whether the window's own platform hooks are installed, which waits for the
     /// window to exist.
@@ -183,7 +182,7 @@ fn on_pointer(
     _status: iced::event::Status,
     _window: iced::window::Id,
 ) -> Option<Message> {
-    use bindings::background::Message as Background;
+    use crate::services::background::Message as Background;
 
     match event {
         iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => Some(
@@ -198,14 +197,14 @@ fn on_pointer(
 
 /// A filter chip in one of the news panel's three rows, as the binding's own
 /// message. An empty value on the year and month rows is "all".
-fn chip_filter(row: &str, value: &str) -> bindings::news::Message {
+fn chip_filter(row: &str, value: &str) -> crate::overlays::news::controller::Message {
     match row {
-        "type" => {
-            bindings::news::Message::SetKind(crate::usecases::news::NewsKind::from_key(value))
-        }
-        "year" => bindings::news::Message::SetYear(value.parse().ok()),
-        "month" => bindings::news::Message::SetMonth(value.parse().ok()),
-        _ => bindings::news::Message::SetQuery(String::new()),
+        "type" => crate::overlays::news::controller::Message::SetKind(
+            crate::usecases::news::NewsKind::from_key(value),
+        ),
+        "year" => crate::overlays::news::controller::Message::SetYear(value.parse().ok()),
+        "month" => crate::overlays::news::controller::Message::SetMonth(value.parse().ok()),
+        _ => crate::overlays::news::controller::Message::SetQuery(String::new()),
     }
 }
 
@@ -248,13 +247,13 @@ fn open_external_url(url: &str) -> Task<Message> {
 /// screens as missing until they do.
 ///
 /// Every domain's variant is routed below. Several have no surface raising them
-/// yet — the screens publish their own messages through the binding layer once
+/// yet — the screens publish their own messages through their controllers once
 /// they are wired — so the enum carries an allow with that reason.
 #[allow(dead_code)]
 #[derive(Clone)]
 pub enum Message {
     /// `Navigation.navigate`. The shell answers a screen's own request with it
-    /// once the screens' bindings publish one.
+    /// once the screens' controllers publish one.
     #[allow(dead_code)]
     Navigate(Screen),
     Escape,
@@ -268,39 +267,39 @@ pub enum Message {
     #[allow(dead_code)]
     ConfigChanged,
     /// The write-back window elapsed.
-    Config(bindings::config::Message),
+    Config(crate::services::config::Message),
     /// The account store's own.
-    Accounts(bindings::accounts::Message),
+    Accounts(crate::services::accounts::Message),
     /// The account page's own.
-    Details(bindings::account_details::Message),
+    Details(crate::overlays::account_details::controller::Message),
     /// The command palette's own.
-    Palette(bindings::command_palette::Message),
+    Palette(crate::overlays::command_palette::controller::Message),
     /// The music player's own.
-    Music(bindings::music::Message),
+    Music(crate::services::music::Message),
     /// The settings drawer's own.
-    Settings(bindings::settings::Message),
+    Settings(crate::overlays::settings::controller::Message),
     /// The crash prompt's own.
-    Crash(bindings::crash::Message),
+    Crash(crate::overlays::crash::controller::Message),
     /// The dialog layer's own.
-    Dialogs(bindings::dialogs::Message),
+    Dialogs(crate::overlays::dialogs::controller::Message),
     /// The create-instance dialog's own.
-    InstanceSettings(bindings::instance_settings::Message),
+    InstanceSettings(crate::overlays::instance_settings::controller::Message),
     /// The first-run wizard's binding.
-    Wizard(bindings::setup::Message),
+    Wizard(crate::screens::setup::controller::Message),
     /// The notification centre's own.
-    Notifications(bindings::notifications::Message),
+    Notifications(crate::services::notifications::Message),
     /// The news browser's own.
-    News(bindings::news::Message),
+    News(crate::overlays::news::controller::Message),
     /// The changelog detail's own: its body and hero landing, its scroller, a link.
-    NewsDetail(bindings::news_detail::Message),
+    NewsDetail(crate::overlays::news::detail::Message),
     /// The create-instance dialog's own.
-    CreateInstance(bindings::create_instance::Message),
+    CreateInstance(crate::overlays::create_instance::controller::Message),
     /// The Conic Nexus dialog's own.
-    Multiplayer(bindings::multiplayer::Message),
+    Multiplayer(crate::overlays::multiplayer::controller::Message),
     /// The world map's tile queue and its renders.
-    WorldMap(bindings::world_map::Message),
+    WorldMap(crate::overlays::content::world_map_data::Message),
     /// The window background's own.
-    Background(bindings::background::Message),
+    Background(crate::services::background::Message),
     /// The window's size, which the background renders at and the layers that
     /// size themselves to it need.
     Resized(iced::Size),
@@ -323,15 +322,15 @@ pub enum Message {
     /// not: the listing is read once and shared by every copy.
     Instances(std::sync::Arc<Vec<instance::Instance>>),
     /// The task centre's own.
-    Tasks(bindings::tasks::Message),
+    Tasks(crate::services::tasks::Message),
     /// The content manager's own.
-    Content(bindings::content::Message),
+    Content(crate::overlays::content::controller::Message),
     /// A press the content manager's panels report that its binding has no
     /// counterpart for: deleting a modpack file, which the domain crate has no use
     /// case for either.
     ContentIgnored,
     /// The launch flow's own.
-    LaunchFlow(bindings::launch::Message),
+    LaunchFlow(crate::screens::launch::controller::Message),
     /// The platform asked the app to quit: `⌘Q`, the application menu, a logout.
     QuitRequested,
     /// The instance menu's 200ms reveal has run its course: the layer unmounts.
@@ -368,7 +367,7 @@ impl App {
         // reads in its `subscription`: that is how a `Task`-less registry reaches
         // a `view`. A notice is logged until the notification centre's producer is
         // wired, and says so rather than disappearing.
-        let sink: shared::task::TaskSink = bindings::tasks::sink();
+        let sink: shared::task::TaskSink = crate::services::tasks::sink();
         let notice_sink: shared::notification::NoticeSink = std::sync::Arc::new(|notice| {
             log::debug!(target: "app", "the task centre raised a notice: {:?}", notice.kind);
         });
@@ -382,28 +381,29 @@ impl App {
         let screens = Screens::new(&shared);
         let overlays = Overlays::new(tokens, settings_titles(shared.i18n));
 
-        let music = bindings::music::MusicBinding::new(&mut shared);
-        let settings = bindings::settings::SettingsBinding::new(&shared);
+        let music = crate::services::music::MusicBinding::new(&mut shared);
+        let settings = crate::overlays::settings::controller::SettingsBinding::new(&shared);
 
         Self {
             shared,
             music,
             settings,
-            crash: bindings::crash::CrashBinding::new(),
-            dialogs: bindings::dialogs::DialogState::new(),
-            instance_settings: bindings::instance_settings::InstanceSettings::new(),
-            setup: bindings::setup::Setup::new(),
-            notifications: bindings::notifications::Notifications::new(),
-            news: bindings::news::News::default(),
-            news_detail: bindings::news_detail::NewsDetail::default(),
-            create_instance: bindings::create_instance::CreateInstance::new(),
-            multiplayer: bindings::multiplayer::Multiplayer::new(),
-            background: bindings::background::Background::new(),
-            game: bindings::game::Game::new(),
-            quick_join: bindings::game_quick_join::QuickJoin::idle(),
+            crash: crate::overlays::crash::controller::CrashBinding::new(),
+            dialogs: crate::overlays::dialogs::controller::DialogState::new(),
+            instance_settings:
+                crate::overlays::instance_settings::controller::InstanceSettings::new(),
+            setup: crate::screens::setup::controller::Setup::new(),
+            notifications: crate::services::notifications::Notifications::new(),
+            news: crate::overlays::news::controller::News::default(),
+            news_detail: crate::overlays::news::detail::NewsDetail::default(),
+            create_instance: crate::overlays::create_instance::controller::CreateInstance::new(),
+            multiplayer: crate::overlays::multiplayer::controller::Multiplayer::new(),
+            background: crate::services::background::Background::new(),
+            game: crate::screens::game::controller::Game::new(),
+            quick_join: crate::screens::game::quick_join_data::QuickJoin::idle(),
             quick_join_for: None,
-            launch: bindings::launch::LaunchBinding::new(),
-            content: bindings::content::Content::default(),
+            launch: crate::screens::launch::controller::LaunchBinding::new(),
+            content: crate::overlays::content::controller::Content::default(),
             content_open: false,
             account_summary_open: false,
             account_details_open: false,
@@ -412,8 +412,8 @@ impl App {
             instance_menu_key: None,
             instance_menu_closing: false,
             centre,
-            tasks: bindings::tasks::Tasks::new(),
-            config: bindings::config::ConfigBinding::new(),
+            tasks: crate::services::tasks::Tasks::new(),
+            config: crate::services::config::ConfigBinding::new(),
             title_bar,
             window_hooks: false,
             screens,
@@ -434,9 +434,10 @@ impl App {
 
         // What the first frame draws with. A window that loads nothing shows the
         // chrome over an empty screen, which is not the interface.
-        let accounts = bindings::accounts::load(&mut app.shared).map(Message::Accounts);
-        let instances = bindings::game::instances::Listing::reload(app.game.list.sort())
-            .map(|instances| Message::Instances(std::sync::Arc::new(instances)));
+        let accounts = crate::services::accounts::load(&mut app.shared).map(Message::Accounts);
+        let instances =
+            crate::screens::game::controller::instances::Listing::reload(app.game.list.sort())
+                .map(|instances| Message::Instances(std::sync::Arc::new(instances)));
 
         (app, Task::batch([size, accounts, instances]))
     }
@@ -489,7 +490,7 @@ impl App {
 
         // The account summary, from the store the accounts binding projected.
         self.overlays.set_account_summary(
-            bindings::accounts::summary(&self.shared).visible(self.account_summary_open),
+            crate::services::accounts::summary(&self.shared).visible(self.account_summary_open),
         );
 
         // The context menu, from the instance it was raised over and the catalogue
@@ -502,8 +503,12 @@ impl App {
                 .find(|instance| instance.id == key)
         });
         self.overlays.set_instance_menu(
-            bindings::game::instance_menu(&self.shared, menu_instance, self.instance_menu_anchor)
-                .visible(self.instance_menu_open),
+            crate::screens::game::controller::instance_menu(
+                &self.shared,
+                menu_instance,
+                self.instance_menu_anchor,
+            )
+            .visible(self.instance_menu_open),
         );
 
         // The notification centre and its previews, likewise from their projection.
@@ -518,7 +523,7 @@ impl App {
                         .tasks
                         .items
                         .iter()
-                        .map(bindings::tasks::card)
+                        .map(crate::services::tasks::card)
                         .collect(),
                 ),
             iced_ui_notifications::NotificationToasts::new()
@@ -528,7 +533,7 @@ impl App {
                         .tasks
                         .previews
                         .iter()
-                        .map(bindings::tasks::card)
+                        .map(crate::services::tasks::card)
                         .collect(),
                 ),
         );
@@ -540,7 +545,7 @@ impl App {
         // The palette's overlay is built from its binding each frame, so the layer
         // mounts one that already knows the query, the rows and the selection.
         self.overlays
-            .set_palette(bindings::command_palette::palette(
+            .set_palette(crate::overlays::command_palette::controller::palette(
                 &self.shared,
                 None,
                 self.shared.window_size.width,
@@ -595,9 +600,9 @@ impl App {
             // handler — and only otherwise does it return home.
             Message::Escape => {
                 if self.shared.palette.visible() {
-                    return bindings::command_palette::update(
+                    return crate::overlays::command_palette::controller::update(
                         &mut self.shared,
-                        bindings::command_palette::Message::Escape,
+                        crate::overlays::command_palette::controller::Message::Escape,
                     )
                     .map(Message::Palette);
                 }
@@ -685,7 +690,7 @@ impl App {
                             self.account_summary_open = true;
                             self.account_details_open = false;
 
-                            bindings::accounts::load(&mut self.shared).map(Message::Accounts)
+                            crate::services::accounts::load(&mut self.shared).map(Message::Accounts)
                         } else {
                             // Nobody is signed in: `title-bar.slint` opens the
                             // add-account dialog from here, and the dialog layer has
@@ -697,13 +702,15 @@ impl App {
                             Task::none()
                         }
                     }
-                    Bar::OpenNews => Task::done(Message::News(bindings::news::Message::Opened)),
+                    Bar::OpenNews => Task::done(Message::News(
+                        crate::overlays::news::controller::Message::Opened,
+                    )),
                     Bar::ToggleMusic => {
-                        Task::done(Message::Music(bindings::music::Message::TogglePanel))
+                        Task::done(Message::Music(crate::services::music::Message::TogglePanel))
                     }
-                    Bar::OpenMultiplayer => {
-                        Task::done(Message::Multiplayer(bindings::multiplayer::Message::Open))
-                    }
+                    Bar::OpenMultiplayer => Task::done(Message::Multiplayer(
+                        crate::overlays::multiplayer::controller::Message::Open,
+                    )),
                     other => self.title_bar.update(other, &mut self.shared),
                 }
             }
@@ -746,7 +753,10 @@ impl App {
                 let centre = std::sync::Arc::clone(&self.centre);
                 // A request opens the launch screen; the flow's own cancel and its
                 // reports leave the navigation where it is.
-                let requested = matches!(inner, bindings::launch::Message::Request(_));
+                let requested = matches!(
+                    inner,
+                    crate::screens::launch::controller::Message::Request(_)
+                );
                 let task = self
                     .launch
                     .update(inner, &mut self.shared, &centre)
@@ -754,7 +764,7 @@ impl App {
 
                 if requested {
                     task.chain(Task::done(Message::Navigate(Screen::Launch)))
-                } else if self.launch.phase() == bindings::launch::Phase::Idle
+                } else if self.launch.phase() == crate::screens::launch::controller::Phase::Idle
                     && self.shared.navigation.current == Screen::Launch
                 {
                     // A cancel leaves nothing behind, so the screen it owned goes
@@ -773,17 +783,24 @@ impl App {
                 let inner = inner.clone();
                 let closing = matches!(
                     inner,
-                    bindings::content::Message::Close | bindings::content::Message::CloseDetail
+                    crate::overlays::content::controller::Message::Close
+                        | crate::overlays::content::controller::Message::CloseDetail
                 );
-                let opened = matches!(inner, bindings::content::Message::OpenSave(_));
+                let opened = matches!(
+                    inner,
+                    crate::overlays::content::controller::Message::OpenSave(_)
+                );
 
                 if closing {
-                    self.content_open = !matches!(inner, bindings::content::Message::CloseDetail);
+                    self.content_open = !matches!(
+                        inner,
+                        crate::overlays::content::controller::Message::CloseDetail
+                    );
                     self.shared.world_map.close();
                 }
 
                 let gesture = match &inner {
-                    bindings::content::Message::Map(gesture) => Some(*gesture),
+                    crate::overlays::content::controller::Message::Map(gesture) => Some(*gesture),
                     _ => None,
                 };
                 let task = self
@@ -809,7 +826,7 @@ impl App {
 
                 task
             }
-            Message::Tasks(bindings::tasks::Message::Event(event)) => {
+            Message::Tasks(crate::services::tasks::Message::Event(event)) => {
                 // The centre's own open flag is the notification binding's; until
                 // it is wired the rows land as if it were closed, which is the
                 // state the game screen opens in.
@@ -830,7 +847,10 @@ impl App {
                     // binding names the same way.
                     overlays::Message::Crash(iced_ui_crash::Message::Close) => self
                         .crash
-                        .update(&mut self.shared, bindings::crash::Message::Close)
+                        .update(
+                            &mut self.shared,
+                            crate::overlays::crash::controller::Message::Close,
+                        )
                         .map(Message::Crash),
                     // The browser's own three: closing it, a card pressed, and the
                     // detail leaving. The card's detail needs the entry the list
@@ -839,12 +859,12 @@ impl App {
                     // pressed, and the detail's three. A card is a changelog's
                     // detail opening; a news card opens its link instead.
                     overlays::Message::News(news) => match news {
-                        iced_ui_news::Message::Close => {
-                            Task::done(Message::News(bindings::news::Message::Closed))
-                        }
-                        iced_ui_news::Message::Query(query) => {
-                            Task::done(Message::News(bindings::news::Message::SetQuery(query)))
-                        }
+                        iced_ui_news::Message::Close => Task::done(Message::News(
+                            crate::overlays::news::controller::Message::Closed,
+                        )),
+                        iced_ui_news::Message::Query(query) => Task::done(Message::News(
+                            crate::overlays::news::controller::Message::SetQuery(query),
+                        )),
                         iced_ui_news::Message::ChipClicked { row, value } => {
                             Task::done(Message::News(chip_filter(&row, &value)))
                         }
@@ -861,14 +881,16 @@ impl App {
                         }
                         iced_ui_news::Message::DetailScrolled(viewport) => self
                             .news_detail
-                            .update(bindings::news_detail::Message::Scrolled(viewport))
+                            .update(crate::overlays::news::detail::Message::Scrolled(viewport))
                             .map(Message::NewsDetail),
                         iced_ui_news::Message::DetailLink(url) => Task::done(Message::NewsDetail(
-                            bindings::news_detail::Message::Link(url),
+                            crate::overlays::news::detail::Message::Link(url),
                         )),
                         iced_ui_news::Message::DetailSection(index) => self
                             .news_detail
-                            .update(bindings::news_detail::Message::SectionToggled(index))
+                            .update(crate::overlays::news::detail::Message::SectionToggled(
+                                index,
+                            ))
                             .map(Message::NewsDetail),
                     },
                     // The floating dropdown, the instance menu and the two
@@ -890,7 +912,7 @@ impl App {
                 Task::batch([
                     task,
                     Task::done(Message::Background(
-                        bindings::background::Message::SettingsChanged,
+                        crate::services::background::Message::SettingsChanged,
                     )),
                 ])
             }
@@ -903,11 +925,11 @@ impl App {
                 Task::batch([
                     task,
                     Task::done(Message::Background(
-                        bindings::background::Message::SettingsChanged,
+                        crate::services::background::Message::SettingsChanged,
                     )),
                 ])
             }
-            // The binding layer's own, each in its own module.
+            // The controllers' own, each beside its screen, overlay or service.
             Message::Details(inner) => {
                 // The page both reads and writes `Shared`, so it is lifted out for
                 // the call and put back: one borrow at a time.
@@ -918,10 +940,11 @@ impl App {
                 task.map(Message::Details)
             }
             Message::Accounts(inner) => {
-                bindings::accounts::update(&mut self.shared, inner).map(Message::Accounts)
+                crate::services::accounts::update(&mut self.shared, inner).map(Message::Accounts)
             }
             Message::Palette(inner) => {
-                bindings::command_palette::update(&mut self.shared, inner).map(Message::Palette)
+                crate::overlays::command_palette::controller::update(&mut self.shared, inner)
+                    .map(Message::Palette)
             }
             Message::Music(inner) => self
                 .music
@@ -940,7 +963,9 @@ impl App {
                 .update(inner, &mut self.shared)
                 .map(Message::Dialogs),
             Message::InstanceSettings(inner) => {
-                if let bindings::instance_settings::Message::Request(request) = inner {
+                if let crate::overlays::instance_settings::controller::Message::Request(request) =
+                    inner
+                {
                     return self.instance_settings_request(request);
                 }
 
@@ -965,7 +990,7 @@ impl App {
                 task.map(Message::WorldMap)
             }
             Message::CreateInstance(inner) => {
-                use bindings::create_instance::Message as Create;
+                use crate::overlays::create_instance::controller::Message as Create;
 
                 match inner {
                     Create::Created(ref id) => {
@@ -1000,7 +1025,7 @@ impl App {
                 .update(inner, &mut self.shared)
                 .map(Message::Background),
             Message::ReopenInstanceSettings(id) => {
-                bindings::instance_settings::InstanceSettings::open(&id)
+                crate::overlays::instance_settings::controller::InstanceSettings::open(&id)
                     .map(Message::InstanceSettings)
             }
             Message::OpenDeleteInstance(instance) => match instance {
@@ -1019,7 +1044,7 @@ impl App {
                     return Task::none();
                 }
 
-                self.quick_join = bindings::game_quick_join::QuickJoin::project(
+                self.quick_join = crate::screens::game::quick_join_data::QuickJoin::project(
                     view,
                     self.shared.i18n,
                     chrono::Local::now(),
@@ -1056,7 +1081,7 @@ impl App {
                 let mut tasks = vec![
                     self.background
                         .update(
-                            bindings::background::Message::Resized(size.width, size.height),
+                            crate::services::background::Message::Resized(size.width, size.height),
                             &mut self.shared,
                         )
                         .map(Message::Background),
@@ -1067,7 +1092,7 @@ impl App {
                         self.content
                             .update(
                                 &mut self.shared,
-                                bindings::content::Message::Resized {
+                                crate::overlays::content::controller::Message::Resized {
                                     width: size.width,
                                     height: size.height,
                                 },
@@ -1108,7 +1133,7 @@ impl App {
 
                 match inner {
                     screens::launch::Message::Cancel => task.chain(Task::done(
-                        Message::LaunchFlow(bindings::launch::Message::Cancel),
+                        Message::LaunchFlow(crate::screens::launch::controller::Message::Cancel),
                     )),
                 }
             }
@@ -1138,50 +1163,65 @@ impl App {
             Drawer::General(inner) => self
                 .settings
                 .update(
-                    bindings::settings::Message::General(inner),
+                    crate::overlays::settings::controller::Message::General(inner),
                     &mut self.shared,
                 )
                 .map(Message::Settings),
             Drawer::Game(inner) => self
                 .settings
-                .update(bindings::settings::Message::Game(inner), &mut self.shared)
+                .update(
+                    crate::overlays::settings::controller::Message::Game(inner),
+                    &mut self.shared,
+                )
                 .map(Message::Settings),
             Drawer::Jvm(inner) => self
                 .settings
-                .update(bindings::settings::Message::Jvm(inner), &mut self.shared)
+                .update(
+                    crate::overlays::settings::controller::Message::Jvm(inner),
+                    &mut self.shared,
+                )
                 .map(Message::Settings),
             Drawer::Appearance(inner) => self
                 .settings
                 .update(
-                    bindings::settings::Message::Appearance(inner),
+                    crate::overlays::settings::controller::Message::Appearance(inner),
                     &mut self.shared,
                 )
                 .map(Message::Settings),
             Drawer::Audio(inner) => self
                 .settings
-                .update(bindings::settings::Message::Audio(inner), &mut self.shared)
+                .update(
+                    crate::overlays::settings::controller::Message::Audio(inner),
+                    &mut self.shared,
+                )
                 .map(Message::Settings),
             Drawer::Download(inner) => self
                 .settings
                 .update(
-                    bindings::settings::Message::Download(inner),
+                    crate::overlays::settings::controller::Message::Download(inner),
                     &mut self.shared,
                 )
                 .map(Message::Settings),
             Drawer::Accessibility(inner) => self
                 .settings
                 .update(
-                    bindings::settings::Message::Accessibility(inner),
+                    crate::overlays::settings::controller::Message::Accessibility(inner),
                     &mut self.shared,
                 )
                 .map(Message::Settings),
             Drawer::About(inner) => self
                 .settings
-                .update(bindings::settings::Message::About(inner), &mut self.shared)
+                .update(
+                    crate::overlays::settings::controller::Message::About(inner),
+                    &mut self.shared,
+                )
                 .map(Message::Settings),
             Drawer::Footer(inner) => self
                 .settings
-                .update(bindings::settings::Message::Footer(inner), &mut self.shared)
+                .update(
+                    crate::overlays::settings::controller::Message::Footer(inner),
+                    &mut self.shared,
+                )
                 .map(Message::Settings),
         }
     }
@@ -1234,8 +1274,10 @@ impl App {
                         Task::batch([
                             self.refresh_quick_join(),
                             self.push_background_instance(),
-                            bindings::instance_settings::InstanceSettings::open(&key)
-                                .map(Message::InstanceSettings),
+                            crate::overlays::instance_settings::controller::InstanceSettings::open(
+                                &key,
+                            )
+                            .map(Message::InstanceSettings),
                         ])
                     }
                     None => Task::none(),
@@ -1306,9 +1348,9 @@ impl App {
 
         // Both `download` and `launch` open the launch flow: it installs what is
         // missing before it starts the game.
-        Task::done(Message::LaunchFlow(bindings::launch::Message::Request(
-            instance.id,
-        )))
+        Task::done(Message::LaunchFlow(
+            crate::screens::launch::controller::Message::Request(instance.id),
+        ))
     }
 
     /// `toggle-starred` on one instance: the "starred" group is the marker, so
@@ -1353,14 +1395,14 @@ impl App {
     /// out: the picks, the folders and the delete prompt.
     fn instance_settings_request(
         &mut self,
-        request: bindings::instance_settings::Request,
+        request: crate::overlays::instance_settings::controller::Request,
     ) -> Task<Message> {
-        use bindings::instance_settings::Request;
+        use crate::overlays::instance_settings::controller::Request;
 
         match request {
             Request::RefreshGameView => {
                 let sort = self.game.list.sort();
-                bindings::game::instances::Listing::reload(sort)
+                crate::screens::game::controller::instances::Listing::reload(sort)
                     .map(|instances| Message::Instances(std::sync::Arc::new(instances)))
             }
             Request::OpenGameLogFolder { path } => {
@@ -1400,7 +1442,9 @@ impl App {
                 },
                 |picked| match picked {
                     Some(id) => Message::ReopenInstanceSettings(id),
-                    None => Message::InstanceSettings(bindings::instance_settings::Message::Closed),
+                    None => Message::InstanceSettings(
+                        crate::overlays::instance_settings::controller::Message::Closed,
+                    ),
                 },
             ),
             // "Repair install" needs the install producer, which is not ported yet:
@@ -1425,15 +1469,17 @@ impl App {
 
     /// Re-reads the listing, which is what the game screen draws.
     fn reload_instances(&self) -> Task<Message> {
-        bindings::game::instances::Listing::reload(self.game.list.sort())
+        crate::screens::game::controller::instances::Listing::reload(self.game.list.sort())
             .map(|instances| Message::Instances(std::sync::Arc::new(instances)))
     }
 
     /// Re-reads the listing and makes `id` the current instance as it lands.
     fn reload_selecting(&self, id: String) -> Task<Message> {
-        bindings::game::instances::Listing::reload(self.game.list.sort()).map(move |instances| {
-            Message::InstancesSelecting(std::sync::Arc::new(instances), id.clone())
-        })
+        crate::screens::game::controller::instances::Listing::reload(self.game.list.sort()).map(
+            move |instances| {
+                Message::InstancesSelecting(std::sync::Arc::new(instances), id.clone())
+            },
+        )
     }
 
     /// Reads the quick-join targets for the current instance, once per selection.
@@ -1447,7 +1493,7 @@ impl App {
         self.quick_join_for = id.clone();
 
         let Some(id) = id else {
-            self.quick_join = bindings::game_quick_join::QuickJoin::idle();
+            self.quick_join = crate::screens::game::quick_join_data::QuickJoin::idle();
             return Task::none();
         };
 
@@ -1480,7 +1526,9 @@ impl App {
                     instance.config.background_darkness,
                 ))
             },
-            |instance| Message::Background(bindings::background::Message::Instance(instance)),
+            |instance| {
+                Message::Background(crate::services::background::Message::Instance(instance))
+            },
         )
     }
 
@@ -1516,7 +1564,7 @@ impl App {
         };
 
         self.news_detail
-            .update(bindings::news_detail::Message::open(&entry))
+            .update(crate::overlays::news::detail::Message::open(&entry))
             .map(Message::NewsDetail)
     }
 
@@ -1547,7 +1595,7 @@ impl App {
             Menu::SelectAccount(key) => {
                 self.account_summary_open = false;
 
-                bindings::accounts::select(&mut self.shared, &key).map(Message::Accounts)
+                crate::services::accounts::select(&mut self.shared, &key).map(Message::Accounts)
             }
             Menu::AddAccount => {
                 self.account_summary_open = false;
@@ -1612,7 +1660,7 @@ impl App {
     /// component draws the card and the transport, and the binding owns the player
     /// behind them.
     fn player(&mut self, message: iced_ui_music::Message) -> Task<Message> {
-        use bindings::music::Message as Binding;
+        use crate::services::music::Message as Binding;
         use iced_ui_music::Message as Player;
 
         let converted = match message {
@@ -1641,7 +1689,7 @@ impl App {
     /// acts on it — and the binding, whose rows come from the modes, has no
     /// counterpart for them yet.
     fn palette(&mut self, message: iced_ui_palette::Message) -> Task<Message> {
-        use bindings::command_palette::Message as Binding;
+        use crate::overlays::command_palette::controller::Message as Binding;
         use iced_ui_palette::Message as Palette;
 
         let converted = match message {
@@ -1656,7 +1704,8 @@ impl App {
 
         match converted {
             Some(message) => {
-                bindings::command_palette::update(&mut self.shared, message).map(Message::Palette)
+                crate::overlays::command_palette::controller::update(&mut self.shared, message)
+                    .map(Message::Palette)
             }
             None => Task::none(),
         }
@@ -1667,7 +1716,7 @@ impl App {
     /// A task's cancel is the task binding's — it owns the confirmation — so the
     /// centre reports it and the shell does not answer it here.
     fn notice(&mut self, message: iced_ui_notifications::Message) -> Task<Message> {
-        use bindings::notifications::Message as Binding;
+        use crate::services::notifications::Message as Binding;
         use iced_ui_notifications::Message as Centre;
 
         let converted = match message {
@@ -1703,20 +1752,29 @@ impl App {
     ///
     /// `None` for the ones the screen owns: the step machine, the two halves of
     /// the beat, and the add-account step, which is its own flow.
-    fn route_setup(&self, message: screens::setup::Message) -> Option<bindings::setup::Message> {
+    fn route_setup(
+        &self,
+        message: screens::setup::Message,
+    ) -> Option<crate::screens::setup::controller::Message> {
         use screens::setup::Message as Wizard;
 
         match message {
-            Wizard::Language(code) => Some(bindings::setup::Message::Language(code)),
-            Wizard::FollowSystem(follow) => Some(bindings::setup::Message::FollowSystem(follow)),
-            Wizard::PickStorage(which) => Some(bindings::setup::Message::PickStorage(which)),
-            Wizard::Close => Some(bindings::setup::Message::Skip),
-            Wizard::Next => Some(bindings::setup::Message::Finish),
-            Wizard::CreateRelease => Some(bindings::setup::Message::Create(
-                bindings::setup::Channel::Release,
+            Wizard::Language(code) => {
+                Some(crate::screens::setup::controller::Message::Language(code))
+            }
+            Wizard::FollowSystem(follow) => Some(
+                crate::screens::setup::controller::Message::FollowSystem(follow),
+            ),
+            Wizard::PickStorage(which) => Some(
+                crate::screens::setup::controller::Message::PickStorage(which),
+            ),
+            Wizard::Close => Some(crate::screens::setup::controller::Message::Skip),
+            Wizard::Next => Some(crate::screens::setup::controller::Message::Finish),
+            Wizard::CreateRelease => Some(crate::screens::setup::controller::Message::Create(
+                crate::screens::setup::controller::Channel::Release,
             )),
-            Wizard::CreateSnapshot => Some(bindings::setup::Message::Create(
-                bindings::setup::Channel::Snapshot,
+            Wizard::CreateSnapshot => Some(crate::screens::setup::controller::Message::Create(
+                crate::screens::setup::controller::Channel::Snapshot,
             )),
             Wizard::Back | Wizard::Beat(_) | Wizard::AccountAdd(_) => None,
         }
@@ -1746,18 +1804,22 @@ impl App {
             // The footer's tiles open the content manager on their list.
             GameMessage::OpenContent(kind) => {
                 let panel = match kind {
-                    screens::game::footer::ContentKind::Saves => bindings::content::Panel::Saves,
-                    screens::game::footer::ContentKind::Mods => bindings::content::Panel::Mods,
+                    screens::game::footer::ContentKind::Saves => {
+                        crate::overlays::content::controller::Panel::Saves
+                    }
+                    screens::game::footer::ContentKind::Mods => {
+                        crate::overlays::content::controller::Panel::Mods
+                    }
                     screens::game::footer::ContentKind::ResourcePacks => {
-                        bindings::content::Panel::ResourcePacks
+                        crate::overlays::content::controller::Panel::ResourcePacks
                     }
                 };
 
                 self.content_open = true;
 
-                Task::done(Message::Content(bindings::content::Message::Open(
-                    panel.key().to_owned(),
-                )))
+                Task::done(Message::Content(
+                    crate::overlays::content::controller::Message::Open(panel.key().to_owned()),
+                ))
             }
             // The modpack tile: the remote list, seeded from the instance.
             GameMessage::OpenPacks => {
@@ -1807,8 +1869,10 @@ impl App {
                 let id = self.game.list.current_id().map(str::to_owned);
 
                 match id {
-                    Some(id) => bindings::instance_settings::InstanceSettings::open(&id)
-                        .map(Message::InstanceSettings),
+                    Some(id) => {
+                        crate::overlays::instance_settings::controller::InstanceSettings::open(&id)
+                            .map(Message::InstanceSettings)
+                    }
                     None => Task::none(),
                 }
             }
@@ -1818,9 +1882,9 @@ impl App {
                 let id = self.game.list.current_id().map(str::to_owned);
 
                 match id {
-                    Some(id) => {
-                        Task::done(Message::LaunchFlow(bindings::launch::Message::Request(id)))
-                    }
+                    Some(id) => Task::done(Message::LaunchFlow(
+                        crate::screens::launch::controller::Message::Request(id),
+                    )),
                     None => Task::none(),
                 }
             }
@@ -1871,18 +1935,20 @@ impl App {
                 Task::perform(
                     async move { (instance_id, target) },
                     |(instance_id, target)| {
-                        Message::LaunchFlow(bindings::launch::Message::RequestWithTarget(
-                            instance_id,
-                            Box::new(target),
-                        ))
+                        Message::LaunchFlow(
+                            crate::screens::launch::controller::Message::RequestWithTarget(
+                                instance_id,
+                                Box::new(target),
+                            ),
+                        )
                     },
                 )
             }
             // The footer's visualiser: the width it has, which is how many bars
             // the music binding samples.
-            GameMessage::VisualizerResized(bars) => {
-                Task::done(Message::Music(bindings::music::Message::Resized(bars)))
-            }
+            GameMessage::VisualizerResized(bars) => Task::done(Message::Music(
+                crate::services::music::Message::Resized(bars),
+            )),
             GameMessage::QuickJoinTab(kind) => {
                 self.quick_join.mode = kind;
 
@@ -1903,13 +1969,13 @@ impl App {
     /// and not in the surface that shows them.
     pub fn subscription(&self) -> iced::Subscription<Message> {
         iced::Subscription::batch([
-            bindings::accounts::subscription().map(Message::Accounts),
-            bindings::command_palette::subscription().map(Message::Palette),
+            crate::services::accounts::subscription().map(Message::Accounts),
+            crate::overlays::command_palette::controller::subscription().map(Message::Palette),
             self.music.subscription().map(Message::Music),
             self.background
                 .subscription(&self.shared)
                 .map(Message::Background),
-            bindings::tasks::subscription().map(Message::Tasks),
+            crate::services::tasks::subscription().map(Message::Tasks),
             super::native::quit_requests().map(|()| Message::QuitRequested),
             // A close button on the frame runs the same flow as `⌘W`.
             iced::window::close_requests().map(|_| Message::QuitRequested),
@@ -1973,7 +2039,7 @@ impl App {
         // The content manager's overlay sits over the screens and under the bar,
         // which is where the `.slint` mounted it.
         let content = self.content_open.then(|| {
-            super::content_view::view(
+            crate::overlays::content::overlay::view(
                 &self.content,
                 self.shared.tokens,
                 self.shared.window_size,
@@ -2052,11 +2118,11 @@ impl App {
                 .news_detail
                 .view(self.shared.tokens, catalog, panel_width, height)
                 .map(|inner| match inner {
-                    bindings::news_detail::Message::Scrolled(viewport) => {
+                    crate::overlays::news::detail::Message::Scrolled(viewport) => {
                         Root::DetailScrolled(viewport)
                     }
-                    bindings::news_detail::Message::Link(url) => Root::DetailLink(url),
-                    bindings::news_detail::Message::SectionToggled(index) => {
+                    crate::overlays::news::detail::Message::Link(url) => Root::DetailLink(url),
+                    crate::overlays::news::detail::Message::SectionToggled(index) => {
                         Root::DetailSection(index)
                     }
                     // The rest are the panel's own replies, which its `Task` carries
@@ -2083,7 +2149,7 @@ impl App {
         // holds: only an open form has anything to draw.
         let instance_settings: Option<Element<'_, Message>> =
             self.instance_settings.config(&self.shared).map(|config| {
-                use crate::bindings::instance_settings::Message as Inner;
+                use crate::overlays::instance_settings::controller::Message as Inner;
                 use crate::overlays::instance_settings::{
                     InstanceSettings, InstanceSettingsRoot, RootMessage,
                 };
@@ -2138,7 +2204,9 @@ impl App {
             // `multiplayer-extension.slint` wraps it.
             let dialog_width = extension.dialog_width();
             let body = extension.view(self.shared.tokens).map(|inner| {
-                Message::Multiplayer(bindings::multiplayer::Message::Extension(inner))
+                Message::Multiplayer(
+                    crate::overlays::multiplayer::controller::Message::Extension(inner),
+                )
             });
 
             let dialog = crate::overlays::dialogs::shell::Dialog::new(self.shared.tokens, body)
@@ -2146,7 +2214,7 @@ impl App {
                 .dialog_width(dialog_width)
                 .dismissible(true)
                 .on_dismiss(Message::Multiplayer(
-                    bindings::multiplayer::Message::Extension(
+                    crate::overlays::multiplayer::controller::Message::Extension(
                         crate::overlays::multiplayer::MultiplayerExtensionMessage::Manager(
                             crate::overlays::multiplayer::MultiplayerManagerMessage::LeaveRoom,
                         ),

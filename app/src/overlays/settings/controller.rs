@@ -59,8 +59,8 @@ use crate::overlays::settings::{
     settings_jvm::{self, JavaRuntime, JvmConfig, SettingsJvm},
 };
 
-use super::config::ConfigBinding;
 use crate::app::Screen;
+use crate::services::config::ConfigBinding;
 use crate::shared::Shared;
 
 /// The drawer's eight titles, in the sidebar's order.
@@ -567,7 +567,7 @@ pub enum Message {
     /// `Footer`'s own message.
     Footer(settings_footer::Message),
     /// [`ConfigBinding`]'s save window.
-    Config(super::config::Message),
+    Config(crate::services::config::Message),
 }
 
 /// `"854"` to `854`; a field the user cleared or filled with something that is

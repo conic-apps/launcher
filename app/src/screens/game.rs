@@ -30,6 +30,9 @@
 
 #[allow(dead_code)] // the app that drives it is not wired yet
 pub mod audio_visualizer;
+pub mod controller;
+pub mod install;
+
 #[allow(dead_code)] // the app that drives it is not wired yet
 pub mod footer;
 #[allow(dead_code)] // the app that drives it is not wired yet
@@ -42,6 +45,7 @@ pub mod instance_summary;
 pub mod instances_list;
 #[allow(dead_code)] // the app that drives it is not wired yet
 pub mod quick_join;
+pub mod quick_join_data;
 
 use crate::graphics::Tokens;
 use crate::graphics::components::Scrim;
@@ -299,7 +303,7 @@ impl GameScreen {
 
     pub fn update(&mut self, _message: Message, _shared: &mut Shared) -> Task<AppMessage> {
         // The shell routes every press: the two the list owns are applied in
-        // `bindings::game`, the rest in the shell's own route. Republishing the
+        // `crate::screens::game::controller`, the rest in the shell's own route. Republishing the
         // message here would hand it back to the shell forever.
         Task::none()
     }

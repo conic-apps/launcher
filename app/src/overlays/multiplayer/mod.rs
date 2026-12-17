@@ -10,7 +10,9 @@
 //! note — has no owner to borrow from, so its `view(self, tokens)` consumes it
 //! and returns an element that borrows the data, not the component.
 
+pub mod controller;
 pub mod download_description;
+
 pub mod download_progress;
 pub mod multiplayer_extension;
 pub mod multiplayer_manager;

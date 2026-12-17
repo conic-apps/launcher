@@ -59,8 +59,8 @@ use iced::widget::scrollable::Viewport;
 use iced::{Element, Task};
 use news::{ChangelogEntry, ChangelogKind};
 
-use super::html_to_markdown;
 use crate::i18n::Lang;
+use crate::support::html_to_markdown;
 
 /// The changelog the detail panel is showing, and the two halves of it that
 /// arrive after it opens.

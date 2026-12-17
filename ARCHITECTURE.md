@@ -7,7 +7,7 @@ Each layer calls the one below it and nothing else.
 ```text
    app/src/main.rs        composition root: loads the config, installs the platform hooks, starts iced
           |
-   app/src/               the frontend: the shell, the screens, the binding layer, the window chrome
+   app/src/               the frontend: the shell, the screens, their controllers, the window chrome
           |
    app/src/usecases/      UI-neutral orchestration — no file here mentions a widget
           |
@@ -17,14 +17,17 @@ Each layer calls the one below it and nothing else.
 `app/src/` is where a `.slint` file's port lives, and it is split the way the `.slint` tree was:
 
 ```text
-   app/src/                  came from                      role
-   ------------------------  -----------------------------  ----------------------------------
-   screens/<screen>.rs       screens/<screen>.slint         the navigation destinations
-   screens/<screen>/*.rs     screens/<screen>/*.slint       their parts
-   overlays.rs               app.slint                      the app-root layers, in z order
-   bindings/<area>.rs        app/src/ui/<area>              one area's projection into `Shared`
-   window/<part>.rs          window/<part>.slint            the window's own chrome
-   native/                   app/src/support/native/        what only the OS can answer
+   app/src/                          came from                      role
+   --------------------------------  -----------------------------  ----------------------------------
+   screens/<screen>.rs               screens/<screen>.slint         the navigation destinations
+   screens/<screen>/*.rs             screens/<screen>/*.slint       their parts
+   screens/<screen>/controller.rs    the screen's Rust wiring       its state and domain projection
+   overlays.rs                       app.slint                      the app-root layers, in z order
+   overlays/<area>/controller.rs     the overlay's Rust wiring      its state and domain projection
+   overlays/content/overlay.rs       app-level content composition  the content manager's composed view
+   services/<area>.rs                app/src/ui/<area> (shared)     shell-scoped state and controllers
+   window/<part>.rs                  window/<part>.slint            the window's own chrome
+   native/                           app/src/support/native/        what only the OS can answer
 ```
 
 The design system is a module of its own, `app/src/graphics/`, which is what `ui/graphics/` was: it holds no
@@ -33,10 +36,10 @@ application state, so it can be checked on its own and does not depend on `app`.
 area) sit inside the frontend: `assets/mod.rs` exports the embedded bytes, and `i18n/mod.rs` exports
 `Lang` and the lookups. `build.rs` reads the icon SVGs from `app/src/assets/` at build time.
 
-A widget reports what happened and the binding layer decides what it means: a screen's `Message` is
-its own, the binding that owns the state behind it takes its own, and the shell joins the two. That
-is the direction the `.slint` side had reversed — a global could be written from anywhere, and here
-only what is given a `&mut Shared` can write anything at all.
+A widget reports what happened and its feature controller decides what it means: a screen's
+`Message` is its own, the controller that owns the state behind it takes its own, and the shell joins
+the two. That is the direction the `.slint` side had reversed — a global could be written from
+anywhere, and here only what is given a `&mut Shared` can write anything at all.
 
 ## Crate map
 
@@ -136,12 +139,12 @@ crash overlay and the game screen; a second `subscribe` would silently replace t
   ten seconds unless the task has not started at all.
 - `app/src/usecases/progress.rs` — the one mapping from `DownloadSnapshot` and `InstallProgress` to
   `TaskProgress`/`TaskStage`.
-- `app/src/bindings/tasks.rs` — the projection: it turns the centre's events into the rows and
+- `app/src/services/tasks.rs` — the projection: it turns the centre's events into the rows and
   the toasts `Shared::tasks` holds, resolves each row's two sentences once, keeps the card's targets
   in a memory of its own, and answers `activate`/`cancel_requested` while the submit and cancel
   decisions stay with the shell. The centre reports through a channel this module owns, because a
   `Subscription` is built from a function rather than from something the app holds.
-- `app/src/bindings/notifications.rs` and `app/src/graphics/components/overlays/notifications.rs` —
+- `app/src/services/notifications.rs` and `app/src/overlays/notifications.rs` —
   the "Active tasks" section above the notices, its 4px bottom progress strip, the queued card and
   the ten-second confirmation.
 
@@ -152,10 +155,10 @@ Installing is not a step inside a launch. The game screen's button is the whole 
 an install is queued or running, and the purple **Stop** while the instance's game process is alive
 (behind `confirm-stop-game.slint`, because a stop loses unsaved progress):
 
-- `app/src/bindings/game_install.rs` turns an instance id into a `GameInstall` task and mirrors
+- `app/src/screens/game/install.rs` turns an instance id into a `GameInstall` task and mirrors
   its progress into the strip beside the button. It is also the repair path: instance settings drops
   the lock and submits the same task, which then only installs.
-- `app/src/bindings/launch.rs`'s `request` is the only way to start a launch. It opens the
+- `app/src/screens/launch/controller.rs`'s `request` is the only way to start a launch. It opens the
   screen at once and starts `usecases::launch::run` when `reserve_exclusive` hands it the lane; a
   cancel from the screen or from leaving it stops a process the flow has already spawned, but only
   sessions whose pid was not running when the request was made, so leaving the screen never kills an

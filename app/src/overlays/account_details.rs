@@ -30,6 +30,7 @@ pub mod account_details_danger;
 pub mod account_details_empty;
 pub mod account_details_graph;
 pub mod account_details_summary;
+pub mod controller;
 
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels, Size};

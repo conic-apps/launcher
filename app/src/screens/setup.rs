@@ -31,8 +31,10 @@
 //!   `PointerFill` stand-in holds the
 //!   colours but not the interpolation.
 
+pub mod controller;
 #[allow(dead_code)] // the add-account flow owns it
 pub mod pointer_fill;
+
 #[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add;
 #[allow(dead_code)] // the add-account flow owns its messages
@@ -424,7 +426,7 @@ impl SetupScreen {
                     .chain(self.leaving_teardown(next))
             }
             // The last step: the wizard's two ways out are
-            // `bindings::setup`'s `Finish` and `Skip`. Committing the storage
+            // `crate::screens::setup::controller`'s `Finish` and `Skip`. Committing the storage
             // choice writes the config and the bootstrap file and can restart the
             // process, none of which a screen may do, so the press is republished
             // unchanged and the shell routes it there.

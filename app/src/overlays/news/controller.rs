@@ -58,7 +58,7 @@
 //!   browser's descriptions, and `open-card`'s changelog branch.
 
 // No surface reads the flow yet: the overlay that draws it is composed by the
-// shell, which lands with the rest of the binding layer. The allow goes with it.
+// shell, which lands with the rest of the controllers. The allow goes with it.
 #![allow(dead_code)]
 
 use std::collections::{HashMap, HashSet};

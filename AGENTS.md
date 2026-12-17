@@ -81,7 +81,7 @@ cargo test
 
 - iced: a widget is a struct with builder methods and `view(&self, tokens) -> Element`, a
   `Message` enum for what it reports, and no application state. `app/src/graphics/components/` holds
-  the design system; `app/src/` holds the shell, screens, overlays and the binding layer.
+  the design system; `app/src/` holds the shell, screens, overlays, their controllers and the shell-scoped services.
 - **Never** set `Interaction::Pointer` on a plain area that is not a control.
 - A `view` may not measure its window, hold a `Timer`, abort a `Task`, or dim a subtree:
   `app/src/MIGRATION.md` lists what stands in for each, and a port that needs one of them hands
@@ -94,9 +94,10 @@ cargo test
   sentence has a no-argument accessor for the active language and an `_in(Lang)` accessor for a
   caller with an explicit one; a component takes its text as a `&str` property — never hardcode
   user-visible text.
-- The binding layer (`app/src/bindings/`) projects a domain into `Shared` or into the surface that
-  owns the value. It never holds `&mut App`, and transient UI state — focus, scroll, hover — never
-  enters `Shared`.
+- Feature controllers live beside the screen or overlay under `app/src/screens/` and
+  `app/src/overlays/`; controllers shared across surfaces live in `app/src/services/`. They project a
+  domain into `Shared` or into the surface that owns the value, never hold `&mut App`, and transient
+  UI state — focus, scroll, hover — never enters `Shared`.
 - Window attributes and platform hooks are set where the window is created
   (`app/src/main.rs`) and in `app/src/native/`; nothing else sets them.
 - the design system in `app/src/graphics/` is the pinned iced release's: raising the iced version is a UI change

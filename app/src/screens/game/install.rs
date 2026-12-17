@@ -17,7 +17,7 @@
 //!
 //! * **The work runs in the task centre.** `install.rs` hooks two registries —
 //!   `service.observe` for task events and `sessions.observe` for launches — and
-//!   re-projects the button on every event of either. `bindings/tasks.rs` owns the
+//!   re-projects the button on every event of either. `services/tasks.rs` owns the
 //!   first; the second is the screen's subscription.
 //! * **The install is a `TaskSpec`, not a future.** `enqueue` builds
 //!   `TaskSpec { kind: GameInstall, subject, context, target }` and the work

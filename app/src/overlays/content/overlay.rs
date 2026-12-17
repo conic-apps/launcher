@@ -2,16 +2,16 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The content manager's overlay, composed from the binding's four grids.
+//! The content manager's overlay, composed from its controller's four grids.
 //!
-//! The composition lives here rather than in `bindings::content` because
+//! The composition lives here rather than in the controller because
 //! `ContentRoot` clones the message it hands to each panel's backdrop, so its
 //! message has to be `Clone` — and it is the shell's message that is, which is why
-//! the panels are mapped into it here and not into the binding's own.
+//! the panels are mapped into it here and not into the controller's own.
 //!
 //! What is not composed yet: the two detail panels. Their bodies are
 //! `details_panel` and `save_details_panel`, and what feeds them is the card that
-//! was opened — the binding knows which card, not yet the rows either body draws,
+//! was opened — the controller knows which card, not yet the rows either body draws,
 //! so the slots stay empty and are named as the last piece of this overlay.
 
 use crate::graphics::Tokens;
@@ -22,10 +22,10 @@ use crate::overlays::content::{
 };
 use iced::{Element, Size};
 
-use super::app::Message;
-use super::bindings::content::{Content, Message as Binding, Panel};
+use crate::app::Message;
+use crate::overlays::content::controller::{Content, Message as Binding, Panel};
 
-/// The filter form's presses, in the content binding's words.
+/// The filter form's presses, in the content controller's words.
 fn filter_binding(message: crate::overlays::content::filter_panel::Message) -> Binding {
     use crate::overlays::content::filter_panel::Message as Filter;
 
@@ -48,7 +48,7 @@ pub fn view<'a>(
     window_size: Size,
     catalog: crate::i18n::Lang,
     filter: Option<&'a FilterPanel>,
-    world_map: &'a crate::bindings::world_map::WorldMapBinding,
+    world_map: &'a crate::overlays::content::world_map_data::WorldMapBinding,
 ) -> Element<'a, Message> {
     // The `.slint` hands each panel the enclosing `OverlayPanel`'s own size, which
     // is the window less its margin; a panel built without one is zero-sized and
@@ -329,7 +329,7 @@ pub fn view<'a>(
         .width(iced::Length::Fill)
         .height(iced::Length::Fill)
         .padding(iced::Padding {
-            top: super::screens::game::TITLE_BAR_HEIGHT,
+            top: crate::screens::game::TITLE_BAR_HEIGHT,
             right: 0.0,
             bottom: 0.0,
             left: 0.0,

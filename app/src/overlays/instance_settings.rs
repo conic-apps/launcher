@@ -22,6 +22,8 @@
 //! module docs: the entrance, its four wave sheets and `disappeared`. The overlay
 //! holds no other animation.
 
+pub mod controller;
+
 use iced::widget::{Column, Row, Space, container, text};
 use iced::{Element, Length, Padding};
 

@@ -32,6 +32,7 @@
 //!   rectangle and this port clips nothing, so a body taller than the panel draws
 //!   past it.
 
+pub mod controller;
 pub mod shell;
 
 pub use shell::Dialog;

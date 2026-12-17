@@ -20,7 +20,7 @@
 //! * **Install and launch.** `GameState.running`, `task-active` and
 //!   `button-label` were written by `install::project` and the launch flow, which
 //!   is the next module's. What stands in is what those two already sit on:
-//!   `running` reads [`Sessions`](crate::bindings::accounts::Sessions),
+//!   `running` reads [`Sessions`](crate::services::accounts::Sessions),
 //!   so a launched game is reported, and the label is `Stop` for it and `Launch`
 //!   otherwise. An install or a download in flight is not reflected in the label,
 //!   and `task_active` stays false.
@@ -42,7 +42,7 @@
 //!   bounds and the screen's `intro_played` stays the caller's to set.
 
 // The screen that reads this is ported but the shell does not route to it yet;
-// the allow goes away with the last of the binding layer.
+// the allow goes away with the last of the controllers.
 #![allow(dead_code)]
 
 pub mod instances;

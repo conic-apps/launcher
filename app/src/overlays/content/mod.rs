@@ -14,10 +14,13 @@
 pub mod card;
 pub mod card_grid;
 pub mod content_root;
+pub mod controller;
+pub mod detail;
 pub mod details_panel;
 pub mod filter_panel;
 pub mod markdown_body;
 pub mod mods_panel;
+pub mod overlay;
 pub mod packs_panel;
 pub mod pagination;
 pub mod panel_failure;
@@ -26,3 +29,4 @@ pub mod resourcepacks_panel;
 pub mod save_details_panel;
 pub mod saves_panel;
 pub mod world_map;
+pub mod world_map_data;

@@ -43,7 +43,7 @@
 //!   re-read is part of their port — and of the shell calling it — rather than of
 //!   this module.
 
-// The binding layer lands area by area and the shell that calls it is still being
+// The controllers land area by area and the shell that calls them is still being
 // written; until then these have no caller outside the tests.
 #![allow(dead_code)]
 

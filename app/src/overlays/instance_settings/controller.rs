@@ -20,7 +20,7 @@
 //! * [`InstanceSettings`] is the controller: the instance on disk, the form, and
 //!   the debounce window. iced cannot cancel a `Task`, so a window a later edit
 //!   overtook is dropped when it elapses, the way
-//!   [`ConfigBinding`](super::config::ConfigBinding) drops its own.
+//!   [`ConfigBinding`](crate::services::config::ConfigBinding) drops its own.
 //!
 //! What a press cannot do from here is in [`Request`]: the OS picker, the log
 //! folder, the task centre's install and the delete dialog are the shell's, which
@@ -42,14 +42,14 @@
 //!   new picture shows.
 //! * **The delete dialog.** `dialogs.rs`'s `open_delete_for` reads the instance
 //!   again on the runtime before it raises the dialog;
-//!   [`super::dialogs`] holds that port, so the row only reports
+//!   [`crate::overlays::dialogs::controller`] holds that port, so the row only reports
 //!   [`Request::Delete`].
 //! * **The reset row.** `Instance settings`'s "Reset instance" is navigable and
 //!   inert in the `.slint` — no handler — and still is.
 //! * **`launch-fullscreen`.** The two window-size inputs are disabled by
 //!   `AppConfig.launch.fullscreen`, not the instance's, so the view needs both.
 
-// The binding layer lands area by area and the shell that calls it is still being
+// The controllers land area by area and the shell that calls them is still being
 // written; until then these have no caller outside the tests.
 #![allow(dead_code)]
 
@@ -62,8 +62,8 @@ use iced::advanced::image::Handle;
 use crate::overlays::instance_settings as overlay;
 use instance::{Instance, InstanceConfig, InstanceLaunchConfig};
 
-use super::config::{gc_from_str, gc_to_str};
-use super::dialogs::{decode_background, loader_name};
+use crate::overlays::dialogs::controller::{decode_background, loader_name};
+use crate::services::config::{gc_from_str, gc_to_str};
 use crate::shared::Shared;
 
 /// How long an edit waits before it reaches `instance.toml`, as

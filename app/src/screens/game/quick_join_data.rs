@@ -196,7 +196,7 @@ fn last_played(catalog: Lang, timestamp: Option<u64>, now: DateTime<Local>) -> S
 /// A world's `LastPlayed` as the parts `GameTime.last-played` formats. The game
 /// stores it in milliseconds.
 ///
-/// `bindings/content.rs` has the same projection for a save card; the two are
+/// `overlays/content/controller.rs` has the same projection for a save card; the two are
 /// deliberately separate copies while `ui/screens/game/`'s third one is still
 /// there to be replaced — one shared helper is a later cleanup, not a prerequisite.
 fn relative_time(

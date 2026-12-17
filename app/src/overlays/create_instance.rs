@@ -39,7 +39,9 @@
 //!   because it loads the file itself; iced takes the picture as an
 //!   `Option<Handle>`, which is empty for both cases.
 
+pub mod controller;
 pub mod minecraft_choose;
+
 pub mod mod_loader_choose;
 
 mod version_list;

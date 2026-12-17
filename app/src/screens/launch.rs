@@ -34,6 +34,8 @@ use std::borrow::Cow;
 use crate::graphics::components::{AccountAvatar, Progress};
 use crate::graphics::{ContainerClass, Tokens};
 
+pub mod controller;
+
 use iced::alignment::Vertical;
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Task};

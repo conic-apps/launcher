@@ -190,7 +190,7 @@ What that leaves, in the order it should be taken:
    complete and only its cost is not.
 3. **The launch controller.** Its presenter is ported and tested; the flow that
    takes the exclusive lane, holds the run's token and stops the session on cancel
-   is documented in `bindings/launch.rs` and not written.
+   is documented in `screens/launch/controller.rs` and not written.
 4. **M7.** Delete `ui/`, drop Slint from the package, take out the `slint-format`
    CI job, update `AGENTS.md`'s UI conventions, and measure the binary on macOS and
    in a Windows VM. None of it can start before 1 and 3 land.
@@ -223,7 +223,7 @@ counted was 221 of 221 when the tree went.
 | `.slint` declarations with an iced counterpart | 221 of 221 when the tree was deleted |
 | Global state audited | 51 of 51 |
 | Design system | the design system: 22 modules, 375 + 278 tests |
-| Binding layer | `app/src/bindings/`: 20 modules, 20,294 lines against the Slint adapter's 31,016 |
+| Feature controllers | controllers under `app/src/screens/`, `app/src/overlays/` and `app/src/services/`: 20,294 lines against the Slint adapter's 31,016 |
 | Release binary, stripped, macOS arm64 | 11.04 MiB |
 | Gates | `cargo fmt --check`, `clippy --workspace --all-targets --release -- -D warnings`, 51 test binaries, `rustdoc -D warnings`, `cargo shear` — all clean |
 
@@ -284,7 +284,7 @@ carried out, and the game screen's presses reach the binding, the file manager, 
 starred group, the content manager and the launch flow's quick-join target. The
 quick-join panel's worlds and servers are read per selection.
 
-**The create-instance dialog** is ported and wired: `bindings/create_instance.rs`
+**The create-instance dialog** is ported and wired: `overlays/create_instance/controller.rs`
 fetches the manifest and the four loader lists, holds the form, runs the step
 machine's two beats and writes the instance, and the footer's button and the
 palette both open it on `DialogRoot`'s first layer.
@@ -318,7 +318,7 @@ show, and a handful of layout and routing mistakes around it:
   never went idle again (the process sat at a full core) and no further press was
   handled — the symptom was "no button works". The screens now own no
   re-dispatch, and `App::route_game` is the one place a game press is applied
-  (`bindings::game` for select and group, `route_game_shell` for the rest).
+  (`screens::game::controller` for select and group, `route_game_shell` for the rest).
 * **A button's content was parked at its top-left.** iced's `button` lays its
   content out from the padding box's corner; every `.slint` button centres its
   label. `graphics/widgets/button.rs` now wraps the content in a box that fills
@@ -395,7 +395,7 @@ centre it, and the list does not centre on the current instance at boot.
 **The account-add dialog.** `overlays/account_add/` is ported and
 `Dialogs.account-add-visible` opens — but there is no binding behind it: the
 Microsoft device-code and browser flows, the Yggdrasil profile chooser and the
-offline form need `bindings/accounts.rs` to grow what `ui/overlays/dialogs/account_add/`
+offline form need `services/accounts.rs` to grow what `ui/overlays/dialogs/account_add/`
 had (a login task slot, the loopback `authcode` listener, the profile list), and
 the wizard's account step waits on the same code. Until it lands the dialog draws
 nothing, so "Add account" is inert.
@@ -411,7 +411,7 @@ was empty, the notification centre had no rows. Those four are fixed by building
 its binding and handing the layer the result (`SettingsBinding::view`,
 `command_palette::palette`, `Music::overlay`, and the centre's items and previews).
 
-~~**The remote project page**~~ Closed. `bindings/content_detail.rs` fetches a
+~~**The remote project page**~~ Closed. `overlays/content/detail.rs` fetches a
 Modrinth README (Markdown, with a gallery) or a CurseForge description (HTML,
 reduced by the shared reducer), and the disk's `check_installed` answers the
 "Installed: X" line on its own clock. The panel draws the title, the icon, the
@@ -425,7 +425,7 @@ cross-fade, the burst/debounce rule, the composited dim, and the 1.08 wrapper th
 pointer moves by up to 4px. The camera row in Appearance stays where the `.slint`
 had it and greys out, exactly as the original did on a machine with no OpenGL.
 
-~~**The world map**~~ Closed. `bindings/world_map.rs` carries `world_map/`'s three
+~~**The world map**~~ Closed. `overlays/content/world_map_data.rs` carries `world_map/`'s three
 modules — the tile cache, the render queue, the eviction order and the sequence
 that drops a tile belonging to a world the reader has left — with tiles rendered on
 the blocking pool. The drag and the wheel are the component's four messages now: a
@@ -438,7 +438,7 @@ projection and the three platform panels take it. What the remote lists still ca
 their results, which need the network: `CONIC_CONTENT_SOURCE=modrinth` opens the form and the
 cards stay empty on a machine with no route out.
 
-~~**Account details**~~ Closed. `bindings/account_details.rs` carries what the store does
+~~**Account details**~~ Closed. `overlays/account_details/controller.rs` carries what the store does
 not — the cape faces cut out of their textures, the one-year launch window with its month
 captions, and the last thirty launches with their instance names — and the shell mounts a
 root built from it every frame. Three notes worth keeping:
@@ -454,14 +454,14 @@ root built from it every frame. Three notes worth keeping:
   is `max(0px, root.width - 150px)` at `x: 0`, 150 off in total and flush left. The account
   page is where it showed.
 
-~~**The Conic Nexus dialog**~~ Closed: `bindings/multiplayer.rs` drives the four
+~~**The Conic Nexus dialog**~~ Closed: `overlays/multiplayer/controller.rs` drives the four
 screens, the session, the peer clock and the extension's download. What it cannot
 show on this machine is a *live* session — with no node to reach, the dialog sits
 on `waiting`, or on its download screen when the library is missing, which are the
 `.slint`'s own two answers.
 
 Fixed since: account summary, crash prompt, instance menu and news browser.
-The first four have no projection in their bindings at all. The account summary needs a
+The first four have no projection in their controllers at all. The account summary needs a
 decision first: its `SummaryAccount` and `CurrentAccountCard` hold `&'a str` and a row is
 rebuilt every frame from the account store, so either those components take owned strings or
 the shell keeps the projection alive as long as the element. An attempt at the former spread

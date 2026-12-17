@@ -22,7 +22,7 @@
 //!   the panel builds its own sentence through `CrashText.exit-line`, and the
 //!   combined report carries the raw line.
 //! * `setup`'s `sessions::observe` — [`CrashBinding::crashed`]. The one
-//!   subscriber to `launch::running` is `bindings::accounts`'s subscription, so
+//!   subscriber to `launch::running` is `crate::services::accounts`'s subscription, so
 //!   the shell hands each event to both areas, which is what the Slint
 //!   `observe` registry fanned out to. The log line stays with the crash: it is
 //!   logged when the crash is posted, not when the report is opened.
@@ -40,7 +40,7 @@
 //! # What is the caller's
 //!
 //! * The notice. `notifications::send(ui, notice)` posted it into the Slint
-//!   global; here the centre is `bindings::notifications::Notifications`, so
+//!   global; here the centre is `crate::services::notifications::Notifications`, so
 //!   [`CrashBinding::crashed`] returns the notice and the shell pushes it.
 //! * The click. `NoticeAction` is a `Box<dyn FnOnce() + Send>`, which cannot
 //!   produce a message, so the closure it builds only leaves the report in
@@ -79,7 +79,7 @@
 //!   would drop a section of the file the user is asked to send.
 
 // The shell that routes these messages is the composition root, which has not
-// wired the binding layer yet; the allow goes away with the last area.
+// wired the controllers yet; the allow goes away with the last area.
 #![allow(dead_code)]
 
 use std::sync::{Arc, Mutex};

@@ -10,17 +10,17 @@
 //! CurseForge mod's description is HTML and it has no gallery at all. Both
 //! converge on [`LoadedDetail`], because the panel below them draws one page.
 //!
-//! The HTML half goes through `bindings/html_to_markdown::reduce` — the same
+//! The HTML half goes through `support/html_to_markdown::reduce` — the same
 //! reducer the news detail uses — rather than a second tag-soup front end: the
 //! `.slint` had one parser for the two and this is that parser, once.
 
 use iced::widget::image::Handle;
 use serde_json::Value;
 
-use crate::bindings::content::{fetch_icon, resolve_icon};
-use crate::bindings::html_to_markdown;
 use crate::graphics::components::markdown_view::MarkdownDocument;
+use crate::overlays::content::controller::{fetch_icon, resolve_icon};
 use crate::overlays::content::details_panel::DetailShot;
+use crate::support::html_to_markdown;
 
 /// Which platform a detail page is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
