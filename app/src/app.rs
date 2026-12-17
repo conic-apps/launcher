@@ -647,42 +647,14 @@ impl App {
 
                 Task::none()
             }
-            // `move-selection`: Up and Down walk the cards the list is showing.
+            // `move-selection`: Up and Down walk the instance list in display
+            // order, opening the target's group and centring it.
             Message::MoveSelection(delta) => {
                 if self.shared.navigation.current != Screen::Game || self.shared.palette.visible() {
                     return Task::none();
                 }
 
-                let keys: Vec<String> = self
-                    .shared
-                    .game
-                    .rows
-                    .iter()
-                    .filter_map(|row| match row {
-                        screens::game::RowData::Card { key, .. } => Some(key.clone()),
-                        _ => None,
-                    })
-                    .collect();
-
-                if keys.is_empty() {
-                    return Task::none();
-                }
-
-                let last = keys.len() - 1;
-                let next = match self
-                    .game
-                    .list
-                    .current_id()
-                    .and_then(|id| keys.iter().position(|key| key == id))
-                {
-                    Some(index) => (index as i32 + delta).clamp(0, last as i32) as usize,
-                    None if delta >= 0 => 0,
-                    None => last,
-                };
-
-                Task::done(Message::Game(screens::game::Message::SelectInstance(
-                    keys[next].clone(),
-                )))
+                Task::done(Message::Game(screens::game::Message::MoveSelection(delta)))
             }
             // The bar's own presses on its platform controls are window
             // operations, which iced runs against the window it is given.
@@ -1088,11 +1060,7 @@ impl App {
                     .land(std::sync::Arc::unwrap_or_clone(instances));
                 self.game.list.select(&id);
 
-                Task::batch([
-                    self.push_background_instance(),
-                    self.refresh_quick_join(),
-                    self.center_current(),
-                ])
+                Task::batch([self.push_background_instance(), self.refresh_quick_join()])
             }
             Message::Instances(instances) => {
                 self.game
@@ -1102,11 +1070,7 @@ impl App {
                 // The launcher background may be the current instance's picture,
                 // and until the listing lands there is no current instance. The
                 // list centres on that instance before the entrance plays.
-                Task::batch([
-                    self.push_background_instance(),
-                    self.refresh_quick_join(),
-                    self.center_current(),
-                ])
+                Task::batch([self.push_background_instance(), self.refresh_quick_join()])
             }
             Message::WindowAttached => {
                 super::native::install_window_hooks();
@@ -1834,14 +1798,26 @@ impl App {
     fn route_game(&mut self, message: screens::game::Message) -> Task<Message> {
         use screens::game::Message as GameMessage;
 
-        // The screen keeps its own transient state (scroll offset, open menus,
-        // focus) in `GameScreen::update`; these have no shell route.
+        // The screen keeps its own transient state (open menus, focus) in
+        // `GameScreen::update`; these have no shell route.
         match &message {
-            GameMessage::Scrolled(_)
-            | GameMessage::SortOpened(_)
+            GameMessage::SortOpened(_)
             | GameMessage::GroupOpened(_)
             | GameMessage::FocusCleared
             | GameMessage::Ignored => return Task::none(),
+            GameMessage::MoveSelection(delta) => {
+                let delta = *delta;
+                if self.shared.palette.visible() {
+                    return Task::none();
+                }
+                if self.game.list.move_selection(delta) {
+                    return Task::batch([
+                        self.refresh_quick_join(),
+                        self.push_background_instance(),
+                    ]);
+                }
+                return Task::none();
+            }
             GameMessage::SearchChanged(query) => {
                 let query = query.clone();
                 self.game.list.set_search(&query);
@@ -1873,37 +1849,21 @@ impl App {
         }
 
         let selecting = matches!(&message, GameMessage::SelectInstance(_));
+        let before = self.game.list.current_id().map(str::to_owned);
 
         // The list's own presses are the binding's: a card press selects, a group
         // header flips its group, and both are written to the saved view state
         // there. What comes back is the shell's to route.
         match self.game.update(message, &mut self.shared) {
             Some(message) => self.route_game_shell(message),
-            None => {
+            None if selecting && before.as_deref() != self.game.list.current_id() => {
                 // The selection moved: the background and the quick-join targets
-                // are the new instance's, and the list glides its current card to
-                // the middle.
-                let mut tasks = vec![self.refresh_quick_join(), self.push_background_instance()];
-                if selecting {
-                    tasks.push(self.center_current());
-                }
-
-                Task::batch(tasks)
+                // are the new instance's; the list itself glides to the new row
+                // through the serial its controller bumped.
+                Task::batch([self.refresh_quick_join(), self.push_background_instance()])
             }
+            None => Task::none(),
         }
-    }
-
-    /// `InstancesList::scroll-to-current(true)`: centres the current card in the
-    /// list's viewport.
-    fn center_current(&self) -> Task<Message> {
-        let rows = self.game.list.rows(self.shared.tokens, self.shared.i18n);
-        let Some((row_y, row_height)) = rows.current else {
-            return Task::none();
-        };
-        let viewport = screens::game::list_height(self.shared.window_size.height);
-
-        screens::game::instances_list::InstancesList::scroll_to_current(row_y, row_height, viewport)
-            .discard()
     }
 
     /// The game screen's presses that the binding did not take.
@@ -1945,33 +1905,11 @@ impl App {
 
                 task.map(Message::Content)
             }
-            GameMessage::InstanceMenu(key) => {
+            GameMessage::InstanceMenu { key, x, y } => {
                 self.instance_menu_open = true;
                 self.instance_menu_closing = false;
-                self.instance_menu_key = Some(key.clone());
-                // `instance-menu.slint` is placed at the card that was
-                // right-clicked; `mouse_area` reports the press but not where, so
-                // the anchor is that card's row and the list's own left edge.
-                let row_y = self
-                    .shared
-                    .game
-                    .rows
-                    .iter()
-                    .find_map(|row| match row {
-                        screens::game::RowData::Card {
-                            key: row_key,
-                            row_y,
-                            ..
-                        } if *row_key == key => Some(*row_y),
-                        _ => None,
-                    })
-                    .unwrap_or(0.0);
-
-                self.instance_menu_anchor = (
-                    screens::game::list_left(self.shared.window_size.width)
-                        + screens::game::instances_list::CONTENT_CARD_LEFT,
-                    screens::game::TITLE_BAR_HEIGHT + row_y,
-                );
+                self.instance_menu_key = Some(key);
+                self.instance_menu_anchor = (x, y);
 
                 Task::none()
             }

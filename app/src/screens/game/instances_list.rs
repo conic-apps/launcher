@@ -5,88 +5,59 @@
 //! `screens/game/instances-list.slint`: the grouped instance list the game
 //! screen is built around.
 //!
-//! [`InstancesList`] is the component: a [`ScrollView`] of rows, the
-//! [`InstancesListToolBar`] pinned over their top right, the empty state, and the
-//! offset the rail is drawn from. Its rows are the caller's — the `.slint` builds
-//! them from `GameState.rows`, which a `view` may not read — so a row is an
-//! [`InstanceListCard`] or an [`InstanceGroupRow`] with the geometry Rust
-//! computed for it.
+//! [`InstancesList`] composes the [`InstancesListToolBar`] pinned over the top
+//! right, the empty state and [`InstanceListContent`], whose view is a custom
+//! list viewport. A row is an [`InstanceListCard`] or an [`InstanceGroupRow`]
+//! with the geometry Rust computed for it.
 //!
-//! Rows are placed at the `row-y` they were given rather than stacked end to end,
-//! so a gap in the model stays a gap.
+//! The viewport owns what Slint's `InstancesList` owned:
 //!
-//! The view fills the box it is given, which is the `.slint` root's 680px: the
-//! screen places it so that its rightmost 320px hangs past the window, and that
-//! overhang is what the toolbar, the empty state and the scrollbar are inset from.
+//! * Rows are placed at the model's `row-y` and their own `flip` flag. A reorder
+//!   glides on the 400ms `ease-out-quint` FLIP, a collapse on the 300ms cubic
+//!   curve; the rail x follows the animated y. A collapsed group's cards stay in
+//!   the model at their open positions and fade to zero in place.
+//! * The entrance is the `.slint` ladder: the list jumps to the current row,
+//!   captures that top, then plays `intro-dx` 40px / opacity over 300ms
+//!   `ease-out-quart` at 165ms plus 30ms per row in the viewport; rows added
+//!   later play `appear-dx` 24px / opacity after the 50ms reveal delay.
+//! * The smooth scroll (`lerp: 0.16` per 60Hz frame, `wheel-step: 2`, trackpad
+//!   pixels applied directly), the collapse/expand locks (`settling`,
+//!   `toggle-locked`), the Alt-wheel selection step, selection centring and the
+//!   opened-group scroll all live in the same widget state.
+//! * The scrollbar is the `.slint` one: a 6px track inset from the top and
+//!   bottom, a thumb that widens from 8px to 10px and scales to 90% while
+//!   dragged, and the intro fade/slide.
 //!
-//! What the port carries, and what stands in:
-//!
-//! * Rows animate their entrance with the `.slint` offsets and ladder: `intro-dx`
-//!   40px over 300ms `ease-out-quart`, 165ms in plus 30ms per card row, then
-//!   `appear-dx` 24px over 300ms `ease-out-quint`; the three opacities multiply
-//!   through nested renderer groups.
-//! * Each row's frame is the `.slint` path: a rounded outer rectangle with the
-//!   rounded content card punched out by the even-odd rule, so the translucent
-//!   content fill sits on the background rather than on a tinted second box.
-//! * A card owns its hover, press and current state: the current nudge (`-20px`,
-//!   200ms `ease`), the current scale (`1.03`) and the pressed scale (`0.99`,
-//!   100ms), the three content fills, and a background picture that fades in over
-//!   200ms `ease-out` when it arrives.
-//! * A group row eases its hover fill over 200ms and turns its chevron 90° over
-//!   200ms `ease`. Both rows take presses across the frame strip too, and a
-//!   right press reports the context menu on the card.
-//! * The dropdown's chevron flip lives with the dropdown.
-//!
-//! What is still not expressed:
-//!
-//! * The FLIP: `y` animates 400ms on a reorder and 300ms on a collapse in Slint.
-//!   Here a row is drawn where the model put it, so a reorder moves the row and
-//!   its rail in one frame. A row's `opacity` is animated by [`Animate`] when a
-//!   caller supplies one, but the controller drops a collapsed group's cards
-//!   rather than keeping them at zero.
-//! * The scroll smoothing (`lerp: 0.16` per 60Hz frame, `wheel-step: 2`, the
-//!   trackpad's direct offset), the collapse lock (`settling`, `toggle-locked`)
-//!   and the Alt-wheel selection step are the shell's: iced's scrollable moves by
-//!   what the gesture delivered, and a `view` sees neither the wheel nor its
-//!   modifiers. [`InstancesList::scroll_to_current`] is the one move the `.slint`
-//!   makes on its own that survives, as an offset a screen applies — iced jumps
-//!   where the `.slint` glides.
-//! * The `scrollbar`: the `.slint` draws a 6px track whose thumb widens from 8px
-//!   to 10px and shrinks to 90% while dragged, inset `scrollbar-top: 126px` and
-//!   `scrollbar-bottom: 60px`. The port uses the design system's [`ScrollView`],
-//!   whose rail is the same 6px and 8px with the same two opacities; the viewport
-//!   is shortened by the 320px overhang, so the rail lands where the `.slint`
-//!   pins its track. The thumb keeps its resting width and scale, and neither
-//!   inset moves it: iced runs the rail the whole length of the viewport.
-//! * `changed dropdown-open => { root.target-y = root.scroll-y }` had nothing to
-//!   freeze: iced's scrollable only moves on a gesture.
-//! * `GameTime.last-played` and the group titles are `@tr` lookups; like every
-//!   other translated string here they arrive as props.
-//! * `right-clicked(x, y)` reports the window position so the global dropdown can
-//!   anchor itself. iced positions its own overlays, so the message carries the
-//!   row's key alone.
+//! The frame shapes, fills and interaction states stay with each row: the card's
+//! hover, press, current nudge/scale and background fade, and the group's hover
+//! and chevron turn.
+
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
 use iced::advanced::Widget;
-use iced::advanced::graphics::geometry::{self, Renderer as _};
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
+use iced::advanced::svg::{Renderer as _, Svg as SvgImage};
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell};
 use iced::animation::{Animation, Easing};
 use iced::border::Radius;
 use iced::font::Weight;
-use iced::widget::canvas;
+use iced::keyboard::{self, Modifiers};
+use iced::time::Instant;
 use iced::widget::text::Wrapping;
-use iced::widget::{Id, Row, Stack, column, container, image, space, text};
-use iced::widget::{operation, scrollable::AbsoluteOffset};
+use iced::widget::{Row, Stack, column, container, image, space, text};
 use iced::{
     Alignment, Background, Border, Color, ContentFit, Element, Event, Font, Length, Padding,
-    Pixels, Point, Rectangle, Shadow, Size, Task, Theme, Transformation, Vector, mouse, window,
+    Pixels, Point, Radians, Rectangle, Shadow, Size, Theme, Transformation, Vector, mouse, window,
 };
 
 use crate::graphics::Tokens;
 use crate::graphics::components::AppIcon;
-use crate::graphics::components::scroll_view::{ScrollView, content_y};
+use crate::graphics::icons;
 use crate::graphics::widgets::Animate;
 use crate::graphics::widgets::ease::EASE as CSS_EASE;
 
@@ -232,22 +203,45 @@ const SCROLLBAR_TOP: f32 = 8.0 + 112.0 + 6.0;
 /// `scrollbar-bottom: 56px + 4px`, the footer's height and its gap.
 const SCROLLBAR_BOTTOM: f32 = 56.0 + 4.0;
 
-/// The id the list's scrollable carries, so a screen can centre a row on it.
-const SCROLL_ID: &str = "conic-instances-list";
+/// `scrollbar-right: 8px`, `scrollbar-width: 6px`, and the thumb's rest, hot
+/// and minimum sizes.
+const SCROLLBAR_RIGHT: f32 = 8.0;
+const SCROLLBAR_WIDTH: f32 = 6.0;
+const THUMB_REST: f32 = 8.0;
+const THUMB_HOT: f32 = 10.0;
+const THUMB_MIN: f32 = 32.0;
+const THUMB_OPACITY_REST: f32 = 0.35;
+const THUMB_OPACITY_HOT: f32 = 0.55;
+
+/// `group-scroll-top: 8px + 112px + 6px`, where an opened group's header lands.
+const GROUP_SCROLL_TOP: f32 = SCROLLBAR_TOP;
+
+/// The scroll glide's fraction per 60Hz frame, its wheel multiplier and the
+/// reveal delay for rows added after the first layout.
+const SCROLL_LERP: f32 = 0.16;
+const WHEEL_STEP: f32 = 2.0;
+const REVEAL_DELAY: u64 = 50;
+const APPEAR_DURATION: u64 = 300;
+const FLIP_DURATION: u64 = 400;
+const COLLAPSE_DURATION: u64 = 300;
+const ROW_FADE_DURATION: u64 = 300;
+const SCROLLBAR_INTRO_DELAY: u64 = 50;
+const SCROLLBAR_INTRO_DURATION: u64 = 300;
+const SCROLLBAR_HOT_DURATION: u64 = 160;
+const SCROLLBAR_PRESS_DURATION: u64 = 120;
 
 /// The messages this list reports.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
-    /// `scroll-y`'s write-back: the offset the list was left at, which the rail
-    /// and [`InstancesList::scroll_y`] are measured against.
-    Scrolled(f32),
+    /// `move-selection(direction)`, which Alt/Option + wheel raises.
+    MoveSelection(i32),
     /// `group-clicked(key)`.
     GroupClicked(String),
     /// `card-clicked(key)`.
     CardClicked(String),
-    /// `card-right-clicked(key)`: the menu opens on that card without selecting
-    /// it.
-    CardRightClicked(String),
+    /// `card-right-clicked(key, x, y)`: the menu opens on that card at the
+    /// pointer without selecting it.
+    CardRightClicked { key: String, x: f32, y: f32 },
     /// The list's `clicked => { FocusManager.clear() }`.
     FocusCleared,
     /// The toolbar's own.
@@ -280,7 +274,7 @@ pub struct InstanceListCard<'a> {
     current: bool,
     background: Option<image::Handle>,
     on_clicked: Option<Message>,
-    on_right_clicked: Option<Message>,
+    on_right_clicked: Option<String>,
 }
 
 impl<'a> InstanceListCard<'a> {
@@ -344,9 +338,9 @@ impl<'a> InstanceListCard<'a> {
         self
     }
 
-    /// `right-clicked`.
-    pub fn on_right_clicked(mut self, message: Message) -> Self {
-        self.on_right_clicked = Some(message);
+    /// `right-clicked`, which reports the card's key and the pointer position.
+    pub fn on_right_clicked(mut self, key: impl Into<String>) -> Self {
+        self.on_right_clicked = Some(key.into());
         self
     }
 
@@ -498,7 +492,7 @@ struct CardWidget<'a> {
     current: bool,
     child: Element<'a, Message>,
     on_clicked: Option<Message>,
-    on_right_clicked: Option<Message>,
+    on_right_clicked: Option<String>,
 }
 
 #[derive(Debug)]
@@ -648,8 +642,14 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for CardWidget<'a> {
                 }
             }
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right)) if hovered => {
-                if let Some(message) = self.on_right_clicked.clone() {
-                    shell.publish(message);
+                if let Some(key) = self.on_right_clicked.clone()
+                    && let Some(position) = cursor.position()
+                {
+                    shell.publish(Message::CardRightClicked {
+                        key,
+                        x: position.x,
+                        y: position.y,
+                    });
                 }
 
                 shell.capture_event();
@@ -736,19 +736,6 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for CardWidget<'a> {
             alpha(tokens.surface_0, CONTENT_ALPHA)
         };
 
-        let ring = ring_geometry(
-            renderer,
-            bounds.size(),
-            FRAME_RADIUS,
-            Point::new(CARD_LEFT, FRAME_EDGE),
-            Size::new(
-                ROW_WIDTH - CARD_LEFT - FRAME_RIGHT,
-                CARD_HEIGHT - 2.0 * FRAME_EDGE,
-            ),
-            CONTENT_RADIUS,
-            frame_color,
-        );
-
         let center = bounds.center();
         let transformation = Transformation::translate(center.x + state.shift_value, center.y)
             * Transformation::scale(state.scale_value)
@@ -756,7 +743,20 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for CardWidget<'a> {
 
         renderer.with_transformation(transformation, |renderer| {
             renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
-                renderer.draw_geometry(ring);
+                let ring_size = bounds.size();
+                let ring_bounds = Rectangle::new(Point::ORIGIN, ring_size);
+                let ring = SvgImage::new(ring_handle(
+                    FRAME_RADIUS,
+                    Point::new(CARD_LEFT, FRAME_EDGE),
+                    Size::new(
+                        ROW_WIDTH - CARD_LEFT - FRAME_RIGHT,
+                        CARD_HEIGHT - 2.0 * FRAME_EDGE,
+                    ),
+                    CONTENT_RADIUS,
+                    ring_size,
+                ))
+                .color(frame_color);
+                renderer.draw_svg(ring, ring_bounds, ring_bounds);
             });
 
             let content = Rectangle {
@@ -802,6 +802,7 @@ pub struct InstanceGroupRow<'a> {
     count: i32,
     accent: Color,
     collapsed: bool,
+    locked_until: Option<Instant>,
     on_clicked: Option<Message>,
 }
 
@@ -814,6 +815,7 @@ impl<'a> InstanceGroupRow<'a> {
             count: 0,
             accent: Color::TRANSPARENT,
             collapsed: false,
+            locked_until: None,
             on_clicked: None,
         }
     }
@@ -836,6 +838,13 @@ impl<'a> InstanceGroupRow<'a> {
         self
     }
 
+    /// The global toggle lock: a second header press before the collapse/expand
+    /// animation settles is ignored.
+    pub fn locked_until(mut self, locked_until: Option<Instant>) -> Self {
+        self.locked_until = locked_until;
+        self
+    }
+
     /// `clicked`.
     pub fn on_clicked(mut self, message: Message) -> Self {
         self.on_clicked = Some(message);
@@ -847,6 +856,7 @@ impl<'a> InstanceGroupRow<'a> {
             tokens,
             accent: self.accent,
             collapsed: self.collapsed,
+            locked_until: self.locked_until,
             child: self.content(tokens),
             on_clicked: self.on_clicked.clone(),
         })
@@ -907,6 +917,7 @@ struct GroupWidget<'a> {
     tokens: Tokens,
     accent: Color,
     collapsed: bool,
+    locked_until: Option<Instant>,
     child: Element<'a, Message>,
     on_clicked: Option<Message>,
 }
@@ -1043,7 +1054,13 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for GroupWidget<'a> {
                     state.pressed = false;
                     shell.request_redraw();
 
-                    if hovered && let Some(message) = self.on_clicked.clone() {
+                    let locked = self
+                        .locked_until
+                        .is_some_and(|until| Instant::now() < until);
+                    if hovered
+                        && !locked
+                        && let Some(message) = self.on_clicked.clone()
+                    {
                         shell.publish(message);
                     }
 
@@ -1113,28 +1130,30 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for GroupWidget<'a> {
         let state = tree.state.downcast_ref::<GroupState>();
         let tokens = self.tokens;
 
-        let ring = ring_geometry(
-            renderer,
-            bounds.size(),
-            FRAME_RADIUS,
-            Point::new(GROUP_LEFT, FRAME_EDGE),
-            Size::new(
-                ROW_WIDTH - GROUP_LEFT - FRAME_RIGHT,
-                GROUP_HEIGHT - 2.0 * FRAME_EDGE,
-            ),
-            CONTENT_RADIUS,
-            alpha(self.accent, GROUP_FRAME_ALPHA),
-        );
+        let ring_color = alpha(self.accent, GROUP_FRAME_ALPHA);
 
         let rest = alpha(tokens.surface_0, CONTENT_ALPHA);
         let hover = alpha(tokens.surface_0, CONTENT_HOVER_ALPHA);
         let fill = mix_color(rest, hover, state.hover_value);
 
+        let chevron_color = tokens.text_inverse;
         let chevron_angle = state.chevron_value * std::f32::consts::FRAC_PI_2;
-        let chevron = chevron_geometry(renderer, tokens, chevron_angle);
 
         renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
-            renderer.draw_geometry(ring);
+            let ring_size = bounds.size();
+            let ring_bounds = Rectangle::new(Point::ORIGIN, ring_size);
+            let ring = SvgImage::new(ring_handle(
+                FRAME_RADIUS,
+                Point::new(GROUP_LEFT, FRAME_EDGE),
+                Size::new(
+                    ROW_WIDTH - GROUP_LEFT - FRAME_RIGHT,
+                    GROUP_HEIGHT - 2.0 * FRAME_EDGE,
+                ),
+                CONTENT_RADIUS,
+                ring_size,
+            ))
+            .color(ring_color);
+            renderer.draw_svg(ring, ring_bounds, ring_bounds);
 
             let content = Rectangle {
                 x: GROUP_LEFT,
@@ -1157,12 +1176,16 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for GroupWidget<'a> {
                 Background::Color(fill),
             );
 
-            renderer.with_translation(
-                Vector::new(GROUP_CHEVRON_LEFT, (GROUP_HEIGHT - GROUP_CHEVRON) / 2.0),
-                |renderer| {
-                    renderer.draw_geometry(chevron);
-                },
-            );
+            if let Some(handle) = icons::svg_handle("chevron-forward") {
+                let chevron_bounds = Rectangle::new(
+                    Point::new(GROUP_CHEVRON_LEFT, (GROUP_HEIGHT - GROUP_CHEVRON) / 2.0),
+                    Size::new(GROUP_CHEVRON, GROUP_CHEVRON),
+                );
+                let chevron = SvgImage::new(handle)
+                    .color(chevron_color)
+                    .rotation(Radians(chevron_angle));
+                renderer.draw_svg(chevron, chevron_bounds, chevron_bounds);
+            }
         });
 
         if let Some(child) = layout.children().next() {
@@ -1179,67 +1202,103 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for GroupWidget<'a> {
     }
 }
 
-/// The outer rounded rectangle with the content card's rounded rectangle
-/// punched out, using the even-odd rule so only the frame and its 16px left
-/// strip are filled.
-fn ring_geometry<Renderer: geometry::Renderer>(
-    renderer: &Renderer,
-    size: Size,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct RingKey {
+    width: u32,
+    height: u32,
+    outer_radius: u32,
+    inner_x: u32,
+    inner_y: u32,
+    inner_width: u32,
+    inner_height: u32,
+    inner_radius: u32,
+}
+
+fn ring_handle(
     outer_radius: f32,
     inner_pos: Point,
     inner_size: Size,
     inner_radius: f32,
-    color: Color,
-) -> Renderer::Geometry {
-    let mut frame = canvas::Frame::new(renderer, size);
-    let path = canvas::Path::new(|builder| {
-        builder.rounded_rectangle(Point::ORIGIN, size, outer_radius.into());
-        builder.rounded_rectangle(inner_pos, inner_size, inner_radius.into());
-    });
+    size: Size,
+) -> iced::advanced::svg::Handle {
+    static RINGS: OnceLock<Mutex<HashMap<RingKey, iced::advanced::svg::Handle>>> = OnceLock::new();
 
-    frame.fill(
-        &path,
-        canvas::Fill {
-            style: canvas::Style::Solid(color),
-            rule: canvas::fill::Rule::EvenOdd,
-        },
-    );
+    let key = RingKey {
+        width: size.width.to_bits(),
+        height: size.height.to_bits(),
+        outer_radius: outer_radius.to_bits(),
+        inner_x: inner_pos.x.to_bits(),
+        inner_y: inner_pos.y.to_bits(),
+        inner_width: inner_size.width.to_bits(),
+        inner_height: inner_size.height.to_bits(),
+        inner_radius: inner_radius.to_bits(),
+    };
 
-    frame.into_geometry()
-}
-
-/// The group chevron, turned by its progress: 0° points right, 90° down.
-fn chevron_geometry<Renderer: geometry::Renderer>(
-    renderer: &Renderer,
-    tokens: Tokens,
-    angle: f32,
-) -> Renderer::Geometry {
-    let size = Size::new(GROUP_CHEVRON, GROUP_CHEVRON);
-    let mut frame = canvas::Frame::new(renderer, size);
-
-    if let Some(glyph) = crate::graphics::icons::glyph("chevron-forward") {
-        let center = frame.center();
-        frame.translate(Vector::new(center.x, center.y));
-        frame.rotate(angle);
-        frame.translate(Vector::new(-center.x, -center.y));
-
-        let scale = GROUP_CHEVRON / glyph.viewbox;
-        frame.scale(scale);
-        frame.fill(&glyph.fill, tokens.text_inverse);
-
-        if let Some(width) = glyph.stroke_width {
-            frame.stroke(
-                &glyph.stroke,
-                canvas::Stroke::default()
-                    .with_color(tokens.text_inverse)
-                    .with_width(width * scale)
-                    .with_line_cap(canvas::LineCap::Round)
-                    .with_line_join(canvas::LineJoin::Round),
-            );
-        }
+    let rings = RINGS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut rings = rings.lock().expect("Lock ring handles");
+    if let Some(handle) = rings.get(&key) {
+        return handle.clone();
     }
 
-    frame.into_geometry()
+    let mut path = String::new();
+    rounded_rect_path(&mut path, 0.0, 0.0, size.width, size.height, outer_radius);
+    rounded_rect_path(
+        &mut path,
+        inner_pos.x,
+        inner_pos.y,
+        inner_size.width,
+        inner_size.height,
+        inner_radius,
+    );
+
+    let markup = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {w} {h}\">\
+         <path d=\"{path}\" fill=\"currentColor\" fill-rule=\"evenodd\"/></svg>",
+        w = size.width,
+        h = size.height,
+    );
+    let handle = iced::advanced::svg::Handle::from_memory(markup.into_bytes());
+    let _ = rings.insert(key, handle.clone());
+    handle
+}
+
+fn rounded_rect_path(out: &mut String, x: f32, y: f32, w: f32, h: f32, radius: f32) {
+    if w <= 0.0 || h <= 0.0 {
+        return;
+    }
+
+    let r = radius.min(w / 2.0).min(h / 2.0).max(0.0);
+    if r <= 0.0 {
+        let _ = write!(out, "M {} {} H {} V {} H {} Z ", x, y, x + w, y + h, x);
+        return;
+    }
+
+    let _ = write!(
+        out,
+        "M {} {} H {} A {} {} 0 0 1 {} {} V {} A {} {} 0 0 1 {} {} H {} A {} {} 0 0 1 {} {} V {} A {} {} 0 0 1 {} {} Z ",
+        x + r,
+        y,
+        x + w - r,
+        r,
+        r,
+        x + w,
+        y + r,
+        y + h - r,
+        r,
+        r,
+        x + w - r,
+        y + h,
+        x + r,
+        r,
+        r,
+        x,
+        y + h - r,
+        y + r,
+        r,
+        r,
+        x + r,
+        y,
+    );
 }
 
 /// One flattened row of the list: a group header or an instance card, at the
@@ -1249,6 +1308,7 @@ pub struct InstanceListRow<'a> {
     row_y: f32,
     height: f32,
     opacity: f32,
+    flip: bool,
     body: RowBody<'a>,
 }
 
@@ -1266,6 +1326,7 @@ impl<'a> InstanceListRow<'a> {
             row_y,
             height,
             opacity: 1.0,
+            flip: true,
             body: RowBody::Group(row),
         }
     }
@@ -1278,6 +1339,7 @@ impl<'a> InstanceListRow<'a> {
             row_y,
             height,
             opacity: 1.0,
+            flip: true,
             body: RowBody::Card(row),
         }
     }
@@ -1289,7 +1351,14 @@ impl<'a> InstanceListRow<'a> {
         self
     }
 
-    /// Stable identity for the keyed column, so a reorder keeps each row's
+    /// `row.flip`: a collapse animates on the 300ms curve, a reorder on the
+    /// 400ms FLIP curve.
+    pub fn flip(mut self, flip: bool) -> Self {
+        self.flip = flip;
+        self
+    }
+
+    /// Stable identity for the keyed list, so a reorder keeps each row's
     /// animation and card state with its own instance.
     pub fn key(mut self, key: impl Into<String>) -> Self {
         self.key = key.into();
@@ -1301,10 +1370,21 @@ impl<'a> InstanceListRow<'a> {
     fn base_left(&self) -> f32 {
         match &self.body {
             RowBody::Group(_) => CONTENT_GROUP_LEFT,
-            RowBody::Card(card) => {
-                let _ = card;
-                CONTENT_CARD_LEFT
-            }
+            RowBody::Card(_) => CONTENT_CARD_LEFT,
+        }
+    }
+
+    fn child_height(&self) -> f32 {
+        match &self.body {
+            RowBody::Group(_) => GROUP_HEIGHT,
+            RowBody::Card(_) => CARD_HEIGHT,
+        }
+    }
+
+    fn right_clicked_key(&self) -> Option<&str> {
+        match &self.body {
+            RowBody::Group(_) => None,
+            RowBody::Card(row) => row.on_right_clicked.as_deref(),
         }
     }
 
@@ -1316,15 +1396,31 @@ impl<'a> InstanceListRow<'a> {
     }
 }
 
-/// The rows, laid out along the rail: every row placed where the model put it and
-/// pulled left at the viewport's centre.
+/// `rail-x`: a row is pulled `rail-offset` left at the viewport's centre and
+/// rests near its top and bottom, along a parabola of its own `y`.
+fn rail_x(viewport_center_y: f32, viewport_height: f32) -> f32 {
+    if viewport_height <= 0.0 {
+        return 0.0;
+    }
+
+    let t = ((viewport_center_y - viewport_height / 2.0) / viewport_height).clamp(-1.0, 1.0);
+
+    -RAIL_OFFSET * (1.0 - t * t)
+}
+
+/// The rows, their entrance and the scroll state the list reads.
 pub struct InstanceListContent<'a> {
     rows: Vec<InstanceListRow<'a>>,
-    scroll_y: f32,
-    viewport_height: f32,
     intro_played: bool,
     list_intro: bool,
     content_height: f32,
+    current_row: Option<(f32, f32)>,
+    selection_serial: u64,
+    group_scroll_y: f32,
+    group_scroll_serial: u64,
+    settle_until: Option<Instant>,
+    toggle_lock_until: Option<Instant>,
+    dropdown_open: bool,
 }
 
 impl<'a> InstanceListContent<'a> {
@@ -1332,30 +1428,22 @@ impl<'a> InstanceListContent<'a> {
     pub fn new() -> Self {
         Self {
             rows: Vec::new(),
-            scroll_y: 0.0,
-            viewport_height: 0.0,
             intro_played: true,
             list_intro: true,
             content_height: 0.0,
+            current_row: None,
+            selection_serial: 0,
+            group_scroll_y: 0.0,
+            group_scroll_serial: 0,
+            settle_until: None,
+            toggle_lock_until: None,
+            dropdown_open: false,
         }
     }
 
     /// `GameState.rows`, flattened by the caller.
     pub fn rows(mut self, rows: Vec<InstanceListRow<'a>>) -> Self {
         self.rows = rows;
-        self
-    }
-
-    /// `scroll-y`: the list's smoothed offset, which the rail is measured
-    /// against.
-    pub fn scroll_y(mut self, scroll_y: f32) -> Self {
-        self.scroll_y = scroll_y;
-        self
-    }
-
-    /// `viewport-height`: the list's own height, which a `view` cannot read.
-    pub fn viewport_height(mut self, viewport_height: f32) -> Self {
-        self.viewport_height = viewport_height;
         self
     }
 
@@ -1377,88 +1465,81 @@ impl<'a> InstanceListContent<'a> {
         self
     }
 
-    /// `rail-x`: a row is pulled `rail-offset` left at the viewport's centre and
-    /// rests near its top and bottom, along a parabola of its own `y`.
-    pub fn rail_x(&self, viewport_center_y: f32) -> f32 {
-        if self.viewport_height <= 0.0 {
-            return 0.0;
-        }
-
-        let t = ((viewport_center_y - self.viewport_height / 2.0) / self.viewport_height)
-            .clamp(-1.0, 1.0);
-
-        -RAIL_OFFSET * (1.0 - t * t)
+    pub fn current_row(mut self, current_row: Option<(f32, f32)>) -> Self {
+        self.current_row = current_row;
+        self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let intro_steps = (self.viewport_height / INTRO_ROW_PITCH).max(1.0);
+    pub fn selection_serial(mut self, selection_serial: u64) -> Self {
+        self.selection_serial = selection_serial;
+        self
+    }
 
-        let mut items: Vec<(u64, Element<'a, Message>)> = Vec::with_capacity(self.rows.len() + 1);
-        let mut end = 0.0_f32;
+    pub fn group_scroll_y(mut self, group_scroll_y: f32) -> Self {
+        self.group_scroll_y = group_scroll_y;
+        self
+    }
 
-        for (index, row) in self.rows.iter().enumerate() {
-            let gap = (row.row_y - end).max(0.0);
-            let center = row.row_y + row.height / 2.0 - self.scroll_y;
-            let left = row.base_left() + self.rail_x(center);
+    pub fn group_scroll_serial(mut self, group_scroll_serial: u64) -> Self {
+        self.group_scroll_serial = group_scroll_serial;
+        self
+    }
 
-            let rank = ((row.row_y - self.scroll_y) / INTRO_ROW_PITCH).clamp(0.0, intro_steps);
-            let delay =
-                std::time::Duration::from_millis(INTRO_CARD_DELAY + (rank as u64) * INTRO_STAGGER);
+    pub fn settle_until(mut self, settle_until: Option<Instant>) -> Self {
+        self.settle_until = settle_until;
+        self
+    }
 
-            let content: Element<'a, Message> = row.view(tokens);
+    pub fn toggle_lock_until(mut self, toggle_lock_until: Option<Instant>) -> Self {
+        self.toggle_lock_until = toggle_lock_until;
+        self
+    }
 
-            // The first batch slides from 40px with the staggered ladder; a row
-            // added later replays only the 24px `appear` slide.
-            let content = if self.list_intro {
-                Animate::enter(content, self.intro_played)
-                    .offset(INTRO_DX, 0.0)
-                    .duration(std::time::Duration::from_millis(INTRO_DURATION))
-                    .delay(delay)
-                    .easing(Easing::EaseOutQuart)
-            } else {
-                Animate::enter(content, true)
-                    .offset(APPEAR_DX, 0.0)
-                    .duration(std::time::Duration::from_millis(INTRO_DURATION))
-                    .easing(Easing::EaseOutQuint)
-            };
+    pub fn dropdown_open(mut self, dropdown_open: bool) -> Self {
+        self.dropdown_open = dropdown_open;
+        self
+    }
 
-            // `row-alpha`: the collapse fade.
-            let content = Animate::new(content, row.opacity)
-                .duration(std::time::Duration::from_millis(300))
-                .easing(Easing::EaseOutCubic);
-
-            let slot_height = gap + row.height;
-            let item: Element<'a, Message> = container(content)
-                .width(Length::Fill)
-                .height(Length::Fixed(slot_height))
-                .padding(Padding {
-                    top: gap + ROW_TOP,
-                    right: 0.0,
-                    bottom: 0.0,
-                    left: left.max(0.0),
-                })
-                .into();
-
+    pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
+        let mut keys = Vec::with_capacity(self.rows.len());
+        let mut rows = Vec::with_capacity(self.rows.len());
+        for (index, row) in self.rows.into_iter().enumerate() {
             let key = if row.key.is_empty() {
-                stable_key(&format!("row-{index}"))
+                format!("row-{index}")
             } else {
-                stable_key(&row.key)
+                row.key.clone()
             };
-            items.push((key, item));
-
-            end = row.row_y + row.height;
+            let base_left = row.base_left();
+            let child_height = row.child_height();
+            let right_clicked = row.right_clicked_key().map(str::to_owned);
+            keys.push(key);
+            rows.push(ListRow {
+                row_y: row.row_y,
+                height: row.height,
+                opacity: row.opacity,
+                flip: row.flip,
+                base_left,
+                child_height,
+                right_clicked,
+                content: row.view(tokens),
+            });
         }
 
-        let bottom = (self.content_height - end).max(0.0);
-        items.push((
-            u64::MAX,
-            container(space())
-                .width(Length::Fill)
-                .height(Length::Fixed(bottom))
-                .into(),
-        ));
-
-        Element::new(RowColumn::new(items))
+        Element::new(ListWidget {
+            tokens,
+            keys,
+            rows,
+            content_height: self.content_height,
+            current_row: self.current_row,
+            intro_played: self.intro_played,
+            list_intro: self.list_intro,
+            selection_serial: self.selection_serial,
+            group_scroll_y: self.group_scroll_y,
+            group_scroll_serial: self.group_scroll_serial,
+            settle_until: self.settle_until,
+            toggle_lock_until: self.toggle_lock_until,
+            dropdown_open: self.dropdown_open,
+        })
     }
 }
 
@@ -1471,12 +1552,6 @@ impl Default for InstanceListContent<'_> {
 /// Grouped instance list, anchored so the cards peek in from the right.
 pub struct InstancesList<'a> {
     content: InstanceListContent<'a>,
-    /// The height the list is drawn at.
-    ///
-    /// The `.slint` element read its own `height`; iced hands a widget limits, and
-    /// a `scrollable` laid out against a `Fill` limit resolves to nothing here, so
-    /// the screen states the height it has to fill.
-    height: Option<f32>,
     show_placeholder: bool,
     placeholder_title: &'a str,
     placeholder_hint: &'a str,
@@ -1488,7 +1563,6 @@ impl<'a> InstancesList<'a> {
     pub fn new() -> Self {
         Self {
             content: InstanceListContent::new(),
-            height: None,
             show_placeholder: false,
             placeholder_title: "",
             placeholder_hint: "",
@@ -1496,29 +1570,9 @@ impl<'a> InstancesList<'a> {
         }
     }
 
-    /// The height the list fills.
-    pub fn height(mut self, height: f32) -> Self {
-        self.height = Some(height);
-
-        self
-    }
-
     /// `GameState.rows`.
     pub fn rows(mut self, rows: Vec<InstanceListRow<'a>>) -> Self {
         self.content = self.content.rows(rows);
-        self
-    }
-
-    /// `scroll-y`: the offset the list reported last, so the rail matches the
-    /// rows iced has already moved.
-    pub fn scroll_y(mut self, scroll_y: f32) -> Self {
-        self.content = self.content.scroll_y(scroll_y);
-        self
-    }
-
-    /// `viewport-height`, which the `.slint` reads off its own `height`.
-    pub fn viewport_height(mut self, viewport_height: f32) -> Self {
-        self.content = self.content.viewport_height(viewport_height);
         self
     }
 
@@ -1537,6 +1591,41 @@ impl<'a> InstancesList<'a> {
     /// The total scrollable height the list content must take.
     pub fn content_height(mut self, content_height: f32) -> Self {
         self.content = self.content.content_height(content_height);
+        self
+    }
+
+    pub fn current_row(mut self, current_row: Option<(f32, f32)>) -> Self {
+        self.content = self.content.current_row(current_row);
+        self
+    }
+
+    pub fn selection_serial(mut self, selection_serial: u64) -> Self {
+        self.content = self.content.selection_serial(selection_serial);
+        self
+    }
+
+    pub fn group_scroll_y(mut self, group_scroll_y: f32) -> Self {
+        self.content = self.content.group_scroll_y(group_scroll_y);
+        self
+    }
+
+    pub fn group_scroll_serial(mut self, group_scroll_serial: u64) -> Self {
+        self.content = self.content.group_scroll_serial(group_scroll_serial);
+        self
+    }
+
+    pub fn settle_until(mut self, settle_until: Option<Instant>) -> Self {
+        self.content = self.content.settle_until(settle_until);
+        self
+    }
+
+    pub fn toggle_lock_until(mut self, toggle_lock_until: Option<Instant>) -> Self {
+        self.content = self.content.toggle_lock_until(toggle_lock_until);
+        self
+    }
+
+    pub fn dropdown_open(mut self, dropdown_open: bool) -> Self {
+        self.content = self.content.dropdown_open(dropdown_open);
         self
     }
 
@@ -1565,61 +1654,21 @@ impl<'a> InstancesList<'a> {
         self
     }
 
-    /// `scroll-to-current`: the offset that centres the row at `row_y` in the
-    /// list.
-    ///
-    /// iced clamps the offset to the content of the scrollable the list built and
-    /// jumps where the `.slint` glides unless the move passes `smooth: false`.
-    pub fn scroll_to_current(row_y: f32, row_height: f32, viewport_height: f32) -> Task<Message> {
-        let y = (row_y + row_height / 2.0 - viewport_height / 2.0).max(0.0);
-
-        operation::scroll_to(
-            Id::new(SCROLL_ID),
-            AbsoluteOffset {
-                x: None,
-                y: Some(-y),
-            },
-        )
-    }
-
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let height = self.height.map_or(Length::Fill, Length::Fixed);
-
-        let scrollable = ScrollView::new(tokens, self.content.view(tokens))
-            .id(Id::new(SCROLL_ID))
-            .scrollbar_top(SCROLLBAR_TOP)
-            .scrollbar_bottom(SCROLLBAR_BOTTOM)
-            .on_scroll(|viewport| Message::Scrolled(content_y(&viewport)))
-            .on_background_clicked(Message::FocusCleared)
-            .view();
-
-        let scrollable = container(scrollable)
-            .width(Length::Fixed(VIEWPORT_WIDTH))
-            .height(height);
-
-        // The `.slint` root is 680px wide and the screen places it 320px past the
-        // window's right edge, so only the first 360px are ever seen. The
-        // scrollable is narrowed to that slice so iced's rail lands 8px inside
-        // the window edge, where the `.slint` pins its track; the rows keep their
-        // 480px width and are clipped at the same line the window clips them.
-
-        if !self.show_placeholder && self.tool_bar.is_none() {
-            return container(scrollable)
-                .width(Length::Fixed(ROOT_WIDTH))
-                .height(height)
-                .into();
-        }
+    pub fn view(mut self, tokens: Tokens) -> Element<'a, Message> {
+        let placeholder = self.placeholder(tokens);
+        let tool_bar = self.tool_bar.take();
+        let list = self.content.view(tokens);
 
         let mut body = Stack::new()
             .width(Length::Fixed(ROOT_WIDTH))
             .height(Length::Fill)
-            .push(scrollable);
+            .push(list);
 
-        if self.show_placeholder {
-            body = body.push(self.placeholder(tokens));
-        }
+        // Always present, so toggling it does not shift the toolbar's keyed tree
+        // slot; at zero opacity it is inert and takes no input.
+        body = body.push(placeholder);
 
-        if let Some(tool_bar) = &self.tool_bar {
+        if let Some(tool_bar) = &tool_bar {
             // `x: root.width - 320px - self.width`, `y: 8px`, and above both the
             // list and the empty state.
             let x = ROOT_WIDTH - OVERHANG - instance_list_tool_bar::WIDTH;
@@ -1674,11 +1723,18 @@ impl<'a> InstancesList<'a> {
         .align_y(iced::alignment::Vertical::Center)
         .into();
 
-        Animate::enter(placeholder, self.show_placeholder)
-            .scale(0.9, 1.0)
-            .duration(std::time::Duration::from_millis(350))
-            .easing(Easing::EaseOutBack)
-            .into()
+        if self.show_placeholder {
+            Animate::enter(placeholder, true)
+                .scale(0.9, 1.0)
+                .duration(Duration::from_millis(350))
+                .easing(Easing::EaseOutBack)
+                .into()
+        } else {
+            container(space())
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into()
+        }
     }
 }
 
@@ -1688,74 +1744,517 @@ impl Default for InstancesList<'_> {
     }
 }
 
-/// A vertical column that keeps each child's state with its key across reorders
-/// and insertions.
-///
-/// iced's `keyed_column` reconciles its tree by position rather than by key, so
-/// inserting a row (expanding a group) shifts the trees onto the wrong widgets
-/// and the trailing spacer's stateless tree ends up backing a row whose `Animate`
-/// then downcasts its state and panics.
-struct RowColumn<'a> {
-    keys: Vec<u64>,
-    children: Vec<Element<'a, Message>>,
+/// One row owned by the list widget: the geometry Rust computed and the
+/// element that draws it.
+struct ListRow<'a> {
+    row_y: f32,
+    height: f32,
+    opacity: f32,
+    flip: bool,
+    base_left: f32,
+    child_height: f32,
+    right_clicked: Option<String>,
+    content: Element<'a, Message>,
 }
 
-struct RowColumnState {
-    keys: Vec<u64>,
+/// One row's animated values. Kept with its key across reorders so a moved row
+/// keeps its animation and its move target.
+struct RowAnim {
+    y: Animation<f32>,
+    y_value: f32,
+    y_target: f32,
+    opacity: Animation<f32>,
+    opacity_value: f32,
+    opacity_target: f32,
+    intro: Animation<f32>,
+    intro_value: f32,
+    intro_started: bool,
+    intro_enabled: bool,
+    appear: Animation<f32>,
+    appear_value: f32,
+    appear_started: bool,
+    appear_enabled: bool,
 }
 
-impl<'a> RowColumn<'a> {
-    fn new(items: Vec<(u64, Element<'a, Message>)>) -> Self {
-        let (keys, children) = items.into_iter().unzip();
+impl RowAnim {
+    fn new(row: &ListRow<'_>, list_intro: bool) -> Self {
+        let (intro_value, intro_enabled, intro_started) = if list_intro {
+            (0.0, true, false)
+        } else {
+            (1.0, false, true)
+        };
+        let (appear_value, appear_enabled, appear_started) = if list_intro {
+            (1.0, false, true)
+        } else {
+            (0.0, true, false)
+        };
 
-        Self { keys, children }
+        Self {
+            y: Animation::new(row.row_y)
+                .duration(Duration::from_millis(COLLAPSE_DURATION))
+                .easing(Easing::EaseOutCubic),
+            y_value: row.row_y,
+            y_target: row.row_y,
+            opacity: Animation::new(row.opacity)
+                .duration(Duration::from_millis(ROW_FADE_DURATION))
+                .easing(Easing::EaseOutCubic),
+            opacity_value: row.opacity,
+            opacity_target: row.opacity,
+            intro: Animation::new(intro_value),
+            intro_value,
+            intro_started,
+            intro_enabled,
+            appear: Animation::new(appear_value),
+            appear_value,
+            appear_started,
+            appear_enabled,
+        }
     }
 }
 
-impl<'a> Widget<Message, Theme, iced::Renderer> for RowColumn<'a> {
-    fn tag(&self) -> tree::Tag {
-        tree::Tag::of::<RowColumnState>()
+struct ScrollbarGeom {
+    track: Rectangle,
+    thumb_y: f32,
+    thumb_height: f32,
+}
+
+struct ListState {
+    keys: Vec<String>,
+    rows: Vec<RowAnim>,
+    scroll_y: f32,
+    target_y: f32,
+    scrolling: bool,
+    last_tick: Option<Instant>,
+    height: f32,
+    content_height: f32,
+    last_max_scroll: f32,
+    last_selection_serial: u64,
+    last_group_scroll_serial: u64,
+    serials_initialized: bool,
+    intro_top: Option<f32>,
+    keyboard_modifiers: Modifiers,
+    scrollbar_hovered: bool,
+    scrollbar_dragging: bool,
+    drag_anchor: f32,
+    scrollbar_hot: Animation<f32>,
+    scrollbar_hot_value: f32,
+    scrollbar_hot_target: f32,
+    scrollbar_press: Animation<f32>,
+    scrollbar_press_value: f32,
+    scrollbar_press_target: f32,
+    scrollbar_intro: Animation<f32>,
+    scrollbar_intro_value: f32,
+    scrollbar_intro_started: bool,
+    scrollbar_intro_enabled: bool,
+    last_toggle_lock_until: Option<Instant>,
+    toggle_clamp_done: bool,
+    last_dropdown_open: bool,
+}
+
+impl ListState {
+    fn new() -> Self {
+        Self {
+            keys: Vec::new(),
+            rows: Vec::new(),
+            scroll_y: 0.0,
+            target_y: 0.0,
+            scrolling: false,
+            last_tick: None,
+            height: 0.0,
+            content_height: 0.0,
+            last_max_scroll: 0.0,
+            last_selection_serial: 0,
+            last_group_scroll_serial: 0,
+            serials_initialized: false,
+            intro_top: None,
+            keyboard_modifiers: Modifiers::default(),
+            scrollbar_hovered: false,
+            scrollbar_dragging: false,
+            drag_anchor: 0.0,
+            scrollbar_hot: Animation::new(0.0)
+                .duration(Duration::from_millis(SCROLLBAR_HOT_DURATION))
+                .easing(Easing::Linear),
+            scrollbar_hot_value: 0.0,
+            scrollbar_hot_target: 0.0,
+            scrollbar_press: Animation::new(0.0)
+                .duration(Duration::from_millis(SCROLLBAR_PRESS_DURATION))
+                .easing(Easing::Linear),
+            scrollbar_press_value: 0.0,
+            scrollbar_press_target: 0.0,
+            scrollbar_intro: Animation::new(0.0),
+            scrollbar_intro_value: 0.0,
+            scrollbar_intro_started: true,
+            scrollbar_intro_enabled: false,
+            last_toggle_lock_until: None,
+            toggle_clamp_done: true,
+            last_dropdown_open: false,
+        }
     }
 
-    fn state(&self) -> tree::State {
-        tree::State::new(RowColumnState {
-            keys: self.keys.clone(),
+    fn max_scroll(&self) -> f32 {
+        (self.content_height - self.height).max(0.0)
+    }
+
+    fn center_target(&self, row_y: f32, row_height: f32) -> f32 {
+        let max = self.max_scroll();
+        (row_y + row_height / 2.0 - self.height / 2.0).clamp(0.0, max)
+    }
+
+    fn scrollbar_geom(&self) -> Option<ScrollbarGeom> {
+        let max = self.max_scroll();
+        if max <= 0.5 || self.height <= 0.0 {
+            return None;
+        }
+
+        let track = Rectangle {
+            x: ROOT_WIDTH - OVERHANG - SCROLLBAR_RIGHT - SCROLLBAR_WIDTH,
+            y: SCROLLBAR_TOP,
+            width: SCROLLBAR_WIDTH,
+            height: (self.height - SCROLLBAR_TOP - SCROLLBAR_BOTTOM).max(0.0),
+        };
+        if track.height <= 0.0 {
+            return None;
+        }
+
+        let thumb_height = (track.height * self.height / self.content_height.max(self.height))
+            .max(THUMB_MIN)
+            .min(track.height);
+        let travel = (track.height - thumb_height).max(0.0);
+        let thumb_y = if travel > 0.0 {
+            (self.scroll_y / max).clamp(0.0, 1.0) * travel
+        } else {
+            0.0
+        };
+
+        Some(ScrollbarGeom {
+            track,
+            thumb_y,
+            thumb_height,
         })
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.children.iter().map(Tree::new).collect()
+    fn settling(&self, settle_until: Option<Instant>, now: Instant) -> bool {
+        settle_until.is_some_and(|until| now < until)
+    }
+}
+
+/// A custom list viewport: absolute row placement, per-row glide/fade tracks,
+/// the list's own smooth scroll and its draggable scrollbar.
+struct ListWidget<'a> {
+    tokens: Tokens,
+    keys: Vec<String>,
+    rows: Vec<ListRow<'a>>,
+    content_height: f32,
+    current_row: Option<(f32, f32)>,
+    intro_played: bool,
+    list_intro: bool,
+    selection_serial: u64,
+    group_scroll_y: f32,
+    group_scroll_serial: u64,
+    settle_until: Option<Instant>,
+    toggle_lock_until: Option<Instant>,
+    dropdown_open: bool,
+}
+
+impl<'a> ListWidget<'a> {
+    fn row_translation(
+        &self,
+        row: &ListRow<'_>,
+        anim: &RowAnim,
+        state: &ListState,
+    ) -> (f32, f32, f32) {
+        let center_y = anim.y_value + row.height / 2.0 - state.scroll_y;
+        let rail = rail_x(center_y, state.height);
+        let intro_dx = INTRO_DX * (1.0 - anim.intro_value);
+        let appear_dx = APPEAR_DX * (1.0 - anim.appear_value);
+        let x = intro_dx + appear_dx + row.base_left + rail;
+        let y = anim.y_value - state.scroll_y + ROW_TOP;
+        let opacity = (anim.intro_value * anim.appear_value * anim.opacity_value).clamp(0.0, 1.0);
+        (x, y, opacity)
     }
 
-    fn diff(&self, tree: &mut Tree) {
-        let state = tree.state.downcast_mut::<RowColumnState>();
-        let old_keys = std::mem::replace(&mut state.keys, self.keys.clone());
-        let mut old_children: Vec<Option<Tree>> = std::mem::take(&mut tree.children)
-            .into_iter()
-            .map(Some)
-            .collect();
-        let mut children = Vec::with_capacity(self.children.len());
+    fn tick(&self, state: &mut ListState, now: Instant, shell: &mut Shell<'_, Message>) {
+        let max = state.max_scroll();
+        let settling = state.settling(self.settle_until, now);
 
-        for (key, child) in self.keys.iter().zip(&self.children) {
-            let reused = old_keys
-                .iter()
-                .position(|old| old == key)
-                .and_then(|index| old_children[index].take());
-
-            match reused {
-                Some(mut old) => {
-                    old.diff(child);
-                    children.push(old);
-                }
-                None => children.push(Tree::new(child)),
+        if (max - state.last_max_scroll).abs() > 0.001 {
+            state.last_max_scroll = max;
+            if !settling {
+                state.target_y = state.target_y.clamp(0.0, max);
             }
         }
 
-        tree.children = children;
+        if self.toggle_lock_until != state.last_toggle_lock_until {
+            state.last_toggle_lock_until = self.toggle_lock_until;
+            state.toggle_clamp_done = false;
+        }
+        if let Some(until) = self.toggle_lock_until
+            && !state.toggle_clamp_done
+            && now >= until
+        {
+            state.target_y = state.target_y.clamp(0.0, max);
+            state.toggle_clamp_done = true;
+        }
+
+        if self.dropdown_open && !state.last_dropdown_open {
+            state.target_y = state.scroll_y;
+            state.scrolling = false;
+        }
+        state.last_dropdown_open = self.dropdown_open;
+
+        if self.selection_serial != state.last_selection_serial {
+            state.last_selection_serial = self.selection_serial;
+            if let Some((row_y, row_height)) = self.current_row {
+                state.target_y = state.center_target(row_y, row_height);
+            }
+        }
+        if self.group_scroll_serial != state.last_group_scroll_serial {
+            state.last_group_scroll_serial = self.group_scroll_serial;
+            state.target_y = (self.group_scroll_y - GROUP_SCROLL_TOP).clamp(0.0, max);
+        }
+
+        // The intro waits for the list to be measured: jump to the current row
+        // first, capture that top, then start the stagger from it.
+        if state.intro_top.is_none() && self.intro_played {
+            if let Some((row_y, row_height)) = self.current_row {
+                let target = state.center_target(row_y, row_height);
+                state.scroll_y = target;
+                state.target_y = target;
+            }
+            state.intro_top = Some(state.scroll_y);
+            state.scrollbar_intro_enabled = true;
+            state.scrollbar_intro_started = false;
+            state.scrollbar_intro_value = 0.0;
+            state.scrollbar_intro = Animation::new(0.0)
+                .duration(Duration::from_millis(SCROLLBAR_INTRO_DURATION))
+                .delay(Duration::from_millis(SCROLLBAR_INTRO_DELAY))
+                .easing(Easing::EaseOutQuart);
+        }
+
+        // The smooth scroll: 16% of the remaining distance per 60Hz frame, scaled
+        // by the real elapsed time.
+        let clamped_target = if settling {
+            state.target_y
+        } else {
+            state.target_y.clamp(0.0, max)
+        };
+        let remaining = clamped_target - state.scroll_y;
+        if remaining.abs() > 0.5 {
+            if !state.scrolling {
+                state.scrolling = true;
+                state.last_tick = Some(now);
+            } else {
+                let last = state.last_tick.unwrap_or(now);
+                let dt = now.duration_since(last).as_secs_f32().clamp(0.004, 0.05);
+                let factor = 1.0 - (1.0 - SCROLL_LERP).powf(dt * 60.0);
+                state.scroll_y += remaining * factor;
+                state.last_tick = Some(now);
+            }
+            shell.request_redraw();
+        } else {
+            state.scrolling = false;
+            state.scroll_y = clamped_target;
+        }
+
+        // Scrollbar hover and press fades.
+        let hot_target = f32::from(state.scrollbar_hovered || state.scrollbar_dragging);
+        if state.scrollbar_hot_target != hot_target {
+            state.scrollbar_hot_target = hot_target;
+            state.scrollbar_hot.go_mut(hot_target, now);
+        }
+        state.scrollbar_hot_value = state.scrollbar_hot.interpolate_with(|value| value, now);
+        let press_target = f32::from(state.scrollbar_dragging);
+        if state.scrollbar_press_target != press_target {
+            state.scrollbar_press_target = press_target;
+            state.scrollbar_press.go_mut(press_target, now);
+        }
+        state.scrollbar_press_value = state.scrollbar_press.interpolate_with(|value| value, now);
+        if state.scrollbar_hot.is_animating(now) || state.scrollbar_press.is_animating(now) {
+            shell.request_redraw();
+        }
+
+        if state.scrollbar_intro_enabled && !state.scrollbar_intro_started && self.intro_played {
+            state.scrollbar_intro_started = true;
+            state.scrollbar_intro.go_mut(1.0, now);
+        }
+        if state.scrollbar_intro_enabled && state.scrollbar_intro_started {
+            state.scrollbar_intro_value =
+                state.scrollbar_intro.interpolate_with(|value| value, now);
+            if state.scrollbar_intro.is_animating(now) {
+                shell.request_redraw();
+            } else {
+                state.scrollbar_intro_value = 1.0;
+            }
+        } else if !state.scrollbar_intro_enabled {
+            state.scrollbar_intro_value = 1.0;
+        }
+
+        let intro_steps = (state.height / INTRO_ROW_PITCH).max(1.0);
+        for (row, anim) in self.rows.iter().zip(&mut state.rows) {
+            if anim.opacity_target != row.opacity {
+                anim.opacity_target = row.opacity;
+                anim.opacity.go_mut(row.opacity, now);
+            }
+            if anim.y_target != row.row_y {
+                let current = anim.y.interpolate_with(|value| value, now);
+                let (duration, easing) = if row.flip {
+                    (FLIP_DURATION, Easing::EaseOutQuint)
+                } else {
+                    (COLLAPSE_DURATION, Easing::EaseOutCubic)
+                };
+                anim.y = Animation::new(current)
+                    .duration(Duration::from_millis(duration))
+                    .easing(easing);
+                anim.y.go_mut(row.row_y, now);
+                anim.y_target = row.row_y;
+            }
+
+            if anim.intro_enabled && !anim.intro_started && self.intro_played {
+                let intro_top = state.intro_top.unwrap_or(state.scroll_y);
+                let rank = ((row.row_y - intro_top) / INTRO_ROW_PITCH).clamp(0.0, intro_steps);
+                let delay = Duration::from_secs_f32(
+                    (INTRO_CARD_DELAY as f32 + rank * INTRO_STAGGER as f32) / 1000.0,
+                );
+                anim.intro = Animation::new(0.0)
+                    .duration(Duration::from_millis(INTRO_DURATION))
+                    .delay(delay)
+                    .easing(Easing::EaseOutQuart);
+                anim.intro.go_mut(1.0, now);
+                anim.intro_started = true;
+            }
+            if anim.appear_enabled && !anim.appear_started {
+                anim.appear = Animation::new(0.0)
+                    .duration(Duration::from_millis(APPEAR_DURATION))
+                    .delay(Duration::from_millis(REVEAL_DELAY))
+                    .easing(Easing::EaseOutQuint);
+                anim.appear.go_mut(1.0, now);
+                anim.appear_started = true;
+            }
+
+            anim.y_value = anim.y.interpolate_with(|value| value, now);
+            anim.opacity_value = anim.opacity.interpolate_with(|value| value, now);
+            if anim.intro_started {
+                anim.intro_value = anim.intro.interpolate_with(|value| value, now);
+            }
+            if anim.appear_started {
+                anim.appear_value = anim.appear.interpolate_with(|value| value, now);
+            }
+
+            let animating = anim.y.is_animating(now)
+                || anim.opacity.is_animating(now)
+                || (anim.intro_started && anim.intro.is_animating(now))
+                || (anim.appear_started && anim.appear.is_animating(now));
+            if animating {
+                shell.request_redraw();
+            } else {
+                anim.y_value = row.row_y;
+                anim.opacity_value = row.opacity;
+                if anim.intro_started {
+                    anim.intro_value = 1.0;
+                }
+                if anim.appear_started {
+                    anim.appear_value = 1.0;
+                }
+            }
+        }
+
+        let mut deadline: Option<Instant> = None;
+        if let Some(until) = self.toggle_lock_until
+            && now < until
+            && !state.toggle_clamp_done
+        {
+            deadline = Some(deadline.map_or(until, |current| current.min(until)));
+        }
+        if let Some(until) = self.settle_until
+            && now < until
+        {
+            deadline = Some(deadline.map_or(until, |current| current.min(until)));
+        }
+        if let Some(deadline) = deadline {
+            shell.request_redraw_at(deadline);
+        }
+    }
+
+    fn drag_scrollbar(&self, state: &mut ListState, mouse_y: f32) {
+        let Some(geom) = state.scrollbar_geom() else {
+            return;
+        };
+        let max = state.max_scroll();
+        let travel = geom.track.height - geom.thumb_height;
+        if max <= 0.0 || travel <= 0.0 {
+            return;
+        }
+        let relative = mouse_y - geom.track.y;
+        let ratio = ((relative - state.drag_anchor) / travel).clamp(0.0, 1.0);
+        state.target_y = ratio * max;
+        state.scroll_y = state.target_y;
+    }
+}
+
+impl<'a> Widget<Message, Theme, iced::Renderer> for ListWidget<'a> {
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<ListState>()
+    }
+
+    fn state(&self) -> tree::State {
+        let mut state = ListState::new();
+        state.keys = self.keys.clone();
+        state.rows = self
+            .rows
+            .iter()
+            .map(|row| RowAnim::new(row, self.list_intro))
+            .collect();
+        state.serials_initialized = true;
+        state.last_selection_serial = self.selection_serial;
+        state.last_group_scroll_serial = self.group_scroll_serial;
+        tree::State::new(state)
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        self.rows
+            .iter()
+            .map(|row| Tree::new(&row.content))
+            .collect()
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        let Tree {
+            state, children, ..
+        } = tree;
+        let state = state.downcast_mut::<ListState>();
+        let old_keys = std::mem::replace(&mut state.keys, self.keys.clone());
+        let old_rows = std::mem::take(&mut state.rows);
+        let mut old: HashMap<String, (Tree, RowAnim)> = old_keys
+            .into_iter()
+            .zip(children.drain(..).zip(old_rows))
+            .collect();
+        let mut new_children = Vec::with_capacity(self.rows.len());
+        let mut new_rows = Vec::with_capacity(self.rows.len());
+
+        for (index, row) in self.rows.iter().enumerate() {
+            let key = &self.keys[index];
+            if let Some((mut old_tree, old_anim)) = old.remove(key) {
+                old_tree.diff(&row.content);
+                new_children.push(old_tree);
+                new_rows.push(old_anim);
+            } else {
+                new_children.push(Tree::new(&row.content));
+                new_rows.push(RowAnim::new(row, self.list_intro));
+            }
+        }
+
+        *children = new_children;
+        state.rows = new_rows;
+
+        if !state.serials_initialized {
+            state.serials_initialized = true;
+            state.last_selection_serial = self.selection_serial;
+            state.last_group_scroll_serial = self.group_scroll_serial;
+        }
     }
 
     fn size(&self) -> Size<Length> {
-        Size::new(Length::Fill, Length::Shrink)
+        Size::new(Length::Fixed(ROOT_WIDTH), Length::Fill)
     }
 
     fn size_hint(&self) -> Size<Length> {
@@ -1768,20 +2267,28 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for RowColumn<'a> {
         renderer: &iced::Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        let limits = limits.width(Length::Fill).height(Length::Shrink);
-
-        layout::flex::resolve(
-            layout::flex::Axis::Vertical,
-            renderer,
-            &limits,
+        let size = limits.resolve(
+            Length::Fixed(ROOT_WIDTH),
             Length::Fill,
-            Length::Shrink,
-            Padding::ZERO,
-            0.0,
-            Alignment::Start,
-            &mut self.children,
-            &mut tree.children,
-        )
+            Size::new(ROOT_WIDTH, 0.0),
+        );
+        let state = tree.state.downcast_mut::<ListState>();
+        state.height = size.height;
+        state.content_height = self.content_height;
+
+        let mut nodes = Vec::with_capacity(self.rows.len());
+        for (row, child_tree) in self.rows.iter_mut().zip(tree.children.iter_mut()) {
+            let size = Size::new(ROW_WIDTH, row.child_height);
+            let limits = layout::Limits::new(size, size);
+            let mut node = row
+                .content
+                .as_widget_mut()
+                .layout(child_tree, renderer, &limits);
+            node.move_to_mut(Point::ORIGIN);
+            nodes.push(node);
+        }
+
+        layout::Node::with_children(size, nodes)
     }
 
     fn operate(
@@ -1793,12 +2300,12 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for RowColumn<'a> {
     ) {
         operation.container(None, layout.bounds());
         operation.traverse(&mut |operation| {
-            self.children
+            self.rows
                 .iter_mut()
                 .zip(&mut tree.children)
                 .zip(layout.children())
-                .for_each(|((child, state), layout)| {
-                    child
+                .for_each(|((row, state), layout)| {
+                    row.content
                         .as_widget_mut()
                         .operate(state, layout, renderer, operation);
                 });
@@ -1816,37 +2323,213 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for RowColumn<'a> {
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        for ((child, tree), layout) in self
-            .children
-            .iter_mut()
-            .zip(&mut tree.children)
-            .zip(layout.children())
+        let bounds = layout.bounds();
+        let Tree {
+            state, children, ..
+        } = tree;
+        let state = state.downcast_mut::<ListState>();
+
+        if let Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) = event {
+            state.keyboard_modifiers = *modifiers;
+        }
+
+        if let Event::Window(window::Event::RedrawRequested(now)) = event {
+            self.tick(state, *now, shell);
+        }
+
+        state.content_height = self.content_height;
+        let local = cursor.position_in(bounds);
+        let geom = state.scrollbar_geom();
+        let track_hit = geom.as_ref().is_some_and(|geom| {
+            local.is_some_and(|point| {
+                let hit = Rectangle {
+                    x: geom.track.x - 2.0,
+                    y: geom.track.y,
+                    width: geom.track.width + 4.0,
+                    height: geom.track.height,
+                };
+                hit.contains(point)
+            })
+        });
+        if state.scrollbar_hovered != track_hit {
+            state.scrollbar_hovered = track_hit;
+            shell.request_redraw();
+        }
+
+        let now = Instant::now();
+        let settling = state.settling(self.settle_until, now);
+        let max_scroll = state.max_scroll();
+
+        // The scrollbar sits above the rows: a press on the track starts a drag
+        // before any row can take the click.
+        if state.scrollbar_dragging {
+            match event {
+                Event::Mouse(mouse::Event::ButtonReleased(_)) => {
+                    state.scrollbar_dragging = false;
+                    shell.capture_event();
+                    shell.request_redraw();
+                    return;
+                }
+                Event::Mouse(mouse::Event::CursorMoved { .. }) => {
+                    if let Some(point) = local {
+                        self.drag_scrollbar(state, point.y);
+                        shell.request_redraw();
+                    }
+                    shell.capture_event();
+                    return;
+                }
+                _ => {}
+            }
+        } else if track_hit
+            && let Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) = event
         {
-            child.as_widget_mut().update(
-                tree, event, layout, cursor, renderer, clipboard, shell, viewport,
+            if settling || max_scroll <= 0.0 {
+                return;
+            }
+            let Some(geom) = geom.as_ref() else {
+                return;
+            };
+            let Some(point) = local else {
+                return;
+            };
+            let relative = point.y - geom.track.y;
+            state.drag_anchor =
+                if relative >= geom.thumb_y && relative <= geom.thumb_y + geom.thumb_height {
+                    relative - geom.thumb_y
+                } else {
+                    geom.thumb_height / 2.0
+                };
+            state.scrollbar_dragging = true;
+            self.drag_scrollbar(state, point.y);
+            shell.publish(Message::FocusCleared);
+            shell.request_redraw();
+            shell.capture_event();
+            return;
+        }
+
+        if let Event::Mouse(mouse::Event::WheelScrolled { delta }) = event
+            && cursor.is_over(bounds)
+            && !state.scrollbar_dragging
+        {
+            if self.dropdown_open {
+                shell.capture_event();
+                return;
+            }
+            if !settling {
+                if state.keyboard_modifiers.alt()
+                    && let mouse::ScrollDelta::Lines { y, .. } = *delta
+                    && y != 0.0
+                {
+                    shell.publish(Message::MoveSelection(if y > 0.0 { -1 } else { 1 }));
+                    shell.capture_event();
+                    return;
+                }
+                if max_scroll > 0.0 {
+                    match *delta {
+                        mouse::ScrollDelta::Lines { y, .. } => {
+                            state.target_y =
+                                (state.target_y - y * WHEEL_STEP).clamp(0.0, max_scroll);
+                        }
+                        mouse::ScrollDelta::Pixels { y, .. } => {
+                            state.scroll_y = (state.scroll_y - y).clamp(0.0, max_scroll);
+                            state.target_y = state.scroll_y;
+                        }
+                    }
+                    shell.request_redraw();
+                    shell.capture_event();
+                    return;
+                }
+            }
+        }
+
+        // A card reports the context-menu anchor in window coordinates; doing
+        // the hit test here keeps the reported position unshifted while the rows
+        // draw at their animated offsets.
+        if let Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right)) = event
+            && let Some(position) = cursor.position()
+        {
+            let origin = bounds;
+            for index in (0..self.rows.len()).rev() {
+                let row = &self.rows[index];
+                let anim = &state.rows[index];
+                let (tx, ty, opacity) = self.row_translation(row, anim, state);
+                if opacity <= 0.01 {
+                    continue;
+                }
+                let shift = if children[index].tag == tree::Tag::of::<CardState>() {
+                    children[index]
+                        .state
+                        .downcast_ref::<CardState>()
+                        .shift_value
+                } else {
+                    0.0
+                };
+                let hit = Rectangle {
+                    x: origin.x + tx + shift,
+                    y: origin.y + ty,
+                    width: ROW_WIDTH,
+                    height: row.child_height,
+                };
+                if hit.contains(position) {
+                    if let Some(key) = row.right_clicked.clone() {
+                        shell.publish(Message::CardRightClicked {
+                            key,
+                            x: position.x,
+                            y: position.y,
+                        });
+                    }
+                    shell.capture_event();
+                    return;
+                }
+            }
+        }
+
+        // Rows draw later rows on top, so intercept the pointer from the back.
+        for index in (0..self.rows.len()).rev() {
+            let (tx, ty, opacity) =
+                self.row_translation(&self.rows[index], &state.rows[index], state);
+            if opacity <= 0.01 {
+                continue;
+            }
+
+            let child_cursor = cursor - Vector::new(tx, ty);
+            let child_layout = layout.child(index);
+            self.rows[index].content.as_widget_mut().update(
+                &mut children[index],
+                event,
+                child_layout,
+                child_cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
             );
+
+            if shell.is_event_captured() {
+                return;
+            }
+        }
+
+        // A press no row took clears focus, as the `.slint`'s background
+        // `TouchArea` does.
+        if let Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) = event
+            && cursor.is_over(bounds)
+            && !shell.is_event_captured()
+        {
+            shell.publish(Message::FocusCleared);
+            shell.capture_event();
         }
     }
 
     fn mouse_interaction(
         &self,
-        tree: &Tree,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        viewport: &Rectangle,
-        renderer: &iced::Renderer,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &iced::Renderer,
     ) -> mouse::Interaction {
-        self.children
-            .iter()
-            .zip(&tree.children)
-            .zip(layout.children())
-            .map(|((child, tree), layout)| {
-                child
-                    .as_widget()
-                    .mouse_interaction(tree, layout, cursor, viewport, renderer)
-            })
-            .max()
-            .unwrap_or_default()
+        mouse::Interaction::None
     }
 
     fn draw(
@@ -1859,27 +2542,101 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for RowColumn<'a> {
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        for ((child, state), layout) in self
-            .children
-            .iter()
-            .zip(&tree.children)
-            .zip(layout.children())
-        {
-            child
-                .as_widget()
-                .draw(state, renderer, theme, style, layout, cursor, viewport);
-        }
+        let Some(visible_bounds) = layout.bounds().intersection(viewport) else {
+            return;
+        };
+        let state = tree.state.downcast_ref::<ListState>();
+
+        renderer.with_layer(visible_bounds, |renderer| {
+            for index in 0..self.rows.len() {
+                let row = &self.rows[index];
+                let anim = &state.rows[index];
+                let (tx, ty, opacity) = self.row_translation(row, anim, state);
+                if opacity <= 0.01 {
+                    continue;
+                }
+
+                let child_layout = layout.child(index);
+                let child_state = &tree.children[index];
+                let draw = |renderer: &mut iced::Renderer| {
+                    renderer.with_translation(Vector::new(tx, ty), |renderer| {
+                        row.content.as_widget().draw(
+                            child_state,
+                            renderer,
+                            theme,
+                            style,
+                            child_layout,
+                            cursor,
+                            viewport,
+                        );
+                    });
+                };
+
+                if opacity >= 0.999 {
+                    draw(renderer);
+                } else {
+                    let bounds = child_layout.bounds();
+                    // The margin covers the current card's -20px shift and its
+                    // 1.03 scale, whose draw transformation can reach past the
+                    // row's own box.
+                    let margin = 32.0;
+                    let bounds = Rectangle {
+                        x: bounds.x + tx - margin,
+                        y: bounds.y + ty - margin,
+                        width: bounds.width + margin * 2.0,
+                        height: bounds.height + margin * 2.0,
+                    };
+                    renderer.with_group(bounds, renderer::Group::opacity(opacity), draw);
+                }
+            }
+
+            self.draw_scrollbar(renderer, state, layout.bounds());
+        });
     }
 }
 
-/// A keyed column needs a `Copy` key; this stable hash of the row uid keeps the
-/// mapping identical across frames and reorders.
-fn stable_key(key: &str) -> u64 {
-    use std::hash::{Hash, Hasher};
+impl ListWidget<'_> {
+    fn draw_scrollbar(&self, renderer: &mut iced::Renderer, state: &ListState, origin: Rectangle) {
+        let Some(geom) = state.scrollbar_geom() else {
+            return;
+        };
+        let intro = state.scrollbar_intro_value.clamp(0.0, 1.0);
+        if intro <= 0.01 {
+            return;
+        }
 
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    key.hash(&mut hasher);
-    hasher.finish()
+        let hot = state.scrollbar_hot_value.clamp(0.0, 1.0);
+        let press = state.scrollbar_press_value.clamp(0.0, 1.0);
+        let intro_dx = (SCROLLBAR_WIDTH + SCROLLBAR_RIGHT) * (1.0 - intro);
+        let width = THUMB_REST + (THUMB_HOT - THUMB_REST) * hot;
+        let x = geom.track.x + intro_dx - 2.0 * hot;
+        let opacity = THUMB_OPACITY_REST + (THUMB_OPACITY_HOT - THUMB_OPACITY_REST) * hot;
+        let scale = 1.0 - 0.1 * press;
+        let thumb_height = geom.thumb_height * scale;
+        let thumb_width = width * scale;
+        let center_x = x + width / 2.0;
+        let center_y = geom.track.y + geom.thumb_y + geom.thumb_height / 2.0;
+        let thumb = Rectangle {
+            x: origin.x + center_x - thumb_width / 2.0,
+            y: origin.y + center_y - thumb_height / 2.0,
+            width: thumb_width,
+            height: thumb_height,
+        };
+
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds: thumb,
+                border: Border {
+                    color: Color::TRANSPARENT,
+                    width: 0.0,
+                    radius: (thumb_width.min(thumb_height) / 2.0).into(),
+                },
+                shadow: Shadow::default(),
+                snap: true,
+            },
+            Background::Color(alpha(self.tokens.text, opacity * intro)),
+        );
+    }
 }
 
 /// A piece of the last-played line: `font-weight` and the `.slint`'s two alphas
@@ -1950,16 +2707,14 @@ fn alpha(mut color: Color, alpha: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::advanced::Widget;
     use iced::advanced::widget::Tree;
-    use iced::widget::space;
     use iced::{Element, Length, Theme};
 
     use crate::graphics::Tokens;
 
     use super::{
         CURRENT_SHIFT, CardState, GROUP_HEIGHT, GroupState, InstanceGroupRow, InstanceListCard,
-        InstanceListContent, Message, ROW_WIDTH, RowColumn, accent,
+        InstanceListContent, InstanceListRow, Message, ROW_WIDTH, accent, rail_x,
     };
 
     /// `GameLoader.accent` and `InstanceListContent.accent`: a group is keyed by
@@ -1982,23 +2737,21 @@ mod tests {
     /// left, and the pull eases to nothing at either end.
     #[test]
     fn the_rail_pulls_hardest_at_the_viewports_centre() {
-        let content = InstanceListContent::new().viewport_height(400.0);
-
-        assert_eq!(content.rail_x(200.0), -160.0);
+        assert_eq!(rail_x(200.0, 400.0), -160.0);
         // Half a viewport above or below the centre the pull is at its end.
-        assert_eq!(content.rail_x(-200.0), 0.0);
-        assert_eq!(content.rail_x(600.0), 0.0);
-        assert_eq!(content.rail_x(0.0), -120.0);
+        assert_eq!(rail_x(-200.0, 400.0), 0.0);
+        assert_eq!(rail_x(600.0, 400.0), 0.0);
+        assert_eq!(rail_x(0.0, 400.0), -120.0);
         // Past the viewport the parabola is clamped rather than turned around.
-        assert_eq!(content.rail_x(-600.0), 0.0);
-        assert_eq!(content.rail_x(1000.0), 0.0);
+        assert_eq!(rail_x(-600.0, 400.0), 0.0);
+        assert_eq!(rail_x(1000.0, 400.0), 0.0);
     }
 
     /// A list that has not been given its height yet has nothing to pull against,
     /// which is the `.slint`'s own guard.
     #[test]
     fn a_list_with_no_height_leaves_its_rows_on_the_rail() {
-        assert_eq!(InstanceListContent::new().rail_x(120.0), 0.0);
+        assert_eq!(rail_x(120.0, 0.0), 0.0);
     }
 
     /// `width: 480px` on both rows, whatever the list is given.
@@ -2025,34 +2778,23 @@ mod tests {
     #[test]
     fn inserting_a_row_keeps_each_child_tree_with_its_key() {
         let tokens = Tokens::default();
-        let group = || InstanceGroupRow::new("Fabric").view(tokens);
-        let card = |name| InstanceListCard::new(name).view(tokens);
-        let spacer = || Element::from(space());
+        let group = || InstanceListRow::group(0.0, 42.0, InstanceGroupRow::new("Fabric")).key("g");
+        let card =
+            |name, key| InstanceListRow::card(42.0, 58.0, InstanceListCard::new(name)).key(key);
 
-        let old: Element<'_, Message, Theme, iced::Renderer> = Element::new(RowColumn::new(vec![
-            (1, group()),
-            (2, card("a")),
-            (u64::MAX, spacer()),
-        ]));
-        let new = RowColumn::new(vec![
-            (1, group()),
-            (3, card("b")),
-            (2, card("a")),
-            (u64::MAX, spacer()),
-        ]);
+        let old: Element<'_, Message, Theme, iced::Renderer> =
+            InstanceListContent::new().rows(vec![group()]).view(tokens);
+        let new: Element<'_, Message, Theme, iced::Renderer> = InstanceListContent::new()
+            .rows(vec![group(), card("b", "b"), card("a", "a")])
+            .view(tokens);
 
         let mut tree = Tree::new(&old);
-        new.diff(&mut tree);
+        new.as_widget().diff(&mut tree);
 
-        assert_eq!(tree.children.len(), new.children.len());
+        assert_eq!(tree.children.len(), 3);
         let _: &GroupState = tree.children[0].state.downcast_ref::<GroupState>();
         let _: &CardState = tree.children[1].state.downcast_ref::<CardState>();
         let _: &CardState = tree.children[2].state.downcast_ref::<CardState>();
-        assert_eq!(
-            tree.children[3].tag,
-            new.children[3].as_widget().tag(),
-            "the trailing spacer keeps its stateless tree"
-        );
     }
 
     /// The current card rests 20px further left than the others, which is what

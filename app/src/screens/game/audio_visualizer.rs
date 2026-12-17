@@ -28,15 +28,15 @@
 //!   levels they were handed, which is what the `.slint` file drew too — the tick
 //!   only existed to schedule the frames.
 
-use iced::advanced::graphics::geometry;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget};
-use iced::widget::canvas;
+use iced::border::Radius;
+use iced::gradient::{Gradient, Linear};
 use iced::{
-    Border, Color, Element, Event, Length, Point, Rectangle, Shadow, Size, Theme, Vector, mouse,
-    window,
+    Background, Border, Color, Element, Event, Length, Radians, Rectangle, Shadow, Size, Theme,
+    mouse, window,
 };
 
 use crate::graphics::Tokens;
@@ -186,7 +186,7 @@ struct State {
 
 impl<Renderer> Widget<Message, Theme, Renderer> for Bars<'_>
 where
-    Renderer: iced::advanced::Renderer + geometry::Renderer,
+    Renderer: iced::advanced::Renderer,
 {
     fn size(&self) -> Size<Length> {
         self.visualizer.extent()
@@ -281,8 +281,6 @@ where
             return;
         }
 
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
-
         let count = visualizer.bar_count(bounds.width);
         let bar_width = bounds.width / count as f32;
         let width = (bar_width - AudioVisualizer::bar_gap(bar_width)).max(0.0);
@@ -290,45 +288,60 @@ where
         let radius = |height: f32| width.min(height) / 2.0;
 
         if visualizer.live {
-            // One bar per level, at the slot `bar-width` gives its index; a level
-            // past `0..1` stands as it is, and the frame's bounds clip it.
             for (index, level) in visualizer.levels.iter().enumerate() {
                 let bar_height = (level * height).max(MIN_BAR_HEIGHT);
-                let top = height - bar_height;
+                let top = (height - bar_height).max(0.0);
+                let bar_height = height - top;
+                if bar_height <= 0.0 || width <= 0.0 {
+                    continue;
+                }
 
-                let path = canvas::Path::rounded_rectangle(
-                    Point::new((index as f32 * bar_width).floor(), top),
-                    Size::new(width, bar_height),
-                    radius(bar_height).into(),
+                let gradient = Linear::new(Radians(0.0))
+                    .add_stop(0.0, tokens.lavender)
+                    .add_stop(1.0, slint_mix(tokens.lavender, tokens.blue, *level));
+
+                renderer.fill_quad(
+                    renderer::Quad {
+                        bounds: Rectangle {
+                            x: bounds.x + (index as f32 * bar_width).floor(),
+                            y: bounds.y + top,
+                            width,
+                            height: bar_height,
+                        },
+                        border: Border {
+                            color: Color::TRANSPARENT,
+                            width: 0.0,
+                            radius: Radius::from(radius(bar_height)),
+                        },
+                        shadow: Shadow::default(),
+                        snap: false,
+                    },
+                    Background::Gradient(Gradient::Linear(gradient)),
                 );
-
-                // `@linear-gradient(0deg, lavender 0%, lavender.slint_mix(blue, level)
-                // 100%)`: from the bar's bottom to its top, so the taller the
-                // level the bluer its cap.
-                let gradient =
-                    canvas::gradient::Linear::new(Point::new(0.0, height), Point::new(0.0, top))
-                        .add_stop(0.0, tokens.lavender)
-                        .add_stop(1.0, slint_mix(tokens.lavender, tokens.blue, *level));
-
-                frame.fill(&path, gradient);
             }
         } else {
             for index in 0..count {
-                let path = canvas::Path::rounded_rectangle(
-                    Point::new((index as f32 * bar_width).floor(), height - IDLE_HEIGHT),
-                    Size::new(width, IDLE_HEIGHT),
-                    radius(IDLE_HEIGHT).into(),
+                let bar_height = IDLE_HEIGHT;
+                renderer.fill_quad(
+                    renderer::Quad {
+                        bounds: Rectangle {
+                            x: bounds.x + (index as f32 * bar_width).floor(),
+                            y: bounds.y + height - bar_height,
+                            width,
+                            height: bar_height,
+                        },
+                        border: Border {
+                            color: Color::TRANSPARENT,
+                            width: 0.0,
+                            radius: Radius::from(radius(bar_height)),
+                        },
+                        shadow: Shadow::default(),
+                        snap: false,
+                    },
+                    tokens.surface_2,
                 );
-
-                frame.fill(&path, tokens.surface_2);
             }
         }
-
-        let geometry = frame.into_geometry();
-
-        renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
-            renderer.draw_geometry(geometry);
-        });
     }
 }
 

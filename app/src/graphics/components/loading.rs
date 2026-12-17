@@ -5,16 +5,19 @@
 //! `controls/loading.slint`: a 48-unit circle drawn as a stroked arc with a
 //! round cap and a gap, turned once every 1.9s.
 //!
-//! iced has no spinner and no arc outside its canvas geometry, so the arc is
-//! built with `iced::widget::canvas` primitives — a [`canvas::Path`] and a
-//! round-capped [`canvas::Stroke`] — and this widget draws the frame itself, the
-//! way iced's own `qr_code` does. A `canvas::Canvas` would add a second layer of
-//! per-widget state for the same result; drawing here keeps the rotation in the
-//! widget's own state, where [`Widget::update`] can advance it.
+//! The arc is rasterized into the renderer's vector atlas as a cached SVG image
+//! and only its rotation changes each frame; a `canvas::Canvas` would add a
+//! second layer of per-widget state for the same result, while this widget
+//! keeps the phase in its own state where [`Widget::update`] can advance it.
+
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::sync::{Mutex, OnceLock};
 
 use iced::advanced::graphics::geometry;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
+use iced::advanced::svg::{Handle, Svg as SvgImage};
 use iced::advanced::widget::{Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget};
 use iced::time::Instant;
@@ -195,31 +198,11 @@ where
         let state = tree.state.downcast_ref::<State>();
 
         let mut frame = canvas::Frame::new(renderer, bounds.size());
-
-        // The `.slint` fits its 48-unit view box to the laid-out box, but takes
-        // the stroke width from the `size` property; the two only disagree where
-        // a parent has shrunk the spinner.
-        let scale = bounds.width / VIEW_BOX;
-        let start_angle = state.phase * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
-
-        // Clockwise from the top of the circle, where the rotation's centre puts
-        // the start. iced's arc takes the sweep as an angle, so the flags Slint's
-        // `ArcTo` needs past a half turn have no counterpart here.
-        let arc = canvas::path::Arc {
-            center: Point::new(bounds.width / 2.0, bounds.height / 2.0),
-            radius: RADIUS * scale,
-            start_angle: Radians(start_angle),
-            end_angle: Radians(start_angle + self.arc_sweep()),
-        };
-
-        let path = canvas::Path::new(|builder| builder.arc(arc));
-        let stroke = canvas::Stroke::default()
-            .with_color(self.icon_color)
-            .with_width(self.size * self.stroke_width / VIEW_BOX)
-            .with_line_cap(canvas::LineCap::Round);
-
-        frame.stroke(&path, stroke);
-
+        let handle = arc_handle(self.stroke_width, self.arc_sweep());
+        let svg = SvgImage::new(handle)
+            .color(self.icon_color)
+            .rotation(Radians(state.phase * std::f32::consts::TAU));
+        frame.draw_svg(Rectangle::new(Point::ORIGIN, bounds.size()), svg);
         let geometry = frame.into_geometry();
 
         renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
@@ -236,6 +219,47 @@ where
     fn from(loading: Loading) -> Self {
         Self::new(loading)
     }
+}
+
+fn arc_handle(stroke_width: f32, sweep: f32) -> Handle {
+    static ARCS: OnceLock<Mutex<HashMap<(u32, u32), Handle>>> = OnceLock::new();
+
+    let key = (stroke_width.to_bits(), sweep.to_bits());
+    let arcs = ARCS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut arcs = arcs.lock().expect("Lock loading arc handles");
+    if let Some(handle) = arcs.get(&key) {
+        return handle.clone();
+    }
+
+    let mut markup =
+        String::from("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\">");
+
+    if sweep <= 0.0001 {
+        // Nothing to draw.
+    } else if sweep >= std::f32::consts::TAU - 0.0001 {
+        let _ = write!(
+            markup,
+            "<circle cx=\"24\" cy=\"24\" r=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"{stroke_width}\" stroke-linecap=\"round\"/>"
+        );
+    } else {
+        let start = -std::f32::consts::FRAC_PI_2;
+        let end = start + sweep;
+        let end_x = 24.0 + RADIUS * end.cos();
+        let end_y = 24.0 + RADIUS * end.sin();
+        let large = u8::from(sweep > std::f32::consts::PI);
+        let _ = write!(
+            markup,
+            "<path d=\"M 24 {} A {} {} 0 {large} 1 {end_x} {end_y}\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"{stroke_width}\" stroke-linecap=\"round\"/>",
+            24.0 - RADIUS,
+            RADIUS,
+            RADIUS,
+        );
+    }
+
+    markup.push_str("</svg>");
+    let handle = Handle::from_memory(markup.into_bytes());
+    let _ = arcs.insert(key, handle.clone());
+    handle
 }
 
 fn alpha(mut color: Color, alpha: f32) -> Color {

@@ -5,12 +5,11 @@
 //! `screens/game-screen.slint`: the current instance's summary on the left, the
 //! grouped instance list on the right, and the footer bar beneath.
 //!
-//! The `.slint` places its children by absolute `x`/`y`, which a `view` cannot:
-//! the screen is a row of two columns with the footer under them. The left column
-//! is the summary and, under it, the quick-join panel; the right one is the
-//! instance list, which is 680px wide and sits so that its rightmost 320px hangs
-//! past the window — that overhang is what its toolbar, empty state and scrollbar
-//! are inset from, so it is kept rather than trimmed.
+//! The left column is the summary and, under it, the quick-join panel; the right
+//! one is the instance list, 680px wide with its rightmost 320px hanging past the
+//! window. The list is anchored to the parent's right edge by the layout pass
+//! itself, so it follows a resize in the same frame; the footer overlays the
+//! bottom of the screen, as it does in Slint.
 //!
 //! What the port carries, and what stands in:
 //!
@@ -18,10 +17,8 @@
 //!   whole screen fades out over 200ms `ease-out-quad` once the swap's 16ms start
 //!   hold has passed, and stays mounted until the 250ms exit is over.
 //! * The intro: `GameIntro.played` drives the summary, quick-join, list, toolbar
-//!   and footer entrances through `Animate`. The `.slint`'s `intro-timer` that
-//!   waited for the listing before centring is replaced by the shell's
-//!   `center_current` task, which runs `InstancesList::scroll_to_current` when a
-//!   listing lands and when the selection moves.
+//!   and footer entrances; the list itself captures the centred top and plays its
+//!   staggered rows when the listing lands.
 //! * `FocusManager.clear()` on a press on empty space: iced moves focus with
 //!   `operation::focusable::unfocus()`.
 //! * The z-order the `.slint` gets from declaration order — the dim, then the
@@ -52,7 +49,7 @@ use crate::graphics::Tokens;
 use crate::graphics::components::{DropdownOption, Scrim};
 use crate::graphics::widgets::Animate;
 use iced::animation::Easing;
-use iced::widget::{column, container, stack};
+use iced::widget::{MouseArea, column, container, stack};
 use iced::{Color, Element, Length, Padding, Task};
 
 use super::game::footer::GameFooterBar;
@@ -66,34 +63,20 @@ use super::game::quick_join::{QuickJoinItem, QuickJoinPanel};
 use crate::app::Message as AppMessage;
 use crate::shared::{Shared, TransitionStage};
 
-/// The footer block's height: the 56px tiles on the window's bottom edge, the
-/// bar's own 42px at the bottom of them. The `.slint` drew the tiles 14px above
-/// its 42px bar; a `view` cannot paint outside its box, so the block carries
-/// both.
-pub const FOOTER_HEIGHT: f32 = 56.0;
 /// The title bar's height, which the app root reserves above every screen.
 pub const TITLE_BAR_HEIGHT: f32 = 44.0;
-
-/// The height the instance list fills: the window less the title bar and the
-/// footer.
-pub fn list_height(window_height: f32) -> f32 {
-    (window_height - TITLE_BAR_HEIGHT - FOOTER_HEIGHT).max(0.0)
-}
 /// The summary's `y: 8px`, shared with the list's toolbar so the two cards keep
 /// one top edge.
 const COLUMN_TOP: f32 = 8.0;
 /// The 4px between the summary and the quick-join panel under it.
 const SUMMARY_GAP: f32 = 4.0;
+/// The room the list leaves for the footer, which the quick-join panel also
+/// keeps clear: `height: parent.height - self.y - 60px`.
+const QUICK_JOIN_BOTTOM: f32 = 60.0;
 /// `InstancesList { width: 680px }` and the `320px` it hangs past the window's
 /// right edge: the visible slice is the window's rightmost 360px.
 const LIST_WIDTH: f32 = 680.0;
 const LIST_OVERHANG: f32 = 320.0;
-/// `x: parent.width - self.width + 320px`: where the list starts in a window of
-/// this width.
-pub fn list_left(window_width: f32) -> f32 {
-    (window_width - (LIST_WIDTH - LIST_OVERHANG)).max(0.0)
-}
-
 /// A toolbar selector option.
 fn option(key: &str, label: &str) -> DropdownOption {
     DropdownOption {
@@ -114,8 +97,9 @@ pub enum Message {
     SelectInstance(String),
     /// A group heading was clicked: it collapses or expands.
     ToggleGroup(String),
-    /// A card was right-clicked: its menu opens without selecting it.
-    InstanceMenu(String),
+    /// A card was right-clicked: its menu opens at the pointer without
+    /// selecting it.
+    InstanceMenu { key: String, x: f32, y: f32 },
     /// The summary's pill, which means launch, stop or cancel depending on the
     /// state the caller set.
     SummaryPress,
@@ -150,8 +134,8 @@ pub enum Message {
     SortOpened(bool),
     /// The group dropdown opened or closed.
     GroupOpened(bool),
-    /// The list reported its scroll offset.
-    Scrolled(f32),
+    /// `move-selection`: Up/Down or Alt-wheel stepped the selection.
+    MoveSelection(i32),
     /// A press on empty space clears focus.
     FocusCleared,
     /// A press that has no action of its own, such as the search button.
@@ -177,6 +161,10 @@ pub enum RowData {
         accent: Color,
         /// `collapsed`.
         collapsed: bool,
+        /// Whether the next position change animates on the FLIP curve.
+        flip: bool,
+        /// The collapse fade target: a collapsed group's cards stay at 0.
+        opacity: f32,
         /// `row-y`, which the list places the row at.
         row_y: f32,
         /// The height the layout gave it.
@@ -200,6 +188,10 @@ pub enum RowData {
         current: bool,
         /// The background image behind the row, when it has one.
         background: Option<iced::widget::image::Handle>,
+        /// Whether the next position change animates on the FLIP curve.
+        flip: bool,
+        /// The collapse fade target.
+        opacity: f32,
         /// `row-y`.
         row_y: f32,
         /// The height the layout gave it.
@@ -262,6 +254,17 @@ pub struct GameData {
     pub show_placeholder: bool,
     /// The total scrollable height of the list content.
     pub content_height: f32,
+    /// The current instance's `(row_y, height)`, which the list centres on.
+    pub current_row: Option<(f32, f32)>,
+    /// Bumped when the list should glide its current row to the centre.
+    pub selection_serial: u64,
+    /// `group-scroll-y` and the serial that asks the list to bring a newly
+    /// opened group's header below the toolbar.
+    pub group_scroll_y: f32,
+    pub group_scroll_serial: u64,
+    /// `settling` and `toggle-locked`, as deadlines.
+    pub settle_until: Option<iced::time::Instant>,
+    pub toggle_lock_until: Option<iced::time::Instant>,
     /// True for the first batch of rows, which plays the staggered entrance;
     /// later rows use the shorter appear animation.
     pub list_intro: bool,
@@ -304,6 +307,12 @@ impl Default for GameData {
             group_mode: "none".to_string(),
             show_placeholder: false,
             content_height: 0.0,
+            current_row: None,
+            selection_serial: 0,
+            group_scroll_y: 0.0,
+            group_scroll_serial: 0,
+            settle_until: None,
+            toggle_lock_until: None,
             list_intro: false,
             has_loader: false,
             music_live: false,
@@ -325,8 +334,6 @@ pub struct GameScreen {
     data: GameData,
     /// `OverlayShadow.screen-open`: whether the dim behind the overlay is up.
     screen_open: bool,
-    /// `scroll-y`: the offset the list last reported.
-    scroll_y: f32,
     /// Which dropdown is open, so its chevron plays its flip.
     sort_open: bool,
     group_open: bool,
@@ -338,7 +345,6 @@ impl GameScreen {
         Self {
             data: GameData::default(),
             screen_open: false,
-            scroll_y: 0.0,
             sort_open: false,
             group_open: false,
         }
@@ -360,7 +366,6 @@ impl GameScreen {
 
     pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Task<AppMessage> {
         match message {
-            Message::Scrolled(y) => self.scroll_y = y,
             Message::SortOpened(open) => self.sort_open = open,
             Message::GroupOpened(open) => self.group_open = open,
             Message::FocusCleared => {
@@ -379,15 +384,17 @@ impl GameScreen {
         let data = &shared.game;
 
         // The `.slint` root places the two as siblings: the column at the left edge
-        // and the list `parent.width - 360px` in, running past the window. Laid out
-        // side by side the list would start after the column and the window would
-        // show the wrong slice of it.
+        // and the list `parent.width - 360px` in, running past the window. The
+        // right anchor is resolved against the parent's laid-out width, so it
+        // follows a window resize in the same frame instead of waiting for a
+        // stored window-size update.
         let list: Element<'_, AppMessage> = crate::graphics::widgets::Position::new(
-            self.instance_list(tokens, data, shared.i18n, shared.window_size.height),
-            list_left(shared.window_size.width),
+            self.instance_list(tokens, data, shared.i18n),
+            0.0,
             0.0,
         )
         .width(LIST_WIDTH)
+        .right_anchored(LIST_OVERHANG)
         .clip(true)
         .into();
 
@@ -399,17 +406,27 @@ impl GameScreen {
             .height(Length::Fill)
             .into();
 
-        let body: Element<'_, AppMessage> = stack![list, column]
+        // Declaration order is the z-order: the summary and quick-join sit below
+        // the list when a long title widens the column into its slice.
+        let body: Element<'_, AppMessage> = stack![column, list]
             .width(Length::Fill)
             .height(Length::Fill)
             .into();
 
-        let footer: Element<'_, AppMessage> = container(self.footer(tokens, data))
+        // The footer overlays the bottom of the screen, as it does in Slint; its
+        // shield captures presses and the wheel on empty bar space so they do not
+        // reach the list underneath.
+        let footer: Element<'_, AppMessage> = MouseArea::new(self.footer(tokens, data))
+            .on_press(AppMessage::Game(Message::Ignored))
+            .on_scroll(|_| AppMessage::Game(Message::Ignored))
+            .into();
+        let footer: Element<'_, AppMessage> = container(footer)
             .width(Length::Fill)
-            .height(Length::Fixed(FOOTER_HEIGHT))
+            .height(Length::Fill)
+            .align_y(iced::alignment::Vertical::Bottom)
             .into();
 
-        let screen: Element<'_, AppMessage> = column![body, footer]
+        let screen: Element<'_, AppMessage> = stack![body, footer]
             .width(Length::Fill)
             .height(Length::Fill)
             .into();
@@ -461,6 +478,7 @@ impl GameScreen {
                     .height(Length::Fill)
                     .padding(Padding {
                         top: SUMMARY_GAP,
+                        bottom: QUICK_JOIN_BOTTOM,
                         ..Padding::ZERO
                     }),
             );
@@ -552,7 +570,6 @@ impl GameScreen {
         tokens: Tokens,
         data: &'d GameData,
         i18n: crate::i18n::Lang,
-        window_height: f32,
     ) -> Element<'d, AppMessage> {
         use crate::i18n::game::instances_list_tool_bar as text;
 
@@ -567,6 +584,8 @@ impl GameScreen {
                     count,
                     accent,
                     collapsed,
+                    flip,
+                    opacity,
                     row_y,
                     height,
                 } => InstanceListRow::group(
@@ -576,9 +595,12 @@ impl GameScreen {
                         .count(*count)
                         .accent(*accent)
                         .collapsed(*collapsed)
+                        .locked_until(data.toggle_lock_until)
                         .on_clicked(instances_list::Message::GroupClicked(key.clone())),
                 )
-                .key(uid.clone()),
+                .key(uid.clone())
+                .flip(*flip)
+                .opacity(*opacity),
                 RowData::Card {
                     uid,
                     key,
@@ -588,6 +610,8 @@ impl GameScreen {
                     last_played,
                     current,
                     background,
+                    flip,
+                    opacity,
                     row_y,
                     height,
                 } => {
@@ -602,13 +626,16 @@ impl GameScreen {
                     card = card
                         .current(*current)
                         .on_clicked(instances_list::Message::CardClicked(key.clone()))
-                        .on_right_clicked(instances_list::Message::CardRightClicked(key.clone()));
+                        .on_right_clicked(key.clone());
 
                     if let Some(background) = background {
                         card = card.background(background.clone());
                     }
 
-                    InstanceListRow::card(*row_y, *height, card).key(uid.clone())
+                    InstanceListRow::card(*row_y, *height, card)
+                        .key(uid.clone())
+                        .flip(*flip)
+                        .opacity(*opacity)
                 }
             })
             .collect();
@@ -656,19 +683,17 @@ impl GameScreen {
             )
             .intro_played(data.listing_ready);
 
-        let viewport_height = list_height(window_height);
-
         InstancesList::new()
-            // The list fills what the footer leaves: the `.slint` root read its
-            // own `height`, and iced cannot.
-            .height(viewport_height)
-            // `rail-x` measures a row against the list's own height, which the
-            // `.slint` root read from itself.
-            .viewport_height(viewport_height)
-            .scroll_y(self.scroll_y)
             .intro_played(data.listing_ready)
             .list_intro(data.list_intro)
             .content_height(data.content_height)
+            .current_row(data.current_row)
+            .selection_serial(data.selection_serial)
+            .group_scroll_y(data.group_scroll_y)
+            .group_scroll_serial(data.group_scroll_serial)
+            .settle_until(data.settle_until)
+            .toggle_lock_until(data.toggle_lock_until)
+            .dropdown_open(self.sort_open || self.group_open)
             .show_placeholder(data.show_placeholder)
             .placeholder_title(crate::i18n::game::instances_list::no_matching_instances_in(
                 i18n,
@@ -682,8 +707,10 @@ impl GameScreen {
             .map(|message| match message {
                 instances_list::Message::CardClicked(key) => Message::SelectInstance(key),
                 instances_list::Message::GroupClicked(key) => Message::ToggleGroup(key),
-                instances_list::Message::CardRightClicked(key) => Message::InstanceMenu(key),
-                instances_list::Message::Scrolled(y) => Message::Scrolled(y),
+                instances_list::Message::CardRightClicked { key, x, y } => {
+                    Message::InstanceMenu { key, x, y }
+                }
+                instances_list::Message::MoveSelection(delta) => Message::MoveSelection(delta),
                 instances_list::Message::FocusCleared => Message::FocusCleared,
                 instances_list::Message::ToolBar(toolbar) => match toolbar {
                     instance_list_tool_bar::Message::SearchChanged(query) => {

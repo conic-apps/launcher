@@ -38,6 +38,7 @@ use std::rc::Rc;
 use crate::graphics::widgets::button;
 use iced::advanced::graphics::geometry::Renderer as _;
 use iced::advanced::layout::{self, Layout};
+use iced::advanced::svg::Svg as SvgImage;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
 use iced::animation::{Animation, Easing};
@@ -287,15 +288,14 @@ where
         }
     }
 
-    /// The chevron, turned by the animation.
+    /// The chevron, turned by the animation as a cached SVG image.
     ///
     /// `AppIcon` cannot turn: iced's `Transformation` has translation and scale
     /// and nothing else, and a widget's transformation is applied to the whole
-    /// renderer. A `canvas::Frame` can rotate, so the glyph is drawn here through
-    /// one — from the same generated path data `AppIcon` uses, so the two cannot
-    /// drift apart.
+    /// renderer. A `canvas::Frame` carries the rotation into the image primitive,
+    /// where the renderer reuses the rasterized glyph across angles.
     fn draw_chevron(&self, renderer: &mut Renderer, header: Rectangle, angle: f32) {
-        let Some(glyph) = icons::glyph("chevron-down") else {
+        let Some(handle) = icons::svg_handle("chevron-down") else {
             return;
         };
 
@@ -315,30 +315,18 @@ where
 
         let mut frame = canvas::Frame::new(renderer, bounds.size());
         let center = frame.center();
-
-        // `transform-origin: { x: self.width / 2, y: self.height / 2 }`.
         frame.translate(Vector::new(center.x, center.y));
         frame.rotate(Radians(angle));
         frame.translate(Vector::new(-center.x, -center.y));
-        // View-box units against frame pixels: see `AppIcon`.
-        let stroke_scale = bounds.width / glyph.viewbox;
-        frame.scale(stroke_scale);
+        frame.draw_svg(
+            Rectangle::new(Point::ORIGIN, bounds.size()),
+            SvgImage::new(handle).color(color),
+        );
 
-        frame.fill(&glyph.fill, color);
-
-        if let Some(width) = glyph.stroke_width {
-            frame.stroke(
-                &glyph.stroke,
-                canvas::Stroke::default()
-                    .with_color(color)
-                    .with_width(width * stroke_scale)
-                    .with_line_cap(canvas::LineCap::Round)
-                    .with_line_join(canvas::LineJoin::Round),
-            );
-        }
+        let geometry = frame.into_geometry();
 
         renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
-            renderer.draw_geometry(frame.into_geometry());
+            renderer.draw_geometry(geometry);
         });
     }
 }

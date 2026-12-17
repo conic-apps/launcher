@@ -663,37 +663,7 @@ fn draw_glyph<Renderer>(
 ) where
     Renderer: geometry::Renderer,
 {
-    let Some(glyph) = icons::glyph(name) else {
-        return;
-    };
-
-    let mut frame = canvas::Frame::new(renderer, Size::new(size, size));
-    frame.scale(size / glyph.viewbox);
-    // The file's widths are in view-box units, and a stroke is drawn in frame
-    // pixels: an unscaled 32-unit Ionicons stroke over a 20px glyph is a solid
-    // square. `AppIcon` scales it; this copy of the drawing did not.
-    let stroke_scale = size / glyph.viewbox;
-
-    if !no_fill {
-        frame.fill(&glyph.fill, color);
-    }
-
-    if let Some(width) = glyph.stroke_width {
-        frame.stroke(
-            &glyph.stroke,
-            canvas::Stroke::default()
-                .with_color(color)
-                .with_width(width * stroke_scale)
-                .with_line_cap(canvas::LineCap::Round)
-                .with_line_join(canvas::LineJoin::Round),
-        );
-    }
-
-    let geometry = frame.into_geometry();
-
-    renderer.with_translation(Vector::new(at.x, at.y), |renderer| {
-        renderer.draw_geometry(geometry);
-    });
+    crate::graphics::icons::draw_glyph(renderer, at, name, size, color, no_fill);
 }
 
 /// Whether the event is pointer input, which is what a disabled group withholds

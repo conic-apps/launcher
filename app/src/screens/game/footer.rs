@@ -28,11 +28,9 @@
 //!   geometry fade as one picture.
 //! * `drop-shadow-*`: iced's [`Shadow`] has one blur radius and one offset, which
 //!   is what each of these carries.
-//! * The `shield`: it exists so presses on the bar's empty space do not reach the
-//!   card underneath, and to swallow the wheel so the instance list does not
-//!   scroll under the bar. Neither applies here: iced only sends a press to a
-//!   widget that claimed it, and the bar is a sibling below the list rather than an
-//!   overlay over it, so nothing underneath is reachable through it.
+//! * The `shield`: the screen overlays this block on the bottom of the list and
+//!   wraps it in a press/scroll shield, so presses on the bar's empty space do not
+//!   reach the list and the wheel does not scroll it under the bar.
 
 use crate::graphics::Tokens;
 use crate::graphics::components::AppIcon;

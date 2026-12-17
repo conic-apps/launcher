@@ -17,13 +17,25 @@ use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget};
 use iced::{Element, Event, Length, Rectangle, Size, Theme, Vector, mouse};
 
+/// Which edge the horizontal offset is measured from.
+#[derive(Clone, Copy)]
+enum Horizontal {
+    Left(f32),
+    /// `parent.width - child.width + overhang`, the `.slint`'s right-anchored
+    /// form, evaluated against the parent's laid-out width rather than a stored
+    /// window size.
+    Right {
+        overhang: f32,
+    },
+}
+
 /// Draws `content` at an offset inside the parent's box.
 pub struct Position<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,
 {
     content: Element<'a, Message, Theme, Renderer>,
-    x: f32,
+    x: Horizontal,
     y: f32,
     width: Option<f32>,
     height: Option<f32>,
@@ -37,12 +49,19 @@ where
     pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>, x: f32, y: f32) -> Self {
         Self {
             content: content.into(),
-            x,
+            x: Horizontal::Left(x),
             y,
             width: None,
             height: None,
             clip: false,
         }
+    }
+
+    /// Anchors the child's right edge `overhang` past the parent's right edge,
+    /// so it follows the parent's actual width on every layout pass.
+    pub fn right_anchored(mut self, overhang: f32) -> Self {
+        self.x = Horizontal::Right { overhang };
+        self
     }
 
     /// Gives the child this explicit layout width, instead of the parent's.
@@ -62,6 +81,15 @@ where
     pub fn clip(mut self, clip: bool) -> Self {
         self.clip = clip;
         self
+    }
+}
+
+impl Horizontal {
+    fn x(self, parent_width: f32, child_width: f32) -> f32 {
+        match self {
+            Self::Left(x) => x,
+            Self::Right { overhang } => parent_width - child_width + overhang,
+        }
     }
 }
 
@@ -103,7 +131,9 @@ where
             &layout::Limits::new(child_size, child_size),
         );
 
-        layout::Node::with_children(size, vec![child.move_to(iced::Point::new(self.x, self.y))])
+        let x = self.x.x(size.width, child_size.width);
+
+        layout::Node::with_children(size, vec![child.move_to(iced::Point::new(x, self.y))])
     }
 
     fn operate(
@@ -233,5 +263,19 @@ where
 {
     fn from(position: Position<'a, Message, Theme, Renderer>) -> Self {
         Self::new(position)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Horizontal;
+
+    #[test]
+    fn a_right_anchored_child_follows_the_parent_width() {
+        let anchor = Horizontal::Right { overhang: 320.0 };
+
+        assert_eq!(anchor.x(840.0, 680.0), 480.0);
+        assert_eq!(anchor.x(1280.0, 680.0), 920.0);
+        assert_eq!(Horizontal::Left(12.0).x(1280.0, 680.0), 12.0);
     }
 }

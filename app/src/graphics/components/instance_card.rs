@@ -787,7 +787,7 @@ fn draw_glyph<Renderer>(renderer: &mut Renderer, tokens: Tokens, origin: Point, 
 where
     Renderer: geometry::Renderer,
 {
-    let Some(glyph) = icons::glyph(EDIT_ICON_NAME) else {
+    let Some(handle) = icons::variant_handle(EDIT_ICON_NAME, None, false, EDIT_ICON_SIZE) else {
         return;
     };
 
@@ -803,21 +803,10 @@ where
         ),
     );
 
-    // View-box units against frame pixels: see `AppIcon`.
-    let stroke_scale = EDIT_ICON_SIZE / glyph.viewbox;
-    frame.scale(stroke_scale);
-    frame.fill(&glyph.fill, color);
-
-    if let Some(width) = glyph.stroke_width {
-        frame.stroke(
-            &glyph.stroke,
-            canvas::Stroke::default()
-                .with_color(color)
-                .with_width(width * stroke_scale)
-                .with_line_cap(canvas::LineCap::Round)
-                .with_line_join(canvas::LineJoin::Round),
-        );
-    }
+    frame.draw_svg(
+        Rectangle::new(Point::ORIGIN, Size::new(EDIT_ICON_SIZE, EDIT_ICON_SIZE)),
+        iced::advanced::svg::Svg::new(handle).color(color),
+    );
 
     let geometry = frame.into_geometry();
 

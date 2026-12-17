@@ -19,8 +19,8 @@
 //!   which keeps the clicks, the menu and the keyboard in iced's widget while
 //!   the pixels are the `.slint`'s. Its padding makes that invisible field
 //!   exactly [`HEIGHT`] tall, so the whole head is live.
-//! * The chevron is a small canvas widget that flips over 200ms `ease-in-out`
-//!   (a vertical scale from +100% to -100%) with the `.slint` opacity dip.
+//! * The chevron is a cached SVG image that flips vertically over 200ms
+//!   `ease-in-out` with the `.slint` opacity dip.
 //! * `overflow: elide` on the selected label: iced shapes no ellipsis, so the
 //!   label is one unwrapped line that the box clips.
 //! * `dropdown-id` names the dropdown to the `Dropdown` global so the global's
@@ -30,19 +30,19 @@
 //!   chevron; iced's `pick_list` reports open and close as [`Message::Opened`].
 
 use iced::advanced::Widget;
-use iced::advanced::graphics::geometry::Renderer as _;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
+use iced::advanced::svg::{Renderer as _, Svg as SvgImage};
 use iced::advanced::text::{LineHeight, Shaping};
 use iced::advanced::widget::{Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell};
 use iced::animation::{Animation, Easing};
 use iced::widget::overlay::menu;
 use iced::widget::pick_list::{self, Handle, Icon, PickList};
-use iced::widget::{Stack, canvas, container, row, text};
+use iced::widget::{Stack, container, row, text};
 use iced::{
-    Background, Border, Color, Element, Event, Font, Length, Padding, Pixels, Rectangle, Shadow,
-    Size, Theme, Vector, mouse, window,
+    Background, Border, Color, Element, Event, Font, Length, Padding, Pixels, Point, Rectangle,
+    Shadow, Size, Theme, Vector, mouse, window,
 };
 
 use crate::graphics::Tokens;
@@ -343,7 +343,11 @@ impl Widget<Message, Theme, iced::Renderer> for FlipChevron {
             state.progress.go_mut(target, *now);
         }
 
-        state.value = state.progress.interpolate_with(|value| value, *now);
+        state.value = if state.progress.is_animating(*now) {
+            state.progress.interpolate_with(|value| value, *now)
+        } else {
+            state.target
+        };
 
         if state.progress.is_animating(*now) {
             shell.request_redraw();
@@ -366,33 +370,14 @@ impl Widget<Message, Theme, iced::Renderer> for FlipChevron {
         let opacity = 1.0 - 0.3 * (1.0 - (1.0 - 2.0 * state.value).abs());
         let color = alpha(fade_label(self.tokens), opacity);
 
-        let Some(glyph) = crate::graphics::icons::glyph("chevron-down") else {
+        let Some(handle) = crate::graphics::icons::scaled_handle("chevron-down", scale_y) else {
             return;
         };
 
-        let mut frame = canvas::Frame::new(&*renderer, Size::new(CHEVRON_SIZE, CHEVRON_SIZE));
-        let center = frame.center();
-        frame.translate(Vector::new(center.x, center.y));
-        frame.scale_nonuniform(Vector::new(1.0, scale_y));
-        frame.translate(Vector::new(-center.x, -center.y));
-
-        let scale = CHEVRON_SIZE / glyph.viewbox;
-        frame.scale(scale);
-        frame.fill(&glyph.fill, color);
-
-        if let Some(width) = glyph.stroke_width {
-            frame.stroke(
-                &glyph.stroke,
-                canvas::Stroke::default()
-                    .with_color(color)
-                    .with_width(width * scale)
-                    .with_line_cap(canvas::LineCap::Round)
-                    .with_line_join(canvas::LineJoin::Round),
-            );
-        }
-
+        let chevron_bounds = Rectangle::new(Point::ORIGIN, Size::new(CHEVRON_SIZE, CHEVRON_SIZE));
+        let chevron = SvgImage::new(handle).color(color);
         renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
-            renderer.draw_geometry(frame.into_geometry());
+            renderer.draw_svg(chevron, chevron_bounds, chevron_bounds);
         });
     }
 }

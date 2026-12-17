@@ -27,9 +27,9 @@
 //!   [`dialogs::decode_background`](crate::overlays::dialogs::controller) is
 //!   the decode half, and it must not run per frame, so a row draws no picture
 //!   until the cache lands.
-//! * **The reveal and the FLIP.** The screen's entrance animates rows when they
-//!   mount; this controller does not keep a 50ms reveal timer or reconcile the
-//!   previous row order, so a reorder is drawn in one frame rather than gliding.
+//! * **The reveal and the FLIP motion.** The rows carry `flip` and `opacity` so
+//!   the list can animate a reorder, a collapse and later rows; the list widget
+//!   owns the animation clocks and the 50ms reveal delay.
 //! * **Playtime is read lazily and memoised** by [`Listing::playtime`], the way
 //!   the controller cached it, so a frame that draws the summary costs one
 //!   `instance/` walk the first time and nothing after it.
@@ -39,6 +39,7 @@ use std::convert::identity;
 
 use crate::graphics::Tokens;
 use iced::Task;
+use iced::time::{Duration, Instant};
 use instance::{Instance, ModLoaderType, SortBy};
 
 use super::last_played;
@@ -68,7 +69,7 @@ const LOADERS: [(&str, &str); 5] = [
 
 /// The rows [`Listing::rows`] built: what the list draws, the height its content
 /// occupies, and where the current instance's card is, which is what
-/// `InstancesList::scroll_to_current` centres on.
+/// the list centres on.
 #[derive(Debug, Clone, Default)]
 pub struct Rows {
     /// The rows, already ordered and measured.
@@ -102,6 +103,20 @@ pub struct Listing {
     landed: bool,
     /// The playtimes already counted, so the summary costs one walk.
     playtime: HashMap<String, u64>,
+    /// Whether the next layout animates on the FLIP curve (`true`) or the
+    /// collapse curve (`false`); reset after every build.
+    flip: bool,
+    /// A group that was just opened and whose header the list should bring below
+    /// the toolbar once the new rows are measured.
+    pending_group_scroll: Option<String>,
+    /// `group-scroll-y` and `group-scroll-serial`.
+    group_scroll_y: f32,
+    group_scroll_serial: u64,
+    /// Bumped when the selection should glide to the centre.
+    selection_serial: u64,
+    /// `settling` and `toggle-locked`, as deadlines rather than timers.
+    settle_until: Option<Instant>,
+    toggle_lock_until: Option<Instant>,
 }
 
 impl Default for Listing {
@@ -115,6 +130,13 @@ impl Default for Listing {
             expanded: BTreeMap::new(),
             landed: false,
             playtime: HashMap::new(),
+            flip: true,
+            pending_group_scroll: None,
+            group_scroll_y: 0.0,
+            group_scroll_serial: 0,
+            selection_serial: 0,
+            settle_until: None,
+            toggle_lock_until: None,
         }
     }
 }
@@ -137,6 +159,13 @@ impl Listing {
             expanded: saved.expanded.into_iter().collect(),
             landed: false,
             playtime: HashMap::new(),
+            flip: true,
+            pending_group_scroll: None,
+            group_scroll_y: 0.0,
+            group_scroll_serial: 0,
+            selection_serial: 0,
+            settle_until: None,
+            toggle_lock_until: None,
         }
     }
 
@@ -264,9 +293,8 @@ impl Listing {
         self.expanded.get(key).copied().unwrap_or(true)
     }
 
-    /// Makes `key` the current instance, and — when the list is grouped by loader
-    /// — opens its group and closes the others, the accordion rule the group
-    /// header and the arrow keys share. Returns whether the selection moved.
+    /// Makes `key` the current instance without moving any group. Returns
+    /// whether the selection moved.
     ///
     /// A key that names no listed instance changes nothing.
     pub fn select(&mut self, key: &str) -> bool {
@@ -274,16 +302,8 @@ impl Listing {
             return false;
         }
 
-        let Some(instance) = self.instances.iter().find(|instance| instance.id == key) else {
+        if !self.instances.iter().any(|instance| instance.id == key) {
             return false;
-        };
-
-        if self.group == GroupMode::Loader {
-            let target = loader_key(instance);
-            for (group, _) in LOADERS {
-                self.expanded.insert(group.to_string(), group == target);
-            }
-            self.expanded.insert(target.to_string(), true);
         }
 
         self.current = Some(key.to_string());
@@ -292,11 +312,192 @@ impl Listing {
         true
     }
 
-    /// Collapses `key`'s group, or opens it, and writes the choice.
-    pub fn toggle(&mut self, key: &str) {
-        let open = !self.expanded(key);
-        self.expanded.insert(key.to_string(), open);
+    /// Asks the list to glide its current row to the centre. A card press does
+    /// this even when the card was already current, as does the keyboard step.
+    pub fn center(&mut self) {
+        self.selection_serial = self.selection_serial.wrapping_add(1);
+    }
+
+    /// Whether a group click is still locked out while a collapse/expand plays.
+    pub fn toggle_locked(&self) -> bool {
+        self.toggle_lock_until
+            .is_some_and(|until| Instant::now() < until)
+    }
+
+    /// Collapses `key`'s group, or opens it and closes every other group, and
+    /// writes the choice. Returns whether the group is now open.
+    pub fn toggle(&mut self, key: &str) -> bool {
+        let expanded = self.expanded(key);
+        let now = Instant::now();
+
+        // Slint's list component holds the locks for the whole animation: the
+        // collapse curve is 300ms and the scroll is released a little later.
+        self.settle_until = Some(now + Duration::from_millis(700));
+        self.toggle_lock_until = Some(now + Duration::from_millis(350));
+        // Collapsing closes the gap on the 300ms curve; opening is a FLIP.
+        self.flip = !expanded;
+
+        if expanded {
+            self.expanded.insert(key.to_string(), false);
+        } else {
+            for group in self.group_keys() {
+                self.expanded.insert(group, false);
+            }
+            self.expanded.insert(key.to_string(), true);
+            self.pending_group_scroll = Some(key.to_string());
+        }
+
         self.persist();
+
+        !expanded
+    }
+
+    /// The headers of the groups the current filter and grouping produce.
+    fn group_keys(&self) -> Vec<String> {
+        let filtered = self.filtered();
+        Group::of(&filtered, self.group)
+            .into_iter()
+            .map(|group| group.key.to_string())
+            .collect()
+    }
+
+    /// `move-selection`: steps the current instance one place through the
+    /// displayed order, opening the target's group when grouped. The ends do
+    /// not wrap. Returns whether the selection moved.
+    pub fn move_selection(&mut self, direction: i32) -> bool {
+        if direction == 0 {
+            return false;
+        }
+
+        let filtered = self.filtered();
+        let mut seen = std::collections::HashSet::new();
+        let mut ordered: Vec<(String, String)> = Vec::new();
+        for group in Group::of(&filtered, self.group) {
+            for instance in group.members {
+                if seen.insert(instance.id.clone()) {
+                    ordered.push((group.key.to_string(), instance.id.clone()));
+                }
+            }
+        }
+        if ordered.is_empty() {
+            return false;
+        }
+
+        let current = self
+            .current
+            .as_deref()
+            .and_then(|id| ordered.iter().position(|(_, instance)| instance == id));
+        let next = match current {
+            Some(index) => index as i32 + direction,
+            None if direction < 0 => (ordered.len() - 1) as i32,
+            None => 0,
+        };
+        if next < 0 || next >= ordered.len() as i32 {
+            return false;
+        }
+
+        let (group, id) = ordered[next as usize].clone();
+        if !self.adopt_selection(group, id) {
+            return false;
+        }
+
+        self.center();
+        true
+    }
+
+    fn adopt_selection(&mut self, group: String, id: String) -> bool {
+        if self.current.as_deref() == Some(id.as_str()) {
+            return false;
+        }
+
+        if self.group == GroupMode::Loader {
+            for key in self.group_keys() {
+                self.expanded.insert(key.clone(), key == group);
+            }
+            self.expanded.insert(group, true);
+            self.flip = true;
+        }
+
+        self.current = Some(id);
+        self.persist();
+
+        true
+    }
+
+    /// `GameState.toggle-group`'s accordion rule on a saved state that carried
+    /// several open groups: keep the current instance's group and close the rest.
+    pub fn normalize_expanded(&mut self) {
+        if self.group != GroupMode::Loader {
+            return;
+        }
+
+        let filtered = self.filtered();
+        let group_keys: Vec<String> = Group::of(&filtered, self.group)
+            .into_iter()
+            .map(|group| group.key.to_string())
+            .collect();
+        let open: Vec<&String> = group_keys.iter().filter(|key| self.expanded(key)).collect();
+        if open.len() <= 1 {
+            return;
+        }
+
+        let current_group = self.current().map(|instance| {
+            if instance.is_starred() {
+                "starred".to_string()
+            } else {
+                loader_key(instance).to_string()
+            }
+        });
+        let keep = current_group
+            .filter(|key| open.contains(&key))
+            .unwrap_or_else(|| open[0].clone());
+        for key in group_keys {
+            self.expanded.insert(key.clone(), key == keep);
+        }
+        self.flip = true;
+    }
+
+    /// After rows were measured for a newly opened group, records its header's
+    /// top so the list can bring it below the toolbar.
+    pub fn apply_pending_group_scroll(&mut self, rows: &Rows) {
+        let Some(key) = self.pending_group_scroll.take() else {
+            return;
+        };
+
+        if let Some(y) = rows.rows.iter().find_map(|row| match row {
+            RowData::Group {
+                key: group, row_y, ..
+            } if group == &key => Some(*row_y),
+            _ => None,
+        }) {
+            self.group_scroll_y = y;
+            self.group_scroll_serial = self.group_scroll_serial.wrapping_add(1);
+        }
+    }
+
+    /// Resets the layout's motion kind after the rows have baked it in.
+    pub fn finish_layout(&mut self) {
+        self.flip = true;
+    }
+
+    pub fn selection_serial(&self) -> u64 {
+        self.selection_serial
+    }
+
+    pub fn group_scroll_y(&self) -> f32 {
+        self.group_scroll_y
+    }
+
+    pub fn group_scroll_serial(&self) -> u64 {
+        self.group_scroll_serial
+    }
+
+    pub fn settle_until(&self) -> Option<Instant> {
+        self.settle_until
+    }
+
+    pub fn toggle_lock_until(&self) -> Option<Instant> {
+        self.toggle_lock_until
     }
 
     /// The instance's playtime in seconds, counted once per listing.
@@ -327,18 +528,17 @@ impl Listing {
                 count: group.members.len() as i32,
                 accent: accent(tokens, group.key),
                 collapsed,
+                flip: self.flip,
+                opacity: 1.0,
                 row_y,
                 height: GROUP_HEIGHT,
             });
             row_y += GROUP_HEIGHT;
 
-            // A collapsed group's cards are dropped: the model has no FLIP
-            // animation to keep them in place while the rows below glide up, so a
-            // hidden card would hold the same slot as an open one.
-            if collapsed {
-                continue;
-            }
-
+            // A collapsed group keeps its cards in the model, at the positions
+            // they would have when open, with `opacity: 0`: the cards fade in
+            // place while the rows below glide up, never moving themselves.
+            let mut member_y = row_y;
             for instance in group.members {
                 let is_current = self.current.as_deref() == Some(instance.id.as_str());
                 rows.push(RowData::Card {
@@ -351,9 +551,15 @@ impl Listing {
                     current: is_current,
                     // See the module notes: the decode cache is not ported.
                     background: None,
-                    row_y,
+                    flip: self.flip,
+                    opacity: if collapsed { 0.0 } else { 1.0 },
+                    row_y: member_y,
                     height: CARD_HEIGHT,
                 });
+                member_y += CARD_HEIGHT;
+                if collapsed {
+                    continue;
+                }
                 // The current instance is centred on the first row that shows it,
                 // which is the starred copy when it has one.
                 if current.is_none() && is_current {
@@ -589,7 +795,7 @@ mod tests {
     }
 
     #[test]
-    fn a_collapsed_group_keeps_its_header_and_drops_its_cards() {
+    fn a_collapsed_group_keeps_its_cards_hidden_in_place() {
         let listing = listing(
             vec![instance("a", Some(ModLoaderType::Forge))],
             GroupMode::Loader,
@@ -599,18 +805,50 @@ mod tests {
 
         let open = listing.rows(Tokens::default(), Lang::default());
         let shut = closed.rows(Tokens::default(), Lang::default());
+        closed.finish_layout();
 
         assert_eq!(open.rows.len(), 2);
-        assert_eq!(shut.rows.len(), 1);
+        assert_eq!(shut.rows.len(), 2, "the hidden card stays in the model");
         assert_eq!(
             shut.height,
             GAP_TOP + GROUP_HEIGHT + 100.0,
             "a collapsed group's cards take no room"
         );
+        match &shut.rows[1] {
+            crate::screens::game::RowData::Card {
+                opacity,
+                row_y,
+                flip,
+                ..
+            } => {
+                assert_eq!(*opacity, 0.0);
+                assert_eq!(*row_y, GAP_TOP + GROUP_HEIGHT);
+                assert!(!flip, "a collapse uses the 300ms curve");
+            }
+            _ => panic!("expected the hidden card"),
+        }
     }
 
     #[test]
-    fn selecting_an_instance_in_a_grouped_list_opens_only_its_group() {
+    fn opening_a_group_closes_the_others() {
+        let mut listing = listing(
+            vec![
+                instance("a", Some(ModLoaderType::Fabric)),
+                instance("b", Some(ModLoaderType::Forge)),
+            ],
+            GroupMode::Loader,
+        );
+        listing.toggle("fabric");
+        assert!(!listing.expanded("fabric"));
+        assert!(listing.expanded("forge"));
+
+        listing.toggle("fabric");
+        assert!(listing.expanded("fabric"));
+        assert!(!listing.expanded("forge"));
+    }
+
+    #[test]
+    fn selecting_an_instance_does_not_change_group_state() {
         let mut listing = listing(
             vec![
                 instance("a", Some(ModLoaderType::Fabric)),
@@ -622,9 +860,32 @@ mod tests {
 
         assert!(listing.select("b"));
 
-        assert!(listing.expanded("forge"));
-        assert!(!listing.expanded("fabric"));
+        assert!(!listing.expanded("forge"));
+        assert!(listing.expanded("fabric"));
         assert_eq!(listing.current_id(), Some("b"));
+    }
+
+    #[test]
+    fn moving_the_selection_opens_the_target_group_and_centres_it() {
+        let mut listing = listing(
+            vec![
+                instance("a", Some(ModLoaderType::Fabric)),
+                instance("b", Some(ModLoaderType::Forge)),
+            ],
+            GroupMode::Loader,
+        );
+        // Close every group except the current one, then step into Forge.
+        listing.toggle("fabric");
+        listing.toggle("fabric");
+        assert!(listing.expanded("fabric"));
+        assert!(!listing.expanded("forge"));
+
+        assert!(listing.move_selection(1));
+        assert_eq!(listing.current_id(), Some("b"));
+        assert!(!listing.expanded("fabric"));
+        assert!(listing.expanded("forge"));
+        assert_eq!(listing.selection_serial(), 1);
+        assert!(!listing.move_selection(1), "the end does not wrap");
     }
 
     #[test]

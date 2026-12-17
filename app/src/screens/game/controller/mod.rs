@@ -36,11 +36,9 @@
 //! * **The music bar's levels**, `music_live` and the footer's visualiser: the
 //!   music binding projects them, and a caller that has them overwrites the two
 //!   fields after [`Game::data`] returns.
-//! * **`GameIntro.played`, `listing_ready` and the `intro-timer`.** The screen's
-//!   blocks animate off `GameData::listing_ready`; the shell runs the centring
-//!   the `.slint` timer did through `InstancesList::scroll_to_current` when a
-//!   listing lands and when the selection moves, using the bounds [`Listing::rows`]
-//!   reports.
+//! * **`GameIntro.played` and `listing_ready`.** The screen's blocks animate off
+//!   `GameData::listing_ready`; the list captures `current_row` and its serials
+//!   from [`GameData`] to centre and scroll on its own.
 
 // The screen that reads this is ported but the shell does not route to it yet;
 // the allow goes away with the last of the controllers.
@@ -85,7 +83,10 @@ impl Game {
     /// `&mut self`, not `&self`, because the summary's playtime is counted once
     /// per listing and memoised here.
     pub fn data(&mut self, shared: &Shared) -> GameData {
+        self.list.normalize_expanded();
         let rows = self.list.rows(shared.tokens, shared.i18n);
+        self.list.finish_layout();
+        self.list.apply_pending_group_scroll(&rows);
         let landed = self.list.landed();
         let list_intro = landed && !self.introduced;
         if landed {
@@ -94,6 +95,12 @@ impl Game {
         let mut data = GameData {
             rows: rows.rows,
             content_height: rows.height,
+            current_row: rows.current,
+            selection_serial: self.list.selection_serial(),
+            group_scroll_y: self.list.group_scroll_y(),
+            group_scroll_serial: self.list.group_scroll_serial(),
+            settle_until: self.list.settle_until(),
+            toggle_lock_until: self.list.toggle_lock_until(),
             listing_ready: landed,
             list_intro,
             search_query: self.list.search().to_string(),
@@ -155,15 +162,18 @@ impl Game {
     /// `Some(message)` when it is the app's to route.
     pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Option<Message> {
         match message {
-            // A card press selects it, which also writes the view state and — in
-            // a grouped list — opens its group.
+            // A card press selects it and centres its row, even when it was
+            // already current.
             Message::SelectInstance(key) => {
                 self.list.select(&key);
+                self.list.center();
                 None
             }
-            // A header press flips the group, and the cards under it go with it.
+            // A header press flips the group while the animation lock allows it.
             Message::ToggleGroup(key) => {
-                self.list.toggle(&key);
+                if !self.list.toggle_locked() {
+                    self.list.toggle(&key);
+                }
                 None
             }
             // The summary's own controls, the context menu, the footer and
@@ -383,7 +393,11 @@ mod tests {
         );
 
         for message in [
-            Message::InstanceMenu("a".to_string()),
+            Message::InstanceMenu {
+                key: "a".to_string(),
+                x: 10.0,
+                y: 20.0,
+            },
             Message::SummaryPress,
             Message::ToggleStarred,
         ] {
