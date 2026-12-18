@@ -402,7 +402,7 @@ pub struct DropdownState {
     /// `Dropdown.account-mode`: the list is the account picker, which adds its row.
     pub account_mode: bool,
     /// `Dropdown.options`.
-    pub options: Vec<crate::graphics::components::dropdown::DropdownOption>,
+    pub options: Vec<crate::graphics::widgets::controls::dropdown::DropdownOption>,
     /// `Dropdown.chosen`, so the list can mark the row in effect.
     pub current: String,
     /// `Dropdown.anchor-x`, `-y` and `-width`: where the row that opened it sits.

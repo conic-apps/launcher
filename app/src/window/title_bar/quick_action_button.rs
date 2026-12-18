@@ -26,8 +26,8 @@ use iced::{
     Size, Theme, mouse,
 };
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 
 /// The field's `height`.
 const HEIGHT: f32 = 26.0;

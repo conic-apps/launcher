@@ -8,7 +8,7 @@
 //! The `.slint` half of the renderer only drew. A Rust engine in `app/src/ui/`
 //! measured every run, broke every line and handed these components positioned
 //! boxes to paint; iced's markdown widget measures, breaks and places a document
-//! itself, which is why [`crate::graphics::components::markdown_view`] draws one with iced's
+//! itself, which is why [`crate::graphics::widgets::markdown::markdown_view`] draws one with iced's
 //! own widgets and never asks for a display list. The rows are ported anyway —
 //! they are the `.slint` file's declarations, and a caller rendering a list of its
 //! own has nothing else to paint it with.
@@ -29,7 +29,7 @@
 //!   is its Rust type — [`MdText`] or [`MdRect`].
 //! * `MdImage` and `MdSectionRow` are the view's own: they draw their content from
 //!   a bitmap and a section, so they live beside the renderer in
-//!   [`crate::graphics::components::markdown_view`].
+//!   [`crate::graphics::widgets::markdown::markdown_view`].
 //!
 //! [`MdText`] and [`MdRect`] stay what the `.slint` wrappers were: a run of glyphs
 //! in one style, and a rounded box filled or outlined. [`MdLink`] is the transparent
@@ -43,8 +43,8 @@ use iced::{
     padding,
 };
 
-use crate::graphics::components::markdown_types::MarkdownPalette;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::markdown::markdown_types::MarkdownPalette;
 
 /// The `.slint` link rule's `height: 1px`.
 const RULE_THICKNESS: f32 = 1.0;
@@ -385,8 +385,8 @@ fn weight(value: i32) -> font::Weight {
 #[cfg(test)]
 mod tests {
     use super::{MarkdownColors, MdItem, weight};
-    use crate::graphics::components::markdown_types::MarkdownPalette;
     use crate::graphics::theme::Tokens;
+    use crate::graphics::widgets::markdown::markdown_types::MarkdownPalette;
     use iced::font;
 
     #[test]

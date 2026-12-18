@@ -29,10 +29,10 @@ use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{Space, column, row, text};
 use iced::{Color, Element, Length, Padding};
 
-use crate::graphics::components::button::Button;
-use crate::graphics::components::input::Input;
-use crate::graphics::components::switch::Switch;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::controls::button::Button;
+use crate::graphics::widgets::controls::input::Input;
+use crate::graphics::widgets::controls::switch::Switch;
 
 /// The description's `font-size` and `line-height-factor`.
 const DESCRIPTION_SIZE: f32 = 14.0;

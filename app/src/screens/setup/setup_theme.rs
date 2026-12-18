@@ -22,7 +22,7 @@ use iced::widget::column;
 use iced::{Element, Length, Padding};
 
 use crate::graphics::Tokens;
-use crate::graphics::components::{SettingGroup, SettingItem, Switch};
+use crate::graphics::widgets::{SettingGroup, SettingItem, Switch};
 
 use super::wizard_text::{WizardMessage, WizardTitle};
 

@@ -38,12 +38,12 @@ use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{Space, column, container, image, row, text};
 use iced::{Border, Color, Element, Length, Padding, alignment};
 
-use crate::graphics::components::button::Button;
-use crate::graphics::components::checkbox::Checkbox;
-use crate::graphics::components::input::Input;
-use crate::graphics::components::loading::Loading;
-use crate::graphics::components::scroll_view::ScrollView;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::containers::scroll_view::ScrollView;
+use crate::graphics::widgets::controls::button::Button;
+use crate::graphics::widgets::controls::checkbox::Checkbox;
+use crate::graphics::widgets::controls::input::Input;
+use crate::graphics::widgets::controls::loading::Loading;
 use crate::overlays::pressable_fill::PressableFill;
 
 /// The description's `font-size` and `line-height-factor`.

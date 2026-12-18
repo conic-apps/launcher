@@ -46,7 +46,7 @@ use iced::{
 };
 
 use crate::graphics::Tokens;
-use crate::graphics::components::DropdownOption;
+use crate::graphics::widgets::DropdownOption;
 
 /// `height: 25px`.
 const HEIGHT: f32 = 25.0;

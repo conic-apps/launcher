@@ -23,7 +23,7 @@ use iced::alignment;
 use iced::animation::Animation;
 
 /// CSS `ease`, which is what Slint's `easing: ease` means.
-use crate::graphics::widgets::ease::EASE as CSS_EASE;
+use crate::graphics::motion::EASE as CSS_EASE;
 use iced::border::Radius;
 use iced::{
     Background, Border, Color, Element, Event, Length, Pixels, Rectangle, Shadow, Size, Theme,

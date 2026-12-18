@@ -73,7 +73,7 @@
 //! * **`chip-measured`** — the `.slint` chips reported their width, and the version
 //!   track's offset was a sum over those widths. iced publishes no measured width,
 //!   so the track steps in [`estimate_chip_width`]'s per character. The filter rows
-//!   do wrap: `graphics::components::wrap_row` decides their line breaks from the
+//!   do wrap: `graphics::layout` decides their line breaks from the
 //!   same estimate, which is what the `.slint`'s `FlexboxLayout` did with the
 //!   reported widths.
 //! * **`quick_join::invalidate`/`ensure`** after a save is deleted — those two

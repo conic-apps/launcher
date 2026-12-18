@@ -13,14 +13,14 @@
 //! background over 120ms. iced hands a style closure a [`button::Status`] and
 //! nothing else — no progress — so the four fills are exact and the transition
 //! between them snaps. Closing that needs the widget-owned animation
-//! `components/button.rs` already demonstrates; it is listed as a gap in
+//! `widgets/controls/button.rs` already demonstrates; it is listed as a gap in
 //! `iced-ui/MIGRATION.md` rather than hidden here.
 
-use crate::graphics::widgets::button;
+use iced::widget::button;
 use iced::{Background, Border, Color, Element, Length, Shadow};
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 
 /// The tile the `.slint` component declares.
 const TILE: f32 = 28.0;
@@ -154,7 +154,7 @@ fn alpha(mut color: Color, alpha: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Length, Theme};
+    use iced::Length;
 
     use super::{ICON, TILE, TitleBarActionButton};
     use crate::graphics::Tokens;

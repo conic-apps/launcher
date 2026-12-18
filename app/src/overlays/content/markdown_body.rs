@@ -27,10 +27,8 @@
 use iced::widget::container;
 use iced::{Background, Border, Element, Length, Padding};
 
-use crate::graphics::components::{
-    MarkdownDocument, MarkdownMessage, MarkdownPalette, MarkdownView,
-};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{MarkdownDocument, MarkdownMessage, MarkdownPalette, MarkdownView};
 
 /// The box's `inset: 16px`, applied here because the `.slint` applied it.
 const INSET: f32 = 16.0;
@@ -150,7 +148,7 @@ mod tests {
 
     use super::{MarkdownBody, Message};
     use crate::graphics::Tokens;
-    use crate::graphics::components::MarkdownDocument;
+    use crate::graphics::widgets::MarkdownDocument;
 
     #[test]
     fn the_body_pads_the_document_and_fills_the_panel() {

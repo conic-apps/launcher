@@ -27,7 +27,7 @@
 //! * The tooltips the `.slint` hangs on an elided title and on a pinned
 //!   description. Both are gated on a measurement only layout knows, and iced
 //!   fixes a tooltip's text when the element is built; see
-//!   [`crate::graphics::components::TooltipArea`] for what a caller can do instead.
+//!   [`crate::graphics::widgets::TooltipArea`] for what a caller can do instead.
 //! * The 100ms fade of the loading spinner: `Loading` fixes its colour when it
 //!   is built, so the spinner appears and disappears at once.
 //!
@@ -55,9 +55,9 @@ use iced::{
     Rectangle, Shadow, Size, Theme, Vector, mouse, window,
 };
 
-use crate::graphics::components::Loading;
 use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Loading;
 
 /// The `HorizontalLayout`'s padding: ten above and below the content, so the
 /// row's height is the tallest part plus these.
@@ -163,7 +163,7 @@ where
 
     /// The custom icon as an `image` widget, which is the only form iced draws a
     /// bitmapped source in. The named icon is drawn by this file instead: it is
-    /// a path from [`crate::graphics::icons`], and [`crate::graphics::components::AppIcon`] would
+    /// a path from [`crate::graphics::icons`], and [`crate::graphics::widgets::AppIcon`] would
     /// pin the row to iced's own renderer.
     icon_view: Option<Element<'a, Message, Theme, Renderer>>,
     title_view: Option<Element<'a, Message, Theme, Renderer>>,
@@ -1375,8 +1375,8 @@ fn is_pointer(event: &Event) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{RESET_SIZE, TITLE_SPACING, group_radius, reserved_width};
-    use crate::graphics::components::SettingItem;
     use crate::graphics::theme::Tokens;
+    use crate::graphics::widgets::SettingItem;
     use iced::widget::text;
     use iced::{Element, Theme};
 

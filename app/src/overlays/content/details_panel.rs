@@ -47,7 +47,7 @@
 //! tooltip owns the hover of the control it wraps, so the `.slint`'s
 //! `hovered: heart-touch.has-hover` needs no field here.
 
-use crate::graphics::widgets::button;
+use iced::widget::button;
 use iced::widget::text::Wrapping;
 use iced::widget::{Space, column, container, image, row, text};
 use iced::{
@@ -55,9 +55,9 @@ use iced::{
     Shadow, alignment, font,
 };
 
-use crate::graphics::components::scroll_view::{ScrollView, ScrollViewHorizontal};
-use crate::graphics::components::{AppIcon, HeaderBar, Loading, Progress, TooltipArea};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::containers::scroll_view::{ScrollView, ScrollViewHorizontal};
+use crate::graphics::widgets::{AppIcon, HeaderBar, Loading, Progress, TooltipArea};
 use crate::overlays::overlay_panel::OverlayPanel;
 
 /// The content kind that has no installed state: its detail page only ever

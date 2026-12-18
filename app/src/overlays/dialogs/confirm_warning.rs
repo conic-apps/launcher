@@ -28,8 +28,8 @@ use iced::widget::text::Wrapping;
 use iced::widget::{Column, Row, text};
 use iced::{Alignment, Element, Length, Pixels, alignment};
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 
 use super::{BUTTON_GAP, dialog_button, with_alpha};
 

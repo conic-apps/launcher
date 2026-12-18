@@ -22,12 +22,12 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use crate::graphics::widgets::button;
+use iced::widget::button;
 use iced::widget::text::Wrapping;
 use iced::widget::{Space, column, container, row, text, text_input};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, alignment};
 
-use crate::graphics::components::AppIcon;
+use crate::graphics::widgets::AppIcon;
 
 use super::NewsChip;
 use crate::graphics::theme::Tokens;
@@ -274,9 +274,8 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
                 view = view.on_clicked(on_clicked(row_key, chip.value.as_str()));
             }
 
-            let width =
-                crate::graphics::components::wrap_row::estimated_text_width(&label, CHIP_SIZE)
-                    + 2.0 * CHIP_PADDING_X;
+            let width = crate::graphics::layout::estimated_text_width(&label, CHIP_SIZE)
+                + 2.0 * CHIP_PADDING_X;
             chips.push((width, view.view()));
         }
 
@@ -288,8 +287,7 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
             .width(Length::Fixed(ROW_LABEL_WIDTH))
             .height(Length::Fixed(CHIP_HEIGHT));
 
-        let rows =
-            crate::graphics::components::wrap_row::wrap(chips, self.available_width, CHIP_SPACING);
+        let rows = crate::graphics::layout::wrap(chips, self.available_width, CHIP_SPACING);
         // `row-height` was the `.slint`'s measurement of a row it could not ask; a
         // column reports its own, so the wrapped rows set the height and the chip
         // row can never clip.

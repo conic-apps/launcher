@@ -47,7 +47,7 @@ use iced::time::Instant;
 use crate::graphics::theme::Tokens;
 
 /// CSS `ease`, which is what `ThemeProvider`'s `easing: ease` means.
-use crate::graphics::widgets::ease::EASE as CSS_EASE;
+use crate::graphics::motion::EASE as CSS_EASE;
 
 /// The animation between two token sets.
 ///

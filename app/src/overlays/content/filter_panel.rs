@@ -30,7 +30,7 @@
 //! report, exactly as it was under Slint, and it drives the track's negative
 //! padding inside the clipped window.
 
-use crate::graphics::widgets::button;
+use iced::widget::button;
 use iced::widget::text::Wrapping;
 use iced::widget::{column, container, row, text, text_input};
 use iced::{
@@ -38,8 +38,8 @@ use iced::{
     alignment::Vertical,
 };
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 
 /// The panel's `padding: 24px`, its `spacing: 16px`, and the 16px it leaves
 /// below its own fill, against the grid.
@@ -413,18 +413,13 @@ impl<'a> FilterRowView<'a> {
             None => {
                 let mut chips = Vec::with_capacity(self.row.chips.len());
                 for chip in &self.row.chips {
-                    let width = crate::graphics::components::wrap_row::estimated_text_width(
-                        &chip.label,
-                        CHIP_SIZE,
-                    ) + 2.0 * CHIP_PADDING_X;
+                    let width =
+                        crate::graphics::layout::estimated_text_width(&chip.label, CHIP_SIZE)
+                            + 2.0 * CHIP_PADDING_X;
                     chips.push((width, FilterChipView::new(chip).view(tokens)));
                 }
 
-                crate::graphics::components::wrap_row::wrap(
-                    chips,
-                    self.available_width,
-                    CHIP_SPACING,
-                )
+                crate::graphics::layout::wrap(chips, self.available_width, CHIP_SPACING)
             }
         };
 

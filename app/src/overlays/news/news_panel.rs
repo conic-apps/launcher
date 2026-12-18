@@ -29,11 +29,11 @@ use iced::widget::scrollable::Viewport;
 use iced::widget::{Space, column, container, stack};
 use iced::{Background, Border, Color, Element, Length, Padding, Shadow, alignment};
 
-use crate::graphics::components::empty_state::EmptyState;
-use crate::graphics::components::header_bar::HeaderBar;
-use crate::graphics::components::loading::Loading;
-use crate::graphics::components::scroll_view::ScrollView;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::containers::scroll_view::ScrollView;
+use crate::graphics::widgets::controls::loading::Loading;
+use crate::graphics::widgets::display::empty_state::EmptyState;
+use crate::graphics::widgets::display::header_bar::HeaderBar;
 
 use super::NewsCard;
 use super::news_card::NewsCardView;

@@ -17,7 +17,7 @@ use iced::widget::column;
 use iced::{Element, Length};
 
 use crate::graphics::Tokens;
-use crate::graphics::components::{SettingGroup, SettingItem};
+use crate::graphics::widgets::{SettingGroup, SettingItem};
 
 use super::wizard_text::{WizardMessage, WizardTitle};
 

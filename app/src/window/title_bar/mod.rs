@@ -22,11 +22,15 @@
 //!   the window controls. A `view` cannot measure a sibling, so the chip takes the
 //!   slot before the group and the group takes the slot before the inset.
 
-use crate::graphics::components::window_control::{
-    LinuxWindowControlButton, SystemWindowControl, WindowControl,
-};
-use crate::graphics::components::{QuickActionButton, TitleBarAccountButton, TitleBarActionButton};
+mod account_button;
+mod action_button;
+mod quick_action_button;
+
+use super::window_control::{LinuxWindowControlButton, SystemWindowControl, WindowControl};
 use crate::graphics::{ContainerClass, Tokens};
+use account_button::TitleBarAccountButton;
+use action_button::TitleBarActionButton;
+use quick_action_button::QuickActionButton;
 
 use iced::alignment::Vertical;
 use iced::widget::{container, mouse_area, row};

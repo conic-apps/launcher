@@ -15,8 +15,8 @@
 use iced::widget::{self, text};
 use iced::{Element, Length, Padding, Pixels};
 
-use crate::graphics::components::{AppIcon, Button, Progress};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{AppIcon, Button, Progress};
 
 /// The icon row's `height: 50px`, its `spacing: 16px`, and the 16px between the
 /// two lines and the bar.

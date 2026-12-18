@@ -22,10 +22,10 @@
 use iced::widget::container;
 use iced::{Element, Length};
 
-use crate::graphics::components::list_item::{Icon, ListItem};
-use crate::graphics::components::zoom_transition::{Direction, Phase, ZoomTransition};
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::Faded;
+use crate::graphics::widgets::containers::zoom_transition::{Direction, Phase, ZoomTransition};
+use crate::graphics::widgets::controls::list_item::{Icon, ListItem};
+use iced::widget::Faded;
 
 use super::version_list;
 

@@ -29,7 +29,7 @@ use iced::{
 
 use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::Animate;
+use iced::widget::Animate;
 
 /// How much narrower than the window the container is: `panel-width:
 /// max(0px, root.width - 150px)`. It is centred rather than pinned to the left.

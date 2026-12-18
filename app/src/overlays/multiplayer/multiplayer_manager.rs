@@ -27,17 +27,17 @@
 //! wrapping `Text` one layout level deeper measured a single line in Slint) are
 //! plain padded containers, since iced measures a wrapped `text` correctly.
 
-use crate::graphics::widgets::button;
+use iced::widget::button;
 use iced::widget::{self, container, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, alignment};
 
-use crate::graphics::components::slide_transition::SlideTransition;
-use crate::graphics::components::slide_transition::{
+use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::containers::slide_transition::SlideTransition;
+use crate::graphics::widgets::containers::slide_transition::{
     Direction as SlideDirection, Phase as SlidePhase,
 };
-use crate::graphics::components::zoom_transition::{Direction, Phase, ZoomTransition};
-use crate::graphics::components::{AppIcon, Button, Input, Progress};
-use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::containers::zoom_transition::{Direction, Phase, ZoomTransition};
+use crate::graphics::widgets::{AppIcon, Button, Input, Progress};
 
 /// The title row: `padding-top: 4px`, `padding-bottom: 20px`,
 /// `spacing: 8px`.
@@ -1534,7 +1534,7 @@ mod tests {
         WaitingScreen, screen, screen_direction,
     };
     use crate::graphics::Tokens;
-    use crate::graphics::components::slide_transition::{Direction, Phase};
+    use crate::graphics::widgets::containers::slide_transition::{Direction, Phase};
 
     fn players() -> Vec<MultiplayerPlayer> {
         ["host", "guest"]

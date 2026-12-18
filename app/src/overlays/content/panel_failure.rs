@@ -20,8 +20,8 @@
 use iced::widget::{Space, column, container, mouse_area, stack, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, alignment};
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 
 /// The cover's `#000000.with-alpha(0.45 * fade)`. Black rather than a palette
 /// color, which would brighten Latte's light `base`.

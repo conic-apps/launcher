@@ -596,7 +596,7 @@ where
     Message: 'a,
 {
     let tile = iced::widget::container(
-        crate::graphics::components::Loading::new(tokens)
+        crate::graphics::widgets::Loading::new(tokens)
             .size(32.0)
             .stroke_width(4.0)
             .gap(8.0),

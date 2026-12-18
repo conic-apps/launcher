@@ -14,9 +14,9 @@
 //! * There is no per-widget opacity, so a disabled control's colors carry the
 //!   alpha Slint's `opacity` would have applied.
 //! * There is no per-widget transform, so the press/hover scale of
-//!   `Rectangles`'s `transform-scale` lives in [`crate::graphics::widgets::Scaled`].
+//!   `Rectangles`'s `transform-scale` lives in [`iced::widget::Scaled`].
 
-use crate::graphics::widgets::button;
+use iced::widget::button;
 use iced::widget::{
     checkbox, container, pick_list, progress_bar, scrollable, slider, text_input, toggler,
 };

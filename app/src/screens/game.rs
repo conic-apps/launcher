@@ -46,9 +46,9 @@ pub mod quick_join;
 pub mod quick_join_data;
 
 use crate::graphics::Tokens;
-use crate::graphics::components::{DropdownOption, Scrim};
-use crate::graphics::widgets::Animate;
+use crate::graphics::widgets::{DropdownOption, Scrim};
 use iced::animation::Easing;
+use iced::widget::Animate;
 use iced::widget::{MouseArea, column, container, stack};
 use iced::{Color, Element, Length, Padding, Task};
 
@@ -388,15 +388,12 @@ impl GameScreen {
         // right anchor is resolved against the parent's laid-out width, so it
         // follows a window resize in the same frame instead of waiting for a
         // stored window-size update.
-        let list: Element<'_, AppMessage> = crate::graphics::widgets::Position::new(
-            self.instance_list(tokens, data, shared.i18n),
-            0.0,
-            0.0,
-        )
-        .width(LIST_WIDTH)
-        .right_anchored(LIST_OVERHANG)
-        .clip(true)
-        .into();
+        let list: Element<'_, AppMessage> =
+            iced::widget::Position::new(self.instance_list(tokens, data, shared.i18n), 0.0, 0.0)
+                .width(LIST_WIDTH)
+                .right_anchored(LIST_OVERHANG)
+                .clip(true)
+                .into();
 
         // `InstanceSummary` is as wide as its widest block and the quick-join panel
         // takes that width: the column shrinks to the summary instead of claiming

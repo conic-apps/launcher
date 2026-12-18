@@ -42,8 +42,8 @@ use iced::widget::{Space, column, container, rich_text, row, span, text};
 use iced::{Color, Element, Length, Padding, alignment};
 
 use crate::graphics::Tokens;
-use crate::graphics::components::slide_transition::{Direction, Phase};
-use crate::graphics::components::{Button, Loading, SlideTransition, TooltipArea};
+use crate::graphics::widgets::containers::slide_transition::{Direction, Phase};
+use crate::graphics::widgets::{Button, Loading, SlideTransition, TooltipArea};
 
 use super::pointer_fill::{Durations, PointerFill};
 use super::step_swap::StepSwap;

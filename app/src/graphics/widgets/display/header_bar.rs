@@ -20,13 +20,13 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use crate::graphics::widgets::button;
+use iced::widget::button;
 use iced::widget::text::Wrapping;
 use iced::widget::{Row, Space, column, container, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Theme, alignment};
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 
 /// `height: 52px`.
 const HEIGHT: f32 = 52.0;

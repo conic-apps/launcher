@@ -10,6 +10,9 @@
 //! to read them from.
 
 pub mod palette;
+pub mod provider;
+
+pub use provider::{ThemeProvider, ThemeTransition};
 
 use std::time::Duration;
 

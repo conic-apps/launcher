@@ -27,9 +27,9 @@ use iced::{
     Renderer, Size, Theme,
 };
 
-use crate::graphics::components::ScrollViewHorizontal;
 use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::ScrollViewHorizontal;
 
 /// `cell: 11px`, and the 13px pitch its 2px gap makes.
 const CELL: f32 = 11.0;

@@ -49,9 +49,9 @@
 
 use std::sync::Arc;
 
-use crate::graphics::components::markdown_view::MarkdownDocument;
-use crate::graphics::components::scroll_view::content_y;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::containers::scroll_view::content_y;
+use crate::graphics::widgets::markdown::markdown_view::MarkdownDocument;
 use crate::overlays::news::news_body::NewsBody;
 use crate::overlays::news::news_detail::{self, NewsDetailPanel};
 use iced::widget::image::Handle;

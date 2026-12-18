@@ -56,10 +56,10 @@ use iced::{
 };
 
 use crate::graphics::Tokens;
-use crate::graphics::components::AppIcon;
 use crate::graphics::icons;
-use crate::graphics::widgets::Animate;
-use crate::graphics::widgets::ease::EASE as CSS_EASE;
+use crate::graphics::motion::EASE as CSS_EASE;
+use crate::graphics::widgets::AppIcon;
+use iced::widget::Animate;
 
 use super::instance_list_tool_bar::{self, InstancesListToolBar};
 
@@ -1673,7 +1673,7 @@ impl<'a> InstancesList<'a> {
             // list and the empty state.
             let x = ROOT_WIDTH - OVERHANG - instance_list_tool_bar::WIDTH;
             body = body.push(
-                crate::graphics::widgets::Position::new(
+                iced::widget::Position::new(
                     tool_bar.view(tokens).map(Message::ToolBar),
                     x,
                     TOOL_BAR_TOP,

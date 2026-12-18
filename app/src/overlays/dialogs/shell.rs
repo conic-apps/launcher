@@ -37,10 +37,10 @@ use iced::animation::Easing;
 use iced::widget::{container, mouse_area, opaque, stack};
 use iced::{Background, Border, Color, Element, Length, Shadow, Vector};
 
-use crate::graphics::components::Scrim;
+use crate::graphics::motion::cubic_bezier;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::Animate;
-use crate::graphics::widgets::ease::cubic_bezier;
+use crate::graphics::widgets::Scrim;
+use iced::widget::Animate;
 
 /// The panel grows to the window minus this margin when `dialog-width` is 0.
 const MARGIN: f32 = 10.0;

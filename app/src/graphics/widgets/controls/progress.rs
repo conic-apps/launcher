@@ -274,7 +274,7 @@ fn smoothstep(phase: f32) -> f32 {
 /// CSS `ease`: `cubic-bezier(0.25, 0.1, 0.25, 1)`, solved for a given time
 /// fraction the way a browser does.
 ///
-/// `components/button.rs` carries the same curve for its 150ms fill; it is
+/// `widgets/controls/button.rs` carries the same curve for its 150ms fill; it is
 /// private there, so the two ports keep a copy each until a shared home exists.
 fn css_ease(x: f32) -> f32 {
     const X1: f32 = 0.25;

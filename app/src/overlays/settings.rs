@@ -16,7 +16,7 @@
 //! * **The scroll-spy.** `active-index` reads each section's measured `y`
 //!   against the viewport's `content-y`. iced only measures while laying out, so
 //!   the caller computes the active index from the scroll position it receives
-//!   ([`crate::graphics::components::ScrollView`] hands it over) and passes it in.
+//!   ([`crate::graphics::widgets::ScrollView`] hands it over) and passes it in.
 //! * **`scroll-to(index)`.** It needs the same measurements, so the caller
 //!   issues the `Task` against the body's [`BODY_ID`]; this file only names it.
 //! * **The entrance.** The sidebar slides in over 260ms and the body over 320ms,
@@ -49,12 +49,12 @@ use iced::animation::Easing;
 use iced::widget::{Column, Row, Space, container, mouse_area, opaque, space, stack, text};
 use iced::{Element, Length, Padding};
 
-use crate::graphics::components::AppIcon;
-use crate::graphics::components::scroll_view::ScrollView;
+use crate::graphics::motion::cubic_bezier;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::Animate;
-use crate::graphics::widgets::Position;
-use crate::graphics::widgets::ease::cubic_bezier;
+use crate::graphics::widgets::AppIcon;
+use crate::graphics::widgets::containers::scroll_view::ScrollView;
+use iced::widget::Animate;
+use iced::widget::Position;
 
 /// `sidebar-width: 180px`.
 pub const SIDEBAR_WIDTH: f32 = 180.0;

@@ -31,7 +31,7 @@
 
 use std::borrow::Cow;
 
-use crate::graphics::components::{AccountAvatar, Progress};
+use crate::graphics::widgets::{AccountAvatar, Progress};
 use crate::graphics::{ContainerClass, Tokens};
 
 pub mod controller;

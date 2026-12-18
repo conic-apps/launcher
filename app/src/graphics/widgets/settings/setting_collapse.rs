@@ -35,7 +35,6 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use crate::graphics::widgets::button;
 use iced::advanced::graphics::geometry::Renderer as _;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::svg::Svg as SvgImage;
@@ -44,6 +43,7 @@ use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
 use iced::animation::{Animation, Easing};
 use iced::border::Radius;
 use iced::time::{Duration, Instant};
+use iced::widget::button;
 use iced::widget::text::Wrapping;
 use iced::widget::{Column, Row, Space, canvas, text};
 use iced::{
@@ -51,9 +51,9 @@ use iced::{
     Renderer, Shadow, Size, Theme, Vector, alignment, mouse, window,
 };
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 
 /// `private property <length> group-radius: 8px`.
 const GROUP_RADIUS: f32 = 8.0;

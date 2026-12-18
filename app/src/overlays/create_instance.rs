@@ -55,14 +55,14 @@ use iced::{
     alignment,
 };
 
-use crate::graphics::components::instance_card::tag_color;
-use crate::graphics::components::zoom_transition::{Direction, Phase, ZoomTransition};
-use crate::graphics::components::{
-    AppIcon, Button, ScrollView, Select, SettingGroup, SettingItem, Switch,
-};
 use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::Faded;
+use crate::graphics::widgets::containers::zoom_transition::{Direction, Phase, ZoomTransition};
+use crate::graphics::widgets::display::instance_card::tag_color;
+use crate::graphics::widgets::{
+    AppIcon, Button, ScrollView, Select, SettingGroup, SettingItem, Switch,
+};
+use iced::widget::Faded;
 
 use minecraft_choose::{MinecraftChoose, MinecraftChooseMessage};
 use mod_loader_choose::{ModLoaderChoose, ModLoaderChooseMessage};

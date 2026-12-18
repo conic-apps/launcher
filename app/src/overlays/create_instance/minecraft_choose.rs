@@ -25,12 +25,12 @@
 use iced::widget::{Stack, container, mouse_area, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels};
 
-use crate::graphics::components::list_item::{Icon, ListItem};
-use crate::graphics::components::select::Select;
-use crate::graphics::components::zoom_transition::{Direction, Phase, ZoomTransition};
-use crate::graphics::components::{AppIcon, Loading};
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::Faded;
+use crate::graphics::widgets::containers::zoom_transition::{Direction, Phase, ZoomTransition};
+use crate::graphics::widgets::controls::list_item::{Icon, ListItem};
+use crate::graphics::widgets::controls::select::Select;
+use crate::graphics::widgets::{AppIcon, Loading};
+use iced::widget::Faded;
 
 use super::version_list;
 

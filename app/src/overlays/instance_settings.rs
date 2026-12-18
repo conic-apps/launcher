@@ -27,11 +27,11 @@ pub mod controller;
 use iced::widget::{Column, Row, Space, container, text};
 use iced::{Element, Length, Padding};
 
-use crate::graphics::components::{
+use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{
     AppIcon, Button, Input, InstanceCard, ScrollView, Select, SettingCollapse, SettingGroup,
     SettingItem, SliderBar, Switch,
 };
-use crate::graphics::theme::Tokens;
 
 use super::overlay_panel::OverlayPanel;
 use std::sync::OnceLock;

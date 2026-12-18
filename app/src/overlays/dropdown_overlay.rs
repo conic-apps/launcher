@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/dropdown-overlay.slint`: the list a [`crate::graphics::components::DropdownSelect`]
+//! `overlays/dropdown-overlay.slint`: the list a [`crate::graphics::widgets::DropdownSelect`]
 //! opens, mounted at the app root so no clipping container cuts it off.
 //!
 //! Which list the overlay shows — the accounts picked as a game's owner, or plain
@@ -29,7 +29,7 @@
 use iced::widget::{column, container, mouse_area, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Vector};
 
-use crate::graphics::components::{AccountAvatar, AppIcon, DropdownOption};
+use crate::graphics::widgets::{AccountAvatar, AppIcon, DropdownOption};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Reveal;
 

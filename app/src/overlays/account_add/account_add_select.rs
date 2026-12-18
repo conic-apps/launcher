@@ -26,8 +26,8 @@
 use iced::widget::{row, text};
 use iced::{Border, Color, Element, Length, Padding};
 
-use crate::graphics::components::app_icon::AppIcon;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::display::app_icon::AppIcon;
 use crate::overlays::pressable_fill::PressableFill;
 
 /// `height: 32px`, on the button and on the row.

@@ -22,7 +22,7 @@
 //!   frame per tick, so Rust could push a new spectrum every frame. `update` asks
 //!   for the next frame for as long as `live` is set, which is the same request.
 //! * `opacity: 0.3` on the footer's copy is carried by wrapping this block in
-//!   [`crate::graphics::widgets::Faded`], which fades the bar and its geometry as
+//!   [`iced::widget::Faded`], which fades the bar and its geometry as
 //!   one picture.
 //! * `animation-tick()` is not in the port: the live bars are drawn from the
 //!   levels they were handed, which is what the `.slint` file drew too — the tick

@@ -23,8 +23,8 @@ use iced::widget::{column, row, text};
 use iced::{Color, Element, Length, Padding, alignment};
 
 use crate::graphics::Tokens;
-use crate::graphics::components::SlideTransition;
-use crate::graphics::components::slide_transition::{Direction, Phase};
+use crate::graphics::widgets::SlideTransition;
+use crate::graphics::widgets::containers::slide_transition::{Direction, Phase};
 
 use super::setup_account_add_microsoft::SetupAccountAddMicrosoft;
 use super::setup_account_add_offline::SetupAccountAddOffline;

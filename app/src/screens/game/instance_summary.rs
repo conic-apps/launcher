@@ -44,18 +44,19 @@ use std::borrow::Cow;
 use std::time::Duration;
 
 use crate::graphics::Tokens;
-use crate::graphics::components::{AppIcon, Progress, TooltipArea};
 use crate::graphics::slint_mix;
+use crate::graphics::widgets::{AppIcon, Progress, TooltipArea};
 
-use crate::graphics::widgets::ease::EASE as CSS_EASE;
-use crate::graphics::widgets::{Animate, Faded, button};
+use crate::graphics::motion::EASE as CSS_EASE;
 use iced::advanced::Widget;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell};
 use iced::animation::{Animation, Easing};
+use iced::widget::button;
 use iced::widget::text::Wrapping;
+use iced::widget::{Animate, Faded};
 use iced::widget::{column, container, row, space, text};
 use iced::{
     Alignment, Background, Border, Color, Element, Event, Length, Padding, Rectangle, Shadow, Size,

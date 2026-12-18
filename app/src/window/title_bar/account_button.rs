@@ -31,9 +31,9 @@ use iced::{
     Size, Theme, mouse, window,
 };
 
-use crate::graphics::components::AccountAvatar;
+use crate::graphics::motion::EASE;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::ease::EASE;
+use crate::graphics::widgets::AccountAvatar;
 
 /// `height: 28px`.
 const HEIGHT: f32 = 28.0;

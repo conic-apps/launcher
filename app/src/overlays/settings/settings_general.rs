@@ -13,9 +13,9 @@
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
-use crate::graphics::components::dropdown::{DropdownOption, DropdownSelect};
-use crate::graphics::components::{Select, SettingCollapse, SettingGroup, SettingItem};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::controls::dropdown::{DropdownOption, DropdownSelect};
+use crate::graphics::widgets::{Select, SettingCollapse, SettingGroup, SettingItem};
 
 /// The section's `padding-left`/`padding-right` and its `spacing: 16px`.
 const SECTION_INSET: f32 = 8.0;
@@ -200,7 +200,7 @@ impl<'a> SettingsGeneral<'a> {
             })
             .item_disabled(!self.config.update_self_updating)
             .trailing(
-                crate::graphics::components::Switch::new(tokens)
+                crate::graphics::widgets::Switch::new(tokens)
                     .checked(self.config.auto_update)
                     .on_toggle(Message::AutoUpdate(!self.config.auto_update)),
             );

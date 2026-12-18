@@ -14,9 +14,9 @@ use std::borrow::Cow;
 use iced::widget::{column, container, image, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels};
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 
 /// The band's `height: 108px` and its lavender mix.
 const BAND_HEIGHT: f32 = 108.0;

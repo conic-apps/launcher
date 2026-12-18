@@ -19,7 +19,7 @@ use iced::widget::{Space, column, container, text};
 use iced::{Color, Element, Length, alignment};
 
 use crate::graphics::Tokens;
-use crate::graphics::components::AccountAvatar;
+use crate::graphics::widgets::AccountAvatar;
 
 use super::setup_account_add::SetupAccountAdd;
 use super::wizard_text::{WizardMessage, WizardTitle};

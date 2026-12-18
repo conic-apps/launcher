@@ -781,7 +781,7 @@ where
 }
 
 /// `AppIcon { name: "create-outline"; size: 16px }`, drawn here rather than
-/// through [`crate::graphics::components::AppIcon`] because that element is fixed to the
+/// through [`crate::graphics::widgets::AppIcon`] because that element is fixed to the
 /// default renderer and this card is generic over its own.
 fn draw_glyph<Renderer>(renderer: &mut Renderer, tokens: Tokens, origin: Point, scale: f32)
 where

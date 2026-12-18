@@ -54,11 +54,11 @@ use iced::advanced::text::Wrapping;
 use iced::widget::{Space, column, container, rich_text, row, span, text};
 use iced::{Border, Color, Element, Font, Length, Padding, alignment, font};
 
-use crate::graphics::components::button::Button;
-use crate::graphics::components::loading::Loading;
-use crate::graphics::components::slide_transition::{Direction, Phase, SlideTransition};
-use crate::graphics::components::tooltip::TooltipArea;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::containers::slide_transition::{Direction, Phase, SlideTransition};
+use crate::graphics::widgets::controls::button::Button;
+use crate::graphics::widgets::controls::loading::Loading;
+use crate::graphics::widgets::controls::tooltip::TooltipArea;
 use crate::overlays::pressable_fill::PressableFill;
 
 /// The paragraphs' `default-font-size` and the wait screen's label.
@@ -516,7 +516,7 @@ fn fade(mut color: Color, alpha: f32) -> Color {
 #[cfg(test)]
 mod tests {
     use super::{countdown_text, direction_for};
-    use crate::graphics::components::slide_transition::Direction;
+    use crate::graphics::widgets::containers::slide_transition::Direction;
 
     /// Slint's `/` on integers is floating-point, so the minutes are floored
     /// rather than truncated differently from the remainder.

@@ -36,8 +36,8 @@
 
 use std::collections::HashMap;
 
-use crate::graphics::widgets::button;
 use iced::border::Radius;
+use iced::widget::button;
 use iced::widget::markdown;
 use iced::widget::text::LineHeight;
 use iced::widget::{
@@ -48,8 +48,8 @@ use iced::{
     Rectangle, Shadow, Theme, alignment, font, mouse, padding,
 };
 
-use crate::graphics::components::markdown_types::MarkdownPalette;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::markdown::markdown_types::MarkdownPalette;
 
 /// `MdStyle::default().font-size`: the body size GitHub's stylesheet assumes.
 const FONT_SIZE: f32 = 14.0;

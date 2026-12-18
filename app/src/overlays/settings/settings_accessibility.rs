@@ -13,8 +13,8 @@
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
-use crate::graphics::components::{Select, SettingGroup, SettingItem, Switch};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{Select, SettingGroup, SettingItem, Switch};
 
 /// The section's `padding-left`/`padding-right` and its `spacing: 16px`.
 const SECTION_INSET: f32 = 8.0;

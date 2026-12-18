@@ -35,9 +35,9 @@ pub mod controller;
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels, Size};
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 use crate::overlays::overlay_panel::OverlayPanel;
 
 pub use account_details_activity::{AccountActivity, AccountDetailsActivity};
@@ -214,7 +214,7 @@ impl<'a> AccountDetails<'a> {
                 .height(Length::Fixed(TRAILING)),
         );
 
-        let scroll = crate::graphics::components::ScrollView::new(tokens, body).view();
+        let scroll = crate::graphics::widgets::ScrollView::new(tokens, body).view();
 
         container(scroll)
             .width(Length::Fixed(panel_size.width))

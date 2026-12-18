@@ -39,8 +39,8 @@ use iced::Point as MapPoint;
 use iced::widget::{Space, container, image, mouse_area, row, stack, text};
 use iced::{Background, Border, Color, ContentFit, Element, Length, Padding, Pixels, alignment};
 
-use crate::graphics::components::{AppIcon, Loading};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{AppIcon, Loading};
 
 /// `border-radius: 8px`.
 const RADIUS: f32 = 8.0;

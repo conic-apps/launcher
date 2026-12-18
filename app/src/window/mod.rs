@@ -11,5 +11,6 @@
 
 pub mod title_bar;
 pub mod window_background;
+pub mod window_control;
 
 pub use window_background::{BackgroundData, WindowBackground};

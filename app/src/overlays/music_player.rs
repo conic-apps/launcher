@@ -18,7 +18,7 @@
 //!   expresses neither a per-element opacity nor a subtree scale, so the card
 //!   appears at full strength; keep the element mounted for as long as
 //!   [`MusicPlayerOverlay::open`] says, and drive the entrance with
-//!   [`ease`](crate::graphics::widgets::ease) if the shell fades the overlay in.
+//!   [`ease`](crate::graphics::motion) if the shell fades the overlay in.
 //! * **The playlist's height clamp.** `playlist-max-height` is
 //!   `min(320px, height - 2 * 16px - 125px - 12px)` against the overlay's own
 //!   height, which a widget cannot measure. Pass it in with
@@ -39,17 +39,17 @@
 
 use std::time::Duration;
 
-use crate::graphics::widgets::Animate;
-use crate::graphics::widgets::button;
-use crate::graphics::widgets::ease::cubic_bezier;
+use crate::graphics::motion::cubic_bezier;
 use iced::animation::Easing;
 use iced::font::Weight;
+use iced::widget::Animate;
+use iced::widget::button;
 use iced::widget::slider::{Handle, HandleShape, Rail, Style as SliderStyle};
 use iced::widget::{column, container, mouse_area, opaque, row, space, stack, text};
 use iced::{Background, Border, Color, Element, Font, Length, Padding, Shadow, Vector, alignment};
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 
 const CARD_ENTER: Duration = Duration::from_millis(300);
 const CARD_LEAVE: Duration = Duration::from_millis(180);

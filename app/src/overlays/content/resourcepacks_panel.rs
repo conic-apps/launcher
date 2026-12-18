@@ -17,7 +17,7 @@
 //!   compute the column count. iced lays the rows out itself, so the panels read
 //!   `grid-height` from the caller and report nothing back.
 //! * `panel-open`'s `scroll-to(0px)` needs the scroller's `Id`, which the caller
-//!   owns: it scrolls the [`crate::graphics::components::ScrollView`] it gave an `Id` to.
+//!   owns: it scrolls the [`crate::graphics::widgets::ScrollView`] it gave an `Id` to.
 //! * `FilterPanel` has no port yet, so the form arrives as an [`Element`] the
 //!   caller built; without one the panel draws no form, as the `.slint` did for
 //!   the local source.
@@ -31,10 +31,10 @@
 use iced::widget::{Space, column, container, stack};
 use iced::{Element, Length};
 
-use crate::graphics::components::empty_state::{EmptyState, loading_state};
-use crate::graphics::components::header_bar::HeaderBar;
-use crate::graphics::components::scroll_view::ScrollView;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::containers::scroll_view::ScrollView;
+use crate::graphics::widgets::display::empty_state::{EmptyState, loading_state};
+use crate::graphics::widgets::display::header_bar::HeaderBar;
 use crate::overlays::content::card::ContentCard;
 use crate::overlays::content::card_grid::{CardGrid, Message as CardMessage};
 use crate::overlays::content::pagination::{Message as PageMessage, PageButton, Pagination};

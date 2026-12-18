@@ -12,11 +12,11 @@ done.
 
 | Slint | iced |
 | ----- | ---- |
-| `ui/*.slint` | `app/src/` (screens, overlays, window) and `app/src/graphics/src/components/` (the design system) |
+| `ui/*.slint` | `app/src/` (screens, overlays, window) and `app/src/graphics/widgets/` (the design system) |
 | `app/src/ui/` (31,016 lines, the adapter) | `app/src/` |
 | `crates/*` (24 domain crates), `app/src/usecases/` | **unchanged** — they hold no framework type, and the parity check never looks at them |
 | `ui/build.rs` (icons, translations) | `app/build.rs` (icons) plus the static `app/src/i18n/` tables |
-| `ui/graphics/theme.slint` | `app/src/graphics/src/theme/` |
+| `ui/graphics/theme.slint` | `app/src/graphics/theme/` |
 | `slint-lsp format` CI job | to be replaced by `cargo fmt` once `ui/` is gone |
 
 `tools/check-iced-parity.py` reports 272 declarations across 169 files: 217
@@ -27,8 +27,8 @@ components (146 of them exported) and 55 globals.
 `app/src/graphics/README.md` states it. In short: a struct whose fields are the `.slint`
 component's properties, a `new(tokens, …)`, builder methods named after those
 properties, and either `impl Widget` (when the `.slint` file animates) or a
-`view()` function (when it does not). `app/src/graphics/src/components/button.rs` is the
-reference.
+`view()` function (when it does not). `app/src/graphics/widgets/controls/button.rs` is the
+reference; its low-level `button` behaviour comes directly from the fork.
 
 ## State
 
@@ -53,8 +53,8 @@ never `&mut App`; `view` takes a narrow view model, not `&App`; transient UI sta
 
 | Slint | iced | Filled by |
 | ----- | ---- | --------- |
-| `transform-scale` on any element | none | `app/src/graphics/src/widgets/scaled.rs`, and each animated component own `State` |
-| `opacity` on any element | renderer groups (patched iced) | `graphics/widgets/faded.rs` (`Faded`) and `graphics/widgets/animate.rs` (`Animate`) |
+| `transform-scale` on any element | `iced_widget::Scaled` (fork) | `iced::widget::Scaled`, and each animated component's own `State` |
+| `opacity` on any element | renderer groups (patched iced) | `iced::widget::Faded` and `iced::widget::Animate` (fork) |
 | `animate` | `Animation<T>` + `RedrawRequested` | the widget's `State`, asking for frames while in flight |
 | `@tr()` + bundled gettext | none | i18n runtime choice is open (section below) |
 | `@image-url` SVG at build time | `svg` widget (resvg at runtime) or `canvas::Path` | icons go through `app/src/graphics/build.rs` + `canvas`; user SVGs need the `svg` feature |
@@ -62,9 +62,9 @@ never `&mut App`; `view` takes a narrow view model, not `&App`; transient UI sta
 
 ### Gaps found while porting (each one tracked, none dropped silently)
 
-* **`transform-scale`** — filled by `widgets/scaled.rs` and per-widget `State`.
+* **`transform-scale`** — filled by `iced::widget::Scaled` from the fork and per-widget `State`.
 * **`opacity`** — filled by the forked renderer's groups (`framework/PATCHES.md`)
-  and the `Faded` / `Animate` wrappers, which flatten a subtree into one picture
+  and the `Faded` / `Animate` wrappers from the fork, which flatten a subtree into one picture
   before applying the opacity.
 * **`animation-tick()`** — each animated widget derives its phase from its own
   origin `Instant`, so two spinners are no longer phase-locked.
@@ -82,7 +82,7 @@ never `&mut App`; `view` takes a narrow view model, not `&App`; transient UI sta
 
 | Kind of port | Home | Why |
 | ------------ | ---- | --- |
-| a reusable widget (the design system, most overlays, the window chrome) | `app/src/graphics/src/components/` (or `components/overlays/`) | the design system does not depend on Slint, so checking it stays cheap and does not touch the old frontend |
+| a reusable widget (the design system, most overlays, the window chrome) | `app/src/graphics/widgets/` | the design system does not depend on Slint, so checking it stays cheap and does not touch the old frontend |
 | a screen, or anything that reads the app state | `app/src/` | it needs `Shared` and the shell's messages |
 
 ## A build-time cost of the current layout
@@ -266,9 +266,8 @@ five faults worth recording, each fixed in place:
 * **The pointer.** The house rule is an arrow everywhere (`TouchArea`'s default);
   the `.slint` asks for a hand in three places (a markdown link, the slider rail,
   the world map's drag). iced's `button` reports a hand on hover with no switch, so
-  `graphics/widgets/button.rs` wraps it and turns that one interaction back into
-  the arrow, and the design system's own widgets do the same. The three exceptions
-  keep theirs.
+  the fork's `widget/src/button.rs` reports the arrow directly and the design
+  system's own widgets do the same. The three exceptions keep theirs.
 * **The setting row's title** was centred over the whole row instead of sitting at
   the top of the text column, which read a description's title down into the
   description underneath it.
@@ -301,7 +300,7 @@ panel; it shrinks to its content and caps at the window, like
 **The news panel's width** is `OverlayPanel::panel_width` — the window less 150px —
 which is what `news-root.slint` hands both its panels, not a 420px constant.
 
-**The panel entrance.** `graphics/widgets/slide_in.rs` draws the travel
+**The panel entrance.** `graphics/widgets/containers/slide_in.rs` draws the travel
 `OverlayPanel` could not: the container slides up from two window heights over
 800ms `ease-out-quint`, clipped to its own box. The exit half and the four leading
 bands are still owed (iced unmounts a layer when it stops being asked for).
@@ -321,11 +320,10 @@ show, and a handful of layout and routing mistakes around it:
   (`screens::game::controller` for select and group, `route_game_shell` for the rest).
 * **A button's content was parked at its top-left.** iced's `button` lays its
   content out from the padding box's corner; every `.slint` button centres its
-  label. `graphics/widgets/button.rs` now wraps the content in a box that fills
-  the button and centres what is inside it. (The first attempt re-positioned the
-  laid-out content node; the inner button hands its content a minimum size of the
-  whole padded box, so the node already filled it and there was nothing to
-  centre.)
+  label. the fork's `button` layout now resolves the inner box to fill its limits
+  and aligns the content centre. (The first attempt re-positioned the laid-out
+  content node; the inner button hands its content a minimum size of the whole
+  padded box, so the node already filled it and there was nothing to centre.)
 * **The instance summary was 172px wide instead of 388.** Its third row was
   `Length::Fill`, so with the card shrinking to its content it collapsed to the
   pill plus the icons, and the action icons never got room. `row3` is the
@@ -345,7 +343,7 @@ show, and a handful of layout and routing mistakes around it:
   by state (stop confirms, download and launch both open the launch flow). Its
   dismiss area listened for a release, which let the press through to the screen
   below; it takes a press now. And its 200ms reveal is
-  `graphics/widgets/reveal.rs`: a clipped band growing from the anchor (pinned to
+  `graphics/widgets/containers/reveal.rs`: a clipped band growing from the anchor (pinned to
   the bottom edge when the menu flipped up), with the panel kept at its final
   size behind it. The same animation's `panel-opacity` fade is not drawn (no
   per-subtree opacity in iced); the shell keeps the layer mounted for the closing
@@ -498,7 +496,7 @@ player, the task centre and the window chrome.
 | Wave | Scope | State |
 | ---- | ----- | ----- |
 | M0 | measurement spike: does the migration pay, and what does iced cost | done |
-| M1 | the design system foundation: tokens, styles, `Scaled`, fonts, icon pipeline | done |
+| M1 | the design system foundation: tokens, styles, `iced::widget::Scaled`, fonts, icon pipeline | done |
 | M2 | design system: 29 `ui/graphics/` files | **done — every `ui/graphics/` declaration has an iced counterpart**: button, app_icon, checkbox, switch, input, select, dropdown, progress, loading, scroll_view ×2, list_item, tooltip_area, pill_face, scrim, empty_state, loading_state |
 | M3 | `app/src/` composition root: window, theme resolution, i18n, navigation | not started |
 | M4 | 24 screens | not started |

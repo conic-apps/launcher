@@ -22,9 +22,11 @@
 use iced::widget::{container, space};
 use iced::{Border, Color, Element, Length, Padding, Shadow};
 
-use crate::graphics::components::markdown_types::MarkdownPalette;
-use crate::graphics::components::markdown_view::{MarkdownDocument, MarkdownMessage, MarkdownView};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::markdown::markdown_types::MarkdownPalette;
+use crate::graphics::widgets::markdown::markdown_view::{
+    MarkdownDocument, MarkdownMessage, MarkdownView,
+};
 
 /// `inset: 16px`.
 const INSET: f32 = 16.0;

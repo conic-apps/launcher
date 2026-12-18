@@ -17,7 +17,7 @@
 use iced::widget::image::Handle;
 use serde_json::Value;
 
-use crate::graphics::components::markdown_view::MarkdownDocument;
+use crate::graphics::widgets::markdown::markdown_view::MarkdownDocument;
 use crate::overlays::content::controller::{fetch_icon, resolve_icon};
 use crate::overlays::content::details_panel::DetailShot;
 use crate::support::html_to_markdown;

@@ -32,15 +32,16 @@
 
 use std::time::Duration;
 
-use crate::graphics::widgets::{Animate, button};
 use iced::animation::Easing;
 use iced::border::Radius;
+use iced::widget::Animate;
+use iced::widget::button;
 use iced::widget::text_input::{self, TextInput};
 use iced::widget::{MouseArea, column, container, row};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels};
 
 use crate::graphics::Tokens;
-use crate::graphics::components::AppIcon;
+use crate::graphics::widgets::AppIcon;
 
 use super::instance_list_dropdown::{self, InstanceListDropdown};
 

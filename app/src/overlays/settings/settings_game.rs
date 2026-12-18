@@ -16,10 +16,8 @@
 use iced::widget::{Column, container, row, text};
 use iced::{Element, Length, Padding, Pixels};
 
-use crate::graphics::components::{
-    Input, Select, SettingCollapse, SettingGroup, SettingItem, Switch,
-};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{Input, Select, SettingCollapse, SettingGroup, SettingItem, Switch};
 
 /// The rows' `spacing: 16px`, and their default `padding-left/right: 8px`.
 const SECTION_SPACING: f32 = 16.0;

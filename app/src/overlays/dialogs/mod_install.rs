@@ -17,8 +17,8 @@ use iced::widget::{column, container, row, text};
 use iced::{Background, Border, Color, Element, Length, alignment};
 
 use super::Dialog;
-use crate::graphics::components::{AppIcon, Button, ScrollView};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{AppIcon, Button, ScrollView};
 
 /// `dialog-width: 520px`, and the two `dialog-height`s.
 const WIDTH: f32 = 520.0;

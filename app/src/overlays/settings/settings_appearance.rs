@@ -19,10 +19,10 @@ use iced::advanced::image;
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
-use crate::graphics::components::{
+use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{
     Button, SettingGroup, SettingItem, SettingReveal, SliderBar, Switch,
 };
-use crate::graphics::theme::Tokens;
 
 use super::theme_row::{self, ThemeRow};
 

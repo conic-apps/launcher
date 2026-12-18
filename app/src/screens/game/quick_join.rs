@@ -22,7 +22,7 @@
 //!   file's rounded `clip: true` keeps the box's 6px corners.
 
 use crate::graphics::Tokens;
-use crate::graphics::components::{AppIcon, Loading, ScrollView};
+use crate::graphics::widgets::{AppIcon, Loading, ScrollView};
 
 use std::time::Duration;
 
@@ -39,7 +39,7 @@ use iced::{
     Rectangle, Shadow, Size, Theme, alignment, mouse, window,
 };
 
-use crate::graphics::widgets::Faded;
+use iced::widget::Faded;
 
 /// The panel's `padding` and `spacing`.
 const PANEL_PADDING: f32 = 14.0;

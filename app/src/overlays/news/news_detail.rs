@@ -26,10 +26,10 @@ use iced::widget::text::{LineHeight, Wrapping};
 use iced::widget::{Space, column, container, image, row, text};
 use iced::{Background, Border, Color, ContentFit, Element, Length, Padding, Pixels, Shadow, font};
 
-use crate::graphics::components::header_bar::HeaderBar;
-use crate::graphics::components::loading::Loading;
-use crate::graphics::components::scroll_view::ScrollView;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::containers::scroll_view::ScrollView;
+use crate::graphics::widgets::controls::loading::Loading;
+use crate::graphics::widgets::display::header_bar::HeaderBar;
 use iced::widget::scrollable::Viewport;
 
 use super::news_body::{self, NewsBody};

@@ -41,19 +41,19 @@
 
 use std::time::Duration;
 
-use crate::graphics::widgets::Animate;
-use crate::graphics::widgets::Deadline;
-use crate::graphics::widgets::button;
-use crate::graphics::widgets::ease::cubic_bezier;
+use crate::graphics::motion::cubic_bezier;
 use iced::animation::Easing;
 use iced::border::Radius;
+use iced::widget::Animate;
+use iced::widget::Deadline;
+use iced::widget::button;
 use iced::widget::{
     column, container, keyed_column, mouse_area, opaque, row, scrollable, space, stack, text,
 };
 use iced::{Background, Border, Color, Element, Length, Padding, Shadow, Vector, alignment};
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 
 const PANEL_ENTER: Duration = Duration::from_millis(220);
 const PANEL_LEAVE: Duration = Duration::from_millis(180);

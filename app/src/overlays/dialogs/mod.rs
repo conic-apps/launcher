@@ -106,7 +106,7 @@ fn dialog_button<'a, Message: Clone + 'a>(
     .align_x(alignment::Horizontal::Center)
     .align_y(Alignment::Center);
 
-    crate::graphics::widgets::button::button(label)
+    iced::widget::button(label)
         .width(Length::Fill)
         .height(Length::Fixed(BUTTON_HEIGHT))
         .padding(Padding {

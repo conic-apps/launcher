@@ -17,10 +17,10 @@
 use iced::widget::{Space, column, container, stack};
 use iced::{Element, Length};
 
-use crate::graphics::components::empty_state::{EmptyState, loading_state};
-use crate::graphics::components::header_bar::HeaderBar;
-use crate::graphics::components::scroll_view::ScrollView;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::containers::scroll_view::ScrollView;
+use crate::graphics::widgets::display::empty_state::{EmptyState, loading_state};
+use crate::graphics::widgets::display::header_bar::HeaderBar;
 use crate::overlays::content::card::ContentCard;
 use crate::overlays::content::card::SubtitleStyle;
 use crate::overlays::content::card_grid::{CardGrid, Message as CardMessage};

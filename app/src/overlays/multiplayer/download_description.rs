@@ -19,8 +19,8 @@
 use iced::widget::{self, container, text};
 use iced::{Background, Border, Element, Length, Padding, Pixels};
 
-use crate::graphics::components::Button;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Button;
 
 /// The `VerticalLayout`'s 8px gaps.
 const GAP: f32 = 8.0;

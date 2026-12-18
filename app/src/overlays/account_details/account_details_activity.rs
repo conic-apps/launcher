@@ -20,9 +20,9 @@ use std::borrow::Cow;
 use iced::widget::{column, container, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels};
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 
 /// The card's heading and its box.
 const HEADING_SIZE: f32 = 13.5;

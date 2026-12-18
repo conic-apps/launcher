@@ -18,9 +18,9 @@
 use iced::widget::{Column, container, space};
 use iced::{Border, Color, Element, Length};
 
-use crate::graphics::components::scroll_view::{ScrollView, content_y};
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::Faded;
+use crate::graphics::widgets::containers::scroll_view::{ScrollView, content_y};
+use iced::widget::Faded;
 
 /// `list.border-width` and `list.border-radius`, the box both choosers draw.
 const LIST_BORDER: f32 = 1.0;

@@ -31,9 +31,9 @@
 //!   `ContentFit::Cover` fills the box either way, which is what the `.slint` was
 //!   clipping for.
 
-use crate::graphics::components::AppIcon;
-use crate::graphics::components::header_bar::HeaderBar;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
+use crate::graphics::widgets::display::header_bar::HeaderBar;
 use crate::overlays::overlay_panel::OverlayPanel;
 
 use iced::alignment::Vertical;

@@ -30,10 +30,10 @@ use iced::widget::{column, container, row, text};
 
 use iced::{Alignment, Background, Border, Color, Element, Font, Length, Padding, font};
 
-use crate::graphics::components::HeaderBar;
-use crate::graphics::components::instance_card::InstanceCard;
-use crate::graphics::components::scroll_view::ScrollView;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::HeaderBar;
+use crate::graphics::widgets::containers::scroll_view::ScrollView;
+use crate::graphics::widgets::display::instance_card::InstanceCard;
 
 /// The header's `icon: "warning"` and `title`.
 const HEADER_ICON: &str = "warning";

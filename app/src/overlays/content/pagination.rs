@@ -12,20 +12,20 @@
 //!
 //! `PageNumber` and `ArrowButton` are the `.slint` file's own rectangles, not
 //! `controls/button.slint`, so their fills come from a style closure here rather
-//! than from [`crate::graphics::components::Button`].
+//! than from [`crate::graphics::widgets::Button`].
 //!
 //! One gap: `ArrowButton`'s chevron is `chevron-forward` turned a half turn, and
 //! iced has no rotated glyph, so the port draws the set's `chevron-back`, whose
 //! path is that same geometry.
 
-use crate::graphics::widgets::button;
+use iced::widget::button;
 use iced::widget::{container, row, text};
 use iced::{
     Background, Border, Color, Element, Length, Padding, Pixels, alignment, alignment::Vertical,
 };
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 
 /// The bar's `height: 82px`, its `padding-top: 20px` and `padding-bottom: 32px`,
 /// and the 6px between two cells.

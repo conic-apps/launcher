@@ -34,8 +34,8 @@ use iced::{
     window,
 };
 
-use crate::graphics::components::TooltipArea;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::TooltipArea;
 
 /// `width: 300px`.
 const WIDTH: f32 = 300.0;
@@ -557,7 +557,7 @@ fn fade(mut color: Color, opacity: f32) -> Color {
 /// CSS `ease`: `cubic-bezier(0.25, 0.1, 0.25, 1)`, solved for a given time
 /// fraction the way a browser does.
 ///
-/// `components/button.rs` and `components/progress.rs` carry the same curve; it
+/// `widgets/controls/button.rs` and `widgets/controls/progress.rs` carry the same curve; it
 /// is private there, and `widgets/` is where a third copy would go instead.
 fn css_ease(x: f32) -> f32 {
     const X1: f32 = 0.25;

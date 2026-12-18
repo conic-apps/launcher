@@ -30,8 +30,8 @@ use iced::advanced::text::Wrapping;
 use iced::widget::{column, row, text};
 use iced::{Color, Element, Length, Padding, alignment};
 
-use crate::graphics::components::slide_transition::{Direction, Phase, SlideTransition};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::containers::slide_transition::{Direction, Phase, SlideTransition};
 use crate::overlays::account_add::account_add_microsoft::{self, AccountAddMicrosoft};
 use crate::overlays::account_add::account_add_offline::{self, AccountAddOffline};
 use crate::overlays::account_add::account_add_select::{self, AccountAddSelect};
@@ -216,8 +216,8 @@ mod tests {
     use iced::{Element, Length};
 
     use super::{AccountAdd, CONTENT_WIDTH, direction_for};
-    use crate::graphics::components::slide_transition::Direction;
     use crate::graphics::theme::Tokens;
+    use crate::graphics::widgets::containers::slide_transition::Direction;
 
     /// `width: root.content-width`, which the dialog's 572px panel is 32px wider
     /// than: 16px of padding each side.

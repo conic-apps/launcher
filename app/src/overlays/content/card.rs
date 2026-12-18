@@ -35,8 +35,8 @@
 use iced::widget::{Space, column, container, image, mouse_area, rich_text, row, span, text};
 use iced::{Background, Border, Color, ContentFit, Element, Length, Padding, Pixels};
 
-use crate::graphics::components::{AppIcon, Loading};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{AppIcon, Loading};
 
 /// The `.slint`'s `icon-size: 72px` default, and the saves' 64px.
 const DEFAULT_ICON_SIZE: f32 = 72.0;

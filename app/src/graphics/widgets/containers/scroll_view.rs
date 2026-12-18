@@ -149,7 +149,7 @@ where
     /// when the offset moves:
     ///
     /// ```
-    /// # use crate::graphics::components::scroll_view::{content_y, ScrollView};
+    /// # use crate::graphics::widgets::containers::scroll_view::{content_y, ScrollView};
     /// # use crate::graphics::Tokens;
     /// # #[derive(Clone)] enum Message { Scrolled(f32) }
     /// # fn build(tokens: Tokens, content: iced::Element<'_, Message>) -> iced::Element<'_, Message> {
@@ -312,7 +312,7 @@ where
     /// when the offset moves:
     ///
     /// ```
-    /// # use crate::graphics::components::scroll_view::{content_x, ScrollViewHorizontal};
+    /// # use crate::graphics::widgets::containers::scroll_view::{content_x, ScrollViewHorizontal};
     /// # use crate::graphics::Tokens;
     /// # #[derive(Clone)] enum Message { Scrolled(f32) }
     /// # fn build(tokens: Tokens, content: iced::Element<'_, Message>) -> iced::Element<'_, Message> {

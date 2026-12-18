@@ -18,8 +18,8 @@
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
-use crate::graphics::components::{Loading, SettingCollapse, SettingGroup, SettingItem, Switch};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{Loading, SettingCollapse, SettingGroup, SettingItem, Switch};
 
 /// `group-inset`, the section's default `padding-left`/`padding-right`.
 pub const GROUP_INSET: f32 = 8.0;

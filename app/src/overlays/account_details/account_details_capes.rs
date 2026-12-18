@@ -34,9 +34,9 @@ use iced::{
     Rectangle, Renderer, Size, Theme,
 };
 
-use crate::graphics::components::{AppIcon, Loading, ScrollViewHorizontal};
 use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{AppIcon, Loading, ScrollViewHorizontal};
 
 /// The tile's `width: 44px`, `height: 72px`, `border-radius: 8px`, and the 2px
 /// frame the selected one takes.

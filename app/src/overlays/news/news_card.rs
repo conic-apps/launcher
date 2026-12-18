@@ -25,9 +25,9 @@
 //!   unchanged.
 //! * `TooltipArea`'s hover, which the card owned through its own `TouchArea`: a
 //!   `button` reports no hover to a sibling, so the crate::i18n::news::news_banner_card::view_in_browser() hint is
-//!   [`crate::graphics::components::TooltipArea`]'s to place, on a hover the caller keeps.
+//!   [`crate::graphics::widgets::TooltipArea`]'s to place, on a hover the caller keeps.
 
-use crate::graphics::widgets::button;
+use iced::widget::button;
 use iced::widget::text::Wrapping;
 use iced::widget::{Space, column, container, image, row, stack, text};
 use iced::{
@@ -35,8 +35,8 @@ use iced::{
     font,
 };
 
-use crate::graphics::components::Loading;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Loading;
 
 use super::NewsCard;
 

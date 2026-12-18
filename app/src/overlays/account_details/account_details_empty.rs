@@ -12,8 +12,8 @@
 use iced::widget::{column, container, text};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Pixels};
 
-use crate::graphics::components::{AppIcon, Button, SettingGroup};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{AppIcon, Button, SettingGroup};
 
 /// The card's `height: 220px` and `border-radius: 8px`.
 const CARD_HEIGHT: f32 = 220.0;

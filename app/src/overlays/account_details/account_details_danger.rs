@@ -12,8 +12,8 @@
 
 use iced::Element;
 
-use crate::graphics::components::{SettingGroup, SettingItem};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{SettingGroup, SettingItem};
 
 /// `@tr("AccountDetails" => "Delete account")`.
 fn group() -> &'static str {

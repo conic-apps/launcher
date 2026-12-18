@@ -3,11 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The design system: the resolved theme, the widget styles every surface draws
-//! with, and the widgets iced does not ship.
+//! with, and the reusable widgets.
 //!
-//! `ui/graphics/` in the `.slint` tree, kept as a directory of its own inside the
-//! frontend. Nothing here reaches the domain crates: a `view` takes plain data and
-//! returns an [`iced::Element`].
+//! Kept as a directory of its own inside the frontend. Nothing here reaches the
+//! domain crates: a `view` takes plain data and returns an [`iced::Element`].
 
 // These were a library's public API until they moved in here; a binary crate has
 // no exported surface, so every re-export reads as unused.
@@ -16,16 +15,16 @@
 // exported surface, so what only the audit hooks render reads as dead.
 #![allow(dead_code)]
 
-pub mod components;
 pub mod fonts;
 pub mod icons;
+pub mod layout;
+pub mod motion;
 pub mod styles;
 pub mod theme;
 pub mod widgets;
 
 pub use styles::{ButtonClass, ButtonOverrides, ContainerClass};
 pub use theme::{Flavor, Tokens};
-pub use widgets::Scaled;
 
 /// `Color.mix(other, factor)`, Slint's channel mix.
 ///

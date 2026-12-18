@@ -30,7 +30,7 @@ use iced::widget::{Space, column, row, text};
 use iced::{Color, Element, Length, Padding};
 
 use crate::graphics::Tokens;
-use crate::graphics::components::{Button, Input, Switch};
+use crate::graphics::widgets::{Button, Input, Switch};
 
 /// The description's `font-size` and `line-height-factor`.
 const DESCRIPTION_SIZE: f32 = 14.0;

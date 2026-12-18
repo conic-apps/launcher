@@ -20,7 +20,7 @@
 //!   expresses neither a per-element opacity nor a subtree scale, so the panel
 //!   appears at full strength and does not grow out of the title bar; keep it
 //!   mounted while [`CommandPaletteOverlay::visible`] says so and drive the
-//!   fade with [`ease`](crate::graphics::widgets::ease) at the shell.
+//!   fade with [`ease`](crate::graphics::motion) at the shell.
 //! * **The 250ms search debounce.** A widget owns no timer; the caller starts one
 //!   on [`Message::QueryChanged`] and runs the search when it fires.
 //! * **The scroll into view.** `.slint`'s `reveal-selected` reads the list's own
@@ -41,10 +41,10 @@ use iced::widget::{
 };
 use iced::{Background, Border, Color, Element, Length, Padding, Shadow, Vector, alignment};
 
-use crate::graphics::components::{AppIcon, Loading};
+use crate::graphics::motion::cubic_bezier;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::Animate;
-use crate::graphics::widgets::ease::cubic_bezier;
+use crate::graphics::widgets::{AppIcon, Loading};
+use iced::widget::Animate;
 
 const PANEL_ENTER: Duration = Duration::from_millis(150);
 const PANEL_LEAVE: Duration = Duration::from_millis(120);

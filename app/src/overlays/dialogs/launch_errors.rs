@@ -19,8 +19,8 @@ use iced::widget::{column, container, row, text};
 use iced::{Element, Length, Pixels, alignment};
 
 use super::Dialog;
-use crate::graphics::components::{AppIcon, Button};
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::{AppIcon, Button};
 
 /// The `dialog-width: 500px` of all four, and the heights they differ in.
 const WIDTH: f32 = 500.0;

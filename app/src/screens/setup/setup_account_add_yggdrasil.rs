@@ -32,7 +32,7 @@ use iced::widget::{Space, column, container, image, row, text};
 use iced::{Color, Element, Length, Padding, alignment};
 
 use crate::graphics::Tokens;
-use crate::graphics::components::{Button, Checkbox, Input, Loading, ScrollView};
+use crate::graphics::widgets::{Button, Checkbox, Input, Loading, ScrollView};
 
 use super::pointer_fill::{Durations, PointerFill};
 

@@ -41,7 +41,7 @@ use iced::{
     Theme, mouse, window,
 };
 
-use crate::graphics::widgets::ease::EASE;
+use crate::graphics::motion::EASE;
 
 /// One pressable fill: the content it holds, the colours it eases between, and
 /// the box it is drawn in.

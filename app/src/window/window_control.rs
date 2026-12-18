@@ -25,7 +25,6 @@
 
 use std::time::Duration;
 
-use crate::graphics::widgets::button;
 use iced::advanced::image;
 use iced::advanced::image::Renderer as _;
 use iced::advanced::layout::{self, Layout};
@@ -34,6 +33,7 @@ use iced::advanced::widget::{Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
 use iced::animation::{Animation, Easing};
 use iced::time::Instant;
+use iced::widget::button;
 use iced::widget::svg;
 use iced::{
     Background, Border, Color, ContentFit, Element, Event, Length, Rectangle, Renderer, Shadow,

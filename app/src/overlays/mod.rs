@@ -45,7 +45,7 @@ use iced::widget::stack;
 use iced::{Element, Length, Padding};
 
 use crate::graphics::Tokens;
-use crate::graphics::components::Scrim;
+use crate::graphics::widgets::Scrim;
 use crate::overlays::account_details::AccountDetailsRoot;
 use crate::overlays::account_summary::AccountSummaryRoot;
 use crate::overlays::command_palette::CommandPaletteOverlay;

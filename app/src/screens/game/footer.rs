@@ -33,17 +33,18 @@
 //!   reach the list and the wheel does not scroll it under the bar.
 
 use crate::graphics::Tokens;
-use crate::graphics::components::AppIcon;
+use crate::graphics::widgets::AppIcon;
 
 use std::time::Duration;
 
-use crate::graphics::widgets::{Animate, Faded, button};
 use iced::advanced::Widget;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell};
 use iced::animation::{Animation, Easing};
+use iced::widget::button;
+use iced::widget::{Animate, Faded};
 use iced::widget::{Stack, column, container, row, space, text};
 use iced::{
     Alignment, Background, Border, Color, Element, Event, Length, Padding, Rectangle, Shadow, Size,

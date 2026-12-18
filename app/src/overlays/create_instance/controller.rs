@@ -34,7 +34,7 @@ use iced::widget::image;
 use instance::{InstanceConfig, InstanceLaunchConfig, InstanceRuntime, ModLoaderType};
 
 use crate::graphics::Tokens;
-use crate::graphics::components::list_item::Icon;
+use crate::graphics::widgets::controls::list_item::Icon;
 use crate::overlays::create_instance::minecraft_choose::{
     MinecraftChoose, MinecraftChooseMessage, MinecraftVersionItem, VersionIcons,
 };
@@ -675,7 +675,7 @@ impl CreateInstance {
     }
 }
 
-use crate::graphics::components::zoom_transition::{Direction, Phase};
+use crate::graphics::widgets::containers::zoom_transition::{Direction, Phase};
 
 fn version_of(info: install::vanilla::VersionInfo) -> Version {
     use chrono::{Datelike, Local};

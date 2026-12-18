@@ -21,7 +21,7 @@ use iced::widget::{row, text};
 use iced::{Color, Element, Length, Padding};
 
 use crate::graphics::Tokens;
-use crate::graphics::components::AppIcon;
+use crate::graphics::widgets::AppIcon;
 
 use super::pointer_fill::{Durations, PointerFill};
 

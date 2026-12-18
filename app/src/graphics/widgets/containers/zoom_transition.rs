@@ -17,7 +17,7 @@
 //! The duration and the curve are read when the zoom starts, with the phase the
 //! element is entering. The scale is taken about the element's own centre, which
 //! is Slint's default `transform-origin`, and it composes exactly as
-//! [`Scaled`](crate::graphics::Scaled) composes a control's: a translation to the centre, a
+//! [`Scaled`](iced::widget::Scaled) composes a control's: a translation to the centre, a
 //! scale, and the translation back.
 //!
 //! iced scales what it paints, not the layout, so the pointer still reaches the

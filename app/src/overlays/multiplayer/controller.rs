@@ -219,7 +219,7 @@ impl Multiplayer {
             .shown(self.screen.component())
             // The panel's own size, which the slide and the screens measure from.
             .content_width(extension.content_width())
-            .phase(crate::graphics::components::slide_transition::Phase::Shown)
+            .phase(crate::graphics::widgets::containers::slide_transition::Phase::Shown)
             .manager(
                 MultiplayerManager::new()
                     .shown(crate::overlays::multiplayer::multiplayer_manager::screen(

@@ -24,11 +24,11 @@
 use iced::widget::{self, container};
 use iced::{Element, Length, Padding};
 
-use crate::graphics::components::slide_transition::SlideTransition;
-use crate::graphics::components::slide_transition::{
+use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::containers::slide_transition::SlideTransition;
+use crate::graphics::widgets::containers::slide_transition::{
     Direction as SlideDirection, Phase as SlidePhase,
 };
-use crate::graphics::theme::Tokens;
 
 use super::download_description::{
     MultiplayerDownloadDescription, MultiplayerDownloadDescriptionMessage,

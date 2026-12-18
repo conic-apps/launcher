@@ -28,8 +28,8 @@
 //!   is the same spill of 4% past each edge, and the parallax offset shifts it
 //!   inside that spill.
 
-use crate::graphics::Scaled;
 use crate::graphics::Tokens;
+use iced::widget::Scaled;
 use iced::widget::{container, image, stack};
 use iced::{ContentFit, Element, Length};
 

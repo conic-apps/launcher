@@ -31,8 +31,8 @@ use iced::{
     Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Vector, alignment,
 };
 
-use crate::graphics::components::AppIcon;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::AppIcon;
 use crate::graphics::widgets::Reveal;
 
 /// `menu-width: 224px`.

@@ -9,7 +9,7 @@
 //! pointer, the window size and the text are the caller's, because a `view` reads
 //! no global and cannot measure the window.
 //!
-//! [`crate::graphics::components::TooltipArea`] is the trigger and draws the panel through
+//! [`crate::graphics::widgets::TooltipArea`] is the trigger and draws the panel through
 //! iced's own `tooltip` at a control's edge. This is the window-level panel the
 //! `.slint` mounts at the root, for a caller that drives the pointer itself.
 //!

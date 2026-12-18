@@ -40,10 +40,11 @@ use iced::{
     Alignment, Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Size, Vector,
 };
 
-use crate::graphics::components::{AccountAvatar, AppIcon, ScrollView};
 use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::{Animate, Reveal};
+use crate::graphics::widgets::Reveal;
+use crate::graphics::widgets::{AccountAvatar, AppIcon, ScrollView};
+use iced::widget::Animate;
 
 /// `panel-width: 320px`, `panel-gap: 6px`, `panel-inset: 8px`, and the 1px border
 /// the content leaves on each side.
