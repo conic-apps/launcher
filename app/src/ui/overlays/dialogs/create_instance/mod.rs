@@ -235,13 +235,9 @@ fn spawn_mod_loader_fetch(weak: Weak<App>, loader: &'static str, mcversion: Stri
                         .map(|version| version.loader.version.clone())
                         .collect()
                 }),
-            "Forge" => install::get_forge_version_list().await.map(|list| {
-                list.get(&mcversion)
-                    .unwrap_or_default()
-                    .iter()
-                    .map(|version| forge_version_label(version))
-                    .collect()
-            }),
+            "Forge" => install::get_forge_version_list()
+                .await
+                .map(|list| list.get(&mcversion).unwrap_or_default().to_vec()),
             _ => install::get_neoforge_version_list()
                 .await
                 .map(|list| filter_neoforge_version_list(&mcversion, &list)),
@@ -289,10 +285,6 @@ fn spawn_mod_loader_fetch(weak: Weak<App>, loader: &'static str, mcversion: Stri
             }
         });
     });
-}
-
-fn forge_version_label(version: &str) -> String {
-    version.split('-').skip(1).collect::<Vec<_>>().join("-")
 }
 
 /// A Neoforge version as the filter picks them: those whose version string
