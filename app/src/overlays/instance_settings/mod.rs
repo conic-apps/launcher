@@ -12,11 +12,11 @@
 //! whichever field a message names, and `set-specific(…)` arrives as
 //! [`Message::SpecificToggled`].
 //!
-//! [`InstanceSettingsRoot`] is the exported layer: `OverlayPanel`'s container
-//! around [`InstanceSettings`], with the scrim's press as [`RootMessage::Closed`].
-//! `panel-visible` is `InstanceSettingsState.visible`, which the caller owns, and
-//! the panel's size comes from the window it is measured against — the `.slint`
-//! read `root.width`/`root.height`, which a `view` cannot measure.
+//! The controller layer wraps [`InstanceSettings`] in `OverlayPanel`, with the
+//! scrim's press as [`controller::Message::Closed`]. `panel-visible` is
+//! `InstanceSettingsState.visible`, which the caller owns, and the panel's size
+//! comes from the window it is measured against — the `.slint` read
+//! `root.width`/`root.height`, which a `view` cannot measure.
 //!
 //! What the `.slint` does and a `view` cannot is in `overlay_panel.rs`'s own
 //! module docs: the entrance, its four wave sheets and `disappeared`. The overlay
@@ -760,59 +760,6 @@ fn text_row<'a>(
         )
 }
 
-/// The overlay layer: `OverlayPanel` around [`InstanceSettings`].
-#[derive(Debug, Clone, Default)]
-pub struct InstanceSettingsRoot<'a> {
-    settings: InstanceSettings<'a>,
-    visible: bool,
-    window_size: iced::Size,
-}
-
-impl<'a> InstanceSettingsRoot<'a> {
-    /// The layer, closed until [`Self::visible`] says otherwise.
-    pub fn new(settings: InstanceSettings<'a>) -> Self {
-        Self {
-            settings,
-            visible: false,
-            window_size: iced::Size::ZERO,
-        }
-    }
-
-    /// The window the container is measured against: `panel-width` is that much
-    /// less 150px, `panel-height` is its height.
-    pub fn window_size(mut self, window_size: iced::Size) -> Self {
-        // The container measures itself from the window, so its size is known
-        // here rather than at draw time: the body is sized to it and a `view`
-        // cannot hand a temporary to the element it returns. The probe is the
-        // container; nothing in it is drawn.
-        let probe: OverlayPanel<'_, RootMessage> =
-            OverlayPanel::new(Tokens::default(), Space::new()).window_size(window_size);
-
-        self.window_size = window_size;
-        self.settings = self
-            .settings
-            .panel_width(probe.panel_width())
-            .panel_height(probe.panel_height());
-        self
-    }
-
-    /// `panel-visible`, which is `InstanceSettingsState.visible`.
-    pub fn visible(mut self, visible: bool) -> Self {
-        self.visible = visible;
-        self
-    }
-
-    pub fn view(self, tokens: Tokens) -> Element<'a, RootMessage> {
-        let body = self.settings.view(tokens).map(RootMessage::Settings);
-
-        OverlayPanel::new(tokens, body)
-            .window_size(self.window_size)
-            .panel_visible(self.visible)
-            .on_closed(RootMessage::Closed)
-            .view()
-    }
-}
-
 /// What the overlay's rows report. Every `changed()` the `.slint` raised is the
 /// caller's save, so each field that raises one names itself here.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -852,20 +799,11 @@ pub enum Message {
     OpenDelete,
 }
 
-/// The layer's own messages: the scrim's press and the rows' edits.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RootMessage {
-    /// `closed`: a press landed beside the container.
-    Closed,
-    /// One of the overlay's own rows.
-    Settings(Message),
-}
-
 #[cfg(test)]
 mod tests {
     use iced::{Element, Length};
 
-    use super::{InstanceSettings, InstanceSettingsConfig, InstanceSettingsRoot};
+    use super::{InstanceSettings, InstanceSettingsConfig};
     use crate::graphics::theme::Tokens;
 
     /// The overlay fills the box the container gives it, and a config with every
@@ -879,22 +817,6 @@ mod tests {
 
         assert_eq!(view.as_widget().size_hint().width, Length::Fixed(980.0));
         assert_eq!(view.as_widget().size_hint().height, Length::Fixed(720.0));
-    }
-
-    /// A closed layer draws nothing, and an open one fills the window.
-    #[test]
-    fn the_layer_follows_its_visibility() {
-        let root =
-            InstanceSettingsRoot::new(InstanceSettings::new(InstanceSettingsConfig::default()))
-                .window_size(iced::Size::new(1280.0, 720.0));
-
-        let closed_root = root.clone();
-        let closed: Element<'_, _> = closed_root.view(Tokens::default());
-        assert_eq!(closed.as_widget().size_hint().width, Length::Fill);
-
-        let open_root = root.visible(true);
-        let open: Element<'_, _> = open_root.view(Tokens::default());
-        assert_eq!(open.as_widget().size_hint().width, Length::Fill);
     }
 
     /// `advanced-changed` reads a never-set `gc` as changed, since the default is

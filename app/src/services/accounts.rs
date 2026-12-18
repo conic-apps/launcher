@@ -104,10 +104,8 @@ impl Accounts {
 ///
 /// The panel is rebuilt every frame from the store, so everything it draws is
 /// owned; the only thing the shell adds is whether it is up.
-pub fn summary(shared: &Shared) -> crate::overlays::account_summary::AccountSummaryRoot {
-    use crate::overlays::account_summary::{
-        AccountSummaryRoot, CurrentAccountCard, SummaryAccount,
-    };
+pub fn summary(shared: &Shared) -> crate::overlays::account_summary::AccountSummary {
+    use crate::overlays::account_summary::{AccountSummary, CurrentAccountCard, SummaryAccount};
 
     let accounts = &shared.accounts;
 
@@ -140,7 +138,7 @@ pub fn summary(shared: &Shared) -> crate::overlays::account_summary::AccountSumm
         })
         .collect();
 
-    AccountSummaryRoot::new()
+    AccountSummary::new()
         .top(crate::screens::game::TITLE_BAR_HEIGHT)
         .window_size(shared.window_size)
         .has_account(accounts.has_account())

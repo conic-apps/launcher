@@ -338,7 +338,7 @@ impl VersionCarousel {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let mut track = row![]
             .spacing(CHIP_SPACING)
             .align_y(Vertical::Center)
@@ -407,8 +407,8 @@ impl<'a> FilterRowView<'a> {
     }
 
     /// The row owns what it draws, so the element outlives the view.
-    pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
-        let inner: Element<'a, Message> = match self.version {
+    pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
+        let inner: Element<'static, Message> = match self.version {
             Some(carousel) => carousel.view(tokens),
             None => {
                 let mut chips = Vec::with_capacity(self.row.chips.len());
@@ -502,7 +502,7 @@ impl FilterPanel {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let field = text_input(&self.placeholder, &self.query)
             .size(Pixels(FIELD_SIZE))
             .font(tokens.body_font())

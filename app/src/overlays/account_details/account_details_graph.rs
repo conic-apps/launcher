@@ -145,12 +145,12 @@ impl<'a> AccountDetailsGraph<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let content_width = (self.column_count.max(0) as f32) * PITCH;
 
         let grid = Canvas::new(GraphCanvas {
-            days: self.days.as_ref(),
-            months: self.months.as_ref(),
+            days: self.days.to_vec(),
+            months: self.months.to_vec(),
             font: tokens.body_font(),
             text_color: fade(tokens.default_text_color, CAPTION_ALPHA),
             colors: [
@@ -254,7 +254,7 @@ pub enum Message {}
 
 /// The 26px weekday gutter: rows 1, 3 and 5 are labelled, the others are the
 /// 13px pitch.
-fn weekday_column<'a>(tokens: Tokens) -> Element<'a, Message> {
+fn weekday_column(tokens: Tokens) -> Element<'static, Message> {
     let mut gutter = column![
         Space::new()
             .width(Length::Fill)
@@ -319,16 +319,16 @@ fn month_label(month: i32) -> String {
 }
 
 /// The cells and their month captions, placed by column and row.
-struct GraphCanvas<'a> {
-    days: &'a [AccountDay],
-    months: &'a [AccountMonthLabel],
+struct GraphCanvas {
+    days: Vec<AccountDay>,
+    months: Vec<AccountMonthLabel>,
     font: iced::Font,
     text_color: Color,
     /// `level-color`, indexed by level 0..=4.
     colors: [Color; 5],
 }
 
-impl canvas::Program<Message> for GraphCanvas<'_> {
+impl canvas::Program<Message> for GraphCanvas {
     type State = ();
 
     fn draw(

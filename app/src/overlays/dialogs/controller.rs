@@ -82,7 +82,6 @@
 // wired the controllers yet; the allow goes away with the last area.
 #![allow(dead_code)]
 
-use crate::overlays::dialog_root::{DialogRoot, Layer};
 use crate::overlays::dialogs::confirm_cancel_task::{
     ConfirmCancelTask, Message as CancelTaskMessage,
 };
@@ -189,114 +188,92 @@ impl DialogState {
         }
     }
 
-    /// `dialog-root.slint`: one dialog per layer, drawn in its declaration order.
-    ///
-    /// Every ported prompt is mounted on its layer whether it is up or not — a
-    /// closed one draws nothing — so the order is fixed here rather than by which
-    /// prompt happens to be open.
+    /// The dialog currently raised in [`Shared::dialogs`], if it is one this
+    /// layer draws. A closed prompt draws nothing.
     pub fn view(&self, shared: &Shared) -> Element<'_, Message> {
         let tokens = shared.tokens;
-        let raised = |dialog: Dialog| shared.dialogs.open == Some(dialog);
 
-        let mut delete_body = ConfirmDeleteBody::new()
-            .warning(delete_instance_warning())
-            .name(&self.delete_instance.name)
-            .loader(&self.delete_instance.loader)
-            .minecraft_version(&self.delete_instance.minecraft_version)
-            .has_background(self.delete_instance.picture.is_some())
-            .playtime(&self.delete_instance.playtime)
-            .playtime_label(playtime_label())
-            .deleting(self.delete_instance.deleting)
-            .on_cancel(DeleteInstanceMessage::Cancel)
-            .on_confirm(DeleteInstanceMessage::Confirm);
+        match shared.dialogs.open {
+            Some(Dialog::ConfirmDeleteInstance) | Some(Dialog::DeleteInstance) => {
+                let mut delete_body = ConfirmDeleteBody::new()
+                    .warning(delete_instance_warning())
+                    .name(&self.delete_instance.name)
+                    .loader(&self.delete_instance.loader)
+                    .minecraft_version(&self.delete_instance.minecraft_version)
+                    .has_background(self.delete_instance.picture.is_some())
+                    .playtime(&self.delete_instance.playtime)
+                    .playtime_label(playtime_label())
+                    .deleting(self.delete_instance.deleting)
+                    .on_cancel(DeleteInstanceMessage::Cancel)
+                    .on_confirm(DeleteInstanceMessage::Confirm);
 
-        if let Some(picture) = self.delete_instance.picture.clone() {
-            delete_body = delete_body.background(picture);
-        }
+                if let Some(picture) = self.delete_instance.picture.clone() {
+                    delete_body = delete_body.background(picture);
+                }
 
-        // Only `raise_launch_error` raises this layer, and it sets the reason
-        // first; a layer raised by hand would otherwise have nothing to draw.
-        let launch_error = self.launch_error.unwrap_or(LaunchError::NoAccount);
-
-        DialogRoot::new()
-            .layer(
-                Layer::ConfirmDeleteInstance,
                 ConfirmDeleteInstance::new()
-                    .visible(raised(Dialog::ConfirmDeleteInstance))
+                    .visible(true)
                     .body(delete_body)
                     .view(tokens)
-                    .map(Message::DeleteInstance),
-            )
-            .layer(
-                Layer::LaunchErrors,
+                    .map(Message::DeleteInstance)
+            }
+            Some(Dialog::LaunchErrors) => {
+                // Only `raise_launch_error` raises this dialog, and it sets the
+                // reason first; a dialog raised by hand would otherwise have
+                // nothing to draw.
+                let launch_error = self.launch_error.unwrap_or(LaunchError::NoAccount);
+
                 LaunchErrorDialogs::new(launch_error)
-                    .visible(raised(Dialog::LaunchErrors))
+                    .visible(true)
                     .view(tokens)
-                    .map(Message::LaunchError),
-            )
-            .layer(
-                Layer::Licenses,
-                LicensesDialog::new()
-                    .visible(raised(Dialog::Licenses))
-                    .crates(self.licenses.crates.clone())
-                    .fonts(self.licenses.fonts.clone())
-                    .view(tokens)
-                    .map(Message::Licenses),
-            )
-            .layer(
-                Layer::ConfirmDeleteSave,
-                ConfirmDeleteSave::new()
-                    .visible(raised(Dialog::DeleteSave))
-                    .level_name(&self.delete_save.level_name)
-                    .folder(&self.delete_save.folder)
-                    .deleting(self.delete_save.deleting)
-                    .view(tokens)
-                    .map(Message::DeleteSave),
-            )
-            .layer(
-                Layer::ConfirmDeleteAccount,
-                ConfirmDeleteAccount::new()
-                    .visible(raised(Dialog::DeleteAccount))
-                    .name(&self.delete_account.name)
-                    .deleting(self.delete_account.deleting)
-                    .view(tokens)
-                    .map(Message::DeleteAccount),
-            )
-            .layer(
-                Layer::ConfirmCancelTask,
-                ConfirmCancelTask::new()
-                    .visible(raised(Dialog::ConfirmCancelTask))
-                    .subject(
-                        self.cancel_task
-                            .as_ref()
-                            .map(|pending| pending.subject.as_str())
-                            .unwrap_or_default(),
-                    )
-                    .view(tokens)
-                    .map(Message::CancelTask),
-            )
-            .layer(
-                Layer::ConfirmStopGame,
-                ConfirmStopGame::new()
-                    .visible(raised(Dialog::ConfirmStopGame))
-                    .view(tokens)
-                    .map(Message::StopGame),
-            )
-            .layer(
-                Layer::ConfirmQuitApp,
-                ConfirmQuitApp::new()
-                    .visible(raised(Dialog::ConfirmQuitApp))
-                    .view(tokens)
-                    .map(Message::Quit),
-            )
-            .layer(
-                Layer::RestartRequired,
-                RestartRequired::new()
-                    .visible(raised(Dialog::RestartRequired))
-                    .view(tokens)
-                    .map(Message::RestartRequired),
-            )
-            .view()
+                    .map(Message::LaunchError)
+            }
+            Some(Dialog::Licenses) => LicensesDialog::new()
+                .visible(true)
+                .crates(self.licenses.crates.clone())
+                .fonts(self.licenses.fonts.clone())
+                .view(tokens)
+                .map(Message::Licenses),
+            Some(Dialog::DeleteSave) => ConfirmDeleteSave::new()
+                .visible(true)
+                .level_name(&self.delete_save.level_name)
+                .folder(&self.delete_save.folder)
+                .deleting(self.delete_save.deleting)
+                .view(tokens)
+                .map(Message::DeleteSave),
+            Some(Dialog::DeleteAccount) => ConfirmDeleteAccount::new()
+                .visible(true)
+                .name(&self.delete_account.name)
+                .deleting(self.delete_account.deleting)
+                .view(tokens)
+                .map(Message::DeleteAccount),
+            Some(Dialog::ConfirmCancelTask) => ConfirmCancelTask::new()
+                .visible(true)
+                .subject(
+                    self.cancel_task
+                        .as_ref()
+                        .map(|pending| pending.subject.as_str())
+                        .unwrap_or_default(),
+                )
+                .view(tokens)
+                .map(Message::CancelTask),
+            Some(Dialog::ConfirmStopGame) => ConfirmStopGame::new()
+                .visible(true)
+                .view(tokens)
+                .map(Message::StopGame),
+            Some(Dialog::ConfirmQuitApp) => ConfirmQuitApp::new()
+                .visible(true)
+                .view(tokens)
+                .map(Message::Quit),
+            Some(Dialog::RestartRequired) => RestartRequired::new()
+                .visible(true)
+                .view(tokens)
+                .map(Message::RestartRequired),
+            _ => iced::widget::Space::new()
+                .width(iced::Length::Fill)
+                .height(iced::Length::Fill)
+                .into(),
+        }
     }
 
     /// Applies a press or a reply.

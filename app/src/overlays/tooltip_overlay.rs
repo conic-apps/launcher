@@ -150,7 +150,7 @@ impl TooltipOverlay {
         self.pointer_y + self.offset_y + self.panel_height > self.window_height - self.edge_margin
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         if !self.shown {
             return iced::widget::Space::new().into();
         }
@@ -175,7 +175,7 @@ impl TooltipOverlay {
         );
 
         let panel = container(
-            text(self.text.as_str())
+            text(self.text.clone())
                 .size(Pixels(LABEL_SIZE))
                 .font(tokens.body_font())
                 .color(tokens.default_text_color),

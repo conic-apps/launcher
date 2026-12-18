@@ -38,7 +38,6 @@ use crate::graphics::Tokens;
 
 use super::app::Screen;
 use super::i18n::Lang;
-use super::overlays::Shadow;
 use crate::services::accounts::{Accounts, Sessions};
 use crate::services::music::Music;
 
@@ -73,8 +72,6 @@ pub struct Shared {
     /// to. It is not part of `Navigation` because the drawer opens over a screen
     /// without changing it.
     pub shell: SettingsShell,
-    /// `OverlayShadow`: the two dims the app root draws.
-    pub shadow: Shadow,
     /// `TaskState`: the downloads and installs the footer and the notification
     /// centre report.
     pub tasks: TaskState,
@@ -141,7 +138,6 @@ impl Shared {
             i18n,
             navigation: Navigation::default(),
             shell: SettingsShell::default(),
-            shadow: Shadow::default(),
             tasks: TaskState::default(),
             dialogs: Dialogs::default(),
             dropdown: DropdownState::default(),

@@ -28,7 +28,7 @@ use uuid::Uuid;
 
 use crate::overlays::account_details::{
     AccountActivity, AccountDay, AccountDetails, AccountDetailsCapes, AccountDetailsGraph,
-    AccountDetailsRoot, AccountDetailsSummary, CapeItem,
+    AccountDetailsSummary, CapeItem,
 };
 use crate::overlays::dialogs::controller::DialogState;
 use crate::services::accounts;
@@ -96,7 +96,12 @@ impl AccountDetailsPage {
     /// The two reads that take time — the statistics and the Yggdrasil server's
     /// name — are started by [`open`]; everything else is synchronous, so the head
     /// band is right in the frame the page opens in.
-    pub fn view(&self, shared: &Shared, window: iced::Size) -> AccountDetailsRoot<'static> {
+    pub fn view(
+        &self,
+        shared: &Shared,
+        window: iced::Size,
+        visible: bool,
+    ) -> iced::Element<'static, crate::overlays::account_details::Message> {
         let account = shared.accounts.current.as_ref();
 
         let summary = account.map_or_else(AccountDetailsSummary::new, |current| {
@@ -141,10 +146,28 @@ impl AccountDetailsPage {
                     .loading(self.state.cape_loading),
             );
 
-        AccountDetailsRoot::new()
-            .panel_visible(true)
+        let probe: crate::overlays::overlay_panel::OverlayPanel<
+            '_,
+            crate::overlays::account_details::Message,
+        > = crate::overlays::overlay_panel::OverlayPanel::new(
+            shared.tokens,
+            iced::widget::Space::new(),
+        )
+        .window_size(window);
+        let (width, height) = (probe.panel_width(), probe.panel_height());
+        let body = details.view_in(shared.tokens, iced::Size::new(width, height));
+
+        crate::overlays::overlay_panel::OverlayPanel::new(shared.tokens, body)
             .window_size(window)
-            .details(details)
+            .panel_visible(visible)
+            // `Theme.base.slint_mix(Theme.lavender, 0.9)`, the body's weaker ratio.
+            .panel_background(crate::graphics::slint_mix(
+                shared.tokens.base,
+                shared.tokens.lavender,
+                0.9,
+            ))
+            .on_closed(crate::overlays::account_details::Message::Close)
+            .view()
     }
 
     /// The page was opened: rebuild the synchronous half and start the two reads.

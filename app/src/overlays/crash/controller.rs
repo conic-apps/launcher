@@ -222,13 +222,17 @@ impl Crash {
         self.visible = false;
     }
 
-    /// The crash prompt, as the layer mounts it.
+    /// The crash prompt, as the overlay layer mounts it.
     ///
     /// Every field the panel draws is already projected into `Crash`; this only
     /// joins the rows and the report's lines to it.
-    pub fn prompt(&self) -> crate::overlays::crash::crash_root::CrashRoot {
+    pub fn view(
+        &self,
+        tokens: crate::graphics::theme::Tokens,
+        window_size: iced::Size,
+    ) -> iced::Element<'static, Message> {
         use crate::overlays::crash::crash_panel::CrashPanel;
-        use crate::overlays::crash::crash_root::CrashRoot;
+        use crate::overlays::overlay_panel::OverlayPanel;
 
         let panel = CrashPanel::new()
             .instance_name(self.instance_name.clone())
@@ -245,7 +249,14 @@ impl Crash {
             .keywords(self.keywords.clone())
             .detail_lines(self.detail_lines());
 
-        CrashRoot::new().visible(self.visible).panel(panel)
+        let body = panel.view(tokens);
+
+        OverlayPanel::new(tokens, body)
+            .window_size(window_size)
+            .panel_visible(self.visible)
+            .panel_background(tokens.base)
+            .on_closed(Message::Close)
+            .view()
     }
 
     /// `CrashState.reason-items`, as the panel's rows.

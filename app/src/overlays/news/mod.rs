@@ -31,11 +31,13 @@ pub mod controller;
 pub mod detail;
 pub mod news_body;
 
+pub use overlay::{Message, view};
+
 pub mod news_card;
 pub mod news_detail;
 pub mod news_panel;
-pub mod news_root;
 pub mod news_search_panel;
+pub mod overlay;
 
 use iced::widget::image;
 

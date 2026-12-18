@@ -77,8 +77,8 @@ impl<'a> DetailItem<'a> {
         self
     }
 
-    pub fn view<Message: 'a>(&self, tokens: Tokens) -> Element<'a, Message> {
-        let mut label = text(self.label.clone())
+    pub fn view<Message: 'static>(&self, tokens: Tokens) -> Element<'static, Message> {
+        let mut label = text(self.label.as_ref().to_owned())
             .size(Pixels(DETAIL_SIZE))
             .font(tokens.body_font())
             .color(fade(tokens.default_text_color, DETAIL_ALPHA))
@@ -91,7 +91,7 @@ impl<'a> DetailItem<'a> {
         }
 
         row![
-            AppIcon::new(tokens, self.icon)
+            AppIcon::new(tokens, self.icon.to_owned())
                 .size(DETAIL_ICON)
                 .color(fade(tokens.default_text_color, DETAIL_ICON_ALPHA)),
             label,
@@ -183,8 +183,8 @@ impl<'a> AccountDetailsSummary<'a> {
         self
     }
 
-    pub fn view<Message: 'a>(&self, tokens: Tokens) -> Element<'a, Message> {
-        let head: Element<'a, Message> = match &self.avatar {
+    pub fn view<Message: 'static>(&self, tokens: Tokens) -> Element<'static, Message> {
+        let head: Element<'static, Message> = match &self.avatar {
             Some(handle) => image(handle.clone())
                 .width(Length::Fill)
                 .height(Length::Fill)
@@ -207,7 +207,7 @@ impl<'a> AccountDetailsSummary<'a> {
             .width(Length::Fixed(AVATAR_SIZE))
             .height(Length::Fixed(AVATAR_SIZE));
 
-        let name_row = text(self.name.clone())
+        let name_row = text(self.name.as_ref().to_owned())
             .size(Pixels(NAME_SIZE))
             .font(iced::Font {
                 weight: tokens.font_weight_bold,
@@ -232,7 +232,7 @@ impl<'a> AccountDetailsSummary<'a> {
                 )
             )
             .view(tokens),
-            DetailItem::new("finger-print", self.uuid.clone())
+            DetailItem::new("finger-print", self.uuid.as_ref().to_owned())
                 .flexible(true)
                 .view(tokens),
         ]

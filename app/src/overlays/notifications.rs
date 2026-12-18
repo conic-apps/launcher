@@ -525,7 +525,7 @@ impl<'a> TaskRow<'a> {
     }
 
     /// `body-clicked` and the dismiss's `clicked`, as one press each.
-    pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let item = self.item;
         let card = Self::card(item, tokens, false);
 
@@ -540,38 +540,37 @@ impl<'a> TaskRow<'a> {
 
     /// The card itself: icon column, two lines of text, the dismiss column and
     /// the progress strip.
-    fn card(item: &'a TaskItem, tokens: Tokens, floating: bool) -> Element<'a, Message> {
+    fn card(item: &TaskItem, tokens: Tokens, floating: bool) -> Element<'static, Message> {
+        let icon_name = item.icon.clone();
+        let title_text = item.title.clone();
+        let detail_text = item.detail.clone();
         let ink = if item.queued {
             transparentize(tokens.text, 1.0 - QUEUED_ALPHA)
         } else {
             tokens.text
         };
 
-        let icon = container(
-            AppIcon::new(tokens, item.icon.as_str())
-                .size(ICON_SIZE)
-                .color(ink),
-        )
-        .width(Length::Fixed(ICON_COLUMN))
-        .height(Length::Fill)
-        .align_x(alignment::Horizontal::Center)
-        .align_y(alignment::Vertical::Center)
-        .style(move |_| container::Style {
-            background: Some(Background::Color(tokens.mantle)),
-            border: Border {
-                radius: iced::border::Radius {
-                    top_left: CARD_RADIUS,
-                    bottom_left: CARD_RADIUS,
-                    top_right: 0.0,
-                    bottom_right: 0.0,
+        let icon = container(AppIcon::new(tokens, icon_name).size(ICON_SIZE).color(ink))
+            .width(Length::Fixed(ICON_COLUMN))
+            .height(Length::Fill)
+            .align_x(alignment::Horizontal::Center)
+            .align_y(alignment::Vertical::Center)
+            .style(move |_| container::Style {
+                background: Some(Background::Color(tokens.mantle)),
+                border: Border {
+                    radius: iced::border::Radius {
+                        top_left: CARD_RADIUS,
+                        bottom_left: CARD_RADIUS,
+                        top_right: 0.0,
+                        bottom_right: 0.0,
+                    },
+                    ..Border::default()
                 },
-                ..Border::default()
-            },
-            ..container::Style::default()
-        });
+                ..container::Style::default()
+            });
 
         let title = container(
-            text(item.title.as_str())
+            text(title_text)
                 .size(LABEL_SIZE)
                 .color(ink)
                 .width(Length::Fill),
@@ -579,7 +578,7 @@ impl<'a> TaskRow<'a> {
         .height(Length::Fixed(TASK_TITLE_HEIGHT))
         .align_y(alignment::Vertical::Center);
 
-        let detail = container(text(item.detail.as_str()).size(LABEL_SIZE).color(ink))
+        let detail = container(text(detail_text).size(LABEL_SIZE).color(ink))
             .height(Length::Fixed(TASK_DETAIL_HEIGHT))
             .align_y(alignment::Vertical::Top);
 
@@ -609,7 +608,7 @@ impl<'a> TaskRow<'a> {
         .align_x(alignment::Horizontal::Center)
         .align_y(alignment::Vertical::Center);
 
-        let dismiss: Element<'a, Message> = if item.cancelling {
+        let dismiss: Element<'static, Message> = if item.cancelling {
             container(dismiss_icon)
                 .width(Length::Fixed(DISMISS_COLUMN))
                 .height(Length::Fill)
@@ -691,16 +690,16 @@ impl<'a> TaskToast<'a> {
 
     /// The 76px slot: the card floats on its own shadow, so the card is drawn
     /// inside a transparent slot rather than carrying it.
-    pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let item = self.item;
         let card = TaskRow::card(item, tokens, true);
 
-        let slot: Element<'a, Message> = container(card)
+        let slot: Element<'static, Message> = container(card)
             .width(Length::Fill)
             .height(Length::Fixed(TASK_HEIGHT))
             .into();
 
-        let slot: Element<'a, Message> = if item.action_kind == "none" {
+        let slot: Element<'static, Message> = if item.action_kind == "none" {
             slot
         } else {
             mouse_area(slot)
@@ -708,7 +707,7 @@ impl<'a> TaskToast<'a> {
                 .into()
         };
 
-        let animated: Element<'a, Message> = Animate::enter(slot, !item.closing)
+        let animated: Element<'static, Message> = Animate::enter(slot, !item.closing)
             .opacity(0.0, 1.0)
             .translate((48.0, 0.0), (0.0, 0.0))
             .enter_duration(ROW_ENTER)
@@ -819,26 +818,25 @@ impl<'a> NotificationRow<'a> {
 
     /// The body's press runs the notice's action; the dismiss's press drops the
     /// notice (the caller decides whether only the preview goes).
-    pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let item = self.item;
         let floating = self.floating;
+        let title_text = item.title.clone();
+        let body_text = item.body.clone();
+        let icon_name = item.icon.clone();
 
         let title = if item.title.is_empty() {
             None
         } else {
             Some(
-                container(
-                    text(item.title.as_str())
-                        .size(LABEL_SIZE)
-                        .color(tokens.text),
-                )
-                .height(Length::Fixed(NOTICE_TITLE_HEIGHT))
-                .align_y(alignment::Vertical::Center),
+                container(text(title_text).size(LABEL_SIZE).color(tokens.text))
+                    .height(Length::Fixed(NOTICE_TITLE_HEIGHT))
+                    .align_y(alignment::Vertical::Center),
             )
         };
 
-        let body = container(text(item.body.as_str()).size(LABEL_SIZE).color(tokens.text))
-            .width(Length::Fill);
+        let body =
+            container(text(body_text).size(LABEL_SIZE).color(tokens.text)).width(Length::Fill);
 
         let body_block = container(column![
             match title {
@@ -859,7 +857,7 @@ impl<'a> NotificationRow<'a> {
         });
 
         let icon = container(
-            AppIcon::new(tokens, item.icon.as_str())
+            AppIcon::new(tokens, icon_name)
                 .size(ICON_SIZE)
                 .color(tokens.text),
         )
@@ -881,7 +879,7 @@ impl<'a> NotificationRow<'a> {
             ..container::Style::default()
         });
 
-        let dismiss: Element<'a, Message> = button(
+        let dismiss: Element<'static, Message> = button(
             container(
                 AppIcon::new(tokens, NOTICE_DISMISS_ICON)
                     .size(DISMISS_ICON)
@@ -925,7 +923,7 @@ impl<'a> NotificationRow<'a> {
             ..container::Style::default()
         });
 
-        let content: Element<'a, Message> = if item.has_action {
+        let content: Element<'static, Message> = if item.has_action {
             mouse_area(card)
                 .on_press(Message::NotificationActivate(item.id))
                 .into()
@@ -989,9 +987,9 @@ impl<'a> NotificationToast<'a> {
 
     /// `slide-distance: 48px`, floating, tossing on dismiss and fading before its
     /// action runs.
-    pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let item = self.item;
-        let content: Element<'a, Message> = NotificationRow::new(item)
+        let content: Element<'static, Message> = NotificationRow::new(item)
             .slide_distance(48.0)
             .floating(true)
             .fall_on_dismiss(true)
@@ -1044,7 +1042,7 @@ impl NotificationToasts {
         }
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let tasks = keyed_column(self.tasks.iter().map(|item| {
             (
                 item.id,
@@ -1131,7 +1129,7 @@ impl NotificationOverlay {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let visible = self.visible;
 
         let mut panel = column![self.heading(tokens)].spacing(PANEL_SPACING);
@@ -1159,7 +1157,7 @@ impl NotificationOverlay {
                 }),
         );
 
-        let panel: Element<'_, Message> = Animate::enter(panel, visible)
+        let panel: Element<'static, Message> = Animate::enter(panel, visible)
             .opacity(1.0, 1.0)
             .translate((PANEL_WIDTH, 0.0), (0.0, 0.0))
             .enter_duration(PANEL_ENTER)
@@ -1174,18 +1172,18 @@ impl NotificationOverlay {
             .align_x(alignment::Horizontal::Right)
             .align_y(alignment::Vertical::Top);
 
-        let dismiss: Element<'_, Message> =
+        let dismiss: Element<'static, Message> =
             mouse_area(space().width(Length::Fill).height(Length::Fill))
                 .on_press(Message::Close)
                 .into();
 
-        let root: Element<'_, Message> = stack![dismiss, panel]
+        let root: Element<'static, Message> = stack![dismiss, panel]
             .width(Length::Fill)
             .height(Length::Fill)
             .into();
-        let root: Element<'_, Message> = opaque(root);
+        let root: Element<'static, Message> = opaque(root);
 
-        let root: Element<'_, Message> = Animate::enter(root, visible)
+        let root: Element<'static, Message> = Animate::enter(root, visible)
             .opacity(1.0, 1.0)
             .enter_duration(PANEL_ENTER)
             .leave_duration(PANEL_LEAVE)
@@ -1200,7 +1198,7 @@ impl NotificationOverlay {
     }
 
     /// The panel's `ScrollView`, 8px inset top and bottom.
-    fn scroll<'a>(&'a self, content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+    fn scroll(&self, content: impl Into<Element<'static, Message>>) -> Element<'static, Message> {
         container(scrollable(content).width(Length::Fill).height(Length::Fill))
             .width(Length::Fill)
             .height(Length::Fill)
@@ -1213,13 +1211,13 @@ impl NotificationOverlay {
     }
 
     /// The heading row: the title, the count in `mauve`, the slack, Clear all.
-    fn heading(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn heading(&self, tokens: Tokens) -> Element<'static, Message> {
         let bold = iced::Font {
             weight: iced::font::Weight::Bold,
             ..iced::Font::DEFAULT
         };
 
-        let clear: Element<'_, Message> = if self.clearing || self.notifications.is_empty() {
+        let clear: Element<'static, Message> = if self.clearing || self.notifications.is_empty() {
             text(clear_all()).size(CLEAR_SIZE).color(tokens.text).into()
         } else {
             mouse_area(
@@ -1255,7 +1253,7 @@ impl NotificationOverlay {
     }
 
     /// "Active tasks" and the rows under it, each at its own 84px pitch.
-    fn task_section(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn task_section(&self, tokens: Tokens) -> Element<'static, Message> {
         let bold = iced::Font {
             weight: iced::font::Weight::Bold,
             ..iced::Font::DEFAULT
@@ -1279,7 +1277,7 @@ impl NotificationOverlay {
 
         let rows = column![header].spacing(TASK_SPACING).push(
             keyed_column(self.tasks.iter().map(|item| {
-                let row: Element<'_, Message> = Animate::enter(
+                let row: Element<'static, Message> = Animate::enter(
                     container(self.task_row(tokens, item))
                         .width(Length::Fill)
                         .height(Length::Fixed(TASK_ROW_PITCH - 8.0)),
@@ -1302,15 +1300,15 @@ impl NotificationOverlay {
             .into()
     }
 
-    fn task_row<'a>(&'a self, tokens: Tokens, item: &'a TaskItem) -> Element<'a, Message> {
+    fn task_row(&self, tokens: Tokens, item: &TaskItem) -> Element<'static, Message> {
         TaskRow::new(item).view(tokens)
     }
 
     /// The notices, each in its own slot: a card's height follows its text, so
     /// they stack in a column rather than at a pitch.
-    fn notice_section(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn notice_section(&self, tokens: Tokens) -> Element<'static, Message> {
         let rows = keyed_column(self.notifications.iter().enumerate().map(|(index, item)| {
-            let row: Element<'_, Message> = NotificationRow::new(item)
+            let row: Element<'static, Message> = NotificationRow::new(item)
                 .clearing(self.clearing)
                 .clear_index(index)
                 .slide_on_exit(false)

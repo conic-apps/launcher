@@ -2,6 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
+#![warn(clippy::self_named_module_files)]
+
 //! The composition root: the config, the resolved theme, the embedded fonts, the
 //! window and the shell.
 //!

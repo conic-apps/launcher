@@ -138,7 +138,7 @@ impl DropdownOverlay {
         PANEL_PADDING + count as f32 * ROW_HEIGHT + count.saturating_sub(1) as f32 * ROW_SPACING
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         if !self.open {
             return iced::widget::space().into();
         }
@@ -147,16 +147,18 @@ impl DropdownOverlay {
 
         for option in &self.options {
             let selected = option.key == self.current;
+            let label_text = option.label.clone();
+            let icon = option.icon.clone();
 
-            let label = text(option.label.as_str())
+            let label = text(label_text)
                 .size(Pixels(LABEL_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, LABEL_ALPHA))
                 .width(Length::Fill);
 
             let mut line = iced::widget::row![].spacing(8.0);
-            if !option.icon.is_empty() {
-                line = line.push(AppIcon::new(tokens, option.icon.as_str()).size(14.0));
+            if !icon.is_empty() {
+                line = line.push(AppIcon::new(tokens, icon).size(14.0));
             }
 
             let row = line
@@ -196,7 +198,7 @@ impl DropdownOverlay {
         // and drawn through a band that grows from the anchor, faded as it goes.
         // The shadow is cast from the band itself, because the revealed layer
         // would cut the panel's own shadow off at its edge.
-        let panel: Element<'_, Message> = Reveal::new(panel, true)
+        let panel: Element<'static, Message> = Reveal::new(panel, true)
             .flip_y(self.expand_upwards)
             .shadow(
                 Shadow {
@@ -229,13 +231,13 @@ impl DropdownOverlay {
     }
 
     /// One row: the resting/hover/current fills, and the press that reports it.
-    fn row<'a>(
+    fn row(
         &self,
         tokens: Tokens,
-        content: Element<'a, Message>,
+        content: Element<'static, Message>,
         selected: bool,
         key: String,
-    ) -> Element<'a, Message> {
+    ) -> Element<'static, Message> {
         let radius = tokens.controllers_border_radius;
 
         let fill = container(content)

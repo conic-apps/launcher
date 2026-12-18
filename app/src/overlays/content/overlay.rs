@@ -4,23 +4,17 @@
 
 //! The content manager's overlay, composed from its controller's four grids.
 //!
-//! The composition lives here rather than in the controller because
-//! `ContentRoot` clones the message it hands to each panel's backdrop, so its
-//! message has to be `Clone` — and it is the shell's message that is, which is why
-//! the panels are mapped into it here and not into the controller's own.
-//!
-//! What is not composed yet: the two detail panels. Their bodies are
-//! `details_panel` and `save_details_panel`, and what feeds them is the card that
-//! was opened — the controller knows which card, not yet the rows either body draws,
-//! so the slots stay empty and are named as the last piece of this overlay.
+//! The composition lives here rather than in the controller because the panels
+//! are mapped into the shell's message here and not into the controller's own.
 
 use crate::graphics::Tokens;
-use crate::overlays::content::filter_panel::FilterPanel;
 use crate::overlays::content::{
-    content_root::ContentRoot, details_panel, markdown_body, mods_panel, packs_panel,
-    resourcepacks_panel, save_details_panel, saves_panel,
+    details_panel, markdown_body, mods_panel, packs_panel, resourcepacks_panel, save_details_panel,
+    saves_panel,
 };
-use iced::{Element, Size};
+use crate::overlays::overlay_panel::OverlayPanel;
+use iced::widget::{space, stack};
+use iced::{Element, Length, Size};
 
 use crate::app::Message;
 use crate::overlays::content::controller::{Content, Message as Binding, Panel};
@@ -47,7 +41,6 @@ pub fn view<'a>(
     tokens: Tokens,
     window_size: Size,
     catalog: crate::i18n::Lang,
-    filter: Option<&'a FilterPanel>,
     world_map: &'a crate::overlays::content::world_map_data::WorldMapBinding,
 ) -> Element<'a, Message> {
     // The `.slint` hands each panel the enclosing `OverlayPanel`'s own size, which
@@ -58,6 +51,8 @@ pub fn view<'a>(
             .window_size(window_size);
     let panel_width = probe.panel_width();
     let panel_height = window_size.height;
+    let form_width = (window_size.width - 150.0).max(0.0);
+    let filter_panel = content.filter_panel().available_width(form_width);
 
     let saves = saves_panel::ContentSavesPanel::new(tokens)
         .panel_width(panel_width)
@@ -91,10 +86,7 @@ pub fn view<'a>(
         // `ContentState.source` decides whether the remote half — its filter form
         // and its cards — is up at all.
         .source(content.source())
-        .filter_panel(filter.map_or_else(
-            || iced::widget::space().into(),
-            |panel| panel.view(tokens).map(mods_panel::Message::Filter),
-        ))
+        .filter_panel(filter_panel.view(tokens).map(mods_panel::Message::Filter))
         .local_cards(&content.local_mods.cards)
         .local_grid_height(content.local_mods.height)
         .remote_cards(&content.remote.cards)
@@ -131,10 +123,11 @@ pub fn view<'a>(
                 .to_owned(),
         )
         .source(content.source())
-        .filter_panel(filter.map_or_else(
-            || iced::widget::space().into(),
-            |panel| panel.view(tokens).map(resourcepacks_panel::Message::Filter),
-        ))
+        .filter_panel(
+            filter_panel
+                .view(tokens)
+                .map(resourcepacks_panel::Message::Filter),
+        )
         .local_cards(&content.local_resourcepacks.cards)
         .local_grid_height(content.local_resourcepacks.height)
         .remote_cards(&content.remote.cards)
@@ -167,10 +160,7 @@ pub fn view<'a>(
         .panel_height(panel_height)
         .title(crate::i18n::content::content_packs_panel::modpacks_in(catalog).to_owned())
         .source(content.source())
-        .filter_panel(filter.map_or_else(
-            || iced::widget::space().into(),
-            |panel| panel.view(tokens).map(packs_panel::Message::Filter),
-        ))
+        .filter_panel(filter_panel.view(tokens).map(packs_panel::Message::Filter))
         .remote_cards(&content.remote.cards)
         .remote_loading(content.remote_loading)
         .remote_failed(content.remote_failed)
@@ -204,20 +194,7 @@ pub fn view<'a>(
     // the last piece of this overlay.
     let detail_visible = content.detail_visible();
 
-    let mut root = ContentRoot::new(tokens)
-        .window_size(window_size)
-        .saves(saves)
-        .mods(mods)
-        .resourcepacks(resourcepacks)
-        .packs(packs)
-        .saves_visible(content.panel() == Some(Panel::Saves))
-        .mods_visible(content.panel() == Some(Panel::Mods))
-        .resourcepacks_visible(content.panel() == Some(Panel::ResourcePacks))
-        .packs_visible(content.panel() == Some(Panel::Packs))
-        .on_close(Message::Content(Binding::Close))
-        .on_close_detail(Message::Content(Binding::CloseDetail));
-
-    if let Some(card) = &content.open_card() {
+    let detail_panel: Element<'a, Message> = if let Some(card) = &content.open_card() {
         let mut detail = details_panel::DetailBody::new(tokens)
             .title(card.title.clone())
             .icon(card.icon.clone())
@@ -275,10 +252,9 @@ pub fn view<'a>(
         }
 
         let body = detail.view();
-
         let id = card.id.clone();
 
-        let panel = details_panel::DetailPanel::new(tokens, body)
+        details_panel::DetailPanel::new(tokens, body)
             .open(detail_visible)
             .window_size(window_size)
             .view()
@@ -297,16 +273,13 @@ pub fn view<'a>(
                     | details_panel::Message::Remove
                     | details_panel::Message::RequestCancel => return Message::ContentIgnored,
                 })
-            });
+            })
+    } else {
+        space().into()
+    };
 
-        root = root
-            .detail(panel)
-            .detail_visible(detail_visible)
-            .on_close_detail(Message::Content(Binding::CloseDetail));
-    }
-
-    if let Some(detail) = &content.save_detail {
-        let panel = save_details_panel::SaveDetailsPanel::new(tokens, detail)
+    let save_detail_panel: Element<'a, Message> = if let Some(detail) = &content.save_detail {
+        save_details_panel::SaveDetailsPanel::new(tokens, detail)
             .live_map(world_map.view(&detail.folder, &detail.instance_id))
             .open(detail_visible)
             .window_size(window_size)
@@ -317,17 +290,56 @@ pub fn view<'a>(
                     save_details_panel::Message::OpenPath(folder) => Binding::OpenPath(folder),
                     save_details_panel::Message::Map(message) => Binding::Map(message),
                 })
-            });
+            })
+    } else {
+        space().into()
+    };
 
-        root = root
-            .save_detail(panel)
-            .save_detail_visible(detail_visible)
-            .on_close_save_detail(Message::Content(Binding::CloseDetail));
+    let close = Message::Content(Binding::Close);
+    let close_detail = Message::Content(Binding::CloseDetail);
+    let mut overlays: Vec<Element<'a, Message>> = Vec::with_capacity(6);
+
+    for (panel, visible) in [
+        (saves, content.panel() == Some(Panel::Saves)),
+        (mods, content.panel() == Some(Panel::Mods)),
+        (resourcepacks, content.panel() == Some(Panel::ResourcePacks)),
+        (packs, content.panel() == Some(Panel::Packs)),
+    ] {
+        overlays.push(
+            OverlayPanel::new(tokens, panel)
+                .window_size(window_size)
+                .panel_visible(visible)
+                .on_closed(close.clone())
+                .view(),
+        );
     }
+
+    overlays.push(
+        OverlayPanel::new(tokens, detail_panel)
+            .window_size(window_size)
+            .panel_background(tokens.base)
+            .panel_visible(detail_visible)
+            .on_closed(close_detail.clone())
+            .view(),
+    );
+
+    overlays.push(
+        OverlayPanel::new(tokens, save_detail_panel)
+            .window_size(window_size)
+            .panel_background(tokens.base)
+            .panel_visible(detail_visible)
+            .on_closed(close_detail)
+            .view(),
+    );
+
+    let root: Element<'a, Message> = stack(overlays)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into();
 
     // `app.slint` mounts the screens below the title bar's 44px and the content
     // layer with them, so the panel's own top edge is under the bar.
-    iced::widget::container(root.view())
+    iced::widget::container(root)
         .width(iced::Length::Fill)
         .height(iced::Length::Fill)
         .padding(iced::Padding {

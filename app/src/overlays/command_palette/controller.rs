@@ -71,10 +71,8 @@
 //!   file's parsers and travel with its port. Until it lands, an online row whose
 //!   result carried an icon URL draws the `.slint`'s empty-image *broken* state
 //!   rather than the site's mark, and no search ever runs.
-//! * **The mount.** `app::Overlays` holds the palette and draws it from
-//!   `OverlayData::palette_open`; nothing fills either from `Shared::palette` yet,
-//!   and `app.rs` — not this file's to change — has no `palette::Message` route
-//!   and mounts no subscription.
+//! * **The mount.** The shell computes the palette layer from the controller and
+//!   mounts it in `overlays::view`; palette messages route through `Message::Palette`.
 //! * **Launching, and the two panels.** `Action::LaunchInstance`,
 //!   `Action::InstanceCommand` and `Action::OpenProject` come back to the shell
 //!   because the iced launch screen has no `request`, the game screen's own

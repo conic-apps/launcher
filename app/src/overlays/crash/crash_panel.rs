@@ -224,18 +224,14 @@ impl CrashPanel {
         self
     }
 
-    pub fn view<Message: Clone + 'static>(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view<Message: Clone + 'static>(self, tokens: Tokens) -> Element<'static, Message> {
         let instance = InstanceCard::new(tokens)
-            .name(&self.instance_name)
-            .loader(&self.loader)
-            .minecraft_version(&self.minecraft_version)
+            .name(self.instance_name.clone())
+            .loader(self.loader.clone())
+            .minecraft_version(self.minecraft_version.clone())
             .version_always(true);
 
-        let memory = format!(
-            "{} / {}",
-            self.allocated_memory.clone(),
-            self.total_memory.clone()
-        );
+        let memory = format!("{} / {}", self.allocated_memory, self.total_memory);
 
         let mut body = column![instance.view()]
             .spacing(BODY_SPACING)
@@ -243,11 +239,11 @@ impl CrashPanel {
 
         body = body.push(
             row![
-                MetaColumn::new(launcher_version(), &self.launcher_version).view(tokens),
+                MetaColumn::new(launcher_version(), self.launcher_version.clone()).view(tokens),
                 MetaSeparator::new().view::<Message>(tokens),
                 MetaColumn::new(heap(), memory).view(tokens),
                 MetaSeparator::new().view::<Message>(tokens),
-                MetaColumn::new(java_version(), &self.java_version).view(tokens),
+                MetaColumn::new(java_version(), self.java_version.clone()).view(tokens),
             ]
             .spacing(0)
             .align_y(Alignment::Center)
@@ -255,7 +251,7 @@ impl CrashPanel {
         );
 
         body = body.push(
-            text(summary(&self.summary))
+            text(summary(&self.summary).to_owned())
                 .size(SUMMARY_SIZE)
                 .font(tokens.body_font())
                 .wrapping(iced::widget::text::Wrapping::Word)
@@ -290,7 +286,7 @@ impl CrashPanel {
 
         if !self.keywords.is_empty() {
             body = body.push(
-                text(format!("{} {}", keywords(), self.keywords.clone()))
+                text(format!("{} {}", keywords(), self.keywords))
                     .size(KEYWORDS_SIZE)
                     .font(tokens.body_font())
                     .wrapping(iced::widget::text::Wrapping::Word)
@@ -315,10 +311,10 @@ impl CrashPanel {
 
     /// `log-card`: every line stacked at its own height, so the card grows with
     /// the report.
-    fn view_log<Message: 'static>(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn view_log<Message: 'static>(self, tokens: Tokens) -> Element<'static, Message> {
         let mut lines = column![].spacing(0).width(Length::Fill);
 
-        for line in &self.detail_lines {
+        for line in self.detail_lines {
             lines = lines.push(LogLine::new(line).view(tokens));
         }
 
@@ -404,22 +400,22 @@ impl MetaSeparator {
 
 /// `LogLine`: one line of the report tail, in the monospace face and the colour
 /// its kind deserves.
-struct LogLine<'a> {
-    line: &'a CrashLogLine,
+struct LogLine {
+    line: CrashLogLine,
 }
 
-impl<'a> LogLine<'a> {
-    fn new(line: &'a CrashLogLine) -> Self {
+impl LogLine {
+    fn new(line: CrashLogLine) -> Self {
         Self { line }
     }
 
-    fn view<Message>(&self, tokens: Tokens) -> Element<'a, Message> {
+    fn view<Message>(self, tokens: Tokens) -> Element<'static, Message> {
         // An empty line still takes a row; Slint's `Text` needs a glyph to
         // measure, and a space is what it was given.
-        let content: std::borrow::Cow<'_, str> = if self.line.text.is_empty() {
-            std::borrow::Cow::Borrowed(" ")
+        let content = if self.line.text.is_empty() {
+            " ".to_owned()
         } else {
-            std::borrow::Cow::Borrowed(self.line.text.as_str())
+            self.line.text
         };
 
         let font = if line_italic(&self.line.kind) {

@@ -5,20 +5,19 @@
 
 """Compare the numbers a `.slint` file states with the numbers its iced port states.
 
-`check-iced-parity.py` asks whether a counterpart exists; it cannot tell a faithful
-port from one that dropped the paddings. This asks the harder question: the design
-is a set of literals — 44px of title bar, 28px controls, 8px gaps, a 0.2 alpha, a
-`#1e1e2e` — and the port has to state the same ones.
+A counterpart existing is not proof of a faithful port: the padding can be gone.
+The design is a set of literals — 44px of title bar, 28px controls, 8px gaps, a
+0.2 alpha, a `#1e1e2e` — and the port has to state the same ones.
 
 Usage:
 
     tools/check-design-parity.py --reference <slint tree>/ui [--file <substring>]
                                 [--json OUT] [--top N]
 
-For every `.slint` file it pairs with an iced file (same mapping as the parity
-check), it extracts each style literal and looks for that number in the iced file.
-A literal that appears nowhere is reported: either the port hardcodes a different
-value, or it never had one to begin with.
+For every `.slint` file it pairs with an iced module in the current tree, it
+extracts each style literal and looks for that number in the iced file. A literal
+that appears nowhere is reported: either the port hardcodes a different value, or
+it never had one to begin with.
 
 Exit codes: 0 when nothing is missing, 1 when something is, 2 when the check cannot
 run.
@@ -77,8 +76,9 @@ HEX_COLOR = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{8}|[0-9a-fA-F]{3})")
 FACTOR = re.compile(r"(?:transparentize|opacity|fade)\w*\(([0-9.]+)\)")
 
 
-# Words a port drops from a file name: `game-screen.slint` is `game.rs`, and
-# `settings-root` is `settings.rs`, because the directory already says the rest.
+# Words a port drops from a file name: `game-screen.slint` is `game/mod.rs`,
+# and `settings-root` is `settings/mod.rs`, because the directory already says
+# the rest.
 FILLER = {"screen", "root", "overlay", "panel", "body", "list", "view", "shell", "tab"}
 
 # Where a bucket's ports live. A port keeps the directory structure of the `.slint`
@@ -99,6 +99,10 @@ FILLER = {"screen", "root", "overlay", "panel", "body", "list", "view", "shell"}
 
 def tokens(name: str) -> set[str]:
     return {word for word in re.split(r"[-_]", name) if word}
+
+
+def module_stem(path: Path) -> str:
+    return path.parent.name if path.name == "mod.rs" else path.stem
 
 
 def iced_path(slint_file: Path, slint_root: Path, with_parents: bool = True) -> list[Path]:
@@ -126,7 +130,7 @@ def iced_path(slint_file: Path, slint_root: Path, with_parents: bool = True) -> 
         return []
 
     def score(candidate: Path) -> tuple[int, int, int]:
-        have = tokens(candidate.stem)
+        have = tokens(module_stem(candidate))
         exact = 3 if have == wanted else 0
         exact += 2 if have == stripped and stripped else 0
         shared = len(have & wanted)
@@ -151,7 +155,7 @@ def iced_path(slint_file: Path, slint_root: Path, with_parents: bool = True) -> 
     ]
 
     for name in {"_".join(wanted), rel.stem.replace("-", "_")}:
-        exact = [file for file in everything if file.stem == name]
+        exact = [file for file in everything if module_stem(file) == name]
         if exact:
             return exact[:1]
 

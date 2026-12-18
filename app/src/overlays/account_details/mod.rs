@@ -12,8 +12,7 @@
 //! `Message`.
 
 //! The overlay itself — the title band, the head, the launch graph and the
-//! three cards — and [`AccountDetailsRoot`], which seats it in an
-//! [`OverlayPanel`].
+//! three cards.
 //!
 //! `AccountDetailsState` is not a type of its own: every field of it is a
 //! property of the card that draws it, and its callbacks are each card's own
@@ -21,8 +20,7 @@
 //! a field, so the overlay reads no application state.
 //!
 //! `OverlayPanel`'s phase machine stays with the caller: it keeps the element
-//! mounted through the entrance and the leave, and [`AccountDetailsRoot`] only
-//! hands the panel's visibility and its `close` to it.
+//! mounted through the entrance and the leave.
 
 pub mod account_details_activity;
 pub mod account_details_capes;
@@ -38,7 +36,6 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixel
 use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
-use crate::overlays::overlay_panel::OverlayPanel;
 
 pub use account_details_activity::{AccountActivity, AccountDetailsActivity};
 pub use account_details_capes::{AccountDetailsCapes, CapeItem};
@@ -141,13 +138,13 @@ impl<'a> AccountDetails<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         self.view_in(tokens, Size::new(self.panel_width, self.panel_height))
     }
 
     /// The overlay drawn at `panel_size`, for a caller that measures the panel
-    /// itself — [`AccountDetailsRoot`] takes the size from [`OverlayPanel`].
-    pub fn view_in(&self, tokens: Tokens, panel_size: Size) -> Element<'_, Message> {
+    /// itself — the controller takes the size from [`OverlayPanel`](crate::overlays::overlay_panel::OverlayPanel).
+    pub fn view_in(&self, tokens: Tokens, panel_size: Size) -> Element<'static, Message> {
         let band = container(
             row![
                 AppIcon::new(tokens, "person-circle-outline").size(BAND_ICON),
@@ -229,72 +226,6 @@ impl Default for AccountDetails<'_> {
     }
 }
 
-/// The overlay in its `OverlayPanel`: the panel takes the window's width less its
-/// 150px margins, and everything but the panel closes the overlay.
-#[derive(Debug, Clone, PartialEq)]
-pub struct AccountDetailsRoot<'a> {
-    /// `AccountDetailsState.visible`.
-    panel_visible: bool,
-    /// The window the panel is sized against.
-    window_size: Size,
-    details: AccountDetails<'a>,
-}
-
-impl<'a> AccountDetailsRoot<'a> {
-    /// The `.slint` defaults: closed, in no window.
-    pub fn new() -> Self {
-        Self {
-            panel_visible: false,
-            window_size: Size::ZERO,
-            details: AccountDetails::new(),
-        }
-    }
-
-    /// `AccountDetailsState.visible`.
-    pub fn panel_visible(mut self, panel_visible: bool) -> Self {
-        self.panel_visible = panel_visible;
-        self
-    }
-
-    /// The window's size, which is what the panel's own width and height are
-    /// measured from.
-    pub fn window_size(mut self, window_size: Size) -> Self {
-        self.window_size = window_size;
-        self
-    }
-
-    /// The overlay's data, which [`AccountDetails`] carries.
-    pub fn details(mut self, details: AccountDetails<'a>) -> Self {
-        self.details = details;
-        self
-    }
-
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
-        // The panel is its box before its content: `panel-width` and
-        // `panel-height` are the overlay's own size, and a `view` cannot ask the
-        // finished widget for them.
-        let probe: OverlayPanel<'_, Message> =
-            OverlayPanel::new(tokens, Space::new()).window_size(self.window_size);
-        let (width, height) = (probe.panel_width(), probe.panel_height());
-
-        let content = self.details.view_in(tokens, Size::new(width, height));
-
-        OverlayPanel::new(tokens, content)
-            .window_size(self.window_size)
-            .panel_visible(self.panel_visible)
-            // `Theme.base.slint_mix(Theme.lavender, 0.9)`, the body's weaker ratio.
-            .panel_background(slint_mix(tokens.base, tokens.lavender, 0.9))
-            .on_closed(Message::Close)
-            .view()
-    }
-}
-
-impl Default for AccountDetailsRoot<'_> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 /// The overlay's callbacks, and the panel's own dismissal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
@@ -319,9 +250,9 @@ fn fade(mut color: Color, factor: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Size, Theme};
+    use iced::{Element, Theme};
 
-    use super::{AccountDetails, AccountDetailsRoot, Message};
+    use super::{AccountDetails, Message};
     use crate::graphics::Tokens;
 
     #[test]
@@ -337,15 +268,5 @@ mod tests {
             .panel_size(900.0, 700.0)
             .has_account(true);
         let _: Element<'_, Message, Theme> = filled.view(Tokens::default());
-    }
-
-    #[test]
-    fn the_root_seats_the_panel_in_the_window() {
-        let root = AccountDetailsRoot::new()
-            .panel_visible(true)
-            .window_size(Size::new(1280.0, 720.0));
-
-        let element: Element<'_, Message, Theme> = root.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, iced::Length::Fill);
     }
 }

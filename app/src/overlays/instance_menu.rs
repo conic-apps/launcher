@@ -358,7 +358,7 @@ impl InstanceMenuOverlay {
         )
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let primary_ink = match self.primary_kind() {
             PrimaryKind::Download => tokens.blue,
             PrimaryKind::Cancel | PrimaryKind::Stop => tokens.mauve,
@@ -373,7 +373,7 @@ impl InstanceMenuOverlay {
         let favourite_icon = if self.starred { "star" } else { "star-outline" };
 
         let border = tokens.controllers_border;
-        let separator: Element<'_, Message> = container(Space::new().width(Length::Fill))
+        let separator: Element<'static, Message> = container(Space::new().width(Length::Fill))
             .width(Length::Fill)
             .height(Length::Fixed(SEPARATOR_HEIGHT))
             .style(move |_: &iced::Theme| container::Style {
@@ -382,47 +382,54 @@ impl InstanceMenuOverlay {
             })
             .into();
 
+        let primary_text = self.primary_text().to_owned();
+        let settings_label = self.settings_label.clone();
+        let favourite_label = favourite_label.to_owned();
+        let open_folder_label = self.open_folder_label.clone();
+        let repair_label = self.repair_label.clone();
+        let delete_label = self.delete_label.clone();
+
         let rows = column![
             menu_row(
                 tokens,
-                self.primary_kind().icon(),
-                self.primary_text(),
+                self.primary_kind().icon().to_owned(),
+                primary_text,
                 primary_ink,
                 Message::Primary,
             ),
             menu_row(
                 tokens,
-                "settings",
-                &self.settings_label,
+                "settings".to_owned(),
+                settings_label,
                 default_ink(tokens),
                 Message::InstanceSettings,
             ),
             menu_row(
                 tokens,
-                favourite_icon,
+                favourite_icon.to_owned(),
                 favourite_label,
                 default_ink(tokens),
                 Message::ToggleStarred,
             ),
             menu_row(
                 tokens,
-                "folder-outline",
-                &self.open_folder_label,
+                "folder-outline".to_owned(),
+                open_folder_label,
                 default_ink(tokens),
                 Message::OpenFolder,
             ),
             menu_row(
                 tokens,
-                "build",
-                &self.repair_label,
+                "build".to_owned(),
+                repair_label,
                 default_ink(tokens),
                 Message::RepairInstall,
             ),
             separator,
             menu_row(
                 tokens,
-                "trash",
-                &self.delete_label,
+                "trash".to_owned(),
+                delete_label,
                 tokens.red,
                 Message::DeleteInstance,
             ),
@@ -450,10 +457,10 @@ impl InstanceMenuOverlay {
         // The clipped viewport growing from the anchor: `panel` stays at its final
         // size behind it and the band is pinned to the bottom edge when the panel
         // grew upwards.
-        let panel: Element<'_, Message> = panel.into();
+        let panel: Element<'static, Message> = panel.into();
         // The shadow follows the revealed band, as `instance-menu.slint` casts it
         // from its own box rather than from inside the clipped viewport.
-        let revealed: Element<'_, Message> = opaque(
+        let revealed: Element<'static, Message> = opaque(
             Reveal::new(panel, self.visible)
                 .flip_y(self.flip_y())
                 .shadow(
@@ -517,13 +524,13 @@ fn default_ink(tokens: Tokens) -> Color {
     fade(tokens.default_text_color, LABEL_ALPHA)
 }
 
-fn menu_row<'a>(
+fn menu_row(
     tokens: Tokens,
-    icon: &'a str,
-    label: &'a str,
+    icon: String,
+    label: String,
     ink: Color,
     message: Message,
-) -> Element<'a, Message> {
+) -> Element<'static, Message> {
     let radius = tokens.controllers_border_radius;
 
     let content = row![

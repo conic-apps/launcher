@@ -10,14 +10,12 @@ use iced::{Element, Task, Theme};
 use crate::overlays::account_details as iced_ui_account_details;
 use crate::overlays::account_summary as iced_ui_account_summary;
 use crate::overlays::command_palette as iced_ui_palette;
-use crate::overlays::crash::crash_root as iced_ui_crash;
 use crate::overlays::instance_menu as iced_ui_instance_menu;
 use crate::overlays::music_player as iced_ui_music;
-use crate::overlays::news::news_root as iced_ui_news;
 use crate::overlays::notifications as iced_ui_notifications;
 use crate::overlays::settings as iced_ui_settings;
 
-use super::overlays::{self, Overlays};
+use super::overlays;
 use super::screens::{self, Screens};
 use super::shared::Shared;
 use super::window::title_bar::{self, TitleBar};
@@ -166,8 +164,6 @@ pub struct App {
     config: crate::services::config::ConfigBinding,
     title_bar: TitleBar,
     screens: Screens,
-    /// `app.slint`'s overlay layers, above every screen.
-    overlays: Overlays<'static>,
 }
 
 fn overlay_slot(index: usize) -> OverlaySlot {
@@ -184,12 +180,6 @@ fn overlay_slot(index: usize) -> OverlaySlot {
         9 => OverlaySlot::Palette,
         _ => OverlaySlot::Dropdown,
     }
-}
-
-/// The news panel's width: `OverlayPanel`'s `max(0px, root.width - 150px)`,
-/// which is what `news-root.slint` hands both its panels.
-fn news_panel_width(window_width: f32) -> f32 {
-    (window_width - 150.0).max(0.0)
 }
 
 /// The shell's messages: its own navigation, and each screen's.
@@ -269,27 +259,6 @@ fn chip_filter(row: &str, value: &str) -> crate::overlays::news::controller::Mes
     }
 }
 
-/// `NewsText.month-label`: the twelve abbreviations, over the chip's own number.
-fn month_label(value: &str) -> String {
-    let name = match value {
-        "1" => crate::i18n::news::news_text::jan(),
-        "2" => crate::i18n::news::news_text::feb(),
-        "3" => crate::i18n::news::news_text::mar(),
-        "4" => crate::i18n::news::news_text::apr(),
-        "5" => crate::i18n::news::news_text::may(),
-        "6" => crate::i18n::news::news_text::jun(),
-        "7" => crate::i18n::news::news_text::jul(),
-        "8" => crate::i18n::news::news_text::aug(),
-        "9" => crate::i18n::news::news_text::sep(),
-        "10" => crate::i18n::news::news_text::oct(),
-        "11" => crate::i18n::news::news_text::nov(),
-        "12" => crate::i18n::news::news_text::dec(),
-        other => other,
-    };
-
-    name.to_owned()
-}
-
 /// Opens `url` in the reader's browser, reporting a refusal rather than dropping
 /// it.
 fn open_external_url(url: &str) -> Task<Message> {
@@ -304,8 +273,7 @@ fn open_external_url(url: &str) -> Task<Message> {
 }
 
 /// `Navigate`/`Escape` are `Navigation`'s two actions; the ports of the screens
-/// are what will publish them, and `tools/check-iced-parity.py` counts those
-/// screens as missing until they do.
+/// are what will publish them once wired.
 ///
 /// Every domain's variant is routed below. Several have no surface raising them
 /// yet — the screens publish their own messages through their controllers once
@@ -414,22 +382,6 @@ pub enum Message {
     Setup(screens::setup::Message),
 }
 
-/// The settings drawer's eight sections, which the `.slint` translated where it
-/// declared them.
-fn settings_titles(lang: crate::i18n::Lang) -> [&'static str; 8] {
-    use crate::i18n::settings;
-    [
-        settings::settings_overlay::general_in(lang),
-        settings::settings_overlay::download_in(lang),
-        settings::settings_game::game_in(lang),
-        settings::settings_overlay::java_in(lang),
-        settings::settings_overlay::appearance_in(lang),
-        settings::settings_overlay::audio_in(lang),
-        settings::settings_accessibility::accessibility_in(lang),
-        settings::settings_overlay::about_in(lang),
-    ]
-}
-
 impl App {
     /// The shell over the loaded config, whose appearance decides the theme and
     /// whose language decides the catalogue.
@@ -449,10 +401,8 @@ impl App {
         let action: crate::usecases::tasks::TaskNoticeAction = std::sync::Arc::new(|_target| None);
 
         let centre = crate::usecases::tasks::TaskCenter::new(sink, notice_sink, action);
-        let tokens = shared.tokens;
         let title_bar = TitleBar::new();
         let screens = Screens::new(&shared);
-        let overlays = Overlays::new(tokens, settings_titles(shared.i18n));
 
         let music = crate::services::music::MusicBinding::new(&mut shared);
         let settings = crate::overlays::settings::controller::SettingsBinding::new(&shared);
@@ -492,7 +442,6 @@ impl App {
             config: crate::services::config::ConfigBinding::new(),
             title_bar,
             screens,
-            overlays,
         }
     }
 
@@ -537,103 +486,6 @@ impl App {
         let mut data = self.game.data(&self.shared);
         self.quick_join.apply(&mut data);
         self.shared.game = data;
-
-        self.overlays.sync(&self.shared);
-        self.overlays.set_data(self.overlays_data());
-
-        let wizard = self.setup.data(&self.shared);
-        self.screens.setup.set_data(wizard);
-
-        // The content manager's filter form, from its own projection: only a
-        // platform list has one.
-        // The form wraps its chips inside the panel's own width, which the overlay
-        // panel measures: the window less its 150px.
-        let form_width = (self.shared.window_size.width - 150.0).max(0.0);
-        self.overlays
-            .set_filter_panel(self.content.filter_panel().available_width(form_width));
-
-        // Windows paints its own caption; every theme change has to reach it.
-        super::native::sync_theme(self.shared.tokens);
-
-        // The crash prompt, from the report the crash binding holds.
-        self.overlays.set_crash(
-            self.shared
-                .crash
-                .prompt()
-                .window_size(self.shared.window_size)
-                .visible(self.shared.crash.visible),
-        );
-
-        // The account page, from the store the accounts binding projected and the
-        // page's own graph, capes and recent launches.
-        let mut details = self
-            .shared
-            .account_details
-            .view(&self.shared, self.shared.window_size);
-        details = details.panel_visible(self.account_details_open);
-        self.overlays.set_account_details(details);
-
-        // The account summary, from the store the accounts binding projected.
-        self.overlays.set_account_summary(
-            crate::services::accounts::summary(&self.shared).visible(self.account_summary_open),
-        );
-
-        // The context menu, from the instance it was raised over and the catalogue
-        // its rows are named in.
-        let menu_instance = self.instance_menu_key.as_deref().and_then(|key| {
-            self.game
-                .list
-                .instances()
-                .iter()
-                .find(|instance| instance.id == key)
-        });
-        self.overlays.set_instance_menu(
-            crate::screens::game::controller::instance_menu(
-                &self.shared,
-                menu_instance,
-                self.instance_menu_anchor,
-            )
-            .visible(self.instance_menu_open),
-        );
-
-        // The notification centre and its previews, likewise from their projection.
-        self.overlays.set_notifications(
-            iced_ui_notifications::NotificationOverlay::new()
-                .visible(self.notifications.visible())
-                .clearing(self.notifications.clearing())
-                .notifications(self.notifications.items())
-                .tasks(
-                    self.shared
-                        .tasks
-                        .items
-                        .iter()
-                        .map(crate::services::tasks::card)
-                        .collect(),
-                ),
-            iced_ui_notifications::NotificationToasts::new()
-                .notifications(self.notifications.previews())
-                .tasks(
-                    self.shared
-                        .tasks
-                        .previews
-                        .iter()
-                        .map(crate::services::tasks::card)
-                        .collect(),
-                ),
-        );
-
-        // The player is the same: the layer mounts what its projection built.
-        self.overlays
-            .set_music(self.shared.music.overlay(self.shared.window_size.height));
-
-        // The palette's overlay is built from its binding each frame, so the layer
-        // mounts one that already knows the query, the rows and the selection.
-        self.overlays
-            .set_palette(crate::overlays::command_palette::controller::palette(
-                &self.shared,
-                None,
-                self.shared.window_size.width,
-            ));
 
         // The bar's own projection: the chip, the field's placeholder and the
         // hotkey, none of which the widget can read for itself.
@@ -863,20 +715,31 @@ impl App {
             // The overlay layers' flags are the shell's: a press on a dim closes
             // what is above it, and everything else is the layer's own.
             Message::Overlay(overlays::Message::AppScrim) => {
-                let mut data = self.overlays_data();
-                data.settings_open = false;
-                data.news_open = false;
-                data.music_open = false;
-                data.account_details_open = false;
-                data.notifications_open = false;
-                self.overlays.set_data(data);
+                let mut tasks = Vec::new();
+                self.shared.shell.close();
+                self.account_details_open = false;
 
-                Task::none()
+                if self.news.visible() {
+                    tasks.push(
+                        self.news
+                            .update(
+                                crate::overlays::news::controller::Message::Closed,
+                                &self.shared,
+                            )
+                            .map(Message::News),
+                    );
+                }
+
+                tasks.push(self.player(iced_ui_music::Message::ClosePanel));
+
+                if self.notifications.visible() {
+                    self.notifications.close();
+                }
+
+                Task::batch(tasks)
             }
             Message::Overlay(overlays::Message::PaletteScrim) => {
-                let mut data = self.overlays_data();
-                data.palette_open = false;
-                self.overlays.set_data(data);
+                self.shared.palette.close();
 
                 Task::none()
             }
@@ -997,50 +860,35 @@ impl App {
                     overlays::Message::AccountSummary(inner) => self.account_summary(inner),
                     overlays::Message::InstanceMenu(inner) => self.instance_menu(inner),
                     overlays::Message::AccountDetails(inner) => self.account_details(inner),
-                    // The crash prompt has one press: the close, which the
-                    // binding names the same way.
-                    overlays::Message::Crash(iced_ui_crash::Message::Close) => self
+                    overlays::Message::Crash(inner) => self
                         .crash
-                        .update(
-                            &mut self.shared,
-                            crate::overlays::crash::controller::Message::Close,
-                        )
+                        .update(&mut self.shared, inner)
                         .map(Message::Crash),
-                    // The browser's own three: closing it, a card pressed, and the
-                    // detail leaving. The card's detail needs the entry the list
-                    // does not hand over yet, which MIGRATION.md names.
-                    // The browser's own: closing it, the search row's two, a card
-                    // pressed, and the detail's three. A card is a changelog's
-                    // detail opening; a news card opens its link instead.
                     overlays::Message::News(news) => match news {
-                        iced_ui_news::Message::Close => Task::done(Message::News(
+                        crate::overlays::news::Message::Close => Task::done(Message::News(
                             crate::overlays::news::controller::Message::Closed,
                         )),
-                        iced_ui_news::Message::Query(query) => Task::done(Message::News(
+                        crate::overlays::news::Message::Query(query) => Task::done(Message::News(
                             crate::overlays::news::controller::Message::SetQuery(query),
                         )),
-                        iced_ui_news::Message::ChipClicked { row, value } => {
+                        crate::overlays::news::Message::ChipClicked { row, value } => {
                             Task::done(Message::News(chip_filter(&row, &value)))
                         }
-                        iced_ui_news::Message::CardClicked(id) => self.open_news_card(&id),
-                        iced_ui_news::Message::CloseDetail => {
+                        crate::overlays::news::Message::CardClicked(id) => self.open_news_card(&id),
+                        crate::overlays::news::Message::CloseDetail
+                        | crate::overlays::news::Message::DetailHidden => {
                             self.news_detail_visible = false;
 
                             Task::none()
                         }
-                        iced_ui_news::Message::DetailHidden => {
-                            self.news_detail_visible = false;
-
-                            Task::none()
-                        }
-                        iced_ui_news::Message::DetailScrolled(viewport) => self
+                        crate::overlays::news::Message::DetailScrolled(viewport) => self
                             .news_detail
                             .update(crate::overlays::news::detail::Message::Scrolled(viewport))
                             .map(Message::NewsDetail),
-                        iced_ui_news::Message::DetailLink(url) => Task::done(Message::NewsDetail(
-                            crate::overlays::news::detail::Message::Link(url),
-                        )),
-                        iced_ui_news::Message::DetailSection(index) => self
+                        crate::overlays::news::Message::DetailLink(url) => Task::done(
+                            Message::NewsDetail(crate::overlays::news::detail::Message::Link(url)),
+                        ),
+                        crate::overlays::news::Message::DetailSection(index) => self
                             .news_detail
                             .update(crate::overlays::news::detail::Message::SectionToggled(
                                 index,
@@ -2274,6 +2122,12 @@ impl App {
         .height(iced::Length::Fill)
         .into();
 
+        let tokens = self.shared.tokens;
+        let window_size = self.shared.window_size;
+
+        // Windows paints its own caption; every theme change has to reach it.
+        super::native::sync_theme(tokens);
+
         // The content manager's overlay sits over the screens and under the bar,
         // which is where the `.slint` mounted it.
         let content = self
@@ -2281,132 +2135,37 @@ impl App {
             .then(|| {
                 crate::overlays::content::overlay::view(
                     &self.content,
-                    self.shared.tokens,
-                    self.shared.window_size,
+                    tokens,
+                    window_size,
                     self.shared.i18n,
-                    self.overlays.filter_panel.as_ref(),
                     &self.shared.world_map,
                 )
             });
 
-        // The news browser: the flow its binding built, the search row over it, and
-        // the changelog detail the second half of the binding reads.
+        // The news browser: the list and the changelog detail, both built from
+        // their bindings on this frame.
         let news: Option<Element<'_, Message>> = (self
             .overlay_active(OverlaySlot::News, self.news.visible())
             || self.overlay_active(OverlaySlot::NewsDetail, self.news_detail_visible))
         .then(|| {
-            use crate::overlays::news::news_panel::NewsListPanel;
-            use crate::overlays::news::news_root::{Message as Root, NewsRoot};
-            use crate::overlays::news::news_search_panel::NewsSearchPanel;
-
-            let catalog = self.shared.i18n;
-            let height = (self.shared.window_size.height - 44.0).max(0.0);
-            let panel_width = news_panel_width(self.shared.window_size.width);
-
-            // The chips borrow from this projection, so it is kept alive for as long
-            // as the elements built below.
-            let chips = self.news.chips();
-            let search = NewsSearchPanel::new(self.shared.tokens)
-                // The rows wrap inside the panel's padding and the rows' own inset,
-                // less the 52px label column and the 10px after it.
-                .available_width((panel_width - 2.0 * 24.0 - 2.0 * 8.0 - 52.0 - 10.0).max(0.0))
-                .query(self.news.query().to_owned())
-                .placeholder(
-                    crate::i18n::game::instances_list_tool_bar::search_in(catalog).to_owned(),
-                )
-                .type_chips(&chips.type_chips)
-                .year_chips(&chips.year_chips)
-                .month_chips(&chips.month_chips)
-                .row_labels([
-                    crate::i18n::news::news_text::type_label_in(catalog),
-                    crate::i18n::news::news_text::year_in(catalog),
-                    crate::i18n::news::news_text::month_in(catalog),
-                ])
-                // `NewsText`'s three label functions: an empty value is the "All"
-                // chip, a type chip names its feed, a month chip its abbreviation,
-                // and a year chip prints its own year.
-                .label_of(move |row, chip| {
-                    if chip.value.is_empty() {
-                        return crate::i18n::news::news_text::all_in(catalog).to_owned();
-                    }
-
-                    match row {
-                        "type" if chip.value == "changelog" => {
-                            crate::i18n::news::news_text::java_changelog_in(catalog).to_owned()
-                        }
-                        "type" => crate::i18n::news::news_text::mojang_news_in(catalog).to_owned(),
-                        "month" => month_label(&chip.value),
-                        _ => chip.text.clone(),
-                    }
-                })
-                .on_chip_clicked(|row, value| Root::ChipClicked {
-                    row: row.to_owned(),
-                    value: value.to_owned(),
-                })
-                .on_input(Root::Query);
-
-            let list = NewsListPanel::new(self.shared.tokens)
-                .panel_width(panel_width)
-                .panel_height(height)
-                .title(self.news.title(catalog).to_owned())
-                .kind_label(self.news.title(catalog).to_owned())
-                .search(search)
-                .cards(self.news.cards())
-                .loading(self.news.loading())
-                .on_card_clicked(|card| Root::CardClicked(card.id.clone()))
-                .view();
-
-            let detail_open = self.news_detail_visible;
-            let detail = self
-                .news_detail
-                .view(self.shared.tokens, catalog, panel_width, height)
-                .map(|inner| match inner {
-                    crate::overlays::news::detail::Message::Scrolled(viewport) => {
-                        Root::DetailScrolled(viewport)
-                    }
-                    crate::overlays::news::detail::Message::Link(url) => Root::DetailLink(url),
-                    crate::overlays::news::detail::Message::SectionToggled(index) => {
-                        Root::DetailSection(index)
-                    }
-                    // The rest are the panel's own replies, which its `Task` carries
-                    // to the binding rather than through the element.
-                    _ => Root::DetailSection(usize::MAX),
-                });
-
-            NewsRoot::new(self.shared.tokens)
-                .window_size(iced::Size::new(
-                    self.shared.window_size.width,
-                    (self.shared.window_size.height - super::window::title_bar::HEIGHT).max(0.0),
-                ))
-                .list(list)
-                .detail(detail)
-                .list_visible(self.news.visible())
-                .detail_visible(detail_open)
-                .on_close(Root::Close)
-                .on_close_detail(Root::CloseDetail)
-                .view()
-                .map(|inner| Message::Overlay(overlays::Message::News(inner)))
+            crate::overlays::news::view(
+                &self.news,
+                &self.news_detail,
+                tokens,
+                self.shared.i18n,
+                window_size,
+                self.news_detail_visible,
+            )
+            .map(|inner| Message::Overlay(overlays::Message::News(inner)))
         });
 
         // The per-instance drawer, from the draft the instance-settings binding
         // holds: only an open form has anything to draw.
-        let instance_settings: Option<Element<'_, Message>> =
-            self.instance_settings.config(&self.shared).map(|config| {
-                use crate::overlays::instance_settings::controller::Message as Inner;
-                use crate::overlays::instance_settings::{
-                    InstanceSettings, InstanceSettingsRoot, RootMessage,
-                };
-
-                let layer = InstanceSettingsRoot::new(InstanceSettings::new(config))
-                    .window_size(self.shared.window_size)
-                    .visible(self.instance_settings.panel_visible())
-                    .view(self.shared.tokens)
-                    .map(|root| match root {
-                        RootMessage::Closed => Message::InstanceSettings(Inner::Closed),
-                        RootMessage::Settings(inner) => {
-                            Message::InstanceSettings(Inner::Edit(inner))
-                        }
-                    });
+        let instance_settings: Option<Element<'_, Message>> = self
+            .instance_settings
+            .view(&self.shared, window_size)
+            .map(|layer| {
+                let layer = layer.map(Message::InstanceSettings);
 
                 // The drawer is mounted by `game-screen.slint`, which sits below the
                 // title bar's 44px: its own top edge is under the bar.
@@ -2422,22 +2181,179 @@ impl App {
                     .into()
             });
 
-        let layers: Element<'_, Message> = self.overlays.view(
-            self.shared.tokens,
+        let settings = self
+            .overlay_active(OverlaySlot::Settings, self.shared.shell.open)
+            .then(|| self.settings.view(&self.shared).map(Message::Settings));
+
+        let dropdown = self
+            .overlay_active(OverlaySlot::Dropdown, self.shared.dropdown.open)
+            .then(|| {
+                let state = &self.shared.dropdown;
+
+                crate::overlays::dropdown_overlay::DropdownOverlay::new()
+                    .open(state.open)
+                    .current(state.current.clone())
+                    .options(state.options.clone())
+                    .anchor(state.anchor.0, state.anchor.1, state.anchor.2)
+                    .view(tokens)
+                    .map(|inner| Message::Overlay(overlays::Message::Dropdown(inner)))
+            });
+
+        let menu_instance = self.instance_menu_key.as_deref().and_then(|key| {
+            self.game
+                .list
+                .instances()
+                .iter()
+                .find(|instance| instance.id == key)
+        });
+        let instance_menu = (self.instance_menu_open || self.instance_menu_closing).then(|| {
+            crate::screens::game::controller::instance_menu(
+                &self.shared,
+                menu_instance,
+                self.instance_menu_anchor,
+            )
+            .visible(self.instance_menu_open)
+            .view(tokens)
+            .map(|inner| Message::Overlay(overlays::Message::InstanceMenu(inner)))
+        });
+
+        let description_tooltip = self
+            .shared
+            .tooltips
+            .description
+            .as_ref()
+            .map(|description| {
+                crate::overlays::description_tooltip::DescriptionTooltipOverlay::new()
+                    .text(description.text.clone())
+                    .shown(true)
+                    .view(tokens)
+                    .map(|inner| Message::Overlay(overlays::Message::DescriptionTooltip(inner)))
+            });
+
+        let music = self
+            .overlay_active(OverlaySlot::Music, self.shared.music.panel_open)
+            .then(|| {
+                self.shared
+                    .music
+                    .overlay(window_size.height)
+                    .view(tokens)
+                    .map(|inner| Message::Overlay(overlays::Message::Music(inner)))
+            });
+
+        let account_details = self
+            .overlay_active(OverlaySlot::AccountDetails, self.account_details_open)
+            .then(|| {
+                self.shared
+                    .account_details
+                    .view(&self.shared, window_size, self.account_details_open)
+                    .map(|inner| Message::Overlay(overlays::Message::AccountDetails(inner)))
+            });
+
+        let account_summary = self
+            .overlay_active(OverlaySlot::AccountSummary, self.account_summary_open)
+            .then(|| {
+                crate::services::accounts::summary(&self.shared)
+                    .visible(self.account_summary_open)
+                    .view(tokens)
+                    .map(|inner| Message::Overlay(overlays::Message::AccountSummary(inner)))
+            });
+
+        let notifications = crate::overlays::notifications::NotificationOverlay::new()
+            .visible(self.notifications.visible())
+            .clearing(self.notifications.clearing())
+            .notifications(self.notifications.items())
+            .tasks(
+                self.shared
+                    .tasks
+                    .items
+                    .iter()
+                    .map(crate::services::tasks::card)
+                    .collect(),
+            )
+            .view(tokens)
+            .map(|inner| Message::Overlay(overlays::Message::Notifications(inner)));
+
+        let toasts = crate::overlays::notifications::NotificationToasts::new()
+            .notifications(self.notifications.previews())
+            .tasks(
+                self.shared
+                    .tasks
+                    .previews
+                    .iter()
+                    .map(crate::services::tasks::card)
+                    .collect(),
+            )
+            .view(tokens)
+            .map(|inner| Message::Overlay(overlays::Message::Notifications(inner)));
+
+        let crash = self
+            .overlay_active(OverlaySlot::Crash, self.shared.crash.visible)
+            .then(|| {
+                self.shared
+                    .crash
+                    .view(tokens, window_size)
+                    .map(|inner| Message::Overlay(overlays::Message::Crash(inner)))
+            });
+
+        let palette = self
+            .overlay_active(OverlaySlot::Palette, self.shared.palette.visible())
+            .then(|| {
+                crate::overlays::command_palette::controller::palette(
+                    &self.shared,
+                    None,
+                    window_size.width,
+                )
+                .view(tokens)
+                .map(|inner| Message::Overlay(overlays::Message::Palette(inner)))
+            });
+
+        let tooltip = self.shared.tooltips.generic.as_ref().map(|tooltip| {
+            crate::overlays::tooltip_overlay::TooltipOverlay::new()
+                .text(tooltip.text.clone())
+                .shown(true)
+                .view(tokens)
+                .map(|never| match never {})
+        });
+
+        let palette_shadow = self.shared.palette.visible();
+        let app_shadow = !palette_shadow
+            && (self.shared.shell.open
+                || self.news.visible()
+                || self.shared.music.panel_open
+                || self.account_details_open
+                || self.account_summary_open
+                || self.notifications.visible()
+                || self.shared.crash.visible);
+        let screen_shadow = !palette_shadow
+            && !app_shadow
+            && (self.content_open || self.instance_settings.panel_visible());
+
+        let layers: Element<'_, Message> = overlays::view(overlays::Layers {
             screens,
             instance_settings,
             content,
-            self.overlay_active(OverlaySlot::Settings, self.shared.shell.open)
-                .then(|| self.settings.view(&self.shared).map(Message::Settings)),
+            screen_shadow,
+            app_shadow,
+            palette_shadow,
+            settings,
+            dropdown,
+            instance_menu,
+            description_tooltip,
+            music,
             news,
-            self.title_bar.view(&self.shared),
+            account_details,
+            account_summary,
+            notifications,
+            toasts,
+            crash,
+            title_bar: self.title_bar.view(&self.shared),
+            palette,
             dialogs,
-            Message::Overlay,
-        );
+            tooltip,
+        });
 
-        // The Conic Nexus dialog is the shell's rather than the layer's, because its
-        // element borrows the binding that drives it: `Overlays` holds no state of
-        // its own and receives finished elements only.
+        // The Conic Nexus dialog sits above the layer stack because its body is
+        // driven by the multiplayer binding.
         let extension = self.multiplayer.overlay();
         let dialog: Element<'_, Message> =
             if self.overlay_active(OverlaySlot::Multiplayer, self.multiplayer.visible()) {
@@ -2478,8 +2394,6 @@ impl App {
             .into()
     }
 
-    /// `OverlayShadow` and the globals the layers read, gathered from the shell's
-    /// own state.
     /// `app.slint`'s title-bar properties, from what the shell knows.
     fn title_bar_data(&self) -> title_bar::TitleBarData {
         let account = self.shared.accounts.current.as_ref();
@@ -2505,46 +2419,6 @@ impl App {
             } else {
                 "Ctrl+/".to_owned()
             },
-        }
-    }
-
-    fn overlays_data(&self) -> overlays::OverlayData {
-        let active = |slot: OverlaySlot, open: bool| self.overlay_active(slot, open);
-        overlays::OverlayData {
-            retain: overlays::Retain {
-                settings: active(OverlaySlot::Settings, self.shared.shell.open),
-                news: active(OverlaySlot::News, self.news.visible())
-                    || active(OverlaySlot::NewsDetail, self.news_detail_visible),
-                account_details: active(OverlaySlot::AccountDetails, self.account_details_open),
-                content: active(OverlaySlot::Content, self.content_open),
-                crash: active(OverlaySlot::Crash, self.shared.crash.visible),
-                account_summary: active(OverlaySlot::AccountSummary, self.account_summary_open),
-                music: active(OverlaySlot::Music, self.shared.music.panel_open),
-                multiplayer: active(OverlaySlot::Multiplayer, self.multiplayer.visible()),
-                palette: active(OverlaySlot::Palette, self.shared.palette.visible()),
-                dropdown: active(OverlaySlot::Dropdown, self.shared.dropdown.open),
-            },
-            window_size: self.shared.window_size,
-            // The four whose state the shell already holds.
-            settings_open: self.shared.shell.open,
-            settings_section: self.shared.shell.active_section,
-            content_open: self.content_open,
-            instance_settings_open: self.instance_settings.panel_visible(),
-            palette_open: self.shared.palette.visible(),
-            music_open: self.shared.music.panel_open,
-            crash_visible: self.shared.crash.visible,
-            dropdown: self.shared.dropdown.clone(),
-            tooltip: self.shared.tooltips.generic.clone(),
-            description_tooltip: self.shared.tooltips.description.clone(),
-            account_summary_open: self.account_summary_open,
-            account_details_open: self.account_details_open,
-            instance_menu_open: self.instance_menu_open || self.instance_menu_closing,
-            notifications_open: self.notifications.visible(),
-            news_open: self.news.visible(),
-            // The multiplayer overlay keeps its open state in a binding that has
-            // not landed yet; until it does it stays closed rather than opening on
-            // a guess.
-            ..overlays::OverlayData::default()
         }
     }
 }

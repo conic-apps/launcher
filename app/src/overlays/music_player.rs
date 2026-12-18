@@ -292,23 +292,23 @@ fn button_style(tokens: Tokens, status: button::Status) -> button::Style {
 
 /// One row of the playlist: `PlaylistItem` in the `.slint` file.
 #[derive(Debug, Clone, PartialEq)]
-pub struct PlaylistItem<'a> {
-    name: &'a str,
+pub struct PlaylistItem {
+    name: String,
     playing: bool,
 }
 
-impl<'a> PlaylistItem<'a> {
+impl PlaylistItem {
     /// The `.slint` defaults: an unplayed track.
-    pub fn new(name: &'a str) -> Self {
+    pub fn new(name: impl Into<String>) -> Self {
         Self {
-            name,
+            name: name.into(),
             playing: false,
         }
     }
 
     /// `name`.
-    pub fn name(mut self, name: &'a str) -> Self {
-        self.name = name;
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.name = name.into();
         self
     }
 
@@ -319,17 +319,19 @@ impl<'a> PlaylistItem<'a> {
     }
 
     /// `clicked`, as the row's press.
-    pub fn view<Message: Clone + 'a>(
+    pub fn view<Message: Clone + 'static>(
         &self,
         tokens: Tokens,
         on_press: Message,
-    ) -> Element<'a, Message> {
+    ) -> Element<'static, Message> {
         let color = if self.playing {
             tokens.blue
         } else {
             tokens.subtext_0
         };
-        let label = text(self.name).size(PLAYLIST_ITEM_SIZE).color(color);
+        let label = text(self.name.clone())
+            .size(PLAYLIST_ITEM_SIZE)
+            .color(color);
 
         button(
             container(label)
@@ -502,10 +504,10 @@ impl MusicPlayerOverlay {
 
     /// The panel is drawn only while `open`: the `.slint` `visible` tracks a
     /// phase machine whose `closed` state is not the same frame the flag drops.
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let open = self.open;
 
-        let card: Element<'_, Message> = Animate::enter(opaque(self.card(tokens)), open)
+        let card: Element<'static, Message> = Animate::enter(opaque(self.card(tokens)), open)
             .opacity(0.0, 1.0)
             .scale(0.9, 1.0)
             .enter_duration(CARD_ENTER)
@@ -531,11 +533,11 @@ impl MusicPlayerOverlay {
         let scrim = mouse_area(space().width(Length::Fill).height(Length::Fill))
             .on_press(Message::ClosePanel);
 
-        let root: Element<'_, Message> = stack![scrim, content]
+        let root: Element<'static, Message> = stack![scrim, content]
             .width(Length::Fill)
             .height(Length::Fill)
             .into();
-        let root: Element<'_, Message> = opaque(root);
+        let root: Element<'static, Message> = opaque(root);
 
         Animate::enter(root, open)
             .opacity(1.0, 1.0)
@@ -546,11 +548,11 @@ impl MusicPlayerOverlay {
     }
 
     /// `card`: the 340x125 player card.
-    fn card(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn card(&self, tokens: Tokens) -> Element<'static, Message> {
         let name = if self.current_name.is_empty() {
-            no_music()
+            no_music().to_owned()
         } else {
-            self.current_name.as_str()
+            self.current_name.clone()
         };
         let title_color = if self.buffering {
             tokens.subtext_0
@@ -676,7 +678,7 @@ impl MusicPlayerOverlay {
     }
 
     /// The playlist popup: `playlist-viewport` around `playlist-card`.
-    fn playlist(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn playlist(&self, tokens: Tokens) -> Element<'static, Message> {
         let mut list = column![].width(Length::Fill).spacing(0.0);
 
         if self.tracks.is_empty() {
@@ -718,12 +720,7 @@ impl MusicPlayerOverlay {
             .into()
     }
 
-    fn track_row<'b>(
-        &'b self,
-        tokens: Tokens,
-        index: usize,
-        name: &'b str,
-    ) -> Element<'b, Message> {
+    fn track_row(&self, tokens: Tokens, index: usize, name: &str) -> Element<'static, Message> {
         let playing = self.current_index == Some(index);
 
         container(

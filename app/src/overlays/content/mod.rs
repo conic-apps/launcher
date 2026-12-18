@@ -13,7 +13,6 @@
 
 pub mod card;
 pub mod card_grid;
-pub mod content_root;
 pub mod controller;
 pub mod detail;
 pub mod details_panel;

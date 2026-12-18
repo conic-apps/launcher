@@ -32,7 +32,7 @@
 //!   `GameController::reload`. `repair` is the same path with the lock dropped
 //!   first.
 //! * The screen's data has no install fields yet: `screens/game/instance_summary.rs`
-//!   already draws an `InstallStrip`, but `screens/game.rs`'s builder does not pass
+//!   already draws an `InstallStrip`, but `screens/game/mod.rs`'s builder does not pass
 //!   one and `GameData` carries neither the eight stage fields nor the strip's
 //!   text, so nothing here has a caller until that screen asks for it.
 

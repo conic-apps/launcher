@@ -15,7 +15,7 @@
 //!   `Timer`s, and the panel's 190ms grow plus its 140ms collapse over
 //!   `panel-height` and `panel-opacity`. A `view` owns neither timers nor
 //!   animations: the caller keeps the phase, mounts the panel for as long as it
-//!   should be there and says so with [`AccountSummaryRoot::visible`]. The panel
+//!   should be there and says so with [`AccountSummary::visible`]. The panel
 //!   appears at its resting size and full strength.
 //! * `natural-height`'s `min(content, window - top - gap - 12)`: a `view` cannot
 //!   measure its content, so the panel is capped at that height and shrink-wraps
@@ -263,7 +263,7 @@ impl CurrentAccountCard {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let head = iced::widget::row![
             AccountAvatar::new(tokens)
                 .size(CARD_AVATAR)
@@ -351,18 +351,17 @@ impl Default for CurrentAccountCard {
 
 /// One stored account that is not the current one: a single 36px row.
 #[derive(Debug, Clone, PartialEq)]
-pub struct SummaryAccountRow<'a> {
-    account: &'a SummaryAccount,
+pub struct SummaryAccountRow {
+    account: SummaryAccount,
     /// `kind-text`: the sentence under the name in the card, here beside it.
     kind_text: String,
     /// `row-touch.has-hover`.
     hovered: bool,
 }
 
-impl<'a> SummaryAccountRow<'a> {
-    /// The `.slint`'s `account` property. The row borrows it, so an element built
-    /// from the row lives as long as the account does and not as long as the row.
-    pub fn new(account: &'a SummaryAccount) -> Self {
+impl SummaryAccountRow {
+    /// The `.slint`'s `account` property.
+    pub fn new(account: SummaryAccount) -> Self {
         Self {
             account,
             kind_text: String::new(),
@@ -382,7 +381,7 @@ impl<'a> SummaryAccountRow<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let background = if self.hovered {
             Background::Color(fade(tokens.surface_1, 0.5))
         } else {
@@ -435,7 +434,7 @@ impl<'a> SummaryAccountRow<'a> {
 
 /// The account summary panel.
 #[derive(Debug, Clone, PartialEq)]
-pub struct AccountSummaryRoot {
+pub struct AccountSummary {
     /// `top`: the height of the title bar the panel starts under.
     top: f32,
     /// `AccountSummaryState.visible`.
@@ -449,7 +448,7 @@ pub struct AccountSummaryRoot {
     others: Vec<SummaryAccount>,
 }
 
-impl AccountSummaryRoot {
+impl AccountSummary {
     /// The `.slint` defaults: no top inset, closed, no account.
     pub fn new() -> Self {
         Self {
@@ -498,7 +497,7 @@ impl AccountSummaryRoot {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let visible = self.visible;
 
         let mut content = column![]
@@ -522,7 +521,7 @@ impl AccountSummaryRoot {
 
             for account in &self.others {
                 rows = rows.push(
-                    SummaryAccountRow::new(account)
+                    SummaryAccountRow::new(account.clone())
                         .kind_text(summary_text::kind(&account.kind, ""))
                         .view(tokens),
                 );
@@ -573,7 +572,7 @@ impl AccountSummaryRoot {
             ..container::Style::default()
         });
 
-        let panel: Element<'_, Message> = Reveal::new(panel, visible)
+        let panel: Element<'static, Message> = Reveal::new(panel, visible)
             .shadow(PANEL_SHADOW, tokens.dialog_border_radius)
             .into();
 
@@ -589,16 +588,16 @@ impl AccountSummaryRoot {
             .align_x(iced::Alignment::End)
             .align_y(iced::Alignment::Start);
 
-        let dismiss: Element<'_, Message> =
+        let dismiss: Element<'static, Message> =
             mouse_area(space().width(Length::Fill).height(Length::Fill))
                 .on_press(Message::Close)
                 .into();
 
-        let root: Element<'_, Message> = stack![dismiss, panel]
+        let root: Element<'static, Message> = stack![dismiss, panel]
             .width(Length::Fill)
             .height(Length::Fill)
             .into();
-        let root: Element<'_, Message> = opaque(root);
+        let root: Element<'static, Message> = opaque(root);
 
         Animate::enter(root, visible)
             .opacity(1.0, 1.0)
@@ -609,7 +608,7 @@ impl AccountSummaryRoot {
     }
 }
 
-impl Default for AccountSummaryRoot {
+impl Default for AccountSummary {
     fn default() -> Self {
         Self::new()
     }
@@ -678,14 +677,14 @@ mod tests {
     use iced::{Element, Length, Size, Theme};
 
     use super::{
-        AccountSummaryRoot, CurrentAccountCard, Message, SummaryAccount, SummaryAccountRow,
+        AccountSummary, CurrentAccountCard, Message, SummaryAccount, SummaryAccountRow,
         SummaryDetail, summary_text,
     };
     use crate::graphics::Tokens;
 
     #[test]
     fn a_closed_panel_stays_mounted_for_its_leave() {
-        let closed = AccountSummaryRoot::new();
+        let closed = AccountSummary::new();
         let element: Element<'_, Message, Theme> = closed.view(Tokens::default());
         assert_eq!(element.as_widget().size_hint().width, Length::Fill);
     }
@@ -699,7 +698,7 @@ mod tests {
             avatar: None,
         }];
 
-        let panel = AccountSummaryRoot::new()
+        let panel = AccountSummary::new()
             .top(36.0)
             .visible(true)
             .window_size(Size::new(1280.0, 720.0))
@@ -729,7 +728,7 @@ mod tests {
             kind: "Offline".to_owned(),
             avatar: None,
         };
-        let row = SummaryAccountRow::new(&account)
+        let row = SummaryAccountRow::new(account.clone())
             .kind_text("Offline account")
             .hovered(true);
         let _: Element<'_, Message, Theme> = row.view(Tokens::default());

@@ -481,6 +481,38 @@ impl InstanceSettings {
         self.form.is_some() && self.closing.is_none()
     }
 
+    /// The overlay as the shell mounts it, or `None` while no draft is open.
+    ///
+    /// The panel is sized from the window the shell passes, because the
+    /// container measures itself before the body is built.
+    pub fn view<'a>(
+        &'a self,
+        shared: &Shared,
+        window_size: iced::Size,
+    ) -> Option<iced::Element<'a, Message>> {
+        let config = self.config(shared)?;
+
+        let probe: crate::overlays::overlay_panel::OverlayPanel<'_, Message> =
+            crate::overlays::overlay_panel::OverlayPanel::new(
+                shared.tokens,
+                iced::widget::Space::new(),
+            )
+            .window_size(window_size);
+
+        let page = overlay::InstanceSettings::new(config)
+            .panel_width(probe.panel_width())
+            .panel_height(probe.panel_height());
+        let body = page.view(shared.tokens).map(Message::Edit);
+
+        Some(
+            crate::overlays::overlay_panel::OverlayPanel::new(shared.tokens, body)
+                .window_size(window_size)
+                .panel_visible(self.panel_visible())
+                .on_closed(Message::Closed)
+                .view(),
+        )
+    }
+
     /// The instance being edited, which is what a write names.
     pub fn instance_id(&self) -> Option<&str> {
         self.stored.as_ref().map(|instance| instance.id.as_str())

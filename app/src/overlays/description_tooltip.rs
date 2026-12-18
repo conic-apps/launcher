@@ -156,33 +156,35 @@ impl DescriptionTooltipOverlay {
         self.anchor_y + self.natural_height > self.window_height - EDGE_MARGIN
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         if !self.shown {
             return iced::widget::Space::new().into();
         }
 
-        let label = text(self.text.as_str())
+        let label = text(self.text.clone())
             .size(Pixels(LABEL_SIZE))
             .line_height(LABEL_LINE_HEIGHT)
             .font(tokens.body_font())
             .color(fade(tokens.default_text_color, LABEL_ALPHA))
             .wrapping(iced::advanced::text::Wrapping::Word);
 
+        let frame_width = self.frame_width;
+
         let panel = container(label)
             .width(Length::Fixed(self.anchor_width))
             .height(Length::Fixed(self.natural_height))
             .padding(Padding {
-                top: self.frame_width + self.padding_v,
-                right: self.frame_width + self.padding_h,
-                bottom: self.frame_width + self.padding_v,
-                left: self.frame_width + self.padding_h,
+                top: frame_width + self.padding_v,
+                right: frame_width + self.padding_h,
+                bottom: frame_width + self.padding_v,
+                left: frame_width + self.padding_h,
             })
             .style(move |_| container::Style {
                 background: Some(Background::Color(tokens.surface_0)),
                 text_color: None,
                 border: Border {
                     color: tokens.blue,
-                    width: self.frame_width,
+                    width: frame_width,
                     radius: PANEL_RADIUS.into(),
                 },
                 shadow: Shadow {

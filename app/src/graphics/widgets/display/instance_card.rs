@@ -44,6 +44,7 @@
 //!   picture: an `image::Handle` cannot be measured from a `view`, so the card
 //!   draws it whenever it was handed one and `has_background` is set.
 
+use std::borrow::Cow;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -174,12 +175,12 @@ where
         + iced::advanced::image::Renderer<Handle = image::Handle>,
 {
     tokens: Tokens,
-    name: &'a str,
+    name: Cow<'a, str>,
     name_editable: bool,
     name_editing: bool,
     name_input_id: Option<Id>,
-    loader: &'a str,
-    minecraft_version: &'a str,
+    loader: Cow<'a, str>,
+    minecraft_version: Cow<'a, str>,
     has_background: bool,
     card_background: Option<image::Handle>,
     playtime: &'a str,
@@ -205,12 +206,12 @@ where
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
-            name: "",
+            name: Cow::Borrowed(""),
             name_editable: false,
             name_editing: false,
             name_input_id: None,
-            loader: "",
-            minecraft_version: "",
+            loader: Cow::Borrowed(""),
+            minecraft_version: Cow::Borrowed(""),
             has_background: false,
             card_background: None,
             playtime: "",
@@ -224,8 +225,8 @@ where
     }
 
     /// `name`.
-    pub fn name(mut self, name: &'a str) -> Self {
-        self.name = name;
+    pub fn name(mut self, name: impl Into<Cow<'a, str>>) -> Self {
+        self.name = name.into();
         self
     }
 
@@ -249,14 +250,14 @@ where
     }
 
     /// `loader`: the loader's display name, empty for a vanilla instance.
-    pub fn loader(mut self, loader: &'a str) -> Self {
-        self.loader = loader;
+    pub fn loader(mut self, loader: impl Into<Cow<'a, str>>) -> Self {
+        self.loader = loader.into();
         self
     }
 
     /// `minecraft-version`.
-    pub fn minecraft_version(mut self, minecraft_version: &'a str) -> Self {
-        self.minecraft_version = minecraft_version;
+    pub fn minecraft_version(mut self, minecraft_version: impl Into<Cow<'a, str>>) -> Self {
+        self.minecraft_version = minecraft_version.into();
         self
     }
 
@@ -323,7 +324,7 @@ where
         } else if editing {
             space().width(Length::Fill).height(Length::Fill).into()
         } else {
-            text(self.name)
+            text(self.name.clone())
                 .size(Pixels(TITLE_SIZE))
                 .font(tokens.body_font())
                 .color(with_alpha(tokens.default_text_color, LABEL_ALPHA))
@@ -424,7 +425,7 @@ where
     fn name_field(&self) -> Element<'a, Message, Theme, Renderer> {
         let tokens = self.tokens;
 
-        let mut field = text_input("", self.name)
+        let mut field = text_input("", self.name.as_ref())
             .padding(Padding::ZERO)
             .line_height(LineHeight::Absolute(Pixels(TITLE_HEIGHT)))
             .size(Pixels(TITLE_SIZE))
@@ -448,8 +449,12 @@ where
     /// The tag, the Minecraft version and the playtime, 8px apart.
     fn details(&self) -> Row<'a, Message, Theme, Renderer> {
         let tokens = self.tokens;
-        let key = self.loader;
-        let loader = if key.is_empty() { "Vanilla" } else { key };
+        let key = self.loader.clone();
+        let loader = if key.is_empty() {
+            Cow::Borrowed("Vanilla")
+        } else {
+            key.clone()
+        };
 
         let tag = container(
             text(loader)
@@ -469,7 +474,7 @@ where
             left: TAG_PADDING,
         })
         .align_y(alignment::Vertical::Center)
-        .style(move |_| filled(tag_color(tokens, key), TAG_RADIUS));
+        .style(move |_| filled(tag_color(tokens, key.as_ref()), TAG_RADIUS));
 
         let mut details = Row::new().spacing(DETAILS_SPACING);
         details = details
@@ -491,7 +496,7 @@ where
                     ))
                     .push(detail_text::<Message, Renderer>(
                         tokens,
-                        self.minecraft_version,
+                        self.minecraft_version.clone(),
                         Weight::Medium,
                         LABEL_ALPHA,
                     )),
@@ -828,7 +833,7 @@ where
 
 fn detail_text<'a, Message, Renderer>(
     tokens: Tokens,
-    content: &'a str,
+    content: impl Into<Cow<'a, str>>,
     weight: Weight,
     alpha: f32,
 ) -> Element<'a, Message, Theme, Renderer>
@@ -836,7 +841,7 @@ where
     Message: 'a,
     Renderer: iced::advanced::text::Renderer<Font = Font> + 'a,
 {
-    text(content)
+    text(content.into())
         .size(Pixels(DETAILS_SIZE))
         .font(Font {
             weight,

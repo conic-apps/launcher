@@ -309,7 +309,7 @@ impl KeyCap {
     /// The cap does not measure its glyph — `width: key-text.width + 10px` has no
     /// iced equivalent — so it pads the text instead, which keeps a one-glyph cap
     /// close to the `.slint` width.
-    pub fn view<'a>(self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         container(text(self.text).size(KEYCAP_SIZE).color(tokens.subtext_0))
             .height(Length::Fixed(KEYCAP_HEIGHT))
             .padding(Padding::ZERO.horizontal(KEYCAP_PADDING))
@@ -329,16 +329,16 @@ impl KeyCap {
 
 /// One row of the result list: `PaletteRow` in the `.slint` file.
 #[derive(Debug, Clone, PartialEq)]
-pub struct PaletteRow<'a> {
-    item: &'a PaletteItem,
+pub struct PaletteRow {
+    item: PaletteItem,
     selected: bool,
     hovered: bool,
     index: usize,
 }
 
-impl<'a> PaletteRow<'a> {
+impl PaletteRow {
     /// A row with the `.slint` defaults: neither selected nor hovered.
-    pub fn new(item: &'a PaletteItem) -> Self {
+    pub fn new(item: PaletteItem) -> Self {
         Self {
             item,
             selected: false,
@@ -348,7 +348,7 @@ impl<'a> PaletteRow<'a> {
     }
 
     /// `item`.
-    pub fn item(mut self, item: &'a PaletteItem) -> Self {
+    pub fn item(mut self, item: PaletteItem) -> Self {
         self.item = item;
         self
     }
@@ -372,9 +372,14 @@ impl<'a> PaletteRow<'a> {
     }
 
     /// `pointer-moved` and `pressed`, as a `mouse_area`'s move and press.
-    pub fn view(self, tokens: Tokens, on_press: Message, on_move: Message) -> Element<'a, Message> {
+    pub fn view(
+        self,
+        tokens: Tokens,
+        on_press: Message,
+        on_move: Message,
+    ) -> Element<'static, Message> {
         let item = self.item;
-        let row = Self::content(item, tokens);
+        let row = Self::content(&item, tokens);
         let background = if self.selected {
             tokens.surface_1
         } else if self.hovered {
@@ -409,7 +414,7 @@ impl<'a> PaletteRow<'a> {
 
     /// `HorizontalLayout`: the icon, the title block, the subtitle and the
     /// chevron.
-    fn content<'b>(item: &'b PaletteItem, tokens: Tokens) -> Element<'b, Message> {
+    fn content(item: &PaletteItem, tokens: Tokens) -> Element<'static, Message> {
         let main_height = if item.loaders.is_empty() {
             MAIN_LINE
         } else {
@@ -431,7 +436,7 @@ impl<'a> PaletteRow<'a> {
 
         if !item.subtitle_kind.is_empty() || !item.subtitle.is_empty() {
             line = line.push(
-                text(item.subtitle.as_str())
+                text(item.subtitle.clone())
                     .size(SUBTITLE_SIZE)
                     .color(tokens.subtext_0),
             );
@@ -453,7 +458,7 @@ impl<'a> PaletteRow<'a> {
     }
 
     /// `icon-box`: a project image, a glyph, or nothing.
-    fn icon_box<'b>(item: &'b PaletteItem, tokens: Tokens) -> Element<'b, Message> {
+    fn icon_box(item: &PaletteItem, tokens: Tokens) -> Element<'static, Message> {
         let box_ = container(iced::widget::space())
             .width(Length::Fixed(ICON_BOX))
             .height(Length::Fixed(ICON_BOX));
@@ -491,7 +496,7 @@ impl<'a> PaletteRow<'a> {
             };
 
             return container(
-                AppIcon::new(tokens, item.icon.as_str())
+                AppIcon::new(tokens, item.icon.clone())
                     .size(ROW_ICON)
                     .color(ink),
             )
@@ -507,9 +512,9 @@ impl<'a> PaletteRow<'a> {
 
     /// The title line: the title, then the author, then the slack that keeps the
     /// author against the title.
-    fn title_line<'b>(item: &'b PaletteItem, tokens: Tokens) -> Element<'b, Message> {
+    fn title_line(item: &PaletteItem, tokens: Tokens) -> Element<'static, Message> {
         let mut line = row![
-            text(item.title.as_str())
+            text(item.title.clone())
                 .size(TITLE_SIZE)
                 .color(tokens.default_text_color)
         ]
@@ -519,7 +524,7 @@ impl<'a> PaletteRow<'a> {
 
         if !item.author.is_empty() {
             line = line.push(
-                text(item.author.as_str())
+                text(item.author.clone())
                     .size(AUTHOR_SIZE)
                     .color(tokens.subtext_0),
             );
@@ -529,13 +534,13 @@ impl<'a> PaletteRow<'a> {
     }
 
     /// The loader tags, `height: 14px` each at `font-size: 10px`.
-    fn tag_row<'b>(item: &'b PaletteItem, tokens: Tokens) -> Element<'b, Message> {
+    fn tag_row(item: &PaletteItem, tokens: Tokens) -> Element<'static, Message> {
         let mut tags = row![].spacing(4.0).align_y(alignment::Vertical::Center);
 
         for loader in &item.loaders {
             tags = tags.push(
                 container(
-                    text(loader.as_str())
+                    text(loader.clone())
                         .size(LOADER_SIZE)
                         .color(tokens.subtext_1),
                 )
@@ -739,7 +744,7 @@ impl CommandPaletteOverlay {
         EmptyKind::None
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let visible = self.visible;
 
         let empty_height = if self.empty_kind() == EmptyKind::Searching {
@@ -775,7 +780,7 @@ impl CommandPaletteOverlay {
             ..container::Style::default()
         });
 
-        let panel: Element<'_, Message> = Animate::enter(opaque(panel), visible)
+        let panel: Element<'static, Message> = Animate::enter(opaque(panel), visible)
             .opacity(0.0, 1.0)
             .scale(0.96, 1.0)
             .enter_duration(PANEL_ENTER)
@@ -803,11 +808,11 @@ impl CommandPaletteOverlay {
         )
         .on_press(Message::Close);
 
-        let root: Element<'_, Message> = stack![scrim, placement]
+        let root: Element<'static, Message> = stack![scrim, placement]
             .width(Length::Fill)
             .height(Length::Fill)
             .into();
-        let root: Element<'_, Message> = opaque(root);
+        let root: Element<'static, Message> = opaque(root);
 
         Animate::enter(root, visible)
             .opacity(1.0, 1.0)
@@ -818,14 +823,15 @@ impl CommandPaletteOverlay {
     }
 
     /// `input-row`: the search glyph, the placeholder and the text field.
-    fn input_row(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn input_row(&self, tokens: Tokens) -> Element<'static, Message> {
         let placeholder = if self.placeholder.is_empty() {
-            SEARCH
+            SEARCH.to_owned()
         } else {
-            self.placeholder.as_str()
+            self.placeholder.clone()
         };
+        let query = self.query.clone();
 
-        let field = text_input(placeholder, self.query.as_str())
+        let field = text_input(&placeholder, &query)
             .on_input(Message::QueryChanged)
             .on_submit(Message::Submit)
             .size(15.0)
@@ -878,7 +884,7 @@ impl CommandPaletteOverlay {
     }
 
     /// `results`: the row list, or the empty state.
-    fn results(&self, tokens: Tokens, height: f32) -> Element<'_, Message> {
+    fn results(&self, tokens: Tokens, height: f32) -> Element<'static, Message> {
         let mut list = column![].width(Length::Fill).spacing(0.0);
 
         for (index, item) in self.items.iter().enumerate() {
@@ -901,13 +907,13 @@ impl CommandPaletteOverlay {
     }
 
     /// One `row-slot`: the section heading a row carries, then the row itself.
-    fn row_slot<'b>(
-        &'b self,
+    fn row_slot(
+        &self,
         tokens: Tokens,
-        item: &'b PaletteItem,
+        item: &PaletteItem,
         index: usize,
-    ) -> Element<'b, Message> {
-        let row = PaletteRow::new(item)
+    ) -> Element<'static, Message> {
+        let row = PaletteRow::new(item.clone())
             .selected(item.key == self.selected_key)
             .hovered(item.key == self.hovered_key)
             .index(index)
@@ -918,7 +924,7 @@ impl CommandPaletteOverlay {
         if item.label_height > 0.0 {
             slot = slot.push(
                 container(
-                    text(item.section_kind.as_str())
+                    text(item.section_kind.clone())
                         .size(SECTION_SIZE)
                         .color(tokens.subtext_0),
                 )
@@ -936,17 +942,17 @@ impl CommandPaletteOverlay {
     }
 
     /// The spinner or the single line of text the empty state draws.
-    fn empty_state(&self, tokens: Tokens) -> Element<'_, Message> {
+    fn empty_state(&self, tokens: Tokens) -> Element<'static, Message> {
         let height = if self.empty_kind() == EmptyKind::Searching {
             EMPTY_SEARCHING_HEIGHT
         } else {
             EMPTY_HEIGHT
         };
 
-        let body: Element<'_, Message> = if self.empty_kind() == EmptyKind::Searching {
+        let body: Element<'static, Message> = if self.empty_kind() == EmptyKind::Searching {
             Loading::new(tokens).size(EMPTY_SPINNER).into()
         } else {
-            text(self.empty_text.as_str())
+            text(self.empty_text.clone())
                 .size(TITLE_SIZE)
                 .color(tokens.subtext_0)
                 .width(Length::Fill)
@@ -964,8 +970,8 @@ impl CommandPaletteOverlay {
     }
 
     /// `footer`: the breadcrumb on the left, the key hints on the right.
-    fn footer(&self, tokens: Tokens) -> Element<'_, Message> {
-        let breadcrumb = text(self.breadcrumb.as_str())
+    fn footer(&self, tokens: Tokens) -> Element<'static, Message> {
+        let breadcrumb = text(self.breadcrumb.clone())
             .size(FOOTER_SIZE)
             .color(tokens.subtext_0)
             .width(Length::Fill);
@@ -982,7 +988,7 @@ impl CommandPaletteOverlay {
             hints = hints.push(
                 row![
                     KeyCap::new("⌫").view(tokens),
-                    text(self.back_hint.as_str())
+                    text(self.back_hint.clone())
                         .size(FOOTER_SIZE)
                         .color(tokens.subtext_0),
                 ]
@@ -993,7 +999,7 @@ impl CommandPaletteOverlay {
             hints = hints.push(
                 row![
                     KeyCap::new("esc").view(tokens),
-                    text(self.close_hint.as_str())
+                    text(self.close_hint.clone())
                         .size(FOOTER_SIZE)
                         .color(tokens.subtext_0),
                 ]
@@ -1005,7 +1011,7 @@ impl CommandPaletteOverlay {
         if !self.selected_action_kind.is_empty() {
             hints = hints.push(
                 row![
-                    text(self.action.as_str())
+                    text(self.action.clone())
                         .size(FOOTER_SIZE)
                         .color(tokens.default_text_color),
                     AppIcon::new(tokens, "corner-down-left")

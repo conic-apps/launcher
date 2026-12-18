@@ -127,7 +127,7 @@ impl<'a> AccountDetailsCapes<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let mut tiles = row![]
             .padding(TILES_PADDING)
             .spacing(TILES_SPACING)
@@ -143,7 +143,7 @@ impl<'a> AccountDetailsCapes<'a> {
         }
 
         for (index, cape) in self.capes.iter().enumerate() {
-            tiles = tiles.push(self.tile(tokens, index, cape));
+            tiles = tiles.push(Self::tile(tokens, self.loading, index, cape));
         }
 
         let scroller = ScrollViewHorizontal::new(tokens, tiles)
@@ -151,7 +151,7 @@ impl<'a> AccountDetailsCapes<'a> {
             .scrollbar_right(16.0)
             .view();
 
-        let content: Element<'_, Message> = if self.loading {
+        let content: Element<'static, Message> = if self.loading {
             stack![
                 scroller,
                 container(badge(tokens))
@@ -196,14 +196,19 @@ impl<'a> AccountDetailsCapes<'a> {
 
     /// One 44×72 tile: the frame, the texture or ban glyph, and — for the leading
     /// entry while it is not selected — the dashed ring.
-    fn tile(&self, tokens: Tokens, index: usize, cape: &CapeItem) -> Element<'_, Message> {
+    fn tile(
+        tokens: Tokens,
+        loading: bool,
+        index: usize,
+        cape: &CapeItem,
+    ) -> Element<'static, Message> {
         let frame = if cape.selected {
             tokens.blue
         } else {
             Color::TRANSPARENT
         };
 
-        let face: Element<'_, Message> = if cape.none {
+        let face: Element<'static, Message> = if cape.none {
             AppIcon::new(tokens, "ban")
                 .size(BAN_SIZE)
                 .color(if cape.selected {
@@ -234,7 +239,7 @@ impl<'a> AccountDetailsCapes<'a> {
             .center_x(Length::Fixed(TEX_SIZE.width))
             .center_y(Length::Fixed(TEX_SIZE.height));
 
-        let mut layers: Vec<Element<'_, Message>> = Vec::new();
+        let mut layers: Vec<Element<'static, Message>> = Vec::new();
 
         if cape.none && !cape.selected {
             layers.push(
@@ -274,7 +279,7 @@ impl<'a> AccountDetailsCapes<'a> {
                 ..container::Style::default()
             });
 
-        if self.loading {
+        if loading {
             tile.into()
         } else {
             mouse_area(tile)

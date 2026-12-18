@@ -122,7 +122,7 @@ impl<'a> AccountDetailsActivity<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let mut rows = column![].width(Length::Fill).spacing(0.0);
 
         if self.activities_empty {
@@ -140,7 +140,7 @@ impl<'a> AccountDetailsActivity<'a> {
                     AppIcon::new(tokens, ICON)
                         .size(ICON_SIZE)
                         .color(tokens.green),
-                    text(self.name.as_ref())
+                    text(self.name.as_ref().to_owned())
                         .size(Pixels(NAME_SIZE))
                         .font(tokens.body_font())
                         .color(tokens.lavender)
@@ -152,7 +152,7 @@ impl<'a> AccountDetailsActivity<'a> {
                         .wrapping(iced::widget::text::Wrapping::None),
                     // The instance takes the slack, so the time stays against the
                     // right edge.
-                    text(activity.name.as_str())
+                    text(activity.name.clone())
                         .size(Pixels(NAME_SIZE))
                         .font(tokens.body_font())
                         .color(tokens.lavender)
