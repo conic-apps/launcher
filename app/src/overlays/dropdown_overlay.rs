@@ -5,10 +5,8 @@
 //! `overlays/dropdown-overlay.slint`: the list a [`crate::graphics::widgets::DropdownSelect`]
 //! opens, mounted at the app root so no clipping container cuts it off.
 //!
-//! Which list the overlay shows — the accounts picked as a game's owner, or plain
-//! options with an icon — is the caller's `account_mode`; so are the entries, the
-//! anchored box and the upward flip, because a `view` reads no global and cannot
-//! measure the window.
+//! The entries, the anchored box and the upward flip are the caller's, because a
+//! `view` reads no global and cannot measure the window.
 //!
 //! What the `.slint` does that this port cannot:
 //!
@@ -29,9 +27,9 @@
 use iced::widget::{column, container, mouse_area, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Vector};
 
-use crate::graphics::widgets::{AccountAvatar, AppIcon, DropdownOption};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Reveal;
+use crate::graphics::widgets::{AppIcon, DropdownOption};
 
 /// `natural-height: 18px + count * 26px + max(0, count - 1) * 4px`.
 const PANEL_PADDING: f32 = 18.0;
@@ -62,46 +60,10 @@ const CURRENT_FILL: Color = Color::from_rgba(1.0, 1.0, 1.0, 23.0 / 255.0);
 const LABEL_SIZE: f32 = 12.0;
 const LABEL_ALPHA: f32 = 0.9;
 
-/// A row of the account list, out of the `.slint` `Dropdown.accounts`.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct DropdownAccount {
-    pub key: String,
-    pub name: String,
-    pub avatar: Option<iced::widget::image::Handle>,
-    pub kind: String,
-}
-
-impl DropdownAccount {
-    /// An account row: the key a choice reports, the name, its skin and its kind.
-    pub fn new(
-        key: impl Into<String>,
-        name: impl Into<String>,
-        avatar: impl Into<Option<iced::widget::image::Handle>>,
-        kind: impl Into<String>,
-    ) -> Self {
-        Self {
-            key: key.into(),
-            name: name.into(),
-            avatar: avatar.into(),
-            kind: kind.into(),
-        }
-    }
-}
-
-/// `Dropdown.chosen`'s stand-in for the "Add account" row.
-pub const ADD_ACCOUNT_KEY: &str = "__add_account__";
-
-fn add_account() -> &'static str {
-    crate::i18n::common::dropdown_overlay::add_account()
-}
-
 /// The list a dropdown opens.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DropdownOverlay {
     open: bool,
-    account_mode: bool,
-    accounts: Vec<DropdownAccount>,
-    include_add_account: bool,
     current: String,
     options: Vec<DropdownOption>,
     anchor_x: f32,
@@ -112,14 +74,11 @@ pub struct DropdownOverlay {
 }
 
 impl DropdownOverlay {
-    /// The `.slint` defaults: closed, options rather than accounts, anchored at
-    /// the origin and growing downwards.
+    /// The `.slint` defaults: closed, anchored at the origin and growing
+    /// downwards.
     pub fn new() -> Self {
         Self {
             open: false,
-            account_mode: false,
-            accounts: Vec::new(),
-            include_add_account: false,
             current: String::new(),
             options: Vec::new(),
             anchor_x: 0.0,
@@ -133,24 +92,6 @@ impl DropdownOverlay {
     /// `Dropdown.open`.
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
-        self
-    }
-
-    /// `Dropdown.account-mode`: the account list rather than the plain options.
-    pub fn account_mode(mut self, account_mode: bool) -> Self {
-        self.account_mode = account_mode;
-        self
-    }
-
-    /// `Dropdown.accounts`.
-    pub fn accounts(mut self, accounts: impl IntoIterator<Item = DropdownAccount>) -> Self {
-        self.accounts = accounts.into_iter().collect();
-        self
-    }
-
-    /// `Dropdown.include-add-account`: one "Add account" row after the accounts.
-    pub fn include_add_account(mut self, include_add_account: bool) -> Self {
-        self.include_add_account = include_add_account;
         self
     }
 
@@ -187,13 +128,9 @@ impl DropdownOverlay {
         self
     }
 
-    /// `option-count`: the accounts plus the "Add account" row, or the options.
+    /// `option-count`: the number of entries in the list.
     pub fn option_count(&self) -> usize {
-        if self.account_mode {
-            self.accounts.len() + usize::from(self.include_add_account)
-        } else {
-            self.options.len()
-        }
+        self.options.len()
     }
 
     /// `natural-height` from the entry count, for a caller that has none yet.
@@ -208,88 +145,32 @@ impl DropdownOverlay {
 
         let mut rows = column![].spacing(ROW_SPACING);
 
-        if self.account_mode {
-            for account in &self.accounts {
-                let selected = account.key == self.current;
-                let key = account.key.clone();
+        for option in &self.options {
+            let selected = option.key == self.current;
 
-                let label = text(account.name.as_str())
-                    .size(Pixels(LABEL_SIZE))
-                    .font(tokens.body_font())
-                    .color(fade(tokens.default_text_color, LABEL_ALPHA))
-                    .width(Length::Fill);
+            let label = text(option.label.as_str())
+                .size(Pixels(LABEL_SIZE))
+                .font(tokens.body_font())
+                .color(fade(tokens.default_text_color, LABEL_ALPHA))
+                .width(Length::Fill);
 
-                let avatar = AccountAvatar::new(tokens)
-                    .size(18.0)
-                    .skin(account.avatar.clone())
-                    .kind(account.kind.as_str())
-                    .ring_width(1.0)
-                    .view::<Message>();
-
-                let row = iced::widget::row![avatar, label]
-                    .spacing(8.0)
-                    .padding(Padding {
-                        top: 0.0,
-                        right: 8.0,
-                        bottom: 0.0,
-                        left: 8.0,
-                    })
-                    .height(Length::Fixed(ROW_HEIGHT))
-                    .align_y(iced::Alignment::Center);
-
-                rows = rows.push(self.row(tokens, row.into(), selected, key));
+            let mut line = iced::widget::row![].spacing(8.0);
+            if !option.icon.is_empty() {
+                line = line.push(AppIcon::new(tokens, option.icon.as_str()).size(14.0));
             }
 
-            if self.include_add_account {
-                let label = text(add_account())
-                    .size(Pixels(LABEL_SIZE))
-                    .font(tokens.body_font())
-                    .color(fade(tokens.default_text_color, LABEL_ALPHA))
-                    .width(Length::Fill);
+            let row = line
+                .push(label)
+                .padding(Padding {
+                    top: 0.0,
+                    right: 8.0,
+                    bottom: 0.0,
+                    left: 8.0,
+                })
+                .height(Length::Fixed(ROW_HEIGHT))
+                .align_y(iced::Alignment::Center);
 
-                let icon = AppIcon::new(tokens, "user-add").size(14.0);
-
-                let row = iced::widget::row![icon, label]
-                    .spacing(8.0)
-                    .padding(Padding {
-                        top: 0.0,
-                        right: 8.0,
-                        bottom: 0.0,
-                        left: 8.0,
-                    })
-                    .height(Length::Fixed(ROW_HEIGHT))
-                    .align_y(iced::Alignment::Center);
-
-                rows = rows.push(self.row(tokens, row.into(), false, ADD_ACCOUNT_KEY.to_owned()));
-            }
-        } else {
-            for option in &self.options {
-                let selected = option.key == self.current;
-
-                let label = text(option.label.as_str())
-                    .size(Pixels(LABEL_SIZE))
-                    .font(tokens.body_font())
-                    .color(fade(tokens.default_text_color, LABEL_ALPHA))
-                    .width(Length::Fill);
-
-                let mut line = iced::widget::row![].spacing(8.0);
-                if !option.icon.is_empty() {
-                    line = line.push(AppIcon::new(tokens, option.icon.as_str()).size(14.0));
-                }
-
-                let row = line
-                    .push(label)
-                    .padding(Padding {
-                        top: 0.0,
-                        right: 8.0,
-                        bottom: 0.0,
-                        left: 8.0,
-                    })
-                    .height(Length::Fixed(ROW_HEIGHT))
-                    .align_y(iced::Alignment::Center);
-
-                rows = rows.push(self.row(tokens, row.into(), selected, option.key.clone()));
-            }
+            rows = rows.push(self.row(tokens, row.into(), selected, option.key.clone()));
         }
 
         let panel = container(rows)
@@ -402,10 +283,10 @@ mod tests {
 
     use super::{DropdownOverlay, Message};
     use crate::graphics::Tokens;
-    use crate::graphics::components::DropdownOption;
+    use crate::graphics::widgets::DropdownOption;
 
     #[test]
-    fn the_plain_list_counts_its_options_and_the_account_list_adds_its_row() {
+    fn the_list_counts_its_options() {
         let options = DropdownOverlay::new().options([
             DropdownOption {
                 key: "a".into(),
@@ -420,11 +301,6 @@ mod tests {
         ]);
         assert_eq!(options.option_count(), 2);
         assert_eq!(DropdownOverlay::height_for(2), 18.0 + 52.0 + 4.0);
-
-        let accounts = DropdownOverlay::new()
-            .account_mode(true)
-            .include_add_account(true);
-        assert_eq!(accounts.option_count(), 1);
     }
 
     #[test]

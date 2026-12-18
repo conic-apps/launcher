@@ -343,7 +343,6 @@ impl<'a> Overlays<'a> {
 
         self.dropdown = DropdownOverlay::new()
             .open(dropdown.open)
-            .account_mode(dropdown.account_mode)
             .current(dropdown.current.clone())
             .options(dropdown.options.clone())
             .anchor(dropdown.anchor.0, dropdown.anchor.1, dropdown.anchor.2);

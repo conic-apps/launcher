@@ -2,36 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Strings shared by more than one area: the empty state and the dropdown overlay
-
-/// DropdownOverlay strings.
-pub mod dropdown_overlay {
-    use super::super::{Lang, active, pick};
-
-    pub fn add_account() -> &'static str {
-        pick(&TABLE_ADD_ACCOUNT, active())
-    }
-
-    pub fn add_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADD_ACCOUNT, lang)
-    }
-
-    static TABLE_ADD_ACCOUNT: [&str; Lang::COUNT] = [
-        "添加账户",          // zh_cn
-        "新增帳戶",          // zh_tw
-        "アカウントを追加",  // ja_jp
-        "계정 추가",         // ko_kr
-        "Konto hinzufügen",  // de_de
-        "Ajouter un compte", // fr_fr
-        "Añadir cuenta",     // es_es
-        "Adicionar conta",   // pt_br
-        "Добавить аккаунт",  // ru_ru
-        "Hesap ekle",        // tr_tr
-        "Dodaj konto",       // pl_pl
-        "Add account",       // en_us
-    ];
-}
-
+//! Strings shared by more than one area: the empty state.
 /// EmptyState strings.
 pub mod empty_state {
     use super::super::{Lang, active, pick};
