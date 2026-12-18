@@ -11,7 +11,6 @@
 //! one screen reads, `graphics` the design system, and `usecases`/`support` the
 //! UI-neutral machinery underneath them.
 
-mod anim;
 mod app;
 mod assets;
 mod graphics;
