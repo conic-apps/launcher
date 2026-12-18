@@ -14,7 +14,6 @@ use std::{
 };
 
 use log::{debug, error, info, warn};
-use serde::{Deserialize, Serialize};
 use tokio::{
     io::{AsyncBufReadExt, BufReader},
     process::{Child, Command},
@@ -32,29 +31,83 @@ use crate::{
     ModLoaderProgress, ModLoaderReporter, error::*, vanilla::generate_libraries_downloads,
 };
 
-#[derive(Clone, Deserialize, Serialize)]
-pub struct ForgeVersionList(HashMap<String, Vec<String>>);
+#[derive(Clone, Default)]
+struct ForgeVersions {
+    versions: Vec<String>,
+    artifacts: Vec<String>,
+}
+
+#[derive(Clone)]
+pub struct ForgeVersionList(HashMap<String, ForgeVersions>);
 
 impl ForgeVersionList {
     pub async fn new() -> Result<Self> {
-        let mut list: Self = HTTP_CLIENT
+        let raw: HashMap<String, Vec<String>> = HTTP_CLIENT
             .get("https://files.minecraftforge.net/net/minecraftforge/forge/maven-metadata.json")
             .send()
             .await?
             .json()
             .await?;
-        for versions in list.0.values_mut() {
-            versions.sort_by_cached_key(|version| Reverse(tokenize_version(version)));
-        }
-        Ok(list)
+        Ok(Self::from_metadata(raw))
+    }
+
+    fn from_metadata(raw: HashMap<String, Vec<String>>) -> Self {
+        let list = raw
+            .into_iter()
+            .map(|(mcversion, artifacts)| {
+                let mut entries: Vec<(String, String)> = artifacts
+                    .into_iter()
+                    .map(|artifact| {
+                        let version = forge_version_of(&mcversion, &artifact);
+                        (version, artifact)
+                    })
+                    .collect();
+                entries.sort_by_cached_key(|(version, _)| Reverse(tokenize_version(version)));
+                let (versions, artifacts) = entries.into_iter().unzip();
+                (
+                    mcversion,
+                    ForgeVersions {
+                        versions,
+                        artifacts,
+                    },
+                )
+            })
+            .collect();
+        Self(list)
     }
 
     /// The Forge versions of a Minecraft version, newest first.
     ///
     /// `None` when the list has no entry for that Minecraft version at all.
     pub fn get(&self, mcversion: &str) -> Option<&[String]> {
-        self.0.get(mcversion).map(Vec::as_slice)
+        self.0.get(mcversion).map(|set| set.versions.as_slice())
     }
+
+    /// The Maven artifact coordinate for a Forge version.
+    pub fn artifact(&self, mcversion: &str, forge_version: &str) -> Option<&str> {
+        let set = self.0.get(mcversion)?;
+        let version = forge_version_of(mcversion, forge_version);
+        let index = set
+            .versions
+            .iter()
+            .position(|candidate| *candidate == version)?;
+        Some(&set.artifacts[index])
+    }
+}
+
+/// The Forge version in a Maven coordinate, without the Minecraft version
+/// prefix or a trailing branch suffix.
+///
+/// Legacy coordinates repeat the Minecraft version after the Forge version
+/// (`1.7.10-10.13.4.1614-1.7.10`), while others carry a branch name
+/// (`1.7.2-10.12.2.1154-mc172`). Passing a version without a prefix back in
+/// still drops any suffix.
+fn forge_version_of(mcversion: &str, artifact: &str) -> String {
+    let rest = artifact
+        .strip_prefix(mcversion)
+        .and_then(|rest| rest.strip_prefix('-'))
+        .unwrap_or(artifact);
+    rest.split('-').next().unwrap_or(rest).to_string()
 }
 
 /// A token of a Forge version string used for natural ordering.
@@ -164,8 +217,16 @@ pub async fn download_installer(
     forge_version: &str,
     reporter: &ModLoaderReporter,
 ) -> Result<PathBuf> {
+    let artifact = match crate::get_forge_version_list().await {
+        Ok(list) => list.artifact(mcversion, forge_version).map(str::to_owned),
+        Err(error) => {
+            warn!("Could not read the Forge version list to resolve the installer: {error}");
+            None
+        }
+    }
+    .unwrap_or_else(|| format!("{mcversion}-{forge_version}"));
     let installer_url = format!(
-        "https://maven.minecraftforge.net/net/minecraftforge/forge/{mcversion}-{forge_version}/forge-{mcversion}-{forge_version}-installer.jar"
+        "https://maven.minecraftforge.net/net/minecraftforge/forge/{artifact}/forge-{artifact}-installer.jar"
     );
     info!("The installer url is: {installer_url}");
     let installer_path = LOCATIONS
@@ -399,5 +460,58 @@ fn merge_results(bangbang93_result: Result<()>, conicmc_result: Option<Result<()
         }
     } else {
         bangbang93_result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn list() -> ForgeVersionList {
+        ForgeVersionList::from_metadata(HashMap::from([
+            (
+                "1.7.10".to_string(),
+                vec![
+                    "1.7.10-10.13.4.1614-1.7.10".to_string(),
+                    "1.7.10-10.13.1.1210-new".to_string(),
+                    "1.7.10-10.13.2.1291".to_string(),
+                ],
+            ),
+            (
+                "1.7.2".to_string(),
+                vec!["1.7.2-10.12.2.1154-mc172".to_string()],
+            ),
+            ("1.20.1".to_string(), vec!["1.20.1-47.2.0".to_string()]),
+        ]))
+    }
+
+    #[test]
+    fn forge_versions_drop_the_minecraft_prefix_and_branch_suffix() {
+        let list = list();
+        assert_eq!(
+            list.get("1.7.10").unwrap(),
+            ["10.13.4.1614", "10.13.2.1291", "10.13.1.1210",]
+        );
+        assert_eq!(list.get("1.7.2").unwrap(), ["10.12.2.1154"]);
+        assert_eq!(list.get("1.20.1").unwrap(), ["47.2.0"]);
+        assert!(list.get("1.18").is_none());
+    }
+
+    #[test]
+    fn resolves_the_artifact_coordinate_for_legacy_versions() {
+        let list = list();
+        assert_eq!(
+            list.artifact("1.7.10", "10.13.4.1614"),
+            Some("1.7.10-10.13.4.1614-1.7.10")
+        );
+        assert_eq!(
+            list.artifact("1.7.10", "1.7.10-10.13.4.1614-1.7.10"),
+            Some("1.7.10-10.13.4.1614-1.7.10")
+        );
+        assert_eq!(
+            list.artifact("1.7.2", "10.12.2.1154"),
+            Some("1.7.2-10.12.2.1154-mc172")
+        );
+        assert_eq!(list.artifact("1.20.1", "47.2.0"), Some("1.20.1-47.2.0"));
     }
 }
