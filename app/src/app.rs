@@ -417,15 +417,16 @@ pub enum Message {
 /// The settings drawer's eight sections, which the `.slint` translated where it
 /// declared them.
 fn settings_titles(lang: crate::i18n::Lang) -> [&'static str; 8] {
+    use crate::i18n::settings;
     [
-        crate::i18n::settings::settings_overlay::general_in(lang),
-        crate::i18n::settings::settings_overlay::download_in(lang),
-        crate::i18n::settings::settings_game::game_in(lang),
-        crate::i18n::settings::settings_overlay::java_in(lang),
-        crate::i18n::settings::settings_overlay::appearance_in(lang),
-        crate::i18n::settings::settings_overlay::audio_in(lang),
-        crate::i18n::settings::settings_accessibility::accessibility_in(lang),
-        crate::i18n::settings::settings_overlay::about_in(lang),
+        settings::settings_overlay::general_in(lang),
+        settings::settings_overlay::download_in(lang),
+        settings::settings_game::game_in(lang),
+        settings::settings_overlay::java_in(lang),
+        settings::settings_overlay::appearance_in(lang),
+        settings::settings_overlay::audio_in(lang),
+        settings::settings_accessibility::accessibility_in(lang),
+        settings::settings_overlay::about_in(lang),
     ]
 }
 
