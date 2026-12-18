@@ -7,13 +7,12 @@
 //!
 //! Two properties of the `.slint` do not survive as written. The logo is
 //! `@image-url("../../assets/logo-flat.svg")` `colorize`d with the body text
-//! colour; iced draws an SVG as a bitmap handle at runtime, so the caller passes
-//! it in. The disclaimer is `@markdown` with a single link, and Slint underlines
-//! a `Style::Link` span unconditionally; iced's text has no underline, so the
-//! link is the same blue without one (`MIGRATION.md`, capability gaps).
+//! colour, so the caller passes an SVG handle and the footer tints it. The
+//! disclaimer is `@markdown` with a single link, and Slint underlines a
+//! `Style::Link` span unconditionally; iced's text has no underline, so the link
+//! is the same blue without one (`MIGRATION.md`, capability gaps).
 
-use iced::advanced::image;
-use iced::widget::{Column, Row, Space, container, image as image_widget, text};
+use iced::widget::{Column, Row, Space, container, svg, text};
 use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
@@ -65,7 +64,7 @@ pub const GUIDELINES_URL: &str = "https://www.minecraft.net/en-us/usage-guidelin
 /// The settings drawer's footer.
 pub struct Footer<'a> {
     app_version: &'a str,
-    logo: Option<image::Handle>,
+    logo: Option<svg::Handle>,
 }
 
 impl<'a> Footer<'a> {
@@ -83,7 +82,7 @@ impl<'a> Footer<'a> {
     }
 
     /// `@image-url("../../assets/logo-flat.svg")`.
-    pub fn logo(mut self, logo: image::Handle) -> Self {
+    pub fn logo(mut self, logo: svg::Handle) -> Self {
         self.logo = Some(logo);
         self
     }
@@ -95,18 +94,22 @@ impl<'a> Footer<'a> {
             color
         };
 
-        let mut column = Column::new().width(Length::Fill).padding(Padding {
-            top: PADDING_TOP,
-            right: 0.0,
-            bottom: 0.0,
-            left: 0.0,
-        });
+        let mut column = Column::new()
+            .width(Length::Fill)
+            .align_x(iced::Center)
+            .padding(Padding {
+                top: PADDING_TOP,
+                right: 0.0,
+                bottom: 0.0,
+                left: 0.0,
+            });
 
         if let Some(handle) = self.logo.clone() {
             column = column.push(
-                image_widget(handle)
+                svg(handle)
                     .width(Length::Fixed(LOGO_WIDTH))
-                    .content_fit(iced::ContentFit::Contain),
+                    .content_fit(iced::ContentFit::Contain)
+                    .style(move |_, _| svg::Style { color: Some(ink) }),
             );
             column = column.push(
                 Space::new()

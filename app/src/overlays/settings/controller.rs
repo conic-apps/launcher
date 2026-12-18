@@ -153,7 +153,9 @@ impl SettingsBinding {
             config: ConfigBinding::new(),
             fields: Fields::read(&shared.config),
             runtimes: Vec::new(),
-            footer: Footer::new(shared::app_version()),
+            footer: Footer::new(shared::app_version()).logo(
+                iced::widget::svg::Handle::from_memory(crate::assets::LOGO_FLAT_SVG),
+            ),
         }
     }
 

@@ -19,6 +19,9 @@ pub const APP_ICON_PNG: &[u8] = include_bytes!("images/app-icon.png");
 /// `images/unknown-server.webp`: the picture a server row falls back to.
 pub const UNKNOWN_SERVER_WEBP: &[u8] = include_bytes!("images/unknown-server.webp");
 
+/// `logo-flat.svg`: the launcher's mark in the settings footer.
+pub const LOGO_FLAT_SVG: &[u8] = include_bytes!("logo-flat.svg");
+
 /// The two fonts the interface embeds.
 pub mod fonts {
     /// `fonts/ComfortaaNunito.ttf`: Comfortaa with Nunito's digits merged in
