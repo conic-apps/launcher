@@ -719,13 +719,10 @@ fn fetch_loader(index: usize, minecraft: String) -> Task<Message> {
                                 .collect()
                         })
                 }
-                Some("Forge") => install::get_forge_version_list().await.ok().map(|list| {
-                    list.get(&minecraft)
-                        .unwrap_or_default()
-                        .iter()
-                        .map(|version| forge_version_label(version))
-                        .collect()
-                }),
+                Some("Forge") => install::get_forge_version_list()
+                    .await
+                    .ok()
+                    .map(|list| list.get(&minecraft).unwrap_or_default().to_vec()),
                 _ => install::get_neoforge_version_list()
                     .await
                     .ok()
@@ -785,10 +782,6 @@ fn mod_loader_of(value: &str) -> Option<ModLoaderType> {
         "Neoforge" => Some(ModLoaderType::Neoforge),
         _ => None,
     }
-}
-
-fn forge_version_label(version: &str) -> String {
-    version.split('-').skip(1).collect::<Vec<_>>().join("-")
 }
 
 /// A Neoforge version as the filter picks them: those whose version string
@@ -919,7 +912,7 @@ type _Image = image::Handle;
 
 #[cfg(test)]
 mod tests {
-    use super::{forge_version_label, neoforge_minecraft_version};
+    use super::neoforge_minecraft_version;
 
     /// A Neoforge version names the Minecraft version it targets, in both the
     /// four-group and the short form.
@@ -942,11 +935,5 @@ mod tests {
             Some("1.20.4")
         );
         assert_eq!(neoforge_minecraft_version("not-a-version"), None);
-    }
-
-    /// A Forge version's label drops the Minecraft version it is prefixed with.
-    #[test]
-    fn a_forge_label_drops_the_minecraft_prefix() {
-        assert_eq!(forge_version_label("1.20.1-47.2.0"), "47.2.0");
     }
 }
