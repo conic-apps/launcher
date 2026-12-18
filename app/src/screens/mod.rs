@@ -9,13 +9,16 @@
 //! `&mut self` plus `&mut Shared` and nothing else, so one screen cannot reach
 //! another's state — the compiler refuses it.
 //!
-//! A screen playing its exit stays mounted while `leaving-screen` is set, which
-//! is why the dispatcher checks a disjunction rather than `current` alone.
+//! A screen playing its exit stays mounted while `leaving-screen` is set, which is
+//! why the dispatcher checks a disjunction rather than `current` alone. Every
+//! screen keeps its slot in the stack so its widget state, and therefore its
+//! running animation, survives the swap.
 
 pub mod game;
 pub mod launch;
 pub mod setup;
 
+use iced::widget::Space;
 use iced::{Element, Length, Task};
 
 use super::app::{Message, Screen};
@@ -49,32 +52,67 @@ impl Screens {
     }
 
     pub fn view<'v>(&'v self, shared: &'v Shared) -> Element<'v, Message> {
-        // Two screens are mounted during a swap: the outgoing one below, the
-        // incoming one above.
-        if let Some(leaving) = self.leaving {
-            // The outgoing screen is drawn under the incoming one. `Stack` keeps its
-            // children's tree between frames, so the count has to be the same every
-            // time: a swap with nothing to leave draws an empty box in that slot.
-            let outgoing: Element<'_, Message> = match leaving {
-                Screen::Game => self.game.view(shared),
-                Screen::Launch => self.launch.view(shared),
-                Screen::Setup => self.setup.view(shared),
-            };
+        // The three slots keep their child trees across every swap, so an
+        // outgoing screen's animation is the one that was already running and
+        // the arriving screen does not restart when the swap settles. Declaration
+        // order is the draw order: Setup below Game below Launch, which is the
+        // order the `.slint` uses. Launch has no exit and is only mounted while
+        // current, as in the `.slint`.
+        let current = shared.navigation.current;
+        let leaving = self.leaving;
+        let slot = |screen: Screen| -> Element<'_, Message> {
+            if active(screen, current, leaving) {
+                self.screen(screen, shared)
+            } else {
+                Space::new().into()
+            }
+        };
 
-            return iced::widget::stack![outgoing, self.current(shared)]
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .into();
-        }
+        let setup = slot(Screen::Setup);
+        let game = slot(Screen::Game);
+        let launch = slot(Screen::Launch);
 
-        self.current(shared)
+        iced::widget::stack![setup, game, launch]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into()
     }
 
-    fn current<'v>(&'v self, shared: &'v Shared) -> Element<'v, Message> {
-        match shared.navigation.current {
+    fn screen<'v>(&'v self, screen: Screen, shared: &'v Shared) -> Element<'v, Message> {
+        match screen {
             Screen::Game => self.game.view(shared),
             Screen::Launch => self.launch.view(shared),
             Screen::Setup => self.setup.view(shared),
+        }
+    }
+}
+
+/// Whether `screen` occupies its slot: current or playing its exit. Launch has
+/// no exit, so it is only mounted while current.
+fn active(screen: Screen, current: Screen, leaving: Option<Screen>) -> bool {
+    match screen {
+        Screen::Launch => current == Screen::Launch,
+        _ => current == screen || leaving == Some(screen),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Screen, active};
+
+    #[test]
+    fn a_leaving_screen_stays_mounted_but_launch_does_not() {
+        assert!(active(Screen::Game, Screen::Launch, Some(Screen::Game)));
+        assert!(active(Screen::Setup, Screen::Game, Some(Screen::Setup)));
+        assert!(!active(Screen::Launch, Screen::Game, Some(Screen::Launch)));
+    }
+
+    #[test]
+    fn a_current_screen_is_mounted_and_the_rest_are_not() {
+        for current in [Screen::Game, Screen::Launch, Screen::Setup] {
+            for screen in [Screen::Game, Screen::Launch, Screen::Setup] {
+                assert_eq!(active(screen, current, None), screen == current);
+            }
         }
     }
 }

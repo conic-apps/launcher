@@ -98,3 +98,32 @@ fn set() {
         log::debug!(target: "shell", "the Dock icon was set from the embedded PNG");
     }
 }
+
+/// Switches the app to the accessory activation policy, the state AppKit
+/// documents as leaving no Dock entry.
+///
+/// Only for a quit that hands the session to a process the app started: macOS
+/// charges that process to the app, so the regular policy keeps the launcher in
+/// the Dock for as long as the game lives.
+pub(super) fn leave_dock() {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+
+    // `NSApplicationActivationPolicyAccessory`.
+    const ACCESSORY: isize = 1;
+
+    // SAFETY: AppKit is up — the event loop is running — and this is called from
+    // an event-loop callback, so it is the main thread.
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        let applied: bool = msg_send![app, setActivationPolicy: ACCESSORY];
+        if applied {
+            log::debug!(target: "shell", "the app left the Dock for the quit");
+        } else {
+            log::warn!(
+                target: "shell",
+                "the accessory policy was refused, so the Dock keeps the icon for the game"
+            );
+        }
+    }
+}

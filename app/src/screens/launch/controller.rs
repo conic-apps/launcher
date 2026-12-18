@@ -8,17 +8,15 @@
 //! with it.
 //!
 //! The rest of `ui/screens/launch/` (732 lines across five files) is the
-//! controller, and it is the next step rather than this one. What it needs is
-//! recorded here so the port does not have to rediscover it:
+//! controller. Its invariants:
 //!
 //! * **A launch is not a task.** It waits for `TaskCenter` to go idle and then
 //!   takes the exclusive lane with `reserve_exclusive()`, which is what the queue
 //!   behind an install must not be held by. `TaskReservation` gives the lane back
 //!   on drop, so it lives exactly as long as the flow.
-//! * **No `JoinHandle::abort`.** The Slint adapter aborted the flow's task on
-//!   cancel; iced cannot cancel a `Task`, so the run's `Token` from
-//!   `usecases::generation` is the only guard — a late report from a dead run is
-//!   dropped instead of drawing into a fresh one.
+//! * **Cancelling aborts the flow and ignores late reports.** The run's task is
+//!   abortable and its handle is aborted on cancel, while the run's `Token` from
+//!   `usecases::generation` also drops any report that was already queued.
 //! * **The sink becomes a stream.** `usecases::launch::run` reports through a
 //!   `shared::Sink<LaunchUpdate>`; giving it an `mpsc::unbounded` sender and
 //!   turning the receiver into `Task::stream` is how those updates arrive as
@@ -30,19 +28,12 @@
 //! * `instance.toml` is read on the runtime, so the request is two steps: read,
 //!   then start. `Instance` carries `config`/`id`, not the name and version the
 //!   screen prints, so the projection reads them through `InstanceConfig`.
-//! * The dialogs a launch can raise (`LaunchDialog`), the refreshed account, the
-//!   "pause music on launch" setting and closing the app are the root's to route.
+//! * The dialogs a launch can raise (`LaunchDialog`), the "pause music on launch"
+//!   setting and closing the app are carried back as messages for the shell to
+//!   route. The refreshed account is projected into `LaunchData` directly.
 //!
-//! What this module does do is the part with an obvious correct answer. Its
-//! types are public because the controller will use them, so until that lands they
-//! carry an allow.
-//!
-//! One deliberate non-fix: [`LaunchView`]'s `verify-files` stage has no case in
-//! the `.slint`'s own `description()`, so it falls through to "Preparing". The
-//! port keeps that, because
 //! [`ProgressKind::from_name`](crate::screens::launch::ProgressKind::from_name)
-//! maps an unknown kind to `Preparing` and tidying one side without the other
-//! would make the two disagree.
+//! maps an unknown stage to `Preparing`, matching the `.slint`'s fallback.
 
 use std::sync::Arc;
 
@@ -60,7 +51,6 @@ use crate::screens::launch::{LaunchData, ProgressKind};
 use crate::shared::Shared;
 
 /// One write to the progress screen, computed off the UI thread.
-#[allow(dead_code)] // the controller that builds it is the next step
 #[derive(Debug, Default, PartialEq)]
 pub struct LaunchView {
     /// The stage the screen names, which is the `.slint`'s `progress-kind`.
@@ -77,7 +67,6 @@ pub struct LaunchView {
     pub max: f32,
 }
 
-#[allow(dead_code)] // likewise
 impl LaunchView {
     /// A stage with no measure of its own.
     fn stage(kind: &'static str) -> Self {
@@ -101,7 +90,6 @@ impl LaunchView {
 }
 
 /// The view for a launch event, or `None` for the ones the screen does not show.
-#[allow(dead_code)] // the controller that calls it is the next step
 pub fn launch_view(progress: &LaunchProgress) -> Option<LaunchView> {
     let view = match progress {
         LaunchProgress::Prepare => LaunchView::stage("preparing-launch"),
@@ -161,21 +149,25 @@ pub enum Phase {
 }
 
 /// One report from the flow, as this binding carries it.
-///
-/// The launch crate's `LaunchUpdate` holds a boxed `Account`, which is neither
-/// `Clone` nor `Debug`; the one variant that carries it is turned into a log line
-/// in the sink, and everything the screen draws travels here instead. That keeps
-/// the message `Clone`, which the shell's own message has to be.
 #[derive(Debug, Clone)]
 pub enum Event {
     /// The flow's progress.
     Launch(LaunchProgress),
     /// The account is being refreshed, before a stage bar is set.
     RefreshAccount,
+    /// The flow refreshed and selected an account.
+    Account {
+        /// The account kind, which names the auth service and tints the ring.
+        kind: &'static str,
+        /// The profile name shown in the summary.
+        profile_name: String,
+        /// The 48px head the launch screen draws.
+        avatar: Option<iced::widget::image::Handle>,
+    },
     /// A failure shown on the screen rather than in a dialog.
     Error(String),
-    /// A dialog the flow raised.
-    Dialog(String),
+    /// A refusal the root shows as one of the launch-error dialogs.
+    Dialog(launch_usecase::LaunchDialog),
     /// The run is over.
     Finished {
         /// Whether the launcher should close.
@@ -186,31 +178,28 @@ pub enum Event {
 }
 
 impl Event {
-    /// The event for one update, or `None` for the ones this binding does not
-    /// carry: the refreshed account is the accounts binding's, and it is logged
-    /// here rather than dropped in silence.
-    fn of(update: &LaunchUpdate) -> Option<Self> {
+    /// The event for one update.
+    fn of(update: &LaunchUpdate) -> Self {
         match update {
-            LaunchUpdate::Launch(progress) => Some(Self::Launch(progress.clone())),
-            LaunchUpdate::RefreshAccount => Some(Self::RefreshAccount),
-            LaunchUpdate::Error(message) => Some(Self::Error(message.clone())),
-            LaunchUpdate::Dialog(dialog) => Some(Self::Dialog(format!("{dialog:?}"))),
+            LaunchUpdate::Launch(progress) => Self::Launch(progress.clone()),
+            LaunchUpdate::RefreshAccount => Self::RefreshAccount,
+            LaunchUpdate::Error(message) => Self::Error(message.clone()),
+            LaunchUpdate::Dialog(dialog) => Self::Dialog(*dialog),
             LaunchUpdate::Finished {
                 quit_app,
                 pause_music,
-            } => Some(Self::Finished {
+            } => Self::Finished {
                 quit_app: *quit_app,
                 pause_music: *pause_music,
-            }),
-            LaunchUpdate::Account(account) => {
-                log::debug!(
-                    target: "launch",
-                    "the launch refreshed a {} account; the store already holds it",
-                    account.kind()
-                );
-
-                None
-            }
+            },
+            LaunchUpdate::Account(account) => Self::Account {
+                kind: account.kind(),
+                profile_name: account.get_profile_name(),
+                avatar: crate::services::accounts::account_head(
+                    Some(account),
+                    crate::services::accounts::HERO_SIZE,
+                ),
+            },
         }
     }
 }
@@ -226,6 +215,17 @@ pub enum Message {
     Read(Option<Box<instance::Instance>>),
     /// One report from the running flow, and the token of the run that sent it.
     Progress(Token, Event),
+    /// A task event: a launch waiting for the centre asks for the lane again.
+    TryStart,
+    /// Show one of the four launch refusals.
+    Dialog(launch_usecase::LaunchDialog),
+    /// The flow finished; the shell pauses music, quits, or returns to the game.
+    Finished {
+        /// Whether the launcher should close.
+        quit_app: bool,
+        /// Whether the player's setting asks for music to pause.
+        pause_music: bool,
+    },
     /// The launch screen's cancel button, or the screen being left.
     Cancel,
 }
@@ -243,6 +243,16 @@ impl std::fmt::Debug for Message {
                 .field(&instance.as_ref().map(|instance| &instance.id))
                 .finish(),
             Self::Progress(_, event) => formatter.debug_tuple("Progress").field(event).finish(),
+            Self::TryStart => formatter.write_str("TryStart"),
+            Self::Dialog(dialog) => formatter.debug_tuple("Dialog").field(dialog).finish(),
+            Self::Finished {
+                quit_app,
+                pause_music,
+            } => formatter
+                .debug_tuple("Finished")
+                .field(quit_app)
+                .field(pause_music)
+                .finish(),
             Self::Cancel => formatter.write_str("Cancel"),
         }
     }
@@ -261,6 +271,9 @@ pub struct LaunchBinding {
     /// The instance the pending or running launch belongs to. It outlives the
     /// request because a cancel must still name the process it has to stop.
     instance_id: Option<String>,
+    /// The instance read for a launch that is still waiting for the centre. It is
+    /// kept until the exclusive lane is taken so a later task event can retry.
+    pending: Option<instance::Instance>,
     /// The pids already running for that instance when the launch was asked for: a
     /// cancel stops only what this launch started.
     running_before: Vec<u32>,
@@ -274,6 +287,9 @@ pub struct LaunchBinding {
     /// The exclusive lane, held while the flow runs. Dropping it admits whatever
     /// queued behind the launch.
     reservation: Option<TaskReservation>,
+    /// Aborts the running flow's task, so a cancelled launch cannot spawn the
+    /// game after the button was pressed.
+    abort: Option<iced::task::Handle>,
 }
 
 impl LaunchBinding {
@@ -282,11 +298,13 @@ impl LaunchBinding {
         Self {
             phase: Phase::Idle,
             instance_id: None,
+            pending: None,
             running_before: Vec::new(),
             target: None,
             token: None,
             gate: Gate::new(),
             reservation: None,
+            abort: None,
         }
     }
 
@@ -295,7 +313,7 @@ impl LaunchBinding {
         self.phase
     }
 
-    /// Whether anything is in flight — waiting, running or already settled.
+    /// Whether anything is in flight — waiting or running.
     pub fn busy(&self) -> bool {
         self.phase == Phase::Waiting || self.phase == Phase::Running || self.reservation.is_some()
     }
@@ -325,6 +343,7 @@ impl LaunchBinding {
         }
 
         self.instance_id = Some(instance_id.clone());
+        self.pending = None;
         self.target = target;
         self.phase = Phase::Waiting;
 
@@ -352,6 +371,8 @@ impl LaunchBinding {
             }
             Message::Read(read) => self.read(read, shared, centre),
             Message::Progress(token, event) => self.progress(token, event, shared),
+            Message::TryStart => self.try_start(shared, centre),
+            Message::Dialog(_) | Message::Finished { .. } => Task::none(),
             Message::Cancel => {
                 if self.cancel(shared) {
                     log::info!(target: "launch", "the launch was cancelled");
@@ -374,6 +395,8 @@ impl LaunchBinding {
             log::error!(target: "launch", "failed to read the instance to launch");
             self.phase = Phase::Idle;
             self.instance_id = None;
+            self.pending = None;
+            shared.launch = LaunchData::default();
 
             return Task::none();
         };
@@ -388,47 +411,60 @@ impl LaunchBinding {
         self.instance_id = Some(instance.id.clone());
 
         // The screen opens at once, so the wait has somewhere to be shown and a
-        // cancel button.
-        let data = &mut shared.launch;
-        data.has_instance = true;
-        data.instance_name = instance.config.name.clone();
-        data.minecraft_version = instance.config.runtime.minecraft.clone();
-        data.has_loader = instance.config.runtime.mod_loader_type.is_some();
-        data.loader_type = instance
-            .config
-            .runtime
-            .mod_loader_type
-            .as_ref()
-            .map(|loader| loader.to_string())
-            .unwrap_or_default();
-        data.loader_version = instance
-            .config
-            .runtime
-            .mod_loader_version
-            .clone()
-            .unwrap_or_default();
-        data.progress_kind = ProgressKind::PreparingLaunch;
-        data.progress_loading = true;
-        data.error = false;
-        data.error_message.clear();
+        // cancel button. A fresh projection clears whatever the previous launch
+        // left on screen.
+        let mut data = LaunchData {
+            has_instance: true,
+            instance_name: instance.config.name.clone(),
+            minecraft_version: instance.config.runtime.minecraft.clone(),
+            has_loader: instance.config.runtime.mod_loader_type.is_some(),
+            loader_type: instance
+                .config
+                .runtime
+                .mod_loader_type
+                .as_ref()
+                .map(|loader| loader.to_string())
+                .unwrap_or_default(),
+            loader_version: instance
+                .config
+                .runtime
+                .mod_loader_version
+                .clone()
+                .unwrap_or_default(),
+            progress_kind: ProgressKind::WaitingTasks,
+            progress_loading: true,
+            ..LaunchData::default()
+        };
 
-        self.start(shared, centre, *instance)
+        if let Some(account) = account::store().selected() {
+            data.has_account = true;
+            data.account_kind = account.kind().to_owned();
+            data.profile_name = account.get_profile_name();
+            data.account_avatar = crate::services::accounts::account_head(
+                Some(&account),
+                crate::services::accounts::HERO_SIZE,
+            );
+        }
+
+        shared.launch = data;
+        self.pending = Some(*instance);
+
+        self.try_start(shared, centre)
     }
 
     /// Starts the flow if the centre is idle, which is what the Slint adapter did
     /// on every task event: the centre going idle is the only thing that releases
-    /// a launch.
-    pub fn start(
-        &mut self,
-        shared: &mut Shared,
-        centre: &Arc<TaskCenter>,
-        instance: instance::Instance,
-    ) -> Task<Message> {
-        if self.phase != Phase::Waiting {
+    /// a launch. The instance stays pending until the exclusive lane is taken.
+    fn try_start(&mut self, shared: &mut Shared, centre: &Arc<TaskCenter>) -> Task<Message> {
+        if self.phase != Phase::Waiting || self.pending.is_none() {
             return Task::none();
         }
 
         let Some(reservation) = centre.reserve_exclusive() else {
+            return Task::none();
+        };
+
+        let Some(instance) = self.pending.take() else {
             return Task::none();
         };
 
@@ -437,14 +473,15 @@ impl LaunchBinding {
         self.reservation = Some(reservation);
         self.phase = Phase::Running;
 
+        // The waiting line gives way to the first stage; the flow's own first
+        // report follows shortly.
+        shared.launch.progress_kind = ProgressKind::PreparingLaunch;
+        shared.launch.progress_loading = true;
+
         let config = shared.config.clone();
         let (sender, receiver) = futures::channel::mpsc::unbounded::<Event>();
         let sink: Sink<LaunchUpdate> = Arc::new(move |update| {
-            // The account the flow refreshed has no place in the message; it is
-            // logged by `Event::of` and the store already holds it.
-            if let Some(event) = Event::of(&update) {
-                let _ = sender.unbounded_send(event);
-            }
+            let _ = sender.unbounded_send(Event::of(&update));
         });
 
         let flow = Task::stream(futures::StreamExt::map(receiver, move |event| {
@@ -453,14 +490,23 @@ impl LaunchBinding {
 
         let target = self.target.take();
 
-        Task::batch([
-            Task::perform(
-                launch_usecase::run(config, Some(instance), target, sink),
-                |()| Message::Cancel,
-            )
-            .discard(),
-            flow,
-        ])
+        let instance_id = instance.id.clone();
+        let (run, abort) = Task::perform(
+            async move {
+                // The request may have waited behind an install that changed the
+                // instance on disk, so re-read before launching.
+                let instance = instance::get_instance_by_id(&instance_id)
+                    .await
+                    .unwrap_or(instance);
+                launch_usecase::run(config, Some(instance), target, sink).await;
+            },
+            |()| Message::Cancel,
+        )
+        .discard()
+        .abortable();
+        self.abort = Some(abort);
+
+        Task::batch([run, flow])
     }
 
     /// One update from the flow, applied only while its token is current.
@@ -471,22 +517,45 @@ impl LaunchBinding {
 
         match event {
             Event::Launch(progress) => {
+                if matches!(
+                    progress,
+                    LaunchProgress::LogLwjglVersion
+                        | LaunchProgress::LogOpenALLoaded
+                        | LaunchProgress::LogTextureLoaded
+                ) && shared.dialogs.open == Some(crate::shared::Dialog::ConfirmQuitApp)
+                {
+                    shared.dialogs.close();
+                }
                 if let Some(view) = launch_view(&progress) {
                     view.apply(&mut shared.launch);
                 }
             }
             Event::RefreshAccount => {
-                shared.launch.progress_kind = ProgressKind::PreparingLaunch;
+                shared.launch.progress_kind = ProgressKind::RefreshAccount;
                 shared.launch.progress_loading = true;
             }
+            Event::Account {
+                kind,
+                profile_name,
+                avatar,
+            } => {
+                shared.launch.has_account = true;
+                shared.launch.account_kind = kind.to_owned();
+                shared.launch.profile_name = profile_name;
+                shared.launch.account_avatar = avatar;
+            }
             Event::Error(message) => {
+                self.settle();
                 shared.launch.error = true;
                 shared.launch.progress_kind = ProgressKind::Error;
                 shared.launch.error_message = message;
                 shared.launch.progress_loading = false;
             }
             Event::Dialog(dialog) => {
-                log::info!(target: "launch", "the launch raised {dialog}");
+                log::info!(target: "launch", "the launch raised {dialog:?}");
+                self.settle();
+
+                return Task::done(Message::Dialog(dialog));
             }
             Event::Finished {
                 pause_music,
@@ -499,6 +568,11 @@ impl LaunchBinding {
                     target: "launch",
                     "the launch finished (quit_app={quit_app}, pause_music={pause_music})"
                 );
+
+                return Task::done(Message::Finished {
+                    quit_app,
+                    pause_music,
+                });
             }
         }
 
@@ -509,10 +583,14 @@ impl LaunchBinding {
     /// screen is not work, and queued installs should not wait for the player to
     /// close it.
     fn settle(&mut self) {
+        if let Some(abort) = self.abort.take() {
+            abort.abort();
+        }
         self.reservation = None;
         self.phase = Phase::Settled;
         // The game stays as it is: this launch is over, not cancelled.
         self.instance_id = None;
+        self.pending = None;
         self.running_before.clear();
         self.token = None;
     }
@@ -522,10 +600,14 @@ impl LaunchBinding {
     pub fn cancel(&mut self, shared: &mut Shared) -> bool {
         let busy = self.busy();
 
-        // A newer token makes every report from the run that was going stop being
-        // current, which is this side's stand-in for aborting its task.
+        // Abort the task and make every report from the run that was going stop
+        // being current.
+        if let Some(abort) = self.abort.take() {
+            abort.abort();
+        }
         self.token = None;
         self.target = None;
+        self.pending = None;
         self.gate.invalidate();
         self.reservation = None;
         self.phase = Phase::Idle;
@@ -565,11 +647,28 @@ impl Default for LaunchBinding {
         Self::new()
     }
 }
+
 #[cfg(test)]
 mod tests {
-    use super::{LaunchView, launch_view};
+    use std::sync::Arc;
+
+    use super::{LaunchBinding, LaunchView, Message, Phase, launch_view};
+    use crate::shared::Shared;
+    use crate::usecases::tasks::TaskCenter;
     use download::progress::{DownloadPhase, DownloadSnapshot};
     use launch::LaunchProgress;
+
+    fn centre() -> Arc<TaskCenter> {
+        TaskCenter::new(Arc::new(|_| {}), Arc::new(|_| {}), Arc::new(|_| None))
+    }
+
+    fn pending_instance() -> instance::Instance {
+        instance::Instance {
+            config: instance::InstanceConfig::new("Test", "1.20.1"),
+            id: "test".to_owned(),
+            ..instance::Instance::default()
+        }
+    }
 
     fn snapshot(phase: DownloadPhase, completed_bytes: u64, total_bytes: u64) -> DownloadSnapshot {
         DownloadSnapshot {
@@ -657,5 +756,64 @@ mod tests {
                 ..LaunchView::default()
             }
         );
+    }
+
+    #[test]
+    fn a_refusal_and_a_finish_keep_their_details_for_the_shell() {
+        use super::Event;
+        use crate::usecases::launch::{LaunchDialog, LaunchUpdate};
+
+        assert!(matches!(
+            Event::of(&LaunchUpdate::Dialog(LaunchDialog::NoSuitableJava)),
+            Event::Dialog(LaunchDialog::NoSuitableJava)
+        ));
+        assert!(matches!(
+            Event::of(&LaunchUpdate::Finished {
+                quit_app: true,
+                pause_music: false,
+            }),
+            Event::Finished {
+                quit_app: true,
+                pause_music: false
+            }
+        ));
+    }
+
+    #[test]
+    fn a_waiting_launch_keeps_its_instance_and_starts_when_the_lane_frees() {
+        let centre = centre();
+        let held = centre.reserve_exclusive().expect("the lane starts free");
+        let mut binding = LaunchBinding::new();
+        binding.phase = Phase::Waiting;
+        binding.pending = Some(pending_instance());
+        let mut shared = Shared::new(config::Config::default());
+
+        let _task = binding.update(Message::TryStart, &mut shared, &centre);
+        assert_eq!(binding.phase, Phase::Waiting);
+        assert!(binding.pending.is_some());
+
+        drop(held);
+        let _task = binding.update(Message::TryStart, &mut shared, &centre);
+        assert_eq!(binding.phase, Phase::Running);
+        assert!(binding.pending.is_none());
+        assert!(binding.reservation.is_some());
+        assert!(binding.abort.is_some());
+
+        assert!(binding.cancel(&mut shared));
+        assert_eq!(binding.phase, Phase::Idle);
+        assert!(binding.reservation.is_none());
+        assert!(binding.abort.is_none());
+    }
+
+    #[test]
+    fn cancelling_a_waiting_launch_drops_the_pending_instance() {
+        let mut binding = LaunchBinding::new();
+        binding.phase = Phase::Waiting;
+        binding.pending = Some(pending_instance());
+        let mut shared = Shared::new(config::Config::default());
+
+        assert!(binding.cancel(&mut shared));
+        assert_eq!(binding.phase, Phase::Idle);
+        assert!(binding.pending.is_none());
     }
 }

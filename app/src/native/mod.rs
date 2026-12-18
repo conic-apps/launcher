@@ -117,6 +117,18 @@ pub fn fullscreen_changes() -> iced::Subscription<bool> {
     }
 }
 
+/// Takes the app out of the platform's application switcher for a quit that
+/// leaves a process of ours running — the game the launch handed over to.
+///
+/// Only macOS charges a spawned process to the app that started it; elsewhere
+/// this is a no-op.
+pub fn leave_dock() {
+    #[cfg(target_os = "macos")]
+    {
+        macos::leave_dock();
+    }
+}
+
 /// Installs what has to be in place before the window exists.
 pub fn install() {
     #[cfg(target_os = "macos")]

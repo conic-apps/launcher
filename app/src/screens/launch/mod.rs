@@ -6,41 +6,39 @@
 //! and version, the progress panel, the account summary and a cancel button, in
 //! a centred column.
 //!
-//! The `.slint` runs a two-beat entrance and a hero avatar that flies in from the
-//! title bar's account chip. Both are property animations over a `Timer` pair, and
-//! a `view` sweeps neither, so the port draws the entrance's end state: the column
-//! at rest and the avatar already landed in its 52px slot. The geometry the flight
-//! interpolates (`24px`/`8px` to `48px`, the -22px start above the window, the
-//! 0.17s hold) is in the `.slint` and in `web/src/pages`' absence here; what a
-//! caller would need to replay it is [`Intro`].
+//! The entrance is two beats: the avatar appears at the centre of the screen with
+//! a fade and an `EaseOutBack` scale, then after 470ms rises into the column's
+//! 52px slot while the other blocks fade in and rise or sink from their 24px
+//! offsets. The `.slint` flew the avatar in from the title bar when the launch
+//! came from the game screen; that leg is gone.
 //!
-//! What a `view` cannot express, and what stands in:
-//!
-//! * `opacity: root.entry-opacity` and the `entry-rise`/`entry-sink` offsets on
-//!   the name, the version row, the progress panel, the account grid and the
-//!   cancel button: iced dims no subtree, so they are drawn at rest.
-//! * The 300ms height change of the progress panel between 58px and 50px, and the
-//!   `background`/`transform-scale` of the cancel button over 200ms: the values are
-//!   exact, the interpolation is not.
-//! * `LaunchState.description()` is a function on a global, so the port carries it
-//!   as [`LaunchData::description`]: the same wording, with the substitutions the
-//!   `.slint` builds. The `@tr` around it is the i18n runtime's, which is an open
-//!   decision recorded in `iced-ui/MIGRATION.md`.
-//! * `clip: true` on the progress panel, which cuts a description longer than its
-//!   340px: the label is elided instead, which is what `overflow: elide` asks for.
+//! `LaunchState.description()` is a function on a global, so the port carries it
+//! as [`LaunchData::description`]: the same wording, with the substitutions the
+//! `.slint` builds. The account grid measures its labels, the progress panel
+//! eases its height between 58px and 50px, and the cancel button owns its
+//! entrance, its 200ms hover/press transition and its hit target.
 
 use std::borrow::Cow;
+use std::time::Duration;
 
 use crate::graphics::widgets::{AccountAvatar, Progress};
 use crate::graphics::{ContainerClass, Tokens};
 
 pub mod controller;
 
-use iced::alignment::Vertical;
-use iced::widget::{Space, column, container, row, text};
-use iced::{Alignment, Border, Color, Element, Length, Padding, Task};
+mod account_grid;
+mod cancel_button;
+mod progress_panel;
 
-use super::setup::pointer_fill::PointerFill;
+use account_grid::AccountGrid;
+use cancel_button::CancelButton;
+use progress_panel::{PROGRESS_ERROR_HEIGHT, PROGRESS_HEIGHT, ProgressPanel};
+
+use iced::alignment::Vertical;
+use iced::animation::Easing;
+use iced::widget::{Animate, Space, column, container, row, text};
+use iced::{Alignment, Color, Element, Length, Padding, Task};
+
 use crate::app::Message as AppMessage;
 use crate::shared::Shared;
 
@@ -48,6 +46,16 @@ use crate::shared::Shared;
 const AVATAR_SLOT: f32 = 52.0;
 /// The avatar's `size` once beat one is over.
 const HERO_SIZE: f32 = 48.0;
+/// The scale beat one starts from: Slint grew the avatar from 8px to 48px.
+const HERO_START_SCALE: f32 = 8.0 / HERO_SIZE;
+/// Beat one's duration, chosen for `EaseOutBack` to read as a pop rather than a
+/// snap.
+const BEAT_ONE_DURATION: Duration = Duration::from_millis(350);
+/// Beat two starts 470ms after the screen opens, leaving the avatar a short hold
+/// after beat one before it rises.
+pub(super) const BEAT_TWO_DELAY: Duration = Duration::from_millis(470);
+/// Both the hero's rise and the other blocks' entrance take 300ms.
+pub(super) const BEAT_TWO_DURATION: Duration = Duration::from_millis(300);
 /// The gap between the column's blocks, in order: 16px before the name, 16px
 /// before the version row, 16px before the progress panel, 40px before the
 /// account grid and 36px before the cancel button.
@@ -70,35 +78,32 @@ const INFO_SPACING: f32 = 16.0;
 /// `default-text-color.transparentize(0.1)`.
 const TEXT_ALPHA: f32 = 0.9;
 
-/// The progress panel: 340px wide, 58px tall or 50px when its error border shows,
-/// 8px radius, `overlay-2` at 0.16 and a 2px red error border.
-const PROGRESS_WIDTH: f32 = 340.0;
-const PROGRESS_HEIGHT: f32 = 58.0;
-const PROGRESS_ERROR_HEIGHT: f32 = 50.0;
-const PROGRESS_RADIUS: f32 = 8.0;
-const PROGRESS_ALPHA: f32 = 0.16;
-const PROGRESS_ERROR_BORDER: f32 = 2.0;
-/// Its 16/32px padding, and the 14px description with the 10px gap under it.
-const PROGRESS_PADDING_Y: f32 = 16.0;
-const PROGRESS_PADDING_X: f32 = 32.0;
+/// The progress panel's 14px description with a 10px gap under it.
 const DESCRIPTION_SIZE: f32 = 14.0;
 const DESCRIPTION_BOX: f32 = 14.0;
 const DESCRIPTION_GAP: f32 = 10.0;
 
-/// The account grid: two right-aligned labels and their values, 12px apart
-/// horizontally and 6px vertically, each row 13px tall at 0.8 or full alpha.
-const LOGIN_LABEL_SIZE: f32 = 13.0;
+/// The account grid's rows are 13px tall and 6px apart; the labels and their
+/// values are 12px apart horizontally.
 const LOGIN_LABEL_BOX: f32 = 13.0;
-const LOGIN_SPACING_X: f32 = 12.0;
 const LOGIN_SPACING_Y: f32 = 6.0;
-const LOGIN_LABEL_ALPHA: f32 = 0.8;
+const LOGIN_HEIGHT: f32 = LOGIN_LABEL_BOX * 2.0 + LOGIN_SPACING_Y;
 
-/// The cancel button: 240x30, `controllers-border-radius`, a 1px `red` border and
-/// `surface-0` that fills with `red` on hover.
-const BUTTON_WIDTH: f32 = 240.0;
+/// The cancel button's 30px box, used to offset the avatar from the screen
+/// centre before beat two.
 const BUTTON_HEIGHT: f32 = 30.0;
-const BUTTON_RADIUS: f32 = 6.0;
-const BUTTON_LABEL_SIZE: f32 = 11.0;
+
+/// The other blocks rise from below the column; the summary and cancel button
+/// sink from above.
+const ENTRY_RISE: f32 = 24.0;
+pub(super) const ENTRY_SINK: f32 = -24.0;
+
+/// `cubic-bezier(0.165, 0.84, 0.44, 1)`, beat two's curve.
+pub(super) fn entry_curve(x: f32) -> f32 {
+    crate::graphics::motion::cubic_bezier(0.165, 0.84, 0.44, 1.0, x)
+}
+
+const ENTRY_EASING: Easing = Easing::Custom(entry_curve);
 
 /// The launch's messages.
 #[derive(Debug, Clone)]
@@ -107,29 +112,19 @@ pub enum Message {
     Cancel,
 }
 
-/// The entrance the `.slint` plays. A caller that wants to replay it keeps this
-/// and sweeps it; the screen draws its end state.
-#[allow(dead_code)] // the launch flow that replays the entrance is not wired yet
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Intro {
-    /// `0`: the hero is at 24px beside the account chip (from the game screen) or
-    /// 8px at the centre, and the column is dimmed.
-    Start,
-    /// `1`: the hero has flown to the centre and holds for 0.17s.
-    Hold,
-    /// `2`: the hero has risen into its slot and the blocks are at rest — what
-    /// [`LaunchScreen::view`] draws.
-    #[default]
-    AtRest,
-}
-
 /// `LaunchState.progress-kind`, which selects the description's wording.
-#[allow(dead_code)] // the launch flow that seeds it is not wired yet
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ProgressKind {
+    /// `"waiting-tasks"`: the task centre is busy and the launch is waiting for
+    /// the exclusive lane.
+    WaitingTasks,
     /// `"preparing"`, the default.
     #[default]
     Preparing,
+    /// `"refresh-account"`.
+    RefreshAccount,
+    /// `"verify-files"`.
+    VerifyFiles,
     /// `"download-files"`.
     DownloadFiles,
     /// `"preparing-launch"`.
@@ -146,10 +141,13 @@ pub enum ProgressKind {
 
 impl ProgressKind {
     /// The name the `.slint` compares against.
-    #[allow(dead_code)] // the launch flow that seeds it is not wired yet
+    #[allow(dead_code)]
     pub const fn name(self) -> &'static str {
         match self {
+            Self::WaitingTasks => "waiting-tasks",
             Self::Preparing => "preparing",
+            Self::RefreshAccount => "refresh-account",
+            Self::VerifyFiles => "verify-files",
             Self::DownloadFiles => "download-files",
             Self::PreparingLaunch => "preparing-launch",
             Self::GenerateScript => "generate-script",
@@ -159,10 +157,13 @@ impl ProgressKind {
         }
     }
 
-    /// The inverse of [`ProgressKind::name`].
-    #[allow(dead_code)] // the launch flow that seeds it is not wired yet
+    /// The inverse of [`ProgressKind::name`]; an unknown stage falls back to
+    /// `Preparing`, as the `.slint`'s `description()` does.
     pub fn from_name(name: &str) -> Self {
         match name {
+            "waiting-tasks" => Self::WaitingTasks,
+            "refresh-account" => Self::RefreshAccount,
+            "verify-files" => Self::VerifyFiles,
             "download-files" => Self::DownloadFiles,
             "preparing-launch" => Self::PreparingLaunch,
             "generate-script" => Self::GenerateScript,
@@ -193,6 +194,8 @@ pub struct LaunchData {
     pub account_avatar: Option<iced::widget::image::Handle>,
     /// `account-kind`.
     pub account_kind: String,
+    /// `has-account`: without it the avatar draws the logged-out ring.
+    pub has_account: bool,
     /// `profile-name`.
     pub profile_name: String,
     /// `error`.
@@ -218,6 +221,15 @@ impl LaunchData {
     /// in its place.
     pub fn description(&self) -> Cow<'_, str> {
         match self.progress_kind {
+            ProgressKind::WaitingTasks => {
+                Cow::Borrowed(crate::i18n::launch::launch_view::waiting_for_other_tasks_to_finish())
+            }
+            ProgressKind::RefreshAccount => {
+                Cow::Borrowed(crate::i18n::launch::launch_view::refreshing_account())
+            }
+            ProgressKind::VerifyFiles => {
+                Cow::Borrowed(crate::i18n::launch::launch_view::verifying_game_files())
+            }
             ProgressKind::DownloadFiles => Cow::Owned(crate::i18n::fill(
                 crate::i18n::launch::launch_view::downloading_game_files(),
                 &[&self.progress_current, &self.progress_total],
@@ -243,47 +255,12 @@ impl LaunchData {
 }
 
 /// The launch screen.
-pub struct LaunchScreen {
-    /// `LaunchState`.
-    data: LaunchData,
-    /// The entrance the caller may replay; the screen draws its end state.
-    #[allow(dead_code)] // the launch flow that replays it is not wired yet
-    intro: Intro,
-    /// `Navigation.previous-screen == "game"`, which picks beat one's start.
-    #[allow(dead_code)] // the launch flow that replays it is not wired yet
-    from_game: bool,
-}
+pub struct LaunchScreen;
 
 impl LaunchScreen {
-    /// The screen at its defaults: no instance, and the intro at rest.
+    /// The screen; it draws the flow's projection from [`Shared::launch`].
     pub fn new(_shared: &Shared) -> Self {
-        Self {
-            data: LaunchData::default(),
-            intro: Intro::default(),
-            from_game: false,
-        }
-    }
-
-    /// `LaunchState`, seeded when the launch flow opens the screen.
-    #[allow(dead_code)] // the launch flow that seeds it is not wired yet
-    pub fn data(mut self, data: LaunchData) -> Self {
-        self.data = data;
-        self
-    }
-
-    /// The entrance stage, for a caller that replays it.
-    #[allow(dead_code)] // the launch flow that seeds it is not wired yet
-    pub fn intro(mut self, intro: Intro) -> Self {
-        self.intro = intro;
-        self
-    }
-
-    /// `Navigation.previous-screen == "game"`: the hero flies in from the account
-    /// chip rather than growing at the centre.
-    #[allow(dead_code)] // the launch flow that seeds it is not wired yet
-    pub fn hero_from_chip(mut self, from_game: bool) -> Self {
-        self.from_game = from_game;
-        self
+        Self
     }
 
     pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Task<AppMessage> {
@@ -308,17 +285,17 @@ impl LaunchScreen {
         }
 
         let body = column![
-            self.avatar(tokens, data),
+            self.avatar(tokens, data, avatar_center_offset(data)),
             Space::new().height(Length::Fixed(NAME_GAP)),
-            self.name(tokens, data),
+            fade_in(self.name(tokens, data), ENTRY_RISE),
             Space::new().height(Length::Fixed(INFO_GAP)),
-            self.info(tokens, data),
+            fade_in(self.info(tokens, data), ENTRY_RISE),
             Space::new().height(Length::Fixed(PROGRESS_GAP)),
-            self.progress(tokens, data),
+            fade_in(self.progress(tokens, data), ENTRY_RISE),
             Space::new().height(Length::Fixed(LOGIN_GAP)),
-            self.account(tokens, data),
+            fade_in(self.account(tokens, data), ENTRY_SINK),
             Space::new().height(Length::Fixed(BUTTON_GAP)),
-            self.cancel(tokens, data),
+            self.cancel(tokens),
         ]
         .align_x(Alignment::Center)
         .width(Length::Shrink);
@@ -343,21 +320,44 @@ impl LaunchScreen {
         .into()
     }
 
-    /// The 52px empty slot the hero lands in, with the 48px avatar already at
-    /// rest inside it.
-    fn avatar<'d>(&'d self, tokens: Tokens, data: &'d LaunchData) -> Element<'d, AppMessage> {
-        let avatar: Element<'_, AppMessage> = AccountAvatar::new(tokens)
+    /// The 52px slot the hero lands in: the outer animation carries the avatar
+    /// from the screen's centre to the slot while the inner one fades and scales
+    /// it in at the centre.
+    fn avatar<'d>(
+        &'d self,
+        tokens: Tokens,
+        data: &'d LaunchData,
+        center_offset: f32,
+    ) -> Element<'d, AppMessage> {
+        let avatar: Element<'d, AppMessage> = AccountAvatar::new(tokens)
             .size(HERO_SIZE)
             .skin(data.account_avatar.clone())
             .kind(&data.account_kind)
+            .unlogged(!data.has_account)
             .view()
             .map(AppMessage::Launch);
 
-        container(avatar)
+        let avatar: Element<'d, AppMessage> = Animate::enter(avatar, true)
+            .opacity(0.0, 1.0)
+            .scale(HERO_START_SCALE, 1.0)
+            .duration(BEAT_ONE_DURATION)
+            .easing(Easing::EaseOutBack)
+            .into();
+
+        let slot = container(avatar)
             .width(Length::Fixed(AVATAR_SLOT))
             .height(Length::Fixed(AVATAR_SLOT))
-            .center_x(Length::Fill)
-            .center_y(Length::Fill)
+            .align_x(Alignment::Center)
+            .align_y(Vertical::Center);
+
+        // Opacity is pinned so the outer animation only carries the delayed
+        // translation; the inner animation owns the fade.
+        Animate::enter(slot, true)
+            .opacity(1.0, 1.0)
+            .translate((0.0, center_offset), (0.0, 0.0))
+            .delay(BEAT_TWO_DELAY)
+            .duration(BEAT_TWO_DURATION)
+            .easing(ENTRY_EASING)
             .into()
     }
 
@@ -368,6 +368,7 @@ impl LaunchScreen {
                 .size(NAME_SIZE)
                 .font(tokens.body_font())
                 .color(with_alpha(tokens.default_text_color, TEXT_ALPHA))
+                .line_height(1.0)
                 .align_y(Vertical::Center),
         )
         .height(Length::Fixed(NAME_BOX))
@@ -388,6 +389,7 @@ impl LaunchScreen {
                 .size(INFO_SIZE)
                 .font(tokens.body_font())
                 .color(faded)
+                .line_height(1.0)
                 .align_y(Vertical::Center),
         );
 
@@ -397,6 +399,7 @@ impl LaunchScreen {
                     .size(INFO_SIZE)
                     .font(tokens.body_font())
                     .color(faded)
+                    .line_height(1.0)
                     .align_y(Vertical::Center),
             );
         }
@@ -424,12 +427,13 @@ impl LaunchScreen {
                     .size(DESCRIPTION_SIZE)
                     .font(tokens.body_font())
                     .color(description_color)
+                    .line_height(1.0)
                     .wrapping(iced::advanced::text::Wrapping::None),
             )
             .width(Length::Fill)
             .height(Length::Fixed(DESCRIPTION_BOX))
-            .center_x(Length::Fill)
-            .center_y(Length::Fill),
+            .align_x(Alignment::Center)
+            .align_y(Vertical::Center),
         );
 
         if !data.error {
@@ -444,129 +448,68 @@ impl LaunchScreen {
             );
         }
 
-        container(lines)
-            .width(Length::Fixed(PROGRESS_WIDTH))
-            .height(Length::Fixed(if data.error {
-                PROGRESS_ERROR_HEIGHT
-            } else {
-                PROGRESS_HEIGHT
-            }))
-            .padding(Padding {
-                top: PROGRESS_PADDING_Y,
-                bottom: PROGRESS_PADDING_Y,
-                left: PROGRESS_PADDING_X,
-                right: PROGRESS_PADDING_X,
-            })
-            .center_x(Length::Fill)
-            .center_y(Length::Fill)
-            .style(move |_| container::Style {
-                background: Some(with_alpha(tokens.overlay_2, PROGRESS_ALPHA).into()),
-                border: Border {
-                    color: if data.error {
-                        tokens.red
-                    } else {
-                        Color::TRANSPARENT
-                    },
-                    width: if data.error {
-                        PROGRESS_ERROR_BORDER
-                    } else {
-                        0.0
-                    },
-                    radius: iced::border::Radius::new(PROGRESS_RADIUS),
-                },
-                ..container::Style::default()
-            })
-            .into()
+        let panel: Element<'d, AppMessage> = ProgressPanel::new(tokens, data.error, lines).into();
+        panel
     }
 
     /// The two right-aligned labels and their values.
     fn account<'d>(&'d self, tokens: Tokens, data: &'d LaunchData) -> Element<'d, AppMessage> {
-        let label_color = with_alpha(tokens.default_text_color, TEXT_ALPHA);
-        let label_alpha = with_alpha(tokens.default_text_color, TEXT_ALPHA * LOGIN_LABEL_ALPHA);
-
-        let cell = |text_value: String, color: Color, width: Option<f32>| {
-            let mut cell = container(
-                text(text_value)
-                    .size(LOGIN_LABEL_SIZE)
-                    .font(tokens.body_font())
-                    .color(color),
-            )
-            .height(Length::Fixed(LOGIN_LABEL_BOX))
-            .align_y(Vertical::Center);
-
-            if let Some(width) = width {
-                cell = cell.width(Length::Fixed(width));
-            }
-
-            cell
-        };
-
-        // The `.slint` sizes the grid to its widest row and right-aligns the
-        // labels; a `row` cannot stretch a cell to the column's width, so both
-        // labels take the wider one's width.
-        let label_width = LOGIN_LABEL_SIZE * 10.0;
-
-        let grid = column![
-            row![
-                container(cell(
-                    crate::i18n::launch::launch_view::auth_service().to_owned(),
-                    label_alpha,
-                    Some(label_width),
-                ))
-                .align_x(Alignment::End)
-                .width(Length::Fixed(label_width)),
-                Space::new().width(Length::Fixed(LOGIN_SPACING_X)),
-                cell(data.account_kind.clone(), label_color, None),
-            ]
-            .align_y(Vertical::Center),
-            Space::new().height(Length::Fixed(LOGIN_SPACING_Y)),
-            row![
-                container(cell(
-                    crate::i18n::launch::launch_view::profile_name().to_owned(),
-                    label_alpha,
-                    Some(label_width),
-                ))
-                .align_x(Alignment::End)
-                .width(Length::Fixed(label_width)),
-                Space::new().width(Length::Fixed(LOGIN_SPACING_X)),
-                cell(data.profile_name.clone(), label_color, None),
-            ]
-            .align_y(Vertical::Center),
-        ]
-        .align_x(Alignment::Start)
-        .width(Length::Shrink);
-
-        grid.into()
+        let grid: Element<'d, AppMessage> = AccountGrid::new(
+            tokens,
+            crate::i18n::launch::launch_view::auth_service().to_owned(),
+            data.account_kind.clone(),
+            crate::i18n::launch::launch_view::profile_name().to_owned(),
+            data.profile_name.clone(),
+        )
+        .into();
+        grid
     }
 
     /// The 240x30 cancel button: a `red` border on `surface-0`, filled with `red`
-    /// while hovered.
-    fn cancel<'d>(&'d self, tokens: Tokens, _data: &'d LaunchData) -> Element<'d, AppMessage> {
-        let label = text(crate::i18n::launch::launch_view::cancel_launch())
-            .size(BUTTON_LABEL_SIZE)
-            .font(tokens.body_font())
-            .color(tokens.red);
-
-        let button = PointerFill::new(
-            container(label)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .center_x(Length::Fill)
-                .center_y(Length::Fill),
+    /// while hovered and scaled to 98% while pressed.
+    fn cancel<'d>(&'d self, tokens: Tokens) -> Element<'d, AppMessage> {
+        let button: Element<'d, Message> = CancelButton::new(
+            tokens,
+            crate::i18n::launch::launch_view::cancel_launch(),
+            Message::Cancel,
         )
-        .size(BUTTON_WIDTH, BUTTON_HEIGHT)
-        .rest(tokens.surface_0)
-        .hover(tokens.red)
-        .press(tokens.red)
-        .border(Border {
-            color: tokens.red,
-            width: 1.0,
-            radius: iced::border::Radius::new(BUTTON_RADIUS),
-        })
-        .on_press(Message::Cancel);
-
-        Element::new(button).map(AppMessage::Launch)
+        .into();
+        button.map(AppMessage::Launch)
     }
+}
+
+/// The fade and 24px slide the column's blocks enter with, 470ms after mount.
+fn fade_in<'a>(content: Element<'a, AppMessage>, offset: f32) -> Element<'a, AppMessage> {
+    Animate::enter(content, true)
+        .opacity(0.0, 1.0)
+        .offset(0.0, offset)
+        .delay(BEAT_TWO_DELAY)
+        .duration(BEAT_TWO_DURATION)
+        .easing(ENTRY_EASING)
+        .into()
+}
+
+/// How far below the screen's centre the avatar slot's centre sits, so beat two
+/// can move the hero from the centre into the slot.
+fn avatar_center_offset(data: &LaunchData) -> f32 {
+    let panel = if data.error {
+        PROGRESS_ERROR_HEIGHT
+    } else {
+        PROGRESS_HEIGHT
+    };
+    let body_height = AVATAR_SLOT
+        + NAME_GAP
+        + NAME_BOX
+        + INFO_GAP
+        + INFO_BOX
+        + PROGRESS_GAP
+        + panel
+        + LOGIN_GAP
+        + LOGIN_HEIGHT
+        + BUTTON_GAP
+        + BUTTON_HEIGHT;
+
+    body_height / 2.0 + COLUMN_RISE - AVATAR_SLOT / 2.0
 }
 
 /// `Theme.<color>.with-alpha(α)`.
@@ -579,12 +522,15 @@ fn with_alpha(color: Color, alpha: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use super::{LaunchData, ProgressKind};
+    use super::{LaunchData, ProgressKind, avatar_center_offset};
 
     #[test]
     fn every_progress_kind_round_trips_through_its_name() {
         for kind in [
+            ProgressKind::WaitingTasks,
             ProgressKind::Preparing,
+            ProgressKind::RefreshAccount,
+            ProgressKind::VerifyFiles,
             ProgressKind::DownloadFiles,
             ProgressKind::PreparingLaunch,
             ProgressKind::GenerateScript,
@@ -608,6 +554,28 @@ mod tests {
     }
 
     #[test]
+    fn the_new_stages_have_their_own_description() {
+        let described = |kind| {
+            LaunchData {
+                progress_kind: kind,
+                ..LaunchData::default()
+            }
+            .description()
+            .into_owned()
+        };
+
+        assert_eq!(
+            described(ProgressKind::WaitingTasks),
+            "Waiting for other tasks to finish"
+        );
+        assert_eq!(
+            described(ProgressKind::RefreshAccount),
+            "Refreshing account"
+        );
+        assert_eq!(described(ProgressKind::VerifyFiles), "Verifying game files");
+    }
+
+    #[test]
     fn the_error_kind_prints_the_message_beside_the_screen_s_word() {
         let data = LaunchData {
             progress_kind: ProgressKind::Error,
@@ -620,5 +588,19 @@ mod tests {
     #[test]
     fn the_default_kind_says_preparing() {
         assert_eq!(LaunchData::default().description(), "Preparing");
+    }
+
+    #[test]
+    fn the_avatar_starts_above_its_slot_centre() {
+        // Body heights 344px and 336px put the slot centre 162px and 158px above
+        // the screen's centre.
+        assert_eq!(avatar_center_offset(&LaunchData::default()), 162.0);
+        assert_eq!(
+            avatar_center_offset(&LaunchData {
+                error: true,
+                ..LaunchData::default()
+            }),
+            158.0
+        );
     }
 }

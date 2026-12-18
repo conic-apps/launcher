@@ -184,6 +184,20 @@ fn overlay_slot(index: usize) -> OverlaySlot {
 
 /// The shell's messages: its own navigation, and each screen's.
 ///
+fn launch_error(
+    dialog: crate::usecases::launch::LaunchDialog,
+) -> crate::overlays::dialogs::launch_errors::LaunchError {
+    use crate::overlays::dialogs::launch_errors::LaunchError;
+    use crate::usecases::launch::LaunchDialog;
+
+    match dialog {
+        LaunchDialog::NoAccount => LaunchError::NoAccount,
+        LaunchDialog::NoMicrosoftAccount => LaunchError::NoMicrosoftAccount,
+        LaunchDialog::AccountRefreshFailed => LaunchError::AccountRefreshFailed,
+        LaunchDialog::NoSuitableJava => LaunchError::NoSuitableJava,
+    }
+}
+
 /// `open-instance-folder`: the instance's own root, in the file manager.
 fn open_instance_folder(id: &str) {
     let path = storage::LOCATIONS.instances.get_instance_root(id);
@@ -369,6 +383,8 @@ pub enum Message {
     ContentIgnored,
     /// The launch flow's own.
     LaunchFlow(crate::screens::launch::controller::Message),
+    /// The instance read finished: open the launch screen when it produced one.
+    OpenLaunch,
     /// The platform asked the app to quit: `⌘Q`, the application menu, a logout.
     QuitRequested,
     /// The instance menu's 200ms reveal has run its course: the layer unmounts.
@@ -476,8 +492,10 @@ impl App {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        let navigation_before = self.shared.navigation.clone();
         let open_before = self.overlay_open_snapshot();
         let task = self.route(message);
+        let navigation = self.reconcile_navigation(&navigation_before);
         let settle = self.track_overlay_closes(open_before, self.overlay_open_snapshot());
 
         // Everything a surface draws is projected after the message, not before
@@ -499,10 +517,64 @@ impl App {
         {
             let opened = self.create_instance.opened().map(Message::CreateInstance);
 
-            return Task::batch([task, opened, settle]);
+            return Task::batch([task, navigation, opened, settle]);
         }
 
-        Task::batch([task, settle])
+        Task::batch([task, navigation, settle])
+    }
+
+    /// Answers a screen change, whether it came through [`Message::Navigate`],
+    /// Escape, or a controller that wrote `Shared::navigation` itself.
+    ///
+    /// The swap's timers, the outgoing slot, the launched game's refresh and the
+    /// game-screen intro all belong to the shell, so they follow the screen that
+    /// actually changed rather than whichever call site asked for it.
+    fn reconcile_navigation(&mut self, before: &super::shared::Navigation) -> Task<Message> {
+        let from = before.current;
+        let to = self.shared.navigation.current;
+
+        if from == to {
+            return Task::none();
+        }
+
+        self.screens.leaving = self.shared.navigation.leaving;
+
+        let mut tasks = Vec::new();
+
+        if from == Screen::Launch {
+            if self.launch.cancel(&mut self.shared) {
+                log::info!(
+                    target: "launch",
+                    "the launch screen was left; the launch was cancelled"
+                );
+            }
+            if self.shared.dialogs.open == Some(super::shared::Dialog::LaunchErrors) {
+                self.shared.dialogs.close();
+            }
+            tasks.push(self.reload_instances());
+        }
+
+        if to == Screen::Game {
+            self.game.restart_intro();
+        }
+
+        // `app.slint`: the arriving screen is held one 16ms frame at its start
+        // values, then the outgoing screen plays its exit over the 250ms it is
+        // allowed before clearing `leaving-screen` unmounts it.
+        tasks.push(Task::perform(
+            async {
+                tokio::time::sleep(super::shared::SETTLE).await;
+            },
+            |()| Message::SwapRunning,
+        ));
+        tasks.push(Task::perform(
+            async {
+                tokio::time::sleep(super::shared::SETTLE + super::shared::SWAP).await;
+            },
+            |()| Message::Settled,
+        ));
+
+        Task::batch(tasks)
     }
 
     /// Which overlay layers are open right now.
@@ -565,34 +637,12 @@ impl App {
     /// One message, and what the shell does about it.
     fn route(&mut self, message: Message) -> Task<Message> {
         match message {
-            // `Navigation.navigate`: leaving `launch` keeps the previous screen,
-            // so back returns to wherever the launch was started from.
+            // `Navigation.navigate`; `reconcile_navigation` plays the swap once
+            // the message has been applied.
             Message::Navigate(screen) => {
-                if screen == Screen::Game && self.shared.navigation.current != Screen::Game {
-                    self.game.restart_intro();
-                }
-
                 self.shared.navigation.navigate(screen);
-                self.screens.leaving = self.shared.navigation.leaving;
 
-                // `app.slint`: the arriving screen is held one 16ms frame at its
-                // start values, then the outgoing screen plays its exit over the
-                // 250ms it is allowed before clearing `leaving-screen` unmounts
-                // it.
-                let running = Task::perform(
-                    async {
-                        std::thread::sleep(super::shared::SETTLE);
-                    },
-                    |()| Message::SwapRunning,
-                );
-                let settled = Task::perform(
-                    async {
-                        std::thread::sleep(super::shared::SETTLE + super::shared::SWAP);
-                    },
-                    |()| Message::Settled,
-                );
-
-                Task::batch([running, settled])
+                Task::none()
             }
             Message::SwapRunning => {
                 self.shared.navigation.stage = super::shared::TransitionStage::Running;
@@ -618,13 +668,7 @@ impl App {
                     .map(Message::Palette);
                 }
 
-                let was_game = self.shared.navigation.current == Screen::Game;
                 self.shared.navigation.escape();
-                self.screens.leaving = self.shared.navigation.leaving;
-
-                if !was_game && self.shared.navigation.current == Screen::Game {
-                    self.game.restart_intro();
-                }
 
                 Task::none()
             }
@@ -759,20 +803,64 @@ impl App {
                 }
             }
             Message::LaunchFlow(inner) => {
+                use crate::screens::launch::controller::Message as LaunchMessage;
+
                 let centre = std::sync::Arc::clone(&self.centre);
-                // A request opens the launch screen; the flow's own cancel and its
-                // reports leave the navigation where it is.
+                // A request opens the launch screen once its instance is read;
+                // the flow's own cancel and its reports leave the navigation
+                // where it is unless they finish.
                 let requested = matches!(
                     inner,
-                    crate::screens::launch::controller::Message::Request(_)
+                    LaunchMessage::Request(_) | LaunchMessage::RequestWithTarget(_, _)
                 );
+                let dialog = match &inner {
+                    LaunchMessage::Dialog(dialog) => Some(*dialog),
+                    _ => None,
+                };
+                let finished = match &inner {
+                    LaunchMessage::Finished {
+                        quit_app,
+                        pause_music,
+                    } => Some((*quit_app, *pause_music)),
+                    _ => None,
+                };
                 let task = self
                     .launch
                     .update(inner, &mut self.shared, &centre)
                     .map(Message::LaunchFlow);
 
+                if let Some(dialog) = dialog {
+                    self.dialogs
+                        .raise_launch_error(&mut self.shared, launch_error(dialog));
+
+                    return task;
+                }
+
+                if let Some((quit_app, pause_music)) = finished {
+                    let mut tasks = vec![task];
+
+                    if pause_music {
+                        tasks.push(
+                            self.music
+                                .update(crate::services::music::Message::Pause, &mut self.shared)
+                                .map(Message::Music),
+                        );
+                    }
+
+                    if quit_app {
+                        super::native::leave_dock();
+                        tasks.push(iced::exit());
+                    } else {
+                        tasks.push(Task::done(Message::Navigate(Screen::Game)));
+                    }
+
+                    return Task::batch(tasks);
+                }
+
                 if requested {
-                    task.chain(Task::done(Message::Navigate(Screen::Launch)))
+                    // `read` proves an instance exists; a failed read must not
+                    // open a blank launch screen.
+                    task.chain(Task::done(Message::OpenLaunch))
                 } else if self.launch.phase() == crate::screens::launch::controller::Phase::Idle
                     && self.shared.navigation.current == Screen::Launch
                 {
@@ -781,6 +869,13 @@ impl App {
                     task.chain(Task::done(Message::Navigate(Screen::Game)))
                 } else {
                     task
+                }
+            }
+            Message::OpenLaunch => {
+                if self.shared.launch.has_instance {
+                    Task::done(Message::Navigate(Screen::Launch))
+                } else {
+                    Task::none()
                 }
             }
             Message::ContentIgnored => {
@@ -849,7 +944,15 @@ impl App {
                 // state the game screen opens in.
                 self.tasks.apply(&mut self.shared, false, event);
 
-                Task::none()
+                // Every task event is a chance for a waiting launch to take the
+                // lane; the centre going idle is only visible through these.
+                if self.launch.phase() == crate::screens::launch::controller::Phase::Waiting {
+                    Task::done(Message::LaunchFlow(
+                        crate::screens::launch::controller::Message::TryStart,
+                    ))
+                } else {
+                    Task::none()
+                }
             }
             Message::Overlay(inner) => {
                 match inner {

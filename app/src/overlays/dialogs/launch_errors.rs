@@ -166,9 +166,14 @@ impl LaunchErrorDialogs {
 
         // The Java panel's button takes the launch blue; the other three keep the
         // component's own fill.
-        let button = Button::new(tokens, cancel_launch())
+        let mut button = Button::new(tokens, cancel_launch())
             .width(Some(WIDTH - PADDING * 4.0))
             .on_press(Message::CancelLaunch);
+        if self.error == LaunchError::NoSuitableJava {
+            button = button
+                .background(tokens.blue)
+                .text_color(tokens.text_inverse);
+        }
 
         let body = column![header, button]
             .spacing(SPACING)

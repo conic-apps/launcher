@@ -77,6 +77,8 @@ const CARD_SIZE: u32 = 44;
 const ROW_SIZE: u32 = 24;
 /// `AccountDetailsState.avatar`: the details overlay's header.
 const DETAILS_SIZE: u32 = 64;
+/// `LaunchState.account-avatar`: the launch screen's hero avatar.
+pub(crate) const HERO_SIZE: u32 = 48;
 
 /// The account data the surfaces read: `GameState.has-account`,
 /// `current-account-name`, `-kind` and `-avatar`, plus what the summary panel's
@@ -181,6 +183,8 @@ pub struct Heads {
     pub card: Option<Handle>,
     /// [`DETAILS_SIZE`]: the details overlay's header.
     pub details: Option<Handle>,
+    /// [`HERO_SIZE`]: the launch screen's hero avatar.
+    pub hero: Option<Handle>,
 }
 
 /// One row of the summary's list of the accounts that are not current.
@@ -424,6 +428,7 @@ fn project(stored: &[Account], current: Option<&Account>) -> Accounts {
                 chip: account_head(Some(current), CHIP_SIZE),
                 card: account_head(Some(current), CARD_SIZE),
                 details: account_head(Some(current), DETAILS_SIZE),
+                hero: account_head(Some(current), HERO_SIZE),
             },
         }),
         others: stored
@@ -1004,6 +1009,7 @@ mod tests {
         assert_eq!(shown.auth_server, "");
         assert!(shown.heads.chip.is_some() && shown.heads.card.is_some());
         assert!(shown.heads.details.is_some());
+        assert!(shown.heads.hero.is_some());
         assert_eq!(accounts.others.len(), 1);
         assert_eq!(accounts.others[0].id, other.id());
         assert!(accounts.others[0].avatar.is_some());

@@ -8,3 +8,8 @@
 pub(super) mod dock_icon;
 pub(super) mod terminate;
 pub(super) mod traffic_lights;
+
+/// Takes the app out of the Dock for a quit that leaves the game running.
+pub(super) fn leave_dock() {
+    dock_icon::leave_dock();
+}
