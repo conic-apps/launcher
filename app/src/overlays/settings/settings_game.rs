@@ -271,7 +271,7 @@ impl<'a> SettingsGame<'a> {
                 .on_input(Message::LaunchHeight)
                 .view(),
             iced::widget::Space::new().width(Length::Fixed(SPACER_8)),
-            side_label(tokens, fullscreen()),
+            side_label(tokens, format!("{}: ", fullscreen())),
             Switch::new(tokens)
                 .checked(self.config.launch_fullscreen)
                 .on_toggle(Message::LaunchFullscreen(!self.config.launch_fullscreen)),
@@ -452,8 +452,11 @@ fn advanced_text_row<'a, Message: Clone + 'a>(
 }
 
 /// The small label beside a field: `font-size: 12px`, `transparentize(0.1)`.
-fn side_label<'a, Message: 'a>(tokens: Tokens, label: &'a str) -> Element<'a, Message> {
-    text(label)
+fn side_label<'a, Message: 'a>(
+    tokens: Tokens,
+    label: impl Into<std::borrow::Cow<'a, str>>,
+) -> Element<'a, Message> {
+    text(label.into())
         .size(Pixels(SIDE_LABEL_SIZE))
         .line_height(1.0)
         .font(tokens.body_font())

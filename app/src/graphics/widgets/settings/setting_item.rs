@@ -24,10 +24,10 @@
 //! * `overflow: elide` and `max-lines` — iced has no ellipsis, so the text
 //!   column is clipped to its box: a title is cut, a pinned description loses
 //!   the lines that do not fit.
-//! * The tooltips the `.slint` hangs on an elided title and on a pinned
-//!   description. Both are gated on a measurement only layout knows, and iced
-//!   fixes a tooltip's text when the element is built; see
-//!   [`crate::graphics::widgets::TooltipArea`] for what a caller can do instead.
+//! * The tooltip the `.slint` hangs on an elided title; it is gated on a
+//!   measurement only layout knows, and iced fixes a tooltip's text when the
+//!   element is built. The pinned description's tooltip is the row's own overlay
+//!   below, anchored to the description box and measured at its width.
 //! * The 100ms fade of the loading spinner: `Loading` fixes its colour when it
 //!   is built, so the spinner appears and disappears at once.
 //!
@@ -42,6 +42,7 @@ use std::time::Duration;
 use iced::advanced::graphics::geometry;
 use iced::advanced::image;
 use iced::advanced::layout::{self, Layout};
+use iced::advanced::overlay;
 use iced::advanced::renderer;
 use iced::advanced::text::Wrapping;
 use iced::advanced::widget::{Operation, Tree, tree};
@@ -52,7 +53,7 @@ use iced::widget::canvas;
 use iced::widget::container;
 use iced::{
     Background, Border, Color, ContentFit, Element, Event, Length, Padding, Pixels, Point,
-    Rectangle, Shadow, Size, Theme, Vector, mouse, window,
+    Rectangle, Shadow, Size, Theme, Vector, mouse, touch, window,
 };
 
 use crate::graphics::icons;
@@ -118,6 +119,20 @@ const DESCRIPTION_ALPHA: f32 = 0.509;
 const DESCRIPTION_LINE_FACTOR: f32 = 1.1;
 /// `description-line-height`: the box each pinned line is given.
 const DESCRIPTION_LINE_HEIGHT: f32 = 18.0;
+/// The first line's own height inside the 18px box; the pinned description's
+/// text is clipped here so a second line never shows through the rest of it.
+const DESCRIPTION_LINE_PIXELS: f32 = DESCRIPTION_SIZE * DESCRIPTION_LINE_FACTOR;
+
+/// The description tooltip's panel: `frame-width: 2px`, `padding-h: 10px`,
+/// `padding-v: 8px`, radius 8 and its shadow.
+const TOOLTIP_FRAME: f32 = 2.0;
+const TOOLTIP_PADDING_H: f32 = 10.0;
+const TOOLTIP_PADDING_V: f32 = 8.0;
+const TOOLTIP_RADIUS: f32 = 8.0;
+const TOOLTIP_EDGE_MARGIN: f32 = 8.0;
+const TOOLTIP_LABEL_ALPHA: f32 = 0.9;
+const TOOLTIP_SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 0x71 as f32 / 255.0);
+const TOOLTIP_SHADOW_BLUR: f32 = 16.0;
 
 /// `group-radius`: the group cannot round or clip its rows, so the two rows at
 /// its edges round their own corners.
@@ -549,8 +564,10 @@ fn absolute(parts: Parts, origin: Point) -> Parts {
     Parts {
         icon: moved(parts.icon, origin),
         column: moved(parts.column, origin),
+        description: moved(parts.description, origin),
         reset: moved(parts.reset, origin),
         chevron: moved(parts.chevron, origin),
+        description_truncated: parts.description_truncated,
     }
 }
 
@@ -573,6 +590,10 @@ struct Parts {
     icon: Rectangle,
     /// The text column: the `.slint` elides inside it, so the port clips there.
     column: Rectangle,
+    /// The pinned description's box: its hover target and the tooltip's anchor.
+    description: Rectangle,
+    /// Whether the pinned description has more text than its lines show.
+    description_truncated: bool,
     /// The reset button; empty when the row has none.
     reset: Rectangle,
     /// The chevron; empty when the row does not lead anywhere.
@@ -592,6 +613,10 @@ struct State {
     reset_pressed: bool,
     last: Option<(bool, bool)>,
     parts: Parts,
+    /// The pointer is on a clipped pinned description.
+    description_hover: bool,
+    /// The pointer is on the description tooltip's panel.
+    over_panel: bool,
 }
 
 impl State {
@@ -608,6 +633,8 @@ impl State {
             reset_pressed: false,
             last: None,
             parts: Parts::default(),
+            description_hover: false,
+            over_panel: false,
         }
     }
 }
@@ -741,7 +768,9 @@ where
         };
 
         // `description-lines` pins the box a line is given; the natural one is
-        // as tall as the wrapped text.
+        // as tall as the wrapped text. The text is laid out at its natural height
+        // so its second line is known to exist; the draw pass clips it to the
+        // visible lines.
         let pinned = self.description_lines > 0;
         let pinned_height = self.description_lines.max(0) as f32 * DESCRIPTION_LINE_HEIGHT;
 
@@ -751,20 +780,21 @@ where
                 renderer,
                 &layout::Limits::new(
                     Size::new(column_width, 0.0),
-                    Size::new(
-                        column_width,
-                        if pinned { pinned_height } else { f32::INFINITY },
-                    ),
+                    Size::new(column_width, f32::INFINITY),
                 ),
             )
         });
-        let description_height = description.as_ref().map_or(0.0, |description| {
-            if pinned {
-                pinned_height
-            } else {
-                description.size().height
-            }
-        });
+        let description_natural_height = description
+            .as_ref()
+            .map_or(0.0, |description| description.size().height);
+        let description_height = if pinned {
+            pinned_height
+        } else {
+            description_natural_height
+        };
+        let description_truncated = pinned
+            && description_natural_height
+                > self.description_lines as f32 * DESCRIPTION_LINE_PIXELS + 0.5;
 
         let column_height = if has_title { row_height } else { 0.0 }
             + if description.is_some() {
@@ -796,6 +826,13 @@ where
             height: ICON_BOX_HEIGHT,
         };
 
+        let description_top = column_top
+            + (if has_title {
+                row_height + TEXT_SPACING
+            } else {
+                0.0
+            });
+
         let mut parts = Parts {
             icon: icon_box,
             column: Rectangle {
@@ -804,13 +841,25 @@ where
                 width: column_width,
                 height: column_height,
             },
+            description: if description.is_some() && pinned {
+                Rectangle {
+                    x: column_left,
+                    y: description_top,
+                    width: column_width,
+                    height: pinned_height,
+                }
+            } else {
+                Rectangle::default()
+            },
+            description_truncated,
             ..Parts::default()
         };
 
         let mut children = Vec::with_capacity(slots.len);
 
         if let Some(icon) = icon {
-            children.push(icon.move_to(Point::new(icon_box.x, icon_box.y)));
+            let inset = (ICON_BOX_WIDTH - CUSTOM_ICON_SIZE) / 2.0;
+            children.push(icon.move_to(Point::new(icon_box.x + inset, icon_box.y)));
         }
 
         if let Some(title) = title_node {
@@ -852,14 +901,7 @@ where
         }
 
         if let Some(description) = description {
-            let top = column_top
-                + (if has_title {
-                    row_height + TEXT_SPACING
-                } else {
-                    0.0
-                });
-
-            children.push(description.move_to(Point::new(column_left, top)));
+            children.push(description.move_to(Point::new(column_left, description_top)));
         }
 
         if self.navigable {
@@ -939,6 +981,10 @@ where
             && parts.reset.width > 0.0
             && !self.item_disabled
             && cursor.is_over(parts.reset);
+        let over_description = self.description_lines > 0
+            && parts.description_truncated
+            && !self.item_disabled
+            && cursor.is_over(parts.description);
 
         // A disabled row is covered by a bare `TouchArea` in the `.slint`, so
         // nothing under it sees the pointer either — but the cover does not stop
@@ -962,6 +1008,11 @@ where
         }
 
         let state = tree.state.downcast_mut::<State>();
+
+        if state.description_hover != over_description {
+            state.description_hover = over_description;
+            shell.request_redraw();
+        }
 
         // A press a child already took belongs to that child, not to the row.
         if !self.item_disabled && !shell.is_event_captured() {
@@ -1105,7 +1156,12 @@ where
         if self.icon_view.is_none() && self.has_icon() && !self.icon.is_empty() {
             icons::draw_glyph(
                 renderer,
-                parts.icon,
+                Rectangle {
+                    x: parts.icon.x + (ICON_BOX_WIDTH - ICON_SIZE) / 2.0,
+                    y: parts.icon.y + (ICON_BOX_HEIGHT - ICON_SIZE) / 2.0,
+                    width: ICON_SIZE,
+                    height: ICON_SIZE,
+                },
                 &self.icon,
                 ICON_SIZE,
                 fade(tokens.default_text_color, LABEL_ALPHA * dim),
@@ -1136,21 +1192,32 @@ where
             .len()
             .saturating_sub(usize::from(self.trailing.is_some()));
 
-        renderer.with_layer(parts.column, |renderer| {
-            for index in start..end {
-                if let (Some(widget), Some(child)) = (widgets.get(index), children.get(index)) {
-                    widget.draw(
-                        &tree.children[index],
-                        renderer,
-                        theme,
-                        style,
-                        *child,
-                        cursor,
-                        viewport,
-                    );
-                }
+        for index in start..end {
+            let (Some(widget), Some(child)) = (widgets.get(index), children.get(index)) else {
+                continue;
+            };
+
+            let mut clip = parts.column;
+            if index == slots.description && self.description_lines > 0 {
+                clip = parts.description;
+                clip.height = (self.description_lines as f32 * DESCRIPTION_LINE_PIXELS)
+                    .min(parts.description.height);
             }
-        });
+
+            let Some(child_viewport) = viewport.intersection(&clip) else {
+                continue;
+            };
+
+            widget.draw(
+                &tree.children[index],
+                renderer,
+                theme,
+                style,
+                *child,
+                cursor,
+                &child_viewport,
+            );
+        }
 
         // `reset-button` lives in the title row, so a row without a title has no
         // reset to draw.
@@ -1218,6 +1285,190 @@ where
                 *child,
                 cursor,
                 viewport,
+            );
+        }
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        let tokens = self.tokens;
+        let description_text = self.description.clone().into_owned();
+        let description_lines = self.description_lines;
+        let item_disabled = self.item_disabled;
+
+        let Tree {
+            state, children, ..
+        } = tree;
+        let mut overlays = Vec::new();
+
+        for ((widget, child_tree), child_layout) in self
+            .widgets_mut()
+            .into_iter()
+            .zip(children.iter_mut())
+            .zip(layout.children())
+        {
+            if let Some(overlay) =
+                widget.overlay(child_tree, child_layout, renderer, viewport, translation)
+            {
+                overlays.push(overlay);
+            }
+        }
+
+        let state = state.downcast_mut::<State>();
+        let shown = !item_disabled
+            && description_lines > 0
+            && (state.description_hover || state.over_panel)
+            && !description_text.is_empty();
+
+        if shown {
+            let origin = layout.bounds().position() + translation;
+            let parts = absolute(state.parts, origin);
+            let anchor = parts.description;
+
+            if anchor.width > 0.0 && anchor.height > 0.0 {
+                let label: Element<'b, Message, Theme, Renderer> =
+                    iced::widget::text(description_text)
+                        .size(Pixels(DESCRIPTION_SIZE))
+                        .font(tokens.body_font())
+                        .color(with_alpha(tokens.default_text_color, TOOLTIP_LABEL_ALPHA))
+                        .line_height(DESCRIPTION_LINE_FACTOR)
+                        .wrapping(Wrapping::Word)
+                        .into();
+                let label_tree = Tree::new(&label);
+
+                overlays.push(overlay::Element::new(Box::new(DescriptionOverlay {
+                    tokens,
+                    label,
+                    label_tree,
+                    anchor_x: anchor.x,
+                    anchor_y: anchor.y,
+                    anchor_width: anchor.width,
+                    panel: Rectangle::default(),
+                    over_panel: &mut state.over_panel,
+                })));
+            }
+        }
+
+        (!overlays.is_empty()).then(|| overlay::Group::with_children(overlays).overlay())
+    }
+}
+
+/// The full text behind a clipped pinned description, anchored to the
+/// description's box the way the `.slint` `DescriptionTooltip` is.
+struct DescriptionOverlay<'a, Message, Renderer> {
+    tokens: Tokens,
+    label: Element<'a, Message, Theme, Renderer>,
+    label_tree: Tree,
+    anchor_x: f32,
+    anchor_y: f32,
+    anchor_width: f32,
+    panel: Rectangle,
+    over_panel: &'a mut bool,
+}
+
+impl<Message, Renderer> overlay::Overlay<Message, Theme, Renderer>
+    for DescriptionOverlay<'_, Message, Renderer>
+where
+    Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font>,
+{
+    fn layout(&mut self, renderer: &Renderer, bounds: Size) -> layout::Node {
+        let inner_width = (self.anchor_width - 2.0 * (TOOLTIP_FRAME + TOOLTIP_PADDING_H)).max(0.0);
+        let label = self.label.as_widget_mut().layout(
+            &mut self.label_tree,
+            renderer,
+            &layout::Limits::new(
+                Size::new(inner_width, 0.0),
+                Size::new(inner_width, f32::INFINITY),
+            ),
+        );
+        let label_height = label.size().height;
+        let inset = TOOLTIP_FRAME + TOOLTIP_PADDING_V;
+        let panel_height = (DESCRIPTION_LINE_HEIGHT + 2.0 * inset).max(label_height + 2.0 * inset);
+        let y = if self.anchor_y + panel_height > bounds.height - TOOLTIP_EDGE_MARGIN {
+            self.anchor_y + DESCRIPTION_LINE_HEIGHT - panel_height
+        } else {
+            self.anchor_y
+        };
+        let x = self.anchor_x.max(0.0);
+        let width = self.anchor_width.min((bounds.width - x).max(0.0));
+        let panel = Rectangle::new(Point::new(x, y), Size::new(width, panel_height));
+        self.panel = panel;
+
+        let label = label.move_to(Point::new(
+            panel.x + TOOLTIP_FRAME + TOOLTIP_PADDING_H,
+            panel.y + TOOLTIP_FRAME + TOOLTIP_PADDING_V,
+        ));
+
+        layout::Node::with_children(bounds, vec![label])
+    }
+
+    fn update(
+        &mut self,
+        event: &Event,
+        _layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        _renderer: &Renderer,
+        _clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+    ) {
+        let over = cursor.is_over(self.panel);
+        if *self.over_panel != over {
+            *self.over_panel = over;
+            shell.request_redraw();
+        }
+
+        if over
+            && matches!(
+                event,
+                Event::Mouse(mouse::Event::ButtonPressed(_))
+                    | Event::Touch(touch::Event::FingerPressed { .. })
+            )
+        {
+            shell.capture_event();
+        }
+    }
+
+    fn draw(
+        &self,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+    ) {
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds: self.panel,
+                border: Border {
+                    color: self.tokens.blue,
+                    width: TOOLTIP_FRAME,
+                    radius: TOOLTIP_RADIUS.into(),
+                },
+                shadow: Shadow {
+                    color: TOOLTIP_SHADOW,
+                    offset: Vector::ZERO,
+                    blur_radius: TOOLTIP_SHADOW_BLUR,
+                },
+                snap: true,
+            },
+            Background::Color(self.tokens.surface_0),
+        );
+
+        if let Some(child) = layout.children().next() {
+            self.label.as_widget().draw(
+                &self.label_tree,
+                renderer,
+                theme,
+                style,
+                child,
+                cursor,
+                &self.panel,
             );
         }
     }
@@ -1310,6 +1561,7 @@ where
     iced::widget::container(label)
         .height(Length::Fixed(TAG_HEIGHT))
         .padding(Padding::from([0.0, TAG_PADDING]))
+        .align_y(iced::alignment::Vertical::Center)
         .style(move |_theme| container::Style {
             text_color: None,
             background: Some(Background::Color(Color::TRANSPARENT)),

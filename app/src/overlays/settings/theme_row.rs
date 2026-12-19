@@ -38,9 +38,14 @@ const TILE_RADIUS: f32 = 6.0;
 /// 4px ring around the tile.
 const OUTLINE: f32 = 4.0;
 const OUTLINE_RADIUS: f32 = 10.0;
+/// The tile plus the outline's overhang, which the row reserves so the ring
+/// never changes the layout when a tile becomes selected.
+const TILE_OUTER_WIDTH: f32 = TILE_WIDTH + 2.0 * OUTLINE;
+const TILE_OUTER_HEIGHT: f32 = TILE_HEIGHT + 2.0 * OUTLINE;
 
-/// `y: parent.width - 20px`: the label sits 10px below the 60px tile.
-const LABEL_GAP: f32 = 10.0;
+/// `y: parent.width - 20px`: the label sits 70px below the tile's top, which is
+/// 6px below the outer box that carries the outline's bottom overhang.
+const LABEL_GAP: f32 = (TILE_WIDTH - 20.0) - (TILE_HEIGHT + OUTLINE);
 const LABEL_SIZE: f32 = 12.3;
 
 /// `transparentize(0.1)`.
@@ -50,8 +55,10 @@ const DISABLED_ALPHA: f32 = 0.6;
 
 /// The row: `height: 120px`, and the tiles' 24px gap plus 18px top inset.
 const ROW_HEIGHT: f32 = 120.0;
-const ROW_PADDING_TOP: f32 = 18.0;
-const ROW_SPACING: f32 = 24.0;
+/// The outer boxes carry the outline's 4px overhang, so the row starts 14px down
+/// and spaces them 16px apart; the tiles themselves land at 18px and 24px.
+const ROW_PADDING_TOP: f32 = 18.0 - OUTLINE;
+const ROW_SPACING: f32 = 24.0 - 2.0 * OUTLINE;
 /// `group-radius`, on the two bottom corners when the row ends its group.
 const GROUP_RADIUS: f32 = 8.0;
 
@@ -198,39 +205,48 @@ impl ThemeSwatch {
                 .border_radius(TILE_RADIUS)
                 .opacity(dim)
                 .into(),
-            None => container(Space::new().width(Length::Fill).height(Length::Fill)).into(),
+            None => container(
+                Space::new()
+                    .width(Length::Fixed(TILE_WIDTH))
+                    .height(Length::Fixed(TILE_HEIGHT)),
+            )
+            .into(),
         };
 
-        // The disabled state has no subtree opacity in iced; each part carries
-        // it on its own.
-        let outlined: Element<'b, Message> = if self.selected {
-            let mut outline = tokens.blue;
-            outline.a *= dim;
-            container(tile)
-                .width(Length::Fixed(TILE_WIDTH + 2.0 * OUTLINE))
-                .height(Length::Fixed(TILE_HEIGHT + 2.0 * OUTLINE))
-                .padding(OUTLINE)
-                .style(move |_| container::Style {
-                    border: Border {
+        let mut outline = tokens.blue;
+        outline.a *= dim;
+        let selected = self.selected;
+
+        // The tile's outer box is laid out at 98x68 for every tile, selected or
+        // not, so the 4px ring sits outside the image and changing the selected
+        // tile never shifts the row. The disabled state has no subtree opacity in
+        // iced; each part carries it on its own.
+        let boxed: Element<'b, Message> = container(tile)
+            .width(Length::Fixed(TILE_OUTER_WIDTH))
+            .height(Length::Fixed(TILE_OUTER_HEIGHT))
+            .padding(OUTLINE)
+            .style(move |_| container::Style {
+                border: if selected {
+                    Border {
                         color: outline,
                         width: OUTLINE,
                         radius: OUTLINE_RADIUS.into(),
-                    },
-                    ..container::Style::default()
-                })
-                .into()
-        } else {
-            tile
-        };
+                    }
+                } else {
+                    Border::default()
+                },
+                ..container::Style::default()
+            })
+            .into();
 
         let mut label_ink = ink;
         label_ink.a *= dim;
 
         let column = Column::new()
-            .width(Length::Fill)
+            .width(Length::Fixed(TILE_OUTER_WIDTH))
             .spacing(LABEL_GAP)
             .align_x(Center)
-            .push(outlined)
+            .push(boxed)
             .push(
                 text(self.label)
                     .size(LABEL_SIZE)
@@ -242,7 +258,7 @@ impl ThemeSwatch {
             return column.into();
         }
 
-        iced::widget::mouse_area(container(column).width(Length::Fill))
+        iced::widget::mouse_area(column)
             .on_press(Message::Chosen(self.value))
             .into()
     }

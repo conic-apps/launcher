@@ -26,7 +26,7 @@
 use std::rc::Rc;
 
 use iced::widget::{Row, container, mouse_area, text};
-use iced::{Background, Border, Color, Element, Length, Pixels, Shadow, Theme};
+use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Theme};
 
 use crate::graphics::theme::Tokens;
 
@@ -123,25 +123,28 @@ impl<'a, Message> Select<'a, Message> {
         let tokens = self.tokens;
         let mut cells = Row::new().height(Length::Fixed(CELL_HEIGHT));
 
+        let count = self.options.len();
         for (index, option) in self.options.iter().enumerate() {
-            if index > 0 {
-                cells = cells.push(separator::<Message, Renderer>(tokens));
-            }
-
             let enabled = self.enabled(index);
             let message = self
                 .on_selected
                 .as_ref()
                 .filter(|_| enabled)
                 .map(|on_selected| on_selected(option.clone()));
+            let separated = index + 1 < count;
 
             cells = cells.push(cell::<Message, Renderer>(
                 tokens,
                 self.label(index),
                 self.value == option,
                 enabled,
+                separated,
                 message,
             ));
+
+            if separated {
+                cells = cells.push(separator::<Message, Renderer>(tokens));
+            }
         }
 
         container(cells)
@@ -167,6 +170,7 @@ fn cell<'a, Message, Renderer>(
     label: &'a str,
     selected: bool,
     enabled: bool,
+    separated: bool,
     message: Option<Message>,
 ) -> Element<'a, Message, Theme, Renderer>
 where
@@ -187,8 +191,18 @@ where
     };
 
     let cell = container(text(label).size(Pixels(TEXT_SIZE)).font(tokens.body_font()))
-        .padding([0.0, CELL_PADDING])
+        .padding(Padding {
+            top: 0.0,
+            right: if separated {
+                CELL_PADDING - BORDER
+            } else {
+                CELL_PADDING
+            },
+            bottom: 0.0,
+            left: CELL_PADDING,
+        })
         .width(Length::Shrink)
+        .align_y(iced::alignment::Vertical::Center)
         .height(Length::Fill)
         .style(move |_| container::Style {
             text_color: Some(text_color),

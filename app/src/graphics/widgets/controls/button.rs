@@ -36,7 +36,7 @@ use crate::graphics::theme::Tokens;
 const HEIGHT: f32 = 30.0;
 
 /// The horizontal padding that is added to the label's width.
-const PADDING: f32 = 16.0;
+const PADDING: f32 = 32.0;
 
 /// The label size the `.slint` component hard-codes.
 const LABEL_SIZE: f32 = 11.0;
@@ -197,7 +197,7 @@ where
         let label_limits = layout::Limits::new(
             Size::ZERO,
             Size::new(
-                limits.max().width - padding,
+                (limits.max().width - padding).max(0.0),
                 limits.max().height.min(HEIGHT),
             ),
         );
@@ -216,7 +216,7 @@ where
 
         let size = Size::new(width, HEIGHT);
         let label = label.move_to(iced::Point::new(
-            padding / 2.0,
+            ((width - label_size.width) / 2.0).max(0.0),
             (HEIGHT - label_size.height) / 2.0,
         ));
 
@@ -276,16 +276,18 @@ where
         match event {
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
                 state.pressed = true;
+                shell.capture_event();
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
-                if state.pressed
-                    && hovered
-                    && let Some(message) = self.on_press.take()
-                {
-                    shell.publish(message);
-                }
+                if state.pressed {
+                    state.pressed = false;
 
-                state.pressed = false;
+                    if hovered && let Some(message) = self.on_press.take() {
+                        shell.publish(message);
+                    }
+
+                    shell.capture_event();
+                }
             }
             Event::Window(window::Event::RedrawRequested(now)) => {
                 let target = (hovered as u8 as f32, state.pressed as u8 as f32);

@@ -37,6 +37,7 @@ use std::rc::Rc;
 
 use iced::advanced::graphics::geometry::Renderer as _;
 use iced::advanced::layout::{self, Layout};
+use iced::advanced::overlay;
 use iced::advanced::svg::Svg as SvgImage;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
@@ -212,12 +213,16 @@ where
         };
 
         let mut title_row = Row::new().align_y(alignment::Vertical::Center).push(
-            text(self.title.clone())
-                .size(Pixels(TITLE_SIZE))
-                .font(tokens.body_font())
-                .color(with_alpha(tokens.default_text_color, LABEL_ALPHA * dim))
-                .width(Length::Fill)
-                .wrapping(Wrapping::None),
+            iced::widget::container(
+                text(self.title.clone())
+                    .size(Pixels(TITLE_SIZE))
+                    .font(tokens.body_font())
+                    .color(with_alpha(tokens.default_text_color, LABEL_ALPHA * dim))
+                    .width(Length::Fill)
+                    .wrapping(Wrapping::None),
+            )
+            .width(Length::Fill)
+            .clip(true),
         );
 
         // `reset => { if !root.collapse-disabled { root.reset(); } }`: the button
@@ -589,37 +594,72 @@ where
             match event {
                 Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
                     state.pressed = true;
+                    shell.request_redraw();
                 }
                 Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
-                    if state.pressed && hovered {
-                        state.opened = !state.opened;
-                    }
-
+                    let toggled = state.pressed && hovered;
                     state.pressed = false;
+
+                    if toggled {
+                        state.opened = !state.opened;
+                        shell.invalidate_layout();
+                    }
+                    shell.request_redraw();
                 }
                 Event::Window(window::Event::RedrawRequested(now)) => {
-                    state
-                        .background
-                        .go(self.background(state.pressed, hovered), *now);
-                    state
-                        .corners
-                        .go_mut(if state.opened { 0.0 } else { GROUP_RADIUS }, *now);
-                    state
-                        .content
-                        .go_mut(if state.opened { 1.0 } else { 0.0 }, *now);
-                    state.chevron.go_mut(
-                        if state.opened {
-                            std::f32::consts::PI
-                        } else {
-                            0.0
-                        },
-                        *now,
-                    );
+                    let now = *now;
+                    let target_background = self.background(state.pressed, hovered);
+                    let target_corners = if state.opened { 0.0 } else { GROUP_RADIUS };
+                    let target_content = if state.opened { 1.0 } else { 0.0 };
+                    let target_chevron = if state.opened {
+                        std::f32::consts::PI
+                    } else {
+                        0.0
+                    };
 
-                    if state.background.is_animating(*now)
-                        || state.corners.is_animating(*now)
-                        || state.content.is_animating(*now)
-                        || state.chevron.is_animating(*now)
+                    state.background.go(target_background, now);
+                    state.corners.go_mut(target_corners, now);
+                    state.content.go_mut(target_content, now);
+                    state.chevron.go_mut(target_chevron, now);
+
+                    let background_moving = state.background.is_animating(now);
+                    let corners_moving = state.corners.is_animating(now);
+                    let content_moving = state.content.is_animating(now);
+                    let chevron_moving = state.chevron.is_animating(now);
+
+                    let painted = Painted {
+                        background: if background_moving {
+                            state.background.value(now)
+                        } else {
+                            target_background
+                        },
+                        corners: if corners_moving {
+                            state.corners.interpolate_with(|value| value, now)
+                        } else {
+                            target_corners
+                        },
+                        content: if content_moving {
+                            state.content.interpolate_with(|value| value, now)
+                        } else {
+                            target_content
+                        },
+                        chevron: if chevron_moving {
+                            state.chevron.interpolate_with(|value| value, now)
+                        } else {
+                            target_chevron
+                        },
+                    };
+                    let changed = state.painted.content != painted.content
+                        || state.painted.corners != painted.corners
+                        || state.painted.background != painted.background
+                        || state.painted.chevron != painted.chevron;
+                    state.painted = painted;
+
+                    if background_moving
+                        || corners_moving
+                        || content_moving
+                        || chevron_moving
+                        || changed
                     {
                         // A redraw moves the clip, a layout closes the gap the
                         // folded rows leave behind.
@@ -630,15 +670,6 @@ where
                 _ => {}
             }
         }
-
-        let now = Instant::now();
-
-        state.painted = Painted {
-            background: state.background.value(now),
-            corners: state.corners.interpolate_with(|value| value, now),
-            content: state.content.interpolate_with(|value| value, now),
-            chevron: state.chevron.interpolate_with(|value| value, now),
-        };
     }
 
     fn mouse_interaction(
@@ -733,7 +764,7 @@ where
 
         let content = content_bounds(bounds, header);
 
-        if content.height <= CLOSED {
+        if painted.content <= 0.0 || content.height <= CLOSED {
             return;
         }
 
@@ -755,6 +786,54 @@ where
                 );
             }
         });
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        let children: Vec<Layout<'b>> = layout.children().collect();
+        let header = children.first().copied().unwrap_or(layout);
+        let content = content_bounds(layout.bounds(), header.bounds());
+        let mut tree_children = tree.children.iter_mut();
+        let mut overlays = Vec::new();
+
+        if let Some(header_tree) = tree_children.next()
+            && let Some(overlay) = self.header.as_widget_mut().overlay(
+                header_tree,
+                header,
+                renderer,
+                viewport,
+                translation,
+            )
+        {
+            overlays.push(overlay);
+        }
+
+        for (row, child_tree, child) in self
+            .rows
+            .iter_mut()
+            .zip(tree_children)
+            .zip(children.iter().skip(1))
+            .map(|((row, child_tree), child)| (row, child_tree, *child))
+        {
+            if !child.bounds().intersects(&content) {
+                continue;
+            }
+
+            if let Some(overlay) =
+                row.as_widget_mut()
+                    .overlay(child_tree, child, renderer, viewport, translation)
+            {
+                overlays.push(overlay);
+            }
+        }
+
+        (!overlays.is_empty()).then(|| overlay::Group::with_children(overlays).overlay())
     }
 }
 

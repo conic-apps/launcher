@@ -222,16 +222,18 @@ where
         match event {
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
                 state.pressed = true;
+                shell.capture_event();
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
-                if state.pressed
-                    && hovered
-                    && let Some(message) = self.on_toggle.take()
-                {
-                    shell.publish(message);
-                }
+                if state.pressed {
+                    state.pressed = false;
 
-                state.pressed = false;
+                    if hovered && let Some(message) = self.on_toggle.take() {
+                        shell.publish(message);
+                    }
+
+                    shell.capture_event();
+                }
             }
             Event::Window(window::Event::RedrawRequested(now)) => {
                 state.track.go(self.track(hovered), *now);

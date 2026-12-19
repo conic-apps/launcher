@@ -87,7 +87,8 @@ impl ConfigBinding {
     /// from the config — the background's picture and movement, the music
     /// player's volumes — re-reads `Shared::config` itself.
     pub fn changed(&mut self, shared: &mut Shared) -> Task<Message> {
-        let tokens = tokens_for(&shared.config);
+        let mut tokens = tokens_for(&shared.config);
+        tokens.transitions_enabled = shared.tokens.transitions_enabled;
         if tokens != shared.tokens {
             shared.tokens = tokens;
         }

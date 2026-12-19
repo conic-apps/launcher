@@ -67,9 +67,9 @@ fn background_dim() -> &'static str {
 fn camera_movement() -> &'static str {
     crate::i18n::settings::settings_appearance::n_3d_background_camera_movement()
 }
-const CAMERA_MOVEMENT_DESCRIPTION: &str = "When disabled, the camera stops moving forward and \
-                                          the background stops updating after rendering, \
-                                          completely eliminating background overhead";
+fn camera_movement_description() -> &'static str {
+    crate::i18n::settings::settings_appearance::when_disabled_the_camera_stops_moving_forward_and_the_background_stops_updating_after_rendering_completely_eliminating_background_overhead()
+}
 
 /// `@tr("Background image follows mouse")`.
 fn parallax() -> &'static str {
@@ -172,7 +172,7 @@ impl<'a> SettingsAppearance<'a> {
 
         let camera: SettingItem<'_, Message, iced::Renderer> =
             SettingItem::new(tokens, camera_movement())
-                .description(CAMERA_MOVEMENT_DESCRIPTION)
+                .description(camera_movement_description())
                 .item_disabled(self.config.software_only)
                 .trailing(
                     Switch::new(tokens)

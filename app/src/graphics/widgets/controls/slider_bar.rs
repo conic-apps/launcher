@@ -24,18 +24,18 @@ use std::time::Duration;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
+use iced::advanced::text::Wrapping;
 use iced::advanced::widget::{Tree, tree};
-use iced::advanced::{Clipboard, Shell, Widget};
+use iced::advanced::{Clipboard, Shell, Widget, overlay};
 use iced::animation::{Animation, Easing};
 use iced::border::Radius;
 use iced::time::Instant;
 use iced::{
-    Border, Color, Element, Event, Length, Point, Rectangle, Shadow, Size, Theme, mouse, touch,
-    window,
+    Background, Border, Color, Element, Event, Length, Pixels, Point, Rectangle, Shadow, Size,
+    Theme, Vector, mouse, touch, window,
 };
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::TooltipArea;
 
 /// `width: 300px`.
 const WIDTH: f32 = 300.0;
@@ -90,6 +90,19 @@ const GLIDE_EPSILON: f32 = 0.0005;
 /// guards a whole-event-loop stall.
 const FRAME_MIN: f32 = 0.004;
 const FRAME_MAX: f32 = 0.05;
+
+/// The tooltip's delay, offsets, edge room, padding and shadow.
+const TOOLTIP_DELAY: Duration = Duration::from_millis(400);
+const TOOLTIP_OFFSET_X: f32 = 14.0;
+const TOOLTIP_OFFSET_Y: f32 = 20.0;
+const TOOLTIP_EDGE_MARGIN: f32 = 8.0;
+const TOOLTIP_PADDING_H: f32 = 10.0;
+const TOOLTIP_PADDING_V: f32 = 7.0;
+const TOOLTIP_RADIUS: f32 = 8.0;
+const TOOLTIP_FONT_SIZE: f32 = 12.0;
+const TOOLTIP_PANEL_ALPHA: f32 = 0.8;
+const TOOLTIP_SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 0x59 as f32 / 255.0);
+const TOOLTIP_SHADOW_BLUR: f32 = 12.0;
 
 /// A range slider.
 pub struct SliderBar<'a, Message> {
@@ -261,6 +274,13 @@ struct State {
     /// The last scale it projected, kept because `draw` has no `Instant` to
     /// interpolate with.
     scale_at: f32,
+    /// Whether the pointer is over the slider, and when it arrived.
+    hovering: bool,
+    hovered_at: Option<Instant>,
+    /// The pointer in the slider's layout coordinates, for the tooltip anchor.
+    cursor: Option<Point>,
+    /// Whether the tooltip is currently drawn.
+    tooltip_shown: bool,
 }
 
 impl State {
@@ -276,13 +296,17 @@ impl State {
                 .easing(CSS_EASE),
             scale_target: RESTING_SCALE,
             scale_at: RESTING_SCALE,
+            hovering: false,
+            hovered_at: None,
+            cursor: None,
+            tooltip_shown: false,
         }
     }
 }
 
-impl<Message, Renderer> Widget<Message, Theme, Renderer> for SliderBar<'_, Message>
+impl<'a, Message, Renderer> Widget<Message, Theme, Renderer> for SliderBar<'a, Message>
 where
-    Renderer: iced::advanced::Renderer,
+    Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font> + 'a,
 {
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fixed(WIDTH), Length::Fixed(HEIGHT))
@@ -326,6 +350,27 @@ where
         }
 
         let hovered = self.slider_enabled && cursor.is_over(bounds);
+        if let Some(point) = cursor.land().position() {
+            state.cursor = Some(point);
+        }
+
+        if !self.slider_enabled {
+            state.hovering = false;
+            state.hovered_at = None;
+            state.tooltip_shown = false;
+        } else if hovered != state.hovering {
+            state.hovering = hovered;
+            if hovered {
+                state.hovered_at = Some(Instant::now());
+                state.tooltip_shown = false;
+            } else {
+                state.hovered_at = None;
+                if !state.dragging {
+                    state.tooltip_shown = false;
+                }
+            }
+            shell.request_redraw();
+        }
 
         match event {
             // The `on-track` test the `.slint` press makes is the whole 20px
@@ -333,6 +378,9 @@ where
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
                 if hovered && let Some(point) = cursor.position_over(bounds) {
                     state.dragging = true;
+                    state.tooltip_shown = true;
+                    state.cursor = Some(point);
+                    shell.request_redraw();
                     shell.capture_event();
                     self.pick(state, point, bounds, shell);
                 }
@@ -343,13 +391,21 @@ where
                 if state.dragging
                     && let Some(point) = cursor.land().position()
                 {
+                    state.cursor = Some(point);
                     self.pick(state, point, bounds, shell);
                     shell.capture_event();
+                }
+                if state.tooltip_shown {
+                    shell.request_redraw();
                 }
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
                 if state.dragging {
                     self.end_drag(state, shell);
+                    if !hovered {
+                        state.tooltip_shown = false;
+                    }
+                    shell.request_redraw();
                 }
             }
             Event::Touch(touch::Event::FingerPressed { id, position }) => {
@@ -385,6 +441,20 @@ where
         // publishes a message of its own, so the scale is aimed here and
         // advanced on the frames the aim asks for.
         aim(state, hovered, shell);
+
+        if !state.tooltip_shown
+            && state.hovering
+            && !state.dragging
+            && let Some(hovered_at) = state.hovered_at
+        {
+            let now = Instant::now();
+            if now.duration_since(hovered_at) >= TOOLTIP_DELAY {
+                state.tooltip_shown = true;
+                shell.request_redraw();
+            } else {
+                shell.request_redraw_at(hovered_at + TOOLTIP_DELAY);
+            }
+        }
 
         if let Event::Window(window::Event::RedrawRequested(now)) = event {
             self.advance(state, *now, shell);
@@ -429,16 +499,18 @@ where
         let fill = shown * bounds.width;
         let opacity = if self.slider_enabled { 1.0 } else { DISABLED };
 
-        // No `.slint` child binds a `y`, so the rail and the thumb sit at the top
-        // of the 20px band instead of being centred in it.
+        // Slint's default `y` centres an element in its parent: the rail sits in
+        // the middle of the 20px band and the thumb is centred on it.
+        let rail_y = bounds.y + (bounds.height - RAIL_HEIGHT) / 2.0;
+
         renderer.fill_quad(
-            quad(bounds.x, bounds.y, bounds.width, RAIL_HEIGHT, RAIL_RADIUS),
+            quad(bounds.x, rail_y, bounds.width, RAIL_HEIGHT, RAIL_RADIUS),
             fade(TRACK, opacity),
         );
 
         if fill > 0.0 {
             renderer.fill_quad(
-                quad(bounds.x, bounds.y, fill, RAIL_HEIGHT, RAIL_RADIUS),
+                quad(bounds.x, rail_y, fill, RAIL_HEIGHT, RAIL_RADIUS),
                 fade(tokens.lavender, opacity),
             );
         }
@@ -448,7 +520,7 @@ where
         // re-target the height from the width every frame and make the dot grow
         // wide before it grows tall.
         let size = THUMB_SIZE * state.scale_at;
-        let center = Point::new(bounds.x + fill, bounds.y + THUMB_SIZE / 2.0);
+        let center = Point::new(bounds.x + fill, bounds.y + bounds.height / 2.0);
 
         renderer.fill_quad(
             quad(
@@ -460,6 +532,134 @@ where
             ),
             fade(tokens.lavender, opacity),
         );
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        _layout: Layout<'b>,
+        _renderer: &Renderer,
+        _viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        let state = tree.state.downcast_ref::<State>();
+        if !self.slider_enabled || !state.tooltip_shown {
+            return None;
+        }
+        let cursor = state.cursor? + translation;
+        let label: Element<'b, Message, Theme, Renderer> = iced::widget::text(self.label())
+            .size(Pixels(TOOLTIP_FONT_SIZE))
+            .font(self.tokens.body_font())
+            .color(self.tokens.default_text_color)
+            .wrapping(Wrapping::None)
+            .into();
+        let label_tree = Tree::new(&label);
+
+        Some(overlay::Element::new(Box::new(SliderTooltip {
+            tokens: self.tokens,
+            label,
+            label_tree,
+            cursor,
+            panel: Rectangle::default(),
+        })))
+    }
+}
+
+/// The value tooltip, anchored to the pointer the way `TooltipOverlay` is.
+struct SliderTooltip<'a, Message, Renderer> {
+    tokens: Tokens,
+    label: Element<'a, Message, Theme, Renderer>,
+    label_tree: Tree,
+    cursor: Point,
+    panel: Rectangle,
+}
+
+impl<Message, Renderer> overlay::Overlay<Message, Theme, Renderer>
+    for SliderTooltip<'_, Message, Renderer>
+where
+    Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font>,
+{
+    fn layout(&mut self, renderer: &Renderer, bounds: Size) -> layout::Node {
+        let label = self.label.as_widget_mut().layout(
+            &mut self.label_tree,
+            renderer,
+            &layout::Limits::new(Size::ZERO, Size::INFINITE),
+        );
+        let label_size = label.size();
+        let panel_width = label_size.width + 2.0 * TOOLTIP_PADDING_H;
+        let panel_height = label_size.height + 2.0 * TOOLTIP_PADDING_V;
+
+        let flip_x =
+            self.cursor.x + TOOLTIP_OFFSET_X + panel_width > bounds.width - TOOLTIP_EDGE_MARGIN;
+        let flip_y =
+            self.cursor.y + TOOLTIP_OFFSET_Y + panel_height > bounds.height - TOOLTIP_EDGE_MARGIN;
+
+        let max_x = (bounds.width - panel_width - TOOLTIP_EDGE_MARGIN).max(TOOLTIP_EDGE_MARGIN);
+        let max_y = (bounds.height - panel_height - TOOLTIP_EDGE_MARGIN).max(TOOLTIP_EDGE_MARGIN);
+
+        let x = if flip_x {
+            self.cursor.x - TOOLTIP_OFFSET_X - panel_width
+        } else {
+            self.cursor.x + TOOLTIP_OFFSET_X
+        }
+        .clamp(TOOLTIP_EDGE_MARGIN, max_x);
+        let y = if flip_y {
+            self.cursor.y - TOOLTIP_OFFSET_Y - panel_height
+        } else {
+            self.cursor.y + TOOLTIP_OFFSET_Y
+        }
+        .clamp(TOOLTIP_EDGE_MARGIN, max_y);
+
+        let panel = Rectangle::new(Point::new(x, y), Size::new(panel_width, panel_height));
+        self.panel = panel;
+
+        let label = label.move_to(Point::new(
+            panel.x + TOOLTIP_PADDING_H,
+            panel.y + TOOLTIP_PADDING_V,
+        ));
+
+        layout::Node::with_children(bounds, vec![label])
+    }
+
+    fn draw(
+        &self,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+    ) {
+        let mut background = self.tokens.surface_2;
+        background.a = TOOLTIP_PANEL_ALPHA;
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds: self.panel,
+                border: Border {
+                    color: Color::TRANSPARENT,
+                    width: 0.0,
+                    radius: TOOLTIP_RADIUS.into(),
+                },
+                shadow: Shadow {
+                    color: TOOLTIP_SHADOW,
+                    offset: Vector::ZERO,
+                    blur_radius: TOOLTIP_SHADOW_BLUR,
+                },
+                snap: true,
+            },
+            Background::Color(background),
+        );
+
+        if let Some(child) = layout.children().next() {
+            self.label.as_widget().draw(
+                &self.label_tree,
+                renderer,
+                theme,
+                style,
+                child,
+                cursor,
+                &self.panel,
+            );
+        }
     }
 }
 
@@ -516,22 +716,7 @@ where
     Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font> + 'a,
 {
     fn from(slider: SliderBar<'a, Message>) -> Self {
-        let tokens = slider.tokens;
-        let slider_enabled = slider.slider_enabled;
-        let label = slider.label();
-
-        // The `.slint` component carries its own `TooltipArea`, so the panel is
-        // part of the port rather than something a caller has to remember. Its
-        // `wrap: false` pairs with `hovered`/`pressed` bound from the slider's
-        // area, which the trigger cannot be handed here: the hover and the drag
-        // live in the widget's `State`. `wrap: true` asks iced's tooltip to test
-        // the pointer against the bounds itself — the same test `has-hover`
-        // makes — so only `pressed: dragging`, showing the panel at once on a
-        // press, is lost. A disabled slider is left unwrapped, since a disabled
-        // `TouchArea` never reports the hover that would raise the panel.
-        TooltipArea::new(tokens, label)
-            .wrap(slider_enabled)
-            .view(Element::new(slider))
+        Element::new(slider)
     }
 }
 

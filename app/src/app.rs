@@ -494,9 +494,15 @@ impl App {
     pub fn update(&mut self, message: Message) -> Task<Message> {
         let navigation_before = self.shared.navigation.clone();
         let open_before = self.overlay_open_snapshot();
+        let settings_open_before = self.shared.shell.open;
         let task = self.route(message);
         let navigation = self.reconcile_navigation(&navigation_before);
         let settle = self.track_overlay_closes(open_before, self.overlay_open_snapshot());
+        let settings_open = if !settings_open_before && self.shared.shell.open {
+            self.settings.opened(&self.shared).map(Message::Settings)
+        } else {
+            Task::none()
+        };
 
         // Everything a surface draws is projected after the message, not before
         // it: a listing that just landed, a setting that was just written and an
@@ -517,10 +523,10 @@ impl App {
         {
             let opened = self.create_instance.opened().map(Message::CreateInstance);
 
-            return Task::batch([task, navigation, opened, settle]);
+            return Task::batch([task, navigation, opened, settle, settings_open]);
         }
 
-        Task::batch([task, navigation, settle])
+        Task::batch([task, navigation, settle, settings_open])
     }
 
     /// Answers a screen change, whether it came through [`Message::Navigate`],
@@ -535,6 +541,10 @@ impl App {
 
         if from == to {
             return Task::none();
+        }
+
+        if to != Screen::Game && self.shared.shell.open {
+            self.shared.shell.close();
         }
 
         self.screens.leaving = self.shared.navigation.leaving;
@@ -716,7 +726,14 @@ impl App {
 
                 match inner {
                     Bar::OpenSettings => {
-                        self.shared.shell.toggle();
+                        if self.shared.shell.open {
+                            self.shared.shell.close();
+                        } else {
+                            if self.shared.navigation.current != Screen::Game {
+                                self.shared.navigation.navigate(Screen::Game);
+                            }
+                            self.shared.shell.open_settings();
+                        }
 
                         Task::none()
                     }
@@ -1055,10 +1072,31 @@ impl App {
                 .music
                 .update(inner, &mut self.shared)
                 .map(Message::Music),
-            Message::Settings(inner) => self
-                .settings
-                .update(inner, &mut self.shared)
-                .map(Message::Settings),
+            Message::Settings(inner) => {
+                let config_changed = matches!(
+                    inner,
+                    crate::overlays::settings::controller::Message::ConfigChanged
+                );
+                let task = self
+                    .settings
+                    .update(inner, &mut self.shared)
+                    .map(Message::Settings);
+
+                if config_changed {
+                    self.music.config_changed(&mut self.shared);
+                    let background = self
+                        .background
+                        .update(
+                            crate::services::background::Message::SettingsChanged,
+                            &mut self.shared,
+                        )
+                        .map(Message::Background);
+
+                    Task::batch([task, background])
+                } else {
+                    task
+                }
+            }
             Message::Crash(inner) => self
                 .crash
                 .update(&mut self.shared, inner)
@@ -1276,83 +1314,12 @@ impl App {
     /// the shell's, and the eight sections' are the binding's, which is why this
     /// is a mapping and not a `map` on the element.
     fn drawer(&mut self, message: iced_ui_settings::Message) -> Task<Message> {
-        use iced_ui_settings::Message as Drawer;
-
-        match message {
-            Drawer::NavSelected(index) => {
-                self.shared.shell.active_section = index;
-
-                Task::none()
-            }
-            Drawer::Closed => {
-                self.shared.shell.close();
-
-                Task::none()
-            }
-            Drawer::General(inner) => self
-                .settings
-                .update(
-                    crate::overlays::settings::controller::Message::General(inner),
-                    &mut self.shared,
-                )
-                .map(Message::Settings),
-            Drawer::Game(inner) => self
-                .settings
-                .update(
-                    crate::overlays::settings::controller::Message::Game(inner),
-                    &mut self.shared,
-                )
-                .map(Message::Settings),
-            Drawer::Jvm(inner) => self
-                .settings
-                .update(
-                    crate::overlays::settings::controller::Message::Jvm(inner),
-                    &mut self.shared,
-                )
-                .map(Message::Settings),
-            Drawer::Appearance(inner) => self
-                .settings
-                .update(
-                    crate::overlays::settings::controller::Message::Appearance(inner),
-                    &mut self.shared,
-                )
-                .map(Message::Settings),
-            Drawer::Audio(inner) => self
-                .settings
-                .update(
-                    crate::overlays::settings::controller::Message::Audio(inner),
-                    &mut self.shared,
-                )
-                .map(Message::Settings),
-            Drawer::Download(inner) => self
-                .settings
-                .update(
-                    crate::overlays::settings::controller::Message::Download(inner),
-                    &mut self.shared,
-                )
-                .map(Message::Settings),
-            Drawer::Accessibility(inner) => self
-                .settings
-                .update(
-                    crate::overlays::settings::controller::Message::Accessibility(inner),
-                    &mut self.shared,
-                )
-                .map(Message::Settings),
-            Drawer::About(inner) => self
-                .settings
-                .update(
-                    crate::overlays::settings::controller::Message::About(inner),
-                    &mut self.shared,
-                )
-                .map(Message::Settings),
-            Drawer::Footer(inner) => self
-                .settings
-                .update(
-                    crate::overlays::settings::controller::Message::Footer(inner),
-                    &mut self.shared,
-                )
-                .map(Message::Settings),
-        }
+        self.settings
+            .update(
+                crate::overlays::settings::controller::Message::Drawer(message),
+                &mut self.shared,
+            )
+            .map(Message::Settings)
     }
 
     /// The instance list's context menu.

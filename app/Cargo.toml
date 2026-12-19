@@ -30,6 +30,7 @@ curseforge.workspace = true
 download.workspace = true
 install.workspace = true
 launch.workspace = true
+java-discovery.workspace = true
 version.workspace = true
 multiplayer.workspace = true
 music.workspace = true

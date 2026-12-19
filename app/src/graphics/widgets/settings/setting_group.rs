@@ -31,6 +31,7 @@ use std::borrow::Cow;
 
 use iced::advanced::graphics::geometry;
 use iced::advanced::layout::{self, Layout};
+use iced::advanced::overlay;
 use iced::advanced::renderer;
 use iced::advanced::text::Wrapping;
 use iced::advanced::widget::{Operation, Tree, tree};
@@ -227,6 +228,15 @@ impl State {
     }
 }
 
+/// The parts, moved from the group's own coordinates into the window's.
+fn absolute(rect: Rectangle, origin: Point) -> Rectangle {
+    Rectangle {
+        x: rect.x + origin.x,
+        y: rect.y + origin.y,
+        ..rect
+    }
+}
+
 impl<'a, Message, Renderer> Widget<Message, Theme, Renderer> for SettingGroup<'a, Message, Renderer>
 where
     Message: Clone + 'a,
@@ -412,12 +422,14 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
+        let origin = layout.bounds().position();
         let state = tree.state.downcast_ref::<State>();
         let has_title = self.title_view.is_some();
+        let reset = absolute(state.reset, origin);
         // The button is two pixels taller than the row holding it, and the
         // `.slint` hit-tests it there rather than inside the group's box.
         let over_reset =
-            self.resetable && has_title && !self.group_disabled && cursor.is_over(state.reset);
+            self.resetable && has_title && !self.group_disabled && cursor.is_over(reset);
 
         // A disabled group covers its rows in the `.slint`, so nothing under it
         // sees the pointer — and the wheel is not handed down either, which is
@@ -494,8 +506,9 @@ where
         }
 
         let state = tree.state.downcast_ref::<State>();
+        let reset = absolute(state.reset, layout.bounds().position());
 
-        if self.resetable && self.title_view.is_some() && cursor.is_over(state.reset) {
+        if self.resetable && self.title_view.is_some() && cursor.is_over(reset) {
             return mouse::Interaction::None;
         }
 
@@ -534,12 +547,14 @@ where
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
+        let origin = layout.bounds().position();
         let state = tree.state.downcast_ref::<State>();
         let children: Vec<Layout<'_>> = layout.children().collect();
         let offset = usize::from(self.title_view.is_some());
 
         if let (Some(title), Some(child)) = (self.title_view.as_ref(), children.first()) {
-            renderer.with_layer(state.title, |renderer| {
+            let title_clip = absolute(state.title, origin);
+            if let Some(child_viewport) = viewport.intersection(&title_clip) {
                 title.as_widget().draw(
                     &tree.children[0],
                     renderer,
@@ -547,13 +562,13 @@ where
                     style,
                     *child,
                     cursor,
-                    viewport,
+                    &child_viewport,
                 );
-            });
+            }
         }
 
         if self.resetable && self.title_view.is_some() {
-            let reset = state.reset;
+            let reset = absolute(state.reset, origin);
 
             if cursor.is_over(reset) && !self.group_disabled {
                 renderer.fill_quad(
@@ -617,11 +632,12 @@ where
         // top, which is what the `.slint`'s `group-border` is declared for. It
         // is transparent on the dark flavors without high contrast.
         let border = self.border_color();
+        let items = absolute(state.items, origin);
 
-        if border.a > 0.0 && state.items.height > 0.0 {
+        if border.a > 0.0 && items.height > 0.0 {
             renderer.fill_quad(
                 renderer::Quad {
-                    bounds: state.items,
+                    bounds: items,
                     border: Border {
                         color: border,
                         width: 1.0,
@@ -633,6 +649,48 @@ where
                 Background::Color(Color::TRANSPARENT),
             );
         }
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        let children: Vec<Layout<'b>> = layout.children().collect();
+        let offset = usize::from(self.title_view.is_some());
+        let mut tree_children = tree.children.iter_mut();
+        let mut overlays = Vec::new();
+
+        if let (Some(title), Some(child)) = (self.title_view.as_mut(), children.first()) {
+            let child_tree = tree_children.next().expect("the title child");
+            if let Some(overlay) =
+                title
+                    .as_widget_mut()
+                    .overlay(child_tree, *child, renderer, viewport, translation)
+            {
+                overlays.push(overlay);
+            }
+        }
+
+        for (item, child_tree, child) in self
+            .items
+            .iter_mut()
+            .zip(tree_children)
+            .zip(children.iter().skip(offset))
+            .map(|((item, child_tree), child)| (item, child_tree, *child))
+        {
+            if let Some(overlay) =
+                item.as_widget_mut()
+                    .overlay(child_tree, child, renderer, viewport, translation)
+            {
+                overlays.push(overlay);
+            }
+        }
+
+        (!overlays.is_empty()).then(|| overlay::Group::with_children(overlays).overlay())
     }
 }
 

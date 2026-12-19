@@ -195,37 +195,33 @@ impl<'a, Message> Input<'a, Message> {
                 .font(tokens.body_font())
                 .width(self.input_width)
                 .style(move |_, status| field_style(tokens, error, enabled, status))
-                .on_input_maybe(on_input.map(|on_input| {
+                .on_input_maybe(enabled.then_some(on_input).flatten().map(|on_input| {
                     move |text: String| on_input(accepted_text(number_only, &current, text))
                 }))
-                .on_submit_maybe(self.on_edited.clone())
+                .on_submit_maybe(enabled.then(|| self.on_edited.clone()).flatten())
                 .into();
 
         if !number_only {
             return field;
         }
 
+        let up = if enabled {
+            self.on_input
+                .clone()
+                .and_then(|on_input| step_message(&*on_input, self.value.as_ref(), 1))
+        } else {
+            None
+        };
+        let down = if enabled {
+            self.on_input
+                .clone()
+                .and_then(|on_input| step_message(&*on_input, self.value.as_ref(), -1))
+        } else {
+            None
+        };
         let stepper = column![
-            stepper_button::<Message, Renderer>(
-                tokens,
-                true,
-                enabled,
-                self.on_input.clone().and_then(|on_input| step_message(
-                    &*on_input,
-                    self.value.as_ref(),
-                    1
-                )),
-            ),
-            stepper_button::<Message, Renderer>(
-                tokens,
-                false,
-                enabled,
-                self.on_input.clone().and_then(|on_input| step_message(
-                    &*on_input,
-                    self.value.as_ref(),
-                    -1
-                )),
-            ),
+            stepper_button::<Message, Renderer>(tokens, true, enabled, up),
+            stepper_button::<Message, Renderer>(tokens, false, enabled, down),
         ];
 
         // A `Stack` announces the width it was given, not the one it lays its
@@ -300,11 +296,14 @@ where
     let opacity = if enabled { 1.0 } else { DISABLED };
 
     button(
-        text(glyph)
-            .size(Pixels(CHEVRON_SIZE))
-            .font(Renderer::ICON_FONT)
-            .shaping(Shaping::Basic)
-            .color(alpha(tokens.default_text_color, CHEVRON * opacity)),
+        container(
+            text(glyph)
+                .size(Pixels(CHEVRON_SIZE))
+                .font(Renderer::ICON_FONT)
+                .shaping(Shaping::Basic)
+                .color(alpha(tokens.default_text_color, CHEVRON * opacity)),
+        )
+        .center(Length::Fill),
     )
     .padding(Padding::ZERO)
     .width(Length::Fixed(SPINNER_WIDTH))

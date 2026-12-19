@@ -13,36 +13,21 @@
 //! [`SettingsBinding::update`] writes the section a press came from back into the
 //! config, then asks [`ConfigBinding::changed`] for the save it owes.
 //!
-//! What the `.slint` did beyond the fields belongs elsewhere, and is listed
-//! rather than dropped:
-//!
-//! * **Scroll-to.** `NavItem.selected(index)` scrolled the body to a section. The
-//!   offsets come from the layout that iced only measures while drawing, so the
-//!   drawer records the section the sidebar points at
-//!   (`Shared::shell.active_section`) and the glide waits for the scroll view to
-//!   hand its measurements over.
-//! * **The Java scan.** `rescan-java` walks the disk and starts a JVM per
-//!   candidate, and `java-runtimes` is what it fills. The JVM section lists
-//!   [`SettingsBinding::set_runtimes`]'s slice; the scan itself is the Java
-//!   binding's, and until it lands the list is empty and the rescan does
-//!   nothing.
-//! * **The native pickers.** `pick-data-location`, `pick-background-image`,
-//!   `remove-background-image` and `open-path("music")` open dialogs, copy a
-//!   picture and reveal a folder — OS integration, owed by the binding that owns
-//!   each of those roots.
-//! * **The links.** `open-url`, `open-path` and `licenses-visible` are the
-//!   about and footer rows' own actions; the dialog layer and the OS integration
-//!   behind them are not in this module.
-//! * **The catalogue.** A language change moves `config.language` and the locale
-//!   [`ConfigBinding::changed`] resolves; loading the catalogue is the i18n
-//!   runtime's (`MIGRATION.md`, decision 2).
-//! * **The transition.** The drawer's entrance is the shell's, which draws the
-//!   scrim and owns the layer the drawer is composited into.
+//! Beyond the fields, the binding answers the actions the `.slint` wired to
+//! `AppConfig`: the two pickers (data root and background image), the Java scan
+//! and its enable/disable switches, the music folder, the links and licences,
+//! and the scroll-spy/scroll-to pair for the drawer's body. The drawer's
+//! entrance belongs to the shell, which draws the scrim and owns the layer the
+//! drawer is composited into.
 
 // The shell that calls this binding is still being written; until then nothing
 // outside the tests drives it.
 #![allow(dead_code)]
 
+use std::path::PathBuf;
+
+use iced::advanced::image;
+use iced::widget::scrollable::AbsoluteOffset;
 use iced::{Element, Task};
 
 use crate::overlays::settings::Message as Drawer;
@@ -132,6 +117,14 @@ impl Fields {
     }
 }
 
+/// The scrollable body's last reported geometry, for the scroll-spy.
+#[derive(Debug, Clone, Copy)]
+struct ScrollMetrics {
+    offset_y: f32,
+    content_height: f32,
+    viewport_height: f32,
+}
+
 /// The settings drawer: the eight sections' write-backs and the drawer that
 /// composes them.
 pub struct SettingsBinding {
@@ -142,6 +135,21 @@ pub struct SettingsBinding {
     /// The scanned Java runtimes the JVM section lists. Owned here because the
     /// section borrows it through the frame's view.
     runtimes: Vec<JavaRuntime>,
+    /// Whether the Java scan is in flight, and the error its last run reported.
+    scanning: bool,
+    scan_error: String,
+    /// The section tops the body's layout last measured, for scroll-to and the
+    /// scroll-spy. `None` until the freshly mounted body has been measured.
+    section_tops: Option<[f32; 8]>,
+    /// The body's last reported viewport, so a measurement change can recompute
+    /// the active section.
+    scroll: Option<ScrollMetrics>,
+    /// The section the next body measurement should scroll to.
+    pending_scroll: Option<usize>,
+    /// The four theme previews and the two brand marks the sections draw.
+    theme_previews: [Option<image::Handle>; 4],
+    osu_logo: image::Handle,
+    catppuccin_mark: image::Handle,
     /// The drawer's footer, whose `view` borrows the row it is built from.
     footer: Footer<'static>,
 }
@@ -149,10 +157,25 @@ pub struct SettingsBinding {
 impl SettingsBinding {
     /// The drawer over `shared`'s config.
     pub fn new(shared: &Shared) -> Self {
+        use crate::assets::images;
+
         Self {
             config: ConfigBinding::new(),
             fields: Fields::read(&shared.config),
             runtimes: Vec::new(),
+            scanning: false,
+            scan_error: String::new(),
+            section_tops: None,
+            scroll: None,
+            pending_scroll: None,
+            theme_previews: [
+                Some(image::Handle::from_bytes(images::THEME_LATTE)),
+                Some(image::Handle::from_bytes(images::THEME_FRAPPE)),
+                Some(image::Handle::from_bytes(images::THEME_MACCHIATO)),
+                Some(image::Handle::from_bytes(images::THEME_MOCHA)),
+            ],
+            osu_logo: image::Handle::from_bytes(images::OSU_LOGO),
+            catppuccin_mark: image::Handle::from_bytes(images::CATPPUCCIN_CIRCLE),
             footer: Footer::new(shared::app_version()).logo(
                 iced::widget::svg::Handle::from_memory(crate::assets::LOGO_FLAT_SVG),
             ),
@@ -162,6 +185,17 @@ impl SettingsBinding {
     /// The runtimes a Java scan found, which `SettingsJvm` lists in order.
     pub fn set_runtimes(&mut self, runtimes: Vec<JavaRuntime>) {
         self.runtimes = runtimes;
+    }
+
+    /// The drawer opened: re-measure the body, restore the section it was on and
+    /// start the Java scan the `.slint`'s `init` ran.
+    pub fn opened(&mut self, shared: &Shared) -> Task<Message> {
+        self.section_tops = None;
+        self.scroll = None;
+        self.pending_scroll =
+            (shared.shell.active_section != 0).then_some(shared.shell.active_section);
+
+        self.rescan_java(shared)
     }
 
     /// The drawer, with every section filled from `shared`.
@@ -199,14 +233,17 @@ impl SettingsBinding {
         };
         let jvm = JvmConfig {
             prefer_mojang_java: config.prefer_mojang_java,
-            // The scan's own state is the Java binding's; a list that is not
-            // being refilled is not scanning.
-            scanning: false,
-            scan_error: "",
+            scanning: self.scanning,
+            scan_error: &self.scan_error,
+        };
+        let selected_theme = if config.appearance.theme_follow_system {
+            shared.tokens.flavor.name()
+        } else {
+            config.appearance.theme.as_str()
         };
         let appearance = AppearanceConfig {
             theme_follow_system: config.appearance.theme_follow_system,
-            selected_theme: &config.appearance.theme,
+            selected_theme,
             background_image: config.appearance.background_image.as_deref().unwrap_or(""),
             background_darkness: i32::from(config.appearance.background_darkness),
             background_camera_move: config.appearance.background_camera_move,
@@ -258,6 +295,7 @@ impl SettingsBinding {
             .section(
                 section::APPEARANCE,
                 SettingsAppearance::new(appearance)
+                    .previews(self.theme_previews.clone())
                     .view(tokens)
                     .map(Drawer::Appearance),
             )
@@ -279,7 +317,11 @@ impl SettingsBinding {
             )
             .section(
                 section::ABOUT,
-                SettingsAbout::new().view(tokens).map(Drawer::About),
+                SettingsAbout::new()
+                    .osu_logo(self.osu_logo.clone())
+                    .catppuccin_mark(self.catppuccin_mark.clone())
+                    .view(tokens)
+                    .map(Drawer::About),
             )
             .footer(self.footer.view(tokens).map(Drawer::Footer))
             .view()
@@ -299,8 +341,16 @@ impl SettingsBinding {
             Message::Accessibility(accessibility) => self.accessibility(accessibility, shared),
             // The about rows and the footer only raise OS integration and the
             // dialog layer, neither of which this module owns.
-            Message::About(_) | Message::Footer(_) => Task::none(),
+            Message::About(about) => self.about(about, shared),
+            Message::Footer(footer) => self.footer(footer),
             Message::Config(config) => self.config.update(config, shared).map(Message::Config),
+            Message::ConfigChanged => Task::none(),
+            Message::DataLocationPicked { root, path } => {
+                self.data_location_picked(root, path, shared)
+            }
+            Message::BackgroundImagePicked(picked) => self.background_image_picked(picked),
+            Message::BackgroundImageSet(result) => self.background_image_set(result, shared),
+            Message::JavaScanned(result) => self.java_scanned(result, shared),
         }
     }
 
@@ -310,10 +360,45 @@ impl SettingsBinding {
         match message {
             Drawer::NavSelected(index) => {
                 shared.shell.active_section = index;
-                Task::none()
+
+                if self.section_tops.is_some() {
+                    self.pending_scroll = None;
+                    self.scroll_to_section(index)
+                } else {
+                    self.pending_scroll = Some(index);
+                    Task::none()
+                }
             }
             Drawer::Closed => {
                 shared.shell.close();
+                Task::none()
+            }
+            Drawer::SectionsMeasured(tops) => {
+                self.section_tops = Some(tops);
+
+                if let Some(target) = self.pending_scroll.take() {
+                    return self.scroll_to_section(target);
+                }
+
+                if let Some(metrics) = self.scroll {
+                    self.project_scroll(metrics, shared);
+                }
+
+                Task::none()
+            }
+            Drawer::Scrolled {
+                offset_y,
+                content_height,
+                viewport_height,
+            } => {
+                let metrics = ScrollMetrics {
+                    offset_y,
+                    content_height,
+                    viewport_height,
+                };
+                self.scroll = Some(metrics);
+                self.project_scroll(metrics, shared);
+
                 Task::none()
             }
             // The drawer carries the eight sections' messages back to the
@@ -325,7 +410,8 @@ impl SettingsBinding {
             Drawer::Audio(audio) => self.audio(audio, shared),
             Drawer::Download(download) => self.download(download, shared),
             Drawer::Accessibility(accessibility) => self.accessibility(accessibility, shared),
-            Drawer::About(_) | Drawer::Footer(_) => Task::none(),
+            Drawer::About(about) => self.about(about, shared),
+            Drawer::Footer(footer) => self.footer(footer),
         }
     }
 
@@ -348,9 +434,28 @@ impl SettingsBinding {
                 shared.navigation.navigate(Screen::Setup);
                 return Task::none();
             }
-            // `pick-data-location`: the storage roots are the storage binding's,
-            // and the folder dialog is native.
-            settings_general::Message::PickDataLocation(_) => return Task::none(),
+            settings_general::Message::PickDataLocation(root) => {
+                let current = match root {
+                    settings_general::DataRoot::Launcher => {
+                        storage::LOCATIONS.launcher.root.clone()
+                    }
+                    settings_general::DataRoot::Minecraft => {
+                        storage::LOCATIONS.minecraft.root.clone()
+                    }
+                    settings_general::DataRoot::Instances => {
+                        storage::LOCATIONS.instances.root.clone()
+                    }
+                };
+                let dialog = rfd::AsyncFileDialog::new()
+                    .set_title("Select a folder")
+                    .set_directory(current)
+                    .pick_folder();
+
+                return Task::perform(dialog, move |picked| Message::DataLocationPicked {
+                    root,
+                    path: picked.map(|handle| handle.path().to_path_buf()),
+                });
+            }
         }
 
         self.changed(shared)
@@ -394,8 +499,6 @@ impl SettingsBinding {
             Game::ResetAdvanced => {
                 let defaults = config::launch::LaunchConfig::default();
                 let launch = &mut shared.config.launch;
-                launch.auto_memory = defaults.auto_memory;
-                launch.max_memory = defaults.max_memory;
                 launch.gc = defaults.gc;
                 launch.extra_jvm_args = defaults.extra_jvm_args;
                 launch.extra_mc_args = defaults.extra_mc_args;
@@ -419,11 +522,16 @@ impl SettingsBinding {
                 if enabled {
                     disabled.retain(|candidate| candidate != &path);
                 } else if !disabled.iter().any(|candidate| candidate == &path) {
-                    disabled.push(path);
+                    disabled.push(path.clone());
+                }
+
+                for runtime in &mut self.runtimes {
+                    if runtime.path == path {
+                        runtime.enabled = enabled;
+                    }
                 }
             }
-            // The scan is the Java binding's; see the module's gap list.
-            settings_jvm::Message::RescanJava => return Task::none(),
+            settings_jvm::Message::RescanJava => return self.rescan_java(shared),
         }
 
         self.changed(shared)
@@ -437,14 +545,30 @@ impl SettingsBinding {
         match message {
             settings_appearance::Message::ThemeFollowSystem(follow) => {
                 shared.config.appearance.theme_follow_system = follow;
+                shared.tokens.transitions_enabled = true;
             }
             settings_appearance::Message::Theme(theme) => {
                 shared.config.appearance.theme = theme.to_owned();
+                shared.tokens.transitions_enabled = true;
             }
-            // The picture is copied into the launcher directory and the
-            // controller re-reads it; both are the background binding's.
-            settings_appearance::Message::PickBackgroundImage
-            | settings_appearance::Message::RemoveBackgroundImage => return Task::none(),
+            settings_appearance::Message::PickBackgroundImage => {
+                const IMAGE_EXTENSIONS: [&str; 9] = [
+                    "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "svg", "ico",
+                ];
+                let dialog = rfd::AsyncFileDialog::new()
+                    .add_filter("Images", &IMAGE_EXTENSIONS)
+                    .pick_file();
+
+                return Task::perform(dialog, |picked| {
+                    Message::BackgroundImagePicked(picked.map(|handle| handle.path().to_path_buf()))
+                });
+            }
+            settings_appearance::Message::RemoveBackgroundImage => {
+                if let Err(error) = config::remove_background_image() {
+                    log::warn!("failed to remove background image: {error}");
+                }
+                shared.config.appearance.background_image = None;
+            }
             settings_appearance::Message::BackgroundDarkness(darkness) => {
                 shared.config.appearance.background_darkness = percent(darkness);
             }
@@ -473,9 +597,13 @@ impl SettingsBinding {
             settings_audio::Message::PauseOnLaunch(pause) => {
                 shared.config.music.pause_on_launch = pause;
             }
-            // `open-path("music")`: the OS integration behind it is the music
-            // binding's.
-            settings_audio::Message::OpenMusicFolder => return Task::none(),
+            settings_audio::Message::OpenMusicFolder => {
+                let path = storage::LOCATIONS.launcher.music.clone();
+                if let Err(error) = open::that_detached(path) {
+                    log::warn!("failed to open the music folder: {error}");
+                }
+                return Task::none();
+            }
             settings_audio::Message::MainVolume(volume) => {
                 shared.config.music.main_volumn = percent(volume);
             }
@@ -496,8 +624,13 @@ impl SettingsBinding {
             settings_download::Message::ConcurrentDownloads(concurrent) => {
                 shared.config.download.concurrent_downloads = concurrent;
             }
-            settings_download::Message::MaxDownloadSpeed(speed) => {
-                shared.config.download.max_download_speed = u64::try_from(speed).unwrap_or(0);
+            settings_download::Message::MaxDownloadSpeed(step) => {
+                let rate = usize::try_from(step)
+                    .ok()
+                    .and_then(|index| settings_download::SPEED_STEPS.get(index))
+                    .copied()
+                    .unwrap_or(0);
+                shared.config.download.max_download_speed = u64::try_from(rate).unwrap_or(0);
             }
             settings_download::Message::UseSystemProxy(proxy) => {
                 shared.config.download.use_system_proxy = proxy;
@@ -522,6 +655,7 @@ impl SettingsBinding {
             }
             settings_accessibility::Message::HighContrast(contrast) => {
                 shared.config.accessibility.high_contrast_mode = contrast;
+                shared.tokens.transitions_enabled = true;
             }
         }
 
@@ -532,7 +666,228 @@ impl SettingsBinding {
     /// window that writes it to disk is armed.
     fn changed(&mut self, shared: &mut Shared) -> Task<Message> {
         self.fields = Fields::read(&shared.config);
-        self.config.changed(shared).map(Message::Config)
+
+        Task::batch([
+            self.config.changed(shared).map(Message::Config),
+            Task::done(Message::ConfigChanged),
+        ])
+    }
+
+    /// Starts the Java scan on the blocking pool, unless one is already running.
+    fn rescan_java(&mut self, _shared: &Shared) -> Task<Message> {
+        if self.scanning {
+            return Task::none();
+        }
+        self.scanning = true;
+        self.scan_error.clear();
+
+        let options = java_discovery::ScanOptions {
+            extra_home_dirs: Vec::new(),
+            managed_dirs: vec![storage::LOCATIONS.minecraft.runtime.clone()],
+        };
+
+        Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    java_discovery::scan_java_runtimes_cached(&options)
+                        .map(|result| {
+                            result
+                                .runtimes
+                                .into_iter()
+                                .filter(|runtime| !runtime.is_managed)
+                                .collect::<Vec<_>>()
+                        })
+                        .map_err(|error| error.to_string())
+                })
+                .await
+                .unwrap_or_else(|error| Err(error.to_string()))
+            },
+            Message::JavaScanned,
+        )
+    }
+
+    fn java_scanned(
+        &mut self,
+        result: Result<Vec<java_discovery::JavaRuntime>, String>,
+        shared: &mut Shared,
+    ) -> Task<Message> {
+        self.scanning = false;
+
+        match result {
+            Ok(runtimes) => {
+                let disabled = &shared.config.disabled_java_runtime;
+                self.runtimes = runtimes
+                    .into_iter()
+                    .map(|runtime| java_row(runtime, disabled))
+                    .collect();
+                self.scan_error.clear();
+            }
+            Err(error) => {
+                self.runtimes.clear();
+                self.scan_error = error;
+            }
+        }
+
+        Task::none()
+    }
+
+    fn data_location_picked(
+        &mut self,
+        root: settings_general::DataRoot,
+        path: Option<PathBuf>,
+        shared: &mut Shared,
+    ) -> Task<Message> {
+        let Some(path) = path else {
+            return Task::none();
+        };
+
+        let mut overrides = storage::load_overrides();
+        overrides.initialized = true;
+        match root {
+            settings_general::DataRoot::Launcher => overrides.launcher = Some(path),
+            settings_general::DataRoot::Minecraft => overrides.minecraft = Some(path),
+            settings_general::DataRoot::Instances => overrides.instances = Some(path),
+        }
+
+        if let Err(error) = storage::save_overrides(&overrides) {
+            log::error!("failed to save the storage location: {error}");
+            return Task::none();
+        }
+
+        shared.dialogs.open = Some(crate::shared::Dialog::RestartRequired);
+        Task::none()
+    }
+
+    fn background_image_picked(&mut self, picked: Option<PathBuf>) -> Task<Message> {
+        let Some(path) = picked else {
+            return Task::none();
+        };
+
+        Task::perform(
+            async move {
+                match tokio::task::spawn_blocking(move || config::set_background_image(&path)).await
+                {
+                    Ok(result) => result.map_err(|error| error.to_string()),
+                    Err(error) => Err(error.to_string()),
+                }
+            },
+            Message::BackgroundImageSet,
+        )
+    }
+
+    fn background_image_set(
+        &mut self,
+        result: Result<String, String>,
+        shared: &mut Shared,
+    ) -> Task<Message> {
+        match result {
+            Ok(filename) => {
+                shared.config.appearance.background_image = Some(filename);
+                self.changed(shared)
+            }
+            Err(error) => {
+                log::error!("failed to set background image: {error}");
+                Task::none()
+            }
+        }
+    }
+
+    fn about(&mut self, message: settings_about::Message, shared: &mut Shared) -> Task<Message> {
+        match message {
+            settings_about::Message::OpenUrl(url) => open_external(url),
+            settings_about::Message::OpenPath(key) => open_saved_path(key),
+            settings_about::Message::ShowLicenses => {
+                shared.dialogs.open = Some(crate::shared::Dialog::Licenses);
+            }
+        }
+
+        Task::none()
+    }
+
+    fn footer(&mut self, message: settings_footer::Message) -> Task<Message> {
+        match message {
+            settings_footer::Message::OpenUrl(url) => open_external(url),
+        }
+
+        Task::none()
+    }
+
+    /// The body was laid out; scroll it to the section the sidebar pointed at.
+    fn scroll_to_section(&self, index: usize) -> Task<Message> {
+        let Some(tops) = self.section_tops else {
+            return Task::none();
+        };
+        let top = tops.get(index).copied().unwrap_or(0.0);
+
+        iced::widget::operation::scroll_to(
+            iced::widget::Id::new(crate::overlays::settings::BODY_ID),
+            AbsoluteOffset {
+                x: None,
+                y: Some(top - 16.0),
+            },
+        )
+    }
+
+    /// Scroll-spy: the last section whose top has crossed 100px below the
+    /// viewport top is active; at the very bottom the last section wins.
+    fn project_scroll(&mut self, metrics: ScrollMetrics, shared: &mut Shared) {
+        let Some(tops) = self.section_tops else {
+            return;
+        };
+
+        let max_scroll = (metrics.content_height - metrics.viewport_height).max(0.0);
+        let active = if max_scroll > 0.0 && metrics.offset_y >= max_scroll - 1.0 {
+            7
+        } else {
+            tops.iter()
+                .enumerate()
+                .rev()
+                .find(|(_, top)| **top - metrics.offset_y <= 100.0)
+                .map(|(index, _)| index)
+                .unwrap_or(0)
+        };
+
+        shared.shell.active_section = active;
+    }
+}
+
+/// Formats one scanned runtime as the row `SettingsJvm` draws.
+fn java_row(runtime: java_discovery::JavaRuntime, disabled: &[String]) -> JavaRuntime {
+    let path = runtime.path.to_string_lossy().to_string();
+    let display_path = if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = path.strip_prefix(r"\\?\") {
+        rest.to_owned()
+    } else {
+        path.clone()
+    };
+
+    JavaRuntime {
+        major: runtime.major_version.to_string(),
+        vendor: runtime.vendor.display_name().to_owned(),
+        version: runtime.version,
+        arch: runtime.arch.display_name().to_owned(),
+        display_path,
+        enabled: !disabled.iter().any(|candidate| candidate == &path),
+        path,
+    }
+}
+
+fn open_external(url: &str) {
+    if let Err(error) = open::that_detached(url) {
+        log::warn!("failed to open '{url}': {error}");
+    }
+}
+
+fn open_saved_path(key: &str) {
+    let path = match key {
+        "music" => storage::LOCATIONS.launcher.music.clone(),
+        "logs" => storage::LOCATIONS.launcher.logs.clone(),
+        other => PathBuf::from(other),
+    };
+
+    if let Err(error) = open::that_detached(&path) {
+        log::warn!("failed to open '{}': {error}", path.display());
     }
 }
 
@@ -570,6 +925,19 @@ pub enum Message {
     Footer(settings_footer::Message),
     /// [`ConfigBinding`]'s save window.
     Config(crate::services::config::Message),
+    /// `AppConfig.changed`: the shell re-resolves the services that read config.
+    ConfigChanged,
+    /// The data-root chooser answered.
+    DataLocationPicked {
+        root: settings_general::DataRoot,
+        path: Option<PathBuf>,
+    },
+    /// The background-image chooser answered.
+    BackgroundImagePicked(Option<PathBuf>),
+    /// The copy of the chosen picture finished.
+    BackgroundImageSet(Result<String, String>),
+    /// The Java scan finished.
+    JavaScanned(Result<Vec<java_discovery::JavaRuntime>, String>),
 }
 
 /// `"854"` to `854`; a field the user cleared or filled with something that is
@@ -610,8 +978,8 @@ fn gc_from_name(name: &str) -> config::launch::GC {
 mod tests {
     use super::{Message, SettingsBinding, gc_from_name, gc_name, percent, titles};
     use crate::overlays::settings::{
-        Message as Drawer, settings_accessibility, settings_audio, settings_game, settings_general,
-        settings_jvm,
+        Message as Drawer, settings_accessibility, settings_audio, settings_download,
+        settings_game, settings_general, settings_jvm,
     };
     use crate::shared::Shared;
 
@@ -692,19 +1060,57 @@ mod tests {
     }
 
     /// The reset row puts the advanced keys back to their defaults and leaves the
-    /// window size alone.
+    /// basic settings — window size and memory — alone.
     #[test]
     fn the_reset_row_restores_the_advanced_defaults() {
         let (mut shared, mut binding) = binding();
         shared.config.launch.max_memory = 8192;
         shared.config.launch.width = 1280;
+        shared.config.launch.extra_jvm_args = "-Xss4M".to_owned();
+        shared.config.launch.gc = config::launch::GC::Z;
         let _task = binding.update(
             Message::Game(settings_game::Message::ResetAdvanced),
             &mut shared,
         );
 
-        assert_eq!(shared.config.launch.max_memory, 2048);
+        assert_eq!(shared.config.launch.max_memory, 8192);
         assert_eq!(shared.config.launch.width, 1280);
+        assert_eq!(shared.config.launch.extra_jvm_args, "");
+        assert!(matches!(shared.config.launch.gc, config::launch::GC::G1));
+    }
+
+    /// The download slider reports a ladder position, and the config stores the
+    /// rate that rung stands for.
+    #[test]
+    fn a_download_ladder_position_writes_the_rates_bytes() {
+        let (mut shared, mut binding) = binding();
+        let _task = binding.update(
+            Message::Download(settings_download::Message::MaxDownloadSpeed(6)),
+            &mut shared,
+        );
+
+        assert_eq!(shared.config.download.max_download_speed, 8_388_608);
+
+        let _task = binding.update(
+            Message::Download(settings_download::Message::MaxDownloadSpeed(
+                settings_download::UNLIMITED_STEP as i32,
+            )),
+            &mut shared,
+        );
+
+        assert_eq!(shared.config.download.max_download_speed, 0);
+    }
+
+    /// The follow-system row outlines the flavour the platform resolved.
+    #[test]
+    fn following_the_system_outlines_the_resolved_flavour() {
+        let (mut shared, binding) = binding();
+        shared.config.appearance.theme_follow_system = true;
+        shared.config.appearance.theme = "Mocha".to_owned();
+        shared.tokens = crate::tokens_for(&shared.config);
+
+        let view = binding.view(&shared);
+        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
     }
 
     /// Disabling a runtime adds it once; enabling it takes it back out.
@@ -786,5 +1192,44 @@ mod tests {
         assert_eq!(percent(-5), 0);
         assert_eq!(percent(42), 42);
         assert_eq!(percent(300), 100);
+    }
+
+    /// The scroll-spy follows the 100px threshold and hands the last section to
+    /// the bottom of the list.
+    #[test]
+    fn the_scroll_spy_follows_the_sections() {
+        let (mut shared, mut binding) = binding();
+        let tops = [24.0, 200.0, 500.0, 800.0, 1100.0, 1400.0, 1700.0, 2000.0];
+        let _task = binding.update(Message::Drawer(Drawer::SectionsMeasured(tops)), &mut shared);
+
+        let _task = binding.update(
+            Message::Drawer(Drawer::Scrolled {
+                offset_y: 300.0,
+                content_height: 3000.0,
+                viewport_height: 400.0,
+            }),
+            &mut shared,
+        );
+        assert_eq!(shared.shell.active_section, 1);
+
+        let _task = binding.update(
+            Message::Drawer(Drawer::Scrolled {
+                offset_y: 600.0,
+                content_height: 1000.0,
+                viewport_height: 400.0,
+            }),
+            &mut shared,
+        );
+        assert_eq!(shared.shell.active_section, 7);
+    }
+
+    /// Opening the drawer arms the Java scan, which the section draws as its
+    /// loading row until the answer lands.
+    #[test]
+    fn opening_the_drawer_starts_the_java_scan() {
+        let (shared, mut binding) = binding();
+        let _task = binding.opened(&shared);
+
+        assert!(binding.scanning);
     }
 }

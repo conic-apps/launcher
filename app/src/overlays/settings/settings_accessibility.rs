@@ -47,15 +47,6 @@ fn high_contrast() -> &'static str {
 /// The `version-reminder` options, which are the values `AppConfig` stores.
 const REMINDERS: [&str; 3] = ["off", "release", "all"];
 
-/// The same three, as the select reads them.
-fn reminder_names() -> [&'static str; 3] {
-    [
-        crate::i18n::settings::settings_accessibility::off(),
-        crate::i18n::settings::settings_accessibility::release(),
-        crate::i18n::settings::settings_accessibility::release_and_snapshots(),
-    ]
-}
-
 /// The `AppConfig` keys this section reads.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AccessibilityConfig<'a> {
@@ -80,14 +71,24 @@ mod tables {
     }
 
     pub(super) fn reminder_names() -> &'static [String] {
-        static TABLE: OnceLock<Vec<String>> = OnceLock::new();
+        use crate::i18n::Lang;
 
-        TABLE.get_or_init(|| {
-            super::reminder_names()
-                .iter()
-                .map(|name| (*name).to_owned())
-                .collect()
-        })
+        static TABLES: OnceLock<[Vec<String>; Lang::COUNT]> = OnceLock::new();
+
+        let tables = TABLES.get_or_init(|| {
+            std::array::from_fn(|index| {
+                let lang = Lang::ALL[index];
+
+                vec![
+                    crate::i18n::settings::settings_accessibility::off_in(lang).to_owned(),
+                    crate::i18n::settings::settings_accessibility::release_in(lang).to_owned(),
+                    crate::i18n::settings::settings_accessibility::release_and_snapshots_in(lang)
+                        .to_owned(),
+                ]
+            })
+        });
+
+        &tables[crate::i18n::active().index()]
     }
 }
 

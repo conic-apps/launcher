@@ -20,10 +20,9 @@
 //! * **`scroll-to(index)`.** It needs the same measurements, so the caller
 //!   issues the `Task` against the body's [`BODY_ID`]; this file only names it.
 //! * **The entrance.** The sidebar slides in over 260ms and the body over 320ms,
-//!   leaving on the same tracks at 200ms and 260ms, each with a matching fade.
-//!   iced has neither subtree opacity nor subtree transform, so
-//!   [`SettingsOverlay`] draws the resting state and the enter/leave belongs to
-//!   the shell that owns the scrim (`MIGRATION.md`, capability gaps).
+//!   leaving on the same tracks at 200ms and 260ms, each with a matching fade;
+//!   the forked `Animate` wrapper owns both tracks inside this file. The scrim
+//!   above the game screen belongs to the shell.
 //!
 //! Two smaller ones, both inside [`NavItem`]: the active marker's 100ms height
 //! and opacity animation snaps here, and `overflow: elide` has no ellipsis
@@ -45,14 +44,20 @@ pub mod theme_row;
 
 use std::time::Duration;
 
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::overlay;
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Shell, Widget};
 use iced::animation::Easing;
 use iced::widget::{Column, Row, Space, container, mouse_area, opaque, space, stack, text};
-use iced::{Element, Length, Padding};
+use iced::{
+    Color, Element, Event, Length, Padding, Point, Rectangle, Renderer, Size, Theme, Vector, mouse,
+};
 
 use crate::graphics::motion::cubic_bezier;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
-use crate::graphics::widgets::containers::scroll_view::ScrollView;
+use crate::graphics::widgets::containers::scroll_view::{ScrollView, content_height};
 use iced::widget::Animate;
 use iced::widget::Position;
 
@@ -79,8 +84,8 @@ const MARKER_HEIGHT: f32 = 16.0;
 /// active, `transparentize(0.25)` idle.
 const NAV_ICON: f32 = 16.0;
 const NAV_LABEL_SIZE: f32 = 13.0;
-const INK_ACTIVE: f32 = 0.1;
-const INK_IDLE: f32 = 0.25;
+const INK_ACTIVE: f32 = 0.9;
+const INK_IDLE: f32 = 0.75;
 /// `surface-1.transparentize(0.2)`, the active row's fill.
 const ACTIVE_FILL: f32 = 0.8;
 
@@ -216,24 +221,42 @@ impl<'a> NavItem<'a> {
             );
 
         let active = self.active;
-        let row = container(content)
+        let row = container(content).width(Length::Fill).height(Length::Fill);
+
+        let mut button = iced::widget::button(row)
             .width(Length::Fill)
             .height(Length::Fixed(NAV_HEIGHT))
-            .style(move |_| container::Style {
-                background: if active { Some(fill.into()) } else { None },
-                border: iced::Border {
-                    radius: NAV_RADIUS.into(),
-                    ..iced::Border::default()
-                },
-                ..container::Style::default()
+            .padding(0)
+            .style(move |_, status| {
+                use iced::widget::button::Status;
+
+                let mut hover = tokens.surface_0;
+                hover.a = ACTIVE_FILL;
+                let background = match status {
+                    Status::Pressed => Some(fill.into()),
+                    Status::Hovered if active => Some(fill.into()),
+                    Status::Hovered => Some(hover.into()),
+                    _ if active => Some(fill.into()),
+                    _ => None,
+                };
+
+                iced::widget::button::Style {
+                    background,
+                    text_color: Color::TRANSPARENT,
+                    border: iced::Border {
+                        radius: NAV_RADIUS.into(),
+                        ..iced::Border::default()
+                    },
+                    shadow: iced::Shadow::default(),
+                    snap: true,
+                }
             });
 
-        match self.selected {
-            Some(index) => iced::widget::mouse_area(row)
-                .on_press(Message::NavSelected(index))
-                .into(),
-            None => row.into(),
+        if let Some(index) = self.selected {
+            button = button.on_press(Message::NavSelected(index));
         }
+
+        button.into()
     }
 }
 
@@ -286,9 +309,12 @@ impl<'a> SettingsSection<'a> {
                             ..iced::Font::default()
                         })
                         .color(tokens.text)
-                        .width(Length::Fill),
+                        .width(Length::Fill)
+                        .align_y(iced::alignment::Vertical::Center),
                 )
                 .width(Length::Fill)
+                .height(Length::Fixed(18.0))
+                .align_y(iced::alignment::Vertical::Center)
                 .padding(Padding {
                     top: 0.0,
                     right: 0.0,
@@ -369,15 +395,12 @@ impl<'a> SettingsOverlay<'a> {
         let tokens = self.tokens;
         let open = self.open;
 
-        let mut body = Column::new()
-            .width(Length::Fill)
-            .spacing(BODY_SPACING)
-            .padding(Padding {
-                top: BODY_PADDING_TOP,
-                right: BODY_PADDING_RIGHT,
-                bottom: BODY_PADDING_BOTTOM,
-                left: BODY_PADDING_LEFT,
-            });
+        let mut body = SettingsBody::new().spacing(BODY_SPACING).padding(Padding {
+            top: BODY_PADDING_TOP,
+            right: BODY_PADDING_RIGHT,
+            bottom: BODY_PADDING_BOTTOM,
+            left: BODY_PADDING_LEFT,
+        });
 
         for (title, section) in self.titles.iter().zip(self.sections) {
             let heading = SettingsSection::new(tokens, title);
@@ -394,6 +417,11 @@ impl<'a> SettingsOverlay<'a> {
 
         let scroller = ScrollView::new(tokens, body)
             .id(iced::widget::Id::new(BODY_ID))
+            .on_scroll(|viewport| Message::Scrolled {
+                offset_y: viewport.absolute_offset().y,
+                content_height: content_height(&viewport),
+                viewport_height: viewport.bounds().height,
+            })
             .view();
 
         let mut nav = Column::new()
@@ -450,7 +478,7 @@ impl<'a> SettingsOverlay<'a> {
 
         let body: Element<'a, Message> = Animate::enter(body, open)
             .opacity(0.0, 1.0)
-            .translate((-width, 0.0), (0.0, 0.0))
+            .translate((-width - SIDEBAR_WIDTH, 0.0), (0.0, 0.0))
             .enter_duration(CONTENT_ENTER)
             .enter_easing(Easing::Custom(enter_curve))
             .leave_duration(CONTENT_LEAVE)
@@ -484,12 +512,271 @@ impl<'a> SettingsOverlay<'a> {
     }
 }
 
+/// The scrolling body: the eight sections and the footer stacked with the body's
+/// padding and spacing, recording each section's top for the scroll-spy.
+struct SettingsBody<'a> {
+    children: Vec<Element<'a, Message>>,
+    padding: Padding,
+    spacing: f32,
+}
+
+impl<'a> SettingsBody<'a> {
+    fn new() -> Self {
+        Self {
+            children: Vec::new(),
+            padding: Padding::ZERO,
+            spacing: 0.0,
+        }
+    }
+
+    fn padding(mut self, padding: Padding) -> Self {
+        self.padding = padding;
+        self
+    }
+
+    fn spacing(mut self, spacing: f32) -> Self {
+        self.spacing = spacing;
+        self
+    }
+
+    fn push(mut self, child: impl Into<Element<'a, Message>>) -> Self {
+        self.children.push(child.into());
+        self
+    }
+}
+
+#[derive(Debug, Default)]
+struct BodyState {
+    offsets: [f32; 8],
+    reported: [f32; 8],
+    measured: bool,
+    laid_out: bool,
+}
+
+impl Widget<Message, Theme, Renderer> for SettingsBody<'_> {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Shrink)
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        self.children.iter().map(Tree::new).collect()
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(&self.children);
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<BodyState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(BodyState::default())
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let width = limits.max().width;
+        let inner_width = (width - self.padding.left - self.padding.right).max(0.0);
+        let child_limits = layout::Limits::new(
+            Size::new(inner_width, 0.0),
+            Size::new(inner_width, f32::INFINITY),
+        );
+        let mut y = self.padding.top;
+        let mut offsets = [0.0; 8];
+        let mut nodes = Vec::with_capacity(self.children.len());
+
+        for (index, (child, child_tree)) in self
+            .children
+            .iter_mut()
+            .zip(tree.children.iter_mut())
+            .enumerate()
+        {
+            if index > 0 {
+                y += self.spacing;
+            }
+            if index < offsets.len() {
+                offsets[index] = y;
+            }
+
+            let node = child
+                .as_widget_mut()
+                .layout(child_tree, renderer, &child_limits);
+            let height = node.size().height;
+            nodes.push(node.move_to(Point::new(self.padding.left, y)));
+            y += height;
+        }
+
+        let state = tree.state.downcast_mut::<BodyState>();
+        state.offsets = offsets;
+        state.laid_out = true;
+
+        layout::Node::with_children(Size::new(width, y + self.padding.bottom), nodes)
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            for ((child, child_tree), child_layout) in self
+                .children
+                .iter_mut()
+                .zip(tree.children.iter_mut())
+                .zip(layout.children())
+            {
+                child
+                    .as_widget_mut()
+                    .operate(child_tree, child_layout, renderer, operation);
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        for ((child, child_tree), child_layout) in self
+            .children
+            .iter_mut()
+            .zip(tree.children.iter_mut())
+            .zip(layout.children())
+        {
+            child.as_widget_mut().update(
+                child_tree,
+                event,
+                child_layout,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+
+        let state = tree.state.downcast_mut::<BodyState>();
+        if state.laid_out && (!state.measured || state.offsets != state.reported) {
+            state.reported = state.offsets;
+            state.measured = true;
+            shell.publish(Message::SectionsMeasured(state.offsets));
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &Renderer,
+    ) -> mouse::Interaction {
+        self.children
+            .iter()
+            .zip(&tree.children)
+            .zip(layout.children())
+            .map(|((child, child_tree), child_layout)| {
+                child.as_widget().mouse_interaction(
+                    child_tree,
+                    child_layout,
+                    cursor,
+                    viewport,
+                    renderer,
+                )
+            })
+            .max()
+            .unwrap_or_default()
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &iced::advanced::renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        if let Some(clipped_viewport) = layout.bounds().intersection(viewport) {
+            for ((child, child_tree), child_layout) in self
+                .children
+                .iter()
+                .zip(&tree.children)
+                .zip(layout.children())
+                .filter(|(_, layout)| layout.bounds().intersects(&clipped_viewport))
+            {
+                child.as_widget().draw(
+                    child_tree,
+                    renderer,
+                    theme,
+                    style,
+                    child_layout,
+                    cursor,
+                    viewport,
+                );
+            }
+        }
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        overlay::from_children(
+            &mut self.children,
+            tree,
+            layout,
+            renderer,
+            viewport,
+            translation,
+        )
+    }
+}
+
+impl<'a> From<SettingsBody<'a>> for Element<'a, Message> {
+    fn from(body: SettingsBody<'a>) -> Self {
+        Self::new(body)
+    }
+}
+
 /// The drawer's own callbacks, plus one variant per section so a caller's
 /// `update` reaches the section that owns the row.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Message {
     /// `NavItem.selected(…)`: the section to scroll to.
     NavSelected(usize),
+    /// The body's layout measured the top of each section, in content
+    /// coordinates.
+    SectionsMeasured([f32; 8]),
+    /// The body's viewport moved, which the scroll-spy reads.
+    Scrolled {
+        offset_y: f32,
+        content_height: f32,
+        viewport_height: f32,
+    },
     /// `closed`: a click landed on the game screen outside the drawer. The
     /// `.slint` raises it from its own full-size `outside-touch`; here the shell
     /// that composites the drawer over the screen raises it, and the drawer

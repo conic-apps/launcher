@@ -102,7 +102,7 @@ pub struct GeneralConfig<'a> {
 mod tables {
     use std::sync::OnceLock;
 
-    use super::{CHANNELS, DropdownOption, LANGUAGE_KEYS, beta, stable};
+    use super::{CHANNELS, DropdownOption, LANGUAGE_KEYS, beta, beta_in, stable, stable_in};
 
     pub(super) fn languages() -> &'static [DropdownOption] {
         static TABLE: OnceLock<Vec<DropdownOption>> = OnceLock::new();
@@ -137,17 +137,25 @@ mod tables {
     }
 
     pub(super) fn channel_names() -> &'static [String] {
-        static TABLE: OnceLock<Vec<String>> = OnceLock::new();
+        use crate::i18n::Lang;
 
-        TABLE.get_or_init(|| {
-            CHANNELS
-                .iter()
-                .map(|name| match *name {
-                    "beta" => beta().to_owned(),
-                    _ => stable().to_owned(),
-                })
-                .collect()
-        })
+        static TABLES: OnceLock<[Vec<String>; Lang::COUNT]> = OnceLock::new();
+
+        let tables = TABLES.get_or_init(|| {
+            std::array::from_fn(|index| {
+                let lang = Lang::ALL[index];
+
+                CHANNELS
+                    .iter()
+                    .map(|name| match *name {
+                        "beta" => beta_in(lang).to_owned(),
+                        _ => stable_in(lang).to_owned(),
+                    })
+                    .collect()
+            })
+        });
+
+        &tables[crate::i18n::active().index()]
     }
 }
 
@@ -309,6 +317,12 @@ fn stable() -> &'static str {
 }
 fn beta() -> &'static str {
     crate::i18n::settings::settings_general::beta()
+}
+fn stable_in(lang: crate::i18n::Lang) -> &'static str {
+    crate::i18n::settings::settings_general::stable_in(lang)
+}
+fn beta_in(lang: crate::i18n::Lang) -> &'static str {
+    crate::i18n::settings::settings_general::beta_in(lang)
 }
 
 #[cfg(test)]

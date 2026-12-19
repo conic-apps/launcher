@@ -5,14 +5,14 @@
 //! `settings/settings-footer.slint`: the app's name, version, copyright and the
 //! Mojang disclaimer, below the drawer's last section.
 //!
-//! Two properties of the `.slint` do not survive as written. The logo is
-//! `@image-url("../../assets/logo-flat.svg")` `colorize`d with the body text
-//! colour, so the caller passes an SVG handle and the footer tints it. The
-//! disclaimer is `@markdown` with a single link, and Slint underlines a
-//! `Style::Link` span unconditionally; iced's text has no underline, so the link
-//! is the same blue without one (`MIGRATION.md`, capability gaps).
+//! The logo is `@image-url("../../assets/logo-flat.svg")` `colorize`d with
+//! `Theme.text`, so the caller passes an SVG handle and the footer tints it.
+//! The disclaimer is one rich-text paragraph with its single link inline,
+//! matching the `.slint` `StyledText`.
 
-use iced::widget::{Column, Row, Space, container, svg, text};
+use iced::advanced::text::Wrapping;
+use iced::widget::text::Span;
+use iced::widget::{Column, Space, container, rich_text, svg, text};
 use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
@@ -47,10 +47,9 @@ fn name() -> &'static str {
 const COPYRIGHT: &str = "Copyright 2022-2026 ConicMC developers. All rights reserved.";
 
 /// The disclaimer, split around its one link.
-const DISCLAIMER: &str = "Conic Launcher is not an official Minecraft product and is not \
-                         approved or associated with Mojang Studios. \"Minecraft\" is a \
-                         trademark of Mojang AB. Any use of the Minecraft brand in this project \
-                         complies with the Mojang Studios ";
+fn disclaimer() -> &'static str {
+    crate::i18n::settings::settings_about::conic_launcher_is_not_an_official_minecraft_product_and_is_not_approved_or_associated_with_mojang_studios_minecraft_is_a_trademark_of_mojang_ab_any_use_of_the_minecraft_brand_in_this_project_complies_with_the_mojang_studios()
+}
 fn disclaimer_link() -> &'static str {
     crate::i18n::settings::settings_about::brand_and_asset_guidelines()
 }
@@ -93,6 +92,7 @@ impl<'a> Footer<'a> {
             color.a = LABEL_ALPHA;
             color
         };
+        let logo_ink = tokens.text;
 
         let mut column = Column::new()
             .width(Length::Fill)
@@ -109,7 +109,9 @@ impl<'a> Footer<'a> {
                 svg(handle)
                     .width(Length::Fixed(LOGO_WIDTH))
                     .content_fit(iced::ContentFit::Contain)
-                    .style(move |_, _| svg::Style { color: Some(ink) }),
+                    .style(move |_, _| svg::Style {
+                        color: Some(logo_ink),
+                    }),
             );
             column = column.push(
                 Space::new()
@@ -118,21 +120,21 @@ impl<'a> Footer<'a> {
             );
         }
 
-        // `cross-axis-alignment: center` is the horizontal axis here.
-        let disclaimer = Row::new()
-            .push(text(DISCLAIMER).size(FINE_SIZE).color(ink))
-            .push(
-                iced::widget::button(text(disclaimer_link()).size(FINE_SIZE).color(tokens.blue))
-                    .padding(0)
-                    .style(|_, _| iced::widget::button::Style {
-                        background: None,
-                        ..Default::default()
-                    })
-                    .on_press(Message::OpenUrl(GUIDELINES_URL)),
-            )
-            .push(text(disclaimer_end()).size(FINE_SIZE).color(ink))
+        let spans = [
+            Span::new(disclaimer()).color(ink),
+            Span::new(disclaimer_link())
+                .color(tokens.blue)
+                .link(GUIDELINES_URL)
+                .underline(true),
+            Span::new(disclaimer_end()).color(ink),
+        ];
+        let disclaimer = rich_text(spans)
+            .size(FINE_SIZE)
+            .font(tokens.body_font())
             .width(Length::Fill)
-            .wrap();
+            .align_x(iced::alignment::Horizontal::Center)
+            .wrapping(Wrapping::Word)
+            .on_link_click(Message::OpenUrl);
 
         column = column
             .push(
@@ -175,16 +177,12 @@ impl<'a> Footer<'a> {
                     .width(Length::Fill)
                     .height(Length::Fixed(SPACER_COPYRIGHT)),
             )
-            .push(
-                container(Row::with_children([disclaimer.into()]).width(Length::Fill))
-                    .width(Length::Fill)
-                    .padding(Padding {
-                        top: 0.0,
-                        right: DISCLAIMER_INSET / 2.0,
-                        bottom: 0.0,
-                        left: DISCLAIMER_INSET / 2.0,
-                    }),
-            );
+            .push(container(disclaimer).width(Length::Fill).padding(Padding {
+                top: 0.0,
+                right: DISCLAIMER_INSET / 2.0,
+                bottom: 0.0,
+                left: DISCLAIMER_INSET / 2.0,
+            }));
 
         column.into()
     }

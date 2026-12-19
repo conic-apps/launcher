@@ -141,12 +141,8 @@ impl SettingsAudio {
                     .on_press(Message::OpenMusicFolder),
             );
 
-        let music_rows = Column::new()
-            .width(Length::Fill)
-            .push(Element::from(music))
-            .push(Element::from(options));
-
-        let music_group = SettingGroup::new(tokens, [music_rows]).title(background_music());
+        let music_group = SettingGroup::new(tokens, [Element::from(music), Element::from(options)])
+            .title(background_music());
 
         let volumes = SettingGroup::new(
             tokens,

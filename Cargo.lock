@@ -690,6 +690,7 @@ dependencies = [
  "install",
  "instance",
  "instance-import",
+ "java-discovery",
  "launch",
  "log",
  "modrinth",

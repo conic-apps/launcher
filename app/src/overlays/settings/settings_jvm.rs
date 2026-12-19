@@ -32,9 +32,9 @@ const LIST_SPACING: f32 = 1.0;
 fn auto_install() -> &'static str {
     crate::i18n::settings::settings_jvm::auto_install_java_runtime()
 }
-const AUTO_INSTALL_DESCRIPTION: &str = "When enabled, the launcher will automatically download \
-                                        the appropriate Java runtime before launching. When \
-                                        disabled, only system-installed Java will be used";
+fn auto_install_description() -> &'static str {
+    crate::i18n::settings::settings_jvm::when_enabled_the_launcher_will_automatically_download_the_appropriate_java_runtime_before_launching_when_disabled_only_system_installed_java_will_be_used()
+}
 
 /// `@tr("Allow launching the game with these system Java runtimes")`.
 fn allow_system() -> &'static str {
@@ -54,9 +54,9 @@ fn scan_failed() -> &'static str {
 fn no_runtimes() -> &'static str {
     crate::i18n::game::java_runtime_list::no_installed_java_runtimes_detected()
 }
-const NO_RUNTIMES_DESCRIPTION: &str = "After enabling \"Prefer Mojang-provided Java runtime\", \
-                                       Conic Launcher will automatically download the required \
-                                       Java from Mojang servers";
+fn no_runtimes_description() -> &'static str {
+    crate::i18n::game::java_runtime_list::after_enabling_prefer_mojang_provided_java_runtime_conic_launcher_will_automatically_download_the_required_java_from_mojang_servers()
+}
 
 /// `Java `, the prefix of every runtime row's title.
 const JAVA_PREFIX: &str = "Java ";
@@ -129,7 +129,7 @@ impl<'a> SettingsJvm<'a> {
         let auto_install = SettingGroup::new(
             tokens,
             [SettingItem::new(tokens, auto_install())
-                .description(AUTO_INSTALL_DESCRIPTION)
+                .description(auto_install_description())
                 .group_first(true)
                 .group_last(true)
                 .trailing(
@@ -216,7 +216,7 @@ impl<'a> JavaRuntimeList<'a> {
             return column
                 .push(
                     SettingItem::new(tokens, no_runtimes())
-                        .description(NO_RUNTIMES_DESCRIPTION)
+                        .description(no_runtimes_description())
                         .group_last(self.group_last),
                 )
                 .into();

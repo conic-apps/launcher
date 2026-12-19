@@ -26,12 +26,15 @@
 //! the rows appear as the clip opens.
 
 use iced::advanced::layout::{self, Layout};
+use iced::advanced::overlay;
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
 use iced::animation::{Animation, Easing};
 use iced::time::{Duration, Instant};
-use iced::{Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, mouse, window};
+use iced::{
+    Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse, window,
+};
 
 /// The `.slint` file's `duration: 200ms`.
 const DURATION: Duration = Duration::from_millis(200);
@@ -203,14 +206,23 @@ impl<Message> Widget<Message, Theme, Renderer> for SettingReveal<'_, Message> {
                 state.open.go_mut(if self.shown { 1.0 } else { 0.0 }, *now);
             }
 
-            if state.open.is_animating(*now) {
+            let moving = state.open.is_animating(*now);
+            let painted = if moving {
+                state.open.interpolate_with(|value| value, *now)
+            } else if self.shown {
+                1.0
+            } else {
+                0.0
+            };
+            let changed = state.painted != painted;
+            state.painted = painted;
+
+            if moving || changed {
                 // A redraw moves the clip; a layout moves the rows below it.
                 shell.request_redraw();
                 shell.invalidate_layout();
             }
         }
-
-        state.painted = state.open.interpolate_with(|value| value, Instant::now());
 
         let clip = layout.bounds();
 
@@ -281,8 +293,9 @@ impl<Message> Widget<Message, Theme, Renderer> for SettingReveal<'_, Message> {
         viewport: &Rectangle,
     ) {
         let clip = layout.bounds();
+        let painted = tree.state.downcast_ref::<State>().painted;
 
-        if clip.height <= CLOSED {
+        if painted <= 0.0 || clip.height <= CLOSED {
             return;
         }
 
@@ -304,6 +317,42 @@ impl<Message> Widget<Message, Theme, Renderer> for SettingReveal<'_, Message> {
                 );
             }
         });
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        let clip = layout.bounds();
+        let mut overlays = Vec::new();
+
+        for (row, child_tree, child_layout) in self
+            .rows
+            .iter_mut()
+            .zip(tree.children.iter_mut())
+            .zip(layout.children())
+            .map(|((row, child_tree), child_layout)| (row, child_tree, child_layout))
+        {
+            if !child_layout.bounds().intersects(&clip) {
+                continue;
+            }
+
+            if let Some(overlay) = row.as_widget_mut().overlay(
+                child_tree,
+                child_layout,
+                renderer,
+                viewport,
+                translation,
+            ) {
+                overlays.push(overlay);
+            }
+        }
+
+        (!overlays.is_empty()).then(|| overlay::Group::with_children(overlays).overlay())
     }
 }
 
