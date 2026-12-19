@@ -231,8 +231,18 @@ fn on_key(key: iced::keyboard::Key, modifiers: iced::keyboard::Modifiers) -> Opt
         }
     }
 
-    match key {
+    match key.as_ref() {
         Key::Named(Named::Escape) => Some(Message::Escape),
+        Key::Named(Named::Enter) => Some(Message::DialogConfirm),
+        Key::Character(c) if !modifiers.command() && !modifiers.control() && !modifiers.alt() => {
+            let mut chars = c.chars();
+            match (chars.next(), chars.next()) {
+                (Some(digit @ '1'..='9'), None) => {
+                    Some(Message::DialogShortcut((digit as u8 - b'0') as usize))
+                }
+                _ => None,
+            }
+        }
         Key::Named(Named::ArrowUp) => Some(Message::MoveSelection(-1)),
         Key::Named(Named::ArrowDown) => Some(Message::MoveSelection(1)),
         _ => None,
@@ -325,6 +335,12 @@ pub enum Message {
     Crash(crate::overlays::crash::controller::Message),
     /// The dialog layer's own.
     Dialogs(crate::overlays::dialogs::controller::Message),
+    /// Enter, or the `1` shortcut: press the confirmation's affirmative action.
+    DialogConfirm,
+    /// A numbered shortcut, `1` through `9`, on the confirmation's buttons.
+    DialogShortcut(usize),
+    /// A confirmation's leave animation finished and its layer may unmount.
+    DialogLeaveSettled(u64),
     /// The create-instance dialog's own.
     InstanceSettings(crate::overlays::instance_settings::controller::Message),
     /// The first-run wizard's binding.
@@ -494,10 +510,12 @@ impl App {
     pub fn update(&mut self, message: Message) -> Task<Message> {
         let navigation_before = self.shared.navigation.clone();
         let open_before = self.overlay_open_snapshot();
+        let dialog_before = self.shared.dialogs.open;
         let settings_open_before = self.shared.shell.open;
         let task = self.route(message);
         let navigation = self.reconcile_navigation(&navigation_before);
         let settle = self.track_overlay_closes(open_before, self.overlay_open_snapshot());
+        let dialog_settle = self.track_dialog_close(dialog_before, self.shared.dialogs.open);
         let settings_open = if !settings_open_before && self.shared.shell.open {
             self.settings.opened(&self.shared).map(Message::Settings)
         } else {
@@ -523,10 +541,49 @@ impl App {
         {
             let opened = self.create_instance.opened().map(Message::CreateInstance);
 
-            return Task::batch([task, navigation, opened, settle, settings_open]);
+            return Task::batch([
+                task,
+                navigation,
+                opened,
+                settle,
+                dialog_settle,
+                settings_open,
+            ]);
         }
 
-        Task::batch([task, navigation, settle, settings_open])
+        Task::batch([task, navigation, settle, dialog_settle, settings_open])
+    }
+
+    /// Keeps a closed confirmation mounted for its leave animation and drops it
+    /// once the animation's timer fires.
+    fn track_dialog_close(
+        &mut self,
+        before: Option<super::shared::Dialog>,
+        after: Option<super::shared::Dialog>,
+    ) -> Task<Message> {
+        if after.is_some() {
+            self.dialogs.clear_leaving();
+
+            return Task::none();
+        }
+
+        if let Some(dialog) = before
+            && crate::overlays::dialogs::controller::is_confirmation(dialog)
+        {
+            let generation = self.dialogs.begin_leave(dialog);
+
+            return Task::perform(
+                async move {
+                    tokio::time::sleep(
+                        crate::graphics::widgets::containers::popup_dialog::EXIT_DURATION,
+                    )
+                    .await;
+                },
+                move |()| Message::DialogLeaveSettled(generation),
+            );
+        }
+
+        Task::none()
     }
 
     /// Answers a screen change, whether it came through [`Message::Navigate`],
@@ -670,6 +727,18 @@ impl App {
             // key while it is open — `command-palette.slint`'s own `key-pressed`
             // handler — and only otherwise does it return home.
             Message::Escape => {
+                if self
+                    .shared
+                    .dialogs
+                    .open
+                    .is_some_and(crate::overlays::dialogs::controller::is_confirmation)
+                {
+                    return self
+                        .dialogs
+                        .cancel_current(&mut self.shared)
+                        .map(Message::Dialogs);
+                }
+
                 if self.shared.palette.visible() {
                     return crate::overlays::command_palette::controller::update(
                         &mut self.shared,
@@ -1101,10 +1170,37 @@ impl App {
                 .crash
                 .update(&mut self.shared, inner)
                 .map(Message::Crash),
-            Message::Dialogs(inner) => self
+            Message::Dialogs(inner) => {
+                let deleted = matches!(
+                    &inner,
+                    crate::overlays::dialogs::controller::Message::InstanceDeleted(Ok(()))
+                );
+                let task = self
+                    .dialogs
+                    .update(inner, &mut self.shared)
+                    .map(Message::Dialogs);
+
+                // A completed delete asks the list for a fresh read, which also
+                // drops a selection that named the instance that just went.
+                if deleted {
+                    Task::batch([task, self.reload_instances()])
+                } else {
+                    task
+                }
+            }
+            Message::DialogConfirm => self
                 .dialogs
-                .update(inner, &mut self.shared)
+                .confirm_current(&mut self.shared)
                 .map(Message::Dialogs),
+            Message::DialogShortcut(index) => self
+                .dialogs
+                .shortcut(index, &mut self.shared)
+                .map(Message::Dialogs),
+            Message::DialogLeaveSettled(generation) => {
+                self.dialogs.settle_leave(generation);
+
+                Task::none()
+            }
             Message::InstanceSettings(inner) => {
                 if let crate::overlays::instance_settings::controller::Message::Request(request) =
                     inner

@@ -14,6 +14,7 @@ pub mod display;
 pub mod markdown;
 pub mod settings;
 
+pub use containers::popup_dialog::PopupDialog;
 pub use containers::reveal::Reveal;
 pub use containers::scroll_view::{ScrollView, ScrollViewHorizontal};
 pub use containers::slide_in::SlideIn;
@@ -21,6 +22,7 @@ pub use containers::slide_transition::SlideTransition;
 pub use containers::zoom_transition::ZoomTransition;
 pub use controls::button::Button;
 pub use controls::checkbox::Checkbox;
+pub use controls::dialog_button::{DialogButton, DialogButtonKind};
 pub use controls::dropdown::{DropdownOption, DropdownSelect};
 pub use controls::input::Input;
 pub use controls::list_item::ListItem;

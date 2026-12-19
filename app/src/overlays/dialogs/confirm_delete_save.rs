@@ -6,18 +6,12 @@
 //!
 //! The Chinese source text is kept inside `@tr`, so an untranslated locale still
 //! reads it.
-//!
-//! The body is [`ConfirmWarningBody`] on the shared dialog shell; see
-//! `super::panel` for the shell's height, which comes from the body there for
-//! the reason the `.slint` gives: `Dialog` has no `fit-content`.
 
 use iced::Element;
-use iced::widget::space;
 
 use crate::graphics::theme::Tokens;
 
-use super::confirm_warning::ConfirmWarningBody;
-use super::panel;
+use super::confirm_dialog::ConfirmDialog;
 
 /// `@tr("ConfirmDeleteSave" => "存档文件夹将永久删除，这是最后的反悔机会")`.
 fn detail() -> &'static str {
@@ -83,16 +77,16 @@ impl<'a> ConfirmDeleteSave<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let body = ConfirmWarningBody::new()
-            .title_text(title(self.save_name()))
-            .detail_text(detail())
+        ConfirmDialog::deletion()
+            .visible(self.visible)
+            .header(title(self.save_name()))
+            .body(detail())
             .cancel_text(cancel())
             .confirm_text(confirm())
             .confirm_enabled(!self.deleting)
             .on_cancel(Message::Cancel)
-            .on_confirm(Message::Confirm);
-
-        panel(tokens, self.visible, body.view(tokens))
+            .on_confirm(Message::Confirm)
+            .view(tokens)
     }
 }
 

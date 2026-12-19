@@ -46,6 +46,7 @@ pub struct Scrim {
     show_duration: Duration,
     hide_duration: Duration,
     hide_delay: Duration,
+    easing: Easing,
 }
 
 impl Default for Scrim {
@@ -62,6 +63,7 @@ impl Scrim {
             show_duration: SHOW_DURATION,
             hide_duration: HIDE_DURATION,
             hide_delay: HIDE_DELAY,
+            easing: Easing::EaseOutQuad,
         }
     }
 
@@ -94,6 +96,12 @@ impl Scrim {
         self.hide_delay = delay;
         self
     }
+
+    /// The curve both directions of the fade follow.
+    pub fn easing(mut self, easing: Easing) -> Self {
+        self.easing = easing;
+        self
+    }
 }
 
 /// `animate level`: 150ms to take the dim, 200ms with a 100ms delay to give it
@@ -109,16 +117,18 @@ struct Fade {
     started: Option<Instant>,
     duration: Duration,
     delay: Duration,
+    easing: Easing,
 }
 
 impl Fade {
-    fn rest(level: f32) -> Self {
+    fn rest(level: f32, easing: Easing) -> Self {
         Self {
             origin: level,
             target: level,
             started: None,
             duration: SHOW_DURATION,
             delay: Duration::ZERO,
+            easing,
         }
     }
 
@@ -133,15 +143,23 @@ impl Fade {
             .as_secs_f32();
         let progress = (elapsed / self.duration.as_secs_f32()).clamp(0.0, 1.0);
 
-        self.origin + (self.target - self.origin) * Easing::EaseOutQuad.value(progress)
+        self.origin + (self.target - self.origin) * self.easing.value(progress)
     }
 
-    fn go(&mut self, target: f32, duration: Duration, delay: Duration, now: Instant) {
+    fn go(
+        &mut self,
+        target: f32,
+        duration: Duration,
+        delay: Duration,
+        easing: Easing,
+        now: Instant,
+    ) {
         self.origin = self.value(now);
         self.target = target;
         self.started = Some(now);
         self.duration = duration;
         self.delay = delay;
+        self.easing = easing;
     }
 
     fn in_progress(&self, now: Instant) -> bool {
@@ -160,11 +178,11 @@ struct State {
 }
 
 impl State {
-    fn new(_wanted: bool) -> Self {
+    fn new(easing: Easing) -> Self {
         // Always start dark-free so a scrim mounted already wanted (a dialog
         // kept outside the app root's always-mounted one) plays its entrance.
         Self {
-            fade: Fade::rest(HIDDEN),
+            fade: Fade::rest(HIDDEN, easing),
             level: HIDDEN,
             last_wanted: false,
         }
@@ -193,7 +211,7 @@ where
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(State::new(self.wanted))
+        tree::State::new(State::new(self.easing))
     }
 
     fn update(
@@ -222,11 +240,15 @@ where
                 if self.wanted {
                     state
                         .fade
-                        .go(SHOWN, self.show_duration, Duration::ZERO, now);
+                        .go(SHOWN, self.show_duration, Duration::ZERO, self.easing, now);
                 } else {
-                    state
-                        .fade
-                        .go(HIDDEN, self.hide_duration, self.hide_delay, now);
+                    state.fade.go(
+                        HIDDEN,
+                        self.hide_duration,
+                        self.hide_delay,
+                        self.easing,
+                        now,
+                    );
                 }
 
                 shell.request_redraw();

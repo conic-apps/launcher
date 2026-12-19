@@ -4,6 +4,7 @@
 
 //! Container components.
 
+pub mod popup_dialog;
 pub mod reveal;
 pub mod scroll_view;
 pub mod slide_in;

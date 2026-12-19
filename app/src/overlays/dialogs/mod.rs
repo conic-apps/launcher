@@ -2,35 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/dialogs/`: the confirmations the shell raises over the window.
+//! The dialogs the shell raises over the window.
 //!
-//! A dialog here is a pure widget. It takes what the `.slint` read out of a
-//! global as its own properties and reports the callbacks as its own `Message`,
-//! so what `Dialogs.confirm-…-visible = false` and `DeleteSaveState.confirm()`
-//! used to do directly stays with the composition root.
-//!
-//! They also share the shell — `ui/overlays/shell/dialog.slint`'s dim and its
-//! centred panel — which lives here as `panel` rather than as a component of
-//! its own: the shell's remaining property, `dismissible`, is left at its default
-//! by every dialog in this directory, so a press on the dim closes nothing.
-//!
-//! What the shell does that a `view` cannot:
-//!
-//! * The enter and the leave. The `.slint` fades the dim over 200ms, scales the
-//!   panel from 90% and fades it over 300ms, and eases every later height change.
-//!   A `view` builds the panel from scratch each frame and owns no state, so the
-//!   panel appears and disappears at once and a height change snaps. The dim holds
-//!   a fade while the dialog stays mounted, because it is `Scrim`, which owns
-//!   one — 0.26 of black over 150ms rather than the dialog's 0.259 over 200ms; a
-//!   dialog that `visible` takes out of the tree comes back already dimmed.
-//! * `content-scale` and `opacity` on the panel, which no iced element applies to
-//!   a subtree.
-//! * A press on the dim reaches `FocusManager.clear()` and `WindowDrag.start()`.
-//!   iced has no window-wide focus, and the drag belongs to the shell, so the port
-//!   keeps the press from reaching the screen below (`opaque`) and stops there.
-//! * `clip-box`, which cuts the content to the panel's inner box. iced clips to a
-//!   rectangle and this port clips nothing, so a body taller than the panel draws
-//!   past it.
+//! Confirmations are built from [`confirm_dialog::ConfirmDialog`] on the shared
+//! [`PopupDialog`](crate::graphics::widgets::PopupDialog) design-system widget:
+//! osu's `PopupDialog` / `ConfirmDialog` / `DangerousActionDialog` /
+//! `DeletionDialog` split, with the launcher's tokens and motion. The older
+//! [`shell::Dialog`] remains the shell for the forms, lists and messages that are
+//! not confirmations.
 
 pub mod controller;
 pub mod shell;
@@ -41,89 +20,12 @@ pub mod confirm_cancel_task;
 pub mod confirm_delete_account;
 pub mod confirm_delete_instance;
 pub mod confirm_delete_save;
+pub mod confirm_dialog;
 pub mod confirm_quit_app;
 pub mod confirm_stop_game;
-pub mod confirm_warning;
 pub mod instance_import;
 pub mod mod_install;
 pub mod restart_required;
-
-use std::borrow::Cow;
-
-use iced::widget::{container, text};
-use iced::{Alignment, Color, Element, Length, Padding, Pixels, alignment};
-
-use crate::graphics::styles::{ButtonClass, ButtonOverrides};
-use crate::graphics::theme::Tokens;
-
-/// The dim and the panel a dialog draws its body on, at the `.slint` shell's
-/// defaults — the shorthand for the dialogs that set none of its properties.
-fn panel<'a, Message: Clone + 'a>(
-    tokens: Tokens,
-    visible: bool,
-    body: impl Into<Element<'a, Message>>,
-) -> Element<'a, Message> {
-    Dialog::new(tokens, body).dialog_visible(visible).view()
-}
-
-/// `ui/graphics/controls/button.slint`'s `height: 30px`, `font-size: 11px`, and the
-/// 16px its `min-width` adds on each side of the label.
-const BUTTON_HEIGHT: f32 = 30.0;
-
-const BUTTON_LABEL_SIZE: f32 = 11.0;
-
-const BUTTON_PADDING: f32 = 16.0;
-
-const BUTTON_GAP: f32 = 8.0;
-
-const BUTTON_RADIUS: f32 = 4.0;
-
-fn dialog_button<'a, Message: Clone + 'a>(
-    tokens: Tokens,
-    label: impl Into<Cow<'a, str>>,
-    fill: Color,
-    enabled: bool,
-    on_press: Option<Message>,
-) -> Element<'a, Message> {
-    let label = label.into();
-
-    let overrides = ButtonOverrides {
-        background: Some(fill),
-        text_color: Some(tokens.text_inverse),
-        radius: Some(BUTTON_RADIUS),
-        ..ButtonOverrides::default()
-    };
-
-    // iced places a button's content at its padding box's top-left corner, so the
-    // label is handed the whole box to centre itself in.
-    let label = container(
-        text(label)
-            .size(Pixels(BUTTON_LABEL_SIZE))
-            .font(tokens.body_font()),
-    )
-    .width(Length::Fill)
-    .height(Length::Fill)
-    .align_x(alignment::Horizontal::Center)
-    .align_y(Alignment::Center);
-
-    iced::widget::button(label)
-        .width(Length::Fill)
-        .height(Length::Fixed(BUTTON_HEIGHT))
-        .padding(Padding {
-            top: 0.0,
-            right: BUTTON_PADDING,
-            bottom: 0.0,
-            left: BUTTON_PADDING,
-        })
-        .style(move |_, status| tokens.button(ButtonClass::Default, overrides, enabled, status))
-        .on_press_maybe(on_press)
-        .into()
-}
-
-fn with_alpha(mut color: Color, alpha: f32) -> Color {
-    color.a = alpha;
-    color
-}
 
 #[cfg(test)]
 mod tests {

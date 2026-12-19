@@ -4,17 +4,12 @@
 
 //! `dialogs/confirm-delete-account.slint`: the confirmation for dropping the
 //! locally stored credentials. The account itself is untouched.
-//!
-//! The body is [`ConfirmWarningBody`] on the shared dialog shell; see
-//! `super::panel` for what the shell's enter and leave cost the port.
 
 use iced::Element;
-use iced::widget::space;
 
 use crate::graphics::theme::Tokens;
 
-use super::confirm_warning::ConfirmWarningBody;
-use super::panel;
+use super::confirm_dialog::ConfirmDialog;
 
 /// `@tr("ConfirmDeleteAccount" => "The locally stored credentials will be
 /// removed. The account itself is not affected")`. The iced frontend has no
@@ -68,16 +63,16 @@ impl<'a> ConfirmDeleteAccount<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let body = ConfirmWarningBody::new()
-            .title_text(title(self.name))
-            .detail_text(detail())
+        ConfirmDialog::deletion()
+            .visible(self.visible)
+            .header(title(self.name))
+            .body(detail())
             .cancel_text(cancel())
             .confirm_text(confirm())
             .confirm_enabled(!self.deleting)
             .on_cancel(Message::Cancel)
-            .on_confirm(Message::Confirm);
-
-        panel(tokens, self.visible, body.view(tokens))
+            .on_confirm(Message::Confirm)
+            .view(tokens)
     }
 }
 

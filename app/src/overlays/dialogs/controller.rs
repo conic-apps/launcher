@@ -120,11 +120,6 @@ fn delete_instance_warning() -> &'static str {
     crate::i18n::dialogs::confirm_delete_instance::confirm_delete_instance()
 }
 
-/// `DeleteInstanceState.playtime-label`.
-fn playtime_label() -> &'static str {
-    crate::i18n::dialogs::confirm_delete_instance::play_time_label()
-}
-
 /// How much of the card background's left is faded to transparent, which the
 /// decoded pixels carry because neither `.slint` nor iced can mask a picture.
 const BACKGROUND_LEFT_FADE: f32 = 0.5;
@@ -154,8 +149,6 @@ pub enum Message {
     StopTask(TaskId),
     /// The account store's own replies, forwarded by [`accounts::update`].
     Accounts(accounts::Message),
-    /// The instance's background, decoded for the card.
-    InstancePicture { id: String, picture: Option<Handle> },
     /// `instance::delete_instance` finished.
     InstanceDeleted(Result<(), String>),
     /// `content::saves::delete_save` finished.
@@ -177,6 +170,21 @@ pub struct DialogState {
     launch_error: Option<LaunchError>,
     /// `Licenses`: the credits list, read from the JSON baked into the binary.
     licenses: Licenses,
+    /// The last confirmation, kept mounted while its leave animation plays.
+    leaving: Option<Leaving>,
+    /// Generations for the leave timer, so a stale settle cannot hide a newer
+    /// dialog's leave.
+    leave_generation: u64,
+    /// The cancel prompt's last subject, kept across the close so the leaving
+    /// dialog still names the task it was asking about.
+    last_cancel_subject: String,
+}
+
+/// One confirmation still drawing its leave.
+#[derive(Debug, Clone)]
+struct Leaving {
+    dialog: Dialog,
+    generation: u64,
 }
 
 impl DialogState {
@@ -189,84 +197,90 @@ impl DialogState {
     }
 
     /// The dialog currently raised in [`Shared::dialogs`], if it is one this
-    /// layer draws. A closed prompt draws nothing.
+    /// layer draws. A closed confirmation stays mounted for its leave.
     pub fn view(&self, shared: &Shared) -> Element<'_, Message> {
+        if let Some(dialog) = shared.dialogs.open {
+            return self.draw(dialog, true, shared);
+        }
+
+        if let Some(leaving) = &self.leaving {
+            return self.draw(leaving.dialog, false, shared);
+        }
+
+        iced::widget::Space::new()
+            .width(iced::Length::Fill)
+            .height(iced::Length::Fill)
+            .into()
+    }
+
+    fn draw(&self, dialog: Dialog, visible: bool, shared: &Shared) -> Element<'_, Message> {
         let tokens = shared.tokens;
 
-        match shared.dialogs.open {
-            Some(Dialog::ConfirmDeleteInstance) | Some(Dialog::DeleteInstance) => {
-                let mut delete_body = ConfirmDeleteBody::new()
+        match dialog {
+            Dialog::ConfirmDeleteInstance | Dialog::DeleteInstance => {
+                let delete_body = ConfirmDeleteBody::new()
                     .warning(delete_instance_warning())
                     .name(&self.delete_instance.name)
-                    .loader(&self.delete_instance.loader)
-                    .minecraft_version(&self.delete_instance.minecraft_version)
-                    .has_background(self.delete_instance.picture.is_some())
-                    .playtime(&self.delete_instance.playtime)
-                    .playtime_label(playtime_label())
                     .deleting(self.delete_instance.deleting)
                     .on_cancel(DeleteInstanceMessage::Cancel)
                     .on_confirm(DeleteInstanceMessage::Confirm);
 
-                if let Some(picture) = self.delete_instance.picture.clone() {
-                    delete_body = delete_body.background(picture);
-                }
-
                 ConfirmDeleteInstance::new()
-                    .visible(true)
+                    .visible(visible)
                     .body(delete_body)
                     .view(tokens)
                     .map(Message::DeleteInstance)
             }
-            Some(Dialog::LaunchErrors) => {
+            Dialog::LaunchErrors => {
                 // Only `raise_launch_error` raises this dialog, and it sets the
                 // reason first; a dialog raised by hand would otherwise have
                 // nothing to draw.
                 let launch_error = self.launch_error.unwrap_or(LaunchError::NoAccount);
 
                 LaunchErrorDialogs::new(launch_error)
-                    .visible(true)
+                    .visible(visible)
                     .view(tokens)
                     .map(Message::LaunchError)
             }
-            Some(Dialog::Licenses) => LicensesDialog::new()
-                .visible(true)
+            Dialog::Licenses => LicensesDialog::new()
+                .visible(visible)
                 .crates(self.licenses.crates.clone())
                 .fonts(self.licenses.fonts.clone())
                 .view(tokens)
                 .map(Message::Licenses),
-            Some(Dialog::DeleteSave) => ConfirmDeleteSave::new()
-                .visible(true)
+            Dialog::DeleteSave => ConfirmDeleteSave::new()
+                .visible(visible)
                 .level_name(&self.delete_save.level_name)
                 .folder(&self.delete_save.folder)
                 .deleting(self.delete_save.deleting)
                 .view(tokens)
                 .map(Message::DeleteSave),
-            Some(Dialog::DeleteAccount) => ConfirmDeleteAccount::new()
-                .visible(true)
+            Dialog::DeleteAccount => ConfirmDeleteAccount::new()
+                .visible(visible)
                 .name(&self.delete_account.name)
                 .deleting(self.delete_account.deleting)
                 .view(tokens)
                 .map(Message::DeleteAccount),
-            Some(Dialog::ConfirmCancelTask) => ConfirmCancelTask::new()
-                .visible(true)
+            Dialog::ConfirmCancelTask => ConfirmCancelTask::new()
+                .visible(visible)
                 .subject(
                     self.cancel_task
                         .as_ref()
                         .map(|pending| pending.subject.as_str())
-                        .unwrap_or_default(),
+                        .unwrap_or(self.last_cancel_subject.as_str()),
                 )
                 .view(tokens)
                 .map(Message::CancelTask),
-            Some(Dialog::ConfirmStopGame) => ConfirmStopGame::new()
-                .visible(true)
+            Dialog::ConfirmStopGame => ConfirmStopGame::new()
+                .visible(visible)
                 .view(tokens)
                 .map(Message::StopGame),
-            Some(Dialog::ConfirmQuitApp) => ConfirmQuitApp::new()
-                .visible(true)
+            Dialog::ConfirmQuitApp => ConfirmQuitApp::new()
+                .visible(visible)
                 .view(tokens)
                 .map(Message::Quit),
-            Some(Dialog::RestartRequired) => RestartRequired::new()
-                .visible(true)
+            Dialog::RestartRequired => RestartRequired::new()
+                .visible(visible)
                 .view(tokens)
                 .map(Message::RestartRequired),
             _ => iced::widget::Space::new()
@@ -276,8 +290,101 @@ impl DialogState {
         }
     }
 
+    /// Starts keeping `dialog` mounted while its leave animation plays; the
+    /// returned generation identifies the settle that may unmount it.
+    pub fn begin_leave(&mut self, dialog: Dialog) -> u64 {
+        self.leave_generation = self.leave_generation.wrapping_add(1);
+        let generation = self.leave_generation;
+        self.leaving = Some(Leaving { dialog, generation });
+
+        generation
+    }
+
+    /// The leave timer fired: unmount the dialog it was started for, unless a
+    /// newer close has replaced it.
+    pub fn settle_leave(&mut self, generation: u64) {
+        if self
+            .leaving
+            .as_ref()
+            .is_some_and(|leaving| leaving.generation == generation)
+        {
+            self.leaving = None;
+        }
+    }
+
+    /// Drops any leaving dialog, which a newly raised prompt does.
+    pub fn clear_leaving(&mut self) {
+        self.leaving = None;
+    }
+
+    /// The current confirmation's cancel action, for Escape and the `2` key.
+    pub fn cancel_current(&mut self, shared: &mut Shared) -> Task<Message> {
+        match shared.dialogs.open {
+            Some(Dialog::ConfirmQuitApp) => self.update(Message::Quit(QuitMessage::Cancel), shared),
+            Some(Dialog::ConfirmStopGame) => {
+                self.update(Message::StopGame(StopGameMessage::Cancel), shared)
+            }
+            Some(Dialog::ConfirmCancelTask) => {
+                self.update(Message::CancelTask(CancelTaskMessage::Cancel), shared)
+            }
+            Some(Dialog::ConfirmDeleteInstance) | Some(Dialog::DeleteInstance) => self.update(
+                Message::DeleteInstance(DeleteInstanceMessage::Cancel),
+                shared,
+            ),
+            Some(Dialog::DeleteSave) => {
+                self.update(Message::DeleteSave(DeleteSaveMessage::Cancel), shared)
+            }
+            Some(Dialog::DeleteAccount) => {
+                self.update(Message::DeleteAccount(DeleteAccountMessage::Cancel), shared)
+            }
+            Some(Dialog::RestartRequired) => {
+                self.update(Message::RestartRequired(RestartMessage::Cancel), shared)
+            }
+            Some(Dialog::LaunchErrors) => self.update(
+                Message::LaunchError(LaunchErrorMessage::CancelLaunch),
+                shared,
+            ),
+            Some(Dialog::Licenses) => {
+                self.update(Message::Licenses(LicensesMessage::Dismiss), shared)
+            }
+            _ => Task::none(),
+        }
+    }
+
+    /// The current confirmation's affirmative action, for Enter and the `1` key.
+    /// Hold-to-confirm dialogs deliberately ignore it.
+    pub fn confirm_current(&mut self, shared: &mut Shared) -> Task<Message> {
+        match shared.dialogs.open {
+            Some(Dialog::RestartRequired) => {
+                self.update(Message::RestartRequired(RestartMessage::Confirm), shared)
+            }
+            _ => Task::none(),
+        }
+    }
+
+    /// A numbered shortcut, in the order the buttons are drawn.
+    pub fn shortcut(&mut self, index: usize, shared: &mut Shared) -> Task<Message> {
+        match index {
+            1 => self.confirm_current(shared),
+            2 => self.cancel_current(shared),
+            _ => Task::none(),
+        }
+    }
+
     /// Applies a press or a reply.
     pub fn update(&mut self, message: Message, shared: &mut Shared) -> Task<Message> {
+        let open = shared.dialogs.open;
+        let reply = matches!(
+            &message,
+            Message::Accounts(_)
+                | Message::InstanceDeleted(_)
+                | Message::SaveDeleted(_)
+                | Message::StopTask(_)
+        );
+        if open.is_none() && !reply {
+            return Task::none();
+        }
+
         match message {
             Message::Quit(QuitMessage::Cancel) => self.close(shared),
             Message::Quit(QuitMessage::Confirm) => self.close(shared).chain(iced::exit()),
@@ -338,15 +445,6 @@ impl DialogState {
 
                 accounts::update(shared, message).map(Message::Accounts)
             }
-            Message::InstancePicture { id, picture } => {
-                // A decode that lands after the prompt moved on belongs to the
-                // instance it was started for, not to the one on show.
-                if self.delete_instance.id == id {
-                    self.delete_instance.picture = picture;
-                }
-
-                Task::none()
-            }
             Message::InstanceDeleted(result) => {
                 self.delete_instance.deleting = false;
                 match result {
@@ -398,6 +496,7 @@ impl DialogState {
     /// `on_request_cancel` on a task that has run long enough to ask: the prompt
     /// names the task, and confirming reports its id as [`Message::StopTask`].
     pub fn raise_cancel_task(&mut self, shared: &mut Shared, id: TaskId, subject: &str) {
+        self.last_cancel_subject = subject.to_owned();
         self.cancel_task = Some(CancelTask {
             id,
             subject: subject.to_owned(),
@@ -416,35 +515,21 @@ impl DialogState {
     }
 
     /// `open_delete_for`'s projection: the instance the settings row and the
-    /// right-click menu both act on, and its picture once it has been decoded.
+    /// right-click menu both act on.
     pub fn open_delete_instance(
         &mut self,
         shared: &mut Shared,
         instance: &Instance,
     ) -> Task<Message> {
-        let playtime = instance::calculate_playtime(&instance.id).unwrap_or_default();
         self.delete_instance = DeleteInstance {
             id: instance.id.clone(),
             name: instance.config.name.clone(),
-            loader: loader_name(instance),
-            minecraft_version: instance.config.runtime.minecraft.clone(),
-            picture: None,
-            playtime: play_time(playtime),
             deleting: false,
         };
 
         raise(shared, Dialog::ConfirmDeleteInstance);
 
-        if !instance.has_background {
-            return Task::none();
-        }
-
-        let path = instance::get_background_path(&instance.id);
-        let id = instance.id.clone();
-
-        Task::perform(async move { decode_background(&path) }, move |picture| {
-            Message::InstancePicture { id, picture }
-        })
+        Task::none()
     }
 
     /// The saves grid's trash button: the folder that will go, and the world it
@@ -606,24 +691,31 @@ impl DialogState {
     }
 }
 
+/// Whether `dialog` is one of the confirmation prompts the shell animates out.
+pub fn is_confirmation(dialog: Dialog) -> bool {
+    matches!(
+        dialog,
+        Dialog::ConfirmQuitApp
+            | Dialog::ConfirmStopGame
+            | Dialog::ConfirmCancelTask
+            | Dialog::ConfirmDeleteInstance
+            | Dialog::DeleteInstance
+            | Dialog::DeleteSave
+            | Dialog::DeleteAccount
+            | Dialog::RestartRequired
+    )
+}
+
 /// Raises `dialog`: what `Dialogs.<flag> = true` was.
 pub fn raise(shared: &mut Shared, dialog: Dialog) {
     shared.dialogs.open = Some(dialog);
 }
 
-/// The instance the delete prompt is about, as its card and paragraph draw it.
+/// The instance the delete prompt is about, as its warning and name draw it.
 #[derive(Debug, Clone, Default)]
 struct DeleteInstance {
     id: String,
     name: String,
-    /// The mod loader's display name, empty for a vanilla instance.
-    loader: String,
-    minecraft_version: String,
-    /// The decoded picture, faded at its left edge; absent while it decodes or
-    /// when the instance has none.
-    picture: Option<Handle>,
-    /// `GameTime.play-time`, resolved when the prompt opened.
-    playtime: String,
     deleting: bool,
 }
 
@@ -701,30 +793,6 @@ struct Row {
 impl Row {
     fn entry(self) -> LicenseEntry {
         LicenseEntry::new(self.name, self.version, self.license, self.url)
-    }
-}
-
-/// `GameTime.play-time(kind, value)` over `format_play_time`'s two halves: the
-/// card prints one line, so they are resolved together.
-fn play_time(seconds: u64) -> String {
-    if seconds < 60 {
-        return format!("{seconds} sec");
-    }
-    let minutes = seconds as f64 / 60.0;
-    if minutes < 60.0 {
-        return format!("{} min", decimal(minutes));
-    }
-
-    format!("{} hr", decimal(minutes / 60.0))
-}
-
-/// A number of hours or minutes to one decimal, without a trailing `.0`.
-fn decimal(value: f64) -> String {
-    let rounded = (value * 10.0).round() / 10.0;
-    if rounded.fract().abs() < f64::EPSILON {
-        format!("{}", rounded as i64)
-    } else {
-        format!("{rounded}")
     }
 }
 
@@ -839,10 +907,6 @@ mod tests {
         assert_eq!(shared.dialogs.open, Some(Dialog::ConfirmDeleteInstance));
         assert_eq!(dialogs.delete_instance.id, "test-instance");
         assert_eq!(dialogs.delete_instance.name, "New World");
-        assert_eq!(dialogs.delete_instance.minecraft_version, "1.20.1");
-        assert_eq!(dialogs.delete_instance.loader, "", "a vanilla instance");
-        assert_eq!(dialogs.delete_instance.playtime, "0 sec");
-        assert!(dialogs.delete_instance.picture.is_none());
         assert!(!dialogs.delete_instance.deleting);
     }
 
@@ -1010,13 +1074,37 @@ mod tests {
     }
 
     #[test]
-    fn a_play_time_is_one_line_of_its_own_unit() {
-        assert_eq!(play_time(0), "0 sec");
-        assert_eq!(play_time(59), "59 sec");
-        assert_eq!(play_time(60), "1 min");
-        assert_eq!(play_time(90), "1.5 min");
-        assert_eq!(play_time(3_600), "1 hr");
-        assert_eq!(play_time(5_400), "1.5 hr");
+    fn escape_and_the_number_keys_drive_the_current_confirmation() {
+        let mut shared = shared();
+        let mut dialogs = DialogState::new();
+
+        dialogs.raise_stop_game(&mut shared, "test-instance");
+        let _ = dialogs.cancel_current(&mut shared);
+        assert!(!shared.dialogs.any());
+
+        dialogs.open_delete_save(&mut shared, "test-instance", "New World", "New World");
+        let _ = dialogs.shortcut(2, &mut shared);
+        assert!(!shared.dialogs.any(), "2 presses the cancel button");
+    }
+
+    #[test]
+    fn a_confirmation_can_stay_mounted_for_its_leave() {
+        let mut shared = shared();
+        let mut dialogs = DialogState::new();
+        dialogs.raise_cancel_task(&mut shared, 7, "Installing Fabric");
+
+        let generation = dialogs.begin_leave(Dialog::ConfirmCancelTask);
+        shared.dialogs.close();
+
+        let view = dialogs.view(&shared);
+        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
+        drop(view);
+
+        // A newer close's timer must not unmount the dialog it did not start.
+        dialogs.settle_leave(generation.wrapping_add(1));
+        assert!(dialogs.leaving.is_some());
+        dialogs.settle_leave(generation);
+        assert!(dialogs.leaving.is_none());
     }
 
     #[test]

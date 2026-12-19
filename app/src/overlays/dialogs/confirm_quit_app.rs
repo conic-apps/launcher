@@ -7,17 +7,12 @@
 //!
 //! The Chinese source text is kept inside `@tr`, so an untranslated locale still
 //! reads it.
-//!
-//! The body is [`ConfirmWarningBody`] on the shared dialog shell; see
-//! `super::panel` for what the shell's enter and leave cost the port.
 
 use iced::Element;
-use iced::widget::space;
 
 use crate::graphics::theme::Tokens;
 
-use super::confirm_warning::ConfirmWarningBody;
-use super::panel;
+use super::confirm_dialog::ConfirmDialog;
 
 /// `@tr("ConfirmQuitApp" => "正在进行的任务将被中止，你确定要退出吗？")`.
 fn title() -> &'static str {
@@ -58,15 +53,15 @@ impl ConfirmQuitApp {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let body = ConfirmWarningBody::new()
-            .title_text(title())
-            .detail_text(detail())
+        ConfirmDialog::dangerous()
+            .visible(self.visible)
+            .header(title())
+            .body(detail())
             .cancel_text(cancel())
             .confirm_text(confirm())
             .on_cancel(Message::Cancel)
-            .on_confirm(Message::Confirm);
-
-        panel(tokens, self.visible, body.view(tokens))
+            .on_confirm(Message::Confirm)
+            .view(tokens)
     }
 }
 

@@ -5,17 +5,12 @@
 //! `dialogs/confirm-cancel-task.slint`: the prompt raised before a task that has
 //! run for more than ten seconds is stopped. Shorter tasks are stopped at once by
 //! the task service, which is where that threshold lives.
-//!
-//! The body is [`ConfirmWarningBody`] on the shared dialog shell; see
-//! `super::panel` for what the shell's enter and leave cost the port.
 
 use iced::Element;
-use iced::widget::space;
 
 use crate::graphics::theme::Tokens;
 
-use super::confirm_warning::ConfirmWarningBody;
-use super::panel;
+use super::confirm_dialog::ConfirmDialog;
 
 /// `@tr("ConfirmCancelTask" => "It has been running for a while. Stopping it may
 /// leave unfinished files or a half-created instance.")`. The iced frontend has no
@@ -61,15 +56,15 @@ impl<'a> ConfirmCancelTask<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let body = ConfirmWarningBody::new()
-            .title_text(title(self.subject))
-            .detail_text(detail())
+        ConfirmDialog::dangerous()
+            .visible(self.visible)
+            .header(title(self.subject))
+            .body(detail())
             .cancel_text(cancel())
             .confirm_text(confirm())
             .on_cancel(Message::Cancel)
-            .on_confirm(Message::Confirm);
-
-        panel(tokens, self.visible, body.view(tokens))
+            .on_confirm(Message::Confirm)
+            .view(tokens)
     }
 }
 

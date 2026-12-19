@@ -48,6 +48,18 @@ pub mod images {
     pub const FORGE: &[u8] = include_bytes!("images/forge.svg");
     /// `images/neoforge.png`.
     pub const NEOFORGE: &[u8] = include_bytes!("images/neoforge.png");
+    /// `images/theme-latte.png`: the Latte preview tile.
+    pub const THEME_LATTE: &[u8] = include_bytes!("images/theme-latte.png");
+    /// `images/theme-frappe.png`: the Frappé preview tile.
+    pub const THEME_FRAPPE: &[u8] = include_bytes!("images/theme-frappe.png");
+    /// `images/theme-macchiato.png`: the Macchiato preview tile.
+    pub const THEME_MACCHIATO: &[u8] = include_bytes!("images/theme-macchiato.png");
+    /// `images/theme-mocha.png`: the Mocha preview tile.
+    pub const THEME_MOCHA: &[u8] = include_bytes!("images/theme-mocha.png");
+    /// `images/osu-logo.png`: the osu! brand mark.
+    pub const OSU_LOGO: &[u8] = include_bytes!("images/osu-logo.png");
+    /// `images/catppuccin-circle.png`: the Catppuccin brand mark.
+    pub const CATPPUCCIN_CIRCLE: &[u8] = include_bytes!("images/catppuccin-circle.png");
 }
 
 /// The default skins a test account draws with.

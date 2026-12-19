@@ -6,6 +6,7 @@
 
 pub mod button;
 pub mod checkbox;
+pub mod dialog_button;
 pub mod dropdown;
 pub mod input;
 pub mod list_item;
