@@ -22,10 +22,12 @@ use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Quad};
 use iced::advanced::widget::{Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
+use iced::alignment::{Horizontal, Vertical};
 use iced::animation::Animation;
 use iced::time::Instant;
 use iced::widget::image;
 use iced::widget::text::Wrapping;
+use iced::widget::{container, space};
 use iced::{
     Background, Border, Color, Element, Event, Length, Pixels, Point, Rectangle, Renderer, Shadow,
     Size, Theme, mouse, window,
@@ -33,7 +35,7 @@ use iced::{
 
 use crate::graphics::motion::EASE;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::AccountAvatar;
+use crate::graphics::widgets::{AccountAvatar, AppIcon, Loading};
 
 /// `height: 28px`.
 const HEIGHT: f32 = 28.0;
@@ -61,8 +63,28 @@ const AVATAR_INSET: f32 = 6.0;
 /// `width: 14px + name-width + 8px + avatar-size + 6px`.
 const GAP: f32 = 8.0;
 
+/// The dim layer, spinner and failing glyph the chip draws over its head while
+/// the account refreshes.
+const AVATAR_DIM: f32 = 0.5;
+const SPINNER_SIZE: f32 = 17.0;
+const WARNING_ICON: f32 = 9.0;
+
 /// `animate background { duration: 120ms; easing: Easing.ease; }`.
 const DURATION: Duration = Duration::from_millis(120);
+
+/// The current account's refresh state, as the chip's head shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AccountStatus {
+    /// The account is ready; the head is drawn plainly.
+    #[default]
+    Idle,
+    /// A refresh is in flight: a dimmed spinner covers the head.
+    Refreshing,
+    /// The last refresh failed and will be retried: the spinner carries a warning.
+    Failed,
+    /// The credentials were rejected: the head carries a warning without a spinner.
+    NeedsLogin,
+}
 
 /// `@tr("Not logged in")`.
 fn not_logged_in() -> &'static str {
@@ -76,6 +98,7 @@ pub struct TitleBarAccountButton<'a, Message> {
     skin: Option<image::Handle>,
     unlogged: bool,
     selected: bool,
+    status: AccountStatus,
     on_press: Option<Message>,
     label: Element<'a, Message>,
     avatar: Element<'a, Message>,
@@ -97,9 +120,10 @@ where
             skin: skin.clone(),
             unlogged: false,
             selected: false,
+            status: AccountStatus::Idle,
             on_press: None,
             label: label(tokens, name),
-            avatar: avatar(tokens, skin, false),
+            avatar: avatar(tokens, skin, false, AccountStatus::Idle),
         }
     }
 
@@ -113,6 +137,13 @@ where
     /// `selected`: the accent tint an open account overlay marks itself with.
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
+        self
+    }
+
+    /// `status`: the refresh state the head draws over itself.
+    pub fn status(mut self, status: AccountStatus) -> Self {
+        self.status = status;
+        self.rebuild();
         self
     }
 
@@ -147,7 +178,7 @@ where
         };
 
         self.label = label(self.tokens, name);
-        self.avatar = avatar(self.tokens, self.skin.clone(), self.unlogged);
+        self.avatar = avatar(self.tokens, self.skin.clone(), self.unlogged, self.status);
     }
 
     pub fn view(self) -> Element<'a, Message> {
@@ -173,22 +204,62 @@ where
         .into()
 }
 
-/// The head: 24px, cut to a 5px corner, with no account-type ring.
+/// The head: 24px, cut to a 5px corner, with no account-type ring, carrying the
+/// spinner (and, while a failed refresh is retried, the warning glyph) over it.
 fn avatar<Message>(
     tokens: Tokens,
     skin: Option<image::Handle>,
     unlogged: bool,
+    status: AccountStatus,
 ) -> Element<'static, Message>
 where
     Message: 'static,
 {
-    AccountAvatar::new(tokens)
+    let head = AccountAvatar::new(tokens)
         .size(AVATAR_SIZE)
         .corner_radius(AVATAR_RADIUS)
         .ring_width(0.0)
         .skin(skin)
         .unlogged(unlogged)
-        .view()
+        .view();
+
+    if status == AccountStatus::Idle {
+        return head;
+    }
+
+    let dim = container(space())
+        .width(Length::Fixed(AVATAR_SIZE))
+        .height(Length::Fixed(AVATAR_SIZE))
+        .style(move |_| container::Style {
+            background: Some(Background::Color(Color::from_rgba(
+                0.0, 0.0, 0.0, AVATAR_DIM,
+            ))),
+            border: Border {
+                color: Color::TRANSPARENT,
+                width: 0.0,
+                radius: AVATAR_RADIUS.into(),
+            },
+            ..container::Style::default()
+        });
+
+    let spinner = container(Loading::new(tokens).size(SPINNER_SIZE))
+        .width(Length::Fixed(AVATAR_SIZE))
+        .height(Length::Fixed(AVATAR_SIZE))
+        .align_x(Horizontal::Center)
+        .align_y(Vertical::Center);
+
+    match status {
+        AccountStatus::Idle => head,
+        AccountStatus::Refreshing => iced::widget::stack![head, dim, spinner].into(),
+        AccountStatus::Failed => {
+            let warning = warning(tokens);
+            iced::widget::stack![head, dim, spinner, warning].into()
+        }
+        AccountStatus::NeedsLogin => {
+            let warning = warning(tokens);
+            iced::widget::stack![head, dim, warning].into()
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -296,10 +367,10 @@ impl<Message: 'static> Widget<Message, Theme, Renderer> for TitleBarAccountButto
         event: &Event,
         layout: Layout<'_>,
         cursor: mouse::Cursor,
-        _renderer: &Renderer,
-        _clipboard: &mut dyn Clipboard,
+        renderer: &Renderer,
+        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
-        _viewport: &Rectangle,
+        viewport: &Rectangle,
     ) {
         let bounds = layout.bounds();
         let hovered = cursor.is_over(bounds);
@@ -357,6 +428,34 @@ impl<Message: 'static> Widget<Message, Theme, Renderer> for TitleBarAccountButto
         // the transition itself is begun by the frame this asks for.
         if state.heading != Some(self.fill(state.pressed, hovered)) {
             shell.request_redraw();
+        }
+
+        // The spinner over the head and the tooltip around the chip are children,
+        // and the loading widget only advances when it sees the redraw event.
+        let mut child_layouts = layout.children();
+        if let Some(label_layout) = child_layouts.next() {
+            self.label.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                label_layout,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+        if let Some(avatar_layout) = child_layouts.next() {
+            self.avatar.as_widget_mut().update(
+                &mut tree.children[1],
+                event,
+                avatar_layout,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
         }
     }
 
@@ -436,6 +535,20 @@ where
     fn from(button: TitleBarAccountButton<'a, Message>) -> Self {
         button.view()
     }
+}
+
+fn warning<Message: 'static>(tokens: Tokens) -> Element<'static, Message> {
+    container(
+        AppIcon::new(tokens, "warning")
+            .size(WARNING_ICON)
+            .color(tokens.yellow)
+            .view(),
+    )
+    .width(Length::Fixed(AVATAR_SIZE))
+    .height(Length::Fixed(AVATAR_SIZE))
+    .align_x(Horizontal::Center)
+    .align_y(Vertical::Center)
+    .into()
 }
 
 /// `transparentize(factor)` multiplies the alpha rather than replacing it.

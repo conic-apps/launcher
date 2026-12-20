@@ -122,16 +122,36 @@ impl<'a> SetupAccountAddOffline<'a> {
         let alpha = if self.advanced { 1.0 } else { DERIVED_ALPHA };
         let label = fade(tokens.default_text_color, LABEL_ALPHA);
 
+        let mut username_field = column![
+            Input::new(tokens)
+                .input_width(Length::Fixed(INPUT_WIDTH))
+                .placeholder(crate::i18n::account::account_add_offline::username())
+                .value(self.username)
+                .on_input(Message::Username)
+                .view()
+        ]
+        .spacing(4)
+        .width(Length::Fixed(INPUT_WIDTH));
+        if crate::overlays::account_add::account_add_offline::username_has_unsupported_characters(
+            self.username,
+        ) {
+            username_field = username_field.push(
+                text(
+                    crate::i18n::account::account_add_offline::username_has_unsupported_characters(
+                    ),
+                )
+                .size(HINT_SIZE)
+                .font(tokens.body_font())
+                .color(tokens.yellow)
+                .wrapping(Wrapping::Word),
+            );
+        }
+
         let form = column![
             row![
                 row_label(tokens, crate::i18n::account::account_add_offline::username()),
                 Space::new().width(Length::Fill),
-                Input::new(tokens)
-                    .input_width(Length::Fixed(INPUT_WIDTH))
-                    .placeholder(crate::i18n::account::account_add_offline::username())
-                    .value(self.username)
-                    .on_input(Message::Username)
-                    .view(),
+                username_field,
             ]
             .align_y(iced::alignment::Vertical::Center)
             .width(Length::Fill),

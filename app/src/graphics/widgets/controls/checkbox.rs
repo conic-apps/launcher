@@ -291,8 +291,7 @@ where
 {
     // A frame's coordinates are the renderer's, so the box's origin is carried
     // in by hand; the glyph then sits at its own centre inside it.
-    let mut frame = geometry::Frame::with_bounds(renderer, bounds);
-    frame.translate(Vector::new(bounds.x, bounds.y));
+    let mut frame = geometry::Frame::new(renderer, bounds.size());
     frame.translate(Vector::new(
         TICK_X + TICK_WIDTH / 2.0,
         TICK_Y + TICK_HEIGHT / 2.0,
@@ -312,7 +311,10 @@ where
         color,
     );
 
-    renderer.draw_geometry(frame.into_geometry());
+    let geometry = frame.into_geometry();
+    renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
+        renderer.draw_geometry(geometry);
+    });
 }
 
 impl<'a, Message, Renderer> From<Checkbox<Message>> for Element<'a, Message, Theme, Renderer>

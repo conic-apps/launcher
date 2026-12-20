@@ -176,7 +176,7 @@ async fn finish_login(
     refresh_token: String,
     reporter: &LoginReporter,
 ) -> Result<MicrosoftAccount> {
-    let account = access_token_auth_flow_with_reporter(
+    let mut account = access_token_auth_flow_with_reporter(
         &access_token,
         &refresh_token,
         uuid::Uuid::new_v4(),
@@ -184,6 +184,6 @@ async fn finish_login(
     )
     .await?;
     reporter.report(LoginEvent::SaveAccount);
-    crate::store::store().upsert(Account::Microsoft(account.clone()));
+    account.id = crate::store::store().upsert(Account::Microsoft(account.clone()));
     Ok(account)
 }

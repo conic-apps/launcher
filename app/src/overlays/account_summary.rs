@@ -44,6 +44,7 @@ use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Reveal;
 use crate::graphics::widgets::{AccountAvatar, AppIcon, ScrollView};
+use crate::overlays::pressable_fill::PressableFill;
 use iced::widget::Animate;
 
 /// `panel-width: 320px`, `panel-gap: 6px`, `panel-inset: 8px`, and the 1px border
@@ -77,7 +78,6 @@ const CARD_SPACING: f32 = 10.0;
 const CARD_HEAD_HEIGHT: f32 = 44.0;
 const CARD_HEAD_SPACING: f32 = 10.0;
 const CARD_AVATAR: f32 = 44.0;
-const CARD_AVATAR_RING: f32 = 2.0;
 const CARD_AVATAR_RADIUS: f32 = 9.0;
 const CARD_NAME_SIZE: f32 = 15.0;
 const CARD_KIND_SIZE: f32 = 11.0;
@@ -87,7 +87,6 @@ const CARD_CHEVRON: f32 = 14.0;
 const ROW_HEIGHT: f32 = 36.0;
 const ROW_RADIUS: f32 = 6.0;
 const ROW_AVATAR: f32 = 24.0;
-const ROW_AVATAR_RING: f32 = 1.0;
 const ROW_AVATAR_RADIUS: f32 = 6.0;
 const ROW_NAME_SIZE: f32 = 12.5;
 const ROW_KIND_SIZE: f32 = 10.5;
@@ -146,6 +145,8 @@ pub struct SummaryAccount {
     pub name: String,
     /// `"Microsoft"` | `"Offline"` | `"Yggdrasil"`.
     pub kind: String,
+    /// The Yggdrasil server's own name once its API has answered.
+    pub auth_server: String,
     /// The head the row's avatar shows, cropped by Rust.
     pub avatar: Option<iced::widget::image::Handle>,
 }
@@ -193,11 +194,6 @@ pub struct CurrentAccountCard {
     kind: String,
     auth_server: String,
     uuid: String,
-    refresh_kind: String,
-    refresh_year: i32,
-    refresh_month: i32,
-    refresh_day: i32,
-    hovered: bool,
 }
 
 impl CurrentAccountCard {
@@ -209,11 +205,6 @@ impl CurrentAccountCard {
             kind: String::new(),
             auth_server: String::new(),
             uuid: String::new(),
-            refresh_kind: "never".to_owned(),
-            refresh_year: 0,
-            refresh_month: 0,
-            refresh_day: 0,
-            hovered: false,
         }
     }
 
@@ -247,45 +238,30 @@ impl CurrentAccountCard {
         self
     }
 
-    /// `AccountSummaryState.refresh-kind`, `-year`, `-month`, `-day`.
-    pub fn refresh(mut self, kind: impl Into<String>, year: i32, month: i32, day: i32) -> Self {
-        self.refresh_kind = kind.into();
-        self.refresh_year = year;
-        self.refresh_month = month;
-        self.refresh_day = day;
-        self
-    }
-
-    /// `card-touch.has-hover`: the card's lighter fill. The 120ms ease between the
-    /// two is gone, so the fill snaps.
-    pub fn hovered(mut self, hovered: bool) -> Self {
-        self.hovered = hovered;
-        self
-    }
-
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let head = iced::widget::row![
             AccountAvatar::new(tokens)
                 .size(CARD_AVATAR)
                 .skin(self.avatar.clone())
                 .kind(self.kind.clone())
-                .ring_width(CARD_AVATAR_RING)
+                .ring_width(0.0)
                 .corner_radius(CARD_AVATAR_RADIUS)
                 .view(),
             column![
                 text(self.name.clone())
                     .size(Pixels(CARD_NAME_SIZE))
                     .font(iced::Font {
-                        weight: tokens.font_weight_bold,
+                        weight: iced::font::Weight::Semibold,
                         ..tokens.body_font()
                     })
                     .color(fade(tokens.default_text_color, 0.95))
                     .wrapping(iced::widget::text::Wrapping::None),
-                text(summary_text::kind(&self.kind, &self.auth_server))
-                    .size(Pixels(CARD_KIND_SIZE))
-                    .font(tokens.body_font())
-                    .color(fade(tokens.default_text_color, 0.7))
-                    .wrapping(iced::widget::text::Wrapping::None),
+                kind_text(
+                    tokens,
+                    &self.kind,
+                    summary_text::kind(&self.kind, &self.auth_server),
+                    CARD_KIND_SIZE,
+                ),
             ]
             .width(Length::Fill)
             .spacing(1.0),
@@ -297,49 +273,26 @@ impl CurrentAccountCard {
         .spacing(CARD_HEAD_SPACING)
         .align_y(Alignment::Center);
 
-        let mut body = column![head]
-            .spacing(CARD_SPACING)
-            .padding(Padding::from(CARD_INSET));
+        let body = column![
+            head,
+            SummaryDetail::new("finger-print", &self.uuid).view(tokens)
+        ]
+        .spacing(CARD_SPACING)
+        .padding(Padding::from(CARD_INSET));
 
-        body = body.push(SummaryDetail::new("finger-print", &self.uuid).view(tokens));
-
-        // An offline account has no token to refresh.
-        if self.kind != "Offline" {
-            body = body.push(
-                SummaryDetail::new(
-                    "time",
-                    summary_text::refreshed(
-                        &self.refresh_kind,
-                        self.refresh_year,
-                        self.refresh_month,
-                        self.refresh_day,
-                    ),
-                )
-                .view(tokens),
-            );
-        }
-
-        let tint = if self.hovered { 0.82 } else { 0.9 };
-
-        mouse_area(
-            container(body)
-                .width(Length::Fill)
-                .style(move |_| container::Style {
-                    background: Some(Background::Color(slint_mix(
-                        tokens.mantle,
-                        tokens.lavender,
-                        tint,
-                    ))),
-                    border: Border {
-                        color: Color::TRANSPARENT,
-                        width: 0.0,
-                        radius: CARD_RADIUS.into(),
-                    },
-                    ..container::Style::default()
-                }),
-        )
-        .on_release(Message::Details)
-        .into()
+        PressableFill::new(body)
+            .rest(slint_mix(tokens.mantle, tokens.lavender, 0.9))
+            .hover(slint_mix(tokens.mantle, tokens.lavender, 0.82))
+            .press(slint_mix(tokens.mantle, tokens.lavender, 0.78))
+            .border(Border {
+                color: Color::TRANSPARENT,
+                width: 0.0,
+                radius: CARD_RADIUS.into(),
+            })
+            .size(Length::Fill, Length::Shrink)
+            .duration(Duration::from_millis(120))
+            .on_press(Message::Details)
+            .into()
     }
 }
 
@@ -355,8 +308,6 @@ pub struct SummaryAccountRow {
     account: SummaryAccount,
     /// `kind-text`: the sentence under the name in the card, here beside it.
     kind_text: String,
-    /// `row-touch.has-hover`.
-    hovered: bool,
 }
 
 impl SummaryAccountRow {
@@ -365,7 +316,6 @@ impl SummaryAccountRow {
         Self {
             account,
             kind_text: String::new(),
-            hovered: false,
         }
     }
 
@@ -375,25 +325,13 @@ impl SummaryAccountRow {
         self
     }
 
-    /// `row-touch.has-hover`: `surface-1` at half alpha. The 100ms ease snaps.
-    pub fn hovered(mut self, hovered: bool) -> Self {
-        self.hovered = hovered;
-        self
-    }
-
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let background = if self.hovered {
-            Background::Color(fade(tokens.surface_1, 0.5))
-        } else {
-            Background::Color(Color::TRANSPARENT)
-        };
-
         let body = iced::widget::row![
             AccountAvatar::new(tokens)
                 .size(ROW_AVATAR)
                 .skin(self.account.avatar.clone())
                 .kind(self.account.kind.clone())
-                .ring_width(ROW_AVATAR_RING)
+                .ring_width(0.0)
                 .corner_radius(ROW_AVATAR_RADIUS)
                 .view(),
             text(self.account.name.clone())
@@ -402,33 +340,36 @@ impl SummaryAccountRow {
                 .color(fade(tokens.default_text_color, 0.9))
                 .wrapping(iced::widget::text::Wrapping::None)
                 .width(Length::Fill),
-            text(self.kind_text.clone())
-                .size(Pixels(ROW_KIND_SIZE))
-                .font(tokens.body_font())
-                .color(fade(tokens.default_text_color, 0.45))
-                .wrapping(iced::widget::text::Wrapping::None),
+            kind_text(
+                tokens,
+                &self.account.kind,
+                self.kind_text.clone(),
+                ROW_KIND_SIZE,
+            ),
         ]
         .height(Length::Fill)
         .spacing(CARD_HEAD_SPACING)
-        .padding(Padding::from(CARD_INSET))
+        .padding(Padding {
+            top: 0.0,
+            right: CARD_INSET,
+            bottom: 0.0,
+            left: CARD_INSET,
+        })
         .align_y(Alignment::Center);
 
-        mouse_area(
-            container(body)
-                .width(Length::Fill)
-                .height(Length::Fixed(ROW_HEIGHT))
-                .style(move |_| container::Style {
-                    background: Some(background),
-                    border: Border {
-                        color: Color::TRANSPARENT,
-                        width: 0.0,
-                        radius: ROW_RADIUS.into(),
-                    },
-                    ..container::Style::default()
-                }),
-        )
-        .on_release(Message::SelectAccount(self.account.key.to_owned()))
-        .into()
+        PressableFill::new(body)
+            .rest(Color::TRANSPARENT)
+            .hover(fade(tokens.surface_1, 0.5))
+            .press(fade(tokens.surface_2, 0.55))
+            .border(Border {
+                color: Color::TRANSPARENT,
+                width: 0.0,
+                radius: ROW_RADIUS.into(),
+            })
+            .size(Length::Fill, Length::Fixed(ROW_HEIGHT))
+            .duration(Duration::from_millis(100))
+            .on_press(Message::SelectAccount(self.account.key.to_owned()))
+            .into()
     }
 }
 
@@ -522,7 +463,7 @@ impl AccountSummary {
             for account in &self.others {
                 rows = rows.push(
                     SummaryAccountRow::new(account.clone())
-                        .kind_text(summary_text::kind(&account.kind, ""))
+                        .kind_text(summary_text::kind(&account.kind, &account.auth_server))
                         .view(tokens),
                 );
             }
@@ -641,25 +582,44 @@ fn add_account_row(tokens: Tokens) -> Element<'static, Message> {
     ]
     .height(Length::Fill)
     .spacing(CARD_HEAD_SPACING)
-    .padding(Padding::from(CARD_INSET))
+    .padding(Padding {
+        top: 0.0,
+        right: CARD_INSET,
+        bottom: 0.0,
+        left: CARD_INSET,
+    })
     .align_y(Alignment::Center);
 
-    mouse_area(
-        container(body)
-            .width(Length::Fill)
-            .height(Length::Fixed(ROW_HEIGHT))
-            .style(move |_| container::Style {
-                background: Some(Background::Color(Color::TRANSPARENT)),
-                border: Border {
-                    color: Color::TRANSPARENT,
-                    width: 0.0,
-                    radius: ROW_RADIUS.into(),
-                },
-                ..container::Style::default()
-            }),
-    )
-    .on_release(Message::AddAccount)
-    .into()
+    PressableFill::new(body)
+        .rest(Color::TRANSPARENT)
+        .hover(fade(tokens.surface_1, 0.5))
+        .press(fade(tokens.surface_2, 0.55))
+        .border(Border {
+            color: Color::TRANSPARENT,
+            width: 0.0,
+            radius: ROW_RADIUS.into(),
+        })
+        .size(Length::Fill, Length::Fixed(ROW_HEIGHT))
+        .duration(Duration::from_millis(100))
+        .on_press(Message::AddAccount)
+        .into()
+}
+
+/// The account-kind label, colored by kind and named without the "account" suffix.
+fn kind_text(tokens: Tokens, kind: &str, label: String, size: f32) -> Element<'static, Message> {
+    let color = match kind {
+        "Microsoft" => tokens.green,
+        "Yggdrasil" => tokens.yellow,
+        "Offline" => tokens.red,
+        _ => tokens.overlay_0,
+    };
+
+    text(label)
+        .size(Pixels(size))
+        .font(tokens.body_font())
+        .color(color)
+        .wrapping(iced::widget::text::Wrapping::None)
+        .into()
 }
 
 /// `GameTime.year-month-day(month, day, year)`.
@@ -695,6 +655,7 @@ mod tests {
             key: "offline-2".to_owned(),
             name: "Second".to_owned(),
             kind: "Offline".to_owned(),
+            auth_server: String::new(),
             avatar: None,
         }];
 
@@ -707,8 +668,7 @@ mod tests {
                 CurrentAccountCard::new()
                     .name("Conic")
                     .kind("Microsoft")
-                    .uuid("0000")
-                    .refresh("year-month-day", 2026, 5, 20),
+                    .uuid("0000"),
             )
             .others(others.to_vec());
 
@@ -726,23 +686,22 @@ mod tests {
             key: "offline-2".to_owned(),
             name: "Second".to_owned(),
             kind: "Offline".to_owned(),
+            auth_server: String::new(),
             avatar: None,
         };
-        let row = SummaryAccountRow::new(account.clone())
-            .kind_text("Offline account")
-            .hovered(true);
+        let row = SummaryAccountRow::new(account.clone()).kind_text("Offline");
         let _: Element<'_, Message, Theme> = row.view(Tokens::default());
     }
 
     #[test]
     fn the_two_sentences_are_the_slints() {
-        assert_eq!(summary_text::kind("Microsoft", ""), "Microsoft account");
+        assert_eq!(summary_text::kind("Microsoft", ""), "Microsoft");
         assert_eq!(
             summary_text::kind("Yggdrasil", "example.org"),
             "example.org"
         );
-        assert_eq!(summary_text::kind("Yggdrasil", ""), "Yggdrasil account");
-        assert_eq!(summary_text::kind("Offline", ""), "Offline account");
+        assert_eq!(summary_text::kind("Yggdrasil", ""), "Yggdrasil");
+        assert_eq!(summary_text::kind("Offline", ""), "Offline");
         assert_eq!(
             summary_text::refreshed("year-month-day", 2026, 5, 20),
             "Refreshed 5/20/2026"

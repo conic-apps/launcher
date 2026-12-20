@@ -27,7 +27,9 @@ mod action_button;
 mod quick_action_button;
 
 use super::window_control::{LinuxWindowControlButton, SystemWindowControl, WindowControl};
+use crate::graphics::widgets::TooltipArea;
 use crate::graphics::{ContainerClass, Tokens};
+pub use account_button::AccountStatus;
 use account_button::TitleBarAccountButton;
 use action_button::TitleBarActionButton;
 use quick_action_button::QuickActionButton;
@@ -132,12 +134,16 @@ pub struct TitleBarData {
     pub notifications_open: bool,
     /// `AccountSummaryState.visible`.
     pub account_summary_open: bool,
+    /// The add-account overlay is open, which marks the chip as selected too.
+    pub account_add_open: bool,
     /// `GameState.current-account-name`.
     pub account_name: String,
     /// `GameState.current-account-avatar`.
     pub account_skin: Option<iced::widget::image::Handle>,
     /// `!GameState.has-account`.
     pub unlogged: bool,
+    /// The current account's automatic refresh state.
+    pub account_status: AccountStatus,
     /// Whether background music is on at all: off hides its button and closes the
     /// player.
     pub music_enabled: bool,
@@ -282,16 +288,32 @@ impl TitleBar {
         content = content.push(iced::widget::Space::new().width(Length::Fill));
 
         // The account chip, then the action group, then the platform's controls.
+        let status_hint = match self.data.account_status {
+            AccountStatus::Idle => "",
+            AccountStatus::Refreshing => {
+                crate::i18n::title_bar::title_bar_account_button::connecting()
+            }
+            AccountStatus::Failed => {
+                crate::i18n::title_bar::title_bar_account_button::attempting_to_reconnect()
+            }
+            AccountStatus::NeedsLogin => {
+                crate::i18n::title_bar::title_bar_account_button::login_expired()
+            }
+        };
+        let chip = TitleBarAccountButton::new(
+            tokens,
+            &self.data.account_name,
+            self.data.account_skin.clone(),
+        )
+        .unlogged(self.data.unlogged)
+        .selected(self.data.account_summary_open || self.data.account_add_open)
+        .status(self.data.account_status)
+        .on_press(AppMessage::TitleBar(Message::OpenAccount))
+        .view();
         content = content.push(
-            TitleBarAccountButton::new(
-                tokens,
-                &self.data.account_name,
-                self.data.account_skin.clone(),
-            )
-            .unlogged(self.data.unlogged)
-            .selected(self.data.account_summary_open)
-            .on_press(AppMessage::TitleBar(Message::OpenAccount))
-            .view(),
+            TooltipArea::new(tokens, status_hint)
+                .show_on_press(false)
+                .view(chip),
         );
         content = content.push(iced::widget::Space::new().width(Length::Fixed(RIGHT_GAP)));
         content = content.push(self.right_actions(tokens));

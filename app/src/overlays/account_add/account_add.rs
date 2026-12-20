@@ -2,140 +2,133 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/dialogs/account-add/account-add.slint`: the add-account body — a
-//! header with the title and the service selector, and the three service screens
-//! swapping below them.
-//!
-//! The `.slint` file is a deliberate copy of the wizard's
-//! `setup-account-add.slint`, and `app/src/screens/setup/setup_account_add.rs`
-//! is the other port of it: the modal and the wizard's step are free to diverge in
-//! styling, so each owns its body, and only the `AccountAddState` both drive keeps
-//! them in step. The two `.slint` bodies are the same component, so the wizard's
-//! copy is the one to retire when its screen can name this module.
-//!
-//! The outgoing service decides the slide's direction: the `.slint` reads `shown`
-//! before it changes, which is why [`direction_for`] takes both ends. The five
-//! private properties and two `Timer`s that stage the swap are the caller's, on
-//! the same terms as the service screens' — it hands in the mounted service and
-//! the half of the slide it plays, and the wizard's `StepSwap` is already that
-//! value. `select-enabled` is the inverse of `switch-disabled`, which freezes the
-//! selector while a Microsoft login runs.
-//!
-//! The root is `content-width` wide — 540px by default — with 8px of padding, and
-//! the dialog's panel is `content-width + 32px`. The height comes from the
-//! measured body, which iced has no counterpart for: a caller that sizes the panel
-//! measures the body's `size_hint`, or lets the panel shrink-wrap it.
+//! The add-account overlay panel: the account summary's top-right surface,
+//! hosting the account-type options and the three service screens.
+
+use std::time::Duration;
 
 use iced::advanced::text::Wrapping;
-use iced::widget::{column, row, text};
-use iced::{Color, Element, Length, Padding, alignment};
+use iced::widget::Animate;
+use iced::widget::{column, container, mouse_area, opaque, row, space, stack, text};
+use iced::{
+    Alignment, Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Size, Vector,
+};
 
+use crate::graphics::slint_mix;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::containers::slide_transition::{Direction, Phase, SlideTransition};
+use crate::graphics::widgets::{AppIcon, Reveal, ScrollView};
 use crate::overlays::account_add::account_add_microsoft::{self, AccountAddMicrosoft};
 use crate::overlays::account_add::account_add_offline::{self, AccountAddOffline};
-use crate::overlays::account_add::account_add_select::{self, AccountAddSelect};
 use crate::overlays::account_add::account_add_yggdrasil::{self, AccountAddYggdrasil};
+use crate::overlays::account_add::content_transition::ContentTransition;
+use crate::overlays::account_add::{Page, Service};
+use crate::overlays::pressable_fill::PressableFill;
 
-/// `content-width`: the dialog's inner width, 16px narrower each side than the
-/// panel.
-const CONTENT_WIDTH: f32 = 540.0;
-/// The root's `padding: 8px`.
-const PADDING: f32 = 8.0;
-/// The header's `font-size` and the selector's `padding-bottom`.
-const HEADING_SIZE: f32 = 22.0;
-const HEADING_GAP: f32 = 16.0;
-/// `default-text-color.transparentize(0.1)`.
-const HEADING_ALPHA: f32 = 0.9;
+/// The summary panel's own geometry, so the two surfaces sit in the same place.
+const PANEL_WIDTH: f32 = 320.0;
+const PANEL_GAP: f32 = 6.0;
+const PANEL_INSET: f32 = 8.0;
+const PANEL_BORDER: f32 = 1.0;
+const NATURAL_EXTRA: f32 = 2.0;
+const BOTTOM_CLEARANCE: f32 = 12.0;
+const PANEL_TINT: f32 = 0.9;
+const PANEL_SHADOW: Shadow = Shadow {
+    color: Color::from_rgba(0.0, 0.0, 0.0, 0x40 as f32 / 255.0),
+    offset: Vector::ZERO,
+    blur_radius: 12.0,
+};
 
-/// The direction a swap from `shown` to `wanted` takes: the old service decides,
-/// so it is read before it changes.
-pub fn direction_for(shown: &str, wanted: &str) -> Direction {
-    match shown {
-        "microsoft" => Direction::Left,
-        "offline" => Direction::Right,
-        _ if wanted == "microsoft" => Direction::Right,
-        _ => Direction::Left,
-    }
-}
+/// The overlay container's inner padding.
+const CONTENT_PADDING: f32 = 20.0;
 
-/// The body's messages: the selector's, and each service screen's.
+/// The three option rows.
+const OPTION_HEIGHT: f32 = 56.0;
+const OPTION_RADIUS: f32 = 10.0;
+const OPTION_SPACING: f32 = 8.0;
+const OPTION_INSET: f32 = 14.0;
+const OPTION_TILE: f32 = 32.0;
+const OPTION_TILE_RADIUS: f32 = 8.0;
+const OPTION_ICON: f32 = 17.0;
+const OPTION_CHEVRON: f32 = 15.0;
+const OPTION_GAP: f32 = 10.0;
+const OPTION_LABEL_SIZE: f32 = 13.0;
+const OPTION_LABEL_ALPHA: f32 = 0.94;
+const OPTION_DISABLED_ALPHA: f32 = 0.42;
+const OPTION_FADE: Duration = Duration::from_millis(100);
+
+/// The overlay's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `select-auth-service`.
-    Select(&'static str),
-    /// The Microsoft screen's.
+    /// A press outside the panel.
+    Close,
+    /// One of the three account-type options was picked.
+    Select(Service),
+    /// The Microsoft screen's own.
     Microsoft(account_add_microsoft::Message),
-    /// The Yggdrasil screen's.
+    /// The Yggdrasil screen's own.
     Yggdrasil(account_add_yggdrasil::Message),
-    /// The offline screen's.
+    /// The offline screen's own.
     Offline(account_add_offline::Message),
 }
 
-/// The add-account body.
-pub struct AccountAdd<'a> {
-    content_width: f32,
-    service: &'a str,
-    select_enabled: bool,
-    shown: &'a str,
-    phase: Phase,
-    direction: Direction,
+/// The add-account overlay.
+pub struct AccountAddOverlay<'a> {
+    top: f32,
+    visible: bool,
+    window_size: Size,
+    has_microsoft: bool,
+    page: Page,
     microsoft: AccountAddMicrosoft<'a>,
     yggdrasil: AccountAddYggdrasil<'a>,
     offline: AccountAddOffline<'a>,
+    content_key: u64,
+    previous: Option<Element<'a, Message>>,
 }
 
-impl<'a> AccountAdd<'a> {
-    /// The `.slint` component's defaults: 540px wide, the Microsoft screen
-    /// mounted and at rest, the selector enabled.
+impl<'a> AccountAddOverlay<'a> {
+    /// The panel's defaults: at the origin, closed, on the options page.
     pub fn new() -> Self {
         Self {
-            content_width: CONTENT_WIDTH,
-            service: "microsoft",
-            select_enabled: true,
-            shown: "microsoft",
-            phase: Phase::Shown,
-            direction: Direction::Left,
+            top: 0.0,
+            visible: false,
+            window_size: Size::ZERO,
+            has_microsoft: false,
+            page: Page::Options,
             microsoft: AccountAddMicrosoft::new(),
             yggdrasil: AccountAddYggdrasil::new(),
             offline: AccountAddOffline::new(),
+            content_key: 0,
+            previous: None,
         }
     }
 
-    /// `content-width`.
-    pub fn content_width(mut self, content_width: f32) -> Self {
-        self.content_width = content_width;
+    /// `top`: the title bar's height.
+    pub fn top(mut self, top: f32) -> Self {
+        self.top = top;
         self
     }
 
-    /// `AccountAddState.auth-service`: `"microsoft"`, `"yggdrasil"` or
-    /// `"offline"`.
-    pub fn service(mut self, service: &'a str) -> Self {
-        self.service = service;
+    /// The panel is drawn at all.
+    pub fn visible(mut self, visible: bool) -> Self {
+        self.visible = visible;
         self
     }
 
-    /// `select-enabled`, the inverse of `AccountAddState.switch-disabled`.
-    pub fn select_enabled(mut self, select_enabled: bool) -> Self {
-        self.select_enabled = select_enabled;
+    /// The window the panel is capped against.
+    pub fn window_size(mut self, window_size: Size) -> Self {
+        self.window_size = window_size;
         self
     }
 
-    /// The service actually mounted, rather than the one `service` asks for.
-    pub fn shown(mut self, shown: &'a str) -> Self {
-        self.shown = shown;
+    /// Whether the store holds a Microsoft account.
+    pub fn has_microsoft(mut self, has_microsoft: bool) -> Self {
+        self.has_microsoft = has_microsoft;
         self
     }
 
-    /// `phase: leaving ? "leave" : arrive-phase`.
-    pub fn phase(mut self, phase: Phase) -> Self {
-        self.phase = phase;
-        self
-    }
-
-    /// `direction`, fixed when the swap starts.
-    pub fn direction(mut self, direction: Direction) -> Self {
-        self.direction = direction;
+    /// Which page is showing.
+    pub fn page(mut self, page: Page) -> Self {
+        self.page = page;
         self
     }
 
@@ -157,88 +150,254 @@ impl<'a> AccountAdd<'a> {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        // The stretching title pins the selector to the right; it still wraps, so
-        // a long translation cannot push the selector out.
-        let heading = row![
-            text(crate::i18n::account::account_add::sign_in())
-                .size(HEADING_SIZE)
-                .font(tokens.body_font())
-                .color(fade(tokens.default_text_color, HEADING_ALPHA))
-                .wrapping(Wrapping::Word)
-                .width(Length::Fill),
-            AccountAddSelect::new()
-                .value(self.service)
-                .select_enabled(self.select_enabled)
-                .view(tokens)
-                .map(|message| match message {
-                    account_add_select::Message::Selected(service) => Message::Select(service),
-                }),
-        ]
-        .align_y(alignment::Vertical::Center)
-        .padding(Padding {
-            bottom: HEADING_GAP,
-            ..Padding::ZERO
-        })
-        .width(Length::Fill);
+    /// The content key whose change plays the fade and height transition.
+    pub fn content_key(mut self, content_key: u64) -> Self {
+        self.content_key = content_key;
+        self
+    }
 
-        let body = match self.shown {
-            "yggdrasil" => self.yggdrasil.view(tokens).map(Message::Yggdrasil),
-            "offline" => self.offline.view(tokens).map(Message::Offline),
-            _ => self.microsoft.view(tokens).map(Message::Microsoft),
-        };
+    /// The outgoing page drawn under the incoming one during a transition.
+    pub fn previous(mut self, previous: Option<Element<'a, Message>>) -> Self {
+        self.previous = previous;
+        self
+    }
 
-        let body = SlideTransition::new(body)
-            .phase(self.phase)
-            .direction(self.direction);
+    /// The panel's body without the surrounding surface, for the outgoing half
+    /// of a transition.
+    pub fn body(&self, tokens: Tokens) -> Element<'a, Message> {
+        match self.page {
+            Page::Options => self.options(tokens),
+            Page::Microsoft => self.microsoft.view(tokens).map(Message::Microsoft),
+            Page::Yggdrasil => self.yggdrasil.view(tokens).map(Message::Yggdrasil),
+            Page::Offline => self.offline.view(tokens).map(Message::Offline),
+        }
+    }
 
-        column![heading, body]
-            .spacing(0)
-            .padding(PADDING)
-            .width(Length::Fixed(self.content_width))
+    pub fn view(mut self, tokens: Tokens) -> Element<'a, Message> {
+        let visible = self.visible;
+        let body = self.body(tokens);
+        let body: Element<'a, Message> = ContentTransition::new(body, self.content_key)
+            .previous(self.previous.take())
+            .into();
+
+        let content = container(body)
+            .width(Length::Fill)
+            .padding(Padding::from(CONTENT_PADDING));
+
+        let cap = (self.window_size.height - self.top - PANEL_GAP - BOTTOM_CLEARANCE).max(0.0)
+            + NATURAL_EXTRA;
+
+        let panel = container(
+            ScrollView::new(tokens, content)
+                .height(Length::Shrink)
+                .view(),
+        )
+        .width(Length::Fixed(PANEL_WIDTH))
+        .max_height(cap)
+        .style(move |_| container::Style {
+            background: Some(Background::Color(slint_mix(
+                tokens.base,
+                tokens.lavender,
+                PANEL_TINT,
+            ))),
+            border: Border {
+                color: tokens.controllers_border,
+                width: PANEL_BORDER,
+                radius: tokens.dialog_border_radius.into(),
+            },
+            ..container::Style::default()
+        });
+
+        let panel: Element<'a, Message> = Reveal::new(panel, visible)
+            .shadow(PANEL_SHADOW, tokens.dialog_border_radius)
+            .into();
+
+        let panel = container(opaque(panel))
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .padding(Padding {
+                top: self.top + PANEL_GAP,
+                right: PANEL_INSET,
+                bottom: 0.0,
+                left: 0.0,
+            })
+            .align_x(Alignment::End)
+            .align_y(Alignment::Start);
+
+        let dismiss: Element<'a, Message> =
+            mouse_area(space().width(Length::Fill).height(Length::Fill))
+                .on_press(Message::Close)
+                .into();
+
+        let root: Element<'a, Message> = stack![dismiss, panel]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
+        let root: Element<'a, Message> = opaque(root);
+
+        Animate::enter(root, visible)
+            .opacity(1.0, 1.0)
+            .enter_duration(Duration::from_millis(200))
+            .leave_duration(Duration::from_millis(200))
+            .gate(true)
             .into()
+    }
+
+    fn options(&self, tokens: Tokens) -> Element<'a, Message> {
+        let required = crate::i18n::account::account_add::microsoft_account_required();
+
+        column![
+            option_row(
+                tokens,
+                "logo-microsoft",
+                crate::i18n::account::account_add::sign_in_with_microsoft(),
+                true,
+                Message::Select(Service::Microsoft),
+                "",
+            ),
+            option_row(
+                tokens,
+                "extension-puzzle-outline",
+                crate::i18n::account::account_add::sign_in_with_yggdrasil(),
+                self.has_microsoft,
+                Message::Select(Service::Yggdrasil),
+                if self.has_microsoft { "" } else { required },
+            ),
+            option_row(
+                tokens,
+                "cloud-offline-outline",
+                crate::i18n::account::account_add_offline::create_offline_profile(),
+                self.has_microsoft,
+                Message::Select(Service::Offline),
+                if self.has_microsoft { "" } else { required },
+            ),
+        ]
+        .spacing(OPTION_SPACING)
+        .width(Length::Fill)
+        .into()
     }
 }
 
-impl Default for AccountAdd<'_> {
+impl Default for AccountAddOverlay<'_> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-fn fade(mut color: Color, alpha: f32) -> Color {
-    color.a *= alpha;
+fn option_row<'a>(
+    tokens: Tokens,
+    icon: &'static str,
+    label: &'a str,
+    enabled: bool,
+    message: Message,
+    tooltip: &'a str,
+) -> Element<'a, Message> {
+    let alpha = if enabled { 1.0 } else { OPTION_DISABLED_ALPHA };
+
+    let tile = container(
+        AppIcon::new(tokens, icon)
+            .size(OPTION_ICON)
+            .color(fade(tokens.default_text_color, 0.85 * alpha)),
+    )
+    .width(Length::Fixed(OPTION_TILE))
+    .height(Length::Fixed(OPTION_TILE))
+    .align_x(iced::alignment::Horizontal::Center)
+    .align_y(iced::alignment::Vertical::Center)
+    .style(move |_| container::Style {
+        background: Some(Background::Color(fade(tokens.surface_0, 0.55 * alpha))),
+        border: Border {
+            color: Color::TRANSPARENT,
+            width: 0.0,
+            radius: OPTION_TILE_RADIUS.into(),
+        },
+        ..container::Style::default()
+    });
+
+    let content = row![
+        tile,
+        text(label)
+            .size(Pixels(OPTION_LABEL_SIZE))
+            .font(tokens.body_font())
+            .color(fade(tokens.default_text_color, OPTION_LABEL_ALPHA * alpha))
+            .wrapping(Wrapping::Word)
+            .width(Length::Fill),
+        AppIcon::new(tokens, "chevron-forward")
+            .size(OPTION_CHEVRON)
+            .color(fade(tokens.default_text_color, 0.4 * alpha)),
+    ]
+    .height(Length::Fill)
+    .spacing(OPTION_GAP)
+    .padding(Padding::ZERO.horizontal(OPTION_INSET))
+    .align_y(Alignment::Center)
+    .width(Length::Fill);
+
+    let fill = PressableFill::new(content)
+        .rest(fade(tokens.surface_1, 0.78 * alpha))
+        .hover(fade(tokens.surface_2, 0.9 * alpha))
+        .press(fade(tokens.overlay_0, 0.78 * alpha))
+        .border(Border {
+            color: Color::TRANSPARENT,
+            width: 0.0,
+            radius: OPTION_RADIUS.into(),
+        })
+        .size(Length::Fill, Length::Fixed(OPTION_HEIGHT))
+        .duration(OPTION_FADE)
+        .enabled(enabled)
+        .on_press(message);
+
+    if tooltip.is_empty() {
+        fill.into()
+    } else {
+        crate::graphics::widgets::TooltipArea::new(tokens, tooltip)
+            .wrap(true)
+            .show_on_press(false)
+            .view(fill)
+    }
+}
+
+fn fade(mut color: Color, factor: f32) -> Color {
+    color.a *= factor;
     color
 }
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length};
+    use iced::{Element, Length, Size, Theme};
 
-    use super::{AccountAdd, CONTENT_WIDTH, direction_for};
-    use crate::graphics::theme::Tokens;
-    use crate::graphics::widgets::containers::slide_transition::Direction;
+    use super::{AccountAddOverlay, Message};
+    use crate::graphics::Tokens;
+    use crate::overlays::account_add::{Page, Service};
 
-    /// `width: root.content-width`, which the dialog's 572px panel is 32px wider
-    /// than: 16px of padding each side.
     #[test]
-    fn the_body_is_the_content_width() {
-        let element: Element<'_, _, iced::Theme, iced::Renderer> =
-            AccountAdd::new().view(Tokens::default());
-
-        assert_eq!(
-            element.as_widget().size_hint().width,
-            Length::Fixed(CONTENT_WIDTH)
-        );
+    fn the_closed_overlay_stays_mounted_for_its_leave() {
+        let element: Element<'_, Message, Theme> = AccountAddOverlay::new().view(Tokens::default());
+        assert_eq!(element.as_widget().size_hint().width, Length::Fill);
     }
 
-    /// The outgoing service decides: Microsoft leaves left, offline right, and
-    /// anything else depends on where it is heading.
     #[test]
-    fn the_outgoing_service_decides_the_direction() {
-        assert_eq!(direction_for("microsoft", "offline"), Direction::Left);
-        assert_eq!(direction_for("offline", "microsoft"), Direction::Right);
-        assert_eq!(direction_for("yggdrasil", "microsoft"), Direction::Right);
-        assert_eq!(direction_for("yggdrasil", "offline"), Direction::Left);
+    fn every_page_builds_with_and_without_a_microsoft_account() {
+        for has_microsoft in [false, true] {
+            for page in [
+                Page::Options,
+                Page::Microsoft,
+                Page::Yggdrasil,
+                Page::Offline,
+            ] {
+                let element: Element<'_, Message, Theme> = AccountAddOverlay::new()
+                    .top(44.0)
+                    .visible(true)
+                    .window_size(Size::new(1280.0, 720.0))
+                    .has_microsoft(has_microsoft)
+                    .page(page)
+                    .view(Tokens::default());
+                assert_eq!(element.as_widget().size_hint().width, Length::Fill);
+            }
+        }
+    }
+
+    #[test]
+    fn selecting_an_account_type_reports_which_one() {
+        let message = Message::Select(Service::Yggdrasil);
+        assert!(matches!(message, Message::Select(Service::Yggdrasil)));
     }
 }

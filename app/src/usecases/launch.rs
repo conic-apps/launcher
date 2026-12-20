@@ -68,7 +68,7 @@ pub async fn run(
         out(LaunchUpdate::Dialog(LaunchDialog::NoMicrosoftAccount));
         return;
     }
-    let Some(account) = account::store().selected() else {
+    let Some(mut account) = account::store().selected() else {
         log::info!(target: "launch", "refused: no current account");
         out(LaunchUpdate::Dialog(LaunchDialog::NoAccount));
         return;
@@ -80,10 +80,17 @@ pub async fn run(
     };
 
     if !config.launch.skip_refresh_account {
-        log::info!(target: "launch", "refreshing the {} account", account.kind());
+        log::info!(
+            target: "launch",
+            "waiting for the {} account refresh",
+            account.kind()
+        );
         out(LaunchUpdate::RefreshAccount);
-        match account::refresh(&account).await {
-            Ok(Some(refreshed)) => out(LaunchUpdate::Account(Box::new(refreshed))),
+        match account::wait_for_refresh(&account).await {
+            Ok(Some(refreshed)) => {
+                account = refreshed.clone();
+                out(LaunchUpdate::Account(Box::new(refreshed)));
+            }
             Ok(None) => {}
             Err(error) => {
                 log::error!(target: "launch", "failed to refresh the account: {error}");

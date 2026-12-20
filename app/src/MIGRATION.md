@@ -393,13 +393,12 @@ transition work. Still owed there: the launch pill's width animation and the
 action icons' slide, the list's FLIP/scroll smoothing and the scrollbar thumb's
 hover widening.
 
-**The account-add dialog.** `overlays/account_add/` is ported and
-`Dialogs.account-add-visible` opens — but there is no binding behind it: the
-Microsoft device-code and browser flows, the Yggdrasil profile chooser and the
-offline form need `services/accounts.rs` to grow what `ui/overlays/dialogs/account_add/`
-had (a login task slot, the loopback `authcode` listener, the profile list), and
-the wizard's account step waits on the same code. Until it lands the dialog draws
-nothing, so "Add account" is inert.
+~~**The account-add overlay.**~~ Closed. The centered dialog is replaced by a
+top-right overlay with the account summary's panel style and height/opacity
+entrance. `overlays/account_add/controller.rs` drives the Microsoft browser and
+device-code flows, the Yggdrasil API-root lookup, credentials and profile
+chooser, and the offline form. Its first page gates third-party and offline
+profiles behind a stored Microsoft account, matching the launch restriction.
 
 **The settings drawer's entrance** (sidebar sliding in from the left, body from
 under it) is the same kind of travel `slide_in.rs` does for the panels; the drawer

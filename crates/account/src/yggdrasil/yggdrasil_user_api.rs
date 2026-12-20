@@ -76,7 +76,48 @@ pub struct YggdrasilAccount {
     pub added_at: u64,
 }
 
-pub async fn authenticate(
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct YggdrasilErrorBody {
+    error: String,
+    #[serde(default)]
+    error_message: String,
+}
+
+async fn decode_json<T: serde::de::DeserializeOwned>(response: reqwest::Response) -> Result<T> {
+    let status = response.status();
+    let body = response.bytes().await?;
+
+    if status.is_success() {
+        return Ok(serde_json::from_slice(&body)?);
+    }
+
+    if let Ok(error) = serde_json::from_slice::<YggdrasilErrorBody>(&body) {
+        let error_message = if error.error_message.trim().is_empty() {
+            error.error.clone()
+        } else {
+            error.error_message
+        };
+
+        return Err(Error::YggdrasilApi {
+            status: status.as_u16(),
+            error: error.error,
+            error_message,
+        });
+    }
+
+    let body = String::from_utf8_lossy(&body).chars().take(512).collect();
+
+    Err(Error::HttpResponse {
+        status: status.as_u16(),
+        body,
+    })
+}
+
+/// Authenticates and returns the server's answer without resolving every
+/// profile's textures. Used when another token for the same credentials is
+/// needed, where only the tokens and the bound profile matter.
+pub async fn authenticate_credentials(
     api_root: &str,
     username: String,
     password: String,
@@ -94,13 +135,21 @@ pub async fn authenticate(
         },
     };
     let request_url = Url::parse(api_root)?.append_path(["authserver", "authenticate"])?;
-    let mut auth_response: AuthResponse = HTTP_CLIENT
+    let response = HTTP_CLIENT
         .post(request_url)
         .json(&request_body)
         .send()
-        .await?
-        .json()
         .await?;
+
+    decode_json(response).await
+}
+
+pub async fn authenticate(
+    api_root: &str,
+    username: String,
+    password: String,
+) -> Result<AuthResponse> {
+    let mut auth_response = authenticate_credentials(api_root, username, password).await?;
     let available_profile_with_properties = get_profiles(
         api_root,
         auth_response
@@ -219,7 +268,7 @@ pub async fn validate(account: YggdrasilAccount) -> Result<bool> {
     };
     let request_url = Url::parse(&account.api_root)?.append_path(["authserver", "validate"])?;
     let status = HTTP_CLIENT
-        .get(request_url)
+        .post(request_url)
         .json(&request_body)
         .send()
         .await?
@@ -237,15 +286,33 @@ pub async fn validate(account: YggdrasilAccount) -> Result<bool> {
     Ok(status == 204)
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RefreshRequest {
     access_token: String,
     client_token: String,
-    selected_profile: Option<Profile>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selected_profile: Option<SelectedProfile>,
 }
 
-#[derive(Serialize, Deserialize)]
+/// Yggdrasil names a profile by its 32-character UUID without hyphens; the
+/// hyphenated form is rejected by servers such as LittleSkin.
+#[derive(Clone, Serialize)]
+struct SelectedProfile {
+    id: String,
+    name: String,
+}
+
+impl SelectedProfile {
+    fn from_profile(profile: &Profile) -> Self {
+        Self {
+            id: profile.id.simple().to_string(),
+            name: profile.name.clone(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RefreshResponse {
     access_token: String,
@@ -253,32 +320,92 @@ struct RefreshResponse {
     selected_profile: Option<Profile>,
 }
 
-pub async fn refresh(account: YggdrasilAccount) -> Result<YggdrasilAccount> {
+async fn refresh_request(
+    api_root: &str,
+    access_token: String,
+    client_token: String,
+    selected_profile: Option<SelectedProfile>,
+) -> Result<RefreshResponse> {
     let refresh_request = RefreshRequest {
-        access_token: account.access_token,
-        client_token: account.client_token,
-        selected_profile: Some(Profile {
-            id: account.profile.id,
-            name: account.profile.name.clone(),
-            properties: None,
-        }),
+        access_token,
+        client_token,
+        selected_profile,
     };
-    let request_url = Url::parse(&account.api_root)?.append_path(["authserver", "refresh"])?;
-    let refresh_response: RefreshResponse = HTTP_CLIENT
-        .get(request_url)
+    let request_url = Url::parse(api_root)?.append_path(["authserver", "refresh"])?;
+    let response = HTTP_CLIENT
+        .post(request_url)
         .json(&refresh_request)
         .send()
-        .await?
-        .json()
         .await?;
-    let profile = get_profile(
-        &account.api_root,
-        refresh_response
-            .selected_profile
-            .unwrap_or(account.profile)
-            .id,
+
+    decode_json(response).await
+}
+
+/// Refreshes a token per the Yggdrasil refresh flow.
+///
+/// The old token is revoked and a new one issued. A bound token is refreshed
+/// without `selectedProfile` (sending one to a bound token is rejected by the
+/// spec); an unbound token is then bound to this account's profile with a second
+/// refresh when the server requires profile selection.
+pub async fn refresh(account: YggdrasilAccount) -> Result<YggdrasilAccount> {
+    let api_root = account.api_root;
+    let selected = SelectedProfile::from_profile(&account.profile);
+
+    // A refresh failure leaves the original token valid, so a server that
+    // demands profile selection on an unbound token can be retried directly.
+    let mut response = match refresh_request(
+        &api_root,
+        account.access_token.clone(),
+        account.client_token.clone(),
+        None,
     )
-    .await?;
+    .await
+    {
+        Ok(response) => response,
+        Err(Error::YggdrasilApi { status: 400, .. }) => {
+            refresh_request(
+                &api_root,
+                account.access_token.clone(),
+                account.client_token.clone(),
+                Some(selected.clone()),
+            )
+            .await?
+        }
+        Err(error) => return Err(error),
+    };
+
+    let mut profile_id = response.selected_profile.as_ref().map(|profile| profile.id);
+    if profile_id.is_none() {
+        match refresh_request(
+            &api_root,
+            response.access_token.clone(),
+            response.client_token.clone(),
+            Some(selected),
+        )
+        .await
+        {
+            Ok(selected_response) => {
+                response = selected_response;
+                profile_id = response
+                    .selected_profile
+                    .as_ref()
+                    .map(|profile| profile.id)
+                    .or(Some(account.profile.id));
+            }
+            // A server that already bound the first new token rejects a second
+            // selection; that first token is valid, and the stored profile names
+            // the role it is bound to.
+            Err(Error::YggdrasilApi { status: 400, .. }) => {
+                profile_id = Some(account.profile.id);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+
+    let profile = find_and_replace_textures_property(
+        get_profile(&api_root, profile_id.unwrap_or(account.profile.id)).await?,
+    )
+    .await;
     let textures = {
         if let Some(properties) = &profile.properties
             && let Some(property) = properties
@@ -292,12 +419,12 @@ pub async fn refresh(account: YggdrasilAccount) -> Result<YggdrasilAccount> {
     };
     let refreshed_account = YggdrasilAccount {
         id: account.id,
-        access_token: refresh_response.access_token,
-        client_token: refresh_response.client_token,
+        access_token: response.access_token,
+        client_token: response.client_token,
         textures,
         profile,
         identifier: account.identifier,
-        api_root: account.api_root,
+        api_root,
         username: account.username,
         added_at: account.added_at,
     };
@@ -333,7 +460,7 @@ pub async fn invalidate(api_root: &str, access_token: String, client_token: Stri
 }
 
 pub async fn get_profile(api_root: &str, uuid: Uuid) -> Result<Profile> {
-    Ok(HTTP_CLIENT
+    let response = HTTP_CLIENT
         .get(Url::parse(api_root)?.append_path([
             "sessionserver",
             "session",
@@ -342,9 +469,9 @@ pub async fn get_profile(api_root: &str, uuid: Uuid) -> Result<Profile> {
             &uuid.simple().to_string(),
         ])?)
         .send()
-        .await?
-        .json()
-        .await?)
+        .await?;
+
+    decode_json(response).await
 }
 
 pub async fn get_profiles(api_root: &str, uuids: Vec<Uuid>) -> Result<Vec<Profile>> {
@@ -364,9 +491,11 @@ pub async fn get_profiles(api_root: &str, uuids: Vec<Uuid>) -> Result<Vec<Profil
                 .map_err(Error::InvalidBaseUrl)
         })
         .collect::<Result<_>>()?;
-    let futures = urls
-        .into_iter()
-        .map(|url| async move { HTTP_CLIENT.get(url).send().await?.json::<Profile>().await });
+    let futures = urls.into_iter().map(|url| async move {
+        let response = HTTP_CLIENT.get(url).send().await?;
+
+        decode_json(response).await
+    });
     let results: Vec<_> = stream::iter(futures).buffer_unordered(10).collect().await;
     let mut profiles = Vec::with_capacity(results.len());
     for result in results {
@@ -403,6 +532,9 @@ async fn resolve_texture(model_type: String, texture: Texture) -> (String, Textu
 }
 
 async fn download_texture(url: &str) -> String {
+    if url.starts_with("data:") {
+        return url.to_string();
+    }
     async fn download(url: &str) -> Result<Vec<u8>> {
         Ok(HTTP_CLIENT.get(url).send().await?.bytes().await?.to_vec())
     }
@@ -413,5 +545,46 @@ async fn download_texture(url: &str) -> String {
         )
     } else {
         url.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_profile_selection_uses_an_unhyphenated_uuid_without_properties() {
+        let profile = Profile {
+            id: Uuid::parse_str("8f1e0a1f-0dcb-4f5b-9f1a-2b9a1c2d3e4f").expect("uuid"),
+            name: "Alex".to_owned(),
+            properties: None,
+        };
+        let request = RefreshRequest {
+            access_token: "access".to_owned(),
+            client_token: "client".to_owned(),
+            selected_profile: Some(SelectedProfile::from_profile(&profile)),
+        };
+        let value = serde_json::to_value(&request).expect("serializes");
+
+        assert_eq!(value["accessToken"], "access");
+        assert_eq!(value["clientToken"], "client");
+        assert_eq!(
+            value["selectedProfile"]["id"],
+            "8f1e0a1f0dcb4f5b9f1a2b9a1c2d3e4f"
+        );
+        assert_eq!(value["selectedProfile"]["name"], "Alex");
+        assert!(value["selectedProfile"].get("properties").is_none());
+    }
+
+    #[test]
+    fn an_omitted_selection_leaves_the_field_out() {
+        let request = RefreshRequest {
+            access_token: "access".to_owned(),
+            client_token: "client".to_owned(),
+            selected_profile: None,
+        };
+        let value = serde_json::to_value(&request).expect("serializes");
+
+        assert!(value.get("selectedProfile").is_none());
     }
 }

@@ -92,6 +92,7 @@ pub struct Input<'a, Message> {
     input_width: Length,
     number_only: bool,
     input_enabled: bool,
+    secure: bool,
     error: bool,
     value: Cow<'a, str>,
     on_input: Option<Rc<dyn Fn(String) -> Message + 'a>>,
@@ -108,6 +109,7 @@ impl<'a, Message> Input<'a, Message> {
             input_width: Length::Fixed(400.0),
             number_only: false,
             input_enabled: true,
+            secure: false,
             error: false,
             value: Cow::Borrowed(""),
             on_input: None,
@@ -139,6 +141,12 @@ impl<'a, Message> Input<'a, Message> {
     /// `input-enabled`.
     pub fn input_enabled(mut self, enabled: bool) -> Self {
         self.input_enabled = enabled;
+        self
+    }
+
+    /// Draws the value as password dots.
+    pub fn secure(mut self, secure: bool) -> Self {
+        self.secure = secure;
         self
     }
 
@@ -193,6 +201,7 @@ impl<'a, Message> Input<'a, Message> {
                 .line_height(LineHeight::Relative(LINE_HEIGHT))
                 .size(Pixels(TEXT_SIZE))
                 .font(tokens.body_font())
+                .secure(self.secure)
                 .width(self.input_width)
                 .style(move |_, status| field_style(tokens, error, enabled, status))
                 .on_input_maybe(enabled.then_some(on_input).flatten().map(|on_input| {

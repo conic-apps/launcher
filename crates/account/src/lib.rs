@@ -9,9 +9,16 @@
 //! Every account and the selection live in [`store()`]; nothing else keeps a copy
 //! of either.
 
+use std::collections::HashMap;
+use std::future::Future;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
 use base64::{Engine, engine::general_purpose};
 use md5::{Digest, Md5};
+use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
+use tokio::sync::watch;
 use uuid::Uuid;
 
 use crate::microsoft::MicrosoftAccount;
@@ -123,12 +130,214 @@ impl Account {
     }
 }
 
+/// What the last completed refresh of an account left behind.
+struct Completion {
+    at: Instant,
+    outcome: std::result::Result<(), String>,
+}
+
+/// One account's refresh lock: at most one flow runs, and a `watch` version wakes
+/// every caller waiting for it.
+struct SlotState {
+    in_flight: bool,
+    completion: Option<Completion>,
+    version: u64,
+}
+
+struct RefreshSlot {
+    state: Mutex<SlotState>,
+    changed: watch::Sender<u64>,
+}
+
+fn refresh_slot(id: Uuid) -> Arc<RefreshSlot> {
+    static SLOTS: Lazy<Mutex<HashMap<Uuid, Arc<RefreshSlot>>>> =
+        Lazy::new(|| Mutex::new(HashMap::new()));
+
+    let mut slots = SLOTS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    slots
+        .entry(id)
+        .or_insert_with(|| {
+            let (changed, _receiver) = watch::channel(0);
+            Arc::new(RefreshSlot {
+                state: Mutex::new(SlotState {
+                    in_flight: false,
+                    completion: None,
+                    version: 0,
+                }),
+                changed,
+            })
+        })
+        .clone()
+}
+
+fn lock_state(slot: &RefreshSlot) -> std::sync::MutexGuard<'_, SlotState> {
+    slot.state
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn outcome_to_result(
+    outcome: &std::result::Result<(), String>,
+    id: Uuid,
+) -> Result<Option<Account>> {
+    match outcome {
+        Ok(()) => Ok(store().get(id)),
+        Err(message) => Err(Error::RefreshFailed(message.clone())),
+    }
+}
+
+/// The owner's claim on the account's refresh slot; dropping it before the flow
+/// completes releases the slot so a cancelled task cannot wedge later callers.
+struct Claim {
+    slot: Arc<RefreshSlot>,
+    armed: bool,
+}
+
+impl Claim {
+    fn complete(mut self, outcome: std::result::Result<(), String>) {
+        let version = {
+            let mut state = lock_state(&self.slot);
+            state.in_flight = false;
+            state.completion = Some(Completion {
+                at: Instant::now(),
+                outcome,
+            });
+            state.version = state.version.wrapping_add(1);
+            state.version
+        };
+        self.slot.changed.send_replace(version);
+        self.armed = false;
+    }
+}
+
+impl Drop for Claim {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+
+        let version = {
+            let mut state = lock_state(&self.slot);
+            state.in_flight = false;
+            state.version = state.version.wrapping_add(1);
+            state.version
+        };
+        self.slot.changed.send_replace(version);
+    }
+}
+
+enum Start {
+    Run(Claim),
+    Wait(watch::Receiver<u64>),
+    Ready(std::result::Result<(), String>),
+}
+
 /// Refreshes `account` when its token is close to expiry, storing what the flow
 /// rotated.
 ///
 /// `None` means the account needed no refresh — an offline profile, or a
-/// Yggdrasil session the server still accepts.
-pub async fn refresh(account: &Account) -> Result<Option<Account>> {
+/// Yggdrasil session the server still accepts. Only one refresh per account runs
+/// at a time; a caller that arrives while one is in flight waits for its outcome
+/// instead of using the old token again.
+pub fn refresh(
+    account: &Account,
+) -> impl Future<Output = Result<Option<Account>>> + Send + 'static {
+    let id = account.id();
+    let started = Instant::now();
+    let slot = refresh_slot(id);
+
+    let start = {
+        let mut state = lock_state(&slot);
+        if !state.in_flight {
+            if let Some(done) = state.completion.as_ref()
+                && done.at >= started
+            {
+                Start::Ready(done.outcome.clone())
+            } else {
+                state.in_flight = true;
+                Start::Run(Claim {
+                    slot: Arc::clone(&slot),
+                    armed: true,
+                })
+            }
+        } else {
+            Start::Wait(slot.changed.subscribe())
+        }
+    };
+
+    async move {
+        match start {
+            Start::Ready(outcome) => outcome_to_result(&outcome, id),
+            Start::Wait(receiver) => wait_for_slot(&slot, receiver, id).await,
+            Start::Run(claim) => run_refresh(claim, id).await,
+        }
+    }
+}
+
+async fn wait_for_slot(
+    slot: &RefreshSlot,
+    mut receiver: watch::Receiver<u64>,
+    id: Uuid,
+) -> Result<Option<Account>> {
+    loop {
+        {
+            let state = lock_state(slot);
+            if !state.in_flight {
+                return match state.completion.as_ref() {
+                    Some(done) => outcome_to_result(&done.outcome, id),
+                    None => Ok(store().get(id)),
+                };
+            }
+        }
+
+        if receiver.changed().await.is_err() {
+            return Ok(store().get(id));
+        }
+    }
+}
+
+async fn run_refresh(claim: Claim, id: Uuid) -> Result<Option<Account>> {
+    let result = match store().get(id) {
+        Some(account) => refresh_account(&account).await,
+        None => Ok(None),
+    };
+    let outcome = match &result {
+        Ok(_) => Ok(()),
+        Err(error) => Err(error.to_string()),
+    };
+    claim.complete(outcome);
+
+    result
+}
+
+/// Waits for any refresh of `account` already in flight and returns the account
+/// now stored for it.
+///
+/// A caller does not start a refresh itself: the automatic refresh owns that. A
+/// completed failure is surfaced until a later refresh succeeds, so a launch
+/// does not use credentials the refresh just rejected.
+pub async fn wait_for_refresh(account: &Account) -> Result<Option<Account>> {
+    let id = account.id();
+    let slot = refresh_slot(id);
+
+    let receiver = {
+        let state = lock_state(&slot);
+        if !state.in_flight {
+            return match state.completion.as_ref() {
+                Some(done) => outcome_to_result(&done.outcome, id),
+                None => Ok(store().get(id)),
+            };
+        }
+
+        slot.changed.subscribe()
+    };
+
+    wait_for_slot(&slot, receiver, id).await
+}
+
+async fn refresh_account(account: &Account) -> Result<Option<Account>> {
     match account {
         Account::Microsoft(account) => {
             let refreshed = microsoft::refresh_account(account, false).await?;

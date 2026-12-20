@@ -103,6 +103,7 @@ semver = "1"
 minisign-verify = "0.3"
 sys-locale = "0.3"
 rfd = "0.17"
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 open = { version = "5", features = ["shellexecute-on-windows"] }
 thiserror = "2"
 toml = "1"

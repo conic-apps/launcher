@@ -210,7 +210,7 @@ impl<'a> AccountDetailsSummary<'a> {
         let name_row = text(self.name.as_ref().to_owned())
             .size(Pixels(NAME_SIZE))
             .font(iced::Font {
-                weight: tokens.font_weight_bold,
+                weight: iced::font::Weight::Semibold,
                 ..tokens.body_font()
             })
             .color(fade(tokens.default_text_color, NAME_ALPHA))

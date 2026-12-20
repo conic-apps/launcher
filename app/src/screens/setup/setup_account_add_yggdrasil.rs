@@ -268,6 +268,7 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
                 Input::new(tokens)
                     .input_width(Length::Fixed(INPUT_WIDTH))
                     .value(self.password)
+                    .secure(true)
                     .on_input(Message::Password)
                     .view(),
             ]
@@ -460,11 +461,11 @@ fn profile_row<'a>(tokens: Tokens, index: usize, profile: &'a Profile) -> Elemen
         )
         .width(Length::Fixed(CHECKBOX_SLOT))
         .height(Length::Fill)
-        .align_y(alignment::Vertical::Top),
+        .align_y(alignment::Vertical::Center),
         container(head)
             .width(Length::Fixed(HEAD_SIZE))
             .height(Length::Fill)
-            .align_y(alignment::Vertical::Top),
+            .align_y(alignment::Vertical::Center),
         container(
             text(name)
                 .size(DESCRIPTION_SIZE)
@@ -477,6 +478,7 @@ fn profile_row<'a>(tokens: Tokens, index: usize, profile: &'a Profile) -> Elemen
         .height(Length::Fill)
         .align_y(alignment::Vertical::Center),
     ]
+    .align_y(alignment::Vertical::Center)
     .width(Length::Fill);
 
     PointerFill::new(content)

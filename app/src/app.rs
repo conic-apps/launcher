@@ -7,6 +7,8 @@
 use iced::widget::column;
 use iced::{Element, Task, Theme};
 
+use crate::overlays::account_add as iced_ui_account_add;
+use crate::overlays::account_add::controller as account_add_controller;
 use crate::overlays::account_details as iced_ui_account_details;
 use crate::overlays::account_summary as iced_ui_account_summary;
 use crate::overlays::command_palette as iced_ui_palette;
@@ -63,13 +65,14 @@ pub enum OverlaySlot {
     Content,
     Crash,
     AccountSummary,
+    AccountAdd,
     Music,
     Multiplayer,
     Palette,
     Dropdown,
 }
 
-const OVERLAY_SLOTS: usize = 11;
+const OVERLAY_SLOTS: usize = 12;
 
 impl OverlaySlot {
     const fn index(self) -> usize {
@@ -85,7 +88,7 @@ impl OverlaySlot {
             Self::News | Self::NewsDetail | Self::AccountDetails | Self::Content | Self::Crash => {
                 Duration::from_millis(520)
             }
-            Self::AccountSummary => Duration::from_millis(200),
+            Self::AccountSummary | Self::AccountAdd => Duration::from_millis(200),
             Self::Music | Self::Multiplayer => Duration::from_millis(300),
             Self::Palette => Duration::from_millis(210),
             Self::Dropdown => Duration::from_millis(200),
@@ -126,6 +129,12 @@ pub struct App {
     /// every screen.
     account_summary_open: bool,
     account_details_open: bool,
+    /// The account chosen from the summary, applied once its leave finishes so
+    /// the outgoing list keeps its order until it is gone.
+    pending_account_selection: Option<String>,
+    /// The add-account overlay's open state.
+    account_add_open: bool,
+    account_add: account_add_controller::AccountAddFlow,
     /// The instance list's context menu, which the game screen opens on a
     /// right-click and the app root draws above the bar.
     instance_menu_open: bool,
@@ -175,9 +184,10 @@ fn overlay_slot(index: usize) -> OverlaySlot {
         4 => OverlaySlot::Content,
         5 => OverlaySlot::Crash,
         6 => OverlaySlot::AccountSummary,
-        7 => OverlaySlot::Music,
-        8 => OverlaySlot::Multiplayer,
-        9 => OverlaySlot::Palette,
+        7 => OverlaySlot::AccountAdd,
+        8 => OverlaySlot::Music,
+        9 => OverlaySlot::Multiplayer,
+        10 => OverlaySlot::Palette,
         _ => OverlaySlot::Dropdown,
     }
 }
@@ -323,6 +333,8 @@ pub enum Message {
     Config(crate::services::config::Message),
     /// The account store's own.
     Accounts(crate::services::accounts::Message),
+    /// The add-account overlay's asynchronous replies.
+    AccountAdd(account_add_controller::Message),
     /// The account page's own.
     Details(crate::overlays::account_details::controller::Message),
     /// The command palette's own.
@@ -463,6 +475,9 @@ impl App {
             content_open: false,
             account_summary_open: false,
             account_details_open: false,
+            pending_account_selection: None,
+            account_add_open: false,
+            account_add: account_add_controller::AccountAddFlow::new(),
             instance_menu_open: false,
             instance_menu_anchor: (0.0, 0.0),
             instance_menu_key: None,
@@ -491,12 +506,17 @@ impl App {
         // What the first frame draws with. A window that loads nothing shows the
         // chrome over an empty screen, which is not the interface.
         let accounts = crate::services::accounts::load(&mut app.shared).map(Message::Accounts);
+        let refresh =
+            crate::services::accounts::refresh_current(&mut app.shared).map(Message::Accounts);
         let instances =
             crate::screens::game::controller::instances::Listing::reload(app.game.list.sort())
                 .map(|instances| Message::Instances(std::sync::Arc::new(instances)));
         let attach = super::native::attach_window().map(|()| Message::WindowAttached);
 
-        (app, Task::batch([size, accounts, instances, attach]))
+        (
+            app,
+            Task::batch([size, accounts, refresh, instances, attach]),
+        )
     }
 
     pub fn title(&self) -> String {
@@ -654,6 +674,7 @@ impl App {
             self.content_open,
             self.shared.crash.visible,
             self.account_summary_open,
+            self.account_add_open,
             self.shared.music.panel_open,
             self.multiplayer.visible(),
             self.shared.palette.visible(),
@@ -739,6 +760,12 @@ impl App {
                         .map(Message::Dialogs);
                 }
 
+                if self.account_add_open {
+                    self.close_account_add();
+
+                    return Task::none();
+                }
+
                 if self.shared.palette.visible() {
                     return crate::overlays::command_palette::controller::update(
                         &mut self.shared,
@@ -762,6 +789,13 @@ impl App {
                     self.overlay_closing[slot.index()] = None;
                     if slot == OverlaySlot::NewsDetail && !self.news_detail_visible {
                         self.news_detail.hidden();
+                    }
+                    if slot == OverlaySlot::AccountSummary
+                        && !self.account_summary_open
+                        && let Some(key) = self.pending_account_selection.take()
+                    {
+                        return crate::services::accounts::select(&mut self.shared, &key)
+                            .map(Message::Accounts);
                     }
                 }
 
@@ -814,25 +848,42 @@ impl App {
                         Task::none()
                     }
                     Bar::OpenAccount => {
-                        if self.shared.accounts.has_account() {
+                        if self.account_add_open {
+                            self.close_account_add();
+
+                            Task::none()
+                        } else if self.account_summary_open {
+                            self.account_summary_open = false;
+
+                            Task::none()
+                        } else if self.shared.accounts.has_account() {
                             self.account_summary_open = true;
                             self.account_details_open = false;
 
-                            crate::services::accounts::load(&mut self.shared).map(Message::Accounts)
+                            if let Some(key) = self.pending_account_selection.take() {
+                                crate::services::accounts::select(&mut self.shared, &key)
+                                    .map(Message::Accounts)
+                            } else {
+                                crate::services::accounts::load(&mut self.shared)
+                                    .map(Message::Accounts)
+                            }
                         } else {
-                            // Nobody is signed in: `title-bar.slint` opens the
-                            // add-account dialog from here, and the dialog layer has
-                            // no arm that raises it yet. Named rather than silently
-                            // ignored — it is the one button this route cannot
-                            // answer.
-                            log::debug!("the account chip asked for the add-account dialog");
-
-                            Task::none()
+                            self.open_account_add()
                         }
                     }
-                    Bar::OpenNews => Task::done(Message::News(
-                        crate::overlays::news::controller::Message::Opened,
-                    )),
+                    Bar::OpenNews => {
+                        if self.news.visible() || self.news_detail_visible {
+                            self.news_detail_visible = false;
+
+                            Task::done(Message::News(
+                                crate::overlays::news::controller::Message::Closed,
+                            ))
+                        } else {
+                            Task::done(Message::News(
+                                crate::overlays::news::controller::Message::Opened,
+                            ))
+                        }
+                    }
                     Bar::ToggleMusic => {
                         Task::done(Message::Music(crate::services::music::Message::TogglePanel))
                     }
@@ -1047,6 +1098,7 @@ impl App {
                     overlays::Message::Notifications(inner) => self.notice(inner),
                     overlays::Message::Music(inner) => self.player(inner),
                     overlays::Message::AccountSummary(inner) => self.account_summary(inner),
+                    overlays::Message::AccountAdd(inner) => self.account_add_ui(inner),
                     overlays::Message::InstanceMenu(inner) => self.instance_menu(inner),
                     overlays::Message::AccountDetails(inner) => self.account_details(inner),
                     overlays::Message::Crash(inner) => self
@@ -1133,9 +1185,19 @@ impl App {
             Message::Accounts(inner) => {
                 crate::services::accounts::update(&mut self.shared, inner).map(Message::Accounts)
             }
+            Message::AccountAdd(inner) => self.account_add_flow(inner),
             Message::Palette(inner) => {
-                crate::overlays::command_palette::controller::update(&mut self.shared, inner)
-                    .map(Message::Palette)
+                let task =
+                    crate::overlays::command_palette::controller::update(&mut self.shared, inner)
+                        .map(Message::Palette);
+
+                if self.shared.dialogs.open == Some(super::shared::Dialog::AccountAdd) {
+                    self.shared.dialogs.close();
+
+                    Task::batch([task, self.open_account_add()])
+                } else {
+                    task
+                }
             }
             Message::Music(inner) => self
                 .music
@@ -1761,11 +1823,88 @@ impl App {
             .map(Message::NewsDetail)
     }
 
+    /// Opens the add-account overlay from whichever surface asked for it.
+    fn open_account_add(&mut self) -> Task<Message> {
+        self.account_summary_open = false;
+        self.account_details_open = false;
+        self.account_add_open = true;
+        self.account_add.reset();
+
+        crate::services::accounts::load(&mut self.shared).map(Message::Accounts)
+    }
+
+    /// Closes the add-account overlay, stopping every running flow.
+    fn close_account_add(&mut self) {
+        self.account_add_open = false;
+        self.account_add.close();
+    }
+
+    /// The add-account overlay's presses.
+    fn account_add_ui(&mut self, message: iced_ui_account_add::OverlayMessage) -> Task<Message> {
+        use iced_ui_account_add::OverlayMessage as Ui;
+
+        match message {
+            Ui::Close => {
+                self.close_account_add();
+
+                Task::none()
+            }
+            Ui::Select(service) => self
+                .account_add
+                .update(
+                    account_add_controller::Message::SelectService(service),
+                    &mut self.shared,
+                )
+                .map(Message::AccountAdd),
+            Ui::Microsoft(message) => self
+                .account_add
+                .update(
+                    account_add_controller::Message::Microsoft(message),
+                    &mut self.shared,
+                )
+                .map(Message::AccountAdd),
+            Ui::Yggdrasil(message) => self
+                .account_add
+                .update(
+                    account_add_controller::Message::Yggdrasil(message),
+                    &mut self.shared,
+                )
+                .map(Message::AccountAdd),
+            Ui::Offline(message) => self
+                .account_add
+                .update(
+                    account_add_controller::Message::Offline(message),
+                    &mut self.shared,
+                )
+                .map(Message::AccountAdd),
+        }
+    }
+
+    /// The add-account flow's asynchronous replies.
+    fn account_add_flow(&mut self, message: account_add_controller::Message) -> Task<Message> {
+        let done = matches!(message, account_add_controller::Message::Done);
+        let task = self
+            .account_add
+            .update(message, &mut self.shared)
+            .map(Message::AccountAdd);
+
+        if done {
+            self.close_account_add();
+
+            Task::batch([
+                task,
+                crate::services::accounts::added(&mut self.shared).map(Message::Accounts),
+            ])
+        } else {
+            task
+        }
+    }
+
     /// The account chip's menu.
     ///
     /// Its four presses are navigation between the two account panels, a change of
     /// the current account — which is the accounts binding's — and the add-account
-    /// flow, which is a dialog.
+    /// overlay.
     fn account_summary(&mut self, message: iced_ui_account_summary::Message) -> Task<Message> {
         use iced_ui_account_summary::Message as Menu;
 
@@ -1787,15 +1926,11 @@ impl App {
             }
             Menu::SelectAccount(key) => {
                 self.account_summary_open = false;
-
-                crate::services::accounts::select(&mut self.shared, &key).map(Message::Accounts)
-            }
-            Menu::AddAccount => {
-                self.account_summary_open = false;
-                self.shared.dialogs.open = Some(super::shared::Dialog::AccountAdd);
+                self.pending_account_selection = Some(key);
 
                 Task::none()
             }
+            Menu::AddAccount => self.open_account_add(),
         }
     }
 
@@ -1824,6 +1959,8 @@ impl App {
             // The danger card raises the confirmation; the dialogs binding owns the
             // removal, and the store is what the page re-reads afterwards.
             Page::Danger(iced_ui_account_details::account_details_danger::Message::Delete) => {
+                self.account_details_open = false;
+
                 let page = std::mem::take(&mut self.shared.account_details);
                 page.open_delete(&mut self.shared, &mut self.dialogs);
                 self.shared.account_details = page;
@@ -1831,9 +1968,7 @@ impl App {
                 Task::none()
             }
             Page::Empty(iced_ui_account_details::account_details_empty::Message::AddAccount) => {
-                self.shared.dialogs.open = Some(super::shared::Dialog::AccountAdd);
-
-                Task::none()
+                self.open_account_add()
             }
             Page::Graph(never) => match never {},
             Page::Activity(never) => match never {},
@@ -2424,6 +2559,14 @@ impl App {
                     .map(|inner| Message::Overlay(overlays::Message::AccountSummary(inner)))
             });
 
+        let account_add = self
+            .overlay_active(OverlaySlot::AccountAdd, self.account_add_open)
+            .then(|| {
+                self.account_add
+                    .view(&self.shared, self.account_add_open)
+                    .map(|inner| Message::Overlay(overlays::Message::AccountAdd(inner)))
+            });
+
         let notifications = crate::overlays::notifications::NotificationOverlay::new()
             .visible(self.notifications.visible())
             .clearing(self.notifications.clearing())
@@ -2488,6 +2631,7 @@ impl App {
                 || self.shared.music.panel_open
                 || self.account_details_open
                 || self.account_summary_open
+                || self.account_add_open
                 || self.notifications.visible()
                 || self.shared.crash.visible);
         let screen_shadow = !palette_shadow
@@ -2509,6 +2653,7 @@ impl App {
             news,
             account_details,
             account_summary,
+            account_add,
             notifications,
             toasts,
             crash,
@@ -2568,14 +2713,25 @@ impl App {
             settings_open: self.shared.shell.open,
             command_palette_open: self.shared.palette.visible(),
             multiplayer_open: self.multiplayer.visible(),
-            news_open: self.news.visible(),
+            news_open: self.news.visible() || self.news_detail_visible,
             notifications_open: self.notifications.visible(),
             account_summary_open: self.account_summary_open,
+            account_add_open: self.account_add_open,
             account_name: account
                 .map(|account| account.name.clone())
                 .unwrap_or_default(),
             account_skin: account.and_then(|account| account.heads.chip.clone()),
             unlogged: account.is_none(),
+            account_status: match self.shared.accounts.refresh {
+                crate::services::accounts::RefreshState::Idle => title_bar::AccountStatus::Idle,
+                crate::services::accounts::RefreshState::Refreshing => {
+                    title_bar::AccountStatus::Refreshing
+                }
+                crate::services::accounts::RefreshState::Failed => title_bar::AccountStatus::Failed,
+                crate::services::accounts::RefreshState::NeedsLogin => {
+                    title_bar::AccountStatus::NeedsLogin
+                }
+            },
             music_enabled: self.shared.config.music.enabled,
             // `app.slint`: `search-placeholder: @tr("Action")`, and the hotkey
             // `main` set per platform.

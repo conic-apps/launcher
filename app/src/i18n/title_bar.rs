@@ -173,4 +173,73 @@ pub mod title_bar_account_button {
         "Nie zalogowano",     // pl_pl
         "Not logged in",      // en_us
     ];
+
+    pub fn connecting() -> &'static str {
+        pick(&TABLE_CONNECTING, active())
+    }
+
+    pub fn connecting_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CONNECTING, lang)
+    }
+
+    static TABLE_CONNECTING: [&str; Lang::COUNT] = [
+        "正在连接...",    // zh_cn
+        "正在連線...",    // zh_tw
+        "接続中...",      // ja_jp
+        "연결 중...",     // ko_kr
+        "Verbinde...",    // de_de
+        "Connexion...",   // fr_fr
+        "Conectando...",  // es_es
+        "Conectando...",  // pt_br
+        "Подключение...", // ru_ru
+        "Bağlanıyor...",  // tr_tr
+        "Łączenie...",    // pl_pl
+        "Connecting...",  // en_us
+    ];
+
+    pub fn attempting_to_reconnect() -> &'static str {
+        pick(&TABLE_ATTEMPTING_TO_RECONNECT, active())
+    }
+
+    pub fn attempting_to_reconnect_in(lang: Lang) -> &'static str {
+        pick(&TABLE_ATTEMPTING_TO_RECONNECT, lang)
+    }
+
+    static TABLE_ATTEMPTING_TO_RECONNECT: [&str; Lang::COUNT] = [
+        "连接中断，将尝试重新连接...",                              // zh_cn
+        "連線中斷，將嘗試重新連線...",                              // zh_tw
+        "接続が中断されました。再接続を試みます...",                // ja_jp
+        "연결이 끊겼습니다. 다시 연결을 시도합니다...",             // ko_kr
+        "Verbindung unterbrochen, versuche erneut zu verbinden...", // de_de
+        "Connexion interrompue, tentative de reconnexion...",       // fr_fr
+        "Conexión interrumpida, intentando reconectar...",          // es_es
+        "Conexão interrompida, tentando reconectar...",             // pt_br
+        "Соединение прервано, попытка переподключения...",          // ru_ru
+        "Bağlantı kesildi, yeniden bağlanmaya çalışılıyor...",      // tr_tr
+        "Połączenie przerwane, próba ponownego połączenia...",      // pl_pl
+        "Connection interrupted, will try to reconnect...",         // en_us
+    ];
+
+    pub fn login_expired() -> &'static str {
+        pick(&TABLE_LOGIN_EXPIRED, active())
+    }
+
+    pub fn login_expired_in(lang: Lang) -> &'static str {
+        pick(&TABLE_LOGIN_EXPIRED, lang)
+    }
+
+    static TABLE_LOGIN_EXPIRED: [&str; Lang::COUNT] = [
+        "登录已过期，请重新登录",                                       // zh_cn
+        "登入已過期，請重新登入",                                       // zh_tw
+        "ログインの有効期限が切れました。もう一度ログインしてください", // ja_jp
+        "로그인이 만료되었습니다. 다시 로그인하세요",                   // ko_kr
+        "Die Anmeldung ist abgelaufen, bitte erneut anmelden",          // de_de
+        "La connexion a expiré, veuillez vous reconnecter",             // fr_fr
+        "La sesión ha caducado, vuelve a iniciar sesión",               // es_es
+        "A sessão expirou, entre novamente",                            // pt_br
+        "Сеанс истёк, войдите снова",                                   // ru_ru
+        "Oturum süresi doldu, lütfen tekrar giriş yapın",               // tr_tr
+        "Sesja wygasła, zaloguj się ponownie",                          // pl_pl
+        "Login expired, please sign in again",                          // en_us
+    ];
 }

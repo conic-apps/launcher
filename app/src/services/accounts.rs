@@ -21,7 +21,8 @@
 //!   and [`default_auth_server`], unchanged.
 //! * `accounts::fetch_server_name`, which handed the Yggdrasil API's answer to a
 //!   closure and compared the panel's key before writing it — the task [`load`]
-//!   returns, whose reply `update` drops unless the account is still current.
+//!   returns, whose reply `update` writes to whichever projected account still
+//!   has that id.
 //! * `account_details::delete`'s store removal — [`delete`], with the same rule that
 //!   a Yggdrasil account is dropped by its own module, which tells the server
 //!   first, and the other two by the store.
@@ -54,7 +55,9 @@
 // the allow goes away with the last of the controllers.
 #![allow(dead_code)]
 
+use std::collections::HashMap;
 use std::convert::identity;
+use std::time::Duration;
 
 use account::Account;
 use base64::{Engine, engine::general_purpose};
@@ -80,6 +83,25 @@ const DETAILS_SIZE: u32 = 64;
 /// `LaunchState.account-avatar`: the launch screen's hero avatar.
 pub(crate) const HERO_SIZE: u32 = 48;
 
+/// How long a failed automatic refresh waits before trying again.
+const REFRESH_RETRY: Duration = Duration::from_secs(30);
+/// How often the automatic refresh rechecks the current account while it is idle.
+const REFRESH_INTERVAL: Duration = Duration::from_secs(30 * 60);
+
+/// The current account's automatic refresh, as the title bar chip draws it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RefreshState {
+    /// No refresh is in flight and the last one succeeded, or none was needed.
+    #[default]
+    Idle,
+    /// A refresh is in flight.
+    Refreshing,
+    /// The last refresh failed transiently and another will be tried automatically.
+    Failed,
+    /// The stored credentials were rejected; automatic retries cannot fix it.
+    NeedsLogin,
+}
+
 /// The account data the surfaces read: `GameState.has-account`,
 /// `current-account-name`, `-kind` and `-avatar`, plus what the summary panel's
 /// cards show.
@@ -93,6 +115,14 @@ pub struct Accounts {
     /// The stored accounts that are not current, in the store's own order — the
     /// summary's list under the current account's card.
     pub others: Vec<OtherAccount>,
+    /// Whether the store holds any Microsoft account, which is what the add
+    /// overlay gates the other account types on.
+    pub has_microsoft: bool,
+    /// The current account's refresh state, which the title bar shows on its head.
+    pub refresh: RefreshState,
+    /// Monotonic across account switches so a late refresh cannot land on a newer
+    /// attempt for the same account.
+    refresh_generation: u64,
 }
 
 impl Accounts {
@@ -121,12 +151,6 @@ pub fn summary(shared: &Shared) -> crate::overlays::account_summary::AccountSumm
                 .kind(current.kind)
                 .auth_server(current.auth_server.clone())
                 .uuid(current.uuid.clone())
-                .refresh(
-                    current.refresh.kind,
-                    current.refresh.year,
-                    current.refresh.month,
-                    current.refresh.day,
-                )
         });
 
     let others: Vec<SummaryAccount> = accounts
@@ -136,6 +160,7 @@ pub fn summary(shared: &Shared) -> crate::overlays::account_summary::AccountSumm
             key: other.id.to_string(),
             name: other.name.clone(),
             kind: other.kind.to_owned(),
+            auth_server: other.auth_server.clone(),
             avatar: other.avatar.clone(),
         })
         .collect();
@@ -196,6 +221,8 @@ pub struct OtherAccount {
     pub name: String,
     /// `kind`.
     pub kind: &'static str,
+    /// The Yggdrasil server's own name once its API has answered.
+    pub auth_server: String,
     /// [`ROW_SIZE`]: the row's head.
     pub avatar: Option<Handle>,
 }
@@ -233,6 +260,31 @@ pub struct Sessions {
     pub running: Vec<RunningInstance>,
 }
 
+/// The outcome of one automatic refresh attempt.
+#[derive(Debug, Clone)]
+pub enum RefreshOutcome {
+    /// The account needed no change, or the refresh succeeded.
+    Refreshed,
+    /// The refresh failed transiently; another attempt will be made.
+    Failed(String),
+    /// The server rejected the credentials, so the account has to sign in again.
+    NeedsLogin(String),
+}
+
+/// Whether a failed refresh is worth retrying automatically. A 4xx refusal is a
+/// rejected token or request, not a network interruption; only timeouts, rate
+/// limits and server-side failures are retried.
+fn refresh_retryable(error: &account::Error) -> bool {
+    match error {
+        account::Error::Network(_) | account::Error::Aborted(_) | account::Error::ToStr(_) => true,
+        account::Error::HttpResponse { status, .. }
+        | account::Error::YggdrasilApi { status, .. } => {
+            !(400..500).contains(status) || *status == 408 || *status == 429
+        }
+        _ => false,
+    }
+}
+
 /// What the background work this module starts reports back.
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -244,6 +296,16 @@ pub enum Message {
     Deleted,
     /// One event off the launch crate's session stream.
     Session(SessionEvent),
+    /// One automatic refresh attempt finished.
+    Refreshed {
+        account: Uuid,
+        generation: u64,
+        outcome: RefreshOutcome,
+    },
+    /// The periodic refresh interval elapsed.
+    RefreshDue,
+    /// The retry delay after a failed refresh elapsed.
+    RetryRefresh { account: Uuid, generation: u64 },
 }
 
 /// Reads the store into `shared` and asks the current account's server who it is.
@@ -255,14 +317,141 @@ pub enum Message {
 /// The files are read synchronously, so the projection is right in the frame the
 /// caller opens a panel in; only a Yggdrasil server's name lands later.
 pub fn load(shared: &mut Shared) -> iced::Task<Message> {
+    account::store().select_first_if_none();
+
     let stored = account::store().list();
     let current = account::store().selected();
-    shared.accounts = project(&stored, current.as_ref());
-
-    match current {
-        Some(account) => fetch_server_name(&account),
-        None => iced::Task::none(),
+    let previous_id = shared.accounts.current.as_ref().map(|account| account.id);
+    let refresh = shared.accounts.refresh;
+    let generation = shared.accounts.refresh_generation;
+    let known_servers = known_server_names(&shared.accounts);
+    let mut accounts = project(&stored, current.as_ref());
+    accounts.refresh_generation = generation;
+    if accounts.current.as_ref().map(|account| account.id) == previous_id {
+        accounts.refresh = refresh;
     }
+    restore_server_names(&mut accounts, &known_servers);
+    let fetch = fetch_missing_server_names(&stored, &accounts, &known_servers);
+    shared.accounts = accounts;
+
+    fetch
+}
+
+/// The Yggdrasil server names the previous projection already resolved, so a
+/// reload does not reset them to `Yggdrasil` while the new request is in flight.
+fn known_server_names(accounts: &Accounts) -> HashMap<Uuid, String> {
+    let mut names = HashMap::new();
+    let is_resolved = |kind: &str, auth_server: &str| {
+        kind == "Yggdrasil" && !auth_server.is_empty() && auth_server != "Yggdrasil"
+    };
+    if let Some(current) = &accounts.current
+        && is_resolved(current.kind, &current.auth_server)
+    {
+        names.insert(current.id, current.auth_server.clone());
+    }
+    for other in &accounts.others {
+        if is_resolved(other.kind, &other.auth_server) {
+            names.insert(other.id, other.auth_server.clone());
+        }
+    }
+
+    names
+}
+
+fn restore_server_names(accounts: &mut Accounts, known: &HashMap<Uuid, String>) {
+    if let Some(current) = &mut accounts.current
+        && let Some(name) = known.get(&current.id)
+    {
+        current.auth_server.clone_from(name);
+    }
+    for other in &mut accounts.others {
+        if let Some(name) = known.get(&other.id) {
+            other.auth_server.clone_from(name);
+        }
+    }
+}
+
+fn fetch_missing_server_names(
+    stored: &[Account],
+    accounts: &Accounts,
+    known: &HashMap<Uuid, String>,
+) -> iced::Task<Message> {
+    let tasks: Vec<_> = stored
+        .iter()
+        .filter(|account| matches!(account, Account::Yggdrasil(_)))
+        .filter(|account| !known.contains_key(&account.id()))
+        .filter(|account| {
+            accounts
+                .current
+                .as_ref()
+                .is_some_and(|current| current.id == account.id())
+                || accounts.others.iter().any(|other| other.id == account.id())
+        })
+        .map(fetch_server_name)
+        .collect();
+
+    if tasks.is_empty() {
+        iced::Task::none()
+    } else {
+        iced::Task::batch(tasks)
+    }
+}
+
+/// Starts an automatic refresh of the current account.
+///
+/// Offline profiles have nothing to refresh, and a refresh already in flight is
+/// shared rather than started twice.
+pub fn refresh_current(shared: &mut Shared) -> iced::Task<Message> {
+    let Some(current) = shared.accounts.current.as_ref() else {
+        shared.accounts.refresh = RefreshState::Idle;
+
+        return iced::Task::none();
+    };
+    let id = current.id;
+    if current.kind == "Offline" {
+        shared.accounts.refresh = RefreshState::Idle;
+
+        return iced::Task::none();
+    }
+    if shared.accounts.refresh == RefreshState::Refreshing {
+        return iced::Task::none();
+    }
+
+    let Some(account) = account::store().get(id) else {
+        shared.accounts.refresh = RefreshState::Idle;
+
+        return load(shared);
+    };
+    let generation = shared.accounts.refresh_generation.wrapping_add(1);
+    shared.accounts.refresh_generation = generation;
+    shared.accounts.refresh = RefreshState::Refreshing;
+    // Claim the per-account lock before returning the task, so a launch starting
+    // on the next message waits for this refresh instead of slipping past it.
+    let refresh = account::refresh(&account);
+    let kind = account.kind();
+
+    iced::Task::perform(
+        async move {
+            let outcome = match refresh.await {
+                Ok(_) => RefreshOutcome::Refreshed,
+                Err(error) => {
+                    log::error!("failed to refresh the {kind} account: {error}");
+                    if refresh_retryable(&error) {
+                        RefreshOutcome::Failed(error.to_string())
+                    } else {
+                        RefreshOutcome::NeedsLogin(error.to_string())
+                    }
+                }
+            };
+
+            Message::Refreshed {
+                account: id,
+                generation,
+                outcome,
+            }
+        },
+        identity,
+    )
 }
 
 /// Makes the account `key` names the launcher's current account.
@@ -279,7 +468,10 @@ pub fn select(shared: &mut Shared, key: &str) -> iced::Task<Message> {
         return iced::Task::none();
     }
 
-    load(shared)
+    let loaded = load(shared);
+    let refresh = refresh_current(shared);
+
+    iced::Task::batch([loaded, refresh])
 }
 
 /// Drops `account`, telling a Yggdrasil server to end the session first.
@@ -317,21 +509,34 @@ pub fn delete(account: &Account) -> iced::Task<Message> {
 pub fn added(shared: &mut Shared) -> iced::Task<Message> {
     account::store().select_first_if_none();
 
-    load(shared)
+    let loaded = load(shared);
+    let refresh = refresh_current(shared);
+
+    iced::Task::batch([loaded, refresh])
 }
 
 /// Applies what the background work reported.
 pub fn update(shared: &mut Shared, message: Message) -> iced::Task<Message> {
     match message {
-        // A reply that races an account switch must not overwrite the newer
-        // account, which is the key the `.slint` compared before writing. An
-        // answer for any other account is for the surface that asked — the details
-        // overlay's head, which reads this message itself.
+        // The reply belongs to whichever projected account still has this id.
+        // A switch may have moved it from current to the list, or removed it, so
+        // both projections are checked before the answer is dropped.
         Message::ServerName { account, name } => {
-            if let (Some(current), Some(name)) = (&mut shared.accounts.current, name)
+            let Some(name) = name else {
+                return iced::Task::none();
+            };
+
+            if let Some(current) = &mut shared.accounts.current
                 && current.id == account
             {
                 current.auth_server = name;
+            } else if let Some(other) = shared
+                .accounts
+                .others
+                .iter_mut()
+                .find(|other| other.id == account)
+            {
+                other.auth_server = name;
             }
 
             iced::Task::none()
@@ -343,12 +548,77 @@ pub fn update(shared: &mut Shared, message: Message) -> iced::Task<Message> {
                 shared.dialogs.close();
             }
 
-            load(shared)
+            let previous = shared.accounts.current.as_ref().map(|current| current.id);
+            let loaded = load(shared);
+            if shared.accounts.current.as_ref().map(|current| current.id) != previous {
+                let refresh = refresh_current(shared);
+
+                iced::Task::batch([loaded, refresh])
+            } else {
+                loaded
+            }
         }
         Message::Session(event) => {
             apply_session(&mut shared.sessions, &event);
 
             iced::Task::none()
+        }
+        Message::Refreshed {
+            account,
+            generation,
+            outcome,
+        } => {
+            let current = shared.accounts.current.as_ref().map(|current| current.id);
+            if current != Some(account) || shared.accounts.refresh_generation != generation {
+                return iced::Task::none();
+            }
+
+            match outcome {
+                RefreshOutcome::Refreshed => {
+                    shared.accounts.refresh = RefreshState::Idle;
+
+                    load(shared)
+                }
+                RefreshOutcome::Failed(_) => {
+                    shared.accounts.refresh = RefreshState::Failed;
+
+                    iced::Task::perform(
+                        async move {
+                            tokio::time::sleep(REFRESH_RETRY).await;
+                        },
+                        move |()| Message::RetryRefresh {
+                            account,
+                            generation,
+                        },
+                    )
+                }
+                RefreshOutcome::NeedsLogin(_) => {
+                    shared.accounts.refresh = RefreshState::NeedsLogin;
+
+                    iced::Task::none()
+                }
+            }
+        }
+        Message::RefreshDue => {
+            if shared.accounts.refresh == RefreshState::Idle {
+                refresh_current(shared)
+            } else {
+                iced::Task::none()
+            }
+        }
+        Message::RetryRefresh {
+            account,
+            generation,
+        } => {
+            let current = shared.accounts.current.as_ref().map(|current| current.id);
+            if current == Some(account)
+                && shared.accounts.refresh_generation == generation
+                && shared.accounts.refresh == RefreshState::Failed
+            {
+                refresh_current(shared)
+            } else {
+                iced::Task::none()
+            }
         }
     }
 }
@@ -360,7 +630,10 @@ pub fn update(shared: &mut Shared, message: Message) -> iced::Task<Message> {
 /// and replays the sessions already running, which [`apply_session`] treats as
 /// idempotent rather than as a second start.
 pub fn subscription() -> Subscription<Message> {
-    Subscription::run(session_events).map(Message::Session)
+    Subscription::batch([
+        Subscription::run(session_events).map(Message::Session),
+        iced::time::every(REFRESH_INTERVAL).map(|_| Message::RefreshDue),
+    ])
 }
 
 fn session_events() -> impl futures::Stream<Item = SessionEvent> {
@@ -412,11 +685,18 @@ fn sort_sessions(sessions: &mut [RunningInstance]) {
 
 /// The stores' accounts as the surfaces draw them.
 fn project(stored: &[Account], current: Option<&Account>) -> Accounts {
+    let has_microsoft = stored
+        .iter()
+        .any(|account| matches!(account, Account::Microsoft(_)));
     let Some(current) = current else {
-        return Accounts::default();
+        return Accounts {
+            has_microsoft,
+            ..Accounts::default()
+        };
     };
 
     Accounts {
+        has_microsoft,
         current: Some(CurrentAccount {
             id: current.id(),
             name: current.get_profile_name(),
@@ -438,9 +718,11 @@ fn project(stored: &[Account], current: Option<&Account>) -> Accounts {
                 id: account.id(),
                 name: account.get_profile_name(),
                 kind: account.kind(),
+                auth_server: default_auth_server(account),
                 avatar: account_head(Some(account), ROW_SIZE),
             })
             .collect(),
+        ..Accounts::default()
     }
 }
 
@@ -448,9 +730,9 @@ fn project(stored: &[Account], current: Option<&Account>) -> Accounts {
 ///
 /// Nothing is fetched for any other kind of account, and a server that does not
 /// answer leaves [`default_auth_server`]'s value in place — which is what the
-/// `.slint`'s `fetch_server_name` did with a failed request. The account details
-/// overlay asks this for the account it is looking at, which need not be the
-/// current one; see `update` for who the answer lands with.
+/// `.slint`'s `fetch_server_name` did with a failed request. [`load`] asks this
+/// for every projected Yggdrasil account, current or not; see `update` for who
+/// the answer lands with.
 pub fn fetch_server_name(account: &Account) -> iced::Task<Message> {
     let Account::Yggdrasil(account) = account else {
         return iced::Task::none();
@@ -525,6 +807,22 @@ pub fn default_auth_server(account: &Account) -> String {
     }
 }
 
+/// The head a surface draws for a Yggdrasil profile before it is stored.
+pub fn yggdrasil_profile_head(
+    profile: &account::yggdrasil::yggdrasil_user_api::Profile,
+    size: u32,
+) -> Option<Handle> {
+    let size = size.max(1);
+    let uuid = profile.id.to_string();
+    let pixels = skin_pixels(
+        account::yggdrasil::get_skin_url(profile).as_deref(),
+        &uuid,
+        size,
+    )?;
+
+    Some(Handle::from_rgba(size, size, pixels))
+}
+
 /// The head a surface draws for `account` at `size` pixels square.
 ///
 /// `None` is logged out, where the bundled wide Steve is drawn desaturated because
@@ -543,12 +841,12 @@ pub fn account_head(account: Option<&Account>, size: u32) -> Option<Handle> {
     Some(Handle::from_rgba(size, size, pixels))
 }
 
-/// The head of an account's own skin, or of the default its UUID picks.
+/// The head of an account's own skin, or of the default its UUID picks when it
+/// has none or the stored URL was not downloaded into a data URL.
 fn skin_pixels(skin_url: Option<&str>, uuid: &str, size: u32) -> Option<Vec<u8>> {
-    let texture = match skin_url {
-        Some(url) => decode_skin_url(url)?,
-        None => decode(default_skin(uuid)?.texture)?,
-    };
+    let texture = skin_url
+        .and_then(decode_skin_url)
+        .or_else(|| decode(default_skin(uuid)?.texture))?;
 
     Some(head(&texture, size))
 }
@@ -583,7 +881,11 @@ fn grayscale(pixels: &[u8]) -> Vec<u8> {
 fn account_skin_url(account: &Account) -> Option<String> {
     match account {
         Account::Microsoft(account) => account.profile.skins.first().map(|skin| skin.url.clone()),
-        Account::Yggdrasil(account) => account::yggdrasil::get_skin_url(&account.profile),
+        Account::Yggdrasil(account) => account
+            .textures
+            .get("SKIN")
+            .map(|texture| texture.url.clone())
+            .or_else(|| account::yggdrasil::get_skin_url(&account.profile)),
         Account::Offline(account) => account.skin.clone(),
     }
 }
@@ -1012,6 +1314,7 @@ mod tests {
         assert!(shown.heads.hero.is_some());
         assert_eq!(accounts.others.len(), 1);
         assert_eq!(accounts.others[0].id, other.id());
+        assert_eq!(accounts.others[0].auth_server, "");
         assert!(accounts.others[0].avatar.is_some());
     }
 
@@ -1038,6 +1341,47 @@ mod tests {
             },
         );
 
+        assert_eq!(
+            shared
+                .accounts
+                .current
+                .as_ref()
+                .map(|account| account.auth_server.as_str()),
+            Some("")
+        );
+    }
+
+    #[test]
+    fn a_server_name_lands_on_another_projected_account() {
+        let mut shared = Shared::new(config::Config::default());
+        let current = offline("Alex", None);
+        let other = Uuid::new_v4();
+        shared.accounts.current = Some(CurrentAccount {
+            id: current.id(),
+            name: "Alex".to_owned(),
+            kind: "Offline",
+            uuid: "0000".to_owned(),
+            auth_server: String::new(),
+            refresh: RefreshDate::NEVER,
+            heads: Heads::default(),
+        });
+        shared.accounts.others = vec![OtherAccount {
+            id: other,
+            name: "Little".to_owned(),
+            kind: "Yggdrasil",
+            auth_server: "Yggdrasil".to_owned(),
+            avatar: None,
+        }];
+
+        let _ = update(
+            &mut shared,
+            Message::ServerName {
+                account: other,
+                name: Some("LittleSkin".to_owned()),
+            },
+        );
+
+        assert_eq!(shared.accounts.others[0].auth_server, "LittleSkin");
         assert_eq!(
             shared
                 .accounts

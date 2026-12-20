@@ -47,6 +47,7 @@
 // written; until then these have no caller outside the tests.
 #![allow(dead_code)]
 
+use std::sync::Mutex;
 use std::time::Duration;
 
 use iced::Task;
@@ -257,6 +258,28 @@ pub fn parse_u64_keep(value: &str, previous: u64) -> u64 {
 /// stores a percentage.
 pub fn parse_u8_keep(value: i32, previous: u8) -> u8 {
     u8::try_from(value).unwrap_or(previous)
+}
+
+/// On Linux the process that last copied owns the selection until another app
+/// takes over, so the handle must outlive the call: dropping it would end the
+/// selection before the user could paste.
+static CLIPBOARD: Mutex<Option<arboard::Clipboard>> = Mutex::new(None);
+
+/// Copies `text` to the system clipboard.
+pub fn copy_to_clipboard(text: &str) -> std::io::Result<()> {
+    let mut clipboard = CLIPBOARD
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if clipboard.is_none() {
+        // Retry on the next call rather than caching a failure that may be
+        // transient (no display or clipboard manager yet).
+        *clipboard = arboard::Clipboard::new().ok();
+    }
+    clipboard
+        .as_mut()
+        .ok_or_else(|| std::io::Error::other("could not open the system clipboard"))?
+        .set_text(text)
+        .map_err(|error| std::io::Error::other(error.to_string()))
 }
 
 #[cfg(test)]

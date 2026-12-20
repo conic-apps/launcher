@@ -54,11 +54,25 @@ impl Stored {
         }
     }
 
+    /// Drops `id`, moving the selection to the next account when it named it:
+    /// an empty selection is only valid when no accounts remain.
     fn remove(&mut self, id: Uuid) {
-        self.accounts.retain(|account| account.id() != id);
-        if self.selected == Some(id) {
-            self.selected = None;
+        let was_selected = self.selected == Some(id);
+        let Some(index) = self.accounts.iter().position(|account| account.id() == id) else {
+            self.ensure_selection();
+
+            return;
+        };
+        self.accounts.remove(index);
+
+        if was_selected {
+            self.selected = self
+                .accounts
+                .get(index)
+                .or_else(|| self.accounts.last())
+                .map(Account::id);
         }
+        self.ensure_selection();
     }
 
     fn select(&mut self, id: Uuid) -> bool {
@@ -88,6 +102,25 @@ impl Stored {
     fn selected(&self) -> Option<&Account> {
         let id = self.selected?;
         self.accounts.iter().find(|account| account.id() == id)
+    }
+
+    /// Repairs a selection that names no stored account. Returns whether the
+    /// selection changed, so the caller knows to persist the repair.
+    fn ensure_selection(&mut self) -> bool {
+        let valid = self
+            .selected
+            .is_some_and(|id| self.accounts.iter().any(|account| account.id() == id));
+        if valid {
+            return false;
+        }
+
+        let before = self.selected;
+        if self.accounts.is_empty() {
+            self.selected = None;
+        } else {
+            self.select_first();
+        }
+        self.selected != before
     }
 }
 
@@ -123,20 +156,23 @@ impl AccountStore {
                 None
             }
         };
-        let (stored, imported) = match parsed {
+        let (mut stored, imported) = match parsed {
             Some(stored) => (stored, false),
             None => match import(&path) {
                 Some(stored) => (stored, true),
                 None => (Stored::default(), false),
             },
         };
+        let repaired = stored.ensure_selection();
         let store = Self {
             path,
             stored: Mutex::new(stored),
         };
-        if imported {
+        if imported || repaired {
             let stored = store.lock();
             store.persist(&stored);
+        }
+        if imported {
             info!(
                 "Imported the accounts of an older build into {}",
                 store.path.display()
@@ -155,6 +191,15 @@ impl AccountStore {
         self.lock().selected().cloned()
     }
 
+    /// The account stored under `id`, or `None` when it is gone.
+    pub fn get(&self, id: Uuid) -> Option<Account> {
+        self.lock()
+            .accounts
+            .iter()
+            .find(|account| account.id() == id)
+            .cloned()
+    }
+
     /// Selects `id`, reporting whether it named a stored account.
     pub fn select(&self, id: Uuid) -> bool {
         let mut stored = self.lock();
@@ -165,15 +210,13 @@ impl AccountStore {
         selected
     }
 
-    /// Selects an account when none is selected, which is what a new install
-    /// and a first sign-in both need.
+    /// Selects an account when none is selected or the selected one is gone,
+    /// keeping an unlogged store to the case where it holds no accounts.
     pub fn select_first_if_none(&self) {
         let mut stored = self.lock();
-        if stored.selected.is_some() {
-            return;
+        if stored.ensure_selection() {
+            self.persist(&stored);
         }
-        stored.select_first();
-        self.persist(&stored);
     }
 
     /// Stores `account`, replacing the record it stands for, and reports the id
@@ -185,7 +228,7 @@ impl AccountStore {
         id
     }
 
-    /// Removes the account, and clears the selection when it named it.
+    /// Removes the account, selecting the next stored one when it was current.
     pub fn remove(&self, id: Uuid) {
         let mut stored = self.lock();
         stored.remove(id);
@@ -336,7 +379,7 @@ mod tests {
     }
 
     #[test]
-    fn a_removal_clears_the_selection_that_named_it() {
+    fn removing_the_last_account_clears_the_selection() {
         let mut stored = Stored::default();
         let id = stored.upsert(offline("Steve"));
         assert!(stored.select(id));
@@ -344,6 +387,40 @@ mod tests {
         stored.remove(id);
         assert!(stored.selected.is_none());
         assert!(stored.accounts.is_empty());
+    }
+
+    #[test]
+    fn removing_the_selected_account_selects_the_next_one() {
+        let mut stored = Stored::default();
+        let first = stored.upsert(offline("Alex"));
+        let second = stored.upsert(offline("Steve"));
+        let third = stored.upsert(offline("Alex2"));
+        assert!(stored.select(second));
+
+        stored.remove(second);
+        assert_eq!(
+            stored.selected,
+            Some(third),
+            "the following account takes over"
+        );
+        assert_eq!(stored.selected().map(Account::id), Some(third));
+
+        stored.remove(third);
+        assert_eq!(
+            stored.selected,
+            Some(first),
+            "the previous account is the fallback"
+        );
+    }
+
+    #[test]
+    fn a_store_with_accounts_repairs_a_missing_selection() {
+        let mut stored = Stored::default();
+        let first = stored.upsert(offline("Alex"));
+        assert!(stored.selected.is_none());
+        assert!(stored.ensure_selection());
+        assert_eq!(stored.selected, Some(first));
+        assert!(!stored.ensure_selection());
     }
 
     #[test]

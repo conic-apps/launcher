@@ -2,79 +2,42 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/dialogs/account-add/account-add-yggdrasil.slint`: "Sign in with
-//! Yggdrasil", the add-account dialog's second screen, in its four states — the
-//! form, the wait, the error and the profile chooser — swapped without an
-//! animation.
+//! "Sign in with Yggdrasil", the add-account overlay's third-party screen.
 //!
-//! The wizard's step carries the same screen and differs in one row: the dialog
-//! puts a `Cancel` beside "Verify and add profile".
-//! `app/src/screens/setup/setup_account_add_yggdrasil.rs` is the other port
-//! of it, and the wizard's copy is the one to retire when its screen can name
-//! this module.
-//!
-//! The form is a direct child of the screen's column rather than a form row: one
-//! level deeper, the `.slint` measured a wrapping `Text` as a single line for its
-//! three and clipped the buttons away. iced measures a `Text` where it is laid
-//! out, so the nesting is free here, and it stays as the `.slint` has it.
-//!
-//! The 500ms debounce that looks an API root's name up after typing stops has no
-//! home in a `view`: [`Message::ApiRoot`] reports every keystroke, and the caller
-//! restarts its timer on each one, which is what `server-lookup.restart()` does in
-//! the `.slint`. The `init` block that empties the form is the caller's too, on
-//! the same terms as the offline screen's.
-//!
-//! `YggdrasilProfileItem` becomes [`YggdrasilProfileItem`]: its `id` is the row's
-//! index, which is what `toggle-yggdrasil-profile` takes, and its `avatar` is the
-//! head the caller cut out of the skin. A row without one draws an empty box
-//! where the `.slint` draws nothing at all, which the chooser only sees for a
-//! profile whose skin has not answered yet.
-//!
-//! The chooser rows take `opacity: added ? 0.4 : 1.0`; iced has no per-element
-//! opacity, so the factor multiplies into the row's fills and into the name and
-//! the checkbox — whose colours are fixed when it is built — keeps full strength.
+//! The flow first asks only for the server's API root; the caller checks that
+//! it answers before mounting the username and password form. After signing in
+//! it either stores the single profile directly or shows the chooser.
 
 use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{Space, column, container, image, row, text};
 use iced::{Border, Color, Element, Length, Padding, alignment};
 
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::Link;
 use crate::graphics::widgets::containers::scroll_view::ScrollView;
-use crate::graphics::widgets::controls::button::Button;
 use crate::graphics::widgets::controls::checkbox::Checkbox;
 use crate::graphics::widgets::controls::input::Input;
 use crate::graphics::widgets::controls::loading::Loading;
+use crate::overlays::account_add::action_button::{Action, action_button};
 use crate::overlays::pressable_fill::PressableFill;
 
-/// The description's `font-size` and `line-height-factor`.
-const DESCRIPTION_SIZE: f32 = 14.0;
-const DESCRIPTION_LINE_FACTOR: f32 = 1.3;
-/// `default-text-color.transparentize(0.1)`.
-const LABEL_ALPHA: f32 = 0.9;
-/// The field labels and the sub-label.
-const ROW_LABEL_SIZE: f32 = 13.0;
+/// The supporting text's `font-size` and `line-height-factor`.
+const DESCRIPTION_SIZE: f32 = 13.5;
+const DESCRIPTION_LINE_FACTOR: f32 = 1.35;
+const BODY_ALPHA: f32 = 0.86;
+/// The sub-label's and server line's `font-size`.
 const HINT_SIZE: f32 = 12.0;
-const HINT_ALPHA: f32 = 0.5;
-/// The sub-label's `width`, which is what its elision is measured against.
-const SERVER_NAME_WIDTH: f32 = 200.0;
-/// The label column's `spacing`.
-const LABEL_SPACING: f32 = 2.0;
-/// The fields' `input-width`.
-const INPUT_WIDTH: f32 = 300.0;
-/// The description's 8px bottom margin, and the form's own `spacing`.
-const FORM_TOP: f32 = 8.0;
-const FORM_SPACING: f32 = 8.0;
-/// The rows' 8px `padding-top` under the description.
+const SERVER_LABEL_SIZE: f32 = 13.0;
+/// The fields fill the narrow panel.
+const INPUT_WIDTH: Length = Length::Fill;
+/// The status and error cards' corner radius.
+const CARD_RADIUS: f32 = 10.0;
+/// The rows' `padding-top` under the supporting text.
 const PROFILES_TOP: f32 = 8.0;
 /// The buttons' `padding-top`, and the gaps between two of them.
 const BUTTON_TOP: f32 = 12.0;
-const BUTTON_GAP: f32 = 8.0;
-const BACK_GAP: f32 = 16.0;
-/// The error state's `Button`'s `button-width`.
-const BACK_BUTTON_WIDTH: f32 = 100.0;
-/// The wait screen's box; the error state's.
+/// The wait screen's box.
 const PROCESSING_HEIGHT: f32 = 180.0;
-const ERROR_HEIGHT: f32 = 120.0;
 /// The spinner's box and its padding.
 const LOADING_SIZE: f32 = 40.0;
 const LOADING_STROKE: f32 = 5.0;
@@ -82,20 +45,20 @@ const LOADING_GAP: f32 = 12.0;
 /// The chooser: a row is 44px in a list that stops growing at 234px, 8px apart,
 /// inside 2px of vertical and 4px of horizontal padding.
 const PROFILE_HEIGHT: f32 = 44.0;
-const PROFILE_RADIUS: f32 = 8.0;
+const PROFILE_RADIUS: f32 = 10.0;
 const PROFILE_GAP: f32 = 8.0;
 const LIST_TOP: f32 = 2.0;
 const LIST_SIDE: f32 = 4.0;
 const LIST_MAX_HEIGHT: f32 = 234.0;
 /// Where a row puts its checkbox, its head and its name.
-const CHECKBOX_SLOT: f32 = 28.0;
+const CHECKBOX_SLOT: f32 = 24.0;
 const ROW_INSET: f32 = 10.0;
 const HEAD_SIZE: f32 = 28.0;
 const NAME_TOP: f32 = 10.0;
 /// The row's `animate background { duration: 150ms }`.
 const ROW_FADE: std::time::Duration = std::time::Duration::from_millis(150);
 /// `opacity: added ? 0.4 : 1.0`.
-const ADDED_ALPHA: f32 = 0.4;
+const ADDED_ALPHA: f32 = 0.42;
 
 /// One profile the auth server answered with, as a chooser row.
 #[derive(Debug, Clone)]
@@ -113,22 +76,22 @@ pub struct YggdrasilProfileItem {
 /// This screen's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `yggdrasil-api-root`, with the text the field now holds.
+    /// The API-root field changed.
     ApiRoot(String),
+    /// "Continue": check that the API root answers before asking for credentials.
+    ConfirmApiRoot,
     /// `yggdrasil-username`.
     Username(String),
     /// `yggdrasil-password`.
     Password(String),
-    /// `yggdrasil-login`: "Verify and add profile".
+    /// "Verify and add profile".
     Submit,
-    /// `yggdrasil-view = "form"`: the "Back" buttons.
-    Back,
+    /// The auth service line was clicked.
+    OpenServerHomepage,
     /// `yggdrasil-add-profiles`.
     AddProfiles,
     /// `toggle-yggdrasil-profile`, by row.
     ToggleProfile(usize),
-    /// `close`, from the Cancel button.
-    Close,
 }
 
 /// "Sign in with Yggdrasil".
@@ -139,29 +102,29 @@ pub struct AccountAddYggdrasil<'a> {
     password: &'a str,
     error: &'a str,
     server_name: &'a str,
+    server_homepage: &'a str,
     profiles: &'a [YggdrasilProfileItem],
-    can_submit: bool,
     has_selection: bool,
 }
 
 impl<'a> AccountAddYggdrasil<'a> {
-    /// The `.slint` component's defaults: the form, empty, with nothing to
-    /// submit.
+    /// The `.slint` component's defaults: the API-root page, empty.
     pub fn new() -> Self {
         Self {
-            view: "form",
+            view: "api-root",
             api_root: "",
             username: "",
             password: "",
             error: "",
             server_name: "",
+            server_homepage: "",
             profiles: &[],
-            can_submit: false,
             has_selection: false,
         }
     }
 
-    /// `yggdrasil-view`: `"form"`, `"processing"`, `"error"` or `"profiles"`.
+    /// `yggdrasil-view`: `"api-root"`, `"checking"`, `"credentials"`,
+    /// `"processing"`, `"error"` or `"profiles"`.
     pub fn view_name(mut self, view: &'a str) -> Self {
         self.view = view;
         self
@@ -185,28 +148,28 @@ impl<'a> AccountAddYggdrasil<'a> {
         self
     }
 
-    /// `yggdrasil-error`.
+    /// `yggdrasil-error`: the lookup or sign-in failure.
     pub fn error(mut self, error: &'a str) -> Self {
         self.error = error;
         self
     }
 
     /// `yggdrasil-server-name`: the `meta.serverName` the API root answered
-    /// with.
+    /// with, or the API root itself.
     pub fn server_name(mut self, server_name: &'a str) -> Self {
         self.server_name = server_name;
+        self
+    }
+
+    /// The auth server's homepage from `meta.links.homepage`, or empty.
+    pub fn server_homepage(mut self, server_homepage: &'a str) -> Self {
+        self.server_homepage = server_homepage;
         self
     }
 
     /// `yggdrasil-profiles`.
     pub fn profiles(mut self, profiles: &'a [YggdrasilProfileItem]) -> Self {
         self.profiles = profiles;
-        self
-    }
-
-    /// `yggdrasil-can-submit`.
-    pub fn can_submit(mut self, can_submit: bool) -> Self {
-        self.can_submit = can_submit;
         self
     }
 
@@ -218,122 +181,137 @@ impl<'a> AccountAddYggdrasil<'a> {
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         match self.view {
+            "checking" => self.checking(tokens),
+            "credentials" => self.credentials(tokens),
             "processing" => self.processing(tokens),
             "error" => self.error_view(tokens),
             "profiles" => self.profiles_view(tokens),
-            _ => self.form(tokens),
+            _ => self.api_root_view(tokens),
         }
     }
 
-    fn form(&self, tokens: Tokens) -> Element<'a, Message> {
-        let label = fade(tokens.default_text_color, LABEL_ALPHA);
+    fn api_root_view(&self, tokens: Tokens) -> Element<'a, Message> {
+        let can_submit = !self.api_root.trim().is_empty();
 
-        let server = column![
-            text(crate::i18n::account::account_add_yggdrasil::auth_server_address_api_root())
-                .size(ROW_LABEL_SIZE)
-                .font(tokens.body_font())
-                .color(label),
-            if self.server_name.is_empty() {
-                Element::from(Space::new())
-            } else {
-                text(
-                    crate::i18n::account::account_add_yggdrasil::auth_service()
-                        .replace("{}", self.server_name),
+        let mut content = column![
+            Input::new(tokens)
+                .input_width(INPUT_WIDTH)
+                .placeholder(
+                    crate::i18n::account::account_add_yggdrasil::auth_server_address_api_root()
                 )
-                .size(HINT_SIZE)
-                .font(tokens.body_font())
-                .color(fade(tokens.default_text_color, HINT_ALPHA))
-                // `overflow: elide` has no iced counterpart; a name longer
-                // than the 200px is clipped.
-                .width(Length::Fixed(SERVER_NAME_WIDTH))
-                .wrapping(Wrapping::None)
-                .into()
-            },
+                .value(self.api_root)
+                .on_input(Message::ApiRoot)
+                .on_edited(Message::ConfirmApiRoot)
+                .view()
         ]
-        .spacing(LABEL_SPACING)
-        .align_x(alignment::Horizontal::Left);
+        .spacing(10)
+        .width(Length::Fill);
 
-        let form = column![
-            row![
-                server,
-                Space::new().width(Length::Fill),
+        if !self.error.is_empty() {
+            content = content.push(
+                text(self.error)
+                    .size(HINT_SIZE)
+                    .font(tokens.body_font())
+                    .color(tokens.red)
+                    .wrapping(Wrapping::Word)
+                    .line_height(LineHeight::Relative(1.35))
+                    .width(Length::Fill),
+            );
+        }
+
+        content = content.push(action_button(
+            tokens,
+            crate::i18n::account::account_add_yggdrasil::continue_action(),
+            Action::Primary,
+            None,
+            can_submit,
+            Message::ConfirmApiRoot,
+        ));
+
+        content.into()
+    }
+
+    fn credentials(&self, tokens: Tokens) -> Element<'a, Message> {
+        let can_submit = !self.username.trim().is_empty() && !self.password.trim().is_empty();
+
+        let mut body = column![].width(Length::Fill).spacing(10);
+
+        if !self.server_name.is_empty() {
+            body = body.push(server_label(tokens, self.server_name, self.server_homepage));
+        }
+
+        body = body
+            .push(
                 Input::new(tokens)
-                    .input_width(Length::Fixed(INPUT_WIDTH))
-                    .value(self.api_root)
-                    .on_input(Message::ApiRoot)
-                    .view(),
-            ]
-            .align_y(alignment::Vertical::Center)
-            .width(Length::Fill),
-            row![
-                field_label(
-                    tokens,
-                    crate::i18n::account::account_add_yggdrasil::username()
-                ),
-                Space::new().width(Length::Fill),
-                Input::new(tokens)
-                    .input_width(Length::Fixed(INPUT_WIDTH))
+                    .input_width(INPUT_WIDTH)
+                    .placeholder(crate::i18n::account::account_add_yggdrasil::username())
                     .value(self.username)
                     .on_input(Message::Username)
                     .view(),
-            ]
-            .align_y(alignment::Vertical::Center)
-            .width(Length::Fill),
-            row![
-                field_label(
-                    tokens,
-                    crate::i18n::account::account_add_yggdrasil::password()
-                ),
-                Space::new().width(Length::Fill),
+            )
+            .push(
                 Input::new(tokens)
-                    .input_width(Length::Fixed(INPUT_WIDTH))
+                    .input_width(INPUT_WIDTH)
+                    .placeholder(crate::i18n::account::account_add_yggdrasil::password())
                     .value(self.password)
+                    .secure(true)
                     .on_input(Message::Password)
+                    .on_edited(Message::Submit)
                     .view(),
-            ]
-            .align_y(alignment::Vertical::Center)
-            .width(Length::Fill),
-        ]
-        .spacing(FORM_SPACING)
-        .padding(Padding {
-            top: FORM_TOP,
-            ..Padding::ZERO
-        })
-        .width(Length::Fill);
+            )
+            .push({
+                let insecure = is_insecure(self.api_root);
+                let action = action_button(
+                    tokens,
+                    crate::i18n::account::account_add_yggdrasil::verify_and_add_profile(),
+                    if insecure {
+                        Action::Danger
+                    } else {
+                        Action::Primary
+                    },
+                    None,
+                    can_submit,
+                    Message::Submit,
+                );
 
-        column![
-            text(crate::i18n::account::account_add_yggdrasil::sign_in_to_a_minecraft_account_through_a_third_party_yggdrasil_auth_server_for_skin_sites_self_hosted_auth_servers_and_other_unofficial_account_systems())
-                .size(DESCRIPTION_SIZE)
-                .font(tokens.body_font())
-                .color(label)
-                .wrapping(Wrapping::Word)
-                .line_height(LineHeight::Relative(DESCRIPTION_LINE_FACTOR))
-                .width(Length::Fill),
-            form,
-            row![
-                super::stretched(Button::new(tokens, crate::i18n::account::account_add_yggdrasil::cancel()).on_press(Message::Close).into()),
-                Space::new().width(Length::Fixed(BUTTON_GAP)),
-                super::stretched(
-                    Button::new(tokens, crate::i18n::account::account_add_yggdrasil::verify_and_add_profile())
-                        .background(tokens.latte_lavender)
-                        .text_color(Color::BLACK)
-                        .enabled(self.can_submit)
-                        .on_press(Message::Submit)
-                        .into()
-                ),
-            ]
-            .padding(Padding {
-                top: BUTTON_TOP,
-                ..Padding::ZERO
-            })
-            .width(Length::Fill),
-        ]
-        .width(Length::Fill)
-        .into()
+                if insecure {
+                    column![
+                        text(crate::i18n::account::account_add_yggdrasil::insecure_credentials_warning())
+                            .size(DESCRIPTION_SIZE)
+                            .font(tokens.body_font())
+                            .color(tokens.red)
+                            .wrapping(Wrapping::Word)
+                            .line_height(LineHeight::Relative(DESCRIPTION_LINE_FACTOR))
+                            .width(Length::Fill),
+                        action,
+                    ]
+                    .spacing(10)
+                    .width(Length::Fill)
+                } else {
+                    column![action].width(Length::Fill)
+                }
+            });
+
+        body.into()
+    }
+
+    fn checking(&self, tokens: Tokens) -> Element<'a, Message> {
+        self.busy(
+            tokens,
+            crate::i18n::account::account_add_yggdrasil::please_wait(),
+            150.0,
+        )
     }
 
     fn processing(&self, tokens: Tokens) -> Element<'a, Message> {
-        // An 8px padding around the arc; a single child gets no `spacing`.
+        self.busy(
+            tokens,
+            crate::i18n::account::account_add_yggdrasil::please_wait(),
+            PROCESSING_HEIGHT,
+        )
+    }
+
+    fn busy(&self, tokens: Tokens, message: &'a str, height: f32) -> Element<'a, Message> {
         let spinner = row![
             Loading::new(tokens)
                 .size(LOADING_SIZE)
@@ -346,50 +324,55 @@ impl<'a> AccountAddYggdrasil<'a> {
         container(
             column![
                 container(spinner).center_x(Length::Fill),
-                text(crate::i18n::account::account_add_yggdrasil::please_wait())
+                text(message)
                     .size(DESCRIPTION_SIZE)
                     .font(tokens.body_font())
-                    .color(fade(tokens.default_text_color, LABEL_ALPHA))
+                    .color(fade(tokens.default_text_color, BODY_ALPHA))
                     .width(Length::Fill)
                     .align_x(alignment::Horizontal::Center),
             ]
-            .spacing(8)
+            .spacing(10)
             .align_x(alignment::Horizontal::Center)
             .width(Length::Fill),
         )
         .width(Length::Fill)
-        .height(Length::Fixed(PROCESSING_HEIGHT))
+        .height(Length::Fixed(height))
+        .padding(Padding::from(18))
         .align_y(alignment::Vertical::Center)
+        .style(move |_| container::Style {
+            background: Some(iced::Background::Color(fade(tokens.surface_0, 0.28))),
+            border: Border {
+                color: Color::TRANSPARENT,
+                width: 0.0,
+                radius: CARD_RADIUS.into(),
+            },
+            ..container::Style::default()
+        })
         .into()
     }
 
     fn error_view(&self, tokens: Tokens) -> Element<'a, Message> {
-        // The message stretches because `cross-axis-alignment: center` would
-        // hand over the unwrapped width, leaving nothing to wrap at.
         container(
-            column![
-                text(self.error)
-                    .size(DESCRIPTION_SIZE)
-                    .font(tokens.body_font())
-                    .color(tokens.red)
-                    .width(Length::Fill)
-                    .align_x(alignment::Horizontal::Center)
-                    .wrapping(Wrapping::Word),
-                Button::new(tokens, crate::i18n::account::account_add_yggdrasil::back())
-                    .width(Some(BACK_BUTTON_WIDTH))
-                    .on_press(Message::Back),
-            ]
-            .spacing(16)
-            .padding(Padding {
-                bottom: 8.0,
-                ..Padding::ZERO
-            })
-            .align_x(alignment::Horizontal::Center)
-            .width(Length::Fill),
+            text(self.error)
+                .size(DESCRIPTION_SIZE)
+                .font(tokens.body_font())
+                .color(tokens.red)
+                .width(Length::Fill)
+                .align_x(alignment::Horizontal::Center)
+                .wrapping(Wrapping::Word)
+                .line_height(LineHeight::Relative(1.35)),
         )
         .width(Length::Fill)
-        .height(Length::Fixed(ERROR_HEIGHT))
-        .align_y(alignment::Vertical::Center)
+        .padding(Padding::from(16))
+        .style(move |_| container::Style {
+            background: Some(iced::Background::Color(fade(tokens.red, 0.08))),
+            border: Border {
+                color: Color::TRANSPARENT,
+                width: 0.0,
+                radius: 8.0.into(),
+            },
+            ..container::Style::default()
+        })
         .into()
     }
 
@@ -421,26 +404,20 @@ impl<'a> AccountAddYggdrasil<'a> {
             text(crate::i18n::account::account_add_yggdrasil::this_account_has_more_than_one_profile_choose_the_ones_to_add())
             .size(DESCRIPTION_SIZE)
             .font(tokens.body_font())
-            .color(fade(tokens.default_text_color, LABEL_ALPHA))
+            .color(fade(tokens.default_text_color, BODY_ALPHA))
             .wrapping(Wrapping::Word)
             .line_height(LineHeight::Relative(DESCRIPTION_LINE_FACTOR))
             .width(Length::Fill),
             Space::new().height(Length::Fixed(PROFILES_TOP)),
             wrapper,
-            row![
-                super::stretched(
-                    Button::new(tokens, crate::i18n::account::account_add_yggdrasil::back())
-                        .on_press(Message::Back)
-                        .into()
-                ),
-                Space::new().width(Length::Fixed(BACK_GAP)),
-                super::stretched(
-                    Button::new(tokens, crate::i18n::account::account_add_yggdrasil::add_profiles())
-                        .background(tokens.latte_lavender)
-                        .text_color(Color::BLACK)
-                        .enabled(self.has_selection)
-                        .on_press(Message::AddProfiles)
-                        .into()
+            column![
+                action_button(
+                    tokens,
+                    crate::i18n::account::account_add_yggdrasil::add_profiles(),
+                    Action::Primary,
+                    None,
+                    self.has_selection,
+                    Message::AddProfiles,
                 ),
             ]
             .padding(Padding {
@@ -468,10 +445,6 @@ fn profile_row<'a>(
 ) -> Element<'a, Message> {
     let alpha = if profile.added { ADDED_ALPHA } else { 1.0 };
 
-    // `AvatarMask.rounded(profile.avatar, 10000px, 28px)` cuts the round in the
-    // pixels; iced's `border_radius` rounds the raster the same way. The
-    // `.slint` leaves the row's `y` off, so the box and the head sit at the top
-    // of the 44px row while the name centres in it.
     let head: Element<'a, Message> = match &profile.avatar {
         Some(handle) => image::Image::new(handle.clone())
             .width(Length::Fixed(HEAD_SIZE))
@@ -502,37 +475,36 @@ fn profile_row<'a>(
         )
         .width(Length::Fixed(CHECKBOX_SLOT))
         .height(Length::Fill)
-        .align_y(alignment::Vertical::Top),
+        .align_y(alignment::Vertical::Center),
         container(head)
             .width(Length::Fixed(HEAD_SIZE))
             .height(Length::Fill)
-            .align_y(alignment::Vertical::Top),
+            .align_y(alignment::Vertical::Center),
         container(
             text(name)
                 .size(DESCRIPTION_SIZE)
                 .font(tokens.body_font())
-                .color(fade(fade(tokens.default_text_color, LABEL_ALPHA), alpha))
+                .color(fade(fade(tokens.default_text_color, BODY_ALPHA), alpha))
                 .wrapping(Wrapping::None)
         )
         .padding(Padding::ZERO.left(NAME_TOP))
         .height(Length::Fill)
         .align_y(alignment::Vertical::Center),
     ]
+    .align_y(alignment::Vertical::Center)
     .width(Length::Fill);
 
-    // A selected row rests on `surface-2`, which is also what hovering any row
-    // moves it to.
     PressableFill::new(content)
         .rest(if profile.selected {
-            fade(tokens.surface_2, alpha)
+            fade(tokens.surface_1, 0.78 * alpha)
         } else {
-            fade(tokens.surface_1, alpha)
+            fade(tokens.surface_0, 0.42 * alpha)
         })
-        .hover(fade(tokens.surface_2, alpha))
-        .press(fade(tokens.overlay_0, alpha))
+        .hover(fade(tokens.surface_1, 0.72 * alpha))
+        .press(fade(tokens.surface_2, 0.82 * alpha))
         .border(Border {
             color: if profile.selected {
-                tokens.latte_lavender
+                tokens.lavender
             } else {
                 Color::TRANSPARENT
             },
@@ -547,6 +519,53 @@ fn profile_row<'a>(
         .into()
 }
 
+fn server_label<'a>(tokens: Tokens, name: &'a str, homepage: &'a str) -> Element<'a, Message> {
+    let template = crate::i18n::account::account_add_yggdrasil::signing_in_to();
+    let (prefix, suffix) = template.split_once("{}").unwrap_or((template, ""));
+    let color = fade(tokens.default_text_color, 0.86);
+
+    let mut line = row![].spacing(0).align_y(alignment::Vertical::Center);
+
+    if !prefix.is_empty() {
+        line = line.push(
+            text(prefix)
+                .size(SERVER_LABEL_SIZE)
+                .font(tokens.body_font())
+                .color(color),
+        );
+    }
+
+    line = if homepage.is_empty() {
+        line.push(
+            text(name)
+                .size(SERVER_LABEL_SIZE)
+                .font(tokens.body_font())
+                .color(color),
+        )
+    } else {
+        line.push(
+            Link::new(tokens, name.to_owned())
+                .size(SERVER_LABEL_SIZE)
+                .font(tokens.body_font())
+                .on_press(Message::OpenServerHomepage),
+        )
+    };
+
+    if !suffix.is_empty() {
+        line = line.push(
+            text(suffix)
+                .size(SERVER_LABEL_SIZE)
+                .font(tokens.body_font())
+                .color(color),
+        );
+    }
+
+    container(line)
+        .width(Length::Fill)
+        .align_x(alignment::Horizontal::Center)
+        .into()
+}
+
 /// `height: min(234px, 4px + length*44px + max(0, length - 1)*8px)`.
 fn list_height(rows: usize) -> f32 {
     let gaps = rows.saturating_sub(1) as f32;
@@ -554,12 +573,8 @@ fn list_height(rows: usize) -> f32 {
     (LIST_TOP * 2.0 + rows as f32 * PROFILE_HEIGHT + gaps * PROFILE_GAP).min(LIST_MAX_HEIGHT)
 }
 
-fn field_label<'a>(tokens: Tokens, label: &'a str) -> Element<'a, Message> {
-    text(label)
-        .size(ROW_LABEL_SIZE)
-        .font(tokens.body_font())
-        .color(fade(tokens.default_text_color, LABEL_ALPHA))
-        .into()
+fn is_insecure(api_root: &str) -> bool {
+    url::Url::parse(api_root).is_ok_and(|url| url.scheme() == "http")
 }
 
 fn fade(mut color: Color, alpha: f32) -> Color {
@@ -573,6 +588,15 @@ mod tests {
 
     /// The list is its rows plus the 8px between them and its 2px of vertical
     /// padding, and stops at 234px however many rows there are.
+    #[test]
+    fn an_http_root_is_treated_as_insecure() {
+        use super::is_insecure;
+
+        assert!(is_insecure("http://example.com/api"));
+        assert!(!is_insecure("https://example.com/api"));
+        assert!(!is_insecure(""));
+    }
+
     #[test]
     fn the_list_grows_with_its_rows_up_to_the_234px_cap() {
         assert!((list_height(0) - 4.0).abs() < 0.001);

@@ -18,10 +18,10 @@ pub use yggdrasil_user_api::YggdrasilAccount;
 
 use yggdrasil_user_api::Profile;
 
-/// Adds `account`, replacing the record for the same profile on the same server.
-pub async fn add_account(account: YggdrasilAccount) -> Result<()> {
-    store().upsert(Account::Yggdrasil(account));
-    Ok(())
+/// Adds `account`, replacing the record for the same profile on the same server,
+/// and returns the record id the store filed it under.
+pub async fn add_account(account: YggdrasilAccount) -> Result<uuid::Uuid> {
+    Ok(store().upsert(Account::Yggdrasil(account)))
 }
 
 /// Drops `account` locally, telling its server to end the session first.

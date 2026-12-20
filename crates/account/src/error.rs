@@ -63,6 +63,16 @@ pub enum Error {
     #[error("HTTP request failed with status {status}: {body}")]
     HttpResponse { status: u16, body: String },
 
+    #[error("{error_message}")]
+    YggdrasilApi {
+        status: u16,
+        error: String,
+        error_message: String,
+    },
+
+    #[error("{0}")]
+    RefreshFailed(String),
+
     #[error(transparent)]
     Aborted(#[from] tokio::task::JoinError),
 }

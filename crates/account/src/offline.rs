@@ -32,10 +32,10 @@ impl OfflineAccount {
     }
 }
 
-/// Adds an offline profile, replacing the one with the same uuid.
-pub async fn add_account(name: String, uuid: Uuid) -> Result<()> {
-    store().upsert(Account::Offline(OfflineAccount::new(name, uuid)));
-    Ok(())
+/// Adds an offline profile, replacing the one with the same uuid, and returns
+/// the record id the store filed it under.
+pub async fn add_account(name: String, uuid: Uuid) -> Result<Uuid> {
+    Ok(store().upsert(Account::Offline(OfflineAccount::new(name, uuid))))
 }
 
 /// Stores a changed skin.

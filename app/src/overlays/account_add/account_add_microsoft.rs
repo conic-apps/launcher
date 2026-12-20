@@ -2,119 +2,64 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/dialogs/account-add/account-add-microsoft.slint`: "Sign in with
-//! Microsoft", the add-account dialog's first screen, in its four states — the
-//! browser flow, the device code, the wait and the error.
+//! "Sign in with Microsoft", the add-account overlay's Microsoft screen.
 //!
-//! The wizard's step carries the same screen:
-//! `app/src/screens/setup/setup_account_add_microsoft.rs` is the other port,
-//! and this one differs from it in exactly two places, both of them the panel's:
-//! `link-margin` is the `.slint`'s 8px here and the wizard's 36px, because the
-//! dialog already pads its body, and the button rows carry a `Cancel` beside the
-//! action. The two `.slint` files are otherwise line for line the same, so the
-//! wizard's copy is the one to retire when its screen can name this module.
-//!
-//! The two paragraphs that carry a link are `StyledText` in the `.slint`, the only
-//! element that can hold a link inside a wrapping paragraph. iced's `rich_text` is
-//! the same thing: spans, a link per span, and `on_link_click`, which touches the
-//! link while the pointer is on it. The link colour is `Theme.blue` on the span,
-//! which is what the `.slint`'s `link-color` is.
-//!
-//! Three things do not survive, and what stands in for them:
-//!
-//! * `letter-spacing: 4px` on the device code. iced's `Text` has no letter
-//!   spacing, so the code is drawn with the spacing the font gives it.
-//! * The code box's `width: zero-glyph.preferred-width * 20`: the `.slint` measures
-//!   a "0" to give the box a fixed twenty-character width and centres the code in
-//!   it. Nothing can measure text while a `view` is being built, so the box fits
-//!   the code it holds, around 16px of padding a side.
-//! * `spacing` on the login-link row: the `.slint` leaves its `HorizontalLayout`
-//!   at the default 0, which puts the box against the label, so the 8px the
-//!   button rows use separates them here.
-//! * The "Copied!" hints. The `.slint` flips one on a click and clears it when the
-//!   pointer leaves the box; iced gives the hover to a widget and not to the
-//!   screen, so the click sets the flag and the leaving does not clear it. The
-//!   caller is where the clear belongs: it sees the pointer leave as the next
-//!   event elsewhere.
-//!
-//! The five properties and two `Timer`s that stage the swap — `shown`, `leaving`,
-//! `arrive-phase`, `direction` and the rest — are the caller's: it hands in the
-//! mounted view ([`AccountAddMicrosoft::shown`]), the half of the slide it plays
-//! and its direction, and [`direction_for`] is the rule the `.slint` states for
-//! the later states sliding in from the left and the first one from the right.
-//! The wizard's `StepSwap` is already exactly that value.
-//!
-//! Two of the `.slint`'s jobs are the caller's too, for the same reason: it binds
-//! a loopback listener while the browser flow is on show (`prepare-auth-code-flow`,
-//! released again when the view leaves), and the device code counts down a second
-//! at a time. Both key on the mounted view, which is the `shown` this component
-//! is given.
+//! Selecting the account type opens the browser immediately; this screen waits
+//! with a spinner and offers the device-code flow as the alternative. The
+//! device-code, processing and error states follow the same out-in beat.
 
-use iced::advanced::text::Wrapping;
+use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{Space, column, container, rich_text, row, span, text};
 use iced::{Border, Color, Element, Font, Length, Padding, alignment, font};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::slide_transition::{Direction, Phase, SlideTransition};
-use crate::graphics::widgets::controls::button::Button;
 use crate::graphics::widgets::controls::loading::Loading;
 use crate::graphics::widgets::controls::tooltip::TooltipArea;
+use crate::overlays::account_add::action_button::{Action, action_button};
 use crate::overlays::pressable_fill::PressableFill;
 
 /// The paragraphs' `default-font-size` and the wait screen's label.
-const PARAGRAPH_SIZE: f32 = 14.0;
+const PARAGRAPH_SIZE: f32 = 13.5;
 /// `default-text-color.transparentize(0.1)`.
 const PARAGRAPH_ALPHA: f32 = 0.9;
-/// `link-margin`: the 8px gap under a paragraph, above its box.
-const LINK_MARGIN: f32 = 8.0;
+/// `link-margin`: the gap under a paragraph, above its box.
+const LINK_MARGIN: f32 = 10.0;
 /// `padding-top: max(root.link-margin, 16px)`, which is the 16px.
-const BUTTON_TOP: f32 = 16.0;
-/// The gap the button rows leave between two buttons.
-const BUTTON_GAP: f32 = 8.0;
-/// The device-code box: 48px tall, a 1px `controllers-border` hairline, the
-/// `controllers-border-radius` corner, and a 20px bold code.
-const CODE_BOX_HEIGHT: f32 = 48.0;
-const CODE_SIZE: f32 = 20.0;
+const BUTTON_TOP: f32 = 12.0;
+/// The device-code box: 56px tall, a hairline, the corner radius, and a bold code.
+const CODE_BOX_HEIGHT: f32 = 56.0;
+const CODE_SIZE: f32 = 22.0;
+const CODE_RADIUS: f32 = 10.0;
 const CODE_WEIGHT: font::Weight = font::Weight::Bold;
 const BORDER_WIDTH: f32 = 1.0;
 /// The wait screen's box, spinner and label.
-const PROCESSING_HEIGHT: f32 = 120.0;
-const LOADING_SIZE: f32 = 40.0;
+const PROCESSING_HEIGHT: f32 = 132.0;
+const LOADING_SIZE: f32 = 42.0;
 const LOADING_STROKE: f32 = 5.0;
 const LOADING_GAP: f32 = 12.0;
-const PROGRESS_SPACING: f32 = 8.0;
-/// The login link's row: its label, the box it sits in, and its inset.
-const LINK_LABEL_SIZE: f32 = 14.0;
-const LINK_BOX_HEIGHT: f32 = 30.0;
-const LINK_BOX_INSET: f32 = 8.0;
-const LINK_TEXT_SIZE: f32 = 12.5;
+const PROGRESS_SPACING: f32 = 10.0;
 /// `animate background { duration: 100ms }`.
 const FADE: std::time::Duration = std::time::Duration::from_millis(100);
 
-/// A link in one of the two paragraphs.
+/// A link in the device-code paragraph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Link {
     /// `conic:open-verification`: opens the verification page.
     OpenVerification,
     /// `conic:use-auth-code`: back to the browser flow.
     UseAuthCode,
-    /// `conic:copy-link`: copies the login URL.
-    Copy,
-    /// `conic:device-code`: the device-code flow instead.
-    UseDeviceCode,
 }
 
-/// This screen's messages: what the `.slint` asks `AccountAddState` to do.
+/// This screen's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// A link of one of the two paragraphs was clicked.
+    /// A link of the device-code paragraph was clicked.
     Link(Link),
     /// `copy-text`: the device code was clicked, so the code is on the clipboard.
     CopyCode,
-    /// The `Log in` button: open the URL the caller put in `auth-code-login-url`.
-    OpenLoginUrl,
-    /// `cancel-microsoft-login`.
-    Cancel,
+    /// The waiting screen's device-code button.
+    UseDeviceCode,
 }
 
 /// The direction the `.slint` derives for a swap to `view`: the later states
@@ -170,17 +115,14 @@ pub struct AccountAddMicrosoft<'a> {
     user_code: &'a str,
     verification_uri: &'a str,
     expires_in: i32,
-    copied: bool,
     copied_code: bool,
-    auth_code_login_url: &'a str,
 }
 
 impl<'a> AccountAddMicrosoft<'a> {
-    /// The `.slint` component's defaults: the browser flow at rest, nothing
-    /// typed or fetched yet.
+    /// The component's defaults: the browser wait at rest, nothing fetched yet.
     pub fn new() -> Self {
         Self {
-            shown: "auth-code",
+            shown: "waiting",
             phase: Phase::Shown,
             direction: Direction::Right,
             progress: "",
@@ -188,9 +130,7 @@ impl<'a> AccountAddMicrosoft<'a> {
             user_code: "",
             verification_uri: "",
             expires_in: 0,
-            copied: false,
             copied_code: false,
-            auth_code_login_url: "",
         }
     }
 
@@ -243,46 +183,101 @@ impl<'a> AccountAddMicrosoft<'a> {
         self
     }
 
-    /// `ms-copied`: the login link's hint.
-    pub fn copied(mut self, copied: bool) -> Self {
-        self.copied = copied;
-        self
-    }
-
     /// `ms-copied-code`: the device code's hint.
     pub fn copied_code(mut self, copied_code: bool) -> Self {
         self.copied_code = copied_code;
         self
     }
 
-    /// `auth-code-login-url`: the URL the caller filled in when it bound the
-    /// loopback listener.
-    pub fn auth_code_login_url(mut self, auth_code_login_url: &'a str) -> Self {
-        self.auth_code_login_url = auth_code_login_url;
-        self
-    }
-
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let body: Element<'a, Message> = match self.shown {
-            "error" => text(
-                crate::i18n::account::account_add_microsoft::login_failed()
-                    .replace("{}", self.error),
-            )
-            .size(PARAGRAPH_SIZE)
-            .font(tokens.body_font())
-            .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
-            .wrapping(Wrapping::Word)
-            .width(Length::Fill)
-            .into(),
+            "error" => self.error_view(tokens),
             "processing" => self.processing(tokens),
             "device-code" => self.device_code(tokens),
-            _ => self.auth_code(tokens),
+            _ => self.waiting(tokens),
         };
 
         SlideTransition::new(body)
             .phase(self.phase)
             .direction(self.direction)
             .into()
+    }
+
+    fn error_view(&self, tokens: Tokens) -> Element<'a, Message> {
+        container(
+            text(
+                crate::i18n::account::account_add_microsoft::login_failed()
+                    .replace("{}", self.error),
+            )
+            .size(PARAGRAPH_SIZE)
+            .font(tokens.body_font())
+            .color(tokens.red)
+            .wrapping(Wrapping::Word)
+            .line_height(LineHeight::Relative(1.35))
+            .width(Length::Fill),
+        )
+        .width(Length::Fill)
+        .padding(Padding::from(16))
+        .style(move |_| container::Style {
+            background: Some(iced::Background::Color(fade(tokens.red, 0.08))),
+            border: Border {
+                color: Color::TRANSPARENT,
+                width: 0.0,
+                radius: 8.0.into(),
+            },
+            ..container::Style::default()
+        })
+        .into()
+    }
+
+    fn waiting(&self, tokens: Tokens) -> Element<'a, Message> {
+        let spinner = row![
+            Loading::new(tokens)
+                .size(LOADING_SIZE)
+                .stroke_width(LOADING_STROKE)
+                .gap(LOADING_GAP)
+        ]
+        .align_y(alignment::Vertical::Center)
+        .padding(Padding::new(8.0));
+
+        column![
+            container(
+                column![
+                    container(spinner).center_x(Length::Fill),
+                    text(crate::i18n::account::account_add_microsoft::complete_sign_in_in_the_opened_browser_window())
+                        .size(PARAGRAPH_SIZE)
+                        .font(tokens.body_font())
+                        .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
+                        .width(Length::Fill)
+                        .align_x(alignment::Horizontal::Center)
+                        .wrapping(Wrapping::Word)
+                        .line_height(LineHeight::Relative(1.35)),
+                ]
+                .spacing(PROGRESS_SPACING)
+                .align_x(alignment::Horizontal::Center)
+                .width(Length::Fill),
+            )
+            .width(Length::Fill)
+            .height(Length::Fixed(PROCESSING_HEIGHT))
+            .padding(Padding::from(18))
+            .align_y(alignment::Vertical::Center)
+            .style(move |_| status_card(tokens)),
+            column![action_button(
+                tokens,
+                crate::i18n::account::account_add_microsoft::sign_in_with_a_device_code(),
+                Action::Secondary,
+                None,
+                true,
+                Message::UseDeviceCode,
+            )]
+            .padding(Padding {
+                top: BUTTON_TOP,
+                ..Padding::ZERO
+            })
+            .width(Length::Fill),
+        ]
+        .width(Length::Fill)
+        .into()
     }
 
     fn processing(&self, tokens: Tokens) -> Element<'a, Message> {
@@ -305,7 +300,8 @@ impl<'a> AccountAddMicrosoft<'a> {
                     .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
                     .width(Length::Fill)
                     .align_x(alignment::Horizontal::Center)
-                    .wrapping(Wrapping::Word),
+                    .wrapping(Wrapping::Word)
+                    .line_height(LineHeight::Relative(1.35)),
             ]
             .spacing(PROGRESS_SPACING)
             .align_x(alignment::Horizontal::Center)
@@ -313,21 +309,24 @@ impl<'a> AccountAddMicrosoft<'a> {
         )
         .width(Length::Fill)
         .height(Length::Fixed(PROCESSING_HEIGHT))
+        .padding(Padding::from(18))
         .align_y(alignment::Vertical::Center)
+        .style(move |_| status_card(tokens))
         .into()
     }
 
     fn device_code(&self, tokens: Tokens) -> Element<'a, Message> {
-        // `StyledText` is the only Slint element that can hold a link inside a
-        // wrapping paragraph; `rich_text` is iced's.
         let paragraph = rich_text(vec![
             span(crate::i18n::account::account_add_microsoft::open_a_web_page_on_any_device()),
             span(self.verification_uri)
                 .color(tokens.blue)
                 .link(Link::OpenVerification),
             span(format!(
-                ", enter the device code below and sign in. It expires in {}. ",
-                countdown_text(self.expires_in)
+                "{} ",
+                crate::i18n::fill(
+                    crate::i18n::account::account_add_microsoft::enter_the_device_code_below_and_sign_in_it_expires_in(),
+                    &[&countdown_text(self.expires_in)],
+                )
             )),
             span(crate::i18n::account::account_add_microsoft::click_here())
                 .color(tokens.blue)
@@ -350,20 +349,20 @@ impl<'a> AccountAddMicrosoft<'a> {
                 weight: CODE_WEIGHT,
                 ..tokens.body_font()
             })
-            .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
+            .color(fade(tokens.default_text_color, 0.95))
             .align_x(alignment::Horizontal::Center);
 
         let code_box = PressableFill::new(code)
-            .rest(Color::TRANSPARENT)
-            .hover(tokens.surface_0)
-            .press(tokens.surface_1)
+            .rest(fade(tokens.surface_0, 0.42))
+            .hover(fade(tokens.surface_1, 0.72))
+            .press(fade(tokens.surface_2, 0.82))
             .border(Border {
                 color: tokens.controllers_border,
                 width: BORDER_WIDTH,
-                radius: tokens.controllers_border_radius.into(),
+                radius: CODE_RADIUS.into(),
             })
-            .size(Length::Shrink, CODE_BOX_HEIGHT)
-            .padding(Padding::ZERO.horizontal(16.0))
+            .size(Length::Fill, CODE_BOX_HEIGHT)
+            .padding(Padding::ZERO)
             .duration(FADE)
             .on_press(Message::CopyCode);
 
@@ -375,106 +374,6 @@ impl<'a> AccountAddMicrosoft<'a> {
                     .width(Length::Fill)
                     .height(Length::Fixed(CODE_BOX_HEIGHT))
             ),
-            // A row of its own so the 16px stays a floor under the link box.
-            row![super::stretched(
-                Button::new(tokens, "Cancel")
-                    .on_press(Message::Cancel)
-                    .into()
-            )]
-            .padding(Padding {
-                top: BUTTON_TOP,
-                ..Padding::ZERO
-            })
-            .width(Length::Fill),
-        ]
-        .width(Length::Fill)
-        .into()
-    }
-
-    fn auth_code(&self, tokens: Tokens) -> Element<'a, Message> {
-        let paragraph = rich_text(vec![
-            span(crate::i18n::account::account_add_microsoft::clicking_log_in_opens_your_browser_to_sign_in_you_can_also()),
-            span(crate::i18n::account::account_add_microsoft::click_to_copy_the_link_below())
-                .color(tokens.blue)
-                .link(Link::Copy),
-            span(crate::i18n::account::account_add_microsoft::to_finish_signing_in_on_another_device()),
-            span(crate::i18n::account::account_add_microsoft::use_a_device_code())
-                .color(tokens.blue)
-                .link(Link::UseDeviceCode),
-            span(crate::i18n::account::account_add_microsoft::instead()),
-        ])
-        .size(PARAGRAPH_SIZE)
-        .font(tokens.body_font())
-        .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
-        .wrapping(Wrapping::Word)
-        .width(Length::Fill)
-        .on_link_click(Message::Link);
-
-        let url = text(self.auth_code_login_url)
-            .size(LINK_TEXT_SIZE)
-            .font(tokens.body_font())
-            .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
-            // `overflow: elide` has no iced counterpart, so a URL too long for
-            // the box is clipped rather than elided.
-            .wrapping(Wrapping::None)
-            .width(Length::Fill);
-
-        let link_box = PressableFill::new(
-            container(url)
-                .padding(Padding::ZERO.horizontal(LINK_BOX_INSET))
-                .width(Length::Fill),
-        )
-        .rest(tokens.controllers_background)
-        .hover(tokens.controllers_background_hover)
-        .press(tokens.controllers_background_focus)
-        .border(Border {
-            color: tokens.controllers_border,
-            width: BORDER_WIDTH,
-            radius: tokens.controllers_border_radius.into(),
-        })
-        .size(Length::Fill, LINK_BOX_HEIGHT)
-        .duration(FADE)
-        .on_press(Message::Link(Link::Copy));
-
-        column![
-            paragraph,
-            row![
-                text(crate::i18n::account::account_add_microsoft::login_link())
-                    .size(LINK_LABEL_SIZE)
-                    .font(tokens.body_font())
-                    .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA)),
-                Space::new().width(Length::Fixed(BUTTON_GAP)),
-                self.code_hint(tokens, self.copied, link_box),
-            ]
-            .padding(Padding {
-                top: LINK_MARGIN,
-                ..Padding::ZERO
-            })
-            .align_y(alignment::Vertical::Center)
-            .width(Length::Fill),
-            row![
-                super::stretched(
-                    Button::new(tokens, "Cancel")
-                        .on_press(Message::Cancel)
-                        .into()
-                ),
-                Space::new().width(Length::Fixed(BUTTON_GAP)),
-                super::stretched(
-                    Button::new(
-                        tokens,
-                        crate::i18n::account::account_add_microsoft::log_in()
-                    )
-                    .background(tokens.blue)
-                    .text_color(tokens.text_inverse)
-                    .on_press(Message::OpenLoginUrl)
-                    .into()
-                ),
-            ]
-            .padding(Padding {
-                top: BUTTON_TOP,
-                ..Padding::ZERO
-            })
-            .width(Length::Fill),
         ]
         .width(Length::Fill)
         .into()
@@ -491,7 +390,7 @@ impl<'a> AccountAddMicrosoft<'a> {
         TooltipArea::new(
             tokens,
             if copied {
-                "Copied!"
+                crate::i18n::account::account_add_microsoft::copied()
             } else {
                 crate::i18n::account::account_add_microsoft::click_to_copy()
             },
@@ -505,6 +404,18 @@ impl<'a> AccountAddMicrosoft<'a> {
 impl Default for AccountAddMicrosoft<'_> {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+fn status_card(tokens: Tokens) -> container::Style {
+    container::Style {
+        background: Some(iced::Background::Color(fade(tokens.surface_0, 0.28))),
+        border: Border {
+            color: Color::TRANSPARENT,
+            width: 0.0,
+            radius: 10.0.into(),
+        },
+        ..container::Style::default()
     }
 }
 
@@ -528,13 +439,13 @@ mod tests {
         assert_eq!(countdown_text(125), "2 min 5 sec");
     }
 
-    /// The later states slide in from the left; the browser flow slides back
+    /// The later states slide in from the left; the browser wait slides back
     /// from the right.
     #[test]
     fn the_later_states_come_from_the_left() {
         assert_eq!(direction_for("error"), Direction::Left);
         assert_eq!(direction_for("processing"), Direction::Left);
         assert_eq!(direction_for("device-code"), Direction::Left);
-        assert_eq!(direction_for("auth-code"), Direction::Right);
+        assert_eq!(direction_for("waiting"), Direction::Right);
     }
 }

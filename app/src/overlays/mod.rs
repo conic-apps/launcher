@@ -68,6 +68,8 @@ pub enum Message {
     AccountDetails(crate::overlays::account_details::Message),
     /// The account chip's menu.
     AccountSummary(crate::overlays::account_summary::Message),
+    /// The add-account overlay's own.
+    AccountAdd(crate::overlays::account_add::OverlayMessage),
     /// The notification centre's own.
     Notifications(crate::overlays::notifications::Message),
     /// The crash prompt's own.
@@ -113,6 +115,8 @@ pub struct Layers<'a, M> {
     pub account_details: Option<Element<'a, M>>,
     /// The account chip's menu.
     pub account_summary: Option<Element<'a, M>>,
+    /// The add-account overlay.
+    pub account_add: Option<Element<'a, M>>,
     /// The notification centre.
     pub notifications: Element<'a, M>,
     /// The notification previews.
@@ -131,77 +135,45 @@ pub struct Layers<'a, M> {
 
 /// Assembles the layers in `app.slint`'s order.
 pub fn view<'a, M: 'a>(layers: Layers<'a, M>) -> Element<'a, M> {
-    let mut stack = stack![]
+    let stack = stack![]
         .width(Length::Fill)
         .height(Length::Fill)
         .push(layers.screens)
-        .push(Element::from(Scrim::new().wanted(layers.screen_shadow)));
-
-    if let Some(instance_settings) = layers.instance_settings {
-        stack = stack.push(instance_settings);
-    }
-
-    if let Some(content) = layers.content {
-        stack = stack.push(content);
-    }
-
-    stack = stack.push(Element::from(Scrim::new().wanted(layers.app_shadow)));
-
-    if let Some(settings) = layers.settings {
-        stack = stack.push(below_bar(settings));
-    }
-
-    if let Some(dropdown) = layers.dropdown {
-        stack = stack.push(dropdown);
-    }
-
-    if let Some(instance_menu) = layers.instance_menu {
-        stack = stack.push(instance_menu);
-    }
-
-    if let Some(description_tooltip) = layers.description_tooltip {
-        stack = stack.push(description_tooltip);
-    }
-
-    if let Some(music) = layers.music {
-        stack = stack.push(below_bar(music));
-    }
-
-    if let Some(news) = layers.news {
-        stack = stack.push(below_bar(news));
-    }
-
-    if let Some(account_details) = layers.account_details {
-        stack = stack.push(below_bar(account_details));
-    }
-
-    if let Some(account_summary) = layers.account_summary {
-        stack = stack.push(account_summary);
-    }
-
-    stack = stack
+        .push(Element::from(Scrim::new().wanted(layers.screen_shadow)))
+        .push(layer_slot(layers.instance_settings))
+        .push(layer_slot(layers.content))
+        .push(Element::from(Scrim::new().wanted(layers.app_shadow)))
+        .push(below_bar(layer_slot(layers.settings)))
+        .push(layer_slot(layers.dropdown))
+        .push(layer_slot(layers.instance_menu))
+        .push(layer_slot(layers.description_tooltip))
+        .push(below_bar(layer_slot(layers.music)))
+        .push(below_bar(layer_slot(layers.news)))
+        .push(below_bar(layer_slot(layers.account_details)))
+        .push(layer_slot(layers.account_summary))
+        .push(layer_slot(layers.account_add))
         .push(below_bar(layers.notifications))
-        .push(below_bar(layers.toasts));
-
-    if let Some(crash) = layers.crash {
-        stack = stack.push(below_bar(crash));
-    }
-
-    stack = stack
+        .push(below_bar(layers.toasts))
+        .push(below_bar(layer_slot(layers.crash)))
         .push(layers.title_bar)
-        .push(Element::from(Scrim::new().wanted(layers.palette_shadow)));
-
-    if let Some(palette) = layers.palette {
-        stack = stack.push(palette);
-    }
-
-    stack = stack.push(layers.dialogs);
-
-    if let Some(tooltip) = layers.tooltip {
-        stack = stack.push(tooltip);
-    }
+        .push(Element::from(Scrim::new().wanted(layers.palette_shadow)))
+        .push(layer_slot(layers.palette))
+        .push(layers.dialogs)
+        .push(layer_slot(layers.tooltip));
 
     stack.width(Length::Fill).height(Length::Fill).into()
+}
+
+/// A layer's fixed slot: every optional surface keeps a placeholder when it is
+/// absent, so an overlay appearing or leaving never shifts a sibling's widget
+/// tree and replays its entrance animation.
+fn layer_slot<'a, M: 'a>(layer: Option<Element<'a, M>>) -> Element<'a, M> {
+    layer.unwrap_or_else(|| {
+        iced::widget::Space::new()
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into()
+    })
 }
 
 /// A layer that `app.slint` mounts at `y: title-bar-height`, filling what is left

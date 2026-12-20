@@ -30,6 +30,75 @@ pub mod account_add {
         "Zaloguj się",    // pl_pl
         "Sign in",        // en_us
     ];
+
+    pub fn microsoft_account_required() -> &'static str {
+        pick(&TABLE_MICROSOFT_ACCOUNT_REQUIRED, active())
+    }
+
+    pub fn microsoft_account_required_in(lang: Lang) -> &'static str {
+        pick(&TABLE_MICROSOFT_ACCOUNT_REQUIRED, lang)
+    }
+
+    static TABLE_MICROSOFT_ACCOUNT_REQUIRED: [&str; Lang::COUNT] = [
+        "需要先登录 Microsoft 帐户",                         // zh_cn
+        "需要先登入 Microsoft 帳戶",                         // zh_tw
+        "先に Microsoft アカウントでサインインしてください", // ja_jp
+        "먼저 Microsoft 계정으로 로그인해야 합니다",         // ko_kr
+        "Melde dich zuerst mit einem Microsoft-Konto an",    // de_de
+        "Connectez-vous d'abord avec un compte Microsoft",   // fr_fr
+        "Inicia sesión primero con una cuenta de Microsoft", // es_es
+        "Entre primeiro com uma conta Microsoft",            // pt_br
+        "Сначала войдите через аккаунт Microsoft",           // ru_ru
+        "Önce bir Microsoft hesabıyla giriş yapın",          // tr_tr
+        "Najpierw zaloguj się kontem Microsoft",             // pl_pl
+        "Sign in with a Microsoft account first",            // en_us
+    ];
+
+    pub fn sign_in_with_microsoft() -> &'static str {
+        pick(&TABLE_SIGN_IN_WITH_MICROSOFT, active())
+    }
+
+    pub fn sign_in_with_microsoft_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SIGN_IN_WITH_MICROSOFT, lang)
+    }
+
+    static TABLE_SIGN_IN_WITH_MICROSOFT: [&str; Lang::COUNT] = [
+        "登录 Microsoft 帐户",                        // zh_cn
+        "登入 Microsoft 帳戶",                        // zh_tw
+        "Microsoft アカウントでサインイン",           // ja_jp
+        "Microsoft 계정으로 로그인",                  // ko_kr
+        "Mit Microsoft-Konto anmelden",               // de_de
+        "Se connecter avec un compte Microsoft",      // fr_fr
+        "Iniciar sesión con una cuenta de Microsoft", // es_es
+        "Entrar com uma conta Microsoft",             // pt_br
+        "Войти через аккаунт Microsoft",              // ru_ru
+        "Microsoft hesabıyla giriş yap",              // tr_tr
+        "Zaloguj się kontem Microsoft",               // pl_pl
+        "Sign in with Microsoft account",             // en_us
+    ];
+
+    pub fn sign_in_with_yggdrasil() -> &'static str {
+        pick(&TABLE_SIGN_IN_WITH_YGGDRASIL, active())
+    }
+
+    pub fn sign_in_with_yggdrasil_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SIGN_IN_WITH_YGGDRASIL, lang)
+    }
+
+    static TABLE_SIGN_IN_WITH_YGGDRASIL: [&str; Lang::COUNT] = [
+        "通过第三方认证服务登录",                                      // zh_cn
+        "透過第三方認證服務登入",                                      // zh_tw
+        "サードパーティ認証サービスでサインイン",                      // ja_jp
+        "서드파티 인증 서비스로 로그인",                               // ko_kr
+        "Über einen Auth-Dienst eines Drittanbieters anmelden",        // de_de
+        "Se connecter via un service d'authentification tiers",        // fr_fr
+        "Iniciar sesión con un servicio de autenticación de terceros", // es_es
+        "Entrar com um serviço de autenticação de terceiros",          // pt_br
+        "Войти через сторонний сервис авторизации",                    // ru_ru
+        "Üçüncü taraf kimlik doğrulama hizmetiyle giriş yap",          // tr_tr
+        "Zaloguj się przez zewnętrzny serwis uwierzytelniania",        // pl_pl
+        "Sign in with a third-party auth service",                     // en_us
+    ];
 }
 
 /// AccountAddMicrosoft strings.
@@ -788,6 +857,78 @@ pub mod account_add_microsoft {
         "{} s",    // pl_pl
         "{} sec",  // en_us
     ];
+
+    pub fn complete_sign_in_in_the_opened_browser_window() -> &'static str {
+        pick(
+            &TABLE_COMPLETE_SIGN_IN_IN_THE_OPENED_BROWSER_WINDOW,
+            active(),
+        )
+    }
+
+    pub fn complete_sign_in_in_the_opened_browser_window_in(lang: Lang) -> &'static str {
+        pick(&TABLE_COMPLETE_SIGN_IN_IN_THE_OPENED_BROWSER_WINDOW, lang)
+    }
+
+    static TABLE_COMPLETE_SIGN_IN_IN_THE_OPENED_BROWSER_WINDOW: [&str; Lang::COUNT] = [
+        "请在打开的浏览器窗口中完成登录", // zh_cn
+        "請在開啟的瀏覽器視窗中完成登入", // zh_tw
+        "開いたブラウザーのウィンドウでサインインを完了してください", // ja_jp
+        "열린 브라우저 창에서 로그인을 완료하세요", // ko_kr
+        "Schließe die Anmeldung im geöffneten Browserfenster ab", // de_de
+        "Terminez la connexion dans la fenêtre du navigateur ouverte", // fr_fr
+        "Completa el inicio de sesión en la ventana del navegador que se abrió", // es_es
+        "Conclua o login na janela do navegador que foi aberta", // pt_br
+        "Завершите вход в открывшемся окне браузера", // ru_ru
+        "Açılan tarayıcı penceresinde oturum açmayı tamamlayın", // tr_tr
+        "Dokończ logowanie w otwartym oknie przeglądarki", // pl_pl
+        "Complete the sign-in in the opened browser window", // en_us
+    ];
+
+    pub fn sign_in_with_a_device_code() -> &'static str {
+        pick(&TABLE_SIGN_IN_WITH_A_DEVICE_CODE, active())
+    }
+
+    pub fn sign_in_with_a_device_code_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SIGN_IN_WITH_A_DEVICE_CODE, lang)
+    }
+
+    static TABLE_SIGN_IN_WITH_A_DEVICE_CODE: [&str; Lang::COUNT] = [
+        "使用设备代码登录",                            // zh_cn
+        "使用裝置代碼登入",                            // zh_tw
+        "デバイスコードでサインイン",                  // ja_jp
+        "디바이스 코드로 로그인",                      // ko_kr
+        "Mit einem Gerätecode anmelden",               // de_de
+        "Se connecter avec un code d'appareil",        // fr_fr
+        "Iniciar sesión con un código de dispositivo", // es_es
+        "Entrar com um código de dispositivo",         // pt_br
+        "Войти с помощью кода устройства",             // ru_ru
+        "Cihaz koduyla giriş yap",                     // tr_tr
+        "Zaloguj się kodem urządzenia",                // pl_pl
+        "Sign in with a device code",                  // en_us
+    ];
+
+    pub fn the_sign_in_was_cancelled_or_timed_out() -> &'static str {
+        pick(&TABLE_THE_SIGN_IN_WAS_CANCELLED_OR_TIMED_OUT, active())
+    }
+
+    pub fn the_sign_in_was_cancelled_or_timed_out_in(lang: Lang) -> &'static str {
+        pick(&TABLE_THE_SIGN_IN_WAS_CANCELLED_OR_TIMED_OUT, lang)
+    }
+
+    static TABLE_THE_SIGN_IN_WAS_CANCELLED_OR_TIMED_OUT: [&str; Lang::COUNT] = [
+        "登录已取消或超时",                                    // zh_cn
+        "登入已取消或逾時",                                    // zh_tw
+        "サインインがキャンセルされたかタイムアウトしました",  // ja_jp
+        "로그인이 취소되었거나 시간이 초과되었습니다",         // ko_kr
+        "Die Anmeldung wurde abgebrochen oder ist abgelaufen", // de_de
+        "La connexion a été annulée ou a expiré",              // fr_fr
+        "El inicio de sesión se canceló o agotó el tiempo",    // es_es
+        "O login foi cancelado ou expirou",                    // pt_br
+        "Вход был отменён или истекло время ожидания",         // ru_ru
+        "Oturum açma iptal edildi veya zaman aşımına uğradı",  // tr_tr
+        "Logowanie zostało anulowane lub wygasło",             // pl_pl
+        "The sign-in was cancelled or timed out",              // en_us
+    ];
 }
 
 /// AccountAddOffline strings.
@@ -980,6 +1121,29 @@ pub mod account_add_offline {
         "Nazwa użytkownika", // pl_pl
         "Username",          // en_us
     ];
+
+    pub fn username_has_unsupported_characters() -> &'static str {
+        pick(&TABLE_USERNAME_HAS_UNSUPPORTED_CHARACTERS, active())
+    }
+
+    pub fn username_has_unsupported_characters_in(lang: Lang) -> &'static str {
+        pick(&TABLE_USERNAME_HAS_UNSUPPORTED_CHARACTERS, lang)
+    }
+
+    static TABLE_USERNAME_HAS_UNSUPPORTED_CHARACTERS: [&str; Lang::COUNT] = [
+        "用户名包含不支持的字符，部分服务器可能无法进入游戏", // zh_cn
+        "使用者名稱包含不支援的字元，部分伺服器可能無法進入遊戲", // zh_tw
+        "ユーザー名に使用できない文字が含まれています。一部のサーバーに入れない可能性があります", // ja_jp
+        "사용자 이름에 지원되지 않는 문자가 포함되어 있어 일부 서버에 접속하지 못할 수 있습니다", // ko_kr
+        "Der Benutzername enthält nicht unterstützte Zeichen; manche Server lassen dich möglicherweise nicht spielen", // de_de
+        "Le nom d'utilisateur contient des caractères non pris en charge ; certains serveurs peuvent vous refuser l'accès", // fr_fr
+        "El nombre de usuario contiene caracteres no admitidos; es posible que algunos servidores no te permitan entrar", // es_es
+        "O nome de usuário contém caracteres não suportados; alguns servidores podem impedir a entrada", // pt_br
+        "Имя пользователя содержит неподдерживаемые символы; некоторые серверы могут не пустить в игру", // ru_ru
+        "Kullanıcı adı desteklenmeyen karakterler içeriyor; bazı sunucular oyuna girmenize izin vermeyebilir", // tr_tr
+        "Nazwa użytkownika zawiera nieobsługiwane znaki; niektóre serwery mogą uniemożliwić wejście do gry", // pl_pl
+        "The username contains unsupported characters; some servers may not let you join", // en_us
+    ];
 }
 
 /// AccountAddSelect strings.
@@ -1150,6 +1314,213 @@ pub mod account_add_yggdrasil {
         "Kimlik doğrulama servisi: {}",    // tr_tr
         "Serwis uwierzytelniania: {}",     // pl_pl
         "Auth service: {}",                // en_us
+    ];
+
+    pub fn signing_in_to() -> &'static str {
+        pick(&TABLE_SIGNING_IN_TO, active())
+    }
+
+    pub fn signing_in_to_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SIGNING_IN_TO, lang)
+    }
+
+    static TABLE_SIGNING_IN_TO: [&str; Lang::COUNT] = [
+        "登录至 {}",              // zh_cn
+        "登入至 {}",              // zh_tw
+        "{} にサインイン",        // ja_jp
+        "{}에 로그인",            // ko_kr
+        "Bei {} anmelden",        // de_de
+        "Se connecter à {}",      // fr_fr
+        "Iniciar sesión en {}",   // es_es
+        "Entrar em {}",           // pt_br
+        "Войти в {}",             // ru_ru
+        "{} hizmetine giriş yap", // tr_tr
+        "Zaloguj się do {}",      // pl_pl
+        "Sign in to {}",          // en_us
+    ];
+
+    pub fn insecure_credentials_warning() -> &'static str {
+        pick(&TABLE_INSECURE_CREDENTIALS_WARNING, active())
+    }
+
+    pub fn insecure_credentials_warning_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INSECURE_CREDENTIALS_WARNING, lang)
+    }
+
+    static TABLE_INSECURE_CREDENTIALS_WARNING: [&str; Lang::COUNT] = [
+        "由于该认证服务的缺陷，你的登录凭据将会被明文传输！", // zh_cn
+        "由於該認證服務的缺陷，你的登入憑證將會被明文傳輸！", // zh_tw
+        "この認証サービスの不備により、ログイン情報が平文で送信されます！", // ja_jp
+        "이 인증 서비스의 결함으로 인해 로그인 자격 증명이 평문으로 전송됩니다!", // ko_kr
+        "Aufgrund eines Mangels dieses Authentifizierungsdienstes werden deine Anmeldedaten im Klartext übertragen!", // de_de
+        "En raison d'une faille de ce service d'authentification, vos identifiants de connexion seront transmis en clair !", // fr_fr
+        "Debido a un defecto de este servicio de autenticación, ¡tus credenciales de inicio de sesión se transmitirán en texto plano!", // es_es
+        "Devido a uma falha deste serviço de autenticação, suas credenciais de login serão transmitidas em texto simples!", // pt_br
+        "Из-за недостатка этого сервиса авторизации ваши учётные данные будут переданы в открытом виде!", // ru_ru
+        "Bu kimlik doğrulama hizmetinin kusuru nedeniyle giriş bilgileriniz düz metin olarak iletilecek!", // tr_tr
+        "Z powodu wady tego serwisu uwierzytelniania Twoje dane logowania zostaną przesłane jawnym tekstem!", // pl_pl
+        "Because of this auth service's flaw, your login credentials will be sent in plaintext!", // en_us
+    ];
+
+    pub fn invalid_credentials() -> &'static str {
+        pick(&TABLE_INVALID_CREDENTIALS, active())
+    }
+
+    pub fn invalid_credentials_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INVALID_CREDENTIALS, lang)
+    }
+
+    static TABLE_INVALID_CREDENTIALS: [&str; Lang::COUNT] = [
+        "邮箱或角色名或密码错误。",     // zh_cn
+        "電子郵件或角色名或密碼錯誤。", // zh_tw
+        "メールアドレス／キャラクター名またはパスワードが正しくありません。", // ja_jp
+        "이메일/캐릭터 이름 또는 비밀번호가 올바르지 않습니다.", // ko_kr
+        "E-Mail/Profilname oder Passwort ist falsch.", // de_de
+        "L'e-mail/nom de profil ou le mot de passe est incorrect.", // fr_fr
+        "El correo electrónico/nombre de perfil o la contraseña son incorrectos.", // es_es
+        "E-mail/nome do perfil ou senha incorretos.", // pt_br
+        "Неверная электронная почта/имя персонажа или пароль.", // ru_ru
+        "E-posta/profil adı veya parola yanlış.", // tr_tr
+        "Nieprawidłowy e-mail/nazwa profilu lub hasło.", // pl_pl
+        "Incorrect email/profile name or password.", // en_us
+    ];
+
+    pub fn invalid_token() -> &'static str {
+        pick(&TABLE_INVALID_TOKEN, active())
+    }
+
+    pub fn invalid_token_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INVALID_TOKEN, lang)
+    }
+
+    static TABLE_INVALID_TOKEN: [&str; Lang::COUNT] = [
+        "登录凭据无效或已过期，请重新登录。", // zh_cn
+        "登入憑證無效或已過期，請重新登入。", // zh_tw
+        "ログイン情報が無効か期限切れです。もう一度サインインしてください。", // ja_jp
+        "로그인 자격 증명이 유효하지 않거나 만료되었습니다. 다시 로그인하세요.", // ko_kr
+        "Die Anmeldedaten sind ungültig oder abgelaufen. Bitte melde dich erneut an.", // de_de
+        "Les identifiants de connexion sont invalides ou expirés. Veuillez vous reconnecter.", // fr_fr
+        "Las credenciales de inicio de sesión no son válidas o han caducado. Vuelve a iniciar sesión.", // es_es
+        "As credenciais de login são inválidas ou expiraram. Entre novamente.", // pt_br
+        "Учётные данные для входа недействительны или истекли. Войдите снова.", // ru_ru
+        "Giriş bilgileri geçersiz veya süresi dolmuş. Lütfen tekrar giriş yapın.", // tr_tr
+        "Dane logowania są nieprawidłowe lub wygasły. Zaloguj się ponownie.",   // pl_pl
+        "The login credentials are invalid or expired. Please sign in again.",  // en_us
+    ];
+
+    pub fn network_error() -> &'static str {
+        pick(&TABLE_NETWORK_ERROR, active())
+    }
+
+    pub fn network_error_in(lang: Lang) -> &'static str {
+        pick(&TABLE_NETWORK_ERROR, lang)
+    }
+
+    static TABLE_NETWORK_ERROR: [&str; Lang::COUNT] = [
+        "无法连接到认证服务器，请检查网络连接或服务器地址。", // zh_cn
+        "無法連線至認證伺服器，請檢查網路連線或伺服器位址。", // zh_tw
+        "認証サーバーに接続できません。ネットワーク接続またはサーバーのアドレスを確認してください。", // ja_jp
+        "인증 서버에 연결할 수 없습니다. 네트워크 연결이나 서버 주소를 확인하세요.", // ko_kr
+        "Der Auth-Server ist nicht erreichbar. Prüfe deine Netzwerkverbindung oder die Serveradresse.", // de_de
+        "Impossible de contacter le serveur d'authentification. Vérifiez votre connexion réseau ou l'adresse du serveur.", // fr_fr
+        "No se pudo conectar con el servidor de autenticación. Comprueba tu conexión de red o la dirección del servidor.", // es_es
+        "Não foi possível conectar ao servidor de autenticação. Verifique sua conexão de rede ou o endereço do servidor.", // pt_br
+        "Не удалось подключиться к серверу авторизации. Проверьте сетевое подключение или адрес сервера.", // ru_ru
+        "Kimlik doğrulama sunucusuna bağlanılamadı. Ağ bağlantınızı veya sunucu adresini kontrol edin.", // tr_tr
+        "Nie można połączyć się z serwerem uwierzytelniania. Sprawdź połączenie sieciowe lub adres serwera.", // pl_pl
+        "Could not connect to the auth server. Check your network connection or the server address.", // en_us
+    ];
+
+    pub fn invalid_response() -> &'static str {
+        pick(&TABLE_INVALID_RESPONSE, active())
+    }
+
+    pub fn invalid_response_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INVALID_RESPONSE, lang)
+    }
+
+    static TABLE_INVALID_RESPONSE: [&str; Lang::COUNT] = [
+        "认证服务器返回了无法识别的响应，请确认 API root 正确。", // zh_cn
+        "認證伺服器傳回了無法辨識的回應，請確認 API root 正確。", // zh_tw
+        "認証サーバーから認識できない応答が返されました。API root が正しいか確認してください。", // ja_jp
+        "인증 서버가 알 수 없는 응답을 반환했습니다. API root가 올바른지 확인하세요.", // ko_kr
+        "Der Auth-Server hat eine unbekannte Antwort zurückgegeben. Prüfe, ob der API root korrekt ist.", // de_de
+        "Le serveur d'authentification a renvoyé une réponse non reconnue. Vérifiez que l'API root est correct.", // fr_fr
+        "El servidor de autenticación devolvió una respuesta no reconocida. Comprueba que el API root sea correcto.", // es_es
+        "O servidor de autenticação retornou uma resposta não reconhecida. Verifique se o API root está correto.", // pt_br
+        "Сервер авторизации вернул нераспознанный ответ. Проверьте правильность API root.", // ru_ru
+        "Kimlik doğrulama sunucusu tanınmayan bir yanıt döndürdü. API root'un doğru olduğundan emin olun.", // tr_tr
+        "Serwer uwierzytelniania zwrócił nierozpoznaną odpowiedź. Sprawdź, czy API root jest poprawny.", // pl_pl
+        "The auth server returned an unrecognized response. Check that the API root is correct.", // en_us
+    ];
+
+    pub fn invalid_api_root() -> &'static str {
+        pick(&TABLE_INVALID_API_ROOT, active())
+    }
+
+    pub fn invalid_api_root_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INVALID_API_ROOT, lang)
+    }
+
+    static TABLE_INVALID_API_ROOT: [&str; Lang::COUNT] = [
+        "认证服务器地址格式无效，请输入有效的 API root。", // zh_cn
+        "認證伺服器位址格式無效，請輸入有效的 API root。", // zh_tw
+        "認証サーバーのアドレスの形式が無効です。有効な API root を入力してください。", // ja_jp
+        "인증 서버 주소 형식이 올바르지 않습니다. 올바른 API root를 입력하세요.", // ko_kr
+        "Die Adresse des Auth-Servers ist ungültig. Gib einen gültigen API root ein.", // de_de
+        "L'adresse du serveur d'authentification est invalide. Saisissez un API root valide.", // fr_fr
+        "La dirección del servidor de autenticación no es válida. Introduce un API root válido.", // es_es
+        "O endereço do servidor de autenticação é inválido. Insira um API root válido.", // pt_br
+        "Неверный формат адреса сервера авторизации. Введите корректный API root.",      // ru_ru
+        "Kimlik doğrulama sunucusu adresinin biçimi geçersiz. Geçerli bir API root girin.", // tr_tr
+        "Format adresu serwera uwierzytelniania jest nieprawidłowy. Wpisz poprawny API root.", // pl_pl
+        "The auth server address is invalid. Enter a valid API root.", // en_us
+    ];
+
+    pub fn invalid_ali() -> &'static str {
+        pick(&TABLE_INVALID_ALI, active())
+    }
+
+    pub fn invalid_ali_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INVALID_ALI, lang)
+    }
+
+    static TABLE_INVALID_ALI: [&str; Lang::COUNT] = [
+        "认证服务器的 API 地址指示无效，请联系服务器管理员。", // zh_cn
+        "認證伺服器的 API 位址指示無效，請聯絡伺服器管理員。", // zh_tw
+        "認証サーバーの API アドレス指示が無効です。サーバー管理者にお問い合わせください。", // ja_jp
+        "인증 서버의 API 주소 지시가 올바르지 않습니다. 서버 관리자에게 문의하세요.", // ko_kr
+        "Die API-Adressangabe des Auth-Servers ist ungültig. Wende dich an den Serveradministrator.", // de_de
+        "L'indication d'adresse API du serveur d'authentification est invalide. Contactez l'administrateur du serveur.", // fr_fr
+        "La indicación de dirección API del servidor de autenticación no es válida. Contacta con el administrador del servidor.", // es_es
+        "A indicação de endereço da API do servidor de autenticação é inválida. Contate o administrador do servidor.", // pt_br
+        "Указание адреса API сервера авторизации недействительно. Обратитесь к администратору сервера.", // ru_ru
+        "Kimlik doğrulama sunucusunun API adres göstergesi geçersiz. Sunucu yöneticisine başvurun.", // tr_tr
+        "Wskazanie adresu API serwera uwierzytelniania jest nieprawidłowe. Skontaktuj się z administratorem serwera.", // pl_pl
+        "The auth server's API location indication is invalid. Contact the server administrator.", // en_us
+    ];
+
+    pub fn server_error() -> &'static str {
+        pick(&TABLE_SERVER_ERROR, active())
+    }
+
+    pub fn server_error_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SERVER_ERROR, lang)
+    }
+
+    static TABLE_SERVER_ERROR: [&str; Lang::COUNT] = [
+        "认证服务器返回了错误：{}",                                // zh_cn
+        "認證伺服器傳回了錯誤：{}",                                // zh_tw
+        "認証サーバーがエラーを返しました：{}",                    // ja_jp
+        "인증 서버가 오류를 반환했습니다: {}",                     // ko_kr
+        "Der Auth-Server hat einen Fehler gemeldet: {}",           // de_de
+        "Le serveur d'authentification a renvoyé une erreur : {}", // fr_fr
+        "El servidor de autenticación devolvió un error: {}",      // es_es
+        "O servidor de autenticação retornou um erro: {}",         // pt_br
+        "Сервер авторизации вернул ошибку: {}",                    // ru_ru
+        "Kimlik doğrulama sunucusu bir hata döndürdü: {}",         // tr_tr
+        "Serwer uwierzytelniania zwrócił błąd: {}",                // pl_pl
+        "The auth server returned an error: {}",                   // en_us
     ];
 
     pub fn back() -> &'static str {
@@ -1334,18 +1705,64 @@ pub mod account_add_yggdrasil {
     }
 
     static TABLE_USERNAME: [&str; Lang::COUNT] = [
-        "用户名",            // zh_cn
-        "使用者名稱",        // zh_tw
-        "ユーザー名",        // ja_jp
-        "사용자 이름",       // ko_kr
-        "Benutzername",      // de_de
-        "Nom d'utilisateur", // fr_fr
-        "Nombre de usuario", // es_es
-        "Nome de usuário",   // pt_br
-        "Имя пользователя",  // ru_ru
-        "Kullanıcı adı",     // tr_tr
-        "Nazwa użytkownika", // pl_pl
-        "Username",          // en_us
+        "邮箱或角色名",                          // zh_cn
+        "電子郵件或角色名",                      // zh_tw
+        "メールアドレスまたはキャラクター名",    // ja_jp
+        "이메일 또는 캐릭터 이름",               // ko_kr
+        "E-Mail oder Profilname",                // de_de
+        "E-mail ou nom de profil",               // fr_fr
+        "Correo electrónico o nombre de perfil", // es_es
+        "E-mail ou nome do perfil",              // pt_br
+        "Эл. почта или имя персонажа",           // ru_ru
+        "E-posta veya profil adı",               // tr_tr
+        "E-mail lub nazwa profilu",              // pl_pl
+        "Email or profile name",                 // en_us
+    ];
+
+    pub fn could_not_get_server_info() -> &'static str {
+        pick(&TABLE_COULD_NOT_GET_SERVER_INFO, active())
+    }
+
+    pub fn could_not_get_server_info_in(lang: Lang) -> &'static str {
+        pick(&TABLE_COULD_NOT_GET_SERVER_INFO, lang)
+    }
+
+    static TABLE_COULD_NOT_GET_SERVER_INFO: [&str; Lang::COUNT] = [
+        "无法连接认证服务器：{}",                                     // zh_cn
+        "無法連線至認證伺服器：{}",                                   // zh_tw
+        "認証サーバーに接続できませんでした：{}",                     // ja_jp
+        "인증 서버에 연결할 수 없습니다: {}",                         // ko_kr
+        "Der Auth-Server konnte nicht erreicht werden: {}",           // de_de
+        "Impossible de contacter le serveur d'authentification : {}", // fr_fr
+        "No se pudo conectar con el servidor de autenticación: {}",   // es_es
+        "Não foi possível conectar ao servidor de autenticação: {}",  // pt_br
+        "Не удалось подключиться к серверу авторизации: {}",          // ru_ru
+        "Kimlik doğrulama sunucusuna bağlanılamadı: {}",              // tr_tr
+        "Nie można połączyć się z serwerem uwierzytelniania: {}",     // pl_pl
+        "Could not reach the auth server: {}",                        // en_us
+    ];
+
+    pub fn continue_action() -> &'static str {
+        pick(&TABLE_CONTINUE_ACTION, active())
+    }
+
+    pub fn continue_action_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CONTINUE_ACTION, lang)
+    }
+
+    static TABLE_CONTINUE_ACTION: [&str; Lang::COUNT] = [
+        "继续",       // zh_cn
+        "繼續",       // zh_tw
+        "続行",       // ja_jp
+        "계속",       // ko_kr
+        "Weiter",     // de_de
+        "Continuer",  // fr_fr
+        "Continuar",  // es_es
+        "Continuar",  // pt_br
+        "Продолжить", // ru_ru
+        "Devam et",   // tr_tr
+        "Kontynuuj",  // pl_pl
+        "Continue",   // en_us
     ];
 
     pub fn verify_and_add_profile() -> &'static str {
@@ -2068,18 +2485,18 @@ pub mod account_summary {
     }
 
     static TABLE_MICROSOFT_ACCOUNT: [&str; Lang::COUNT] = [
-        "Microsoft 账户",       // zh_cn
-        "Microsoft 帳戶",       // zh_tw
-        "Microsoft アカウント", // ja_jp
-        "Microsoft 계정",       // ko_kr
-        "Microsoft-Konto",      // de_de
-        "Compte Microsoft",     // fr_fr
-        "Cuenta de Microsoft",  // es_es
-        "Conta Microsoft",      // pt_br
-        "Аккаунт Microsoft",    // ru_ru
-        "Microsoft hesabı",     // tr_tr
-        "Konto Microsoft",      // pl_pl
-        "Microsoft account",    // en_us
+        "Microsoft", // zh_cn
+        "Microsoft", // zh_tw
+        "Microsoft", // ja_jp
+        "Microsoft", // ko_kr
+        "Microsoft", // de_de
+        "Microsoft", // fr_fr
+        "Microsoft", // es_es
+        "Microsoft", // pt_br
+        "Microsoft", // ru_ru
+        "Microsoft", // tr_tr
+        "Microsoft", // pl_pl
+        "Microsoft", // en_us
     ];
 
     pub fn never_refreshed() -> &'static str {
@@ -2114,18 +2531,18 @@ pub mod account_summary {
     }
 
     static TABLE_OFFLINE_ACCOUNT: [&str; Lang::COUNT] = [
-        "离线账户",             // zh_cn
-        "離線帳戶",             // zh_tw
-        "オフラインアカウント", // ja_jp
-        "오프라인 계정",        // ko_kr
-        "Offline-Konto",        // de_de
-        "Compte hors ligne",    // fr_fr
-        "Cuenta sin conexión",  // es_es
-        "Conta offline",        // pt_br
-        "Офлайн-аккаунт",       // ru_ru
-        "Çevrimdışı hesap",     // tr_tr
-        "Konto offline",        // pl_pl
-        "Offline account",      // en_us
+        "离线",         // zh_cn
+        "離線",         // zh_tw
+        "オフライン",   // ja_jp
+        "오프라인",     // ko_kr
+        "Offline",      // de_de
+        "Hors ligne",   // fr_fr
+        "Sin conexión", // es_es
+        "Offline",      // pt_br
+        "Офлайн",       // ru_ru
+        "Çevrimdışı",   // tr_tr
+        "Offline",      // pl_pl
+        "Offline",      // en_us
     ];
 
     pub fn other_accounts() -> &'static str {
@@ -2183,17 +2600,17 @@ pub mod account_summary {
     }
 
     static TABLE_YGGDRASIL_ACCOUNT: [&str; Lang::COUNT] = [
-        "Yggdrasil 账户",       // zh_cn
-        "Yggdrasil 帳戶",       // zh_tw
-        "Yggdrasil アカウント", // ja_jp
-        "Yggdrasil 계정",       // ko_kr
-        "Yggdrasil-Konto",      // de_de
-        "Compte Yggdrasil",     // fr_fr
-        "Cuenta de Yggdrasil",  // es_es
-        "Conta Yggdrasil",      // pt_br
-        "Аккаунт Yggdrasil",    // ru_ru
-        "Yggdrasil hesabı",     // tr_tr
-        "Konto Yggdrasil",      // pl_pl
-        "Yggdrasil account",    // en_us
+        "Yggdrasil", // zh_cn
+        "Yggdrasil", // zh_tw
+        "Yggdrasil", // ja_jp
+        "Yggdrasil", // ko_kr
+        "Yggdrasil", // de_de
+        "Yggdrasil", // fr_fr
+        "Yggdrasil", // es_es
+        "Yggdrasil", // pt_br
+        "Yggdrasil", // ru_ru
+        "Yggdrasil", // tr_tr
+        "Yggdrasil", // pl_pl
+        "Yggdrasil", // en_us
     ];
 }
