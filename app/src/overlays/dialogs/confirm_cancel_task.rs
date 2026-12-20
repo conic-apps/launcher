@@ -12,13 +12,6 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `@tr("ConfirmCancelTask" => "It has been running for a while. Stopping it may
-/// leave unfinished files or a half-created instance.")`. The iced frontend has no
-/// message catalogue yet, so the source string stands in for the translation.
-fn detail() -> &'static str {
-    crate::i18n::dialogs::confirm_cancel_task::it_has_been_running_for_a_while_stopping_it_may_leave_unfinished_files_or_a_half_created_instance()
-}
-
 /// `@tr("ConfirmCancelTask" => "Keep waiting")`.
 fn cancel() -> &'static str {
     crate::i18n::dialogs::confirm_cancel_task::keep_waiting()
@@ -31,13 +24,12 @@ fn confirm() -> &'static str {
 
 /// A "stop the task?" confirmation.
 #[derive(Default)]
-pub struct ConfirmCancelTask<'a> {
+pub struct ConfirmCancelTask {
     visible: bool,
-    subject: &'a str,
 }
 
-impl<'a> ConfirmCancelTask<'a> {
-    /// The `.slint` defaults: closed, and no subject to name.
+impl ConfirmCancelTask {
+    /// The `.slint` defaults: closed.
     pub fn new() -> Self {
         Self::default()
     }
@@ -48,18 +40,10 @@ impl<'a> ConfirmCancelTask<'a> {
         self
     }
 
-    /// `TaskState.pending-cancel-subject`: the task being stopped, interpolated
-    /// into the title as Slint interpolates it.
-    pub fn subject(mut self, subject: &'a str) -> Self {
-        self.subject = subject;
-        self
-    }
-
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        ConfirmDialog::dangerous()
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
+        ConfirmDialog::confirm()
             .visible(self.visible)
-            .header(title(self.subject))
-            .body(detail())
+            .header(title())
             .cancel_text(cancel())
             .confirm_text(confirm())
             .on_cancel(Message::Cancel)
@@ -77,8 +61,7 @@ pub enum Message {
     Confirm,
 }
 
-/// `@tr("ConfirmCancelTask" => "Stop the task「{}」?", …)`, with the subject
-/// interpolated into the source string for the reason [`detail()`] gives.
-fn title(subject: &str) -> String {
-    crate::i18n::dialogs::confirm_cancel_task::stop_the_task().replace("{}", subject)
+/// `@tr("ConfirmCancelTask" => "Stop the task?")`.
+fn title() -> &'static str {
+    crate::i18n::dialogs::confirm_cancel_task::stop_the_task()
 }

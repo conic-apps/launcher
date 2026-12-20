@@ -63,7 +63,7 @@ impl<'a> ConfirmDeleteAccount<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        ConfirmDialog::deletion()
+        ConfirmDialog::confirm()
             .visible(self.visible)
             .header(title(self.name))
             .body(detail())

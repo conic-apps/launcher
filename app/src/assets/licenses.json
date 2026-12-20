@@ -1,441 +1,549 @@
 {
   "crates": [
     {
+      "name": "arboard",
+      "version": "3.7.0",
+      "license": "MIT OR Apache-2.0",
+      "author": "1Password",
+      "url": "https://github.com/1Password/arboard"
+    },
+    {
       "name": "base64",
       "version": "0.22.1",
       "license": "MIT OR Apache-2.0",
+      "author": "Marshall Pierce",
       "url": "https://github.com/marshallpierce/rust-base64"
     },
     {
       "name": "bitflags",
       "version": "2.13.2",
       "license": "MIT OR Apache-2.0",
+      "author": "The Rust Project Developers",
       "url": "https://github.com/bitflags/bitflags"
     },
     {
       "name": "block2",
       "version": "0.5.1",
       "license": "MIT",
+      "author": "Steven Sheldon, Mads Marquart",
       "url": "https://github.com/madsmtm/objc2"
     },
     {
       "name": "bytemuck",
       "version": "1.25.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
+      "author": "Lokathor",
       "url": "https://github.com/Lokathor/bytemuck"
     },
     {
       "name": "bytes",
       "version": "1.12.2",
       "license": "MIT",
+      "author": "Carl Lerche, Sean McArthur",
       "url": "https://github.com/tokio-rs/bytes"
     },
     {
       "name": "chrono",
       "version": "0.4.45",
       "license": "MIT OR Apache-2.0",
+      "author": "chronotope",
       "url": "https://github.com/chronotope/chrono"
     },
     {
       "name": "conic-worldmap",
       "version": "0.2.1",
       "license": "MIT",
+      "author": "conic-apps",
       "url": "https://github.com/conic-apps/conic-worldmap"
     },
     {
       "name": "cosmic-text",
       "version": "0.15.0",
       "license": "MIT OR Apache-2.0",
+      "author": "Jeremy Soller",
       "url": "https://github.com/pop-os/cosmic-text"
     },
     {
       "name": "cpal",
       "version": "0.15.3",
       "license": "Apache-2.0",
+      "author": "rustaudio",
       "url": "https://github.com/rustaudio/cpal"
     },
     {
       "name": "cryoglyph",
       "version": "0.1.0",
       "license": "MIT OR Apache-2.0 OR Zlib",
+      "author": "Héctor Ramón Jiménez",
       "url": "https://github.com/iced-rs/cryoglyph"
     },
     {
       "name": "env_logger",
       "version": "0.11.13",
       "license": "MIT OR Apache-2.0",
+      "author": "rust-cli",
       "url": "https://github.com/rust-cli/env_logger"
     },
     {
       "name": "fastnbt",
       "version": "2.6.3",
       "license": "MIT OR Apache-2.0",
+      "author": "Owen Gage",
       "url": "https://github.com/owengage/fastnbt"
     },
     {
       "name": "flate2",
       "version": "1.1.11",
       "license": "MIT OR Apache-2.0",
+      "author": "Alex Crichton, Josh Triplett",
       "url": "https://github.com/rust-lang/flate2-rs"
     },
     {
       "name": "futures",
       "version": "0.3.34",
       "license": "MIT OR Apache-2.0",
+      "author": "rust-lang",
       "url": "https://github.com/rust-lang/futures-rs"
     },
     {
       "name": "glam",
       "version": "0.25.0",
       "license": "MIT OR Apache-2.0",
+      "author": "Cameron Hart",
       "url": "https://github.com/bitshifter/glam-rs"
     },
     {
       "name": "guillotiere",
       "version": "0.6.2",
       "license": "MIT/Apache-2.0",
+      "author": "Nicolas Silva",
       "url": "https://github.com/nical/guillotiere"
     },
     {
       "name": "half",
       "version": "2.7.1",
       "license": "MIT OR Apache-2.0",
+      "author": "Kathryn Long",
       "url": "https://github.com/VoidStarKat/half-rs"
-    },
-    {
-      "name": "iced",
-      "version": "0.14.0",
-      "license": "MIT",
-      "url": "https://github.com/iced-rs/iced"
     },
     {
       "name": "image",
       "version": "0.25.10",
       "license": "MIT OR Apache-2.0",
+      "author": "The image-rs Developers",
       "url": "https://github.com/image-rs/image"
     },
     {
       "name": "kamadak-exif",
       "version": "0.6.2",
       "license": "BSD-2-Clause",
+      "author": "KAMADA Ken'ichi",
       "url": "https://github.com/kamadak/exif-rs"
     },
     {
       "name": "kurbo",
       "version": "0.10.4",
       "license": "MIT OR Apache-2.0",
+      "author": "Raph Levien",
       "url": "https://github.com/linebender/kurbo"
     },
     {
       "name": "libc",
       "version": "0.2.191",
       "license": "MIT OR Apache-2.0",
+      "author": "rust-lang",
       "url": "https://github.com/rust-lang/libc"
     },
     {
       "name": "libloading",
       "version": "0.8.9",
       "license": "ISC",
+      "author": "Simonas Kazlauskas",
       "url": "https://github.com/nagisa/rust_libloading/"
     },
     {
       "name": "lilt",
       "version": "0.8.2",
       "license": "MIT",
+      "author": "cyypherus",
       "url": "https://github.com/cyypherus/lilt"
     },
     {
       "name": "log",
       "version": "0.4.35",
       "license": "MIT OR Apache-2.0",
+      "author": "The Rust Project Developers",
       "url": "https://github.com/rust-lang/log"
     },
     {
       "name": "lyon",
       "version": "1.0.19",
       "license": "MIT OR Apache-2.0",
+      "author": "Nicolas Silva",
       "url": "https://github.com/nical/lyon"
     },
     {
       "name": "lyon_path",
       "version": "1.0.19",
       "license": "MIT OR Apache-2.0",
+      "author": "Nicolas Silva",
       "url": "https://github.com/nical/lyon"
     },
     {
       "name": "md-5",
       "version": "0.10.6",
       "license": "MIT OR Apache-2.0",
+      "author": "RustCrypto Developers",
       "url": "https://github.com/RustCrypto/hashes"
     },
     {
       "name": "minisign",
       "version": "0.10.0",
       "license": "MIT",
+      "author": "Frank Denis, Daniel Rangel",
       "url": "https://github.com/jedisct1/rust-minisign"
     },
     {
       "name": "minisign-verify",
       "version": "0.3.0",
       "license": "MIT",
+      "author": "Frank Denis",
       "url": "https://github.com/jedisct1/rust-minisign-verify"
     },
     {
       "name": "num-traits",
       "version": "0.2.19",
       "license": "MIT OR Apache-2.0",
+      "author": "The Rust Project Developers",
       "url": "https://github.com/rust-num/num-traits"
     },
     {
       "name": "num_cpus",
       "version": "1.17.0",
       "license": "MIT OR Apache-2.0",
+      "author": "Sean McArthur",
       "url": "https://github.com/seanmonstar/num_cpus"
     },
     {
       "name": "objc2",
       "version": "0.5.3",
       "license": "MIT",
+      "author": "Steven Sheldon, Mads Marquart",
       "url": "https://github.com/madsmtm/objc2"
     },
     {
       "name": "objc2-foundation",
       "version": "0.2.2",
       "license": "MIT",
+      "author": "madsmtm",
       "url": "https://github.com/madsmtm/objc2"
     },
     {
       "name": "once_cell",
       "version": "1.21.4",
       "license": "MIT OR Apache-2.0",
+      "author": "Aleksey Kladov",
       "url": "https://github.com/matklad/once_cell"
     },
     {
       "name": "open",
       "version": "5.4.5",
       "license": "MIT",
+      "author": "Sebastian Thiel",
       "url": "https://github.com/Byron/open-rs"
     },
     {
       "name": "os_info",
       "version": "3.15.0",
       "license": "MIT",
+      "author": "Jan Schulte, Stanislav Tkach",
       "url": "https://github.com/stanislav-tkach/os_info"
+    },
+    {
+      "name": "pulldown-cmark",
+      "version": "0.12.2",
+      "license": "MIT",
+      "author": "Raph Levien, Marcus Klaas de Vries",
+      "url": "https://github.com/raphlinus/pulldown-cmark"
     },
     {
       "name": "raw-window-handle",
       "version": "0.6.2",
       "license": "MIT OR Apache-2.0 OR Zlib",
+      "author": "Osspial",
       "url": "https://github.com/rust-windowing/raw-window-handle"
     },
     {
       "name": "rayon",
       "version": "1.12.0",
       "license": "MIT OR Apache-2.0",
+      "author": "rayon-rs",
       "url": "https://github.com/rayon-rs/rayon"
     },
     {
       "name": "regex",
       "version": "1.13.2",
       "license": "MIT OR Apache-2.0",
+      "author": "The Rust Project Developers, Andrew Gallant",
       "url": "https://github.com/rust-lang/regex"
     },
     {
       "name": "reqwest",
       "version": "0.13.5",
       "license": "MIT OR Apache-2.0",
+      "author": "Sean McArthur",
       "url": "https://github.com/seanmonstar/reqwest"
     },
     {
       "name": "resvg",
       "version": "0.45.1",
       "license": "Apache-2.0 OR MIT",
+      "author": "linebender",
       "url": "https://github.com/linebender/resvg"
     },
     {
       "name": "rfd",
       "version": "0.17.2",
       "license": "MIT",
+      "author": "Poly",
       "url": "https://github.com/PolyMeilex/rfd"
     },
     {
       "name": "rustc-hash",
       "version": "2.1.4",
       "license": "Apache-2.0 OR MIT",
+      "author": "The Rust Project Developers",
       "url": "https://github.com/rust-lang/rustc-hash"
     },
     {
       "name": "rustfft",
       "version": "6.4.1",
       "license": "MIT OR Apache-2.0",
+      "author": "Allen Welkie, Elliott Mahler",
       "url": "https://github.com/ejmahler/RustFFT"
     },
     {
       "name": "semver",
       "version": "1.0.28",
       "license": "MIT OR Apache-2.0",
+      "author": "David Tolnay",
       "url": "https://github.com/dtolnay/semver"
     },
     {
       "name": "serde",
       "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
+      "author": "Erick Tryzelaar, David Tolnay",
       "url": "https://github.com/serde-rs/serde"
     },
     {
       "name": "serde_json",
       "version": "1.0.157",
       "license": "MIT OR Apache-2.0",
+      "author": "serde-rs",
       "url": "https://github.com/serde-rs/json"
     },
     {
       "name": "serde_with",
       "version": "3.25.0",
       "license": "MIT OR Apache-2.0",
+      "author": "Jonas Bushart, Marcin Kaźmierczak",
       "url": "https://github.com/jonasbb/serde_with/"
     },
     {
       "name": "sha1_smol",
       "version": "1.0.1",
       "license": "BSD-3-Clause",
+      "author": "Armin Ronacher",
       "url": "https://github.com/mitsuhiko/sha1-smol"
     },
     {
       "name": "sha2",
       "version": "0.10.9",
       "license": "MIT OR Apache-2.0",
+      "author": "RustCrypto Developers",
       "url": "https://github.com/RustCrypto/hashes"
     },
     {
       "name": "smol_str",
       "version": "0.2.2",
       "license": "MIT OR Apache-2.0",
+      "author": "Aleksey Kladov",
       "url": "https://github.com/rust-analyzer/smol_str"
     },
     {
       "name": "softbuffer",
       "version": "0.4.8",
       "license": "MIT OR Apache-2.0",
+      "author": "rust-windowing",
       "url": "https://github.com/rust-windowing/softbuffer"
     },
     {
       "name": "symphonia",
       "version": "0.5.5",
       "license": "MPL-2.0",
+      "author": "Philip Deljanov",
       "url": "https://github.com/pdeljanov/Symphonia"
     },
     {
       "name": "sys-locale",
       "version": "0.3.2",
       "license": "MIT OR Apache-2.0",
+      "author": "1Password",
       "url": "https://github.com/1Password/sys-locale"
     },
     {
       "name": "sysinfo",
       "version": "0.38.4",
       "license": "MIT",
+      "author": "Guillaume Gomez",
       "url": "https://github.com/GuillaumeGomez/sysinfo"
     },
     {
       "name": "tar",
       "version": "0.4.46",
       "license": "MIT OR Apache-2.0",
+      "author": "Alex Crichton",
       "url": "https://github.com/composefs/tar-rs"
     },
     {
       "name": "thiserror",
       "version": "2.0.21",
       "license": "MIT OR Apache-2.0",
+      "author": "David Tolnay",
       "url": "https://github.com/dtolnay/thiserror"
     },
     {
       "name": "tiny-skia",
       "version": "0.11.4",
       "license": "BSD-3-Clause",
+      "author": "Yevhenii Reizner",
       "url": "https://github.com/RazrFalcon/tiny-skia"
     },
     {
       "name": "tokio",
       "version": "1.54.1",
       "license": "MIT",
+      "author": "Tokio Contributors",
       "url": "https://github.com/tokio-rs/tokio"
     },
     {
       "name": "toml",
       "version": "1.2.3+spec-1.1.0",
       "license": "MIT OR Apache-2.0",
+      "author": "toml-rs",
       "url": "https://github.com/toml-rs/toml"
+    },
+    {
+      "name": "tracing",
+      "version": "0.1.44",
+      "license": "MIT",
+      "author": "Eliza Weisman, Tokio Contributors",
+      "url": "https://github.com/tokio-rs/tracing"
     },
     {
       "name": "unicode-segmentation",
       "version": "1.14.0",
       "license": "MIT OR Apache-2.0",
+      "author": "kwantam, Manish Goregaokar",
       "url": "https://github.com/unicode-rs/unicode-segmentation"
     },
     {
       "name": "url",
       "version": "2.5.9",
       "license": "MIT OR Apache-2.0",
+      "author": "The rust-url developers",
       "url": "https://github.com/servo/rust-url"
     },
     {
       "name": "uuid",
       "version": "1.29.3",
       "license": "Apache-2.0 OR MIT",
+      "author": "uuid-rs",
       "url": "https://github.com/uuid-rs/uuid"
     },
     {
       "name": "wasm-bindgen-futures",
       "version": "0.4.80",
       "license": "MIT OR Apache-2.0",
+      "author": "The wasm-bindgen Developers",
       "url": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/futures"
     },
     {
       "name": "wasmtimer",
       "version": "0.4.5",
       "license": "MIT",
+      "author": "WhizSid, Pierre Krieger",
       "url": "https://github.com/whizsid/wasmtimer-rs"
+    },
+    {
+      "name": "web-sys",
+      "version": "0.3.107",
+      "license": "MIT OR Apache-2.0",
+      "author": "The wasm-bindgen Developers",
+      "url": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys"
     },
     {
       "name": "web-time",
       "version": "1.1.0",
       "license": "MIT OR Apache-2.0",
+      "author": "daxpedda",
       "url": "https://github.com/daxpedda/web-time"
     },
     {
       "name": "wgpu",
       "version": "27.0.1",
       "license": "MIT OR Apache-2.0",
+      "author": "gfx-rs developers",
       "url": "https://github.com/gfx-rs/wgpu"
+    },
+    {
+      "name": "window_clipboard",
+      "version": "0.5.1",
+      "license": "MIT",
+      "author": "Héctor Ramón Jiménez",
+      "url": "https://github.com/hecrj/window_clipboard"
     },
     {
       "name": "windows",
       "version": "0.62.2",
       "license": "MIT OR Apache-2.0",
+      "author": "microsoft",
       "url": "https://github.com/microsoft/windows-rs"
     },
     {
       "name": "windows-sys",
       "version": "0.61.2",
       "license": "MIT OR Apache-2.0",
+      "author": "microsoft",
       "url": "https://github.com/microsoft/windows-rs"
     },
     {
       "name": "windows-sys",
       "version": "0.60.2",
       "license": "MIT OR Apache-2.0",
+      "author": "Microsoft",
       "url": "https://github.com/microsoft/windows-rs"
+    },
+    {
+      "name": "winit",
+      "version": "0.30.13",
+      "license": "Apache-2.0",
+      "author": "The winit contributors, Pierre Krieger",
+      "url": "https://github.com/rust-windowing/winit"
     },
     {
       "name": "zbus",
       "version": "5.19.0",
       "license": "MIT",
+      "author": "Zeeshan Ali Khan",
       "url": "https://github.com/z-galaxy/zbus/"
     },
     {
       "name": "zip",
       "version": "9.9.0",
       "license": "MIT",
+      "author": "Mathijs van de Nes, Marli Frost, Ryan Levick, Chris Hennick",
       "url": "https://github.com/zip-rs/zip2"
     }
   ],
@@ -444,12 +552,14 @@
       "name": "Comfortaa",
       "version": "",
       "license": "OFL-1.1",
+      "author": "Johan Aakerlund",
       "url": "https://github.com/googlefonts/comfortaa"
     },
     {
       "name": "Nunito",
       "version": "",
       "license": "OFL-1.1",
+      "author": "Vernon Adams",
       "url": "https://github.com/googlefonts/nunito"
     }
   ]

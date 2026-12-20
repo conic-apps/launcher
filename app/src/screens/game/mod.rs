@@ -55,7 +55,7 @@ use iced::{Color, Element, Length, Padding, Task};
 use super::game::footer::GameFooterBar;
 use super::game::instance_list_dropdown::InstanceListDropdown;
 use super::game::instance_list_tool_bar::InstancesListToolBar;
-use super::game::instance_summary::{InstanceSummary, Loader};
+use super::game::instance_summary::{InstallStrip, InstanceSummary, Loader};
 use super::game::instances_list::{
     InstanceGroupRow, InstanceListCard, InstanceListRow, InstancesList,
 };
@@ -212,6 +212,22 @@ pub struct QuickJoinData {
     pub last_played: String,
 }
 
+/// The install strip beside the summary's button: what the active
+/// `GameInstall` task is doing.
+#[derive(Debug, Clone, Default)]
+pub struct InstallData {
+    /// The stage's translated sentence.
+    pub text: String,
+    /// The task is waiting for the exclusive lane.
+    pub queued: bool,
+    /// The bar sweeps rather than filling.
+    pub loading: bool,
+    /// The bytes completed, or zero when there is no measure.
+    pub value: f32,
+    /// The bytes total, or zero when there is no measure.
+    pub max: f32,
+}
+
 /// `GameState`: what the screen prints. Every field is one of the global's
 /// properties, so a caller can copy them across without deciding anything.
 #[derive(Debug, Clone)]
@@ -238,6 +254,9 @@ pub struct GameData {
     pub task_active: bool,
     /// `button-label`.
     pub button_label: String,
+    /// The install strip, when a `GameInstall` task is active for the current
+    /// instance.
+    pub install: Option<InstallData>,
     /// The rows, already ordered and measured.
     pub rows: Vec<RowData>,
     /// `listing-ready`: the listing landed, so the intro may run. A `view` has no
@@ -300,6 +319,7 @@ impl Default for GameData {
             installed: false,
             task_active: false,
             button_label: String::new(),
+            install: None,
             rows: Vec::new(),
             listing_ready: false,
             search_query: String::new(),
@@ -503,6 +523,17 @@ impl GameScreen {
 
         if let Some(playtime) = &data.playtime {
             summary = summary.playtime(playtime);
+        }
+
+        if let Some(install) = &data.install {
+            summary = summary.install(
+                InstallStrip::new()
+                    .queued(install.queued)
+                    .text(&install.text)
+                    .loading(install.loading)
+                    .value(install.value)
+                    .max(install.max),
+            );
         }
 
         summary

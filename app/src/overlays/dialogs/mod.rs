@@ -47,7 +47,7 @@ mod tests {
     fn an_open_dialog_fills_the_window_and_a_closed_one_draws_nothing() {
         let tokens = Tokens::new(Flavor::Mocha, false);
 
-        let open = ConfirmCancelTask::new().visible(true).subject("New World");
+        let open = ConfirmCancelTask::new().visible(true);
         fills_the_window(open.view(tokens));
         draws_nothing(ConfirmCancelTask::new().view(tokens));
 

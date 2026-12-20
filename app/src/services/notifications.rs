@@ -44,13 +44,15 @@
 // with it.
 #![allow(dead_code)]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use crate::overlays::notifications::NotificationItem;
 
-use iced::Task;
-use shared::notification::{Notice, NoticeAction, NoticeKind};
+use iced::{Subscription, Task};
+use shared::notification::{Notice, NoticeAction, NoticeKind, NoticeSink};
+use shared::task::TaskTarget;
 
 /// `NotificationToast`'s `remaining-ms: 5000`, ticked in 50ms steps.
 pub const PREVIEW_LIFETIME: Duration = Duration::from_secs(5);
@@ -64,6 +66,101 @@ pub const CLEAR_STAGGER: Duration = Duration::from_millis(40);
 
 /// …and the `220ms` it adds for the last row's own exit.
 pub const CLEAR_LEAVE: Duration = Duration::from_millis(220);
+
+/// Notices posted from any thread wait here for the event loop to drain them.
+static POSTED: Mutex<VecDeque<Notice>> = Mutex::new(VecDeque::new());
+static POST_SENDER: OnceLock<futures::channel::mpsc::UnboundedSender<()>> = OnceLock::new();
+static POST_RECEIVER: Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
+    Mutex::new(None);
+
+/// The [`NoticeSink`] producers post through; safe to call from any thread.
+pub fn sink() -> NoticeSink {
+    let sender = POST_SENDER.get_or_init(|| {
+        let (sender, receiver) = futures::channel::mpsc::unbounded();
+
+        if let Ok(mut slot) = POST_RECEIVER.lock() {
+            *slot = Some(receiver);
+        }
+
+        sender
+    });
+    let sender = sender.clone();
+
+    std::sync::Arc::new(move |notice| {
+        POSTED
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push_back(notice);
+        let _ = sender.unbounded_send(());
+    })
+}
+
+/// Every posted notice as one wake-up on the event loop.
+pub fn subscription() -> Subscription<Message> {
+    Subscription::run(|| {
+        let receiver = POST_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
+
+        futures::stream::unfold(receiver, |state| async move {
+            let mut receiver = state?;
+            futures::StreamExt::next(&mut receiver).await?;
+
+            Some((Message::Received, Some(receiver)))
+        })
+    })
+}
+
+static TARGET_SENDER: OnceLock<futures::channel::mpsc::UnboundedSender<TaskTarget>> =
+    OnceLock::new();
+static TARGET_RECEIVER: Mutex<Option<futures::channel::mpsc::UnboundedReceiver<TaskTarget>>> =
+    Mutex::new(None);
+
+fn target_sender() -> &'static futures::channel::mpsc::UnboundedSender<TaskTarget> {
+    TARGET_SENDER.get_or_init(|| {
+        let (sender, receiver) = futures::channel::mpsc::unbounded();
+
+        if let Ok(mut slot) = TARGET_RECEIVER.lock() {
+            *slot = Some(receiver);
+        }
+
+        sender
+    })
+}
+
+/// The click action a finished task's notice carries: it posts the target to
+/// the event loop, where navigation is the shell's.
+pub fn task_action() -> crate::usecases::tasks::TaskNoticeAction {
+    let _ = target_sender();
+
+    std::sync::Arc::new(|target| {
+        if matches!(target, TaskTarget::None) {
+            return None;
+        }
+
+        let target = target.clone();
+
+        Some(Box::new(move || {
+            let _ = target_sender().unbounded_send(target);
+        }))
+    })
+}
+
+/// The targets the clicked notices asked the shell to open.
+pub fn target_subscription() -> Subscription<TaskTarget> {
+    Subscription::run(|| {
+        let receiver = TARGET_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
+
+        futures::stream::unfold(receiver, |state| async move {
+            let mut receiver = state?;
+            let target = futures::StreamExt::next(&mut receiver).await?;
+
+            Some((target, Some(receiver)))
+        })
+    })
+}
+
+fn take_posted() -> Option<Notice> {
+    POSTED.lock().ok().and_then(|mut queue| queue.pop_front())
+}
 
 /// `NotificationState`'s calls and the beats the cards cannot own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,6 +183,8 @@ pub enum Message {
     Close,
     /// A preview's five seconds ran out.
     Deadline(u64),
+    /// A producer posted a notice through the [`NoticeSink`].
+    Received,
 }
 
 /// One card as the centre keeps it.
@@ -256,6 +355,13 @@ impl Notifications {
                 Task::none()
             }
             Message::Deadline(id) => self.leave(id),
+            Message::Received => {
+                while let Some(notice) = take_posted() {
+                    let _ = self.push(notice);
+                }
+
+                Task::none()
+            }
         }
     }
 

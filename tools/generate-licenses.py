@@ -32,6 +32,7 @@ import json
 import pathlib
 import subprocess
 import sys
+from urllib.parse import urlparse
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "app" / "src" / "assets" / "licenses.json"
@@ -45,12 +46,14 @@ FONTS = [
         "name": "Comfortaa",
         "version": "",
         "license": "OFL-1.1",
+        "author": "Johan Aakerlund",
         "url": "https://github.com/googlefonts/comfortaa",
     },
     {
         "name": "Nunito",
         "version": "",
         "license": "OFL-1.1",
+        "author": "Vernon Adams",
         "url": "https://github.com/googlefonts/nunito",
     },
 ]
@@ -92,11 +95,36 @@ def license_of(package: dict) -> str:
     return package.get("license") or ""
 
 
+def author_of(package: dict) -> str:
+    """The author names as declared, or the repository owner when none are.
+
+    Older manifests omit `authors`; the project's repository owner is the
+    closest attribution still present in `cargo metadata`.
+    """
+    names: list[str] = []
+    for author in package.get("authors") or []:
+        name = author.split("<", 1)[0].strip()
+        if name and name not in names:
+            names.append(name)
+    if names:
+        return ", ".join(names)
+
+    for key in ("repository", "homepage"):
+        url = package.get(key)
+        if not url:
+            continue
+        parts = [part for part in urlparse(url).path.split("/") if part]
+        if parts:
+            return parts[0]
+    return ""
+
+
 def entry(package: dict) -> dict:
     return {
         "name": package["name"],
         "version": package["version"],
         "license": license_of(package),
+        "author": author_of(package),
         "url": url_of(package),
     }
 

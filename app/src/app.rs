@@ -403,6 +403,8 @@ pub enum Message {
     Instances(std::sync::Arc<Vec<instance::Instance>>),
     /// The task centre's own.
     Tasks(crate::services::tasks::Message),
+    /// A clicked task notice asked to open its finished task's target.
+    TaskNotice(shared::task::TaskTarget),
     /// The content manager's own.
     Content(crate::overlays::content::controller::Message),
     /// A press the content manager's panels report that its binding has no
@@ -437,12 +439,8 @@ impl App {
         // a `view`. A notice is logged until the notification centre's producer is
         // wired, and says so rather than disappearing.
         let sink: shared::task::TaskSink = crate::services::tasks::sink();
-        let notice_sink: shared::notification::NoticeSink = std::sync::Arc::new(|notice| {
-            log::debug!(target: "app", "the task centre raised a notice: {:?}", notice.kind);
-        });
-        // A finished task's notice carries no action: the rows the centre draws
-        // are what a press goes to, and that is the notification binding's.
-        let action: crate::usecases::tasks::TaskNoticeAction = std::sync::Arc::new(|_target| None);
+        let notice_sink: shared::notification::NoticeSink = crate::services::notifications::sink();
+        let action = crate::services::notifications::task_action();
 
         let centre = crate::usecases::tasks::TaskCenter::new(sink, notice_sink, action);
         let title_bar = TitleBar::new();
@@ -545,7 +543,11 @@ impl App {
         // Everything a surface draws is projected after the message, not before
         // it: a listing that just landed, a setting that was just written and an
         // overlay that just opened are all in the frame that follows them.
-        let mut data = self.game.data(&self.shared);
+        let install = self.game.list.current_id().and_then(|id| {
+            self.centre
+                .active_on(shared::task::TaskKind::GameInstall, id)
+        });
+        let mut data = self.game.data(&self.shared, install.as_ref());
         self.quick_join.apply(&mut data);
         self.shared.game = data;
 
@@ -843,6 +845,9 @@ impl App {
                     Bar::OpenHome => Task::done(Message::Navigate(Screen::Game)),
                     Bar::OpenSearch => self.shared.palette.toggle().map(Message::Palette),
                     Bar::OpenNotifications => {
+                        if !self.notifications.visible() {
+                            crate::services::tasks::expire_previews(&mut self.shared);
+                        }
                         self.notifications.toggle();
 
                         Task::none()
@@ -1076,21 +1081,30 @@ impl App {
                 task
             }
             Message::Tasks(crate::services::tasks::Message::Event(event)) => {
+                let removed = matches!(&event, shared::task::TaskEvent::Removed { .. });
                 // The centre's own open flag is the notification binding's; until
                 // it is wired the rows land as if it were closed, which is the
                 // state the game screen opens in.
                 self.tasks.apply(&mut self.shared, false, event);
 
+                let mut follow = Vec::new();
                 // Every task event is a chance for a waiting launch to take the
                 // lane; the centre going idle is only visible through these.
                 if self.launch.phase() == crate::screens::launch::controller::Phase::Waiting {
-                    Task::done(Message::LaunchFlow(
+                    follow.push(Task::done(Message::LaunchFlow(
                         crate::screens::launch::controller::Message::TryStart,
-                    ))
-                } else {
-                    Task::none()
+                    )));
                 }
+                // The install lock is written by the installer, so the listing has
+                // to be re-read once the task leaves for the button to turn into
+                // Launch (or stay Download after a failure).
+                if removed {
+                    follow.push(self.reload_instances());
+                }
+
+                Task::batch(follow)
             }
+            Message::TaskNotice(target) => self.activate_task_target(target),
             Message::Overlay(inner) => {
                 match inner {
                     overlays::Message::Settings(inner) => self.drawer(inner),
@@ -1183,7 +1197,20 @@ impl App {
                 task.map(Message::Details)
             }
             Message::Accounts(inner) => {
-                crate::services::accounts::update(&mut self.shared, inner).map(Message::Accounts)
+                let notice = match &inner {
+                    crate::services::accounts::Message::Session(event) => self.crash.crashed(event),
+                    _ => None,
+                };
+                let accounts = crate::services::accounts::update(&mut self.shared, inner)
+                    .map(Message::Accounts);
+
+                match notice {
+                    Some(notice) => Task::batch([
+                        accounts,
+                        self.notifications.push(notice).map(Message::Notifications),
+                    ]),
+                    None => accounts,
+                }
             }
             Message::AccountAdd(inner) => self.account_add_flow(inner),
             Message::Palette(inner) => {
@@ -1237,10 +1264,17 @@ impl App {
                     &inner,
                     crate::overlays::dialogs::controller::Message::InstanceDeleted(Ok(()))
                 );
+                let stop_task = match &inner {
+                    crate::overlays::dialogs::controller::Message::StopTask(id) => Some(*id),
+                    _ => None,
+                };
                 let task = self
                     .dialogs
                     .update(inner, &mut self.shared)
                     .map(Message::Dialogs);
+                if let Some(id) = stop_task {
+                    self.centre.cancel_now(id);
+                }
 
                 // A completed delete asks the list for a fresh read, which also
                 // drops a selection that named the instance that just went.
@@ -1600,8 +1634,17 @@ impl App {
             return Task::none();
         }
 
-        // Both `download` and `launch` open the launch flow: it installs what is
-        // missing before it starts the game.
+        if let Some(task) = self
+            .centre
+            .active_on(shared::task::TaskKind::GameInstall, &instance.id)
+        {
+            return self.cancel_task(task.id);
+        }
+
+        if !instance.installed {
+            return self.start_install(instance);
+        }
+
         Task::done(Message::LaunchFlow(
             crate::screens::launch::controller::Message::Request(instance.id),
         ))
@@ -1719,6 +1762,95 @@ impl App {
                 |instance| Message::OpenDeleteInstance(instance.map(Box::new)),
             ),
         }
+    }
+
+    /// Queues the installer for `instance` through the task centre.
+    fn start_install(&mut self, instance: instance::Instance) -> Task<Message> {
+        let id = instance.id.clone();
+        if self
+            .centre
+            .active_on(shared::task::TaskKind::GameInstall, &id)
+            .is_some()
+        {
+            return Task::none();
+        }
+
+        crate::screens::game::install::start(&self.centre, self.shared.config.clone(), instance);
+
+        Task::none()
+    }
+
+    /// Opens what a finished or running task's card points at.
+    fn activate_task_target(&mut self, target: shared::task::TaskTarget) -> Task<Message> {
+        self.notifications.close();
+
+        match target {
+            shared::task::TaskTarget::Content {
+                instance_id,
+                kind,
+                platform,
+                project_id,
+            } => {
+                let select = self.select_task_instance(&instance_id);
+                let mut content = std::mem::take(&mut self.content);
+                let open = content.open_task_target(
+                    &mut self.shared,
+                    &instance_id,
+                    &kind,
+                    &platform,
+                    &project_id,
+                );
+                self.content = content;
+                self.content_open = true;
+
+                Task::batch([select, open.map(Message::Content)])
+            }
+            shared::task::TaskTarget::Instance { instance_id } => {
+                let select = self.select_task_instance(&instance_id);
+
+                Task::batch([select, Task::done(Message::Navigate(Screen::Game))])
+            }
+            shared::task::TaskTarget::MultiplayerLibrary => {
+                self.multiplayer.open().map(Message::Multiplayer)
+            }
+            shared::task::TaskTarget::None => Task::none(),
+        }
+    }
+
+    /// Makes a task target's instance current, re-reading the listing when it
+    /// has not landed yet.
+    fn select_task_instance(&mut self, instance_id: &str) -> Task<Message> {
+        let listed = self
+            .game
+            .list
+            .instances()
+            .iter()
+            .any(|instance| instance.id == instance_id);
+
+        if listed {
+            self.game.list.select(instance_id);
+            self.game.list.center();
+
+            Task::batch([self.push_background_instance(), self.refresh_quick_join()])
+        } else {
+            self.reload_selecting(instance_id.to_owned())
+        }
+    }
+
+    /// Asks the task centre to stop `id`, raising the confirmation after the
+    /// centre's grace period.
+    fn cancel_task(&mut self, id: shared::task::TaskId) -> Task<Message> {
+        match self.centre.request_cancel(id) {
+            crate::usecases::tasks::CancelDecision::Immediate => {
+                self.centre.cancel_now(id);
+            }
+            crate::usecases::tasks::CancelDecision::NeedsConfirm(_) => {
+                self.dialogs.raise_cancel_task(&mut self.shared, id);
+            }
+            crate::usecases::tasks::CancelDecision::Unknown => {}
+        }
+
+        Task::none()
     }
 
     /// Re-reads the listing, which is what the game screen draws.
@@ -2040,14 +2172,12 @@ impl App {
 
         match message {
             Centre::TaskActivate(id) => {
-                if let Some(target) = self.tasks.activate(id) {
-                    log::debug!(
-                        target: "app",
-                        "the centre asked to open task {id} at {target:?}; navigation is not wired yet"
-                    );
-                }
+                crate::services::tasks::expire_preview(&mut self.shared, id);
 
-                Task::none()
+                match self.tasks.activate(id) {
+                    Some(target) => self.activate_task_target(target),
+                    None => Task::none(),
+                }
             }
             Centre::TaskDeadline(id) => {
                 crate::services::tasks::close_preview(&mut self.shared, id);
@@ -2063,22 +2193,31 @@ impl App {
                 .notifications
                 .update(Binding::Deadline(id))
                 .map(Message::Notifications),
-            Centre::TaskCancel(id) => {
-                log::debug!(
-                    target: "app",
-                    "the centre asked to cancel task {id}; the task binding owns that"
-                );
+            Centre::TaskCancel(id) => match shared::task::TaskId::try_from(id) {
+                Ok(task_id) => self.cancel_task(task_id),
+                Err(_) => Task::none(),
+            },
+            Centre::NotificationActivate(id) => {
+                let activated = self
+                    .notifications
+                    .update(Binding::Activate(id))
+                    .map(Message::Notifications);
+                let expired = self
+                    .notifications
+                    .update(Binding::Expire(id))
+                    .map(Message::Notifications);
+                self.crash.activated(&mut self.shared);
 
-                Task::none()
+                Task::batch([activated, expired])
             }
             other => {
                 let converted = match other {
                     Centre::Close => Some(Binding::Close),
                     Centre::ClearAll => Some(Binding::ClearAll),
-                    Centre::NotificationActivate(id) => Some(Binding::Activate(id)),
                     Centre::NotificationExpire(id) => Some(Binding::Expire(id)),
                     Centre::NotificationDismiss(id) => Some(Binding::Dismiss(id)),
-                    Centre::TaskActivate(_)
+                    Centre::NotificationActivate(_)
+                    | Centre::TaskActivate(_)
                     | Centre::TaskCancel(_)
                     | Centre::TaskDeadline(_)
                     | Centre::TaskExpireToast(_)
@@ -2259,17 +2398,43 @@ impl App {
                     None => Task::none(),
                 }
             }
-            // The summary's pill is the launch: the flow opens its own screen and
-            // takes the task centre's lane.
+            // The summary's pill acts on what the current instance is: cancel its
+            // install, ask before stopping its running game, install it when it is
+            // not installed, and launch it only once it is.
             GameMessage::SummaryPress => {
-                let id = self.game.list.current_id().map(str::to_owned);
+                let Some(id) = self.game.list.current_id().map(str::to_owned) else {
+                    return Task::none();
+                };
 
-                match id {
-                    Some(id) => Task::done(Message::LaunchFlow(
-                        crate::screens::launch::controller::Message::Request(id),
-                    )),
-                    None => Task::none(),
+                if self
+                    .shared
+                    .sessions
+                    .running
+                    .iter()
+                    .any(|session| session.id == id)
+                {
+                    self.dialogs.raise_stop_game(&mut self.shared, &id);
+
+                    return Task::none();
                 }
+
+                if let Some(task) = self
+                    .centre
+                    .active_on(shared::task::TaskKind::GameInstall, &id)
+                {
+                    return self.cancel_task(task.id);
+                }
+
+                let Some(instance) = self.game.list.current().cloned() else {
+                    return Task::none();
+                };
+                if !instance.installed {
+                    return self.start_install(instance);
+                }
+
+                Task::done(Message::LaunchFlow(
+                    crate::screens::launch::controller::Message::Request(id),
+                ))
             }
             // `open-instance-folder`: the instance's own root, in the file manager.
             GameMessage::OpenFolder => {
@@ -2359,6 +2524,8 @@ impl App {
                 .subscription(&self.shared)
                 .map(Message::Background),
             crate::services::tasks::subscription().map(Message::Tasks),
+            crate::services::notifications::subscription().map(Message::Notifications),
+            crate::services::notifications::target_subscription().map(Message::TaskNotice),
             super::native::quit_requests().map(|()| Message::QuitRequested),
             super::native::fullscreen_changes().map(Message::Fullscreen),
             // A close button on the frame runs the same flow as `⌘W`.

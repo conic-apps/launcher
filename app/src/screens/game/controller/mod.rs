@@ -51,8 +51,10 @@ use chrono::{Datelike, Local, TimeZone};
 pub use instances::Listing;
 
 use crate::i18n::Lang;
-use crate::screens::game::{GameData, Message};
+use crate::screens::game::install::{InstallPhase, task_view};
+use crate::screens::game::{GameData, InstallData, Message};
 use crate::shared::Shared;
+use shared::task::TaskSnapshot;
 
 /// The game screen's binding: the listing, the selection and the summary.
 #[derive(Clone, Default)]
@@ -82,7 +84,7 @@ impl Game {
     ///
     /// `&mut self`, not `&self`, because the summary's playtime is counted once
     /// per listing and memoised here.
-    pub fn data(&mut self, shared: &Shared) -> GameData {
+    pub fn data(&mut self, shared: &Shared, install: Option<&TaskSnapshot>) -> GameData {
         self.list.normalize_expanded();
         let rows = self.list.rows(shared.tokens, shared.i18n);
         self.list.finish_layout();
@@ -149,11 +151,28 @@ impl Game {
             .running
             .iter()
             .any(|session| session.id == instance.id);
-        data.button_label = if data.running {
-            crate::i18n::game::instance_summary::stop_in(shared.i18n).to_string()
-        } else {
-            crate::i18n::game::instance_summary::launch_in(shared.i18n).to_string()
-        };
+        let phase = InstallPhase::of_state(install.map(|task| task.state));
+        data.task_active = phase.task_active();
+        data.button_label = phase
+            .button_label(shared.i18n, data.installed, data.running)
+            .to_owned();
+        if let Some(task) = install {
+            let loader = instance
+                .config
+                .runtime
+                .mod_loader_type
+                .as_ref()
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            let view = task_view(task, &loader);
+            data.install = Some(InstallData {
+                text: view.description(shared.i18n),
+                queued: phase.queued(),
+                loading: view.loading,
+                value: view.value,
+                max: view.max,
+            });
+        }
 
         data
     }
@@ -359,7 +378,7 @@ mod tests {
     fn no_instance_leaves_the_summary_empty_and_the_list_without_a_current_row() {
         let mut game = Game::default();
 
-        let data = game.data(&shared());
+        let data = game.data(&shared(), None);
 
         assert!(!data.has_current);
         assert!(data.loader.is_none());
@@ -372,7 +391,7 @@ mod tests {
         let mut game = Game::default();
         game.list.land(Vec::new());
 
-        assert!(game.data(&shared()).listing_ready);
+        assert!(game.data(&shared(), None).listing_ready);
     }
 
     #[test]

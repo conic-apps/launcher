@@ -16,41 +16,44 @@
 //!
 //! * the entrance phase (`starting` for one frame, then `shown`) and the leave
 //!   (`leaving` for 220ms, then `finished` / `dismiss-requested`),
-//! * `TaskToast`'s five-second deadline and the hover that pauses it,
+//! * `TaskToast`'s five-second deadline and the hover that pauses it (the
+//!   [`Deadline`] widget owns both),
 //! * the 160ms body fade before a preview's action runs,
 //! * `NotificationRow`'s toss (a per-frame `animation-tick()` parabola with its
 //!   own rotation), the `clear-index * 40ms` stagger of Clear all and the
 //!   panel's 180ms slide.
 //!
-//! iced expresses neither a per-element opacity nor a subtree rotation, so the
-//! cards are drawn at full strength in their final place: the caller keeps the
-//! element mounted while a card is leaving and drops it when the animation ends.
-//! The staggering and the toss are the shell's, next to the values they animate.
+//! The caller keeps a card mounted while its leave plays and drops it when the
+//! animation ends. The progress sweep, hover fills and stack layout match the
+//! `.slint`; the remaining differences are:
 //!
-//! `TaskToast`'s progress sweep (`animation-tick()` on a 1.25s period) is the
-//! same kind of gap: an indeterminate task keeps a half-width bar while it has no
-//! value, and does not sweep.
-//!
-//! # Gaps
-//!
-//! * `card.opacity` — a queued task's card reads 0.75 by colour here, which also
-//!   dims its text.
+//! * The queued task's card dims its ink rather than the whole card; iced has no
+//!   opacity on a plain container.
 //! * `overflow: elide` clips, as everywhere else in the port: a task's detail is
 //!   cut rather than ellipsized.
-//! * The 120ms `animate background` on a card's hover snaps.
+//! * The toast body fade and the 450ms tossing dismiss play as the normal 200ms
+//!   leave; a subtree rotation is not available on the wrapper.
 
 use std::time::Duration;
 
 use crate::graphics::motion::cubic_bezier;
-use iced::animation::Easing;
+use crate::overlays::pressable_fill::PressableFill;
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::text::Wrapping;
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
+use iced::animation::{Animation, Easing};
 use iced::border::Radius;
+use iced::time::Instant;
 use iced::widget::Animate;
 use iced::widget::Deadline;
-use iced::widget::button;
-use iced::widget::{
-    column, container, keyed_column, mouse_area, opaque, row, space, stack, text,
+use iced::widget::Faded;
+use iced::widget::{column, container, keyed_column, mouse_area, opaque, row, space, stack, text};
+use iced::{
+    Background, Border, Color, Element, Event, Font, Length, Padding, Point, Rectangle, Shadow,
+    Size, Theme, Vector, alignment, mouse, window,
 };
-use iced::{Background, Border, Color, Element, Length, Padding, Shadow, Vector, alignment};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
@@ -116,6 +119,12 @@ const TASK_TITLE_HEIGHT: f32 = 16.0;
 const TASK_DETAIL_TOP: f32 = 28.0;
 const TASK_DETAIL_HEIGHT: f32 = 36.0;
 const TASK_BAR: f32 = 4.0;
+/// The indeterminate strip's sweep: `width * 0.5`, from `-0.60` to `1.70`
+/// across a 1.25s period.
+const SWEEP_START: f32 = -0.60;
+const SWEEP_DISTANCE: f32 = 1.70;
+const SWEEP_PERIOD: f64 = 1.25;
+const BAR_ANIMATE: Duration = Duration::from_millis(300);
 
 /// A notification card's title at `y: 11px` and body starting at 28px, with the
 /// `68px` floor and the `38px` / `20px` chrome above the body.
@@ -203,47 +212,199 @@ fn transparentize(color: Color, amount: f32) -> Color {
 }
 
 /// The right half of a card's radius, which a dismiss column carries.
-fn dismiss_border() -> Border {
-    Border {
-        radius: Radius {
-            top_left: 0.0,
-            bottom_left: 0.0,
-            top_right: CARD_RADIUS,
-            bottom_right: CARD_RADIUS,
-        },
-        ..Border::default()
+fn dismiss_radius() -> Radius {
+    Radius {
+        top_left: 0.0,
+        bottom_left: 0.0,
+        top_right: CARD_RADIUS,
+        bottom_right: CARD_RADIUS,
     }
 }
 
-/// The dismiss column's resting fill: `surface-1.transparentize(0.82)`.
-fn dismiss_rest(tokens: Tokens) -> container::Style {
-    container::Style {
-        background: Some(Background::Color(transparentize(
-            tokens.surface_1,
-            1.0 - DISMISS_REST_ALPHA,
-        ))),
-        border: dismiss_border(),
-        ..container::Style::default()
+/// The dismiss column, easing between the Slint's three 120ms fills.
+fn dismiss_button(
+    tokens: Tokens,
+    icon: &'static str,
+    ink: Color,
+    enabled: bool,
+    message: Message,
+) -> Element<'static, Message> {
+    let content = container(AppIcon::new(tokens, icon).size(DISMISS_ICON).color(ink))
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .align_x(alignment::Horizontal::Center)
+        .align_y(alignment::Vertical::Center);
+
+    let mut dismiss = PressableFill::new(content)
+        .rest(transparentize(tokens.surface_1, 1.0 - DISMISS_REST_ALPHA))
+        .hover(transparentize(tokens.surface_1, 1.0 - DISMISS_ACTIVE_ALPHA))
+        .press(transparentize(tokens.surface_2, 1.0 - DISMISS_ACTIVE_ALPHA))
+        .border(Border {
+            radius: dismiss_radius(),
+            ..Border::default()
+        })
+        .size(Length::Fixed(DISMISS_COLUMN), Length::Fill)
+        .duration(Duration::from_millis(120))
+        .enabled(enabled);
+    if enabled {
+        dismiss = dismiss.on_press(message);
     }
+    dismiss.into()
 }
 
-/// The three fills the `.slint` animates over 120ms: `surface-2` at 0.4 while
-/// pressed, `surface-1` at 0.4 under the pointer, `surface-1` at 0.18 at rest.
-fn dismiss_style(tokens: Tokens, status: button::Status) -> button::Style {
-    let fill = match status {
-        button::Status::Pressed => transparentize(tokens.surface_2, 1.0 - DISMISS_ACTIVE_ALPHA),
-        button::Status::Hovered => transparentize(tokens.surface_1, 1.0 - DISMISS_ACTIVE_ALPHA),
-        button::Status::Active | button::Status::Disabled => {
-            transparentize(tokens.surface_1, 1.0 - DISMISS_REST_ALPHA)
+/// The 42px icon column over a card's left rounded corners.
+fn icon_column(tokens: Tokens, icon: String, ink: Color) -> Element<'static, Message> {
+    container(AppIcon::new(tokens, icon).size(ICON_SIZE).color(ink))
+        .width(Length::Fixed(ICON_COLUMN))
+        .height(Length::Fill)
+        .align_x(alignment::Horizontal::Center)
+        .align_y(alignment::Vertical::Center)
+        .style(move |_| container::Style {
+            background: Some(Background::Color(tokens.mantle)),
+            border: Border {
+                radius: iced::border::Radius {
+                    top_left: CARD_RADIUS,
+                    bottom_left: CARD_RADIUS,
+                    top_right: 0.0,
+                    bottom_right: 0.0,
+                },
+                ..Border::default()
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// Applies a minimum height to a shrink-height child, letting the child's own
+/// layout use that height to place and stretch its layers.
+struct MinHeight<'a, Message> {
+    child: Element<'a, Message>,
+    min: f32,
+}
+
+impl<'a, Message> MinHeight<'a, Message> {
+    fn new(child: impl Into<Element<'a, Message>>, min: f32) -> Self {
+        Self {
+            child: child.into(),
+            min,
         }
-    };
+    }
+}
 
-    button::Style {
-        background: Some(Background::Color(fill)),
-        text_color: tokens.text,
-        border: dismiss_border(),
-        shadow: Shadow::default(),
-        snap: false,
+impl<Message> Widget<Message, Theme, iced::Renderer> for MinHeight<'_, Message> {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Shrink)
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let limits = limits.min_height(self.min).height(Length::Shrink);
+        self.child
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, &limits)
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<()>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(())
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.child)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.child));
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        self.child
+            .as_widget_mut()
+            .operate(&mut tree.children[0], layout, renderer, operation);
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        self.child.as_widget_mut().update(
+            &mut tree.children[0],
+            event,
+            layout,
+            cursor,
+            renderer,
+            clipboard,
+            shell,
+            viewport,
+        );
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        self.child.as_widget().mouse_interaction(
+            &tree.children[0],
+            layout,
+            cursor,
+            viewport,
+            renderer,
+        )
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        self.child.as_widget().draw(
+            &tree.children[0],
+            renderer,
+            theme,
+            style,
+            layout,
+            cursor,
+            viewport,
+        );
+    }
+}
+
+impl<'a, Message: 'a> From<MinHeight<'a, Message>> for Element<'a, Message> {
+    fn from(widget: MinHeight<'a, Message>) -> Self {
+        Self::new(widget)
     }
 }
 
@@ -463,42 +624,193 @@ impl TaskBar {
     }
 
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
-        let fill = container(space())
-            .width(Length::FillPortion(1))
-            .height(Length::Fill);
-        let rest = container(space())
-            .width(Length::FillPortion(1))
-            .height(Length::Fill);
-        let share = (self.fill() * 1000.0).round() as u16;
+        TaskBarWidget {
+            tokens,
+            value: self.value,
+            max: self.max,
+            loading: self.loading,
+        }
+        .into()
+    }
+}
 
-        let line = if share == 0 {
-            container(space()).width(Length::Fill).height(Length::Fill)
+struct TaskBarWidget {
+    tokens: Tokens,
+    value: f32,
+    max: f32,
+    loading: bool,
+}
+
+impl TaskBarWidget {
+    fn fill(&self) -> f32 {
+        if self.max > 0.0 {
+            (self.value / self.max).clamp(0.0, 1.0)
         } else {
-            container(
-                row![
-                    fill.width(Length::FillPortion(share)),
-                    rest.width(Length::FillPortion(1000_u16.saturating_sub(share).max(1))),
-                ]
-                .width(Length::Fill)
-                .height(Length::Fill),
-            )
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .style(|_| container::Style {
-                background: Some(Background::Color(BAR_FILL)),
-                ..container::Style::default()
-            })
+            0.0
+        }
+    }
+}
+
+#[derive(Debug)]
+struct TaskBarState {
+    phase: f32,
+    tick: Option<Instant>,
+    bar: Option<Animation<f32>>,
+    bar_width: f32,
+}
+
+impl TaskBarState {
+    fn new() -> Self {
+        Self {
+            phase: 0.0,
+            tick: None,
+            bar: None,
+            bar_width: 0.0,
+        }
+    }
+}
+
+impl Widget<Message, Theme, iced::Renderer> for TaskBarWidget {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(TASK_BAR))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn layout(
+        &mut self,
+        _tree: &mut Tree,
+        _renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        layout::atomic(limits, Length::Fill, Length::Fixed(TASK_BAR))
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<TaskBarState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(TaskBarState::new())
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _renderer: &iced::Renderer,
+        _clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        _viewport: &Rectangle,
+    ) {
+        let Event::Window(window::Event::RedrawRequested(now)) = event else {
+            return;
         };
 
-        container(line)
-            .width(Length::Fill)
-            .height(Length::Fixed(TASK_BAR))
-            .style(move |_| container::Style {
-                background: Some(Background::Color(tokens.surface_2)),
-                ..container::Style::default()
-            })
-            .into()
+        let state = tree.state.downcast_mut::<TaskBarState>();
+        let tick = *state.tick.get_or_insert(*now);
+        state.phase = ((*now - tick).as_secs_f64() / SWEEP_PERIOD).fract() as f32;
+
+        if self.loading {
+            state.bar = None;
+            shell.request_redraw();
+
+            return;
+        }
+
+        let width = self.fill() * layout.bounds().width;
+        match &mut state.bar {
+            Some(bar) => bar.go_mut(width, *now),
+            None => {
+                state.bar = Some(
+                    Animation::new(width)
+                        .duration(BAR_ANIMATE)
+                        .easing(Easing::Custom(css_ease)),
+                );
+            }
+        }
+        if let Some(bar) = &state.bar {
+            state.bar_width = bar.interpolate_with(|width| width, *now);
+
+            if bar.is_animating(*now) {
+                shell.request_redraw();
+            }
+        }
     }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        _theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let state = tree.state.downcast_ref::<TaskBarState>();
+
+        renderer.with_layer(bounds, |renderer| {
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border::default(),
+                    shadow: Shadow::default(),
+                    snap: true,
+                },
+                Background::Color(self.tokens.surface_2),
+            );
+
+            if self.loading {
+                let x = bounds.x
+                    + bounds.width * (SWEEP_START + smoothstep(state.phase) * SWEEP_DISTANCE);
+                renderer.fill_quad(
+                    renderer::Quad {
+                        bounds: Rectangle::new(
+                            Point::new(x, bounds.y),
+                            Size::new(bounds.width * 0.5, TASK_BAR),
+                        ),
+                        border: Border::default(),
+                        shadow: Shadow::default(),
+                        snap: true,
+                    },
+                    Background::Color(BAR_FILL),
+                );
+            } else if state.bar_width > 0.0 {
+                renderer.fill_quad(
+                    renderer::Quad {
+                        bounds: Rectangle::new(
+                            Point::new(bounds.x, bounds.y),
+                            Size::new(state.bar_width, TASK_BAR),
+                        ),
+                        border: Border::default(),
+                        shadow: Shadow::default(),
+                        snap: true,
+                    },
+                    Background::Color(BAR_FILL),
+                );
+            }
+        });
+    }
+}
+
+impl<'a> From<TaskBarWidget> for Element<'a, Message> {
+    fn from(bar: TaskBarWidget) -> Self {
+        Self::new(bar)
+    }
+}
+
+fn smoothstep(phase: f32) -> f32 {
+    phase * phase * (3.0 - 2.0 * phase)
+}
+
+fn css_ease(x: f32) -> f32 {
+    cubic_bezier(0.25, 0.1, 0.25, 1.0, x)
 }
 
 impl Default for TaskBar {
@@ -525,146 +837,146 @@ impl<'a> TaskRow<'a> {
         self
     }
 
-    /// `body-clicked` and the dismiss's `clicked`, as one press each.
+    /// The card's body and its dismiss button carry their own presses.
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
-        let item = self.item;
-        let card = Self::card(item, tokens, false);
-
-        if item.action_kind == "none" || item.cancelling {
-            return card;
-        }
-
-        mouse_area(card)
-            .on_press(Message::TaskActivate(item.id))
-            .into()
+        Self::card(self.item, tokens, false)
     }
 
     /// The card itself: icon column, two lines of text, the dismiss column and
     /// the progress strip.
     fn card(item: &TaskItem, tokens: Tokens, floating: bool) -> Element<'static, Message> {
-        let icon_name = item.icon.clone();
-        let title_text = item.title.clone();
-        let detail_text = item.detail.clone();
         let ink = if item.queued {
             transparentize(tokens.text, 1.0 - QUEUED_ALPHA)
         } else {
             tokens.text
         };
 
-        let icon = container(AppIcon::new(tokens, icon_name).size(ICON_SIZE).color(ink))
-            .width(Length::Fixed(ICON_COLUMN))
-            .height(Length::Fill)
-            .align_x(alignment::Horizontal::Center)
-            .align_y(alignment::Vertical::Center)
-            .style(move |_| container::Style {
-                background: Some(Background::Color(tokens.mantle)),
-                border: Border {
-                    radius: iced::border::Radius {
-                        top_left: CARD_RADIUS,
-                        bottom_left: CARD_RADIUS,
-                        top_right: 0.0,
-                        bottom_right: 0.0,
-                    },
-                    ..Border::default()
-                },
-                ..container::Style::default()
-            });
-
         let title = container(
-            text(title_text)
+            text(item.title.clone())
                 .size(LABEL_SIZE)
+                .font(Font {
+                    weight: iced::font::Weight::Semibold,
+                    ..tokens.body_font()
+                })
                 .color(ink)
+                .wrapping(Wrapping::None)
                 .width(Length::Fill),
         )
+        .width(Length::Fill)
         .height(Length::Fixed(TASK_TITLE_HEIGHT))
         .align_y(alignment::Vertical::Center);
 
-        let detail = container(text(detail_text).size(LABEL_SIZE).color(ink))
-            .height(Length::Fixed(TASK_DETAIL_HEIGHT))
-            .align_y(alignment::Vertical::Top);
-
-        let text_block = container(
-            column![title, detail].spacing(TASK_DETAIL_TOP - TASK_TITLE_TOP - TASK_TITLE_HEIGHT),
+        let detail = container(
+            text(item.detail.clone())
+                .size(LABEL_SIZE)
+                .font(tokens.body_font())
+                .color(ink)
+                .wrapping(Wrapping::Word)
+                .width(Length::Fill),
         )
         .width(Length::Fill)
+        .height(Length::Fixed(TASK_DETAIL_HEIGHT))
+        .align_y(alignment::Vertical::Top);
+
+        let text_content = container(
+            column![title, detail]
+                .spacing(TASK_DETAIL_TOP - TASK_TITLE_TOP - TASK_TITLE_HEIGHT)
+                .width(Length::Fill),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
         .padding(Padding {
             top: TASK_TITLE_TOP,
             left: TEXT_INSET_LEFT,
-            right: TEXT_INSET_RIGHT - TEXT_INSET_LEFT - ICON_COLUMN,
+            right: TEXT_INSET_RIGHT - TEXT_INSET_LEFT,
             bottom: 0.0,
-        });
+        })
+        .align_y(alignment::Vertical::Top);
+
+        let has_action = item.action_kind != "none";
+        let actionable = has_action && !item.cancelling;
+        let hover = if has_action {
+            tokens.surface_1
+        } else {
+            tokens.surface_0
+        };
+        let press = if has_action {
+            tokens.surface_2
+        } else {
+            tokens.surface_0
+        };
+        let mut body = PressableFill::new(text_content)
+            .rest(tokens.surface_0)
+            .hover(hover)
+            .press(press)
+            .border(Border {
+                radius: CARD_RADIUS.into(),
+                ..Border::default()
+            })
+            .size(Length::Fill, Length::Fill)
+            .hit_padding(Padding::ZERO.right(DISMISS_COLUMN))
+            .duration(Duration::from_millis(120))
+            .enabled(!item.cancelling);
+        if actionable {
+            body = body.on_press(Message::TaskActivate(item.id));
+        }
+
+        let icon = icon_column(tokens, item.icon.clone(), ink);
 
         let dismiss_ink = if item.cancelling {
             tokens.subtext_0
         } else {
             tokens.text
         };
-        let dismiss_icon = container(
-            AppIcon::new(tokens, TASK_DISMISS_ICON)
-                .size(DISMISS_ICON)
-                .color(dismiss_ink),
-        )
-        .width(Length::Fixed(DISMISS_COLUMN))
-        .height(Length::Fill)
-        .align_x(alignment::Horizontal::Center)
-        .align_y(alignment::Vertical::Center);
-
-        let dismiss: Element<'static, Message> = if item.cancelling {
-            container(dismiss_icon)
-                .width(Length::Fixed(DISMISS_COLUMN))
-                .height(Length::Fill)
-                .style(move |_| dismiss_rest(tokens))
-                .into()
-        } else {
-            button(dismiss_icon)
-                .width(Length::Fixed(DISMISS_COLUMN))
-                .height(Length::Fill)
-                .padding(0)
-                .style(move |_, status| dismiss_style(tokens, status))
-                .on_press(Message::TaskCancel(item.id))
-                .into()
-        };
+        let dismiss = dismiss_button(
+            tokens,
+            TASK_DISMISS_ICON,
+            dismiss_ink,
+            !item.cancelling,
+            Message::TaskCancel(item.id),
+        );
+        let dismiss = container(dismiss)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(alignment::Horizontal::Right)
+            .align_y(alignment::Vertical::Top);
 
         let strip = TaskBar::new()
             .value(item.value)
             .max(item.max)
             .loading(item.indeterminate || item.queued)
             .view(tokens);
-
-        let body = container(stack![
-            container(
-                row![icon, text_block, dismiss]
-                    .width(Length::Fill)
-                    .height(Length::Fixed(TASK_HEIGHT - TASK_BAR)),
-            )
+        let bar = column![space().height(Length::Fill), strip]
             .width(Length::Fill)
-            .height(Length::Fixed(TASK_HEIGHT - TASK_BAR)),
-            column![space().height(Length::Fill), strip]
-                .width(Length::Fill)
-                .height(Length::Fill),
-        ])
-        .width(Length::Fill)
-        .height(Length::Fixed(TASK_HEIGHT))
-        .clip(true)
-        .style(move |_| container::Style {
-            background: Some(Background::Color(tokens.surface_0)),
-            border: Border {
-                radius: CARD_RADIUS.into(),
-                ..Border::default()
-            },
-            shadow: if floating {
-                Shadow {
-                    color: TOAST_SHADOW,
-                    offset: Vector::new(0.0, TOAST_SHADOW_OFFSET),
-                    blur_radius: TOAST_SHADOW_BLUR,
-                }
-            } else {
-                Shadow::default()
-            },
-            ..container::Style::default()
-        });
+            .height(Length::Fill);
 
-        body.into()
+        let stack = stack![body, icon, dismiss, bar]
+            .width(Length::Fill)
+            .height(Length::Fill);
+        let clipped = Faded::new(stack, 1.0).radius(CARD_RADIUS);
+
+        let card = container(clipped)
+            .width(Length::Fill)
+            .height(Length::Fixed(TASK_HEIGHT))
+            .clip(true)
+            .style(move |_| container::Style {
+                background: Some(Background::Color(tokens.surface_0)),
+                border: Border {
+                    radius: CARD_RADIUS.into(),
+                    ..Border::default()
+                },
+                shadow: if floating {
+                    Shadow {
+                        color: TOAST_SHADOW,
+                        offset: Vector::new(0.0, TOAST_SHADOW_OFFSET),
+                        blur_radius: TOAST_SHADOW_BLUR,
+                    }
+                } else {
+                    Shadow::default()
+                },
+                ..container::Style::default()
+            });
+        opaque(card)
     }
 }
 
@@ -699,14 +1011,6 @@ impl<'a> TaskToast<'a> {
             .width(Length::Fill)
             .height(Length::Fixed(TASK_HEIGHT))
             .into();
-
-        let slot: Element<'static, Message> = if item.action_kind == "none" {
-            slot
-        } else {
-            mouse_area(slot)
-                .on_press(Message::TaskActivate(item.id))
-                .into()
-        };
 
         let animated: Element<'static, Message> = Animate::enter(slot, !item.closing)
             .opacity(0.0, 1.0)
@@ -822,117 +1126,138 @@ impl<'a> NotificationRow<'a> {
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let item = self.item;
         let floating = self.floating;
-        let title_text = item.title.clone();
-        let body_text = item.body.clone();
-        let icon_name = item.icon.clone();
+        let closing = item.closing || self.clearing;
+        let text_right = TEXT_INSET_RIGHT - TEXT_INSET_LEFT;
 
-        let title = if item.title.is_empty() {
-            None
-        } else {
-            Some(
-                container(text(title_text).size(LABEL_SIZE).color(tokens.text))
-                    .height(Length::Fixed(NOTICE_TITLE_HEIGHT))
-                    .align_y(alignment::Vertical::Center),
-            )
-        };
+        let body_text = text(item.body.clone())
+            .size(LABEL_SIZE)
+            .font(tokens.body_font())
+            .color(tokens.text)
+            .wrapping(Wrapping::Word)
+            .width(Length::Fill);
 
-        let body =
-            container(text(body_text).size(LABEL_SIZE).color(tokens.text)).width(Length::Fill);
-
-        let body_block = container(column![
-            match title {
-                Some(title) => column![space().height(Length::Fixed(NOTICE_TITLE_TOP)), title],
-                None => column![space().height(Length::Fixed(NOTICE_BODY_TOP))],
-            }
-            .push(space().height(Length::Fixed(
-                NOTICE_TITLE_TOP + NOTICE_TITLE_CHROME - NOTICE_BODY_CHROME
-            )))
-            .push(body)
-            .width(Length::Fill)
-        ])
-        .width(Length::Fill)
-        .padding(Padding {
-            left: TEXT_INSET_LEFT,
-            right: TEXT_INSET_RIGHT - TEXT_INSET_LEFT - ICON_COLUMN,
-            ..Padding::ZERO
-        });
-
-        let icon = container(
-            AppIcon::new(tokens, icon_name)
-                .size(ICON_SIZE)
-                .color(tokens.text),
-        )
-        .width(Length::Fixed(ICON_COLUMN))
-        .height(Length::Fill)
-        .align_x(alignment::Horizontal::Center)
-        .align_y(alignment::Vertical::Center)
-        .style(move |_| container::Style {
-            background: Some(Background::Color(tokens.mantle)),
-            border: Border {
-                radius: iced::border::Radius {
-                    top_left: CARD_RADIUS,
-                    bottom_left: CARD_RADIUS,
-                    top_right: 0.0,
-                    bottom_right: 0.0,
-                },
-                ..Border::default()
-            },
-            ..container::Style::default()
-        });
-
-        let dismiss: Element<'static, Message> = button(
-            container(
-                AppIcon::new(tokens, NOTICE_DISMISS_ICON)
-                    .size(DISMISS_ICON)
-                    .color(tokens.text),
-            )
-            .width(Length::Fixed(DISMISS_COLUMN))
-            .height(Length::Fill)
-            .align_x(alignment::Horizontal::Center)
-            .align_y(alignment::Vertical::Center),
-        )
-        .width(Length::Fixed(DISMISS_COLUMN))
-        .height(Length::Fill)
-        .padding(0)
-        .style(move |_, status| dismiss_style(tokens, status))
-        .on_press(Message::NotificationDismiss(item.id))
-        .into();
-
-        let card = container(
-            row![icon, body_block, dismiss]
+        let text_content: Element<'static, Message> = if item.title.is_empty() {
+            let inset = NOTICE_BODY_CHROME / 2.0;
+            container(body_text)
                 .width(Length::Fill)
-                .height(Length::Fill),
-        )
-        .width(Length::Fill)
-        .height(Length::Fixed(NOTICE_MIN_HEIGHT))
-        .clip(true)
-        .style(move |_| container::Style {
-            background: Some(Background::Color(tokens.surface_0)),
-            border: Border {
-                radius: CARD_RADIUS.into(),
-                ..Border::default()
-            },
-            shadow: if floating {
-                Shadow {
-                    color: TOAST_SHADOW,
-                    offset: Vector::new(0.0, TOAST_SHADOW_OFFSET),
-                    blur_radius: TOAST_SHADOW_BLUR,
-                }
-            } else {
-                Shadow::default()
-            },
-            ..container::Style::default()
-        });
-
-        let content: Element<'static, Message> = if item.has_action {
-            mouse_area(card)
-                .on_press(Message::NotificationActivate(item.id))
+                .padding(Padding {
+                    top: inset,
+                    left: TEXT_INSET_LEFT,
+                    right: text_right,
+                    bottom: inset,
+                })
                 .into()
         } else {
-            card.into()
+            let title = container(
+                text(item.title.clone())
+                    .size(LABEL_SIZE)
+                    .font(Font {
+                        weight: iced::font::Weight::Semibold,
+                        ..tokens.body_font()
+                    })
+                    .color(tokens.text)
+                    .wrapping(Wrapping::None)
+                    .width(Length::Fill),
+            )
+            .width(Length::Fill)
+            .height(Length::Fixed(NOTICE_TITLE_HEIGHT))
+            .align_y(alignment::Vertical::Center);
+
+            container(
+                column![
+                    space().height(Length::Fixed(NOTICE_TITLE_TOP)),
+                    title,
+                    space().height(Length::Fixed(
+                        NOTICE_BODY_TOP - NOTICE_TITLE_TOP - NOTICE_TITLE_HEIGHT
+                    )),
+                    body_text,
+                ]
+                .width(Length::Fill),
+            )
+            .width(Length::Fill)
+            .padding(Padding {
+                left: TEXT_INSET_LEFT,
+                right: text_right,
+                bottom: NOTICE_TITLE_CHROME - NOTICE_BODY_TOP,
+                ..Padding::ZERO
+            })
+            .align_y(alignment::Vertical::Top)
+            .into()
         };
 
-        let closing = item.closing || self.clearing;
+        let actionable = item.has_action && !closing;
+        let hover = if item.has_action {
+            tokens.surface_1
+        } else {
+            tokens.surface_0
+        };
+        let press = if item.has_action {
+            tokens.surface_2
+        } else {
+            tokens.surface_0
+        };
+        let mut body = PressableFill::new(text_content)
+            .rest(tokens.surface_0)
+            .hover(hover)
+            .press(press)
+            .border(Border {
+                radius: CARD_RADIUS.into(),
+                ..Border::default()
+            })
+            .size(Length::Fill, Length::Fill)
+            .content_align_y(if item.title.is_empty() {
+                alignment::Vertical::Center
+            } else {
+                alignment::Vertical::Top
+            })
+            .hit_padding(Padding::ZERO.right(DISMISS_COLUMN))
+            .duration(Duration::from_millis(120))
+            .enabled(!closing);
+        if actionable {
+            body = body.on_press(Message::NotificationActivate(item.id));
+        }
+
+        let icon = icon_column(tokens, item.icon.clone(), tokens.text);
+        let dismiss = dismiss_button(
+            tokens,
+            NOTICE_DISMISS_ICON,
+            tokens.text,
+            !closing,
+            Message::NotificationDismiss(item.id),
+        );
+        let dismiss = container(dismiss)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(alignment::Horizontal::Right)
+            .align_y(alignment::Vertical::Top);
+
+        let stack = stack![body, icon, dismiss]
+            .width(Length::Fill)
+            .height(Length::Shrink);
+        let card = container(MinHeight::new(stack, NOTICE_MIN_HEIGHT))
+            .width(Length::Fill)
+            .height(Length::Shrink)
+            .clip(true)
+            .style(move |_| container::Style {
+                background: Some(Background::Color(tokens.surface_0)),
+                border: Border {
+                    radius: CARD_RADIUS.into(),
+                    ..Border::default()
+                },
+                shadow: if floating {
+                    Shadow {
+                        color: TOAST_SHADOW,
+                        offset: Vector::new(0.0, TOAST_SHADOW_OFFSET),
+                        blur_radius: TOAST_SHADOW_BLUR,
+                    }
+                } else {
+                    Shadow::default()
+                },
+                ..container::Style::default()
+            });
+
+        let content: Element<'static, Message> = opaque(card);
+
         let fading_only = !self.slide_on_exit;
         let leave = if self.clearing || fading_only {
             ROW_FADE_LEAVE
@@ -1044,44 +1369,49 @@ impl NotificationToasts {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let tasks = keyed_column(self.tasks.iter().map(|item| {
-            (
-                item.id,
-                container(TaskToast::new(item).view(tokens))
-                    .width(Length::Fill)
-                    .height(Length::Fixed(TASK_TOAST_PITCH - 8.0))
-                    .padding(Padding {
-                        bottom: 8.0,
-                        ..Padding::ZERO
-                    })
-                    .into(),
-            )
-        }))
-        .width(Length::Fill);
-
-        let notices = keyed_column(self.notifications.iter().map(|item| {
-            (
-                item.id,
-                container(NotificationToast::new(item).view(tokens))
-                    .width(Length::Fill)
-                    .padding(Padding {
-                        bottom: NOTICE_SPACING,
-                        ..Padding::ZERO
-                    })
-                    .into(),
-            )
-        }))
-        .width(Length::Fill);
-
-        let column_ = column![tasks, notices].spacing(0.0);
-
-        container(column_)
+        let mut stack = column![]
             .width(Length::Fixed(TOAST_WIDTH))
+            .spacing(NOTICE_SPACING);
+
+        if !self.tasks.is_empty() {
+            let tasks = keyed_column(self.tasks.iter().map(|item| {
+                (
+                    item.id,
+                    container(TaskToast::new(item).view(tokens))
+                        .width(Length::Fill)
+                        .height(Length::Fixed(TASK_HEIGHT))
+                        .into(),
+                )
+            }))
+            .width(Length::Fill)
+            .spacing(NOTICE_SPACING);
+            stack = stack.push(tasks);
+        }
+
+        if !self.notifications.is_empty() {
+            let notices = keyed_column(self.notifications.iter().map(|item| {
+                (
+                    item.id,
+                    container(NotificationToast::new(item).view(tokens))
+                        .width(Length::Fill)
+                        .into(),
+                )
+            }))
+            .width(Length::Fill)
+            .spacing(NOTICE_SPACING);
+            stack = stack.push(notices);
+        }
+
+        container(stack)
+            .width(Length::Fill)
+            .height(Length::Fill)
             .padding(Padding {
                 top: TOAST_MARGIN,
                 right: TOAST_MARGIN,
                 ..Padding::ZERO
             })
+            .align_x(alignment::Horizontal::Right)
+            .align_y(alignment::Vertical::Top)
             .into()
     }
 }
@@ -1133,11 +1463,9 @@ impl NotificationOverlay {
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let visible = self.visible;
 
-        let mut panel = column![self.heading(tokens)].spacing(PANEL_SPACING);
-
-        if !self.tasks.is_empty() {
-            panel = panel.push(self.task_section(tokens));
-        }
+        let mut panel = column![self.heading(tokens)]
+            .spacing(PANEL_SPACING)
+            .push(self.task_section(tokens));
 
         if !self.notifications.is_empty() {
             panel = panel.push(self.notice_section(tokens));
@@ -1208,8 +1536,8 @@ impl NotificationOverlay {
             .width(Length::Fill)
             .height(Length::Fill)
             .padding(Padding {
-                top: 8.0,
-                bottom: 8.0,
+                top: 16.0,
+                bottom: 16.0,
                 ..Padding::ZERO
             })
             .into()
@@ -1217,22 +1545,17 @@ impl NotificationOverlay {
 
     /// The heading row: the title, the count in `mauve`, the slack, Clear all.
     fn heading(&self, tokens: Tokens) -> Element<'static, Message> {
-        let bold = iced::Font {
+        let bold = Font {
             weight: iced::font::Weight::Bold,
-            ..iced::Font::DEFAULT
+            ..tokens.body_font()
         };
 
         let clear: Element<'static, Message> = if self.clearing || self.notifications.is_empty() {
             text(clear_all()).size(CLEAR_SIZE).color(tokens.text).into()
         } else {
-            mouse_area(
-                text(clear_all())
-                    .size(CLEAR_SIZE)
-                    .color(tokens.text)
-                    .width(Length::Fill),
-            )
-            .on_press(Message::ClearAll)
-            .into()
+            mouse_area(text(clear_all()).size(CLEAR_SIZE).color(tokens.text))
+                .on_press(Message::ClearAll)
+                .into()
         };
 
         container(
@@ -1259,9 +1582,9 @@ impl NotificationOverlay {
 
     /// "Active tasks" and the rows under it, each at its own 84px pitch.
     fn task_section(&self, tokens: Tokens) -> Element<'static, Message> {
-        let bold = iced::Font {
+        let bold = Font {
             weight: iced::font::Weight::Bold,
-            ..iced::Font::DEFAULT
+            ..tokens.body_font()
         };
 
         let header = container(
@@ -1296,7 +1619,7 @@ impl NotificationOverlay {
                 (item.id, row)
             }))
             .width(Length::Fill)
-            .spacing(TASK_SPACING),
+            .spacing(NOTICE_SPACING),
         );
 
         container(rows)
@@ -1414,7 +1737,10 @@ mod tests {
             toasts.notice_offset(),
             TOAST_MARGIN + 2.0 * TASK_TOAST_PITCH - 8.0 + 8.0
         );
-        let _: Element<'_, Message> = toasts.view(tokens());
+        let view: Element<'_, Message> = toasts.view(tokens());
+        let size = view.as_widget().size_hint();
+        assert_eq!(size.width, Length::Fill);
+        assert_eq!(size.height, Length::Fill);
     }
 
     #[test]

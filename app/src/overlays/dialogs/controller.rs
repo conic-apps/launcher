@@ -178,9 +178,6 @@ pub struct DialogState {
     /// Generations for the leave timer, so a stale settle cannot hide a newer
     /// dialog's leave.
     leave_generation: u64,
-    /// The cancel prompt's last subject, kept across the close so the leaving
-    /// dialog still names the task it was asking about.
-    last_cancel_subject: String,
 }
 
 /// One confirmation still drawing its leave.
@@ -269,12 +266,6 @@ impl DialogState {
                 .map(Message::DeleteAccount),
             Dialog::ConfirmCancelTask => ConfirmCancelTask::new()
                 .visible(visible)
-                .subject(
-                    self.cancel_task
-                        .as_ref()
-                        .map(|pending| pending.subject.as_str())
-                        .unwrap_or(self.last_cancel_subject.as_str()),
-                )
                 .view(tokens)
                 .map(Message::CancelTask),
             Dialog::ConfirmStopGame => ConfirmStopGame::new()
@@ -499,14 +490,10 @@ impl DialogState {
         true
     }
 
-    /// `on_request_cancel` on a task that has run long enough to ask: the prompt
-    /// names the task, and confirming reports its id as [`Message::StopTask`].
-    pub fn raise_cancel_task(&mut self, shared: &mut Shared, id: TaskId, subject: &str) {
-        self.last_cancel_subject = subject.to_owned();
-        self.cancel_task = Some(CancelTask {
-            id,
-            subject: subject.to_owned(),
-        });
+    /// `on_request_cancel` on a task that has run long enough to ask: confirming
+    /// reports its id as [`Message::StopTask`].
+    pub fn raise_cancel_task(&mut self, shared: &mut Shared, id: TaskId) {
+        self.cancel_task = Some(CancelTask { id });
 
         raise(shared, Dialog::ConfirmCancelTask);
     }
@@ -746,12 +733,10 @@ struct DeleteAccount {
     deleting: bool,
 }
 
-/// The task the cancel prompt is about: `TaskState.pending-cancel-subject` and
-/// the id `confirm_cancel` reads back.
+/// The id `confirm_cancel` reads back.
 #[derive(Debug, Clone)]
 struct CancelTask {
     id: TaskId,
-    subject: String,
 }
 
 /// `Licenses`: the third-party credits, read once from the list
@@ -795,12 +780,14 @@ struct Row {
     name: String,
     version: String,
     license: String,
+    #[serde(default)]
+    author: String,
     url: String,
 }
 
 impl Row {
     fn entry(self) -> LicenseEntry {
-        LicenseEntry::new(self.name, self.version, self.license, self.url)
+        LicenseEntry::new(self.name, self.version, self.license, self.author, self.url)
     }
 }
 
@@ -1020,7 +1007,7 @@ mod tests {
     fn cancelling_a_task_prompt_reports_the_task_and_drops_the_subject() {
         let mut shared = shared();
         let mut dialogs = DialogState::new();
-        dialogs.raise_cancel_task(&mut shared, 7, "Installing Fabric");
+        dialogs.raise_cancel_task(&mut shared, 7);
 
         assert_eq!(shared.dialogs.open, Some(Dialog::ConfirmCancelTask));
         assert_eq!(
@@ -1035,7 +1022,7 @@ mod tests {
 
         // The "keep waiting" button drops the pending task too: a later confirm
         // must not stop what this prompt was asking about.
-        dialogs.raise_cancel_task(&mut shared, 9, "Installing Forge");
+        dialogs.raise_cancel_task(&mut shared, 9);
         let _ = dialogs.update(Message::CancelTask(CancelTaskMessage::Cancel), &mut shared);
         assert!(dialogs.cancel_task.is_none());
         assert!(!shared.dialogs.any());
@@ -1099,7 +1086,7 @@ mod tests {
     fn a_confirmation_can_stay_mounted_for_its_leave() {
         let mut shared = shared();
         let mut dialogs = DialogState::new();
-        dialogs.raise_cancel_task(&mut shared, 7, "Installing Fabric");
+        dialogs.raise_cancel_task(&mut shared, 7);
 
         let generation = dialogs.begin_leave(Dialog::ConfirmCancelTask);
         shared.dialogs.close();

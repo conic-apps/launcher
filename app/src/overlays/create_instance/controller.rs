@@ -498,11 +498,13 @@ impl CreateInstance {
 
                     scroll_to_top(MINECRAFT_LIST_ID)
                 }
-                // A version row picks the version and returns to the form.
+                // A version row picks the version and returns to the form; the
+                // loader lists keep loading behind the form's spinner.
                 MinecraftChooseMessage::SelectVersion(version) => {
                     let fetch = self.select_version(version);
+                    let step = self.request_step(Step::Settings);
 
-                    fetch.chain(self.request_step(Step::Settings))
+                    Task::batch([fetch, step])
                 }
                 MinecraftChooseMessage::Scrolled {
                     content_y,

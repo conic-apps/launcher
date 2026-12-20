@@ -661,9 +661,28 @@ impl Content {
     /// The session keeps the detail's identity — platform, kind, id — and the card
     /// keeps what the panel draws, so the two are joined here.
     pub(crate) fn open_card(&self) -> Option<ContentCard> {
-        let id = self.session.detail.as_ref()?.id.clone();
+        let detail = self.session.detail.as_ref()?;
+        if let Some(card) = self.card(&detail.id) {
+            return Some(card);
+        }
 
-        self.card(&id)
+        // A notice can open a project page without its list ever having been
+        // loaded; the fetched page already carries everything the panel needs.
+        let loaded = self.detail.as_ref();
+
+        Some(ContentCard {
+            in_view: true,
+            id: detail.id.clone(),
+            title: loaded
+                .map(|detail| detail.title.clone())
+                .unwrap_or_default(),
+            description: loaded
+                .map(|detail| detail.description.clone())
+                .unwrap_or_default(),
+            icon: loaded.and_then(|detail| detail.icon.clone()),
+            favorited: self.session.is_favorited(detail.platform, &detail.id),
+            ..ContentCard::default()
+        })
     }
 
     /// The card with that id, out of whichever grid holds it.
@@ -840,6 +859,37 @@ impl Content {
         self.push_search(&text);
 
         listing.unwrap_or_else(Task::none)
+    }
+
+    /// Opens the project page a task's notification points at.
+    pub(crate) fn open_task_target(
+        &mut self,
+        shared: &mut Shared,
+        instance: &str,
+        kind: &str,
+        platform: &str,
+        project_id: &str,
+    ) -> Task<Message> {
+        self.sync_instance(instance);
+        let platform = if platform == "curseforge" {
+            Platform::CurseForge
+        } else {
+            Platform::Modrinth
+        };
+        let kind = RemoteKind::from_key(kind);
+        self.session.kind = kind;
+        self.session.platform = platform;
+        self.session.source = platform.key().to_owned();
+        self.session.source_generation += 1;
+        self.session.form = SearchForm::default();
+        self.session.targets.clear();
+        self.search.query.clear();
+        self.panel = Panel::from_key(kind.key());
+        self.push_pages();
+        let text = Text::of(shared);
+        self.push_search(&text);
+
+        self.open_detail(project_id.to_owned())
     }
 
     /// `GameState.open-packs()`: the modpack list, on Modrinth, seeded from the

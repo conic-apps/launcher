@@ -2,31 +2,16 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `dialogs/licenses.slint`: every third-party crate the launcher links against,
-//! then the embedded typefaces, one row each, opening the project's own page.
+//! Every third-party crate the launcher links against, then the embedded
+//! typefaces, one card each, opening the project's own page.
 //!
-//! The `.slint` reads both lists out of the `Licenses` global, opens the URL
-//! through `AppConfig` and closes on `Dialogs.licenses-visible`; the caller passes
-//! the entries in and answers [`Message::OpenCrate`], [`Message::OpenFont`] and
-//! [`Message::Dismiss`] itself.
-//!
-//! What the `.slint` does that this port cannot:
-//!
-//! * The visible-slice windowing (`window-top`/`window-bottom` against the
-//!   scroll view's `content-y`). iced's scrollable virtualises nothing, so every
-//!   row is built; `ScrollView::on_scroll` reports the viewport if the caller
-//!   wants to skip rows itself.
-//! * `row-height: 54px`, which the `.slint` needs to place rows in its
-//!   full-height box. [`LicenseRow`] is already that tall, so the rows stack
-//!   themselves.
-//! * The list's `clip: true`. iced clips a scrollable's content to its own box,
-//!   so the rows stay inside the border, but the 8px radius does not cut them.
-//!
-//! The body is the shared dialog shell; see [`super::shell`] for what its enter
-//! and leave cost the port.
+//! The caller passes the entries in and answers [`Message::OpenCrate`],
+//! [`Message::OpenFont`] and [`Message::Dismiss`] itself. iced's scrollable
+//! virtualises nothing, so every row is built; `ScrollView::on_scroll` reports
+//! the viewport if the caller wants to skip rows itself.
 
-use iced::widget::{column, container, text};
-use iced::{Background, Border, Color, Element, Length, Pixels};
+use iced::widget::{column, container};
+use iced::{Element, Length};
 
 mod row;
 
@@ -43,25 +28,11 @@ const HEIGHT: f32 = 480.0;
 /// The body's inset from the shell's content slot (`x: 4px` and the 8px padding).
 const PADDING: f32 = 8.0;
 const SPACING: f32 = 8.0;
-const TITLE_BOX: f32 = 24.0;
-
-/// `@tr("Open source projects")` at `font-size: 16px`.
-fn title() -> &'static str {
-    crate::i18n::dialogs::licenses_dialog::open_source_projects()
-}
-const TITLE_SIZE: f32 = 16.0;
 
 /// `@tr("License not declared")`.
 fn no_license() -> &'static str {
     crate::i18n::dialogs::licenses_dialog::license_not_declared()
 }
-
-/// `transparentize(0.1)` on the title and the rows' labels.
-const LABEL_ALPHA: f32 = 0.9;
-
-/// The list's box: `border-color: #00000029`, `border-radius: 8px`.
-const LIST_BORDER: Color = Color::from_rgba(0.0, 0.0, 0.0, 41.0 / 255.0);
-const LIST_RADIUS: f32 = 8.0;
 
 /// One row of either list, as the `Licenses` global holds it.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -69,6 +40,7 @@ pub struct LicenseEntry {
     pub name: String,
     pub version: String,
     pub license: String,
+    pub author: String,
     pub url: String,
 }
 
@@ -78,12 +50,14 @@ impl LicenseEntry {
         name: impl Into<String>,
         version: impl Into<String>,
         license: impl Into<String>,
+        author: impl Into<String>,
         url: impl Into<String>,
     ) -> Self {
         Self {
             name: name.into(),
             version: version.into(),
             license: license.into(),
+            author: author.into(),
             url: url.into(),
         }
     }
@@ -93,12 +67,14 @@ impl LicenseEntry {
     pub fn font(
         name: impl Into<String>,
         license: impl Into<String>,
+        author: impl Into<String>,
         url: impl Into<String>,
     ) -> Self {
         Self {
             name: name.into(),
             version: String::new(),
             license: license.into(),
+            author: author.into(),
             url: url.into(),
         }
     }
@@ -156,61 +132,34 @@ impl LicensesDialog {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let crates: Vec<Element<'_, Message>> = self
-            .crates
-            .iter()
-            .enumerate()
-            .map(|(index, entry)| {
+        let mut rows: Vec<Element<'static, Message>> =
+            Vec::with_capacity(self.crates.len() + self.fonts.len());
+
+        for (index, entry) in self.crates.iter().enumerate() {
+            rows.push(
                 LicenseRow::new(tokens, entry.title())
-                    .description(if entry.license.is_empty() {
-                        no_license().to_owned()
-                    } else {
-                        entry.license.clone()
-                    })
+                    .license(license_text(entry))
+                    .author(author_text(entry))
                     .clickable(true)
                     .on_press(Message::OpenCrate(index))
-                    .into()
-            })
-            .collect();
+                    .into(),
+            );
+        }
 
-        let fonts: Vec<Element<'_, Message>> = self
-            .fonts
-            .iter()
-            .enumerate()
-            .map(|(index, entry)| {
+        for (index, entry) in self.fonts.iter().enumerate() {
+            rows.push(
                 LicenseRow::new(tokens, entry.title())
-                    .description(entry.license.clone())
+                    .license(license_text(entry))
+                    .author(author_text(entry))
                     .clickable(true)
                     .on_press(Message::OpenFont(index))
-                    .into()
-            })
-            .collect();
+                    .into(),
+            );
+        }
 
-        let list = container(ScrollView::new(tokens, column(crates).push(column(fonts))).view())
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .style(move |_| container::Style {
-                background: Some(Background::Color(Color::TRANSPARENT)),
-                border: Border {
-                    color: LIST_BORDER,
-                    width: LIST_BORDER_WIDTH,
-                    radius: LIST_RADIUS.into(),
-                },
-                ..container::Style::default()
-            });
+        let list = column(rows).spacing(SPACING).width(Length::Fill);
 
-        let title = container(
-            text(title())
-                .size(Pixels(TITLE_SIZE))
-                .font(tokens.body_font())
-                .color(fade(tokens.default_text_color, LABEL_ALPHA))
-                .width(Length::Fill),
-        )
-        .width(Length::Fill)
-        .height(Length::Fixed(TITLE_BOX));
-
-        let body = column![title, list]
-            .spacing(SPACING)
+        let body = container(ScrollView::new(tokens, list).view())
             .padding(PADDING)
             .width(Length::Fill)
             .height(Length::Fill);
@@ -231,8 +180,21 @@ impl Default for LicensesDialog {
     }
 }
 
-/// The list's `border-width: 1px`.
-const LIST_BORDER_WIDTH: f32 = 1.0;
+fn license_text(entry: &LicenseEntry) -> String {
+    if entry.license.is_empty() {
+        no_license().to_owned()
+    } else {
+        entry.license.clone()
+    }
+}
+
+fn author_text(entry: &LicenseEntry) -> String {
+    if entry.author.is_empty() {
+        String::new()
+    } else {
+        format!("by {}", entry.author)
+    }
+}
 
 /// `LicensesDialog`'s three callbacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -243,11 +205,6 @@ pub enum Message {
     OpenFont(usize),
     /// `dismissed`: the dim was pressed, which closes the dialog.
     Dismiss,
-}
-
-fn fade(mut color: Color, factor: f32) -> Color {
-    color.a *= factor;
-    color
 }
 
 #[cfg(test)]
@@ -264,11 +221,13 @@ mod tests {
                 "iced",
                 "0.14",
                 "MIT",
+                "Héctor Ramón Jiménez",
                 "https://example.com",
             )])
             .fonts([LicenseEntry::font(
                 "Inter",
                 "OFL-1.1",
+                "Rasmus Andersson",
                 "https://example.com",
             )]);
         assert_eq!(dialog.rows(), 2);

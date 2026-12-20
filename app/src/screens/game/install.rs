@@ -36,15 +36,18 @@
 //!   one and `GameData` carries neither the eight stage fields nor the strip's
 //!   text, so nothing here has a caller until that screen asks for it.
 
-// Likewise: the projection lands before the screen that reads it. The allow goes
-// when the strip is wired.
 #![allow(dead_code)]
+
+use std::sync::Arc;
 
 use crate::i18n::Lang;
 use crate::support::formatting::bytes;
+use crate::usecases::tasks::{TaskCenter, TaskWork};
 use download::progress::{DownloadPhase, DownloadSnapshot};
 use install::{InstallProgress, ModLoaderProgress};
-use shared::task::TaskState;
+use shared::task::{
+    TaskKind, TaskProgress, TaskSnapshot, TaskSpec, TaskStage, TaskState, TaskTarget,
+};
 
 /// The launch button's state, from the task centre's view of the instance.
 ///
@@ -258,13 +261,109 @@ pub(crate) fn install_view(progress: &InstallProgress, loader: &str) -> InstallV
     }
 }
 
+/// Turns an active `GameInstall` task's snapshot into the strip's view.
+///
+/// The task centre carries the stage and measure; the loader name comes from the
+/// instance because the task's spec does not repeat it.
+pub(crate) fn task_view(task: &TaskSnapshot, loader: &str) -> InstallView {
+    if task.state == TaskState::Queued {
+        return InstallView::stage("prepare-download", "");
+    }
+
+    match task.stage {
+        TaskStage::Preparing => InstallView::stage("prepare-download", ""),
+        TaskStage::Verifying => InstallView::stage("verify-files", ""),
+        TaskStage::Downloading | TaskStage::InstallingGame => {
+            from_progress("download-files", "verify-files", "", task.progress)
+        }
+        TaskStage::InstallingJava => {
+            from_progress("download-java", "check-java", "", task.progress)
+        }
+        TaskStage::InstallingLoader => from_progress(
+            "download-installer-progress",
+            "install-mod-loader",
+            loader,
+            task.progress,
+        ),
+        _ => InstallView::stage("prepare-download", ""),
+    }
+}
+
+fn from_progress(
+    kind: &'static str,
+    plain_kind: &'static str,
+    name: &str,
+    progress: TaskProgress,
+) -> InstallView {
+    match progress {
+        TaskProgress::Bytes { completed, total } if total > 0 => InstallView {
+            kind,
+            name: name.to_string(),
+            current: bytes(completed),
+            total: bytes(total),
+            loading: false,
+            value: completed as f32,
+            max: total as f32,
+            ..InstallView::default()
+        },
+        _ => InstallView::stage(plain_kind, name),
+    }
+}
+
+/// Queues one `GameInstall` task for `instance`, unless the centre already holds
+/// one for it, and runs the installer when the exclusive lane admits it.
+pub(crate) fn start(
+    centre: &Arc<TaskCenter>,
+    config: config::Config,
+    instance: instance::Instance,
+) {
+    let id = instance.id.clone();
+    if centre.active_on(TaskKind::GameInstall, &id).is_some() {
+        return;
+    }
+
+    let spec = TaskSpec {
+        kind: TaskKind::GameInstall,
+        subject: instance.config.name.clone(),
+        context: instance.config.runtime.minecraft.clone(),
+        target: TaskTarget::Instance {
+            instance_id: id.clone(),
+        },
+    };
+    let runner = Arc::clone(centre);
+    let work: TaskWork = Box::new(move |task| {
+        let sink: ::install::InstallSink = {
+            let task = task.clone();
+            Arc::new(move |progress| {
+                let (stage, progress) = crate::usecases::progress::install(&progress);
+                task.update(stage, progress);
+            })
+        };
+        let completion = task.clone();
+        let handle = crate::support::runtime::spawn(async move {
+            match ::install::install(config, instance, sink).await {
+                Ok(()) => completion.succeed(),
+                Err(error) => {
+                    log::error!("failed to install the game: {error}");
+                    completion.fail(error.to_string());
+                }
+            }
+        });
+        let task_id = task.id();
+        runner.attach_cancel(task_id, Arc::new(move || handle.abort()));
+    });
+    centre.submit(spec, work);
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{InstallPhase, InstallView, install_view};
+    use super::{InstallPhase, InstallView, install_view, task_view};
     use crate::i18n::Lang;
     use download::progress::{DownloadPhase, DownloadSnapshot};
     use install::{InstallProgress, ModLoaderProgress};
-    use shared::task::TaskState;
+    use shared::task::{
+        TaskKind, TaskProgress, TaskSnapshot, TaskSpec, TaskStage, TaskState, TaskTarget,
+    };
 
     fn catalog() -> Lang {
         Lang::EnUs
@@ -402,6 +501,55 @@ mod tests {
         assert_eq!(view.kind, "prepare-download");
         assert_eq!(view.name, "");
         assert_eq!(view.description(catalog()), "Preparing download");
+    }
+
+    #[test]
+    fn a_task_snapshot_feeds_the_install_strip() {
+        let task = TaskSnapshot {
+            id: 0,
+            spec: TaskSpec {
+                kind: TaskKind::GameInstall,
+                subject: "1.21".into(),
+                context: "1.21.4".into(),
+                target: TaskTarget::Instance {
+                    instance_id: "1.21".into(),
+                },
+            },
+            state: TaskState::Running,
+            stage: TaskStage::InstallingGame,
+            progress: TaskProgress::Bytes {
+                completed: 1024,
+                total: 2048,
+            },
+            cancelling: false,
+        };
+        let view = task_view(&task, "Fabric");
+
+        assert_eq!(view.kind, "download-files");
+        assert_eq!(view.current, "1.00 KB");
+        assert_eq!(view.total, "2.00 KB");
+        assert!(!view.loading);
+    }
+
+    #[test]
+    fn a_queued_task_shows_the_preparing_stage() {
+        let task = TaskSnapshot {
+            id: 0,
+            spec: TaskSpec {
+                kind: TaskKind::GameInstall,
+                subject: "1.21".into(),
+                context: "1.21.4".into(),
+                target: TaskTarget::Instance {
+                    instance_id: "1.21".into(),
+                },
+            },
+            state: TaskState::Queued,
+            stage: TaskStage::Preparing,
+            progress: TaskProgress::Indeterminate,
+            cancelling: false,
+        };
+
+        assert_eq!(task_view(&task, "Fabric").kind, "prepare-download");
     }
 
     #[test]

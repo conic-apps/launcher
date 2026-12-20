@@ -8,32 +8,6 @@
 pub mod confirm_cancel_task {
     use super::super::{Lang, active, pick};
 
-    pub fn it_has_been_running_for_a_while_stopping_it_may_leave_unfinished_files_or_a_half_created_instance()
-    -> &'static str {
-        pick(&TABLE_IT_HAS_BEEN_RUNNING_FOR_A_WHILE_STOPPING_IT_MAY_LEAVE_UNFINISHED_FILES_OR_A_HALF_CREATED_INSTANCE, active())
-    }
-
-    pub fn it_has_been_running_for_a_while_stopping_it_may_leave_unfinished_files_or_a_half_created_instance_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_IT_HAS_BEEN_RUNNING_FOR_A_WHILE_STOPPING_IT_MAY_LEAVE_UNFINISHED_FILES_OR_A_HALF_CREATED_INSTANCE, lang)
-    }
-
-    static TABLE_IT_HAS_BEEN_RUNNING_FOR_A_WHILE_STOPPING_IT_MAY_LEAVE_UNFINISHED_FILES_OR_A_HALF_CREATED_INSTANCE: [&str; Lang::COUNT] = [
-        "任务已经运行了一段时间。终止后可能留下未完成的文件或半创建的实例。", // zh_cn
-        "任務已經執行了一段時間。終止後可能留下未完成的檔案或半建立的執行個體。", // zh_tw
-        "しばらく実行されています。停止すると、未完了のファイルや中途半端に作成されたインスタンスが残る可能性があります。", // ja_jp
-        "한동안 실행 중입니다. 중지하면 미완성 파일이나 일부만 생성된 인스턴스가 남을 수 있습니다.", // ko_kr
-        "Die Aufgabe läuft bereits eine Weile. Beim Beenden können unfertige Dateien oder eine halb erstellte Instanz zurückbleiben.", // de_de
-        "Cette tâche s'exécute depuis un moment. L'arrêter peut laisser des fichiers inachevés ou une instance partiellement créée.", // fr_fr
-        "La tarea lleva un tiempo en ejecución. Detenerla puede dejar archivos incompletos o una instancia a medio crear.", // es_es
-        "A tarefa está em execução há algum tempo. Pará-la pode deixar arquivos incompletos ou uma instância parcialmente criada.", // pt_br
-        "Задача выполняется уже некоторое время. При остановке могут остаться незавершённые файлы или частично созданный экземпляр.", // ru_ru
-        "Görev bir süredir çalışıyor. Durdurmak, tamamlanmamış dosyalar veya yarım oluşturulmuş bir örnek bırakabilir.", // tr_tr
-        "Zadanie działa już od pewnego czasu. Zatrzymanie go może pozostawić nieukończone pliki lub częściowo utworzoną instancję.", // pl_pl
-        "It has been running for a while. Stopping it may leave unfinished files or a half-created instance.", // en_us
-    ];
-
     pub fn keep_waiting() -> &'static str {
         pick(&TABLE_KEEP_WAITING, active())
     }
@@ -89,18 +63,18 @@ pub mod confirm_cancel_task {
     }
 
     static TABLE_STOP_THE_TASK: [&str; Lang::COUNT] = [
-        "终止任务「{}」？",              // zh_cn
-        "終止任務「{}」？",              // zh_tw
-        "タスク「{}」を停止しますか？",  // ja_jp
-        "작업「{}」을 중지할까요?",      // ko_kr
-        "Aufgabe „{}“ beenden?",         // de_de
-        "Arrêter la tâche « {} » ?",     // fr_fr
-        "¿Detener la tarea «{}»?",       // es_es
-        "Parar a tarefa «{}»?",          // pt_br
-        "Остановить задачу «{}»?",       // ru_ru
-        "\"{}\" görevi durdurulsun mu?", // tr_tr
-        "Zatrzymać zadanie „{}”?",       // pl_pl
-        "Stop the task「{}」?",          // en_us
+        "确定要终止任务吗？",     // zh_cn
+        "確定要終止任務嗎？",     // zh_tw
+        "タスクを停止しますか？", // ja_jp
+        "작업을 중지할까요?",     // ko_kr
+        "Aufgabe beenden?",       // de_de
+        "Arrêter la tâche ?",     // fr_fr
+        "¿Detener la tarea?",     // es_es
+        "Parar a tarefa?",        // pt_br
+        "Остановить задачу?",     // ru_ru
+        "Görev durdurulsun mu?",  // tr_tr
+        "Zatrzymać zadanie?",     // pl_pl
+        "Stop the task?",         // en_us
     ];
 }
 

@@ -2,13 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! One row of the licenses list: a title and an optional description.
+//! One card row of the licenses list: the project's name and its license.
 
 use std::borrow::Cow;
 use std::time::Duration;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
+use iced::advanced::text::Wrapping;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget};
 use iced::animation::{Animation, Easing};
@@ -20,23 +21,24 @@ use iced::{
 use crate::graphics::motion::cubic_bezier;
 use crate::graphics::theme::Tokens;
 
-const HEIGHT: f32 = 54.0;
-const ROW_HEIGHT: f32 = 53.0;
-const PADDING_HORIZONTAL: f32 = 12.0;
+const HEIGHT: f32 = 44.0;
+const PADDING_HORIZONTAL: f32 = 14.0;
 const PADDING_VERTICAL: f32 = 10.0;
-const TITLE_SIZE: f32 = 14.0;
-const DESCRIPTION_SIZE: f32 = 12.0;
-const TEXT_SPACING: f32 = 3.0;
+const NAME_SIZE: f32 = 14.0;
+const LICENSE_SIZE: f32 = 12.0;
+const NAME_GAP: f32 = 12.0;
+const AUTHOR_GAP: f32 = 8.0;
 const DURATION: Duration = Duration::from_millis(100);
 const EASING: Easing = Easing::Custom(row_ease);
 
-/// A row of a list panel.
+/// A clickable card row of a list panel.
 pub(super) struct LicenseRow<'a, Message, Renderer>
 where
     Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font>,
 {
-    title: Element<'a, Message, Theme, Renderer>,
-    description: Option<Element<'a, Message, Theme, Renderer>>,
+    name: Element<'a, Message, Theme, Renderer>,
+    license: Element<'a, Message, Theme, Renderer>,
+    author: Option<Element<'a, Message, Theme, Renderer>>,
     tokens: Tokens,
     clickable: bool,
     on_press: Option<Message>,
@@ -46,21 +48,26 @@ impl<'a, Message, Renderer> LicenseRow<'a, Message, Renderer>
 where
     Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font> + 'a,
 {
-    pub(super) fn new(tokens: Tokens, title: impl Into<Cow<'a, str>>) -> Self {
+    pub(super) fn new(tokens: Tokens, name: impl Into<Cow<'a, str>>) -> Self {
         Self {
-            title: title_view(tokens, title.into()),
-            description: None,
+            name: name_view(tokens, name.into()),
+            license: license_view(tokens, Cow::Borrowed("")),
+            author: None,
             tokens,
             clickable: false,
             on_press: None,
         }
     }
 
-    pub(super) fn description(mut self, description: impl Into<Cow<'a, str>>) -> Self {
-        let description = description.into();
+    pub(super) fn license(mut self, license: impl Into<Cow<'a, str>>) -> Self {
+        self.license = license_view(self.tokens, license.into());
+        self
+    }
 
-        self.description =
-            (!description.is_empty()).then(|| description_view(self.tokens, description));
+    pub(super) fn author(mut self, author: impl Into<Cow<'a, str>>) -> Self {
+        let author = author.into();
+
+        self.author = (!author.is_empty()).then(|| author_view(self.tokens, author));
 
         self
     }
@@ -75,23 +82,20 @@ where
         self
     }
 
-    fn slots(&self) -> [Option<&Element<'a, Message, Theme, Renderer>>; 2] {
-        [Some(&self.title), self.description.as_ref()]
+    fn slots(&self) -> [Option<&Element<'a, Message, Theme, Renderer>>; 3] {
+        [Some(&self.name), Some(&self.license), self.author.as_ref()]
     }
 
-    fn slots_mut(&mut self) -> [Option<&mut Element<'a, Message, Theme, Renderer>>; 2] {
-        [Some(&mut self.title), self.description.as_mut()]
-    }
-
-    fn row(bounds: Rectangle) -> Rectangle {
-        Rectangle {
-            height: ROW_HEIGHT.min(bounds.height),
-            ..bounds
-        }
+    fn slots_mut(&mut self) -> [Option<&mut Element<'a, Message, Theme, Renderer>>; 3] {
+        [
+            Some(&mut self.name),
+            Some(&mut self.license),
+            self.author.as_mut(),
+        ]
     }
 
     fn hovered(layout: Layout<'_>, cursor: mouse::Cursor) -> bool {
-        cursor.is_over(Self::row(layout.bounds()))
+        cursor.is_over(layout.bounds())
     }
 
     fn widgets(&self) -> Vec<&dyn Widget<Message, Theme, Renderer>> {
@@ -103,33 +107,48 @@ where
     }
 }
 
-fn title_view<'a, Message, Renderer>(
+fn name_view<'a, Message, Renderer>(
     tokens: Tokens,
-    title: Cow<'a, str>,
+    name: Cow<'a, str>,
 ) -> Element<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font> + 'a,
 {
-    iced::widget::text(title)
-        .size(Pixels(TITLE_SIZE))
+    iced::widget::text(name)
+        .size(Pixels(NAME_SIZE))
         .font(tokens.body_font())
-        .color(with_alpha(tokens.default_text_color, 0.9))
-        .width(Length::Fill)
+        .color(tokens.default_text_color)
+        .wrapping(Wrapping::None)
         .into()
 }
 
-fn description_view<'a, Message, Renderer>(
+fn license_view<'a, Message, Renderer>(
     tokens: Tokens,
-    description: Cow<'a, str>,
+    license: Cow<'a, str>,
 ) -> Element<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font> + 'a,
 {
-    iced::widget::text(description)
-        .size(Pixels(DESCRIPTION_SIZE))
+    iced::widget::text(license)
+        .size(Pixels(LICENSE_SIZE))
         .font(tokens.body_font())
-        .color(with_alpha(tokens.text, 0.6))
-        .width(Length::Fill)
+        .color(tokens.subtext_0)
+        .wrapping(Wrapping::None)
+        .into()
+}
+
+fn author_view<'a, Message, Renderer>(
+    tokens: Tokens,
+    author: Cow<'a, str>,
+) -> Element<'a, Message, Theme, Renderer>
+where
+    Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font> + 'a,
+{
+    iced::widget::text(author)
+        .size(Pixels(LICENSE_SIZE))
+        .font(tokens.body_font())
+        .color(tokens.overlay_1)
+        .wrapping(Wrapping::None)
         .into()
 }
 
@@ -175,36 +194,56 @@ where
     ) -> layout::Node {
         let width = limits.max().width;
         let content_width = (width - 2.0 * PADDING_HORIZONTAL).max(0.0);
-        let content_height = ROW_HEIGHT - 2.0 * PADDING_VERTICAL;
-        let column_limits = layout::Limits::new(
-            Size::new(content_width, 0.0),
-            Size::new(content_width, f32::INFINITY),
+        let content_height = (HEIGHT - 2.0 * PADDING_VERTICAL).max(0.0);
+
+        let mut remaining = content_width;
+        let mut author_gap = 0.0;
+        let author_node = if let Some(author) = self.author.as_mut() {
+            let limits = layout::Limits::new(Size::ZERO, Size::new(remaining, content_height));
+            let node = author
+                .as_widget_mut()
+                .layout(&mut tree.children[2], renderer, &limits);
+            let width = node.size().width.min(remaining);
+            remaining = (remaining - width).max(0.0);
+            author_gap = AUTHOR_GAP.min(remaining);
+            remaining = (remaining - author_gap).max(0.0);
+            Some((node, width))
+        } else {
+            None
+        };
+
+        let license = self.license.as_widget_mut().layout(
+            &mut tree.children[1],
+            renderer,
+            &layout::Limits::new(Size::ZERO, Size::new(remaining, content_height)),
         );
+        let license_width = license.size().width.min(remaining);
+        remaining = (remaining - license_width).max(0.0);
+        let name_gap = NAME_GAP.min(remaining);
+        remaining = (remaining - name_gap).max(0.0);
 
-        let title =
-            self.title
-                .as_widget_mut()
-                .layout(&mut tree.children[0], renderer, &column_limits);
-        let description = self.description.as_mut().map(|description| {
-            description
-                .as_widget_mut()
-                .layout(&mut tree.children[1], renderer, &column_limits)
-        });
+        let name = self.name.as_widget_mut().layout(
+            &mut tree.children[0],
+            renderer,
+            &layout::Limits::new(Size::ZERO, Size::new(remaining, content_height)),
+        );
+        let name_width = name.size().width.min(remaining);
 
-        let title_height = title.bounds().height;
-        let text_height = title_height
-            + description.as_ref().map_or(0.0, |description| {
-                TEXT_SPACING + description.bounds().height
-            });
-        let text_top = PADDING_VERTICAL + (content_height - text_height).max(0.0) / 2.0;
+        let mut children = Vec::with_capacity(3);
+        let name_y = PADDING_VERTICAL + (content_height - name.size().height).max(0.0) / 2.0;
+        children.push(name.move_to(Point::new(PADDING_HORIZONTAL, name_y)));
 
-        let mut children = Vec::with_capacity(2);
-        children.push(title.move_to(Point::new(PADDING_HORIZONTAL, text_top)));
+        let license_x = PADDING_HORIZONTAL + name_width + name_gap;
+        let license_y = PADDING_VERTICAL + (content_height - license.size().height).max(0.0) / 2.0;
+        children.push(license.move_to(Point::new(license_x, license_y)));
 
-        if let Some(description) = description {
-            children.push(description.move_to(Point::new(
-                PADDING_HORIZONTAL,
-                text_top + title_height + TEXT_SPACING,
+        if let Some((author, author_width)) = author_node {
+            let author_x = license_x + license_width + author_gap;
+            let author_y =
+                PADDING_VERTICAL + (content_height - author.size().height).max(0.0) / 2.0;
+            children.push(author.move_to(Point::new(
+                author_x.min(width - PADDING_HORIZONTAL - author_width),
+                author_y,
             )));
         }
 
@@ -362,13 +401,20 @@ where
         let (hover, press) = state.progress;
         let tokens = &self.tokens;
 
-        let fill = mix(tokens.surface_1, tokens.surface_2, press);
-        let fill = mix(tokens.surface_0, fill, hover);
+        let fill = mix(
+            tokens.setting_item_background_hover,
+            tokens.setting_item_background_active,
+            press,
+        );
+        let fill = mix(tokens.card_background, fill, hover);
 
         renderer.fill_quad(
             renderer::Quad {
-                bounds: Self::row(bounds),
-                border: Border::default(),
+                bounds,
+                border: Border {
+                    radius: tokens.controllers_border_radius.into(),
+                    ..Border::default()
+                },
                 shadow: Shadow::default(),
                 snap: true,
             },
@@ -378,14 +424,14 @@ where
         let widgets: Vec<&Element<'a, Message, Theme, Renderer>> =
             self.slots().into_iter().flatten().collect();
         let layouts: Vec<Layout<'_>> = layout.children().collect();
-        let column = Rectangle {
+        let content = Rectangle {
             x: bounds.x + PADDING_HORIZONTAL,
             y: bounds.y + PADDING_VERTICAL,
             width: (bounds.width - 2.0 * PADDING_HORIZONTAL).max(0.0),
-            height: ROW_HEIGHT - 2.0 * PADDING_VERTICAL,
+            height: (bounds.height - 2.0 * PADDING_VERTICAL).max(0.0),
         };
 
-        renderer.with_layer(column, |renderer| {
+        renderer.with_layer(content, |renderer| {
             for (slot, (element, child)) in widgets.iter().zip(layouts.iter()).enumerate() {
                 element.as_widget().draw(
                     &tree.children[slot],
@@ -410,11 +456,6 @@ where
     fn from(row: LicenseRow<'a, Message, Renderer>) -> Self {
         Self::new(row)
     }
-}
-
-fn with_alpha(mut color: Color, alpha: f32) -> Color {
-    color.a = alpha;
-    color
 }
 
 fn mix(from: Color, to: Color, t: f32) -> Color {

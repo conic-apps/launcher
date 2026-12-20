@@ -33,7 +33,7 @@ use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
 use iced::animation::Animation;
 use iced::{
     Background, Border, Color, Element, Event, Length, Padding, Point, Rectangle, Shadow, Size,
-    Theme, mouse, window,
+    Theme, alignment, mouse, window,
 };
 
 use crate::graphics::motion::EASE;
@@ -49,6 +49,8 @@ pub struct PressableFill<'a, Message> {
     width: Length,
     height: Length,
     padding: Padding,
+    hit_padding: Padding,
+    content_align_y: alignment::Vertical,
     duration: Duration,
     opacity: f32,
     enabled: bool,
@@ -68,6 +70,8 @@ impl<'a, Message> PressableFill<'a, Message> {
             width: Length::Fill,
             height: Length::Shrink,
             padding: Padding::ZERO,
+            hit_padding: Padding::ZERO,
+            content_align_y: alignment::Vertical::Center,
             duration: Duration::from_millis(100),
             opacity: 1.0,
             enabled: true,
@@ -109,6 +113,18 @@ impl<'a, Message> PressableFill<'a, Message> {
     /// The space between the box's edge and its content.
     pub fn padding(mut self, padding: impl Into<Padding>) -> Self {
         self.padding = padding.into();
+        self
+    }
+
+    /// Shrinks the pointer target inside the drawn box, keeping the fill full.
+    pub fn hit_padding(mut self, padding: impl Into<Padding>) -> Self {
+        self.hit_padding = padding.into();
+        self
+    }
+
+    /// Where the content sits vertically when it is shorter than the box.
+    pub fn content_align_y(mut self, align: alignment::Vertical) -> Self {
+        self.content_align_y = align;
         self
     }
 
@@ -243,9 +259,14 @@ where
             (outer.width - padding.width).max(0.0),
             (outer.height - padding.height).max(0.0),
         );
+        let content_y = match self.content_align_y {
+            alignment::Vertical::Top => 0.0,
+            alignment::Vertical::Center => (inner.height - content_size.height) / 2.0,
+            alignment::Vertical::Bottom => inner.height - content_size.height,
+        };
         let content = content.move_to(Point::new(
             self.padding.left + (inner.width - content_size.width) / 2.0,
-            self.padding.top + (inner.height - content_size.height) / 2.0,
+            self.padding.top + content_y,
         ));
 
         layout::Node::with_children(outer, vec![content])
@@ -299,19 +320,30 @@ where
         viewport: &Rectangle,
     ) {
         let bounds = layout.bounds();
-        let hovered = self.enabled && cursor.is_over(bounds);
+        let hit = Rectangle {
+            x: bounds.x + self.hit_padding.left,
+            y: bounds.y + self.hit_padding.top,
+            width: (bounds.width - self.hit_padding.x()).max(0.0),
+            height: (bounds.height - self.hit_padding.y()).max(0.0),
+        };
+        let hovered = self.enabled && cursor.is_over(hit);
         let state = tree.state.downcast_mut::<State>();
 
         match event {
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
                 state.pressed = true;
+                shell.capture_event();
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
-                if state.pressed
+                let pressed = state.pressed;
+                if pressed
                     && hovered
                     && let Some(message) = self.on_press.take()
                 {
                     shell.publish(message);
+                }
+                if pressed {
+                    shell.capture_event();
                 }
 
                 state.pressed = false;
@@ -363,7 +395,14 @@ where
         _viewport: &Rectangle,
         _renderer: &iced::Renderer,
     ) -> mouse::Interaction {
-        if self.enabled && cursor.is_over(layout.bounds()) {
+        let bounds = layout.bounds();
+        let hit = Rectangle {
+            x: bounds.x + self.hit_padding.left,
+            y: bounds.y + self.hit_padding.top,
+            width: (bounds.width - self.hit_padding.x()).max(0.0),
+            height: (bounds.height - self.hit_padding.y()).max(0.0),
+        };
+        if self.enabled && cursor.is_over(hit) {
             mouse::Interaction::None
         } else {
             mouse::Interaction::default()
