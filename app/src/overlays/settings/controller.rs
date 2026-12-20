@@ -144,8 +144,14 @@ pub struct SettingsBinding {
     /// The body's last reported viewport, so a measurement change can recompute
     /// the active section.
     scroll: Option<ScrollMetrics>,
-    /// The section the next body measurement should scroll to.
-    pending_scroll: Option<usize>,
+    /// The body's last reported offset, kept so reopening restores the exact
+    /// scroll position the drawer was left at.
+    saved_scroll: f32,
+    /// The offset the next body measurement should restore.
+    pending_restore: Option<f32>,
+    /// The section a nav click asked for before the body was measured, and
+    /// whether the move eases.
+    pending_scroll: Option<(usize, bool)>,
     /// The four theme previews and the two brand marks the sections draw.
     theme_previews: [Option<image::Handle>; 4],
     osu_logo: image::Handle,
@@ -167,6 +173,8 @@ impl SettingsBinding {
             scan_error: String::new(),
             section_tops: None,
             scroll: None,
+            saved_scroll: 0.0,
+            pending_restore: None,
             pending_scroll: None,
             theme_previews: [
                 Some(image::Handle::from_bytes(images::THEME_LATTE)),
@@ -187,13 +195,13 @@ impl SettingsBinding {
         self.runtimes = runtimes;
     }
 
-    /// The drawer opened: re-measure the body, restore the section it was on and
-    /// start the Java scan the `.slint`'s `init` ran.
+    /// The drawer opened: re-measure the body, restore the scroll position it was
+    /// left at and start the Java scan the `.slint`'s `init` ran.
     pub fn opened(&mut self, shared: &Shared) -> Task<Message> {
         self.section_tops = None;
         self.scroll = None;
-        self.pending_scroll =
-            (shared.shell.active_section != 0).then_some(shared.shell.active_section);
+        self.pending_scroll = None;
+        self.pending_restore = (self.saved_scroll > 0.0).then_some(self.saved_scroll);
 
         self.rescan_java(shared)
     }
@@ -363,9 +371,11 @@ impl SettingsBinding {
 
                 if self.section_tops.is_some() {
                     self.pending_scroll = None;
-                    self.scroll_to_section(index)
+                    self.pending_restore = None;
+                    self.scroll_to_section(index, true)
                 } else {
-                    self.pending_scroll = Some(index);
+                    self.pending_restore = None;
+                    self.pending_scroll = Some((index, true));
                     Task::none()
                 }
             }
@@ -376,8 +386,12 @@ impl SettingsBinding {
             Drawer::SectionsMeasured(tops) => {
                 self.section_tops = Some(tops);
 
-                if let Some(target) = self.pending_scroll.take() {
-                    return self.scroll_to_section(target);
+                if let Some(offset) = self.pending_restore.take() {
+                    return self.scroll_to_offset(offset, false);
+                }
+
+                if let Some((target, smooth)) = self.pending_scroll.take() {
+                    return self.scroll_to_section(target, smooth);
                 }
 
                 if let Some(metrics) = self.scroll {
@@ -391,11 +405,16 @@ impl SettingsBinding {
                 content_height,
                 viewport_height,
             } => {
+                if self.pending_restore.is_some() {
+                    return Task::none();
+                }
+
                 let metrics = ScrollMetrics {
                     offset_y,
                     content_height,
                     viewport_height,
                 };
+                self.saved_scroll = offset_y;
                 self.scroll = Some(metrics);
                 self.project_scroll(metrics, shared);
 
@@ -813,19 +832,28 @@ impl SettingsBinding {
     }
 
     /// The body was laid out; scroll it to the section the sidebar pointed at.
-    fn scroll_to_section(&self, index: usize) -> Task<Message> {
+    fn scroll_to_section(&self, index: usize, smooth: bool) -> Task<Message> {
         let Some(tops) = self.section_tops else {
             return Task::none();
         };
         let top = tops.get(index).copied().unwrap_or(0.0);
 
-        iced::widget::operation::scroll_to(
-            iced::widget::Id::new(crate::overlays::settings::BODY_ID),
-            AbsoluteOffset {
-                x: None,
-                y: Some(top - 16.0),
-            },
-        )
+        self.scroll_to_offset(top - 16.0, smooth)
+    }
+
+    /// Scroll the body to an absolute offset, easing or jumping.
+    fn scroll_to_offset(&self, offset: f32, smooth: bool) -> Task<Message> {
+        let id = iced::widget::Id::new(crate::overlays::settings::BODY_ID);
+        let offset = AbsoluteOffset {
+            x: None,
+            y: Some(offset),
+        };
+
+        if smooth {
+            iced::widget::operation::scroll_to_animated(id, offset)
+        } else {
+            iced::widget::operation::scroll_to(id, offset)
+        }
     }
 
     /// Scroll-spy: the last section whose top has crossed 100px below the
@@ -1221,6 +1249,41 @@ mod tests {
             &mut shared,
         );
         assert_eq!(shared.shell.active_section, 7);
+    }
+
+    /// Reopening restores the exact scroll offset immediately; only a nav click
+    /// jumps to a section and eases there.
+    #[test]
+    fn reopening_restores_the_exact_scroll_offset_without_easing() {
+        let (mut shared, mut binding) = binding();
+        let _task = binding.update(
+            Message::Drawer(Drawer::SectionsMeasured([
+                24.0, 200.0, 500.0, 800.0, 1100.0, 1400.0, 1700.0, 2000.0,
+            ])),
+            &mut shared,
+        );
+        let _task = binding.update(
+            Message::Drawer(Drawer::Scrolled {
+                offset_y: 863.0,
+                content_height: 3000.0,
+                viewport_height: 400.0,
+            }),
+            &mut shared,
+        );
+
+        let _task = binding.opened(&shared);
+        assert_eq!(binding.pending_restore, Some(863.0));
+
+        let _task = binding.update(
+            Message::Drawer(Drawer::SectionsMeasured([
+                24.0, 200.0, 500.0, 800.0, 1100.0, 1400.0, 1700.0, 2000.0,
+            ])),
+            &mut shared,
+        );
+        assert_eq!(binding.pending_restore, None);
+
+        let _task = binding.update(Message::Drawer(Drawer::NavSelected(2)), &mut shared);
+        assert_eq!(binding.pending_scroll, None);
     }
 
     /// Opening the drawer arms the Java scan, which the section draws as its

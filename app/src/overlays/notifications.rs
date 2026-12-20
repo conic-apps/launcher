@@ -48,12 +48,13 @@ use iced::widget::Animate;
 use iced::widget::Deadline;
 use iced::widget::button;
 use iced::widget::{
-    column, container, keyed_column, mouse_area, opaque, row, scrollable, space, stack, text,
+    column, container, keyed_column, mouse_area, opaque, row, space, stack, text,
 };
 use iced::{Background, Border, Color, Element, Length, Padding, Shadow, Vector, alignment};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
+use crate::graphics::widgets::ScrollView;
 
 const PANEL_ENTER: Duration = Duration::from_millis(220);
 const PANEL_LEAVE: Duration = Duration::from_millis(180);
@@ -1143,7 +1144,7 @@ impl NotificationOverlay {
         }
 
         let panel = opaque(
-            container(self.scroll(panel))
+            container(self.scroll(tokens, panel))
                 .width(Length::Fixed(PANEL_WIDTH))
                 .height(Length::Fill)
                 .style(move |_| container::Style {
@@ -1198,8 +1199,12 @@ impl NotificationOverlay {
     }
 
     /// The panel's `ScrollView`, 8px inset top and bottom.
-    fn scroll(&self, content: impl Into<Element<'static, Message>>) -> Element<'static, Message> {
-        container(scrollable(content).width(Length::Fill).height(Length::Fill))
+    fn scroll(
+        &self,
+        tokens: Tokens,
+        content: impl Into<Element<'static, Message>>,
+    ) -> Element<'static, Message> {
+        container(ScrollView::new(tokens, content).view())
             .width(Length::Fill)
             .height(Length::Fill)
             .padding(Padding {

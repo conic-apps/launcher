@@ -5,22 +5,14 @@
 //! `containers/scroll-view.slint` and `containers/scroll-view-horizontal.slint`:
 //! the vertical and the horizontal scroll container, each with a slim scrollbar.
 //!
-//! iced's [`scrollable`](mod@iced::widget::scrollable) already owns the scrolling —
-//! the wheel, the thumb drag, the offset's clamp to the content, and a rail that
-//! appears once the content overflows — so both components wrap it and add only
-//! what iced has no setting for: the `.slint` rail's measurements and colours,
+//! iced's [`scrollable`](mod@iced::widget::scrollable) owns the scrolling
+//! engine — the `.slint` behaviour: a wheel notch advances an eased target,
+//! trackpad and momentum deltas move the offset directly, and the scrollbar's
+//! track, inset, minimum thumb, hover growth and press scale match the original.
+//! These components configure it with the `.slint` measurements and colours, add
 //! the background-click hook, the programmatic scroll, and the read-outs a call
 //! site computes against ([`content_y`] and [`content_height`] for the vertical
 //! one, [`content_x`] and [`content_width`] for the horizontal one).
-//!
-//! Three behaviours do not survive the composition. The `.slint` eases its
-//! offset towards the wheel's target, and freezes that glide when a dropdown
-//! opens; iced moves the offset by what the gesture delivered, so there is
-//! neither a glide to ease nor one to freeze, and [`ScrollView::scroll_to`]
-//! jumps. The `.slint` reads its offset as a binding, where iced reports a
-//! [`Viewport`] only when the offset moves and the content overflows. And the
-//! vertical container swallows a wheel over its area even with nothing to scroll,
-//! where iced leaves an unscrolled wheel to the scrollable around it.
 //!
 //! The content slot is one [`Element`], so the `VerticalLayout` / `HorizontalLayout`
 //! each `.slint` component puts around its `@children` is the caller's: a
@@ -33,13 +25,12 @@ use iced::widget::MouseArea;
 use iced::widget::container;
 use iced::widget::operation;
 use iced::widget::scrollable::{self, AbsoluteOffset, Direction, Scrollbar, Viewport};
-use iced::{Background, Border, Color, Element, Length, Shadow, Task, Theme};
+use iced::{Element, Length, Task, Theme};
 
 use crate::graphics::theme::Tokens;
 
 /// `scrollbar-inset-right`: the gap between the vertical rail and the edge it
-/// hugs. iced's `Scrollbar::margin` spreads its value on both sides of the rail,
-/// which lands the rail within a pixel of the `.slint`'s gap.
+/// hugs.
 const SCROLLBAR_INSET_RIGHT: f32 = 8.0;
 
 /// `scrollbar-inset-bottom`, the horizontal rail's version of the same gap.
@@ -49,19 +40,15 @@ const SCROLLBAR_INSET_BOTTOM: f32 = 4.0;
 /// which overhangs it.
 const SCROLLBAR_THICKNESS: f32 = 6.0;
 
-/// The `.slint` gives the thumb 8px at rest and 10px while hovered or pressed;
-/// iced fixes the scroller's thickness when the rail is built, so the port keeps
-/// the resting one.
+/// The `.slint` gives the thumb 8px at rest and 10px while hovered or pressed.
 const THUMB_THICKNESS: f32 = 8.0;
+const THUMB_THICKNESS_HOT: f32 = 10.0;
 
-/// `border-radius: 999px` on an 8px thumb — a pill, which is a 4px radius.
-const THUMB_RADIUS: f32 = 4.0;
+/// `thumb-height` / `thumb-width`: the `.slint`'s 32px minimum.
+const THUMB_MIN_LENGTH: f32 = 32.0;
 
-/// `opacity: 0.35`, the thumb's resting alpha over `Theme.text`.
-const THUMB_OPACITY: f32 = 0.35;
-
-/// `opacity: track-touch.pressed ? 0.55 : track-touch.has-hover ? 0.55 : 0.35`.
-const THUMB_OPACITY_HOT: f32 = 0.55;
+/// The smoothing rate the original Lenis container uses.
+const SCROLL_LERP: f32 = 0.16;
 
 /// The default of `scrollbar-top` and `scrollbar-bottom`.
 const SCROLLBAR_INSET_VERTICAL: f32 = 8.0;
@@ -117,10 +104,6 @@ where
     }
 
     /// `scrollbar-top`: how far the track stops short of the viewport's top edge.
-    ///
-    /// iced runs the rail the whole length of that edge and has no inset along
-    /// it, so the property and its default are here for a call site moving over;
-    /// nothing in the port can move the rail.
     pub fn scrollbar_top(mut self, top: f32) -> Self {
         self.scrollbar_top = top;
         self
@@ -175,21 +158,19 @@ where
     }
 
     /// `scroll-to`: puts `y` — the `content-y` sign, so negative scrolls down —
-    /// at the top of the viewport, clamped to the content.
-    ///
-    /// The `.slint` eases this move when asked to; iced's scroll operation jumps,
-    /// so the port carries the target alone.
-    pub fn scroll_to(&self, y: f32) -> Task<Message> {
-        // The clamp is iced's, which is the `.slint`'s `changed max-scroll`
-        // correction done for the port: shrinking content can never leave the
-        // offset past the end.
-        operation::scroll_to(
-            self.id.clone(),
-            AbsoluteOffset {
-                x: None,
-                y: Some(-y),
-            },
-        )
+    /// at the top of the viewport, clamped to the content. `smooth` glides there
+    /// along the lerp; `!smooth` jumps.
+    pub fn scroll_to(&self, y: f32, smooth: bool) -> Task<Message> {
+        let offset = AbsoluteOffset {
+            x: None,
+            y: Some(-y),
+        };
+
+        if smooth {
+            operation::scroll_to_animated(self.id.clone(), offset)
+        } else {
+            operation::scroll_to(self.id.clone(), offset)
+        }
     }
 
     /// The scroll container. It consumes the builder, content slot included.
@@ -208,7 +189,11 @@ where
             Scrollbar::new()
                 .width(SCROLLBAR_THICKNESS)
                 .scroller_width(THUMB_THICKNESS)
-                .margin(SCROLLBAR_INSET_RIGHT)
+                .scroller_hover_width(THUMB_THICKNESS_HOT)
+                .scroller_min_length(THUMB_MIN_LENGTH)
+                .cross_inset(SCROLLBAR_INSET_RIGHT)
+                .inset_start(self.scrollbar_top)
+                .inset_end(self.scrollbar_bottom)
         };
 
         // `width: 100%; height: 100%; clip: true`. No `spacing`: the `.slint`
@@ -221,7 +206,8 @@ where
             .width(Length::Fill)
             .height(height)
             .wheel_step(2.0)
-            .style(move |_, status| rail_style(&tokens, status));
+            .scroll_lerp(SCROLL_LERP)
+            .style(move |_, status| tokens.scrollable(status));
 
         let scrollable = match self.on_scroll {
             Some(on_scroll) => scrollable.on_scroll(on_scroll),
@@ -239,13 +225,9 @@ where
 
 /// A horizontal scroll container.
 ///
-/// A trackpad only turns it with its horizontal component, and a notched wheel
-/// only while Ctrl is held. iced's horizontal scrollable moves by whatever
-/// `delta.x` a gesture carries, so a vertical one already falls through to the
-/// panel the way `reject` sends it there; a diagonal gesture turns the rail here
-/// where the `.slint` would still reject it, and the Ctrl-and-wheel pairing has
-/// no counterpart, because iced cannot turn a vertical notch into a horizontal
-/// delta.
+/// The wheel is read as `delta-x`, falling back to `delta-y` when the latter is
+/// larger, so a vertical mouse wheel and a diagonal trackpad gesture both turn
+/// it as the original does.
 pub struct ScrollViewHorizontal<'a, Message, Renderer>
 where
     Renderer: text::Renderer,
@@ -280,10 +262,6 @@ where
 
     /// `scrollbar-left`: how far the track stops short of the viewport's left
     /// edge.
-    ///
-    /// iced runs the rail the whole length of that edge and has no inset along
-    /// it, so the property and its default are here for a call site moving over;
-    /// nothing in the port can move the rail.
     pub fn scrollbar_left(mut self, left: f32) -> Self {
         self.scrollbar_left = left;
         self
@@ -337,18 +315,19 @@ where
     }
 
     /// `scroll-to`: puts `x` — the `content-x` sign, so negative scrolls right —
-    /// at the left of the viewport, clamped to the content.
-    ///
-    /// The `.slint` eases this move when asked to; iced's scroll operation jumps,
-    /// so the port carries the target alone.
-    pub fn scroll_to(&self, x: f32) -> Task<Message> {
-        operation::scroll_to(
-            self.id.clone(),
-            AbsoluteOffset {
-                x: Some(-x),
-                y: None,
-            },
-        )
+    /// at the left of the viewport, clamped to the content. `smooth` glides there
+    /// along the lerp; `!smooth` jumps.
+    pub fn scroll_to(&self, x: f32, smooth: bool) -> Task<Message> {
+        let offset = AbsoluteOffset {
+            x: Some(-x),
+            y: None,
+        };
+
+        if smooth {
+            operation::scroll_to_animated(self.id.clone(), offset)
+        } else {
+            operation::scroll_to(self.id.clone(), offset)
+        }
     }
 
     /// The scroll container. It consumes the builder, content slot included.
@@ -364,7 +343,11 @@ where
             Scrollbar::new()
                 .width(SCROLLBAR_THICKNESS)
                 .scroller_width(THUMB_THICKNESS)
-                .margin(SCROLLBAR_INSET_BOTTOM)
+                .scroller_hover_width(THUMB_THICKNESS_HOT)
+                .scroller_min_length(THUMB_MIN_LENGTH)
+                .cross_inset(SCROLLBAR_INSET_BOTTOM)
+                .inset_start(self.scrollbar_left)
+                .inset_end(self.scrollbar_right)
         };
 
         // `width: 100%; height: 100%; clip: true`, and the rail floats over the
@@ -375,7 +358,8 @@ where
             .width(Length::Fill)
             .height(Length::Fill)
             .wheel_step(2.0)
-            .style(move |_, status| rail_style(&tokens, status));
+            .scroll_lerp(SCROLL_LERP)
+            .style(move |_, status| tokens.scrollable(status));
 
         let scrollable = match self.on_scroll {
             Some(on_scroll) => scrollable.on_scroll(on_scroll),
@@ -414,62 +398,4 @@ pub fn content_width(viewport: &Viewport) -> f32 {
 /// scrolled right.
 pub fn content_x(viewport: &Viewport) -> f32 {
     -viewport.absolute_offset().x
-}
-
-fn rail_style(tokens: &Tokens, status: scrollable::Status) -> scrollable::Style {
-    // iced reports the whole viewport as hovered or dragged where the `.slint`
-    // knows only the track's own hover, so the thumb lights a little earlier
-    // here; both states still take the 0.55 the `.slint` gives them.
-    let hot = !matches!(status, scrollable::Status::Active { .. });
-
-    let scroller = scrollable::Scroller {
-        background: Background::Color(alpha(
-            tokens.text,
-            if hot {
-                THUMB_OPACITY_HOT
-            } else {
-                THUMB_OPACITY
-            },
-        )),
-        border: Border {
-            color: Color::TRANSPARENT,
-            width: 0.0,
-            radius: THUMB_RADIUS.into(),
-        },
-    };
-
-    // `background: transparent` on the `.slint` track: only the thumb is painted.
-    let rail = scrollable::Rail {
-        background: None,
-        border: Border {
-            color: Color::TRANSPARENT,
-            width: 0.0,
-            radius: 0.0.into(),
-        },
-        scroller,
-    };
-
-    scrollable::Style {
-        container: container::Style::default(),
-        vertical_rail: rail,
-        horizontal_rail: rail,
-        gap: None,
-        // Neither `.slint` component offers a middle-click auto-scroll, so this
-        // only has to name the colours the overlay would draw with.
-        auto_scroll: scrollable::AutoScroll {
-            background: Background::Color(tokens.surface_2),
-            border: Border {
-                color: tokens.controllers_border,
-                width: 1.0,
-                radius: 6.0.into(),
-            },
-            shadow: Shadow::default(),
-            icon: tokens.default_text_color,
-        },
-    }
-}
-
-fn alpha(mut color: Color, alpha: f32) -> Color {
-    color.a = alpha;
-    color
 }

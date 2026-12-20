@@ -49,7 +49,7 @@ use iced::widget::{column, container, mouse_area, opaque, row, space, stack, tex
 use iced::{Background, Border, Color, Element, Font, Length, Padding, Shadow, Vector, alignment};
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::AppIcon;
+use crate::graphics::widgets::{AppIcon, ScrollView};
 
 const CARD_ENTER: Duration = Duration::from_millis(300);
 const CARD_LEAVE: Duration = Duration::from_millis(180);
@@ -705,7 +705,7 @@ impl MusicPlayerOverlay {
             ..Padding::ZERO
         });
 
-        let card = container(scrollable(inner))
+        let card = container(ScrollView::new(tokens, inner).view())
             .width(Length::Fixed(CARD_WIDTH - 2.0 * PLAYLIST_PADDING))
             .padding(PLAYLIST_PADDING)
             .height(Length::Fixed(self.playlist_height() - 2.0))
@@ -770,11 +770,6 @@ fn card_style(tokens: Tokens) -> container::Style {
         },
         ..container::Style::default()
     }
-}
-
-/// The playlist's `ScrollView`.
-fn scrollable<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
-    iced::widget::scrollable(content).into()
 }
 
 /// `MusicPlayerOverlay`'s controls, one variant per `MusicState` call.

@@ -2428,7 +2428,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for ListWidget<'a> {
                     match *delta {
                         mouse::ScrollDelta::Lines { y, .. } => {
                             state.target_y =
-                                (state.target_y - y * WHEEL_STEP).clamp(0.0, max_scroll);
+                                (state.target_y - y * 60.0 * WHEEL_STEP).clamp(0.0, max_scroll);
                         }
                         mouse::ScrollDelta::Pixels { y, .. } => {
                             state.scroll_y = (state.scroll_y - y).clamp(0.0, max_scroll);

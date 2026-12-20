@@ -36,14 +36,12 @@ pub mod controller;
 use std::time::Duration;
 
 use iced::animation::Easing;
-use iced::widget::{
-    column, container, image, mouse_area, opaque, row, scrollable, stack, text, text_input,
-};
+use iced::widget::{column, container, image, mouse_area, opaque, row, stack, text, text_input};
 use iced::{Background, Border, Color, Element, Length, Padding, Shadow, Vector, alignment};
 
 use crate::graphics::motion::cubic_bezier;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::{AppIcon, Loading};
+use crate::graphics::widgets::{AppIcon, Loading, ScrollView};
 use iced::widget::Animate;
 
 const PANEL_ENTER: Duration = Duration::from_millis(150);
@@ -895,9 +893,9 @@ impl CommandPaletteOverlay {
             list = list.push(self.empty_state(tokens));
         }
 
-        let body = scrollable(list)
-            .width(Length::Fill)
-            .height(Length::Fixed(height - RESULTS_PADDING));
+        let body = ScrollView::new(tokens, list)
+            .height(Length::Fixed(height - RESULTS_PADDING))
+            .view();
 
         container(body)
             .width(Length::Fill)

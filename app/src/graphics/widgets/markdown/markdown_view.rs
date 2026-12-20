@@ -40,15 +40,14 @@ use iced::border::Radius;
 use iced::widget::button;
 use iced::widget::markdown;
 use iced::widget::text::LineHeight;
-use iced::widget::{
-    canvas, column, container, image, mouse_area, rich_text, row, rule, scrollable, text,
-};
+use iced::widget::{canvas, column, container, image, mouse_area, rich_text, row, rule, text};
 use iced::{
     Background, Border, Color, ContentFit, Element, Font, Length, Padding, Pixels, Point,
     Rectangle, Shadow, Theme, alignment, font, mouse, padding,
 };
 
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::ScrollViewHorizontal;
 use crate::graphics::widgets::markdown::markdown_types::MarkdownPalette;
 
 /// `MdStyle::default().font-size`: the body size GitHub's stylesheet assumes.
@@ -862,31 +861,20 @@ where
         let background = self.palette.code_block_background;
         let text_color = self.palette.code_block_text;
 
-        container(
-            // The engine never re-wrapped a fenced line: it overflowed, and the
-            // reader scrolled it.
-            scrollable(content)
-                .direction(scrollable::Direction::Horizontal(
-                    scrollable::Scrollbar::default()
-                        .width(settings.code_size.0 / 2.0)
-                        .scroller_width(settings.code_size.0 / 2.0),
-                ))
-                .wheel_step(2.0)
-                .style(move |_, status| tokens.scrollable(status)),
-        )
-        .width(Length::Fill)
-        .padding(CODE_BLOCK_PADDING)
-        .style(move |_| container::Style {
-            text_color: Some(text_color),
-            background: Some(Background::Color(background)),
-            border: Border {
-                color: Color::TRANSPARENT,
-                width: 0.0,
-                radius: Radius::from(CODE_BLOCK_RADIUS),
-            },
-            ..container::Style::default()
-        })
-        .into()
+        container(ScrollViewHorizontal::new(tokens, content).view())
+            .width(Length::Fill)
+            .padding(CODE_BLOCK_PADDING)
+            .style(move |_| container::Style {
+                text_color: Some(text_color),
+                background: Some(Background::Color(background)),
+                border: Border {
+                    color: Color::TRANSPARENT,
+                    width: 0.0,
+                    radius: Radius::from(CODE_BLOCK_RADIUS),
+                },
+                ..container::Style::default()
+            })
+            .into()
     }
 
     fn unordered_list(

@@ -288,36 +288,54 @@ impl Tokens {
         }
     }
 
-    /// `containers/scroll-view.slint`: a transparent viewport with a slim rail.
+    /// `containers/scroll-view.slint`: a transparent viewport with a slim,
+    /// pill-rounded thumb that brightens while hovered or dragged.
     pub fn scrollable(&self, status: scrollable::Status) -> scrollable::Style {
-        let hovered = !matches!(status, scrollable::Status::Active { .. });
-
-        let scroller = scrollable::Scroller {
-            background: Background::Color(if hovered {
-                self.overlay_1
-            } else {
-                self.overlay_0
-            }),
-            border: Border {
-                color: Color::TRANSPARENT,
-                width: 0.0,
-                radius: 4.0.into(),
-            },
+        let (vertical_hot, horizontal_hot) = match status {
+            scrollable::Status::Active { .. } => (false, false),
+            scrollable::Status::Hovered {
+                is_horizontal_scrollbar_hovered,
+                is_vertical_scrollbar_hovered,
+                ..
+            } => (
+                is_vertical_scrollbar_hovered,
+                is_horizontal_scrollbar_hovered,
+            ),
+            scrollable::Status::Dragged {
+                is_horizontal_scrollbar_dragged,
+                is_vertical_scrollbar_dragged,
+                ..
+            } => (
+                is_vertical_scrollbar_dragged,
+                is_horizontal_scrollbar_dragged,
+            ),
         };
-        let rail = scrollable::Rail {
-            background: Some(Background::Color(alpha(self.surface_1, 0.6))),
-            border: Border {
-                color: Color::TRANSPARENT,
-                width: 0.0,
-                radius: 4.0.into(),
-            },
-            scroller,
+
+        let rail = |hot: bool| {
+            let scroller = scrollable::Scroller {
+                background: Background::Color(alpha(self.text, if hot { 0.55 } else { 0.35 })),
+                border: Border {
+                    color: Color::TRANSPARENT,
+                    width: 0.0,
+                    radius: 999.0.into(),
+                },
+            };
+
+            scrollable::Rail {
+                background: None,
+                border: Border {
+                    color: Color::TRANSPARENT,
+                    width: 0.0,
+                    radius: 0.0.into(),
+                },
+                scroller,
+            }
         };
 
         scrollable::Style {
             container: container::Style::default(),
-            vertical_rail: rail,
-            horizontal_rail: rail,
+            vertical_rail: rail(vertical_hot),
+            horizontal_rail: rail(horizontal_hot),
             gap: None,
             auto_scroll: scrollable::AutoScroll {
                 background: Background::Color(self.surface_2),
