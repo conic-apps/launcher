@@ -2720,7 +2720,7 @@ impl App {
             account_name: account
                 .map(|account| account.name.clone())
                 .unwrap_or_default(),
-            account_skin: account.and_then(|account| account.heads.chip.clone()),
+            account_skin: self.shared.accounts.chip_head(),
             unlogged: account.is_none(),
             account_status: match self.shared.accounts.refresh {
                 crate::services::accounts::RefreshState::Idle => title_bar::AccountStatus::Idle,

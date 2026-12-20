@@ -58,13 +58,14 @@ pub async fn run(
     out: LaunchSink,
 ) {
     log::info!(target: "launch", "launch flow started");
-    // Only a zh_cn user may launch with no Microsoft account.
+    // A stored Microsoft account is required to launch, whichever account is
+    // currently selected and whatever language the launcher is in.
     let has_microsoft = account::store()
         .list()
         .iter()
         .any(|account| matches!(account, Account::Microsoft(_)));
-    if config.language.as_deref() != Some("zh_cn") && !has_microsoft {
-        log::info!(target: "launch", "refused: no Microsoft account and the language is not zh_cn");
+    if !has_microsoft {
+        log::info!(target: "launch", "refused: no Microsoft account");
         out(LaunchUpdate::Dialog(LaunchDialog::NoMicrosoftAccount));
         return;
     }

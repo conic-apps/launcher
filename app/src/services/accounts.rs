@@ -130,6 +130,15 @@ impl Accounts {
     pub fn has_account(&self) -> bool {
         self.current.is_some()
     }
+
+    /// The title bar's head: the current account's skin, or the desaturated
+    /// default Steve when nobody is signed in.
+    pub fn chip_head(&self) -> Option<Handle> {
+        self.current
+            .as_ref()
+            .and_then(|account| account.heads.chip.clone())
+            .or_else(|| account_head(None, CHIP_SIZE))
+    }
 }
 
 /// The account summary panel, as the overlay mounts it.

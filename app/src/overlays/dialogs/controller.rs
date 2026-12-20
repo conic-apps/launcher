@@ -168,6 +168,9 @@ pub struct DialogState {
     /// Which of the four refusals is up; they are one `Option<Dialog>` here
     /// because a launch is refused for one reason at a time.
     launch_error: Option<LaunchError>,
+    /// The reason last shown, kept across the close so the leaving panel draws
+    /// the same message it was showing.
+    last_launch_error: Option<LaunchError>,
     /// `Licenses`: the credits list, read from the JSON baked into the binary.
     licenses: Licenses,
     /// The last confirmation, kept mounted while its leave animation plays.
@@ -235,7 +238,10 @@ impl DialogState {
                 // Only `raise_launch_error` raises this dialog, and it sets the
                 // reason first; a dialog raised by hand would otherwise have
                 // nothing to draw.
-                let launch_error = self.launch_error.unwrap_or(LaunchError::NoAccount);
+                let launch_error = self
+                    .launch_error
+                    .or(self.last_launch_error)
+                    .unwrap_or(LaunchError::NoAccount);
 
                 LaunchErrorDialogs::new(launch_error)
                     .visible(visible)
@@ -421,7 +427,7 @@ impl DialogState {
                 }
             }
             Message::LaunchError(LaunchErrorMessage::CancelLaunch) => {
-                self.launch_error = None;
+                self.last_launch_error = self.launch_error.take().or(self.last_launch_error);
                 let closed = self.close(shared);
                 shared.navigation.escape();
 
@@ -567,6 +573,7 @@ impl DialogState {
     /// A launch that was refused: the reason, and the prompt that says so.
     pub fn raise_launch_error(&mut self, shared: &mut Shared, error: LaunchError) {
         self.launch_error = Some(error);
+        self.last_launch_error = Some(error);
 
         raise(shared, Dialog::LaunchErrors);
     }
@@ -703,6 +710,7 @@ pub fn is_confirmation(dialog: Dialog) -> bool {
             | Dialog::DeleteSave
             | Dialog::DeleteAccount
             | Dialog::RestartRequired
+            | Dialog::LaunchErrors
     )
 }
 

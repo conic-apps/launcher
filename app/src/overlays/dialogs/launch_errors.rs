@@ -5,46 +5,16 @@
 //! `dialogs/launch-errors.slint`: the four dialogs the launch screen raises when
 //! it cannot start a game.
 //!
-//! Each is a warning icon, a message and a "Cancel launch" button that hides it
-//! and goes back. The `.slint` reads the four visibility flags and the
-//! `Navigation.back()` its button runs out of globals; the caller passes the flags
-//! in through [`LaunchErrorDialogs::visible`] and answers [`Message::CancelLaunch`]
-//! by hiding the flag and going back.
-//!
-//! The body is the shared dialog shell; see [`super::shell`] for what its enter
-//! and leave cost the port.
+//! Each is built on the same [`PopupDialog`] shell as the confirmations: a
+//! warning badge, a centred message, and one "Cancel launch" button that hides
+//! it and goes back. The caller passes the visibility flag in through
+//! [`LaunchErrorDialogs::visible`] and answers [`Message::CancelLaunch`] by
+//! hiding the flag and going back.
 
-use iced::advanced::text::Wrapping;
-use iced::widget::{column, container, row, text};
-use iced::{Element, Length, Pixels, alignment};
+use iced::Element;
 
-use super::Dialog;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::{AppIcon, Button};
-
-/// The `dialog-width: 500px` of all four, and the heights they differ in.
-const WIDTH: f32 = 500.0;
-const HEIGHT: f32 = 146.0;
-const HEIGHT_JAVA: f32 = 144.0;
-
-/// The body's `padding: 8px; spacing: 16px`.
-const PADDING: f32 = 8.0;
-const SPACING: f32 = 16.0;
-
-/// The header row: `height: 50px; spacing: 16px`, and the icon that fills it.
-const HEADER_HEIGHT: f32 = 50.0;
-const HEADER_SPACING: f32 = 16.0;
-const ICON_SIZE: f32 = 50.0;
-const ICON: &str = "warning";
-
-/// `font-size: 16px` message, `transparentize(0.1)`.
-const MESSAGE_SIZE: f32 = 16.0;
-const MESSAGE_ALPHA: f32 = 0.9;
-
-/// The Java dialog's two lines: 17px with an 8px gap, then a 12px hint.
-const JAVA_TITLE_SIZE: f32 = 17.0;
-const JAVA_HINT_SIZE: f32 = 12.0;
-const JAVA_SPACING: f32 = 8.0;
+use crate::graphics::widgets::{DialogButton, DialogButtonKind, PopupDialog};
 
 /// The `.slint` strings, kept as written for an untranslated locale.
 fn no_account() -> &'static str {
@@ -81,8 +51,8 @@ pub enum LaunchError {
 }
 
 impl LaunchError {
-    /// The message the panel draws, or the two lines the Java one splits into.
-    fn message(self) -> &'static str {
+    /// The headline the panel draws.
+    fn header(self) -> &'static str {
         match self {
             Self::NoAccount => no_account(),
             Self::NoMicrosoftAccount => no_microsoft_account(),
@@ -91,11 +61,11 @@ impl LaunchError {
         }
     }
 
-    /// `dialog-height`: the Java panel is two pixels shorter.
-    const fn height(self) -> f32 {
+    /// The explanatory line under the headline, when the error has one.
+    fn body(self) -> &'static str {
         match self {
-            Self::NoSuitableJava => HEIGHT_JAVA,
-            _ => HEIGHT,
+            Self::NoSuitableJava => no_java_hint(),
+            _ => "",
         }
     }
 }
@@ -128,63 +98,16 @@ impl LaunchErrorDialogs {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let label = fade(tokens.default_text_color, MESSAGE_ALPHA);
-
-        let message = match self.error {
-            LaunchError::NoSuitableJava => column![
-                text(no_java())
-                    .size(Pixels(JAVA_TITLE_SIZE))
-                    .font(tokens.body_font())
-                    .color(label)
-                    .wrapping(Wrapping::Word),
-                text(no_java_hint())
-                    .size(Pixels(JAVA_HINT_SIZE))
-                    .font(tokens.body_font())
-                    .color(label)
-                    .wrapping(Wrapping::Word),
-            ]
-            .spacing(JAVA_SPACING),
-            error => column![
-                text(error.message())
-                    .size(Pixels(MESSAGE_SIZE))
-                    .font(tokens.body_font())
-                    .color(label)
-                    .wrapping(Wrapping::Word)
-            ],
-        };
-
-        let header = row![
-            AppIcon::new(tokens, ICON).size(ICON_SIZE),
-            container(message)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .align_y(alignment::Vertical::Center),
-        ]
-        .spacing(HEADER_SPACING)
-        .height(Length::Fixed(HEADER_HEIGHT))
-        .align_y(alignment::Vertical::Center);
-
-        // The Java panel's button takes the launch blue; the other three keep the
-        // component's own fill.
-        let mut button = Button::new(tokens, cancel_launch())
-            .width(Some(WIDTH - PADDING * 4.0))
-            .on_press(Message::CancelLaunch);
-        if self.error == LaunchError::NoSuitableJava {
-            button = button
-                .background(tokens.blue)
-                .text_color(tokens.text_inverse);
-        }
-
-        let body = column![header, button]
-            .spacing(SPACING)
-            .padding(PADDING)
-            .width(Length::Fill)
-            .height(Length::Fill);
-
-        Dialog::new(tokens, body)
-            .dialog_visible(self.visible)
-            .dialog_width(WIDTH)
-            .dialog_height(self.error.height())
+        PopupDialog::new(tokens)
+            .visible(self.visible)
+            .icon("warning")
+            .header(self.error.header())
+            .body(self.error.body())
+            .button(
+                DialogButton::new(tokens, cancel_launch())
+                    .kind(DialogButtonKind::Cancel)
+                    .on_press(Message::CancelLaunch),
+            )
             .view()
     }
 }
@@ -196,11 +119,6 @@ pub enum Message {
     CancelLaunch,
 }
 
-fn fade(mut color: iced::Color, factor: f32) -> iced::Color {
-    color.a *= factor;
-    color
-}
-
 #[cfg(test)]
 mod tests {
     use iced::{Element, Length, Theme};
@@ -208,20 +126,35 @@ mod tests {
     use super::{LaunchError, LaunchErrorDialogs, Message};
     use crate::graphics::Tokens;
 
-    #[test]
-    fn a_closed_panel_stays_mounted_and_an_open_one_takes_the_panel_size() {
-        let closed = LaunchErrorDialogs::new(LaunchError::NoAccount);
-        let view: Element<'_, Message, Theme> = closed.view(Tokens::default());
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
+    const ERRORS: [LaunchError; 4] = [
+        LaunchError::NoAccount,
+        LaunchError::NoMicrosoftAccount,
+        LaunchError::AccountRefreshFailed,
+        LaunchError::NoSuitableJava,
+    ];
 
-        let open = LaunchErrorDialogs::new(LaunchError::NoSuitableJava).visible(true);
-        let view: Element<'_, Message, Theme> = open.view(Tokens::default());
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
+    #[test]
+    fn every_error_mounts_on_the_popup_dialog_shell() {
+        for error in ERRORS {
+            let open = LaunchErrorDialogs::new(error).visible(true);
+            let view: Element<'_, Message, Theme> = open.view(Tokens::default());
+            assert_eq!(view.as_widget().size_hint().width, Length::Fill);
+            assert_eq!(view.as_widget().size_hint().height, Length::Fill);
+
+            let closed = LaunchErrorDialogs::new(error);
+            let view: Element<'_, Message, Theme> = closed.view(Tokens::default());
+            assert_eq!(view.as_widget().size_hint().width, Length::Fill);
+            assert_eq!(view.as_widget().size_hint().height, Length::Fill);
+        }
     }
 
     #[test]
-    fn the_java_panel_is_two_pixels_shorter() {
-        assert_eq!(LaunchError::NoSuitableJava.height(), 144.0);
-        assert_eq!(LaunchError::NoAccount.height(), 146.0);
+    fn only_the_java_error_has_a_body() {
+        for error in ERRORS {
+            assert_eq!(
+                error.body().is_empty(),
+                error != LaunchError::NoSuitableJava
+            );
+        }
     }
 }
