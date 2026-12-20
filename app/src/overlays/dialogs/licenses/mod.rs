@@ -17,7 +17,7 @@
 //!   row is built; `ScrollView::on_scroll` reports the viewport if the caller
 //!   wants to skip rows itself.
 //! * `row-height: 54px`, which the `.slint` needs to place rows in its
-//!   full-height box. [`ListItem`] is already that tall, so the rows stack
+//!   full-height box. [`LicenseRow`] is already that tall, so the rows stack
 //!   themselves.
 //! * The list's `clip: true`. iced clips a scrollable's content to its own box,
 //!   so the rows stay inside the border, but the 8px radius does not cut them.
@@ -28,9 +28,13 @@
 use iced::widget::{column, container, text};
 use iced::{Background, Border, Color, Element, Length, Pixels};
 
+mod row;
+
+use row::LicenseRow;
+
 use super::Dialog;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::{ListItem, ScrollView};
+use crate::graphics::widgets::ScrollView;
 
 /// `dialog-width: 520px`, `dialog-height: 480px`.
 const WIDTH: f32 = 520.0;
@@ -157,7 +161,7 @@ impl LicensesDialog {
             .iter()
             .enumerate()
             .map(|(index, entry)| {
-                ListItem::new(tokens, entry.title())
+                LicenseRow::new(tokens, entry.title())
                     .description(if entry.license.is_empty() {
                         no_license().to_owned()
                     } else {
@@ -174,7 +178,7 @@ impl LicensesDialog {
             .iter()
             .enumerate()
             .map(|(index, entry)| {
-                ListItem::new(tokens, entry.title())
+                LicenseRow::new(tokens, entry.title())
                     .description(entry.license.clone())
                     .clickable(true)
                     .on_press(Message::OpenFont(index))

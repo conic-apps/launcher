@@ -2,8 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The version list both choosers draw: a bordered box over a scrolled column
-//! whose rows are all `row-height` tall.
+//! The version list both choosers draw: a scrolled column whose rows are all
+//! `row-height` tall, each drawn as its own rounded card.
 //!
 //! Both `.slint` files build only the visible slice plus two rows of slack —
 //! building every row makes Slint's renderer give up past roughly 150 rows in a
@@ -16,22 +16,19 @@
 //! a screen that wants the window has to feed them back.
 
 use iced::widget::{Column, container, space};
-use iced::{Border, Color, Element, Length};
+use iced::{Element, Length};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::scroll_view::{ScrollView, content_y};
-use iced::widget::Faded;
-
-/// `list.border-width` and `list.border-radius`, the box both choosers draw.
-const LIST_BORDER: f32 = 1.0;
-pub(super) const LIST_RADIUS: f32 = 8.0;
-
-/// `list.border-color: #00000029`, a literal in both `.slint` files.
-const LIST_BORDER_COLOR: Color = Color::from_rgba(0.0, 0.0, 0.0, 41.0 / 255.0);
 
 /// The slack both `.slint` files keep above and below the visible slice, in
 /// rows.
 const SLACK_ROWS: f32 = 2.0;
+
+/// The scroll ids the controller uses to jump back to the top when a filter
+/// changes.
+pub(super) const MINECRAFT_LIST_ID: &str = "create-instance-minecraft-list";
+pub(super) const LOADER_LIST_ID: &str = "create-instance-loader-list";
 
 /// The indices a list of `count` rows keeps built, from the scroll offset and
 /// the viewport's height.
@@ -54,6 +51,7 @@ pub(super) fn visible_rows(
 /// offset and the viewport height the next window is measured from.
 pub(super) fn list<'a, Message, F, G>(
     tokens: Tokens,
+    id: iced::widget::Id,
     count: usize,
     window: (usize, usize),
     row_height: f32,
@@ -81,25 +79,14 @@ where
     }
 
     let scroll = ScrollView::new(tokens, rows)
+        .id(id)
         .on_scroll(move |viewport| on_scroll(content_y(&viewport), viewport.bounds().height))
         .view();
 
-    let list = container(scroll)
+    container(scroll)
         .width(Length::Fill)
         .height(Length::Fill)
-        .clip(true)
-        .style(move |_| container::Style {
-            border: Border {
-                color: LIST_BORDER_COLOR,
-                width: LIST_BORDER,
-                radius: LIST_RADIUS.into(),
-            },
-            ..container::Style::default()
-        });
-
-    // The renderer's rounded group is the clip that actually follows the border
-    // radius; a rectangular scissor would square every row fill at the corners.
-    Faded::new(list, 1.0).radius(LIST_RADIUS).into()
+        .into()
 }
 
 #[cfg(test)]

@@ -124,8 +124,7 @@ impl<'a> Footer<'a> {
             Span::new(disclaimer()).color(ink),
             Span::new(disclaimer_link())
                 .color(tokens.blue)
-                .link(GUIDELINES_URL)
-                .underline(true),
+                .link(GUIDELINES_URL),
             Span::new(disclaimer_end()).color(ink),
         ];
         let disclaimer = rich_text(spans)

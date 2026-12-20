@@ -57,7 +57,7 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::scroll_view::{ScrollView, ScrollViewHorizontal};
-use crate::graphics::widgets::{AppIcon, HeaderBar, Loading, Progress, TooltipArea};
+use crate::graphics::widgets::{AppIcon, HeaderBar, Link, Loading, Progress, TooltipArea};
 use crate::overlays::overlay_panel::OverlayPanel;
 
 /// The content kind that has no installed state: its detail page only ever
@@ -241,10 +241,31 @@ impl<'a> MetadataEntry<'a> {
 
     pub fn view(self) -> Element<'a, Message> {
         let tokens = self.tokens;
-        let ink = if self.link {
-            tokens.blue
+        let ink = with_alpha(tokens.default_text_color, ENTRY_ALPHA);
+        let on_press = self.on_press;
+
+        let label: Element<'a, Message> = if self.link {
+            let mut link = Link::new(tokens, self.text)
+                .size(ENTRY_TEXT)
+                .font(tokens.body_font())
+                .color(tokens.blue);
+            if let Some(message) = on_press {
+                link = link.on_press(message);
+            }
+            link.into()
         } else {
-            with_alpha(tokens.default_text_color, ENTRY_ALPHA)
+            let label: Element<'a, Message> = text(self.text)
+                .size(Pixels(ENTRY_TEXT))
+                .font(tokens.body_font())
+                .color(ink)
+                // `overflow: elide` has no counterpart; the label keeps to one
+                // line and is clipped by whatever pins the entry narrower.
+                .wrapping(Wrapping::None)
+                .into();
+            match on_press {
+                Some(message) => iced::widget::mouse_area(label).on_press(message).into(),
+                None => label,
+            }
         };
 
         let entry: Element<'a, Message> = row![
@@ -252,24 +273,12 @@ impl<'a> MetadataEntry<'a> {
                 .size(ENTRY_ICON)
                 .color(tokens.mauve)
                 .view(),
-            text(self.text)
-                .size(Pixels(ENTRY_TEXT))
-                .font(tokens.body_font())
-                .color(ink)
-                // `overflow: elide` has no counterpart; the label keeps to one
-                // line and is clipped by whatever pins the entry narrower.
-                .wrapping(Wrapping::None),
+            label,
         ]
         .spacing(ENTRY_SPACING)
         .height(Length::Fixed(ENTRY_HEIGHT))
         .align_y(Alignment::Center)
         .into();
-
-        // Only a link takes a press, as only a link's `TouchArea` exists there.
-        let entry = match self.on_press {
-            Some(message) => iced::widget::mouse_area(entry).on_press(message).into(),
-            None => entry,
-        };
 
         if self.divider {
             row![hairline(tokens), entry]

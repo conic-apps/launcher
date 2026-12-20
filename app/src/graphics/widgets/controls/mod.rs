@@ -9,7 +9,7 @@ pub mod checkbox;
 pub mod dialog_button;
 pub mod dropdown;
 pub mod input;
-pub mod list_item;
+pub mod link;
 pub mod loading;
 pub mod progress;
 pub mod select;

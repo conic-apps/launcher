@@ -497,7 +497,7 @@ player, the task centre and the window chrome.
 | ---- | ----- | ----- |
 | M0 | measurement spike: does the migration pay, and what does iced cost | done |
 | M1 | the design system foundation: tokens, styles, `iced::widget::Scaled`, fonts, icon pipeline | done |
-| M2 | design system: 29 `ui/graphics/` files | **done — every `ui/graphics/` declaration has an iced counterpart**: button, app_icon, checkbox, switch, input, select, dropdown, progress, loading, scroll_view ×2, list_item, tooltip_area, pill_face, scrim, empty_state, loading_state |
+| M2 | design system: 29 `ui/graphics/` files | **done — every `ui/graphics/` declaration has an iced counterpart**: button, app_icon, checkbox, switch, input, select, dropdown, progress, loading, scroll_view ×2, tooltip_area, pill_face, scrim, empty_state, loading_state (list_item was later co-located in `overlays/dialogs/licenses/row.rs`) |
 | M3 | `app/src/` composition root: window, theme resolution, i18n, navigation | not started |
 | M4 | 24 screens | not started |
 | M5 | 78 overlays | not started |
@@ -549,7 +549,7 @@ behaviour (duration, easing, hover/press state, alpha, radius):
 | `scroll-view` | 6px track, 8px thumb, 8/4px insets, 0.35/0.55 alphas: match |
 | `setting-item` | 10/14/16px padding, 40x28 icon box, 13px title, 50ms hover, 0.6 disabled: match |
 | `setting-group` | title size, paddings, 8px radius, danger hairline: match |
-| `list-item` | 54/53px, 12/10px padding, 28px icon, 100ms ease: match |
+| `list-item` | 54/53px, 12/10px padding, 28px icon, 100ms ease: match (later co-located in `overlays/dialogs/licenses/row.rs`) |
 | `empty-state` | 150px block, 380px body, 64px icon, 350ms spring: match |
 | `header-bar` | 52px, 32px padding, 16px title, 32px switcher: match |
 | `pill-face` | 24px side padding, 4px spacing, 15px label: match |

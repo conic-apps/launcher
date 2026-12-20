@@ -401,6 +401,28 @@ pub mod create_instance {
         "Ustawienia wersji",       // pl_pl
         "Version settings",        // en_us
     ];
+    pub fn search_versions() -> &'static str {
+        pick(&TABLE_SEARCH_VERSIONS, active())
+    }
+
+    pub fn search_versions_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SEARCH_VERSIONS, lang)
+    }
+
+    static TABLE_SEARCH_VERSIONS: [&str; Lang::COUNT] = [
+        "搜索版本",                // zh_cn
+        "搜尋版本",                // zh_tw
+        "バージョンを検索",        // ja_jp
+        "버전 검색",               // ko_kr
+        "Versionen suchen",        // de_de
+        "Rechercher des versions", // fr_fr
+        "Buscar versiones",        // es_es
+        "Pesquisar versões",       // pt_br
+        "Поиск версий",            // ru_ru
+        "Sürüm ara",               // tr_tr
+        "Szukaj wersji",           // pl_pl
+        "Search versions",         // en_us
+    ];
 }
 
 /// MinecraftChoose strings.
@@ -497,5 +519,51 @@ pub mod minecraft_choose {
         "Sürüm kategorisi",     // tr_tr
         "Kategoria wersji",     // pl_pl
         "Version category",     // en_us
+    ];
+
+    pub fn published_on() -> &'static str {
+        pick(&TABLE_PUBLISHED_ON, active())
+    }
+
+    pub fn published_on_in(lang: Lang) -> &'static str {
+        pick(&TABLE_PUBLISHED_ON, lang)
+    }
+
+    static TABLE_PUBLISHED_ON: [&str; Lang::COUNT] = [
+        "发布于 {}",               // zh_cn
+        "發布於 {}",               // zh_tw
+        "{} にリリース",           // ja_jp
+        "{}에 출시",               // ko_kr
+        "Veröffentlicht am {}",    // de_de
+        "Publié le {}",            // fr_fr
+        "Publicado el {}",         // es_es
+        "Publicado em {}",         // pt_br
+        "Опубликовано {}",         // ru_ru
+        "{} tarihinde yayınlandı", // tr_tr
+        "Opublikowano {}",         // pl_pl
+        "Published on {}",         // en_us
+    ];
+
+    pub fn view_on_wiki() -> &'static str {
+        pick(&TABLE_VIEW_ON_WIKI, active())
+    }
+
+    pub fn view_on_wiki_in(lang: Lang) -> &'static str {
+        pick(&TABLE_VIEW_ON_WIKI, lang)
+    }
+
+    static TABLE_VIEW_ON_WIKI: [&str; Lang::COUNT] = [
+        "在 wiki 中查看",    // zh_cn
+        "在 wiki 中檢視",    // zh_tw
+        "wiki で見る",       // ja_jp
+        "위키에서 보기",     // ko_kr
+        "Im Wiki ansehen",   // de_de
+        "Voir sur le wiki",  // fr_fr
+        "Ver en la wiki",    // es_es
+        "Ver na wiki",       // pt_br
+        "Посмотреть в вики", // ru_ru
+        "Wiki'de görüntüle", // tr_tr
+        "Zobacz w wiki",     // pl_pl
+        "View on wiki",      // en_us
     ];
 }

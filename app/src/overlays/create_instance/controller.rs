@@ -34,15 +34,16 @@ use iced::widget::image;
 use instance::{InstanceConfig, InstanceLaunchConfig, InstanceRuntime, ModLoaderType};
 
 use crate::graphics::Tokens;
-use crate::graphics::widgets::controls::list_item::Icon;
 use crate::overlays::create_instance::minecraft_choose::{
     MinecraftChoose, MinecraftChooseMessage, MinecraftVersionItem, VersionIcons,
 };
 use crate::overlays::create_instance::mod_loader_choose::{
     LoaderIcons, ModLoaderChoose, ModLoaderChooseMessage,
 };
+use crate::overlays::create_instance::version_list::{LOADER_LIST_ID, MINECRAFT_LIST_ID};
 use crate::overlays::create_instance::{
-    CreateInstance as Dialog, CreateInstanceMessage, SettingsStep, SettingsStepMessage, Step,
+    CreateInstance as Dialog, CreateInstanceMessage, Icon, NO_LOADER, SettingsStep,
+    SettingsStepMessage, Step,
 };
 use crate::overlays::dialogs::shell::Dialog as Shell;
 use crate::shared::Shared;
@@ -71,11 +72,21 @@ pub struct Version {
 
 /// What a loader's list holds: its versions, whether the fetch is in flight, and
 /// whether it came back with something (an empty list disables the option).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 struct LoaderList {
     versions: Vec<String>,
     loading: bool,
     available: bool,
+}
+
+impl Default for LoaderList {
+    fn default() -> Self {
+        Self {
+            versions: Vec::new(),
+            loading: true,
+            available: false,
+        }
+    }
 }
 
 /// `Dialogs.create-instance-visible = false`, only when this dialog owns it.
@@ -115,9 +126,11 @@ pub struct CreateInstance {
 
     minecraft_loading: bool,
     manifest: Vec<Version>,
-    /// The rows the version chooser draws: the manifest filtered by the category.
+    /// The rows the version chooser draws: the manifest filtered by the category
+    /// and the search query.
     visible: Vec<MinecraftVersionItem>,
     category: String,
+    minecraft_search: String,
     minecraft_version: String,
 
     loaders: [LoaderList; 4],
@@ -126,6 +139,7 @@ pub struct CreateInstance {
     loader_options: [bool; 5],
     mod_loader_type: String,
     mod_loader_version: String,
+    loader_search: String,
 
     version_scroll: (f32, f32),
     loader_scroll: (f32, f32),
@@ -163,7 +177,10 @@ impl CreateInstance {
     pub fn new() -> Self {
         Self {
             category: "releases".to_owned(),
-            mod_loader_type: "None".to_owned(),
+            default_name: crate::i18n::create_instance::create_instance::unnamed_instance()
+                .to_owned(),
+            loader_options: [true, false, false, false, false],
+            mod_loader_type: NO_LOADER.to_owned(),
             ..Self::default()
         }
     }
@@ -280,15 +297,21 @@ impl CreateInstance {
     /// The name the card proposes: the version, and the loader when there is
     /// one.
     fn refresh_default_name(&mut self) {
-        self.default_name = if self.minecraft_version.is_empty() {
-            String::new()
-        } else if self.mod_loader_type == "None" {
+        let base = if self.minecraft_version.is_empty() {
+            crate::i18n::create_instance::create_instance::unnamed_instance().to_owned()
+        } else {
             self.minecraft_version.clone()
+        };
+        self.default_name = if self.mod_loader_type.is_empty()
+            || self.mod_loader_type.eq_ignore_ascii_case(NO_LOADER)
+        {
+            base
         } else {
             format!(
-                "{}-{}",
-                self.minecraft_version,
-                self.mod_loader_type.to_lowercase()
+                "{}-{}{}",
+                base,
+                self.mod_loader_type.to_lowercase(),
+                self.mod_loader_version
             )
         };
     }
@@ -305,8 +328,10 @@ impl CreateInstance {
         ];
     }
 
-    /// The version rows for the category on show.
+    /// The version rows for the category and search query on show.
     fn refilter(&mut self) {
+        let query = self.minecraft_search.trim().to_lowercase();
+
         self.visible = self
             .manifest
             .iter()
@@ -315,6 +340,7 @@ impl CreateInstance {
                 "old" => version.kind.contains("old"),
                 _ => version.kind == "release",
             })
+            .filter(|version| query.is_empty() || version.id.to_lowercase().contains(&query))
             .map(|version| MinecraftVersionItem {
                 id: version.id.clone(),
                 kind: version.kind.clone(),
@@ -334,6 +360,8 @@ impl CreateInstance {
 
         self.minecraft_version = version.clone();
         self.mod_loader_version.clear();
+        self.loader_search.clear();
+        self.loader_scroll = (0.0, 0.0);
         self.refresh_default_name();
         self.loader_options = [true, false, false, false, false];
 
@@ -447,6 +475,8 @@ impl CreateInstance {
                 SettingsStepMessage::ModLoaderType(loader) => {
                     self.mod_loader_type = loader;
                     self.mod_loader_version.clear();
+                    self.loader_search.clear();
+                    self.loader_scroll = (0.0, 0.0);
                     self.refresh_default_name();
 
                     Task::none()
@@ -454,17 +484,25 @@ impl CreateInstance {
                 SettingsStepMessage::Create => self.create(),
             },
             Message::Minecraft(message) => match message {
+                MinecraftChooseMessage::SearchChanged(query) => {
+                    self.minecraft_search = query;
+                    self.refilter();
+                    self.version_scroll = (0.0, 0.0);
+
+                    scroll_to_top(MINECRAFT_LIST_ID)
+                }
                 MinecraftChooseMessage::VersionCategory(category) => {
                     self.category = category;
                     self.refilter();
+                    self.version_scroll = (0.0, 0.0);
 
-                    Task::none()
+                    scroll_to_top(MINECRAFT_LIST_ID)
                 }
-                // A version rows picks the next screen: the loader chooser.
+                // A version row picks the version and returns to the form.
                 MinecraftChooseMessage::SelectVersion(version) => {
                     let fetch = self.select_version(version);
 
-                    fetch.chain(self.request_step(Step::ModLoaderChoose))
+                    fetch.chain(self.request_step(Step::Settings))
                 }
                 MinecraftChooseMessage::Scrolled {
                     content_y,
@@ -481,9 +519,16 @@ impl CreateInstance {
                 }
             },
             Message::ModLoader(message) => match message {
+                ModLoaderChooseMessage::SearchChanged(query) => {
+                    self.loader_search = query;
+                    self.loader_scroll = (0.0, 0.0);
+
+                    scroll_to_top(LOADER_LIST_ID)
+                }
                 // A loader version picks the last screen: the form.
                 ModLoaderChooseMessage::SelectVersion(version) => {
                     self.mod_loader_version = version;
+                    self.refresh_default_name();
 
                     self.request_step(Step::Settings)
                 }
@@ -618,7 +663,7 @@ impl CreateInstance {
             .creating(self.creating)
             .minecraft_version(&self.minecraft_version)
             .mod_loader_type(&self.mod_loader_type)
-            .mod_loader_loading(self.minecraft_loading)
+            .mod_loader_loading(self.loaders.iter().any(|loader| loader.loading))
             .mod_loader_version(&self.mod_loader_version)
             .loader_option_enabled(&self.loader_options)
             .content_width(content_width);
@@ -642,6 +687,7 @@ impl CreateInstance {
                     .screen_height(version_height)
                     .versions(&self.visible)
                     .version_category(&self.category)
+                    .search_query(&self.minecraft_search)
                     .minecraft_loading(self.minecraft_loading)
                     .content_y(self.version_scroll.0)
                     .viewport_height(self.version_scroll.1)
@@ -654,6 +700,7 @@ impl CreateInstance {
                     .screen_height(loader_height)
                     .loader_type(&self.mod_loader_type)
                     .versions(loader_versions)
+                    .search_query(&self.loader_search)
                     .content_y(self.loader_scroll.0)
                     .viewport_height(self.loader_scroll.1)
                     .icons(loader_icons()),
@@ -740,7 +787,7 @@ async fn write_instance(
     loader_version: &str,
     background: &str,
 ) -> Option<String> {
-    let modded = loader_type != "None" && !loader_type.is_empty();
+    let modded = !loader_type.is_empty() && !loader_type.eq_ignore_ascii_case(NO_LOADER);
     let config = InstanceConfig {
         name: name.to_string(),
         runtime: InstanceRuntime {
@@ -846,6 +893,17 @@ fn neoforge_groups(version: &str, count: usize) -> Option<Vec<&str>> {
     (groups.len() == count && groups.iter().all(numeric)).then_some(groups)
 }
 
+/// Puts a chooser list back at the top after its rows change.
+fn scroll_to_top(list_id: &'static str) -> Task<Message> {
+    iced::widget::operation::scroll_to(
+        iced::widget::Id::new(list_id),
+        iced::widget::scrollable::AbsoluteOffset {
+            x: None,
+            y: Some(0.0),
+        },
+    )
+}
+
 /// `open-minecraft-version-wiki`: the version's page, on the Chinese wiki for a
 /// Chinese locale and the English one otherwise.
 fn open_wiki(version: &str, shared: &Shared) {
@@ -912,7 +970,8 @@ type _Image = image::Handle;
 
 #[cfg(test)]
 mod tests {
-    use super::neoforge_minecraft_version;
+    use super::{CreateInstance, neoforge_minecraft_version};
+    use crate::overlays::create_instance::NO_LOADER;
 
     /// A Neoforge version names the Minecraft version it targets, in both the
     /// four-group and the short form.
@@ -935,5 +994,28 @@ mod tests {
             Some("1.20.4")
         );
         assert_eq!(neoforge_minecraft_version("not-a-version"), None);
+    }
+
+    #[test]
+    fn the_default_name_leaves_out_the_no_loader_choice() {
+        let mut dialog = CreateInstance::new();
+        dialog.minecraft_version = "1.20.1".to_owned();
+        dialog.mod_loader_type = NO_LOADER.to_owned();
+
+        dialog.refresh_default_name();
+
+        assert_eq!(dialog.default_name, "1.20.1");
+    }
+
+    #[test]
+    fn the_default_name_carries_the_loader_and_its_version() {
+        let mut dialog = CreateInstance::new();
+        dialog.minecraft_version = "1.20.1".to_owned();
+        dialog.mod_loader_type = "Fabric".to_owned();
+        dialog.mod_loader_version = "0.15.11".to_owned();
+
+        dialog.refresh_default_name();
+
+        assert_eq!(dialog.default_name, "1.20.1-fabric0.15.11");
     }
 }

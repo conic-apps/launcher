@@ -92,6 +92,7 @@ where
     content: Element<'a, Message, Theme, Renderer>,
     phase: Phase,
     direction: Direction,
+    key: u64,
 }
 
 impl<'a, Message, Renderer> ZoomTransition<'a, Message, Renderer>
@@ -103,6 +104,7 @@ where
             content: content.into(),
             phase: Phase::default(),
             direction: Direction::default(),
+            key: 0,
         }
     }
 
@@ -115,6 +117,13 @@ where
     /// `direction`: which way the swap zooms.
     pub fn direction(mut self, direction: Direction) -> Self {
         self.direction = direction;
+        self
+    }
+
+    /// `key`: identifies the mounted screen. A new key resets the zoom state,
+    /// as a fresh `.slint` branch does when a dialog swaps screens.
+    pub fn key(mut self, key: u64) -> Self {
+        self.key = key;
         self
     }
 }
@@ -203,15 +212,17 @@ struct State {
     zoom: Tween,
     /// The last interpolated scale, kept because `draw` has no `Instant`.
     current: f32,
+    key: u64,
 }
 
 impl State {
-    fn new(phase: Phase, direction: Direction) -> Self {
+    fn new(phase: Phase, direction: Direction, key: u64) -> Self {
         let current = zoom(phase, direction);
 
         Self {
             zoom: Tween::rest(current),
             current,
+            key,
         }
     }
 }
@@ -256,7 +267,7 @@ where
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(State::new(self.phase, self.direction))
+        tree::State::new(State::new(self.phase, self.direction, self.key))
     }
 
     fn children(&self) -> Vec<Tree> {
@@ -298,8 +309,13 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
+        let state = tree.state.downcast_mut::<State>();
+
+        if state.key != self.key {
+            *state = State::new(self.phase, self.direction, self.key);
+        }
+
         if let Event::Window(window::Event::RedrawRequested(now)) = event {
-            let state = tree.state.downcast_mut::<State>();
             let target = zoom(self.phase, self.direction);
 
             // Only a moving target animates: a phase the scale already satisfies

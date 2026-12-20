@@ -44,7 +44,16 @@ pub mod minecraft_choose;
 
 pub mod mod_loader_choose;
 
+mod search_box;
 mod version_list;
+mod version_row;
+
+pub use version_row::Icon;
+
+pub(super) const NO_LOADER: &str = "None";
+const SETTINGS_SCREEN_KEY: u64 = 1;
+const MINECRAFT_SCREEN_KEY: u64 = 2;
+const MOD_LOADER_SCREEN_KEY: u64 = 3;
 
 use iced::advanced::text::Wrapping;
 use iced::font::{Font, Weight};
@@ -276,7 +285,7 @@ fn loader_options() -> &'static [String] {
 
     OPTIONS.get_or_init(|| {
         [
-            crate::i18n::create_instance::create_instance::none().to_owned(),
+            NO_LOADER.to_owned(),
             "Fabric".to_owned(),
             "Quilt".to_owned(),
             "Neoforge".to_owned(),
@@ -313,7 +322,7 @@ impl<'a> SettingsStep<'a> {
             background_image: None,
             creating: false,
             minecraft_version: "",
-            mod_loader_type: "",
+            mod_loader_type: NO_LOADER,
             mod_loader_loading: false,
             mod_loader_version: "",
             loader_option_enabled: &[true; 5],
@@ -444,6 +453,7 @@ impl<'a> SettingsStep<'a> {
         ZoomTransition::new(content)
             .phase(self.phase)
             .direction(self.direction)
+            .key(SETTINGS_SCREEN_KEY)
             .into()
     }
 
@@ -602,12 +612,11 @@ impl<'a> SettingsStep<'a> {
     /// `details`: the loader tag and, once a version is picked, the Minecraft
     /// line.
     fn details(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
-        let loader =
-            if self.mod_loader_type == crate::i18n::create_instance::create_instance::none() {
-                "Vanilla"
-            } else {
-                self.mod_loader_type
-            };
+        let loader = if self.mod_loader_type == NO_LOADER {
+            "Vanilla"
+        } else {
+            self.mod_loader_type
+        };
         let color = tag_color(tokens, self.mod_loader_type);
 
         let tag = widget::container(
@@ -695,7 +704,11 @@ impl<'a> SettingsStep<'a> {
     fn version_group(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         let minecraft = SettingItem::new(tokens, minecraft_label())
             .icon("minecraft")
-            .description(selected(self.minecraft_version))
+            .description(if self.minecraft_version.is_empty() {
+                String::new()
+            } else {
+                selected(self.minecraft_version)
+            })
             .navigable(true)
             .group_first(true)
             .on_press(SettingsStepMessage::Step(Step::MinecraftChoose));
@@ -716,11 +729,7 @@ impl<'a> SettingsStep<'a> {
             .icon("extension-puzzle-outline")
             .description(self.loader_version_description())
             .navigable(true)
-            .item_disabled(
-                self.minecraft_version.is_empty()
-                    || self.mod_loader_type
-                        == crate::i18n::create_instance::create_instance::none(),
-            )
+            .item_disabled(self.minecraft_version.is_empty() || self.mod_loader_type == NO_LOADER)
             .group_last(true)
             .on_press(SettingsStepMessage::Step(Step::ModLoaderChoose));
 
@@ -756,8 +765,7 @@ impl<'a> SettingsStep<'a> {
         // Needs a version, and a loader version when modded.
         let enabled = !self.creating
             && !self.minecraft_version.is_empty()
-            && (self.mod_loader_type == crate::i18n::create_instance::create_instance::none()
-                || !self.mod_loader_version.is_empty());
+            && (self.mod_loader_type == NO_LOADER || !self.mod_loader_version.is_empty());
 
         let button = Button::new(tokens, label)
             .enabled(enabled)

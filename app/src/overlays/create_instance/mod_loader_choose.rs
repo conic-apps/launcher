@@ -2,48 +2,30 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `create-instance/mod-loader-choose.slint`: the loader version chooser for the
-//! loader picked on the settings screen.
-//!
-//! All four loaders share the list; the icon and the rows come from the loader
-//! type. The list scrolls in a bounded area for the reason the `.slint` gives:
-//! Slint cannot paint an element over 8192px inside a transform group and a
-//! zoom-transition screen is one (Fabric on 1.20.1 is ~13700px), so only the
-//! visible rows are built. The port keeps the window, which is
-//! `super::version_list`'s.
-//!
-//! Two things the `.slint` binds and iced cannot, so the caller carries them:
-//! `loader-icon(loader-type)` — the four logos are `@image-url` assets, and
-//! `iced-ui` has no pipeline for them, so the caller loads them into
-//! [`LoaderIcons`] — and `versions`, which the `.slint` picks from the four
-//! `CreateInstanceState` arrays by `loader-type`. `@tr()` strings do not appear
-//! in this screen; the rows are version strings.
+//! The mod loader version chooser: a search field over the loader's version
+//! list. Only the visible rows are built; the window is `super::version_list`'s.
 
-use iced::widget::container;
-use iced::{Element, Length};
+use iced::font::{Font, Weight};
+use iced::widget::{column, container, row, space, text};
+use iced::{Element, Length, Pixels, alignment};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::zoom_transition::{Direction, Phase, ZoomTransition};
-use crate::graphics::widgets::controls::list_item::{Icon, ListItem};
-use iced::widget::Faded;
 
-use super::version_list;
+use super::search_box;
+use super::version_list::{self, LOADER_LIST_ID};
+use super::version_row::{Icon, ROW_HEIGHT, VersionRow};
 
-/// The root's `padding-left` and `padding-right`.
 const PADDING: f32 = 8.0;
-
-/// The gap the settings screen opens with, instead of a stray `SettingGroup`
-/// border.
 const TOP_GAP: f32 = 4.0;
+const SPACING: f32 = 8.0;
+const TYPE_SIZE: f32 = 15.0;
+const TYPE_ALPHA: f32 = 0.55;
+const VERSION_SIZE: f32 = 15.0;
+const VERSION_ALPHA: f32 = 0.95;
+const LEFT_SPACING: f32 = 8.0;
 
-/// `row-height`: `ListItem`'s 54px, which is why the window needs no measuring.
-const ROW_HEIGHT: f32 = 54.0;
-
-/// `loader-icon(loader-type)`: the logo each loader's rows are drawn with.
-///
-/// The `.slint` resolves the four with `@image-url`; `iced-ui` has no asset
-/// pipeline for them, so the caller loads them and
-/// `ModLoaderChoose::loader_icon` picks one.
+/// The logo each loader's rows are drawn with.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LoaderIcons {
     pub fabric: Option<Icon>,
@@ -55,7 +37,9 @@ pub struct LoaderIcons {
 /// `ModLoaderChoose`'s callbacks.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ModLoaderChooseMessage {
-    /// `clicked`: the loader version was picked.
+    /// The search query changed.
+    SearchChanged(String),
+    /// The loader version was picked.
     SelectVersion(String),
     /// The list scrolled; see [`super::MinecraftChooseMessage::Scrolled`].
     Scrolled {
@@ -72,14 +56,14 @@ pub struct ModLoaderChoose<'a> {
     screen_height: f32,
     loader_type: &'a str,
     versions: &'a [String],
+    search_query: &'a str,
     content_y: f32,
     viewport_height: f32,
     icons: LoaderIcons,
 }
 
 impl<'a> ModLoaderChoose<'a> {
-    /// The `.slint` component's defaults: no versions, no loader type, at rest
-    /// and not scrolled.
+    /// The chooser at rest: no versions, no loader type and no search.
     pub fn new() -> Self {
         Self {
             phase: Phase::default(),
@@ -87,6 +71,7 @@ impl<'a> ModLoaderChoose<'a> {
             screen_height: 0.0,
             loader_type: "",
             versions: &[],
+            search_query: "",
             content_y: 0.0,
             viewport_height: 0.0,
             icons: LoaderIcons::default(),
@@ -105,47 +90,48 @@ impl<'a> ModLoaderChoose<'a> {
         self
     }
 
-    /// `screen-height`: the dialog's inner area minus its title — what this
-    /// screen has to fill.
+    /// The dialog's inner area minus its title.
     pub fn screen_height(mut self, screen_height: f32) -> Self {
         self.screen_height = screen_height;
         self
     }
 
-    /// `CreateInstanceState.mod-loader-type`: which logo the rows carry.
+    /// Which logo the rows carry.
     pub fn loader_type(mut self, loader_type: &'a str) -> Self {
         self.loader_type = loader_type;
         self
     }
 
-    /// `versions`: the `.slint` picks it from `fabric-versions`,
-    /// `quilt-versions`, `forge-versions` or `neoforge-versions` by
-    /// `loader-type`, and so does the caller.
+    /// The selected loader's versions.
     pub fn versions(mut self, versions: &'a [String]) -> Self {
         self.versions = versions;
         self
     }
 
-    /// `versions-scroll.content-y`, in the `Flickable` sign.
+    /// The current search query.
+    pub fn search_query(mut self, search_query: &'a str) -> Self {
+        self.search_query = search_query;
+        self
+    }
+
+    /// The scroll offset, in the `Flickable` sign.
     pub fn content_y(mut self, content_y: f32) -> Self {
         self.content_y = content_y;
         self
     }
 
-    /// `versions-scroll.height`.
+    /// The scroll viewport's height.
     pub fn viewport_height(mut self, viewport_height: f32) -> Self {
         self.viewport_height = viewport_height;
         self
     }
 
-    /// `loader-icon(loader-type)`: the logos the rows are drawn with.
+    /// The logos the rows are drawn with.
     pub fn icons(mut self, icons: LoaderIcons) -> Self {
         self.icons = icons;
         self
     }
 
-    /// `loader-icon(loader-type)`: the `.slint`'s last branch is NeoForge, so
-    /// an unknown type draws its logo too.
     fn loader_icon(&self) -> Option<Icon> {
         match self.loader_type {
             "Fabric" => self.icons.fabric.clone(),
@@ -155,34 +141,54 @@ impl<'a> ModLoaderChoose<'a> {
         }
     }
 
+    fn matching_indices(&self) -> Vec<usize> {
+        let query = self.search_query.trim().to_lowercase();
+
+        self.versions
+            .iter()
+            .enumerate()
+            .filter(|(_, version)| query.is_empty() || version.to_lowercase().contains(&query))
+            .map(|(index, _)| index)
+            .collect()
+    }
+
     pub fn view(&self, tokens: Tokens) -> Element<'a, ModLoaderChooseMessage> {
+        let matching = self.matching_indices();
         let (first, last) = version_list::visible_rows(
-            self.versions.len(),
+            matching.len(),
             self.content_y,
             self.viewport_height,
             ROW_HEIGHT,
         );
 
-        let list: Element<'a, ModLoaderChooseMessage> = Faded::new(
-            version_list::list(
-                tokens,
-                self.versions.len(),
-                (first, last),
-                ROW_HEIGHT,
-                |index| self.row(tokens, &self.versions[index]),
-                |content_y, viewport_height| ModLoaderChooseMessage::Scrolled {
-                    content_y,
-                    viewport_height,
-                },
-            ),
-            1.0,
-        )
-        .radius(version_list::LIST_RADIUS)
-        .into();
+        let list: Element<'a, ModLoaderChooseMessage> = version_list::list(
+            tokens,
+            iced::widget::Id::new(LOADER_LIST_ID),
+            matching.len(),
+            (first, last),
+            ROW_HEIGHT,
+            |index| self.row(tokens, &self.versions[matching[index]]),
+            |content_y, viewport_height| ModLoaderChooseMessage::Scrolled {
+                content_y,
+                viewport_height,
+            },
+        );
+
+        let search = search_box::view(
+            tokens,
+            self.search_query,
+            crate::i18n::create_instance::create_instance::search_versions(),
+            ModLoaderChooseMessage::SearchChanged,
+        );
 
         let content = container(
-            iced::widget::column![iced::widget::space().height(Length::Fixed(TOP_GAP)), list]
-                .width(Length::Fill),
+            column![
+                space().height(Length::Fixed(TOP_GAP)),
+                search,
+                space().height(Length::Fixed(SPACING)),
+                list,
+            ]
+            .width(Length::Fill),
         )
         .padding([0.0, PADDING])
         .width(Length::Fill)
@@ -191,12 +197,28 @@ impl<'a> ModLoaderChoose<'a> {
         ZoomTransition::new(content)
             .phase(self.phase)
             .direction(self.direction)
+            .key(super::MOD_LOADER_SCREEN_KEY)
             .into()
     }
 
     fn row(&self, tokens: Tokens, version: &str) -> Element<'a, ModLoaderChooseMessage> {
-        let mut row = ListItem::new(tokens, version.to_owned())
-            .clickable(true)
+        let identity = row![
+            text(self.loader_type.to_owned())
+                .size(Pixels(TYPE_SIZE))
+                .font(tokens.body_font())
+                .color(with_alpha(tokens.default_text_color, TYPE_ALPHA)),
+            text(version.to_owned())
+                .size(Pixels(VERSION_SIZE))
+                .font(Font {
+                    weight: Weight::Medium,
+                    ..tokens.body_font()
+                })
+                .color(with_alpha(tokens.default_text_color, VERSION_ALPHA)),
+        ]
+        .spacing(LEFT_SPACING)
+        .align_y(alignment::Vertical::Center);
+
+        let mut row = VersionRow::new(tokens, identity)
             .on_press(ModLoaderChooseMessage::SelectVersion(version.to_owned()));
 
         if let Some(icon) = self.loader_icon() {
@@ -211,6 +233,11 @@ impl Default for ModLoaderChoose<'_> {
     fn default() -> Self {
         Self::new()
     }
+}
+
+fn with_alpha(mut color: iced::Color, alpha: f32) -> iced::Color {
+    color.a = alpha;
+    color
 }
 
 #[cfg(test)]
@@ -231,5 +258,15 @@ mod tests {
         let element: Element<'_, ModLoaderChooseMessage, Theme> = choose.view(Tokens::default());
 
         let _ = element;
+    }
+
+    #[test]
+    fn the_search_keeps_the_matching_versions() {
+        let versions = ["0.15.11".to_owned(), "0.15.10".to_owned()];
+        let choose = ModLoaderChoose::new()
+            .versions(&versions)
+            .search_query("15.11");
+
+        assert_eq!(choose.matching_indices(), vec![0]);
     }
 }
