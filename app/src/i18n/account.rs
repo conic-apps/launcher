@@ -1592,27 +1592,50 @@ pub mod account_add_yggdrasil {
         "Password",     // en_us
     ];
 
-    pub fn please_wait() -> &'static str {
-        pick(&TABLE_PLEASE_WAIT, active())
+    pub fn connecting_to_server() -> &'static str {
+        pick(&TABLE_CONNECTING_TO_SERVER, active())
     }
 
-    pub fn please_wait_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PLEASE_WAIT, lang)
+    pub fn connecting_to_server_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CONNECTING_TO_SERVER, lang)
     }
 
-    static TABLE_PLEASE_WAIT: [&str; Lang::COUNT] = [
-        "请稍后",                 // zh_cn
-        "請稍後",                 // zh_tw
-        "しばらくお待ちください", // ja_jp
-        "잠시만 기다려 주세요",   // ko_kr
-        "Bitte warten",           // de_de
-        "Veuillez patienter",     // fr_fr
-        "Espera un momento",      // es_es
-        "Aguarde",                // pt_br
-        "Подождите",              // ru_ru
-        "Lütfen bekleyin",        // tr_tr
-        "Poczekaj",               // pl_pl
-        "Please wait",            // en_us
+    static TABLE_CONNECTING_TO_SERVER: [&str; Lang::COUNT] = [
+        "连接认证服务器",                            // zh_cn
+        "連線認證伺服器",                            // zh_tw
+        "認証サーバーに接続",                        // ja_jp
+        "인증 서버에 연결",                          // ko_kr
+        "Mit Authentifizierungsserver verbinden",    // de_de
+        "Connexion au serveur d'authentification",   // fr_fr
+        "Conectar con el servidor de autenticación", // es_es
+        "Conectar ao servidor de autenticação",      // pt_br
+        "Подключение к серверу авторизации",         // ru_ru
+        "Kimlik doğrulama sunucusuna bağlan",        // tr_tr
+        "Połącz z serwerem uwierzytelniania",        // pl_pl
+        "Connect to the auth server",                // en_us
+    ];
+
+    pub fn checking_credentials() -> &'static str {
+        pick(&TABLE_CHECKING_CREDENTIALS, active())
+    }
+
+    pub fn checking_credentials_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CHECKING_CREDENTIALS, lang)
+    }
+
+    static TABLE_CHECKING_CREDENTIALS: [&str; Lang::COUNT] = [
+        "检查登录凭据",                                   // zh_cn
+        "檢查登入憑證",                                   // zh_tw
+        "サインイン情報を確認",                           // ja_jp
+        "로그인 정보 확인",                               // ko_kr
+        "Anmeldedaten überprüfen",                        // de_de
+        "Vérifier les identifiants de connexion",         // fr_fr
+        "Comprobar las credenciales de inicio de sesión", // es_es
+        "Verificar as credenciais de login",              // pt_br
+        "Проверка учётных данных для входа",              // ru_ru
+        "Giriş bilgilerini kontrol et",                   // tr_tr
+        "Sprawdź dane logowania",                         // pl_pl
+        "Check sign-in credentials",                      // en_us
     ];
 
     pub fn sign_in_to_a_minecraft_account_through_a_third_party_yggdrasil_auth_server_for_skin_sites_self_hosted_auth_servers_and_other_unofficial_account_systems()

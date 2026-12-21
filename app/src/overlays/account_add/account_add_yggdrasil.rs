@@ -298,7 +298,7 @@ impl<'a> AccountAddYggdrasil<'a> {
     fn checking(&self, tokens: Tokens) -> Element<'a, Message> {
         self.busy(
             tokens,
-            crate::i18n::account::account_add_yggdrasil::please_wait(),
+            crate::i18n::account::account_add_yggdrasil::connecting_to_server(),
             150.0,
         )
     }
@@ -306,7 +306,7 @@ impl<'a> AccountAddYggdrasil<'a> {
     fn processing(&self, tokens: Tokens) -> Element<'a, Message> {
         self.busy(
             tokens,
-            crate::i18n::account::account_add_yggdrasil::please_wait(),
+            crate::i18n::account::account_add_yggdrasil::checking_credentials(),
             PROCESSING_HEIGHT,
         )
     }

@@ -319,7 +319,7 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
         container(
             column![
                 container(spinner).center_x(Length::Fill),
-                text(crate::i18n::account::account_add_yggdrasil::please_wait())
+                text(crate::i18n::account::account_add_yggdrasil::checking_credentials())
                     .size(DESCRIPTION_SIZE)
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, LABEL_ALPHA))
