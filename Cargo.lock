@@ -690,7 +690,7 @@ dependencies = [
 
 [[package]]
 name = "conic-launcher"
-version = "0.1.0-alpha.11"
+version = "0.1.0-alpha.12"
 dependencies = [
  "account",
  "arboard",
@@ -726,6 +726,7 @@ dependencies = [
  "serde",
  "serde_json",
  "shared",
+ "single-instance",
  "statistics",
  "storage",
  "tilemap",

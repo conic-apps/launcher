@@ -39,15 +39,21 @@ const KEEP: usize = 10;
 /// The archive suffix: `[year]-[month]-[day]_[hour]-[minute]-[second]`.
 const DATE_FORMAT: &str = "%Y-%m-%d_%H-%M-%S";
 
-/// `winit` opens a `tracing` span around every window method, and on Linux its
-/// Wayland backend pulls in a `calloop` whose `tracing` dependency carries the
-/// `log` feature, which forwards every span as a record under the `tracing::span`
-/// target. A redraw calls several of those methods, so a debug build is mostly
-/// those records. `RUST_LOG` still turns them back on.
-const TRACING_SPANS: &str = "tracing::span=off";
+/// The default quiet set for the rendering and windowing stack. A debug build
+/// otherwise logs every layout, glyph and GPU call from iced/wgpu/cosmic_text,
+/// which drowns the launcher's own records. Warnings and errors still come
+/// through, and `RUST_LOG` overrides this whole default when a deeper trace is
+/// needed.
+const QUIET_FRAMEWORK: &str = "\
+iced=warn,iced_winit=warn,iced_wgpu=warn,iced_tiny_skia=warn,iced_widget=warn,\
+iced_core=warn,iced_runtime=warn,iced_graphics=warn,iced_futures=warn,\
+wgpu=warn,wgpu_core=warn,wgpu_hal=warn,wgpu_types=warn,naga=warn,\
+cosmic_text=warn,fontdb=warn,\
+winit=warn,calloop=warn,smithay_client_toolkit=warn,sctk=warn,zbus=warn,\
+tracing=warn,tracing::span=off";
 
 fn default_filter(level: &str) -> String {
-    format!("{level},{TRACING_SPANS}")
+    format!("{level},{QUIET_FRAMEWORK}")
 }
 
 struct Rotating {

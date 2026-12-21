@@ -4,7 +4,7 @@ pkgname=conic-launcher
 # The release version is written once, in `app/Cargo.toml`, and read from there
 # rather than copied: a second copy is a second thing a release can forget, and
 # this recipe has already shipped a stale one. `pkgver` may not contain a hyphen,
-# so `0.1.0-alpha.11` becomes `0.1.0alpha.11`.
+# so `0.1.0-alpha.12` becomes `0.1.0alpha.12`.
 _root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 _version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$_root/app/Cargo.toml" | head -1)"
 if [[ -z "$_version" ]]; then

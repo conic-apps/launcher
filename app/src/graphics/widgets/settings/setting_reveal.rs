@@ -39,6 +39,9 @@ use iced::{
 /// The `.slint` file's `duration: 200ms`.
 const DURATION: Duration = Duration::from_millis(200);
 
+/// The shortest gap between two relayouts while the height animates.
+const LAYOUT_INTERVAL: Duration = Duration::from_millis(8);
+
 /// `easing: cubic-bezier(0.215, 0.61, 0.355, 1)`, CSS `ease-out-cubic`.
 const EASING: Easing = Easing::Custom(ease);
 
@@ -96,6 +99,10 @@ struct State {
     painted: f32,
     /// The `shown` the animation was last aimed at.
     target: bool,
+    /// The last time the animated height was handed to a relayout.
+    last_layout: Option<Instant>,
+    /// The painted height moved since that relayout.
+    layout_stale: bool,
 }
 
 impl State {
@@ -106,6 +113,8 @@ impl State {
             open: Animation::new(open).duration(DURATION).easing(EASING),
             painted: open,
             target: shown,
+            last_layout: None,
+            layout_stale: false,
         }
     }
 }
@@ -216,11 +225,24 @@ impl<Message> Widget<Message, Theme, Renderer> for SettingReveal<'_, Message> {
             };
             let changed = state.painted != painted;
             state.painted = painted;
+            state.layout_stale |= changed;
 
             if moving || changed {
                 // A redraw moves the clip; a layout moves the rows below it.
                 shell.request_redraw();
-                shell.invalidate_layout();
+            }
+
+            if moving || state.layout_stale {
+                let due = !moving
+                    || state
+                        .last_layout
+                        .is_none_or(|last| now.duration_since(last) >= LAYOUT_INTERVAL);
+
+                if due {
+                    state.last_layout = Some(*now);
+                    state.layout_stale = false;
+                    shell.invalidate_layout();
+                }
             }
         }
 

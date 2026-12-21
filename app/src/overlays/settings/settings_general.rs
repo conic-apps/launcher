@@ -14,8 +14,13 @@ use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::controls::dropdown::{DropdownOption, DropdownSelect};
+use crate::graphics::widgets::controls::dropdown::{
+    DropdownAction, DropdownOption, DropdownSelect,
+};
 use crate::graphics::widgets::{Select, SettingCollapse, SettingGroup, SettingItem};
+
+/// The `Dropdown.owner` of the language picker.
+pub const LANGUAGE_DROPDOWN: &str = "settings-language";
 
 /// The section's `padding-left`/`padding-right` and its `spacing: 16px`.
 const SECTION_INSET: f32 = 8.0;
@@ -159,6 +164,12 @@ mod tables {
     }
 }
 
+/// The language options, shared with the controller that fills the dropdown
+/// global when its field opens.
+pub fn language_options() -> &'static [DropdownOption] {
+    tables::languages()
+}
+
 /// The general section of the settings drawer.
 pub struct SettingsGeneral<'a> {
     config: GeneralConfig<'a>,
@@ -170,6 +181,7 @@ pub struct SettingsGeneral<'a> {
     language_keys: &'static [String],
     channels: &'static [String],
     channel_names: &'static [String],
+    language_open: bool,
 }
 
 impl<'a> SettingsGeneral<'a> {
@@ -180,6 +192,7 @@ impl<'a> SettingsGeneral<'a> {
             language_keys: tables::language_keys(),
             channels: tables::channels(),
             channel_names: tables::channel_names(),
+            language_open: false,
         }
     }
 
@@ -189,14 +202,22 @@ impl<'a> SettingsGeneral<'a> {
         self
     }
 
+    /// `is-open`: the app-root dropdown currently belongs to the language
+    /// field, which turns its chevron over.
+    pub fn language_open(mut self, language_open: bool) -> Self {
+        self.language_open = language_open;
+        self
+    }
+
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let language = SettingItem::new(tokens, language())
             .icon("language")
             .group_first(true)
             .trailing(
-                DropdownSelect::new(tokens, self.languages, Message::Language)
+                DropdownSelect::new(tokens, self.languages, Message::LanguageDropdown)
                     .placeholder(follow_system())
                     .value(self.config.language)
+                    .opened(self.language_open)
                     .view(),
             );
 
@@ -297,10 +318,13 @@ impl DataRoot {
 
 /// `SettingsGeneral`'s callbacks, plus the two the `.slint` read off
 /// `Navigation` and `AppConfig`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Message {
-    /// `DropdownSelect.selected`: the new `AppConfig.language`.
+    /// `DropdownSelect.selected`: the new `AppConfig.language`, reported by the
+    /// app-root list the field opened.
     Language(String),
+    /// The language field's open/close press and its anchor.
+    LanguageDropdown(DropdownAction),
     /// `Switch.toggled`, carrying the value the switch is being moved to.
     AutoUpdate(bool),
     /// `Select.selected`: `"stable"` or `"beta"`.

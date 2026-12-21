@@ -165,8 +165,8 @@ impl App {
         // The screen keeps its own transient state (open menus, focus) in
         // `GameScreen::update`; these have no shell route.
         match &message {
-            GameMessage::SortOpened(_)
-            | GameMessage::GroupOpened(_)
+            GameMessage::SortDropdown(_)
+            | GameMessage::GroupDropdown(_)
             | GameMessage::FocusCleared
             | GameMessage::Ignored => return Task::none(),
             GameMessage::MoveSelection(delta) => {

@@ -2,7 +2,7 @@
 name = "conic-launcher"
 default-run = "conic-launcher"
 description = "A small, fast, and nimble Minecraft launcher"
-version = "0.1.0-alpha.11"
+version = "0.1.0-alpha.12"
 edition.workspace = true
 license = "GPL-3.0-only"
 repository.workspace = true
@@ -36,6 +36,7 @@ multiplayer.workspace = true
 music.workspace = true
 news.workspace = true
 update.workspace = true
+single-instance.workspace = true
 base64.workspace = true
 url.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "webp", "jpeg", "gif"] }

@@ -7,46 +7,20 @@
 //!
 //! The head is the `.slint` component's: a surface-1 label chip, the selected
 //! option's label and a 14px chevron, in one surface-0 box with a 4px radius.
-//! The menu is iced's `pick_list`: it owns opening, closing, the pointer, the
-//! keyboard and the panel, so the port has no `Dropdown` global to route a
-//! `choose-serial` through and no anchor to compute.
+//! The list is the app-root `overlays/dropdown-overlay.slint` panel: pressing
+//! the head reports an anchor, a current key, the options and the owner id so
+//! the shell can fill the shared dropdown and route the chosen key back.
 //!
-//! What a `view` cannot express, and what stands in:
-//!
-//! * `pick_list` draws its own field, which is a text and a handle in one row,
-//!   so the chip and the 13px selection cannot be its content. The head is the
-//!   layer under a `pick_list` whose field is transparent and `Length::Fill`,
-//!   which keeps the clicks, the menu and the keyboard in iced's widget while
-//!   the pixels are the `.slint`'s. Its padding makes that invisible field
-//!   exactly [`HEIGHT`] tall, so the whole head is live.
-//! * The chevron is a cached SVG image that flips vertically over 200ms
-//!   `ease-in-out` with the `.slint` opacity dip.
-//! * `overflow: elide` on the selected label: iced shapes no ellipsis, so the
-//!   label is one unwrapped line that the box clips.
-//! * `dropdown-id` names the dropdown to the `Dropdown` global so the global's
-//!   chosen key finds its way back. `pick_list` hands the choice to its own
-//!   closure, so the id is kept for the caller's bookkeeping and nothing else.
-//! * `out property <bool> opened` is read by the screen, which hands it to the
-//!   chevron; iced's `pick_list` reports open and close as [`Message::Opened`].
+//! `overflow: elide` on the selected label is still a one-line clip: iced shapes
+//! no ellipsis in this field.
 
-use iced::advanced::Widget;
-use iced::advanced::layout::{self, Layout};
-use iced::advanced::renderer;
-use iced::advanced::svg::{Renderer as _, Svg as SvgImage};
-use iced::advanced::text::{LineHeight, Shaping};
-use iced::advanced::widget::{Tree, tree};
-use iced::advanced::{Clipboard, Renderer as _, Shell};
-use iced::animation::{Animation, Easing};
-use iced::widget::overlay::menu;
-use iced::widget::pick_list::{self, Handle, Icon, PickList};
-use iced::widget::{Stack, container, row, text};
-use iced::{
-    Background, Border, Color, Element, Event, Font, Length, Padding, Pixels, Point, Rectangle,
-    Shadow, Size, Theme, Vector, mouse, window,
+use iced::widget::{container, row, text};
+use iced::{Element, Length, Padding, Pixels};
+
+use crate::graphics::widgets::DropdownAction;
+use crate::graphics::widgets::controls::dropdown::{
+    DropdownAnchor, DropdownChevron, DropdownOption,
 };
-
-use crate::graphics::Tokens;
-use crate::graphics::widgets::DropdownOption;
 
 /// `height: 25px`.
 const HEIGHT: f32 = 25.0;
@@ -56,10 +30,6 @@ const RADIUS: f32 = 4.0;
 
 /// `font-size: 13px` on the chip's label and on the selection.
 const TEXT_SIZE: f32 = 13.0;
-
-/// The line height iced's `pick_list` defaults to, taken as the text's height so
-/// that [`FIELD_PADDING_Y`] can produce [`HEIGHT`].
-const LINE_HEIGHT: f32 = 1.3;
 
 /// The label chip's `padding-left` and `padding-right`.
 const LABEL_PADDING_X: f32 = 12.0;
@@ -74,23 +44,22 @@ const CHEVRON_SIZE: f32 = 14.0;
 /// the chevron.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// The padding that makes iced's field [`HEIGHT`] tall with its text centred.
-const FIELD_PADDING_Y: f32 = (HEIGHT - TEXT_SIZE * LINE_HEIGHT) / 2.0;
-
-/// `option-touch.has-hover ? #ffffff1f`, from
-/// `overlays/dropdown-overlay.slint`: the same panel `DropdownSelect` draws.
-const MENU_HOVERED: u8 = 0x1f;
-
-/// `drop-shadow-blur: 10px` on that panel.
-const MENU_SHADOW_BLUR: f32 = 10.0;
+/// The list a head opens, or the press that closes it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DropdownEvent {
+    Open {
+        anchor: DropdownAnchor,
+        options: Vec<DropdownOption>,
+        current: String,
+        owner: String,
+    },
+    Close,
+}
 
 /// This dropdown's messages.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Message {
-    /// `select(string)`: the key of the option that was picked.
-    Select(String),
-    /// The `opened` out property: the menu was opened or closed.
-    Opened(bool),
+    Dropdown(DropdownEvent),
 }
 
 /// A sort or group selector.
@@ -135,14 +104,13 @@ impl InstanceListDropdown {
         self
     }
 
-    /// `dropdown-id`, kept for the caller: the port's menu does not route
-    /// through a global.
+    /// `dropdown-id`: the owner the shared dropdown routes a choice back to.
     pub fn dropdown_id(mut self, dropdown_id: impl Into<String>) -> Self {
         self.dropdown_id = dropdown_id.into();
         self
     }
 
-    /// `opened`: the chevron turns over while the menu is down.
+    /// `opened`: the chevron turns over while this dropdown is the open one.
     pub fn opened(mut self, opened: bool) -> Self {
         self.opened = opened;
         self
@@ -154,23 +122,36 @@ impl InstanceListDropdown {
         &self.dropdown_id
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let field = self.field(tokens);
+    pub fn view(&self, tokens: crate::graphics::Tokens) -> Element<'static, Message> {
+        let options = self.options.clone();
+        let current = self.selected_key.clone();
+        let owner = self.dropdown_id.clone();
+        let on_action = move |action: DropdownAction| {
+            Message::Dropdown(match action {
+                DropdownAction::Open(anchor) => DropdownEvent::Open {
+                    anchor,
+                    options: options.clone(),
+                    current: current.clone(),
+                    owner: owner.clone(),
+                },
+                DropdownAction::Close => DropdownEvent::Close,
+            })
+        };
 
-        Stack::new()
-            .width(Length::Fill)
-            .height(Length::Fixed(HEIGHT))
-            .push(self.head(tokens))
-            .push(field)
-            .into()
+        crate::graphics::widgets::DropdownTrigger::bare(
+            Length::Fill,
+            HEIGHT,
+            self.opened,
+            self.head(tokens),
+            std::rc::Rc::new(on_action),
+        )
+        .into()
     }
 
     /// The chip, the selection and the chevron: the pixels of the head.
-    fn head(&self, tokens: Tokens) -> Element<'static, Message> {
+    fn head(&self, tokens: crate::graphics::Tokens) -> Element<'static, Message> {
         let label = alpha(tokens.default_text_color, LABEL_ALPHA);
 
-        // `label-box`'s `padding-top`/`padding-bottom` centre a 13px text in a
-        // 25px row, which is also what `vertical-stretch: 0` leaves it at.
         let chip = container(
             text(self.label.clone())
                 .size(Pixels(TEXT_SIZE))
@@ -187,10 +168,9 @@ impl InstanceListDropdown {
         .align_y(iced::alignment::Vertical::Center)
         .style(move |_| filled(tokens.surface_1, RADIUS));
 
-        let chevron: Element<'static, Message> = Element::new(FlipChevron {
-            tokens,
-            opened: self.opened,
-        });
+        let chevron: Element<'static, Message> = DropdownChevron::new(tokens, CHEVRON_SIZE)
+            .opened(self.opened)
+            .into();
 
         let selected = container(
             text(self.selected.clone())
@@ -220,214 +200,13 @@ impl InstanceListDropdown {
             .style(move |_| filled(tokens.surface_0, RADIUS))
             .into()
     }
-
-    /// iced's `pick_list`, drawn transparent and laid over the head so the
-    /// clicks, the menu and the keyboard stay iced's.
-    fn field(&self, tokens: Tokens) -> Element<'static, Message> {
-        let selected = self
-            .options
-            .iter()
-            .find(|option| option.key == self.selected_key)
-            .cloned();
-
-        PickList::new(self.options.clone(), selected, |option: DropdownOption| {
-            Message::Select(option.key)
-        })
-        .width(Length::Fill)
-        .padding(Padding {
-            top: FIELD_PADDING_Y,
-            right: 0.0,
-            bottom: FIELD_PADDING_Y,
-            left: 0.0,
-        })
-        .text_size(Pixels(TEXT_SIZE))
-        .font(tokens.body_font())
-        .handle(handle())
-        .style(|_, _| pick_list::Style {
-            text_color: Color::TRANSPARENT,
-            placeholder_color: Color::TRANSPARENT,
-            handle_color: Color::TRANSPARENT,
-            background: Background::Color(Color::TRANSPARENT),
-            border: Border {
-                color: Color::TRANSPARENT,
-                width: 0.0,
-                radius: 0.0.into(),
-            },
-        })
-        .menu_style(move |_| menu_style(tokens))
-        .on_open(Message::Opened(true))
-        .on_close(Message::Opened(false))
-        .into()
-    }
 }
 
-/// `AppIcon { name: "chevron-down"; transform-scale-y: (1.0 - 2.0 * flip) * 100%;
-/// opacity: 1.0 - 0.3 * (1.0 - abs(1.0 - 2.0 * flip)) }`, animated over 200ms
-/// `ease-in-out`.
-struct FlipChevron {
-    tokens: Tokens,
-    opened: bool,
-}
-
-#[derive(Debug)]
-struct FlipState {
-    progress: Animation<f32>,
-    value: f32,
-    target: f32,
-}
-
-impl FlipState {
-    fn new(opened: bool) -> Self {
-        let value = f32::from(opened);
-
-        Self {
-            progress: Animation::new(value)
-                .duration(std::time::Duration::from_millis(200))
-                .easing(Easing::EaseInOut),
-            value,
-            target: value,
-        }
-    }
-}
-
-impl Widget<Message, Theme, iced::Renderer> for FlipChevron {
-    fn size(&self) -> Size<Length> {
-        Size::new(Length::Fixed(CHEVRON_SIZE), Length::Fixed(CHEVRON_SIZE))
-    }
-
-    fn size_hint(&self) -> Size<Length> {
-        self.size()
-    }
-
-    fn layout(
-        &mut self,
-        _tree: &mut Tree,
-        _renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        layout::atomic(
-            limits,
-            Length::Fixed(CHEVRON_SIZE),
-            Length::Fixed(CHEVRON_SIZE),
-        )
-    }
-
-    fn tag(&self) -> tree::Tag {
-        tree::Tag::of::<FlipState>()
-    }
-
-    fn state(&self) -> tree::State {
-        tree::State::new(FlipState::new(self.opened))
-    }
-
-    fn update(
-        &mut self,
-        tree: &mut Tree,
-        event: &Event,
-        _layout: Layout<'_>,
-        _cursor: mouse::Cursor,
-        _renderer: &iced::Renderer,
-        _clipboard: &mut dyn Clipboard,
-        shell: &mut Shell<'_, Message>,
-        _viewport: &Rectangle,
-    ) {
-        let Event::Window(window::Event::RedrawRequested(now)) = event else {
-            return;
-        };
-
-        let state = tree.state.downcast_mut::<FlipState>();
-        let target = f32::from(self.opened);
-
-        if state.target != target {
-            state.target = target;
-            state.progress.go_mut(target, *now);
-        }
-
-        state.value = if state.progress.is_animating(*now) {
-            state.progress.interpolate_with(|value| value, *now)
-        } else {
-            state.target
-        };
-
-        if state.progress.is_animating(*now) {
-            shell.request_redraw();
-        }
-    }
-
-    fn draw(
-        &self,
-        tree: &Tree,
-        renderer: &mut iced::Renderer,
-        _theme: &Theme,
-        _style: &renderer::Style,
-        layout: Layout<'_>,
-        _cursor: mouse::Cursor,
-        _viewport: &Rectangle,
-    ) {
-        let state = tree.state.downcast_ref::<FlipState>();
-        let bounds = layout.bounds();
-        let scale_y = 1.0 - 2.0 * state.value;
-        let opacity = 1.0 - 0.3 * (1.0 - (1.0 - 2.0 * state.value).abs());
-        let color = alpha(fade_label(self.tokens), opacity);
-
-        let Some(handle) = crate::graphics::icons::scaled_handle("chevron-down", scale_y) else {
-            return;
-        };
-
-        let chevron_bounds = Rectangle::new(Point::ORIGIN, Size::new(CHEVRON_SIZE, CHEVRON_SIZE));
-        let chevron = SvgImage::new(handle).color(color);
-        renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
-            renderer.draw_svg(chevron, chevron_bounds, chevron_bounds);
-        });
-    }
-}
-
-fn fade_label(tokens: Tokens) -> Color {
-    alpha(tokens.default_text_color, LABEL_ALPHA)
-}
-
-/// The head draws the chevron, so the field's own handle is the one iced insists
-/// on and nobody sees.
-fn handle() -> Handle<Font> {
-    Handle::Static(Icon {
-        font: Font::DEFAULT,
-        code_point: ' ',
-        size: Some(Pixels(CHEVRON_SIZE)),
-        line_height: LineHeight::default(),
-        shaping: Shaping::Basic,
-    })
-}
-
-/// `overlays/dropdown-overlay.slint`, the panel both dropdowns open: the values
-/// are `DropdownSelect`'s port, repeated here because a menu style belongs to
-/// the widget that opens it.
-fn menu_style(tokens: Tokens) -> menu::Style {
-    menu::Style {
-        background: Background::Color(tokens.base),
-        border: Border {
-            color: tokens.controllers_border,
-            width: 1.0,
-            radius: tokens.dialog_border_radius.into(),
-        },
-        text_color: alpha(tokens.default_text_color, LABEL_ALPHA),
-        selected_text_color: alpha(tokens.default_text_color, LABEL_ALPHA),
-        selected_background: Background::Color(alpha(
-            Color::WHITE,
-            f32::from(MENU_HOVERED) / 255.0,
-        )),
-        shadow: Shadow {
-            color: Color::from_rgba8(0x45, 0x00, 0x61, f32::from(0x1d_u8) / 255.0),
-            offset: Vector::ZERO,
-            blur_radius: MENU_SHADOW_BLUR,
-        },
-    }
-}
-
-fn filled(color: Color, radius: f32) -> iced::widget::container::Style {
+fn filled(color: iced::Color, radius: f32) -> iced::widget::container::Style {
     iced::widget::container::Style {
-        background: Some(Background::Color(color)),
-        border: Border {
-            color: Color::TRANSPARENT,
+        background: Some(iced::Background::Color(color)),
+        border: iced::Border {
+            color: iced::Color::TRANSPARENT,
             width: 0.0,
             radius: radius.into(),
         },
@@ -435,7 +214,7 @@ fn filled(color: Color, radius: f32) -> iced::widget::container::Style {
     }
 }
 
-fn alpha(mut color: Color, alpha: f32) -> Color {
+fn alpha(mut color: iced::Color, alpha: f32) -> iced::Color {
     color.a *= alpha;
     color
 }

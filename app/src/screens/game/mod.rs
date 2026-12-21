@@ -53,7 +53,7 @@ use iced::widget::{MouseArea, column, container, stack};
 use iced::{Color, Element, Length, Padding, Task};
 
 use super::game::footer::GameFooterBar;
-use super::game::instance_list_dropdown::InstanceListDropdown;
+use super::game::instance_list_dropdown::{DropdownEvent, InstanceListDropdown};
 use super::game::instance_list_tool_bar::InstancesListToolBar;
 use super::game::instance_summary::{InstallStrip, InstanceSummary, Loader};
 use super::game::instances_list::{
@@ -77,6 +77,28 @@ const QUICK_JOIN_BOTTOM: f32 = 60.0;
 /// right edge: the visible slice is the window's rightmost 360px.
 const LIST_WIDTH: f32 = 680.0;
 const LIST_OVERHANG: f32 = 320.0;
+/// Fills the shared dropdown from a toolbar selector's open/close report.
+fn apply_dropdown(shared: &mut Shared, event: DropdownEvent) {
+    match event {
+        DropdownEvent::Open {
+            anchor,
+            options,
+            current,
+            owner,
+        } => {
+            shared.dropdown.open = true;
+            shared.dropdown.options = options;
+            shared.dropdown.current = current;
+            shared.dropdown.owner = owner;
+            shared.dropdown.anchor = (anchor.x, anchor.y, anchor.width);
+            shared.dropdown.expand_upwards = false;
+        }
+        DropdownEvent::Close => {
+            shared.dropdown.open = false;
+        }
+    }
+}
+
 /// A toolbar selector option.
 fn option(key: &str, label: &str) -> DropdownOption {
     DropdownOption {
@@ -130,10 +152,10 @@ pub enum Message {
     SetSort(String),
     /// The toolbar's group selector picked a key.
     SetGroup(String),
-    /// The sort dropdown opened or closed.
-    SortOpened(bool),
-    /// The group dropdown opened or closed.
-    GroupOpened(bool),
+    /// The sort dropdown opened or closed, with the data its list needs.
+    SortDropdown(DropdownEvent),
+    /// The group dropdown opened or closed, with the data its list needs.
+    GroupDropdown(DropdownEvent),
     /// `move-selection`: Up/Down or Alt-wheel stepped the selection.
     MoveSelection(i32),
     /// A press on empty space clears focus.
@@ -354,9 +376,6 @@ pub struct GameScreen {
     data: GameData,
     /// `OverlayShadow.screen-open`: whether the dim behind the overlay is up.
     screen_open: bool,
-    /// Which dropdown is open, so its chevron plays its flip.
-    sort_open: bool,
-    group_open: bool,
 }
 
 impl GameScreen {
@@ -365,8 +384,6 @@ impl GameScreen {
         Self {
             data: GameData::default(),
             screen_open: false,
-            sort_open: false,
-            group_open: false,
         }
     }
 
@@ -384,10 +401,11 @@ impl GameScreen {
         self
     }
 
-    pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Task<AppMessage> {
+    pub fn update(&mut self, message: Message, shared: &mut Shared) -> Task<AppMessage> {
         match message {
-            Message::SortOpened(open) => self.sort_open = open,
-            Message::GroupOpened(open) => self.group_open = open,
+            Message::SortDropdown(event) | Message::GroupDropdown(event) => {
+                apply_dropdown(shared, event);
+            }
             Message::FocusCleared => {
                 return iced::advanced::widget::operate(
                     iced::advanced::widget::operation::focusable::unfocus(),
@@ -408,12 +426,17 @@ impl GameScreen {
         // right anchor is resolved against the parent's laid-out width, so it
         // follows a window resize in the same frame instead of waiting for a
         // stored window-size update.
-        let list: Element<'_, AppMessage> =
-            iced::widget::Position::new(self.instance_list(tokens, data, shared.i18n), 0.0, 0.0)
-                .width(LIST_WIDTH)
-                .right_anchored(LIST_OVERHANG)
-                .clip(true)
-                .into();
+        let sort_open = shared.dropdown.open && shared.dropdown.owner == "instance-sort";
+        let group_open = shared.dropdown.open && shared.dropdown.owner == "instance-group";
+        let list: Element<'_, AppMessage> = iced::widget::Position::new(
+            self.instance_list(tokens, data, shared.i18n, sort_open, group_open),
+            0.0,
+            0.0,
+        )
+        .width(LIST_WIDTH)
+        .right_anchored(LIST_OVERHANG)
+        .clip(true)
+        .into();
 
         // `InstanceSummary` is as wide as its widest block and the quick-join panel
         // takes that width: the column shrinks to the summary instead of claiming
@@ -598,6 +621,8 @@ impl GameScreen {
         tokens: Tokens,
         data: &'d GameData,
         i18n: crate::i18n::Lang,
+        sort_open: bool,
+        group_open: bool,
     ) -> Element<'d, AppMessage> {
         use crate::i18n::game::instances_list_tool_bar as text;
 
@@ -699,7 +724,7 @@ impl GameScreen {
                     .selected(sort_label)
                     .selected_key(data.sort_mode.clone())
                     .dropdown_id("instance-sort")
-                    .opened(self.sort_open),
+                    .opened(sort_open),
             )
             .group_dropdown(
                 InstanceListDropdown::new(group_options)
@@ -707,7 +732,7 @@ impl GameScreen {
                     .selected(group_label)
                     .selected_key(data.group_mode.clone())
                     .dropdown_id("instance-group")
-                    .opened(self.group_open),
+                    .opened(group_open),
             )
             .intro_played(data.listing_ready);
 
@@ -721,7 +746,7 @@ impl GameScreen {
             .group_scroll_serial(data.group_scroll_serial)
             .settle_until(data.settle_until)
             .toggle_lock_until(data.toggle_lock_until)
-            .dropdown_open(self.sort_open || self.group_open)
+            .dropdown_open(sort_open || group_open)
             .show_placeholder(data.show_placeholder)
             .placeholder_title(crate::i18n::game::instances_list::no_matching_instances_in(
                 i18n,
@@ -745,17 +770,11 @@ impl GameScreen {
                         Message::SearchChanged(query)
                     }
                     instance_list_tool_bar::Message::Sort(
-                        instance_list_dropdown::Message::Select(key),
-                    ) => Message::SetSort(key),
+                        instance_list_dropdown::Message::Dropdown(event),
+                    ) => Message::SortDropdown(event),
                     instance_list_tool_bar::Message::Group(
-                        instance_list_dropdown::Message::Select(key),
-                    ) => Message::SetGroup(key),
-                    instance_list_tool_bar::Message::Sort(
-                        instance_list_dropdown::Message::Opened(open),
-                    ) => Message::SortOpened(open),
-                    instance_list_tool_bar::Message::Group(
-                        instance_list_dropdown::Message::Opened(open),
-                    ) => Message::GroupOpened(open),
+                        instance_list_dropdown::Message::Dropdown(event),
+                    ) => Message::GroupDropdown(event),
                     instance_list_tool_bar::Message::BackgroundPressed => Message::FocusCleared,
                     instance_list_tool_bar::Message::SearchPressed
                     | instance_list_tool_bar::Message::WheelSwallowed => Message::Ignored,

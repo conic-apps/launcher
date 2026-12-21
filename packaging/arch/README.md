@@ -2,8 +2,8 @@
 
 `PKGBUILD` builds Conic Launcher from **this checkout**, on `x86_64` or `aarch64` (Arch Linux ARM).
 There is no source download and no checksum: the recipe reads the version from `app/Cargo.toml` and
-compiles the tree it sits in. A Cargo version of `0.1.0-alpha.11` becomes the Arch package version
-`0.1.0alpha.11`, because `pkgver` may not contain a hyphen.
+compiles the tree it sits in. A Cargo version of `0.1.0-alpha.12` becomes the Arch package version
+`0.1.0alpha.12`, because `pkgver` may not contain a hyphen.
 
 ## Build and install
 

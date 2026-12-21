@@ -25,8 +25,10 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 
-/// The root is 44px wide to include the 6px margin on each side of the track.
-const WIDTH: f32 = 44.0;
+/// The root ends on the outline's right edge, so the painted control lines up
+/// with the other trailing controls in a settings row; the space left of the
+/// track keeps it apart from its label.
+const WIDTH: f32 = 39.0;
 const HEIGHT: f32 = 16.0;
 
 const TRACK_X: f32 = 6.0;
@@ -382,8 +384,8 @@ where
     }
 }
 
-/// The track's box, which the `.slint` file also gives its `TouchArea`: the 6px
-/// margins the root keeps are inert.
+/// The track's box, which is also the switch's hit area; the space around it
+/// in the root is inert.
 fn track_bounds(bounds: Rectangle) -> Rectangle {
     Rectangle {
         x: bounds.x + TRACK_X,
@@ -506,13 +508,14 @@ mod tests {
         Switch::new(Tokens::default()).checked(checked)
     }
 
-    /// The root keeps the 6px margin on each side of the track, so the widget is
-    /// 44 wide even though only 32px of it reacts to the pointer.
+    /// The root ends at the outline's right edge but leaves the track inside
+    /// it, and only the track reacts to the pointer.
     #[test]
-    fn the_root_is_wide_enough_for_the_margins() {
-        assert_eq!((WIDTH, HEIGHT), (44.0, 16.0));
+    fn the_root_ends_on_the_outline() {
+        assert_eq!((WIDTH, HEIGHT), (39.0, 16.0));
         assert_eq!((TRACK_X, TRACK_WIDTH), (6.0, 32.0));
-        assert_eq!(TRACK_X + TRACK_WIDTH, WIDTH - 6.0);
+        assert_eq!(OUTLINE_X + OUTLINE_WIDTH, WIDTH);
+        assert_eq!(TRACK_X + TRACK_WIDTH, WIDTH - 1.0);
     }
 
     #[test]

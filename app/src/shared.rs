@@ -397,10 +397,14 @@ pub struct DropdownState {
     pub open: bool,
     /// `Dropdown.options`.
     pub options: Vec<crate::graphics::widgets::controls::dropdown::DropdownOption>,
-    /// `Dropdown.chosen`, so the list can mark the row in effect.
+    /// `Dropdown.current`: the key the open list marks as in effect.
     pub current: String,
-    /// `Dropdown.anchor-x`, `-y` and `-width`: where the row that opened it sits.
+    /// `Dropdown.owner`: the dropdown component the open list belongs to.
+    pub owner: String,
+    /// `Dropdown.anchor-x`, `-y` and `-width`: where the panel is anchored.
     pub anchor: (f32, f32, f32),
+    /// `Dropdown.expand-upwards`: open above the field instead of below it.
+    pub expand_upwards: bool,
 }
 
 /// `globals/tooltip.slint` and `globals/description-tooltip`: the generic pointer

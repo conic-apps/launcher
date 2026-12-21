@@ -166,7 +166,7 @@ impl DescriptionTooltipOverlay {
             .line_height(LABEL_LINE_HEIGHT)
             .font(tokens.body_font())
             .color(fade(tokens.default_text_color, LABEL_ALPHA))
-            .wrapping(iced::advanced::text::Wrapping::Word);
+            .wrapping(iced::advanced::text::Wrapping::WordOrGlyph);
 
         let frame_width = self.frame_width;
 

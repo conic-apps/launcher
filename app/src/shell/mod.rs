@@ -29,6 +29,7 @@ mod config_events;
 mod content;
 mod create_instance;
 mod dialogs;
+mod dropdown;
 mod game;
 mod instance_menu;
 mod launch;
@@ -252,6 +253,8 @@ pub enum Message {
     OpenLaunch,
     /// The platform asked the app to quit: `⌘Q`, the application menu, a logout.
     QuitRequested,
+    /// A later launch was handed over; bring the window forward.
+    FocusRequested,
     /// The instance menu's 200ms reveal has run its course: the layer unmounts.
     InstanceMenuSettled,
     /// An overlay layer's leave track has finished and the shell may drop it.
@@ -323,6 +326,14 @@ impl App {
     /// and what it answers is what everything that measures itself starts from.
     pub fn boot(config: config::Config) -> (Self, Task<Message>) {
         let mut app = Self::new(config);
+
+        // The first run opens on the wizard; everything else starts on the game
+        // screen. `config.setup_completed` is the only record of that choice.
+        if !app.shared.config.setup_completed {
+            app.shared.navigation.current = Screen::Setup;
+            let data = app.setup.data(&app.shared);
+            app.screens.setup.set_data(data);
+        }
 
         let size = iced::window::latest()
             .and_then(|window| iced::window::size(window).map(Message::Resized));
@@ -450,6 +461,7 @@ impl App {
             Message::Overlay(overlays::Message::AppScrim) => self.app_scrim(),
             Message::Overlay(overlays::Message::PaletteScrim) => self.palette_scrim(),
             Message::QuitRequested => self.quit_requested(),
+            Message::FocusRequested => iced::window::latest().and_then(iced::window::gain_focus),
             Message::LaunchFlow(inner) => self.launch_flow(inner),
             Message::OpenLaunch => self.open_launch(),
             Message::ContentIgnored => self.content_ignored(),
@@ -469,6 +481,7 @@ impl App {
                 overlays::Message::AccountDetails(inner) => self.account_details(inner),
                 overlays::Message::Crash(inner) => self.crash_message(inner),
                 overlays::Message::News(news) => self.news_overlay_message(news),
+                overlays::Message::Dropdown(inner) => self.dropdown_overlay_message(inner),
                 other => {
                     log::debug!(target: "app", "an overlay reported {other:?}; its binding is not wired yet");
 
@@ -525,6 +538,7 @@ impl App {
             crate::services::notifications::subscription().map(Message::Notifications),
             crate::services::notifications::target_subscription().map(Message::TaskNotice),
             super::native::quit_requests().map(|()| Message::QuitRequested),
+            super::native::focus_requests().map(|()| Message::FocusRequested),
             super::native::fullscreen_changes().map(Message::Fullscreen),
             // A close button on the frame runs the same flow as `⌘W`.
             iced::window::close_requests().map(|_| Message::QuitRequested),

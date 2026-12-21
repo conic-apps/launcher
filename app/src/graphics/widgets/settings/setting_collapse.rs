@@ -16,9 +16,8 @@
 //!   `linear` when it names no easing.
 //!
 //! The content's opacity animates with the same curve as its height in the
-//! `.slint` file, and it is the one thing that does not survive: iced has no
-//! per-element opacity, the rows belong to the caller, and this widget cannot
-//! reach their colors. The rows appear as the clip opens instead of fading in.
+//! `.slint` file through a renderer group, which also gives the revealed content
+//! the group's 8px bottom corners while its height is clipped mid-row.
 //!
 //! The header is not the `.slint` `SettingItem`: that file is ported on its own.
 //! What sits here is the part of it the group draws — the title, the optional
@@ -67,6 +66,12 @@ const BACKGROUND_DURATION: Duration = Duration::from_millis(50);
 /// content's own `animate height`.
 const DURATION: Duration = Duration::from_millis(200);
 
+/// The shortest gap between two relayouts of the animated height. iced's winit
+/// loop sends a RedrawRequested again immediately whenever one invalidates the
+/// layout; throttling lets the loop settle while the animation still runs at
+/// roughly display cadence.
+const LAYOUT_INTERVAL: Duration = Duration::from_millis(8);
+
 /// `easing: ease`.
 const CORNER_EASING: Easing = Easing::Custom(css_ease);
 
@@ -78,6 +83,10 @@ const CHEVRON_EASING: Easing = Easing::Custom(css_ease_in_out);
 
 /// `AppIcon { size: 17px }`, the chevron.
 const CHEVRON_SIZE: f32 = 17.0;
+/// `chevron-down.svg` reaches x=424 of its 512 view box (the 400 endpoint plus
+/// the 24 round cap), leaving this much empty space on the right; the drawing
+/// box is shifted right by it so the glyph lines up with the row controls.
+const CHEVRON_INK_INSET: f32 = CHEVRON_SIZE * (512.0 - 424.0) / 512.0;
 
 /// The `SettingItem`'s own padding, which is what the header's height is made of.
 const HEADER_PADDING: Padding = Padding {
@@ -305,7 +314,7 @@ where
         };
 
         let bounds = Rectangle {
-            x: header.x + header.width - HEADER_PADDING.right - CHEVRON_SIZE,
+            x: header.x + header.width - HEADER_PADDING.right - CHEVRON_SIZE + CHEVRON_INK_INSET,
             y: header.y + (header.height - CHEVRON_SIZE) / 2.0,
             width: CHEVRON_SIZE,
             height: CHEVRON_SIZE,
@@ -390,6 +399,10 @@ struct State {
     pressed: bool,
     /// The last interpolated values, kept because `draw` has no `Instant`.
     painted: Painted,
+    /// The last time the animated height was handed to a relayout.
+    last_layout: Option<Instant>,
+    /// The painted height moved since that relayout.
+    layout_stale: bool,
 }
 
 #[derive(Debug)]
@@ -423,6 +436,8 @@ impl State {
                 content: 0.0,
                 chevron: 0.0,
             },
+            last_layout: None,
+            layout_stale: false,
         }
     }
 }
@@ -649,11 +664,13 @@ where
                             target_chevron
                         },
                     };
-                    let changed = state.painted.content != painted.content
+                    let content_changed = state.painted.content != painted.content;
+                    let changed = content_changed
                         || state.painted.corners != painted.corners
                         || state.painted.background != painted.background
                         || state.painted.chevron != painted.chevron;
                     state.painted = painted;
+                    state.layout_stale |= content_changed;
 
                     if background_moving
                         || corners_moving
@@ -661,10 +678,24 @@ where
                         || chevron_moving
                         || changed
                     {
-                        // A redraw moves the clip, a layout closes the gap the
-                        // folded rows leave behind.
                         shell.request_redraw();
-                        shell.invalidate_layout();
+                    }
+
+                    // Only the folded rows' height changes the layout; the hover
+                    // wash and chevron are paint-only. Invalidating the layout for
+                    // them relaid the whole drawer on every hover frame while the
+                    // list scrolled under the pointer.
+                    if content_moving || state.layout_stale {
+                        let due = !content_moving
+                            || state
+                                .last_layout
+                                .is_none_or(|last| now.duration_since(last) >= LAYOUT_INTERVAL);
+
+                        if due {
+                            state.last_layout = Some(now);
+                            state.layout_stale = false;
+                            shell.invalidate_layout();
+                        }
                     }
                 }
                 _ => {}
@@ -768,24 +799,39 @@ where
             return;
         }
 
-        renderer.with_layer(content, |renderer| {
-            for ((row, child), child_layout) in self
-                .rows
-                .iter()
-                .zip(tree.children[1..].iter())
-                .zip(layout.children().skip(1))
-            {
-                row.as_widget().draw(
-                    child,
-                    renderer,
-                    theme,
-                    style,
-                    child_layout,
-                    cursor,
-                    viewport,
-                );
-            }
-        });
+        // The content fades with its height, and its visible bottom edge keeps
+        // the group's 8px corners while the clip cuts through a row. The rows
+        // themselves still carry `group-last`; this rounded group is what keeps
+        // the shape during the transition rather than showing a raw rectangular
+        // clip.
+        let content_height = painted.content.clamp(0.0, 1.0);
+        renderer.with_group(
+            content,
+            iced::advanced::renderer::Group::opacity(content_height).radius(Radius {
+                top_left: 0.0,
+                top_right: 0.0,
+                bottom_right: GROUP_RADIUS,
+                bottom_left: GROUP_RADIUS,
+            }),
+            |renderer| {
+                for ((row, child), child_layout) in self
+                    .rows
+                    .iter()
+                    .zip(tree.children[1..].iter())
+                    .zip(layout.children().skip(1))
+                {
+                    row.as_widget().draw(
+                        child,
+                        renderer,
+                        theme,
+                        style,
+                        child_layout,
+                        cursor,
+                        viewport,
+                    );
+                }
+            },
+        );
     }
 
     fn overlay<'b>(

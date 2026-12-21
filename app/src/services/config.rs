@@ -222,6 +222,16 @@ pub fn active_language_code(configured: Option<&str>) -> String {
         .unwrap_or_else(|| config::get_system_language().to_string())
 }
 
+/// `minecraft_version_wiki_url`: the wiki page for a Java Edition version, in
+/// Chinese for the `zh_cn`/`zh_tw` interface and English otherwise.
+pub fn minecraft_version_wiki_url(language: &str, version: &str) -> String {
+    if language.starts_with("zh") {
+        format!("https://zh.minecraft.wiki/w/Java%E7%89%88{version}")
+    } else {
+        format!("https://minecraft.wiki/w/Java_Edition_{version}")
+    }
+}
+
 /// `AppConfig.gc`, as the label the drawer's dropdown and the instance form carry.
 pub fn gc_to_str(gc: &config::launch::GC) -> &'static str {
     match gc {
@@ -280,6 +290,14 @@ pub fn copy_to_clipboard(text: &str) -> std::io::Result<()> {
         .ok_or_else(|| std::io::Error::other("could not open the system clipboard"))?
         .set_text(text)
         .map_err(|error| std::io::Error::other(error.to_string()))
+}
+
+/// Releases the clipboard handle on exit, so `arboard`'s background thread can be
+/// joined before the process ends.
+pub fn drop_clipboard() {
+    if let Ok(mut clipboard) = CLIPBOARD.lock() {
+        clipboard.take();
+    }
 }
 
 #[cfg(test)]

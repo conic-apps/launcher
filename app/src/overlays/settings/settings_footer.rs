@@ -93,6 +93,11 @@ impl<'a> Footer<'a> {
             color
         };
         let logo_ink = tokens.text;
+        let name_font = iced::Font {
+            weight: iced::font::Weight::Semibold,
+            ..tokens.body_font()
+        };
+        let fine_font = tokens.body_font();
 
         let mut column = Column::new()
             .width(Length::Fill)
@@ -139,10 +144,7 @@ impl<'a> Footer<'a> {
             .push(
                 text(name())
                     .size(NAME_SIZE)
-                    .font(iced::Font {
-                        weight: iced::font::Weight::Semibold,
-                        ..iced::Font::default()
-                    })
+                    .font(name_font)
                     .color(ink)
                     .width(Length::Fill)
                     .align_x(iced::Center),
@@ -155,6 +157,7 @@ impl<'a> Footer<'a> {
             .push(
                 text(self.app_version)
                     .size(FINE_SIZE)
+                    .font(fine_font)
                     .color(ink)
                     .width(Length::Fill)
                     .align_x(iced::Center),
@@ -167,6 +170,7 @@ impl<'a> Footer<'a> {
             .push(
                 text(COPYRIGHT)
                     .size(FINE_SIZE)
+                    .font(fine_font)
                     .color(ink)
                     .width(Length::Fill)
                     .align_x(iced::Center),

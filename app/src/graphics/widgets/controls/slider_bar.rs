@@ -59,6 +59,9 @@ const TRACK: Color = Color {
 
 /// `width: 12px; height: 12px`.
 const THUMB_SIZE: f32 = 12.0;
+/// Half the thumb, the distance its centre stops short of either end so the
+/// circle never paints outside the widget.
+const THUMB_INSET: f32 = THUMB_SIZE / 2.0;
 
 /// `border-radius: 100px` on a 12px square: a circle, which every renderer
 /// clamps to half the shortest side.
@@ -190,11 +193,12 @@ impl<'a, Message> SliderBar<'a, Message> {
     /// `value-at`: the value a pointer `x` off the track's left edge picks out.
     /// A non-positive step holds the minimum, as does a degenerate range.
     fn value_at(&self, x: f32, width: f32) -> i32 {
-        if self.max <= self.min || self.step <= 0 || width <= 0.0 {
+        let travel = width - THUMB_SIZE;
+        if self.max <= self.min || self.step <= 0 || travel <= 0.0 {
             return self.min;
         }
 
-        let share = (x / width).clamp(0.0, 1.0);
+        let share = ((x - THUMB_INSET) / travel).clamp(0.0, 1.0);
         let steps = (share * (self.max - self.min) as f32 / self.step as f32).round();
 
         self.min + steps as i32 * self.step
@@ -496,7 +500,9 @@ where
         } else {
             self.percent()
         };
-        let fill = shown * bounds.width;
+        let travel = (bounds.width - THUMB_SIZE).max(0.0);
+        let thumb_x = bounds.x + THUMB_INSET + shown * travel;
+        let fill = if shown > 0.0 { thumb_x - bounds.x } else { 0.0 };
         let opacity = if self.slider_enabled { 1.0 } else { DISABLED };
 
         // Slint's default `y` centres an element in its parent: the rail sits in
@@ -515,12 +521,12 @@ where
             );
         }
 
-        // The thumb is centred on the value, so half of it overhangs each end.
-        // Its scale is about that centre: animating its size instead would
-        // re-target the height from the width every frame and make the dot grow
-        // wide before it grows tall.
+        // The thumb's centre travels inside the rail, keeping the circle inside
+        // the widget at both ends. Its scale is about that centre: animating
+        // its size instead would re-target the height from the width every
+        // frame and make the dot grow wide before it grows tall.
         let size = THUMB_SIZE * state.scale_at;
-        let center = Point::new(bounds.x + fill, bounds.y + bounds.height / 2.0);
+        let center = Point::new(thumb_x, bounds.y + bounds.height / 2.0);
 
         renderer.fill_quad(
             quad(

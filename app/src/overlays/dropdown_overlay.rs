@@ -2,34 +2,32 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/dropdown-overlay.slint`: the list a [`crate::graphics::widgets::DropdownSelect`]
-//! opens, mounted at the app root so no clipping container cuts it off.
+//! `overlays/dropdown-overlay.slint`: the list a dropdown field opens, mounted
+//! at the app root so no clipping container cuts it off.
 //!
-//! The entries, the anchored box and the upward flip are the caller's, because a
-//! `view` reads no global and cannot measure the window.
-//!
-//! What the `.slint` does that this port cannot:
-//!
-//! * The 200ms `panel-height`/`panel-opacity` reveal, and with it the clipped
-//!   viewport the rows grow out of, is
-//!   [`crate::graphics::widgets::Reveal`]: the band clips the panel as it grows
-//!   and fades what is in it as one picture. The closing half is the caller's,
-//!   since iced unmounts an element the moment its layer stops asking for it.
-//! * The `animate background { duration: 30ms }` on a row, for the same reason.
-//! * The `scroll-event => accept` guards that keep a wheel from scrolling the
-//!   screen below. iced's `mouse_area` reports no wheel, so a wheel over the
-//!   panel still reaches the scrollable underneath.
-//!
-//! The choice itself is not a gap: a row reports [`Message::Chosen`] with its
-//! key, which is what `Dropdown.chosen` plus the `choose-serial` bump used to
-//! say.
+//! The panel keeps its final size while its viewport grows from the anchor over
+//! 200ms `ease`, or shrinks back for the closing half; the rows are 26px with
+//! 4px gaps, a 10px/8px inset and the 1px `controllers-border` hairline, and a
+//! row eases its fill over 30ms. The panel is mounted by the shell until the
+//! leave timer has played out, so the closing animation is not a snap.
 
-use iced::widget::{column, container, mouse_area, text};
-use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Vector};
+use std::time::Duration;
+
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::text::Wrapping;
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
+use iced::animation::{Animation, Easing};
+use iced::time::Instant;
+use iced::widget::{MouseArea, column, container, mouse_area, row, space, stack, text};
+use iced::{
+    Background, Border, Color, Element, Event, Length, Padding, Pixels, Point, Rectangle, Shadow,
+    Size, Theme, Vector, mouse, window,
+};
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::Reveal;
-use crate::graphics::widgets::{AppIcon, DropdownOption};
+use crate::graphics::widgets::{AppIcon, DropdownOption, Reveal};
 
 /// `natural-height: 18px + count * 26px + max(0, count - 1) * 4px`.
 const PANEL_PADDING: f32 = 18.0;
@@ -44,17 +42,21 @@ const LIST_PADDING: Padding = Padding {
     left: 10.0,
 };
 
-/// `panel.border-radius: Theme.dialog-border-radius` is passed in through the
-/// tokens; the border itself is the 1px `controllers-border` hairline.
+/// `panel.border-radius: Theme.dialog-border-radius`.
 const BORDER_WIDTH: f32 = 1.0;
 
 /// `drop-shadow-color: #4500611d`, `drop-shadow-blur: 10px`.
-const SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 69.0 / 255.0);
-const SHADOW_BLUR: f32 = 10.0;
+const SHADOW: Color = Color::from_rgba8(0x45, 0x00, 0x61, 0x1d as f32 / 255.0);
 
-/// The current entry's `#ffffff17` fill. The `#ffffff1f` a hovered row takes has
-/// no counterpart: a ported `container` does not track the pointer.
-const CURRENT_FILL: Color = Color::from_rgba(1.0, 1.0, 1.0, 23.0 / 255.0);
+/// The current entry's `#ffffff17` and the hovered row's `#ffffff1f` white
+/// veils. They are composited over the panel's `base` in sRGB rather than passed
+/// as translucent fills: the renderer blends in linear RGB, which makes a 9%
+/// white veil look several times brighter than Slint's.
+const CURRENT_VEIL: f32 = 23.0 / 255.0;
+const HOVER_VEIL: f32 = 31.0 / 255.0;
+
+/// `animate background { duration: 30ms }` on a row.
+const ROW_FADE: Duration = Duration::from_millis(30);
 
 /// The labels: `font-size: 12px`, `transparentize(0.1)`.
 const LABEL_SIZE: f32 = 12.0;
@@ -121,8 +123,7 @@ impl DropdownOverlay {
         self
     }
 
-    /// `natural-height`: the `.slint` derives it from the entry count; the caller
-    /// passes the same number in.
+    /// `natural-height`: the `.slint` derives it from the entry count.
     pub fn natural_height(mut self, natural_height: f32) -> Self {
         self.natural_height = natural_height;
         self
@@ -133,35 +134,33 @@ impl DropdownOverlay {
         self.options.len()
     }
 
-    /// `natural-height` from the entry count, for a caller that has none yet.
+    /// `natural-height` from the entry count.
     pub fn height_for(count: usize) -> f32 {
         PANEL_PADDING + count as f32 * ROW_HEIGHT + count.saturating_sub(1) as f32 * ROW_SPACING
     }
 
+    /// The layer, including its outside-click shield and its reveal animation.
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        if !self.open {
-            return iced::widget::space().into();
-        }
-
-        let mut rows = column![].spacing(ROW_SPACING);
+        let mut rows = column![].spacing(ROW_SPACING).width(Length::Fill);
 
         for option in &self.options {
             let selected = option.key == self.current;
-            let label_text = option.label.clone();
-            let icon = option.icon.clone();
+            let label = container(
+                text(option.label.clone())
+                    .size(Pixels(LABEL_SIZE))
+                    .font(tokens.body_font())
+                    .color(fade(tokens.default_text_color, LABEL_ALPHA))
+                    .wrapping(Wrapping::None),
+            )
+            .width(Length::Fill)
+            .clip(true);
 
-            let label = text(label_text)
-                .size(Pixels(LABEL_SIZE))
-                .font(tokens.body_font())
-                .color(fade(tokens.default_text_color, LABEL_ALPHA))
-                .width(Length::Fill);
-
-            let mut line = iced::widget::row![].spacing(8.0);
-            if !icon.is_empty() {
-                line = line.push(AppIcon::new(tokens, icon).size(14.0));
+            let mut line = row![].spacing(8.0).align_y(iced::Alignment::Center);
+            if !option.icon.is_empty() {
+                line = line.push(AppIcon::new(tokens, option.icon.clone()).size(14.0));
             }
 
-            let row = line
+            let content: Element<'static, Message> = line
                 .push(label)
                 .padding(Padding {
                     top: 0.0,
@@ -169,10 +168,17 @@ impl DropdownOverlay {
                     bottom: 0.0,
                     left: 8.0,
                 })
+                .width(Length::Fill)
                 .height(Length::Fixed(ROW_HEIGHT))
-                .align_y(iced::Alignment::Center);
+                .align_y(iced::Alignment::Center)
+                .into();
 
-            rows = rows.push(self.row(tokens, row.into(), selected, option.key.clone()));
+            rows = rows.push(DropdownRow {
+                tokens,
+                selected,
+                key: option.key.clone(),
+                content,
+            });
         }
 
         let panel = container(rows)
@@ -186,77 +192,50 @@ impl DropdownOverlay {
                     width: BORDER_WIDTH,
                     radius: tokens.dialog_border_radius.into(),
                 },
-                shadow: Shadow {
-                    color: SHADOW,
-                    offset: Vector::ZERO,
-                    blur_radius: SHADOW_BLUR,
-                },
+                shadow: Shadow::default(),
                 ..container::Style::default()
             });
 
-        // `revealed`/`panel-opacity`: the panel is laid out at its natural height
-        // and drawn through a band that grows from the anchor, faded as it goes.
-        // The shadow is cast from the band itself, because the revealed layer
-        // would cut the panel's own shadow off at its edge.
-        let panel: Element<'static, Message> = Reveal::new(panel, true)
+        // Swallows the wheel over the panel so the scroller beneath it does not
+        // move, like the `.slint` `panel-touch` returning `accept`.
+        let panel = MouseArea::new(panel)
+            .on_press(Message::Consumed)
+            .on_scroll(|_| Message::Consumed);
+
+        let panel: Element<'static, Message> = Reveal::new(panel, self.open)
             .flip_y(self.expand_upwards)
             .shadow(
                 Shadow {
                     color: SHADOW,
                     offset: Vector::ZERO,
-                    blur_radius: SHADOW_BLUR,
+                    blur_radius: 10.0,
                 },
                 tokens.dialog_border_radius,
             )
             .into();
 
-        // While open, `panel-height` equals `natural-height`, so the viewport's
-        // upward edge lands on the anchor either way.
-        let y = self.anchor_y;
-
-        // The `.slint` places the viewport at an absolute `x`/`y`; iced pads it in
-        // from the top-left corner of the window instead.
-        container(panel)
+        let positioned = container(panel)
             .width(Length::Fill)
             .height(Length::Fill)
             .align_x(iced::alignment::Horizontal::Left)
             .align_y(iced::alignment::Vertical::Top)
             .padding(Padding {
-                top: y.max(0.0),
+                top: self.anchor_y.max(0.0),
                 right: 0.0,
                 bottom: 0.0,
                 left: self.anchor_x.max(0.0),
-            })
-            .into()
-    }
-
-    /// One row: the resting/hover/current fills, and the press that reports it.
-    fn row(
-        &self,
-        tokens: Tokens,
-        content: Element<'static, Message>,
-        selected: bool,
-        key: String,
-    ) -> Element<'static, Message> {
-        let radius = tokens.controllers_border_radius;
-
-        let fill = container(content)
-            .width(Length::Fill)
-            .height(Length::Fixed(ROW_HEIGHT))
-            .style(move |_| container::Style {
-                background: Some(Background::Color(if selected {
-                    CURRENT_FILL
-                } else {
-                    Color::TRANSPARENT
-                })),
-                border: Border {
-                    radius: radius.into(),
-                    ..Border::default()
-                },
-                ..container::Style::default()
             });
 
-        mouse_area(fill).on_press(Message::Chosen(key)).into()
+        let dismiss: Element<'static, Message> =
+            mouse_area(space().width(Length::Fill).height(Length::Fill))
+                .on_press(Message::Dismissed)
+                .on_scroll(|_| Message::Consumed)
+                .into();
+
+        stack![dismiss, positioned]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into()
     }
 }
 
@@ -266,17 +245,227 @@ impl Default for DropdownOverlay {
     }
 }
 
+/// One row: hover/current fill with the `.slint` 30ms background ease, and the
+/// press that reports the key.
+struct DropdownRow {
+    tokens: Tokens,
+    selected: bool,
+    key: String,
+    content: Element<'static, Message>,
+}
+
+#[derive(Debug)]
+struct RowState {
+    hover: Animation<f32>,
+    value: f32,
+    hovered: bool,
+    pressed: bool,
+    last: Option<bool>,
+}
+
+impl RowState {
+    fn new() -> Self {
+        Self {
+            hover: Animation::new(0.0)
+                .duration(ROW_FADE)
+                .easing(Easing::Linear),
+            value: 0.0,
+            hovered: false,
+            pressed: false,
+            last: None,
+        }
+    }
+}
+
+impl Widget<Message, Theme, iced::Renderer> for DropdownRow {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(ROW_HEIGHT))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.content)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.content));
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<RowState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(RowState::new())
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let size = limits.resolve(Length::Fill, Length::Fixed(ROW_HEIGHT), Size::ZERO);
+        let child = self.content.as_widget_mut().layout(
+            &mut tree.children[0],
+            renderer,
+            &layout::Limits::new(size, size),
+        );
+
+        layout::Node::with_children(size, vec![child])
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        _renderer: &iced::Renderer,
+        _clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        _viewport: &Rectangle,
+    ) {
+        let hovered = cursor.is_over(layout.bounds());
+        let state = tree.state.downcast_mut::<RowState>();
+
+        if state.hovered != hovered {
+            state.hovered = hovered;
+            shell.request_redraw();
+        }
+
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
+                state.pressed = true;
+                shell.capture_event();
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if state.pressed => {
+                state.pressed = false;
+                shell.capture_event();
+
+                if hovered {
+                    shell.publish(Message::Chosen(self.key.clone()));
+                }
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                if state.last != Some(hovered) {
+                    state.last = Some(hovered);
+                    state.hover.go_mut(f32::from(hovered), *now);
+                }
+
+                if state.hover.is_animating(*now) {
+                    shell.request_redraw();
+                }
+            }
+            _ => {}
+        }
+
+        let now = Instant::now();
+        state.value = if state.hover.is_animating(now) {
+            state.hover.interpolate_with(|value| value, now)
+        } else if hovered {
+            1.0
+        } else {
+            0.0
+        };
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        if cursor.is_over(layout.bounds()) {
+            mouse::Interaction::None
+        } else {
+            mouse::Interaction::default()
+        }
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let state = tree.state.downcast_ref::<RowState>();
+        let bounds = layout.bounds();
+        let fill = if self.selected {
+            over(self.tokens.base, Color::WHITE, CURRENT_VEIL)
+        } else {
+            over(self.tokens.base, Color::WHITE, HOVER_VEIL * state.value)
+        };
+
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds,
+                border: Border {
+                    color: Color::TRANSPARENT,
+                    width: 0.0,
+                    radius: self.tokens.controllers_border_radius.into(),
+                },
+                shadow: Shadow::default(),
+                snap: true,
+            },
+            Background::Color(fill),
+        );
+
+        if let Some(child) = layout.children().next() {
+            self.content.as_widget().draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                child,
+                cursor,
+                viewport,
+            );
+        }
+    }
+}
+
+impl From<DropdownRow> for Element<'static, Message> {
+    fn from(row: DropdownRow) -> Self {
+        Self::new(row)
+    }
+}
+
 /// `DropdownOverlay`'s callback.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
     /// A row was pressed: its key becomes `Dropdown.chosen`, the serial bumps and
     /// the list closes.
     Chosen(String),
+    /// The outside shield was pressed or the wheel was swallowed.
+    Dismissed,
+    /// A press on the panel's own padding, or a wheel over it, was consumed so
+    /// it neither closes the list nor scrolls the scroller beneath it.
+    Consumed,
 }
 
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color
+}
+
+fn over(base: Color, veil: Color, amount: f32) -> Color {
+    let amount = amount.clamp(0.0, 1.0);
+    Color {
+        r: base.r * (1.0 - amount) + veil.r * amount,
+        g: base.g * (1.0 - amount) + veil.g * amount,
+        b: base.b * (1.0 - amount) + veil.b * amount,
+        a: 1.0,
+    }
 }
 
 /// The dropdown layer from the shared dropdown state.
@@ -286,12 +475,14 @@ pub fn overlay(state: &crate::shared::DropdownState, tokens: Tokens) -> Element<
         .current(state.current.clone())
         .options(state.options.clone())
         .anchor(state.anchor.0, state.anchor.1, state.anchor.2)
+        .expand_upwards(state.expand_upwards)
+        .natural_height(DropdownOverlay::height_for(state.options.len()))
         .view(tokens)
 }
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Theme};
+    use iced::{Color, Element, Length, Theme};
 
     use super::{DropdownOverlay, Message};
     use crate::graphics::Tokens;
@@ -316,9 +507,23 @@ mod tests {
     }
 
     #[test]
-    fn a_closed_list_draws_nothing() {
+    fn the_layer_fills_the_window_for_its_outside_shield() {
         let closed = DropdownOverlay::new();
         let view: Element<'_, Message, Theme> = closed.view(Tokens::default());
-        assert_eq!(view.as_widget().size_hint().width, Length::Shrink);
+        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
+    }
+    #[test]
+    fn a_row_veil_is_blended_over_the_panel_base_opaque() {
+        let base = Tokens::default().base;
+        let selected = super::over(base, Color::WHITE, super::CURRENT_VEIL);
+        let hovered = super::over(base, Color::WHITE, super::HOVER_VEIL);
+
+        assert_eq!(selected.a, 1.0);
+        assert_eq!(hovered.a, 1.0);
+        assert!(
+            (selected.r - (base.r * (1.0 - super::CURRENT_VEIL) + super::CURRENT_VEIL)).abs()
+                < 1e-6
+        );
+        assert!(hovered.r > selected.r && hovered.r < 1.0);
     }
 }

@@ -324,6 +324,7 @@ impl Background {
                 let now = Instant::now();
                 let dt = now.duration_since(self.last_tick).as_secs_f32();
                 self.last_tick = now;
+                let mut task = Task::none();
 
                 if let Some(until) = self.debounce
                     && now >= until
@@ -331,19 +332,15 @@ impl Background {
                     self.debounce = None;
 
                     if self.target != self.settled && self.fade.is_none() {
-                        let slot = self
-                            .shown
-                            .map(|shown| 1 - shown)
-                            .filter(|_| matches!(self.target, Source::Image { .. }));
-
-                        self.begin_fade(slot, now);
+                        let target = self.target.clone();
+                        task = self.start_fade(target, now);
                     }
                 }
 
                 self.apply_fade(now);
                 self.push_parallax(shared, dt);
 
-                Task::none()
+                task
             }
             Message::SettingsChanged => {
                 // A config edit re-resolves, and a burst of edits — dragging a
@@ -542,6 +539,11 @@ impl Background {
             } => {
                 let slot = 1 - self.shown.unwrap_or(1);
                 self.slots[slot].source = Some(target.clone());
+                // The slot is heading for full opacity even while its decode is
+                // still in flight; `Loaded` starts the fade only for a slot that
+                // is wanted. Without this a picture decoded after a removal never
+                // shows until the next restart.
+                self.slots[slot].target = 1.0;
 
                 match self.cache.get(path, modified) {
                     Some(cached) => {
@@ -621,6 +623,9 @@ impl Background {
                 self.shown = Some(slot);
                 self.settled = self.slots[slot].source.clone().unwrap_or(Source::Nothing);
                 self.slots[slot].opacity = 1.0;
+            } else {
+                self.shown = None;
+                self.settled = Source::Nothing;
             }
 
             if let Some(slot) = fade.outgoing {
@@ -1161,5 +1166,78 @@ mod tests {
         shared.config.appearance.background_darkness = 90;
         background.slots[0].source = None;
         assert_eq!(background.dim(&shared), 0.0);
+    }
+    /// Removing the picture and choosing another one later must bring the new
+    /// picture in: the non-cached decode path used to leave the slot's target at
+    /// zero, so `Loaded` never started the fade until a restart.
+    #[test]
+    fn a_picture_chosen_after_a_removal_is_wanted_while_it_decodes() {
+        let dir = std::env::temp_dir().join("conic-background-remove-readd");
+        std::fs::create_dir_all(&dir).expect("a temp dir");
+        let first = dir.join("first.png");
+        let second = dir.join("second.png");
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([10, 20, 30, 255]))
+            .save(&first)
+            .expect("a png");
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([40, 50, 60, 255]))
+            .save(&second)
+            .expect("a png");
+
+        let mut shared =
+            crate::shared::Shared::new(config_with(Some(first.to_str().expect("a path")), 0));
+        let mut background = super::Background::new();
+        let _ = background.refresh(&shared);
+
+        // Remove the picture and let its fade out finish.
+        background.last_change = Instant::now() - Duration::from_secs(1);
+        shared.config.appearance.background_image = None;
+        let _ = background.refresh(&shared);
+        let fade = background.fade.expect("the removal fade");
+        background.apply_fade(fade.started + Duration::from_millis(super::FADE_MS as u64 + 1));
+        assert_eq!(background.shown, None);
+        assert!(matches!(background.target, Source::Nothing));
+
+        // Choose a different picture: its decode is not cached yet, so the slot
+        // must already be wanted when the reply lands.
+        background.last_change = Instant::now() - Duration::from_secs(1);
+        shared.config.appearance.background_image =
+            Some(second.to_str().expect("a path").to_owned());
+        let _ = background.refresh(&shared);
+        assert!(matches!(background.target, Source::Image { .. }));
+        assert_eq!(background.slots[0].target, 1.0);
+        assert!(background.fade.is_none());
+    }
+    /// A change inside the burst window arms the debounce; when the clock
+    /// expires it must start the real fade (and its decode), not jump straight to
+    /// a cross-fade of an empty slot.
+    #[test]
+    fn the_debounced_fade_reads_the_picture_it_waited_for() {
+        let dir = std::env::temp_dir().join("conic-background-debounce");
+        std::fs::create_dir_all(&dir).expect("a temp dir");
+        let path = dir.join("chosen.png");
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([10, 20, 30, 255]))
+            .save(&path)
+            .expect("a png");
+
+        let mut shared = crate::shared::Shared::new(config_with(None, 0));
+        let mut background = super::Background::new();
+        let _ = background.refresh(&shared);
+
+        background.last_change = Instant::now();
+        shared.config.appearance.background_image = Some(path.to_str().expect("a path").to_owned());
+        let _ = background.refresh(&shared);
+        assert!(background.debounce.is_some());
+        assert!(background.fade.is_none());
+
+        background.debounce = Some(Instant::now());
+        let _ = background.update(super::Message::Tick, &mut shared);
+
+        assert!(matches!(background.target, Source::Image { .. }));
+        assert!(matches!(
+            background.slots[0].source,
+            Some(Source::Image { .. })
+        ));
+        assert_eq!(background.slots[0].target, 1.0);
+        assert!(background.fade.is_none());
     }
 }

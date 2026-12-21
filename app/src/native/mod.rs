@@ -54,6 +54,40 @@ fn send_quit() {
     let _ = sender.unbounded_send(());
 }
 
+static FOCUS_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<()>> =
+    std::sync::OnceLock::new();
+static FOCUS_RECEIVER: std::sync::Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
+    std::sync::Mutex::new(None);
+
+/// Brings the running window to the front when another launch is handed over.
+pub fn request_focus() {
+    let sender = FOCUS_SENDER.get_or_init(|| {
+        let (sender, receiver) = futures::channel::mpsc::unbounded();
+
+        if let Ok(mut slot) = FOCUS_RECEIVER.lock() {
+            *slot = Some(receiver);
+        }
+
+        sender
+    });
+
+    let _ = sender.unbounded_send(());
+}
+
+/// Every focus request, as one stream.
+pub fn focus_requests() -> iced::Subscription<()> {
+    iced::Subscription::run(|| {
+        let receiver = FOCUS_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
+
+        futures::stream::unfold(receiver, |state| async move {
+            let mut receiver = state?;
+            futures::StreamExt::next(&mut receiver).await?;
+
+            Some(((), Some(receiver)))
+        })
+    })
+}
+
 /// Every terminate request, as one stream.
 pub fn quit_requests() -> iced::Subscription<()> {
     iced::Subscription::run(|| {

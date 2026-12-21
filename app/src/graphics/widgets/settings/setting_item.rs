@@ -21,9 +21,9 @@
 //!   multiplies into every colour this file paints or bakes into a text or icon.
 //!   The trailing control is the caller's element, so the caller has to hand it
 //!   the same state.
-//! * `overflow: elide` and `max-lines` — iced has no ellipsis, so the text
-//!   column is clipped to its box: a title is cut, a pinned description loses
-//!   the lines that do not fit.
+//! * `overflow: elide` and `max-lines` — a one-line pinned description is
+//!   measured and ended with `…` here, while multi-line descriptions and titles
+//!   are clipped to their box because iced shapes no ellipsis of its own.
 //! * The tooltip the `.slint` hangs on an elided title; it is gated on a
 //!   measurement only layout knows, and iced fixes a tooltip's text when the
 //!   element is built. The pinned description's tooltip is the row's own overlay
@@ -44,11 +44,14 @@ use iced::advanced::image;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::overlay;
 use iced::advanced::renderer;
-use iced::advanced::text::Wrapping;
+use iced::advanced::text::{
+    Alignment, LineHeight, Paragraph as _, Shaping, Text as TextLayout, Wrapping,
+};
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget};
 use iced::animation::{Animation, Easing};
 use iced::border::Radius;
+use iced::time::Instant;
 use iced::widget::canvas;
 use iced::widget::container;
 use iced::{
@@ -123,6 +126,13 @@ const DESCRIPTION_LINE_HEIGHT: f32 = 18.0;
 /// text is clipped here so a second line never shows through the rest of it.
 const DESCRIPTION_LINE_PIXELS: f32 = DESCRIPTION_SIZE * DESCRIPTION_LINE_FACTOR;
 
+/// `description-tooltip.slint`'s reveal: 200ms `cubic-bezier(0.215, 0.61,
+/// 0.355, 1)`, a 16ms start frame and a 240ms leave before the panel unmounts.
+const TOOLTIP_REVEAL: Duration = Duration::from_millis(200);
+const TOOLTIP_START_HOLD: Duration = Duration::from_millis(16);
+const TOOLTIP_LEAVE: Duration = Duration::from_millis(240);
+const TOOLTIP_EASING: Easing = Easing::Custom(tooltip_ease);
+
 /// The description tooltip's panel: `frame-width: 2px`, `padding-h: 10px`,
 /// `padding-v: 8px`, radius 8 and its shadow.
 const TOOLTIP_FRAME: f32 = 2.0;
@@ -132,7 +142,10 @@ const TOOLTIP_RADIUS: f32 = 8.0;
 const TOOLTIP_EDGE_MARGIN: f32 = 8.0;
 const TOOLTIP_LABEL_ALPHA: f32 = 0.9;
 const TOOLTIP_SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 0x71 as f32 / 255.0);
-const TOOLTIP_SHADOW_BLUR: f32 = 16.0;
+/// Slint's `drop-shadow-blur: 16px` is a CSS blur (Gaussian sigma 8px), while
+/// iced ramps its shadow linearly over the whole blur radius; 16px reads
+/// noticeably heavier next to the panel, so 12px matches the near falloff.
+const TOOLTIP_SHADOW_BLUR: f32 = 12.0;
 
 /// `group-radius`: the group cannot round or clip its rows, so the two rows at
 /// its edges round their own corners.
@@ -617,6 +630,8 @@ struct State {
     description_hover: bool,
     /// The pointer is on the description tooltip's panel.
     over_panel: bool,
+    /// The description tooltip's `closed`/`starting`/`shown`/`leaving` machine.
+    tooltip: Tooltip,
 }
 
 impl State {
@@ -635,6 +650,114 @@ impl State {
             parts: Parts::default(),
             description_hover: false,
             over_panel: false,
+            tooltip: Tooltip::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TooltipPhase {
+    Closed,
+    Starting,
+    Shown,
+    Leaving,
+}
+
+#[derive(Debug)]
+struct Tooltip {
+    phase: TooltipPhase,
+    open: Animation<f32>,
+    painted: f32,
+    wanted: bool,
+    hold_until: Option<Instant>,
+    leave_until: Option<Instant>,
+}
+
+impl Tooltip {
+    fn new() -> Self {
+        Self {
+            phase: TooltipPhase::Closed,
+            open: Animation::new(0.0)
+                .duration(TOOLTIP_REVEAL)
+                .easing(TOOLTIP_EASING),
+            painted: 0.0,
+            wanted: false,
+            hold_until: None,
+            leave_until: None,
+        }
+    }
+
+    fn visible(&self) -> bool {
+        self.phase != TooltipPhase::Closed
+    }
+
+    /// `changed wanted` plus the two timers and the height/opacity animation
+    /// from `description-tooltip.slint`.
+    fn update<Message>(&mut self, wanted: bool, event: &Event, shell: &mut Shell<'_, Message>) {
+        let now = match event {
+            Event::Window(window::Event::RedrawRequested(now)) => *now,
+            _ => Instant::now(),
+        };
+
+        if wanted != self.wanted {
+            self.wanted = wanted;
+
+            if wanted {
+                match self.phase {
+                    TooltipPhase::Closed => {
+                        self.phase = TooltipPhase::Starting;
+                        let until = now + TOOLTIP_START_HOLD;
+                        self.hold_until = Some(until);
+                        shell.request_redraw_at(until);
+                    }
+                    TooltipPhase::Leaving => {
+                        self.phase = TooltipPhase::Shown;
+                        self.leave_until = None;
+                        self.open.go_mut(1.0, now);
+                        shell.request_redraw();
+                    }
+                    TooltipPhase::Starting | TooltipPhase::Shown => {}
+                }
+            } else if !matches!(self.phase, TooltipPhase::Closed | TooltipPhase::Leaving) {
+                self.phase = TooltipPhase::Leaving;
+                let until = now + TOOLTIP_LEAVE;
+                self.leave_until = Some(until);
+                self.open.go_mut(0.0, now);
+                shell.request_redraw();
+                shell.request_redraw_at(until);
+            }
+        }
+
+        if self.phase == TooltipPhase::Starting && self.hold_until.is_some_and(|until| now >= until)
+        {
+            self.phase = TooltipPhase::Shown;
+            self.hold_until = None;
+            self.open.go_mut(1.0, now);
+            shell.request_redraw();
+        }
+
+        let moving = self.open.is_animating(now);
+        let target = if self.phase == TooltipPhase::Shown {
+            1.0
+        } else {
+            0.0
+        };
+        self.painted = if moving {
+            self.open.interpolate_with(|value| value, now)
+        } else {
+            target
+        };
+
+        if moving {
+            shell.request_redraw();
+        }
+
+        if self.phase == TooltipPhase::Leaving && self.leave_until.is_some_and(|until| now >= until)
+        {
+            self.phase = TooltipPhase::Closed;
+            self.hold_until = None;
+            self.leave_until = None;
+            self.painted = 0.0;
         }
     }
 }
@@ -679,8 +802,9 @@ where
         let trailing_width = trailing
             .as_ref()
             .map_or(0.0, |trailing| trailing.bounds().width);
+        let has_trailing = self.trailing.is_some();
         let trailing_box = if self.navigable {
-            CHEVRON_SIZE + CHEVRON_SPACING + trailing_width
+            CHEVRON_SIZE + if has_trailing { CHEVRON_SPACING } else { 0.0 } + trailing_width
         } else {
             trailing_width
         };
@@ -774,6 +898,23 @@ where
         let pinned = self.description_lines > 0;
         let pinned_height = self.description_lines.max(0) as f32 * DESCRIPTION_LINE_HEIGHT;
 
+        // A one-line description is the path rows: measure the whole string at
+        // the column's width and end it with an ellipsis when it does not fit.
+        // The ellipsis is what tells the pointer there is a full value behind the
+        // row; the tooltip below shows the original string.
+        let elided = if self.description_lines == 1 && !self.description.is_empty() {
+            let shown =
+                elide_one_line::<Renderer>(renderer, self.tokens, &self.description, column_width);
+            let elided = shown != self.description.as_ref();
+            if elided {
+                self.description_view =
+                    Some(description_view(self.tokens, Cow::Owned(shown), self.dim()));
+            }
+            elided
+        } else {
+            false
+        };
+
         let description = self.description_view.as_mut().map(|description| {
             description.as_widget_mut().layout(
                 &mut tree.children[slots.description],
@@ -793,8 +934,9 @@ where
             description_natural_height
         };
         let description_truncated = pinned
-            && description_natural_height
-                > self.description_lines as f32 * DESCRIPTION_LINE_PIXELS + 0.5;
+            && (elided
+                || description_natural_height
+                    > self.description_lines as f32 * DESCRIPTION_LINE_PIXELS + 0.5);
 
         let column_height = if has_title { row_height } else { 0.0 }
             + if description.is_some() {
@@ -1014,6 +1156,16 @@ where
             shell.request_redraw();
         }
 
+        let tooltip_wanted = !self.item_disabled
+            && self.description_lines > 0
+            && parts.description_truncated
+            && (state.description_hover || state.over_panel)
+            && !self.description.is_empty();
+        state.tooltip.update(tooltip_wanted, event, shell);
+        if !state.tooltip.visible() {
+            state.over_panel = false;
+        }
+
         // A press a child already took belongs to that child, not to the row.
         if !self.item_disabled && !shell.is_event_captured() {
             match event {
@@ -1185,8 +1337,8 @@ where
             );
         }
 
-        // Every text in the column is cut at its box: the `.slint` elides the
-        // title and the pinned description, and iced has no ellipsis.
+        // Every text in the column is cut at its box; the pinned one-line
+        // description itself already carries its ellipsis from `layout`.
         let start = usize::from(self.icon_view.is_some());
         let end = children
             .len()
@@ -1300,7 +1452,6 @@ where
         let tokens = self.tokens;
         let description_text = self.description.clone().into_owned();
         let description_lines = self.description_lines;
-        let item_disabled = self.item_disabled;
 
         let Tree {
             state, children, ..
@@ -1321,10 +1472,8 @@ where
         }
 
         let state = state.downcast_mut::<State>();
-        let shown = !item_disabled
-            && description_lines > 0
-            && (state.description_hover || state.over_panel)
-            && !description_text.is_empty();
+        let shown =
+            state.tooltip.visible() && description_lines > 0 && !description_text.is_empty();
 
         if shown {
             let origin = layout.bounds().position() + translation;
@@ -1332,23 +1481,13 @@ where
             let anchor = parts.description;
 
             if anchor.width > 0.0 && anchor.height > 0.0 {
-                let label: Element<'b, Message, Theme, Renderer> =
-                    iced::widget::text(description_text)
-                        .size(Pixels(DESCRIPTION_SIZE))
-                        .font(tokens.body_font())
-                        .color(with_alpha(tokens.default_text_color, TOOLTIP_LABEL_ALPHA))
-                        .line_height(DESCRIPTION_LINE_FACTOR)
-                        .wrapping(Wrapping::Word)
-                        .into();
-                let label_tree = Tree::new(&label);
-
                 overlays.push(overlay::Element::new(Box::new(DescriptionOverlay {
                     tokens,
-                    label,
-                    label_tree,
+                    text: description_text,
                     anchor_x: anchor.x,
                     anchor_y: anchor.y,
                     anchor_width: anchor.width,
+                    progress: state.tooltip.painted,
                     panel: Rectangle::default(),
                     over_panel: &mut state.over_panel,
                 })));
@@ -1361,51 +1500,60 @@ where
 
 /// The full text behind a clipped pinned description, anchored to the
 /// description's box the way the `.slint` `DescriptionTooltip` is.
-struct DescriptionOverlay<'a, Message, Renderer> {
+struct DescriptionOverlay<'a> {
     tokens: Tokens,
-    label: Element<'a, Message, Theme, Renderer>,
-    label_tree: Tree,
+    text: String,
     anchor_x: f32,
     anchor_y: f32,
     anchor_width: f32,
+    progress: f32,
     panel: Rectangle,
     over_panel: &'a mut bool,
 }
 
-impl<Message, Renderer> overlay::Overlay<Message, Theme, Renderer>
-    for DescriptionOverlay<'_, Message, Renderer>
-where
-    Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font>,
-{
-    fn layout(&mut self, renderer: &Renderer, bounds: Size) -> layout::Node {
-        let inner_width = (self.anchor_width - 2.0 * (TOOLTIP_FRAME + TOOLTIP_PADDING_H)).max(0.0);
-        let label = self.label.as_widget_mut().layout(
-            &mut self.label_tree,
-            renderer,
-            &layout::Limits::new(
-                Size::new(inner_width, 0.0),
-                Size::new(inner_width, f32::INFINITY),
-            ),
-        );
-        let label_height = label.size().height;
+impl DescriptionOverlay<'_> {
+    fn inner_width(&self) -> f32 {
+        (self.anchor_width - 2.0 * (TOOLTIP_FRAME + TOOLTIP_PADDING_H)).max(0.0)
+    }
+
+    fn lines<Renderer>(&self, inner_width: f32) -> Vec<String>
+    where
+        Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font>,
+    {
+        wrap_lines::<Renderer>(self.tokens, &self.text, inner_width)
+    }
+
+    fn panel_for(&self, label_height: f32, bounds: Size) -> Rectangle {
         let inset = TOOLTIP_FRAME + TOOLTIP_PADDING_V;
-        let panel_height = (DESCRIPTION_LINE_HEIGHT + 2.0 * inset).max(label_height + 2.0 * inset);
-        let y = if self.anchor_y + panel_height > bounds.height - TOOLTIP_EDGE_MARGIN {
+        let collapsed = DESCRIPTION_LINE_HEIGHT + 2.0 * inset;
+        let natural = collapsed.max(label_height + 2.0 * inset);
+        let progress = self.progress.clamp(0.0, 1.0);
+        let panel_height = collapsed + (natural - collapsed) * progress;
+        let expand_upwards = self.anchor_y + natural > bounds.height - TOOLTIP_EDGE_MARGIN;
+        let y = if expand_upwards {
             self.anchor_y + DESCRIPTION_LINE_HEIGHT - panel_height
         } else {
             self.anchor_y
         };
         let x = self.anchor_x.max(0.0);
         let width = self.anchor_width.min((bounds.width - x).max(0.0));
-        let panel = Rectangle::new(Point::new(x, y), Size::new(width, panel_height));
-        self.panel = panel;
 
-        let label = label.move_to(Point::new(
-            panel.x + TOOLTIP_FRAME + TOOLTIP_PADDING_H,
-            panel.y + TOOLTIP_FRAME + TOOLTIP_PADDING_V,
-        ));
+        Rectangle::new(Point::new(x, y), Size::new(width, panel_height))
+    }
+}
 
-        layout::Node::with_children(bounds, vec![label])
+impl<Message, Renderer> overlay::Overlay<Message, Theme, Renderer> for DescriptionOverlay<'_>
+where
+    Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font>,
+{
+    fn layout(&mut self, _renderer: &Renderer, bounds: Size) -> layout::Node {
+        let inner_width = self.inner_width();
+        let label_height = self.lines::<Renderer>(inner_width).len() as f32
+            * DESCRIPTION_SIZE
+            * DESCRIPTION_LINE_FACTOR;
+        self.panel = self.panel_for(label_height, bounds);
+
+        layout::Node::new(bounds)
     }
 
     fn update(
@@ -1437,38 +1585,74 @@ where
     fn draw(
         &self,
         renderer: &mut Renderer,
-        theme: &Theme,
-        style: &renderer::Style,
+        _theme: &Theme,
+        _style: &renderer::Style,
         layout: Layout<'_>,
-        cursor: mouse::Cursor,
+        _cursor: mouse::Cursor,
     ) {
+        // The runtime rebuilds every overlay from the widget before drawing and
+        // does not call `layout` on that new instance, so nothing measured in
+        // `layout` may be relied on here. Rebuild the lines and the panel box
+        // from the anchors; this is the only tooltip that wraps.
+        let progress = self.progress.clamp(0.0, 1.0);
+        if progress <= 0.0 {
+            return;
+        }
+
+        let inner_width = self.inner_width();
+        let line_height = DESCRIPTION_SIZE * DESCRIPTION_LINE_FACTOR;
+        let lines = self.lines::<Renderer>(inner_width);
+        let label_height = lines.len() as f32 * line_height;
+        let panel = self.panel_for(label_height, layout.bounds().size());
+
         renderer.fill_quad(
             renderer::Quad {
-                bounds: self.panel,
+                bounds: panel,
                 border: Border {
-                    color: self.tokens.blue,
+                    color: with_alpha(self.tokens.blue, progress),
                     width: TOOLTIP_FRAME,
                     radius: TOOLTIP_RADIUS.into(),
                 },
                 shadow: Shadow {
-                    color: TOOLTIP_SHADOW,
+                    color: with_alpha(TOOLTIP_SHADOW, progress),
                     offset: Vector::ZERO,
                     blur_radius: TOOLTIP_SHADOW_BLUR,
                 },
                 snap: true,
             },
-            Background::Color(self.tokens.surface_0),
+            Background::Color(with_alpha(self.tokens.surface_0, progress)),
         );
 
-        if let Some(child) = layout.children().next() {
-            self.label.as_widget().draw(
-                &self.label_tree,
-                renderer,
-                theme,
-                style,
-                child,
-                cursor,
-                &self.panel,
+        let color = with_alpha(
+            self.tokens.default_text_color,
+            TOOLTIP_LABEL_ALPHA * progress,
+        );
+        let x = panel.x + TOOLTIP_FRAME + TOOLTIP_PADDING_H;
+        let top = panel.y + TOOLTIP_FRAME + TOOLTIP_PADDING_V;
+
+        // `fill_paragraph` stores a weak reference to its paragraph, and this
+        // overlay is dropped before the renderer flushes; only `fill_text` owns
+        // its content long enough to outlive the draw call.
+        for (index, line) in lines.into_iter().enumerate() {
+            if line.is_empty() {
+                continue;
+            }
+
+            renderer.fill_text(
+                TextLayout {
+                    content: line,
+                    bounds: Size::new(inner_width, line_height),
+                    size: Pixels(DESCRIPTION_SIZE),
+                    line_height: LineHeight::Relative(DESCRIPTION_LINE_FACTOR),
+                    font: self.tokens.body_font(),
+                    align_x: Alignment::Left,
+                    align_y: iced::alignment::Vertical::Top,
+                    shaping: Shaping::Advanced,
+                    wrapping: Wrapping::None,
+                },
+                Point::new(x, top + index as f32 * line_height),
+                color,
+                panel,
             );
         }
     }
@@ -1518,6 +1702,185 @@ fn group_radius(first: bool, last: bool) -> Radius {
         bottom_right: if last { GROUP_RADIUS } else { 0.0 },
         bottom_left: if last { GROUP_RADIUS } else { 0.0 },
     }
+}
+
+/// Wraps `text` into lines no wider than `width`, breaking at whitespace and,
+/// for a token that cannot fit, between characters like `WordOrGlyph`.
+fn wrap_lines<Renderer>(tokens: Tokens, text: &str, width: f32) -> Vec<String>
+where
+    Renderer: iced::advanced::text::Renderer<Font = iced::Font>,
+{
+    wrap_with(text, width, |candidate| {
+        measure_paragraph::<Renderer>(tokens, candidate)
+    })
+}
+
+fn wrap_with(text: &str, width: f32, mut measure: impl FnMut(&str) -> f32) -> Vec<String> {
+    if width <= 0.0 {
+        return Vec::new();
+    }
+
+    let mut lines = Vec::new();
+
+    for paragraph in text.split('\n') {
+        let paragraph = paragraph.strip_suffix('\r').unwrap_or(paragraph);
+        if paragraph.is_empty() {
+            lines.push(String::new());
+            continue;
+        }
+
+        let mut rest = paragraph;
+        while !rest.is_empty() {
+            if measure(rest) <= width {
+                lines.push(rest.to_owned());
+                break;
+            }
+
+            let ends: Vec<usize> = rest
+                .char_indices()
+                .map(|(start, ch)| start + ch.len_utf8())
+                .collect();
+            let (mut low, mut high) = (0usize, ends.len());
+            while low < high {
+                let middle = (low + high).div_ceil(2);
+                if measure(&rest[..ends[middle - 1]]) <= width {
+                    low = middle;
+                } else {
+                    high = middle - 1;
+                }
+            }
+            let fitted = if low == 0 { ends[0] } else { ends[low - 1] };
+
+            let next_is_space = rest[fitted..]
+                .chars()
+                .next()
+                .is_some_and(char::is_whitespace);
+            let (line_end, next_start) = if next_is_space {
+                (fitted, fitted)
+            } else if let Some(index) = rest[..fitted]
+                .char_indices()
+                .rev()
+                .find_map(|(index, ch)| ch.is_whitespace().then_some(index))
+            {
+                (
+                    index,
+                    index + rest[index..].chars().next().map_or(0, char::len_utf8),
+                )
+            } else {
+                (fitted, fitted)
+            };
+
+            let line = rest[..line_end].trim_end();
+            if !line.is_empty() {
+                lines.push(line.to_owned());
+            }
+
+            rest = rest[next_start..].trim_start();
+        }
+    }
+
+    lines
+}
+
+/// The width of `text` as one unwrapped line, measured with the same face and
+/// size the description draws with.
+fn measure_line<Renderer>(renderer: &Renderer, tokens: Tokens, text: &str) -> f32
+where
+    Renderer: iced::advanced::text::Renderer<Font = iced::Font>,
+{
+    let _ = renderer;
+    measure_paragraph::<Renderer>(tokens, text)
+}
+
+fn measure_paragraph<Renderer>(tokens: Tokens, text: &str) -> f32
+where
+    Renderer: iced::advanced::text::Renderer<Font = iced::Font>,
+{
+    let paragraph =
+        <Renderer::Paragraph as iced::advanced::text::Paragraph>::with_text(TextLayout {
+            content: text,
+            bounds: Size::new(1_000_000.0, 1_000_000.0),
+            size: Pixels(DESCRIPTION_SIZE),
+            line_height: LineHeight::Relative(DESCRIPTION_LINE_FACTOR),
+            font: tokens.body_font(),
+            align_x: Alignment::Left,
+            align_y: iced::alignment::Vertical::Top,
+            shaping: Shaping::Advanced,
+            wrapping: Wrapping::None,
+        });
+    paragraph.min_width()
+}
+
+/// Fits `text` on one line inside `width`, ending the result with `…` when it
+/// does not. The ellipsis itself has to fit; a width narrower than one glyph
+/// draws nothing rather than overflowing.
+fn elide_one_line<Renderer>(renderer: &Renderer, tokens: Tokens, text: &str, width: f32) -> String
+where
+    Renderer: iced::advanced::text::Renderer<Font = iced::Font>,
+{
+    elide_with(text, width, |candidate| {
+        measure_line(renderer, tokens, candidate)
+    })
+}
+
+fn elide_with(text: &str, width: f32, mut measure: impl FnMut(&str) -> f32) -> String {
+    if width <= 0.0 {
+        return String::new();
+    }
+    if measure(text) <= width {
+        return text.to_owned();
+    }
+
+    let ellipsis = "…";
+    if measure(ellipsis) > width {
+        return String::new();
+    }
+
+    let chars: Vec<char> = text.chars().collect();
+    let (mut low, mut high) = (0usize, chars.len());
+    while low < high {
+        let middle = (low + high).div_ceil(2);
+        let mut candidate: String = chars[..middle].iter().collect();
+        candidate.push_str(ellipsis);
+
+        if measure(&candidate) <= width {
+            low = middle;
+        } else {
+            high = middle - 1;
+        }
+    }
+
+    let mut fitted: String = chars[..low].iter().collect();
+    fitted.push_str(ellipsis);
+    fitted
+}
+
+fn tooltip_ease(x: f32) -> f32 {
+    const X1: f32 = 0.215;
+    const Y1: f32 = 0.61;
+    const X2: f32 = 0.355;
+    const Y2: f32 = 1.0;
+
+    let mut low = 0.0;
+    let mut high = 1.0;
+
+    for _ in 0..24 {
+        let mid = (low + high) / 2.0;
+
+        if bezier(mid, X1, X2) < x {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+
+    bezier((low + high) / 2.0, Y1, Y2)
+}
+
+fn bezier(t: f32, p1: f32, p2: f32) -> f32 {
+    let inverse = 1.0 - t;
+
+    3.0 * inverse * inverse * t * p1 + 3.0 * inverse * t * t * p2 + t * t * t
 }
 
 fn title_view<'a, Message: 'a, Renderer>(
@@ -1686,5 +2049,37 @@ mod tests {
             50.0 + 2.0 * TITLE_SPACING
         );
         assert_eq!(reserved_width(&[], true, false), RESET_SIZE + TITLE_SPACING);
+    }
+    #[test]
+    fn a_tooltip_wraps_words_and_splits_long_tokens() {
+        let measure = |text: &str| text.chars().count() as f32 * 10.0;
+
+        assert_eq!(
+            super::wrap_with("alpha beta gamma", 100.0, measure),
+            ["alpha beta", "gamma"]
+        );
+        assert_eq!(
+            super::wrap_with("/Users/example/Library", 80.0, measure),
+            ["/Users/e", "xample/L", "ibrary"]
+        );
+        assert_eq!(
+            super::wrap_with("first\n\nlast", 100.0, measure),
+            ["first", "", "last"]
+        );
+    }
+
+    #[test]
+    fn a_long_path_is_elided_to_fit_its_line() {
+        let measure = |text: &str| text.chars().count() as f32 * 10.0;
+        let wide = super::elide_with(
+            "/Users/example/Library/Application Support/app.conicmc.launcher",
+            120.0,
+            measure,
+        );
+        assert!(wide.ends_with('…'));
+        assert!(measure(&wide) <= 120.0);
+
+        let short = super::elide_with("/tmp", 120.0, measure);
+        assert_eq!(short, "/tmp");
     }
 }

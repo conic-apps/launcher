@@ -19,12 +19,12 @@
 //! * `Animation` on the quit flow (`quit-alpha`, `quit-scale` over 250ms, then a
 //!   `Timer` that closes 500ms later): the shell's, and recorded in
 //!   `screens/mod.rs`'s screen-swap note.
-//! * **The three layers iced may not need.** The `.slint` drew its floating list
-//!   and its tooltips as app-root overlays because the language has no popup;
-//!   iced's `pick_list` and `tooltip` draw their own, in the tree. Both are still
-//!   mounted here from `Shared`, so a surface that wants the old behaviour gets
-//!   it, and neither is a live caller yet — which is a difference in how the two
-//!   frameworks place a popup, not a missing feature.
+//! * **The floating list and the tooltips.** The `.slint` drew its dropdown and
+//!   tooltips as app-root overlays because the language has no popup. The
+//!   dropdown is still mounted here from `Shared` and is the one the language
+//!   picker and the instance-list selectors open, so its panel and its 200ms
+//!   reveal stay above the drawer and the list. The generic and description
+//!   tooltips keep their slots here as well.
 //! * `Scrim`'s `wanted` flags are computed by the shell from the open layers and
 //!   passed in with the layer elements.
 

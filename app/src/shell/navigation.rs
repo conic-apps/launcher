@@ -100,6 +100,12 @@ impl App {
                 .map(Message::Dialogs);
         }
 
+        if self.shared.dropdown.open {
+            self.shared.dropdown.open = false;
+
+            return Task::none();
+        }
+
         if self.account_panels.add_open {
             self.close_account_add();
 

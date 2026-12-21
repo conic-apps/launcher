@@ -23,7 +23,10 @@ pub use containers::zoom_transition::ZoomTransition;
 pub use controls::button::Button;
 pub use controls::checkbox::Checkbox;
 pub use controls::dialog_button::{DialogButton, DialogButtonKind};
-pub use controls::dropdown::{DropdownOption, DropdownSelect};
+pub use controls::dropdown::{
+    DropdownAction, DropdownAnchor, DropdownChevron, DropdownOption, DropdownSelect,
+    DropdownTrigger,
+};
 pub use controls::input::Input;
 pub use controls::link::Link;
 pub use controls::loading::Loading;

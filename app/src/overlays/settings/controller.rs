@@ -287,6 +287,10 @@ impl SettingsBinding {
             .section(
                 section::GENERAL,
                 SettingsGeneral::new(general)
+                    .language_open(
+                        shared.dropdown.open
+                            && shared.dropdown.owner == settings_general::LANGUAGE_DROPDOWN,
+                    )
                     .view(tokens)
                     .map(Drawer::General),
             )
@@ -442,6 +446,26 @@ impl SettingsBinding {
         match message {
             settings_general::Message::Language(language) => {
                 shared.config.language = (!language.is_empty()).then_some(language);
+            }
+            settings_general::Message::LanguageDropdown(action) => {
+                use crate::graphics::widgets::DropdownAction;
+
+                match action {
+                    DropdownAction::Open(anchor) => {
+                        shared.dropdown.open = true;
+                        shared.dropdown.options = settings_general::language_options().to_vec();
+                        shared.dropdown.current =
+                            shared.config.language.clone().unwrap_or_default();
+                        shared.dropdown.owner = settings_general::LANGUAGE_DROPDOWN.to_owned();
+                        shared.dropdown.anchor = (anchor.x, anchor.y, anchor.width);
+                        shared.dropdown.expand_upwards = false;
+                    }
+                    DropdownAction::Close => {
+                        shared.dropdown.open = false;
+                    }
+                }
+
+                return Task::none();
             }
             settings_general::Message::AutoUpdate(auto_update) => {
                 shared.config.auto_update = auto_update;

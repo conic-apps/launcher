@@ -101,7 +101,7 @@ const PANEL_ALPHA: f32 = 0.4;
 const SEARCH_HOVER_ALPHA: f32 = 0.8;
 
 /// This toolbar's messages.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Message {
     /// `GameState.search-changed(self.text)`.
     SearchChanged(String),
