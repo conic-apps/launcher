@@ -568,6 +568,16 @@ async fn fetch_image(url: &str) -> Option<Handle> {
     Some(Handle::from_rgba(width, height, decoded.into_raw()))
 }
 
+/// The controller message for one filter-chip press in the news panel.
+pub fn chip_filter(row: &str, value: &str) -> Message {
+    match row {
+        "type" => Message::SetKind(crate::usecases::news::NewsKind::from_key(value)),
+        "year" => Message::SetYear(value.parse().ok()),
+        "month" => Message::SetMonth(value.parse().ok()),
+        _ => Message::SetQuery(String::new()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

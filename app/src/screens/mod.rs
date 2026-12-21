@@ -21,8 +21,8 @@ pub mod setup;
 use iced::widget::Space;
 use iced::{Element, Length, Task};
 
-use super::app::{Message, Screen};
 use super::shared::Shared;
+use super::shell::{Message, Screen};
 
 pub struct Screens {
     pub game: game::GameScreen,

@@ -279,6 +279,16 @@ fn fade(mut color: Color, factor: f32) -> Color {
     color
 }
 
+/// The dropdown layer from the shared dropdown state.
+pub fn overlay(state: &crate::shared::DropdownState, tokens: Tokens) -> Element<'static, Message> {
+    DropdownOverlay::new()
+        .open(state.open)
+        .current(state.current.clone())
+        .options(state.options.clone())
+        .anchor(state.anchor.0, state.anchor.1, state.anchor.2)
+        .view(tokens)
+}
+
 #[cfg(test)]
 mod tests {
     use iced::{Element, Length, Theme};

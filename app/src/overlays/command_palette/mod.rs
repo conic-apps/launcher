@@ -1072,6 +1072,21 @@ pub enum Message {
     Press(usize),
 }
 
+/// The palette controller message for one overlay press, if it has one.
+pub fn binding_message(message: Message) -> Option<controller::Message> {
+    use controller::Message as Binding;
+
+    match message {
+        Message::Close => Some(Binding::Close),
+        Message::MoveSelection(delta) => Some(Binding::MoveSelection(delta)),
+        Message::BackToRoot => Some(Binding::BackToRoot),
+        Message::ClearQuery => Some(Binding::ClearQuery),
+        Message::Escape => Some(Binding::Escape),
+        Message::QueryChanged(query) => Some(Binding::QueryChanged(query)),
+        Message::Submit | Message::Hover(_) | Message::Press(_) => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

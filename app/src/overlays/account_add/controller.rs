@@ -1286,6 +1286,18 @@ fn fade(mut color: iced::Color, alpha: f32) -> iced::Color {
     color
 }
 
+/// The controller message for one overlay press, or `None` when the press is
+/// the overlay's own close.
+pub fn from_overlay(message: OverlayMessage) -> Option<Message> {
+    match message {
+        OverlayMessage::Close => None,
+        OverlayMessage::Select(service) => Some(Message::SelectService(service)),
+        OverlayMessage::Microsoft(message) => Some(Message::Microsoft(message)),
+        OverlayMessage::Yggdrasil(message) => Some(Message::Yggdrasil(message)),
+        OverlayMessage::Offline(message) => Some(Message::Offline(message)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;

@@ -1653,6 +1653,76 @@ impl NotificationOverlay {
     }
 }
 
+/// The notification card for one projected centre entry.
+pub fn notification_item(
+    card: &crate::services::notifications::NotificationCard,
+) -> NotificationItem {
+    NotificationItem::new(card.id)
+        .icon(card.icon.as_str())
+        .title(card.title.as_str())
+        .body(card.body.as_str())
+        .has_action(card.has_action)
+        .closing(card.closing)
+}
+
+/// The task card for one shared task row.
+pub fn task_item(item: &crate::shared::TaskItem) -> TaskItem {
+    TaskItem::new(item.id)
+        .icon(item.icon)
+        .title(item.title.clone())
+        .detail(item.detail.clone())
+        .progress(item.value, item.max)
+        .indeterminate(item.indeterminate)
+        .queued(item.queued)
+        .cancelling(item.cancelling)
+        .action_kind(if item.failed {
+            "none"
+        } else if item.running {
+            "cancel"
+        } else {
+            "none"
+        })
+        .closing(item.closing)
+}
+
+/// The notification centre layer from the shared controllers' state.
+pub fn overlay_layer(
+    notifications: &crate::services::notifications::Notifications,
+    tasks: &crate::shared::TaskState,
+    tokens: Tokens,
+) -> Element<'static, Message> {
+    NotificationOverlay::new()
+        .visible(notifications.visible())
+        .clearing(notifications.clearing())
+        .notifications(
+            notifications
+                .items()
+                .iter()
+                .map(notification_item)
+                .collect(),
+        )
+        .tasks(tasks.items.iter().map(task_item).collect())
+        .view(tokens)
+}
+
+/// The floating notification previews from the shared controllers' state.
+pub fn toasts_layer(
+    notifications: &crate::services::notifications::Notifications,
+    tasks: &crate::shared::TaskState,
+    tokens: Tokens,
+) -> Element<'static, Message> {
+    NotificationToasts::new()
+        .notifications(
+            notifications
+                .previews()
+                .iter()
+                .map(notification_item)
+                .collect(),
+        )
+        .tasks(tasks.previews.iter().map(task_item).collect())
+        .view(tokens)
+}
+
 /// The two lists' calls, one variant per `TaskState` / `NotificationState` call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {

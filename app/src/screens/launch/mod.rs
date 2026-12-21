@@ -39,8 +39,8 @@ use iced::animation::Easing;
 use iced::widget::{Animate, Space, column, container, row, text};
 use iced::{Alignment, Color, Element, Length, Padding, Task};
 
-use crate::app::Message as AppMessage;
 use crate::shared::Shared;
+use crate::shell::Message as AppMessage;
 
 /// The avatar slot the hero lands in.
 const AVATAR_SLOT: f32 = 52.0;

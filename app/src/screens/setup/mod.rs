@@ -69,8 +69,8 @@ use iced::alignment::Vertical;
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Task};
 
-use crate::app::Message as AppMessage;
 use crate::shared::Shared;
+use crate::shell::Message as AppMessage;
 
 use pointer_fill::PointerFill;
 use setup_storage::{PickStorage, SetupStorage};

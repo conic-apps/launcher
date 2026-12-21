@@ -60,8 +60,8 @@ use super::game::instances_list::{
     InstanceGroupRow, InstanceListCard, InstanceListRow, InstancesList,
 };
 use super::game::quick_join::{QuickJoinItem, QuickJoinPanel};
-use crate::app::Message as AppMessage;
 use crate::shared::{Shared, TransitionStage};
+use crate::shell::Message as AppMessage;
 
 /// The title bar's height, which the app root reserves above every screen.
 pub const TITLE_BAR_HEIGHT: f32 = 44.0;
@@ -450,7 +450,7 @@ impl GameScreen {
 
         // `opacity: ScreenMotion.phase("game") == "leave" ? 0.0 : 1.0; animate
         // opacity { 200ms; ease-out-quad }`.
-        let leaving = shared.navigation.leaving == Some(crate::app::Screen::Game)
+        let leaving = shared.navigation.leaving == Some(crate::shell::Screen::Game)
             && shared.navigation.stage == TransitionStage::Running;
         let screen: Element<'_, AppMessage> = Animate::new(screen, if leaving { 0.0 } else { 1.0 })
             .duration(std::time::Duration::from_millis(200))

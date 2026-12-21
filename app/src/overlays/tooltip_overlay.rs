@@ -240,6 +240,14 @@ fn fade(mut color: Color, factor: f32) -> Color {
     color
 }
 
+/// The generic tooltip layer from its shared state.
+pub fn overlay(tooltip: &crate::shared::Tooltip, tokens: Tokens) -> Element<'static, Message> {
+    TooltipOverlay::new()
+        .text(tooltip.text.clone())
+        .shown(true)
+        .view(tokens)
+}
+
 #[cfg(test)]
 mod tests {
     use iced::{Element, Length, Theme};

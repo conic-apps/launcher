@@ -242,6 +242,17 @@ fn fade(mut color: Color, factor: f32) -> Color {
     color
 }
 
+/// The description tooltip layer from its shared state.
+pub fn overlay(
+    tooltip: &crate::shared::DescriptionTooltip,
+    tokens: Tokens,
+) -> Element<'static, Message> {
+    DescriptionTooltipOverlay::new()
+        .text(tooltip.text.clone())
+        .shown(true)
+        .view(tokens)
+}
+
 #[cfg(test)]
 mod tests {
     use iced::{Element, Length, Theme};

@@ -321,32 +321,6 @@ fn close_confirmation(shared: &mut Shared) {
     }
 }
 
-/// One card, with the two `TaskText` lookups resolved against the catalogue
-/// `shared` carries.
-/// The notification centre's shape of one row.
-///
-/// `NotificationState.tasks` and `TaskState.tasks` are the same list on the Slint
-/// side; here the projection keeps the task fields and the centre's widget wants
-/// its own struct, so the two are joined at the boundary.
-pub fn card(item: &TaskItem) -> crate::overlays::notifications::TaskItem {
-    crate::overlays::notifications::TaskItem::new(item.id)
-        .icon(item.icon)
-        .title(item.title.clone())
-        .detail(item.detail.clone())
-        .progress(item.value, item.max)
-        .indeterminate(item.indeterminate)
-        .queued(item.queued)
-        .cancelling(item.cancelling)
-        .action_kind(if item.failed {
-            "none"
-        } else if item.running {
-            "cancel"
-        } else {
-            "none"
-        })
-        .closing(item.closing)
-}
-
 fn project(shared: &Shared, snapshot: &TaskSnapshot) -> TaskItem {
     let kind = snapshot.spec.kind;
     let (value, max, indeterminate) = progress_fields(snapshot.progress);

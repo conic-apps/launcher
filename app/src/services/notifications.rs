@@ -48,8 +48,6 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
-use crate::overlays::notifications::NotificationItem;
-
 use iced::{Subscription, Task};
 use shared::notification::{Notice, NoticeAction, NoticeKind, NoticeSink};
 use shared::task::TaskTarget;
@@ -189,30 +187,17 @@ pub enum Message {
 
 /// One card as the centre keeps it.
 ///
-/// The widget's own `NotificationItem` is built to be drawn and exposes no
-/// reader, while the controller has to find a card by id, know whether its
-/// action already ran and whether its preview is leaving — so the two lists hold
-/// this and the view models are built from it.
+/// The controller has to find a card by id, know whether its action already ran
+/// and whether its preview is leaving, so the two lists hold this data and the
+/// overlay builds its widget from it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Card {
-    id: u64,
-    icon: String,
-    title: String,
-    body: String,
-    has_action: bool,
-    closing: bool,
-}
-
-impl Card {
-    /// The widget's description of this card.
-    fn view(&self) -> NotificationItem {
-        NotificationItem::new(self.id)
-            .icon(self.icon.as_str())
-            .title(self.title.as_str())
-            .body(self.body.as_str())
-            .has_action(self.has_action)
-            .closing(self.closing)
-    }
+pub struct NotificationCard {
+    pub id: u64,
+    pub icon: String,
+    pub title: String,
+    pub body: String,
+    pub has_action: bool,
+    pub closing: bool,
 }
 
 /// An action the notice carries, and what a press does to the card after it ran.
@@ -226,8 +211,8 @@ struct PendingAction {
 /// bell draws.
 #[derive(Default)]
 pub struct Notifications {
-    items: Vec<Card>,
-    previews: Vec<Card>,
+    items: Vec<NotificationCard>,
+    previews: Vec<NotificationCard>,
     actions: HashMap<u64, PendingAction>,
     next_id: u64,
     visible: bool,
@@ -247,13 +232,13 @@ impl Notifications {
     }
 
     /// `NotificationState.notifications`, newest first.
-    pub fn items(&self) -> Vec<NotificationItem> {
-        self.items.iter().map(Card::view).collect()
+    pub fn items(&self) -> Vec<NotificationCard> {
+        self.items.clone()
     }
 
     /// `NotificationState.toasts`, newest first.
-    pub fn previews(&self) -> Vec<NotificationItem> {
-        self.previews.iter().map(Card::view).collect()
+    pub fn previews(&self) -> Vec<NotificationCard> {
+        self.previews.clone()
     }
 
     /// `notification-count`, which the panel's heading draws beside its title.
@@ -280,7 +265,7 @@ impl Notifications {
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1);
 
-        let card = Card {
+        let card = NotificationCard {
             id,
             icon: notice.icon.unwrap_or_else(|| icon(notice.kind)),
             title: title(notice.kind, notice.title.as_deref()),
@@ -482,7 +467,7 @@ async fn sleep(duration: Duration) {
     tokio::time::sleep(duration).await;
 }
 
-fn remove_from(cards: &mut Vec<Card>, id: u64) -> bool {
+fn remove_from(cards: &mut Vec<NotificationCard>, id: u64) -> bool {
     let Some(index) = cards.iter().position(|card| card.id == id) else {
         return false;
     };
@@ -562,7 +547,7 @@ mod tests {
         atomic::{AtomicBool, AtomicUsize, Ordering},
     };
 
-    use super::{Card, Message, Notifications};
+    use super::{Message, NotificationCard, Notifications};
     use shared::notification::{Notice, NoticeKind};
 
     struct DropFlag(Arc<AtomicBool>);
@@ -573,7 +558,7 @@ mod tests {
         }
     }
 
-    fn first(notifications: &Notifications) -> &Card {
+    fn first(notifications: &Notifications) -> &NotificationCard {
         notifications.items.first().expect("one notice")
     }
 

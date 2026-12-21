@@ -44,9 +44,9 @@ use crate::overlays::settings::{
     settings_jvm::{self, JavaRuntime, JvmConfig, SettingsJvm},
 };
 
-use crate::app::Screen;
 use crate::services::config::ConfigBinding;
 use crate::shared::Shared;
+use crate::shell::Screen;
 
 /// The drawer's eight titles, in the sidebar's order.
 pub fn titles(lang: crate::i18n::Lang) -> [&'static str; 8] {

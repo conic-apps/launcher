@@ -549,6 +549,49 @@ impl AccountSummary {
     }
 }
 
+/// The account summary layer as the shell mounts it, from the shared account
+/// projection.
+pub fn from_shared(
+    shared: &crate::shared::Shared,
+    open: bool,
+    tokens: Tokens,
+) -> Element<'static, Message> {
+    let accounts = &shared.accounts;
+
+    let card = accounts
+        .current
+        .as_ref()
+        .map_or_else(CurrentAccountCard::new, |current| {
+            CurrentAccountCard::new()
+                .name(current.name.clone())
+                .avatar(current.heads.card.clone())
+                .kind(current.kind)
+                .auth_server(current.auth_server.clone())
+                .uuid(current.uuid.clone())
+        });
+
+    let others: Vec<SummaryAccount> = accounts
+        .others
+        .iter()
+        .map(|other| SummaryAccount {
+            key: other.id.to_string(),
+            name: other.name.clone(),
+            kind: other.kind.to_owned(),
+            auth_server: other.auth_server.clone(),
+            avatar: other.avatar.clone(),
+        })
+        .collect();
+
+    AccountSummary::new()
+        .top(crate::screens::game::TITLE_BAR_HEIGHT)
+        .window_size(shared.window_size)
+        .visible(open)
+        .has_account(accounts.has_account())
+        .card(card)
+        .others(others)
+        .view(tokens)
+}
+
 impl Default for AccountSummary {
     fn default() -> Self {
         Self::new()

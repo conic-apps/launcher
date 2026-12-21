@@ -111,9 +111,9 @@ use instance::Instance;
 use shared::task::TaskId;
 use uuid::Uuid;
 
-use crate::app::Screen;
 use crate::services::accounts;
 use crate::shared::{Dialog, Shared};
+use crate::shell::Screen;
 
 /// `DeleteInstanceState.warning`, the paragraph above the instance card.
 fn delete_instance_warning() -> &'static str {

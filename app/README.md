@@ -14,8 +14,9 @@ behind the logo Explorer draws for the executable. The layer chain is drawn in
 - **`usecases/`** — the app's use cases: UI-neutral orchestration over the domain crates. A use case
   reports progress through a `shared::Sink<T>` port and staleness through
   `usecases::generation::{Gate, Token}`.
-- **`app.rs`** — the shell. `screens/` holds the three screens and their controllers, `overlays/`
-  the app-root layers in z order and their controllers, `services/` the controllers shared across
+- **`shell/`** — the shell: the composition root that owns the controllers, routes messages and
+  lays the app-root layers out in z order. `screens/` holds the three screens and their controllers,
+  `overlays/` the app-root layers and their controllers, `services/` the controllers shared across
   surfaces (accounts, tasks, notifications, background, config, music), `window/` the chrome, and
   `native/` what only the OS can answer. `shared.rs` is the state those controllers write and the
   screens read.

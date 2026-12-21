@@ -36,8 +36,8 @@ use std::time::Duration;
 
 use crate::graphics::Tokens;
 
-use super::app::Screen;
 use super::i18n::Lang;
+use super::shell::Screen;
 use crate::services::accounts::{Accounts, Sessions};
 use crate::services::music::Music;
 
@@ -455,7 +455,7 @@ pub struct WindowState {
 #[cfg(test)]
 mod tests {
     use super::{Dialog, Dialogs, Navigation, SettingsShell, TaskItem, TaskState, TransitionStage};
-    use crate::app::Screen;
+    use crate::shell::Screen;
 
     #[test]
     fn navigating_marks_a_starting_swap_and_remembers_the_one_being_left() {

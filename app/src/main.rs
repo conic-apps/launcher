@@ -7,13 +7,12 @@
 //! The composition root: the config, the resolved theme, the embedded fonts, the
 //! window and the shell.
 //!
-//! The layers below are declared here once: `app` is the shell, `screens` and
+//! The layers below are declared here once: `shell` is the shell, `screens` and
 //! `overlays` what it draws together with the controllers that own their state,
 //! `services` the controllers shared across surfaces, `shared` the state more than
 //! one screen reads, `graphics` the design system, and `usecases`/`support` the
 //! UI-neutral machinery underneath them.
 
-mod app;
 mod assets;
 mod graphics;
 mod i18n;
@@ -22,6 +21,7 @@ mod overlays;
 mod screens;
 mod services;
 mod shared;
+mod shell;
 #[allow(dead_code)]
 mod support;
 #[allow(dead_code)]
@@ -30,8 +30,8 @@ mod window;
 
 use std::borrow::Cow;
 
-use app::App;
 use graphics::{Flavor, Tokens};
+use shell::App;
 
 /// Parses the configured flavor, following the platform's scheme when the
 /// setting asks for it.

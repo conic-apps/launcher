@@ -53,7 +53,7 @@
 //! `starting` frame, the 300ms spring entrance, the 180ms leave and the
 //! playlist's 200ms fold), which `MusicPlayerOverlay` names as its caller's, and
 //! the window geometry the playlist's height clamps against, which the shell
-//! passes to [`Music::overlay`].
+//! passes to `MusicPlayerOverlay::from_music`.
 //!
 //! # Gaps
 //!
@@ -77,7 +77,6 @@
 
 use std::sync::Arc;
 
-use crate::overlays::music_player::MusicPlayerOverlay;
 use iced::time::Duration;
 use iced::{Subscription, Task};
 
@@ -164,27 +163,6 @@ impl Music {
         self.current_index
             .and_then(|index| self.tracks.get(index))
             .map_or("", String::as_str)
-    }
-
-    /// The card and its playlist, as `iced-ui` draws them.
-    ///
-    /// `window_height` is the overlay's own height, which `playlist-max-height`
-    /// clamps against and a widget cannot measure.
-    pub fn overlay(&self, window_height: f32) -> MusicPlayerOverlay {
-        MusicPlayerOverlay::new()
-            .open(self.panel_open)
-            .current_name(self.current_name().to_owned())
-            .current_time_text(self.current_time_text.clone())
-            .duration_text(self.duration_text.clone())
-            .progress(self.progress)
-            .buffering(self.buffering)
-            .playing(self.playing)
-            .shuffle(self.shuffle)
-            .repeat(self.repeat)
-            .playlist_open(self.playlist_open)
-            .tracks(self.tracks.clone())
-            .current_index(self.current_index)
-            .window_height(window_height)
     }
 }
 
@@ -862,9 +840,6 @@ mod tests {
             ..Music::default()
         };
 
-        // The overlay's own fields are private, so what a shell can check is that
-        // it builds and that the name it is built with is the projection's.
-        let _ = music.overlay(720.0);
         assert_eq!(music.current_name(), "one.mp3");
     }
 

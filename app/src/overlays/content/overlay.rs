@@ -16,8 +16,8 @@ use crate::overlays::overlay_panel::OverlayPanel;
 use iced::widget::{space, stack};
 use iced::{Element, Length, Size};
 
-use crate::app::Message;
 use crate::overlays::content::controller::{Content, Message as Binding, Panel};
+use crate::shell::Message;
 
 /// The filter form's presses, in the content controller's words.
 fn filter_binding(message: crate::overlays::content::filter_panel::Message) -> Binding {

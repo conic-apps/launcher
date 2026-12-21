@@ -97,10 +97,10 @@ use iced::Task;
 use instance::{InstanceConfig, InstanceLaunchConfig};
 use shared::notification::{Notice, NoticeKind};
 
-use crate::app::Screen;
 use crate::screens::setup::setup_storage::PickStorage;
 use crate::screens::setup::{ImportState, Step, WizardData};
 use crate::shared::Shared;
+use crate::shell::Screen;
 
 /// The chooser's title. The `.slint` passed it untranslated, and a native panel
 /// is the platform's own chrome rather than the interface.
@@ -735,10 +735,10 @@ mod tests {
         Channel, Creating, Message, Setup, StoragePicks, abandoned_notice,
         jvm_auto_install_supported, move_contents,
     };
-    use crate::app::Screen;
     use crate::screens::setup::Step;
     use crate::screens::setup::setup_storage::PickStorage;
     use crate::shared::Shared;
+    use crate::shell::Screen;
 
     fn shared() -> Shared {
         Shared::new(config::Config::default())

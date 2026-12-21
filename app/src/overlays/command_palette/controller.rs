@@ -78,7 +78,7 @@
 //!   because the iced launch screen has no `request`, the game screen's own
 //!   selection is its state, and `instance_settings`/`content` are their areas'.
 //!   A navigation they start writes `Shared::navigation`; the shell's
-//!   `Screens::leaving` copy has to follow it, which `app.rs` does only for its
+//!   `Screens::leaving` copy has to follow it, which `shell/navigation.rs` does only for its
 //!   own `Message::Navigate`.
 //! * **The app-wide Escape.** `ui/services/escape.rs` closed every transient
 //!   surface — the palette included — through its own path. That controller is not
@@ -109,9 +109,9 @@ use iced::widget::image::Handle;
 use iced::{Subscription, Task};
 use instance::{Instance, SortBy};
 
-use crate::app::Screen;
 use crate::i18n::Lang;
 use crate::shared::{Dialog, Dialogs, Navigation, Shared};
+use crate::shell::Screen;
 
 /// The `.slint`'s `debounce`: a keystroke restarts this deadline, and the search
 /// runs when it elapses.

@@ -38,8 +38,8 @@ use iced::alignment::Vertical;
 use iced::widget::{container, mouse_area, row};
 use iced::{Color, Element, Length, Task};
 
-use crate::app::Message as AppMessage;
 use crate::shared::Shared;
+use crate::shell::Message as AppMessage;
 
 /// `height: 44px`.
 pub const HEIGHT: f32 = 44.0;
