@@ -14,12 +14,10 @@ pub(super) fn on_key(
     use iced::keyboard::key::Named;
 
     if modifiers.command() {
-        match key.as_ref() {
-            Key::Character("/") => {
-                return Some(Message::TitleBar(title_bar::Message::OpenSearch));
-            }
-            Key::Character("w" | "W" | "q" | "Q") => return Some(Message::QuitRequested),
-            _ => {}
+        // `⌘/` belongs to the command palette's own subscription, which also
+        // sees it while its search field has focus.
+        if let Key::Character("w" | "W" | "q" | "Q") = key.as_ref() {
+            return Some(Message::QuitRequested);
         }
     }
 

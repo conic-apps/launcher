@@ -892,6 +892,31 @@ impl Content {
         self.open_detail(project_id.to_owned())
     }
 
+    /// Opens a project's detail panel from outside the content overlays — the
+    /// command palette's "open" on a search result. Both paths enter as a mod
+    /// project: a palette search is sent without facets.
+    pub(crate) fn open_project_detail(
+        &mut self,
+        instance: &str,
+        platform: &str,
+        project_id: &str,
+    ) -> Task<Message> {
+        self.sync_instance(instance);
+        let platform = if platform == "curseforge" {
+            Platform::CurseForge
+        } else {
+            Platform::Modrinth
+        };
+        self.session.kind = RemoteKind::Mods;
+        self.session.platform = platform;
+        self.session.source = platform.key().to_owned();
+        self.session.source_generation += 1;
+        self.session.form = SearchForm::default();
+        self.session.targets.clear();
+        self.search.query.clear();
+        self.open_detail(project_id.to_owned())
+    }
+
     /// `GameState.open-packs()`: the modpack list, on Modrinth, seeded from the
     /// instance's own loader and version.
     pub(crate) fn open_packs(&mut self, instance: &str) -> Task<Message> {
@@ -2750,7 +2775,7 @@ fn capitalize(key: &str) -> String {
 // -------------------------------------------------------------------- labels --
 
 /// The loader names, never translated.
-fn loader_name(key: &str) -> &str {
+pub(crate) fn loader_name(key: &str) -> &str {
     match key {
         "fabric" => "Fabric",
         "forge" => "Forge",
@@ -3385,7 +3410,7 @@ pub(crate) async fn fetch_icon(url: &str) -> Option<PendingImage> {
     decode_icon(url, bytes)
 }
 
-async fn fetch_icon_bytes(url: &str) -> Option<Vec<u8>> {
+pub(crate) async fn fetch_icon_bytes(url: &str) -> Option<Vec<u8>> {
     if url.is_empty() {
         return None;
     }
@@ -3404,7 +3429,7 @@ async fn force_fetch_icon_bytes(url: &str) -> Option<Vec<u8>> {
     shared::http_cache::force_fetch(url).await
 }
 
-fn decode_icon(url: &str, bytes: Vec<u8>) -> Option<PendingImage> {
+pub(crate) fn decode_icon(url: &str, bytes: Vec<u8>) -> Option<PendingImage> {
     let (width, height, rgba) = decode_to_rgba(&bytes)?;
     Some(PendingImage {
         key: url.to_string(),
@@ -3435,7 +3460,7 @@ pub(crate) fn resolve_icon(image: PendingImage) -> Option<Handle> {
 }
 
 /// The icon at `url`, if some earlier list already fetched and decoded it.
-fn cached_icon(url: &str) -> Option<Handle> {
+pub(crate) fn cached_icon(url: &str) -> Option<Handle> {
     if url.is_empty() {
         return None;
     }
@@ -3444,7 +3469,7 @@ fn cached_icon(url: &str) -> Option<Handle> {
 
 /// The card icon a save, mod, resource pack or pack falls back to, rather than an
 /// empty box. Decoded on first use and kept.
-fn unknown_icon() -> Option<Handle> {
+pub(crate) fn unknown_icon() -> Option<Handle> {
     if let Some(cached) = UNKNOWN_ICON.with(|cached| cached.borrow().clone()) {
         return Some(cached);
     }
@@ -3956,7 +3981,7 @@ fn modrinth_loader_tags(hit: &Value, kind: RemoteKind) -> Vec<PendingTag> {
 }
 
 /// The four loader slugs a Modrinth hit's categories are read against.
-const LOADER_SLUGS: [&str; 4] = ["fabric", "forge", "quilt", "neoforge"];
+pub(crate) const LOADER_SLUGS: [&str; 4] = ["fabric", "forge", "quilt", "neoforge"];
 
 async fn search_curseforge(
     kind: RemoteKind,

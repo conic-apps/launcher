@@ -684,17 +684,17 @@ pub mod command_text {
     }
 
     static TABLE_BY: [&str; Lang::COUNT] = [
-        "作者：{}",      // zh_cn
-        "作者：{}",      // zh_tw
-        "作成者: {}",    // ja_jp
-        "제작자: {}",    // ko_kr
-        "von {}",        // de_de
-        "par {}",        // fr_fr
-        "por {}",        // es_es
-        "por {}",        // pt_br
-        "от {}",         // ru_ru
-        "{} tarafından", // tr_tr
-        "autor: {}",     // pl_pl
-        "by {}",         // en_us
+        "by {}", // zh_cn
+        "by {}", // zh_tw
+        "by {}", // ja_jp
+        "by {}", // ko_kr
+        "by {}", // de_de
+        "by {}", // fr_fr
+        "by {}", // es_es
+        "by {}", // pt_br
+        "by {}", // ru_ru
+        "by {}", // tr_tr
+        "by {}", // pl_pl
+        "by {}", // en_us
     ];
 }

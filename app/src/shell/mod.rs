@@ -118,6 +118,8 @@ pub struct App {
     account_panels: AccountPanels,
     /// The instance list's context menu.
     instance_menu: InstanceMenu,
+    /// The command palette's transient pointer and scroll state.
+    palette_shell: palette::PaletteShell,
     /// Overlay layers still mounted for their exit animation.
     layers: Layers,
     /// The content manager: four grids, their filters and the two detail panels.
@@ -310,6 +312,7 @@ impl App {
             content_open: false,
             account_panels: AccountPanels::new(),
             instance_menu: InstanceMenu::default(),
+            palette_shell: palette::PaletteShell::default(),
             layers: Layers::default(),
             centre,
             tasks: crate::services::tasks::Tasks::new(),
@@ -367,6 +370,7 @@ impl App {
         let open_before = self.overlay_open_snapshot();
         let dialog_before = self.shared.dialogs.open;
         let settings_open_before = self.shared.shell.open;
+        let palette_visible_before = self.shared.palette.visible();
         let task = self.route(message);
         let navigation = self.reconcile_navigation(&navigation_before);
         let settle = self
@@ -378,6 +382,15 @@ impl App {
         } else {
             Task::none()
         };
+        let palette_visible = self.shared.palette.visible();
+        let palette_focus = if !palette_visible_before && palette_visible {
+            palette::palette_focus()
+        } else if palette_visible_before && !palette_visible {
+            palette::palette_unfocus()
+        } else {
+            Task::none()
+        };
+        let palette_scroll = self.sync_palette();
 
         // Everything a surface draws is projected after the message, not before
         // it: a listing that just landed, a setting that was just written and an
@@ -409,10 +422,20 @@ impl App {
                 settle,
                 dialog_settle,
                 settings_open,
+                palette_focus,
+                palette_scroll,
             ]);
         }
 
-        Task::batch([task, navigation, settle, dialog_settle, settings_open])
+        Task::batch([
+            task,
+            navigation,
+            settle,
+            dialog_settle,
+            settings_open,
+            palette_focus,
+            palette_scroll,
+        ])
     }
 
     /// Keeps a closed confirmation mounted for its leave animation and drops it
@@ -545,11 +568,20 @@ impl App {
             // The window's size drives the background, the overlays and the game
             // screen's right-aligned list.
             iced::window::resize_events().map(|(_window, size)| Message::Resized(size)),
-            // `app.slint`'s `FocusScope`: `⌘/`, `⌘W`, Escape and Up/Down.
-            iced::keyboard::listen().filter_map(|event| match event {
-                iced::keyboard::Event::KeyPressed { key, modifiers, .. } => on_key(key, modifiers),
-                _ => None,
-            }),
+            // `app.slint`'s `FocusScope`: `⌘W`, Escape and Up/Down. While the
+            // palette owns the keyboard its own subscription answers Escape,
+            // Enter and the arrows.
+            iced::keyboard::listen()
+                .with(self.shared.palette.visible())
+                .filter_map(|(palette_open, event)| match event {
+                    iced::keyboard::Event::KeyPressed { key, modifiers, .. } => {
+                        if palette_open && palette_key(key.as_ref()) {
+                            return None;
+                        }
+                        on_key(key, modifiers)
+                    }
+                    _ => None,
+                }),
             // The pointer drives the background's parallax, and only while the
             // setting asks for it: a listener that wakes on every motion for a
             // feature that is off is a cost with no picture.
@@ -563,4 +595,14 @@ impl App {
             self.multiplayer.subscription().map(Message::Multiplayer),
         ])
     }
+}
+
+/// The keys the open palette owns, which the app-wide shortcuts must leave alone.
+fn palette_key(key: iced::keyboard::Key<&str>) -> bool {
+    use iced::keyboard::{Key, key::Named};
+
+    matches!(
+        key,
+        Key::Named(Named::Escape | Named::Enter | Named::ArrowUp | Named::ArrowDown)
+    )
 }

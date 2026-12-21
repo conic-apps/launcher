@@ -13,43 +13,61 @@
 //! into the same variants ([`Message::MoveSelection`], [`Message::Escape`],
 //! [`Message::BackToRoot`], [`Message::Submit`]).
 //!
-//! # What is the caller's
+//! The panel's phase machine — its 150ms entrance, 120ms leave, top-centred
+//! scale, opacity and the 200ms easing of `results-height` — lives in
+//! [`PaletteBody`], which asks for frames and invalidates its layout while the
+//! height track moves. What remains with the caller:
 //!
-//! * **The phase machine.** The 16ms `starting` frame, the 150ms entrance and
-//!   120ms leave of the panel, and the 200ms easing of `results-height`. iced
-//!   expresses neither a per-element opacity nor a subtree scale, so the panel
-//!   appears at full strength and does not grow out of the title bar; keep it
-//!   mounted while [`CommandPaletteOverlay::visible`] says so and drive the
-//!   fade with [`ease`](crate::graphics::motion) at the shell.
-//! * **The 250ms search debounce.** A widget owns no timer; the caller starts one
-//!   on [`Message::QueryChanged`] and runs the search when it fires.
-//! * **The scroll into view.** `.slint`'s `reveal-selected` reads the list's own
-//!   `content-y`; iced's scrollable keeps that offset inside its state, so the
-//!   caller scrolls the list it owns.
+//! * **The 250ms search debounce.** A widget owns no timer; the controller arms
+//!   it on [`Message::QueryChanged`] and runs the search when it beats.
+//! * **The scroll into view.** the shell scrolls the list named [`LIST_ID`] when
+//!   the controller's `items_seq` or `selected_seq` changes.
 //! * **The panel's width.** `width: max(600px, root.width - 500px)` needs the
 //!   window width, which a widget cannot measure: pass the result in.
 //! * **The catalogue.** Every `CommandText.*` and `ContentText.loader` call is
-//!   `@tr()`, so the strings arrive resolved.
+//!   resolved before it arrives.
 
 pub mod controller;
+pub(crate) mod search;
 
 use std::time::Duration;
 
-use iced::animation::Easing;
+use iced::advanced::Renderer as _;
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::text::{
+    Alignment as TextAlignment, LineHeight, Paragraph as _, Shaping, Text as TextLayout, Wrapping,
+};
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Shell, Widget};
+use iced::animation::{Animation, Easing};
+use iced::border::Radius;
+use iced::time::Instant;
 use iced::widget::{column, container, image, mouse_area, opaque, row, stack, text, text_input};
-use iced::{Background, Border, Color, Element, Length, Padding, Shadow, Vector, alignment};
+use iced::{
+    Background, Border, Color, ContentFit, Element, Event, Length, Padding, Pixels, Point,
+    Rectangle, Shadow, Size, Theme, Transformation, Vector, alignment, mouse, window,
+};
 
 use crate::graphics::motion::cubic_bezier;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Loading, ScrollView};
-use iced::widget::Animate;
+
+/// The widget Id the search field is focused by, and the one the result list is
+/// scrolled by.
+pub const INPUT_ID: &str = "command-palette-input";
+pub const LIST_ID: &str = "command-palette-results";
 
 const PANEL_ENTER: Duration = Duration::from_millis(150);
 const PANEL_LEAVE: Duration = Duration::from_millis(120);
-const PALETTE_LEAVE: Duration = Duration::from_millis(210);
+const RESULTS_EASE: Duration = Duration::from_millis(200);
 
-fn panel_enter_curve(x: f32) -> f32 {
+fn panel_scale_enter_curve(x: f32) -> f32 {
     cubic_bezier(0.34, 1.56, 0.64, 1.0, x)
+}
+
+fn results_curve(x: f32) -> f32 {
+    cubic_bezier(0.215, 0.61, 0.355, 1.0, x)
 }
 
 /// The panel's `y: 4px`, `border-radius: 12px` and the content box's 11px.
@@ -61,12 +79,23 @@ const CONTENT_RADIUS: f32 = 11.0;
 const PANEL_MIN_WIDTH: f32 = 600.0;
 const PANEL_SIDE_INSET: f32 = 500.0;
 
+/// `panel-height: 74px + results-height + 2px`.
+const PANEL_HEIGHT_BASE: f32 = 76.0;
+
 /// `input-row`'s 41px, and the 1px divider at its bottom.
 const INPUT_ROW_HEIGHT: f32 = 41.0;
+/// The field's own `y: 12px` and `height: 16px` inside the input row.
+const INPUT_TOP: f32 = 12.0;
+const INPUT_FIELD_HEIGHT: f32 = 16.0;
+const INPUT_LEFT: f32 = 16.0;
+const INPUT_RIGHT: f32 = 16.0;
+const INPUT_SPACING: f32 = 10.0;
 
 /// `min(320px, … + 12px)`, the cap on the results list.
 const RESULTS_MAX_HEIGHT: f32 = 320.0;
 const RESULTS_PADDING: f32 = 12.0;
+/// `results`' own 6px inset around the view, and the padding on both sides.
+const RESULTS_INSET: f32 = 6.0;
 
 /// `empty-height: root.empty-kind == "searching" ? 72px : 61px`.
 const EMPTY_SEARCHING_HEIGHT: f32 = 72.0;
@@ -77,6 +106,8 @@ const EMPTY_SPINNER: f32 = 24.0;
 
 /// `footer`'s `height: 31px`.
 const FOOTER_HEIGHT: f32 = 31.0;
+/// The footer's `x: 12px`, `y: 8px` and 14px line.
+const FOOTER_TOP: f32 = 8.0;
 
 /// `PaletteRow`'s 8px top and bottom inset, 10px side padding, 10px spacing.
 const ROW_INSET: f32 = 8.0;
@@ -99,6 +130,10 @@ const SUBTITLE_SIZE: f32 = 12.0;
 /// `main-height`: the title line, plus 17px for the tag row when there are tags.
 const MAIN_LINE: f32 = 13.0;
 const MAIN_WITH_TAGS: f32 = 30.0;
+/// The tag row's `y: 16px` below the title line's 13px.
+const TAG_TOP: f32 = 16.0;
+/// The 6px gap between the title and its author.
+const TITLE_GAP: f32 = 6.0;
 
 /// A loader tag's `height: 14px` and 4px radius, with 10px of padding.
 const TAG_HEIGHT: f32 = 14.0;
@@ -108,6 +143,8 @@ const TAG_PADDING: f32 = 5.0;
 /// The section heading's `height: 11px` at `y: 6px`, inset 10px each side.
 const SECTION_SIZE: f32 = 11.0;
 const SECTION_INSET: f32 = 10.0;
+const SECTION_TOP: f32 = 6.0;
+const SECTION_LINE: f32 = 11.0;
 
 /// `KeyCap`'s `height: 13px`, 4px radius and 11px glyph, plus its 5px sides.
 const KEYCAP_HEIGHT: f32 = 13.0;
@@ -308,20 +345,26 @@ impl KeyCap {
     /// iced equivalent — so it pads the text instead, which keeps a one-glyph cap
     /// close to the `.slint` width.
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
-        container(text(self.text).size(KEYCAP_SIZE).color(tokens.subtext_0))
-            .height(Length::Fixed(KEYCAP_HEIGHT))
-            .padding(Padding::ZERO.horizontal(KEYCAP_PADDING))
-            .align_x(alignment::Horizontal::Center)
-            .align_y(alignment::Vertical::Center)
-            .style(move |_| container::Style {
-                background: Some(Background::Color(tokens.surface_0)),
-                border: Border {
-                    radius: KEYCAP_RADIUS.into(),
-                    ..Border::default()
-                },
-                ..container::Style::default()
-            })
-            .into()
+        container(
+            text(self.text)
+                .size(KEYCAP_SIZE)
+                .font(tokens.body_font())
+                .line_height(1.0)
+                .color(tokens.subtext_0),
+        )
+        .height(Length::Fixed(KEYCAP_HEIGHT))
+        .padding(Padding::ZERO.horizontal(KEYCAP_PADDING))
+        .align_x(alignment::Horizontal::Center)
+        .align_y(alignment::Vertical::Center)
+        .style(move |_| container::Style {
+            background: Some(Background::Color(tokens.surface_0)),
+            border: Border {
+                radius: KEYCAP_RADIUS.into(),
+                ..Border::default()
+            },
+            ..container::Style::default()
+        })
+        .into()
     }
 }
 
@@ -369,7 +412,7 @@ impl PaletteRow {
         self
     }
 
-    /// `pointer-moved` and `pressed`, as a `mouse_area`'s move and press.
+    /// `pointer-moved` and `pressed`, as a `mouse_area`'s move, exit and press.
     pub fn view(
         self,
         tokens: Tokens,
@@ -377,6 +420,7 @@ impl PaletteRow {
         on_move: Message,
     ) -> Element<'static, Message> {
         let item = self.item;
+        let index = self.index;
         let row = Self::content(&item, tokens);
         let background = if self.selected {
             tokens.surface_1
@@ -407,6 +451,7 @@ impl PaletteRow {
         mouse_area(body)
             .on_press(on_press)
             .on_move(move |_| on_move.clone())
+            .on_exit(Message::HoverOut(index))
             .into()
     }
 
@@ -421,7 +466,9 @@ impl PaletteRow {
 
         let mut main = column![Self::title_line(item, tokens)]
             .width(Length::Fill)
-            .height(Length::Fixed(main_height));
+            .height(Length::Fixed(main_height))
+            .spacing(TAG_TOP - MAIN_LINE)
+            .clip(true);
 
         if !item.loaders.is_empty() {
             main = main.push(Self::tag_row(item, tokens));
@@ -430,13 +477,19 @@ impl PaletteRow {
         let mut line = row![Self::icon_box(item, tokens), main]
             .spacing(ROW_SPACING)
             .align_y(alignment::Vertical::Center)
-            .width(Length::Fill);
+            .height(Length::Fill)
+            .width(Length::Fill)
+            .clip(true);
 
         if !item.subtitle_kind.is_empty() || !item.subtitle.is_empty() {
             line = line.push(
                 text(item.subtitle.clone())
                     .size(SUBTITLE_SIZE)
-                    .color(tokens.subtext_0),
+                    .font(tokens.body_font())
+                    .line_height(1.0)
+                    .color(tokens.subtext_0)
+                    .height(Length::Fixed(SUBTITLE_SIZE))
+                    .wrapping(Wrapping::None),
             );
         }
 
@@ -448,11 +501,7 @@ impl PaletteRow {
             );
         }
 
-        container(line)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .clip(true)
-            .into()
+        line.into()
     }
 
     /// `icon-box`: a project image, a glyph, or nothing.
@@ -464,26 +513,16 @@ impl PaletteRow {
         if let Some(handle) = item.icon_image.clone().filter(|_| item.has_icon_image) {
             let picture = image(handle)
                 .width(Length::Fixed(ROW_ICON))
-                .height(Length::Fixed(ROW_ICON));
+                .height(Length::Fixed(ROW_ICON))
+                .content_fit(ContentFit::Cover)
+                .border_radius(IMAGE_RADIUS);
 
-            return container(
-                container(picture)
-                    .width(Length::Fixed(ROW_ICON))
-                    .height(Length::Fixed(ROW_ICON))
-                    .clip(true)
-                    .style(|_| container::Style {
-                        border: Border {
-                            radius: IMAGE_RADIUS.into(),
-                            ..Border::default()
-                        },
-                        ..container::Style::default()
-                    }),
-            )
-            .width(Length::Fixed(ICON_BOX))
-            .height(Length::Fixed(ICON_BOX))
-            .align_x(alignment::Horizontal::Center)
-            .align_y(alignment::Vertical::Center)
-            .into();
+            return container(picture)
+                .width(Length::Fixed(ICON_BOX))
+                .height(Length::Fixed(ICON_BOX))
+                .align_x(alignment::Horizontal::Center)
+                .align_y(alignment::Vertical::Center)
+                .into();
         }
 
         if !item.has_icon_image && !item.icon.is_empty() {
@@ -511,35 +550,25 @@ impl PaletteRow {
     /// The title line: the title, then the author, then the slack that keeps the
     /// author against the title.
     fn title_line(item: &PaletteItem, tokens: Tokens) -> Element<'static, Message> {
-        let mut line = row![
-            text(item.title.clone())
-                .size(TITLE_SIZE)
-                .color(tokens.default_text_color)
-        ]
-        .spacing(6.0)
-        .align_y(alignment::Vertical::Center)
-        .width(Length::Fill);
-
-        if !item.author.is_empty() {
-            line = line.push(
-                text(item.author.clone())
-                    .size(AUTHOR_SIZE)
-                    .color(tokens.subtext_0),
-            );
-        }
-
-        line.into()
+        TitleLine::new(tokens, item.title.clone(), item.author.clone()).into()
     }
 
     /// The loader tags, `height: 14px` each at `font-size: 10px`.
     fn tag_row(item: &PaletteItem, tokens: Tokens) -> Element<'static, Message> {
-        let mut tags = row![].spacing(4.0).align_y(alignment::Vertical::Center);
+        let mut tags = row![]
+            .spacing(4.0)
+            .align_y(alignment::Vertical::Center)
+            .height(Length::Fixed(TAG_HEIGHT))
+            .width(Length::Fill);
 
         for loader in &item.loaders {
+            let label = crate::overlays::content::controller::loader_name(loader);
             tags = tags.push(
                 container(
-                    text(loader.clone())
+                    text(label.to_owned())
                         .size(LOADER_SIZE)
+                        .font(tokens.body_font())
+                        .line_height(1.0)
                         .color(tokens.subtext_1),
                 )
                 .height(Length::Fixed(TAG_HEIGHT))
@@ -557,7 +586,194 @@ impl PaletteRow {
             );
         }
 
-        tags.height(Length::Fixed(TAG_HEIGHT)).into()
+        tags.into()
+    }
+}
+
+/// The title line of a row: a shrinkable title, the author and the slack that
+/// keeps the author against the title.
+struct TitleLine {
+    tokens: Tokens,
+    title_text: String,
+    author_text: String,
+    title: Element<'static, Message>,
+    author: Element<'static, Message>,
+}
+
+impl TitleLine {
+    fn new(tokens: Tokens, title: String, author: String) -> Self {
+        let title_element = container(
+            text(title.clone())
+                .size(TITLE_SIZE)
+                .font(tokens.body_font())
+                .line_height(1.0)
+                .color(tokens.default_text_color)
+                .height(Length::Fixed(MAIN_LINE))
+                .width(Length::Fill)
+                .align_y(alignment::Vertical::Center)
+                .wrapping(Wrapping::None),
+        )
+        .width(Length::Fill)
+        .height(Length::Fixed(MAIN_LINE))
+        .clip(true)
+        .into();
+
+        let author_element = container(
+            text(author.clone())
+                .size(AUTHOR_SIZE)
+                .font(tokens.body_font())
+                .line_height(1.0)
+                .color(tokens.subtext_0)
+                .align_x(alignment::Horizontal::Right)
+                .align_y(alignment::Vertical::Center)
+                .height(Length::Fixed(MAIN_LINE))
+                .width(Length::Fill)
+                .wrapping(Wrapping::None),
+        )
+        .width(Length::Fill)
+        .height(Length::Fixed(MAIN_LINE))
+        .clip(true)
+        .into();
+
+        Self {
+            tokens,
+            title_text: title,
+            author_text: author,
+            title: title_element,
+            author: author_element,
+        }
+    }
+
+    fn measure(&self, content: &str, size: f32, align: TextAlignment) -> f32 {
+        type ParagraphOf = <iced::Renderer as iced::advanced::text::Renderer>::Paragraph;
+        let paragraph = <ParagraphOf as iced::advanced::text::Paragraph>::with_text(TextLayout {
+            content,
+            bounds: Size::new(f32::INFINITY, MAIN_LINE),
+            size: Pixels(size),
+            line_height: LineHeight::Relative(1.0),
+            font: self.tokens.body_font(),
+            align_x: align,
+            align_y: alignment::Vertical::Center,
+            shaping: Shaping::Advanced,
+            wrapping: Wrapping::None,
+        });
+        paragraph.min_width()
+    }
+}
+
+impl Widget<Message, Theme, iced::Renderer> for TitleLine {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(MAIN_LINE))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(MAIN_LINE))
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![
+            Tree::new(self.title.as_widget()),
+            Tree::new(self.author.as_widget()),
+        ]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(&[self.title.as_widget(), self.author.as_widget()]);
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let width = limits.max().width;
+        let title_ideal = self.measure(&self.title_text, TITLE_SIZE, TextAlignment::Left);
+        let author_ideal = if self.author_text.is_empty() {
+            0.0
+        } else {
+            self.measure(&self.author_text, AUTHOR_SIZE, TextAlignment::Right)
+        };
+        let gaps = if self.author_text.is_empty() {
+            TITLE_GAP
+        } else {
+            TITLE_GAP * 2.0
+        };
+        let title_width = title_ideal
+            .min((width - author_ideal - gaps).max(0.0))
+            .max(0.0);
+        let author_width = author_ideal.max(0.0);
+
+        let title_node = self.title.as_widget_mut().layout(
+            &mut tree.children[0],
+            renderer,
+            &layout::Limits::new(
+                Size::new(title_width, MAIN_LINE),
+                Size::new(title_width, MAIN_LINE),
+            ),
+        );
+        let author_node = self.author.as_widget_mut().layout(
+            &mut tree.children[1],
+            renderer,
+            &layout::Limits::new(
+                Size::new(author_width, MAIN_LINE),
+                Size::new(author_width, MAIN_LINE),
+            ),
+        );
+        let author_x = if self.author_text.is_empty() {
+            0.0
+        } else {
+            title_width + TITLE_GAP
+        };
+
+        layout::Node::with_children(
+            Size::new(width, MAIN_LINE),
+            vec![
+                title_node.move_to(Point::new(0.0, 0.0)),
+                author_node.move_to(Point::new(author_x, 0.0)),
+            ],
+        )
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let mut children = layout.children();
+        if let Some(child) = children.next() {
+            self.title.as_widget().draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                child,
+                cursor,
+                viewport,
+            );
+        }
+        if let Some(child) = children.next() {
+            self.author.as_widget().draw(
+                &tree.children[1],
+                renderer,
+                theme,
+                style,
+                child,
+                cursor,
+                viewport,
+            );
+        }
+    }
+}
+
+impl From<TitleLine> for Element<'static, Message> {
+    fn from(line: TitleLine) -> Self {
+        Self::new(line)
     }
 }
 
@@ -575,6 +791,436 @@ pub enum EmptyKind {
     Failed,
     /// An instance sub-menu whose query matched none of its operations.
     NoMatches,
+}
+
+/// The panel's phase tracks: the entrance and leave of the panel (opacity and
+/// scale about its top edge) and the 200ms easing of `results-height`.
+struct PanelState {
+    alpha: Animation<f32>,
+    alpha_value: f32,
+    scale: Animation<f32>,
+    scale_value: f32,
+    results: Animation<f32>,
+    results_value: f32,
+    results_target: f32,
+    shown_target: f32,
+    started: bool,
+}
+
+impl PanelState {
+    fn new(results_target: f32) -> Self {
+        Self {
+            alpha: Animation::new(0.0),
+            alpha_value: 0.0,
+            scale: Animation::new(0.0),
+            scale_value: 0.0,
+            results: Animation::new(results_target),
+            results_value: results_target,
+            results_target,
+            shown_target: 0.0,
+            started: false,
+        }
+    }
+
+    fn start(&mut self, target: f32, now: Instant) {
+        let (duration, alpha_easing, scale_easing) = if target > self.shown_target {
+            (
+                PANEL_ENTER,
+                Easing::EaseOutQuad,
+                Easing::Custom(panel_scale_enter_curve),
+            )
+        } else {
+            (PANEL_LEAVE, Easing::EaseOutQuad, Easing::EaseOutQuad)
+        };
+
+        self.alpha = Animation::new(self.alpha_value)
+            .duration(duration)
+            .easing(alpha_easing);
+        self.alpha.go_mut(target, now);
+
+        self.scale = Animation::new(self.scale_value)
+            .duration(duration)
+            .easing(scale_easing);
+        self.scale.go_mut(target, now);
+    }
+}
+
+/// The panel itself: its border, shadow, the three bands inside it and the
+/// phase machine that drives their entrance, leave and height changes.
+struct PaletteBody {
+    tokens: Tokens,
+    panel_width: f32,
+    results_target: f32,
+    visible: bool,
+    input: Element<'static, Message>,
+    results: Element<'static, Message>,
+    footer: Element<'static, Message>,
+}
+
+impl Widget<Message, Theme, iced::Renderer> for PaletteBody {
+    fn size(&self) -> Size<Length> {
+        Size::new(
+            Length::Fixed(self.panel_width),
+            Length::Fixed(PANEL_HEIGHT_BASE + self.results_target),
+        )
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        Size::new(
+            Length::Fixed(self.panel_width),
+            Length::Fixed(PANEL_HEIGHT_BASE + self.results_target),
+        )
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![
+            Tree::new(self.input.as_widget()),
+            Tree::new(self.results.as_widget()),
+            Tree::new(self.footer.as_widget()),
+        ]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(&[
+            self.input.as_widget(),
+            self.results.as_widget(),
+            self.footer.as_widget(),
+        ]);
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<PanelState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(PanelState::new(self.results_target))
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        _limits: &layout::Limits,
+    ) -> layout::Node {
+        let state = tree.state.downcast_ref::<PanelState>();
+        let results_value = state.results_value.max(0.0);
+        let panel_height = PANEL_HEIGHT_BASE + results_value;
+        let content_width = (self.panel_width - 2.0).max(0.0);
+        let content_height = (panel_height - 2.0).max(0.0);
+
+        let input_height = INPUT_ROW_HEIGHT;
+        let footer_y = 1.0 + (content_height - FOOTER_HEIGHT).max(0.0);
+
+        let input_node = self.input.as_widget_mut().layout(
+            &mut tree.children[0],
+            renderer,
+            &layout::Limits::new(
+                Size::new(content_width, input_height),
+                Size::new(content_width, input_height),
+            ),
+        );
+        let results_node = self.results.as_widget_mut().layout(
+            &mut tree.children[1],
+            renderer,
+            &layout::Limits::new(
+                Size::new(content_width, results_value),
+                Size::new(content_width, results_value),
+            ),
+        );
+        let footer_node = self.footer.as_widget_mut().layout(
+            &mut tree.children[2],
+            renderer,
+            &layout::Limits::new(
+                Size::new(content_width, FOOTER_HEIGHT),
+                Size::new(content_width, FOOTER_HEIGHT),
+            ),
+        );
+
+        layout::Node::with_children(
+            Size::new(self.panel_width, panel_height),
+            vec![
+                input_node.move_to(Point::new(1.0, 1.0)),
+                results_node.move_to(Point::new(1.0, 1.0 + input_height)),
+                footer_node.move_to(Point::new(1.0, footer_y)),
+            ],
+        )
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            let mut children = layout.children();
+            if let Some(child) = children.next() {
+                self.input.as_widget_mut().operate(
+                    &mut tree.children[0],
+                    child,
+                    renderer,
+                    operation,
+                );
+            }
+            if let Some(child) = children.next() {
+                self.results.as_widget_mut().operate(
+                    &mut tree.children[1],
+                    child,
+                    renderer,
+                    operation,
+                );
+            }
+            if let Some(child) = children.next() {
+                self.footer.as_widget_mut().operate(
+                    &mut tree.children[2],
+                    child,
+                    renderer,
+                    operation,
+                );
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        let redraw_now = match event {
+            Event::Window(window::Event::RedrawRequested(now)) => Some(*now),
+            _ => None,
+        };
+
+        {
+            let state = tree.state.downcast_mut::<PanelState>();
+            let target = if self.visible { 1.0 } else { 0.0 };
+
+            if !state.started {
+                state.started = true;
+                if (target - state.shown_target).abs() > f32::EPSILON {
+                    let now = redraw_now.unwrap_or_else(Instant::now);
+                    state.start(target, now);
+                    shell.request_redraw();
+                }
+                state.shown_target = target;
+            } else if state.shown_target != target {
+                let now = redraw_now.unwrap_or_else(Instant::now);
+                state.start(target, now);
+                state.shown_target = target;
+                shell.request_redraw();
+            }
+
+            if state.results_target != self.results_target {
+                let now = redraw_now.unwrap_or_else(Instant::now);
+                state.results = Animation::new(state.results_value)
+                    .duration(RESULTS_EASE)
+                    .easing(Easing::Custom(results_curve));
+                state.results.go_mut(self.results_target, now);
+                state.results_target = self.results_target;
+                shell.request_redraw();
+            }
+
+            let mut results_changed = false;
+
+            if let Some(now) = redraw_now {
+                state.alpha_value = state.alpha.interpolate_with(|value| value, now);
+                state.scale_value = state.scale.interpolate_with(|value| value, now);
+
+                let results_value = state.results.interpolate_with(|value| value, now);
+                if (results_value - state.results_value).abs() > 0.001 {
+                    state.results_value = results_value;
+                    results_changed = true;
+                }
+
+                if state.alpha.is_animating(now)
+                    || state.scale.is_animating(now)
+                    || state.results.is_animating(now)
+                {
+                    shell.request_redraw();
+                } else {
+                    state.alpha_value = state.shown_target;
+                    state.scale_value = state.shown_target;
+                    if (state.results_value - self.results_target).abs() > 0.001 {
+                        state.results_value = self.results_target;
+                        results_changed = true;
+                    }
+                }
+            }
+
+            if results_changed {
+                shell.invalidate_layout();
+            }
+        }
+
+        let mut children = layout.children();
+        if let Some(child) = children.next() {
+            self.input.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                child,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+        if let Some(child) = children.next() {
+            self.results.as_widget_mut().update(
+                &mut tree.children[1],
+                event,
+                child,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+        if let Some(child) = children.next() {
+            self.footer.as_widget_mut().update(
+                &mut tree.children[2],
+                event,
+                child,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let state = tree.state.downcast_ref::<PanelState>();
+        let opacity = state.alpha_value.clamp(0.0, 1.0);
+        if opacity <= 0.0 {
+            return;
+        }
+
+        let scale = 0.96 + 0.04 * state.scale_value;
+        let bounds = layout.bounds();
+        let origin = Point::new(bounds.x + bounds.width / 2.0, bounds.y);
+        let transformation = Transformation::translate(origin.x, origin.y)
+            * Transformation::scale(scale)
+            * Transformation::translate(-origin.x, -origin.y);
+
+        let tokens = self.tokens;
+        let draw_panel = |renderer: &mut iced::Renderer| {
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border {
+                        color: transparentize(tokens.surface_1, 1.0 - PANEL_BORDER_ALPHA),
+                        width: 1.0,
+                        radius: PANEL_RADIUS.into(),
+                    },
+                    shadow: Shadow {
+                        color: PANEL_SHADOW,
+                        offset: Vector::ZERO,
+                        blur_radius: PANEL_SHADOW_BLUR,
+                    },
+                    snap: true,
+                },
+                Background::Color(tokens.base),
+            );
+
+            let mut children = layout.children();
+            if let Some(child) = children.next() {
+                self.input.as_widget().draw(
+                    &tree.children[0],
+                    renderer,
+                    theme,
+                    style,
+                    child,
+                    cursor,
+                    viewport,
+                );
+            }
+            if let Some(child) = children.next() {
+                self.results.as_widget().draw(
+                    &tree.children[1],
+                    renderer,
+                    theme,
+                    style,
+                    child,
+                    cursor,
+                    viewport,
+                );
+            }
+            if let Some(child) = children.next() {
+                self.footer.as_widget().draw(
+                    &tree.children[2],
+                    renderer,
+                    theme,
+                    style,
+                    child,
+                    cursor,
+                    viewport,
+                );
+            }
+        };
+
+        if opacity >= 0.999 && (scale - 1.0).abs() < 0.001 {
+            draw_panel(renderer);
+        } else if opacity >= 0.999 {
+            renderer.with_transformation(transformation, draw_panel);
+        } else {
+            let margin = 70.0 + bounds.width.max(bounds.height) * (scale - 1.0).abs() + 2.0;
+            let group_bounds = Rectangle {
+                x: bounds.x - margin,
+                y: bounds.y - margin,
+                width: bounds.width + margin * 2.0,
+                height: bounds.height + margin * 2.0,
+            };
+            renderer.with_group(
+                group_bounds,
+                renderer::Group::opacity(opacity),
+                |renderer| {
+                    renderer.with_transformation(transformation, draw_panel);
+                },
+            );
+        }
+    }
+}
+
+impl From<PaletteBody> for Element<'static, Message> {
+    fn from(panel: PaletteBody) -> Self {
+        Self::new(panel)
+    }
+}
+
+/// `results-height`: `min(320px, max(content, empty) + 12px)`.
+pub fn results_height(content_height: f32, empty_kind: EmptyKind) -> f32 {
+    let empty_height = if empty_kind == EmptyKind::Searching {
+        EMPTY_SEARCHING_HEIGHT
+    } else {
+        EMPTY_HEIGHT
+    };
+    RESULTS_MAX_HEIGHT.min(content_height.max(empty_height) + RESULTS_PADDING)
+}
+
+/// The visible height of the results scroller: `results-height` less its 12px
+/// inset.
+pub fn results_viewport_height(content_height: f32, empty_kind: EmptyKind) -> f32 {
+    (results_height(content_height, empty_kind) - RESULTS_PADDING).max(0.0)
 }
 
 /// The command palette.
@@ -742,49 +1388,31 @@ impl CommandPaletteOverlay {
         EmptyKind::None
     }
 
+    /// The results area's height: `min(320px, max(content, empty) + 12px)`.
+    pub fn results_height(&self) -> f32 {
+        results_height(self.items_content_height, self.empty_kind())
+    }
+
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let visible = self.visible;
+        let results_height = self.results_height();
+        let panel_width = self.panel_width.unwrap_or(PANEL_MIN_WIDTH);
 
-        let empty_height = if self.empty_kind() == EmptyKind::Searching {
-            EMPTY_SEARCHING_HEIGHT
-        } else {
-            EMPTY_HEIGHT
-        };
-        let results_height =
-            RESULTS_MAX_HEIGHT.min(self.items_content_height.max(empty_height) + RESULTS_PADDING);
+        let panel: Element<'static, Message> = PaletteBody {
+            tokens,
+            panel_width,
+            results_target: results_height,
+            visible: self.visible,
+            input: self.input_row(tokens),
+            results: self.results(tokens),
+            footer: self.footer(tokens),
+        }
+        .into();
 
-        let panel = container(column![
-            self.input_row(tokens),
-            self.results(tokens, results_height),
-            self.footer(tokens),
-        ])
-        .width(Length::Fixed(self.panel_width.unwrap_or(PANEL_MIN_WIDTH)))
-        .height(Length::Fixed(
-            INPUT_ROW_HEIGHT + results_height + FOOTER_HEIGHT + 2.0,
-        ))
-        .padding(1)
-        .style(move |_| container::Style {
-            background: Some(Background::Color(tokens.base)),
-            border: Border {
-                radius: PANEL_RADIUS.into(),
-                width: 1.0,
-                color: transparentize(tokens.surface_1, 1.0 - PANEL_BORDER_ALPHA),
-            },
-            shadow: Shadow {
-                color: PANEL_SHADOW,
-                offset: Vector::ZERO,
-                blur_radius: PANEL_SHADOW_BLUR,
-            },
-            ..container::Style::default()
-        });
-
-        let panel: Element<'static, Message> = Animate::enter(opaque(panel), visible)
-            .opacity(0.0, 1.0)
-            .scale(0.96, 1.0)
-            .enter_duration(PANEL_ENTER)
-            .enter_easing(Easing::Custom(panel_enter_curve))
-            .leave_duration(PANEL_LEAVE)
-            .leave_easing(Easing::EaseOutQuad)
+        // Swallows presses and the wheel over the panel so only the scrim closes
+        // it and the screens beneath do not scroll.
+        let panel: Element<'static, Message> = mouse_area(panel)
+            .on_press(Message::Consumed)
+            .on_scroll(|_| Message::Consumed)
             .into();
 
         let placement = container(panel)
@@ -797,27 +1425,21 @@ impl CommandPaletteOverlay {
                 ..Padding::ZERO
             });
 
-        // The scrim is beneath: `opaque` keeps a press on the panel from closing
-        // it, and a press on the scrim (`clicked`) closes the palette.
+        // The scrim is beneath: a press on it closes the palette and the wheel is
+        // taken so the screens behind do not scroll.
         let scrim = mouse_area(
             iced::widget::space()
                 .width(Length::Fill)
                 .height(Length::Fill),
         )
-        .on_press(Message::Close);
+        .on_press(Message::Close)
+        .on_scroll(|_| Message::Consumed);
 
-        let root: Element<'static, Message> = stack![scrim, placement]
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .into();
-        let root: Element<'static, Message> = opaque(root);
-
-        Animate::enter(root, visible)
-            .opacity(1.0, 1.0)
-            .enter_duration(PANEL_ENTER)
-            .leave_duration(PALETTE_LEAVE)
-            .gate(true)
-            .into()
+        opaque(
+            stack![scrim, placement]
+                .width(Length::Fill)
+                .height(Length::Fill),
+        )
     }
 
     /// `input-row`: the search glyph, the placeholder and the text field.
@@ -830,10 +1452,13 @@ impl CommandPaletteOverlay {
         let query = self.query.clone();
 
         let field = text_input(&placeholder, &query)
+            .id(iced::widget::Id::new(INPUT_ID))
             .on_input(Message::QueryChanged)
             .on_submit(Message::Submit)
-            .size(15.0)
-            .padding(0)
+            .size(Pixels(15.0))
+            .font(tokens.body_font())
+            .line_height(LineHeight::Relative(1.0))
+            .padding(Padding::ZERO)
             .width(Length::Fill)
             .style(move |_, _| text_input::Style {
                 background: Background::Color(Color::TRANSPARENT),
@@ -847,42 +1472,56 @@ impl CommandPaletteOverlay {
                 },
             });
 
-        let line = row![
-            container(
-                AppIcon::new(tokens, "search")
-                    .size(SEARCH_ICON)
-                    .color(transparentize(
-                        tokens.default_text_color,
-                        1.0 - SEARCH_ALPHA
-                    ))
-            )
-            .width(Length::Fixed(42.0))
-            .padding(Padding::ZERO.horizontal(16.0))
-            .align_y(alignment::Vertical::Center),
-            field,
-        ]
-        .spacing(0.0)
-        .align_y(alignment::Vertical::Center)
-        .width(Length::Fill);
+        let icon = container(AppIcon::new(tokens, "search").size(SEARCH_ICON).color(
+            transparentize(tokens.default_text_color, 1.0 - SEARCH_ALPHA),
+        ))
+        .width(Length::Fixed(SEARCH_ICON))
+        .height(Length::Fixed(SEARCH_ICON))
+        .align_x(alignment::Horizontal::Center)
+        .align_y(alignment::Vertical::Center);
 
-        container(line)
+        let line = row![
+            icon,
+            container(field)
+                .width(Length::Fill)
+                .height(Length::Fixed(INPUT_FIELD_HEIGHT))
+                .align_y(alignment::Vertical::Center),
+        ]
+        .spacing(INPUT_SPACING)
+        .align_y(alignment::Vertical::Center)
+        .width(Length::Fill)
+        .height(Length::Fixed(INPUT_FIELD_HEIGHT));
+
+        let top = container(line)
+            .width(Length::Fill)
+            .height(Length::Fixed(INPUT_ROW_HEIGHT - 1.0))
+            .padding(Padding {
+                top: INPUT_TOP,
+                right: INPUT_RIGHT,
+                bottom: INPUT_ROW_HEIGHT - 1.0 - INPUT_TOP - INPUT_FIELD_HEIGHT,
+                left: INPUT_LEFT,
+            });
+
+        let divider = container(iced::widget::space())
+            .width(Length::Fill)
+            .height(Length::Fixed(1.0))
+            .style(move |_| container::Style {
+                background: Some(Background::Color(transparentize(
+                    tokens.surface_1,
+                    1.0 - DIVIDER_ALPHA,
+                ))),
+                ..container::Style::default()
+            });
+
+        column![top, divider]
             .width(Length::Fill)
             .height(Length::Fixed(INPUT_ROW_HEIGHT))
-            .padding(Padding::ZERO.horizontal(16.0))
-            .style(move |_| container::Style {
-                background: Some(Background::Color(Color::TRANSPARENT)),
-                border: Border {
-                    width: 0.0,
-                    color: transparentize(tokens.surface_1, 1.0 - DIVIDER_ALPHA),
-                    radius: 0.0.into(),
-                },
-                ..container::Style::default()
-            })
+            .spacing(0.0)
             .into()
     }
 
     /// `results`: the row list, or the empty state.
-    fn results(&self, tokens: Tokens, height: f32) -> Element<'static, Message> {
+    fn results(&self, tokens: Tokens) -> Element<'static, Message> {
         let mut list = column![].width(Length::Fill).spacing(0.0);
 
         for (index, item) in self.items.iter().enumerate() {
@@ -894,13 +1533,20 @@ impl CommandPaletteOverlay {
         }
 
         let body = ScrollView::new(tokens, list)
-            .height(Length::Fixed(height - RESULTS_PADDING))
+            .id(iced::widget::Id::new(LIST_ID))
+            .height(Length::Fill)
+            .on_scroll(|viewport| Message::Scrolled(viewport.absolute_offset().y))
             .view();
 
         container(body)
             .width(Length::Fill)
-            .height(Length::Fixed(height))
-            .padding(Padding::ZERO.horizontal(6.0))
+            .height(Length::Fill)
+            .padding(Padding {
+                top: RESULTS_INSET,
+                right: RESULTS_INSET,
+                bottom: RESULTS_INSET,
+                left: RESULTS_INSET,
+            })
             .into()
     }
 
@@ -920,20 +1566,32 @@ impl CommandPaletteOverlay {
         let mut slot = column![].width(Length::Fill).spacing(0.0);
 
         if item.label_height > 0.0 {
-            slot = slot.push(
-                container(
-                    text(item.section_kind.clone())
-                        .size(SECTION_SIZE)
-                        .color(tokens.subtext_0),
-                )
-                .width(Length::Fill)
-                .height(Length::Fixed(item.label_height))
-                .padding(Padding::ZERO.horizontal(SECTION_INSET))
-                .align_y(alignment::Vertical::Center),
-            );
+            let label = container(
+                text(item.section_kind.clone())
+                    .size(SECTION_SIZE)
+                    .font(tokens.body_font())
+                    .line_height(1.0)
+                    .color(tokens.subtext_0)
+                    .width(Length::Fill)
+                    .height(Length::Fixed(SECTION_LINE))
+                    .wrapping(Wrapping::None),
+            )
+            .width(Length::Fill)
+            .height(Length::Fixed(item.label_height))
+            .padding(Padding {
+                top: SECTION_TOP,
+                right: SECTION_INSET,
+                bottom: 0.0,
+                left: SECTION_INSET,
+            })
+            .align_y(alignment::Vertical::Top);
+
+            slot = slot.push(label);
         }
 
-        container(slot.push(row))
+        slot = slot.push(row);
+
+        container(slot)
             .width(Length::Fill)
             .height(Length::Fixed(item.label_height + item.row_height))
             .into()
@@ -952,9 +1610,13 @@ impl CommandPaletteOverlay {
         } else {
             text(self.empty_text.clone())
                 .size(TITLE_SIZE)
+                .font(tokens.body_font())
+                .line_height(1.0)
                 .color(tokens.subtext_0)
                 .width(Length::Fill)
+                .height(Length::Fixed(TITLE_SIZE))
                 .align_x(alignment::Horizontal::Center)
+                .wrapping(Wrapping::None)
                 .into()
         };
 
@@ -969,10 +1631,20 @@ impl CommandPaletteOverlay {
 
     /// `footer`: the breadcrumb on the left, the key hints on the right.
     fn footer(&self, tokens: Tokens) -> Element<'static, Message> {
-        let breadcrumb = text(self.breadcrumb.clone())
-            .size(FOOTER_SIZE)
-            .color(tokens.subtext_0)
-            .width(Length::Fill);
+        let breadcrumb = container(
+            text(self.breadcrumb.clone())
+                .size(FOOTER_SIZE)
+                .font(tokens.body_font())
+                .line_height(1.0)
+                .color(tokens.subtext_0)
+                .width(Length::Fill)
+                .height(Length::Fixed(FOOTER_LINE))
+                .align_y(alignment::Vertical::Center)
+                .wrapping(Wrapping::None),
+        )
+        .width(Length::Fill)
+        .height(Length::Fixed(FOOTER_LINE))
+        .clip(true);
 
         let mut hints = row![].spacing(12.0).align_y(alignment::Vertical::Center);
 
@@ -982,13 +1654,22 @@ impl CommandPaletteOverlay {
                 .align_y(alignment::Vertical::Center),
         );
 
+        let hint_text = |label: String, color: iced::Color| {
+            text(label)
+                .size(FOOTER_SIZE)
+                .font(tokens.body_font())
+                .line_height(1.0)
+                .color(color)
+                .height(Length::Fixed(FOOTER_LINE))
+                .align_y(alignment::Vertical::Center)
+                .wrapping(Wrapping::None)
+        };
+
         if self.mode != "root" {
             hints = hints.push(
                 row![
                     KeyCap::new("⌫").view(tokens),
-                    text(self.back_hint.clone())
-                        .size(FOOTER_SIZE)
-                        .color(tokens.subtext_0),
+                    hint_text(self.back_hint.clone(), tokens.subtext_0),
                 ]
                 .spacing(4.0)
                 .align_y(alignment::Vertical::Center),
@@ -997,9 +1678,7 @@ impl CommandPaletteOverlay {
             hints = hints.push(
                 row![
                     KeyCap::new("esc").view(tokens),
-                    text(self.close_hint.clone())
-                        .size(FOOTER_SIZE)
-                        .color(tokens.subtext_0),
+                    hint_text(self.close_hint.clone(), tokens.subtext_0),
                 ]
                 .spacing(4.0)
                 .align_y(alignment::Vertical::Center),
@@ -1009,9 +1688,7 @@ impl CommandPaletteOverlay {
         if !self.selected_action_kind.is_empty() {
             hints = hints.push(
                 row![
-                    text(self.action.clone())
-                        .size(FOOTER_SIZE)
-                        .color(tokens.default_text_color),
+                    hint_text(self.action.clone(), tokens.default_text_color),
                     AppIcon::new(tokens, "corner-down-left")
                         .size(ACTION_ICON)
                         .color(tokens.default_text_color),
@@ -1021,29 +1698,37 @@ impl CommandPaletteOverlay {
             );
         }
 
-        container(
-            row![breadcrumb, hints]
-                .spacing(12.0)
-                .align_y(alignment::Vertical::Center)
-                .height(Length::Fixed(FOOTER_LINE)),
-        )
-        .width(Length::Fill)
-        .height(Length::Fixed(FOOTER_HEIGHT))
-        .padding(Padding {
-            top: 8.0,
-            left: FOOTER_INSET,
-            right: FOOTER_INSET,
-            bottom: 0.0,
-        })
-        .style(move |_| container::Style {
-            border: Border {
-                width: 1.0,
-                color: transparentize(tokens.surface_1, 1.0 - DIVIDER_ALPHA),
-                radius: CONTENT_RADIUS.into(),
-            },
-            ..container::Style::default()
-        })
-        .into()
+        let line = row![breadcrumb, hints]
+            .spacing(12.0)
+            .align_y(alignment::Vertical::Center)
+            .width(Length::Fill)
+            .height(Length::Fixed(FOOTER_LINE));
+
+        container(line)
+            .width(Length::Fill)
+            .height(Length::Fixed(FOOTER_HEIGHT))
+            .padding(Padding {
+                top: FOOTER_TOP,
+                right: FOOTER_INSET,
+                bottom: 0.0,
+                left: FOOTER_INSET,
+            })
+            .style(move |_| container::Style {
+                border: Border {
+                    width: 1.0,
+                    color: transparentize(tokens.surface_1, 1.0 - DIVIDER_ALPHA),
+                    // The footer's bottom corners are clipped by the content box's
+                    // 11px radius; its top corners are square.
+                    radius: Radius {
+                        top_left: 0.0,
+                        top_right: 0.0,
+                        bottom_right: CONTENT_RADIUS,
+                        bottom_left: CONTENT_RADIUS,
+                    },
+                },
+                ..container::Style::default()
+            })
+            .into()
     }
 }
 
@@ -1068,8 +1753,15 @@ pub enum Message {
     Submit,
     /// `CommandPaletteState.hover`: the row the pointer entered.
     Hover(usize),
+    /// The pointer left `index`'s row, or moved onto the panel between rows.
+    HoverOut(usize),
     /// `CommandPaletteState.click`: the row pressed.
     Press(usize),
+    /// The result list was scrolled to the offset it reports.
+    Scrolled(f32),
+    /// A press or wheel on the panel itself, swallowed so the scrim and screens
+    /// beneath do not see it.
+    Consumed,
 }
 
 /// The palette controller message for one overlay press, if it has one.
@@ -1083,7 +1775,12 @@ pub fn binding_message(message: Message) -> Option<controller::Message> {
         Message::ClearQuery => Some(Binding::ClearQuery),
         Message::Escape => Some(Binding::Escape),
         Message::QueryChanged(query) => Some(Binding::QueryChanged(query)),
-        Message::Submit | Message::Hover(_) | Message::Press(_) => None,
+        Message::Submit
+        | Message::Hover(_)
+        | Message::HoverOut(_)
+        | Message::Press(_)
+        | Message::Scrolled(_)
+        | Message::Consumed => None,
     }
 }
 

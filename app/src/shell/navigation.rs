@@ -113,11 +113,8 @@ impl App {
         }
 
         if self.shared.palette.visible() {
-            return crate::overlays::command_palette::controller::update(
-                &mut self.shared,
-                crate::overlays::command_palette::controller::Message::Escape,
-            )
-            .map(Message::Palette);
+            return self
+                .palette_message(crate::overlays::command_palette::controller::Message::Escape);
         }
 
         self.shared.navigation.escape();

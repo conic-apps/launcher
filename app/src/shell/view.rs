@@ -224,7 +224,7 @@ impl App {
             .then(|| {
                 crate::overlays::command_palette::controller::palette(
                     &self.shared,
-                    None,
+                    self.palette_shell.hover,
                     window_size.width,
                 )
                 .view(tokens)

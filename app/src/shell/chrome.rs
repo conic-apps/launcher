@@ -22,7 +22,9 @@ impl App {
                 Task::none()
             }
             Bar::OpenHome => Task::done(Message::Navigate(Screen::Game)),
-            Bar::OpenSearch => self.shared.palette.toggle().map(Message::Palette),
+            Bar::OpenSearch => Task::done(Message::Palette(
+                crate::overlays::command_palette::controller::Message::Open,
+            )),
             Bar::OpenNotifications => {
                 if !self.notifications.visible() {
                     crate::services::tasks::expire_previews(&mut self.shared);

@@ -39,70 +39,39 @@
 //! * `query_changed`, `reset_search` — [`CommandPalette::query_changed`] and the
 //!   250ms debounce it arms.
 //! * `run_search` — [`CommandPalette::search`], which settles the search's state
-//!   and hands back the [`Request`] its client runs.
+//!   and hands back the [`Request`] the update runs through `search.rs`.
 //!
 //! # What is the caller's
 //!
-//! * **The site clients.** [`Request`] is as far as this file goes: the two HTTP
-//!   searches, their JSON parsing and the icon pass are `search.rs`'s, a separate
-//!   module of the same area that is not ported here. Its answer comes back
-//!   through [`CommandPalette::apply_results`] under the token the request
-//!   carried.
 //! * **The scroll into view.** [`reveal`] is the `.slint`'s `reveal-selected`
-//!   arithmetic and [`CommandPalette::selected_span`] is the row it acts on, but
-//!   the ported overlay's `scrollable` sets no `Id`, so `scrollable::scroll_to`
-//!   cannot address it: the layer owns both the offset and the task.
-//!   [`CommandPalette::items_seq`] and `selected_seq` are the two beats it fires
-//!   on.
-//! * **The keys.** [`subscription`] maps them; the layer mounts it. Slint bound
-//!   them twice — `app.slint`'s `Control + "/"` and Escape on the app scope, and
-//!   the palette's own `capture-key-pressed` inside a `FocusScope` — and this
-//!   module answers the three that are the palette's: the toggle, the arrows and
-//!   Escape/Backspace inside it.
+//!   arithmetic and [`CommandPalette::selected_span`] is the row it acts on; the
+//!   shell owns the list's offset and the task. [`CommandPalette::items_seq`]
+//!   and `selected_seq` are the two beats it fires on.
+//! * **The keys.** [`subscription`] maps them; the shell mounts it and leaves the
+//!   open palette's Escape, Enter and arrows to it.
 //! * **The panel's phase machine**: the 16ms `starting` frame, the 150ms entrance,
-//!   the 120ms leave and the 200ms `results-height` ease are the layer's, next to
-//!   the panel that draws them; the component's own note says the same.
+//!   the 120ms leave and the 200ms `results-height` ease are the overlay's, next
+//!   to the panel that draws them.
+//! * **The shell's actions.** [`Action::LaunchInstance`],
+//!   [`Action::InstanceCommand`] and [`Action::OpenProject`] come back to the
+//!   shell: the launch flow, the game screen's selection and open-content calls,
+//!   the instance settings drawer and the content detail panels are other
+//!   surfaces'.
 //!
 //! # Gaps
 //!
-//! * **The search clients.** `search.rs` carries the two site searches, the
-//!   category and loader parsing and the icon pass with its [`ICON_TIMEOUT`];
-//!   two of the `.slint` module's tests (`curseforge_type`, `strings`) test that
-//!   file's parsers and travel with its port. Until it lands, an online row whose
-//!   result carried an icon URL draws the `.slint`'s empty-image *broken* state
-//!   rather than the site's mark, and no search ever runs.
-//! * **The mount.** The shell computes the palette layer from the controller and
-//!   mounts it in `overlays::view`; palette messages route through `Message::Palette`.
-//! * **Launching, and the two panels.** `Action::LaunchInstance`,
-//!   `Action::InstanceCommand` and `Action::OpenProject` come back to the shell
-//!   because the iced launch screen has no `request`, the game screen's own
-//!   selection is its state, and `instance_settings`/`content` are their areas'.
-//!   A navigation they start writes `Shared::navigation`; the shell's
-//!   `Screens::leaving` copy has to follow it, which `shell/navigation.rs` does only for its
-//!   own `Message::Navigate`.
 //! * **The app-wide Escape.** `ui/services/escape.rs` closed every transient
 //!   surface — the palette included — through its own path. That controller is not
 //!   ported, so the palette closes itself on its own Escape; the other surfaces'
 //!   closes are still owed by the shell's escape.
-//! * **The field's focus.** The `.slint` focused the search field on the way in
-//!   and `app.slint` restored focus to the app scope on the way out. The ported
-//!   overlay sets no `Id` on its `text_input`, so nothing can focus it: Enter only
-//!   submits once the field has been clicked into.
-//! * **The keys iced cannot swallow.** Slint's capture handler accepted the arrow
-//!   keys and the empty-query Backspace, so the field never saw them. A iced
-//!   subscription only observes, and the ported field still drops focus on Escape
-//!   (`text_input` does); the palette's rule and the field's own edit both run.
-//! * **The loader tag's name.** A row's tags are the API's slugs; the `.slint` drew
-//!   `ContentText.loader(slug)`, which is the content area's catalogue, so the slug
-//!   is drawn as it came.
-
-// No surface reads this yet: the shell that mounts the overlay and routes its
-// keys lands with the composition root. The allow goes away with it.
-#![allow(dead_code)]
 
 use std::time::Duration;
 
 use crate::overlays::command_palette::{CommandPaletteOverlay, EmptyKind, PaletteItem};
+
+use super::search;
+use crate::overlays::content::controller::{cached_icon, resolve_icon, unknown_icon};
+use crate::usecases::content::PendingImage;
 
 use iced::keyboard::{Key, key};
 use iced::widget::image::Handle;
@@ -273,7 +242,7 @@ fn commands() -> [Command; 5] {
         Command {
             key: "launch-instance",
             title_kind: "launch-instance",
-            title: crate::i18n::command_palette::command_text::launch_instance(),
+            title: "Launch instance",
             icon: "play",
             has_children: true,
             action: Action::EnterMode {
@@ -284,7 +253,7 @@ fn commands() -> [Command; 5] {
         Command {
             key: "create-instance",
             title_kind: "create-instance",
-            title: crate::i18n::command_palette::command_text::create_instance(),
+            title: "Create instance",
             icon: "add",
             has_children: false,
             action: Action::CreateInstance,
@@ -292,7 +261,7 @@ fn commands() -> [Command; 5] {
         Command {
             key: "add-account",
             title_kind: "add-account",
-            title: crate::i18n::command_palette::command_text::add_game_profile(),
+            title: "Add game profile",
             icon: "user-add",
             has_children: false,
             action: Action::AddAccount,
@@ -300,7 +269,7 @@ fn commands() -> [Command; 5] {
         Command {
             key: "search-modrinth",
             title_kind: "search-modrinth",
-            title: crate::i18n::command_palette::command_text::search_on_modrinth(),
+            title: "Search on Modrinth",
             icon: "modrinth",
             has_children: true,
             action: Action::EnterMode {
@@ -311,7 +280,7 @@ fn commands() -> [Command; 5] {
         Command {
             key: "search-curseforge",
             title_kind: "search-curseforge",
-            title: crate::i18n::command_palette::command_text::search_on_curseforge(),
+            title: "Search on CurseForge",
             icon: "curseforge",
             has_children: true,
             action: Action::EnterMode {
@@ -340,35 +309,35 @@ fn instance_commands() -> [InstanceCommand; 5] {
         InstanceCommand {
             key: "instance-launch",
             title_kind: "instance-launch",
-            title: crate::i18n::command_palette::command_text::launch(),
+            title: "Launch",
             icon: "play",
             kind: InstanceCommandKind::Launch,
         },
         InstanceCommand {
             key: "instance-settings",
             title_kind: "instance-settings",
-            title: crate::i18n::command_palette::command_text::open_settings(),
+            title: "Open settings",
             icon: "settings",
             kind: InstanceCommandKind::Settings,
         },
         InstanceCommand {
             key: "instance-saves",
             title_kind: "instance-saves",
-            title: crate::i18n::command_palette::command_text::open_saves_list(),
+            title: "Open saves list",
             icon: "save-outline",
             kind: InstanceCommandKind::Content("saves"),
         },
         InstanceCommand {
             key: "instance-mods",
             title_kind: "instance-mods",
-            title: crate::i18n::command_palette::command_text::open_mods_list(),
+            title: "Open mods list",
             icon: "extension-puzzle-outline",
             kind: InstanceCommandKind::Content("mods"),
         },
         InstanceCommand {
             key: "instance-resourcepacks",
             title_kind: "instance-resourcepacks",
-            title: crate::i18n::command_palette::command_text::open_resource_packs_list(),
+            title: "Open resource packs list",
             icon: "folder-outline",
             kind: InstanceCommandKind::Content("resourcepacks"),
         },
@@ -450,15 +419,22 @@ impl Row {
             .icon(self.icon)
             .icon_is_brand(self.icon_is_brand)
             // Drawn whenever the search returned a URL, whether or not the bitmap
-            // arrived: the empty image is its broken state.
+            // arrived; the cached or unknown picture is the broken state.
             .has_icon_image(!self.icon_url.is_empty())
             .has_children(self.has_children)
             .row_height(self.row_height())
             .label_height(self.label_height())
             .section_kind(section(lang, self.section_kind));
 
-        if let Some(image) = &self.icon_image {
-            item = item.icon_image(image.clone());
+        if !self.icon_url.is_empty() {
+            let image = self
+                .icon_image
+                .clone()
+                .or_else(|| cached_icon(&self.icon_url))
+                .or_else(unknown_icon);
+            if let Some(image) = image {
+                item = item.icon_image(image);
+            }
         }
 
         item
@@ -650,9 +626,51 @@ impl CommandPalette {
             .map_or("", |row| row.action_kind)
     }
 
+    /// The index of the selected row.
+    pub fn selected_index(&self) -> usize {
+        self.selected
+    }
+
+    /// `perform-selected`: acts on the selected row, handing back the part of
+    /// the act another surface owns.
+    pub fn perform_selected(
+        &mut self,
+        dialogs: &mut Dialogs,
+        navigation: &mut Navigation,
+    ) -> Option<Action> {
+        let selected = self.selected;
+
+        self.perform(dialogs, navigation, selected)
+    }
+
     /// `selected-row-y` and `selected-row-height`, which [`reveal`] acts on.
     pub fn selected_span(&self) -> Option<Span> {
         self.rows.get(self.selected).map(Row::span)
+    }
+
+    /// Whether `token` is still the search the palette is waiting for.
+    pub fn accepts_token(&self, token: u64) -> bool {
+        token == self.token
+    }
+
+    /// The overlay's `empty-kind` chain, from the projection's own fields.
+    pub fn empty_kind(&self) -> EmptyKind {
+        if self.mode == Mode::InstanceActions && self.rows.is_empty() {
+            return EmptyKind::NoMatches;
+        }
+        if self.mode != Mode::SearchOnline {
+            return EmptyKind::None;
+        }
+        if self.searching {
+            return EmptyKind::Searching;
+        }
+        if self.keyword().is_empty() {
+            return EmptyKind::TypeToSearch;
+        }
+        if self.error {
+            return EmptyKind::Failed;
+        }
+        EmptyKind::None
     }
 
     /// The key of the row at `index`, which is what the pointer's row is drawn
@@ -1052,9 +1070,15 @@ impl CommandPalette {
     /// The icons the icon pass decoded, by their row in the results. The list is
     /// republished without a scroll reset: the rows did not move.
     pub fn attach_icons(&mut self, icons: Vec<(usize, Handle)>) {
+        self.apply_icons(icons.into_iter().map(|(i, icon)| (i, Some(icon))).collect());
+    }
+
+    /// The decoded icons, including the fetches that produced nothing, which
+    /// fall back to the cached or unknown picture.
+    pub fn apply_icons(&mut self, icons: Vec<(usize, Option<Handle>)>) {
         for (index, icon) in icons {
             if let Some(row) = self.results.get_mut(index) {
-                row.icon_image = Some(icon);
+                row.icon_image = icon;
             }
         }
 
@@ -1228,6 +1252,19 @@ pub enum Message {
     Escape,
     /// The 250ms debounce's beat, carrying the count that makes it current.
     Search(u64),
+    /// A search answer, carrying the token the request went out under.
+    Results {
+        token: u64,
+        results: Vec<RemoteResult>,
+        failed: bool,
+    },
+    /// The project icons the results' icon pass decoded.
+    Icons {
+        token: u64,
+        icons: Vec<(usize, Option<PendingImage>)>,
+    },
+    /// Enter, acting on the selected row.
+    Submit,
     /// The instance list [`CommandPalette::open`] read.
     Instances(Vec<Instance>),
 }
@@ -1247,6 +1284,22 @@ impl std::fmt::Debug for Message {
             Self::Backspace => f.write_str("Backspace"),
             Self::Escape => f.write_str("Escape"),
             Self::Search(beat) => f.debug_tuple("Search").field(beat).finish(),
+            Self::Results {
+                token,
+                results,
+                failed,
+            } => f
+                .debug_struct("Results")
+                .field("token", token)
+                .field("results", &results.len())
+                .field("failed", failed)
+                .finish(),
+            Self::Icons { token, icons } => f
+                .debug_struct("Icons")
+                .field("token", token)
+                .field("icons", &icons.len())
+                .finish(),
+            Self::Submit => f.write_str("Submit"),
             Self::Instances(instances) => f
                 .debug_tuple(crate::i18n::command_palette::command_text::instances())
                 .field(&instances.len())
@@ -1275,8 +1328,22 @@ pub fn update(shared: &mut Shared, message: Message) -> Task<Message> {
 
             Task::none()
         }
-        Message::QueryChanged(query) => shared.palette.query_changed(query),
+        Message::QueryChanged(query) => {
+            if query == shared.palette.query() {
+                // A Backspace on an empty field in a sub-mode arrives as the same
+                // query; the field's own no-op edit must not republish the list.
+                if query.is_empty()
+                    && shared.palette.visible()
+                    && shared.palette.mode() != Mode::Root
+                {
+                    shared.palette.back_to_root();
+                }
+                return Task::none();
+            }
+            shared.palette.query_changed(query)
+        }
         Message::ClearQuery => shared.palette.clear_query(),
+        Message::Submit => Task::none(),
         Message::BackToRoot => {
             shared.palette.back_to_root();
 
@@ -1323,11 +1390,69 @@ pub fn update(shared: &mut Shared, message: Message) -> Task<Message> {
 
             Task::none()
         }
-        // The beat settles the search's state; the request it makes is handed
-        // back by `search`, whose client is `search.rs`'s port.
+        // The beat settles the search's state and asks the site client for its
+        // answer.
         Message::Search(beat) => {
-            let _ = shared.palette.search(beat);
-
+            let Some(request) = shared.palette.search(beat) else {
+                return Task::none();
+            };
+            let token = request.token;
+            Task::perform(
+                async move {
+                    let search = match request.source {
+                        Source::CurseForge => search::search_curseforge(&request.keyword).await,
+                        Source::Modrinth => search::search_modrinth(&request.keyword).await,
+                    };
+                    match search {
+                        Ok(results) => (token, results, false),
+                        Err(error) => {
+                            log::error!("command palette search failed: {error}");
+                            (token, Vec::new(), true)
+                        }
+                    }
+                },
+                |(token, results, failed)| Message::Results {
+                    token,
+                    results,
+                    failed,
+                },
+            )
+        }
+        Message::Results {
+            token,
+            results,
+            failed,
+        } => {
+            if !shared.palette.accepts_token(token) {
+                return Task::none();
+            }
+            let wanted: Vec<(usize, String)> = results
+                .iter()
+                .enumerate()
+                .filter(|(_, result)| !result.icon_url.is_empty())
+                .map(|(index, result)| (index, result.icon_url.clone()))
+                .collect();
+            shared.palette.apply_results(token, results, failed);
+            if wanted.is_empty() {
+                return Task::none();
+            }
+            Task::perform(search::fetch_icons(wanted), move |icons| Message::Icons {
+                token,
+                icons,
+            })
+        }
+        Message::Icons { token, icons } => {
+            if !shared.palette.accepts_token(token) {
+                return Task::none();
+            }
+            let icons = icons
+                .into_iter()
+                .map(|(index, image)| {
+                    let handle = image.and_then(resolve_icon).or_else(unknown_icon);
+                    (index, handle)
+                })
+                .collect();
+            shared.palette.apply_icons(icons);
             Task::none()
         }
         Message::Instances(instances) => {
@@ -1355,7 +1480,7 @@ pub fn subscription() -> Subscription<Message> {
 
 fn on_key(
     event: iced::Event,
-    _status: iced::event::Status,
+    status: iced::event::Status,
     _window: iced::window::Id,
 ) -> Option<Message> {
     let iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. }) = event
@@ -1371,7 +1496,14 @@ fn on_key(
 
     match key.as_ref() {
         Key::Named(key::Named::Escape) => Some(Message::Escape),
-        Key::Named(key::Named::Backspace) => Some(Message::Backspace),
+        // A focused field handles Backspace itself; the palette only sees keys the
+        // field left alone.
+        Key::Named(key::Named::Backspace) if matches!(status, iced::event::Status::Ignored) => {
+            Some(Message::Backspace)
+        }
+        Key::Named(key::Named::Enter) if matches!(status, iced::event::Status::Ignored) => {
+            Some(Message::Submit)
+        }
         Key::Named(key::Named::ArrowUp) => Some(Message::MoveSelection(-1)),
         Key::Named(key::Named::ArrowDown) => Some(Message::MoveSelection(1)),
         _ => None,
