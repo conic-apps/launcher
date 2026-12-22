@@ -110,10 +110,9 @@ static FULLSCREEN_RECEIVER: std::sync::Mutex<
     Option<futures::channel::mpsc::UnboundedReceiver<bool>>,
 > = std::sync::Mutex::new(None);
 
-/// Reports the macOS window's fullscreen state to the shell.
 #[cfg(target_os = "macos")]
-pub(crate) fn send_fullscreen(fullscreen: bool) {
-    let sender = FULLSCREEN_SENDER.get_or_init(|| {
+fn fullscreen_sender() -> &'static futures::channel::mpsc::UnboundedSender<bool> {
+    FULLSCREEN_SENDER.get_or_init(|| {
         let (sender, receiver) = futures::channel::mpsc::unbounded();
 
         if let Ok(mut slot) = FULLSCREEN_RECEIVER.lock() {
@@ -121,9 +120,13 @@ pub(crate) fn send_fullscreen(fullscreen: bool) {
         }
 
         sender
-    });
+    })
+}
 
-    let _ = sender.unbounded_send(fullscreen);
+/// Reports the macOS window's fullscreen state to the shell.
+#[cfg(target_os = "macos")]
+pub(crate) fn send_fullscreen(fullscreen: bool) {
+    let _ = fullscreen_sender().unbounded_send(fullscreen);
 }
 
 /// Every fullscreen change, as one stream.
@@ -131,6 +134,9 @@ pub fn fullscreen_changes() -> iced::Subscription<bool> {
     #[cfg(target_os = "macos")]
     {
         iced::Subscription::run(|| {
+            // The channel is otherwise created by the first notification, after
+            // the stream has already taken `None` and finished.
+            let _ = fullscreen_sender();
             let receiver = FULLSCREEN_RECEIVER
                 .lock()
                 .ok()

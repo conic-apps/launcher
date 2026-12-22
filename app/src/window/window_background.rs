@@ -85,6 +85,8 @@ impl<'a> WindowBackground<'a> {
             layers = layers.push(
                 container(
                     image(picture)
+                        .width(Length::Fill)
+                        .height(Length::Fill)
                         .content_fit(ContentFit::Cover)
                         .opacity(self.data.custom_a_alpha),
                 )
@@ -97,6 +99,8 @@ impl<'a> WindowBackground<'a> {
             layers = layers.push(
                 container(
                     image(picture)
+                        .width(Length::Fill)
+                        .height(Length::Fill)
                         .content_fit(ContentFit::Cover)
                         .opacity(self.data.custom_b_alpha),
                 )
