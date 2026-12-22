@@ -86,10 +86,6 @@ fn canonicalize(path: &Path) -> Option<PathBuf> {
 }
 
 /// Validates a candidate executable and gathers its metadata.
-///
-/// Mirrors HMCL's `tryAddJavaHome` flow: the `release` file in the Java home is
-/// read first (cheap), then the executable is run to confirm it works and to
-/// fill in anything the release file lacked.
 fn probe_java(executable: &Path, managed_dirs: &[PathBuf]) -> Option<JavaRuntime> {
     let resolved_home = resolve_java_home(executable);
 
