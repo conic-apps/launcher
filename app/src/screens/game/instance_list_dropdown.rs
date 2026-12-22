@@ -9,7 +9,7 @@
 //! option's label and a 14px chevron, in one surface-0 box with a 4px radius.
 //! The list is the app-root `overlays/dropdown-overlay.slint` panel: pressing
 //! the head reports an anchor, a current key, the options and the owner id so
-//! the shell can fill the shared dropdown and route the chosen key back.
+//! the shell can fill the app-root dropdown and route the chosen key back.
 //!
 //! `overflow: elide` on the selected label is still a one-line clip: iced shapes
 //! no ellipsis in this field.
@@ -104,7 +104,7 @@ impl InstanceListDropdown {
         self
     }
 
-    /// `dropdown-id`: the owner the shared dropdown routes a choice back to.
+    /// `dropdown-id`: the owner the app-root dropdown routes a choice back to.
     pub fn dropdown_id(mut self, dropdown_id: impl Into<String>) -> Self {
         self.dropdown_id = dropdown_id.into();
         self

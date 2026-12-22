@@ -68,18 +68,12 @@ pub struct Shared {
     /// `Navigation`: the current screen and the one being left, which is what
     /// the transitions animate between.
     pub navigation: Navigation,
-    /// `SettingsShell`: whether the drawer is open, and which section is scrolled
-    /// to. It is not part of `Navigation` because the drawer opens over a screen
-    /// without changing it.
-    pub shell: SettingsShell,
     /// `TaskState`: the downloads and installs the footer and the notification
     /// centre report.
     pub tasks: TaskState,
     /// `Dialogs`: at most one of the confirmation dialogs is up, and which one is
     /// a value rather than eight booleans.
     pub dialogs: Dialogs,
-    /// `Dropdown`: the floating list a select opens, drawn above everything.
-    pub dropdown: DropdownState,
     /// `TooltipState` and `DescriptionTooltip`: the generic pointer tooltip and
     /// the one that follows a truncated description.
     pub tooltips: Tooltips,
@@ -92,12 +86,8 @@ pub struct Shared {
     /// The live launch sessions, which `sessions.slint`'s observers and the game
     /// screen read.
     pub sessions: Sessions,
-    /// `MusicState`: the background player's playlist, transport and bar levels,
-    /// and whether its card and playlist are open.
+    /// `MusicState`: the background player's playlist, transport and bar levels.
     pub music: Music,
-    /// `CommandPaletteState`: the four modes, the rows they build, the query and
-    /// the selection, and the search the debounce fires.
-    pub palette: crate::overlays::command_palette::controller::CommandPalette,
     /// `LaunchState`, projected: what the launch screen draws.
     pub launch: crate::screens::launch::LaunchData,
     /// `GameState`, projected: the instance list's rows with their geometry and
@@ -105,18 +95,6 @@ pub struct Shared {
     /// what lets its controller produce the data once per update instead of per
     /// frame.
     pub game: crate::screens::game::GameData,
-    /// `NewsState` and `NewsSearch`, minus the detail panel: the two feeds, the
-    /// flow of cards over the active one, and the images they draw.
-    pub news: crate::overlays::news::controller::News,
-    /// The account page's own state: the cape faces, the launch graph and the
-    /// recent-launch list, which the store does not carry.
-    pub account_details: crate::overlays::account_details::controller::AccountDetailsPage,
-    /// The world map's tile cache and render queue, which a save's detail page
-    /// draws from.
-    pub world_map: crate::overlays::content::world_map_data::WorldMapBinding,
-    /// `CrashState`: the report a game that died abnormally left behind, which the
-    /// crash overlay draws and its one button writes out.
-    pub crash: crate::overlays::crash::controller::Crash,
 }
 
 impl Shared {
@@ -137,23 +115,15 @@ impl Shared {
             tokens,
             i18n,
             navigation: Navigation::default(),
-            shell: SettingsShell::default(),
             tasks: TaskState::default(),
             dialogs: Dialogs::default(),
-            dropdown: DropdownState::default(),
             tooltips: Tooltips::default(),
             window: WindowState::default(),
             accounts: Accounts::default(),
             sessions: Sessions::default(),
             music: Music::default(),
-            palette: crate::overlays::command_palette::controller::CommandPalette::default(),
             launch: crate::screens::launch::LaunchData::default(),
             game: crate::screens::game::GameData::default(),
-            news: crate::overlays::news::controller::News::default(),
-            account_details:
-                crate::overlays::account_details::controller::AccountDetailsPage::default(),
-            world_map: crate::overlays::content::world_map_data::WorldMapBinding::new(),
-            crash: crate::overlays::crash::controller::Crash::default(),
         }
     }
 
@@ -224,46 +194,6 @@ pub enum TransitionStage {
 pub const SETTLE: Duration = Duration::from_millis(16);
 /// …and the second.
 pub const SWAP: Duration = Duration::from_millis(250);
-
-/// `globals/settings-shell.slint`.
-#[derive(Debug, Clone, Default)]
-pub struct SettingsShell {
-    /// `overlay-open`.
-    pub open: bool,
-    /// `active-section`: the drawer's scroll-spy target.
-    pub active_section: usize,
-    /// `saved-section`, which the drawer restores when it reopens.
-    pub saved_section: usize,
-}
-
-impl SettingsShell {
-    /// `toggle-settings`: closing remembers where the drawer was, so reopening
-    /// lands on the same section.
-    pub fn toggle(&mut self) {
-        if self.open {
-            self.saved_section = self.active_section;
-        } else {
-            self.active_section = self.saved_section;
-        }
-
-        self.open = !self.open;
-    }
-
-    /// `open-settings`.
-    pub fn open_settings(&mut self) {
-        self.active_section = self.saved_section;
-        self.open = true;
-    }
-
-    /// `close`.
-    pub fn close(&mut self) {
-        if self.open {
-            self.saved_section = self.active_section;
-        }
-
-        self.open = false;
-    }
-}
 
 /// `globals/tasks.slint`, as a value: the one task surface the footer, the
 /// notification centre and the instance summary all read.
@@ -386,27 +316,6 @@ pub enum Dialog {
     ModInstall,
 }
 
-/// `globals/dropdown.slint`: the floating list a `Select` opens.
-///
-/// It is app-wide because the list is drawn above everything — a settings row's
-/// select cannot draw its own list, the `.slint` put it in its own overlay for
-/// exactly that reason.
-#[derive(Debug, Clone, Default)]
-pub struct DropdownState {
-    /// `Dropdown.open`.
-    pub open: bool,
-    /// `Dropdown.options`.
-    pub options: Vec<crate::graphics::widgets::controls::dropdown::DropdownOption>,
-    /// `Dropdown.current`: the key the open list marks as in effect.
-    pub current: String,
-    /// `Dropdown.owner`: the dropdown component the open list belongs to.
-    pub owner: String,
-    /// `Dropdown.anchor-x`, `-y` and `-width`: where the panel is anchored.
-    pub anchor: (f32, f32, f32),
-    /// `Dropdown.expand-upwards`: open above the field instead of below it.
-    pub expand_upwards: bool,
-}
-
 /// `globals/tooltip.slint` and `globals/description-tooltip`: the generic pointer
 /// tooltip and the one that follows a truncated description.
 #[derive(Debug, Clone, Default)]
@@ -458,7 +367,7 @@ pub struct WindowState {
 
 #[cfg(test)]
 mod tests {
-    use super::{Dialog, Dialogs, Navigation, SettingsShell, TaskItem, TaskState, TransitionStage};
+    use super::{Dialog, Dialogs, Navigation, TaskItem, TaskState, TransitionStage};
     use crate::shell::Screen;
 
     #[test]
@@ -495,22 +404,6 @@ mod tests {
 
         assert_eq!(navigation.current, Screen::Game);
         assert!(navigation.back);
-    }
-
-    #[test]
-    fn the_drawer_reopens_on_the_section_it_was_closed_on() {
-        let mut shell = SettingsShell::default();
-        shell.open_settings();
-        shell.active_section = 4;
-        shell.close();
-
-        assert!(!shell.open);
-        assert_eq!(shell.saved_section, 4);
-
-        shell.toggle();
-
-        assert!(shell.open);
-        assert_eq!(shell.active_section, 4);
     }
 
     #[test]

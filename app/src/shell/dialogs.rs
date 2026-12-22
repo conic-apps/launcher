@@ -5,9 +5,7 @@ impl App {
         &mut self,
         inner: crate::overlays::crash::controller::Message,
     ) -> Task<Message> {
-        self.crash
-            .update(&mut self.shared, inner)
-            .map(Message::Crash)
+        self.crash.update(inner).map(Message::Crash)
     }
 
     pub(super) fn dialogs_message(

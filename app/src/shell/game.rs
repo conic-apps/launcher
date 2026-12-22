@@ -171,7 +171,7 @@ impl App {
             | GameMessage::Ignored => return Task::none(),
             GameMessage::MoveSelection(delta) => {
                 let delta = *delta;
-                if self.shared.palette.visible() {
+                if self.palette.visible() {
                     return Task::none();
                 }
                 if self.game.list.move_selection(delta) {
@@ -480,9 +480,11 @@ impl App {
     }
 
     pub(super) fn game_message(&mut self, inner: screens::game::Message) -> Task<Message> {
-        let screen = self
-            .screens
-            .update(Message::Game(inner.clone()), &mut self.shared);
+        let screen = self.screens.update(
+            Message::Game(inner.clone()),
+            &mut self.shared,
+            &mut self.dropdown,
+        );
 
         screen.chain(self.route_game(inner))
     }

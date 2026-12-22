@@ -90,16 +90,8 @@ pub const TICK: Duration = Duration::from_millis(16);
 ///
 /// The playlist, the transport and the analyser are the player's and this is a
 /// projection of them, so a field that is not here is one no surface draws.
-/// `panel-open` and `playlist-open` are the exception in the other direction:
-/// they are the panel's own state, which the title bar's button, the app-root
-/// scrim's shadow and the card all read, so they are written here rather than
-/// derived from the player.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Music {
-    /// `MusicState.panel-open`: whether the player card is drawn.
-    pub panel_open: bool,
-    /// `MusicState.playlist-open`: whether the playlist popup is unfolded.
-    pub playlist_open: bool,
     /// `MusicState.tracks`, by name. The path a `MusicTrack` also carried is the
     /// player's — it is what a saved position is restored by — and no surface
     /// draws it.
@@ -134,8 +126,6 @@ pub struct Music {
 impl Default for Music {
     fn default() -> Self {
         Self {
-            panel_open: false,
-            playlist_open: false,
             tracks: Vec::new(),
             current_index: None,
             playing: false,
@@ -173,6 +163,10 @@ impl Music {
 /// player `None`: every transport call is then a no-op, the playlist stays empty
 /// and the card still opens.
 pub struct MusicBinding {
+    /// Whether the player card is drawn.
+    panel_open: bool,
+    /// Whether the playlist popup is unfolded.
+    playlist_open: bool,
     player: Option<music::Player>,
     visualizer: AudioVisualizer,
     /// The playlist the projection was last built from, so the rows are not
@@ -214,6 +208,8 @@ impl MusicBinding {
         };
 
         let mut binding = Self {
+            panel_open: false,
+            playlist_open: false,
             player,
             visualizer: AudioVisualizer::default(),
             playlist: None,
@@ -287,13 +283,11 @@ impl MusicBinding {
             }
             Message::ClosePanel => self.close_panel(shared),
             Message::TogglePlaylist => {
-                let open = !shared.music.playlist_open;
-                shared.music.playlist_open = open;
+                self.playlist_open = !self.playlist_open;
                 self.apply(shared);
             }
             Message::TogglePanel => {
-                let open = !shared.music.panel_open;
-                shared.music.panel_open = open;
+                self.panel_open = !self.panel_open;
                 self.apply(shared);
             }
             Message::Resized(bar_count) => {
@@ -351,8 +345,8 @@ impl MusicBinding {
             if let Some(player) = self.player.as_ref() {
                 player.pause();
             }
-            shared.music.panel_open = false;
-            shared.music.playlist_open = false;
+            self.panel_open = false;
+            self.playlist_open = false;
         }
 
         self.apply(shared);
@@ -365,8 +359,8 @@ impl MusicBinding {
     /// must not still be open the next time the panel is — and a drag that never
     /// got its release does not leave the music paused.
     fn close_panel(&mut self, shared: &mut Shared) {
-        shared.music.panel_open = false;
-        shared.music.playlist_open = false;
+        self.panel_open = false;
+        self.playlist_open = false;
         self.end_drag(shared);
     }
 
@@ -486,11 +480,17 @@ impl MusicBinding {
             shared.music.levels = std::mem::take(&mut self.levels);
         }
 
-        clock_needed(
-            snapshot.is_playing,
-            snapshot.pending,
-            shared.music.panel_open,
-        )
+        clock_needed(snapshot.is_playing, snapshot.pending, self.panel_open)
+    }
+
+    /// Whether the player card is drawn.
+    pub fn panel_open(&self) -> bool {
+        self.panel_open
+    }
+
+    /// Whether the playlist popup is unfolded.
+    pub fn playlist_open(&self) -> bool {
+        self.playlist_open
     }
 }
 
@@ -679,6 +679,8 @@ mod tests {
 
     fn binding() -> MusicBinding {
         MusicBinding {
+            panel_open: false,
+            playlist_open: false,
             player: None,
             visualizer: AudioVisualizer::default(),
             playlist: None,
@@ -821,15 +823,12 @@ mod tests {
 
         assert_eq!(music.current_time_text, "00:00");
         assert_eq!(music.duration_text, "00:00");
-        assert!(!music.panel_open && !music.playlist_open);
         assert!(music.levels.is_empty());
     }
 
     #[test]
     fn the_card_is_built_from_the_projection() {
         let music = Music {
-            panel_open: true,
-            playlist_open: true,
             tracks: vec!["one.mp3".to_owned(), "two.mp3".to_owned()],
             current_index: Some(0),
             playing: true,
@@ -849,16 +848,16 @@ mod tests {
         let mut shared = shared();
 
         let _ = binding.update(Message::TogglePanel, &mut shared);
-        assert!(shared.music.panel_open);
+        assert!(binding.panel_open());
         assert!(!binding.ticking(), "no player, so no clock");
 
         let _ = binding.update(Message::TogglePlaylist, &mut shared);
-        assert!(shared.music.playlist_open);
+        assert!(binding.playlist_open());
 
         // Closing the panel takes the playlist with it.
         let _ = binding.update(Message::ClosePanel, &mut shared);
-        assert!(!shared.music.panel_open);
-        assert!(!shared.music.playlist_open);
+        assert!(!binding.panel_open());
+        assert!(!binding.playlist_open());
     }
 
     #[test]
@@ -928,14 +927,14 @@ mod tests {
     fn turning_the_music_off_closes_the_panel() {
         let mut binding = binding();
         let mut shared = shared();
-        shared.music.panel_open = true;
-        shared.music.playlist_open = true;
+        binding.panel_open = true;
+        binding.playlist_open = true;
         shared.config.music.enabled = false;
 
         binding.config_changed(&mut shared);
 
-        assert!(!shared.music.panel_open);
-        assert!(!shared.music.playlist_open);
+        assert!(!binding.panel_open());
+        assert!(!binding.playlist_open());
     }
 
     #[test]

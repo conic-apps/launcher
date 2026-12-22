@@ -34,9 +34,11 @@ impl App {
     }
 
     pub(super) fn wizard_message(&mut self, inner: screens::setup::Message) -> Task<Message> {
-        let task = self
-            .screens
-            .update(Message::Setup(inner.clone()), &mut self.shared);
+        let task = self.screens.update(
+            Message::Setup(inner.clone()),
+            &mut self.shared,
+            &mut self.dropdown,
+        );
 
         match self.route_setup(inner) {
             Some(binding) => task.chain(

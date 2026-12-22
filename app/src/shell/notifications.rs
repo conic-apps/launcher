@@ -46,7 +46,7 @@ impl App {
                     .notifications
                     .update(Binding::Expire(id))
                     .map(Message::Notifications);
-                self.crash.activated(&mut self.shared);
+                self.crash.activated();
 
                 Task::batch([activated, expired])
             }

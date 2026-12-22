@@ -21,10 +21,10 @@
 //!   `screens/mod.rs`'s screen-swap note.
 //! * **The floating list and the tooltips.** The `.slint` drew its dropdown and
 //!   tooltips as app-root overlays because the language has no popup. The
-//!   dropdown is still mounted here from `Shared` and is the one the language
-//!   picker and the instance-list selectors open, so its panel and its 200ms
-//!   reveal stay above the drawer and the list. The generic and description
-//!   tooltips keep their slots here as well.
+//!   dropdown is mounted here from the shell's dropdown controller and is the one
+//!   the language picker and the instance-list selectors open, so its panel and
+//!   its 200ms reveal stay above the drawer and the list. The generic and
+//!   description tooltips keep their slots here as well.
 //! * `Scrim`'s `wanted` flags are computed by the shell from the open layers and
 //!   passed in with the layer elements.
 

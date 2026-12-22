@@ -468,16 +468,66 @@ fn over(base: Color, veil: Color, amount: f32) -> Color {
     }
 }
 
-/// The dropdown layer from the shared dropdown state.
-pub fn overlay(state: &crate::shared::DropdownState, tokens: Tokens) -> Element<'static, Message> {
-    DropdownOverlay::new()
-        .open(state.open)
-        .current(state.current.clone())
-        .options(state.options.clone())
-        .anchor(state.anchor.0, state.anchor.1, state.anchor.2)
-        .expand_upwards(state.expand_upwards)
-        .natural_height(DropdownOverlay::height_for(state.options.len()))
-        .view(tokens)
+/// The app-root dropdown's own state: which select opened the list, its options
+/// and where the panel is anchored.
+#[derive(Debug, Clone, Default)]
+pub struct Dropdown {
+    open: bool,
+    options: Vec<DropdownOption>,
+    current: String,
+    owner: String,
+    anchor: (f32, f32, f32),
+    expand_upwards: bool,
+}
+
+impl Dropdown {
+    /// Opens the list for `owner` at `anchor`.
+    pub fn open(
+        &mut self,
+        options: Vec<DropdownOption>,
+        current: impl Into<String>,
+        owner: impl Into<String>,
+        anchor: (f32, f32, f32),
+    ) {
+        self.open = true;
+        self.options = options;
+        self.current = current.into();
+        self.owner = owner.into();
+        self.anchor = anchor;
+        self.expand_upwards = false;
+    }
+
+    /// Closes the list.
+    pub fn close(&mut self) {
+        self.open = false;
+    }
+
+    /// Whether any select's list is up.
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// Whether the list belongs to `owner`.
+    pub fn is_open_for(&self, owner: &str) -> bool {
+        self.open && self.owner == owner
+    }
+
+    /// The select the open list belongs to.
+    pub fn owner(&self) -> &str {
+        &self.owner
+    }
+
+    /// The dropdown layer.
+    pub fn overlay(&self, tokens: Tokens) -> Element<'static, Message> {
+        DropdownOverlay::new()
+            .open(self.open)
+            .current(self.current.clone())
+            .options(self.options.clone())
+            .anchor(self.anchor.0, self.anchor.1, self.anchor.2)
+            .expand_upwards(self.expand_upwards)
+            .natural_height(DropdownOverlay::height_for(self.options.len()))
+            .view(tokens)
+    }
 }
 
 #[cfg(test)]

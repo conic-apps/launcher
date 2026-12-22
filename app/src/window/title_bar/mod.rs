@@ -122,7 +122,7 @@ pub enum Message {
 /// account it prints.
 #[derive(Debug, Clone, Default)]
 pub struct TitleBarData {
-    /// `SettingsShell.overlay-open`: the gear carries the selected fill.
+    /// The settings drawer's open flag: the gear carries the selected fill.
     pub settings_open: bool,
     /// `CommandPaletteState.visible`.
     pub command_palette_open: bool,

@@ -7,6 +7,7 @@ pub(super) struct AccountPanels {
     pub(super) pending_selection: Option<String>,
     pub(super) add_open: bool,
     pub(super) add: crate::overlays::account_add::controller::AccountAddFlow,
+    pub(super) details: crate::overlays::account_details::controller::AccountDetailsPage,
 }
 
 impl AccountPanels {
@@ -17,6 +18,7 @@ impl AccountPanels {
             pending_selection: None,
             add_open: false,
             add: crate::overlays::account_add::controller::AccountAddFlow::new(),
+            details: crate::overlays::account_details::controller::AccountDetailsPage::default(),
         }
     }
 }
@@ -102,9 +104,7 @@ impl App {
                 self.account_panels.summary_open = false;
                 self.account_panels.details_open = true;
 
-                let mut page = std::mem::take(&mut self.shared.account_details);
-                let task = page.open(&mut self.shared);
-                self.shared.account_details = page;
+                let task = self.account_panels.details.open(&mut self.shared);
 
                 task.map(Message::Details)
             }
@@ -137,9 +137,10 @@ impl App {
             Page::Capes(iced_ui_account_details::account_details_capes::Message::SelectCape(
                 index,
             )) => {
-                let mut page = std::mem::take(&mut self.shared.account_details);
-                let task = page.select_cape(&mut self.shared, index);
-                self.shared.account_details = page;
+                let task = self
+                    .account_panels
+                    .details
+                    .select_cape(&mut self.shared, index);
 
                 task.map(Message::Details)
             }
@@ -148,9 +149,9 @@ impl App {
             Page::Danger(iced_ui_account_details::account_details_danger::Message::Delete) => {
                 self.account_panels.details_open = false;
 
-                let page = std::mem::take(&mut self.shared.account_details);
-                page.open_delete(&mut self.shared, &mut self.dialogs);
-                self.shared.account_details = page;
+                self.account_panels
+                    .details
+                    .open_delete(&mut self.shared, &mut self.dialogs);
 
                 Task::none()
             }
@@ -166,9 +167,7 @@ impl App {
         &mut self,
         inner: crate::overlays::account_details::controller::Message,
     ) -> Task<Message> {
-        let mut page = std::mem::take(&mut self.shared.account_details);
-        let task = page.update(inner, &mut self.shared);
-        self.shared.account_details = page;
+        let task = self.account_panels.details.update(inner, &mut self.shared);
 
         task.map(Message::Details)
     }

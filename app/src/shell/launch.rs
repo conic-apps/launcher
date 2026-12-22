@@ -82,9 +82,11 @@ impl App {
         &mut self,
         inner: screens::launch::Message,
     ) -> Task<Message> {
-        let task = self
-            .screens
-            .update(Message::Launch(inner.clone()), &mut self.shared);
+        let task = self.screens.update(
+            Message::Launch(inner.clone()),
+            &mut self.shared,
+            &mut self.dropdown,
+        );
 
         match inner {
             screens::launch::Message::Cancel => task.chain(Task::done(Message::LaunchFlow(

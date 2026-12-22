@@ -118,12 +118,18 @@ pub struct App {
     account_panels: AccountPanels,
     /// The instance list's context menu.
     instance_menu: InstanceMenu,
+    /// The app-root floating dropdown list.
+    dropdown: crate::overlays::dropdown_overlay::Dropdown,
+    /// The command palette's own state.
+    palette: crate::overlays::command_palette::controller::CommandPalette,
     /// The command palette's transient pointer and scroll state.
     palette_shell: palette::PaletteShell,
     /// Overlay layers still mounted for their exit animation.
     layers: Layers,
     /// The content manager: four grids, their filters and the two detail panels.
     content: crate::overlays::content::controller::Content,
+    /// The save-detail world map's tile queue and renders.
+    world_map: crate::overlays::content::world_map_data::WorldMapBinding,
     /// Whether the overlay is up, and which list it drew last.
     content_open: bool,
     /// `LaunchState`: the flow that takes the task centre's exclusive lane.
@@ -309,9 +315,12 @@ impl App {
             game_shell: GameShell::new(),
             launch: crate::screens::launch::controller::LaunchBinding::new(),
             content: crate::overlays::content::controller::Content::default(),
+            world_map: crate::overlays::content::world_map_data::WorldMapBinding::new(),
             content_open: false,
             account_panels: AccountPanels::new(),
             instance_menu: InstanceMenu::default(),
+            dropdown: crate::overlays::dropdown_overlay::Dropdown::default(),
+            palette: crate::overlays::command_palette::controller::CommandPalette::default(),
             palette_shell: palette::PaletteShell::default(),
             layers: Layers::default(),
             centre,
@@ -370,8 +379,8 @@ impl App {
         let navigation_before = self.shared.navigation.clone();
         let open_before = self.overlay_open_snapshot();
         let dialog_before = self.shared.dialogs.open;
-        let settings_open_before = self.shared.shell.open;
-        let palette_visible_before = self.shared.palette.visible();
+        let settings_open_before = self.settings.is_open();
+        let palette_visible_before = self.palette.visible();
         let content_open_before = self.content_open;
         let task = self.route(message);
         let navigation = self.reconcile_navigation(&navigation_before);
@@ -379,12 +388,12 @@ impl App {
             .layers
             .track_closes(open_before, self.overlay_open_snapshot());
         let dialog_settle = self.track_dialog_close(dialog_before, self.shared.dialogs.open);
-        let settings_open = if !settings_open_before && self.shared.shell.open {
+        let settings_open = if !settings_open_before && self.settings.is_open() {
             self.settings.opened(&self.shared).map(Message::Settings)
         } else {
             Task::none()
         };
-        let palette_visible = self.shared.palette.visible();
+        let palette_visible = self.palette.visible();
         let palette_focus = if !palette_visible_before && palette_visible {
             palette::palette_focus()
         } else if palette_visible_before && !palette_visible {
@@ -585,7 +594,7 @@ impl App {
             // palette owns the keyboard its own subscription answers Escape,
             // Enter and the arrows.
             iced::keyboard::listen()
-                .with(self.shared.palette.visible())
+                .with(self.palette.visible())
                 .filter_map(|(palette_open, event)| match event {
                     iced::keyboard::Event::KeyPressed { key, modifiers, .. } => {
                         if palette_open && palette_key(key.as_ref()) {

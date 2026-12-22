@@ -77,8 +77,11 @@ const QUICK_JOIN_BOTTOM: f32 = 60.0;
 /// right edge: the visible slice is the window's rightmost 360px.
 const LIST_WIDTH: f32 = 680.0;
 const LIST_OVERHANG: f32 = 320.0;
-/// Fills the shared dropdown from a toolbar selector's open/close report.
-fn apply_dropdown(shared: &mut Shared, event: DropdownEvent) {
+/// Fills the app-root dropdown from a toolbar selector's open/close report.
+fn apply_dropdown(
+    dropdown: &mut crate::overlays::dropdown_overlay::Dropdown,
+    event: DropdownEvent,
+) {
     match event {
         DropdownEvent::Open {
             anchor,
@@ -86,15 +89,10 @@ fn apply_dropdown(shared: &mut Shared, event: DropdownEvent) {
             current,
             owner,
         } => {
-            shared.dropdown.open = true;
-            shared.dropdown.options = options;
-            shared.dropdown.current = current;
-            shared.dropdown.owner = owner;
-            shared.dropdown.anchor = (anchor.x, anchor.y, anchor.width);
-            shared.dropdown.expand_upwards = false;
+            dropdown.open(options, current, owner, (anchor.x, anchor.y, anchor.width));
         }
         DropdownEvent::Close => {
-            shared.dropdown.open = false;
+            dropdown.close();
         }
     }
 }
@@ -401,10 +399,15 @@ impl GameScreen {
         self
     }
 
-    pub fn update(&mut self, message: Message, shared: &mut Shared) -> Task<AppMessage> {
+    pub fn update(
+        &mut self,
+        message: Message,
+        _shared: &mut Shared,
+        dropdown: &mut crate::overlays::dropdown_overlay::Dropdown,
+    ) -> Task<AppMessage> {
         match message {
             Message::SortDropdown(event) | Message::GroupDropdown(event) => {
-                apply_dropdown(shared, event);
+                apply_dropdown(dropdown, event);
             }
             Message::FocusCleared => {
                 return iced::advanced::widget::operate(
@@ -417,7 +420,11 @@ impl GameScreen {
         Task::none()
     }
 
-    pub fn view<'v>(&'v self, shared: &'v Shared) -> Element<'v, AppMessage> {
+    pub fn view<'v>(
+        &'v self,
+        shared: &'v Shared,
+        dropdown: &crate::overlays::dropdown_overlay::Dropdown,
+    ) -> Element<'v, AppMessage> {
         let tokens = shared.tokens;
         let data = &shared.game;
 
@@ -426,8 +433,8 @@ impl GameScreen {
         // right anchor is resolved against the parent's laid-out width, so it
         // follows a window resize in the same frame instead of waiting for a
         // stored window-size update.
-        let sort_open = shared.dropdown.open && shared.dropdown.owner == "instance-sort";
-        let group_open = shared.dropdown.open && shared.dropdown.owner == "instance-group";
+        let sort_open = dropdown.is_open_for("instance-sort");
+        let group_open = dropdown.is_open_for("instance-group");
         let list: Element<'_, AppMessage> = iced::widget::Position::new(
             self.instance_list(tokens, data, shared.i18n, sort_open, group_open),
             0.0,

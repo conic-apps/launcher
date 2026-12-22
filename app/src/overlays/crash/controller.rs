@@ -9,7 +9,7 @@
 //! The Slint controller read the launch crate's session events, logged the crash,
 //! posted a `GameCrashed` notice whose click raised the overlay, and wrote one
 //! report with everything a helper needs. Nothing of that is a widget, so all of
-//! it is here; what lands in [`Shared::crash`] is a projection of one
+//! it is here; [`CrashBinding`] owns one [`Crash`] projection of a
 //! [`CrashReport`], rebuilt when the overlay is raised.
 //!
 //! # What the Slint controller did, and where each becomes
@@ -64,8 +64,8 @@
 //!   `AccountSummary::others`, `MultiplayerManager::players`); the app layer's
 //!   own components already take the rows by value (`QuickJoinPanel::worlds`),
 //!   which is the shape this needs. Until the component owns its rows,
-//!   [`Crash::reason_items`] and [`Crash::detail_lines`] are the bridge, and the
-//!   shell keeps the overlay's `visible`/`instance-name` half.
+//!   [`Crash::reason_items`] and [`Crash::detail_lines`] are the bridge, and
+//!   [`CrashBinding`] keeps the overlay's `visible`/`instance-name` half.
 //! * **The entrance and the exit.** See above: `CrashRoot` appears and
 //!   disappears rather than travelling, and `disappeared` — the callback that
 //!   unmounts the layer once the exit has been drawn — has no counterpart, since
@@ -89,8 +89,6 @@ use iced::Task;
 use launch::crash::{CrashReport, Reason};
 use launch::running::SessionEvent;
 use shared::notification::{Notice, NoticeKind};
-
-use crate::shared::Shared;
 
 /// Tabs become spaces: Slint skips a control character's glyph but keeps the
 /// advance of the missing glyph it was shaped as, which is no tab stop.
@@ -334,15 +332,15 @@ pub enum Message {
     OpenReport,
 }
 
-/// The seam the overlay cannot own: the notice a crash posts and the report its
-/// click leaves behind.
+/// The overlay's own state and the two things that reach out of it.
 ///
-/// The overlay's data is [`Shared::crash`]; this is the two things that reach out
-/// of it. `NoticeAction` runs on whatever thread the centre activates it on and
-/// cannot produce a message, so the click's only way back is a slot the shell
-/// drains — see this module's gaps.
+/// The report the panel draws lives here; the notice a crash posts and the
+/// report its click leaves behind are the edge. `NoticeAction` runs on whatever
+/// thread the centre activates it on and cannot produce a message, so the
+/// click's only way back is a slot the shell drains — see this module's gaps.
 #[derive(Clone, Default)]
 pub struct CrashBinding {
+    crash: Crash,
     clicked: Arc<Mutex<Option<CrashReport>>>,
 }
 
@@ -352,11 +350,25 @@ impl CrashBinding {
         Self::default()
     }
 
+    /// Whether the overlay is up.
+    pub fn is_visible(&self) -> bool {
+        self.crash.visible
+    }
+
+    /// The overlay layer.
+    pub fn view(
+        &self,
+        tokens: crate::graphics::theme::Tokens,
+        window_size: iced::Size,
+    ) -> iced::Element<'static, Message> {
+        self.crash.view(tokens, window_size)
+    }
+
     /// The two calls the layer reports.
-    pub fn update(&mut self, shared: &mut Shared, message: Message) -> Task<Message> {
+    pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Close => shared.crash.close(),
-            Message::OpenReport => shared.crash.open_report(),
+            Message::Close => self.crash.close(),
+            Message::OpenReport => self.crash.open_report(),
         }
 
         Task::none()
@@ -409,14 +421,14 @@ impl CrashBinding {
     ///
     /// The shell calls this right after the notification centre has run an
     /// activation: it is the click's only route back to the event loop.
-    pub fn activated(&mut self, shared: &mut Shared) -> bool {
+    pub fn activated(&mut self) -> bool {
         let clicked = self.clicked.lock().ok().and_then(|mut slot| slot.take());
 
         let Some(crash) = clicked else {
             return false;
         };
 
-        shared.crash.show(&crash);
+        self.crash.show(&crash);
 
         true
     }
@@ -734,7 +746,6 @@ mod tests {
     #[test]
     fn a_normal_exit_posts_no_notice() {
         let mut binding = CrashBinding::new();
-        let mut shared = Shared::new(config::Config::default());
 
         assert!(
             binding
@@ -745,14 +756,13 @@ mod tests {
                 })
                 .is_none()
         );
-        assert!(!binding.activated(&mut shared));
-        assert!(!shared.crash.visible);
+        assert!(!binding.activated());
+        assert!(!binding.crash.visible);
     }
 
     #[test]
     fn a_crash_posts_the_notice_and_its_click_raises_the_overlay() {
         let mut binding = CrashBinding::new();
-        let mut shared = Shared::new(config::Config::default());
 
         let notice = binding
             .crashed(&SessionEvent::Exited {
@@ -765,28 +775,27 @@ mod tests {
         assert_eq!(notice.kind, NoticeKind::GameCrashed);
         assert_eq!(notice.args, vec!["New World".to_owned()]);
         // The overlay is not up until the notice is clicked.
-        assert!(!shared.crash.visible);
-        assert!(!binding.activated(&mut shared));
+        assert!(!binding.crash.visible);
+        assert!(!binding.activated());
 
         // The centre runs the action when the notice is activated.
         (notice.action.expect("the notice is clickable"))();
 
-        assert!(binding.activated(&mut shared));
-        assert!(shared.crash.visible);
-        assert_eq!(shared.crash.instance_name, "New World");
+        assert!(binding.activated());
+        assert!(binding.crash.visible);
+        assert_eq!(binding.crash.instance_name, "New World");
 
         // The slot is drained, so a second activation raises nothing again.
-        assert!(!binding.activated(&mut shared));
+        assert!(!binding.activated());
     }
 
     #[test]
     fn the_layers_close_call_hides_the_overlay() {
         let mut binding = CrashBinding::new();
-        let mut shared = Shared::new(config::Config::default());
-        shared.crash.show(&report());
+        binding.crash.show(&report());
 
-        let _ = binding.update(&mut shared, Message::Close);
+        let _ = binding.update(Message::Close);
 
-        assert!(!shared.crash.visible);
+        assert!(!binding.crash.visible);
     }
 }

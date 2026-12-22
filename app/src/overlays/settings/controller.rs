@@ -44,6 +44,7 @@ use crate::overlays::settings::{
     settings_jvm::{self, JavaRuntime, JvmConfig, SettingsJvm},
 };
 
+use crate::overlays::dropdown_overlay::Dropdown;
 use crate::services::config::ConfigBinding;
 use crate::shared::Shared;
 use crate::shell::Screen;
@@ -125,11 +126,46 @@ struct ScrollMetrics {
     viewport_height: f32,
 }
 
+/// The settings drawer's open flag, active section and reopened section.
+#[derive(Debug, Clone, Default)]
+struct SettingsShell {
+    open: bool,
+    active_section: usize,
+    saved_section: usize,
+}
+
+impl SettingsShell {
+    fn toggle(&mut self) {
+        if self.open {
+            self.saved_section = self.active_section;
+        } else {
+            self.active_section = self.saved_section;
+        }
+
+        self.open = !self.open;
+    }
+
+    fn open_settings(&mut self) {
+        self.active_section = self.saved_section;
+        self.open = true;
+    }
+
+    fn close(&mut self) {
+        if self.open {
+            self.saved_section = self.active_section;
+        }
+
+        self.open = false;
+    }
+}
+
 /// The settings drawer: the eight sections' write-backs and the drawer that
 /// composes them.
 pub struct SettingsBinding {
     /// The save window every write arms.
     config: ConfigBinding,
+    /// Whether the drawer is open and which section it is on.
+    shell: SettingsShell,
     /// [`Fields`], re-read whenever a write lands.
     fields: Fields,
     /// The scanned Java runtimes the JVM section lists. Owned here because the
@@ -167,6 +203,7 @@ impl SettingsBinding {
 
         Self {
             config: ConfigBinding::new(),
+            shell: SettingsShell::default(),
             fields: Fields::read(&shared.config),
             runtimes: Vec::new(),
             scanning: false,
@@ -195,6 +232,26 @@ impl SettingsBinding {
         self.runtimes = runtimes;
     }
 
+    /// Whether the drawer is open.
+    pub fn is_open(&self) -> bool {
+        self.shell.open
+    }
+
+    /// Opens the drawer on the section it was closed on.
+    pub fn open_settings(&mut self) {
+        self.shell.open_settings();
+    }
+
+    /// Closes the drawer and remembers the section it was on.
+    pub fn close(&mut self) {
+        self.shell.close();
+    }
+
+    /// Toggles the drawer, remembering or restoring the section.
+    pub fn toggle(&mut self) {
+        self.shell.toggle();
+    }
+
     /// The drawer opened: re-measure the body, restore the scroll position it was
     /// left at and start the Java scan the `.slint`'s `init` ran.
     pub fn opened(&mut self, shared: &Shared) -> Task<Message> {
@@ -207,7 +264,7 @@ impl SettingsBinding {
     }
 
     /// The drawer, with every section filled from `shared`.
-    pub fn view<'a>(&'a self, shared: &'a Shared) -> Element<'a, Message> {
+    pub fn view<'a>(&'a self, shared: &'a Shared, dropdown: &Dropdown) -> Element<'a, Message> {
         let tokens = shared.tokens;
         let config = &shared.config;
         let fields = &self.fields;
@@ -282,15 +339,12 @@ impl SettingsBinding {
 
         SettingsOverlay::new(tokens, titles(shared.i18n))
             .window_width(shared.window_size.width)
-            .open(shared.shell.open)
-            .active_index(shared.shell.active_section)
+            .open(self.shell.open)
+            .active_index(self.shell.active_section)
             .section(
                 section::GENERAL,
                 SettingsGeneral::new(general)
-                    .language_open(
-                        shared.dropdown.open
-                            && shared.dropdown.owner == settings_general::LANGUAGE_DROPDOWN,
-                    )
+                    .language_open(dropdown.is_open_for(settings_general::LANGUAGE_DROPDOWN))
                     .view(tokens)
                     .map(Drawer::General),
             )
@@ -341,10 +395,15 @@ impl SettingsBinding {
     }
 
     /// This binding's messages.
-    pub fn update(&mut self, message: Message, shared: &mut Shared) -> Task<Message> {
+    pub fn update(
+        &mut self,
+        message: Message,
+        shared: &mut Shared,
+        dropdown: &mut Dropdown,
+    ) -> Task<Message> {
         match message {
-            Message::Drawer(drawer) => self.drawer(drawer, shared),
-            Message::General(general) => self.general(general, shared),
+            Message::Drawer(drawer) => self.drawer(drawer, shared, dropdown),
+            Message::General(general) => self.general(general, shared, dropdown),
             Message::Game(game) => self.game(game, shared),
             Message::Jvm(jvm) => self.jvm(jvm, shared),
             Message::Appearance(appearance) => self.appearance(appearance, shared),
@@ -368,10 +427,15 @@ impl SettingsBinding {
 
     /// The drawer's own two messages: which section the sidebar points at, and a
     /// click outside it.
-    fn drawer(&mut self, message: Drawer, shared: &mut Shared) -> Task<Message> {
+    fn drawer(
+        &mut self,
+        message: Drawer,
+        shared: &mut Shared,
+        dropdown: &mut Dropdown,
+    ) -> Task<Message> {
         match message {
             Drawer::NavSelected(index) => {
-                shared.shell.active_section = index;
+                self.shell.active_section = index;
 
                 if self.section_tops.is_some() {
                     self.pending_scroll = None;
@@ -384,7 +448,7 @@ impl SettingsBinding {
                 }
             }
             Drawer::Closed => {
-                shared.shell.close();
+                self.close();
                 Task::none()
             }
             Drawer::SectionsMeasured(tops) => {
@@ -399,7 +463,7 @@ impl SettingsBinding {
                 }
 
                 if let Some(metrics) = self.scroll {
-                    self.project_scroll(metrics, shared);
+                    self.project_scroll(metrics);
                 }
 
                 Task::none()
@@ -420,13 +484,13 @@ impl SettingsBinding {
                 };
                 self.saved_scroll = offset_y;
                 self.scroll = Some(metrics);
-                self.project_scroll(metrics, shared);
+                self.project_scroll(metrics);
 
                 Task::none()
             }
             // The drawer carries the eight sections' messages back to the
             // section that owns the row.
-            Drawer::General(general) => self.general(general, shared),
+            Drawer::General(general) => self.general(general, shared, dropdown),
             Drawer::Game(game) => self.game(game, shared),
             Drawer::Jvm(jvm) => self.jvm(jvm, shared),
             Drawer::Appearance(appearance) => self.appearance(appearance, shared),
@@ -442,6 +506,7 @@ impl SettingsBinding {
         &mut self,
         message: settings_general::Message,
         shared: &mut Shared,
+        dropdown: &mut Dropdown,
     ) -> Task<Message> {
         match message {
             settings_general::Message::Language(language) => {
@@ -452,16 +517,15 @@ impl SettingsBinding {
 
                 match action {
                     DropdownAction::Open(anchor) => {
-                        shared.dropdown.open = true;
-                        shared.dropdown.options = settings_general::language_options().to_vec();
-                        shared.dropdown.current =
-                            shared.config.language.clone().unwrap_or_default();
-                        shared.dropdown.owner = settings_general::LANGUAGE_DROPDOWN.to_owned();
-                        shared.dropdown.anchor = (anchor.x, anchor.y, anchor.width);
-                        shared.dropdown.expand_upwards = false;
+                        dropdown.open(
+                            settings_general::language_options().to_vec(),
+                            shared.config.language.clone().unwrap_or_default(),
+                            settings_general::LANGUAGE_DROPDOWN,
+                            (anchor.x, anchor.y, anchor.width),
+                        );
                     }
                     DropdownAction::Close => {
-                        shared.dropdown.open = false;
+                        dropdown.close();
                     }
                 }
 
@@ -882,7 +946,7 @@ impl SettingsBinding {
 
     /// Scroll-spy: the last section whose top has crossed 100px below the
     /// viewport top is active; at the very bottom the last section wins.
-    fn project_scroll(&mut self, metrics: ScrollMetrics, shared: &mut Shared) {
+    fn project_scroll(&mut self, metrics: ScrollMetrics) {
         let Some(tops) = self.section_tops else {
             return;
         };
@@ -899,7 +963,7 @@ impl SettingsBinding {
                 .unwrap_or(0)
         };
 
-        shared.shell.active_section = active;
+        self.shell.active_section = active;
     }
 }
 
@@ -1028,16 +1092,52 @@ fn gc_from_name(name: &str) -> config::launch::GC {
 
 #[cfg(test)]
 mod tests {
+    use std::ops::{Deref, DerefMut};
+
     use super::{Message, SettingsBinding, gc_from_name, gc_name, percent, titles};
+    use crate::overlays::dropdown_overlay::Dropdown;
     use crate::overlays::settings::{
         Message as Drawer, settings_accessibility, settings_audio, settings_download,
         settings_game, settings_general, settings_jvm,
     };
     use crate::shared::Shared;
+    use iced::{Element, Task};
 
-    fn binding() -> (Shared, SettingsBinding) {
+    struct TestBinding {
+        inner: SettingsBinding,
+        dropdown: Dropdown,
+    }
+
+    impl Deref for TestBinding {
+        type Target = SettingsBinding;
+
+        fn deref(&self) -> &Self::Target {
+            &self.inner
+        }
+    }
+
+    impl DerefMut for TestBinding {
+        fn deref_mut(&mut self) -> &mut Self::Target {
+            &mut self.inner
+        }
+    }
+
+    impl TestBinding {
+        fn update(&mut self, message: Message, shared: &mut Shared) -> Task<Message> {
+            self.inner.update(message, shared, &mut self.dropdown)
+        }
+
+        fn view<'a>(&'a self, shared: &'a Shared) -> Element<'a, Message> {
+            self.inner.view(shared, &self.dropdown)
+        }
+    }
+
+    fn binding() -> (Shared, TestBinding) {
         let shared = Shared::new(config::Config::default());
-        let binding = SettingsBinding::new(&shared);
+        let binding = TestBinding {
+            inner: SettingsBinding::new(&shared),
+            dropdown: Dropdown::default(),
+        };
         (shared, binding)
     }
 
@@ -1209,24 +1309,40 @@ mod tests {
     #[test]
     fn the_sidebar_selects_a_section_and_the_shell_closes() {
         let (mut shared, mut binding) = binding();
-        shared.shell.open = true;
+        binding.open_settings();
 
         let _task = binding.update(Message::Drawer(Drawer::NavSelected(3)), &mut shared);
-        assert_eq!(shared.shell.active_section, 3);
+        assert_eq!(binding.shell.active_section, 3);
 
         let _task = binding.update(Message::Drawer(Drawer::Closed), &mut shared);
-        assert!(!shared.shell.open);
+        assert!(!binding.is_open());
     }
 
     /// An open drawer fills its width; the eight sections and the footer build
     /// against one config.
     #[test]
     fn an_open_drawer_builds_every_section() {
-        let (mut shared, binding) = binding();
-        shared.shell.open = true;
+        let (shared, mut binding) = binding();
+        binding.open_settings();
         let view = binding.view(&shared);
 
         assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
+    }
+
+    #[test]
+    fn the_drawer_reopens_on_the_section_it_was_closed_on() {
+        let mut binding = binding().1;
+        binding.open_settings();
+        binding.shell.active_section = 4;
+        binding.close();
+
+        assert!(!binding.is_open());
+        assert_eq!(binding.shell.saved_section, 4);
+
+        binding.toggle();
+
+        assert!(binding.is_open());
+        assert_eq!(binding.shell.active_section, 4);
     }
 
     /// The collector dropdown's names round-trip through the config's enum.
@@ -1262,7 +1378,7 @@ mod tests {
             }),
             &mut shared,
         );
-        assert_eq!(shared.shell.active_section, 1);
+        assert_eq!(binding.shell.active_section, 1);
 
         let _task = binding.update(
             Message::Drawer(Drawer::Scrolled {
@@ -1272,7 +1388,7 @@ mod tests {
             }),
             &mut shared,
         );
-        assert_eq!(shared.shell.active_section, 7);
+        assert_eq!(binding.shell.active_section, 7);
     }
 
     /// Reopening restores the exact scroll offset immediately; only a nav click

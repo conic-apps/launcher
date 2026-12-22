@@ -10,7 +10,7 @@
 //! language change re-resolves them: [`palette`] resolves against the catalogue
 //! in `Shared::i18n` every time the layer builds the overlay.
 //!
-//! [`CommandPalette`] is the projection, a field of `Shared`; the methods named
+//! [`CommandPalette`] is the projection, owned by the shell; the methods named
 //! after the `.slint` controller's are its acts. What each one becomes:
 //!
 //! * `open` / `open_with` — the instance list is read on the runtime and the
@@ -1313,71 +1313,69 @@ impl std::fmt::Debug for Message {
 /// The presses that reach another surface are not messages: [`CommandPalette::click`]
 /// and [`CommandPalette::perform`] return the [`Action`] for the shell to carry
 /// out, which a message has nowhere to put.
-pub fn update(shared: &mut Shared, message: Message) -> Task<Message> {
+pub fn update(
+    palette: &mut CommandPalette,
+    shared: &mut Shared,
+    message: Message,
+) -> Task<Message> {
     match message {
-        Message::Toggle => shared.palette.toggle(),
+        Message::Toggle => palette.toggle(),
         Message::Open => {
-            if shared.palette.visible() {
+            if palette.visible() {
                 Task::none()
             } else {
-                shared.palette.open()
+                palette.open()
             }
         }
         Message::Close => {
-            shared.palette.close();
+            palette.close();
 
             Task::none()
         }
         Message::QueryChanged(query) => {
-            if query == shared.palette.query() {
+            if query == palette.query() {
                 // A Backspace on an empty field in a sub-mode arrives as the same
                 // query; the field's own no-op edit must not republish the list.
-                if query.is_empty()
-                    && shared.palette.visible()
-                    && shared.palette.mode() != Mode::Root
-                {
-                    shared.palette.back_to_root();
+                if query.is_empty() && palette.visible() && palette.mode() != Mode::Root {
+                    palette.back_to_root();
                 }
                 return Task::none();
             }
-            shared.palette.query_changed(query)
+            palette.query_changed(query)
         }
-        Message::ClearQuery => shared.palette.clear_query(),
+        Message::ClearQuery => palette.clear_query(),
         Message::Submit => Task::none(),
         Message::BackToRoot => {
-            shared.palette.back_to_root();
+            palette.back_to_root();
 
             Task::none()
         }
         // The arrows belong to the palette only while it is up: at rest they move
         // the game screen's instance selection, which is the shell's binding.
-        Message::MoveSelection(_) if !shared.palette.visible() => Task::none(),
+        Message::MoveSelection(_) if !palette.visible() => Task::none(),
         Message::MoveSelection(delta) => {
-            shared.palette.move_selection(delta);
+            palette.move_selection(delta);
 
             Task::none()
         }
         Message::Backspace => {
-            if shared.palette.visible()
-                && shared.palette.keyword().is_empty()
-                && shared.palette.mode() != Mode::Root
-            {
-                shared.palette.back_to_root();
+            if palette.visible() && palette.keyword().is_empty() && palette.mode() != Mode::Root {
+                palette.back_to_root();
             }
 
             Task::none()
         }
         Message::Escape => {
-            if !shared.palette.visible() {
+            if !palette.visible() {
                 return Task::none();
             }
 
-            if !shared.palette.query().is_empty() {
-                return shared.palette.clear_query();
+            if !palette.query().is_empty() {
+                return palette.clear_query();
             }
 
-            if shared.palette.mode() != Mode::Root {
-                shared.palette.back_to_root();
+            if palette.mode() != Mode::Root {
+                palette.back_to_root();
 
                 return Task::none();
             }
@@ -1385,7 +1383,7 @@ pub fn update(shared: &mut Shared, message: Message) -> Task<Message> {
             // `Navigation.escape` closed every transient surface through its own
             // path, the palette's included; that controller is not ported, so the
             // palette closes itself here.
-            shared.palette.close();
+            palette.close();
             shared.navigation.escape();
 
             Task::none()
@@ -1393,7 +1391,7 @@ pub fn update(shared: &mut Shared, message: Message) -> Task<Message> {
         // The beat settles the search's state and asks the site client for its
         // answer.
         Message::Search(beat) => {
-            let Some(request) = shared.palette.search(beat) else {
+            let Some(request) = palette.search(beat) else {
                 return Task::none();
             };
             let token = request.token;
@@ -1423,7 +1421,7 @@ pub fn update(shared: &mut Shared, message: Message) -> Task<Message> {
             results,
             failed,
         } => {
-            if !shared.palette.accepts_token(token) {
+            if !palette.accepts_token(token) {
                 return Task::none();
             }
             let wanted: Vec<(usize, String)> = results
@@ -1432,7 +1430,7 @@ pub fn update(shared: &mut Shared, message: Message) -> Task<Message> {
                 .filter(|(_, result)| !result.icon_url.is_empty())
                 .map(|(index, result)| (index, result.icon_url.clone()))
                 .collect();
-            shared.palette.apply_results(token, results, failed);
+            palette.apply_results(token, results, failed);
             if wanted.is_empty() {
                 return Task::none();
             }
@@ -1442,7 +1440,7 @@ pub fn update(shared: &mut Shared, message: Message) -> Task<Message> {
             })
         }
         Message::Icons { token, icons } => {
-            if !shared.palette.accepts_token(token) {
+            if !palette.accepts_token(token) {
                 return Task::none();
             }
             let icons = icons
@@ -1452,11 +1450,11 @@ pub fn update(shared: &mut Shared, message: Message) -> Task<Message> {
                     (index, handle)
                 })
                 .collect();
-            shared.palette.apply_icons(icons);
+            palette.apply_icons(icons);
             Task::none()
         }
         Message::Instances(instances) => {
-            shared.palette.open_with(instances);
+            palette.open_with(instances);
 
             Task::none()
         }
@@ -1628,11 +1626,11 @@ fn empty(lang: Lang, kind: EmptyKind, source: Source) -> String {
 /// is not the selection — and `window_width` is what
 /// `width: max(600px, root.width - 500px)` needs, which a widget cannot measure.
 pub fn palette(
+    state: &CommandPalette,
     shared: &Shared,
     hovered: Option<usize>,
     window_width: f32,
 ) -> CommandPaletteOverlay {
-    let state = &shared.palette;
     let lang = shared.i18n;
     let hovered = hovered
         .and_then(|index| state.key_of(index))
@@ -2035,61 +2033,57 @@ mod tests {
     #[test]
     fn escape_empties_the_query_before_it_leaves_the_mode() {
         let mut shared = shared();
-        shared.palette.open_with(vec![instance("abc", "World")]);
-        shared
-            .palette
-            .enter_mode(Mode::SearchOnline, Source::Modrinth);
-        let _ = shared.palette.query_changed("sodium".to_owned());
+        let mut palette = opened(vec![instance("abc", "World")]);
+        palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
+        let _ = palette.query_changed("sodium".to_owned());
 
-        let _ = update(&mut shared, Message::Escape);
+        let _ = update(&mut palette, &mut shared, Message::Escape);
 
-        assert_eq!(shared.palette.query(), "");
-        assert_eq!(shared.palette.mode(), Mode::SearchOnline);
+        assert_eq!(palette.query(), "");
+        assert_eq!(palette.mode(), Mode::SearchOnline);
 
-        let _ = update(&mut shared, Message::Escape);
+        let _ = update(&mut palette, &mut shared, Message::Escape);
 
-        assert_eq!(shared.palette.mode(), Mode::Root);
-        assert!(shared.palette.visible());
+        assert_eq!(palette.mode(), Mode::Root);
+        assert!(palette.visible());
     }
 
     #[test]
     fn escape_at_the_root_closes_and_goes_home() {
         let mut shared = shared();
         shared.navigation.current = Screen::Launch;
-        shared.palette.open_with(Vec::new());
+        let mut palette = opened(Vec::new());
 
-        let _ = update(&mut shared, Message::Escape);
+        let _ = update(&mut palette, &mut shared, Message::Escape);
 
-        assert!(!shared.palette.visible());
+        assert!(!palette.visible());
         assert_eq!(shared.navigation.current, Screen::Game);
     }
 
     #[test]
     fn backspace_leaves_a_sub_mode_only_while_the_field_is_empty() {
         let mut shared = shared();
-        shared.palette.open_with(Vec::new());
-        shared
-            .palette
-            .enter_mode(Mode::LaunchInstance, Source::Modrinth);
+        let mut palette = opened(Vec::new());
+        palette.enter_mode(Mode::LaunchInstance, Source::Modrinth);
 
-        let _ = shared.palette.query_changed("world".to_owned());
-        let _ = update(&mut shared, Message::Backspace);
-        assert_eq!(shared.palette.mode(), Mode::LaunchInstance);
+        let _ = palette.query_changed("world".to_owned());
+        let _ = update(&mut palette, &mut shared, Message::Backspace);
+        assert_eq!(palette.mode(), Mode::LaunchInstance);
 
-        let _ = shared.palette.query_changed(String::new());
-        let _ = update(&mut shared, Message::Backspace);
-        assert_eq!(shared.palette.mode(), Mode::Root);
+        let _ = palette.query_changed(String::new());
+        let _ = update(&mut palette, &mut shared, Message::Backspace);
+        assert_eq!(palette.mode(), Mode::Root);
     }
 
     #[test]
     fn the_arrows_are_the_palettes_only_while_it_is_up() {
         let mut shared = shared();
-        shared.palette.open_with(Vec::new());
-        shared.palette.close();
+        let mut palette = opened(Vec::new());
+        palette.close();
 
-        let _ = update(&mut shared, Message::MoveSelection(1));
+        let _ = update(&mut palette, &mut shared, Message::MoveSelection(1));
 
-        assert_eq!(shared.palette.selected_key(), "launch-instance");
+        assert_eq!(palette.selected_key(), "launch-instance");
     }
 
     #[test]
@@ -2323,25 +2317,23 @@ mod tests {
 
     #[test]
     fn the_overlay_is_built_from_the_projection() {
-        let mut shared = shared();
-        shared.palette.open_with(vec![instance("abc", "World")]);
+        let shared = shared();
+        let mut palette = opened(vec![instance("abc", "World")]);
 
         // The overlay keeps its fields to itself, so what a test can check is that
         // every mode builds one and that it answers the empty state's chain from
         // the inputs above.
-        let overlay = palette(&shared, None, 840.0);
+        let overlay = super::palette(&palette, &shared, None, 840.0);
         assert_eq!(overlay.empty_kind(), EmptyKind::None);
 
-        shared
-            .palette
-            .enter_mode(Mode::SearchOnline, Source::Modrinth);
-        let overlay = palette(&shared, None, 840.0);
+        palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
+        let overlay = super::palette(&palette, &shared, None, 840.0);
         assert_eq!(overlay.empty_kind(), EmptyKind::TypeToSearch);
 
         // The pointer's row is drawn by key, and off the rows it is `.slint`'s
         // `hover(-1)`.
-        assert_eq!(shared.palette.key_of(0), None);
-        assert_eq!(shared.palette.key_of(99), None);
+        assert_eq!(palette.key_of(0), None);
+        assert_eq!(palette.key_of(99), None);
     }
 
     #[test]

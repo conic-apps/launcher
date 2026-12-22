@@ -123,18 +123,18 @@ impl App {
     /// Which overlay layers are open right now.
     pub(super) fn overlay_open_snapshot(&self) -> [bool; OVERLAY_SLOTS] {
         [
-            self.shared.shell.open,
+            self.settings.is_open(),
             self.news.visible(),
             self.news_detail_visible,
             self.account_panels.details_open,
             self.content_open,
-            self.shared.crash.visible,
+            self.crash.is_visible(),
             self.account_panels.summary_open,
             self.account_panels.add_open,
-            self.shared.music.panel_open,
+            self.music.panel_open(),
             self.multiplayer.visible(),
-            self.shared.palette.visible(),
-            self.shared.dropdown.open,
+            self.palette.visible(),
+            self.dropdown.is_open(),
         ]
     }
 
@@ -161,7 +161,7 @@ impl App {
     /// A press on the app-level scrim closes what is above it.
     pub(super) fn app_scrim(&mut self) -> Task<Message> {
         let mut tasks = Vec::new();
-        self.shared.shell.close();
+        self.settings.close();
         self.account_panels.details_open = false;
 
         if self.news.visible() {
@@ -187,7 +187,7 @@ impl App {
 
     /// A press on the palette scrim closes the palette.
     pub(super) fn palette_scrim(&mut self) -> Task<Message> {
-        self.shared.palette.close();
+        self.palette.close();
 
         Task::none()
     }

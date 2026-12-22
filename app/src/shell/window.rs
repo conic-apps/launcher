@@ -37,7 +37,7 @@ impl App {
                 .is_some_and(|detail| detail.map_supported)
         {
             let map_size = crate::overlays::content::save_details_panel::map_size(size);
-            self.shared.world_map.resize(map_size);
+            self.world_map.resize(map_size);
         }
 
         if self.news.visible() {

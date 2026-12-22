@@ -10,13 +10,13 @@ impl App {
             Bar::ToggleMaximize => iced::window::latest().and_then(iced::window::toggle_maximize),
             Bar::Close => iced::window::latest().and_then(iced::window::close),
             Bar::OpenSettings => {
-                if self.shared.shell.open {
-                    self.shared.shell.close();
+                if self.settings.is_open() {
+                    self.settings.close();
                 } else {
                     if self.shared.navigation.current != Screen::Game {
                         self.shared.navigation.navigate(Screen::Game);
                     }
-                    self.shared.shell.open_settings();
+                    self.settings.open_settings();
                 }
 
                 Task::none()
@@ -104,8 +104,8 @@ impl App {
         let account = self.shared.accounts.current.as_ref();
 
         title_bar::TitleBarData {
-            settings_open: self.shared.shell.open,
-            command_palette_open: self.shared.palette.visible(),
+            settings_open: self.settings.is_open(),
+            command_palette_open: self.palette.visible(),
             multiplayer_open: self.multiplayer.visible(),
             news_open: self.news.visible() || self.news_detail_visible,
             notifications_open: self.notifications.visible(),

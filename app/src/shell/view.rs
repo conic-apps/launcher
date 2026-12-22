@@ -21,7 +21,7 @@ impl App {
         // it while the news, music and notification layers stay under it.
         let screens: Element<'_, Message> = column![
             iced::widget::Space::new().height(iced::Length::Fixed(44.0)),
-            self.screens.view(&self.shared),
+            self.screens.view(&self.shared, &self.dropdown),
         ]
         .width(iced::Length::Fill)
         .height(iced::Length::Fill)
@@ -58,7 +58,7 @@ impl App {
                     tokens,
                     window_size,
                     self.shared.i18n,
-                    &self.shared.world_map,
+                    &self.world_map,
                 )
             });
 
@@ -105,14 +105,19 @@ impl App {
 
         let settings = self
             .layers
-            .active(OverlaySlot::Settings, self.shared.shell.open)
-            .then(|| self.settings.view(&self.shared).map(Message::Settings));
+            .active(OverlaySlot::Settings, self.settings.is_open())
+            .then(|| {
+                self.settings
+                    .view(&self.shared, &self.dropdown)
+                    .map(Message::Settings)
+            });
 
         let dropdown = self
             .layers
-            .active(OverlaySlot::Dropdown, self.shared.dropdown.open)
+            .active(OverlaySlot::Dropdown, self.dropdown.is_open())
             .then(|| {
-                crate::overlays::dropdown_overlay::overlay(&self.shared.dropdown, tokens)
+                self.dropdown
+                    .overlay(tokens)
                     .map(|inner| Message::Overlay(overlays::Message::Dropdown(inner)))
             });
 
@@ -146,10 +151,12 @@ impl App {
 
         let music = self
             .layers
-            .active(OverlaySlot::Music, self.shared.music.panel_open)
+            .active(OverlaySlot::Music, self.music.panel_open())
             .then(|| {
                 crate::overlays::music_player::MusicPlayerOverlay::from_music(
                     &self.shared.music,
+                    self.music.panel_open(),
+                    self.music.playlist_open(),
                     window_size.height,
                 )
                 .view(tokens)
@@ -163,8 +170,8 @@ impl App {
                 self.account_panels.details_open,
             )
             .then(|| {
-                self.shared
-                    .account_details
+                self.account_panels
+                    .details
                     .view(&self.shared, window_size, self.account_panels.details_open)
                     .map(|inner| Message::Overlay(overlays::Message::AccountDetails(inner)))
             });
@@ -210,19 +217,19 @@ impl App {
 
         let crash = self
             .layers
-            .active(OverlaySlot::Crash, self.shared.crash.visible)
+            .active(OverlaySlot::Crash, self.crash.is_visible())
             .then(|| {
-                self.shared
-                    .crash
+                self.crash
                     .view(tokens, window_size)
                     .map(|inner| Message::Overlay(overlays::Message::Crash(inner)))
             });
 
         let palette = self
             .layers
-            .active(OverlaySlot::Palette, self.shared.palette.visible())
+            .active(OverlaySlot::Palette, self.palette.visible())
             .then(|| {
                 crate::overlays::command_palette::controller::palette(
+                    &self.palette,
                     &self.shared,
                     self.palette_shell.hover,
                     window_size.width,
@@ -235,16 +242,16 @@ impl App {
             crate::overlays::tooltip_overlay::overlay(tooltip, tokens).map(|never| match never {})
         });
 
-        let palette_shadow = self.shared.palette.visible();
+        let palette_shadow = self.palette.visible();
         let app_shadow = !palette_shadow
-            && (self.shared.shell.open
+            && (self.settings.is_open()
                 || self.news.visible()
-                || self.shared.music.panel_open
+                || self.music.panel_open()
                 || self.account_panels.details_open
                 || self.account_panels.summary_open
                 || self.account_panels.add_open
                 || self.notifications.visible()
-                || self.shared.crash.visible);
+                || self.crash.is_visible());
         let screen_shadow = !palette_shadow
             && !app_shadow
             && (self.content_open || self.instance_settings.panel_visible());

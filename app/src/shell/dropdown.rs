@@ -12,8 +12,8 @@ impl App {
 
         match message {
             Overlay::Chosen(key) => {
-                let owner = self.shared.dropdown.owner.clone();
-                self.shared.dropdown.open = false;
+                let owner = self.dropdown.owner().to_owned();
+                self.dropdown.close();
 
                 match owner.as_str() {
                     crate::overlays::settings::settings_general::LANGUAGE_DROPDOWN => self
@@ -33,7 +33,7 @@ impl App {
                 }
             }
             Overlay::Dismissed => {
-                self.shared.dropdown.open = false;
+                self.dropdown.close();
 
                 Task::none()
             }

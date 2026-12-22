@@ -101,7 +101,7 @@ impl App {
             self.content_open = self.content.panel().is_some();
         }
         if detail_settled {
-            self.shared.world_map.close();
+            self.world_map.close();
         }
 
         if download {
@@ -132,9 +132,7 @@ impl App {
         }
 
         if let Some(gesture) = gesture {
-            let mut map = std::mem::take(&mut self.shared.world_map);
-            let task = map.gesture(gesture);
-            self.shared.world_map = map;
+            let task = self.world_map.gesture(gesture);
 
             return Task::batch([task.map(Message::WorldMap)]);
         }
@@ -277,9 +275,7 @@ impl App {
         &mut self,
         inner: crate::overlays::content::world_map_data::Message,
     ) -> Task<Message> {
-        let mut map = std::mem::take(&mut self.shared.world_map);
-        let task = map.update(inner);
-        self.shared.world_map = map;
+        let task = self.world_map.update(inner);
 
         task.map(Message::WorldMap)
     }
@@ -296,8 +292,7 @@ impl App {
         let spawn = detail.has_spawn.then_some((detail.spawn_x, detail.spawn_z));
         let size = crate::overlays::content::save_details_panel::map_size(self.shared.window_size);
 
-        self.shared
-            .world_map
+        self.world_map
             .open(&detail.instance_id, &detail.folder, spawn, size)
             .map(Message::WorldMap)
     }

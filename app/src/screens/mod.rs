@@ -42,16 +42,25 @@ impl Screens {
         }
     }
 
-    pub fn update(&mut self, message: Message, shared: &mut Shared) -> Task<Message> {
+    pub fn update(
+        &mut self,
+        message: Message,
+        shared: &mut Shared,
+        dropdown: &mut crate::overlays::dropdown_overlay::Dropdown,
+    ) -> Task<Message> {
         match message {
-            Message::Game(inner) => self.game.update(inner, shared),
+            Message::Game(inner) => self.game.update(inner, shared, dropdown),
             Message::Launch(inner) => self.launch.update(inner, shared),
             Message::Setup(inner) => self.setup.update(inner, shared),
             _ => Task::none(),
         }
     }
 
-    pub fn view<'v>(&'v self, shared: &'v Shared) -> Element<'v, Message> {
+    pub fn view<'v>(
+        &'v self,
+        shared: &'v Shared,
+        dropdown: &crate::overlays::dropdown_overlay::Dropdown,
+    ) -> Element<'v, Message> {
         // The three slots keep their child trees across every swap, so an
         // outgoing screen's animation is the one that was already running and
         // the arriving screen does not restart when the swap settles. Declaration
@@ -62,7 +71,7 @@ impl Screens {
         let leaving = self.leaving;
         let slot = |screen: Screen| -> Element<'_, Message> {
             if active(screen, current, leaving) {
-                self.screen(screen, shared)
+                self.screen(screen, shared, dropdown)
             } else {
                 Space::new().into()
             }
@@ -78,9 +87,14 @@ impl Screens {
             .into()
     }
 
-    fn screen<'v>(&'v self, screen: Screen, shared: &'v Shared) -> Element<'v, Message> {
+    fn screen<'v>(
+        &'v self,
+        screen: Screen,
+        shared: &'v Shared,
+        dropdown: &crate::overlays::dropdown_overlay::Dropdown,
+    ) -> Element<'v, Message> {
         match screen {
-            Screen::Game => self.game.view(shared),
+            Screen::Game => self.game.view(shared, dropdown),
             Screen::Launch => self.launch.view(shared),
             Screen::Setup => self.setup.view(shared),
         }

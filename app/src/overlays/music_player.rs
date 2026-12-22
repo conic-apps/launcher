@@ -399,13 +399,15 @@ pub struct MusicPlayerOverlay {
 }
 
 impl MusicPlayerOverlay {
-    /// The card and its playlist from the shared music projection.
+    /// The card and its playlist from the music projection and panel state.
     pub fn from_music(
         music: &crate::services::music::Music,
+        panel_open: bool,
+        playlist_open: bool,
         window_height: f32,
     ) -> MusicPlayerOverlay {
         MusicPlayerOverlay::new()
-            .open(music.panel_open)
+            .open(panel_open)
             .current_name(music.current_name().to_owned())
             .current_time_text(music.current_time_text.clone())
             .duration_text(music.duration_text.clone())
@@ -414,7 +416,7 @@ impl MusicPlayerOverlay {
             .playing(music.playing)
             .shuffle(music.shuffle)
             .repeat(music.repeat)
-            .playlist_open(music.playlist_open)
+            .playlist_open(playlist_open)
             .tracks(music.tracks.clone())
             .current_index(music.current_index)
             .window_height(window_height)

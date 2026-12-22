@@ -13,6 +13,7 @@ impl App {
             .update(
                 crate::overlays::settings::controller::Message::Drawer(message),
                 &mut self.shared,
+                &mut self.dropdown,
             )
             .map(Message::Settings)
     }
@@ -27,7 +28,7 @@ impl App {
         );
         let task = self
             .settings
-            .update(inner, &mut self.shared)
+            .update(inner, &mut self.shared, &mut self.dropdown)
             .map(Message::Settings);
 
         if config_changed {

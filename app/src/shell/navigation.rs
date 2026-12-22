@@ -19,8 +19,8 @@ impl App {
             return Task::none();
         }
 
-        if to != Screen::Game && self.shared.shell.open {
-            self.shared.shell.close();
+        if to != Screen::Game && self.settings.is_open() {
+            self.settings.close();
         }
 
         self.screens.leaving = self.shared.navigation.leaving;
@@ -100,8 +100,8 @@ impl App {
                 .map(Message::Dialogs);
         }
 
-        if self.shared.dropdown.open {
-            self.shared.dropdown.open = false;
+        if self.dropdown.is_open() {
+            self.dropdown.close();
 
             return Task::none();
         }
@@ -112,7 +112,7 @@ impl App {
             return Task::none();
         }
 
-        if self.shared.palette.visible() {
+        if self.palette.visible() {
             return self
                 .palette_message(crate::overlays::command_palette::controller::Message::Escape);
         }
@@ -124,7 +124,7 @@ impl App {
 
     /// `move-selection`: Up and Down walk the instance list.
     pub(super) fn move_selection(&mut self, delta: i32) -> Task<Message> {
-        if self.shared.navigation.current != Screen::Game || self.shared.palette.visible() {
+        if self.shared.navigation.current != Screen::Game || self.palette.visible() {
             return Task::none();
         }
 
