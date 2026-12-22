@@ -76,9 +76,9 @@ const DURATION: Duration = Duration::from_millis(120);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AccountStatus {
     /// The account is ready; the head is drawn plainly.
-    #[default]
     Idle,
     /// A refresh is in flight: a dimmed spinner covers the head.
+    #[default]
     Refreshing,
     /// The last refresh failed and will be retried: the spinner carries a warning.
     Failed,
