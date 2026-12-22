@@ -22,6 +22,7 @@ pub use containers::slide_transition::SlideTransition;
 pub use containers::zoom_transition::ZoomTransition;
 pub use controls::button::Button;
 pub use controls::checkbox::Checkbox;
+pub use controls::chip::Chip;
 pub use controls::dialog_button::{DialogButton, DialogButtonKind};
 pub use controls::dropdown::{
     DropdownAction, DropdownAnchor, DropdownChevron, DropdownOption, DropdownSelect,
@@ -31,6 +32,7 @@ pub use controls::input::Input;
 pub use controls::link::Link;
 pub use controls::loading::Loading;
 pub use controls::progress::Progress;
+pub use controls::search_button::SearchButton;
 pub use controls::select::Select;
 pub use controls::slider_bar::SliderBar;
 pub use controls::switch::Switch;

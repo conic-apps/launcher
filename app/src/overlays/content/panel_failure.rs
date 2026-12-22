@@ -10,14 +10,15 @@
 //! clear: its source switcher is the way back to the local list, and a cover over
 //! it would leave the panel with no way out but closing it.
 //!
-//! As in [`super::panel_loading`], the `.slint`'s phase machine (a 16ms
-//! `starting` frame, `shown`, 200ms `leaving`), its 300ms spring entrance and its
-//! 180ms leave are the caller's: it keeps the element mounted for as long as the
-//! cover should be there and says so with [`PanelFailure::show`]. iced expressions
-//! neither a per-element opacity nor a subtree scale, so the cover appears at full
-//! strength and does not grow.
+//! The cover stays mounted and is driven by [`Animate`]: the dim fades and the
+//! centered body rises from 0.9 scale over a 300ms spring entrance, and both
+//! leave over 180ms ease-out-quad. While hidden the gated wrapper draws nothing
+//! and takes no input.
 
-use iced::widget::{Space, column, container, mouse_area, stack, text};
+use std::time::Duration;
+
+use iced::animation::{Easing, cubic_bezier};
+use iced::widget::{Animate, column, container, mouse_area, opaque, stack, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, alignment};
 
 use crate::graphics::theme::Tokens;
@@ -92,10 +93,7 @@ impl PanelFailure {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        if !self.show {
-            return Space::new().into();
-        }
-
+        let target = f32::from(self.show);
         let body = column![
             container(AppIcon::new(tokens, ICON).size(ICON_SIZE).color(tokens.red))
                 .height(Length::Fixed(ICON_WRAPPER))
@@ -119,32 +117,57 @@ impl PanelFailure {
         .spacing(BODY_SPACING)
         .width(Length::Fixed(BODY_WIDTH));
 
-        let cover = container(body)
+        let dim = container(Element::<Message>::from(iced::widget::Space::new()))
             .width(Length::Fill)
             .height(Length::Fill)
-            .align_x(alignment::Horizontal::Center)
-            .align_y(alignment::Vertical::Center)
             .style(|_| container::Style {
                 background: Some(Background::Color(COVER)),
                 border: Border::default(),
                 ..container::Style::default()
             });
-
-        let cover = match &self.on_retry {
-            Some(message) => mouse_area(cover).on_press(*message),
-            None => mouse_area(cover),
+        let dim: Element<'static, Message> = if let Some(message) = &self.on_retry {
+            opaque(mouse_area(dim).on_press(*message))
+        } else {
+            opaque(mouse_area(dim))
         };
+        let dim: Element<'static, Message> = Animate::new(dim, target)
+            .opacity(0.0, 1.0)
+            .enter_duration(Duration::from_millis(300))
+            .leave_duration(Duration::from_millis(180))
+            .enter_easing(Easing::Custom(spring))
+            .leave_easing(Easing::EaseOutQuad)
+            .gate(true)
+            .into();
 
-        // `cover { y: bar-height; height: parent.height - bar-height }`.
-        let below_bar = container(cover)
+        let body_layer = container(body)
             .width(Length::Fill)
             .height(Length::Fill)
-            .padding(Padding {
-                top: self.bar_height,
-                right: 0.0,
-                bottom: 0.0,
-                left: 0.0,
-            });
+            .align_x(alignment::Horizontal::Center)
+            .align_y(alignment::Vertical::Center);
+        let body_layer: Element<'static, Message> = Animate::new(body_layer, target)
+            .opacity(0.0, 1.0)
+            .scale(0.9, 1.0)
+            .enter_duration(Duration::from_millis(300))
+            .leave_duration(Duration::from_millis(180))
+            .enter_easing(Easing::Custom(spring))
+            .leave_easing(Easing::EaseOutQuad)
+            .gate(true)
+            .into();
+
+        // `cover { y: bar-height; height: parent.height - bar-height }`.
+        let below_bar = container(
+            stack![dim, body_layer]
+                .width(Length::Fill)
+                .height(Length::Fill),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .padding(Padding {
+            top: self.bar_height,
+            right: 0.0,
+            bottom: 0.0,
+            left: 0.0,
+        });
 
         stack![below_bar]
             .width(Length::Fill)
@@ -164,6 +187,10 @@ impl Default for PanelFailure {
 pub enum Message {
     /// `retry`: whatever could not be fetched is asked for again.
     Retry,
+}
+
+fn spring(x: f32) -> f32 {
+    cubic_bezier(0.34, 1.56, 0.64, 1.0, x)
 }
 
 fn fade(mut color: Color, factor: f32) -> Color {
@@ -192,7 +219,7 @@ mod tests {
         let closed_panel = PanelFailure::new();
         let closed: Element<'_, Message, Theme> = closed_panel.view(Tokens::default());
         let size = closed.as_widget().size_hint();
-        assert_eq!(size.width, Length::Shrink);
-        assert_eq!(size.height, Length::Shrink);
+        assert_eq!(size.width, Length::Fill);
+        assert_eq!(size.height, Length::Fill);
     }
 }

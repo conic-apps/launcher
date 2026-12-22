@@ -350,10 +350,11 @@ impl App {
             crate::screens::game::controller::instances::Listing::reload(app.game.list.sort())
                 .map(|instances| Message::Instances(std::sync::Arc::new(instances)));
         let attach = super::native::attach_window().map(|()| Message::WindowAttached);
+        let favorites = app.content.load_favorites().map(Message::Content);
 
         (
             app,
-            Task::batch([size, accounts, refresh, instances, attach]),
+            Task::batch([size, accounts, refresh, instances, attach, favorites]),
         )
     }
 
@@ -371,6 +372,7 @@ impl App {
         let dialog_before = self.shared.dialogs.open;
         let settings_open_before = self.shared.shell.open;
         let palette_visible_before = self.shared.palette.visible();
+        let content_open_before = self.content_open;
         let task = self.route(message);
         let navigation = self.reconcile_navigation(&navigation_before);
         let settle = self
@@ -391,6 +393,13 @@ impl App {
             Task::none()
         };
         let palette_scroll = self.sync_palette();
+        let content_sync = self.sync_content_instance();
+        let content_resize = if !content_open_before && self.content_open {
+            self.resize_content(self.shared.window_size)
+        } else {
+            Task::none()
+        };
+        self.sync_content_detail_task();
 
         // Everything a surface draws is projected after the message, not before
         // it: a listing that just landed, a setting that was just written and an
@@ -424,6 +433,8 @@ impl App {
                 settings_open,
                 palette_focus,
                 palette_scroll,
+                content_sync,
+                content_resize,
             ]);
         }
 
@@ -435,6 +446,8 @@ impl App {
             settings_open,
             palette_focus,
             palette_scroll,
+            content_sync,
+            content_resize,
         ])
     }
 

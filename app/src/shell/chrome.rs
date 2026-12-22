@@ -64,9 +64,29 @@ impl App {
                         crate::overlays::news::controller::Message::Closed,
                     ))
                 } else {
-                    Task::done(Message::News(
+                    let height = (self.shared.window_size.height
+                        - crate::window::title_bar::HEIGHT)
+                        .max(0.0);
+                    let mut news = std::mem::take(&mut self.news);
+                    let opened = news.update(
                         crate::overlays::news::controller::Message::Opened,
-                    ))
+                        &self.shared,
+                    );
+                    let resized = news.update(
+                        crate::overlays::news::controller::Message::Resized(height),
+                        &self.shared,
+                    );
+                    self.news = news;
+
+                    let reset = iced::widget::operation::scroll_to(
+                        iced::widget::Id::new(crate::overlays::news::news_panel::SCROLL_ID),
+                        iced::widget::scrollable::AbsoluteOffset {
+                            x: None,
+                            y: Some(0.0),
+                        },
+                    );
+
+                    Task::batch([opened.map(Message::News), resized.map(Message::News), reset])
                 }
             }
             Bar::ToggleMusic => {

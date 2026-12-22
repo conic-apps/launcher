@@ -428,10 +428,10 @@ had it and greys out, exactly as the original did on a machine with no OpenGL.
 ~~**The world map**~~ Closed. `overlays/content/world_map_data.rs` carries `world_map/`'s three
 modules — the tile cache, the render queue, the eviction order and the sequence
 that drops a tile belonging to a world the reader has left — with tiles rendered on
-the blocking pool. The drag and the wheel are the component's four messages now: a
-hover, a press, a release and a scroll delta, which the binding turns into an
-offset and a scale about the pointer. What it does not have is the `.slint`'s glide
-and fade: a zoom steps rather than animating, because the transform arrives whole.
+the blocking pool. The map reports hover, press, release, wheel travel and precise
+scroll: the binding drags by pointer delta, pans from a trackpad, and glides a
+wheel zoom about the pointer on an 8ms timer. Tiles fade in over 100ms on first
+arrival and magnify nearest-neighbour; pinch remains without an iced event.
 
 ~~**The content manager's filter form**~~ Closed: `Overlays::set_filter_panel` mounts the
 projection and the three platform panels take it. What the remote lists still cannot show is

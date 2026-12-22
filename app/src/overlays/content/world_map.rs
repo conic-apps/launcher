@@ -11,32 +11,20 @@
 //! same shape: [`WorldMap`] draws the tiles it is handed at the transform it is
 //! handed.
 //!
-//! The transform and the two gestures that write it are the caller's. iced has
-//! none of what the `.slint` ran them on, and each of these is a gap rather than
-//! a shortcut:
-//!
-//! * The three `Timer`s (init sampling, the fade clock, and the 8ms zoom glide)
-//!   have no counterpart; [`Message`] is empty because the map now reports
-//!   nothing. A caller that owns the frames pans by writing
-//!   [`WorldMap::offset_x`], zooms by writing [`WorldMap::scale`], and re-frames
-//!   by computing the two itself — `reset_view`'s arithmetic is the `.slint`'s,
-//!   and it is the caller's now.
-//! * `ScaleRotateGestureHandler` (pinch) has no iced event at all.
-//! * The wheel's two behaviours — zoom for a wheel, follow the fingers for a
-//!   trackpad — need `ScrollInput.source()` and the event's modifiers, which
-//!   iced's `mouse_area` reports only as a delta.
-//! * `opacity` on a tile's first appearance: iced has no per-element opacity, so
-//!   a tile is drawn at full strength and [`Tile::appear_ms`] goes unread.
-//! * `image-rendering: pixelated` is a filter iced's `image` widget does not
-//!   take; the tiles are magnified smoothly.
-//! * The opening view was measured by sampling the box until it settled, because
-//!   the card's 200ms expansion meant the first layout was the collapsed box.
-//!   `view` gets no measured size back, so [`WorldMap::view`] takes the size the
-//!   caller laid it out at — `width` and `height`, which is also what the tile
-//!   range is computed from.
+//! A drag pans by the pointer delta, a precise (trackpad) scroll pans the view,
+//! and a wheel notch zooms about the pointer through an eased glide owned by
+//! [`super::world_map_data::WorldMapBinding`]. Tiles fade in over 100ms the
+//! first time their image arrives, return from the cache at full strength,
+//! magnify with nearest-neighbour filtering, and their range follows the
+//! transform. Pinch and wheel-modifier acceleration remain without an iced
+//! event counterpart.
+
+use std::time::Duration;
 
 use iced::Point as MapPoint;
-use iced::widget::{Space, container, image, mouse_area, row, stack, text};
+use iced::animation::Easing;
+use iced::widget::image::FilterMethod;
+use iced::widget::{Animate, Space, container, image, mouse_area, row, stack, text};
 use iced::{Background, Border, Color, ContentFit, Element, Length, Padding, Pixels, alignment};
 
 use crate::graphics::theme::Tokens;
@@ -73,8 +61,9 @@ pub struct Tile {
     pub tz: i32,
     /// The decoded tile, or `None` while its render is in flight.
     pub image: Option<image::Handle>,
-    /// When the tile first appeared, in milliseconds. Unread: iced carries no
-    /// per-tile opacity for the fade-in; see the module documentation.
+    /// When the tile first appeared, in milliseconds. The view drives its 100ms
+    /// fade from the image arriving, so the stamp is kept for callers that read
+    /// the model.
     pub appear_ms: f32,
 }
 
@@ -206,6 +195,12 @@ impl WorldMap {
         self
     }
 
+    /// `cursor`: the block under the pointer, when it is over the map.
+    pub fn cursor(mut self, cursor: Option<(i32, i32)>) -> Self {
+        self.cursor = cursor;
+        self
+    }
+
     /// `WorldMapState.tiles`.
     pub fn tiles(mut self, tiles: impl Into<Vec<Tile>>) -> Self {
         self.tiles = tiles.into();
@@ -280,13 +275,14 @@ impl WorldMap {
         // pointer is, when a drag starts and stops, and how far the wheel turned.
         mouse_area(frame)
             .on_move(Message::Hover)
+            .on_exit(Message::Left)
             .on_press(Message::Pressed)
             .on_release(Message::Released)
-            .on_scroll(|delta| {
-                Message::Scrolled(match delta {
-                    iced::mouse::ScrollDelta::Lines { y, .. } => y,
-                    iced::mouse::ScrollDelta::Pixels { y, .. } => y / 40.0,
-                })
+            .on_scroll(|delta| match delta {
+                // A wheel notch works as 60 pixels of wheel travel; a precise
+                // (trackpad) delta is motion and pans the view.
+                iced::mouse::ScrollDelta::Lines { y, .. } => Message::Scrolled(y * 60.0),
+                iced::mouse::ScrollDelta::Pixels { x, y } => Message::Panned { dx: x, dy: y },
             })
             .into()
     }
@@ -301,15 +297,24 @@ impl WorldMap {
         let height = (self.snap(tile.tz + 1, self.offset_y) - top).max(0.0);
 
         let content: Element<'static, Message> = match &tile.image {
-            // `image-rendering: pixelated` has no iced equivalent, so a tile
-            // magnifies smoothly rather than staying a grid of hard pixels.
             Some(handle) => image(handle.clone())
+                .filter_method(FilterMethod::Nearest)
                 .width(Length::Fixed(width))
                 .height(Length::Fixed(height))
                 .content_fit(ContentFit::Fill)
                 .into(),
-            None => Space::new().into(),
+            None => Space::new()
+                .width(Length::Fixed(width))
+                .height(Length::Fixed(height))
+                .into(),
         };
+        let content: Element<'static, Message> =
+            Animate::new(content, f32::from(tile.image.is_some()))
+                .opacity(0.0, 1.0)
+                .duration(Duration::from_millis(100))
+                .easing(Easing::Linear)
+                .gate(true)
+                .into();
 
         container(content)
             .width(Length::Fill)
@@ -340,7 +345,8 @@ impl WorldMap {
                 Loading::new(tokens)
                     .size(SPINNER)
                     .stroke_width(SPINNER_STROKE)
-                    .gap(SPINNER_GAP),
+                    .gap(SPINNER_GAP)
+                    .icon_color(tokens.subtext_0),
             );
         }
 
@@ -410,7 +416,28 @@ impl WorldMap {
         )
         .width(Length::Fill)
         .height(Length::Fill)
-        .padding(Padding::from([COORDS_INSET, 0.0]))
+        .padding(Padding {
+            top: if matches!(vertical, alignment::Vertical::Top) {
+                COORDS_INSET
+            } else {
+                0.0
+            },
+            right: if matches!(horizontal, alignment::Horizontal::Right) {
+                COORDS_INSET
+            } else {
+                0.0
+            },
+            bottom: if matches!(vertical, alignment::Vertical::Bottom) {
+                COORDS_INSET
+            } else {
+                0.0
+            },
+            left: if matches!(horizontal, alignment::Horizontal::Left) {
+                COORDS_INSET
+            } else {
+                0.0
+            },
+        })
         .align_x(horizontal)
         .align_y(vertical)
         .into()
@@ -431,9 +458,14 @@ pub enum Message {
     Pressed,
     /// The drag ended.
     Released,
-    /// The wheel turned over the map: `delta` is in notches, positive away from
-    /// the reader.
+    /// The pointer left the map.
+    Left,
+    /// A wheel notch over the map: the vertical travel in wheel pixels, positive
+    /// away from the reader.
     Scrolled(f32),
+    /// A precise (trackpad) scroll over the map: the view follows the fingers by
+    /// this many pixels.
+    Panned { dx: f32, dy: f32 },
 }
 
 fn fade(mut color: Color, factor: f32) -> Color {

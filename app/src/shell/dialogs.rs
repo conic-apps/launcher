@@ -22,6 +22,10 @@ impl App {
             crate::overlays::dialogs::controller::Message::StopTask(id) => Some(*id),
             _ => None,
         };
+        let save_deleted = matches!(
+            &inner,
+            crate::overlays::dialogs::controller::Message::SaveDeleted(Ok(()))
+        );
         let task = self
             .dialogs
             .update(inner, &mut self.shared)
@@ -30,10 +34,26 @@ impl App {
             self.centre.cancel_now(id);
         }
 
+        let mut follow = Vec::new();
         if deleted {
-            Task::batch([task, self.reload_instances()])
-        } else {
+            follow.push(self.reload_instances());
+        }
+        if save_deleted {
+            let instance = self.content.current_instance().to_owned();
+            let mut content = std::mem::take(&mut self.content);
+            let refresh =
+                content.refresh(&instance, crate::overlays::content::controller::Grid::Saves);
+            self.content = content;
+            follow.push(refresh.map(Message::Content));
+            self.game_shell.quick_join_for = None;
+            follow.push(self.refresh_quick_join());
+        }
+
+        if follow.is_empty() {
             task
+        } else {
+            follow.push(task);
+            Task::batch(follow)
         }
     }
 

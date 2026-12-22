@@ -6,12 +6,14 @@
 
 pub mod button;
 pub mod checkbox;
+pub mod chip;
 pub mod dialog_button;
 pub mod dropdown;
 pub mod input;
 pub mod link;
 pub mod loading;
 pub mod progress;
+pub mod search_button;
 pub mod select;
 pub mod slider_bar;
 pub mod switch;

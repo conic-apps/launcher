@@ -272,7 +272,8 @@ fn github_repo(url: &str) -> Option<String> {
         return None;
     }
 
-    Some(format!("{}/{}", segments[0], segments[1]))
+    let repo = segments[1].strip_suffix(".git").unwrap_or(segments[1]);
+    Some(format!("{}/{}", segments[0], repo))
 }
 
 /// A handle's width over its height, which the gallery scales each shot by.

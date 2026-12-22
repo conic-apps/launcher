@@ -25,8 +25,9 @@
 //!   150ms in and 300ms out keeps the element mounted for the track's length and
 //!   drops it after.
 
+use iced::animation::Easing;
 use iced::widget::scrollable::Viewport;
-use iced::widget::{Space, column, container, stack};
+use iced::widget::{Animate, Space, column, container, opaque, stack};
 use iced::{Background, Border, Color, Element, Length, Padding, Shadow, alignment};
 
 use crate::graphics::theme::Tokens;
@@ -42,6 +43,12 @@ use super::news_search_panel::NewsSearchPanel;
 /// The flow's `x: 32px` and the same on the right.
 const FLOW_INSET: f32 = 32.0;
 
+/// `HeaderBar`'s own 52px height, above the search panel and the flow.
+pub const HEADER_HEIGHT: f32 = 52.0;
+
+/// The list scroller's id, for the panel-open scroll reset.
+pub(crate) const SCROLL_ID: &str = "news-list";
+
 /// `#000000.with-alpha(0.45)`: black, because a palette token would brighten
 /// Latte's light `base`.
 const DIM: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);
@@ -53,13 +60,20 @@ const MARK_SIZE: f32 = 32.0;
 const MARK_STROKE: f32 = 4.0;
 const MARK_GAP: f32 = 8.0;
 
-/// The empty state's `block-height: content-height + 80px`; 200px is the content
-/// the placeholder draws around its own copy.
-const EMPTY_BLOCK_BELOW: f32 = 80.0;
-const EMPTY_CONTENT: f32 = 200.0;
+/// The empty state's `block-height: content-height + 80px`: the 120px body over
+/// 80px of padding.
+const EMPTY_BLOCK: f32 = 200.0;
+
+/// The flow's gap between cards, and its top/bottom padding.
+const FLOW_GAP: f32 = 12.0;
+const FLOW_PAD_TOP: f32 = 16.0;
+const FLOW_PAD_BOTTOM: f32 = 32.0;
 
 /// What a card's press reports: `NewsState.open-card(card.id)`.
 type OnCardClicked<'a, Message> = Box<dyn Fn(&NewsCard) -> Message + 'a>;
+
+/// The changelog pill's label for one card, resolved through `NewsText`.
+type KindLabelOf<'a> = Box<dyn Fn(&NewsCard) -> String + 'a>;
 
 /// What the scroller reports: `list-scrolled`.
 type OnScroll<'a, Message> = Box<dyn Fn(Viewport) -> Message + 'a>;
@@ -72,7 +86,7 @@ pub struct NewsListPanel<'a, Message> {
     title: String,
     search: Option<NewsSearchPanel<'a, Message>>,
     cards: &'a [NewsCard],
-    kind_label: Option<String>,
+    kind_label_of: Option<KindLabelOf<'a>>,
     view_in_browser: Option<String>,
     empty_description: Option<String>,
     loading: bool,
@@ -90,7 +104,7 @@ impl<'a, Message> NewsListPanel<'a, Message> {
             title: String::new(),
             search: None,
             cards: &[],
-            kind_label: None,
+            kind_label_of: None,
             view_in_browser: None,
             empty_description: None,
             loading: true,
@@ -129,9 +143,9 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         self
     }
 
-    /// `NewsText.kind-label`, for the changelog pills.
-    pub fn kind_label(mut self, kind_label: impl Into<String>) -> Self {
-        self.kind_label = Some(kind_label.into());
+    /// `NewsText.kind-label(card.tag)`, per changelog card.
+    pub fn kind_label_of(mut self, label_of: impl Fn(&NewsCard) -> String + 'a) -> Self {
+        self.kind_label_of = Some(Box::new(label_of));
         self
     }
 
@@ -182,11 +196,11 @@ impl<'a, Message> NewsListPanel<'a, Message> {
 
         let mut flow: Vec<Element<'a, Message>> = Vec::with_capacity(self.cards.len());
 
-        for card in self.cards.iter().filter(|card| card.in_view) {
+        for card in self.cards.iter() {
             let mut view = NewsCardView::new(card.clone());
 
-            if let Some(kind_label) = &self.kind_label {
-                view = view.kind_label(kind_label.clone());
+            if let Some(kind_label_of) = &self.kind_label_of {
+                view = view.kind_label(kind_label_of(card));
             }
 
             if let Some(view_in_browser) = &self.view_in_browser {
@@ -204,8 +218,13 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         }
 
         let grid = column(flow)
-            .spacing(0)
-            .padding(Padding::from([0.0, FLOW_INSET]))
+            .spacing(FLOW_GAP)
+            .padding(Padding {
+                top: FLOW_PAD_TOP,
+                right: FLOW_INSET,
+                bottom: FLOW_PAD_BOTTOM,
+                left: FLOW_INSET,
+            })
             .width(Length::Fill);
 
         let mut sections: Vec<Element<'a, Message>> = vec![header];
@@ -224,14 +243,14 @@ impl<'a, Message> NewsListPanel<'a, Message> {
                     self.empty_description.clone().unwrap_or_default(),
                 )
                 .show(true)
-                .block_height(EMPTY_CONTENT + EMPTY_BLOCK_BELOW)
+                .block_height(EMPTY_BLOCK)
                 .into(),
             );
         }
 
         let content = column(sections).width(Length::Fill);
 
-        let mut scroller = ScrollView::new(tokens, content);
+        let mut scroller = ScrollView::new(tokens, content).id(SCROLL_ID);
 
         if let Some(on_scroll) = on_scroll {
             scroller = scroller.on_scroll(on_scroll);
@@ -242,52 +261,57 @@ impl<'a, Message> NewsListPanel<'a, Message> {
             .height(Length::Fill)
             .into();
 
-        // The dim covers only the panel; the scrim behind it keeps its own
-        // clicks, so a press here must not close the overlay.
-        let list = if loading {
-            let mark = container(
-                Loading::new(tokens)
-                    .size(MARK_SIZE)
-                    .stroke_width(MARK_STROKE)
-                    .gap(MARK_GAP),
+        let mark = container(
+            Loading::new(tokens)
+                .size(MARK_SIZE)
+                .stroke_width(MARK_STROKE)
+                .gap(MARK_GAP),
+        )
+        .width(Length::Fixed(MARK))
+        .height(Length::Fixed(MARK))
+        .align_x(alignment::Horizontal::Center)
+        .align_y(alignment::Vertical::Center)
+        .style(move |_| container::Style {
+            background: Some(Background::Color(tokens.mantle)),
+            border: Border {
+                color: Color::TRANSPARENT,
+                width: 0.0,
+                radius: MARK_RADIUS.into(),
+            },
+            shadow: Shadow::default(),
+            ..container::Style::default()
+        });
+
+        let cover: Element<'a, Message> = opaque(
+            container(
+                container(mark)
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .align_x(alignment::Horizontal::Center)
+                    .align_y(alignment::Vertical::Center),
             )
-            .width(Length::Fixed(MARK))
-            .height(Length::Fixed(MARK))
-            .align_x(alignment::Horizontal::Center)
-            .align_y(alignment::Vertical::Center)
-            .style(move |_| container::Style {
-                background: Some(Background::Color(tokens.mantle)),
-                border: Border {
-                    color: Color::TRANSPARENT,
-                    width: 0.0,
-                    radius: MARK_RADIUS.into(),
-                },
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .style(|_| container::Style {
+                background: Some(Background::Color(DIM)),
+                border: Border::default(),
                 shadow: Shadow::default(),
                 ..container::Style::default()
-            });
+            }),
+        );
+        let cover: Element<'a, Message> = Animate::new(cover, f32::from(loading))
+            .opacity(0.0, 1.0)
+            .scale(0.6, 1.0)
+            .enter_duration(std::time::Duration::from_millis(150))
+            .leave_duration(std::time::Duration::from_millis(300))
+            .easing(Easing::EaseOut)
+            .gate(true)
+            .into();
 
-            stack![
-                list,
-                container(
-                    container(mark)
-                        .width(Length::Fill)
-                        .height(Length::Fill)
-                        .align_x(alignment::Horizontal::Center)
-                        .align_y(alignment::Vertical::Center),
-                )
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .style(|_| container::Style {
-                    background: Some(Background::Color(DIM)),
-                    border: Border::default(),
-                    shadow: Shadow::default(),
-                    ..container::Style::default()
-                }),
-            ]
-            .into()
-        } else {
-            list
-        };
+        let list: Element<'a, Message> = stack![list, cover]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
 
         container(list)
             .width(Length::Fixed(panel_width))

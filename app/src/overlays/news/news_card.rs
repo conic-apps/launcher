@@ -16,27 +16,32 @@
 //!
 //! What has no iced counterpart, and where it went:
 //!
-//! * The 160ms background ease on hover. [`NewsCardView`] is a `button`, so
-//!   iced's status reports the hover, but the fill between the two colours snaps.
-//! * The 200ms image fade-out while it loads: iced has no per-element opacity, so
-//!   the picture is either there or not, and the spinner sits over the surface.
-//! * `overflow: elide` on every run of copy. iced clips text instead of shaping an
-//!   ellipsis; each run keeps the `.slint`'s fixed height so the card's box is
+//! * `overflow: elide` on every run of copy: iced clips text instead of shaping
+//!   an ellipsis; each run keeps the `.slint`'s fixed height so the card's box is
 //!   unchanged.
 //! * `TooltipArea`'s hover, which the card owned through its own `TouchArea`: a
-//!   `button` reports no hover to a sibling, so the crate::i18n::news::news_banner_card::view_in_browser() hint is
-//!   [`crate::graphics::widgets::TooltipArea`]'s to place, on a hover the caller keeps.
+//!   `button` reports no hover to a sibling, so the
+//!   `crate::i18n::news::news_banner_card::view_in_browser()` hint is
+//!   [`crate::graphics::widgets::TooltipArea`]'s to place. The 160ms backdrop
+//!   ease lives in `NewsCardShell`, and `CardMedia` fades a picture in over 200ms
+//!   as it lands.
 
-use iced::widget::button;
+use std::time::Duration;
+
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
+use iced::animation::{Animation, Easing};
 use iced::widget::text::Wrapping;
-use iced::widget::{Space, column, container, image, row, stack, text};
+use iced::widget::{Animate, Space, column, container, image, row, stack, text};
 use iced::{
-    Background, Border, Color, ContentFit, Element, Length, Padding, Pixels, Shadow, alignment,
-    font,
+    Background, Border, Color, ContentFit, Element, Event, Length, Padding, Pixels, Shadow, Size,
+    Theme, alignment, font, mouse, window,
 };
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::Loading;
+use crate::graphics::widgets::{Loading, TooltipArea};
 
 use super::NewsCard;
 
@@ -152,9 +157,10 @@ impl CardMedia {
     where
         Message: 'static,
     {
-        let surface = container(Space::new())
+        let surface: Element<'static, Message> = container(Space::new())
             .width(self.width)
             .height(self.height)
+            .clip(true)
             .style(move |_| container::Style {
                 background: Some(Background::Color(tokens.surface_0)),
                 border: Border {
@@ -164,53 +170,49 @@ impl CardMedia {
                 },
                 shadow: Shadow::default(),
                 ..container::Style::default()
-            });
+            })
+            .into();
 
-        let Some(source) = self.source.clone() else {
-            return self.spinner(tokens, surface.into());
+        let opaque = self.source.is_some() && !self.loading;
+        let picture: Element<'static, Message> = match self.source.clone() {
+            Some(source) => container(
+                image(source)
+                    .content_fit(ContentFit::Cover)
+                    .border_radius(RADIUS)
+                    .width(self.width)
+                    .height(self.height),
+            )
+            .width(self.width)
+            .height(self.height)
+            .into(),
+            None => Space::new().width(self.width).height(self.height).into(),
         };
+        let picture: Element<'static, Message> = Animate::new(picture, f32::from(opaque))
+            .opacity(0.0, 1.0)
+            .duration(Duration::from_millis(200))
+            .easing(Easing::EaseOut)
+            .into();
 
-        let picture = container(
-            image(source)
-                .content_fit(ContentFit::Cover)
-                .border_radius(RADIUS)
-                .width(self.width)
-                .height(self.height),
-        )
-        .width(self.width)
-        .height(self.height);
+        let mut media: Element<'static, Message> = stack![surface, picture].into();
 
-        self.spinner(tokens, picture.into())
-    }
-
-    /// The `Loading` the `.slint` draws over the surface until the picture lands.
-    fn spinner<Message>(
-        &self,
-        tokens: Tokens,
-        media: Element<'static, Message>,
-    ) -> Element<'static, Message>
-    where
-        Message: 'static,
-    {
-        if !self.loading {
-            return media;
+        if self.loading {
+            let loading = Loading::new(tokens)
+                .size(LOADING_SIZE)
+                .stroke_width(LOADING_STROKE)
+                .gap(LOADING_GAP)
+                .icon_color(tokens.overlay_1);
+            media = stack![
+                media,
+                container(loading)
+                    .width(self.width)
+                    .height(self.height)
+                    .align_x(alignment::Horizontal::Center)
+                    .align_y(alignment::Vertical::Center),
+            ]
+            .into();
         }
 
-        let loading = Loading::new(tokens)
-            .size(LOADING_SIZE)
-            .stroke_width(LOADING_STROKE)
-            .gap(LOADING_GAP)
-            .icon_color(tokens.overlay_1);
-
-        stack![
-            media,
-            container(loading)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .align_x(alignment::Horizontal::Center)
-                .align_y(alignment::Vertical::Center),
-        ]
-        .into()
+        media
     }
 }
 
@@ -278,7 +280,8 @@ impl<Message> NewsBannerCard<Message> {
                 .color(fade(tokens.default_text_color, TITLE_ALPHA))
                 .wrapping(Wrapping::None)
                 .height(Length::Fixed(BANNER_TITLE_HEIGHT))
-                .width(Length::Fill),
+                .width(Length::Fill)
+                .align_y(alignment::Vertical::Center),
             text(self.card.subtitle.clone())
                 .size(Pixels(BANNER_SUBTITLE_SIZE))
                 .font(tokens.body_font())
@@ -286,7 +289,8 @@ impl<Message> NewsBannerCard<Message> {
                 .color(tokens.mauve)
                 .wrapping(Wrapping::None)
                 .height(Length::Fixed(BANNER_SUBTITLE_HEIGHT))
-                .width(Length::Fill),
+                .width(Length::Fill)
+                .align_y(alignment::Vertical::Center),
             text(self.card.description.clone())
                 .size(Pixels(BANNER_DESCRIPTION_SIZE))
                 .font(tokens.body_font())
@@ -341,7 +345,18 @@ impl<Message> NewsBannerCard<Message> {
 
         let body = stack![column![media.view(tokens), copy].width(Length::Fill), chip,];
 
-        card_button(tokens, body.into(), self.card.height, self.on_clicked)
+        let card = card_button(tokens, body.into(), self.card.height, self.on_clicked);
+        if let Some(hint) = self
+            .view_in_browser
+            .as_deref()
+            .filter(|hint| !hint.is_empty())
+        {
+            TooltipArea::new(tokens, hint.to_owned())
+                .show_on_press(false)
+                .view(card)
+        } else {
+            card
+        }
     }
 }
 
@@ -552,8 +567,7 @@ impl<Message> NewsCardView<Message> {
     }
 }
 
-/// The card as a `button`: it is the card's whole surface that opens it, and
-/// iced's status is what the two fills react to.
+/// The card as a button-like widget that owns its 160ms background ease.
 fn card_button<Message>(
     tokens: Tokens,
     body: Element<'static, Message>,
@@ -563,36 +577,231 @@ fn card_button<Message>(
 where
     Message: Clone + 'static,
 {
-    let mut card = button(body)
-        .padding(0)
-        .width(Length::Fill)
-        .height(Length::Fixed(height))
-        .style(move |_, status| {
-            let background = if matches!(status, button::Status::Hovered | button::Status::Pressed)
-            {
-                fade(tokens.surface_1, HOVER_ALPHA)
-            } else {
-                fade(tokens.surface_0, REST_ALPHA)
-            };
+    Element::new(NewsCardShell {
+        tokens,
+        body,
+        height,
+        on_clicked,
+    })
+}
 
-            button::Style {
-                background: Some(Background::Color(background)),
-                text_color: tokens.default_text_color,
+struct NewsCardShell<Message> {
+    tokens: Tokens,
+    body: Element<'static, Message>,
+    height: f32,
+    on_clicked: Option<Message>,
+}
+
+struct NewsCardState {
+    hovered: bool,
+    pressed: bool,
+    hover: Animation<f32>,
+    value: f32,
+    last_hovered: bool,
+}
+
+impl NewsCardState {
+    fn new() -> Self {
+        Self {
+            hovered: false,
+            pressed: false,
+            hover: Animation::new(0.0)
+                .duration(Duration::from_millis(160))
+                .easing(Easing::EaseOut),
+            value: 0.0,
+            last_hovered: false,
+        }
+    }
+}
+
+impl<Message> Widget<Message, Theme, iced::Renderer> for NewsCardShell<Message>
+where
+    Message: Clone + 'static,
+{
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(self.height))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let size = limits
+            .width(Length::Fill)
+            .height(Length::Fixed(self.height))
+            .resolve(Length::Fill, Length::Fixed(self.height), Size::ZERO);
+        let body_limits = layout::Limits::new(Size::ZERO, size);
+        let body = self
+            .body
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, &body_limits);
+        layout::Node::with_children(size, vec![body])
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(self.body.as_widget())]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.body));
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            if let Some(child) = layout.children().next() {
+                self.body.as_widget_mut().operate(
+                    &mut tree.children[0],
+                    child,
+                    renderer,
+                    operation,
+                );
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &iced::Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let hovered = cursor.is_over(bounds);
+        let state = tree.state.downcast_mut::<NewsCardState>();
+        if state.hovered != hovered {
+            state.hovered = hovered;
+            shell.request_redraw();
+        }
+
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
+                state.pressed = true;
+                shell.capture_event();
+                shell.request_redraw();
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                if state.pressed {
+                    state.pressed = false;
+                    if hovered && let Some(message) = &self.on_clicked {
+                        shell.publish(message.clone());
+                    }
+                    shell.capture_event();
+                    shell.request_redraw();
+                }
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                let target = f32::from(state.hovered);
+                if state.last_hovered != state.hovered {
+                    state.hover.go_mut(target, *now);
+                    state.last_hovered = state.hovered;
+                }
+                state.value = state.hover.interpolate_with(|value| value, *now);
+                if state.hover.is_animating(*now) {
+                    shell.request_redraw();
+                }
+            }
+            _ => {}
+        }
+
+        if let Some(child) = layout.children().next() {
+            self.body.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                child,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &iced::Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        mouse::Interaction::None
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &iced::Rectangle,
+    ) {
+        let state = tree.state.downcast_ref::<NewsCardState>();
+        let hover = state.value.clamp(0.0, 1.0);
+        let bounds = layout.bounds();
+        let rest = fade(self.tokens.surface_0, REST_ALPHA);
+        let hot = fade(self.tokens.surface_1, HOVER_ALPHA);
+        let background = Color {
+            r: rest.r + (hot.r - rest.r) * hover,
+            g: rest.g + (hot.g - rest.g) * hover,
+            b: rest.b + (hot.b - rest.b) * hover,
+            a: rest.a + (hot.a - rest.a) * hover,
+        };
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds,
                 border: Border {
-                    color: Color::TRANSPARENT,
-                    width: 0.0,
                     radius: RADIUS.into(),
+                    ..Border::default()
                 },
                 shadow: Shadow::default(),
                 snap: true,
-            }
-        });
+            },
+            Background::Color(background),
+        );
 
-    if let Some(message) = on_clicked {
-        card = card.on_press(message);
+        if let Some(child) = layout.children().next() {
+            renderer.with_group(bounds, renderer::Group::NONE.radius(RADIUS), |renderer| {
+                self.body.as_widget().draw(
+                    &tree.children[0],
+                    renderer,
+                    theme,
+                    style,
+                    child,
+                    cursor,
+                    viewport,
+                );
+            });
+        }
     }
 
-    card.into()
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<NewsCardState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(NewsCardState::new())
+    }
 }
 
 /// The tag pill is green for a release and yellow otherwise.

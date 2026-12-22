@@ -57,6 +57,10 @@ pub enum Message {
     CloseDetail,
     /// The search field's text, as the reader types it.
     Query(String),
+    /// `NewsSearch.search`: the field's Enter, or the magnifier.
+    Search,
+    /// `list-scrolled`: the flow's visible window, already relative to its top.
+    ListScrolled { offset: f32, viewport: f32 },
     /// A filter chip in one of the three rows: the row's key (`type`, `year` or
     /// `month`) and the chip's value, empty for "all".
     ChipClicked { row: String, value: String },
@@ -84,12 +88,13 @@ pub fn view<'a>(
     // The chips borrow from this projection, so it is kept alive for as long as
     // the elements built below.
     let chips = news.chips();
+    let search_available = (panel_width - 2.0 * 24.0 - 2.0 * 8.0 - 52.0 - 10.0).max(0.0);
     let search = NewsSearchPanel::new(tokens)
         // The rows wrap inside the panel's padding and the rows' own inset,
         // less the 52px label column and the 10px after it.
-        .available_width((panel_width - 2.0 * 24.0 - 2.0 * 8.0 - 52.0 - 10.0).max(0.0))
+        .available_width(search_available)
         .query(news.query().to_owned())
-        .placeholder(crate::i18n::game::instances_list_tool_bar::search_in(catalog).to_owned())
+        .placeholder(crate::i18n::news::news_text::search_news_in(catalog).to_owned())
         .type_chips(&chips.type_chips)
         .year_chips(&chips.year_chips)
         .month_chips(&chips.month_chips)
@@ -119,17 +124,42 @@ pub fn view<'a>(
             row: row.to_owned(),
             value: value.to_owned(),
         })
-        .on_input(Message::Query);
+        .on_input(Message::Query)
+        .on_search(Message::Search);
+
+    let flow_offset = crate::overlays::news::news_panel::HEADER_HEIGHT + search.preferred_height();
 
     let list = NewsListPanel::new(tokens)
         .panel_width(panel_width)
         .panel_height(height)
         .title(news.title(catalog).to_owned())
-        .kind_label(news.title(catalog).to_owned())
+        .kind_label_of(move |card| match card.tag.as_str() {
+            "release" => crate::i18n::news::news_text::release_in(catalog).to_owned(),
+            "snapshot" => crate::i18n::news::news_text::snapshot_in(catalog).to_owned(),
+            _ => String::new(),
+        })
+        .view_in_browser(
+            crate::i18n::news::news_banner_card::view_in_browser_in(catalog).to_owned(),
+        )
+        .empty_description(
+            crate::i18n::news::news_list_panel::try_adjusting_the_filters_or_search_again_in(
+                catalog,
+            )
+            .to_owned(),
+        )
         .search(search)
         .cards(news.cards())
         .loading(news.loading())
         .on_card_clicked(|card| Message::CardClicked(card.id.clone()))
+        .on_scroll(move |viewport| {
+            let offset = (-crate::graphics::widgets::containers::scroll_view::content_y(&viewport)
+                - flow_offset)
+                .max(0.0);
+            Message::ListScrolled {
+                offset,
+                viewport: viewport.bounds().height,
+            }
+        })
         .view();
 
     let detail = detail

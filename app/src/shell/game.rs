@@ -248,12 +248,20 @@ impl App {
                         crate::overlays::content::controller::Panel::ResourcePacks
                     }
                 };
+                let Some(instance) = self.game.list.current_id().map(str::to_owned) else {
+                    return Task::none();
+                };
 
                 self.content_open = true;
 
-                Task::done(Message::Content(
-                    crate::overlays::content::controller::Message::Open(panel.key().to_owned()),
-                ))
+                let mut content = std::mem::take(&mut self.content);
+                let task = content.open(&mut self.shared, &instance, panel.key());
+                self.content = content;
+
+                Task::batch([
+                    task.map(Message::Content),
+                    App::reset_content_scroll(panel.key()),
+                ])
             }
             // The modpack tile: the remote list, seeded from the instance.
             GameMessage::OpenPacks => {
@@ -267,7 +275,10 @@ impl App {
                 let task = content.open_packs(&instance);
                 self.content = content;
 
-                task.map(Message::Content)
+                Task::batch([
+                    task.map(Message::Content),
+                    App::reset_content_scroll("packs"),
+                ])
             }
             GameMessage::InstanceMenu { key, x, y } => {
                 self.instance_menu.open_at(key, x, y);
@@ -443,8 +454,13 @@ impl App {
             .list
             .land(std::sync::Arc::unwrap_or_clone(instances));
         self.game.list.select(&id);
+        let content = self.warm_content_lists();
 
-        Task::batch([self.push_background_instance(), self.refresh_quick_join()])
+        Task::batch([
+            self.push_background_instance(),
+            self.refresh_quick_join(),
+            content,
+        ])
     }
 
     pub(super) fn instances_landed(
@@ -454,8 +470,13 @@ impl App {
         self.game
             .list
             .land(std::sync::Arc::unwrap_or_clone(instances));
+        let content = self.warm_content_lists();
 
-        Task::batch([self.push_background_instance(), self.refresh_quick_join()])
+        Task::batch([
+            self.push_background_instance(),
+            self.refresh_quick_join(),
+            content,
+        ])
     }
 
     pub(super) fn game_message(&mut self, inner: screens::game::Message) -> Task<Message> {

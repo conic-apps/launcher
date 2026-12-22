@@ -15,19 +15,9 @@
 //!
 //! # What a view cannot express
 //!
-//! * `DetailPill`'s four faces cross-fade over 120ms `ease-out-quad`, its width,
-//!   fill and press fade over 200ms `ease`, and each face fades on its own
-//!   `opacity`. iced has no per-element opacity and no subtree fade, so the pill
-//!   draws the one face [`DetailPill::kind`] names, in that state's fill, at the
-//!   width that face measures; the 0.9 press fade reaches the fill and the label
-//!   through the [`button::Status`] iced reports, and the glyph keeps full
-//!   strength because its colour is fixed when it is built.
-//! * `removing` — an installed pill that says "Remove" while the pointer is on
-//!   it — is the pointer state iced keeps inside a widget, so the caller tracks
-//!   the hover and hands over [`DetailPill::removing`]. The `.slint` also kept
-//!   the wider of the two faces while installed so a hover could not shrink the
-//!   pill out from under the pointer; there is nothing to ease here, so the pill
-//!   is measured from the face it draws.
+//! * `DetailPill`'s installed face cross-fades to Remove while hovered through a
+//!   custom widget with its hover fill easing green→red; kind changes still swap
+//!   the face and width without the slint's 200ms width transition.
 //! * The checking pill's `opacity: 0.6` on the whole box: the fill carries the
 //!   alpha instead, and the spinner inside it stays at full strength.
 //! * `detail-body`, `detail-body-always` and the four `MarkdownBody` inputs that
@@ -47,12 +37,19 @@
 //! tooltip owns the hover of the control it wraps, so the `.slint`'s
 //! `hovered: heart-touch.has-hover` needs no field here.
 
+use std::time::Duration;
+
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
+use iced::animation::{Animation, Easing};
 use iced::widget::button;
 use iced::widget::text::Wrapping;
 use iced::widget::{Space, column, container, image, row, text};
 use iced::{
-    Alignment, Background, Border, Color, ContentFit, Element, Font, Length, Padding, Pixels,
-    Shadow, alignment, font,
+    Alignment, Background, Border, Color, ContentFit, Element, Event, Font, Length, Padding,
+    Pixels, Shadow, Size, Transformation, alignment, font, mouse, window,
 };
 
 use crate::graphics::theme::Tokens;
@@ -402,37 +399,335 @@ impl<'a> DetailPill<'a> {
     }
 
     pub fn view(self) -> Element<'a, Message> {
-        let fill = self.fill(self.tokens);
-        let (glyph, glyph_size, label) = self.face();
         let tokens = self.tokens;
-        let label = label.to_owned();
-
-        let face = row![
-            AppIcon::new(tokens, glyph)
-                .size(glyph_size)
-                .color(tokens.text_inverse)
-                .view(),
-            text(label)
-                .size(Pixels(FACE_LABEL))
-                .font(tokens.body_font())
-                .color(tokens.text_inverse)
-                .wrapping(Wrapping::None),
-        ]
-        .spacing(FACE_SPACING)
-        .align_y(Alignment::Center);
-
-        button(face)
-            .padding(Padding {
-                top: 0.0,
-                right: FACE_PADDING,
-                bottom: 0.0,
-                left: FACE_PADDING,
-            })
-            .height(Length::Fixed(PILL_HEIGHT))
-            .clip(true)
-            .style(move |_theme, status| pill_style(fill, tokens.text_inverse, status))
-            .on_press_maybe(self.on_press)
+        let kind = if self.kind == CANCEL {
+            PillKind::Cancel
+        } else if self.kind == INSTALLED {
+            PillKind::Installed
+        } else {
+            PillKind::Download
+        };
+        let face = |glyph: &'static str, size: f32, label: &str| -> Element<'static, Message> {
+            row![
+                AppIcon::new(tokens, glyph)
+                    .size(size)
+                    .color(tokens.text_inverse)
+                    .view(),
+                text(label.to_owned())
+                    .size(Pixels(FACE_LABEL))
+                    .font(tokens.body_font())
+                    .line_height(1.0)
+                    .color(tokens.text_inverse)
+                    .wrapping(Wrapping::None),
+            ]
+            .spacing(FACE_SPACING)
+            .align_y(Alignment::Center)
+            .width(Length::Shrink)
             .into()
+        };
+
+        let (faces, labels) = match kind {
+            PillKind::Download => (
+                vec![face("download", FACE_ICON, &self.download_label)],
+                (0, 0),
+            ),
+            PillKind::Cancel => (vec![face("xmark", CANCEL_ICON, &self.cancel_label)], (0, 0)),
+            PillKind::Installed => (
+                vec![
+                    face("checkmark-outline", INSTALLED_ICON, &self.installed_label),
+                    face("trash", FACE_ICON, &self.remove_label),
+                ],
+                (0, 1),
+            ),
+        };
+        let _ = labels;
+
+        Element::new(PillWidget {
+            tokens,
+            kind,
+            faces,
+            on_press: self.on_press,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PillKind {
+    Download,
+    Cancel,
+    Installed,
+}
+
+struct PillWidget {
+    tokens: Tokens,
+    kind: PillKind,
+    faces: Vec<Element<'static, Message>>,
+    on_press: Option<Message>,
+}
+
+#[derive(Debug)]
+struct PillState {
+    hovered: bool,
+    pressed: bool,
+    hover: Animation<f32>,
+    value: f32,
+    last_hovered: bool,
+}
+
+impl PillState {
+    fn new() -> Self {
+        Self {
+            hovered: false,
+            pressed: false,
+            hover: Animation::new(0.0)
+                .duration(Duration::from_millis(120))
+                .easing(Easing::EaseOutQuad),
+            value: 0.0,
+            last_hovered: false,
+        }
+    }
+}
+
+impl Widget<Message, iced::Theme, iced::Renderer> for PillWidget {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Shrink, Length::Fixed(PILL_HEIGHT))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let width_limit = limits.max().width;
+        let mut measured: Vec<(f32, f32)> = Vec::with_capacity(self.faces.len());
+        let mut nodes = Vec::with_capacity(self.faces.len());
+        for (index, child) in self.faces.iter_mut().enumerate() {
+            let child_limits =
+                layout::Limits::new(Size::ZERO, Size::new(width_limit.max(0.0), PILL_HEIGHT));
+            let node =
+                child
+                    .as_widget_mut()
+                    .layout(&mut tree.children[index], renderer, &child_limits);
+            measured.push((node.size().width, node.size().height));
+            nodes.push(node);
+        }
+        let max_row = measured
+            .iter()
+            .map(|(width, _)| *width)
+            .fold(0.0f32, f32::max);
+        let width = (max_row + 2.0 * FACE_PADDING).min(limits.max().width);
+        let size = Size::new(width, PILL_HEIGHT);
+        let positioned = nodes
+            .into_iter()
+            .zip(measured)
+            .map(|(node, (row_width, row_height))| {
+                node.move_to(iced::Point::new(
+                    FACE_PADDING + (max_row - row_width) / 2.0,
+                    (PILL_HEIGHT - row_height) / 2.0,
+                ))
+            })
+            .collect();
+        layout::Node::with_children(size, positioned)
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        self.faces.iter().map(Tree::new).collect()
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(&self.faces);
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            for ((child, child_tree), child_layout) in self
+                .faces
+                .iter_mut()
+                .zip(&mut tree.children)
+                .zip(layout.children())
+            {
+                child
+                    .as_widget_mut()
+                    .operate(child_tree, child_layout, renderer, operation);
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &iced::Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let hovered = cursor.is_over(bounds);
+        let state = tree.state.downcast_mut::<PillState>();
+        if state.hovered != hovered {
+            state.hovered = hovered;
+            shell.request_redraw();
+        }
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
+                state.pressed = true;
+                shell.capture_event();
+                shell.request_redraw();
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                if state.pressed {
+                    state.pressed = false;
+                    if hovered && let Some(message) = &self.on_press {
+                        shell.publish(message.clone());
+                    }
+                    shell.capture_event();
+                    shell.request_redraw();
+                }
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                let target = f32::from(self.kind == PillKind::Installed && state.hovered);
+                if state.last_hovered != (target > 0.5) {
+                    state.hover.go_mut(target, *now);
+                    state.last_hovered = target > 0.5;
+                }
+                state.value = state.hover.interpolate_with(|value| value, *now);
+                if state.hover.is_animating(*now) {
+                    shell.request_redraw();
+                }
+            }
+            _ => {}
+        }
+        for ((child, child_tree), child_layout) in self
+            .faces
+            .iter_mut()
+            .zip(&mut tree.children)
+            .zip(layout.children())
+        {
+            child.as_widget_mut().update(
+                child_tree,
+                event,
+                child_layout,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &iced::Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        mouse::Interaction::None
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &iced::Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &iced::Rectangle,
+    ) {
+        let state = tree.state.downcast_ref::<PillState>();
+        let hover = state.value.clamp(0.0, 1.0);
+        let tokens = self.tokens;
+        let base = match self.kind {
+            PillKind::Download => tokens.blue,
+            PillKind::Cancel => tokens.mauve,
+            PillKind::Installed => mix_color(tokens.green, tokens.red, hover),
+        };
+        let opacity = if state.pressed { 0.9 } else { 1.0 };
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds: layout.bounds(),
+                border: Border {
+                    radius: PILL_RADIUS.into(),
+                    ..Border::default()
+                },
+                shadow: Shadow::default(),
+                snap: true,
+            },
+            Background::Color(Color {
+                a: base.a * opacity,
+                ..base
+            }),
+        );
+
+        let mut children = layout.children();
+        for (index, child) in self.faces.iter().enumerate() {
+            let Some(child_layout) = children.next() else {
+                break;
+            };
+            let alpha = match self.kind {
+                PillKind::Installed if index == 0 => 1.0 - hover,
+                PillKind::Installed if index == 1 => hover,
+                _ => 1.0,
+            } * opacity;
+            if alpha <= 0.001 {
+                continue;
+            }
+            renderer.with_group(
+                child_layout.bounds(),
+                renderer::Group::opacity(alpha),
+                |renderer| {
+                    child.as_widget().draw(
+                        &tree.children[index],
+                        renderer,
+                        theme,
+                        style,
+                        child_layout,
+                        cursor,
+                        viewport,
+                    );
+                },
+            );
+        }
+
+        if state.hovered {
+            // A pressed pill dims its whole box: the group above already carries
+            // `opacity`; nothing else to draw.
+        }
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<PillState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(PillState::new())
+    }
+}
+
+fn mix_color(from: Color, to: Color, value: f32) -> Color {
+    Color {
+        r: from.r + (to.r - from.r) * value,
+        g: from.g + (to.g - from.g) * value,
+        b: from.b + (to.b - from.b) * value,
+        a: from.a + (to.a - from.a) * value,
     }
 }
 
@@ -443,6 +738,7 @@ pub struct DetailBody<'a> {
     remote_kind: &'a str,
     loading: bool,
     title: String,
+    header_title: Option<String>,
     icon: Option<image::Handle>,
     source: String,
     source_label: String,
@@ -479,6 +775,7 @@ impl<'a> DetailBody<'a> {
             remote_kind: "mods",
             loading: false,
             title: String::new(),
+            header_title: None,
             icon: None,
             source: String::new(),
             source_label: String::new(),
@@ -520,9 +817,15 @@ impl<'a> DetailBody<'a> {
         self
     }
 
-    /// `ContentText.detail-title(ContentState.remote-kind)`.
+    /// `ContentState.detail-title`: the project's own name in the page body.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
+        self
+    }
+
+    /// `ContentText.detail-title(ContentState.remote-kind)`: the header bar's title.
+    pub fn header_title(mut self, title: impl Into<String>) -> Self {
+        self.header_title = Some(title.into());
         self
     }
 
@@ -707,13 +1010,18 @@ impl<'a> DetailBody<'a> {
         let tokens = self.tokens;
         let action = self.action();
 
-        let header = HeaderBar::new(tokens, self.title.clone())
-            .icon(if self.remote_kind == PACKS {
-                HEADER_ICON_PACKS
-            } else {
-                HEADER_ICON
-            })
-            .view();
+        let header = HeaderBar::new(
+            tokens,
+            self.header_title
+                .clone()
+                .unwrap_or_else(|| self.title.clone()),
+        )
+        .icon(if self.remote_kind == PACKS {
+            HEADER_ICON_PACKS
+        } else {
+            HEADER_ICON
+        })
+        .view();
 
         let mut sections: Vec<Element<'a, Message>> = vec![header];
 
@@ -811,6 +1119,8 @@ impl<'a> DetailBody<'a> {
                     })
                     .color(with_alpha(tokens.default_text_color, TITLE_ALPHA))
                     .wrapping(Wrapping::None)
+                    .height(Length::Fixed(24.0))
+                    .align_y(alignment::Vertical::Center)
                     .into(),
             );
         }

@@ -178,7 +178,7 @@ impl App {
                         let task = content.open(&mut self.shared, &id, panel);
                         self.content = content;
 
-                        task.map(Message::Content)
+                        Task::batch([task.map(Message::Content), App::reset_content_scroll(panel)])
                     }
                 };
 

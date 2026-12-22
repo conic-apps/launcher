@@ -165,6 +165,7 @@ impl App {
         self.account_panels.details_open = false;
 
         if self.news.visible() {
+            self.news_detail_visible = false;
             tasks.push(
                 self.news
                     .update(

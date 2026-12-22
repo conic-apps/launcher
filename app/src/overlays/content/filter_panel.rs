@@ -13,33 +13,31 @@
 //! callbacks become [`Message`], and the focus the field's `TouchArea` handed
 //! over is iced's own.
 //!
-//! Three gaps, all of them iced having less to offer than the `.slint`:
-//!
-//! * `measured(length)` has no sender: iced shapes text during layout and
-//!   publishes no width back, so [`Message::ChipMeasured`] is never produced. The
-//!   row heights the `.slint` computed from those widths are
-//!   [`FilterRow::height`], which the caller still supplies.
-//! * A row wraps in a `FlexboxLayout`; iced has no wrapping row, so a row longer
-//!   than its width clips instead of breaking onto a second line — the same gap
-//!   and the same remedy as the news browser's search panel.
-//! * `animate x` on the carousel's track, and the 120ms `animate background` on
-//!   a chip, are the caller's: iced transitions belong to a widget that owns
-//!   `State`, and these are `view` functions.
-//!
-//! `ContentSearch.version-offset` is summed by Rust from the widths the chips
-//! report, exactly as it was under Slint, and it drives the track's negative
-//! padding inside the clipped window.
+//! iced shapes text during layout and publishes no width back, so the row
+//! heights are estimated from the same text advance the panels pass to
+//! `graphics::layout::wrap`; the chips themselves wrap onto as many lines as
+//! that estimate gives. [`Chip`] owns the 120ms background transition and
+//! [`SearchButton`] swaps to the inverse glyph while pressed; the version track
+//! eases its offset over 240ms ease-out-quad through `TrackWidget`, snapping
+//! while the filters are still loading.
 
+use std::time::Duration;
+
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
+use iced::animation::{Animation, Easing};
 use iced::widget::button;
 use iced::widget::text::Wrapping;
 use iced::widget::{column, container, row, text, text_input};
 use iced::{
-    Background, Border, Color, Element, Length, Padding, Pixels, Shadow, alignment,
-    alignment::Vertical,
+    Background, Border, Color, Element, Event, Length, Padding, Pixels, Point, Shadow, Size, Theme,
+    alignment, alignment::Vertical, mouse, window,
 };
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::AppIcon;
+use crate::graphics::widgets::{AppIcon, Chip, SearchButton};
 
 /// The panel's `padding: 24px`, its `spacing: 16px`, and the 16px it leaves
 /// below its own fill, against the grid.
@@ -219,15 +217,25 @@ impl ChipPager {
             .style(move |_, status| {
                 let fill = match status {
                     _ if disabled => tokens.surface_0,
-                    button::Status::Hovered => tokens.surface_1,
+                    button::Status::Hovered | button::Status::Pressed => tokens.surface_1,
                     _ => tokens.surface_0,
+                };
+                let fill = if disabled {
+                    fade(fill, DISABLED_ALPHA)
+                } else {
+                    fill
+                };
+                let border = if disabled {
+                    fade(tokens.surface_1, DISABLED_ALPHA)
+                } else {
+                    tokens.surface_1
                 };
 
                 button::Style {
                     background: Some(Background::Color(fill)),
                     text_color: Color::TRANSPARENT,
                     border: Border {
-                        color: tokens.surface_1,
+                        color: border,
                         width: PAGER_BORDER,
                         radius: PAGER.into(),
                     },
@@ -267,39 +275,204 @@ impl<'a> FilterChipView<'a> {
                 fade(tokens.default_text_color, LABEL_ALPHA)
             });
 
-        button(
-            container(label)
-                .padding(Padding::from([0.0, CHIP_PADDING_X]))
-                .height(Length::Fill)
-                .align_y(Vertical::Center),
+        Element::new(
+            Chip::new(tokens, selected, fill, label)
+                .on_press(Message::ChipClicked(self.chip.value.to_owned())),
         )
-        .padding(Padding::ZERO)
-        .height(Length::Fixed(CHIP_HEIGHT))
-        .style(move |_, status| {
-            let background = if selected {
-                fill
-            } else {
-                match status {
-                    button::Status::Pressed => tokens.surface_2,
-                    button::Status::Hovered => tokens.surface_1,
-                    _ => Color::TRANSPARENT,
-                }
-            };
+    }
+}
 
-            button::Style {
-                background: Some(Background::Color(background)),
-                text_color: Color::TRANSPARENT,
-                border: Border {
-                    color: Color::TRANSPARENT,
-                    width: 0.0,
-                    radius: CHIP_RADIUS.into(),
-                },
-                shadow: Shadow::default(),
-                snap: true,
+struct TrackWidget<'a, Message> {
+    child: Element<'a, Message>,
+    offset: f32,
+    animate: bool,
+}
+
+struct TrackState {
+    offset: Animation<f32>,
+    value: f32,
+    target: f32,
+    animating: bool,
+}
+
+impl TrackState {
+    fn new(offset: f32) -> Self {
+        Self {
+            offset: Animation::new(offset),
+            value: offset,
+            target: offset,
+            animating: false,
+        }
+    }
+}
+
+impl<Message> Widget<Message, Theme, iced::Renderer> for TrackWidget<'_, Message> {
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<TrackState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(TrackState::new(self.offset))
+    }
+
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(CAROUSEL_HEIGHT))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(self.child.as_widget())]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(&[self.child.as_widget()]);
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let child = self.child.as_widget_mut().layout(
+            &mut tree.children[0],
+            renderer,
+            &layout::Limits::new(Size::ZERO, Size::new(f32::INFINITY, CAROUSEL_HEIGHT)),
+        );
+        let child_size = child.size();
+        let width = if limits.max().width.is_finite() {
+            limits.max().width
+        } else {
+            child_size.width
+        };
+        let offset = tree.state.downcast_ref::<TrackState>().value;
+        let child = child.move_to(Point::new(
+            -offset,
+            (CAROUSEL_HEIGHT - child_size.height) / 2.0,
+        ));
+
+        layout::Node::with_children(Size::new(width, CAROUSEL_HEIGHT), vec![child])
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            if let (Some(child_layout), Some(child_tree)) =
+                (layout.children().next(), tree.children.get_mut(0))
+            {
+                self.child
+                    .as_widget_mut()
+                    .operate(child_tree, child_layout, renderer, operation);
             }
-        })
-        .on_press(Message::ChipClicked(self.chip.value.to_owned()))
-        .into()
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &iced::Rectangle,
+    ) {
+        if let Event::Window(window::Event::RedrawRequested(now)) = event {
+            let state = tree.state.downcast_mut::<TrackState>();
+            if (state.target - self.offset).abs() > 0.001 {
+                state.target = self.offset;
+                let current = state.value;
+                if self.animate {
+                    state.offset = Animation::new(current)
+                        .duration(Duration::from_millis(240))
+                        .easing(Easing::EaseOutQuad);
+                    state.offset.go_mut(self.offset, *now);
+                    state.animating = true;
+                } else {
+                    state.value = self.offset;
+                    state.animating = false;
+                }
+                shell.invalidate_layout();
+                shell.request_redraw();
+            }
+
+            if state.animating {
+                state.value = state.offset.interpolate_with(|value| value, *now);
+                if state.offset.is_animating(*now) {
+                    shell.request_redraw();
+                } else {
+                    state.value = self.offset;
+                    state.animating = false;
+                }
+                shell.invalidate_layout();
+            }
+        }
+
+        let child_cursor = if cursor.is_over(layout.bounds()) {
+            cursor
+        } else {
+            mouse::Cursor::Unavailable
+        };
+        if let (Some(child_layout), Some(child_tree)) =
+            (layout.children().next(), tree.children.get_mut(0))
+        {
+            self.child.as_widget_mut().update(
+                child_tree,
+                event,
+                child_layout,
+                child_cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &iced::Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        mouse::Interaction::None
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &iced::Rectangle,
+    ) {
+        if let (Some(child_layout), Some(child_tree)) =
+            (layout.children().next(), tree.children.first())
+        {
+            self.child.as_widget().draw(
+                child_tree,
+                renderer,
+                theme,
+                style,
+                child_layout,
+                cursor,
+                viewport,
+            );
+        }
     }
 }
 
@@ -339,19 +512,21 @@ impl VersionCarousel {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let mut track = row![]
-            .spacing(CHIP_SPACING)
-            .align_y(Vertical::Center)
-            .padding(Padding {
-                // A negative inset is a translation: the window clips, the track
-                // moves under it.
-                left: -self.offset,
-                ..Padding::ZERO
-            });
+        self.view_with(tokens, true)
+    }
+
+    pub fn view_with(&self, tokens: Tokens, animate: bool) -> Element<'static, Message> {
+        let mut track = row![].spacing(CHIP_SPACING).align_y(Vertical::Center);
 
         for chip in &self.chips {
             track = track.push(FilterChipView::new(chip).view(tokens));
         }
+
+        let track = Element::new(TrackWidget {
+            child: track.into(),
+            offset: self.offset,
+            animate,
+        });
 
         let window = container(track)
             .width(Length::Fill)
@@ -367,6 +542,7 @@ impl VersionCarousel {
         ]
         .spacing(CAROUSEL_SPACING)
         .align_y(Vertical::Center)
+        .width(Length::Fill)
         .height(Length::Fixed(CAROUSEL_HEIGHT))
         .into()
     }
@@ -381,6 +557,7 @@ pub struct FilterRowView<'a> {
     /// The width the chips wrap inside. Zero keeps them on one line, which is
     /// what a caller that never set it gets.
     available_width: f32,
+    animate: bool,
 }
 
 impl<'a> FilterRowView<'a> {
@@ -390,7 +567,14 @@ impl<'a> FilterRowView<'a> {
             row,
             version: None,
             available_width: 0.0,
+            animate: true,
         }
+    }
+
+    /// Whether the version carousel eases to its new offset.
+    pub fn animate(mut self, animate: bool) -> Self {
+        self.animate = animate;
+        self
     }
 
     /// The width the chips wrap inside, which the `.slint` took from its flex row.
@@ -409,7 +593,7 @@ impl<'a> FilterRowView<'a> {
     /// The row owns what it draws, so the element outlives the view.
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let inner: Element<'static, Message> = match self.version {
-            Some(carousel) => carousel.view(tokens),
+            Some(carousel) => carousel.view_with(tokens, self.animate),
             None => {
                 let mut chips = Vec::with_capacity(self.row.chips.len());
                 for chip in &self.row.chips {
@@ -430,11 +614,16 @@ impl<'a> FilterRowView<'a> {
                 .color(tokens.subtext_0)
                 .wrapping(Wrapping::None)
                 .width(Length::Fixed(ROW_LABEL_WIDTH))
-                .height(Length::Fixed(CHIP_HEIGHT)),
+                .height(Length::Fixed(CHIP_HEIGHT))
+                .align_y(Vertical::Center),
             inner,
         ]
         .spacing(ROW_SPACING)
-        .align_y(Vertical::Center)
+        .align_y(if self.version.is_some() {
+            Vertical::Center
+        } else {
+            Vertical::Top
+        })
         // A wrapped row is taller than the `.slint`'s measured `height`, which is a
         // floor rather than a cap.
         .height(Length::Shrink)
@@ -454,6 +643,7 @@ pub struct FilterPanel {
     /// The width the chips wrap inside: the panel's own less its padding, the rows'
     /// inset and a row's label column.
     available_width: f32,
+    filters_loading: bool,
 }
 
 impl FilterPanel {
@@ -466,7 +656,15 @@ impl FilterPanel {
             version_row: -1,
             carousel: None,
             available_width: 0.0,
+            filters_loading: false,
         }
+    }
+
+    /// `ContentSearch.filters-loading`: the carousel snaps while the filters are
+    /// still being built.
+    pub fn filters_loading(mut self, loading: bool) -> Self {
+        self.filters_loading = loading;
+        self
     }
 
     /// `ContentSearch.query`.
@@ -503,59 +701,48 @@ impl FilterPanel {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
+        const FIELD_LINE: f32 = 1.3;
+        const FIELD_PADDING_Y: f32 = (SEARCH_HEIGHT - FIELD_SIZE * FIELD_LINE) / 2.0;
         let field = text_input(&self.placeholder, &self.query)
             .size(Pixels(FIELD_SIZE))
             .font(tokens.body_font())
-            .padding(Padding::from([0.0, FIELD_INSET]))
+            .line_height(iced::widget::text::LineHeight::Relative(FIELD_LINE))
+            .padding(Padding {
+                top: FIELD_PADDING_Y,
+                right: FIELD_INSET,
+                bottom: FIELD_PADDING_Y,
+                left: FIELD_INSET,
+            })
             .width(Length::Fill)
             .style(move |_, status| field_style(tokens, status))
             .on_input(Message::Input)
             .on_submit(Message::Search);
 
-        let magnifier = button(
-            container(
+        let magnifier = Element::new(
+            SearchButton::new(
+                tokens,
                 AppIcon::new(tokens, "search")
                     .size(SEARCH_ICON)
                     .color(fade(tokens.default_text_color, LABEL_ALPHA))
                     .view(),
+                AppIcon::new(tokens, "search")
+                    .size(SEARCH_ICON)
+                    .color(tokens.text_inverse)
+                    .view(),
             )
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .align_x(alignment::Horizontal::Center)
-            .align_y(Vertical::Center),
-        )
-        .padding(Padding::ZERO)
-        .width(Length::Fixed(SEARCH_HEIGHT))
-        .height(Length::Fixed(SEARCH_HEIGHT))
-        .style(move |_, status| {
-            let background = match status {
-                button::Status::Pressed => tokens.lavender,
-                button::Status::Hovered => tokens.surface_1,
-                _ => tokens.surface_0,
-            };
-
-            button::Style {
-                background: Some(Background::Color(background)),
-                text_color: Color::TRANSPARENT,
-                border: Border {
-                    color: Color::TRANSPARENT,
-                    width: 0.0,
-                    radius: SEARCH_RADIUS.into(),
-                },
-                shadow: Shadow::default(),
-                snap: true,
-            }
-        })
-        .on_press(Message::Search);
+            .on_press(Message::Search),
+        );
 
         let search = row![field, magnifier]
             .spacing(SEARCH_SPACING)
-            .height(Length::Fixed(SEARCH_HEIGHT));
+            .height(Length::Fixed(SEARCH_HEIGHT))
+            .width(Length::Fill);
 
-        let mut rows = column![].spacing(ROWS_SPACING);
+        let mut rows = column![].spacing(ROWS_SPACING).width(Length::Fill);
         for (index, filter_row) in self.filters.iter().enumerate() {
             let view = FilterRowView::new(filter_row)
-                .available_width((self.available_width - ROW_LABEL_WIDTH - ROW_SPACING).max(0.0));
+                .available_width(self.available_width)
+                .animate(!self.filters_loading);
 
             // The version row's chips are the carousel's, so a row is only both
             // when the carousel is there.
@@ -569,15 +756,22 @@ impl FilterPanel {
 
         let body = column![
             search,
-            container(rows).padding(Padding::from([0.0, ROWS_INSET]))
+            container(rows)
+                .padding(Padding::from([0.0, ROWS_INSET]))
+                .width(Length::Fill)
         ]
         .spacing(SPACING)
-        .padding(PADDING);
+        .padding(PADDING)
+        .width(Length::Fill);
 
-        container(container(body).style(move |_| container::Style {
-            background: Some(Background::Color(fade(tokens.crust, PANEL_ALPHA))),
-            ..container::Style::default()
-        }))
+        container(
+            container(body)
+                .width(Length::Fill)
+                .style(move |_| container::Style {
+                    background: Some(Background::Color(fade(tokens.crust, PANEL_ALPHA))),
+                    ..container::Style::default()
+                }),
+        )
         .padding(Padding {
             bottom: BELOW,
             ..Padding::ZERO

@@ -57,9 +57,9 @@ const NEXT_GLYPH: &str = "chevron-forward";
 
 /// One page button, `PageButton` from `globals/content.slint`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PageButton<'a> {
+pub struct PageButton {
     /// `text`: the page number, or the ellipsis.
-    pub text: &'a str,
+    pub text: String,
     /// `page`, and `-1` for an ellipsis.
     pub page: i32,
 }
@@ -67,7 +67,7 @@ pub struct PageButton<'a> {
 /// A remote list's page bar.
 #[derive(Default)]
 pub struct Pagination<'a> {
-    pages: &'a [PageButton<'a>],
+    pages: &'a [PageButton],
     current_page: i32,
     total_pages: i32,
     shown: bool,
@@ -85,7 +85,7 @@ impl<'a> Pagination<'a> {
     }
 
     /// `pages`.
-    pub fn pages(mut self, pages: &'a [PageButton<'a>]) -> Self {
+    pub fn pages(mut self, pages: &'a [PageButton]) -> Self {
         self.pages = pages;
         self
     }
@@ -124,15 +124,12 @@ impl<'a> Pagination<'a> {
         self.current_page + 1
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         if !self.shown {
             return iced::widget::space().height(Length::Fixed(0.0)).into();
         }
 
-        let mut cells = row![]
-            .spacing(BAR_SPACING)
-            .align_y(Vertical::Center)
-            .width(Length::Fill);
+        let mut cells = row![].spacing(BAR_SPACING).align_y(Vertical::Center);
 
         cells = cells.push(
             ArrowButton::new(true, self.current_page <= 1)
@@ -145,7 +142,7 @@ impl<'a> Pagination<'a> {
                 // ellipsis, so the row does not reflow as the pages change.
                 cells = cells.push(
                     container(
-                        text(page.text)
+                        text(page.text.clone())
                             .size(Pixels(LABEL_SIZE))
                             .line_height(1.0)
                             .font(tokens.body_font())
@@ -159,7 +156,7 @@ impl<'a> Pagination<'a> {
             } else {
                 cells = cells.push(
                     PageNumber {
-                        label: page.text,
+                        label: page.text.clone(),
                         active: page.page == self.current_page,
                     }
                     .view(tokens, Message::PageChange(page.page)),
@@ -189,17 +186,17 @@ impl<'a> Pagination<'a> {
 
 /// `PageNumber`: the active page is filled with lavender and cannot be pressed
 /// again.
-struct PageNumber<'a> {
-    label: &'a str,
+struct PageNumber {
+    label: String,
     active: bool,
 }
 
-impl<'a> PageNumber<'a> {
-    fn view(&self, tokens: Tokens, message: Message) -> Element<'a, Message> {
+impl PageNumber {
+    fn view(&self, tokens: Tokens, message: Message) -> Element<'static, Message> {
         let active = self.active;
 
         let label = container(
-            text(self.label)
+            text(self.label.clone())
                 .size(Pixels(LABEL_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())
@@ -286,12 +283,22 @@ impl ArrowButton {
                     button::Status::Hovered | button::Status::Pressed => tokens.surface_2,
                     button::Status::Active | button::Status::Disabled => tokens.surface_0,
                 };
+                let fill = if enabled {
+                    fill
+                } else {
+                    fade(fill, DISABLED_ALPHA)
+                };
+                let border = if enabled {
+                    tokens.surface_1
+                } else {
+                    fade(tokens.surface_1, DISABLED_ALPHA)
+                };
 
                 button::Style {
                     background: Some(Background::Color(fill)),
                     text_color: Color::TRANSPARENT,
                     border: Border {
-                        color: tokens.surface_1,
+                        color: border,
                         width: BORDER,
                         radius: RADIUS.into(),
                     },
@@ -322,14 +329,20 @@ mod tests {
     use super::{Message, PageButton, Pagination};
     use crate::graphics::Tokens;
 
-    fn pages() -> Vec<PageButton<'static>> {
+    fn pages() -> Vec<PageButton> {
         vec![
-            PageButton { text: "1", page: 1 },
             PageButton {
-                text: "…",
+                text: "1".to_owned(),
+                page: 1,
+            },
+            PageButton {
+                text: "…".to_owned(),
                 page: -1,
             },
-            PageButton { text: "9", page: 9 },
+            PageButton {
+                text: "9".to_owned(),
+                page: 9,
+            },
         ]
     }
 

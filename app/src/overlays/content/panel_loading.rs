@@ -9,17 +9,15 @@
 //! at a time and the list underneath would be a second spinner saying the same
 //! thing.
 //!
-//! The `.slint` runs a phase machine — `starting` for one 16ms frame, `shown`,
-//! then `leaving` for 200ms on the way out — and animates a fade and a scale
-//! across it, so both edges play. A `view` owns no state and starts no timer, so
-//! the caller keeps the element mounted for as long as the cover should be there
-//! and drives the machine with [`PanelLoading::show`]. The 300ms
-//! `cubic-bezier(0.34, 1.56, 0.64, 1)` entrance, the 180ms `ease-out-quad` leave
-//! and the 0.9→1 scale are the gaps that leaves: iced has no per-element opacity
-//! and no subtree transform, so the cover is there at full strength or not at
-//! all.
+//! The dim and the spinner's mark stay mounted behind [`Animate`]: the dim
+//! fades over 300ms in and 180ms out, and the mark fades while scaling from 0.9
+//! to 1 over the same edges. While closed the gated wrappers draw nothing and
+//! take no input.
 
-use iced::widget::{container, mouse_area, stack};
+use std::time::Duration;
+
+use iced::animation::{Easing, cubic_bezier};
+use iced::widget::{Animate, container, mouse_area, opaque, stack};
 use iced::{Background, Border, Color, Element, Length};
 
 use crate::graphics::theme::Tokens;
@@ -60,10 +58,7 @@ impl PanelLoading {
 
     /// `PanelLoading` has no callback, so the message type is the caller's.
     pub fn view<'a, Message: Clone + 'a>(&self, tokens: Tokens) -> Element<'a, Message> {
-        if !self.show {
-            return iced::widget::space().into();
-        }
-
+        let target = f32::from(self.show);
         let box_ = container(
             Loading::new(tokens)
                 .size(SPINNER)
@@ -85,23 +80,48 @@ impl PanelLoading {
 
         // The `.slint`'s `TouchArea` swallows presses so nothing under the cover
         // can be typed into; iced's `mouse_area` takes them the same way.
-        let cover = mouse_area(
-            container(Element::<Message>::from(box_))
+        let dim = opaque(mouse_area(
+            container(Element::<Message>::from(iced::widget::Space::new()))
                 .width(Length::Fill)
                 .height(Length::Fill)
-                .align_x(iced::alignment::Horizontal::Center)
-                .align_y(iced::alignment::Vertical::Center)
                 .style(|_| container::Style {
                     background: Some(Background::Color(COVER)),
                     ..container::Style::default()
                 }),
-        );
+        ));
+        let dim: Element<'a, Message> = Animate::new(dim, target)
+            .opacity(0.0, 1.0)
+            .enter_duration(Duration::from_millis(300))
+            .leave_duration(Duration::from_millis(180))
+            .enter_easing(Easing::Custom(spring))
+            .leave_easing(Easing::EaseOutQuad)
+            .gate(true)
+            .into();
 
-        stack![cover]
+        let mark = container(box_)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(iced::alignment::Horizontal::Center)
+            .align_y(iced::alignment::Vertical::Center);
+        let mark: Element<'a, Message> = Animate::new(mark, target)
+            .opacity(0.0, 1.0)
+            .scale(0.9, 1.0)
+            .enter_duration(Duration::from_millis(300))
+            .leave_duration(Duration::from_millis(180))
+            .enter_easing(Easing::Custom(spring))
+            .leave_easing(Easing::EaseOutQuad)
+            .gate(true)
+            .into();
+
+        stack![dim, mark]
             .width(Length::Fill)
             .height(Length::Fill)
             .into()
     }
+}
+
+fn spring(x: f32) -> f32 {
+    cubic_bezier(0.34, 1.56, 0.64, 1.0, x)
 }
 
 #[cfg(test)]
@@ -121,7 +141,7 @@ mod tests {
         let closed_panel = PanelLoading::new();
         let closed: Element<'_, (), Theme> = closed_panel.view(Tokens::default());
         let size = closed.as_widget().size_hint();
-        assert_eq!(size.width, Length::Shrink);
-        assert_eq!(size.height, Length::Shrink);
+        assert_eq!(size.width, Length::Fill);
+        assert_eq!(size.height, Length::Fill);
     }
 }

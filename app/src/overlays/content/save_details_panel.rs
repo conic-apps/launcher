@@ -15,21 +15,11 @@
 //! is what lets a language change reach them — the `.slint` could read `@tr()`
 //! directly because it was itself rebuilt on a language change.
 //!
-//! What a `view` cannot express, and what stands in:
-//!
-//! * `FlexboxLayout { flex-wrap: wrap }` on the pill row: iced has no wrapping
-//!   flex, so the pills are laid out in one row and a long translation runs past
-//!   the column rather than adding a line. [`SaveDetailsPanel::pill_rows`] is the
-//!   caller's way to wrap them itself.
-//! * `overflow: elide` on the world's name and on a folder pill: the name is drawn
-//!   in a row that fills, so the layout truncates it instead of drawing an ellipsis.
-//! * `details-overlay.drawn`, the leave half of the panel's phase machine, which
-//!   decides whether the map is still mounted while the page slides away. That
-//!   machine is [`OverlayPanel`]'s, and its own doc records the split.
-//! * `clip: true` on the icon box and on the map's frame: iced has no clip, so a
-//!   picture that is not square-ish is drawn to the box rather than cut by it —
-//!   `ContentFit::Cover` fills the box either way, which is what the `.slint` was
-//!   clipping for.
+//! The pill row wraps with the same text estimate the `.slint` measured; the
+//! world's name and the folder pill stay single-line and clip where the slint
+//! elided. The map frame and icon box clip to their rounded bounds. The map
+//! stays mounted while the overlay's leave animation runs, because the shell
+//! closes the live map binding only when the detail settles.
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
@@ -37,8 +27,9 @@ use crate::graphics::widgets::display::header_bar::HeaderBar;
 use crate::overlays::overlay_panel::OverlayPanel;
 
 use iced::alignment::Vertical;
-use iced::widget::{Space, column, container, image, row, text};
-use iced::{Alignment, Border, Color, ContentFit, Element, Length, Padding};
+use iced::widget::text::Wrapping;
+use iced::widget::{Space, button, column, container, image, row, text};
+use iced::{Alignment, Background, Border, Color, ContentFit, Element, Length, Padding, Shadow};
 
 use super::world_map::WorldMap;
 
@@ -86,6 +77,17 @@ const MAP_BORDER: f32 = 1.0;
 /// loses the map's bottom, not its top.
 /// The map's own height, which a caller that renders tiles has to know.
 pub const MAP_HEIGHT: f32 = MAP_MIN_HEIGHT;
+
+/// The box the live map is laid out in, given the window it sits in: the panel
+/// is 150px narrower, the frame leaves 24px on each side and a 1px border, and
+/// the map takes what the header bar and the world header leave above `MAP_BOTTOM`.
+pub fn map_size(window_size: iced::Size) -> (f32, f32) {
+    let panel_width = (window_size.width - 150.0).max(0.0);
+    let panel_height = (window_size.height - crate::window::title_bar::HEIGHT).max(0.0);
+    let width = (panel_width - 2.0 * MAP_INSET - 2.0 * MAP_BORDER).max(0.0);
+    let height = (panel_height - 52.0 - 112.0 - MAP_BOTTOM - 2.0 * MAP_BORDER).max(0.0);
+    (width, height)
+}
 const MAP_MIN_HEIGHT: f32 = 160.0;
 /// The "not supported" column's 24px insets and 6px spacing; its two lines are
 /// 16px and 12px.
@@ -253,7 +255,7 @@ impl<'a> SavePill<'a> {
         let mut inner = row![]
             .spacing(PILL_GAP)
             .align_y(Vertical::Center)
-            .height(Length::Fixed(PILL_HEIGHT));
+            .width(Length::Shrink);
 
         if !self.icon.is_empty() {
             inner = inner.push(
@@ -275,6 +277,7 @@ impl<'a> SavePill<'a> {
                 text(self.label)
                     .size(PILL_TEXT_SIZE)
                     .font(tokens.body_font())
+                    .line_height(1.0)
                     .color(label_color)
                     .align_y(Vertical::Center),
             );
@@ -285,35 +288,67 @@ impl<'a> SavePill<'a> {
                 text(self.text)
                     .size(PILL_TEXT_SIZE)
                     .font(tokens.body_font())
+                    .line_height(1.0)
+                    .wrapping(Wrapping::None)
                     .color(ink)
                     .align_y(Vertical::Center),
             )
-            .width(Length::Fixed(self.max_text_width))
+            .max_width(self.max_text_width)
+            .clip(self.max_text_width < FOLDER_MAX_TEXT + 1.0)
             .align_y(Vertical::Center),
         );
 
         let fill = self.fill();
-
-        let pill = container(inner)
-            .height(Length::Fixed(PILL_HEIGHT))
-            .padding(Padding {
-                top: 0.0,
-                bottom: 0.0,
-                left: PILL_INSET,
-                right: PILL_INSET,
-            })
-            .style(move |_| container::Style {
-                background: Some(fill.into()),
-                border: Border {
-                    radius: iced::border::Radius::new(PILL_RADIUS),
-                    ..Border::default()
-                },
-                ..container::Style::default()
-            });
+        let clickable = self.clickable;
 
         match self.on_press.filter(|_| self.clickable) {
-            Some(message) => iced::widget::mouse_area(pill).on_press(message).into(),
-            None => pill.into(),
+            Some(message) => button(inner)
+                .padding(Padding {
+                    top: 0.0,
+                    bottom: 0.0,
+                    left: PILL_INSET,
+                    right: PILL_INSET,
+                })
+                .height(Length::Fixed(PILL_HEIGHT))
+                .style(move |_theme, status| {
+                    let background = if !clickable {
+                        fill
+                    } else {
+                        match status {
+                            button::Status::Hovered | button::Status::Pressed => tokens.surface_1,
+                            _ => tokens.surface_0,
+                        }
+                    };
+                    button::Style {
+                        background: Some(Background::Color(background)),
+                        text_color: ink,
+                        border: Border {
+                            radius: iced::border::Radius::new(PILL_RADIUS),
+                            ..Border::default()
+                        },
+                        shadow: Shadow::default(),
+                        snap: true,
+                    }
+                })
+                .on_press(message)
+                .into(),
+            None => container(inner)
+                .height(Length::Fixed(PILL_HEIGHT))
+                .padding(Padding {
+                    top: 0.0,
+                    bottom: 0.0,
+                    left: PILL_INSET,
+                    right: PILL_INSET,
+                })
+                .style(move |_| container::Style {
+                    background: Some(fill.into()),
+                    border: Border {
+                        radius: iced::border::Radius::new(PILL_RADIUS),
+                        ..Border::default()
+                    },
+                    ..container::Style::default()
+                })
+                .into(),
         }
     }
 }
@@ -374,9 +409,21 @@ impl<'a> SaveDetailsPanel<'a> {
         }
     }
 
-    /// `pill-text`.
+    /// `pill-text`: a game mode and cheats resolve their word through
+    /// `ContentText.save-tag`, the rest carry their own value.
     fn pill_text(chip: &'a SaveChip) -> &'a str {
-        &chip.text
+        use crate::i18n::content::content_text as text;
+        match chip.kind.as_str() {
+            "game-mode" => match chip.key.as_str() {
+                "game-mode-survival" => text::survival(),
+                "game-mode-creative" => text::creative(),
+                "game-mode-adventure" => text::adventure(),
+                "game-mode-spectator" => text::spectator(),
+                _ => "",
+            },
+            "cheats" => text::cheats(),
+            _ => &chip.text,
+        }
     }
 
     /// `pill-label`: the page's own words, and only for the version pill.
@@ -427,6 +474,8 @@ impl<'a> SaveDetailsPanel<'a> {
             body = body.push(self.map(tokens, detail));
         }
 
+        let body = body.width(Length::Fill).height(Length::Fill);
+
         OverlayPanel::new(tokens, body)
             .panel_visible(self.open)
             .panel_background(tokens.base)
@@ -452,6 +501,7 @@ impl<'a> SaveDetailsPanel<'a> {
         let boxed = container(picture)
             .width(Length::Fixed(ICON_BOX))
             .height(Length::Fixed(ICON_BOX))
+            .clip(true)
             .style(move |_| container::Style {
                 background: Some(tokens.surface_0.into()),
                 border: Border {
@@ -469,15 +519,20 @@ impl<'a> SaveDetailsPanel<'a> {
                         weight: iced::font::Weight::Semibold,
                         ..tokens.body_font()
                     })
+                    .line_height(1.0)
                     .color(with_alpha(tokens.default_text_color, TEXT_ALPHA))
-                    .align_y(Vertical::Center),
+                    .width(Length::Fill)
+                    .height(Length::Fixed(NAME_BOX))
+                    .align_y(Vertical::Center)
+                    .wrapping(Wrapping::None),
             )
             .width(Length::Fill)
             .height(Length::Fixed(NAME_BOX))
             .align_y(Vertical::Center),
         ]
         .spacing(LINES_GAP)
-        .align_x(Alignment::Start);
+        .align_x(Alignment::Start)
+        .width(Length::Fill);
 
         if detail.has_last_played {
             lines = lines.push(
@@ -518,18 +573,41 @@ impl<'a> SaveDetailsPanel<'a> {
         .into()
     }
 
-    /// The pill row. The `.slint` wraps it; a row does not, so the pills stay on
-    /// one line and the caller wraps them itself with
-    /// [`SaveDetailsPanel::pill_rows`].
+    /// The pill row: the `.slint` wraps it with a `FlexboxLayout`; the line
+    /// breaks are decided here from the same text estimate.
     fn pills(&self, tokens: Tokens, detail: &'a SaveDetail) -> Element<'a, Message> {
         let folder = detail.folder.clone();
+        let panel_width = (self.window_size.width - 150.0).max(0.0);
+        let available = (panel_width - 2.0 * HEADER_PADDING_X - HEADER_GAP - ICON_BOX).max(0.0);
 
-        let mut pills = row![].spacing(LINES_GAP).align_y(Vertical::Center);
-
+        let mut pills = Vec::with_capacity(detail.chips.len());
         for chip in &detail.chips {
-            let mut pill = SavePill::new(tokens, Self::pill_text(chip))
-                .icon(Self::pill_icon(chip))
-                .label(Self::pill_label(chip))
+            let text_value = Self::pill_text(chip);
+            let label = Self::pill_label(chip);
+            let icon = Self::pill_icon(chip);
+            let mut width = 2.0 * PILL_INSET;
+            let mut parts = 0;
+            if !icon.is_empty() {
+                width += PILL_ICON_SIZE;
+                parts += 1;
+            }
+            if !label.is_empty() {
+                width += crate::graphics::layout::estimated_text_width(label, PILL_TEXT_SIZE);
+                parts += 1;
+            }
+            let text_width = if chip.kind == "folder" {
+                crate::graphics::layout::estimated_text_width(text_value, PILL_TEXT_SIZE)
+                    .min(FOLDER_MAX_TEXT)
+            } else {
+                crate::graphics::layout::estimated_text_width(text_value, PILL_TEXT_SIZE)
+            };
+            width += text_width;
+            parts += 1;
+            width += PILL_GAP * (parts as f32 - 1.0).max(0.0);
+
+            let mut pill = SavePill::new(tokens, text_value)
+                .icon(icon)
+                .label(label)
                 .tone(Self::pill_tone(chip))
                 .clickable(chip.kind == "folder");
 
@@ -539,10 +617,10 @@ impl<'a> SaveDetailsPanel<'a> {
                     .on_press(Message::OpenPath(folder.clone()));
             }
 
-            pills = pills.push(pill.view());
+            pills.push((width, pill.view()));
         }
 
-        pills.into()
+        crate::graphics::layout::wrap(pills, available, LINES_GAP)
     }
 
     /// The map, or the two lines that say why there is none.
@@ -603,13 +681,8 @@ impl<'a> SaveDetailsPanel<'a> {
             container(frame)
                 .width(Length::Fill)
                 .height(Length::Fill)
-                .height(Length::Fixed(MAP_MIN_HEIGHT.max(0.0)))
-                .padding(Padding {
-                    top: MAP_BORDER,
-                    bottom: MAP_BORDER,
-                    left: MAP_BORDER,
-                    right: MAP_BORDER,
-                })
+                .padding(Padding::from(MAP_BORDER))
+                .clip(true)
                 .style(move |_| container::Style {
                     background: Some(tokens.surface_0.into()),
                     border: Border {

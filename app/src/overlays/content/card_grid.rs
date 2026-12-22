@@ -23,9 +23,13 @@ use crate::graphics::theme::Tokens;
 use crate::overlays::content::card::{Card, ContentCard, Message as CardMessage, SubtitleStyle};
 
 /// `grid { x: 32px; y: 16px; width: parent.width - 64px }` and the `72px` icon
-/// the content lists use.
+/// the content lists use, plus the 4px every card is shifted right and the 12px
+/// gap between them.
 const GRID_INSET: f32 = 32.0;
 const GRID_TOP: f32 = 16.0;
+const GRID_BOTTOM: f32 = 32.0;
+const GRID_GAP: f32 = 12.0;
+const CARD_SHIFT: f32 = 4.0;
 const DEFAULT_ICON_SIZE: f32 = 72.0;
 
 /// The card grid of one content panel.
@@ -89,7 +93,7 @@ impl CardGrid {
             // A new `y` starts a new row; the caller already sorted each row by
             // `x`, which is the order a `row` draws in.
             if current_y.is_some_and(|y| (y - card.y).abs() > f32::EPSILON) {
-                rows.push(row(std::mem::take(&mut cards)).into());
+                rows.push(row(std::mem::take(&mut cards)).spacing(GRID_GAP).into());
             }
             current_y = Some(card.y);
 
@@ -101,19 +105,19 @@ impl CardGrid {
         }
 
         if !cards.is_empty() {
-            rows.push(row(cards).into());
+            rows.push(row(cards).spacing(GRID_GAP).into());
         }
 
-        let body = column(rows).spacing(0.0).width(Length::Fill);
+        let body = column(rows).spacing(GRID_GAP).width(Length::Fill);
 
         container(body)
             .width(Length::Fill)
             .height(Length::Fixed(self.grid_height))
             .padding(Padding {
                 top: GRID_TOP,
-                right: GRID_INSET,
-                bottom: 0.0,
-                left: GRID_INSET,
+                right: GRID_INSET - CARD_SHIFT,
+                bottom: GRID_BOTTOM,
+                left: GRID_INSET + CARD_SHIFT,
             })
             .into()
     }

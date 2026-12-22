@@ -34,6 +34,9 @@ impl App {
             } => {
                 let select = self.select_task_instance(&instance_id);
                 let mut content = std::mem::take(&mut self.content);
+                let panel = crate::overlays::content::controller::Panel::from_key(&kind)
+                    .map(|panel| panel.key())
+                    .unwrap_or(&kind);
                 let open = content.open_task_target(
                     &mut self.shared,
                     &instance_id,
@@ -44,7 +47,11 @@ impl App {
                 self.content = content;
                 self.content_open = true;
 
-                Task::batch([select, open.map(Message::Content)])
+                Task::batch([
+                    select,
+                    open.map(Message::Content),
+                    App::reset_content_scroll(panel),
+                ])
             }
             shared::task::TaskTarget::Instance { instance_id } => {
                 let select = self.select_task_instance(&instance_id);
@@ -96,7 +103,16 @@ impl App {
 
     /// One event off the centre, and the follow-ups it triggers.
     pub(super) fn tasks_event(&mut self, event: shared::task::TaskEvent) -> Task<Message> {
-        let removed = matches!(&event, shared::task::TaskEvent::Removed { .. });
+        use shared::task::{TaskEvent, TaskOutcome, TaskTarget};
+
+        let removed = matches!(&event, TaskEvent::Removed { .. });
+        let completed = match &event {
+            TaskEvent::Removed {
+                id,
+                outcome: TaskOutcome::Completed,
+            } => self.tasks.activate(u64::try_from(*id).unwrap_or_default()),
+            _ => None,
+        };
         self.tasks.apply(&mut self.shared, false, event);
 
         let mut follow = Vec::new();
@@ -107,6 +123,17 @@ impl App {
         }
         if removed {
             follow.push(self.reload_instances());
+        }
+        if let Some(TaskTarget::Content {
+            instance_id, kind, ..
+        }) = completed
+        {
+            let content = crate::usecases::content::RemoteKind::from_key(&kind);
+            follow.push(self.reload_content_kind(&instance_id, content));
+            let mut content_state = std::mem::take(&mut self.content);
+            let refresh = content_state.refresh_installed();
+            self.content = content_state;
+            follow.push(refresh.map(Message::Content));
         }
 
         Task::batch(follow)

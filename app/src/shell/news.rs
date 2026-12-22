@@ -13,9 +13,19 @@ impl App {
         };
 
         self.news_detail_visible = true;
-        self.news_detail
+        let open = self
+            .news_detail
             .update(crate::overlays::news::detail::Message::open(&entry))
-            .map(Message::NewsDetail)
+            .map(Message::NewsDetail);
+        let reset = iced::widget::operation::scroll_to(
+            iced::widget::Id::new("news-detail"),
+            iced::widget::scrollable::AbsoluteOffset {
+                x: None,
+                y: Some(0.0),
+            },
+        );
+
+        Task::batch([open, reset])
     }
 
     /// The news overlay's component messages, translated to its controller.
@@ -26,11 +36,21 @@ impl App {
         use crate::overlays::news::Message as NewsUi;
 
         match news {
-            NewsUi::Close => Task::done(Message::News(
-                crate::overlays::news::controller::Message::Closed,
-            )),
+            NewsUi::Close => {
+                self.news_detail_visible = false;
+
+                Task::done(Message::News(
+                    crate::overlays::news::controller::Message::Closed,
+                ))
+            }
             NewsUi::Query(query) => Task::done(Message::News(
-                crate::overlays::news::controller::Message::SetQuery(query),
+                crate::overlays::news::controller::Message::InputQuery(query),
+            )),
+            NewsUi::Search => Task::done(Message::News(
+                crate::overlays::news::controller::Message::Search,
+            )),
+            NewsUi::ListScrolled { offset, viewport } => Task::done(Message::News(
+                crate::overlays::news::controller::Message::Scrolled { offset, viewport },
             )),
             NewsUi::ChipClicked { row, value } => Task::done(Message::News(
                 crate::overlays::news::controller::chip_filter(&row, &value),

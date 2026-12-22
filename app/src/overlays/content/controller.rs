@@ -364,6 +364,19 @@ pub(crate) enum Message {
         seq: u64,
         installed: bool,
         version: String,
+        files: Vec<content::remote::InstalledFile>,
+    },
+    /// One image from the open project page's README arrived.
+    DetailBodyImage {
+        seq: u64,
+        url: String,
+        image: Option<PendingImage>,
+    },
+    /// The open save's own picture, decoded off the event loop.
+    SaveDetailIcon {
+        instance: String,
+        folder: String,
+        image: Option<PendingImage>,
     },
     /// `SaveDetailState.open`: a save's card was pressed, so its details — and its
     /// map — are what the panel draws.
@@ -393,6 +406,18 @@ pub(crate) enum Message {
     /// `ContentState.open-path(id)`: the card's folder, revealed in the file
     /// manager.
     OpenPath(String),
+    /// `ContentState.open-url(url)`: a project's link opened in the browser.
+    OpenUrl(String),
+    /// `ContentState.download()`: download the open project into the instance.
+    Download,
+    /// `ContentState.remove()`: remove the open installed project.
+    Remove,
+    /// The cancel face of the action pill: stop the open project's download.
+    RequestCancel,
+    /// A local card's trash button: remove the file or folder, then re-read.
+    DeleteLocal(String),
+    /// `body-section-toggled(id)`: a `<details>` section was clicked.
+    ToggleDetailSection(usize),
     /// `ContentState.request-delete-save(folder, name)`.
     RequestDeleteSave { folder: String, name: String },
     /// `DeleteSaveState.confirm`.
@@ -456,6 +481,12 @@ pub(crate) enum Message {
         folder: String,
         outcome: Result<(), String>,
     },
+    /// A local mod's or resource pack's file was removed.
+    LocalDeleted {
+        instance: String,
+        grid: Grid,
+        outcome: Result<(), String>,
+    },
 }
 
 /// One local list, parsed off the disk and waiting to be filed.
@@ -505,6 +536,19 @@ pub(crate) struct Content {
     /// `detail-installed` and `detail-installed-version`: the disk's answer, which
     /// lands after the page and is `None` until it does.
     pub(crate) detail_installed: Option<(bool, String)>,
+    /// `detail-loading`: the project page's own fetch is still out.
+    detail_loading: bool,
+    /// `detail-body-section-open`: the reader's open state for the page's
+    /// `<details>` sections.
+    pub(crate) detail_sections: Vec<bool>,
+    /// The page body's decoded images, by URL.
+    pub(crate) detail_body_images: HashMap<String, Handle>,
+    /// `detail-operating`, `detail-task-id` and the three progress properties.
+    detail_operating: bool,
+    detail_task_id: i32,
+    detail_progress: f32,
+    detail_progress_max: f32,
+    detail_progress_text: String,
     detail_seq: u64,
     /// The save whose details are open, which is what the map is drawn for.
     open_save: Option<String>,
@@ -534,29 +578,19 @@ impl Content {
     /// summary is in the cache under the current instance, so the two are joined
     /// here rather than in the panel.
     fn build_save(&self, text: crate::i18n::Lang) -> Option<SaveDetail> {
-        let detail = self.session.detail.as_ref()?;
+        let folder = self.open_save.as_ref()?;
         let instance = &self.session.instance_id;
         let cached = self.cache.instances.get(instance)?.saves.as_ref()?;
-        let (folder, summary) = cached
-            .data
-            .iter()
-            .find(|(folder, _)| *folder == detail.id)?;
+        let (folder, summary) = cached.data.iter().find(|(name, _)| name == folder)?;
 
-        let mode = match summary.game_type {
-            Some(0) => "survival",
-            Some(1) => "creative",
-            Some(2) => "adventure",
-            Some(3) => "spectator",
-            _ => "",
-        };
-
+        let mode = crate::overlays::content::controller::game_mode_key(summary.game_type);
         let mut chips = Vec::new();
 
         if !mode.is_empty() {
             chips.push(SaveChip {
                 kind: "game-mode".to_owned(),
                 key: mode.to_owned(),
-                text: mode.to_owned(),
+                text: String::new(),
             });
         }
 
@@ -564,14 +598,14 @@ impl Content {
             chips.push(SaveChip {
                 kind: "cheats".to_owned(),
                 key: "cheats".to_owned(),
-                text: "On".to_owned(),
+                text: String::new(),
             });
         }
 
         if let Some(version) = &summary.version {
             chips.push(SaveChip {
-                kind: crate::i18n::game::instance_summary::version().to_owned(),
-                key: crate::i18n::game::instance_summary::version().to_owned(),
+                kind: "version".to_owned(),
+                key: "version".to_owned(),
                 text: version.clone(),
             });
         }
@@ -587,32 +621,131 @@ impl Content {
             None => (0, 0, false),
         };
 
+        let _ = text;
         Some(SaveDetail {
             name: summary.name.clone().unwrap_or_else(|| folder.clone()),
             has_last_played: summary.last_played.is_some(),
-            last_played_text: crate::screens::game::controller::last_played(
-                text,
-                summary.last_played,
-            ),
+            last_played_text: summary
+                .last_played
+                .and_then(last_played_text)
+                .unwrap_or_default(),
             chips,
             folder: folder.clone(),
             instance_id: instance.clone(),
             has_spawn,
             spawn_x,
             spawn_z,
-            // Missing in worlds older than 1.9, and the map cannot read those.
-            map_supported: summary.data_version.is_some(),
+            // A save without a `DataVersion` predates the formats the map reads.
+            map_supported: summary
+                .data_version
+                .is_some_and(content::worldmap::supports_data_version),
             icon: None,
         })
     }
 
-    /// Whether either detail panel should be shown. While it is leaving the data
-    /// stays in place for the slide-out.
-    pub(crate) fn detail_visible(&self) -> bool {
+    /// Whether the remote project detail panel should be shown.
+    pub(crate) fn remote_detail_visible(&self) -> bool {
         self.detail_closing.is_none()
-            && (self.open_save.is_some()
-                || self.session.detail.is_some()
-                || self.save_detail.is_some())
+            && self.open_save.is_none()
+            && (self.session.detail.is_some() || self.save_detail.is_none())
+            && (self.session.detail.is_some() || self.detail.is_some())
+    }
+
+    /// Whether the save detail panel should be shown.
+    pub(crate) fn save_detail_visible(&self) -> bool {
+        self.detail_closing.is_none() && self.open_save.is_some() && self.save_detail.is_some()
+    }
+
+    pub(crate) fn detail_loading(&self) -> bool {
+        self.detail_loading
+    }
+
+    pub(crate) fn detail_operating(&self) -> bool {
+        self.detail_operating
+    }
+
+    pub(crate) fn detail_task_id(&self) -> i32 {
+        self.detail_task_id
+    }
+
+    pub(crate) fn detail_progress(&self) -> f32 {
+        self.detail_progress
+    }
+
+    pub(crate) fn detail_progress_max(&self) -> f32 {
+        self.detail_progress_max
+    }
+
+    pub(crate) fn detail_progress_text(&self) -> &str {
+        &self.detail_progress_text
+    }
+
+    pub(crate) fn detail_favorited(&self) -> bool {
+        self.session
+            .detail
+            .as_ref()
+            .is_some_and(|detail| self.session.is_favorited(detail.platform, &detail.id))
+    }
+
+    pub(crate) fn detail_checking_installed(&self) -> bool {
+        !self.detail_loading
+            && self.detail_installed.is_none()
+            && self
+                .session
+                .detail
+                .as_ref()
+                .is_some_and(|detail| detail.kind.content_kind().is_some())
+    }
+
+    /// The project the open detail panel belongs to, for the shell's task
+    /// progress projection and its two actions.
+    pub(crate) fn open_detail_info(
+        &self,
+    ) -> Option<(crate::usecases::content::OpenDetail, String)> {
+        Some((
+            self.session.detail.clone()?,
+            self.session.instance_id.clone(),
+        ))
+    }
+
+    /// The title the detail panel draws in its action row context.
+    pub(crate) fn open_detail_title(&self) -> String {
+        self.detail
+            .as_ref()
+            .map(|detail| detail.title.clone())
+            .filter(|title| !title.is_empty())
+            .or_else(|| {
+                self.session
+                    .detail
+                    .as_ref()
+                    .and_then(|_detail| self.open_card().map(|card| card.title))
+            })
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn set_detail_operating(&mut self, operating: bool) {
+        self.detail_operating = operating;
+        if !operating {
+            self.detail_task_id = -1;
+            self.detail_progress = 0.0;
+            self.detail_progress_max = 0.0;
+            self.detail_progress_text.clear();
+        }
+    }
+
+    pub(crate) fn set_detail_task(
+        &mut self,
+        running: bool,
+        task_id: i32,
+        progress: f32,
+        progress_max: f32,
+        progress_text: String,
+    ) {
+        self.detail_operating = running;
+        self.detail_task_id = if running { task_id } else { -1 };
+        self.detail_progress = progress;
+        self.detail_progress_max = progress_max;
+        self.detail_progress_text = progress_text;
     }
 
     fn has_detail(&self) -> bool {
@@ -634,6 +767,14 @@ impl Content {
         self.open_save = None;
         self.detail = None;
         self.detail_installed = None;
+        self.detail_loading = false;
+        self.detail_sections.clear();
+        self.detail_body_images.clear();
+        self.detail_operating = false;
+        self.detail_task_id = -1;
+        self.detail_progress = 0.0;
+        self.detail_progress_max = 0.0;
+        self.detail_progress_text.clear();
         self.detail_closing = None;
         self.detail_seq += 1;
     }
@@ -719,6 +860,14 @@ impl Content {
             detail_generation: 0,
             detail: None,
             detail_installed: None,
+            detail_loading: false,
+            detail_sections: Vec::new(),
+            detail_body_images: HashMap::new(),
+            detail_operating: false,
+            detail_task_id: -1,
+            detail_progress: 0.0,
+            detail_progress_max: 0.0,
+            detail_progress_text: String::new(),
             detail_seq: 0,
             search: SearchView::default(),
             version_page: 0,
@@ -737,29 +886,34 @@ impl Content {
     /// `if ContentState.source != "local"`, so a local list gets its rows and
     /// nothing else.
     pub(crate) fn filter_panel(&self) -> crate::overlays::content::filter_panel::FilterPanel {
-        use crate::overlays::content::filter_panel::{FilterChip, FilterRow};
+        use crate::overlays::content::filter_panel::{FilterChip, FilterRow, VersionCarousel};
 
         let search = &self.search;
+        let chip = |chip: &ChipView| {
+            FilterChip::new(chip.value.clone(), chip.label.clone())
+                .selected(chip.selected, chip.accent)
+        };
         let rows = search
             .rows
             .iter()
             .map(|row| {
-                FilterRow::new(row.label).chips(
-                    row.chips
-                        .iter()
-                        .map(|chip| {
-                            FilterChip::new(chip.value.clone(), chip.label.clone())
-                                .selected(chip.selected, chip.accent)
-                        })
-                        .collect(),
-                    row.height,
-                )
+                FilterRow::new(row.label).chips(row.chips.iter().map(chip).collect(), row.height)
             })
             .collect();
 
-        crate::overlays::content::filter_panel::FilterPanel::new(search.query.clone())
-            .placeholder(search.placeholder.clone())
-            .filters(rows)
+        let mut panel =
+            crate::overlays::content::filter_panel::FilterPanel::new(search.query.clone())
+                .placeholder(search.placeholder.clone())
+                .filters(rows);
+
+        if let Some(row) = search.version_row {
+            let carousel = VersionCarousel::new(search.version_chips.iter().map(chip).collect())
+                .page(search.version_page as i32, search.version_page_count as i32)
+                .offset(search.version_offset);
+            panel = panel.version_row(row as i32, carousel);
+        }
+
+        panel
     }
 
     pub(crate) fn panel(&self) -> Option<Panel> {
@@ -769,6 +923,10 @@ impl Content {
     /// `ContentState.source`: `"local"`, `"modrinth"` or `"curseforge"`.
     pub(crate) fn source(&self) -> &str {
         &self.session.source
+    }
+
+    pub(crate) fn current_instance(&self) -> &str {
+        &self.session.instance_id
     }
 
     /// The open list's kind, as its key (`"mods"`, `"resourcepacks"`, `"packs"`).
@@ -986,10 +1144,16 @@ impl Content {
             // Opening from the footer sets both.
             Message::Open(key) => {
                 self.panel = Panel::from_key(&key);
+                self.session.kind = RemoteKind::from_key(&key);
+                if key == "resourcepacks" {
+                    self.session.kind = RemoteKind::ResourcePacks;
+                }
                 self.session.source_generation += 1;
                 self.session.source = "local".to_owned();
                 self.session.form = SearchForm::default();
+                self.session.targets.clear();
                 self.search.query.clear();
+                self.push_pages();
 
                 // The audit hook opens a list on a platform source instead, so the
                 // remote half — its filter form and its cards — can be looked at
@@ -998,8 +1162,20 @@ impl Content {
                     self.session.source = source;
                 }
 
-                let instance = self.session.instance_id.clone();
-                read_runtime(self.session.source_generation, &instance)
+                let text = Text::of(shared);
+                if self.session.source == "local" {
+                    match self.panel {
+                        Some(Panel::Saves) => self.show_local(&text, Grid::Saves),
+                        Some(Panel::Mods) => self.show_local(&text, Grid::LocalMods),
+                        Some(Panel::ResourcePacks) => {
+                            self.show_local(&text, Grid::LocalResourcePacks)
+                        }
+                        _ => Task::none(),
+                    }
+                } else {
+                    let instance = self.session.instance_id.clone();
+                    read_runtime(self.session.source_generation, &instance)
+                }
             }
             Message::SetSource(source) => self.set_source(&source),
             Message::Close => {
@@ -1017,14 +1193,26 @@ impl Content {
 
                 Task::none()
             }
-            Message::OpenDetail(id) => self.open_detail(id),
+            Message::OpenDetail(id) => {
+                let Some(CardTarget::Remote { platform, id }) =
+                    self.session.targets.get(&id).cloned()
+                else {
+                    return Task::none();
+                };
+                self.session.platform = platform;
+                self.open_detail(id)
+            }
             Message::DetailInstalled {
                 seq,
                 installed,
                 version,
+                files,
             } => {
                 if seq == self.detail_seq {
                     self.detail_installed = Some((installed, version));
+                    if let Some(detail) = self.session.detail.as_mut() {
+                        detail.installed_files = files;
+                    }
                 }
 
                 Task::none()
@@ -1036,25 +1224,98 @@ impl Content {
                     return Task::none();
                 }
 
+                self.detail_loading = false;
+                self.detail_body_images.clear();
                 match *result {
                     // The document is parsed here, on the event loop: it holds a
                     // `RefCell`, so it cannot cross a thread.
-                    Ok(fetched) => self.detail = Some(fetched.into_detail()),
+                    Ok(fetched) => {
+                        let mut loaded = fetched.into_detail();
+                        if loaded.body.is_none()
+                            && self
+                                .session
+                                .detail
+                                .as_ref()
+                                .is_some_and(|detail| detail.platform == Platform::Modrinth)
+                        {
+                            loaded.body = Some(
+                                crate::graphics::widgets::markdown::markdown_view::MarkdownDocument::parse(""),
+                            );
+                        }
+                        self.detail_sections = loaded
+                            .body
+                            .as_ref()
+                            .map(|document| document.default_sections())
+                            .unwrap_or_default();
+                        let urls: Vec<String> = loaded
+                            .body
+                            .as_ref()
+                            .map(|document| document.image_urls())
+                            .unwrap_or_default();
+                        self.detail = Some(loaded);
+                        let seq = self.detail_seq;
+                        return Task::stream(
+                            stream::iter(urls)
+                                .map(move |url| async move {
+                                    let image = fetch_icon(&url).await;
+                                    Message::DetailBodyImage { seq, url, image }
+                                })
+                                .buffer_unordered(8),
+                        );
+                    }
                     Err(error) => {
                         log::error!("failed to load the detail panel: {error}");
                         self.detail = None;
+                        self.detail_sections.clear();
                     }
                 }
 
+                Task::none()
+            }
+            Message::DetailBodyImage { seq, url, image } => {
+                if seq == self.detail_seq
+                    && let Some(image) = image.and_then(resolve_icon)
+                {
+                    self.detail_body_images.insert(url, image);
+                }
                 Task::none()
             }
             Message::OpenSave(folder) => {
                 let text = Text::of(shared);
                 self.cancel_detail_close();
                 self.session.detail = None;
-                self.open_save = Some(folder);
+                self.open_save = Some(folder.clone());
                 self.save_detail = self.build_save(text.catalog);
+                let instance = self.session.instance_id.clone();
 
+                Task::perform(
+                    async move {
+                        let image = match content::saves::get_save_icon(&instance, &folder).await {
+                            Ok(url) => fetch_icon(&url).await,
+                            Err(_) => None,
+                        };
+                        Message::SaveDetailIcon {
+                            instance,
+                            folder,
+                            image,
+                        }
+                    },
+                    std::convert::identity,
+                )
+            }
+            Message::SaveDetailIcon {
+                instance,
+                folder,
+                image,
+            } => {
+                if instance != self.session.instance_id
+                    || self.open_save.as_deref() != Some(&folder)
+                {
+                    return Task::none();
+                }
+                if let Some(detail) = self.save_detail.as_mut() {
+                    detail.icon = image.and_then(resolve_icon);
+                }
                 Task::none()
             }
             Message::Input(query) => {
@@ -1132,6 +1393,18 @@ impl Content {
             Message::Map(_) => Task::none(),
             Message::OpenPath(id) => {
                 self.open_path(&id);
+                Task::none()
+            }
+            Message::OpenUrl(url) => {
+                open_url(&url);
+                Task::none()
+            }
+            Message::Download | Message::Remove | Message::RequestCancel => Task::none(),
+            Message::DeleteLocal(id) => self.delete_local(&id),
+            Message::ToggleDetailSection(index) => {
+                if let Some(open) = self.detail_sections.get_mut(index) {
+                    *open = !*open;
+                }
                 Task::none()
             }
             Message::RequestDeleteSave { folder, name } => {
@@ -1264,6 +1537,20 @@ impl Content {
                 }
                 shared.dialogs.close();
                 self.refresh(&instance, Grid::Saves)
+            }
+            Message::LocalDeleted {
+                instance,
+                grid,
+                outcome,
+            } => {
+                if instance != self.session.instance_id {
+                    return Task::none();
+                }
+                if outcome.is_ok() {
+                    self.refresh(&instance, grid)
+                } else {
+                    Task::none()
+                }
             }
         }
     }
@@ -1478,9 +1765,9 @@ impl Content {
     /// `sync-instance`: the list the overlay follows moved, so the old one's
     /// targets go and the remote icons stay — a `cdn.modrinth.com` url belongs to
     /// no instance, while a `data:` url is read out of one.
-    fn sync_instance(&mut self, instance: &str) {
+    pub(crate) fn sync_instance(&mut self, instance: &str) -> bool {
         if self.session.instance_id == instance {
-            return;
+            return false;
         }
         self.session.instance_id = instance.to_string();
         self.session.targets.clear();
@@ -1489,6 +1776,7 @@ impl Content {
                 .borrow_mut()
                 .retain(|url, _| !url.starts_with("data:"))
         });
+        true
     }
 
     /// Favourites, updated optimistically and rolled back if the write fails.
@@ -1538,6 +1826,14 @@ impl Content {
         });
         self.detail = None;
         self.detail_installed = None;
+        self.detail_loading = true;
+        self.detail_sections.clear();
+        self.detail_body_images.clear();
+        self.detail_operating = false;
+        self.detail_task_id = -1;
+        self.detail_progress = 0.0;
+        self.detail_progress_max = 0.0;
+        self.detail_progress_text.clear();
         self.detail_seq += 1;
         let seq = self.detail_seq;
         let platform = Platform::from_key(self.session.platform.key());
@@ -1567,12 +1863,13 @@ impl Content {
                         .and_then(|file| file.version.clone())
                         .unwrap_or_default();
 
-                    (checked.installed, version)
+                    (checked.installed, version, checked.files)
                 },
-                move |(installed, version)| Message::DetailInstalled {
+                move |(installed, version, files)| Message::DetailInstalled {
                     seq,
                     installed,
                     version,
+                    files,
                 },
             )
         });
@@ -1586,8 +1883,19 @@ impl Content {
     /// Re-reads the open save's details, which is what a parse landing while its
     /// panel is up has to do.
     fn refresh_save_detail(&mut self, text: crate::i18n::Lang) {
-        if self.open_save.is_some() {
-            self.save_detail = self.build_save(text);
+        if self.open_save.is_none() {
+            return;
+        }
+        let icon = self
+            .save_detail
+            .as_ref()
+            .filter(|detail| Some(&detail.folder) == self.open_save.as_ref())
+            .and_then(|detail| detail.icon.clone());
+        self.save_detail = self.build_save(text);
+        if let Some(detail) = self.save_detail.as_mut()
+            && detail.icon.is_none()
+        {
+            detail.icon = icon;
         }
     }
 
@@ -1600,6 +1908,82 @@ impl Content {
             };
             card.favorited = session.is_favorited(*platform, id);
         }
+    }
+
+    /// A local card's trash button: removes the file or directory and re-reads
+    /// the list it came from.
+    fn delete_local(&mut self, id: &str) -> Task<Message> {
+        let grid = if self.local_mods.cards.iter().any(|card| card.id == id) {
+            Grid::LocalMods
+        } else if self
+            .local_resourcepacks
+            .cards
+            .iter()
+            .any(|card| card.id == id)
+        {
+            Grid::LocalResourcePacks
+        } else {
+            return Task::none();
+        };
+        let path = id.to_string();
+        let target_path = path.clone();
+        let instance = self.session.instance_id.clone();
+        Task::perform(
+            async move {
+                let metadata = tokio::fs::metadata(&target_path).await;
+                match metadata {
+                    Ok(metadata) if metadata.is_dir() => tokio::fs::remove_dir_all(&target_path)
+                        .await
+                        .map_err(|e| e.to_string()),
+                    Ok(_) => tokio::fs::remove_file(&target_path)
+                        .await
+                        .map_err(|e| e.to_string()),
+                    Err(error) => Err(error.to_string()),
+                }
+            },
+            move |outcome| {
+                if let Err(error) = &outcome {
+                    log::error!("failed to delete local content {path}: {error}");
+                }
+                Message::LocalDeleted {
+                    instance: instance.clone(),
+                    grid,
+                    outcome,
+                }
+            },
+        )
+    }
+
+    /// Re-asks the disk whether the open project is installed.
+    pub(crate) fn refresh_installed(&mut self) -> Task<Message> {
+        let Some(detail) = self.session.detail.clone() else {
+            return Task::none();
+        };
+        let Some(kind) = detail.kind.content_kind() else {
+            return Task::none();
+        };
+        let scope = content::remote::ContentScope::new(self.session.instance_id.clone(), kind);
+        let api = remote_api(detail.platform);
+        let id = detail.id.clone();
+        let seq = self.detail_seq;
+        self.detail_installed = None;
+        Task::perform(
+            async move {
+                let checked = content::remote::check_installed(&scope, api, &id).await;
+                let version = checked
+                    .files
+                    .first()
+                    .and_then(|file| file.version.clone())
+                    .unwrap_or_default();
+                (checked.installed, version, checked.files)
+            },
+            move |(installed, version, files)| Message::DetailInstalled {
+                seq,
+                installed,
+                version,
+                files,
+            },
+        )
     }
 
     /// `open-path(id)`: a card's folder, revealed in the file manager.
@@ -1727,7 +2111,7 @@ impl Content {
         let mut rows: Vec<FilterRowView> = Vec::new();
         if kind.has_loaders() {
             rows.push(FilterRowView {
-                label: "loader",
+                label: crate::i18n::content::content_text::loader_in(catalog),
                 chips: ["fabric", "forge", "neoforge", "quilt"]
                     .iter()
                     .map(|key| ChipView {
@@ -1748,7 +2132,7 @@ impl Content {
         } else {
             let index = rows.len();
             rows.push(FilterRowView {
-                label: crate::i18n::game::instance_summary::version(),
+                label: crate::i18n::content::content_text::version_in(catalog),
                 // Empty on purpose: the carousel draws the whole track, which is
                 // not a page's worth and so not what a row carries.
                 chips: Vec::new(),
@@ -1775,7 +2159,7 @@ impl Content {
             accent: "favorites",
         });
         rows.push(FilterRowView {
-            label: "category",
+            label: crate::i18n::content::content_text::category_in(catalog),
             chips: categories,
             paginated: false,
             height: FILTER_CHIP_HEIGHT,
@@ -2351,7 +2735,7 @@ fn remote_api(platform: Platform) -> content::remote::RemotePlatform {
 }
 
 fn estimate_chip_width(label: &str) -> f32 {
-    label.chars().count() as f32 * CHIP_CHAR_WIDTH + 2.0 * CHIP_PADDING_X
+    crate::graphics::layout::estimated_text_width(label, 12.0) + 2.0 * CHIP_PADDING_X
 }
 
 /// The page bar: numbered cells with an ellipsis on either side of a long run, and
@@ -2568,6 +2952,28 @@ fn last_played(catalog: Lang, kind: &str, hours: i32, month: i32, day: i32, year
     }
 }
 
+/// Opens a URL in the user's browser.
+fn open_url(url: &str) {
+    if url.is_empty() {
+        return;
+    }
+    if let Err(error) = open::that_detached(url) {
+        log::warn!("failed to open {url}: {error}");
+    }
+}
+
+/// `Data.LastPlayed` as the save details page prints it, in the local zone.
+fn last_played_text(timestamp: u64) -> Option<String> {
+    let millis = i64::try_from(timestamp).ok()?;
+    let instant = chrono::DateTime::from_timestamp_millis(millis)?;
+    Some(
+        instant
+            .with_timezone(&chrono::Local)
+            .format("%Y-%m-%d %H:%M")
+            .to_string(),
+    )
+}
+
 /// A save's last-played stamp as the parts `GameTime.last-played` formats. The
 /// launch script stores the timestamp in milliseconds.
 ///
@@ -2681,10 +3087,7 @@ fn local_mod_card(mod_info: &ResolvedMod) -> PendingCard {
         tags.push(plain_tag(&capitalize(key), &format!("loader-{key}")));
     }
     if let Some(version) = &mod_info.version {
-        tags.push(plain_tag(
-            version,
-            crate::i18n::game::instance_summary::version(),
-        ));
+        tags.push(plain_tag(version, "version"));
     }
     PendingCard {
         id: mod_info.path.to_string_lossy().to_string(),
@@ -2729,10 +3132,7 @@ fn resourcepack_card(pack: &Resourcepack) -> PendingCard {
     };
     let mut tags: Vec<PendingTag> = Vec::new();
     if !range.is_empty() {
-        tags.push(plain_tag(
-            &range,
-            crate::i18n::game::instance_summary::version(),
-        ));
+        tags.push(plain_tag(&range, "version"));
     }
     PendingCard {
         id: pack.path.to_string_lossy().to_string(),
@@ -4070,10 +4470,7 @@ fn curseforge_card(entry: &Value) -> Option<BuiltCard> {
         .pointer("/latestFilesIndexes/0/gameVersion")
         .and_then(Value::as_str)
     {
-        tags.push(plain_tag(
-            version,
-            crate::i18n::game::instance_summary::version(),
-        ));
+        tags.push(plain_tag(version, "version"));
     }
     let authors = entry
         .get("authors")
@@ -4481,8 +4878,8 @@ mod tests {
         // A mods list has its loader row and its category row; the release list
         // never arrived, so there is no version row between them.
         assert_eq!(content.search().rows.len(), 2);
-        assert_eq!(content.search().rows[0].label, "loader");
-        assert_eq!(content.search().rows[1].label, "category");
+        assert_eq!(content.search().rows[0].label, "Loader");
+        assert_eq!(content.search().rows[1].label, "Category");
         assert!(
             content.search().rows[1]
                 .chips

@@ -7,9 +7,8 @@
 //!
 //! The same blocks as [`super::mods_panel`] minus the local ones: the filter form
 //! is always drawn, its spinner and the failure cover are the two covers, and the
-//! page bar under the grid is the only one this panel can show. `grid-resized`,
-//! `panel-open`'s scroll reset and the unported `FilterPanel` are the caller's, as
-//! there.
+//! page bar under the grid is the only one this panel can show. iced lays the
+//! grid out itself; the panel's scroll reset uses the id the overlay owns.
 
 use iced::widget::{Space, column, container, stack};
 use iced::{Element, Length};
@@ -38,7 +37,7 @@ const GRID_ICON_SIZE: f32 = 72.0;
 const HEADER_ICON: &str = "package";
 
 /// `block-height: remote-not-found.content-height + 80px`.
-const REMOTE_NOT_FOUND_BLOCK: f32 = 280.0;
+const REMOTE_NOT_FOUND_BLOCK: f32 = 200.0;
 
 /// The modpacks panel.
 pub struct ContentPacksPanel<'a> {
@@ -46,7 +45,7 @@ pub struct ContentPacksPanel<'a> {
     panel_width: f32,
     panel_height: f32,
     title: String,
-    sources: &'a [String],
+    sources: &'a [&'a str],
     source: &'a str,
     remote_cards: &'a [ContentCard],
     remote_loading: bool,
@@ -57,7 +56,7 @@ pub struct ContentPacksPanel<'a> {
     filters_loading: bool,
     filters_failed: bool,
     filter_panel: Option<Element<'a, Message>>,
-    pages: &'a [PageButton<'a>],
+    pages: Vec<PageButton>,
     current_page: i32,
     total_pages: i32,
 }
@@ -81,7 +80,7 @@ impl<'a> ContentPacksPanel<'a> {
             filters_loading: false,
             filters_failed: false,
             filter_panel: None,
-            pages: &[],
+            pages: Vec::new(),
             current_page: 1,
             total_pages: 0,
         }
@@ -106,7 +105,7 @@ impl<'a> ContentPacksPanel<'a> {
     }
 
     /// `sources: ["modrinth", "curseforge"]`.
-    pub fn sources(mut self, sources: &'a [String]) -> Self {
+    pub fn sources(mut self, sources: &'a [&'a str]) -> Self {
         self.sources = sources;
         self
     }
@@ -172,7 +171,7 @@ impl<'a> ContentPacksPanel<'a> {
     }
 
     /// `ContentSearch.pages`.
-    pub fn pages(mut self, pages: &'a [PageButton<'a>]) -> Self {
+    pub fn pages(mut self, pages: Vec<PageButton>) -> Self {
         self.pages = pages;
         self
     }
@@ -193,6 +192,7 @@ impl<'a> ContentPacksPanel<'a> {
         let tokens = self.tokens;
         let panel_height = self.panel_height;
         let (current_page, total_pages, pages) = (self.current_page, self.total_pages, self.pages);
+        let pages = &pages;
 
         let header = HeaderBar::new(tokens, self.title)
             .icon(HEADER_ICON)
@@ -257,10 +257,14 @@ impl<'a> ContentPacksPanel<'a> {
 
         let content = column(sections).spacing(0.0).width(Length::Fill);
 
-        let list: Element<'a, Message> = container(ScrollView::new(tokens, content).view())
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .into();
+        let list: Element<'a, Message> = container(
+            ScrollView::new(tokens, content)
+                .id(crate::overlays::content::panel_scroll_id("packs"))
+                .view(),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into();
 
         let panel = container(list)
             .width(Length::Fixed(self.panel_width))
@@ -295,13 +299,13 @@ fn grid<'a>(tokens: Tokens, cards: &[ContentCard], grid_height: f32) -> Element<
 }
 
 /// One source's page bar.
-fn page_bar<'a>(
+fn page_bar(
     tokens: Tokens,
-    pages: &'a [PageButton<'a>],
+    pages: &[PageButton],
     current_page: i32,
     total_pages: i32,
     shown: bool,
-) -> Element<'a, Message> {
+) -> Element<'static, Message> {
     Pagination::new()
         .pages(pages)
         .current_page(current_page)

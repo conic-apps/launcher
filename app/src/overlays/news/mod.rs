@@ -21,11 +21,11 @@
 //!   Rust's wrapping and culling. iced measures text itself, so the first two
 //!   survive only as the search rows' chip wrapping and are reported by the
 //!   caller; see [`news_search_panel::NewsSearchPanel`].
-//! * **The 150ms / 300ms loading fade**: iced has no per-element opacity, so
-//!   [`news_panel::NewsListPanel`] draws the dim at full strength and the caller
-//!   decides whether it is up at all.
+//! * **The 150ms / 300ms loading fade**: [`news_panel::NewsListPanel`] wraps its
+//!   cover in `Animate` and drives the fade and 0.6→1 scale from `loading`.
 //! * **The panel-open scroll reset**: iced's `scrollable` owns its offset, so the
-//!   caller keeps the [`iced::widget::Id`] and scrolls it on the same edge.
+//!   shell keeps the [`iced::widget::Id`] and scrolls it to zero when the news
+//!   overlay opens.
 
 pub mod controller;
 pub mod detail;

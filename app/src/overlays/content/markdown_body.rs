@@ -41,6 +41,7 @@ const RADIUS: f32 = 8.0;
 pub struct MarkdownBody<'a> {
     document: &'a MarkdownDocument,
     sections_open: Option<&'a [bool]>,
+    images: Option<&'a std::collections::HashMap<String, iced::widget::image::Handle>>,
     palette: MarkdownPalette,
     /// Unread by [`MarkdownBody::view`]; see the module documentation.
     pub scroll_y: f32,
@@ -59,6 +60,7 @@ impl<'a> MarkdownBody<'a> {
             // `section-open` belongs to the caller: a re-layout must not lose what
             // the reader opened.
             sections_open: None,
+            images: None,
             palette: MarkdownPalette::from_tokens(&tokens),
             scroll_y: 0.0,
             top_in_scroll: 0.0,
@@ -70,6 +72,15 @@ impl<'a> MarkdownBody<'a> {
     /// `section-open`, index-aligned with the document's sections.
     pub fn sections_open(mut self, sections_open: &'a [bool]) -> Self {
         self.sections_open = Some(sections_open);
+        self
+    }
+
+    /// The decoded images the document's image URLs draw.
+    pub fn images(
+        mut self,
+        images: &'a std::collections::HashMap<String, iced::widget::image::Handle>,
+    ) -> Self {
+        self.images = Some(images);
         self
     }
 
@@ -110,6 +121,9 @@ impl<'a> MarkdownBody<'a> {
 
         if let Some(sections_open) = self.sections_open {
             view = view.sections_open(sections_open);
+        }
+        if let Some(images) = self.images {
+            view = view.images(images);
         }
 
         container(view.view().map(|message| match message {

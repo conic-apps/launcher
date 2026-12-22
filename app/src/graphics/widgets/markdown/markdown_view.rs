@@ -391,6 +391,88 @@ impl MarkdownDocument {
 
         Self { parts }
     }
+
+    /// How many `<details>` sections the document has.
+    pub fn section_count(&self) -> usize {
+        fn count(parts: &[Part]) -> usize {
+            parts
+                .iter()
+                .map(|part| match part {
+                    Part::Blocks(_) => 0,
+                    Part::Section { content, .. } => 1 + count(content),
+                })
+                .sum()
+        }
+        count(&self.parts)
+    }
+
+    /// The URLs of the images the document embeds, in document order, deduped.
+    pub fn image_urls(&self) -> Vec<String> {
+        fn collect_items(items: &[markdown::Item], out: &mut Vec<String>) {
+            for item in items {
+                match item {
+                    markdown::Item::Image { url, .. } => {
+                        if !url.is_empty() && !out.contains(url) {
+                            out.push(url.clone());
+                        }
+                    }
+                    markdown::Item::Quote(items) => collect_items(items, out),
+                    markdown::Item::List { bullets, .. } => {
+                        for bullet in bullets {
+                            match bullet {
+                                markdown::Bullet::Point { items }
+                                | markdown::Bullet::Task { items, .. } => collect_items(items, out),
+                            }
+                        }
+                    }
+                    markdown::Item::Table { columns, .. } => {
+                        for column in columns {
+                            collect_items(&column.header, out);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        fn collect_parts(parts: &[Part], out: &mut Vec<String>) {
+            for part in parts {
+                match part {
+                    Part::Blocks(items) => collect_items(items, out),
+                    Part::Section {
+                        summary, content, ..
+                    } => {
+                        collect_items(summary, out);
+                        collect_parts(content, out);
+                    }
+                }
+            }
+        }
+        let mut out = Vec::new();
+        collect_parts(&self.parts, &mut out);
+        out
+    }
+
+    /// The initial open state of every section, in id order: `<details open>`
+    /// starts open and a bare `<details>` starts closed.
+    pub fn default_sections(&self) -> Vec<bool> {
+        fn collect(parts: &[Part], out: &mut Vec<bool>) {
+            for part in parts {
+                if let Part::Section {
+                    id, content, open, ..
+                } = part
+                {
+                    if out.len() <= *id {
+                        out.resize(*id + 1, false);
+                    }
+                    out[*id] = *open;
+                    collect(content, out);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        collect(&self.parts, &mut out);
+        out
+    }
 }
 
 /// Gives every section its id, in the order a reader meets them: a section's own

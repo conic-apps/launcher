@@ -12,7 +12,7 @@
 //! What the `.slint` reported to Rust is the caller's here, as in
 //! [`super::mods_panel`]: `grid-resized` became iced's own layout, and
 //! `panel-open`'s `scroll-to(0px)` needs the scroller's [`iced::widget::Id`],
-//! which the caller owns.
+//! which the shell owns.
 
 use iced::widget::{Space, column, container, stack};
 use iced::{Element, Length};
@@ -130,10 +130,14 @@ impl<'a> ContentSavesPanel<'a> {
 
         let content = column(sections).spacing(0.0).width(Length::Fill);
 
-        let list: Element<'a, Message> = container(ScrollView::new(tokens, content).view())
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .into();
+        let list: Element<'a, Message> = container(
+            ScrollView::new(tokens, content)
+                .id(crate::overlays::content::panel_scroll_id("saves"))
+                .view(),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into();
 
         let panel = container(list)
             .width(Length::Fixed(self.panel_width))

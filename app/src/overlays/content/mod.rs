@@ -29,3 +29,13 @@ pub mod save_details_panel;
 pub mod saves_panel;
 pub mod world_map;
 pub mod world_map_data;
+
+/// The scroll view of one content panel, for the panel-open scroll reset.
+pub(crate) fn panel_scroll_id(key: &str) -> iced::widget::Id {
+    match key {
+        "saves" => iced::widget::Id::new("content-saves-list"),
+        "mods" => iced::widget::Id::new("content-mods-list"),
+        "resourcepacks" => iced::widget::Id::new("content-resourcepacks-list"),
+        _ => iced::widget::Id::new("content-packs-list"),
+    }
+}

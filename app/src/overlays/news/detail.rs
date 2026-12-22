@@ -72,6 +72,9 @@ pub struct NewsDetail {
     /// The body, parsed from the reduced HTML. `None` until the fetch lands, which
     /// is not the same as a changelog with an empty body.
     document: Option<MarkdownDocument>,
+    /// The open state of the body's `<details>` sections, index-aligned with the
+    /// document's sections.
+    sections_open: Vec<bool>,
     /// The scroller's offset in the shared `ScrollView` sign — negative down.
     scroll_y: f32,
     /// The scroller's height, `scroller.height` in the `.slint`.
@@ -120,6 +123,7 @@ impl NewsDetail {
             hero: None,
         });
         self.document = None;
+        self.sections_open.clear();
         self.scroll_y = 0.0;
 
         let id = entry.id.clone();
@@ -134,6 +138,7 @@ impl NewsDetail {
     pub fn hidden(&mut self) {
         self.open = None;
         self.document = None;
+        self.sections_open.clear();
         self.scroll_y = 0.0;
     }
 
@@ -154,9 +159,11 @@ impl NewsDetail {
             }
             Message::Scrolled(viewport) => self.scroll(viewport),
             Message::Link(url) => open_external(&url),
-            // No `<details>` survives the reduction, so there is no section state
-            // to toggle. The message is drained rather than left to the caller.
-            Message::SectionToggled(_) => {}
+            Message::SectionToggled(index) => {
+                if let Some(open) = self.sections_open.get_mut(index) {
+                    *open = !*open;
+                }
+            }
         }
         Task::none()
     }
@@ -180,7 +187,9 @@ impl NewsDetail {
                 String::new()
             }
         };
-        self.document = Some(MarkdownDocument::parse(&markdown));
+        let document = MarkdownDocument::parse(&markdown);
+        self.sections_open = document.default_sections();
+        self.document = Some(document);
         if let Some(open) = self.open.as_mut() {
             open.loading = false;
         }
@@ -205,7 +214,8 @@ impl NewsDetail {
 
         let mut body = NewsBody::new()
             .scroll_y(self.scroll_y)
-            .viewport_height(self.viewport_height);
+            .viewport_height(self.viewport_height)
+            .sections_open(&self.sections_open);
         if let Some(document) = self.document.as_ref() {
             body = body.document(document);
         }

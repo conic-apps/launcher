@@ -6,28 +6,22 @@
 //! fixed filter rows (type, year, month).
 //!
 //! The `.slint` wraps each row with a `FlexboxLayout` and has Rust measure every
-//! chip's width, because a wrapping flexbox reports a roughly square preferred
-//! width rather than the height the row takes at the width it is given. iced has
-//! no wrapping row, so that is the one thing the port cannot keep: [`NewsFilterRow`]
-//! draws its chips on a single line and takes the height the caller computed,
-//! which is the same number the `.slint` would have drawn with. A row too long
-//! for its width clips rather than breaking onto a second line; a caller that
-//! needs the break passes the chips in the order they should appear and keeps
-//! `row-height` in step.
+//! chip's width. iced publishes no measured width, so [`NewsFilterRow`] breaks
+//! the chips onto lines with `graphics::layout::wrap` using the same text
+//! estimate the caller's row heights use; [`Chip`] owns the 120ms background
+//! transition and [`SearchButton`] swaps to the inverse glyph while pressed.
 //!
-//! `measured(length)` therefore has no sender here, and `NewsSearch.query` is the
-//! caller's: [`NewsSearchPanel`] takes the string and reports what was typed, and
-//! the field's focus is iced's own.
+//! `NewsSearch.query` is the caller's: [`NewsSearchPanel`] takes the string and
+//! reports what was typed, and the field's focus is iced's own.
 
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use iced::widget::button;
 use iced::widget::text::Wrapping;
 use iced::widget::{Space, column, container, row, text, text_input};
 use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, alignment};
 
-use crate::graphics::widgets::AppIcon;
+use crate::graphics::widgets::{AppIcon, Chip, SearchButton};
 
 use super::NewsChip;
 use crate::graphics::theme::Tokens;
@@ -126,43 +120,12 @@ impl<'a, Message> NewsChipView<'a, Message> {
                 fade(tokens.default_text_color, LABEL_ALPHA)
             });
 
-        let mut chip = button(
-            container(label)
-                .padding(Padding::from([0.0, CHIP_PADDING_X]))
-                .height(Length::Fill)
-                .align_y(alignment::Vertical::Center),
-        )
-        .padding(0)
-        .height(Length::Fixed(CHIP_HEIGHT))
-        .style(move |_, status| {
-            let background = if selected {
-                tokens.lavender
-            } else {
-                match status {
-                    button::Status::Pressed => tokens.surface_2,
-                    button::Status::Hovered => tokens.surface_1,
-                    _ => Color::TRANSPARENT,
-                }
-            };
-
-            button::Style {
-                background: Some(Background::Color(background)),
-                text_color: tokens.default_text_color,
-                border: Border {
-                    color: Color::TRANSPARENT,
-                    width: 0.0,
-                    radius: CHIP_RADIUS.into(),
-                },
-                shadow: Shadow::default(),
-                snap: true,
-            }
-        });
-
+        let mut chip = Chip::new(tokens, selected, tokens.lavender, label);
         if let Some(message) = self.on_clicked {
             chip = chip.on_press(message);
         }
 
-        chip.into()
+        Element::new(chip)
     }
 }
 
@@ -250,6 +213,36 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
         self
     }
 
+    /// The height the wrapped chips take at the available width.
+    fn preferred_height(&self) -> f32 {
+        let widths: Vec<f32> = self
+            .chips
+            .iter()
+            .map(|chip| {
+                let label = match &self.label_of {
+                    Some(label_of) => label_of(chip),
+                    None => chip.text.clone(),
+                };
+                crate::graphics::layout::estimated_text_width(&label, CHIP_SIZE)
+                    + 2.0 * CHIP_PADDING_X
+            })
+            .collect();
+        let mut lines = 1.0f32;
+        let mut x = 0.0f32;
+        for width in widths {
+            if x > 0.0
+                && self.available_width > 0.0
+                && x + CHIP_SPACING + width > self.available_width
+            {
+                lines += 1.0;
+                x = width;
+            } else {
+                x += if x > 0.0 { CHIP_SPACING } else { 0.0 } + width;
+            }
+        }
+        lines * CHIP_HEIGHT + (lines - 1.0) * CHIP_SPACING
+    }
+
     pub fn view(self) -> Element<'a, Message>
     where
         Message: Clone + 'a,
@@ -285,7 +278,8 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
             .color(tokens.subtext_0)
             .wrapping(Wrapping::None)
             .width(Length::Fixed(ROW_LABEL_WIDTH))
-            .height(Length::Fixed(CHIP_HEIGHT));
+            .height(Length::Fixed(CHIP_HEIGHT))
+            .align_y(alignment::Vertical::Center);
 
         let rows = crate::graphics::layout::wrap(chips, self.available_width, CHIP_SPACING);
         // `row-height` was the `.slint`'s measurement of a row it could not ask; a
@@ -294,7 +288,7 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
 
         row![label, rows]
             .spacing(ROW_SPACING)
-            .align_y(alignment::Vertical::Center)
+            .align_y(alignment::Vertical::Top)
             .height(Length::Shrink)
             .width(Length::Fill)
             .into()
@@ -438,16 +432,34 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
         self
     }
 
+    /// The height the panel takes, matching `NewsSearchPanel`'s own layout: its
+    /// content plus the 16px gap below the fill.
+    pub fn preferred_height(&self) -> f32 {
+        let rows = self.type_row.preferred_height()
+            + self.year_row.preferred_height()
+            + self.month_row.preferred_height()
+            + 2.0 * ROWS_SPACING;
+        2.0 * PADDING + SEARCH_HEIGHT + SPACING + rows + BELOW
+    }
+
     pub fn view(self) -> Element<'a, Message>
     where
         Message: Clone + 'a,
     {
         let tokens = self.tokens;
 
+        const FIELD_LINE: f32 = 1.3;
+        const FIELD_PADDING_Y: f32 = (SEARCH_HEIGHT - FIELD_SIZE * FIELD_LINE) / 2.0;
         let mut field = text_input(self.placeholder.as_ref(), self.query.as_ref())
             .size(Pixels(FIELD_SIZE))
             .font(tokens.body_font())
-            .padding(Padding::from([0.0, FIELD_INSET]))
+            .line_height(iced::widget::text::LineHeight::Relative(FIELD_LINE))
+            .padding(Padding {
+                top: FIELD_PADDING_Y,
+                right: FIELD_INSET,
+                bottom: FIELD_PADDING_Y,
+                left: FIELD_INSET,
+            })
             .width(Length::Fill)
             .style(move |_, status| field_style(tokens, status));
 
@@ -460,44 +472,22 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
             field = field.on_submit(on_search.clone());
         }
 
-        let mut search = button(
-            container(
-                AppIcon::new(tokens, "search")
-                    .size(SEARCH_ICON)
-                    .color(fade(tokens.default_text_color, LABEL_ALPHA))
-                    .view(),
-            )
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .align_x(alignment::Horizontal::Center)
-            .align_y(alignment::Vertical::Center),
-        )
-        .padding(0)
-        .width(Length::Fixed(SEARCH_HEIGHT))
-        .height(Length::Fixed(SEARCH_HEIGHT))
-        .style(move |_, status| {
-            let background = match status {
-                button::Status::Pressed => tokens.lavender,
-                button::Status::Hovered => tokens.surface_1,
-                _ => tokens.surface_0,
-            };
-
-            button::Style {
-                background: Some(Background::Color(background)),
-                text_color: tokens.default_text_color,
-                border: Border {
-                    color: Color::TRANSPARENT,
-                    width: 0.0,
-                    radius: SEARCH_RADIUS.into(),
-                },
-                shadow: Shadow::default(),
-                snap: true,
-            }
-        });
+        let mut search = SearchButton::new(
+            tokens,
+            AppIcon::new(tokens, "search")
+                .size(SEARCH_ICON)
+                .color(fade(tokens.default_text_color, LABEL_ALPHA))
+                .view(),
+            AppIcon::new(tokens, "search")
+                .size(SEARCH_ICON)
+                .color(tokens.text_inverse)
+                .view(),
+        );
 
         if let Some(on_search) = self.on_search {
             search = search.on_press(on_search);
         }
+        let search = Element::new(search);
 
         let search_row = row![field, search]
             .spacing(SEARCH_SPACING)
@@ -537,11 +527,11 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
 }
 
 /// The search field's own fill: `surface-1` under the pointer, `surface-0` at
-/// rest, with the theme's focus ring.
+/// rest.
 fn field_style(tokens: Tokens, status: text_input::Status) -> text_input::Style {
     let active = matches!(
         status,
-        text_input::Status::Hovered | text_input::Status::Focused { .. }
+        text_input::Status::Hovered | text_input::Status::Focused { is_hovered: true }
     );
 
     text_input::Style {
@@ -551,12 +541,8 @@ fn field_style(tokens: Tokens, status: text_input::Status) -> text_input::Style 
             tokens.surface_0
         }),
         border: Border {
-            color: if matches!(status, text_input::Status::Focused { .. }) {
-                tokens.controllers_outline_focus
-            } else {
-                Color::TRANSPARENT
-            },
-            width: 1.0,
+            color: Color::TRANSPARENT,
+            width: 0.0,
             radius: SEARCH_RADIUS.into(),
         },
         icon: tokens.subtext_0,

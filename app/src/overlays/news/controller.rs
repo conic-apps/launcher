@@ -42,24 +42,9 @@
 //! `GameTime.year-month-day` resolved to, and a catalogue lookup is a projection
 //! a `view` cannot do.
 //!
-//! # Gaps
-//!
-//! * **The search panel's chip rows.** `NewsSearch.type-chips`, `year-chips` and
-//!   `month-chips` were built here, and the `.slint` measured them so a wrapping
-//!   row's height could be a sum. iced publishes no measured width, so only the
-//!   models are missing rather than their geometry: [`Message::SetKind`],
-//!   [`Message::SetYear`], [`Message::SetMonth`] and [`Message::SetQuery`] are the
-//!   filters those chips drive, which leaves the labels and the selected flag to
-//!   the seam that composes `news_search_panel::NewsSearchPanel`.
-//! * **The panel-open scroll reset.** `iced::widget::scrollable` owns its offset
-//!   and scrolls only to a `scrollable::Id`, which belongs to the caller.
-//! * **The detail panel**, which is the other half of this directory's port: the
-//!   changelog viewer, its body, the HTML reducer it shares with the content
-//!   browser's descriptions, and `open-card`'s changelog branch.
-
-// No surface reads the flow yet: the overlay that draws it is composed by the
-// shell, which lands with the rest of the controllers. The allow goes with it.
-#![allow(dead_code)]
+//! //! The search chips and the detail half are projected by
+//! [`super::news_search_panel`] and [`super::detail`]; the shell resets the
+//! list's scroll with the id [`super::news_panel::SCROLL_ID`].
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -282,8 +267,17 @@ impl News {
                 self.session.set_month(month);
                 self.relayout(catalog)
             }
+            Message::InputQuery(query) => {
+                self.query = query;
+                Task::none()
+            }
             Message::SetQuery(query) => {
                 self.query = query.clone();
+                self.session.set_query(query);
+                self.relayout(catalog)
+            }
+            Message::Search => {
+                let query = self.query.clone();
                 self.session.set_query(query);
                 self.relayout(catalog)
             }
@@ -436,8 +430,13 @@ pub enum Message {
     SetYear(Option<u16>),
     /// A press on a month chip; `None` is "all months".
     SetMonth(Option<u8>),
-    /// The search field's text.
+    /// The search field's text as typed, not yet committed.
+    InputQuery(String),
+    /// The search field's text, committed (the accepted value or a search
+    /// action).
     SetQuery(String),
+    /// `NewsSearch.search`: commit the field's current text.
+    Search,
     /// Both feeds are back. Either may be absent if its request failed; the
     /// other still shows, and a failed one is not retried.
     FeedsArrived {

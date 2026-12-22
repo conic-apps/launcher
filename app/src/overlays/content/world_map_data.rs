@@ -10,18 +10,14 @@
 //! to write and no `ModelRc` to refill: the cache is a map of finished images and
 //! the model is whatever the visible range says is on screen.
 //!
-//! What it does and does not own:
-//!
-//! * The range, the queue, the eviction order and the debounce are here, which is
-//!   the whole of what a pan costs.
-//! * The drag and the zoom glide are **not**: the ported component has no
-//!   gesture callbacks — its `Message` is empty — so the transform arrives whole
-//!   through [`WorldMapBinding::moved`] and a caller that wants to pan has to
-//!   give the component its own pointer reporting first. `MIGRATION.md` records
-//!   that, and the map still fills the range it is given.
+//! On top of the cache and queue this also owns the map's gestures: a drag pans
+//! by pointer deltas, a precise scroll pans the offsets, and a wheel notch starts
+//! an 8ms timer glide that zooms about the pointer while keeping the anchored
+//! block fixed. Pinch has no iced source event.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use iced::Task;
 use iced::widget::image::Handle;
@@ -47,6 +43,11 @@ const QUEUE_MARGIN: i32 = 8;
 /// The blocks along one edge of a tile.
 const TILE_SIZE: u32 = 64;
 
+/// `min-scale`, `max-scale` and `initial-view-blocks` on the map component.
+const MIN_SCALE: f32 = 0.15;
+const MAX_SCALE: f32 = 64.0;
+const INITIAL_VIEW_BLOCKS: f32 = 512.0;
+
 /// What the map reports.
 #[derive(Clone)]
 pub enum Message {
@@ -62,6 +63,8 @@ pub enum Message {
         seq: u64,
         image: Result<(u32, u32, Vec<u8>), String>,
     },
+    /// One step of the wheel zoom glide.
+    Tick,
 }
 
 /// A queued render: which tile, and where in the world its centre is.
@@ -91,9 +94,10 @@ impl Range {
     }
 
     fn centre(&self, tile_size: i32) -> (i32, i32) {
+        let size = tile_size / 2;
         (
-            (self.x0 + self.x1) / 2 * tile_size,
-            (self.z0 + self.z1) / 2 * tile_size,
+            (self.x0 + self.x1) / 2 * tile_size + size,
+            (self.z0 + self.z1) / 2 * tile_size + size,
         )
     }
 }
@@ -130,6 +134,16 @@ pub struct WorldMapBinding {
     /// delta between two moves is the drag.
     hover: Option<(f32, f32)>,
     dragging: bool,
+    /// The zoom glide: its target, the screen anchor and the world point under
+    /// it, and the clock of its last step.
+    target_scale: f32,
+    anchor_x: f32,
+    anchor_y: f32,
+    anchor_world_x: f32,
+    anchor_world_z: f32,
+    last_tick: Instant,
+    zooming: bool,
+    tick_pending: bool,
 }
 
 impl Default for WorldMapBinding {
@@ -154,6 +168,14 @@ impl Default for WorldMapBinding {
             error: String::new(),
             hover: None,
             dragging: false,
+            target_scale: 1.0,
+            anchor_x: 0.0,
+            anchor_y: 0.0,
+            anchor_world_x: 0.0,
+            anchor_world_z: 0.0,
+            last_tick: Instant::now(),
+            zooming: false,
+            tick_pending: false,
         }
     }
 }
@@ -175,11 +197,24 @@ impl WorldMapBinding {
         self.in_flight.clear();
         self.loading = false;
         self.error.clear();
+        self.hover = None;
+        self.dragging = false;
+        self.zooming = false;
+        self.tick_pending = false;
+        self.target_scale = self.scale;
     }
 
     /// The map a caller mounts, or `None` when no save's map is open.
     pub fn view(&self, folder: &str, instance_id: &str) -> Option<WorldMap> {
         self.world.as_ref()?;
+
+        let cursor = self.hover.map(|(x, y)| {
+            let block = self.scale.max(f32::EPSILON);
+            (
+                ((x - self.offset_x) / block).floor() as i32,
+                ((y - self.offset_y) / block).floor() as i32,
+            )
+        });
 
         Some(
             WorldMap::new(folder.to_owned(), instance_id.to_owned())
@@ -192,6 +227,8 @@ impl WorldMapBinding {
                 )
                 .size(self.size.0, self.size.1)
                 .transform(self.scale, self.offset_x, self.offset_y)
+                .cursor_coordinates("bottom-center")
+                .cursor(cursor)
                 .tiles(self.tiles())
                 .status(self.loading, self.error.clone()),
         )
@@ -233,24 +270,41 @@ impl WorldMapBinding {
         self.offset_x = 0.0;
         self.offset_y = 0.0;
         self.center = spawn.unwrap_or((0, 0));
+        self.hover = None;
+        self.dragging = false;
+        self.zooming = false;
+        self.tick_pending = false;
+        self.target_scale = 1.0;
         self.error.clear();
         self.loading = true;
 
         let world = WorldId::Save {
             instance_id: instance_id.to_owned(),
             folder: folder.to_owned(),
-            dimension: String::new(),
+            dimension: "minecraft:overworld".to_owned(),
         };
         let seq = self.world.as_ref().map_or(0, |(_, seq)| *seq) + 1;
         self.world = Some((world.clone(), seq));
 
-        // The transform starts at one pixel per block with the origin in the
-        // corner, so the first range is the world's own spawn area.
+        // `reset-view`: the opening view fits 512 blocks across the smaller
+        // edge, centred on the spawn the map was given.
+        if size.0 > 0.0 && size.1 > 0.0 {
+            self.scale = (size.0.min(size.1) / INITIAL_VIEW_BLOCKS).clamp(MIN_SCALE, MAX_SCALE);
+            self.offset_x = size.0 / 2.0 - self.center.0 as f32 * self.scale;
+            self.offset_y = size.1 / 2.0 - self.center.1 as f32 * self.scale;
+        }
+        self.target_scale = self.scale;
         self.moved(self.scale, self.offset_x, self.offset_y, size);
 
         let source = crate::usecases::worldmap::source_for(&world);
 
         Task::done(Message::Opened { seq, source, world })
+    }
+
+    /// The panel changed size: the visible range is re-read around the current
+    /// transform, so tiles arriving for the new box are queued without recentring.
+    pub fn resize(&mut self, size: (f32, f32)) {
+        self.moved(self.scale, self.offset_x, self.offset_y, size);
     }
 
     /// The transform moved: the visible range follows it, and the queue with it.
@@ -320,8 +374,8 @@ impl WorldMapBinding {
             }
             self.queue.push(Job {
                 key,
-                center_x: key.0 * tile_size + self.center.0,
-                center_z: key.1 * tile_size + self.center.1,
+                center_x: key.0 * tile_size + tile_size / 2,
+                center_z: key.1 * tile_size + tile_size / 2,
             });
         }
     }
@@ -361,27 +415,92 @@ impl WorldMapBinding {
                     );
                 }
             }
-            ComponentMessage::Pressed => self.dragging = true,
+            ComponentMessage::Pressed => {
+                self.dragging = true;
+                self.stop_zoom();
+            }
             ComponentMessage::Released => self.dragging = false,
+            ComponentMessage::Left => {
+                self.hover = None;
+                self.dragging = false;
+            }
             ComponentMessage::Scrolled(delta) => {
-                // A wheel notch is 10% of the scale, and the block under the
-                // pointer stays under it: the zoom is about the pointer, not the
-                // corner the transform is measured from.
-                let next = (self.scale * (1.0 + 0.1 * delta)).clamp(0.25, 8.0);
-                if (next - self.scale).abs() > f32::EPSILON {
-                    let (ax, ay) = self.hover.unwrap_or((0.0, 0.0));
-                    let ratio = next / self.scale;
-                    self.moved(
-                        next,
-                        ax - (ax - self.offset_x) * ratio,
-                        ay - (ay - self.offset_y) * ratio,
-                        self.size,
-                    );
-                }
+                return self.start_zoom(delta);
+            }
+            ComponentMessage::Panned { dx, dy } => {
+                self.stop_zoom();
+                self.moved(
+                    self.scale,
+                    self.offset_x + dx,
+                    self.offset_y + dy,
+                    self.size,
+                );
             }
         }
 
         self.pump()
+    }
+
+    fn stop_zoom(&mut self) {
+        self.zooming = false;
+        self.target_scale = self.scale;
+    }
+
+    /// A wheel notch zooms about the pointer, as `zoom-at` does; a small timer
+    /// glides `scale` towards the target while keeping the anchor fixed.
+    fn start_zoom(&mut self, delta: f32) -> Task<Message> {
+        if self.size.0 <= 0.0 || self.size.1 <= 0.0 {
+            return Task::none();
+        }
+        let factor = (-delta * 0.0016).exp().clamp(0.2, 5.0);
+        let next = (self.target_scale * factor).clamp(MIN_SCALE, MAX_SCALE);
+        if (next - self.target_scale).abs() <= f32::EPSILON {
+            return self.pump();
+        }
+
+        let (ax, ay) = self.hover.unwrap_or((self.size.0 / 2.0, self.size.1 / 2.0));
+        let block = self.scale.max(f32::EPSILON);
+        self.anchor_world_x = (ax - self.offset_x) / block;
+        self.anchor_world_z = (ay - self.offset_y) / block;
+        self.anchor_x = ax;
+        self.anchor_y = ay;
+        self.target_scale = next;
+        self.last_tick = Instant::now();
+        self.zooming = true;
+
+        self.schedule_tick()
+    }
+
+    /// One glide timer at a time: another wheel notch retargets the running one
+    /// instead of starting a second chain of ticks.
+    fn schedule_tick(&mut self) -> Task<Message> {
+        if !self.zooming || self.tick_pending {
+            return Task::none();
+        }
+        self.tick_pending = true;
+
+        Task::perform(
+            async {
+                tokio::time::sleep(Duration::from_millis(8)).await;
+            },
+            |()| Message::Tick,
+        )
+    }
+
+    fn zoom_tick(&mut self, elapsed: f32) {
+        if !self.zooming {
+            return;
+        }
+        if (self.target_scale - self.scale).abs() < 0.0005 {
+            self.scale = self.target_scale;
+            self.zooming = false;
+        } else {
+            let factor = 1.0 - (1.0 - 0.25f32).powf(elapsed.clamp(0.004, 0.05) * 60.0);
+            self.scale += (self.target_scale - self.scale) * factor;
+        }
+        self.offset_x = self.anchor_x - self.anchor_world_x * self.scale;
+        self.offset_y = self.anchor_y - self.anchor_world_z * self.scale;
+        self.moved(self.scale, self.offset_x, self.offset_y, self.size);
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
@@ -391,6 +510,16 @@ impl WorldMapBinding {
                 self.source = Some(source);
 
                 self.pump()
+            }
+            Message::Tick => {
+                self.tick_pending = false;
+                let now = Instant::now();
+                let elapsed = (now - self.last_tick).as_secs_f32();
+                self.last_tick = now;
+                self.zoom_tick(elapsed);
+                let tasks = self.pump();
+                let next = self.schedule_tick();
+                Task::batch([tasks, next])
             }
             Message::Rendered { key, seq, image } => {
                 self.in_flight.remove(&key);
@@ -609,14 +738,30 @@ mod tests {
         let mut map = WorldMapBinding::new();
         map.moved(1.0, 0.0, 0.0, (128.0, 128.0));
         let _ = map.gesture(ComponentMessage::Hover(iced::Point::new(64.0, 64.0)));
-        let _ = map.gesture(ComponentMessage::Scrolled(1.0));
+        let _ = map.gesture(ComponentMessage::Scrolled(60.0));
+
+        let factor = (-60.0f32 * 0.0016).exp();
+        assert!(map.zooming);
+        assert!((map.target_scale - factor).abs() < 1e-5);
+        for _ in 0..120 {
+            map.zoom_tick(0.016);
+        }
+        assert!(!map.zooming);
+        assert!((map.scale - factor).abs() < 1e-4);
 
         // The block under the pointer stays under it: the offset scales the other
         // way from the map.
-        assert!((map.scale - 1.1).abs() < 1e-6);
-        // f32: the ratio is not exact, so the offset is `-6.4` to within a
-        // hundredth of a pixel.
-        assert!((map.offset_x + 6.4).abs() < 1e-4);
+        let pinned = 64.0 - 64.0 * factor;
+        assert!((map.offset_x - pinned).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_precise_scroll_pans_the_map() {
+        let mut map = WorldMapBinding::new();
+        map.moved(1.0, 0.0, 0.0, (128.0, 128.0));
+        let _ = map.gesture(ComponentMessage::Panned { dx: 12.0, dy: -4.0 });
+        assert_eq!((map.offset_x, map.offset_y), (12.0, -4.0));
+        assert_eq!(map.scale, 1.0);
     }
 
     #[test]

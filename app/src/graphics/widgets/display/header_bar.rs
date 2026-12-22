@@ -72,7 +72,7 @@ pub struct HeaderBar<'a, Message> {
     icon_size: f32,
     title: Cow<'a, str>,
     title_gap: f32,
-    sources: &'a [String],
+    sources: &'a [&'a str],
     active_source: &'a str,
     on_source_selected: Option<Rc<dyn Fn(String) -> Message + 'a>>,
 }
@@ -112,7 +112,7 @@ impl<'a, Message> HeaderBar<'a, Message> {
 
     /// `sources`: empty for a single-source panel, otherwise `"local"`,
     /// `"modrinth"` and `"curseforge"`.
-    pub fn sources(mut self, sources: &'a [String]) -> Self {
+    pub fn sources(mut self, sources: &'a [&'a str]) -> Self {
         self.sources = sources;
         self
     }
@@ -151,6 +151,7 @@ impl<'a, Message> HeaderBar<'a, Message> {
             )
             .spacing(SPACING)
             .align_y(alignment::Vertical::Center)
+            .width(Length::Fill)
             .height(Length::Fixed(HEIGHT))
             .push(AppIcon::new(tokens, self.icon).size(self.icon_size))
             .push(
@@ -191,16 +192,16 @@ impl<'a, Message> HeaderBar<'a, Message> {
             .spacing(SWITCHER_SPACING)
             .height(Length::Fixed(SWITCHER_HEIGHT));
 
-        for source in self.sources {
+        for source in self.sources.iter().copied() {
             let active = source == self.active_source;
             let on_press = self
                 .on_source_selected
                 .as_ref()
                 .filter(|_| !active)
-                .map(|on_source_selected| on_source_selected(source.clone()));
+                .map(|on_source_selected| on_source_selected(source.to_owned()));
 
             switcher = switcher.push(
-                SourceButton::new(self.tokens, source.as_str())
+                SourceButton::new(self.tokens, source)
                     .active(active)
                     .on_press(on_press)
                     .view(),
@@ -452,7 +453,7 @@ mod tests {
 
     #[test]
     fn a_source_switcher_builds_one_button_per_source() {
-        let sources = ["local".to_owned(), "curseforge".to_owned()];
+        let sources = ["local", "curseforge"];
         let element: Element<'_, String, Theme, iced::Renderer> =
             HeaderBar::new(Tokens::default(), "Mods")
                 .sources(&sources)

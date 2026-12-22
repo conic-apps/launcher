@@ -16,11 +16,11 @@
 //! * `grid-resized(width, height)` told Rust how wide the grid is, so it could
 //!   compute the column count. iced lays the rows out itself, so the panels read
 //!   `grid-height` from the caller and report nothing back.
-//! * `panel-open`'s `scroll-to(0px)` needs the scroller's `Id`, which the caller
-//!   owns: it scrolls the [`crate::graphics::widgets::ScrollView`] it gave an `Id` to.
-//! * `FilterPanel` has no port yet, so the form arrives as an [`Element`] the
-//!   caller built; without one the panel draws no form, as the `.slint` did for
-//!   the local source.
+//! * `panel-open`'s `scroll-to(0px)` needs the scroller's `Id`, which the shell
+//!   owns: it scrolls the [`crate::graphics::widgets::ScrollView`] the panel gave
+//!   the shared id to.
+//! * The filter form arrives as an [`Element`] the caller built; without one the
+//!   panel draws no form, as the `.slint` did for the local source.
 //! * The header's three sources are `.slint` literals there; a `view` cannot
 //!   borrow its own `String`s for a widget that wants them for `'a`, so the
 //!   caller passes the same list in.
@@ -59,7 +59,7 @@ const HEADER_ICON: &str = "extension-puzzle-outline";
 
 /// `block-height: remote-not-found.content-height + 80px`, the placeholder's own
 /// 200px body plus the room the `.slint` left under it.
-const REMOTE_NOT_FOUND_BLOCK: f32 = 280.0;
+const REMOTE_NOT_FOUND_BLOCK: f32 = 200.0;
 
 /// The mods panel.
 pub struct ContentModsPanel<'a> {
@@ -67,7 +67,7 @@ pub struct ContentModsPanel<'a> {
     panel_width: f32,
     panel_height: f32,
     title: String,
-    sources: &'a [String],
+    sources: &'a [&'a str],
     source: &'a str,
     local_cards: &'a [ContentCard],
     local_loading: bool,
@@ -82,7 +82,7 @@ pub struct ContentModsPanel<'a> {
     filters_loading: bool,
     filters_failed: bool,
     filter_panel: Option<Element<'a, Message>>,
-    pages: &'a [PageButton<'a>],
+    pages: Vec<PageButton>,
     current_page: i32,
     total_pages: i32,
 }
@@ -110,7 +110,7 @@ impl<'a> ContentModsPanel<'a> {
             filters_loading: false,
             filters_failed: false,
             filter_panel: None,
-            pages: &[],
+            pages: Vec::new(),
             current_page: 1,
             total_pages: 0,
         }
@@ -135,7 +135,7 @@ impl<'a> ContentModsPanel<'a> {
     }
 
     /// `sources: ["local", "modrinth", "curseforge"]`.
-    pub fn sources(mut self, sources: &'a [String]) -> Self {
+    pub fn sources(mut self, sources: &'a [&'a str]) -> Self {
         self.sources = sources;
         self
     }
@@ -226,7 +226,7 @@ impl<'a> ContentModsPanel<'a> {
     }
 
     /// `ContentSearch.pages`.
-    pub fn pages(mut self, pages: &'a [PageButton<'a>]) -> Self {
+    pub fn pages(mut self, pages: Vec<PageButton>) -> Self {
         self.pages = pages;
         self
     }
@@ -248,6 +248,7 @@ impl<'a> ContentModsPanel<'a> {
         let remote = self.source != LOCAL;
         let panel_height = self.panel_height;
         let (current_page, total_pages, pages) = (self.current_page, self.total_pages, self.pages);
+        let pages = &pages;
 
         let header = HeaderBar::new(tokens, self.title)
             .icon(HEADER_ICON)
@@ -325,10 +326,14 @@ impl<'a> ContentModsPanel<'a> {
 
         let content = column(sections).spacing(0.0).width(Length::Fill);
 
-        let list: Element<'a, Message> = container(ScrollView::new(tokens, content).view())
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .into();
+        let list: Element<'a, Message> = container(
+            ScrollView::new(tokens, content)
+                .id(crate::overlays::content::panel_scroll_id("mods"))
+                .view(),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into();
 
         let panel = container(list)
             .width(Length::Fixed(self.panel_width))
@@ -368,13 +373,13 @@ fn grid<'a>(tokens: Tokens, cards: &[ContentCard], grid_height: f32) -> Element<
 }
 
 /// One source's page bar.
-fn page_bar<'a>(
+fn page_bar(
     tokens: Tokens,
-    pages: &'a [PageButton<'a>],
+    pages: &[PageButton],
     current_page: i32,
     total_pages: i32,
     shown: bool,
-) -> Element<'a, Message> {
+) -> Element<'static, Message> {
     Pagination::new()
         .pages(pages)
         .current_page(current_page)

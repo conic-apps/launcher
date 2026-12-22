@@ -201,7 +201,9 @@ impl<'a> NewsDetailPanel<'a> {
         }
         .width(Length::Fill);
 
-        let mut scroller = ScrollView::new(tokens, content).scrollbar_disabled(false);
+        let mut scroller = ScrollView::new(tokens, content)
+            .id("news-detail")
+            .scrollbar_disabled(false);
 
         // Cloned rather than borrowed: a `view` that returned an element borrowing
         // its own field could not be mounted by a caller that builds the panel per
@@ -296,25 +298,29 @@ impl<'a> NewsDetailPanel<'a> {
         .align_y(iced::alignment::Vertical::Center)
         .height(Length::Fixed(TAG_HEIGHT));
 
-        let heading = column![
-            text(self.title.clone())
-                .size(Pixels(TITLE_SIZE))
-                .font(font::Font {
-                    weight: font::Weight::Semibold,
-                    ..tokens.body_font()
-                })
-                .line_height(LineHeight::Relative(1.2))
-                .color(fade(tokens.default_text_color, TITLE_ALPHA))
-                .wrapping(Wrapping::Word)
-                .width(Length::Fill),
-            meta,
-        ]
-        .spacing(TAG_LINE_SPACING)
-        .width(Length::Fill);
+        let heading = container(
+            column![
+                text(self.title.clone())
+                    .size(Pixels(TITLE_SIZE))
+                    .font(font::Font {
+                        weight: font::Weight::Semibold,
+                        ..tokens.body_font()
+                    })
+                    .color(fade(tokens.default_text_color, TITLE_ALPHA))
+                    .wrapping(Wrapping::Word)
+                    .width(Length::Fill),
+                meta,
+            ]
+            .spacing(TAG_LINE_SPACING)
+            .width(Length::Fill),
+        )
+        .width(Length::Fill)
+        .align_y(iced::alignment::Vertical::Center);
 
         let hero_row = row![hero, heading]
             .spacing(HERO_SPACING)
-            .width(Length::Fill);
+            .width(Length::Fill)
+            .align_y(iced::alignment::Vertical::Center);
 
         column![
             hero_row,
