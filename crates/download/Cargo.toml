@@ -7,7 +7,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-config.workspace = true
 shared.workspace = true
 
 futures.workspace = true

@@ -251,7 +251,7 @@ pub fn analyze(
         minecraft_version: instance.config.runtime.minecraft.clone(),
         launcher_version: shared::app_version().to_string(),
         allocated_memory_mb: launch.max_memory_mb,
-        total_memory_bytes: platform::get_total_memory_bytes(),
+        total_memory_bytes: get_total_memory_bytes(),
         java_version,
         exit_type,
         exit_code,
@@ -360,6 +360,16 @@ fn truncate(text: &str, limit: usize) -> String {
         end -= 1;
     }
     format!("{}\n… (truncated)", &text[..end])
+}
+/// Returns the host's total physical memory in bytes.
+fn get_total_memory_bytes() -> u64 {
+    let mut system = sysinfo::System::new();
+    system.refresh_memory();
+    let total = system.total_memory();
+    if total == 0 {
+        log::warn!("the total system memory could not be read (reported as 0 bytes)");
+    }
+    total
 }
 
 #[cfg(test)]

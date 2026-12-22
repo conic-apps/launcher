@@ -5,28 +5,20 @@
 use log::info;
 
 use account::Account;
-use config::{Config, launch::GC};
-use instance::Instance;
+use download::DownloadConfig;
+use instance::{GC, Instance};
 use java_discovery::JavaArch;
 use storage::LOCATIONS;
+use sysinfo::System;
 
-use crate::error::*;
-use crate::target::{LaunchTarget, ServerTarget};
+use crate::target::LaunchTarget;
 
-/// All launch options required to start a Minecraft instance: memory settings,
-/// screen resolution, authentication tokens, an optional world or server to
-/// enter, and custom JVM/MC arguments.
+/// The launch options a launch runs with, after the instance's overrides have
+/// been applied over the launcher's own.
 pub struct LaunchOptions {
-    pub selected_account: Account,
+    pub account: Account,
 
-    pub user_properties: String,
-
-    /// Maximum heap, added as the `-Xmx` JVM flag.
-    pub max_memory: usize,
-
-    /// Young generation size in MB, added as the `-Xmn` JVM flag. Only set when
-    /// auto memory allocation is used.
-    pub xmn_memory: usize,
+    pub memory: MemoryAllocation,
 
     /// The world or server the game enters after it starts; `None` leaves it at
     /// the title screen.
@@ -42,9 +34,6 @@ pub struct LaunchOptions {
 
     pub extra_mc_args: String,
 
-    /// Launch the game in demo mode.
-    ///
-    /// A user without game access must not reach this, for legal reasons.
     pub is_demo: bool,
 
     pub ignore_invalid_minecraft_certificates: bool,
@@ -57,116 +46,74 @@ pub struct LaunchOptions {
 
     pub launcher_name: String,
 
-    /// Optional command used to wrap the final launch command.
     pub wrap_command: String,
 
-    /// Shell command to execute before the game launches.
     pub execute_before_launch: String,
 
-    /// Shell command to execute after the game exits.
     pub execute_after_launch: String,
+
+    pub skip_check_files: bool,
+
+    pub prefer_mojang_java: bool,
+
+    pub disabled_java_runtimes: Vec<String>,
+
+    pub download: DownloadConfig,
 }
 
-impl LaunchOptions {
-    /// Per-instance launch settings take priority over the global ones.
+/// How the game's heap is allocated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemoryAllocation {
+    /// Allocate from the available memory and the instance's mod count.
+    Auto,
+    /// Use the given maximum heap in MB.
+    Manual(usize),
+}
+
+/// The heap sizes the game runs with.
+#[derive(Clone, Copy)]
+pub struct MemorySizes {
+    /// Maximum heap, added as the `-Xmx` JVM flag.
+    pub max_memory: usize,
+
+    /// Young generation size in MB, added as the `-Xmn` JVM flag. Only set when
+    /// auto memory allocation is used.
+    pub xmn_memory: usize,
+}
+
+impl MemoryAllocation {
+    /// Resolves the heap sizes for a launch.
     ///
-    /// A 32-bit `java_arch` caps the auto-allocated heap at 1 GiB. A
-    /// `quick_join` from the caller overrides the instance's configured server,
-    /// which is the target a launch starts with when the player did not pick one.
-    pub fn new(
-        config: &Config,
-        instance: &Instance,
-        selected_account: Account,
-        java_arch: JavaArch,
-        quick_join: Option<LaunchTarget>,
-    ) -> Result<Self> {
-        let global_launch_config = config.launch.clone();
-        let launch_config = &instance.config.launch_config;
-        let auto_memory = launch_config
-            .auto_memory
-            .unwrap_or(global_launch_config.auto_memory);
-        let is_32_bit = is_32_bit_java(java_arch);
-        let (max_memory, xmn_memory) = if auto_memory {
-            let available = platform::get_available_memory_bytes();
-            let mod_count = count_instance_mods(instance);
-            let (max_memory, xmn_memory) = auto_allocate_memory(
-                available,
-                instance_has_mod_loader(instance),
-                mod_count,
-                is_32_bit,
-            );
-            info!(
-                "Auto memory allocation: -Xmx{max_memory}M -Xmn{xmn_memory}M \
-                 (available {} MiB, mod count {mod_count}, {} Java)",
-                available / 1024 / 1024,
-                if is_32_bit { "32-bit" } else { "64-bit" }
-            );
-            (max_memory, xmn_memory)
-        } else {
-            let max_memory = launch_config
-                .max_memory
-                .unwrap_or(global_launch_config.max_memory);
-            info!("Manual memory allocation: -Xmx{max_memory}M");
-            (max_memory, 0)
+    /// A 32-bit `java_arch` caps the auto-allocated heap at 1 GiB.
+    pub fn resolve(self, instance: &Instance, java_arch: JavaArch) -> MemorySizes {
+        let (max_memory, xmn_memory) = match self {
+            Self::Auto => {
+                let is_32_bit = is_32_bit_java(java_arch);
+                let available = get_available_memory_bytes();
+                let mod_count = count_instance_mods(instance);
+                let (max_memory, xmn_memory) = auto_allocate_memory(
+                    available,
+                    instance_has_mod_loader(instance),
+                    mod_count,
+                    is_32_bit,
+                );
+                info!(
+                    "Auto memory allocation: -Xmx{max_memory}M -Xmn{xmn_memory}M \
+                     (available {} MiB, mod count {mod_count}, {} Java)",
+                    available / 1024 / 1024,
+                    if is_32_bit { "32-bit" } else { "64-bit" }
+                );
+                (max_memory, xmn_memory)
+            }
+            Self::Manual(max_memory) => {
+                info!("Manual memory allocation: -Xmx{max_memory}M");
+                (max_memory, 0)
+            }
         };
-        Ok(Self {
-            selected_account,
+        MemorySizes {
             max_memory,
             xmn_memory,
-            wrap_command: launch_config
-                .wrap_command
-                .clone()
-                .unwrap_or(global_launch_config.wrap_command),
-            execute_before_launch: launch_config
-                .execute_before_launch
-                .clone()
-                .unwrap_or(global_launch_config.execute_before_launch),
-            execute_after_launch: launch_config
-                .execute_after_launch
-                .clone()
-                .unwrap_or(global_launch_config.execute_after_launch),
-            launcher_name: launch_config
-                .launcher_name
-                .clone()
-                .unwrap_or(global_launch_config.launcher_name),
-            quick_join: quick_join.or_else(|| {
-                launch_config
-                    .server
-                    .clone()
-                    .or_else(|| global_launch_config.server.clone())
-                    .map(|server| {
-                        LaunchTarget::Server(ServerTarget::from_host_port(server.ip, server.port))
-                    })
-            }),
-            width: launch_config.width.unwrap_or(global_launch_config.width),
-            height: launch_config.height.unwrap_or(global_launch_config.height),
-            fullscreen: launch_config
-                .fullscreen
-                .unwrap_or(global_launch_config.fullscreen),
-            extra_jvm_args: launch_config
-                .extra_jvm_args
-                .clone()
-                .unwrap_or(global_launch_config.extra_jvm_args),
-            extra_mc_args: launch_config
-                .extra_mc_args
-                .clone()
-                .unwrap_or(global_launch_config.extra_mc_args),
-            is_demo: launch_config
-                .is_demo
-                .unwrap_or(global_launch_config.is_demo),
-            ignore_invalid_minecraft_certificates: launch_config
-                .ignore_invalid_minecraft_certificates
-                .unwrap_or(global_launch_config.ignore_invalid_minecraft_certificates),
-            ignore_patch_discrepancies: launch_config
-                .ignore_patch_discrepancies
-                .unwrap_or(global_launch_config.ignore_patch_discrepancies),
-            extra_class_paths: launch_config
-                .extra_class_paths
-                .clone()
-                .unwrap_or(global_launch_config.extra_class_paths),
-            gc: launch_config.gc.clone().unwrap_or(global_launch_config.gc),
-            user_properties: "{}".to_string(),
-        })
+        }
     }
 }
 
@@ -176,6 +123,23 @@ fn instance_has_mod_loader(instance: &Instance) -> bool {
 
 fn is_32_bit_java(arch: JavaArch) -> bool {
     matches!(arch, JavaArch::X86 | JavaArch::Arm)
+}
+
+/// Returns the currently available physical memory in bytes.
+///
+/// This is the memory that can be immediately handed over to the game without
+/// swapping, similar to the `ullAvailPhys` field of `GlobalMemoryStatusEx`.
+fn get_available_memory_bytes() -> u64 {
+    let mut system = System::new();
+    system.refresh_memory();
+    let available = system.available_memory();
+    // Zero means `sysinfo` could not read the host at all, and the automatic
+    // heap calculation then computes an `-Xmx` of zero — the game starts and
+    // immediately fails, with nothing in the log to connect the two.
+    if available == 0 {
+        log::warn!("the available system memory could not be read (reported as 0 bytes)");
+    }
+    available
 }
 
 /// Counts the mod files in the instance's `mods` directory; a rough estimate,
@@ -255,6 +219,13 @@ mod tests {
     use super::*;
 
     const GIB: u64 = 1024 * 1024 * 1024;
+
+    #[test]
+    fn a_manual_allocation_keeps_its_heap_and_has_no_young_generation() {
+        let sizes = MemoryAllocation::Manual(3072).resolve(&Instance::default(), JavaArch::X64);
+        assert_eq!(sizes.max_memory, 3072);
+        assert_eq!(sizes.xmn_memory, 0);
+    }
 
     #[test]
     fn only_x86_and_arm_java_count_as_32_bit() {

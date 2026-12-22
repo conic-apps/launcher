@@ -7,7 +7,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-config.workspace = true
 storage.workspace = true
 instance.workspace = true
 install.workspace = true

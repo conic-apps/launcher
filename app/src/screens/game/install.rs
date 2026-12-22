@@ -314,7 +314,7 @@ fn from_progress(
 /// one for it, and runs the installer when the exclusive lane admits it.
 pub(crate) fn start(
     centre: &Arc<TaskCenter>,
-    config: config::Config,
+    settings: ::install::InstallSettings,
     instance: instance::Instance,
 ) {
     let id = instance.id.clone();
@@ -341,7 +341,7 @@ pub(crate) fn start(
         };
         let completion = task.clone();
         let handle = crate::support::runtime::spawn(async move {
-            match ::install::install(config, instance, sink).await {
+            match ::install::install(settings, instance, sink).await {
                 Ok(()) => completion.succeed(),
                 Err(error) => {
                     log::error!("failed to install the game: {error}");

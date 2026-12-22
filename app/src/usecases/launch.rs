@@ -118,9 +118,8 @@ pub async fn run(
         let out = out.clone();
         Arc::new(move |progress| out(LaunchUpdate::Launch(progress)))
     };
-    match launch::launch_with_target(config.clone(), instance.clone(), account, quick_join, sink)
-        .await
-    {
+    let options = resolve_options(&config, &instance, account, quick_join);
+    match launch::launch(options, instance.clone(), sink).await {
         Ok(pid) => {
             // The process id is the one handle a bug report can be correlated
             // with, against `running.rs`'s own lines about the same process.
@@ -160,5 +159,204 @@ pub async fn run(
                 other => out(LaunchUpdate::Error(other.to_string())),
             }
         }
+    }
+}
+
+/// Applies the instance's launch overrides over the launcher's and carries the
+/// global Java and download preferences along.
+fn resolve_options(
+    config: &Config,
+    instance: &Instance,
+    account: Account,
+    quick_join: Option<launch::LaunchTarget>,
+) -> launch::LaunchOptions {
+    let global = &config.launch;
+    let local = &instance.config.launch_config;
+    launch::LaunchOptions {
+        account,
+        memory: if local.auto_memory.unwrap_or(global.auto_memory) {
+            launch::MemoryAllocation::Auto
+        } else {
+            launch::MemoryAllocation::Manual(local.max_memory.unwrap_or(global.max_memory))
+        },
+        quick_join: quick_join.or_else(|| {
+            local
+                .server
+                .clone()
+                .or_else(|| global.server.clone())
+                .map(|server| {
+                    launch::LaunchTarget::Server(launch::ServerTarget::from_host_port(
+                        server.ip,
+                        server.port,
+                    ))
+                })
+        }),
+        width: local.width.unwrap_or(global.width),
+        height: local.height.unwrap_or(global.height),
+        fullscreen: local.fullscreen.unwrap_or(global.fullscreen),
+        extra_jvm_args: local
+            .extra_jvm_args
+            .clone()
+            .unwrap_or(global.extra_jvm_args.clone()),
+        extra_mc_args: local
+            .extra_mc_args
+            .clone()
+            .unwrap_or(global.extra_mc_args.clone()),
+        is_demo: local.is_demo.unwrap_or(global.is_demo),
+        ignore_invalid_minecraft_certificates: local
+            .ignore_invalid_minecraft_certificates
+            .unwrap_or(global.ignore_invalid_minecraft_certificates),
+        ignore_patch_discrepancies: local
+            .ignore_patch_discrepancies
+            .unwrap_or(global.ignore_patch_discrepancies),
+        extra_class_paths: local
+            .extra_class_paths
+            .clone()
+            .unwrap_or(global.extra_class_paths.clone()),
+        gc: local.gc.unwrap_or(global.gc),
+        launcher_name: local
+            .launcher_name
+            .clone()
+            .unwrap_or(global.launcher_name.clone()),
+        wrap_command: local
+            .wrap_command
+            .clone()
+            .unwrap_or(global.wrap_command.clone()),
+        execute_before_launch: local
+            .execute_before_launch
+            .clone()
+            .unwrap_or(global.execute_before_launch.clone()),
+        execute_after_launch: local
+            .execute_after_launch
+            .clone()
+            .unwrap_or(global.execute_after_launch.clone()),
+        skip_check_files: local.skip_check_files.unwrap_or(global.skip_check_files),
+        prefer_mojang_java: config.prefer_mojang_java,
+        disabled_java_runtimes: config.disabled_java_runtime.clone(),
+        download: config.download.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use account::offline::OfflineAccount;
+    use config::launch::{GC, Server};
+    use instance::{InstanceConfig, InstanceLaunchConfig};
+    use uuid::Uuid;
+
+    fn instance() -> Instance {
+        Instance {
+            config: InstanceConfig::new("Test", "1.21"),
+            installed: true,
+            ..Instance::default()
+        }
+    }
+
+    fn account() -> Account {
+        Account::Offline(OfflineAccount {
+            id: Uuid::new_v4(),
+            name: "Test".to_string(),
+            uuid: Uuid::new_v4(),
+            skin: None,
+        })
+    }
+
+    #[test]
+    fn instance_launch_options_override_the_global_ones() {
+        let mut config = Config::default();
+        config.launch.auto_memory = true;
+        config.launch.max_memory = 2048;
+        config.launch.width = 854;
+        config.launch.extra_jvm_args = "-Xglobal".to_string();
+        config.launch.gc = GC::G1;
+        config.launch.skip_check_files = false;
+
+        let mut instance = instance();
+        instance.config.launch_config = InstanceLaunchConfig {
+            auto_memory: Some(false),
+            max_memory: Some(4096),
+            width: Some(1280),
+            extra_jvm_args: Some("-Xinstance".to_string()),
+            gc: Some(GC::Z),
+            skip_check_files: Some(true),
+            ..InstanceLaunchConfig::default()
+        };
+
+        let options = resolve_options(&config, &instance, account(), None);
+
+        assert_eq!(options.memory, launch::MemoryAllocation::Manual(4096));
+        assert_eq!(options.width, 1280);
+        assert_eq!(options.height, 480);
+        assert_eq!(options.extra_jvm_args, "-Xinstance");
+        assert_eq!(options.gc, GC::Z);
+        assert!(options.skip_check_files);
+    }
+
+    #[test]
+    fn a_target_wins_over_the_configured_server() {
+        let mut config = Config::default();
+        config.launch.server = Some(Server {
+            ip: "global.example".to_string(),
+            port: None,
+        });
+
+        let mut instance = instance();
+        instance.config.launch_config.server = Some(Server {
+            ip: "instance.example".to_string(),
+            port: Some(25566),
+        });
+
+        let options = resolve_options(&config, &instance, account(), None);
+        match options.quick_join {
+            Some(launch::LaunchTarget::Server(server)) => {
+                assert_eq!(server.host, "instance.example");
+                assert_eq!(server.port, 25566);
+            }
+            other => panic!("expected the instance server, got {other:?}"),
+        }
+
+        let target = launch::LaunchTarget::World {
+            folder: "world".to_string(),
+        };
+        let options = resolve_options(&config, &instance, account(), Some(target.clone()));
+        assert_eq!(options.quick_join, Some(target));
+    }
+
+    #[test]
+    fn the_global_server_is_the_fallback() {
+        let mut config = Config::default();
+        config.launch.server = Some(Server {
+            ip: "global.example".to_string(),
+            port: None,
+        });
+
+        let options = resolve_options(&config, &instance(), account(), None);
+        match options.quick_join {
+            Some(launch::LaunchTarget::Server(server)) => {
+                assert_eq!(server.host, "global.example");
+                assert_eq!(server.port, 25565);
+            }
+            other => panic!("expected the global server, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn java_and_download_preferences_come_from_the_launcher_config() {
+        let config = Config {
+            prefer_mojang_java: false,
+            disabled_java_runtime: vec!["runtime".to_string()],
+            download: download::DownloadConfig {
+                max_download_speed: 1234,
+                ..Default::default()
+            },
+            ..Config::default()
+        };
+
+        let options = resolve_options(&config, &instance(), account(), None);
+
+        assert!(!options.prefer_mojang_java);
+        assert_eq!(options.disabled_java_runtimes, vec!["runtime"]);
+        assert_eq!(options.download.max_download_speed, 1234);
     }
 }

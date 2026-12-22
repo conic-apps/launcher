@@ -13,7 +13,11 @@ impl App {
             return Task::none();
         }
 
-        crate::screens::game::install::start(&self.centre, self.shared.config.clone(), instance);
+        crate::screens::game::install::start(
+            &self.centre,
+            crate::usecases::install::settings(&self.shared.config),
+            instance,
+        );
 
         Task::none()
     }

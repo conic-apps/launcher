@@ -20,8 +20,9 @@ use tokio::{
     process::Command,
 };
 
-use config::download::DownloadConfig;
-use download::{DownloadTask, DownloadTaskType, download_concurrent, progress::DownloadState};
+use download::{
+    DownloadConfig, DownloadTask, DownloadTaskType, download_concurrent, progress::DownloadState,
+};
 use shared::HTTP_CLIENT;
 use storage::LOCATIONS;
 

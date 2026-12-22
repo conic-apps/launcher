@@ -19,8 +19,9 @@ use tokio::{
     process::{Child, Command},
 };
 
-use config::download::DownloadConfig;
-use download::{DownloadTask, DownloadTaskType, download_concurrent, progress::DownloadState};
+use download::{
+    DownloadConfig, DownloadTask, DownloadTaskType, download_concurrent, progress::DownloadState,
+};
 use platform::{DELIMITER, strip_unc_prefix};
 use shared::HTTP_CLIENT;
 use storage::{LOCATIONS, MinecraftLocation};

@@ -10,7 +10,7 @@ use std::{
 
 use log::{info, warn};
 
-use config::download::DownloadConfig;
+use download::DownloadConfig;
 use download::progress::DownloadState;
 use install::vanilla::{generate_assets_downloads, generate_libraries_downloads};
 use instance::Instance;

@@ -411,7 +411,7 @@ impl Form {
             // An empty label is an unset collector, which stays unset rather than
             // becoming the default one.
             gc: if self.gc.is_empty() {
-                carried.gc.clone()
+                carried.gc
             } else {
                 Some(gc_from_str(&self.gc))
             },
@@ -863,7 +863,7 @@ pub fn inherit_launch_config(launcher: &config::launch::LaunchConfig) -> Instanc
         ignore_invalid_minecraft_certificates: Some(launcher.ignore_invalid_minecraft_certificates),
         ignore_patch_discrepancies: Some(launcher.ignore_patch_discrepancies),
         extra_class_paths: Some(launcher.extra_class_paths.clone()),
-        gc: Some(launcher.gc.clone()),
+        gc: Some(launcher.gc),
         launcher_name: Some(launcher.launcher_name.clone()),
         wrap_command: Some(launcher.wrap_command.clone()),
         execute_before_launch: Some(launcher.execute_before_launch.clone()),

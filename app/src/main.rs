@@ -67,7 +67,7 @@ fn main() -> iced::Result {
     ::shared::http_cache::set_dir(storage::LOCATIONS.launcher.cache.join("http"));
 
     log::info!(
-        "detected platform: {:?} ({})",
+        "Conic Launcher is running on {:?} ({})",
         platform::PLATFORM_INFO.os_type,
         platform::PLATFORM_INFO.os_family
     );

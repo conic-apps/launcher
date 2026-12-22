@@ -6,7 +6,22 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use config::launch::{GC, Server};
+/// A server the game enters automatically at launch.
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq, Eq)]
+pub struct Server {
+    pub ip: String,
+    /// Optional port number of the server, default is 25565.
+    pub port: Option<u16>,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize, Default, Debug, PartialEq, Eq)]
+pub enum GC {
+    Serial,
+    Parallel,
+    #[default]
+    G1,
+    Z,
+}
 
 #[derive(Clone, Deserialize, Serialize)]
 pub enum ModLoaderType {

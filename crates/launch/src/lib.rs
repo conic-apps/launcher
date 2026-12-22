@@ -15,14 +15,13 @@
 //! [`running::terminate`], which takes the session's whole process tree.
 
 use std::{
-    path::{Path, PathBuf},
     process::{Command, Stdio},
     str::FromStr,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant},
 };
 
 #[cfg(target_os = "windows")]
@@ -32,30 +31,30 @@ use log::{debug, error, info};
 use serde::Serialize;
 use uuid::Uuid;
 
-use arguments::generate_command_arguments;
 use complete::complete_files;
-use options::LaunchOptions;
+use options::MemorySizes;
+use script::generate_launch_script;
 
 use account::Account;
-use config::Config;
 use download::progress::{DownloadSnapshot, DownloadState};
 use instance::Instance;
 use java_discovery::ResolveJavaOptions;
-use platform::{OsFamily, PLATFORM_INFO, strip_unc_prefix};
+use platform::{OsFamily, PLATFORM_INFO};
 use shared::{ChangeReporter, Sink};
 use statistics::{StatisticsProfile, record_launch};
 use storage::LOCATIONS;
 use version::{Version, resolve_version};
 
-mod arguments;
 mod complete;
 pub mod crash;
 pub mod error;
 mod options;
 pub mod running;
+mod script;
 mod target;
 
 pub use error::*;
+pub use options::{LaunchOptions, MemoryAllocation};
 pub use target::{LaunchTarget, ServerTarget};
 
 /// What a launch reports, in the order it reports it.
@@ -86,26 +85,7 @@ pub struct Log {
 /// Launches a Minecraft instance, returning the spawned process's PID.
 ///
 /// The caller aborts the task to cancel a launch in progress.
-pub async fn launch(
-    config: Config,
-    instance: Instance,
-    account: Account,
-    sink: LaunchSink,
-) -> Result<u32> {
-    launch_with_target(config, instance, account, None, sink).await
-}
-
-/// Launches a Minecraft instance and enters `quick_join` once the game is up.
-///
-/// A target takes priority over the instance's configured server. The
-/// arguments it becomes depend on the version; see [`LaunchTarget`].
-pub async fn launch_with_target(
-    config: Config,
-    instance: Instance,
-    account: Account,
-    quick_join: Option<LaunchTarget>,
-    sink: LaunchSink,
-) -> Result<u32> {
+pub async fn launch(options: LaunchOptions, instance: Instance, sink: LaunchSink) -> Result<u32> {
     let reporter = Arc::new(ChangeReporter::new(sink));
     reporter.report(LaunchProgress::Prepare);
     info!(
@@ -115,12 +95,7 @@ pub async fn launch_with_target(
     print_instance_info(&instance);
     let minecraft_location = LOCATIONS.minecraft.clone();
 
-    if instance
-        .config
-        .launch_config
-        .skip_check_files
-        .unwrap_or(config.launch.skip_check_files)
-    {
+    if options.skip_check_files {
         info!("File checking disabled by user")
     } else {
         let progress = DownloadState::default();
@@ -132,8 +107,8 @@ pub async fn launch_with_target(
                 &instance,
                 &minecraft_location,
                 progress.clone(),
-                config.prefer_mojang_java,
-                &config.download,
+                options.prefer_mojang_java,
+                &options.download,
             ),
         )
         .await?;
@@ -164,8 +139,8 @@ pub async fn launch_with_target(
     );
     let resolved_java = java_discovery::resolve_java_executable(&ResolveJavaOptions {
         instance_java_path: instance.config.launch_config.java_path.clone(),
-        prefer_mojang_java: config.prefer_mojang_java,
-        disabled_java_runtimes: config.disabled_java_runtime.clone(),
+        prefer_mojang_java: options.prefer_mojang_java,
+        disabled_java_runtimes: options.disabled_java_runtimes.clone(),
         required_major_version: resolved_version.java_version.major_version as u32,
         mojang_component: resolved_version.java_version.component.clone(),
     })
@@ -177,13 +152,12 @@ pub async fn launch_with_target(
         resolved_version.assets.as_deref(),
     )
     .await;
-    let launch_options =
-        LaunchOptions::new(&config, &instance, account, resolved_java.arch, quick_join)?;
+    let memory = options.memory.resolve(&instance, resolved_java.arch);
     info!(
         "Quick join: {:?} with target {:?}",
-        resolved_version.quick_join, launch_options.quick_join
+        resolved_version.quick_join, options.quick_join
     );
-    if let Account::Yggdrasil(account) = &launch_options.selected_account {
+    if let Account::Yggdrasil(account) = &options.account {
         // The module this calls logs nothing, so a failed injector install would
         // otherwise be silent.
         log::info!(
@@ -199,21 +173,22 @@ pub async fn launch_with_target(
         )
         .await?;
     }
-    let command_arguments = generate_command_arguments(
+    let launch_script = generate_launch_script(
         &minecraft_location,
         &instance,
-        &launch_options,
+        &options,
+        memory,
+        &resolved_java,
         &resolved_version,
-        resolved_java.major_version,
         &game_assets,
     )
     .await?;
 
     let result = spawn_minecraft_process(
-        command_arguments,
-        launch_options,
+        launch_script,
+        options,
+        memory,
         instance,
-        resolved_java.path,
         resolved_java.version,
         reporter,
     )
@@ -237,104 +212,17 @@ fn print_instance_info(instance: &Instance) {
     };
 }
 
-/// Quotes one argument for the shell the generated launch script runs under:
-/// POSIX single-quoting on Unix, `"…"` in a Windows batch file, and bare when
-/// there is nothing to protect.
-fn quote_shell_arg(argument: &str) -> String {
-    #[cfg(target_os = "windows")]
-    {
-        if argument.contains(' ') || argument.contains('\t') {
-            format!("\"{argument}\"")
-        } else {
-            argument.to_string()
-        }
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        format!("'{}'", argument.replace('\'', "'\\''"))
-    }
-}
-
-/// Builds the `java …` command line for the launch script. Every argument is
-/// shell-quoted, and an empty one is dropped so `java` cannot read it as the
-/// main class.
-fn build_launch_command(java_path: &Path, command_arguments: &[String]) -> String {
-    let mut command = match PLATFORM_INFO.os_family {
-        OsFamily::Windows => String::new(),
-        _ => "exec ".to_string(),
-    };
-    command.push_str(&quote_shell_arg(
-        &strip_unc_prefix(java_path.to_path_buf()).to_string_lossy(),
-    ));
-    for argument in command_arguments {
-        if argument.is_empty() {
-            continue;
-        }
-        command.push(' ');
-        command.push_str(&quote_shell_arg(argument));
-    }
-    command
-}
-
 /// Writes and runs the platform-specific launch script, streaming the game's
 /// stdout to latch the start markers reported through `reporter`.
 async fn spawn_minecraft_process(
-    command_arguments: Vec<String>,
+    launch_script: String,
     launch_options: LaunchOptions,
+    memory: MemorySizes,
     instance: Instance,
-    java_path: PathBuf,
     java_version: Option<String>,
     reporter: Arc<ChangeReporter<LaunchProgress>>,
 ) -> Result<u32> {
-    // TODO: ask Java to use the high-performance GPU.
     let instance_root = LOCATIONS.instances.get_instance_root(&instance.id);
-    let mut commands = String::new();
-    if PLATFORM_INFO.os_family != OsFamily::Windows {
-        commands.push_str("#!/bin/sh\n\n");
-    }
-    let comment_prefix = if PLATFORM_INFO.os_family == OsFamily::Windows {
-        "::"
-    } else {
-        "#"
-    };
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("Internal error")
-        .as_millis();
-    commands.push_str(&format!(
-        "{comment_prefix} This file is automatically generated by Conic Launcher.\n"
-    ));
-    commands.push_str(&format!(
-        "{comment_prefix} Conic Launcher has created this file at {timestamp}.\n"
-    ));
-    commands.push_str(&format!(
-        "{comment_prefix} NOTE: Don't use this file to launch game.\n\n"
-    ));
-    commands.push_str(&format!(
-        "cd {}\n",
-        quote_shell_arg(&instance_root.to_string_lossy())
-    ));
-    commands.push_str(&format!("{}\n", launch_options.execute_before_launch));
-    if !launch_options.wrap_command.trim().is_empty() {
-        commands.push_str(&format!("{} ", launch_options.wrap_command));
-    }
-    // todo(after java exec): add -Dfile.encoding=encoding.name() and other
-    // The access token rides in `command_arguments` (see `arguments.rs`), so the
-    // whole line is never logged — only the executable, the main class and the
-    // argument count.
-    let launch_command = build_launch_command(&java_path, &command_arguments);
-    info!(
-        "Launching {} with {} argument(s){}",
-        java_path.display(),
-        command_arguments.len(),
-        format_args!(" (before: {:?})", launch_options.execute_before_launch),
-    );
-    for argument in &command_arguments {
-        if argument.starts_with("-D") && !argument.contains("auth_access_token") {
-            debug!("  {argument}");
-        }
-    }
-    commands.push_str(&launch_command);
     let script_path = match PLATFORM_INFO.os_family {
         OsFamily::Windows => instance_root.join(".cache").join("conic-launch.bat"),
         _ => instance_root.join(".cache").join("conic-launch.sh"),
@@ -342,7 +230,7 @@ async fn spawn_minecraft_process(
     if let Some(script_path_parent) = script_path.parent() {
         std::fs::create_dir_all(script_path_parent)?;
     }
-    std::fs::write(&script_path, commands)?;
+    std::fs::write(&script_path, launch_script)?;
     info!("The startup script is written to {}", script_path.display());
 
     #[cfg(target_os = "windows")]
@@ -390,7 +278,7 @@ async fn spawn_minecraft_process(
     let exit_watch = running::register(
         instance.clone(),
         crash::LaunchInfo {
-            max_memory_mb: launch_options.max_memory,
+            max_memory_mb: memory.max_memory,
             java_version: java_version.unwrap_or_default(),
         },
         minecraft_process,
@@ -476,49 +364,11 @@ async fn spawn_minecraft_process(
         }
     }
 
-    let statistics_profile = match launch_options.selected_account {
+    let statistics_profile = match launch_options.account {
         Account::Microsoft(account) => StatisticsProfile::Microsoft(account.profile.uuid),
         Account::Offline(account) => StatisticsProfile::Offline(account.uuid),
         Account::Yggdrasil(account) => StatisticsProfile::Yggdrasil(account.identifier),
     };
     let _ = record_launch(statistics_profile, instance.id).await;
     Ok(pid)
-}
-
-#[cfg(test)]
-mod tests {
-    // Every test here exercises the Unix shell quoting, so on Windows the
-    // helpers are unused.
-    #[cfg(not(target_os = "windows"))]
-    use std::path::PathBuf;
-
-    #[cfg(not(target_os = "windows"))]
-    use super::{build_launch_command, quote_shell_arg};
-
-    #[cfg(not(target_os = "windows"))]
-    #[test]
-    fn an_empty_argument_is_dropped_from_the_launch_command() {
-        // An empty `extra_jvm_args` must not become an explicit empty word, or
-        // `java` reads it as the (missing) main class.
-        let command = build_launch_command(
-            &PathBuf::from("/usr/bin/java"),
-            &["-Xmx2G".to_string(), String::new(), "-jar".to_string()],
-        );
-        assert_eq!(command, "exec '/usr/bin/java' '-Xmx2G' '-jar'");
-    }
-
-    #[cfg(not(target_os = "windows"))]
-    #[test]
-    fn an_argument_with_spaces_survives_shell_quoting() {
-        assert_eq!(
-            quote_shell_arg("-Xdock:icon=/a b/minecraft.icns"),
-            "'-Xdock:icon=/a b/minecraft.icns'"
-        );
-    }
-
-    #[cfg(not(target_os = "windows"))]
-    #[test]
-    fn a_single_quote_is_closed_and_reopened() {
-        assert_eq!(quote_shell_arg("a'b"), "'a'\\''b'");
-    }
 }

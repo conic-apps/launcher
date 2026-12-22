@@ -10,7 +10,7 @@ use std::{
     },
 };
 
-use config::download::MirrorConfig;
+use crate::config::MirrorConfig;
 use log::debug;
 use serde::{Deserialize, Serialize};
 

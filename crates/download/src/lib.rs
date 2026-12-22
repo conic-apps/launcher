@@ -29,15 +29,16 @@ use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
 
-use config::download::DownloadConfig;
 use progress::{DownloadPhase, DownloadState};
 use shared::HTTP_CLIENT;
 
 pub mod checksum;
+mod config;
 pub mod error;
 pub(crate) mod mirror;
 pub mod progress;
 
+pub use crate::config::{DownloadConfig, MirrorConfig};
 pub use checksum::*;
 pub use error::*;
 use mirror::*;

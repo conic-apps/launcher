@@ -16,8 +16,7 @@
 //! for nothing leaves the instance on the launcher's defaults, which is why an
 //! empty [`Settings`] changes nothing.
 
-use config::launch::Server;
-use instance::InstanceConfig;
+use instance::{InstanceConfig, Server};
 
 /// The settings a source's configuration carries.
 #[derive(Clone, Default)]

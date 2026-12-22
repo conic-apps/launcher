@@ -4,22 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// A server the game enters automatically at launch.
-#[derive(Clone, Serialize, Deserialize)]
-pub struct Server {
-    pub ip: String,
-    /// Optional port number of the server, default is 25565.
-    pub port: Option<u16>,
-}
-
-#[derive(Clone, Serialize, Deserialize, Default)]
-pub enum GC {
-    Serial,
-    Parallel,
-    #[default]
-    G1,
-    Z,
-}
+pub use instance::{GC, Server};
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]

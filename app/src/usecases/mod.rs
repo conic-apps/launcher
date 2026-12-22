@@ -11,6 +11,7 @@ pub(crate) mod content_install;
 pub(crate) mod crash_report;
 pub(crate) mod game;
 pub(crate) mod generation;
+pub(crate) mod install;
 pub(crate) mod instance_import;
 pub(crate) mod launch;
 pub(crate) mod minecraft_update;

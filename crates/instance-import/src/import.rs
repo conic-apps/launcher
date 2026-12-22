@@ -8,9 +8,9 @@
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use config::Config;
 use download::progress::{DownloadSnapshot, DownloadState};
 use install as install_crate;
+use install::InstallSettings;
 use instance::{InstanceConfig, InstanceRuntime};
 use storage::LOCATIONS;
 
@@ -43,7 +43,7 @@ pub enum Progress {
 pub async fn import(
     plan: ImportPlan,
     name: &str,
-    config: Config,
+    settings: InstallSettings,
     sink: shared::Sink<Progress>,
 ) -> Result<()> {
     for file in &plan.unavailable {
@@ -62,13 +62,13 @@ pub async fn import(
         armed: true,
     };
 
-    let download_config = config.download.clone();
+    let download_config = settings.download.clone();
     let install_out = sink.clone();
     let install_sink: install_crate::InstallSink =
         Arc::new(move |progress| install_out(Progress::Game(progress)));
-    let language_config = config.clone();
+    let language_settings = settings.clone();
     let language_instance = instance.clone();
-    install_crate::install(config, instance, install_sink).await?;
+    install_crate::install(settings, instance, install_sink).await?;
 
     let instance_root = LOCATIONS.instances.get_instance_root(&id);
     let downloads: Vec<download::DownloadTask> = plan
@@ -115,7 +115,7 @@ pub async fn import(
     // The copied files may carry their own `options.txt`, which wins over the
     // install-time language write; applying it again here keeps the launcher's
     // language without dropping the source's other options.
-    install_crate::configure_instance_language(&language_config, &language_instance, true).await;
+    install_crate::configure_instance_language(&language_settings, &language_instance, true).await;
 
     lock.disarm();
     Ok(())

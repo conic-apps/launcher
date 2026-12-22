@@ -24,8 +24,6 @@ use storage::LOCATIONS;
 mod config;
 mod error;
 
-// `crate::` on both: this crate root declares a `config` module *and* depends
-// on the `config` crate, so a bare `config::` is ambiguous here (E0659).
 pub use crate::config::*;
 pub use crate::error::*;
 

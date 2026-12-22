@@ -2,41 +2,46 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::{collections::HashMap, path::Path};
+use std::{
+    collections::HashMap,
+    path::Path,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
-use log::info;
+use log::{debug, info};
 use regex::Regex;
 use zip::ZipArchive;
 
 use account::Account;
-use config::launch::GC;
 use install::vanilla::LOF4J2_CONFIGURATION;
-use instance::Instance;
+use instance::{GC, Instance};
+use java_discovery::ResolvedJava;
 use platform::PLATFORM_INFO;
-use platform::{DELIMITER, OsFamily};
+use platform::{DELIMITER, OsFamily, strip_unc_prefix};
 use shared::app_version;
 use storage::LOCATIONS;
 use storage::MinecraftLocation;
 use version::{QuickJoinSupport, ResolvedLibrary, ResolvedVersion};
 
 use super::error::*;
-use super::options::LaunchOptions;
+use super::options::{LaunchOptions, MemorySizes};
 use super::target::LaunchTarget;
 
 const DEFAULT_GAME_ICON: &[u8] = include_bytes!("./minecraft.icns");
 
-/// Generates the full command-line argument list to launch Minecraft.
+/// Generates the platform-specific launch script for Minecraft.
 ///
-/// `java_major_version` is the runtime the game will run on; it decides the JVM
-/// flags that only exist on newer runtimes. `None` leaves those out.
-pub async fn generate_command_arguments(
+/// `java` is the runtime the game will run on; its major version decides the JVM
+/// flags that only exist on newer runtimes. A missing version leaves those out.
+pub async fn generate_launch_script(
     minecraft_location: &MinecraftLocation,
     instance: &Instance,
     launch_options: &LaunchOptions,
+    memory: MemorySizes,
+    java: &ResolvedJava,
     version: &ResolvedVersion,
-    java_major_version: Option<u32>,
     game_assets: &Path,
-) -> Result<Vec<String>> {
+) -> Result<String> {
     let mut command_arguments = Vec::new();
 
     command_arguments.push(format!(
@@ -58,11 +63,11 @@ pub async fn generate_command_arguments(
         // path with spaces.
         command_arguments.push(format!("-Xdock:icon={game_icon}"));
     }
-    if launch_options.xmn_memory > 0 {
-        command_arguments.push(format!("-Xmn{}M", launch_options.xmn_memory));
+    if memory.xmn_memory > 0 {
+        command_arguments.push(format!("-Xmn{}M", memory.xmn_memory));
     }
-    if launch_options.max_memory > 0 {
-        command_arguments.push(format!("-Xmx{}M", launch_options.max_memory));
+    if memory.max_memory > 0 {
+        command_arguments.push(format!("-Xmx{}M", memory.max_memory));
     }
     if launch_options.ignore_invalid_minecraft_certificates {
         command_arguments.push("-Dfml.ignoreInvalidMinecraftCertificates=true".to_string());
@@ -97,7 +102,7 @@ pub async fn generate_command_arguments(
             command_arguments.push("-XX:+UseZGC".to_string());
         }
     }
-    if let Account::Yggdrasil(yggdrasil_account) = &launch_options.selected_account {
+    if let Account::Yggdrasil(yggdrasil_account) = &launch_options.account {
         let authlib_injector_path = LOCATIONS.launcher.authlib_injector.clone();
         command_arguments.push(format!(
             "-javaagent:{jar}={server}",
@@ -164,7 +169,10 @@ pub async fn generate_command_arguments(
     // malformed input. Java 8 refuses to start with the switch and has no such
     // intrinsic, so only 9 and up get it. It comes after the custom arguments, so it
     // also wins over a user's `-XX:+UseBASE64Intrinsics`.
-    if java_major_version.is_some_and(|major_version| major_version >= 9) {
+    if java
+        .major_version
+        .is_some_and(|major_version| major_version >= 9)
+    {
         command_arguments.push("-XX:-UseBASE64Intrinsics".to_string());
     }
     command_arguments.extend(
@@ -219,22 +227,16 @@ pub async fn generate_command_arguments(
     );
     game_options.insert(
         "auth_player_name",
-        launch_options.selected_account.get_profile_name(),
+        launch_options.account.get_profile_name(),
     );
-    game_options.insert(
-        "auth_uuid",
-        launch_options.selected_account.get_profile_uuid(),
-    );
+    game_options.insert("auth_uuid", launch_options.account.get_profile_uuid());
     game_options.insert(
         "auth_access_token",
-        launch_options.selected_account.get_access_token(),
+        launch_options.account.get_access_token(),
     );
-    game_options.insert(
-        "auth_session",
-        launch_options.selected_account.get_access_token(),
-    );
-    game_options.insert("user_properties", launch_options.user_properties.clone());
-    game_options.insert("user_type", launch_options.selected_account.get_user_type());
+    game_options.insert("auth_session", launch_options.account.get_access_token());
+    game_options.insert("user_properties", "{}".to_string());
+    game_options.insert("user_type", launch_options.account.get_user_type());
     game_options.insert("resolution_width", launch_options.width.to_string());
     game_options.insert("resolution_height", launch_options.height.to_string());
     command_arguments.extend(
@@ -265,7 +267,95 @@ pub async fn generate_command_arguments(
     if launch_options.is_demo {
         command_arguments.push("--demo".to_string());
     };
-    Ok(command_arguments)
+
+    // TODO: ask Java to use the high-performance GPU.
+    let instance_root = LOCATIONS.instances.get_instance_root(&instance.id);
+    let mut commands = String::new();
+    if PLATFORM_INFO.os_family != OsFamily::Windows {
+        commands.push_str("#!/bin/sh\n\n");
+    }
+    let comment_prefix = if PLATFORM_INFO.os_family == OsFamily::Windows {
+        "::"
+    } else {
+        "#"
+    };
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("Internal error")
+        .as_millis();
+    commands.push_str(&format!(
+        "{comment_prefix} This file is automatically generated by Conic Launcher.\n"
+    ));
+    commands.push_str(&format!(
+        "{comment_prefix} Conic Launcher has created this file at {timestamp}.\n"
+    ));
+    commands.push_str(&format!(
+        "{comment_prefix} NOTE: Don't use this file to launch game.\n\n"
+    ));
+    commands.push_str(&format!(
+        "cd {}\n",
+        quote_shell_arg(&instance_root.to_string_lossy())
+    ));
+    commands.push_str(&format!("{}\n", launch_options.execute_before_launch));
+    if !launch_options.wrap_command.trim().is_empty() {
+        commands.push_str(&format!("{} ", launch_options.wrap_command));
+    }
+    // todo(after java exec): add -Dfile.encoding=encoding.name() and other
+    // The access token rides in `command_arguments`, so the whole line is never
+    // logged — only the executable and the argument count.
+    let launch_command = build_launch_command(&java.path, &command_arguments);
+    info!(
+        "Launching {} with {} argument(s){}",
+        java.path.display(),
+        command_arguments.len(),
+        format_args!(" (before: {:?})", launch_options.execute_before_launch),
+    );
+    for argument in &command_arguments {
+        if argument.starts_with("-D") && !argument.contains("auth_access_token") {
+            debug!("  {argument}");
+        }
+    }
+    commands.push_str(&launch_command);
+    Ok(commands)
+}
+
+/// Quotes one argument for the shell the generated launch script runs under:
+/// POSIX single-quoting on Unix, `"…"` in a Windows batch file, and bare when
+/// there is nothing to protect.
+fn quote_shell_arg(argument: &str) -> String {
+    #[cfg(target_os = "windows")]
+    {
+        if argument.contains(' ') || argument.contains('\t') {
+            format!("\"{argument}\"")
+        } else {
+            argument.to_string()
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        format!("'{}'", argument.replace('\'', "'\\''"))
+    }
+}
+
+/// Builds the `java …` command line for the launch script. Every argument is
+/// shell-quoted, and an empty one is dropped so `java` cannot read it as the
+/// main class.
+fn build_launch_command(java_path: &Path, command_arguments: &[String]) -> String {
+    let mut command = match PLATFORM_INFO.os_family {
+        OsFamily::Windows => String::new(),
+        _ => "exec ".to_string(),
+    };
+    command.push_str(&quote_shell_arg(
+        &strip_unc_prefix(java_path.to_path_buf()).to_string_lossy(),
+    ));
+    for argument in command_arguments {
+        if argument.is_empty() {
+            continue;
+        }
+        command.push(' ');
+        command.push_str(&quote_shell_arg(argument));
+    }
+    command
 }
 
 /// The arguments that make the game enter a world or server, which differ by
@@ -398,6 +488,36 @@ fn format(template: &str, args: HashMap<&str, String>) -> String {
             args.get(&caps[1]).unwrap_or(&key).clone()
         })
         .to_string()
+}
+
+#[cfg(all(test, not(target_os = "windows")))]
+mod tests {
+    use super::{build_launch_command, quote_shell_arg};
+    use std::path::PathBuf;
+
+    #[test]
+    fn an_empty_argument_is_dropped_from_the_launch_command() {
+        // An empty `extra_jvm_args` must not become an explicit empty word, or
+        // `java` reads it as the (missing) main class.
+        let command = build_launch_command(
+            &PathBuf::from("/usr/bin/java"),
+            &["-Xmx2G".to_string(), String::new(), "-jar".to_string()],
+        );
+        assert_eq!(command, "exec '/usr/bin/java' '-Xmx2G' '-jar'");
+    }
+
+    #[test]
+    fn an_argument_with_spaces_survives_shell_quoting() {
+        assert_eq!(
+            quote_shell_arg("-Xdock:icon=/a b/minecraft.icns"),
+            "'-Xdock:icon=/a b/minecraft.icns'"
+        );
+    }
+
+    #[test]
+    fn a_single_quote_is_closed_and_reopened() {
+        assert_eq!(quote_shell_arg("a'b"), "'a'\\''b'");
+    }
 }
 
 #[cfg(test)]

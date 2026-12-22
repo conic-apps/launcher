@@ -57,5 +57,6 @@ pub(crate) async fn import(
             }
         })
     };
-    instance_import::import(plan, name, config, sink).await
+    let settings = crate::usecases::install::settings(&config);
+    instance_import::import(plan, name, settings, sink).await
 }

@@ -16,10 +16,10 @@ use once_cell::sync::Lazy;
 use quilt::QuiltVersionList;
 use vanilla::generate_download_info;
 
-use config::{Config, get_system_language};
 use download::progress::{DownloadSnapshot, DownloadState};
 use download::{Checksum, download_concurrent};
 use instance::{Instance, InstanceRuntime, ModLoaderType};
+use platform::get_system_language;
 use shared::HTTP_CLIENT;
 use shared::{ChangeReporter, Sink};
 use storage::LOCATIONS;
@@ -35,9 +35,11 @@ pub mod java;
 pub mod language;
 pub mod neoforge;
 pub mod quilt;
+mod settings;
 pub mod vanilla;
 
 pub use error::*;
+pub use settings::InstallSettings;
 
 static CACHE_EXPIRATION_SECONDS: u64 = 1800;
 
@@ -190,7 +192,11 @@ pub(crate) async fn fetch_maven_sha1(url: &str) -> Checksum {
 ///
 /// Runs the full pipeline: download the game files, install Java, then install
 /// the mod loader (Fabric, Forge, Quilt or NeoForge).
-pub async fn install(config: Config, instance: Instance, sink: InstallSink) -> Result<()> {
+pub async fn install(
+    settings: InstallSettings,
+    instance: Instance,
+    sink: InstallSink,
+) -> Result<()> {
     let reporter = Arc::new(ChangeReporter::new(sink));
     reporter.report(InstallProgress::Prepare);
     info!(
@@ -211,7 +217,7 @@ pub async fn install(config: Config, instance: Instance, sink: InstallSink) -> R
     download::progress::watch(
         &progress,
         |snapshot| reporter.report(InstallProgress::InstallGame(snapshot)),
-        download_concurrent(download_list, &progress, config.download.clone()),
+        download_concurrent(download_list, &progress, settings.download.clone()),
     )
     .await?;
 
@@ -219,11 +225,11 @@ pub async fn install(config: Config, instance: Instance, sink: InstallSink) -> R
     let progress = DownloadState::default();
     reporter.report(InstallProgress::InstallJava(progress.snapshot()));
 
-    if instance.config.launch_config.java_path.is_none() && config.prefer_mojang_java {
+    if instance.config.launch_config.java_path.is_none() && settings.prefer_mojang_java {
         download::progress::watch(
             &progress,
             |snapshot| reporter.report(InstallProgress::InstallJava(snapshot)),
-            java::install_for_instance(&instance, &progress, config.download.clone()),
+            java::install_for_instance(&instance, &progress, settings.download.clone()),
         )
         .await?;
     }
@@ -234,11 +240,11 @@ pub async fn install(config: Config, instance: Instance, sink: InstallSink) -> R
             ModLoaderProgress::Prepare,
         ));
         let mod_reporter = ModLoaderReporter::new(Arc::clone(&reporter));
-        let installer_java = resolve_installer_java(&config, &instance).await?;
+        let installer_java = resolve_installer_java(&settings, &instance).await?;
         install_mod_loader(runtime, installer_java.path.as_path(), &mod_reporter).await?;
     };
 
-    configure_instance_language(&config, &instance, false).await;
+    configure_instance_language(&settings, &instance, false).await;
 
     debug!("Saving lock file");
     tokio::fs::write(
@@ -268,7 +274,7 @@ fn print_runtime_info(runtime: &InstanceRuntime) {
 /// Resolves the Java executable used to run mod loader installers, applying the
 /// same selection logic as game launching (see `java_discovery::resolve_java_executable`).
 async fn resolve_installer_java(
-    config: &Config,
+    settings: &InstallSettings,
     instance: &Instance,
 ) -> Result<java_discovery::ResolvedJava> {
     let minecraft_location = LOCATIONS.minecraft.clone();
@@ -279,8 +285,8 @@ async fn resolve_installer_java(
     Ok(
         java_discovery::resolve_java_executable(&java_discovery::ResolveJavaOptions {
             instance_java_path: instance.config.launch_config.java_path.clone(),
-            prefer_mojang_java: config.prefer_mojang_java,
-            disabled_java_runtimes: config.disabled_java_runtime.clone(),
+            prefer_mojang_java: settings.prefer_mojang_java,
+            disabled_java_runtimes: settings.disabled_java_runtimes.clone(),
             required_major_version: resolved_version.java_version.major_version as u32,
             mojang_component: resolved_version.java_version.component.clone(),
         })
@@ -385,15 +391,19 @@ pub async fn install_mod_loader(
 /// "change game language on first launch" setting is enabled. A failed write is
 /// logged and does not abort the installation; `force` replaces an existing `lang`
 /// line, which the modpack installer needs after the pack's overrides.
-pub async fn configure_instance_language(config: &Config, instance: &Instance, force: bool) {
-    if !config.accessibility.change_game_language {
+pub async fn configure_instance_language(
+    settings: &InstallSettings,
+    instance: &Instance,
+    force: bool,
+) {
+    if !settings.change_game_language {
         return;
     }
     let options_txt_path = LOCATIONS
         .instances
         .get_instance_root(&instance.id)
         .join("options.txt");
-    let launcher_language = config
+    let launcher_language = settings
         .language
         .as_deref()
         .unwrap_or_else(|| get_system_language());

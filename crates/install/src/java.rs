@@ -12,8 +12,7 @@ use std::os::unix::fs::PermissionsExt;
 use log::info;
 use serde::{Deserialize, Serialize};
 
-use config::download::DownloadConfig;
-use download::{Checksum, progress::DownloadState};
+use download::{Checksum, DownloadConfig, progress::DownloadState};
 use instance::Instance;
 use platform::{OsArch, OsFamily, PLATFORM_INFO};
 use shared::HTTP_CLIENT;

@@ -7,10 +7,12 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+download.workspace = true
+instance.workspace = true
+platform.workspace = true
 storage.workspace = true
 shared.workspace = true
 serde.workspace = true
 toml.workspace = true
 log.workspace = true
-sys-locale.workspace = true
 thiserror.workspace = true

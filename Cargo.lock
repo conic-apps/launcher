@@ -679,11 +679,13 @@ dependencies = [
 name = "config"
 version = "0.0.0"
 dependencies = [
+ "download",
+ "instance",
  "log",
+ "platform",
  "serde",
  "shared",
  "storage",
- "sys-locale",
  "thiserror 2.0.21",
  "toml",
 ]
@@ -1158,7 +1160,6 @@ checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 name = "download"
 version = "0.0.0"
 dependencies = [
- "config",
  "futures",
  "log",
  "rayon",
@@ -2348,7 +2349,6 @@ dependencies = [
 name = "install"
 version = "0.0.0"
 dependencies = [
- "config",
  "download",
  "instance",
  "java-discovery",
@@ -2374,7 +2374,6 @@ dependencies = [
 name = "instance"
 version = "0.0.0"
 dependencies = [
- "config",
  "flate2",
  "log",
  "rayon",
@@ -2389,7 +2388,6 @@ dependencies = [
 name = "instance-import"
 version = "0.0.0"
 dependencies = [
- "config",
  "curseforge",
  "download",
  "futures",
@@ -2728,7 +2726,6 @@ name = "launch"
 version = "0.0.0"
 dependencies = [
  "account",
- "config",
  "download",
  "install",
  "instance",
@@ -2744,6 +2741,7 @@ dependencies = [
  "shared",
  "statistics",
  "storage",
+ "sysinfo",
  "thiserror 2.0.21",
  "tokio",
  "uuid",
@@ -3952,7 +3950,7 @@ dependencies = [
  "once_cell",
  "os_info",
  "serde",
- "sysinfo",
+ "sys-locale",
 ]
 
 [[package]]
