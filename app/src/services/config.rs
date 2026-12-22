@@ -26,7 +26,8 @@
 //! for the drawer's footer is `shared::app_version()`, which the updater sets.
 //! The rest of the `.slint` file is OS integration rather than a binding —
 //! `open_external`, `reveal_in_dir`, `copy_to_clipboard`, the Minecraft wiki url
-//! and `relaunch` — each owed by the surface that raises it.
+//! and `relaunch` — each owed by the surface that raises it, with `relaunch`
+//! shared through `support::process`.
 //!
 //! What this module cannot do, recorded rather than dropped:
 //!
@@ -52,12 +53,24 @@ use std::time::Duration;
 
 use iced::Task;
 
+use crate::graphics::{Flavor, Tokens};
 use crate::shared::Shared;
-use crate::tokens_for;
 
 /// The `.slint`'s `save_timer`: a text field reports `changed` per keystroke, so
 /// the write waits this long after the last one.
 const SAVE_DELAY: Duration = Duration::from_millis(400);
+
+/// The tokens the configured appearance resolves to.
+pub(crate) fn tokens_for(config: &config::Config) -> Tokens {
+    Tokens::new(
+        Flavor::resolve(
+            &config.appearance.theme,
+            config.appearance.theme_follow_system,
+            crate::native::dark_mode(),
+        ),
+        config.accessibility.high_contrast_mode,
+    )
+}
 
 /// `AppConfig.changed`, as the state of the save window it arms.
 pub struct ConfigBinding {
@@ -307,7 +320,6 @@ mod tests {
     use super::{
         ConfigBinding, gc_from_str, gc_to_str, parse_u8_keep, parse_usize_keep, resolve_locale,
     };
-    use crate::dark_mode_preference;
     use crate::shared::Shared;
 
     fn shared() -> Shared {
@@ -343,7 +355,7 @@ mod tests {
 
         let _pending = binding.changed(&mut shared);
 
-        assert_eq!(shared.tokens.flavor.is_dark(), dark_mode_preference());
+        assert_eq!(shared.tokens.flavor.is_dark(), crate::native::dark_mode());
     }
 
     #[test]

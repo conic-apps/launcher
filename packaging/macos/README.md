@@ -57,10 +57,10 @@ keys, two different values, and it matters:
 Every other key is a decision, and the comment above the `<plist>` explains each one. The one to
 check before editing anything else:
 
-- `CFBundleIdentifier` is `app.conicmc.launcher.slint`, matching `single_instance::APP_ID`. macOS
-  derives the TCC permission prompts, the notification identity, and whether two installed copies
-  count as "the same app" from it. Changing it orphans the existing single-instance socket and any
-  permissions the user has already granted.
+- `CFBundleIdentifier` is `app.conicmc.launcher`, matching `single_instance::APP_ID` and the Linux
+  application id. macOS derives the TCC permission prompts, the notification identity, and whether
+  two installed copies count as "the same app" from it. Changing it orphans the existing
+  single-instance socket and any permissions the user has already granted.
 
 ## `dmg/`
 

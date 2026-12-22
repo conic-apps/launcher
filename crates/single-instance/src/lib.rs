@@ -27,9 +27,10 @@ mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
 
-/// The platform locks are derived from this. It matches the macOS bundle
-/// identifier.
-pub const APP_ID: &str = "app.conicmc.launcher.slint";
+/// The platform locks are derived from this. It is the app's reverse-DNS
+/// identifier and matches the macOS bundle identifier and the Linux desktop
+/// entry's application id.
+pub const APP_ID: &str = "app.conicmc.launcher";
 
 #[cfg(target_os = "linux")]
 use linux as backend;

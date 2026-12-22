@@ -21,6 +21,7 @@ set -euo pipefail
 
 readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly CRATE=conic-launcher
+readonly APP_ID=app.conicmc.launcher
 readonly PAYLOAD="$ROOT/packaging/linux"
 readonly STAGE="$ROOT/app/.rpm"     # what cargo-rpm reads extra files from
 
@@ -114,8 +115,8 @@ if wants rpm; then
     require cargo-rpm "  (cargo install cargo-rpm)"
 fi
 
-[[ -f "$PAYLOAD/conic-launcher.desktop" ]] ||
-    die "$PAYLOAD/conic-launcher.desktop is missing"
+[[ -f "$PAYLOAD/$APP_ID.desktop" ]] ||
+    die "$PAYLOAD/$APP_ID.desktop is missing"
 [[ -f "$PAYLOAD/icons/256x256.png" ]] ||
     die "the icon set is missing; regenerate it with tools/generate-icons.py"
 
@@ -174,8 +175,8 @@ stage_payload() {
     local prefix="$1"
     local size
 
-    install -Dm644 "$PAYLOAD/conic-launcher.desktop" \
-        "$prefix/usr/share/applications/conic-launcher.desktop"
+    install -Dm644 "$PAYLOAD/$APP_ID.desktop" \
+        "$prefix/usr/share/applications/$APP_ID.desktop"
     install -Dm644 "$ROOT/LICENSE" "$prefix/usr/share/licenses/$CRATE/LICENSE"
 
     for size in "${ICON_SIZES[@]}"; do
@@ -273,7 +274,7 @@ if wants appimage; then
     # The self-updater's marker beside the executable: this copy is an AppImage
     # and replaces its own image file (`$APPIMAGE` is the fallback).
     printf 'appimage\n' > "$APPDIR/usr/bin/update-policy"
-    install -Dm644 "$PAYLOAD/conic-launcher.desktop" "$APPDIR/$CRATE.desktop"
+    install -Dm644 "$PAYLOAD/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
 
     # Two icon files at the AppDir root, and the difference matters:
     #   conic-launcher.png — the one `Icon=conic-launcher` in the desktop entry

@@ -5,8 +5,8 @@
 #![warn(clippy::self_named_module_files)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! The composition root: the config, the resolved theme, the embedded fonts, the
-//! window and the shell.
+//! The composition root: the config, the embedded fonts, the window and the
+//! shell.
 //!
 //! The layers below are declared here once: `shell` is the shell, `screens` and
 //! `overlays` what it draws together with the controllers that own their state,
@@ -31,69 +31,7 @@ mod window;
 
 use std::borrow::Cow;
 
-use graphics::{Flavor, Tokens};
 use shell::App;
-
-/// Parses the configured flavor, following the platform's scheme when the
-/// setting asks for it.
-///
-/// `system_dark` is passed in rather than read here so the resolution stays
-/// testable and this file stays free of platform calls.
-fn resolve_flavor(configured: &str, follow_system: bool, system_dark: bool) -> Flavor {
-    if follow_system {
-        return if system_dark {
-            Flavor::Mocha
-        } else {
-            Flavor::Latte
-        };
-    }
-
-    Flavor::from_name(configured)
-}
-
-/// The tokens the configured appearance resolves to: the `Theme` global's three
-/// inputs, which is what a settings change re-resolves.
-fn tokens_for(config: &config::Config) -> Tokens {
-    let flavor = resolve_flavor(
-        &config.appearance.theme,
-        config.appearance.theme_follow_system,
-        dark_mode_preference(),
-    );
-
-    Tokens::new(flavor, config.accessibility.high_contrast_mode)
-}
-
-/// What each platform needs beyond the plain window.
-///
-/// On macOS the frame stays and the title bar is drawn inside it, so the window is
-/// asked to hide its own title and let the content fill the whole title bar: that
-/// is what puts the traffic lights over the header. On Windows the frame is gone,
-/// and the shadow is what a frameless window keeps so it does not look pasted on
-/// the desktop. Linux needs an application id so the window is grouped with its
-/// `.desktop` entry.
-fn platform_window() -> iced::window::settings::PlatformSpecific {
-    #[allow(unused_mut)]
-    let mut specific = iced::window::settings::PlatformSpecific::default();
-
-    #[cfg(target_os = "macos")]
-    {
-        specific.title_hidden = true;
-        specific.titlebar_transparent = true;
-        specific.fullsize_content_view = true;
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        specific.undecorated_shadow = true;
-    }
-
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        specific.application_id = "io.github.conic_apps.conic_launcher".to_owned();
-    }
-
-    specific
-}
 
 fn main() -> iced::Result {
     storage::LOCATIONS.init();
@@ -128,15 +66,14 @@ fn main() -> iced::Result {
     ::shared::set_system_proxy(config.download.use_system_proxy);
     ::shared::http_cache::set_dir(storage::LOCATIONS.launcher.cache.join("http"));
 
-    let platform = platform::PLATFORM_INFO.clone();
     log::info!(
         "detected platform: {:?} ({})",
-        platform.os_type,
-        platform.os_family
+        platform::PLATFORM_INFO.os_type,
+        platform::PLATFORM_INFO.os_family
     );
 
-    spawn_startup_notices(&config);
-    watch_launches(single_instance);
+    crate::services::notifications::spawn_startup_notices(&config);
+    watch_application_launches(single_instance);
 
     // The window `App` declares: 840x532 at rest, and the same as the minimum,
     // with the decoration policy each platform needs. macOS keeps its native
@@ -151,7 +88,29 @@ fn main() -> iced::Result {
         // — runs the shell's own close flow, which asks first while a task is
         // running, so the window must not close itself.
         exit_on_close_request: false,
-        platform_specific: platform_window(),
+        platform_specific: {
+            #[allow(unused_mut)]
+            let mut specific = iced::window::settings::PlatformSpecific::default();
+
+            #[cfg(target_os = "macos")]
+            {
+                specific.title_hidden = true;
+                specific.titlebar_transparent = true;
+                specific.fullsize_content_view = true;
+            }
+
+            #[cfg(target_os = "windows")]
+            {
+                specific.undecorated_shadow = true;
+            }
+
+            #[cfg(all(unix, not(target_os = "macos")))]
+            {
+                specific.application_id = "app.conicmc.launcher".to_owned();
+            }
+
+            specific
+        },
         ..iced::window::Settings::default()
     };
 
@@ -192,7 +151,7 @@ fn acquire_single_instance() -> Option<single_instance::SingleInstance> {
 }
 
 /// Hands later launches to the running window, which is brought forward.
-fn watch_launches(single_instance: single_instance::SingleInstance) {
+fn watch_application_launches(single_instance: single_instance::SingleInstance) {
     let spawn = std::thread::Builder::new()
         .name("conic-single-instance".into())
         .spawn(move || {
@@ -209,96 +168,6 @@ fn watch_launches(single_instance: single_instance::SingleInstance) {
 
     if let Err(error) = spawn {
         log::error!("failed to start the single-instance watcher: {error}");
-    }
-}
-
-/// Posts the startup notices Slint's services raised: the update the previous
-/// session applied, the Minecraft release reminder, and the update check.
-fn spawn_startup_notices(config: &config::Config) {
-    let notices = crate::services::notifications::sink();
-
-    if let Some(version) = crate::usecases::update::applied_version() {
-        log::info!("the launcher was updated to {version}");
-        let url = release_url(&version);
-        notices(
-            ::shared::notification::Notice::new(::shared::notification::NoticeKind::UpdateApplied)
-                .with_arg(version)
-                .on_click(move || open_url(&url)),
-        );
-    }
-
-    if config.auto_update && crate::usecases::update::is_self_updating() {
-        let channel = config.update_channel.clone();
-        let notices = notices.clone();
-
-        support::runtime::spawn(async move {
-            let Some(version) = crate::usecases::update::run(channel).await else {
-                return;
-            };
-
-            notices(
-                ::shared::notification::Notice::new(
-                    ::shared::notification::NoticeKind::UpdateReady,
-                )
-                .with_arg(version)
-                .on_click(relaunch),
-            );
-        });
-    }
-
-    let reminder = config.accessibility.version_reminder;
-    if reminder.reminds_release() {
-        let language = crate::services::config::active_language_code(config.language.as_deref());
-
-        support::runtime::spawn(async move {
-            for version in crate::usecases::minecraft_update::check(reminder).await {
-                let language = language.clone();
-                let notice_version = version.clone();
-                notices(
-                    ::shared::notification::Notice::new(
-                        ::shared::notification::NoticeKind::MinecraftReleased,
-                    )
-                    .with_arg(version)
-                    .on_click(move || {
-                        let url = crate::services::config::minecraft_version_wiki_url(
-                            &language,
-                            &notice_version,
-                        );
-                        open_url(&url);
-                    }),
-                );
-            }
-        });
-    }
-}
-
-fn release_url(version: &str) -> String {
-    let version = version.trim().trim_start_matches(['v', 'V']);
-    format!("https://github.com/conic-apps/launcher/releases/tag/v{version}")
-}
-
-fn open_url(url: &str) {
-    if let Err(error) = open::that_detached(url) {
-        log::warn!("failed to open {url}: {error}");
-    }
-}
-
-fn relaunch() {
-    let exe = match std::env::current_exe() {
-        Ok(exe) => exe,
-        Err(error) => {
-            log::error!("failed to restart: {error}");
-            return;
-        }
-    };
-    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-
-    if let Err(error) = std::process::Command::new(exe)
-        .args(args)
-        .env("CONIC_RELAUNCH", "1")
-        .spawn()
-    {
-        log::error!("failed to restart: {error}");
     }
 }
 
@@ -324,12 +193,4 @@ fn cleanup_temp_folder() {
         }
         _ => (),
     }
-}
-
-/// Whether the platform is in dark mode, which is what `theme-follow-system`
-/// resolves against.
-fn dark_mode_preference() -> bool {
-    // The platform probe is not wired yet; until it is, the setting falls back to
-    // the configured flavor's own darkness. A probe belongs in `native`.
-    true
 }

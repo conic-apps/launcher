@@ -445,7 +445,7 @@ impl Setup {
 
         if changed {
             // The new roots only take effect on the next start.
-            if relaunch() {
+            if crate::support::process::relaunch() {
                 return iced::exit();
             }
 
@@ -690,37 +690,6 @@ fn copy_recursively(from: &Path, to: &Path) -> std::io::Result<()> {
     }
 
     Ok(())
-}
-
-/// `app_config::relaunch`: the next run, carrying the flag that tells it to wait
-/// for this process's single-instance claim.
-///
-/// The same helper as `crate::overlays::dialogs::controller`'s. It is module-private in both, as the
-/// two areas reached their own copy of `ui/services/app_config.rs`'s; a third
-/// caller is where it moves out.
-fn relaunch() -> bool {
-    let exe = match std::env::current_exe() {
-        Ok(exe) => exe,
-        Err(error) => {
-            log::error!("failed to restart: {error}");
-
-            return false;
-        }
-    };
-    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-
-    match std::process::Command::new(exe)
-        .args(args)
-        .env("CONIC_RELAUNCH", "1")
-        .spawn()
-    {
-        Ok(_) => true,
-        Err(error) => {
-            log::error!("failed to restart: {error}");
-
-            false
-        }
-    }
 }
 
 #[cfg(test)]

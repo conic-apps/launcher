@@ -163,6 +163,14 @@ pub fn leave_dock() {
     }
 }
 
+/// Whether the platform is in dark mode, which is what `theme-follow-system`
+/// resolves against.
+///
+/// The platform probe is not wired yet; until it is, this reports dark.
+pub fn dark_mode() -> bool {
+    true
+}
+
 /// Installs what has to be in place before the window exists.
 pub fn install() {
     #[cfg(target_os = "macos")]

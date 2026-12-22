@@ -115,7 +115,7 @@ build() {
 check() {
   # Catches a malformed entry before it is installed, where the symptom would
   # otherwise be a launcher that does not appear in the menu at all.
-  desktop-file-validate "$_root/packaging/linux/conic-launcher.desktop"
+  desktop-file-validate "$_root/packaging/linux/app.conicmc.launcher.desktop"
 }
 
 package() {
@@ -128,8 +128,8 @@ package() {
   # `packaging/linux/` is the one copy of the payload: the desktop entry and the
   # icon set, shared with the deb, the rpm and the AppImage. See
   # `packaging/linux/README.md`.
-  install -Dm644 packaging/linux/conic-launcher.desktop \
-    "$pkgdir/usr/share/applications/$pkgname.desktop"
+  install -Dm644 packaging/linux/app.conicmc.launcher.desktop \
+    "$pkgdir/usr/share/applications/app.conicmc.launcher.desktop"
 
   # Names the install form for `crates/update`, so its own updater is greyed out
   # rather than offering to overwrite files pacman owns. Without the marker the

@@ -51,6 +51,20 @@ impl Flavor {
         }
     }
 
+    /// The flavor the configured appearance resolves to, following the
+    /// platform's scheme when the setting asks for it.
+    pub fn resolve(configured: &str, follow_system: bool, system_dark: bool) -> Self {
+        if follow_system {
+            return if system_dark {
+                Self::Mocha
+            } else {
+                Self::Latte
+            };
+        }
+
+        Self::from_name(configured)
+    }
+
     /// Whether the flavor paints a dark interface.
     pub const fn is_dark(self) -> bool {
         !matches!(self, Self::Latte)
@@ -326,4 +340,25 @@ impl Tokens {
 fn with_alpha(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Flavor;
+
+    #[test]
+    fn following_the_system_uses_the_platform_scheme() {
+        assert_eq!(Flavor::resolve("Latte", true, true), Flavor::Mocha);
+        assert_eq!(Flavor::resolve("Mocha", true, false), Flavor::Latte);
+    }
+
+    #[test]
+    fn not_following_the_system_uses_the_configured_flavor() {
+        assert_eq!(Flavor::resolve("Latte", false, true), Flavor::Latte);
+        assert_eq!(
+            Flavor::resolve("Macchiato", false, false),
+            Flavor::Macchiato
+        );
+        assert_eq!(Flavor::resolve("unknown", false, false), Flavor::Mocha);
+    }
 }

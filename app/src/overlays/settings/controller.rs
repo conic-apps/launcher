@@ -1159,7 +1159,7 @@ mod tests {
         let (mut shared, binding) = binding();
         shared.config.appearance.theme_follow_system = true;
         shared.config.appearance.theme = "Mocha".to_owned();
-        shared.tokens = crate::tokens_for(&shared.config);
+        shared.tokens = crate::services::config::tokens_for(&shared.config);
 
         let view = binding.view(&shared);
         assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);

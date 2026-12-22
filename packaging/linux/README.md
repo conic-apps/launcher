@@ -40,9 +40,9 @@ desktop entry resolves against, and it is also the glob `app/.rpm/conic-launcher
 `%files` with. Renaming the installed files breaks both at once, silently — the packages install and
 the launcher has no icon.
 
-## `conic-launcher.desktop`
+## `app.conicmc.launcher.desktop`
 
-The desktop entry, installed to `/usr/share/applications/conic-launcher.desktop`.
+The desktop entry, installed to `/usr/share/applications/app.conicmc.launcher.desktop`.
 `Exec=conic-launcher %U` and `Icon=conic-launcher` are both load-bearing:
 
 - `Icon=conic-launcher` only resolves because the icon is installed under
@@ -50,8 +50,8 @@ The desktop entry, installed to `/usr/share/applications/conic-launcher.desktop`
   package installed with an invisible launcher.
 - `%U` is what registers `conic-launcher://` as a handled URL scheme (the `MimeType` line). Dropping
   it keeps the entry but silently removes the deep link.
-- `StartupWMClass=conic-launcher` matches the WM_CLASS the winit backend reports, which is the
-  executable name.
+- `StartupWMClass=app.conicmc.launcher` matches the WM_CLASS the winit backend reports, which is
+  iced's `application_id`, and the desktop file basename matches the Wayland app id.
 
 ### The localized `Comment`
 

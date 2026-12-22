@@ -411,7 +411,7 @@ impl DialogState {
 
                 // The child waits for this process's claim, so this one only goes
                 // once the next run is really up.
-                if relaunch() {
+                if crate::support::process::relaunch() {
                     closed.chain(iced::exit())
                 } else {
                     closed
@@ -819,33 +819,6 @@ pub(crate) fn loader_name(instance: &Instance) -> String {
         .as_ref()
         .map(ToString::to_string)
         .unwrap_or_default()
-}
-
-/// `app_config::relaunch`: the next run, carrying the flag that tells it to wait
-/// for this process's single-instance claim.
-fn relaunch() -> bool {
-    let exe = match std::env::current_exe() {
-        Ok(exe) => exe,
-        Err(error) => {
-            log::error!("failed to restart: {error}");
-
-            return false;
-        }
-    };
-    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-
-    match std::process::Command::new(exe)
-        .args(args)
-        .env("CONIC_RELAUNCH", "1")
-        .spawn()
-    {
-        Ok(_) => true,
-        Err(error) => {
-            log::error!("failed to restart: {error}");
-
-            false
-        }
-    }
 }
 
 #[cfg(test)]

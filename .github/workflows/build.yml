@@ -142,7 +142,7 @@ jobs:
           chmod +x /usr/local/bin/appimagetool
 
       - name: Validate the desktop entry
-        run: desktop-file-validate packaging/linux/conic-launcher.desktop
+        run: desktop-file-validate packaging/linux/app.conicmc.launcher.desktop
 
       # The one build step. `packaging/linux/package.sh` assembles the `.deb` with
       # `cargo deb`, the `.rpm` with `cargo rpm`, and the AppDir it hands to

@@ -106,7 +106,7 @@ rm -rf %{buildroot}
 %defattr(-,root,root,-)
 %license %{_usr}/share/licenses/%{name}/LICENSE
 %{_bindir}/%{name}
-%{_datadir}/applications/%{name}.desktop
+%{_datadir}/applications/app.conicmc.launcher.desktop
 # The hicolor ladder `tools/generate-icons.py` writes. Matching the directory
 # shape rather than naming the sizes means adding one is a change to the
 # generator, not to this file. Written without RPM macros on purpose: rpmbuild

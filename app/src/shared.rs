@@ -123,7 +123,7 @@ impl Shared {
     /// The state the loaded config seeds: the theme its appearance resolves to,
     /// and the catalogue its language names.
     pub fn new(config: config::Config) -> Self {
-        let tokens = super::tokens_for(&config);
+        let tokens = crate::services::config::tokens_for(&config);
         let locale = crate::services::config::select_locale(config.language.as_deref());
         // The components that cannot be handed a language read the active one, so
         // it is set here, once, before any element is built.

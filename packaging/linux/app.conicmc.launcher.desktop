@@ -18,5 +18,5 @@ Icon=conic-launcher
 Terminal=false
 Categories=Game;
 MimeType=x-scheme-handler/conic-launcher;
-StartupWMClass=conic-launcher
+StartupWMClass=app.conicmc.launcher
 Keywords=Minecraft;Launcher;

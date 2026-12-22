@@ -10,4 +10,5 @@ pub(crate) mod html_to_markdown;
 
 pub(crate) mod json;
 pub(crate) mod logs;
+pub(crate) mod process;
 pub(crate) mod runtime;

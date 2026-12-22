@@ -96,6 +96,10 @@ pub struct News {
     /// so a rebuild does not queue the same dead URL again; the feeds carry a
     /// few dozen images, which is bound enough that nothing evicts.
     images: HashMap<String, Option<Handle>>,
+    /// URLs whose fetch has been queued and whose answer has not arrived. A
+    /// rebuild runs on every scroll tick, so without this the same picture is
+    /// requested again before the first response lands.
+    in_flight: HashSet<String>,
     /// `NewsSearch.query`.
     query: String,
     /// The three filter rows, rebuilt whenever the filter can have moved.
@@ -286,6 +290,7 @@ impl News {
                 self.relayout(catalog)
             }
             Message::ImageArrived { url, image } => {
+                self.in_flight.remove(&url);
                 self.images.insert(url, image);
                 self.relayout(catalog)
             }
@@ -383,6 +388,9 @@ impl News {
         if let Some(decoded) = self.images.get(url) {
             return (decoded.clone(), false);
         }
+        if self.in_flight.contains(url) {
+            return (None, true);
+        }
         if queue.seen.insert(url.to_string()) {
             queue.pending.push(url.to_string());
         }
@@ -395,6 +403,7 @@ impl News {
         if pending.is_empty() {
             return Task::none();
         }
+        self.in_flight.extend(pending.iter().cloned());
 
         Task::stream(
             stream::iter(pending)
@@ -758,6 +767,7 @@ mod tests {
         news.session.finish_load(Ok(items), Ok(Vec::new()));
 
         let _ = news.relayout(Lang::default());
+        news.in_flight.clear();
         let url = "https://example.invalid/n1.png".to_string();
 
         let mut queue = ImageQueue::default();
@@ -768,6 +778,37 @@ mod tests {
         assert_eq!(queue.pending.len(), 1);
         // A card with no artwork has nothing to wait for.
         assert_eq!(news.image_for("", &mut queue), (None, false));
+    }
+
+    #[test]
+    fn a_picture_already_in_flight_is_not_queued_again() {
+        let mut news = News::default();
+        let first = item("a", "First", 2026, 3, 14);
+        let url = first.image_url.clone();
+        news.session.finish_load(Ok(vec![first]), Ok(Vec::new()));
+
+        let _ = news.relayout(Lang::default());
+        assert!(news.in_flight.contains(&url));
+
+        let _ = news.relayout(Lang::default());
+        assert_eq!(news.in_flight.len(), 1);
+
+        let mut queue = ImageQueue::default();
+        assert_eq!(news.image_for(&url, &mut queue), (None, true));
+        assert!(queue.pending.is_empty());
+
+        let _ = news.apply(
+            Message::ImageArrived {
+                url: url.clone(),
+                image: None,
+            },
+            Lang::default(),
+        );
+        assert!(!news.in_flight.contains(&url));
+
+        let mut queue = ImageQueue::default();
+        assert_eq!(news.image_for(&url, &mut queue), (None, false));
+        assert!(queue.pending.is_empty());
     }
 
     #[test]

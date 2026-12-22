@@ -93,6 +93,75 @@ pub fn sink() -> NoticeSink {
     })
 }
 
+/// Posts the startup notices: the update the previous session applied, the
+/// Minecraft release reminder, and the update check.
+pub(crate) fn spawn_startup_notices(config: &config::Config) {
+    let notices = sink();
+
+    if let Some(version) = crate::usecases::update::applied_version() {
+        log::info!("the launcher was updated to {version}");
+        let url = release_url(&version);
+        notices(
+            Notice::new(NoticeKind::UpdateApplied)
+                .with_arg(version)
+                .on_click(move || open_url(&url)),
+        );
+    }
+
+    if config.auto_update && crate::usecases::update::is_self_updating() {
+        let channel = config.update_channel.clone();
+        let notices = notices.clone();
+
+        crate::support::runtime::spawn(async move {
+            let Some(version) = crate::usecases::update::run(channel).await else {
+                return;
+            };
+
+            notices(
+                Notice::new(NoticeKind::UpdateReady)
+                    .with_arg(version)
+                    .on_click(|| {
+                        crate::support::process::relaunch();
+                    }),
+            );
+        });
+    }
+
+    let reminder = config.accessibility.version_reminder;
+    if reminder.reminds_release() {
+        let language = crate::services::config::active_language_code(config.language.as_deref());
+
+        crate::support::runtime::spawn(async move {
+            for version in crate::usecases::minecraft_update::check(reminder).await {
+                let language = language.clone();
+                let notice_version = version.clone();
+                notices(
+                    Notice::new(NoticeKind::MinecraftReleased)
+                        .with_arg(version)
+                        .on_click(move || {
+                            let url = crate::services::config::minecraft_version_wiki_url(
+                                &language,
+                                &notice_version,
+                            );
+                            open_url(&url);
+                        }),
+                );
+            }
+        });
+    }
+}
+
+fn release_url(version: &str) -> String {
+    let version = version.trim().trim_start_matches(['v', 'V']);
+    format!("https://github.com/conic-apps/launcher/releases/tag/v{version}")
+}
+
+fn open_url(url: &str) {
+    if let Err(error) = open::that_detached(url) {
+        log::warn!("failed to open {url}: {error}");
+    }
+}
+
 /// Every posted notice as one wake-up on the event loop.
 pub fn subscription() -> Subscription<Message> {
     Subscription::run(|| {

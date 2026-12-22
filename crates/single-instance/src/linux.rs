@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! Single-instance guard on Linux, over the session bus. The primary instance owns
-//! the well-known name `app.conicmc.launcher.slint.SingleInstance` and serves its
+//! the well-known name `app.conicmc.launcher.SingleInstance` and serves its
 //! object path; a later launch finds the name taken, calls the primary's
 //! `ExecuteCallback` with its own command line and quits.
 
