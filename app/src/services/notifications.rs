@@ -15,8 +15,8 @@
 //! # What is the caller's
 //!
 //! The timers, as the ported cards document: this module says which beat
-//! follows which as a [`Task`], and the shell is what schedules it. Every
-//! duration below is the `.slint`'s own.
+//! follows which as a [`Task`], and the card's own widget carries the toss
+//! until it lands. Every duration below is the `.slint`'s own.
 //!
 //! # The `NoticeSink`
 //!
@@ -30,9 +30,8 @@
 //! * A preview's deadline pauses while the pointer is over its card. iced's
 //!   toast reports presses and no hover, so the deadline keeps running under the
 //!   pointer.
-//! * The 160ms body fade before a preview's action runs (`body-fade-timer`) and
-//!   the 450ms toss of a dismissed one (`fall-timer`) exist only to animate; iced
-//!   has no element opacity or subtree rotation, so both land at once.
+//! * The 160ms body fade before a preview's action runs (`body-fade-timer`)
+//!   exists only to animate; the action runs at once.
 //! * The panel's own beats — `starting` for 16ms, the 220ms slide in and the
 //!   180ms out — are the layer's, next to the panel that draws them.
 //!
@@ -236,6 +235,10 @@ pub enum Message {
     Activate(u64),
     /// `dismiss`: the notice starts leaving from the centre and the previews.
     Dismiss(u64),
+    /// The toast's checkmark started its toss.
+    Fall(u64),
+    /// The toss landed: the notice is dropped from both lists.
+    FallDone(u64),
     /// The leave finished: the notice is dropped from both lists.
     Remove(u64),
     /// `expire`: only the preview goes.
@@ -267,6 +270,7 @@ pub struct NotificationCard {
     pub body: String,
     pub has_action: bool,
     pub closing: bool,
+    pub falling: bool,
 }
 
 /// An action the notice carries, and what a press does to the card after it ran.
@@ -341,6 +345,7 @@ impl Notifications {
             body: body(notice.kind, notice.body.as_deref(), &notice.args),
             has_action: notice.action.is_some(),
             closing: false,
+            falling: false,
         };
 
         self.items.insert(0, card.clone());
@@ -373,6 +378,27 @@ impl Notifications {
                 }
 
                 Task::perform(sleep(PREVIEW_LEAVE), move |()| Message::Remove(id))
+            }
+            Message::Fall(id) => {
+                if let Some(preview) = self.previews.iter_mut().find(|card| card.id == id)
+                    && !preview.closing
+                    && !preview.falling
+                {
+                    preview.falling = true;
+                }
+
+                Task::none()
+            }
+            Message::FallDone(id) => {
+                let landed = self
+                    .previews
+                    .iter()
+                    .any(|card| card.id == id && card.falling);
+                if landed {
+                    self.remove(id);
+                }
+
+                Task::none()
             }
             Message::Remove(id) => {
                 self.remove(id);
@@ -462,7 +488,7 @@ impl Notifications {
         let Some(preview) = self.previews.iter_mut().find(|card| card.id == id) else {
             return Task::none();
         };
-        if preview.closing {
+        if preview.closing || preview.falling {
             return Task::none();
         }
 
@@ -677,6 +703,49 @@ mod tests {
 
         assert_eq!(notifications.previews().len(), 0);
         assert_eq!(notifications.count(), 1);
+    }
+
+    #[test]
+    fn a_falling_preview_tosses_before_the_notice_goes() {
+        let mut notifications = Notifications::new();
+        let dropped = Arc::new(AtomicBool::new(false));
+        let flag = DropFlag(Arc::clone(&dropped));
+        let _ = notifications.push(Notice::new(NoticeKind::TaskFinished).on_click(move || {
+            drop(flag);
+        }));
+        let id = first(&notifications).id;
+
+        let _ = notifications.update(Message::Fall(id));
+
+        assert!(notifications.previews[0].falling);
+        assert!(!notifications.previews[0].closing);
+        assert_eq!(notifications.count(), 1);
+        assert!(!dropped.load(Ordering::SeqCst));
+
+        // A deadline cannot cut a toss short: the fall owns the exit.
+        let _ = notifications.update(Message::Deadline(id));
+        assert!(!notifications.previews[0].closing);
+        assert_eq!(notifications.previews().len(), 1);
+
+        let _ = notifications.update(Message::FallDone(id));
+
+        assert!(dropped.load(Ordering::SeqCst));
+        assert_eq!(notifications.count(), 0);
+        assert_eq!(notifications.previews().len(), 0);
+    }
+
+    #[test]
+    fn a_toss_cancelled_by_opening_the_centre_drops_no_card() {
+        let mut notifications = Notifications::new();
+        let _ = notifications.push(Notice::new(NoticeKind::TaskFinished));
+        let id = first(&notifications).id;
+
+        let _ = notifications.update(Message::Fall(id));
+        notifications.open();
+        let _ = notifications.update(Message::FallDone(id));
+
+        assert_eq!(notifications.count(), 1);
+        assert_eq!(notifications.previews().len(), 0);
     }
 
     #[test]

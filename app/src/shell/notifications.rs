@@ -56,6 +56,8 @@ impl App {
                     Centre::ClearAll => Some(Binding::ClearAll),
                     Centre::NotificationExpire(id) => Some(Binding::Expire(id)),
                     Centre::NotificationDismiss(id) => Some(Binding::Dismiss(id)),
+                    Centre::NotificationFall(id) => Some(Binding::Fall(id)),
+                    Centre::NotificationFallDone(id) => Some(Binding::FallDone(id)),
                     Centre::NotificationActivate(_)
                     | Centre::TaskActivate(_)
                     | Centre::TaskCancel(_)

@@ -19,20 +19,20 @@
 //! * `TaskToast`'s five-second deadline and the hover that pauses it (the
 //!   [`Deadline`] widget owns both),
 //! * the 160ms body fade before a preview's action runs,
-//! * `NotificationRow`'s toss (a per-frame `animation-tick()` parabola with its
-//!   own rotation), the `clear-index * 40ms` stagger of Clear all and the
-//!   panel's 180ms slide.
+//! * the `clear-index * 40ms` stagger of Clear all and the panel's 180ms slide.
 //!
-//! The caller keeps a card mounted while its leave plays and drops it when the
-//! animation ends. The progress sweep, hover fills and stack layout match the
-//! `.slint`; the remaining differences are:
+//! `NotificationRow`'s toss owns its 450ms parabola and slot collapse, and
+//! reports [`Message::NotificationFallDone`] when it lands. The caller keeps a
+//! card mounted while its leave plays and drops it when the animation ends. The
+//! progress sweep, hover fills and stack layout match the `.slint`; the
+//! remaining differences are:
 //!
 //! * The queued task's card dims its ink rather than the whole card; iced has no
 //!   opacity on a plain container.
 //! * `overflow: elide` clips, as everywhere else in the port: a task's detail is
 //!   cut rather than ellipsized.
-//! * The toast body fade and the 450ms tossing dismiss play as the normal 200ms
-//!   leave; a subtree rotation is not available on the wrapper.
+//! * The toast body fade runs as the normal 200ms leave, so the action waits for
+//!   no separate beat.
 
 use std::time::Duration;
 
@@ -52,7 +52,7 @@ use iced::widget::Faded;
 use iced::widget::{column, container, keyed_column, mouse_area, opaque, row, space, stack, text};
 use iced::{
     Background, Border, Color, Element, Event, Font, Length, Padding, Point, Rectangle, Shadow,
-    Size, Theme, Vector, alignment, mouse, window,
+    Size, Theme, Transformation, Vector, alignment, mouse, window,
 };
 
 use crate::graphics::theme::Tokens;
@@ -67,6 +67,56 @@ const ROW_FADE_LEAVE: Duration = Duration::from_millis(160);
 const CLEAR_STAGGER: Duration = Duration::from_millis(40);
 const PREVIEW_LIFETIME: Duration = Duration::from_secs(5);
 const PREVIEW_LEAVE: Duration = Duration::from_millis(220);
+
+/// `NotificationRow`'s `fall-timer`: how long the toast's toss runs.
+const FALL_DURATION: Duration = Duration::from_millis(450);
+/// `fall-ticking`'s `animation-tick() - fall-start` is divided by one second,
+/// and the timer stops it at 0.45.
+const FALL_SECONDS: f32 = 0.45;
+/// `fall-dx: root.fall-t * -620px`.
+const FALL_DX: f32 = -620.0;
+/// `fall-dy: root.fall-t * -110px + root.fall-t * root.fall-t * 2400px`.
+const FALL_DY_LIFT: f32 = -110.0;
+const FALL_DY_GRAVITY: f32 = 2400.0;
+/// `fall-rotation: root.fall-t * -50deg`.
+const FALL_ROTATION: f32 = -50.0;
+/// The slot's `animate height { delay: 250ms; duration: 200ms; easing:
+/// cubic-bezier(0.33, 1, 0.68, 1); }` while falling.
+const FALL_SLOT_DELAY: Duration = Duration::from_millis(250);
+const FALL_SLOT_COLLAPSE: Duration = Duration::from_millis(200);
+/// Room around the flying card in its opacity group, for the floating shadow.
+const FALL_GROUP_MARGIN: f32 = 36.0;
+
+fn fall_slot_easing(x: f32) -> f32 {
+    cubic_bezier(0.33, 1.0, 0.68, 1.0, x)
+}
+
+/// The `.slint`'s `fall-dx`, `fall-dy`, `fall-rotation` and `fall-alpha` at a
+/// time fraction.
+fn fall_pose(progress: f32) -> (f32, f32, f32, f32) {
+    let t = progress.clamp(0.0, 1.0) * FALL_SECONDS;
+    let dx = t * FALL_DX;
+    let dy = t * FALL_DY_LIFT + t * t * FALL_DY_GRAVITY;
+    let rotation = (t * FALL_ROTATION).to_radians();
+    let alpha = (1.0 - t / FALL_SECONDS).clamp(0.0, 1.0);
+
+    (dx, dy, rotation, alpha)
+}
+
+/// The `.slint`'s animated row height while the card tosses.
+fn fall_slot(elapsed: Duration) -> f32 {
+    let after_delay = elapsed.saturating_sub(FALL_SLOT_DELAY);
+    let progress = (after_delay.as_secs_f32() / FALL_SLOT_COLLAPSE.as_secs_f32()).clamp(0.0, 1.0);
+
+    if progress <= 0.0 {
+        return 1.0;
+    }
+    if progress >= 1.0 {
+        return 0.0;
+    }
+
+    1.0 - fall_slot_easing(progress)
+}
 
 fn panel_enter_curve(x: f32) -> f32 {
     cubic_bezier(0.0, 0.47, 0.25, 1.0, x)
@@ -408,6 +458,286 @@ impl<'a, Message: 'a> From<MinHeight<'a, Message>> for Element<'a, Message> {
     }
 }
 
+/// Draws a dismissed toast along the `.slint`'s 450ms toss, fading it as it
+/// goes and collapsing the slot it leaves behind.
+struct Toss<'a, Message> {
+    content: Element<'a, Message>,
+    falling: bool,
+    on_finish: Message,
+}
+
+impl<'a, Message> Toss<'a, Message> {
+    fn new(content: impl Into<Element<'a, Message>>, falling: bool, on_finish: Message) -> Self {
+        Self {
+            content: content.into(),
+            falling,
+            on_finish,
+        }
+    }
+}
+
+struct TossState {
+    active: bool,
+    started: Option<Instant>,
+    progress: f32,
+    slot: f32,
+    finished: bool,
+}
+
+impl TossState {
+    fn new() -> Self {
+        Self {
+            active: false,
+            started: None,
+            progress: 0.0,
+            slot: 1.0,
+            finished: false,
+        }
+    }
+}
+
+impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Toss<'_, Message> {
+    fn size(&self) -> Size<Length> {
+        self.content.as_widget().size()
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.content.as_widget().size_hint()
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.content)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.content));
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<TossState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(TossState::new())
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let content = self
+            .content
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, limits);
+        let size = content.size();
+        let slot = if self.falling {
+            tree.state.downcast_ref::<TossState>().slot
+        } else {
+            1.0
+        };
+
+        layout::Node::with_children(Size::new(size.width, size.height * slot), vec![content])
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            if let Some(content) = layout.children().next() {
+                self.content.as_widget_mut().operate(
+                    &mut tree.children[0],
+                    content,
+                    renderer,
+                    operation,
+                );
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        if let Event::Window(window::Event::RedrawRequested(now)) = event {
+            let state = tree.state.downcast_mut::<TossState>();
+
+            if self.falling {
+                if !state.active {
+                    state.active = true;
+                    state.started = Some(*now);
+                    state.progress = 0.0;
+                    state.slot = 1.0;
+                    state.finished = false;
+                }
+
+                let started = state.started.unwrap_or(*now);
+                let elapsed = now.saturating_duration_since(started);
+                let progress =
+                    (elapsed.as_secs_f32() / FALL_DURATION.as_secs_f32()).clamp(0.0, 1.0);
+                let slot = fall_slot(elapsed);
+
+                if (slot - state.slot).abs() > f32::EPSILON {
+                    state.slot = slot;
+                    shell.invalidate_layout();
+                }
+                state.progress = progress;
+
+                if progress < 1.0 {
+                    shell.request_redraw();
+                } else if !state.finished {
+                    state.finished = true;
+                    shell.publish(self.on_finish.clone());
+                }
+            } else if state.active {
+                *state = TossState::new();
+                shell.invalidate_layout();
+                shell.request_redraw();
+            }
+        }
+
+        if let Some(content) = layout.children().next() {
+            self.content.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                content,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        if self.falling {
+            return mouse::Interaction::default();
+        }
+
+        match layout.children().next() {
+            Some(content) => self.content.as_widget().mouse_interaction(
+                &tree.children[0],
+                content,
+                cursor,
+                viewport,
+                renderer,
+            ),
+            None => mouse::Interaction::default(),
+        }
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let Some(content) = layout.children().next() else {
+            return;
+        };
+        let state = tree.state.downcast_ref::<TossState>();
+        let progress = if self.falling { state.progress } else { 0.0 };
+
+        if progress <= 0.0 {
+            self.content.as_widget().draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                content,
+                cursor,
+                viewport,
+            );
+
+            return;
+        }
+        if progress >= 1.0 {
+            return;
+        }
+
+        let (dx, dy, rotation, alpha) = fall_pose(progress);
+        if alpha <= 0.0 {
+            return;
+        }
+
+        let bounds = content.bounds();
+        let center = bounds.center();
+        let transformation = Transformation::translate(center.x + dx, center.y + dy)
+            * Transformation::rotate(rotation)
+            * Transformation::translate(-center.x, -center.y);
+        let group_bounds = Rectangle {
+            x: bounds.x - FALL_GROUP_MARGIN,
+            y: bounds.y - FALL_GROUP_MARGIN,
+            width: bounds.width + FALL_GROUP_MARGIN * 2.0,
+            height: bounds.height + FALL_GROUP_MARGIN * 2.0,
+        };
+
+        renderer.with_group(
+            group_bounds,
+            renderer::Group::opacity(alpha).transformed(transformation),
+            |renderer| {
+                self.content.as_widget().draw(
+                    &tree.children[0],
+                    renderer,
+                    theme,
+                    style,
+                    content,
+                    cursor,
+                    viewport,
+                );
+            },
+        );
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &iced::Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<iced::advanced::overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        self.content.as_widget_mut().overlay(
+            &mut tree.children[0],
+            layout.children().next()?,
+            renderer,
+            viewport,
+            translation,
+        )
+    }
+}
+
+impl<'a, Message: Clone + 'a> From<Toss<'a, Message>> for Element<'a, Message> {
+    fn from(toss: Toss<'a, Message>) -> Self {
+        Self::new(toss)
+    }
+}
+
 /// One running task: `TaskItem` in `globals/tasks.slint`, with the two
 /// `TaskText` lookups resolved by the caller.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -520,6 +850,8 @@ pub struct NotificationItem {
     has_action: bool,
     /// `closing`.
     closing: bool,
+    /// `falling`: a toast's toss is in flight.
+    falling: bool,
 }
 
 impl NotificationItem {
@@ -532,6 +864,7 @@ impl NotificationItem {
             body: String::new(),
             has_action: false,
             closing: false,
+            falling: false,
         }
     }
 
@@ -569,6 +902,12 @@ impl NotificationItem {
     /// `closing`.
     pub fn closing(mut self, closing: bool) -> Self {
         self.closing = closing;
+        self
+    }
+
+    /// `falling`.
+    pub fn falling(mut self, falling: bool) -> Self {
+        self.falling = falling;
         self
     }
 }
@@ -1031,12 +1370,11 @@ impl<'a> TaskToast<'a> {
 
 /// One notification card: `NotificationRow` in the `.slint` file.
 ///
-/// The `.slint` component carries eight properties that only steer its own
-/// animations; they are kept as builders so the caller can read the same
-/// configuration, but each one's effect is the caller's: `slide-distance` and
-/// `slide-on-exit` its slide, `clearing` and `clear-index` its stagger,
-/// `fall-on-dismiss` its toss, `floating` this card's shadow, and
-/// `fade-on-body-click` the 160ms body fade.
+/// The `.slint` component carries properties that steer its own animations;
+/// they are kept as builders. `slide-distance`, `slide-on-exit`, `clearing` and
+/// `clear-index` shape the slide and stagger the row wraps, `fall-on-dismiss`
+/// turns its checkmark into the toss, `floating` draws this card's shadow and
+/// `fade-on-body-click` names the 160ms body fade left to the caller.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NotificationRow<'a> {
     item: &'a NotificationItem,
@@ -1126,7 +1464,9 @@ impl<'a> NotificationRow<'a> {
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let item = self.item;
         let floating = self.floating;
-        let closing = item.closing || self.clearing;
+        let leaving = item.closing || self.clearing;
+        let falling = self.fall_on_dismiss && item.falling;
+        let closing = leaving || falling;
         let text_right = TEXT_INSET_RIGHT - TEXT_INSET_LEFT;
 
         let body_text = text(item.body.clone())
@@ -1218,12 +1558,17 @@ impl<'a> NotificationRow<'a> {
         }
 
         let icon = icon_column(tokens, item.icon.clone(), tokens.text);
+        let dismiss_message = if self.fall_on_dismiss {
+            Message::NotificationFall(item.id)
+        } else {
+            Message::NotificationDismiss(item.id)
+        };
         let dismiss = dismiss_button(
             tokens,
             NOTICE_DISMISS_ICON,
             tokens.text,
             !closing,
-            Message::NotificationDismiss(item.id),
+            dismiss_message,
         );
         let dismiss = container(dismiss)
             .width(Length::Fill)
@@ -1256,7 +1601,16 @@ impl<'a> NotificationRow<'a> {
                 ..container::Style::default()
             });
 
-        let content: Element<'static, Message> = opaque(card);
+        let content: Element<'static, Message> = if self.fall_on_dismiss {
+            Toss::new(
+                opaque(card),
+                falling,
+                Message::NotificationFallDone(item.id),
+            )
+            .into()
+        } else {
+            opaque(card)
+        };
 
         let fading_only = !self.slide_on_exit;
         let leave = if self.clearing || fading_only {
@@ -1275,7 +1629,7 @@ impl<'a> NotificationRow<'a> {
             Easing::Custom(row_leave_curve)
         };
 
-        let mut animate = Animate::enter(content, !closing)
+        let mut animate = Animate::enter(content, !leaving)
             .opacity(0.0, 1.0)
             .enter_duration(ROW_ENTER)
             .enter_easing(Easing::Custom(row_enter_curve))
@@ -1663,6 +2017,7 @@ pub fn notification_item(
         .body(card.body.as_str())
         .has_action(card.has_action)
         .closing(card.closing)
+        .falling(card.falling)
 }
 
 /// The task card for one shared task row.
@@ -1745,6 +2100,10 @@ pub enum Message {
     NotificationActivate(u64),
     /// `NotificationState.dismiss`: the notice itself goes.
     NotificationDismiss(u64),
+    /// `NotificationRow`'s checkmark on a toast: the preview starts its toss.
+    NotificationFall(u64),
+    /// The toss landed: the notice and its preview are dropped.
+    NotificationFallDone(u64),
     /// `NotificationState.expire`: only the preview goes.
     NotificationExpire(u64),
 }
@@ -1821,5 +2180,32 @@ mod tests {
 
         assert_eq!(row.travel(), 0.0);
         assert_eq!(toast.travel(), 24.0);
+    }
+
+    #[test]
+    fn the_toss_follows_the_slint_parabola() {
+        let (dx, dy, rotation, alpha) = fall_pose(1.0);
+        assert!((dx + 279.0).abs() < 0.01);
+        assert!((dy - 436.5).abs() < 0.01);
+        assert!((rotation.to_degrees() + 22.5).abs() < 0.01);
+        assert!(alpha.abs() < 1e-6);
+
+        let (_, rising, turn, half) = fall_pose(0.5);
+        assert!(half > 0.0 && half < 1.0);
+        assert!((half - 0.5).abs() < 1e-6);
+        assert!(rising > 0.0);
+        assert!((turn.to_degrees() + 11.25).abs() < 0.01);
+
+        // The toss lifts a little before gravity takes it down.
+        let (_, lift, _, _) = fall_pose(0.05);
+        assert!(lift < 0.0);
+    }
+
+    #[test]
+    fn the_toss_slot_holds_then_collapses() {
+        assert_eq!(fall_slot(Duration::ZERO), 1.0);
+        assert_eq!(fall_slot(Duration::from_millis(250)), 1.0);
+        assert_eq!(fall_slot(Duration::from_millis(450)), 0.0);
+        assert!(fall_slot(Duration::from_millis(350)) > 0.0);
     }
 }
