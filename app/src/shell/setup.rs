@@ -66,6 +66,7 @@ impl App {
     pub(super) fn route_setup(
         &self,
         message: screens::setup::Message,
+        was_first_step: bool,
         was_last_step: bool,
     ) -> Option<crate::screens::setup::controller::Message> {
         use screens::setup::Message as Wizard;
@@ -91,6 +92,11 @@ impl App {
                 crate::screens::setup::controller::Message::PickStorage(which),
             ),
             Wizard::Close => Some(crate::screens::setup::controller::Message::Skip),
+            // Back on the first step leaves the wizard, the same as its close
+            // button.
+            Wizard::Back if was_first_step => {
+                Some(crate::screens::setup::controller::Message::Skip)
+            }
             // The last step's forward button is the only one that finishes; an
             // intermediate one is the screen's own step swap.
             Wizard::Next if was_last_step => {
@@ -114,6 +120,8 @@ impl App {
         // to be read before that update: moving *onto* the last step is not the
         // same press as pressing forward on it. A second press while the last
         // step is still sliding in is ignored rather than finishing early.
+        let was_first_step = self.screens.setup.is_first_step()
+            && self.screens.setup.shown() == self.screens.setup.requested();
         let was_last_step = self.screens.setup.is_last_step()
             && self.screens.setup.shown() == self.screens.setup.requested();
         let task = self.screens.update(
@@ -154,7 +162,7 @@ impl App {
             }
         }
 
-        if let Some(binding) = self.route_setup(inner, was_last_step) {
+        if let Some(binding) = self.route_setup(inner, was_first_step, was_last_step) {
             let task = self
                 .setup
                 .update(binding, &mut self.shared)

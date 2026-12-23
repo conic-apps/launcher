@@ -145,9 +145,6 @@ fn footer_button_border() -> Border {
 /// The wash the `.slint` draws *over* the fill rather than mixing into it.
 const WASH_HOVER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0x2f as f32 / 255.0);
 const WASH_PRESSED: Color = Color::from_rgba(1.0, 1.0, 1.0, 0x6f as f32 / 255.0);
-/// `opacity: root.disabled ? 0.7 : 1.0`, multiplied into the colours a `view`
-/// can reach because it cannot dim a subtree.
-const DISABLED_ALPHA: f32 = 0.7;
 /// A footer button's label and the icon's 4px gap.
 const FOOTER_LABEL_SIZE: f32 = 13.0;
 const FOOTER_ICON_SIZE: f32 = 20.0;
@@ -515,6 +512,11 @@ impl SetupScreen {
     /// Whether the mounted step is the add-account step.
     pub fn is_add_account_shown(&self) -> bool {
         self.shown() == Step::AddAccount
+    }
+
+    /// Whether the wizard is on its first step, where Back skips the wizard.
+    pub fn is_first_step(&self) -> bool {
+        self.wanted == 0
     }
 
     /// Whether the forward button is on the last step and therefore finishes the
@@ -902,7 +904,6 @@ impl SetupScreen {
             .icon("chevron-back")
             .fill(tokens.blue)
             .width(Some(FOOTER_BUTTON_WIDTH))
-            .disabled(self.wanted == 0)
             .on_press(Message::Back);
 
         let next = FooterButton::new(tokens, self.next_label())
@@ -1140,7 +1141,6 @@ struct FooterButton<'a> {
     fill: Color,
     width: Option<f32>,
     stretch: bool,
-    disabled: bool,
     on_press: Option<AppMessage>,
 }
 
@@ -1153,7 +1153,6 @@ impl<'a> FooterButton<'a> {
             fill: tokens.blue,
             width: None,
             stretch: false,
-            disabled: false,
             on_press: None,
         }
     }
@@ -1180,19 +1179,13 @@ impl<'a> FooterButton<'a> {
         self
     }
 
-    fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-
     fn on_press(mut self, message: Message) -> Self {
         self.on_press = Some(AppMessage::Setup(message));
         self
     }
 
     fn view(self) -> Element<'a, AppMessage> {
-        let alpha = if self.disabled { DISABLED_ALPHA } else { 1.0 };
-        let label = with_alpha(self.tokens.text_inverse, alpha);
+        let label = self.tokens.text_inverse;
 
         let mut content = row![].spacing(FOOTER_ICON_GAP).align_y(Vertical::Center);
 
@@ -1227,13 +1220,13 @@ impl<'a> FooterButton<'a> {
             },
             FOOTER_BUTTON_HEIGHT,
         )
-        .rest(with_alpha(self.fill, alpha))
-        .hover(with_alpha(self.fill, alpha))
-        .press(with_alpha(self.fill, alpha))
+        .rest(self.fill)
+        .hover(self.fill)
+        .press(self.fill)
         .wash(WASH_HOVER, WASH_PRESSED)
         .border(footer_button_border());
 
-        if let Some(message) = self.on_press.filter(|_| !self.disabled) {
+        if let Some(message) = self.on_press {
             button = button.on_press(message);
         }
 
