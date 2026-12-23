@@ -20,7 +20,6 @@ use super::overlays;
 use super::screens::{self, Screens};
 use super::shared::Shared;
 use super::window::title_bar::{self, TitleBar};
-use shortcuts::{on_key, on_pointer};
 
 // Feature-owned shell slices.
 mod accounts;
@@ -42,7 +41,6 @@ mod notifications;
 mod palette;
 mod settings;
 mod setup;
-mod shortcuts;
 mod tasks;
 mod view;
 mod window;
@@ -341,10 +339,11 @@ impl App {
 
         // The first run opens on the wizard; everything else starts on the game
         // screen. `config.setup_completed` is the only record of that choice.
-        if !app.shared.config.setup_completed {
+        let first_run = !app.shared.config.setup_completed;
+        if first_run {
             app.shared.navigation.current = Screen::Setup;
-            let data = app.setup.data(&app.shared);
-            app.screens.setup.set_data(data);
+            app.shared.navigation.stage = crate::shared::TransitionStage::Starting;
+            app.sync_setup_screen();
         }
 
         let size = iced::window::latest()
@@ -360,10 +359,28 @@ impl App {
                 .map(|instances| Message::Instances(std::sync::Arc::new(instances)));
         let attach = super::native::attach_window().map(|()| Message::WindowAttached);
         let favorites = app.content.load_favorites().map(Message::Content);
+        let intro = if first_run {
+            Task::batch([
+                Task::perform(
+                    async {
+                        tokio::time::sleep(crate::shared::SETTLE).await;
+                    },
+                    |()| Message::SwapRunning,
+                ),
+                Task::perform(
+                    async {
+                        tokio::time::sleep(crate::shared::SETTLE + crate::shared::SWAP).await;
+                    },
+                    |()| Message::Settled,
+                ),
+            ])
+        } else {
+            Task::none()
+        };
 
         (
             app,
-            Task::batch([size, accounts, refresh, instances, attach, favorites]),
+            Task::batch([size, accounts, refresh, instances, attach, favorites, intro]),
         )
     }
 
@@ -582,6 +599,7 @@ impl App {
             crate::services::tasks::subscription().map(Message::Tasks),
             crate::services::notifications::subscription().map(Message::Notifications),
             crate::services::notifications::target_subscription().map(Message::TaskNotice),
+            setup::reopen_subscription(),
             super::native::quit_requests().map(|()| Message::QuitRequested),
             super::native::focus_requests().map(|()| Message::FocusRequested),
             super::native::fullscreen_changes().map(Message::Fullscreen),
@@ -627,4 +645,64 @@ fn palette_key(key: iced::keyboard::Key<&str>) -> bool {
         key,
         Key::Named(Named::Escape | Named::Enter | Named::ArrowUp | Named::ArrowDown)
     )
+}
+
+/// The window's key shortcuts, which `app.slint`'s `FocusScope` binds.
+///
+/// Slint's `Control` is the command key on macOS and the control key everywhere
+/// else, which is what iced's [`Modifiers::command`](iced::keyboard::Modifiers::command)
+/// is too. `⌘Q` is bound here as well as on the platform's terminate hook: an
+/// unpackaged run has no application menu, so AppKit never sees the key.
+pub(super) fn on_key(
+    key: iced::keyboard::Key,
+    modifiers: iced::keyboard::Modifiers,
+) -> Option<Message> {
+    use iced::keyboard::Key;
+    use iced::keyboard::key::Named;
+
+    if modifiers.command() {
+        // `⌘/` belongs to the command palette's own subscription, which also
+        // sees it while its search field has focus.
+        if let Key::Character("w" | "W" | "q" | "Q") = key.as_ref() {
+            return Some(Message::QuitRequested);
+        }
+    }
+
+    match key.as_ref() {
+        Key::Named(Named::Escape) => Some(Message::Escape),
+        Key::Named(Named::Enter) => Some(Message::DialogConfirm),
+        Key::Character(c) if !modifiers.command() && !modifiers.control() && !modifiers.alt() => {
+            let mut chars = c.chars();
+            match (chars.next(), chars.next()) {
+                (Some(digit @ '1'..='9'), None) => {
+                    Some(Message::DialogShortcut((digit as u8 - b'0') as usize))
+                }
+                _ => None,
+            }
+        }
+        Key::Named(Named::ArrowUp) => Some(Message::MoveSelection(-1)),
+        Key::Named(Named::ArrowDown) => Some(Message::MoveSelection(1)),
+        _ => None,
+    }
+}
+
+/// The pointer, for the background's parallax: its position while it is inside the
+/// window, and `None` once it leaves — leaving is a target of zero, not a position,
+/// so the picture eases back rather than snapping.
+pub(super) fn on_pointer(
+    event: iced::Event,
+    _status: iced::event::Status,
+    _window: iced::window::Id,
+) -> Option<Message> {
+    use crate::services::background::Message as Background;
+
+    match event {
+        iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => Some(
+            Message::Background(Background::Pointer(Some((position.x, position.y)))),
+        ),
+        iced::Event::Mouse(iced::mouse::Event::CursorLeft) => {
+            Some(Message::Background(Background::Pointer(None)))
+        }
+        _ => None,
+    }
 }

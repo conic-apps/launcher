@@ -197,9 +197,18 @@ impl<'a> AccountAddMicrosoft<'a> {
             _ => self.waiting(tokens),
         };
 
+        let key = match self.shown {
+            "auth-code" | "waiting" => 10,
+            "processing" => 11,
+            "device-code" => 12,
+            "error" => 13,
+            _ => 0,
+        };
+
         SlideTransition::new(body)
             .phase(self.phase)
             .direction(self.direction)
+            .key(key)
             .into()
     }
 

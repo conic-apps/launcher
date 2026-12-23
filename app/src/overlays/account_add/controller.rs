@@ -1096,7 +1096,7 @@ fn content_key(page: Page, microsoft: &MicrosoftState, yggdrasil: &YggdrasilStat
     hasher.finish()
 }
 
-fn classify_yggdrasil_error(error: &account::Error) -> YggdrasilFailure {
+pub(crate) fn classify_yggdrasil_error(error: &account::Error) -> YggdrasilFailure {
     use YggdrasilFailure::*;
 
     match error {
@@ -1128,7 +1128,7 @@ fn classify_yggdrasil_error(error: &account::Error) -> YggdrasilFailure {
     }
 }
 
-fn yggdrasil_failure_message(failure: &YggdrasilFailure) -> String {
+pub(crate) fn yggdrasil_failure_message(failure: &YggdrasilFailure) -> String {
     use crate::i18n::account::account_add_yggdrasil as text;
     use YggdrasilFailure::*;
 
@@ -1169,7 +1169,7 @@ fn server_details(
     (name, homepage)
 }
 
-fn progress_kind(event: &LoginEvent) -> Option<&'static str> {
+pub(crate) fn progress_kind(event: &LoginEvent) -> Option<&'static str> {
     Some(match event {
         LoginEvent::Prepare => "prepare",
         LoginEvent::RequestDeviceCode => "request-device-code",
@@ -1192,13 +1192,13 @@ fn device_code_tick(flow: u64) -> Task<Message> {
     )
 }
 
-fn copy_text(text: &str) {
+pub(crate) fn copy_text(text: &str) {
     if let Err(error) = crate::services::config::copy_to_clipboard(text) {
         log::warn!("failed to write to the clipboard: {error}");
     }
 }
 
-fn open_url(url: &str) {
+pub(crate) fn open_url(url: &str) {
     if url.is_empty() {
         return;
     }
@@ -1208,7 +1208,7 @@ fn open_url(url: &str) {
 }
 
 /// The callback page's colours, off the live theme tokens.
-fn callback_palette(tokens: Tokens) -> authcode::Palette {
+pub(crate) fn callback_palette(tokens: Tokens) -> authcode::Palette {
     authcode::Palette {
         window: rgba(tokens.crust),
         card: rgba(tokens.dialog_background),
@@ -1223,7 +1223,7 @@ fn callback_palette(tokens: Tokens) -> authcode::Palette {
 }
 
 /// The callback page's sentences, in the launcher's language.
-fn callback_messages(shared: &Shared) -> authcode::Messages {
+pub(crate) fn callback_messages(shared: &Shared) -> authcode::Messages {
     use crate::i18n::account::account_add_microsoft as text;
 
     authcode::Messages {
@@ -1252,7 +1252,7 @@ fn rgba(color: iced::Color) -> authcode::Rgba {
 
 /// The authorize URL of the browser flow, pointed at the loopback listener and
 /// carrying its `state`.
-fn authorize_url(redirect_uri: &str, state: &str) -> String {
+pub(crate) fn authorize_url(redirect_uri: &str, state: &str) -> String {
     format!(
         "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize\
          ?client_id=94a1414e-e9ad-4bda-94f0-3368d979b0cc\

@@ -134,7 +134,7 @@ impl<'a> SetupAccountAdd<'a> {
         // A stretching title pins the selector to the right; it still wraps, so a
         // long translation cannot push the selector out.
         let heading = row![
-            text("Sign in")
+            text(crate::i18n::account::account_add::sign_in())
                 .size(HEADING_SIZE)
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, HEADING_ALPHA))
@@ -162,7 +162,16 @@ impl<'a> SetupAccountAdd<'a> {
             _ => self.microsoft.view(tokens).map(Message::Microsoft),
         };
 
-        let body = SlideTransition::new(body).phase(phase).direction(direction);
+        let key = match shown {
+            "microsoft" => 1,
+            "yggdrasil" => 2,
+            "offline" => 3,
+            _ => 0,
+        };
+        let body = SlideTransition::new(body)
+            .phase(phase)
+            .direction(direction)
+            .key(key);
 
         column![heading, body].width(Length::Fill).into()
     }

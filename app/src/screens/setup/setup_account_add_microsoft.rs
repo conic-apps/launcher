@@ -253,21 +253,33 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
         };
 
         let body: Element<'a, Message> = match shown {
-            "error" => text(format!("Login failed: {}", self.error))
-                .size(PARAGRAPH_SIZE)
-                .font(tokens.body_font())
-                .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
-                .wrapping(Wrapping::Word)
-                .width(Length::Fill)
-                .into(),
+            "error" => text(
+                crate::i18n::account::account_add_microsoft::login_failed()
+                    .replace("{}", self.error),
+            )
+            .size(PARAGRAPH_SIZE)
+            .font(tokens.body_font())
+            .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
+            .wrapping(Wrapping::Word)
+            .width(Length::Fill)
+            .into(),
             "processing" => self.processing(tokens),
             "device-code" => self.device_code(tokens),
             _ => self.auth_code(tokens),
         };
 
+        let key = match shown {
+            "auth-code" => 10,
+            "processing" => 11,
+            "device-code" => 12,
+            "error" => 13,
+            _ => 0,
+        };
+
         SlideTransition::new(body)
             .phase(phase)
             .direction(direction)
+            .key(key)
             .into()
     }
 
@@ -447,6 +459,7 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
                     tokens,
                     crate::i18n::account::account_add_microsoft::log_in()
                 )
+                .fill_width()
                 .background(tokens.blue)
                 .text_color(tokens.text_inverse)
                 .on_press(Message::OpenLoginUrl)

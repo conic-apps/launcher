@@ -5,24 +5,23 @@
 //! `screens/setup/setup-theme.slint`: the appearance step — the theme group
 //! without a title, at full width.
 //!
-//! What the `.slint` shows is the follow-system row and then `ThemeRow`, the four
-//! flavour swatches. `ThemeRow` is an *overlay* component
-//! (`ui/overlays/settings/theme-row.slint`) and is not ported yet, so this step
-//! draws the group with its one row and the swatches are owed by the overlays
-//! wave. Meanwhile the follow-system row takes `group-last`, so the group still
-//! rounds its bottom corners; the swatch row takes that back when it lands.
+//! The `.slint` shows the follow-system row and then `ThemeRow`, the four
+//! flavour swatches. `ThemeRow` is the same overlay component the appearance
+//! settings draw, and it sits in the group as its last child so it rounds the
+//! two bottom corners.
 //!
 //! `Theme.active` — the flavour the swatches are checked against — is
-//! `Tokens.flavor` once they land, and the palette transition the `.slint` arms
-//! on a user change is [`Tokens::transitions_enabled`]: the switch reports the
-//! change and the screen is what arms the fade, exactly as `AppConfig.changed`
-//! is the screen's to raise.
+//! `Tokens.flavor` while follow-system is on and the configured value otherwise,
+//! which the caller resolves. A chosen tile arms
+//! [`Tokens::transitions_enabled`], the same way the follow-system switch does.
 
 use iced::widget::column;
 use iced::{Element, Length, Padding};
 
 use crate::graphics::Tokens;
 use crate::graphics::widgets::{SettingGroup, SettingItem, Switch};
+
+use crate::overlays::settings::theme_row::{self, ThemeRow};
 
 use super::wizard_text::{WizardMessage, WizardTitle};
 
@@ -35,18 +34,24 @@ const GROUP_TOP: f32 = 16.0;
 pub enum Message {
     /// `AppConfig.theme-follow-system`, with the value the switch moved to.
     FollowSystem(bool),
+    /// `ThemeRow.chosen`: the new `AppConfig.theme`.
+    Theme(&'static str),
 }
 
 /// The appearance step.
-pub struct SetupTheme {
+pub struct SetupTheme<'a> {
     follow_system: bool,
+    selected_theme: &'a str,
+    previews: [Option<iced::widget::image::Handle>; 4],
 }
 
-impl SetupTheme {
+impl<'a> SetupTheme<'a> {
     pub fn new() -> Self {
         Self {
             // `AppConfig.theme-follow-system`'s default.
             follow_system: true,
+            selected_theme: "",
+            previews: [None, None, None, None],
         }
     }
 
@@ -56,22 +61,47 @@ impl SetupTheme {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let row: Element<'_, Message> =
-            SettingItem::new(tokens, crate::i18n::setup::setup_theme::follow_system_dark_mode())
-                .description(crate::i18n::setup::setup_theme::uses_latte_when_the_system_is_set_to_light_mode_otherwise_uses_mocha())
-                .icon("moon")
-                .icon_outline(true)
-                .group_first(true)
-                .group_last(true)
-                .trailing(
-                    Switch::new(tokens)
-                        .checked(self.follow_system)
-                        .on_toggle(Message::FollowSystem(!self.follow_system)),
-                )
-                .into();
+    /// `Theme.active`: the flavour the tiles outline.
+    pub fn selected_theme(mut self, selected_theme: &'a str) -> Self {
+        self.selected_theme = selected_theme;
+        self
+    }
 
-        let group = iced::widget::container(SettingGroup::new(tokens, [row]))
+    /// The four theme previews, in `theme_row::THEMES` order.
+    pub fn previews(mut self, previews: [Option<iced::widget::image::Handle>; 4]) -> Self {
+        self.previews = previews;
+        self
+    }
+
+    pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
+        let follow_system = SettingItem::new(
+            tokens,
+            crate::i18n::setup::setup_theme::follow_system_dark_mode(),
+        )
+        .description(
+            crate::i18n::setup::setup_theme::uses_latte_when_the_system_is_set_to_light_mode_otherwise_uses_mocha(),
+        )
+        .icon("moon")
+        .icon_outline(true)
+        .group_first(true)
+        .trailing(
+            Switch::new(tokens)
+                .checked(self.follow_system)
+                .on_toggle(Message::FollowSystem(!self.follow_system)),
+        );
+
+        let tiles = ThemeRow::new()
+            .selected(self.selected_theme)
+            .swatches_disabled(self.follow_system)
+            .previews(self.previews);
+
+        let tile_view: Element<'a, Message> = tiles.view(tokens).map(|message| match message {
+            theme_row::Message::Chosen(theme) => Message::Theme(theme),
+        });
+
+        let group = SettingGroup::new(tokens, [follow_system.into(), tile_view]);
+
+        let inner = iced::widget::container(group)
             .padding(Padding {
                 top: GROUP_TOP,
                 ..Padding::ZERO
@@ -82,14 +112,14 @@ impl SetupTheme {
             WizardTitle::new(crate::i18n::setup::setup_theme::choose_a_color_scheme()).view(tokens),
             WizardMessage::new(crate::i18n::setup::setup_theme::conic_launcher_supports_multiple_color_schemes_pick_one_that_suits_your_style())
             .view(tokens),
-            group,
+            inner,
         ]
         .width(Length::Fill)
         .into()
     }
 }
 
-impl Default for SetupTheme {
+impl Default for SetupTheme<'_> {
     fn default() -> Self {
         Self::new()
     }

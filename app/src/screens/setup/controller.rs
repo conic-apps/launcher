@@ -97,6 +97,9 @@ use iced::Task;
 use instance::{InstanceConfig, InstanceLaunchConfig};
 use shared::notification::{Notice, NoticeKind};
 
+use crate::overlays::settings::settings_game;
+use crate::overlays::settings::settings_jvm::{self, JavaRuntime};
+use crate::screens::setup::account as setup_account;
 use crate::screens::setup::setup_storage::PickStorage;
 use crate::screens::setup::{ImportState, Step, WizardData};
 use crate::shared::Shared;
@@ -141,6 +144,18 @@ pub enum Message {
     Language(String),
     /// The appearance step's follow-system switch moved.
     FollowSystem(bool),
+    /// A theme tile was chosen.
+    Theme(&'static str),
+    /// A launch-options row.
+    Game(settings_game::Message),
+    /// A Java-settings row.
+    Jvm(settings_jvm::Message),
+    /// The add-account step's own messages.
+    Account(setup_account::Message),
+    /// The account list needs re-reading after an account was added.
+    AccountAdded,
+    /// The Java scan answered.
+    JavaScanned(Result<Vec<java_discovery::JavaRuntime>, String>),
     /// `create-latest-release` / `-snapshot`.
     Create(Channel),
     /// The manifest fetch and the instance write finished: the version the
@@ -187,8 +202,18 @@ pub struct Setup {
     snapshot: Creating,
     /// The three storage rows.
     picks: StoragePicks,
+    /// Whether the storage step has been answered, read once at construction
+    /// and moved by `finish` / `skip` so projecting the screen does not touch
+    /// the bootstrap file on every keystroke.
+    storage_configured: bool,
     /// Whether the Java step's `init` has run this visit.
     java_checked: bool,
+    /// The add-account step's flows.
+    account: setup_account::SetupAccountFlow,
+    /// The detected Java runtimes and the scan's state.
+    runtimes: Vec<JavaRuntime>,
+    scanning: bool,
+    scan_error: String,
 }
 
 impl Setup {
@@ -199,15 +224,18 @@ impl Setup {
             release: Creating::default(),
             snapshot: Creating::default(),
             picks: StoragePicks::resolved(),
+            storage_configured: storage::load_overrides().initialized,
             java_checked: false,
+            account: crate::screens::setup::account::SetupAccountFlow::new(),
+            runtimes: Vec::new(),
+            scanning: false,
+            scan_error: String::new(),
         }
     }
 
     /// What Rust knows that the wizard prints, for `SetupScreen::with_data` and
     /// for the re-seed a press asks for.
     ///
-    /// `storage_configured` is read off the bootstrap file every time, because
-    /// `finish` and `skip` write it and the step list is built from it.
     pub fn data(&self, shared: &Shared) -> WizardData {
         WizardData {
             language: shared.config.language.clone().unwrap_or_default(),
@@ -216,7 +244,7 @@ impl Setup {
             instances_location: self.picks.instances.to_string_lossy().into_owned(),
             follow_system: shared.config.appearance.theme_follow_system,
             jvm_auto_install_supported: jvm_auto_install_supported(),
-            storage_configured: storage::load_overrides().initialized,
+            storage_configured: self.storage_configured,
             import: ImportState {
                 creating_release: self.release.running,
                 creating_snapshot: self.snapshot.running,
@@ -225,6 +253,13 @@ impl Setup {
                 created_release: self.release.version.clone(),
                 created_snapshot: self.snapshot.version.clone(),
             },
+            account: self.account.data(&shared.accounts),
+            launch_width: shared.config.launch.width.to_string(),
+            launch_height: shared.config.launch.height.to_string(),
+            max_memory: shared.config.launch.max_memory.to_string(),
+            java_runtimes: self.runtimes.clone(),
+            java_scanning: self.scanning,
+            java_scan_error: self.scan_error.clone(),
         }
     }
 
@@ -244,6 +279,40 @@ impl Setup {
                 shared.tokens.transitions_enabled = true;
 
                 Task::done(Message::ConfigChanged)
+            }
+            Message::Theme(theme) => {
+                shared.config.appearance.theme = theme.to_owned();
+                shared.tokens.transitions_enabled = true;
+
+                Task::done(Message::ConfigChanged)
+            }
+            Message::Game(message) => {
+                apply_game(message, shared);
+
+                Task::done(Message::ConfigChanged)
+            }
+            Message::Jvm(message) => self.apply_jvm(message, shared),
+            Message::Account(setup_account::Message::Added) => Task::done(Message::AccountAdded),
+            Message::Account(message) => self.account.update(message, shared).map(Message::Account),
+            Message::AccountAdded => Task::none(),
+            Message::JavaScanned(result) => {
+                self.scanning = false;
+                match result {
+                    Ok(runtimes) => {
+                        let disabled = &shared.config.disabled_java_runtime;
+                        self.runtimes = runtimes
+                            .into_iter()
+                            .map(|runtime| java_row(runtime, disabled))
+                            .collect();
+                        self.scan_error.clear();
+                    }
+                    Err(error) => {
+                        self.runtimes.clear();
+                        self.scan_error = error;
+                    }
+                }
+
+                Task::none()
             }
             Message::Create(channel) => self.create_latest(channel, shared),
             Message::Created { channel, result } => {
@@ -298,15 +367,37 @@ impl Setup {
             // The `.slint` step is recreated per visit, so its `init` runs once
             // each time; this is the same moment one level up.
             self.java_checked = false;
+            self.account.reset();
+            // Stored picks are only committed on `finish`; an abandoned visit's
+            // rows go back to the roots the launcher actually uses.
+            self.picks = StoragePicks::resolved();
 
             return None;
         }
 
-        if from == Screen::Setup && !self.settled {
-            return Some(Message::Abandoned);
+        if from == Screen::Setup {
+            self.account.close();
+            if !self.settled {
+                return Some(Message::Abandoned);
+            }
         }
 
         None
+    }
+
+    /// The add-account step was mounted: bind its browser listener when the
+    /// Microsoft screen is the one showing.
+    pub fn account_mounted(&mut self, shared: &Shared) -> Task<Message> {
+        self.account
+            .update(setup_account::Message::Mounted, shared)
+            .map(Message::Account)
+    }
+
+    /// Leaving the add-account step: stop its flows and release the listener.
+    pub fn close_account(&mut self, shared: &Shared) -> Task<Message> {
+        self.account
+            .update(setup_account::Message::Close, shared)
+            .map(Message::Account)
     }
 
     /// The Java step's `init`: on a platform that cannot download a runtime,
@@ -320,10 +411,69 @@ impl Setup {
         }
         self.java_checked = true;
 
-        if jvm_auto_install_supported() || !shared.config.prefer_mojang_java {
+        let mut tasks = vec![self.rescan_java()];
+        if !jvm_auto_install_supported() && shared.config.prefer_mojang_java {
+            shared.config.prefer_mojang_java = false;
+            tasks.push(Task::done(Message::ConfigChanged));
+        }
+
+        Task::batch(tasks)
+    }
+
+    /// `AppConfig.rescan-java()`.
+    fn rescan_java(&mut self) -> Task<Message> {
+        if self.scanning {
             return Task::none();
         }
-        shared.config.prefer_mojang_java = false;
+        self.scanning = true;
+        self.scan_error.clear();
+
+        let options = java_discovery::ScanOptions {
+            extra_home_dirs: Vec::new(),
+            managed_dirs: vec![storage::LOCATIONS.minecraft.runtime.clone()],
+        };
+
+        Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    java_discovery::scan_java_runtimes_cached(&options)
+                        .map(|result| {
+                            result
+                                .runtimes
+                                .into_iter()
+                                .filter(|runtime| !runtime.is_managed)
+                                .collect::<Vec<_>>()
+                        })
+                        .map_err(|error| error.to_string())
+                })
+                .await
+                .unwrap_or_else(|error| Err(error.to_string()))
+            },
+            Message::JavaScanned,
+        )
+    }
+
+    /// `SettingsJvm`'s write-backs.
+    fn apply_jvm(&mut self, message: settings_jvm::Message, shared: &mut Shared) -> Task<Message> {
+        match message {
+            settings_jvm::Message::PreferMojangJava(prefer) => {
+                shared.config.prefer_mojang_java = prefer;
+            }
+            settings_jvm::Message::SetJavaEnabled { path, enabled } => {
+                let disabled = &mut shared.config.disabled_java_runtime;
+                if enabled {
+                    disabled.retain(|candidate| candidate != &path);
+                } else if !disabled.iter().any(|candidate| candidate == &path) {
+                    disabled.push(path.clone());
+                }
+                for runtime in &mut self.runtimes {
+                    if runtime.path == path {
+                        runtime.enabled = enabled;
+                    }
+                }
+            }
+            settings_jvm::Message::RescanJava => return self.rescan_java(),
+        }
 
         Task::done(Message::ConfigChanged)
     }
@@ -392,6 +542,7 @@ impl Setup {
     /// process restarts, so no step is lost.
     pub fn finish(&mut self, shared: &mut Shared) -> Task<Message> {
         self.settle();
+        self.account.close();
 
         let resolved = StoragePicks::resolved();
         let mut overrides = self.picks.overrides(&resolved);
@@ -439,11 +590,18 @@ impl Setup {
         // Mark the storage step answered even when nothing moved, so reopening the
         // wizard does not ask about storage again.
         overrides.initialized = true;
+        self.storage_configured = true;
         if let Err(error) = storage::save_overrides(&overrides) {
             log::error!("failed to save the storage locations: {error}");
         }
 
         if changed {
+            // A launcher-root change already wrote the config into the new
+            // directory; any other move leaves the current config file as the
+            // one the next run reads.
+            if overrides.launcher.is_none() {
+                crate::services::config::save(shared);
+            }
             // The new roots only take effect on the next start.
             if crate::support::process::relaunch() {
                 return iced::exit();
@@ -466,6 +624,7 @@ impl Setup {
     /// them.
     pub fn skip(&mut self, shared: &mut Shared) -> Task<Message> {
         self.settle();
+        self.account.close();
 
         shared.config.setup_completed = true;
 
@@ -473,6 +632,7 @@ impl Setup {
         // roots, but the wizard should not offer to change them again.
         let mut overrides = storage::load_overrides();
         overrides.initialized = true;
+        self.storage_configured = true;
         if let Err(error) = storage::save_overrides(&overrides) {
             log::error!("failed to save the storage locations: {error}");
         }
@@ -692,6 +852,84 @@ fn copy_recursively(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Applies one launch-options row to the config.
+fn apply_game(message: settings_game::Message, shared: &mut Shared) {
+    use settings_game::Message as Game;
+
+    let launch = &mut shared.config.launch;
+    match message {
+        Game::LaunchWidth(width) => {
+            if let Some(width) = parse_usize(&width) {
+                launch.width = width;
+            }
+        }
+        Game::LaunchHeight(height) => {
+            if let Some(height) = parse_usize(&height) {
+                launch.height = height;
+            }
+        }
+        Game::LaunchFullscreen(fullscreen) => launch.fullscreen = fullscreen,
+        Game::QuitAfterLaunch(quit) => launch.quit_app_after_launch = quit,
+        Game::AutoMemory(auto) => launch.auto_memory = auto,
+        Game::MaxMemory(memory) => {
+            if let Some(memory) = parse_usize(&memory) {
+                launch.max_memory = memory;
+            }
+        }
+        Game::Gc(collector) => launch.gc = crate::services::config::gc_from_str(&collector),
+        Game::ExtraJvmArgs(args) => launch.extra_jvm_args = args,
+        Game::ExtraMcArgs(args) => launch.extra_mc_args = args,
+        Game::ExtraClassPaths(paths) => launch.extra_class_paths = paths,
+        Game::BeforeLaunch(command) => launch.execute_before_launch = command,
+        Game::WrapCommand(command) => launch.wrap_command = command,
+        Game::AfterLaunch(command) => launch.execute_after_launch = command,
+        Game::IgnoreInvalidCerts(ignore) => launch.ignore_invalid_minecraft_certificates = ignore,
+        Game::IgnorePatchDiscrepancies(ignore) => launch.ignore_patch_discrepancies = ignore,
+        Game::SkipFileCheck(skip) => launch.skip_check_files = skip,
+        Game::ResetAdvanced => {
+            let defaults = config::launch::LaunchConfig::default();
+            let launch = &mut shared.config.launch;
+            launch.gc = defaults.gc;
+            launch.extra_jvm_args = defaults.extra_jvm_args;
+            launch.extra_mc_args = defaults.extra_mc_args;
+            launch.extra_class_paths = defaults.extra_class_paths;
+            launch.wrap_command = defaults.wrap_command;
+            launch.execute_before_launch = defaults.execute_before_launch;
+            launch.execute_after_launch = defaults.execute_after_launch;
+            launch.ignore_invalid_minecraft_certificates =
+                defaults.ignore_invalid_minecraft_certificates;
+            launch.ignore_patch_discrepancies = defaults.ignore_patch_discrepancies;
+        }
+    }
+}
+
+/// `"854"` to `854`; a non-numeric edit keeps the previous value.
+fn parse_usize(text: &str) -> Option<usize> {
+    text.trim().parse().ok()
+}
+
+/// Formats one scanned runtime as the row `SettingsJvm` draws.
+fn java_row(runtime: java_discovery::JavaRuntime, disabled: &[String]) -> JavaRuntime {
+    let path = runtime.path.to_string_lossy().to_string();
+    let display_path = if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = path.strip_prefix(r"\\?\") {
+        rest.to_owned()
+    } else {
+        path.clone()
+    };
+
+    JavaRuntime {
+        major: runtime.major_version.to_string(),
+        vendor: runtime.vendor.display_name().to_owned(),
+        version: runtime.version,
+        arch: runtime.arch.display_name().to_owned(),
+        display_path,
+        enabled: !disabled.iter().any(|candidate| candidate == &path),
+        path,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
@@ -729,7 +967,12 @@ mod tests {
             release: Creating::default(),
             snapshot: Creating::default(),
             picks: rows(),
+            storage_configured: false,
             java_checked: false,
+            account: crate::screens::setup::account::SetupAccountFlow::new(),
+            runtimes: Vec::new(),
+            scanning: false,
+            scan_error: String::new(),
         }
     }
 

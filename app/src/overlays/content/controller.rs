@@ -32,7 +32,8 @@
 //!   `grid-resized` — the [`Message`]s [`Content::update`] answers.
 //! * `ContentState.select-card`, `open-detail`, `download`, `remove`,
 //!   `body-resized`, `body-section-toggled`, `open-url`, and `SaveDetailState` —
-//!   the detail panels, which are not ported yet; see the gaps below.
+//!   the detail state this controller projects for `overlays/content/detail.rs`,
+//!   `details_panel.rs` and `save_details_panel.rs`.
 //! * `chip-measured` — see the gaps; iced measures text during layout and reports
 //!   nothing back, so the rows are estimated instead.
 //! * The grid itself: `grid-resized(width, height)` reported the panel's size and
@@ -56,20 +57,10 @@
 //! Nothing below is dropped silently; each is a piece of `ui/overlays/content/`
 //! this module does not carry yet.
 //!
-//! * **`detail.rs`** — the project detail panel: `open-detail`, the two loaders
-//!   (`load_modrinth_detail`, `load_curseforge_detail`), the gallery, the
-//!   installed-version label, `refresh_installed`, `refresh_favorited`, the
-//!   `download`/`remove` actions through `usecases::content_install` and the task
-//!   centre, and the two outside entry points (`open_project_detail` from the
-//!   command palette, `open_task_target` from a running task). `close-detail`
-//!   clears the session's detail here so the state it opens into exists.
-//! * **`save_detail.rs`** — `SaveDetailState`: the world's name, folder, chips,
-//!   spawn coordinates and its close. `Message::OpenSave` fills it from the parse
-//!   (`build_save`), and the shell opens the map the detail names.
 //! * **`body.rs`'s version rows** — the page's body, its stats, its source and its
-//!   gallery are `overlays/content/detail.rs` (see below); the version rows under
-//!   them are not, because the release request they come from is filed with the
-//!   list rather than with the project.
+//!   gallery are `overlays/content/detail.rs`; the version rows under them are
+//!   not, because the release request they come from is filed with the list
+//!   rather than with the project.
 //! * **`chip-measured`** — the `.slint` chips reported their width, and the version
 //!   track's offset was a sum over those widths. iced publishes no measured width,
 //!   so the track steps in [`estimate_chip_width`]'s per character. The filter rows
@@ -80,10 +71,6 @@
 //!   calls re-read the game screen's quick-join rows, which is that screen's
 //!   binding; this module only re-reads the saves list.
 //!
-//! This bin still links Slint until M7: `usecases` reaches `support`.
-
-// No surface reads the browser yet: the overlay that draws it is composed by the
-// shell, which lands with the rest of the feature controllers. The allow goes with it.
 #![allow(dead_code)]
 
 use std::collections::{HashMap, HashSet};
@@ -1002,21 +989,29 @@ impl Content {
             // reachable from the footer.
             self.session.kind = RemoteKind::ResourcePacks;
         }
+        if let Ok(source) = std::env::var("CONIC_CONTENT_SOURCE") {
+            self.session.source = source;
+        }
         self.panel = Panel::from_key(kind);
-        self.search.query.clone_from(&self.session.form.query);
+        self.search.query.clear();
         self.push_pages();
 
         let text = Text::of(shared);
-        let grid = match kind {
-            "saves" => Some(Grid::Saves),
-            "resourcepacks" => Some(Grid::LocalResourcePacks),
-            "mods" => Some(Grid::LocalMods),
-            _ => None,
-        };
-        let listing = grid.map(|grid| self.show_local(&text, grid));
-        self.push_search(&text);
+        if self.session.source == "local" {
+            let grid = match kind {
+                "saves" => Some(Grid::Saves),
+                "resourcepacks" => Some(Grid::LocalResourcePacks),
+                "mods" => Some(Grid::LocalMods),
+                _ => None,
+            };
+            let listing = grid.map(|grid| self.show_local(&text, grid));
+            self.push_search(&text);
 
-        listing.unwrap_or_else(Task::none)
+            listing.unwrap_or_else(Task::none)
+        } else {
+            let instance = self.session.instance_id.clone();
+            read_runtime(self.session.source_generation, &instance)
+        }
     }
 
     /// Opens the project page a task's notification points at.
@@ -1084,10 +1079,17 @@ impl Content {
         self.session.source = "modrinth".into();
         self.session.source_generation += 1;
         self.session.form = SearchForm::default();
-        self.search.query.clone_from(&self.session.form.query);
-        // The panel is up while its seeding is still being read, which is the
-        // spinner the `.slint` drew: it set `open-panel` once the read landed.
+        self.session.targets.clear();
+        self.search.query.clear();
+        self.search.failed = false;
+        self.search.loading = true;
+        self.remote_loading = false;
+        self.remote_failed = false;
+        self.remote_offline = false;
+        // The panel is up while its seeding is still being read, covered by the
+        // filter form's spinner until the first request is on its way.
         self.panel = Some(Panel::Packs);
+        self.push_pages();
 
         read_runtime(self.session.source_generation, instance)
     }
@@ -1284,6 +1286,12 @@ impl Content {
                 let text = Text::of(shared);
                 self.cancel_detail_close();
                 self.session.detail = None;
+                self.detail = None;
+                self.detail_installed = None;
+                self.detail_loading = false;
+                self.detail_sections.clear();
+                self.detail_body_images.clear();
+                self.detail_seq += 1;
                 self.open_save = Some(folder.clone());
                 self.save_detail = self.build_save(text.catalog);
                 let instance = self.session.instance_id.clone();

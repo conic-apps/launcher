@@ -5,40 +5,45 @@
 //! `screens/setup/setup-launch-options.slint`: the launch options step, which is
 //! the settings launch section under the wizard's title and gap.
 //!
-//! `SettingsGame` (`ui/overlays/settings/settings-game.slint`) is an overlay
-//! component and is not ported yet, so the step draws the title, its paragraph
-//! and the 16px `Rectangle` that separated them from the section. The section is
-//! owed by the overlays wave and lands here with `group-inset: 0px`, the wizard
-//! dropping the settings body's inset.
-//!
-//! The step has no properties of its own — the `.slint` passes none down — so it
-//! needs no state and reports nothing.
+//! The section itself is the settings drawer's own
+//! [`SettingsGame`] with
+//! `group-inset: 0px`, because the wizard's column already carries the body's
+//! 36px inset.
 
 use iced::widget::{Space, column};
 use iced::{Element, Length};
 
 use crate::graphics::Tokens;
+use crate::overlays::settings::settings_game::{GameConfig, Message as GameMessage, SettingsGame};
 
 use super::wizard_text::{WizardMessage, WizardTitle};
 
 /// The transparent `Rectangle` between the paragraph and the section.
 const GAP: f32 = 16.0;
 
-/// This step's messages: the launch options are the settings overlay's, so this
-/// step raises none of its own.
+/// This step's messages: the launch section's own.
 #[derive(Debug, Clone)]
-pub enum Message {}
+pub enum Message {
+    /// The section's own message.
+    Game(GameMessage),
+}
 
 /// The launch options step.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct SetupLaunchOptions;
+pub struct SetupLaunchOptions<'a> {
+    config: GameConfig<'a>,
+}
 
-impl SetupLaunchOptions {
-    pub fn new() -> Self {
-        Self
+impl<'a> SetupLaunchOptions<'a> {
+    pub fn new(config: GameConfig<'a>) -> Self {
+        Self { config }
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
+    pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
+        let section = SettingsGame::new(self.config)
+            .group_inset(0.0)
+            .view(tokens)
+            .map(Message::Game);
+
         column![
             WizardTitle::new(crate::i18n::setup::setup_launch_options::game_launch_options()).view(tokens),
             WizardMessage::new(
@@ -46,6 +51,7 @@ impl SetupLaunchOptions {
             )
             .view(tokens),
             Space::new().height(Length::Fixed(GAP)),
+            section,
         ]
         .width(Length::Fill)
         .into()

@@ -78,6 +78,7 @@ impl App {
 
         let opened = matches!(&inner, ContentMessage::OpenSave(_));
         let detail_settled = matches!(&inner, ContentMessage::DetailSettled(_));
+        let open_detail = matches!(&inner, ContentMessage::OpenDetail(_));
         let request_delete = match &inner {
             ContentMessage::RequestDeleteSave { folder, name } => {
                 Some((folder.clone(), name.clone()))
@@ -126,6 +127,10 @@ impl App {
             .content
             .update(&mut self.shared, inner)
             .map(Message::Content);
+
+        if open_detail && self.content.save_detail.is_none() {
+            self.world_map.close();
+        }
 
         if opened {
             return Task::batch([task, self.open_save_map()]);
@@ -286,6 +291,8 @@ impl App {
             return Task::none();
         };
         if !detail.map_supported {
+            self.world_map.close();
+
             return Task::none();
         }
 

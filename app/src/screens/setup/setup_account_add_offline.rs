@@ -26,8 +26,10 @@
 //! width is whatever the card is.
 
 use iced::advanced::text::{LineHeight, Wrapping};
-use iced::widget::{Space, column, row, text};
+use iced::widget::{Animate, Space, column, row, text};
 use iced::{Color, Element, Length, Padding};
+
+use crate::graphics::motion::EASE;
 
 use crate::graphics::Tokens;
 use crate::graphics::widgets::{Button, Input, Switch};
@@ -119,7 +121,6 @@ impl<'a> SetupAccountAddOffline<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let alpha = if self.advanced { 1.0 } else { DERIVED_ALPHA };
         let label = fade(tokens.default_text_color, LABEL_ALPHA);
 
         let mut username_field = column![
@@ -164,39 +165,45 @@ impl<'a> SetupAccountAddOffline<'a> {
             ]
             .align_y(iced::alignment::Vertical::Center)
             .width(Length::Fill),
-            row![
-                column![
-                    text(crate::i18n::account::account_add_offline::uuid())
-                        .size(ROW_LABEL_SIZE)
+            Animate::new(
+                row![
+                    column![
+                        text(crate::i18n::account::account_add_offline::uuid())
+                            .size(ROW_LABEL_SIZE)
+                            .font(tokens.body_font())
+                            .color(label),
+                        text(if self.uuid_invalid {
+                            crate::i18n::account::account_add_offline::the_uuid_you_entered_is_not_valid()
+                        } else {
+                            crate::i18n::account::account_add_offline::the_unique_identifier_of_a_minecraft_player()
+                        })
+                        .size(HINT_SIZE)
                         .font(tokens.body_font())
-                        .color(fade(label, alpha)),
-                    text(if self.uuid_invalid {
-                        crate::i18n::account::account_add_offline::the_uuid_you_entered_is_not_valid()
-                    } else {
-                        crate::i18n::account::account_add_offline::the_unique_identifier_of_a_minecraft_player()
-                    })
-                    .size(HINT_SIZE)
-                    .font(tokens.body_font())
-                    .color(if self.uuid_invalid {
-                        tokens.red
-                    } else {
-                        fade(fade(tokens.default_text_color, HINT_ALPHA), alpha)
-                    }),
+                        .color(if self.uuid_invalid {
+                            tokens.red
+                        } else {
+                            fade(tokens.default_text_color, HINT_ALPHA)
+                        }),
+                    ]
+                    .spacing(LABEL_SPACING)
+                    .align_x(iced::alignment::Horizontal::Left),
+                    Space::new().width(Length::Fill),
+                    Input::new(tokens)
+                        .input_width(Length::Fixed(INPUT_WIDTH))
+                        .placeholder(crate::i18n::account::account_add_offline::uuid())
+                        .input_enabled(self.advanced)
+                        .error(self.uuid_invalid)
+                        .value(self.uuid)
+                        .on_input(Message::Uuid)
+                        .view(),
                 ]
-                .spacing(LABEL_SPACING)
-                .align_x(iced::alignment::Horizontal::Left),
-                Space::new().width(Length::Fill),
-                Input::new(tokens)
-                    .input_width(Length::Fixed(INPUT_WIDTH))
-                    .placeholder(crate::i18n::account::account_add_offline::uuid())
-                    .input_enabled(self.advanced)
-                    .error(self.uuid_invalid)
-                    .value(self.uuid)
-                    .on_input(Message::Uuid)
-                    .view(),
-            ]
-            .align_y(iced::alignment::Vertical::Center)
-            .width(Length::Fill),
+                .align_y(iced::alignment::Vertical::Center)
+                .width(Length::Fill),
+                f32::from(self.advanced),
+            )
+            .opacity(DERIVED_ALPHA, 1.0)
+            .duration(std::time::Duration::from_millis(200))
+            .easing(EASE),
         ]
         .spacing(FORM_SPACING)
         .padding(Padding {
@@ -215,6 +222,7 @@ impl<'a> SetupAccountAddOffline<'a> {
                 .width(Length::Fill),
             form,
             row![Button::new(tokens, crate::i18n::account::account_add_offline::create_offline_profile())
+                .fill_width()
                 .background(tokens.latte_lavender)
                 .text_color(Color::BLACK)
                 .enabled(self.can_submit)

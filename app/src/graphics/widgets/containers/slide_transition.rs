@@ -89,6 +89,9 @@ where
     content: Element<'a, Message, Theme, Renderer>,
     phase: Phase,
     direction: Direction,
+    /// Identifies the content on show. A change resets the slide to the new
+    /// phase's edge instead of carrying the outgoing screen's offset into it.
+    key: u64,
 }
 
 impl<'a, Message, Renderer> SlideTransition<'a, Message, Renderer>
@@ -100,6 +103,7 @@ where
             content: content.into(),
             phase: Phase::default(),
             direction: Direction::default(),
+            key: 0,
         }
     }
 
@@ -113,6 +117,13 @@ where
     /// is why a call site fixes it for both halves.
     pub fn direction(mut self, direction: Direction) -> Self {
         self.direction = direction;
+        self
+    }
+
+    /// A stable identity for the content being shown. Changing it points the
+    /// slide at a new screen and drops the previous screen's offset.
+    pub fn key(mut self, key: u64) -> Self {
+        self.key = key;
         self
     }
 }
@@ -198,16 +209,18 @@ impl Tween {
 
 #[derive(Debug)]
 struct State {
+    key: u64,
     offset: Tween,
     /// The last interpolated offset, kept because `layout` has no `Instant`.
     current: f32,
 }
 
 impl State {
-    fn new(phase: Phase, direction: Direction) -> Self {
+    fn new(key: u64, phase: Phase, direction: Direction) -> Self {
         let current = offset(phase, direction);
 
         Self {
+            key,
             offset: Tween::rest(current),
             current,
         }
@@ -232,7 +245,11 @@ where
         renderer: &Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        let offset = tree.state.downcast_ref::<State>().current;
+        let state = tree.state.downcast_mut::<State>();
+        if state.key != self.key {
+            *state = State::new(self.key, self.phase, self.direction);
+        }
+        let offset = state.current;
 
         // `width: root.width` for the content, and `min-height:
         // content.preferred-height` for the root: a rectangle has no preferred
@@ -258,7 +275,7 @@ where
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(State::new(self.phase, self.direction))
+        tree::State::new(State::new(self.key, self.phase, self.direction))
     }
 
     fn children(&self) -> Vec<Tree> {
@@ -302,18 +319,28 @@ where
     ) {
         if let Event::Window(window::Event::RedrawRequested(now)) = event {
             let state = tree.state.downcast_mut::<State>();
+            if state.key != self.key {
+                *state = State::new(self.key, self.phase, self.direction);
+            }
+
             let target = offset(self.phase, self.direction);
+            let previous = state.current;
 
             // Only a moving target animates: a phase the offset already satisfies
             // — "shown" either way, or a direction change while resting — leaves
             // it where it is, exactly as Slint's animated binding does.
-            if state.offset.target != target {
+            let retargeted = state.offset.target != target;
+            if retargeted {
                 state
                     .offset
                     .go(target, duration(self.phase), easing(self.phase), *now);
             }
 
             state.current = state.offset.value(*now);
+
+            if (state.current - previous).abs() > 0.001 || retargeted {
+                shell.invalidate_layout();
+            }
 
             if state.offset.in_progress(*now) {
                 shell.request_redraw();

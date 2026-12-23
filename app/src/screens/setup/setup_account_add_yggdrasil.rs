@@ -292,6 +292,7 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
                 .width(Length::Fill),
             form,
             row![Button::new(tokens, crate::i18n::account::account_add_yggdrasil::verify_and_add_profile())
+                .fill_width()
                 .background(tokens.latte_lavender)
                 .text_color(Color::BLACK)
                 .enabled(self.can_submit)
@@ -398,9 +399,12 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
             Space::new().height(Length::Fixed(8.0)),
             wrapper,
             row![
-                Button::new(tokens, crate::i18n::account::account_add_yggdrasil::back()).on_press(Message::Back),
+                Button::new(tokens, crate::i18n::account::account_add_yggdrasil::back())
+                    .fill_width()
+                    .on_press(Message::Back),
                 Space::new().width(Length::Fixed(BUTTON_GAP)),
                 Button::new(tokens, crate::i18n::account::account_add_yggdrasil::add_profiles())
+                    .fill_width()
                     .background(tokens.latte_lavender)
                     .text_color(Color::BLACK)
                     .enabled(self.has_selection)
@@ -461,11 +465,11 @@ fn profile_row<'a>(tokens: Tokens, index: usize, profile: &'a Profile) -> Elemen
         )
         .width(Length::Fixed(CHECKBOX_SLOT))
         .height(Length::Fill)
-        .align_y(alignment::Vertical::Center),
+        .align_y(alignment::Vertical::Top),
         container(head)
             .width(Length::Fixed(HEAD_SIZE))
             .height(Length::Fill)
-            .align_y(alignment::Vertical::Center),
+            .align_y(alignment::Vertical::Top),
         container(
             text(name)
                 .size(DESCRIPTION_SIZE)
@@ -478,7 +482,7 @@ fn profile_row<'a>(tokens: Tokens, index: usize, profile: &'a Profile) -> Elemen
         .height(Length::Fill)
         .align_y(alignment::Vertical::Center),
     ]
-    .align_y(alignment::Vertical::Center)
+    .align_y(alignment::Vertical::Top)
     .width(Length::Fill);
 
     PointerFill::new(content)

@@ -10,6 +10,10 @@
 //! to write and no `ModelRc` to refill: the cache is a map of finished images and
 //! the model is whatever the visible range says is on screen.
 //!
+//! Newly rendered tiles are revealed a frame after they join the model, so the
+//! view fades them in over 100ms; a tile that already appeared keeps full
+//! strength when it returns to the range.
+//!
 //! On top of the cache and queue this also owns the map's gestures: a drag pans
 //! by pointer deltas, a precise scroll pans the offsets, and a wheel notch starts
 //! an 8ms timer glide that zooms about the pointer while keeping the anchored
@@ -65,6 +69,8 @@ pub enum Message {
     },
     /// One step of the wheel zoom glide.
     Tick,
+    /// The frame after a tile first appeared: the next frame starts its fade.
+    Reveal((i32, i32)),
 }
 
 /// A queued render: which tile, and where in the world its centre is.
@@ -115,6 +121,11 @@ pub struct WorldMapBinding {
     range: Option<Range>,
     /// Every tile rendered for this world, by position.
     cache: HashMap<(i32, i32), Handle>,
+    /// Tiles that have been rendered at least once in this world; a returning
+    /// tile does not fade again.
+    appeared: HashSet<(i32, i32)>,
+    /// Newly appeared tiles whose first frame is still at opacity zero.
+    pending_fade: HashSet<(i32, i32)>,
     /// When each cached tile was last inside the range, as a counter off `tick`.
     touched: HashMap<(i32, i32), u32>,
     tick: u32,
@@ -155,6 +166,8 @@ impl Default for WorldMapBinding {
             center: (0, 0),
             range: None,
             cache: HashMap::new(),
+            appeared: HashSet::new(),
+            pending_fade: HashSet::new(),
             touched: HashMap::new(),
             tick: 0,
             queue: Vec::new(),
@@ -191,6 +204,8 @@ impl WorldMapBinding {
         self.source = None;
         self.range = None;
         self.cache.clear();
+        self.appeared.clear();
+        self.pending_fade.clear();
         self.touched.clear();
         self.visible.clear();
         self.queue.clear();
@@ -242,9 +257,13 @@ impl WorldMapBinding {
                 tx: key.0,
                 tz: key.1,
                 image: self.cache.get(key).cloned(),
-                // `iced` carries no per-tile opacity, so the fade is not drawn; the
-                // timestamp is kept for a caller that wants one.
-                appear_ms: 0.0,
+                // A nonzero stamp means the tile is waiting for its first fade
+                // frame; the view fades it once the stamp clears.
+                appear_ms: if self.pending_fade.contains(key) {
+                    1.0
+                } else {
+                    0.0
+                },
             })
             .collect()
     }
@@ -260,6 +279,8 @@ impl WorldMapBinding {
         size: (f32, f32),
     ) -> Task<Message> {
         self.cache.clear();
+        self.appeared.clear();
+        self.pending_fade.clear();
         self.touched.clear();
         self.visible.clear();
         self.queue.clear();
@@ -528,11 +549,16 @@ impl WorldMapBinding {
                     return Task::none();
                 }
 
+                let mut reveal = None;
                 match image {
                     Ok((width, height, pixels)) => {
                         self.cache
                             .insert(key, Handle::from_rgba(width, height, pixels));
                         self.touched.insert(key, self.tick);
+                        if self.appeared.insert(key) {
+                            self.pending_fade.insert(key);
+                            reveal = Some(key);
+                        }
                         if self.range.is_some_and(|range| range.holds(key))
                             && !self.visible.contains(&key)
                         {
@@ -549,7 +575,22 @@ impl WorldMapBinding {
 
                 self.loading = !self.queue.is_empty() || !self.in_flight.is_empty();
 
-                self.pump()
+                let pump = self.pump();
+                if let Some(key) = reveal {
+                    let next = Task::perform(
+                        async {
+                            tokio::time::sleep(Duration::from_millis(16)).await;
+                        },
+                        move |()| Message::Reveal(key),
+                    );
+                    Task::batch([pump, next])
+                } else {
+                    pump
+                }
+            }
+            Message::Reveal(key) => {
+                self.pending_fade.remove(&key);
+                Task::none()
             }
         }
     }
@@ -635,6 +676,7 @@ impl WorldMapBinding {
         for (key, _) in order.into_iter().take(excess) {
             self.cache.remove(&key);
             self.touched.remove(&key);
+            self.pending_fade.remove(&key);
         }
     }
 }
@@ -656,7 +698,7 @@ fn nearest_job(queue: &[Job], centre: (i32, i32), tile_size: i32) -> Option<usiz
 
 #[cfg(test)]
 mod tests {
-    use super::{ComponentMessage, Job, Range, WorldMapBinding, nearest_job};
+    use super::{ComponentMessage, Job, Message, Range, WorldMapBinding, nearest_job};
 
     fn job(key: (i32, i32)) -> Job {
         Job {
@@ -762,6 +804,28 @@ mod tests {
         let _ = map.gesture(ComponentMessage::Panned { dx: 12.0, dy: -4.0 });
         assert_eq!((map.offset_x, map.offset_y), (12.0, -4.0));
         assert_eq!(map.scale, 1.0);
+    }
+
+    #[test]
+    fn a_new_tile_fades_once_and_a_returning_tile_does_not() {
+        let mut map = WorldMapBinding::new();
+        let key = (0, 0);
+        map.cache.insert(
+            key,
+            iced::widget::image::Handle::from_rgba(1, 1, vec![0; 4]),
+        );
+        map.appeared.insert(key);
+        map.pending_fade.insert(key);
+        map.visible.push(key);
+        assert_eq!(map.tiles()[0].appear_ms, 1.0);
+
+        let _ = map.update(Message::Reveal(key));
+        assert_eq!(map.tiles()[0].appear_ms, 0.0);
+
+        // Leaving and returning keeps the tile revealed.
+        map.visible.clear();
+        map.visible.push(key);
+        assert_eq!(map.tiles()[0].appear_ms, 0.0);
     }
 
     #[test]

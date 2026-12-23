@@ -39,6 +39,12 @@ pub struct StepSwap {
     direction: Direction,
 }
 
+impl Default for StepSwap {
+    fn default() -> Self {
+        Self::new("")
+    }
+}
+
 impl StepSwap {
     /// Mounted on `shown`, at rest.
     pub fn new(shown: impl Into<String>) -> Self {

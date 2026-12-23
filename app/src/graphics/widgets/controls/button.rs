@@ -56,6 +56,7 @@ where
     tokens: Tokens,
     enabled: bool,
     width: Option<f32>,
+    fill: bool,
     radius: Option<f32>,
     background: Option<Color>,
     border_color: Option<Color>,
@@ -80,6 +81,7 @@ where
             tokens,
             enabled: true,
             width: None,
+            fill: false,
             radius: None,
             background: None,
             border_color: None,
@@ -93,6 +95,12 @@ where
     /// `button-width`: `Some` pins the width, `None` shrink-wraps the label.
     pub fn width(mut self, width: impl Into<Option<f32>>) -> Self {
         self.width = width.into();
+        self
+    }
+
+    /// `horizontal-stretch: 1`: fills the row it is placed in.
+    pub fn fill_width(mut self) -> Self {
+        self.fill = true;
         self
     }
 
@@ -175,9 +183,13 @@ where
 {
     fn size(&self) -> Size<Length> {
         Size::new(
-            match self.width {
-                Some(width) => Length::Fixed(width),
-                None => Length::Shrink,
+            if self.fill {
+                Length::Fill
+            } else {
+                match self.width {
+                    Some(width) => Length::Fixed(width),
+                    None => Length::Shrink,
+                }
             },
             Length::Fixed(HEIGHT),
         )
@@ -209,9 +221,19 @@ where
 
         // `min-width: button-width > 0px ? button-width : label.preferred-width + 32px`
         let label_size = label.size();
-        let width = match self.width {
-            Some(width) => width,
-            None => (label_size.width + padding).clamp(limits.min().width, limits.max().width),
+        let width = if self.fill {
+            limits
+                .resolve(
+                    Length::Fill,
+                    Length::Fixed(HEIGHT),
+                    Size::new(label_size.width + padding, HEIGHT),
+                )
+                .width
+        } else {
+            match self.width {
+                Some(width) => width,
+                None => (label_size.width + padding).clamp(limits.min().width, limits.max().width),
+            }
         };
 
         let size = Size::new(width, HEIGHT);

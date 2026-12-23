@@ -79,7 +79,7 @@ fn main() -> iced::Result {
     // with the decoration policy each platform needs. macOS keeps its native
     // frame — the title bar is drawn inside it — while the others go frameless
     // and the interface draws its own controls.
-    let window = iced::window::Settings {
+    let window_settings = iced::window::Settings {
         size: iced::Size::new(840.0, 532.0),
         min_size: Some(iced::Size::new(840.0, 532.0)),
         resizable: true,
@@ -118,7 +118,7 @@ fn main() -> iced::Result {
         .title(|app: &App| app.title())
         .theme(App::theme)
         .subscription(App::subscription)
-        .window(window);
+        .window(window_settings);
 
     let application = graphics::fonts::all()
         .into_iter()

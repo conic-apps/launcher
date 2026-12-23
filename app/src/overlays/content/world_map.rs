@@ -61,9 +61,8 @@ pub struct Tile {
     pub tz: i32,
     /// The decoded tile, or `None` while its render is in flight.
     pub image: Option<image::Handle>,
-    /// When the tile first appeared, in milliseconds. The view drives its 100ms
-    /// fade from the image arriving, so the stamp is kept for callers that read
-    /// the model.
+    /// Nonzero while the tile is waiting for the frame that starts its 100ms
+    /// entrance fade. A tile that has already appeared is at full strength.
     pub appear_ms: f32,
 }
 
@@ -308,13 +307,17 @@ impl WorldMap {
                 .height(Length::Fixed(height))
                 .into(),
         };
-        let content: Element<'static, Message> =
-            Animate::new(content, f32::from(tile.image.is_some()))
-                .opacity(0.0, 1.0)
-                .duration(Duration::from_millis(100))
-                .easing(Easing::Linear)
-                .gate(true)
-                .into();
+        let target = if tile.appear_ms > 0.0 {
+            0.0
+        } else {
+            f32::from(tile.image.is_some())
+        };
+        let content: Element<'static, Message> = Animate::new(content, target)
+            .opacity(0.0, 1.0)
+            .duration(Duration::from_millis(100))
+            .easing(Easing::Linear)
+            .gate(true)
+            .into();
 
         container(content)
             .width(Length::Fill)

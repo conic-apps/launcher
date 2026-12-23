@@ -44,6 +44,28 @@ impl App {
             self.game.restart_intro();
         }
 
+        if from == Screen::Setup || to == Screen::Setup {
+            if let Some(message) = self.setup.screen_changed(from, to)
+                && matches!(
+                    message,
+                    crate::screens::setup::controller::Message::Abandoned
+                )
+            {
+                tasks.push(self.push_setup_reminder());
+            }
+            if to == Screen::Setup {
+                let data = self.setup.data(&self.shared);
+                self.screens.setup.restart(data);
+            } else {
+                self.sync_setup_screen();
+            }
+        }
+
+        if to != Screen::Game && self.content_open {
+            let close = self.content_message(crate::overlays::content::controller::Message::Close);
+            tasks.push(close);
+        }
+
         // `app.slint`: the arriving screen is held one 16ms frame at its start
         // values, then the outgoing screen plays its exit over the 250ms it is
         // allowed before clearing `leaving-screen` unmounts it.
@@ -117,9 +139,15 @@ impl App {
                 .palette_message(crate::overlays::command_palette::controller::Message::Escape);
         }
 
+        let close_content = if self.content_open {
+            self.content_message(crate::overlays::content::controller::Message::Close)
+        } else {
+            Task::none()
+        };
+
         self.shared.navigation.escape();
 
-        Task::none()
+        close_content
     }
 
     /// `move-selection`: Up and Down walk the instance list.
