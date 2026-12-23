@@ -209,6 +209,7 @@ where
 #[derive(Debug)]
 struct State {
     reset_pressed: bool,
+    last_pointer: Option<(bool, bool)>,
     /// The boxes the layout worked out: the reset button, the rows the hairline
     /// wraps, and the title's clip. Neither `draw` nor `update` can measure the
     /// group again, and `update` has to know what the pointer is on.
@@ -221,6 +222,7 @@ impl State {
     fn new() -> Self {
         Self {
             reset_pressed: false,
+            last_pointer: None,
             reset: Rectangle::default(),
             items: Rectangle::default(),
             title: Rectangle::default(),
@@ -490,6 +492,12 @@ where
                 }
                 _ => {}
             }
+        }
+
+        let pointer = (over_reset, state.reset_pressed);
+        if state.last_pointer != Some(pointer) {
+            state.last_pointer = Some(pointer);
+            shell.request_redraw();
         }
     }
 

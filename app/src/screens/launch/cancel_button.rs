@@ -211,6 +211,10 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for CancelButton<'_,
             _ => {}
         }
 
+        if state.last != Some((hovered, state.pressed)) {
+            shell.request_redraw();
+        }
+
         let now = iced::time::Instant::now();
         state.progress = (
             state.hover.interpolate_with(|value| value, now),

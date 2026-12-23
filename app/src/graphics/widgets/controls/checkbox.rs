@@ -135,6 +135,7 @@ struct State {
     /// Latched between the press and the release, so a drag away from the box
     /// cancels the click the way `TouchArea` does.
     pressed: bool,
+    last: Option<(bool, bool)>,
 }
 
 #[derive(Debug)]
@@ -153,6 +154,7 @@ impl State {
                 border,
             },
             pressed: false,
+            last: None,
         }
     }
 }
@@ -219,12 +221,17 @@ where
             Event::Window(window::Event::RedrawRequested(now)) => {
                 state.background.go(self.fill(), *now);
                 state.border.go(self.border_color(hovered), *now);
+                state.last = Some((hovered, state.pressed));
 
                 if state.background.is_animating(*now) || state.border.is_animating(*now) {
                     shell.request_redraw();
                 }
             }
             _ => {}
+        }
+
+        if state.last != Some((hovered, state.pressed)) {
+            shell.request_redraw();
         }
 
         let now = Instant::now();

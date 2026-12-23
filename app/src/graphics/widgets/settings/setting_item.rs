@@ -1215,6 +1215,14 @@ where
             }
         }
 
+        let current = (
+            self.hovered || ((self.navigable || self.clickable) && hovered),
+            self.pressed || ((self.navigable || self.clickable) && state.row_pressed),
+        );
+        if state.last != Some(current) {
+            shell.request_redraw();
+        }
+
         let now = iced::time::Instant::now();
 
         state.progress = (

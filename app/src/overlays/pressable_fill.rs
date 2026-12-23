@@ -369,6 +369,10 @@ where
             _ => {}
         }
 
+        if state.last != Some((hovered, state.pressed)) {
+            shell.request_redraw();
+        }
+
         let now = iced::time::Instant::now();
         let progress = state.fraction.interpolate_with(|fraction| fraction, now);
         state.current = state.from.mix(state.to, progress);

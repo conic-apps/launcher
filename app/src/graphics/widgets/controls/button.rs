@@ -327,6 +327,10 @@ where
             _ => {}
         }
 
+        if state.last != Some((hovered, state.pressed)) {
+            shell.request_redraw();
+        }
+
         let now = iced::time::Instant::now();
 
         state.progress = (

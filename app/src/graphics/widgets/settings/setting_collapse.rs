@@ -397,6 +397,7 @@ struct State {
     /// Latched between the press and the release, so a drag away from the header
     /// cancels the toggle the way `TouchArea` does.
     pressed: bool,
+    last_pointer: Option<(bool, bool)>,
     /// The last interpolated values, kept because `draw` has no `Instant`.
     painted: Painted,
     /// The last time the animated height was handed to a relayout.
@@ -430,6 +431,7 @@ impl State {
                 .duration(DURATION)
                 .easing(CHEVRON_EASING),
             pressed: false,
+            last_pointer: None,
             painted: Painted {
                 background: closed,
                 corners: GROUP_RADIUS,
@@ -700,6 +702,12 @@ where
                 }
                 _ => {}
             }
+        }
+
+        let pointer = (hovered, state.pressed);
+        if state.last_pointer != Some(pointer) {
+            state.last_pointer = Some(pointer);
+            shell.request_redraw();
         }
     }
 

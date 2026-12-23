@@ -147,6 +147,7 @@ struct State {
     /// Latched between the press and the release, so a drag away from the track
     /// cancels the click the way `TouchArea` does.
     pressed: bool,
+    last: Option<(bool, bool)>,
 }
 
 #[derive(Debug)]
@@ -173,6 +174,7 @@ impl State {
                 scale: RESTING_SCALE,
             },
             pressed: false,
+            last: None,
         }
     }
 }
@@ -251,6 +253,7 @@ where
                     },
                     *now,
                 );
+                state.last = Some((hovered, state.pressed));
 
                 if state.track.is_animating(*now)
                     || state.thumb.is_animating(*now)
@@ -261,6 +264,10 @@ where
                 }
             }
             _ => {}
+        }
+
+        if state.last != Some((hovered, state.pressed)) {
+            shell.request_redraw();
         }
 
         let now = Instant::now();
