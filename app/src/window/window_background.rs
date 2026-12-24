@@ -13,9 +13,9 @@
 //! * The two slots cross-fade, and Rust eases their alphas from one clock so the
 //!   picture never jumps. [`BackgroundData`] carries the alphas, the pictures and
 //!   the dim; the view draws whatever it was last given.
-//! * The stack sits in a wrapper scaled by 1.08 and offset by the parallax, which
-//!   is what lets the picture follow the pointer by up to 4px without showing an
-//!   edge.
+//! * The stack sits in a wrapper scaled by 1.12 and offset by the pointer
+//!   parallax, which is what lets the picture move without showing an edge while
+//!   the scaled wrapper covers the window when the shell shifts the whole screen.
 //!
 //! What a `view` cannot express, and what stands in:
 //!
@@ -24,18 +24,19 @@
 //!   state change, so the caller drives that by writing new alphas or a new
 //!   parallax offset.
 //! * `image-fit: cover` on the two slots, which iced has as `ContentFit::Cover`.
-//! * The wrapper's 1.08 scale: [`Scaled`] draws the subtree at 1.08, centred, which
-//!   is the same spill of 4% past each edge, and the parallax offset shifts it
-//!   inside that spill.
+//! * The wrapper's 1.12 scale: [`Scaled`] draws the subtree at 1.12, centred, which
+//!   leaves 6% past each edge, and the pointer parallax shifts it inside that
+//!   spill.
 
 use crate::graphics::Tokens;
 use iced::widget::Scaled;
 use iced::widget::{container, image, stack};
 use iced::{ContentFit, Element, Length};
 
-/// The wrapper's `1.08`: the pictures are drawn 1.08x the window so the parallax
-/// offset can move inside the spill rather than showing an edge.
-pub const BACKGROUND_SCALE: f32 = 1.08;
+/// The wrapper's `1.12`: the pictures are drawn 1.12x the window so the pointer
+/// parallax can move inside the spill and the shifted screen still covers the
+/// window without showing an edge.
+pub const BACKGROUND_SCALE: f32 = 1.12;
 
 /// `globals/background.slint`, as a value: the two pictures, the alphas Rust eases
 /// for them, and the dim over them.
@@ -52,7 +53,7 @@ pub struct BackgroundData {
     /// `dim-alpha`: the black layer over both, composited from each picture's own
     /// darkness weighted by how much of the window it covers.
     pub dim_alpha: f32,
-    /// `parallax-x` and `parallax-y`, which the wrapper is offset by.
+    /// `parallax-x` and `parallax-y`, which the wrapper is shifted by.
     pub parallax: (f32, f32),
 }
 
@@ -74,7 +75,7 @@ impl<'a> WindowBackground<'a> {
     }
 
     /// The composited layer: the two slots in the `.slint`'s order, then the dim,
-    /// all inside the 1.08 wrapper the parallax moves.
+    /// all inside the 1.12 wrapper the parallax moves.
     pub fn view(self) -> Element<'a, ()> {
         // `stack!` shrinks unless told otherwise, and a shrinking stack clamps its
         // layers to the base layer's intrinsic size: a `Fill` picture would have
@@ -125,10 +126,10 @@ impl<'a> WindowBackground<'a> {
                 }),
         );
 
-        // The wrapper is the window grown by 8% and moved by the parallax: the
-        // `.slint` sized it `width * 1.08` and put it at `-4% + parallax`. Here the
-        // scale is [`Scaled`]'s and the shift is a negative padding, which is the
-        // only offset iced has.
+        // The wrapper is the window grown by 12% and moved by the offset: the
+        // `.slint` sized it `width * 1.08` and put it at `-4% + parallax`; the
+        // extra spill covers the edge overlays' push. Here the scale is
+        // [`Scaled`]'s and the shift moves it inside that spill.
         let (parallax_x, parallax_y) = self.data.parallax;
 
         Scaled::new(

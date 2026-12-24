@@ -19,10 +19,10 @@
 //!   ([`crate::graphics::widgets::ScrollView`] hands it over) and passes it in.
 //! * **`scroll-to(index)`.** It needs the same measurements, so the caller
 //!   issues the `Task` against the body's [`BODY_ID`]; this file only names it.
-//! * **The entrance.** The sidebar slides in over 260ms and the body over 320ms,
-//!   leaving on the same tracks at 200ms and 260ms, each with a matching fade;
-//!   the forked `Animate` wrapper owns both tracks inside this file. The scrim
-//!   above the game screen belongs to the shell.
+//! * **The entrance.** As in osu's settings panel, the whole drawer fades over
+//!   300ms `ease-out-quint` while the sidebar and body each slide over 600ms
+//!   `ease-out-quint`; the forked `Animate` wrapper owns those tracks inside
+//!   this file. The scrim above the game screen belongs to the shell.
 //!
 //! Two smaller ones, both inside [`NavItem`]: the active marker's 100ms height
 //! and opacity animation snaps here, and `overflow: elide` has no ellipsis
@@ -54,7 +54,6 @@ use iced::{
     Color, Element, Event, Length, Padding, Point, Rectangle, Renderer, Size, Theme, Vector, mouse,
 };
 
-use crate::graphics::motion::cubic_bezier;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 use crate::graphics::widgets::containers::scroll_view::{ScrollView, content_height};
@@ -63,6 +62,14 @@ use iced::widget::Position;
 
 /// `sidebar-width: 180px`.
 pub const SIDEBAR_WIDTH: f32 = 180.0;
+
+/// The drawer's full width at `window_width`: the sidebar beside the body.
+pub fn drawer_width(window_width: f32) -> f32 {
+    let body = (window_width * 0.6).clamp(520.0, 680.0);
+    let body = body.min((window_width - SIDEBAR_WIDTH - 80.0).max(0.0));
+
+    SIDEBAR_WIDTH + body
+}
 
 /// The nav column's `padding: 12px` and its `spacing: 4px`.
 const NAV_PADDING: f32 = 12.0;
@@ -119,18 +126,10 @@ pub const SECTION_ICONS: [&str; 8] = [
 /// The body's scroller, for the caller's `scroll-to(index)`.
 pub const BODY_ID: &str = "settings-body";
 
-const SIDEBAR_ENTER: Duration = Duration::from_millis(260);
-const SIDEBAR_LEAVE: Duration = Duration::from_millis(200);
-const CONTENT_ENTER: Duration = Duration::from_millis(320);
-const CONTENT_LEAVE: Duration = Duration::from_millis(260);
-
-fn enter_curve(x: f32) -> f32 {
-    cubic_bezier(0.0, 0.65, 0.26, 1.0, x)
-}
-
-fn leave_curve(x: f32) -> f32 {
-    cubic_bezier(0.47, 0.0, 1.0, 0.75, x)
-}
+/// osu's `SettingsPanel.TRANSITION_LENGTH`: the sidebar and body slide.
+const TRANSITION: Duration = Duration::from_millis(600);
+/// `TRANSITION_LENGTH / 2`: the whole drawer fades.
+const FADE: Duration = Duration::from_millis(300);
 
 /// One row of the sidebar.
 pub struct NavItem<'a> {
@@ -448,8 +447,7 @@ impl<'a> SettingsOverlay<'a> {
                 }),
         );
 
-        let width = (self.window_width * 0.6).clamp(520.0, 680.0);
-        let width = width.min((self.window_width - SIDEBAR_WIDTH - 80.0).max(0.0));
+        let width = drawer_width(self.window_width) - SIDEBAR_WIDTH;
 
         let body = opaque(
             container(scroller)
@@ -467,22 +465,22 @@ impl<'a> SettingsOverlay<'a> {
         );
 
         let sidebar: Element<'a, Message> = Animate::enter(sidebar, open)
-            .opacity(0.0, 1.0)
+            .opacity(1.0, 1.0)
             .translate((-SIDEBAR_WIDTH, 0.0), (0.0, 0.0))
-            .enter_duration(SIDEBAR_ENTER)
-            .enter_easing(Easing::Custom(enter_curve))
-            .leave_duration(SIDEBAR_LEAVE)
-            .leave_easing(Easing::Custom(leave_curve))
+            .enter_duration(TRANSITION)
+            .enter_easing(Easing::EaseOutQuint)
+            .leave_duration(TRANSITION)
+            .leave_easing(Easing::EaseOutQuint)
             .into();
         let sidebar = Position::new(sidebar, 0.0, 0.0).width(SIDEBAR_WIDTH);
 
         let body: Element<'a, Message> = Animate::enter(body, open)
-            .opacity(0.0, 1.0)
+            .opacity(1.0, 1.0)
             .translate((-width - SIDEBAR_WIDTH, 0.0), (0.0, 0.0))
-            .enter_duration(CONTENT_ENTER)
-            .enter_easing(Easing::Custom(enter_curve))
-            .leave_duration(CONTENT_LEAVE)
-            .leave_easing(Easing::Custom(leave_curve))
+            .enter_duration(TRANSITION)
+            .enter_easing(Easing::EaseOutQuint)
+            .leave_duration(TRANSITION)
+            .leave_easing(Easing::EaseOutQuint)
             .into();
         let body = Position::new(body, SIDEBAR_WIDTH, 0.0).width(width);
 
@@ -497,9 +495,11 @@ impl<'a> SettingsOverlay<'a> {
             .into();
 
         let root: Element<'a, Message> = Animate::enter(root, open)
-            .opacity(1.0, 1.0)
-            .enter_duration(CONTENT_ENTER)
-            .leave_duration(Duration::from_millis(280))
+            .opacity(0.0, 1.0)
+            .enter_duration(FADE)
+            .enter_easing(Easing::EaseOutQuint)
+            .leave_duration(FADE)
+            .leave_easing(Easing::EaseOutQuint)
             .gate(true)
             .into();
 
@@ -806,7 +806,10 @@ pub enum Message {
 mod tests {
     use iced::Element;
 
-    use super::{Message, NavItem, SECTION_ICONS, SIDEBAR_WIDTH, SettingsOverlay, SettingsSection};
+    use super::{
+        Message, NavItem, SECTION_ICONS, SIDEBAR_WIDTH, SettingsOverlay, SettingsSection,
+        drawer_width,
+    };
     use crate::graphics::theme::Tokens;
 
     const TITLES: [&str; 8] = [
@@ -865,5 +868,12 @@ mod tests {
 
         assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
         assert_eq!(SIDEBAR_WIDTH, 180.0);
+    }
+
+    #[test]
+    fn the_drawer_width_is_the_sidebar_plus_the_body() {
+        assert_eq!(drawer_width(840.0), SIDEBAR_WIDTH + 520.0);
+        assert_eq!(drawer_width(1000.0), SIDEBAR_WIDTH + 600.0);
+        assert_eq!(drawer_width(1400.0), SIDEBAR_WIDTH + 680.0);
     }
 }

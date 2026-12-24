@@ -19,7 +19,7 @@
 //! * `TaskToast`'s five-second deadline and the hover that pauses it (the
 //!   [`Deadline`] widget owns both),
 //! * the 160ms body fade before a preview's action runs,
-//! * the `clear-index * 40ms` stagger of Clear all and the panel's 180ms slide.
+//! * the `clear-index * 40ms` stagger of Clear all and the centre's slide.
 //!
 //! `NotificationRow`'s toss owns its 450ms parabola and slot collapse, and
 //! reports [`Message::NotificationFallDone`] when it lands. The caller keeps a
@@ -59,8 +59,10 @@ use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 use crate::graphics::widgets::ScrollView;
 
-const PANEL_ENTER: Duration = Duration::from_millis(220);
-const PANEL_LEAVE: Duration = Duration::from_millis(180);
+/// osu's `NotificationOverlay.TRANSITION_LENGTH`: the centre slides.
+const PANEL_TRANSITION: Duration = Duration::from_millis(600);
+/// `TRANSITION_LENGTH / 2`: the centre fades.
+const PANEL_FADE: Duration = Duration::from_millis(300);
 const ROW_ENTER: Duration = Duration::from_millis(240);
 const ROW_LEAVE: Duration = Duration::from_millis(200);
 const ROW_FADE_LEAVE: Duration = Duration::from_millis(160);
@@ -116,14 +118,6 @@ fn fall_slot(elapsed: Duration) -> f32 {
     }
 
     1.0 - fall_slot_easing(progress)
-}
-
-fn panel_enter_curve(x: f32) -> f32 {
-    cubic_bezier(0.0, 0.47, 0.25, 1.0, x)
-}
-
-fn panel_leave_curve(x: f32) -> f32 {
-    cubic_bezier(0.47, 0.0, 1.0, 0.75, x)
 }
 
 fn row_enter_curve(x: f32) -> f32 {
@@ -187,7 +181,7 @@ const NOTICE_BODY_CHROME: f32 = 20.0;
 
 /// The centre's `panel-width: 300px`, its `8px` scrollbar insets, `24px` side
 /// padding and `8px` row spacing.
-const PANEL_WIDTH: f32 = 300.0;
+pub const PANEL_WIDTH: f32 = 300.0;
 const PANEL_PADDING: f32 = 24.0;
 const PANEL_SPACING: f32 = 8.0;
 
@@ -1385,6 +1379,7 @@ pub struct NotificationRow<'a> {
     fall_on_dismiss: bool,
     slide_on_exit: bool,
     fade_on_body_click: bool,
+    play_entrance: bool,
 }
 
 impl<'a> NotificationRow<'a> {
@@ -1399,6 +1394,7 @@ impl<'a> NotificationRow<'a> {
             fall_on_dismiss: false,
             slide_on_exit: true,
             fade_on_body_click: false,
+            play_entrance: true,
         }
     }
 
@@ -1447,6 +1443,14 @@ impl<'a> NotificationRow<'a> {
     /// `fade-on-body-click`.
     pub fn fade_on_body_click(mut self, fade_on_body_click: bool) -> Self {
         self.fade_on_body_click = fade_on_body_click;
+        self
+    }
+
+    /// Whether a row mounted now replays its entrance. Rows already in the
+    /// centre settle while it is closed, so opening the centre does not animate
+    /// them apart from the panel.
+    pub fn play_entrance(mut self, play_entrance: bool) -> Self {
+        self.play_entrance = play_entrance;
         self
     }
 
@@ -1629,7 +1633,12 @@ impl<'a> NotificationRow<'a> {
             Easing::Custom(row_leave_curve)
         };
 
-        let mut animate = Animate::enter(content, !leaving)
+        let animate = if self.play_entrance {
+            Animate::enter(content, !leaving)
+        } else {
+            Animate::new(content, if leaving { 0.0 } else { 1.0 })
+        };
+        let mut animate = animate
             .opacity(0.0, 1.0)
             .enter_duration(ROW_ENTER)
             .enter_easing(Easing::Custom(row_enter_curve))
@@ -1773,9 +1782,9 @@ impl NotificationToasts {
 /// The notification centre: `NotificationOverlay` in the `.slint` file, a
 /// right-side panel like the news surface, over the shared scrim.
 ///
-/// The panel's 180ms slide, its 220ms entrance and the `clear-index * 40ms`
-/// stagger of Clear all are the caller's; so is keeping the rows mounted while
-/// they leave.
+/// The panel's 600ms `ease-out-quint` slide, its 300ms fade and the
+/// `clear-index * 40ms` stagger of Clear all are the caller's; so is keeping the
+/// rows mounted while they leave.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct NotificationOverlay {
     visible: bool,
@@ -1819,10 +1828,10 @@ impl NotificationOverlay {
 
         let mut panel = column![self.heading(tokens)]
             .spacing(PANEL_SPACING)
-            .push(self.task_section(tokens));
+            .push(self.task_section(tokens, visible));
 
         if !self.notifications.is_empty() {
-            panel = panel.push(self.notice_section(tokens));
+            panel = panel.push(self.notice_section(tokens, visible));
         }
 
         let panel = opaque(
@@ -1843,10 +1852,10 @@ impl NotificationOverlay {
         let panel: Element<'static, Message> = Animate::enter(panel, visible)
             .opacity(1.0, 1.0)
             .translate((PANEL_WIDTH, 0.0), (0.0, 0.0))
-            .enter_duration(PANEL_ENTER)
-            .enter_easing(Easing::Custom(panel_enter_curve))
-            .leave_duration(PANEL_LEAVE)
-            .leave_easing(Easing::Custom(panel_leave_curve))
+            .enter_duration(PANEL_TRANSITION)
+            .enter_easing(Easing::EaseOutQuint)
+            .leave_duration(PANEL_TRANSITION)
+            .leave_easing(Easing::EaseOutQuint)
             .into();
 
         let panel = container(panel)
@@ -1867,9 +1876,11 @@ impl NotificationOverlay {
         let root: Element<'static, Message> = opaque(root);
 
         let root: Element<'static, Message> = Animate::enter(root, visible)
-            .opacity(1.0, 1.0)
-            .enter_duration(PANEL_ENTER)
-            .leave_duration(PANEL_LEAVE)
+            .opacity(0.0, 1.0)
+            .enter_duration(PANEL_FADE)
+            .enter_easing(Easing::EaseOutQuint)
+            .leave_duration(PANEL_FADE)
+            .leave_easing(Easing::EaseOutQuint)
             .gate(true)
             .into();
 
@@ -1935,7 +1946,7 @@ impl NotificationOverlay {
     }
 
     /// "Active tasks" and the rows under it, each at its own 84px pitch.
-    fn task_section(&self, tokens: Tokens) -> Element<'static, Message> {
+    fn task_section(&self, tokens: Tokens, visible: bool) -> Element<'static, Message> {
         let bold = Font {
             weight: iced::font::Weight::Bold,
             ..tokens.body_font()
@@ -1959,17 +1970,20 @@ impl NotificationOverlay {
 
         let rows = column![header].spacing(TASK_SPACING).push(
             keyed_column(self.tasks.iter().map(|item| {
-                let row: Element<'static, Message> = Animate::enter(
-                    container(self.task_row(tokens, item))
-                        .width(Length::Fill)
-                        .height(Length::Fixed(TASK_ROW_PITCH - 8.0)),
-                    true,
-                )
-                .opacity(0.0, 1.0)
-                .translate((24.0, 0.0), (0.0, 0.0))
-                .enter_duration(ROW_ENTER)
-                .enter_easing(Easing::Custom(row_enter_curve))
-                .into();
+                let content = container(self.task_row(tokens, item))
+                    .width(Length::Fill)
+                    .height(Length::Fixed(TASK_ROW_PITCH - 8.0));
+                let animate = if visible {
+                    Animate::enter(content, true)
+                } else {
+                    Animate::new(content, 1.0)
+                };
+                let row: Element<'static, Message> = animate
+                    .opacity(0.0, 1.0)
+                    .translate((24.0, 0.0), (0.0, 0.0))
+                    .enter_duration(ROW_ENTER)
+                    .enter_easing(Easing::Custom(row_enter_curve))
+                    .into();
                 (item.id, row)
             }))
             .width(Length::Fill)
@@ -1988,12 +2002,13 @@ impl NotificationOverlay {
 
     /// The notices, each in its own slot: a card's height follows its text, so
     /// they stack in a column rather than at a pitch.
-    fn notice_section(&self, tokens: Tokens) -> Element<'static, Message> {
+    fn notice_section(&self, tokens: Tokens, visible: bool) -> Element<'static, Message> {
         let rows = keyed_column(self.notifications.iter().enumerate().map(|(index, item)| {
             let row: Element<'static, Message> = NotificationRow::new(item)
                 .clearing(self.clearing)
                 .clear_index(index)
                 .slide_on_exit(false)
+                .play_entrance(visible)
                 .view(tokens);
             (item.id, row)
         }))

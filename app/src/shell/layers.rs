@@ -31,7 +31,7 @@ impl OverlaySlot {
         use std::time::Duration;
 
         match self {
-            Self::Settings => Duration::from_millis(280),
+            Self::Settings => Duration::from_millis(600),
             Self::News | Self::NewsDetail | Self::AccountDetails | Self::Content | Self::Crash => {
                 Duration::from_millis(520)
             }

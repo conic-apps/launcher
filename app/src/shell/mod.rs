@@ -397,6 +397,7 @@ impl App {
         let open_before = self.overlay_open_snapshot();
         let dialog_before = self.shared.dialogs.open;
         let settings_open_before = self.settings.is_open();
+        let notifications_visible_before = self.notifications.visible();
         let palette_visible_before = self.palette.visible();
         let content_open_before = self.content_open;
         let task = self.route(message);
@@ -407,6 +408,21 @@ impl App {
         let dialog_settle = self.track_dialog_close(dialog_before, self.shared.dialogs.open);
         let settings_open = if !settings_open_before && self.settings.is_open() {
             self.settings.opened(&self.shared).map(Message::Settings)
+        } else {
+            Task::none()
+        };
+        let overlay_offset = if settings_open_before != self.settings.is_open()
+            || notifications_visible_before != self.notifications.visible()
+        {
+            self.background
+                .update(
+                    crate::services::background::Message::Overlays {
+                        settings: self.settings.is_open(),
+                        notifications: self.notifications.visible(),
+                    },
+                    &mut self.shared,
+                )
+                .map(Message::Background)
         } else {
             Task::none()
         };
@@ -457,6 +473,7 @@ impl App {
                 settle,
                 dialog_settle,
                 settings_open,
+                overlay_offset,
                 palette_focus,
                 palette_scroll,
                 content_sync,
@@ -470,6 +487,7 @@ impl App {
             settle,
             dialog_settle,
             settings_open,
+            overlay_offset,
             palette_focus,
             palette_scroll,
             content_sync,

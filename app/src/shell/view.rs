@@ -27,6 +27,17 @@ impl App {
         .height(iced::Length::Fill)
         .into();
 
+        // The background and the current screen move together, as osu shifts its
+        // screen container, while the overlays and the title bar stay put.
+        let screens: Element<'_, Message> = iced::widget::stack![background, screens]
+            .width(iced::Length::Fill)
+            .height(iced::Length::Fill)
+            .into();
+        let screens: Element<'_, Message> =
+            iced::widget::Position::new(screens, self.background.screen_offset(), 0.0)
+                .clip(true)
+                .into();
+
         // The prompts, in the layer order `dialog-root.slint` declares. The binding
         // fills every slot its prompt is ported for; a closed one draws nothing.
         // `dialog-root.slint`'s order: the create dialog is its first layer, so the
@@ -319,7 +330,7 @@ impl App {
         // `.slint` root is a rectangle over the whole window, so the stack states
         // that size itself. The third slot stays present so opening the multiplayer
         // dialog does not change the tree above the screens and replay their entrance.
-        iced::widget::stack![background, layers, dialog]
+        iced::widget::stack![layers, dialog]
             .width(iced::Length::Fill)
             .height(iced::Length::Fill)
             .into()

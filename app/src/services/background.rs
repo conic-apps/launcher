@@ -36,9 +36,14 @@
 //! the window the slot covers, so cross-fading between two darknesses does not
 //! lighten in the middle.
 //!
-//! **The parallax.** The picture sits in a wrapper 8% larger than the window, and
+//! **The parallax.** The picture sits in a wrapper larger than the window, and
 //! the pointer moves it by up to 4px, eased over 35ms: entering, leaving and
 //! flicking across the edge all ease rather than jump.
+//!
+//! **The edge overlays.** Opening the settings drawer or the notification centre
+//! asks the shell to shift the screen horizontally, as osu's
+//! `adjustGlobalScreenOffset` does: the left drawer pushes it right and the right
+//! centre pushes it left, each by 5% of its width, damped continuously over 100ms.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -72,6 +77,14 @@ pub const MAX_OFFSET: f32 = 4.0;
 /// The parallax time constant, in seconds: every change eases, so a pointer
 /// flicking in and out moves the picture a little rather than flashing.
 pub const PARALLAX_EASE_SECS: f32 = 0.035;
+
+/// osu's `SIDE_OVERLAY_OFFSET_RATIO`: how far an open edge overlay pushes the
+/// screen, as a share of the overlay's width.
+pub const OVERLAY_OFFSET_RATIO: f32 = 0.05;
+
+/// osu's `DampContinuously` half-time for the edge-overlay offset, in
+/// milliseconds: every 100ms covers half the remaining distance.
+pub const OVERLAY_OFFSET_HALF_TIME_MS: f32 = 100.0;
 
 /// The clock a fade and the parallax advance on. Faster than any display, so the
 /// steps come from real elapsed time rather than the interval.
@@ -242,6 +255,9 @@ pub enum Message {
     Pointer(Option<(f32, f32)>),
     /// The window's size, which the parallax normalises the pointer against.
     Resized(f32, f32),
+    /// Which edge overlays are open: settings on the left, notifications on the
+    /// right.
+    Overlays { settings: bool, notifications: bool },
     /// A decode finished. The generation drops a reply for a picture nobody is
     /// waiting for any more.
     Loaded {
@@ -277,6 +293,11 @@ pub struct Background {
     /// The pointer, and the eased offset the wrapper is drawn at.
     pointer: Option<(f32, f32)>,
     parallax: (f32, f32),
+    /// Whether the settings drawer and the notification centre are open.
+    settings_open: bool,
+    notifications_open: bool,
+    /// The horizontal offset the open edge overlays ask for, eased continuously.
+    overlay_shift: f32,
     /// When the clock last ran, so the parallax step is time-based.
     last_tick: Instant,
     /// Whether the first resolution has happened: it is placed without a fade.
@@ -303,6 +324,9 @@ impl Background {
             size: (0.0, 0.0),
             pointer: None,
             parallax: (0.0, 0.0),
+            settings_open: false,
+            notifications_open: false,
+            overlay_shift: 0.0,
             last_tick: now,
             initialized: false,
         }
@@ -319,6 +343,12 @@ impl Background {
 
     /// One message, and what follows from it.
     pub fn update(&mut self, message: Message, shared: &mut Shared) -> Task<Message> {
+        // A message that wakes an idle clock starts it from now, so the first
+        // tick does not carry the whole time the clock was asleep.
+        if !matches!(message, Message::Tick) && !self.busy(shared) {
+            self.last_tick = Instant::now();
+        }
+
         match message {
             Message::Tick => {
                 let now = Instant::now();
@@ -339,6 +369,7 @@ impl Background {
 
                 self.apply_fade(now);
                 self.push_parallax(shared, dt);
+                self.push_overlay_shift(dt);
 
                 task
             }
@@ -359,6 +390,15 @@ impl Background {
             }
             Message::Resized(width, height) => {
                 self.size = (width, height);
+
+                Task::none()
+            }
+            Message::Overlays {
+                settings,
+                notifications,
+            } => {
+                self.settings_open = settings;
+                self.notifications_open = notifications;
 
                 Task::none()
             }
@@ -658,6 +698,26 @@ impl Background {
         self.parallax = offset;
     }
 
+    /// `adjustGlobalScreenOffset`: the open edge overlays' horizontal offset,
+    /// damped continuously the way osu does.
+    fn push_overlay_shift(&mut self, dt: f32) {
+        let target =
+            overlay_offset_target(self.settings_open, self.notifications_open, self.size.0);
+
+        if (target - self.overlay_shift).abs() < 0.01 {
+            self.overlay_shift = target;
+
+            return;
+        }
+
+        let next = damp_continuously(self.overlay_shift, target, dt * 1000.0);
+        self.overlay_shift = if (next - target).abs() < 0.01 {
+            target
+        } else {
+            next
+        };
+    }
+
     /// The decode for `path`, off the event loop.
     fn load(&mut self, path: PathBuf, modified: SystemTime, slot: usize) -> Task<Message> {
         self.generation += 1;
@@ -690,6 +750,12 @@ impl Background {
             dim_alpha: self.dim(shared),
             parallax: self.parallax,
         }
+    }
+
+    /// How far the app root shifts the screen content horizontally for the open
+    /// edge overlays.
+    pub fn screen_offset(&self) -> f32 {
+        self.overlay_shift
     }
 
     /// `update-dim`: each picture dimmed at its owner's percentage and weighted by
@@ -726,11 +792,14 @@ impl Background {
     pub fn busy(&self, shared: &Shared) -> bool {
         let enabled = shared.config.appearance.background_parallax;
         let target = parallax_target(self.pointer, self.size, enabled);
+        let overlay_target =
+            overlay_offset_target(self.settings_open, self.notifications_open, self.size.0);
 
         self.fade.is_some()
             || self.debounce.is_some()
             || (target.0 - self.parallax.0).abs() > 0.01
             || (target.1 - self.parallax.1).abs() > 0.01
+            || (overlay_target - self.overlay_shift).abs() > 0.01
     }
 }
 
@@ -738,6 +807,34 @@ impl Default for Background {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// The horizontal offset the open edge overlays ask for: osu pushes the screen
+/// away from the settings drawer on the left and the notification centre on the
+/// right, each by a share of its width.
+fn overlay_offset_target(settings_open: bool, notifications_open: bool, window_width: f32) -> f32 {
+    let mut adjust = 0.0;
+
+    if settings_open {
+        adjust += crate::overlays::settings::drawer_width(window_width) * OVERLAY_OFFSET_RATIO;
+    }
+
+    if notifications_open {
+        adjust -= crate::overlays::notifications::PANEL_WIDTH * OVERLAY_OFFSET_RATIO;
+    }
+
+    adjust
+}
+
+/// osu framework's `Interpolation.DampContinuously`: `half_time_ms` is the time
+/// it takes to cover half the distance to `target`.
+fn damp_continuously(current: f32, target: f32, elapsed_ms: f32) -> f32 {
+    if elapsed_ms <= 0.0 {
+        return current;
+    }
+
+    let exponent = elapsed_ms / OVERLAY_OFFSET_HALF_TIME_MS;
+    current + (target - current) * (1.0 - 0.5f32.powf(exponent))
 }
 
 /// The offset the pointer asks for: the window's own normalised to -1..1, scaled by
@@ -886,7 +983,8 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::{
-        Alpha, BURST_MS, DEBOUNCE_MS, FADE_MS, Fade, Source, ease_in_out, is_burst, parallax_target,
+        Alpha, BURST_MS, DEBOUNCE_MS, FADE_MS, Fade, OVERLAY_OFFSET_RATIO, Source,
+        damp_continuously, ease_in_out, is_burst, overlay_offset_target, parallax_target,
     };
 
     fn config_with(image: Option<&str>, darkness: u8) -> config::Config {
@@ -1031,6 +1129,38 @@ mod tests {
             (0.0, 0.0)
         );
         assert_eq!(parallax_target(None, (100.0, 100.0), true), (0.0, 0.0));
+    }
+
+    #[test]
+    fn the_edge_overlays_push_the_screen_apart() {
+        let settings_width = crate::overlays::settings::drawer_width(840.0) * OVERLAY_OFFSET_RATIO;
+        let notifications_width =
+            crate::overlays::notifications::PANEL_WIDTH * OVERLAY_OFFSET_RATIO;
+
+        assert_eq!(overlay_offset_target(false, false, 840.0), 0.0);
+        assert_eq!(overlay_offset_target(true, false, 840.0), settings_width);
+        assert_eq!(
+            overlay_offset_target(false, true, 840.0),
+            -notifications_width
+        );
+        assert_eq!(
+            overlay_offset_target(true, true, 840.0),
+            settings_width - notifications_width
+        );
+    }
+
+    #[test]
+    fn the_overlay_offset_damps_continuously() {
+        assert_eq!(damp_continuously(10.0, 30.0, 0.0), 10.0);
+
+        let midway = damp_continuously(0.0, 30.0, 16.0);
+        assert!(midway > 0.0 && midway < 15.0);
+
+        let half = damp_continuously(0.0, 30.0, 100.0);
+        assert!((half - 15.0).abs() < 1e-3);
+
+        let settled = damp_continuously(0.0, 30.0, 1200.0);
+        assert!((settled - 30.0).abs() < 0.01);
     }
 
     /// The whole fade, driven end to end: a picture is placed without a fade, a
