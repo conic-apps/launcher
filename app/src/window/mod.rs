@@ -6,8 +6,8 @@
 //!
 //! macOS keeps its native frame and traffic lights, so the title bar draws only
 //! its contents there; Linux and Windows go frameless and the bar carries their
-//! controls. The background is the sky, the 3D world's picture and the user's own
-//! two slots, composited into one layer.
+//! controls. The background layer composites the user's picture over the window
+//! colour.
 
 pub mod controller;
 pub mod shortcuts;

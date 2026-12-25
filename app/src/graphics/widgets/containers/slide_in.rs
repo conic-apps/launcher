@@ -11,10 +11,9 @@
 //! in this widget: the content is laid out where it belongs and drawn through a
 //! translation that closes as the entrance plays.
 //!
-//! The exit is not here: iced unmounts an element when its layer stops asking
-//! for it, so a leaving panel has nothing to draw the travel on. The entrance is
-//! the half that can be carried, and the panel keeps its resting position once
-//! the envelope has been drawn once.
+//! There is no exit travel: iced unmounts an element when its layer stops asking
+//! for it, so a leaving panel has nothing to draw on. The panel keeps its resting
+//! position once the entrance has been drawn once.
 
 use std::time::Duration;
 
@@ -288,7 +287,7 @@ where
     }
 }
 
-/// `ease-in-quad`, exposed for the tests and for a caller that leaves on the same
+/// The ease-in-quad curve, exposed for tests and callers that leave on the same
 /// curve.
 pub fn leaving_easing(x: f32) -> f32 {
     ease_in_quad(x)

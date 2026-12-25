@@ -4,23 +4,20 @@
 
 //! The 44px bar over every screen.
 //!
-//! Its contents are the design system's three buttons — settings and home on the
-//! left, the command palette button beside them, the account chip and the action group on
-//! the right — and the platform's own controls at the right-hand end of Linux and
-//! Windows.
+//! Its contents are settings and home on the left, the command palette button
+//! beside them, the account chip and the action group on the right, and the
+//! platform's own controls at the right-hand end of Linux and Windows.
 //!
-//! What a `view` cannot express, and what stands in:
+//! iced cannot express:
 //!
-//! * `WindowMoveArea`: dragging the window by its empty space is a winit concern
-//!   (`app/src/support/native/`), not an element's. The double click that
-//!   `maximize-or-fullscreen`s is reported as a press on the bar's own surface,
-//!   which is `Message::ToggleMaximize`.
-//! * The touch areas' hover and press washes on the platform controls: the Linux
-//!   buttons carry their own, and Windows' are the system's non-client area.
-//! * The account chip's placement: it sits 8px before the action group so the
-//!   group keeps its place against the window controls. A `view` cannot measure a
-//!   sibling, so the chip takes the slot before the group and the group takes the
-//!   slot before the inset.
+//! * Dragging the window by its empty space is a winit concern
+//!   (`app/src/native/`), not an element's. A double click is reported as a press
+//!   on the bar's own surface (`Message::ToggleMaximize`).
+//! * The platform controls' hover and press washes: Linux's buttons carry their
+//!   own, and Windows' are the system's non-client area.
+//! * The account chip's placement: a `view` cannot measure a sibling, so the chip
+//!   takes the slot 8px before the action group and the group takes the slot before
+//!   the inset.
 
 mod account_button;
 mod action_button;
@@ -41,23 +38,23 @@ use iced::{Color, Element, Length, Task};
 use super::controller::Message as WindowMessage;
 use crate::shared::Shared;
 
-/// `height: 44px`.
+/// The bar's height.
 pub const HEIGHT: f32 = 44.0;
-/// The 28px the action buttons are, and the 4px between the two on the left.
+/// The action buttons' size and the 4px gap between the two on the left.
 const ACTION_SIZE: f32 = 28.0;
 const LEFT_ACTION_GAP: f32 = 4.0;
-/// `left-actions-width: 60px` — two 28px buttons and the 4px between them.
+/// Two 28px buttons and the 4px between them.
 const LEFT_ACTIONS_WIDTH: f32 = 60.0;
-/// `left-actions-start`: 16px, or 90px on macOS where the traffic lights sit.
+/// The left inset, and the larger one on macOS where the traffic lights sit.
 const LEFT_START: f32 = 16.0;
 const LEFT_START_MACOS: f32 = 90.0;
-/// The 8px between the left actions and the command palette button.
+/// The gap between the left actions and the command palette button.
 const COMMAND_PALETTE_GAP: f32 = 8.0;
-/// The 8px between the account chip and the action group, and between the actions.
+/// The gap between the account chip and the action group, and between the actions.
 const RIGHT_GAP: f32 = 8.0;
-/// `Icons.stroke-commands(...)` at an 18px glyph: 32 * 18 / 512.
+/// The stroke width for a stroked icon at an 18px glyph: 32 * 18 / 512.
 const STROKED_ICON_WIDTH: f32 = 1.125;
-/// `controls-inset`: Linux's own 86px, or the platform's inset plus a 10px gap.
+/// Linux's own 86px controls inset, or the platform inset plus a 10px gap.
 const LINUX_CONTROLS_INSET: f32 = 86.0;
 const CONTROLS_GAP: f32 = 10.0;
 
@@ -90,31 +87,20 @@ impl OsFamily {
 #[allow(dead_code)] // the two control-state variants come from the Windows caption
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `open-home`.
     OpenHome,
-    /// `open-settings`.
     OpenSettings,
-    /// `open-account`.
     OpenAccount,
-    /// `open-command-palette`.
     OpenCommandPalette,
-    /// `open-news`.
     OpenNews,
-    /// `open-multiplayer`.
     OpenMultiplayer,
-    /// `open-notifications`.
     OpenNotifications,
-    /// `toggle-music`.
     ToggleMusic,
-    /// `maximize-or-fullscreen`.
     ToggleMaximize,
-    /// `minimize-window`.
     Minimize,
-    /// `close-window`.
     Close,
     /// A platform control was hovered: the index, or -1 for none.
     ControlHovered(i32),
-    /// …and pressed.
+    /// A platform control was pressed: the index, or -1 for none.
     ControlPressed(i32),
 }
 
@@ -124,30 +110,22 @@ pub enum Message {
 pub struct TitleBarData {
     /// The settings drawer's open flag: the gear carries the selected fill.
     pub settings_open: bool,
-    /// `CommandPaletteState.visible`.
     pub command_palette_open: bool,
-    /// `MultiplayerState.visible`.
     pub multiplayer_open: bool,
-    /// `NewsState.visible`.
     pub news_open: bool,
-    /// `NotificationState.visible`.
     pub notifications_open: bool,
-    /// `AccountSummaryState.visible`.
     pub account_summary_open: bool,
     /// The add-account overlay is open, which marks the chip as selected too.
     pub account_add_open: bool,
-    /// `GameState.current-account-name`.
     pub account_name: String,
-    /// `GameState.current-account-avatar`.
     pub account_skin: Option<iced::widget::image::Handle>,
-    /// `!GameState.has-account`.
+    /// No account is logged in.
     pub unlogged: bool,
     /// The current account's automatic refresh state.
     pub account_status: AccountStatus,
     /// Whether background music is on at all: off hides its button and closes the
     /// player.
     pub music_enabled: bool,
-    /// `command-palette-hotkey`.
     pub command_palette_hotkey: String,
 }
 
@@ -155,14 +133,11 @@ pub struct TitleBarData {
 pub struct TitleBar {
     os_family: OsFamily,
     fullscreen: bool,
-    /// `window-controls-inset`: how much of the right-hand end Windows' controls
-    /// take, pushed in by `src/native/windows/caption.rs`.
+    /// How much of the right-hand end Windows' controls take, pushed in by
+    /// `app/src/native/windows/caption.rs`.
     window_controls_inset: f32,
-    /// `window-controls`.
     window_controls: Vec<WindowControl>,
-    /// `window-control-hovered`.
     window_control_hovered: i32,
-    /// `window-control-pressed`.
     window_control_pressed: i32,
     data: TitleBarData,
 }
@@ -181,16 +156,15 @@ impl TitleBar {
         }
     }
 
-    /// `os-family`.
-    #[allow(dead_code)] // the root that seeds it is not wired yet
+    #[allow(dead_code)]
     pub fn os_family(mut self, os_family: OsFamily) -> Self {
         self.os_family = os_family;
         self
     }
 
-    /// `fullscreen`: macOS hides the traffic lights there, so the left actions move
-    /// back to 16px.
-    #[allow(dead_code)] // the root that seeds it is not wired yet
+    /// macOS hides the traffic lights in fullscreen, so the left actions move back
+    /// to 16px.
+    #[allow(dead_code)]
     pub fn fullscreen(mut self, fullscreen: bool) -> Self {
         self.fullscreen = fullscreen;
         self
@@ -201,30 +175,29 @@ impl TitleBar {
         self.fullscreen = fullscreen;
     }
 
-    /// `window-controls-inset` and the controls themselves.
-    #[allow(dead_code)] // the root that seeds it is not wired yet
+    /// The platform controls inset and the controls themselves.
+    #[allow(dead_code)]
     pub fn window_controls(mut self, inset: f32, controls: Vec<WindowControl>) -> Self {
         self.window_controls_inset = inset;
         self.window_controls = controls;
         self
     }
 
-    /// `window-control-hovered` / `-pressed`.
-    #[allow(dead_code)] // the root that seeds it is not wired yet
+    /// The hovered and pressed control indices.
+    #[allow(dead_code)]
     pub fn control_state(mut self, hovered: i32, pressed: i32) -> Self {
         self.window_control_hovered = hovered;
         self.window_control_pressed = pressed;
         self
     }
 
-    /// What the bar prints and which of its buttons read as open.
-    #[allow(dead_code)] // the root that seeds it is not wired yet
     /// Replaces what the bar prints and which of its buttons read as open.
+    #[allow(dead_code)]
     pub fn set_data(&mut self, data: TitleBarData) {
         self.data = data;
     }
 
-    #[allow(dead_code)] // the builder form is what the tests and callers above use
+    #[allow(dead_code)]
     pub fn data(mut self, data: TitleBarData) -> Self {
         self.data = data;
         self
@@ -251,7 +224,6 @@ impl TitleBar {
     pub fn view(&self, shared: &Shared) -> Element<'_, WindowMessage> {
         let tokens = shared.tokens;
 
-        // `controls-inset`: Linux's own 86px, or the platform's inset plus a gap.
         let controls_inset = match self.os_family {
             OsFamily::Linux => LINUX_CONTROLS_INSET,
             _ => self.window_controls_inset + CONTROLS_GAP,
@@ -269,11 +241,9 @@ impl TitleBar {
             .align_y(Vertical::Center)
             .spacing(0);
 
-        // The left actions, at their inset.
         content = content.push(iced::widget::Space::new().width(Length::Fixed(left_start)));
         content = content.push(self.left_actions(tokens));
 
-        // The command palette button, 8px after them.
         content =
             content.push(iced::widget::Space::new().width(Length::Fixed(COMMAND_PALETTE_GAP)));
         content = content.push(
@@ -286,7 +256,6 @@ impl TitleBar {
 
         content = content.push(iced::widget::Space::new().width(Length::Fill));
 
-        // The account chip, then the action group, then the platform's controls.
         let status_hint = match self.data.account_status {
             AccountStatus::Idle => "",
             AccountStatus::Refreshing => {
@@ -334,8 +303,8 @@ impl TitleBar {
                 ..container::Style::default()
             });
 
-        // `WindowMoveArea` plus the double click: the drag itself is winit's, so
-        // the bar's own surface reports the click that maximizes.
+        // The drag itself is winit's, so the bar's own surface reports the click
+        // that maximizes.
         mouse_area(bar)
             .on_press(WindowMessage::TitleBar(Message::ToggleMaximize))
             .into()

@@ -2,24 +2,15 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The settings drawer's assembly, and the eight sections writing back to
+//! The settings drawer's assembly and the eight sections' write-back to
 //! `Shared::config`.
 //!
-//! [`SettingsBinding::view`] projects `Shared::config`
-//! into the eight `*_config` structs the ported sections take — once per frame,
-//! since each section's `view` borrows the config and not itself — and
-//! [`SettingsBinding::update`] writes the section a press came from back into the
-//! config, then asks [`ConfigBinding::changed`] for the save it owes.
-//!
-//! Beyond the fields, the binding answers the settings' actions: the two pickers
-//! (data root and background image), the Java scan
-//! and its enable/disable switches, the music folder, the links and licences,
-//! and the scroll-spy/scroll-to pair for the drawer's body. The drawer's
-//! entrance belongs to the shell, which draws the scrim and owns the layer the
-//! drawer is composited into.
+//! [`SettingsBinding::view`] projects `Shared::config` into the sections' config
+//! structs each frame, and [`SettingsBinding::update`] writes a press back into
+//! the config and asks [`ConfigBinding::changed`] for the save it owes. The
+//! binding also answers the pickers, the Java scan, the music folder, the links
+//! and the drawer's scroll-spy.
 
-// The shell that calls this binding is still being written; until then nothing
-// outside the tests drives it.
 #![allow(dead_code)]
 
 use std::path::PathBuf;
@@ -59,9 +50,8 @@ mod section {
     pub(super) const ABOUT: usize = 7;
 }
 
-/// The text the drawer's typed config has to be formatted into: a `view` cannot
-/// borrow a `String` it makes on the spot, and these are the only fields that are
-/// not already `&str` in `Shared::config`.
+/// The formatted fields a `view` borrows, since it cannot borrow a temporary
+/// `String`.
 #[derive(Debug, Clone, Default)]
 struct Fields {
     launch_width: String,
@@ -100,7 +90,7 @@ impl Fields {
     }
 }
 
-/// The scrollable body's last reported geometry, for the scroll-spy.
+/// The scrollable body's last reported geometry.
 #[derive(Debug, Clone, Copy)]
 struct ScrollMetrics {
     offset_y: f32,
@@ -108,7 +98,7 @@ struct ScrollMetrics {
     viewport_height: f32,
 }
 
-/// The settings drawer's open flag, active section and reopened section.
+/// The settings drawer's open flag and sections.
 #[derive(Debug, Clone, Default)]
 struct SettingsShell {
     open: bool,
@@ -141,40 +131,28 @@ impl SettingsShell {
     }
 }
 
-/// The settings drawer: the eight sections' write-backs and the drawer that
-/// composes them.
+/// The settings drawer's controller.
 pub struct SettingsBinding {
-    /// The save window every write arms.
     config: ConfigBinding,
-    /// Whether the drawer is open and which section it is on.
     shell: SettingsShell,
-    /// [`Fields`], re-read whenever a write lands.
+    /// Re-read whenever a write lands.
     fields: Fields,
-    /// The scanned Java runtimes the JVM section lists. Owned here because the
-    /// section borrows it through the frame's view.
+    /// Owned here because the section borrows it through the frame's view.
     runtimes: Vec<JavaRuntime>,
-    /// Whether the Java scan is in flight, and the error its last run reported.
     scanning: bool,
     scan_error: String,
-    /// The section tops the body's layout last measured, for scroll-to and the
-    /// scroll-spy. `None` until the freshly mounted body has been measured.
+    /// `None` until the freshly mounted body has been measured.
     section_tops: Option<[f32; 8]>,
-    /// The body's last reported viewport, so a measurement change can recompute
-    /// the active section.
     scroll: Option<ScrollMetrics>,
-    /// The body's last reported offset, kept so reopening restores the exact
-    /// scroll position the drawer was left at.
+    /// Kept so reopening restores the exact scroll position.
     saved_scroll: f32,
-    /// The offset the next body measurement should restore.
     pending_restore: Option<f32>,
     /// The section a nav click asked for before the body was measured, and
     /// whether the move eases.
     pending_scroll: Option<(usize, bool)>,
-    /// The four theme previews and the two brand marks the sections draw.
     theme_previews: [Option<image::Handle>; 4],
     osu_logo: image::Handle,
     catppuccin_mark: image::Handle,
-    /// The drawer's footer, whose `view` borrows the row it is built from.
     footer: Footer,
 }
 
@@ -207,7 +185,6 @@ impl SettingsBinding {
         }
     }
 
-    /// The runtimes a Java scan found, which `SettingsJvm` lists in order.
     pub fn set_runtimes(&mut self, runtimes: Vec<JavaRuntime>) {
         self.runtimes = runtimes;
     }
@@ -232,8 +209,8 @@ impl SettingsBinding {
         self.shell.toggle();
     }
 
-    /// The drawer opened: re-measure the body, restore the scroll position it was
-    /// left at and start the Java scan.
+    /// Re-measures the body, restores the scroll position and starts the Java
+    /// scan.
     pub fn opened(&mut self, shared: &Shared) -> Task<Message> {
         self.section_tops = None;
         self.scroll = None;
@@ -243,7 +220,7 @@ impl SettingsBinding {
         self.rescan_java(shared)
     }
 
-    /// The drawer, with every section filled from `shared`.
+    /// The drawer with every section filled from `shared`.
     pub fn view<'a>(&'a self, shared: &'a Shared, dropdown: &Dropdown) -> Element<'a, Message> {
         let tokens = shared.tokens;
         let config = &shared.config;
@@ -253,7 +230,7 @@ impl SettingsBinding {
             language: config.language.as_deref().unwrap_or_default(),
             update_self_updating: crate::services::update::is_self_updating(),
             auto_update: config.auto_update,
-            update_channel: config.update_channel.as_str(),
+            update_channel: config.update_channel.clone(),
             launcher_location: &fields.launcher_location,
             minecraft_location: &fields.minecraft_location,
             instances_location: &fields.instances_location,
@@ -265,7 +242,7 @@ impl SettingsBinding {
             quit_after_launch: config.launch.quit_app_after_launch,
             auto_memory: config.launch.auto_memory,
             max_memory: &fields.max_memory,
-            gc: gc_name(&config.launch.gc),
+            gc: config.launch.gc,
             extra_jvm_args: &config.launch.extra_jvm_args,
             extra_mc_args: &config.launch.extra_mc_args,
             extra_class_paths: &config.launch.extra_class_paths,
@@ -282,9 +259,9 @@ impl SettingsBinding {
             scan_error: &self.scan_error,
         };
         let selected_theme = if config.appearance.theme_follow_system {
-            shared.tokens.flavor.name()
+            shared.tokens.flavor
         } else {
-            config.appearance.theme.as_str()
+            crate::graphics::theme::Flavor::from_name(&config.appearance.theme)
         };
         let appearance = AppearanceConfig {
             theme_follow_system: config.appearance.theme_follow_system,
@@ -311,7 +288,7 @@ impl SettingsBinding {
             use_system_proxy: config.download.use_system_proxy,
         };
         let accessibility = AccessibilityConfig {
-            version_reminder: config.accessibility.version_reminder.as_str(),
+            version_reminder: config.accessibility.version_reminder,
             auto_game_lang: config.accessibility.change_game_language,
             high_contrast: config.accessibility.high_contrast_mode,
         };
@@ -373,7 +350,6 @@ impl SettingsBinding {
             .map(Message::Drawer)
     }
 
-    /// This binding's messages.
     pub fn update(
         &mut self,
         message: Message,
@@ -404,8 +380,8 @@ impl SettingsBinding {
         }
     }
 
-    /// The drawer's own two messages: which section the sidebar points at, and a
-    /// click outside it.
+    /// The drawer's own messages: the section the sidebar points at and a click
+    /// outside it.
     fn drawer(
         &mut self,
         message: Drawer,
@@ -514,7 +490,7 @@ impl SettingsBinding {
                 shared.config.auto_update = auto_update;
             }
             general::Message::UpdateChannel(channel) => {
-                shared.config.update_channel = config::UpdateChannel::from_slug(&channel);
+                shared.config.update_channel = channel;
             }
             general::Message::OpenSetupWizard => {
                 shared.navigation.navigate(Screen::Setup);
@@ -564,7 +540,7 @@ impl SettingsBinding {
                     launch.max_memory = memory;
                 }
             }
-            Game::Gc(collector) => launch.gc = gc_from_name(&collector),
+            Game::Gc(collector) => launch.gc = collector,
             Game::ExtraJvmArgs(args) => launch.extra_jvm_args = args,
             Game::ExtraMcArgs(args) => launch.extra_mc_args = args,
             Game::ExtraClassPaths(paths) => launch.extra_class_paths = paths,
@@ -624,7 +600,7 @@ impl SettingsBinding {
                 shared.tokens.transitions_enabled = true;
             }
             appearance::Message::Theme(theme) => {
-                shared.config.appearance.theme = theme.to_owned();
+                shared.config.appearance.theme = theme.name().to_owned();
                 shared.tokens.transitions_enabled = true;
             }
             appearance::Message::PickBackgroundImage => {
@@ -719,8 +695,7 @@ impl SettingsBinding {
     ) -> Task<Message> {
         match message {
             accessibility::Message::VersionReminder(reminder) => {
-                shared.config.accessibility.version_reminder =
-                    config::VersionReminder::from_slug(&reminder);
+                shared.config.accessibility.version_reminder = reminder;
             }
             accessibility::Message::AutoGameLang(auto) => {
                 shared.config.accessibility.change_game_language = auto;
@@ -734,8 +709,7 @@ impl SettingsBinding {
         self.changed(shared)
     }
 
-    /// `AppConfig.changed`: the formatted fields follow the config, then the
-    /// window that writes it to disk is armed.
+    /// The formatted fields follow the config, then the save window is armed.
     fn changed(&mut self, shared: &mut Shared) -> Task<Message> {
         self.fields = Fields::read(&shared.config);
 
@@ -867,7 +841,7 @@ impl SettingsBinding {
     fn about(&mut self, message: about::Message, shared: &mut Shared) -> Task<Message> {
         match message {
             about::Message::OpenUrl(url) => open_external(url),
-            about::Message::OpenPath(key) => open_saved_path(key),
+            about::Message::OpenLogs => open_logs(),
             about::Message::ShowLicenses => {
                 shared.dialogs.open = Some(crate::shared::Dialog::Licenses);
             }
@@ -960,69 +934,45 @@ fn open_external(url: &str) {
     }
 }
 
-fn open_saved_path(key: &str) {
-    let path = match key {
-        "music" => storage::LOCATIONS.launcher.music.clone(),
-        "logs" => storage::LOCATIONS.launcher.logs.clone(),
-        other => PathBuf::from(other),
-    };
-
-    if let Err(error) = open::that_detached(&path) {
-        log::warn!("failed to open '{}': {error}", path.display());
+fn open_logs() {
+    if let Err(error) = open::that_detached(&storage::LOCATIONS.launcher.logs) {
+        log::warn!(
+            "failed to open '{}': {error}",
+            storage::LOCATIONS.launcher.logs.display()
+        );
     }
 }
 
-/// This binding's messages: the drawer's own, the eight sections', and the save
-/// window the writes arm.
+/// The drawer's messages, the sections' messages, and the save window.
 ///
-/// The drawer nests the sections' messages in [`Message::Drawer`]; the eight
-/// variants beside it are for a caller that holds one section on its own, which
-/// is what the setup wizard's Java step does.
-///
-/// The drawer nests the sections' messages in [`Message::Drawer`]; the eight
-/// variants beside it are for a caller that holds one section on its own, which
-/// is what the setup wizard's Java step does.
+/// The drawer nests the sections' messages in [`Message::Drawer`]; the variants
+/// beside it are for a caller that holds one section on its own.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// The drawer itself: the sidebar's selection and a click outside it.
     Drawer(crate::overlays::settings::Message),
-    /// `SettingsGeneral`'s own messages.
     General(general::Message),
-    /// `SettingsGame`'s own messages.
     Game(game::Message),
-    /// `SettingsJvm`'s own messages.
     Jvm(jvm::Message),
-    /// `SettingsAppearance`'s own messages.
     Appearance(appearance::Message),
-    /// `SettingsAudio`'s own messages.
     Audio(audio::Message),
-    /// `SettingsDownload`'s own messages.
     Download(download::Message),
-    /// `SettingsAccessibility`'s own messages.
     Accessibility(accessibility::Message),
-    /// `SettingsAbout`'s own messages.
     About(about::Message),
-    /// `Footer`'s own message.
     Footer(footer::Message),
-    /// [`ConfigBinding`]'s save window.
     Config(crate::services::config::Message),
-    /// `AppConfig.changed`: the shell re-resolves the services that read config.
+    /// The shell re-resolves the services that read the config.
     ConfigChanged,
-    /// The data-root chooser answered.
     DataLocationPicked {
         root: general::DataRoot,
         path: Option<PathBuf>,
     },
-    /// The background-image chooser answered.
     BackgroundImagePicked(Option<PathBuf>),
-    /// The copy of the chosen picture finished.
     BackgroundImageSet(Result<String, String>),
-    /// The Java scan finished.
     JavaScanned(Result<Vec<java_discovery::JavaRuntime>, String>),
 }
 
-/// `"854"` to `854`; a field the user cleared or filled with something that is
-/// not a number keeps the previous value.
+/// A field the user cleared or filled with a non-number keeps the previous
+/// value.
 fn parse_usize(text: &str) -> Option<usize> {
     text.trim().parse().ok()
 }
@@ -1032,29 +982,6 @@ fn percent(value: i32) -> u8 {
     u8::try_from(value.clamp(0, 100)).unwrap_or(0)
 }
 
-/// The collector names `SettingsGame`'s dropdown holds, in `GC`'s order.
-const COLLECTORS: [&str; 4] = ["Serial", "Parallel", "G1", "Z"];
-
-/// The dropdown row a collector reads as.
-fn gc_name(gc: &config::launch::GC) -> &'static str {
-    match gc {
-        config::launch::GC::Serial => "Serial",
-        config::launch::GC::Parallel => "Parallel",
-        config::launch::GC::G1 => "G1",
-        config::launch::GC::Z => "Z",
-    }
-}
-
-/// The collector a dropdown row names; an unknown row keeps `G1`, the default.
-fn gc_from_name(name: &str) -> config::launch::GC {
-    match name {
-        "Serial" => config::launch::GC::Serial,
-        "Parallel" => config::launch::GC::Parallel,
-        "Z" => config::launch::GC::Z,
-        _ => config::launch::GC::G1,
-    }
-}
-
 use crate::overlays::state::Message as OverlayMessage;
 use crate::overlays::state::OverlayContext;
 use crate::overlays::state::Overlays;
@@ -1062,11 +989,6 @@ use crate::shell::Message as ShellMessage;
 
 impl Overlays {
     /// The settings drawer's press.
-    ///
-    /// The component and the binding name their messages apart: the drawer's own
-    /// two — which section is showing, and the outside press that closes it — are
-    /// the shell's, and the eight sections' are the binding's, which is why this
-    /// is a mapping and not a `map` on the element.
     pub(crate) fn drawer(
         &mut self,
         message: crate::overlays::settings::Message,
@@ -1117,7 +1039,7 @@ impl Overlays {
 mod tests {
     use std::ops::{Deref, DerefMut};
 
-    use super::{Message, SettingsBinding, gc_from_name, gc_name, percent};
+    use super::{Message, SettingsBinding, percent};
     use crate::overlays::dropdown_overlay::Dropdown;
     use crate::overlays::settings::{
         Message as Drawer, accessibility, audio, download, game, general, jvm,
@@ -1361,13 +1283,16 @@ mod tests {
         assert_eq!(binding.shell.active_section, 4);
     }
 
-    /// The collector dropdown's names round-trip through the config's enum.
+    /// A collector choice writes the config enum.
     #[test]
-    fn the_collector_names_round_trip() {
-        for name in super::COLLECTORS {
-            assert_eq!(gc_name(&gc_from_name(name)), name);
-        }
-        assert!(matches!(gc_from_name("nothing"), config::launch::GC::G1));
+    fn a_collector_choice_writes_the_config() {
+        let (mut shared, mut binding) = binding();
+        let _task = binding.update(
+            Message::Game(game::Message::Gc(config::launch::GC::Z)),
+            &mut shared,
+        );
+
+        assert!(matches!(shared.config.launch.gc, config::launch::GC::Z));
     }
 
     /// A percent outside the slider's range is clamped, not wrapped.

@@ -2,18 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The title bar of a panel, with the source switcher on its right.
+//! A panel header with a title and an optional source switcher.
 //!
-//! The bar is 52px of `mantle` and the caller's `title-gap` sits *below* it, so
-//! the root is taller than the bar and the bar is pinned to the top — a centred
-//! bar would split the gap above and below.
-//!
-//! The switcher's buttons are iced [`button()`]s rather than a widget of their
-//! own: a source button paints a different fill for hover, press and active, and
-//! those are what [`iced::widget::button::Status`] reports. The active button
-//! carries no message, so iced reports it `Disabled` and drops its pointer state,
-//! so hovering the active source cannot shade it back to `surface-0/1` over its
-//! `surface-2`.
+//! The bar is fixed at 52px and the caller's gap sits below it.
+//! A source button reports hover, press and active through [`iced::widget::button::Status`];
+//! the active button carries no message so iced treats it as disabled.
 
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -26,42 +19,52 @@ use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
-/// `height: 52px`.
 const HEIGHT: f32 = 52.0;
-
-/// The layout's `padding-left` and `padding-right`.
 const PADDING: f32 = 32.0;
-
-/// The layout's `spacing`.
 const SPACING: f32 = 8.0;
-
-/// The default `icon-size`.
 const ICON_SIZE: f32 = 20.0;
-
-/// `Text.font-size`.
 const TITLE_SIZE: f32 = 16.0;
-
-/// `Theme.default-text-color.transparentize(0.1)`.
 const TITLE_ALPHA: f32 = 0.9;
-
-/// `height: 32px` on the switcher, which without an explicit one would take its
-/// parent's and run its buttons back over the title.
 const SWITCHER_HEIGHT: f32 = 32.0;
-
-/// The switcher's `spacing`.
 const SWITCHER_SPACING: f32 = 4.0;
 
 const SOURCE_WIDTH: f32 = 40.0;
 const SOURCE_HEIGHT: f32 = 32.0;
 const SOURCE_RADIUS: f32 = 4.0;
 
-/// `size: 24px`, except for Modrinth: its 593-unit view box reads larger than the
-/// 512-unit icons at the same size, so it is drawn at 18px.
 const SOURCE_ICON: f32 = 24.0;
 const SOURCE_ICON_MODRINTH: f32 = 18.0;
-
-/// `Theme.default-text-color.transparentize(0.3)`, an inactive glyph's tint.
 const SOURCE_TINT: f32 = 0.7;
+
+/// A content source a panel can show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ContentSource {
+    #[default]
+    Local,
+    Modrinth,
+    CurseForge,
+}
+
+impl ContentSource {
+    /// The stable key used in configuration and persisted state.
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Local => "local",
+            Self::Modrinth => "modrinth",
+            Self::CurseForge => "curseforge",
+        }
+    }
+
+    /// Parses a persisted or environment key.
+    pub const fn from_key(key: &str) -> Option<Self> {
+        match key.as_bytes() {
+            b"local" => Some(Self::Local),
+            b"modrinth" => Some(Self::Modrinth),
+            b"curseforge" => Some(Self::CurseForge),
+            _ => None,
+        }
+    }
+}
 
 /// A panel header: an icon, a title, and the switcher of the panel's sources.
 pub struct HeaderBar<'a, Message> {
@@ -70,13 +73,13 @@ pub struct HeaderBar<'a, Message> {
     icon_size: f32,
     title: Cow<'a, str>,
     title_gap: f32,
-    sources: &'a [&'a str],
-    active_source: &'a str,
-    on_source_selected: Option<Rc<dyn Fn(String) -> Message + 'a>>,
+    sources: &'a [ContentSource],
+    active_source: Option<ContentSource>,
+    on_source_selected: Option<Rc<dyn Fn(ContentSource) -> Message + 'a>>,
 }
 
 impl<'a, Message> HeaderBar<'a, Message> {
-    /// An empty `icon` and `active-source`, no sources, and no gap below the bar.
+    /// An empty icon, no sources, and no gap below the bar.
     pub fn new(tokens: Tokens, title: impl Into<Cow<'a, str>>) -> Self {
         Self {
             tokens,
@@ -85,47 +88,44 @@ impl<'a, Message> HeaderBar<'a, Message> {
             title: title.into(),
             title_gap: 0.0,
             sources: &[],
-            active_source: "",
+            active_source: None,
             on_source_selected: None,
         }
     }
 
-    /// `icon`: the name of the panel's glyph in the icon set.
+    /// The name of the panel's glyph in the icon set.
     pub fn icon(mut self, icon: &'a str) -> Self {
         self.icon = icon;
         self
     }
 
-    /// `icon-size`.
     pub fn icon_size(mut self, icon_size: f32) -> Self {
         self.icon_size = icon_size;
         self
     }
 
-    /// `title-gap`: only the saves panel sets a gap below the bar.
+    /// Only the saves panel sets a gap below the bar.
     pub fn title_gap(mut self, title_gap: f32) -> Self {
         self.title_gap = title_gap;
         self
     }
 
-    /// `sources`: empty for a single-source panel, otherwise `"local"`,
-    /// `"modrinth"` and `"curseforge"`.
-    pub fn sources(mut self, sources: &'a [&'a str]) -> Self {
+    /// The sources the switcher offers; empty hides it.
+    pub fn sources(mut self, sources: &'a [ContentSource]) -> Self {
         self.sources = sources;
         self
     }
 
-    /// `active-source`: the source whose button is lit and inert.
-    pub fn active_source(mut self, active_source: &'a str) -> Self {
-        self.active_source = active_source;
+    /// The source whose button is lit and inert.
+    pub fn active_source(mut self, active_source: ContentSource) -> Self {
+        self.active_source = Some(active_source);
         self
     }
 
-    /// `source-selected`: the source whose button was clicked. Nothing is
-    /// reported for the active one.
+    /// Reports the clicked source; the active one reports nothing.
     pub fn on_source_selected(
         mut self,
-        on_source_selected: impl Fn(String) -> Message + 'a,
+        on_source_selected: impl Fn(ContentSource) -> Message + 'a,
     ) -> Self {
         self.on_source_selected = Some(Rc::new(on_source_selected));
         self
@@ -159,8 +159,6 @@ impl<'a, Message> HeaderBar<'a, Message> {
                     .color(with_alpha(tokens.default_text_color, TITLE_ALPHA))
                     .wrapping(Wrapping::None),
             )
-            // The title takes what the buttons leave; the spacer pushes them
-            // right.
             .push(Space::new().width(Length::Fill))
             .push(switcher);
 
@@ -191,12 +189,12 @@ impl<'a, Message> HeaderBar<'a, Message> {
             .height(Length::Fixed(SWITCHER_HEIGHT));
 
         for source in self.sources.iter().copied() {
-            let active = source == self.active_source;
+            let active = self.active_source == Some(source);
             let on_press = self
                 .on_source_selected
                 .as_ref()
                 .filter(|_| !active)
-                .map(|on_source_selected| on_source_selected(source.to_owned()));
+                .map(|on_source_selected| on_source_selected(source));
 
             switcher = switcher.push(
                 SourceButton::new(self.tokens, source)
@@ -211,15 +209,15 @@ impl<'a, Message> HeaderBar<'a, Message> {
 }
 
 /// One button of the source switcher, tinted by its source and lit while active.
-struct SourceButton<'a, Message> {
+struct SourceButton<Message> {
     tokens: Tokens,
-    source: &'a str,
+    source: ContentSource,
     active: bool,
     on_press: Option<Message>,
 }
 
-impl<'a, Message> SourceButton<'a, Message> {
-    fn new(tokens: Tokens, source: &'a str) -> Self {
+impl<Message> SourceButton<Message> {
+    fn new(tokens: Tokens, source: ContentSource) -> Self {
         Self {
             tokens,
             source,
@@ -238,48 +236,41 @@ impl<'a, Message> SourceButton<'a, Message> {
         self
     }
 
-    /// `!active ? default-text-color 70% : source == "local" ? blue
-    ///   : source == "modrinth" ? green : peach`.
     fn tint(&self) -> Color {
         if !self.active {
             return with_alpha(self.tokens.default_text_color, SOURCE_TINT);
         }
 
         match self.source {
-            "local" => self.tokens.blue,
-            "modrinth" => self.tokens.green,
-            _ => self.tokens.peach,
+            ContentSource::Local => self.tokens.blue,
+            ContentSource::Modrinth => self.tokens.green,
+            ContentSource::CurseForge => self.tokens.peach,
         }
     }
 
-    /// `name: source == "local" ? "file-tray-full-outline"
-    ///   : source == "modrinth" ? "modrinth" : "curseforge"`.
     fn icon(&self) -> &'static str {
         match self.source {
-            "local" => "file-tray-full-outline",
-            "modrinth" => "modrinth",
-            _ => "curseforge",
+            ContentSource::Local => "file-tray-full-outline",
+            ContentSource::Modrinth => "modrinth",
+            ContentSource::CurseForge => "curseforge",
         }
     }
 
     fn icon_size(&self) -> f32 {
-        if self.source == "modrinth" {
+        if self.source == ContentSource::Modrinth {
             SOURCE_ICON_MODRINTH
         } else {
             SOURCE_ICON
         }
     }
 
-    fn view(self) -> Element<'a, Message>
+    fn view<'a>(self) -> Element<'a, Message>
     where
         Message: Clone + 'a,
     {
         let tokens = self.tokens;
         let active = self.active;
 
-        // An icon is a bare child of the button, so it sits at the button's own
-        // origin; an iced button with no padding places its content in the same
-        // corner.
         let icon = AppIcon::new(tokens, self.icon())
             .size(self.icon_size())
             .color(self.tint());
@@ -308,8 +299,6 @@ impl<'a, Message> SourceButton<'a, Message> {
     }
 }
 
-/// `background: pressed ? surface-1 : hovered ? surface-0
-///   : (active ? surface-2 : transparent)`.
 fn source_background(tokens: Tokens, active: bool, status: button::Status) -> Color {
     match status {
         button::Status::Pressed => tokens.surface_1,
@@ -345,10 +334,9 @@ mod tests {
         assert_eq!(header.icon_size, ICON_SIZE);
         assert_eq!(header.title_gap, 0.0);
         assert!(header.sources.is_empty());
-        assert_eq!(header.active_source, "");
+        assert_eq!(header.active_source, None);
     }
 
-    /// The switcher is as tall as its buttons and no wider than they are.
     #[test]
     fn the_switcher_is_one_button_tall() {
         assert_eq!(SWITCHER_HEIGHT, SOURCE_HEIGHT);
@@ -361,56 +349,56 @@ mod tests {
         let tokens = Tokens::default();
 
         assert_eq!(
-            SourceButton::<()>::new(tokens, "local").icon(),
+            SourceButton::<()>::new(tokens, ContentSource::Local).icon(),
             "file-tray-full-outline"
         );
         assert_eq!(
-            SourceButton::<()>::new(tokens, "modrinth").icon(),
+            SourceButton::<()>::new(tokens, ContentSource::Modrinth).icon(),
             "modrinth"
         );
         assert_eq!(
-            SourceButton::<()>::new(tokens, "curseforge").icon(),
+            SourceButton::<()>::new(tokens, ContentSource::CurseForge).icon(),
             "curseforge"
         );
 
-        assert_eq!(SourceButton::<()>::new(tokens, "local").icon_size(), 24.0);
         assert_eq!(
-            SourceButton::<()>::new(tokens, "modrinth").icon_size(),
+            SourceButton::<()>::new(tokens, ContentSource::Local).icon_size(),
+            24.0
+        );
+        assert_eq!(
+            SourceButton::<()>::new(tokens, ContentSource::Modrinth).icon_size(),
             18.0
         );
     }
 
-    /// The tint is the source's own color only while it is the active one; an
-    /// inactive glyph is the text color at 70%.
     #[test]
     fn an_active_source_is_tinted_by_its_own_color() {
         let tokens = Tokens::default();
 
         assert_eq!(
-            SourceButton::<()>::new(tokens, "local").active(true).tint(),
+            SourceButton::<()>::new(tokens, ContentSource::Local)
+                .active(true)
+                .tint(),
             tokens.blue
         );
         assert_eq!(
-            SourceButton::<()>::new(tokens, "modrinth")
+            SourceButton::<()>::new(tokens, ContentSource::Modrinth)
                 .active(true)
                 .tint(),
             tokens.green
         );
         assert_eq!(
-            SourceButton::<()>::new(tokens, "curseforge")
+            SourceButton::<()>::new(tokens, ContentSource::CurseForge)
                 .active(true)
                 .tint(),
             tokens.peach
         );
         assert_eq!(
-            SourceButton::<()>::new(tokens, "local").tint(),
+            SourceButton::<()>::new(tokens, ContentSource::Local).tint(),
             with_alpha(tokens.default_text_color, SOURCE_TINT)
         );
     }
 
-    /// An active button carries no message, so iced reports it `Disabled` and its
-    /// fill is the active one. An inactive one is transparent until the pointer
-    /// reaches it.
     #[test]
     fn the_active_button_ignores_the_pointer() {
         let tokens = Tokens::default();
@@ -438,8 +426,6 @@ mod tests {
         );
     }
 
-    /// The bar is 52px of `mantle`; the caller's gap is added below it, which is
-    /// why that case is a column and the bare one is not.
     #[test]
     fn the_bar_is_one_strip_and_the_gap_sits_below_it() {
         let bare: Element<'_, (), Theme, iced::Renderer> = header().view();
@@ -451,11 +437,11 @@ mod tests {
 
     #[test]
     fn a_source_switcher_builds_one_button_per_source() {
-        let sources = ["local", "curseforge"];
-        let element: Element<'_, String, Theme, iced::Renderer> =
+        let sources = [ContentSource::Local, ContentSource::CurseForge];
+        let element: Element<'_, ContentSource, Theme, iced::Renderer> =
             HeaderBar::new(Tokens::default(), "Mods")
                 .sources(&sources)
-                .active_source("local")
+                .active_source(ContentSource::Local)
                 .on_source_selected(std::convert::identity)
                 .view();
 

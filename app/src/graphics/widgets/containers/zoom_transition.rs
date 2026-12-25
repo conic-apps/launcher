@@ -23,10 +23,9 @@
 //! content at its unscaled position — a 1.03 that a leave half reaches is three
 //! percent of displacement.
 //!
-//! The fade of `opacity` to 0 over the same time is not carried. iced has no
-//! per-widget opacity — a layer clips, it does not blend — and a screen draws
-//! colours of its own, so the fade belongs to the surface that knows what is
-//! behind the screen.
+//! There is no fade: iced has no per-widget opacity — a layer clips, it does not
+//! blend — and a screen draws colours of its own, so a fade belongs to the
+//! surface that knows what is behind the screen.
 
 use std::time::Duration;
 
@@ -41,11 +40,10 @@ use iced::{Element, Event, Length, Rectangle, Size, Theme, Transformation, Vecto
 /// The resting scale, and the scale both halves of a zoom-in end on.
 const RESTING: f32 = 1.0;
 
-/// `zoom-in`'s waiting scale: an incoming screen starts slightly larger, an
-/// outgoing one shrinks.
+/// An incoming zoom-in screen starts slightly larger; an outgoing one shrinks.
 const LARGER: f32 = 1.03;
 
-/// `zoom-in`'s leaving scale, and `zoom-out`'s waiting one.
+/// The leaving scale of a zoom-in, and the waiting scale of a zoom-out.
 const SMALLER: f32 = 0.9;
 
 /// The leave half's `80ms`.
@@ -64,22 +62,22 @@ const ENTER_EASING: Easing = Easing::Custom(enter_curve);
 /// value down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Phase {
-    /// `"enter"`: waiting at the start of the enter half.
+    /// Waiting at the start of the enter half.
     Enter,
-    /// `"shown"`: at rest.
+    /// At rest.
     #[default]
     Shown,
-    /// `"leave"`: playing the leave half.
+    /// Playing the leave half.
     Leave,
 }
 
 /// Whether the screen zooms in as it arrives or out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Direction {
-    /// `"in"`: the incoming screen starts larger and settles.
+    /// The incoming screen starts larger and settles.
     #[default]
     In,
-    /// `"out"`: the incoming screen starts smaller and settles.
+    /// The incoming screen starts smaller and settles.
     Out,
 }
 
@@ -107,26 +105,25 @@ where
         }
     }
 
-    /// `phase`: which half of the zoom this screen is playing.
+    /// Which half of the zoom this screen is playing.
     pub fn phase(mut self, phase: Phase) -> Self {
         self.phase = phase;
         self
     }
 
-    /// `direction`: which way the swap zooms.
+    /// Which way the swap zooms.
     pub fn direction(mut self, direction: Direction) -> Self {
         self.direction = direction;
         self
     }
 
-    /// `key`: identifies the mounted screen. A new key resets the zoom state.
+    /// Identifies the mounted screen. A new key resets the zoom state.
     pub fn key(mut self, key: u64) -> Self {
         self.key = key;
         self
     }
 }
 
-/// The scale derived from `phase` and `direction`.
 fn zoom(phase: Phase, direction: Direction) -> f32 {
     match (phase, direction) {
         (Phase::Enter, Direction::In) => LARGER,
@@ -243,9 +240,8 @@ where
         renderer: &Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        // `width: 100%` over a `VerticalLayout`: the content takes the full
-        // width and dictates the height, so the dialog's scroll area follows the
-        // mounted screen without measuring it.
+        // The content takes the full width and dictates the height, so the
+        // dialog's scroll area follows the mounted screen without measuring it.
         let content_limits = layout::Limits::new(
             Size::new(limits.max().width, limits.min().height),
             limits.max(),
@@ -395,7 +391,6 @@ where
             return;
         }
 
-        // `transform-scale: root.zoom * 100%`, about the element's own centre.
         let center = layout.bounds().center();
         let transformation = Transformation::translate(center.x, center.y)
             * Transformation::scale(state.current)
@@ -443,8 +438,7 @@ where
     }
 }
 
-/// A `cubic-bezier(x1, y1, x2, y2)` timing function, solved for a time fraction
-/// the way a browser does.
+/// A cubic Bézier timing function, solved for a time fraction.
 fn cubic_bezier(x: f32, x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
     // The curve is parametric: `(x(t), y(t))` with `t` in `[0, 1]`. Invert
     // `x(t) = x` by bisection, then read `y(t)`.

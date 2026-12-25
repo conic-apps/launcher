@@ -2,53 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The per-instance settings overlay, from the read that opens it to the write of
-//! every edit.
+//! The per-instance settings overlay's controller: it drafts the instance being
+//! edited and debounces writes to `instance.toml`.
 //!
-//! The instance being edited and its editable values are kept here, both rather
-//! than in `Shared`, because an overlay's draft is not state another surface may
-//! read. Numbers are strings because the inputs edit text, and every edit is
-//! collected back into an `InstanceConfig` and written to `instance.toml` 400ms
-//! later:
-//!
-//! * [`Form`] is the draft. It is text where the overlay edits text, and
-//!   [`Form::collect`] writes it back into the config the
-//!   overlay opened with, so the fields the overlay does not show — the icon, the
-//!   runtime, the group, `java_path`, `server`, `is_demo`, `launcher_name` — are
-//!   carried rather than lost.
-//! * [`InstanceSettings`] is the controller: the instance on disk, the form, and
-//!   the debounce window. iced cannot cancel a `Task`, so a window a later edit
-//!   overtook is dropped when it elapses, the way
-//!   [`ConfigBinding`](crate::services::config::ConfigBinding) drops its own.
-//!
-//! What a press cannot do from here is in [`Request`]: the OS picker, the log
-//! folder, the task centre's install and the delete dialog are the shell's, which
-//! is why the row reports the request instead of carrying it out.
-//!
-//! Recorded rather than dropped — the parts of this overlay the module does not
-//! cover:
-//!
-//! * **The install producer.** `screens/game/install.rs` turns an instance id into
-//!   a `TaskKind::GameInstall` through `services/tasks.rs`, mirroring the
-//!   installer's progress into the launch button. That producer has no iced port
-//!   yet, so "Repair install" ends at [`Request::Repair`]: its two steps —
-//!   `instance::remove_install_lock`, then submitting the install — are still the
-//!   shell's to wire.
-//! * **The picture picker.** The platform dialog copies the file in with
-//!   `instance::add_background_image`.
-//!   [`Request::PickBackground`] reports the row and its filter name; once the
-//!   picture has landed, [`InstanceSettings::open`] re-reads the instance and the
-//!   new picture shows.
-//! * **The delete dialog.** `dialogs.rs`'s `open_delete_for` reads the instance
-//!   again on the runtime before it raises the dialog;
-//!   [`crate::overlays::dialogs::controller`] holds that port, so the row only reports
-//!   [`Request::Delete`].
-//! * **The reset row.** "Reset instance" is navigable and inert.
-//! * **`launch-fullscreen`.** The two window-size inputs are disabled by
-//!   `AppConfig.launch.fullscreen`, not the instance's, so the view needs both.
+//! The draft lives here rather than in `Shared`, because another surface may not
+//! read an overlay's draft. iced cannot cancel a `Task`, so a save window a later
+//! edit overtook is dropped when it elapses. Presses the OS, the task centre and
+//! the delete dialog own are reported as [`Request`].
 
-// The controllers land area by area and the shell that calls them is still being
-// written; until then these have no caller outside the tests.
 #![allow(dead_code)]
 
 use std::path::PathBuf;
@@ -60,19 +21,18 @@ use iced::advanced::image::Handle;
 use crate::overlays::instance_settings as overlay;
 use instance::{Instance, InstanceConfig, InstanceLaunchConfig};
 
-use crate::overlays::dialogs::controller::{decode_background, loader_name};
-use crate::services::config::{gc_from_str, gc_to_str};
+use crate::graphics::widgets::ModLoaderKind;
+use crate::overlays::dialogs::controller::decode_background;
 use crate::shared::Shared;
+use instance::GC;
 
-/// How long an edit waits before it reaches `instance.toml`, as
-/// `SAVE_DEBOUNCE` did.
+/// How long an edit waits before it reaches `instance.toml`.
 const SAVE_DELAY: Duration = Duration::from_millis(400);
 
 /// A press the shell carries out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
-    /// `pick-background`: open the image picker for this instance. Once the file
-    /// is copied in, re-read the instance so the card draws it.
+    /// Open the image picker for this instance, then re-read the instance.
     PickBackground {
         instance_id: String,
         /// The picker's filter name.
@@ -80,20 +40,23 @@ pub enum Request {
     },
     /// "View game logs": the instance's `logs` folder, or its root when the game
     /// never ran.
-    OpenGameLogFolder { path: PathBuf },
-    /// "Repair install".
-    Repair { instance_id: String },
-    /// "Delete instance": raise the delete dialog for it.
-    Delete { instance_id: String },
-    /// A write that the game screen draws landed, so it re-reads the instance.
+    OpenGameLogFolder {
+        path: PathBuf,
+    },
+    Repair {
+        instance_id: String,
+    },
+    /// Raise the delete dialog for it.
+    Delete {
+        instance_id: String,
+    },
+    /// A write the game screen draws landed, so it re-reads the instance.
     RefreshGameView,
 }
 
-/// One of the overlay's rows, or the answer to the read it asked for.
 /// The instance a read handed back.
 ///
-/// `instance::Instance` holds no `Debug` impl, and the message it travels in has
-/// to: the wrapper prints the id, which is what a log of a message needs anyway.
+/// `instance::Instance` is not `Debug`, so the wrapper prints its id.
 #[derive(Clone)]
 pub struct Loaded(pub Box<Instance>);
 
@@ -113,11 +76,9 @@ impl std::ops::Deref for Loaded {
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// The instance was read off the runtime, with its picture decoded.
+    /// The instance was read, with its picture decoded.
     Opened {
-        // Boxed: an `Instance` is a whole config, and every other message here is
-        // a word or two. Wrapped because `Instance` is not `Debug` and this
-        // message has to be.
+        /// Boxed because `Instance` is a whole config and not `Debug`.
         instance: Loaded,
         background: Option<Handle>,
     },
@@ -125,14 +86,15 @@ pub enum Message {
     Unavailable,
     /// The runtime refused a press; it was logged, and nothing changes.
     Failed,
-    /// A row.
     Edit(overlay::Message),
     /// The write window armed for `revision` has elapsed.
     Save(u64),
     /// The write landed; `touches` says whether the game screen draws it.
-    Written { written: bool, touches: bool },
-    /// The overlay was closed from outside it — the scrim, or a row that hands
-    /// over to another dialog.
+    Written {
+        written: bool,
+        touches: bool,
+    },
+    /// The overlay was closed from outside it.
     Closed,
     /// The leave animation finished, so the draft can be dropped.
     Settled(u64),
@@ -147,14 +109,12 @@ impl Message {
     }
 }
 
-/// What the overlay edits, as the fields the inputs hold: the port of
-/// `InstanceSettingsState`, owned by the controller because it is one open
-/// overlay's draft.
+/// What the overlay edits, as the fields the inputs hold.
 #[derive(Debug, Clone, Default)]
 pub struct Form {
     name: String,
     name_editing: bool,
-    loader: String,
+    loader: ModLoaderKind,
     minecraft_version: String,
     has_background: bool,
     background: Option<Handle>,
@@ -168,10 +128,9 @@ pub struct Form {
     skip_file_check: bool,
     auto_memory: bool,
     max_memory: String,
-    /// Empty for an instance whose `launch_config.gc` was never set, so no option
-    /// reads as selected and the "still the default?" test fails, which is what
-    /// an unset collector should do.
-    gc: String,
+    /// `None` when `launch_config.gc` was never set, so no option reads as
+    /// selected and the default test fails.
+    gc: Option<GC>,
     extra_jvm_args: String,
     extra_mc_args: String,
     extra_class_paths: String,
@@ -191,7 +150,13 @@ impl Form {
         Self {
             name: config.name.clone(),
             name_editing: false,
-            loader: loader_name(instance),
+            loader: match config.runtime.mod_loader_type {
+                Some(instance::ModLoaderType::Fabric) => ModLoaderKind::Fabric,
+                Some(instance::ModLoaderType::Quilt) => ModLoaderKind::Quilt,
+                Some(instance::ModLoaderType::Forge) => ModLoaderKind::Forge,
+                Some(instance::ModLoaderType::Neoforge) => ModLoaderKind::Neoforge,
+                None => ModLoaderKind::Vanilla,
+            },
             minecraft_version: config.runtime.minecraft.clone(),
             has_background: instance.has_background,
             background,
@@ -205,7 +170,7 @@ impl Form {
             skip_file_check: launch.skip_check_files.unwrap_or(false),
             auto_memory: launch.auto_memory.unwrap_or(false),
             max_memory: number_text(launch.max_memory),
-            gc: launch.gc.as_ref().map(gc_to_str).unwrap_or("").to_owned(),
+            gc: launch.gc,
             extra_jvm_args: launch.extra_jvm_args.clone().unwrap_or_default(),
             extra_mc_args: launch.extra_mc_args.clone().unwrap_or_default(),
             extra_class_paths: launch.extra_class_paths.clone().unwrap_or_default(),
@@ -226,7 +191,7 @@ impl Form {
         overlay::InstanceSettingsConfig {
             name: &self.name,
             name_editing: self.name_editing,
-            loader: &self.loader,
+            loader: self.loader,
             minecraft_version: &self.minecraft_version,
             has_background: self.has_background,
             background: self.background.clone(),
@@ -240,7 +205,7 @@ impl Form {
             skip_file_check: self.skip_file_check,
             auto_memory: self.auto_memory,
             max_memory: &self.max_memory,
-            gc: &self.gc,
+            gc: self.gc,
             extra_jvm_args: &self.extra_jvm_args,
             extra_mc_args: &self.extra_mc_args,
             extra_class_paths: &self.extra_class_paths,
@@ -254,8 +219,7 @@ impl Form {
     }
 
     /// Writes one of the field edits into the form, and reports whether the game
-    /// screen draws the change. The messages that are not a field edit are
-    /// answered by [`InstanceSettings`] before they reach here.
+    /// screen draws the change.
     fn apply(&mut self, edit: &overlay::Message) -> bool {
         match edit {
             overlay::Message::NameChanged(name) => {
@@ -298,8 +262,8 @@ impl Form {
                 self.max_memory.clone_from(text);
                 false
             }
-            overlay::Message::GcSelected(label) => {
-                self.gc.clone_from(label);
+            overlay::Message::GcSelected(collector) => {
+                self.gc = Some(*collector);
                 false
             }
             overlay::Message::ExtraJvmArgsChanged(text) => {
@@ -338,8 +302,8 @@ impl Form {
         }
     }
 
-    /// `apply_launch`: the launch fields as `launch` has them, which is what the
-    /// specific switch pushes back after it replaced the whole group.
+    /// The launch fields as `launch` has them, which the specific switch pushes
+    /// back after replacing the whole group.
     fn apply_launch(&mut self, launch: &InstanceLaunchConfig, enabled: bool) {
         self.enable_specific = enabled;
         self.width = number_text(launch.width);
@@ -349,7 +313,7 @@ impl Form {
         self.skip_file_check = launch.skip_check_files.unwrap_or(false);
         self.auto_memory = launch.auto_memory.unwrap_or(false);
         self.max_memory = number_text(launch.max_memory);
-        self.gc = launch.gc.as_ref().map(gc_to_str).unwrap_or("").to_owned();
+        self.gc = launch.gc;
         self.extra_jvm_args = launch.extra_jvm_args.clone().unwrap_or_default();
         self.extra_mc_args = launch.extra_mc_args.clone().unwrap_or_default();
         self.extra_class_paths = launch.extra_class_paths.clone().unwrap_or_default();
@@ -362,7 +326,7 @@ impl Form {
     /// The nine advanced fields, which are the whole of the collapse and the only
     /// part `AdvancedReset` replaces.
     fn apply_advanced(&mut self, launch: &InstanceLaunchConfig) {
-        self.gc = launch.gc.as_ref().map(gc_to_str).unwrap_or("").to_owned();
+        self.gc = launch.gc;
         self.extra_jvm_args = launch.extra_jvm_args.clone().unwrap_or_default();
         self.extra_mc_args = launch.extra_mc_args.clone().unwrap_or_default();
         self.extra_class_paths = launch.extra_class_paths.clone().unwrap_or_default();
@@ -375,12 +339,9 @@ impl Form {
         self.ignore_patch_discrepancies = launch.ignore_patch_discrepancies.unwrap_or(false);
     }
 
-    /// `collect`: the form written back into `config`, which is the instance the
-    /// overlay opened with — so the fields the overlay does not show survive.
-    ///
-    /// `carried` holds the launch fields the form cannot: they are replaced
-    /// wholesale by the specific switch, which is why they are read from there
-    /// rather than from `config`.
+    /// The form written back into a copy of the config the overlay opened with,
+    /// so the fields the overlay does not show survive. `carried` holds the launch
+    /// fields the form cannot, which the specific switch replaces wholesale.
     fn collect(&self, config: &InstanceConfig, carried: &InstanceLaunchConfig) -> InstanceConfig {
         let mut config = config.clone();
         config.name.clone_from(&self.name);
@@ -405,13 +366,7 @@ impl Form {
             ignore_invalid_minecraft_certificates: Some(self.ignore_invalid_certs),
             ignore_patch_discrepancies: Some(self.ignore_patch_discrepancies),
             extra_class_paths: Some(self.extra_class_paths.clone()),
-            // An empty label is an unset collector, which stays unset rather than
-            // becoming the default one.
-            gc: if self.gc.is_empty() {
-                carried.gc
-            } else {
-                Some(gc_from_str(&self.gc))
-            },
+            gc: self.gc.or(carried.gc),
             launcher_name: carried.launcher_name.clone(),
             wrap_command: Some(self.wrap_command.clone()),
             execute_before_launch: Some(self.before_launch.clone()),
@@ -472,8 +427,8 @@ impl InstanceSettings {
         self.form.is_some()
     }
 
-    /// `panel-visible`: false once the scrim closes it, while the draft outlives
-    /// the leave animation.
+    /// False once the scrim closes it, while the draft outlives the leave
+    /// animation.
     pub fn panel_visible(&self) -> bool {
         self.form.is_some() && self.closing.is_none()
     }
@@ -623,8 +578,8 @@ impl InstanceSettings {
         }
     }
 
-    /// One of the overlay's rows: the presses it cannot serve itself are reported
-    /// as [`Request`]s, and every field edit arms the write-back.
+    /// The presses the overlay cannot serve itself are reported as [`Request`]s,
+    /// and every field edit arms the write-back.
     fn edit(&mut self, edit: overlay::Message, shared: &mut Shared) -> Task<Message> {
         if self.form.is_none() {
             return Task::none();
@@ -688,9 +643,8 @@ impl InstanceSettings {
         self.arm()
     }
 
-    /// `set-specific`: the launch group either inherits the launcher's own launch
-    /// settings or holds nothing at all, so both branches replace every field and
-    /// the form is pushed what was stored rather than what was asked for.
+    /// The launch group either inherits the launcher's own settings or holds
+    /// nothing, so both branches replace every field.
     fn set_specific(&mut self, enabled: bool, shared: &mut Shared) -> Task<Message> {
         let launch = if enabled {
             inherit_launch_config(&shared.config.launch)
@@ -742,9 +696,8 @@ impl InstanceSettings {
         )
     }
 
-    /// Writes the draft as it stands. The instance travels with the write rather
-    /// than being looked up when it fires, since the overlay can be closed in
-    /// between.
+    /// Writes the draft as it stands; the instance travels with the write so a
+    /// close in between cannot lose it.
     fn write(&mut self) -> Task<Message> {
         let (Some(instance), Some(form)) = (self.stored.as_ref(), self.form.as_ref()) else {
             return Task::none();
@@ -774,8 +727,8 @@ impl InstanceSettings {
         )
     }
 
-    /// `remove-background`: the file goes, then the instance is read again,
-    /// because `has_background` is the file's existence rather than a field.
+    /// Removes the file, then re-reads the instance, because `has_background` is
+    /// the file's existence rather than a field.
     fn remove_background(&mut self) -> Task<Message> {
         let Some(id) = self.instance_id().map(str::to_owned) else {
             return Task::none();
@@ -791,8 +744,8 @@ impl InstanceSettings {
                     return Message::Failed;
                 };
                 let background = picture_of(&instance);
-                // The file is gone, so the form's copy of it is stale, and so is
-                // `has_background` — which is the file's existence, not a field.
+                // The file is gone, so the form's copy of it and has_background
+                // are stale.
                 Message::Opened {
                     background,
                     instance: Loaded(Box::new(instance)),
@@ -834,9 +787,9 @@ fn picture_of(instance: &Instance) -> Option<Handle> {
 
 /// The instance's launch settings, seeded from the launcher's own.
 ///
-/// Every field of the launcher's `config.launch` is named **except**
-/// `skip_refresh_account`, which therefore goes back to the default. `java_path`
-/// has no counterpart and is left empty.
+/// Every field of the launcher's `config.launch` is named except
+/// `skip_refresh_account`, which goes back to the default; `java_path` has no
+/// counterpart and is left empty.
 pub fn inherit_launch_config(launcher: &config::launch::LaunchConfig) -> InstanceLaunchConfig {
     InstanceLaunchConfig {
         enable_instance_specific_settings: true,
@@ -909,8 +862,8 @@ impl Overlays {
 
                 Task::none()
             }
-            // `pick-background`: the panel, then the copy into the instance, then a
-            // fresh read so the card and the window background show the picture.
+            // The panel, then the copy into the instance, then a fresh read so the
+            // card and the window background show the picture.
             Request::PickBackground { instance_id, label } => Task::perform(
                 async move {
                     const IMAGE_EXTENSIONS: [&str; 9] = [
@@ -940,9 +893,8 @@ impl Overlays {
                     )),
                 },
             ),
-            // "Repair install" needs the install producer, which is not ported yet:
-            // logged rather than half-done, so the lock is never dropped without
-            // the reinstall behind it.
+            // Repair requires the install producer; logging rather than dropping
+            // the lock without a reinstall behind it.
             Request::Repair { instance_id } => {
                 log::warn!(
                     target: "app",
@@ -951,8 +903,7 @@ impl Overlays {
 
                 Task::none()
             }
-            // `open-delete-for`: the instance is read again on the runtime, then
-            // the confirm prompt is raised over it.
+            // Re-read the instance, then raise the confirm prompt over it.
             Request::Delete { instance_id } => Task::perform(
                 async move { instance::get_instance_by_id(&instance_id).await },
                 |instance| {
@@ -990,11 +941,9 @@ impl Overlays {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Form, InstanceSettings, Message, gc_to_str, inherit_launch_config, overlay, parse_number,
-    };
+    use super::{Form, InstanceSettings, Message, inherit_launch_config, overlay, parse_number};
     use crate::shared::Shared;
-    use instance::{Instance, InstanceConfig};
+    use instance::{GC, Instance, InstanceConfig};
 
     fn instance() -> Instance {
         let mut config = InstanceConfig::new("Survival", "1.21");
@@ -1085,13 +1034,13 @@ mod tests {
 
         {
             let before = controller.config(&shared).expect("open");
-            assert_eq!(before.gc, "");
+            assert_eq!(before.gc, None);
         }
 
         let _ = controller.update(Message::Edit(overlay::Message::AdvancedReset), &mut shared);
 
         let after = controller.config(&shared).expect("open");
-        assert_eq!(after.gc, "G1");
+        assert_eq!(after.gc, Some(GC::G1));
         assert_eq!(after.extra_jvm_args, "");
         assert!(!after.ignore_patch_discrepancies);
     }
@@ -1271,10 +1220,7 @@ mod tests {
 
         assert!(inherit.enable_instance_specific_settings);
         assert_eq!(inherit.auto_memory, Some(launcher.auto_memory));
-        assert_eq!(
-            inherit.gc.as_ref().map(gc_to_str),
-            Some(gc_to_str(&launcher.gc))
-        );
+        assert_eq!(inherit.gc, Some(launcher.gc));
         assert_eq!(inherit.java_path, None);
     }
 

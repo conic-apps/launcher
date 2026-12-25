@@ -88,8 +88,7 @@ pub struct Tokens {
     dark: bool,
     palette: Palette,
 
-    // The palette, flattened because `Theme` exposed it that way and every call
-    // site names it directly.
+    // The palette, flattened so call sites name the colors directly.
     pub base: Color,
     pub mantle: Color,
     pub crust: Color,
@@ -243,8 +242,7 @@ impl Tokens {
             setting_item_background_hover: if dark { p.surface1 } else { p.crust },
             setting_item_background_active: if dark { p.surface2 } else { p.surface0 },
             // Dark flavors draw no group hairline unless high contrast, and
-            // Mocha's high-contrast border points at Latte's overlay2. Both are
-            // upstream slips, reproduced so the two frontends look the same.
+            // Mocha's high-contrast border points at Latte's overlay2.
             setting_group_border: if hc {
                 if flavor == Flavor::Mocha {
                     palette::LATTE.overlay2

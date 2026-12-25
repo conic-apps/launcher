@@ -2,41 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The new-instance dialog, its
-//! settings step, and the swap between the three screens. The two choosers and
-//! the list they share sit beside this module.
+//! The new-instance dialog, its settings step and the chooser screens.
 //!
-//! `SettingsStep` is a component of its own because the step swap mounts it
-//! fresh, so the zoom starts from the right place.
-//!
-//! `CreateInstance` hosts the 480×480 panel. The dialog shell is the shell's, so
-//! this is the dialog's *content*: the title row, the 40px-tall scroll frame and
-//! the mounted screen. The panel, its dimming and its dismissal belong to
-//! whatever hosts it.
-//!
-//! Six things iced cannot express, and what stands in:
-//!
-//! * The step's two timers (80ms leave, then mount, then 16ms to `shown`) — iced
-//!   has no change handlers, and a `view` cannot run a timer.
-//!   The caller runs the machine: it sets [`CreateInstance::shown`] once the
-//!   leave has played, and hands each screen its `phase` and `direction` as it
-//!   builds it. A ported `view` cannot bind those two in markup — the element a
-//!   child returns borrows the child, so a
-//!   parent cannot rewrite it. The values are the dialog's, and
-//!   [`CreateInstance::frame_height`], [`CreateInstance::content_width`] and the
-//!   two screen heights are the measurements the markup sizes the screens from.
-//! * Resetting the form on open — the caller resets its own state.
-//! * Ending the name edit on blur — iced reports no blur, so the
-//!   field ends the edit on submit and the caller ends it on anything else,
-//!   running [`SettingsStep::focus_name`] as the edit starts.
-//! * A full-width create button — iced's [`Button`] takes a fixed
-//!   `button-width`, so the step needs the width it is being given
-//!   ([`SettingsStep::content_width`]).
-//! * A scale on the edit glyph, and eliding the name — no
-//!   per-element scale, and no ellipsis: the name is clipped, and one long
-//!   enough to fill the row pushes the glyph past the row's clip.
-//! * A failed background load as the test — the picture is an `Option<Handle>`,
-//!   which is empty for both cases.
+//! The dialog is the dialog shell's content: the title row, the scroll frame and
+//! the mounted screen; the panel and its dismissal belong to the caller. iced has
+//! no timers in a view, so the caller drives the step machine and passes the
+//! measurements in; it also cannot blur a field, size a button to its parent or
+//! scale one glyph, so the caller ends edits and the name is clipped.
 
 pub mod controller;
 pub mod minecraft_choose;
@@ -49,7 +21,6 @@ mod version_row;
 
 pub use version_row::Icon;
 
-pub(super) const NO_LOADER: &str = "None";
 const SETTINGS_SCREEN_KEY: u64 = 1;
 const MINECRAFT_SCREEN_KEY: u64 = 2;
 const MOD_LOADER_SCREEN_KEY: u64 = 3;
@@ -68,97 +39,53 @@ use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::zoom_transition::{Direction, Phase, ZoomTransition};
 use crate::graphics::widgets::display::instance_card::tag_color;
 use crate::graphics::widgets::{
-    AppIcon, Button, ScrollView, Select, SettingGroup, SettingItem, Switch,
+    AppIcon, Button, ModLoaderKind, ScrollView, Select, SettingGroup, SettingItem, Switch,
 };
 use iced::widget::Faded;
+use instance::ModLoaderType;
 
 use minecraft_choose::{MinecraftChoose, MinecraftChooseMessage};
 use mod_loader_choose::{ModLoaderChoose, ModLoaderChooseMessage};
 
-/// `SettingsStep.padding-left` and `padding-right`.
 const PADDING_HORIZONTAL: f32 = 8.0;
-
-/// The 4px gap the step opens with.
 const TOP_GAP: f32 = 4.0;
-
-/// The 12px gap between the card and the first group.
 const CARD_GAP: f32 = 12.0;
-
-/// The 16px gaps between the groups and the create button.
 const GROUP_GAP: f32 = 16.0;
-
-/// `card.height`, `card.border-radius` and the two alphas of its fill and its
-/// hairline.
 const CARD_HEIGHT: f32 = 60.0;
 const CARD_RADIUS: f32 = 8.0;
 const CARD_ALPHA: f32 = 0.4;
 const CARD_BORDER_ALPHA: f32 = 0.8;
-
-/// The 16px lavender bar over the hairline, since iced's container borders cover
-/// all four edges too.
+/// iced's container borders cover all four edges, so a bar stands in for the top
+/// hairline.
 const BAR_WIDTH: f32 = 16.0;
 const BAR_ALPHA: f32 = 0.8;
-
-/// `x: 116px`: the picture starts there, which is [`BAR_WIDTH`] plus this gap.
 const IMAGE_INSET: f32 = 100.0;
-
-/// `Theme.dialog-background.color_mix(Theme.surface-0, 0.4)`, the gradient's opaque
-/// end.
 const GRADIENT_MIX: f32 = 0.4;
-
-/// The name row: `font-size: 16px`, `height: 16px`, and the 4px before the edit
-/// glyph.
 const NAME_SIZE: f32 = 16.0;
 const NAME_HEIGHT: f32 = 16.0;
 const EDIT_SPACING: f32 = 4.0;
 const EDIT_ICON: &str = "create-outline";
-
-/// `y: 9px + 16px + 6px`: the details row under the name.
 const NAME_GAP: f32 = 6.0;
-
-/// The details row: `height: 13px`, `spacing: 8px`, an 11px label and a tag chip
-/// that is the label's width plus 12px.
 const DETAILS_HEIGHT: f32 = 13.0;
 const DETAILS_SPACING: f32 = 8.0;
 const DETAILS_SIZE: f32 = 11.0;
 const TAG_HEIGHT: f32 = 13.0;
 const TAG_PADDING: f32 = 6.0;
 const TAG_RADIUS: f32 = 100.0;
-
-/// `transparentize(0.1)`, the alpha of every label.
 const LABEL_ALPHA: f32 = 0.9;
-
-/// `default-text-color.transparentize(0.1).with-alpha(0.72)`, the "Minecraft: "
-/// key.
 const VERSION_KEY_ALPHA: f32 = 0.72;
-
-/// The field's selection alpha. iced's `text_input::Style` carries one selection
-/// colour, so the selection's *foreground* is iced's own.
+/// iced's `text_input::Style` carries one selection colour, so the selection's
+/// foreground is iced's own.
 const SELECTION_ALPHA: f32 = 0.3;
-
-/// The placeholder's alpha.
 const PLACEHOLDER_ALPHA: f32 = 0.8;
-
-/// `CreateInstance.title-height`.
 const TITLE_HEIGHT: f32 = 40.0;
 const TITLE_SIZE: f32 = 16.0;
-
-/// The version chooser is the inner area minus 42px.
 const VERSION_SCREEN_INSET: f32 = 42.0;
-
-/// `scroll`: x 4px, y 4px, the content minus 8px.
 const FRAME_INSET: f32 = 4.0;
-
-/// `Dialog.content-width`/`content-height`: the panel less its 16px padding and
-/// 1px border on both sides.
 const CONTENT_INSET: f32 = 32.0;
-
-/// `dialog-width: 480px`, `dialog-height: 480px`.
 const DIALOG_WIDTH: f32 = 480.0;
 const DIALOG_HEIGHT: f32 = 480.0;
 
-/// `Set background image`, `Use instance background as launcher
-/// background`, `Remove image`.
 fn pick_label() -> &'static str {
     crate::i18n::create_instance::create_instance::set_background_image()
 }
@@ -169,8 +96,6 @@ fn remove_label() -> &'static str {
     crate::i18n::create_instance::create_instance::remove_image()
 }
 
-/// `Version settings`, `"Minecraft"`, `Mod loader` and
-/// `Loader version`.
 fn version_group_title() -> &'static str {
     crate::i18n::create_instance::create_instance::version_settings()
 }
@@ -184,8 +109,6 @@ fn loader_version_label() -> &'static str {
     crate::i18n::create_instance::create_instance::loader_version()
 }
 
-/// `Selected {}`, `Click to select a mod loader version` and
-/// `Select a Minecraft version first`.
 fn selected_label() -> &'static str {
     crate::i18n::create_instance::create_instance::selected()
 }
@@ -196,7 +119,6 @@ fn select_minecraft_first() -> &'static str {
     crate::i18n::create_instance::create_instance::select_a_minecraft_version_first()
 }
 
-/// `Create instance` and `Creating...`.
 fn create_label() -> &'static str {
     crate::i18n::create_instance::create_instance::create_instance()
 }
@@ -204,7 +126,6 @@ fn creating_label() -> &'static str {
     crate::i18n::create_instance::create_instance::creating()
 }
 
-/// The dialog's three titles.
 fn title_minecraft() -> &'static str {
     crate::i18n::create_instance::create_instance::select_minecraft_version()
 }
@@ -215,39 +136,109 @@ fn title_create() -> &'static str {
     crate::i18n::create_instance::create_instance::create_new_instance()
 }
 
-/// `CreateInstanceState.step`: which of the dialog's screens is asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Step {
-    /// `""`: nothing mounted, which is what a closed dialog leaves behind.
+    /// Nothing mounted, which is what a closed dialog leaves behind.
     #[default]
     None,
-    /// `"settings"`.
     Settings,
-    /// `"minecraft-choose"`.
     MinecraftChoose,
-    /// `"mod-loader-choose"`.
     ModLoaderChoose,
+}
+
+/// The mod loader a new instance can pick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ModLoader {
+    #[default]
+    None,
+    Fabric,
+    Quilt,
+    Forge,
+    Neoforge,
+}
+
+impl ModLoader {
+    /// The four loaders in the order the controller fetches them.
+    pub const ALL: [ModLoader; 4] = [
+        ModLoader::Fabric,
+        ModLoader::Quilt,
+        ModLoader::Forge,
+        ModLoader::Neoforge,
+    ];
+
+    /// The five options in the picker's order: "None" first.
+    pub const OPTIONS: [ModLoader; 5] = [
+        ModLoader::None,
+        ModLoader::Fabric,
+        ModLoader::Quilt,
+        ModLoader::Neoforge,
+        ModLoader::Forge,
+    ];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Fabric => "Fabric",
+            Self::Quilt => "Quilt",
+            Self::Forge => "Forge",
+            Self::Neoforge => "Neoforge",
+        }
+    }
+
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Fabric => "fabric",
+            Self::Quilt => "quilt",
+            Self::Forge => "forge",
+            Self::Neoforge => "neoforge",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Self {
+        match name.to_ascii_lowercase().as_str() {
+            "fabric" => Self::Fabric,
+            "quilt" => Self::Quilt,
+            "forge" => Self::Forge,
+            "neoforge" | "neo-forge" => Self::Neoforge,
+            _ => Self::None,
+        }
+    }
+
+    /// The tag the card and loader chooser draw.
+    pub const fn kind(self) -> ModLoaderKind {
+        match self {
+            Self::None => ModLoaderKind::Vanilla,
+            Self::Fabric => ModLoaderKind::Fabric,
+            Self::Quilt => ModLoaderKind::Quilt,
+            Self::Forge => ModLoaderKind::Forge,
+            Self::Neoforge => ModLoaderKind::Neoforge,
+        }
+    }
+
+    /// The instance runtime's loader, absent for "None".
+    pub fn to_instance(self) -> Option<ModLoaderType> {
+        match self {
+            Self::None => None,
+            Self::Fabric => Some(ModLoaderType::Fabric),
+            Self::Quilt => Some(ModLoaderType::Quilt),
+            Self::Forge => Some(ModLoaderType::Forge),
+            Self::Neoforge => Some(ModLoaderType::Neoforge),
+        }
+    }
 }
 
 /// `SettingsStep`'s callbacks.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SettingsStepMessage {
-    /// `name-editing`, set to `true` by the edit glyph and to `false` by the
-    /// field's submit — the stand-in for a blur.
+    /// The edit glyph sets it true and the field's submit sets it false.
     NameEditing(bool),
-    /// `custom-name` changed.
     CustomName(String),
-    /// `pick-background("Images")`: the caller opens its picker and writes
-    /// `background-path` back.
     PickBackground,
-    /// `background-path = ""`.
     RemoveBackground,
-    /// `step = …`: the screen the step wants next.
     Step(Step),
-    /// `Select`'s `value` binding plus `selected(value)`: the loader type, whose
-    /// selection also clears `mod-loader-version`.
-    ModLoaderType(String),
-    /// `create()`.
+    /// Selecting a loader also clears the loader version.
+    ModLoaderType(ModLoader),
     Create,
 }
 
@@ -263,7 +254,7 @@ pub struct SettingsStep<'a> {
     background_image: Option<image::Handle>,
     creating: bool,
     minecraft_version: &'a str,
-    mod_loader_type: &'a str,
+    mod_loader_type: ModLoader,
     mod_loader_loading: bool,
     mod_loader_version: &'a str,
     loader_option_enabled: &'a [bool],
@@ -273,41 +264,33 @@ pub struct SettingsStep<'a> {
     display_name: &'a [String],
 }
 
-/// The loader select's five options: "None" first, then the four loaders.
-///
-/// Built once and borrowed for the element's lifetime, so the select can hold a
-/// slice of them.
+/// Built once because the select borrows the table for the element's lifetime.
 fn loader_options() -> &'static [String] {
-    static OPTIONS: std::sync::OnceLock<[String; 5]> = std::sync::OnceLock::new();
+    static OPTIONS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
 
     OPTIONS.get_or_init(|| {
-        [
-            NO_LOADER.to_owned(),
-            "Fabric".to_owned(),
-            "Quilt".to_owned(),
-            "Neoforge".to_owned(),
-            "Forge".to_owned(),
-        ]
+        ModLoader::OPTIONS
+            .iter()
+            .map(|loader| loader.name().to_owned())
+            .collect()
     })
 }
 
-/// The same options' display names.
 fn loader_display_name() -> &'static [String] {
-    static NAMES: std::sync::OnceLock<[String; 5]> = std::sync::OnceLock::new();
+    static NAMES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
 
     NAMES.get_or_init(|| {
-        [
-            crate::i18n::create_instance::create_instance::none().to_owned(),
-            "Fabric".to_owned(),
-            "Quilt".to_owned(),
-            "Neoforge".to_owned(),
-            "Forge".to_owned(),
-        ]
+        ModLoader::OPTIONS
+            .iter()
+            .map(|loader| match loader {
+                ModLoader::None => crate::i18n::create_instance::create_instance::none().to_owned(),
+                _ => loader.name().to_owned(),
+            })
+            .collect()
     })
 }
 
 impl<'a> SettingsStep<'a> {
-    /// The defaults: an empty form, at rest.
     pub fn new() -> Self {
         Self {
             phase: Phase::default(),
@@ -319,7 +302,7 @@ impl<'a> SettingsStep<'a> {
             background_image: None,
             creating: false,
             minecraft_version: "",
-            mod_loader_type: NO_LOADER,
+            mod_loader_type: ModLoader::None,
             mod_loader_loading: false,
             mod_loader_version: "",
             loader_option_enabled: &[true; 5],
@@ -330,77 +313,66 @@ impl<'a> SettingsStep<'a> {
         }
     }
 
-    /// `phase`: which half of the zoom this step is playing.
     pub fn phase(mut self, phase: Phase) -> Self {
         self.phase = phase;
         self
     }
 
-    /// `direction`: which way the swap zooms.
     pub fn direction(mut self, direction: Direction) -> Self {
         self.direction = direction;
         self
     }
 
-    /// `CreateInstanceState.custom-name`: what the field holds.
     pub fn custom_name(mut self, custom_name: &'a str) -> Self {
         self.custom_name = custom_name;
         self
     }
 
-    /// `CreateInstanceState.default-name`: the name the instance gets when the
-    /// field is empty, and the field's placeholder.
+    /// The name the instance gets when the field is empty, and its placeholder.
     pub fn default_name(mut self, default_name: &'a str) -> Self {
         self.default_name = default_name;
         self
     }
 
-    /// `CreateInstanceState.name-editing`.
     pub fn name_editing(mut self, name_editing: bool) -> Self {
         self.name_editing = name_editing;
         self
     }
 
-    /// `CreateInstanceState.background-path`: whether a picture was picked, and
-    /// what "Remove image" clears.
+    /// Whether a picture was picked, and what "Remove image" clears.
     pub fn background_path(mut self, background_path: &'a str) -> Self {
         self.background_path = background_path;
         self
     }
 
-    /// The picture the card fades out from x 116px.
+    /// The picture the card fades out from the inset.
     pub fn background_image(mut self, background_image: image::Handle) -> Self {
         self.background_image = Some(background_image);
         self
     }
 
-    /// `CreateInstanceState.creating`: the button reads "Creating..." and is
-    /// disabled.
+    /// The button reads "Creating..." and is disabled.
     pub fn creating(mut self, creating: bool) -> Self {
         self.creating = creating;
         self
     }
 
-    /// `CreateInstanceState.minecraft-version`.
     pub fn minecraft_version(mut self, minecraft_version: &'a str) -> Self {
         self.minecraft_version = minecraft_version;
         self
     }
 
-    /// `CreateInstanceState.mod-loader-type`, the select's key.
-    pub fn mod_loader_type(mut self, mod_loader_type: &'a str) -> Self {
+    pub fn mod_loader_type(mut self, mod_loader_type: ModLoader) -> Self {
         self.mod_loader_type = mod_loader_type;
         self
     }
 
-    /// `CreateInstanceState.mod-loader-loading`: the spinner beside "Mod
-    /// loader".
+    /// The spinner beside "Mod loader".
     pub fn mod_loader_loading(mut self, mod_loader_loading: bool) -> Self {
         self.mod_loader_loading = mod_loader_loading;
         self
     }
 
-    /// `CreateInstanceState.mod-loader-version`.
     pub fn mod_loader_version(mut self, mod_loader_version: &'a str) -> Self {
         self.mod_loader_version = mod_loader_version;
         self
@@ -412,16 +384,14 @@ impl<'a> SettingsStep<'a> {
         self
     }
 
-    /// `width: 100%` on the create button: iced's [`Button`] takes a fixed
-    /// `button-width`, so the step needs the width the caller gives it — the
-    /// dialog's inner width, less its frame and this step's own padding.
+    /// iced's [`Button`] takes a fixed width, so the caller gives the step the
+    /// dialog's inner width.
     pub fn content_width(mut self, content_width: f32) -> Self {
         self.content_width = content_width;
         self
     }
 
-    /// The field's focus. Run it when a [`SettingsStepMessage::NameEditing`] of
-    /// `true` arrives.
+    /// Run it when a [`SettingsStepMessage::NameEditing`] of `true` arrives.
     pub fn focus_name(&self) -> Task<SettingsStepMessage> {
         widget::operation::focus(self.name_id.clone())
     }
@@ -600,15 +570,11 @@ impl<'a> SettingsStep<'a> {
         .into()
     }
 
-    /// `details`: the loader tag and, once a version is picked, the Minecraft
-    /// line.
+    /// The loader tag and, once a version is picked, the Minecraft line.
     fn details(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
-        let loader = if self.mod_loader_type == NO_LOADER {
-            "Vanilla"
-        } else {
-            self.mod_loader_type
-        };
-        let color = tag_color(tokens, self.mod_loader_type);
+        let kind = self.mod_loader_type.kind();
+        let loader = kind.name();
+        let color = tag_color(tokens, kind);
 
         let tag = widget::container(
             widget::text(loader)
@@ -710,8 +676,10 @@ impl<'a> SettingsStep<'a> {
                 Select::new(tokens, self.options)
                     .display_name(self.display_name)
                     .option_enabled(self.loader_option_enabled)
-                    .value(self.mod_loader_type)
-                    .on_selected(SettingsStepMessage::ModLoaderType)
+                    .value(self.mod_loader_type.name())
+                    .on_selected(|name| {
+                        SettingsStepMessage::ModLoaderType(ModLoader::from_name(&name))
+                    })
                     .view(),
             );
 
@@ -720,7 +688,9 @@ impl<'a> SettingsStep<'a> {
             .icon("extension-puzzle-outline")
             .description(self.loader_version_description())
             .navigable(true)
-            .item_disabled(self.minecraft_version.is_empty() || self.mod_loader_type == NO_LOADER)
+            .item_disabled(
+                self.minecraft_version.is_empty() || self.mod_loader_type == ModLoader::None,
+            )
             .group_last(true)
             .on_press(SettingsStepMessage::Step(Step::ModLoaderChoose));
 
@@ -741,7 +711,8 @@ impl<'a> SettingsStep<'a> {
 
         selected(&format!(
             "{} {}",
-            self.mod_loader_type, self.mod_loader_version
+            self.mod_loader_type.name(),
+            self.mod_loader_version
         ))
     }
 
@@ -755,7 +726,7 @@ impl<'a> SettingsStep<'a> {
         // Needs a version, and a loader version when modded.
         let enabled = !self.creating
             && !self.minecraft_version.is_empty()
-            && (self.mod_loader_type == NO_LOADER || !self.mod_loader_version.is_empty());
+            && (self.mod_loader_type == ModLoader::None || !self.mod_loader_version.is_empty());
 
         let button = Button::new(tokens, label)
             .enabled(enabled)
@@ -777,7 +748,6 @@ impl Default for SettingsStep<'_> {
     }
 }
 
-/// `CreateInstance`'s callbacks: one variant per screen.
 #[derive(Debug, Clone, PartialEq)]
 pub enum CreateInstanceMessage {
     Settings(SettingsStepMessage),
@@ -798,7 +768,6 @@ pub struct CreateInstance<'a> {
 }
 
 impl<'a> CreateInstance<'a> {
-    /// The defaults: 480×480, nothing mounted.
     pub fn new() -> Self {
         Self {
             step: Step::default(),
@@ -811,27 +780,23 @@ impl<'a> CreateInstance<'a> {
         }
     }
 
-    /// `CreateInstanceState.step`: the screen the user asked for; the title
-    /// follows it at once.
+    /// The screen the user asked for; the title follows it at once.
     pub fn step(mut self, step: Step) -> Self {
         self.step = step;
         self
     }
 
-    /// `shown`: the screen actually mounted, following `step` only after the
-    /// leave. Driving the leave from the mounted screen is what makes it play.
+    /// The screen actually mounted, following `step` only after the leave.
     pub fn shown(mut self, shown: Step) -> Self {
         self.shown = shown;
         self
     }
 
-    /// `Dialog.dialog-width`.
     pub fn dialog_width(mut self, dialog_width: f32) -> Self {
         self.dialog_width = dialog_width;
         self
     }
 
-    /// `Dialog.dialog-height`.
     pub fn dialog_height(mut self, dialog_height: f32) -> Self {
         self.dialog_height = dialog_height;
         self
@@ -844,46 +809,40 @@ impl<'a> CreateInstance<'a> {
         self
     }
 
-    /// The `minecraft-choose` screen, sized to
-    /// [`CreateInstance::version_screen_height`].
+    /// The Minecraft chooser, sized to [`CreateInstance::version_screen_height`].
     pub fn minecraft(mut self, minecraft: MinecraftChoose<'a>) -> Self {
         self.minecraft = Some(minecraft);
         self
     }
 
-    /// The `mod-loader-choose` screen, sized to
-    /// [`CreateInstance::loader_screen_height`].
+    /// The loader chooser, sized to [`CreateInstance::loader_screen_height`].
     pub fn mod_loader(mut self, mod_loader: ModLoaderChoose<'a>) -> Self {
         self.mod_loader = Some(mod_loader);
         self
     }
 
-    /// `dialog.content-width - 8px - 2 * 8px`: the panel's inner width less its
-    /// chrome, the scroll frame and the step's own padding. What [`SettingsStep`]
-    /// needs for its full-width button.
+    /// The panel's inner width less its chrome, scroll frame and the step's
+    /// padding; what [`SettingsStep`] needs for its full-width button.
     pub fn content_width(&self) -> f32 {
         (self.dialog_width - CONTENT_INSET - 2.0 * FRAME_INSET - 2.0 * PADDING_HORIZONTAL).max(0.0)
     }
 
-    /// The content slot inside the dialog shell, before the scroll frame's own
-    /// 4px inset.
+    /// The content slot before the scroll frame's own inset.
     pub fn content_height(&self) -> f32 {
         (self.dialog_height - CONTENT_INSET).max(0.0)
     }
 
-    /// The scroll frame the mounted screen fills, which each screen's height is
-    /// derived from.
+    /// The scroll frame each screen's height is derived from.
     pub fn frame_height(&self) -> f32 {
         (self.content_height() - 2.0 * FRAME_INSET).max(0.0)
     }
 
-    /// The version chooser's `screen-height`: the inner area less the title.
+    /// The inner area less the title.
     pub fn version_screen_height(&self) -> f32 {
         self.frame_height() - VERSION_SCREEN_INSET
     }
 
-    /// The loader chooser's `screen-height`: it fills what the title leaves and
-    /// scrolls its own list.
+    /// It fills what the title leaves and scrolls its own list.
     pub fn loader_screen_height(&self) -> f32 {
         self.frame_height() - TITLE_HEIGHT
     }
@@ -965,7 +924,6 @@ impl Default for CreateInstance<'_> {
     }
 }
 
-/// The "Selected {}" sentence.
 fn selected(value: &str) -> String {
     selected_label().replace("{}", value)
 }
@@ -981,8 +939,8 @@ mod tests {
     use iced::{Element, Theme};
 
     use super::{
-        CreateInstance, CreateInstanceMessage, MinecraftChoose, SettingsStep, SettingsStepMessage,
-        Step,
+        CreateInstance, CreateInstanceMessage, MinecraftChoose, ModLoader, SettingsStep,
+        SettingsStepMessage, Step,
     };
     use crate::graphics::Tokens;
 
@@ -991,7 +949,7 @@ mod tests {
         let settings = SettingsStep::new()
             .default_name("1.20.1")
             .minecraft_version("1.20.1")
-            .mod_loader_type("Fabric")
+            .mod_loader_type(ModLoader::Fabric)
             .content_width(424.0);
 
         let element: Element<'_, SettingsStepMessage, Theme> = settings.view(Tokens::default());

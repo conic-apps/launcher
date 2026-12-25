@@ -2,16 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A row that wraps, which iced does not have.
+//! A wrapping row, which iced does not provide.
 //!
-//! Two surfaces needed one — the news panel's three chip rows and the content
-//! manager's filters — and both had the same workaround to invent, so it lives
-//! here: the line breaks are decided before the elements exist, from an estimate
-//! of each label's width, because iced measures no text.
-//!
-//! The estimate is a fraction of the font size per glyph: 0.62 for a Latin
-//! character, the whole size for a CJK one. It is wrong the same way for both
-//! callers rather than differently in each.
+//! Line breaks are decided before the elements exist, from an estimate of each
+//! label's width, because iced measures no text. The estimate is a fraction of
+//! the font size per glyph: 0.62 for an ASCII character and the whole size for a
+//! non-ASCII one.
 
 use iced::Element;
 use iced::widget::Row;

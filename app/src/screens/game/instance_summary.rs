@@ -2,42 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The current-instance panel — the
-//! title, the metadata row under it, and the launch button with its install
-//! strip and action icons.
+//! The current-instance panel: title, metadata row, launch button with its
+//! install strip and action icons.
 //!
-//! The three components are [`MetaItem`], [`InstallStrip`] and
-//! [`InstanceSummary`]. Their data arrives as properties, because the panel is a
-//! view over state the game screen owns; the strings are this module's
-//! constants.
-//!
-//! What the port carries:
-//!
-//! * The intro: the card fades in over 330ms `ease-out-quart` and its three rows
-//!   slide from `-50px` and fade, 30ms apart, all driven by `intro_played`.
-//! * The launch pill: its fill eases between the four states over 200ms `ease`,
-//!   the three faces cross-fade over 120ms `ease-out-quad`, and the pill as one
-//!   picture fades to 0.9 pressed and 0.6 disabled.
-//! * The install strip fades over 160ms `ease-out-quad`; the action icons fade as
-//!   one picture to 0.6 when no instance is current.
-//!
-//! What still differs:
-//!
-//! * The launch button's width: the pill measures the showing face at layout
-//!   time, so a change of state snaps the width rather than easing it over 200ms.
-//!   The faces cross-fade in that width instead of travelling into it.
-//! * The action icons' `actions-slide` (220ms `ease-out-quart`) between beside the
-//!   button and the row's right edge: the row places them per state rather than
-//!   animating between the two positions.
-//! * The card's own width is `stack.preferred-width` — the widest block, with
-//!   `row3-cell` pinned at 360px. A `view` cannot measure a sibling, so the card
-//!   fills the width the screen gives it and the row's pinned 360px is the
-//!   caller's to reproduce.
-//! * `overflow: elide` on the strip's sentence: a line too long is clipped rather
-//!   than ended in an ellipsis, as everywhere else in the port.
-//! * The card's translucent fill over a rounded right edge: a `Border` carries the
-//!   two radii, but `clip: true` clips the children to the bounds rectangle, so a
-//!   row reaching a rounded corner clips square.
+//! The launch pill measures its showing face at layout time, so a state change
+//! snaps the width; the action icons are placed per state. The card's right
+//! corners are rounded, but a clipped child reaching them clips square.
 
 use std::borrow::Cow;
 
@@ -45,7 +15,7 @@ use std::time::Duration;
 
 use crate::graphics::Tokens;
 use crate::graphics::color_mix;
-use crate::graphics::widgets::{AppIcon, Progress, TooltipArea};
+use crate::graphics::widgets::{AppIcon, ModLoaderKind, Progress, TooltipArea, tag_color};
 
 use crate::graphics::motion::EASE as CSS_EASE;
 use iced::advanced::Widget;
@@ -63,68 +33,46 @@ use iced::{
     Theme, alignment, mouse, window,
 };
 
-/// `height: 25px` on a metadata item, the row's scale under the title.
 const META_HEIGHT: f32 = 25.0;
 
-/// `border-radius: 6px`.
 const META_RADIUS: f32 = 6.0;
 
-/// The row's `padding-left` and `padding-right` when the item is filled or
-/// tinted.
 const META_PADDING: f32 = 10.0;
 
-/// The row's `spacing`.
 const META_SPACING: f32 = 6.0;
 
-/// `AppIcon { size: 14px }`.
 const META_ICON: f32 = 14.0;
 
-/// The value's `font-size`.
 const META_VALUE_SIZE: f32 = 13.0;
 
-/// `Theme.surface-1.with-alpha(0.4)`: the version items' fill.
 const META_FILLED_ALPHA: f32 = 0.4;
 
-/// `Theme.surface-1.color_mix(tint, 0.7).with-alpha(0.5)`: the loader item's tint over
-/// the neutral fill.
 const META_TINT_MIX: f32 = 0.7;
 const META_TINT_ALPHA: f32 = 0.5;
 
 /// The install strip's `height`.
 const STRIP_HEIGHT: f32 = 36.0;
 
-/// The strip's column `spacing`.
 const STRIP_SPACING: f32 = 6.0;
 
-/// `Text { height: 14px }`, and its `font-size`.
 const STRIP_TEXT_HEIGHT: f32 = 14.0;
 const STRIP_TEXT_SIZE: f32 = 12.0;
 
-/// `Theme.default-text-color.transparentize(0.2)`.
 const STRIP_TEXT_ALPHA: f32 = 0.8;
 
-/// `stack`'s `padding` and `spacing`.
 const STACK_PADDING: f32 = 14.0;
 const STACK_SPACING: f32 = 14.0;
 
-/// The card's `border-top-right-radius` and `border-bottom-right-radius`; the two
-/// left corners are square, because the card is flush with the window edge.
 const CARD_RADIUS: f32 = 16.0;
 
-/// `Theme.surface-0.transparentize(0.6)`.
 const CARD_ALPHA: f32 = 0.4;
 
-/// The title's `font-size`.
 const TITLE_SIZE: f32 = 30.0;
 
-/// `row2`'s `spacing`, and the two groups' inside it.
 const ROW2_SPACING: f32 = 14.0;
 const VERSIONS_SPACING: f32 = 6.0;
 const PLAYED_SPACING: f32 = 16.0;
 
-/// `row3-cell`'s height, and its fixed `preferred-width`: the action icons keep
-/// their place while a long instance name widens the title above, and the card is
-/// this wide even when the row is empty.
 const ROW3_HEIGHT: f32 = 36.0;
 const ROW3_WIDTH: f32 = 360.0;
 
@@ -135,11 +83,8 @@ const PILL_SPACING: f32 = 4.0;
 const PILL_PADDING: f32 = 20.0;
 const PILL_LABEL_SIZE: f32 = 15.0;
 
-/// `border-radius: 10000px`: a pill. Both renderers clamp a radius past half the
-/// box, so the literal stands.
 const PILL_RADIUS: f32 = 10000.0;
 
-/// `launch-button.opacity: pressed ? 0.9 : button-disabled ? 0.6 : 1.0`.
 const PILL_PRESSED_FADE: f32 = 0.9;
 const PILL_DISABLED_FADE: f32 = 0.6;
 
@@ -150,20 +95,14 @@ const ACTION_BOX: f32 = 28.0;
 const ACTION_GLYPH: f32 = 18.0;
 const ACTIONS_SPACING: f32 = 8.0;
 
-/// `border-radius: 100px` on a 28px box: a circle.
 const ACTION_RADIUS: f32 = 100.0;
 
-/// `actions`' `opacity: GameState.has-current ? 1.0 : 0.6`.
 const ACTIONS_DISABLED_FADE: f32 = 0.6;
 
-/// `AppIcon`'s own default ink: `Theme.default-text-color.transparentize(0.1)`.
 const GLYPH_ALPHA: f32 = 0.9;
 
-/// The `10px` between the button and the strip, and between the strip and the
-/// icons.
 const STRIP_INSET: f32 = 10.0;
 
-/// The `12px` between the button and the icons while no task is active.
 const ACTIONS_GAP: f32 = 12.0;
 
 const ICON_FOLDER: &str = "folder-outline";
@@ -174,12 +113,10 @@ const ICON_MINECRAFT: &str = "minecraft";
 const ICON_TIME: &str = "time";
 const ICON_PLAY_TIME: &str = "speedometer";
 
-/// `no instance selected!`.
 fn no_instance() -> &'static str {
     crate::i18n::game::instance_summary::no_instance_selected()
 }
 
-/// `Minecraft version`.
 fn hint_minecraft() -> &'static str {
     crate::i18n::game::instance_summary::minecraft_version()
 }
@@ -187,19 +124,15 @@ fn hint_minecraft() -> &'static str {
 fn hint_version() -> &'static str {
     crate::i18n::game::instance_summary::version()
 }
-/// `Last played date`.
 fn hint_last_played() -> &'static str {
     crate::i18n::game::instance_summary::last_played_date()
 }
-/// `Play time`.
 fn hint_play_time() -> &'static str {
     crate::i18n::game::instance_summary::play_time()
 }
-/// `Open instance folder`.
 fn hint_open_folder() -> &'static str {
     crate::i18n::game::instance_summary::open_instance_folder()
 }
-/// `Instance settings`.
 fn hint_settings() -> &'static str {
     crate::i18n::game::instance_summary::instance_settings()
 }
@@ -214,25 +147,18 @@ fn hint_unstar() -> &'static str {
 /// This panel's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// The launch pill. Which of `launch`, `start-download`, `cancel-task` and the
-    /// stop confirmation it means follows the state the caller set.
+    /// The launch pill. Its action follows the state the caller set.
     Press,
-    /// `GameState.open-instance-folder`.
     OpenFolder,
-    /// `GameState.toggle-starred`.
     ToggleStarred,
-    /// `GameState.open-instance-settings`.
     OpenSettings,
 }
 
-/// The loader facts the tinted metadata item draws, from `GameState`'s
-/// `current-loader*` and `GameLoader`.
+/// The loader facts the tinted metadata item draws.
 #[derive(Debug, Clone, Copy)]
 pub struct Loader<'a> {
-    /// The lower-case key: it picks the accent and the glyph.
-    pub key: &'a str,
-    /// The loader's display name, `Fabric` and the like.
-    pub name: &'a str,
+    /// The loader, which picks the accent, glyph and display name.
+    pub kind: ModLoaderKind,
     /// The loader's own version.
     pub version: &'a str,
 }
@@ -262,39 +188,37 @@ impl<'a> MetaItem<'a> {
         }
     }
 
-    /// `icon`: the glyph's name in the icon set.
+    /// The glyph's name in the icon set.
     pub fn icon(mut self, icon: &'a str) -> Self {
         self.icon = icon;
         self
     }
 
-    /// `value`: what the item holds.
+    /// What the item holds.
     pub fn value(mut self, value: impl Into<Cow<'a, str>>) -> Self {
         self.value = value.into();
         self
     }
 
-    /// `hint`: the field's name, shown on hover.
+    /// The field's name, shown on hover.
     pub fn hint(mut self, hint: impl Into<Cow<'a, str>>) -> Self {
         self.hint = hint.into();
         self
     }
 
-    /// `filled`: the item carries a fill of its own rather than sitting on the
-    /// card.
+    /// The item carries a fill of its own rather than sitting on the card.
     pub fn filled(mut self, filled: bool) -> Self {
         self.filled = filled;
         self
     }
 
-    /// `tinted`: the item takes its loader's tag colour, as a tint over the
-    /// neutral fill with the ink in that colour.
+    /// The item takes its loader's tag colour as a tint over the neutral fill.
     pub fn tinted(mut self, tinted: bool) -> Self {
         self.tinted = tinted;
         self
     }
 
-    /// `tint`: the colour a tinted item is drawn in. Unset is `Theme.surface-1`.
+    /// The colour a tinted item is drawn in.
     pub fn tint(mut self, tint: Color) -> Self {
         self.tint = Some(tint);
         self
@@ -388,37 +312,35 @@ impl<'a> InstallStrip<'a> {
         }
     }
 
-    /// `shown`: whether the strip is open at all.
+    /// Whether the strip is open at all.
     pub fn shown(mut self, shown: bool) -> Self {
         self.shown = shown;
         self
     }
 
-    /// `queued`: the task is waiting for the exclusive lane.
+    /// The task is waiting for the exclusive lane.
     pub fn queued(mut self, queued: bool) -> Self {
         self.queued = queued;
         self
     }
 
-    /// `text`: the task's sentence, already built by `GameInstallText`.
+    /// The task's sentence.
     pub fn text(mut self, text: &'a str) -> Self {
         self.text = text;
         self
     }
 
-    /// `GameState.install-loading`, which sweeps the bar instead of filling it.
+    /// Sweeps the bar instead of filling it.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
     }
 
-    /// `GameState.install-value`.
     pub fn value(mut self, value: f32) -> Self {
         self.value = value;
         self
     }
 
-    /// `GameState.install-max`.
     pub fn max(mut self, max: f32) -> Self {
         self.max = max;
         self
@@ -446,8 +368,6 @@ impl<'a> InstallStrip<'a> {
                 .align_y(alignment::Vertical::Center)
                 .into();
 
-        // `opacity: shown ? 1.0 : 0.0; animate opacity { 160ms; delay: shown ? 60ms
-        // : 0ms; ease-out-quad }`.
         let content = Animate::enter(content, self.shown)
             .duration(std::time::Duration::from_millis(160))
             .delay(std::time::Duration::from_millis(if self.shown {
@@ -511,69 +431,61 @@ impl<'a> InstanceSummary<'a> {
         }
     }
 
-    /// `GameState.current-name`.
     pub fn name(mut self, name: &'a str) -> Self {
         self.name = name;
         self
     }
 
-    /// `GameState.has-current`.
     pub fn has_current(mut self, has_current: bool) -> Self {
         self.has_current = has_current;
         self
     }
 
-    /// `GameState.current-minecraft`.
     pub fn minecraft(mut self, minecraft: &'a str) -> Self {
         self.minecraft = minecraft;
         self
     }
 
-    /// `GameState.current-has-loader`, and the three facts it carries.
+    /// The loader's facts.
     pub fn loader(mut self, loader: Loader<'a>) -> Self {
         self.loader = Some(loader);
         self
     }
 
-    /// `GameTime.last-played(...)`.
+    /// The formatted last-played line.
     pub fn last_played(mut self, last_played: &'a str) -> Self {
         self.last_played = last_played;
         self
     }
 
-    /// `GameTime.play-time(...)`, drawn only when the instance has played.
+    /// The formatted playtime, drawn only when the instance has played.
     pub fn playtime(mut self, playtime: &'a str) -> Self {
         self.playtime = Some(playtime);
         self
     }
 
-    /// `GameState.current-starred`.
     pub fn starred(mut self, starred: bool) -> Self {
         self.starred = starred;
         self
     }
 
-    /// `GameState.current-running`.
     pub fn running(mut self, running: bool) -> Self {
         self.running = running;
         self
     }
 
-    /// `GameState.current-installed`.
     pub fn installed(mut self, installed: bool) -> Self {
         self.installed = installed;
         self
     }
 
-    /// `GameState.current-task != "idle"`, on the task centre's own view of the
-    /// instance.
+    /// An install task is active for the instance.
     pub fn task_active(mut self, task_active: bool) -> Self {
         self.task_active = task_active;
         self
     }
 
-    /// `GameIntro.played`: the card fades in and its three rows fan out inside
-    /// it, 30ms apart.
+    /// Whether the entrance animation has played.
     pub fn intro_played(mut self, played: bool) -> Self {
         self.intro_played = played;
         self
@@ -586,9 +498,8 @@ impl<'a> InstanceSummary<'a> {
         self
     }
 
-    /// `button-kind`, from the state the caller set. An install wins over a
-    /// running game: it holds the exclusive lane, so the two cannot belong to the
-    /// same instance, and the task's own cancel is what the player can act on.
+    /// An install wins over a running game: it holds the exclusive lane, so the
+    /// two cannot belong to the same instance.
     fn kind(&self) -> LaunchKind {
         if self.task_active {
             LaunchKind::Cancel
@@ -624,11 +535,11 @@ impl<'a> InstanceSummary<'a> {
             .align_y(Alignment::Center);
 
         if let Some(loader) = &self.loader {
-            let hint = Cow::Owned(format!("{} {}", loader.name, hint_version()));
+            let hint = Cow::Owned(format!("{} {}", loader.kind.name(), hint_version()));
             let item = MetaItem::new()
                 .tinted(true)
-                .tint(loader_accent(tokens, loader.key))
-                .icon(loader_icon(loader.key))
+                .tint(loader_accent(tokens, loader.kind))
+                .icon(loader_icon(loader.kind))
                 .value(loader.version)
                 .hint(hint);
 
@@ -842,7 +753,6 @@ impl<'a> InstanceSummary<'a> {
                 .width(Length::Fill)
                 .align_x(alignment::Horizontal::Left),
         )
-        // `width: layout.preferred-width`: the card is as wide as what it holds.
         .width(Length::Shrink)
         .padding(STACK_PADDING)
         .clip(true)
@@ -862,9 +772,6 @@ impl Default for InstanceSummary<'_> {
     }
 }
 
-/// The launch pill: its fill eases between the four states over 200ms `ease`,
-/// its faces cross-fade over 120ms `ease-out-quad`, and the whole pill fades to
-/// 0.9 while pressed and 0.6 while disabled.
 struct PillWidget<'a> {
     tokens: Tokens,
     faces: [Element<'a, Message>; 3],
@@ -1198,41 +1105,32 @@ fn mix_color(from: Color, to: Color, fraction: f32) -> Color {
     }
 }
 
-/// `button-kind`: what the launch button does, read off the state the caller set.
+/// What the launch button does, read off the state the caller set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LaunchKind {
-    /// `"cancel"`: a task of this instance is running.
+    /// A task of this instance is running.
     Cancel,
-    /// `"download"`: the instance is not installed yet.
+    /// The instance is not installed yet.
     Download,
-    /// `"launch"`: installed and idle.
+    /// Installed and idle.
     Launch,
-    /// `"stop"`: the game is running.
+    /// The game is running.
     Stop,
 }
 
-/// The loader accent, keyed by the lower-case loader key: the four loaders the
-/// summary tints for, `green` for vanilla, and `lavender` for one it does not
-/// name.
-fn loader_accent(tokens: Tokens, key: &str) -> Color {
-    match key {
-        "quilt" => tokens.mauve,
-        "fabric" => tokens.yellow,
-        "neoforge" => tokens.peach,
-        "forge" => tokens.blue,
-        "vanilla" => tokens.green,
-        _ => tokens.lavender,
-    }
+/// The loader accent, matching the instance card's tag colour.
+fn loader_accent(tokens: Tokens, loader: ModLoaderKind) -> Color {
+    tag_color(tokens, loader)
 }
 
-/// `GameLoader.icon`: the mark that stands for the loader in the summary.
-fn loader_icon(key: &str) -> &'static str {
-    match key {
-        "fabric" => "fabric",
-        "quilt" => "quilt",
-        "forge" => "forge",
-        "neoforge" => "neoforge",
-        _ => "extension-puzzle",
+/// The mark that stands for the loader in the summary.
+fn loader_icon(loader: ModLoaderKind) -> &'static str {
+    match loader {
+        ModLoaderKind::Fabric => "fabric",
+        ModLoaderKind::Quilt => "quilt",
+        ModLoaderKind::Forge => "forge",
+        ModLoaderKind::Neoforge => "neoforge",
+        ModLoaderKind::Vanilla => "extension-puzzle",
     }
 }
 
@@ -1256,8 +1154,6 @@ fn action_style(tokens: Tokens, status: button::Status) -> button::Style {
     }
 }
 
-/// The card: `Theme.surface-0.transparentize(0.6)`, square on the left because it
-/// is flush with the window edge.
 fn card_style(tokens: Tokens) -> container::Style {
     container::Style {
         text_color: Some(tokens.default_text_color),
@@ -1290,7 +1186,6 @@ fn filled(background: Color, radius: f32) -> container::Style {
     }
 }
 
-/// `.with-alpha(...)`, which sets the alpha rather than scaling it.
 fn with_alpha(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color
@@ -1302,25 +1197,23 @@ mod tests {
         InstallStrip, InstanceSummary, Loader, META_FILLED_ALPHA, META_HEIGHT, PILL_PADDING,
         PILL_SPACING, ROW3_HEIGHT, loader_accent, loader_icon,
     };
+    use crate::graphics::widgets::ModLoaderKind;
     use crate::graphics::{Flavor, Tokens};
     use iced::{Length, Theme};
 
-    /// `GameLoader.accent` tints the four loaders and falls back to the theme's
-    /// lavender — not to the vanilla green, which is a case of its own.
     #[test]
     fn the_loader_picks_the_accent_and_the_glyph() {
         let tokens = Tokens::new(Flavor::Mocha, false);
 
-        assert_eq!(loader_accent(tokens, "quilt"), tokens.mauve);
-        assert_eq!(loader_accent(tokens, "fabric"), tokens.yellow);
-        assert_eq!(loader_accent(tokens, "forge"), tokens.blue);
-        assert_eq!(loader_accent(tokens, "neoforge"), tokens.peach);
-        assert_eq!(loader_accent(tokens, "vanilla"), tokens.green);
-        assert_eq!(loader_accent(tokens, "liteloader"), tokens.lavender);
+        assert_eq!(loader_accent(tokens, ModLoaderKind::Quilt), tokens.mauve);
+        assert_eq!(loader_accent(tokens, ModLoaderKind::Fabric), tokens.yellow);
+        assert_eq!(loader_accent(tokens, ModLoaderKind::Forge), tokens.blue);
+        assert_eq!(loader_accent(tokens, ModLoaderKind::Neoforge), tokens.peach);
+        assert_eq!(loader_accent(tokens, ModLoaderKind::Vanilla), tokens.green);
 
-        assert_eq!(loader_icon("fabric"), "fabric");
-        assert_eq!(loader_icon("neoforge"), "neoforge");
-        assert_eq!(loader_icon("vanilla"), "extension-puzzle");
+        assert_eq!(loader_icon(ModLoaderKind::Fabric), "fabric");
+        assert_eq!(loader_icon(ModLoaderKind::Neoforge), "neoforge");
+        assert_eq!(loader_icon(ModLoaderKind::Vanilla), "extension-puzzle");
     }
 
     /// A metadata row sits under the title at the filter dropdown header's scale.
@@ -1330,9 +1223,6 @@ mod tests {
         assert_eq!(META_FILLED_ALPHA, 0.4);
     }
 
-    /// The pill is the face's row plus its padding, which is what a
-    /// shrink-wrapped button measures: the glyph, the 4px gap and the label,
-    /// with `side-padding` twice.
     #[test]
     fn the_pill_adds_its_padding_to_the_face_row() {
         assert_eq!(PILL_PADDING * 2.0 + 18.0 + PILL_SPACING, 62.0);
@@ -1346,8 +1236,7 @@ mod tests {
             .has_current(true)
             .minecraft("1.21.4")
             .loader(Loader {
-                key: "fabric",
-                name: "Fabric",
+                kind: ModLoaderKind::Fabric,
                 version: "0.16.9",
             })
             .last_played("2 hours ago")
@@ -1359,7 +1248,6 @@ mod tests {
             summary.view(Tokens::default());
         let size = element.as_widget().size_hint();
 
-        // `width: layout.preferred-width`: content-sized.
         assert_eq!(size.width, Length::Shrink);
         assert_eq!(size.height, Length::Shrink);
     }

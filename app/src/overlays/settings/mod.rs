@@ -2,32 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The settings drawer.
+//! The settings drawer: the sidebar of sections, the scrolling body and the
+//! entrance.
 //!
-//! The section list, the scrolling body and the entrance never change shape, so
-//! the drawer is one component: [`SettingsOverlay`]. Its eight section bodies are
-//! the caller's elements — each `settings/*.rs` in this module draws one, and
-//! [`Message`] carries their messages back — and the eight titles are the same
-//! strings the sidebar's nav items read.
-//!
-//! Three things derived from the layout have no iced counterpart and are handed
-//! to the caller:
-//!
-//! * **The scroll-spy.** `active-index` reads each section's measured `y`
-//!   against the viewport's `content-y`. iced only measures while laying out, so
-//!   the caller computes the active index from the scroll position it receives
-//!   ([`crate::graphics::widgets::ScrollView`] hands it over) and passes it in.
-//! * **`scroll-to(index)`.** It needs the same measurements, so the caller
-//!   issues the `Task` against the body's [`BODY_ID`]; this file only names it.
-//! * **The entrance.** As in osu's settings panel, the whole drawer fades over
-//!   300ms `ease-out-quint` while the sidebar and body each slide over 600ms
-//!   `ease-out-quint`; the forked `Animate` wrapper owns those tracks inside
-//!   this file. The scrim above the game screen belongs to the shell.
-//!
-//! Two smaller ones, both inside [`NavItem`]: the active marker's 100ms height
-//! and opacity animation snaps here, and `overflow: elide` has no ellipsis
-//! shaping in iced, so a long translation is clipped, and the tooltip that would
-//! show it in full needs the row's hover state, which this crate does not track.
+//! The eight section bodies are the caller's elements and [`Message`] carries
+//! their messages back. iced measures only during layout, so the caller computes
+//! the active section from the scroll position and issues the scroll task against
+//! [`BODY_ID`]. The entrance runs here; the scrim over the game screen belongs
+//! to the shell.
 
 pub mod about;
 pub mod controller;
@@ -60,7 +42,6 @@ use crate::graphics::widgets::containers::scroll_view::{ScrollView, content_heig
 use iced::widget::Animate;
 use iced::widget::Position;
 
-/// `sidebar-width: 180px`.
 pub const SIDEBAR_WIDTH: f32 = 180.0;
 
 /// The drawer's full width at `window_width`: the sidebar beside the body.
@@ -71,47 +52,37 @@ pub fn drawer_width(window_width: f32) -> f32 {
     SIDEBAR_WIDTH + body
 }
 
-/// The nav column's `padding: 12px` and its `spacing: 4px`.
 const NAV_PADDING: f32 = 12.0;
 const NAV_SPACING: f32 = 4.0;
 
-/// `NavItem`: `height: 30px`, `border-radius: 6px`, the marker's `x: 2px` and
-/// `width: 3px`, the layout's `padding-left: 10px` and its `6px` gap.
 const NAV_HEIGHT: f32 = 30.0;
 const NAV_RADIUS: f32 = 6.0;
 const NAV_INSET: f32 = 10.0;
 const NAV_GAP: f32 = 6.0;
 
-/// The marker: `height: 16px` when the row is active, nothing when it is not.
 const MARKER_X: f32 = 2.0;
 const MARKER_WIDTH: f32 = 3.0;
 const MARKER_HEIGHT: f32 = 16.0;
 
-/// The icon and label sizes, and the two label alphas: `transparentize(0.1)`
-/// active, `transparentize(0.25)` idle.
 const NAV_ICON: f32 = 16.0;
 const NAV_LABEL_SIZE: f32 = 13.0;
 const INK_ACTIVE: f32 = 0.9;
 const INK_IDLE: f32 = 0.75;
-/// `surface-1.transparentize(0.2)`, the active row's fill.
 const ACTIVE_FILL: f32 = 0.8;
 
-/// `SettingsSection`: `padding-top: 8px`, `spacing: 18px`, the 18px title and
-/// its own `x: 8px`.
 const SECTION_PADDING_TOP: f32 = 8.0;
 const SECTION_SPACING: f32 = 18.0;
 const SECTION_TITLE_SIZE: f32 = 18.0;
 const SECTION_TITLE_INSET: f32 = 8.0;
 
-/// The body's `padding: 24px 24px 24px 16px` and its `spacing: 24px`.
 const BODY_PADDING_TOP: f32 = 24.0;
 const BODY_PADDING_RIGHT: f32 = 24.0;
 const BODY_PADDING_BOTTOM: f32 = 24.0;
 const BODY_PADDING_LEFT: f32 = 16.0;
 const BODY_SPACING: f32 = 24.0;
 
-/// The sidebar's icons, in order: general, launch, java,
-/// appearance, audio, download, accessibility, about.
+/// The sidebar's icons, in order: general, launch, java, appearance, audio,
+/// download, accessibility, about.
 pub const SECTION_ICONS: [&str; 8] = [
     "house",
     "gamepad",
@@ -123,12 +94,10 @@ pub const SECTION_ICONS: [&str; 8] = [
     "about",
 ];
 
-/// The body's scroller, for the caller's `scroll-to(index)`.
+/// The body's scroller, for the caller's scroll-to task.
 pub const BODY_ID: &str = "settings-body";
 
-/// osu's `SettingsPanel.TRANSITION_LENGTH`: the sidebar and body slide.
 const TRANSITION: Duration = Duration::from_millis(600);
-/// `TRANSITION_LENGTH / 2`: the whole drawer fades.
 const FADE: Duration = Duration::from_millis(300);
 
 /// One row of the sidebar.
@@ -151,13 +120,13 @@ impl<'a> NavItem<'a> {
         }
     }
 
-    /// `active`: the section the scroll-spy settled on.
+    /// Marks the section the scroll-spy settled on.
     pub fn active(mut self, active: bool) -> Self {
         self.active = active;
         self
     }
 
-    /// `selected`, with the section index the row asks to scroll to.
+    /// Makes the row report the section index to scroll to.
     pub fn on_selected(mut self, index: usize) -> Self {
         self.selected = Some(index);
         self
@@ -275,7 +244,6 @@ impl<'a> SettingsSection<'a> {
         }
     }
 
-    /// `title`.
     pub fn title(mut self, title: &'a str) -> Self {
         self.title = title;
         self
@@ -355,7 +323,6 @@ impl<'a> SettingsOverlay<'a> {
         }
     }
 
-    /// `open`.
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
         self
@@ -375,7 +342,6 @@ impl<'a> SettingsOverlay<'a> {
         self
     }
 
-    /// The drawer's own footer, below every section.
     /// The window's width, which the drawer measures itself against.
     pub fn window_width(mut self, width: f32) -> Self {
         self.window_width = width;
@@ -770,11 +736,10 @@ impl<'a> From<SettingsBody<'a>> for Element<'a, Message> {
     }
 }
 
-/// The drawer's own callbacks, plus one variant per section so a caller's
-/// `update` reaches the section that owns the row.
+/// The drawer's own callbacks, plus one variant per section.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
-    /// `NavItem.selected(…)`: the section to scroll to.
+    /// The section to scroll to.
     NavSelected(usize),
     /// The body's layout measured the top of each section, in content
     /// coordinates.
@@ -785,27 +750,16 @@ pub enum Message {
         content_height: f32,
         viewport_height: f32,
     },
-    /// `closed`: a click landed on the game screen outside the drawer. The shell
-    /// that composites the drawer over the screen raises it, and the drawer
-    /// never emits it.
+    /// A click landed on the game screen outside the drawer.
     Closed,
-    /// `SettingsGeneral`'s own messages.
     General(general::Message),
-    /// `SettingsGame`'s own messages.
     Game(game::Message),
-    /// `SettingsJvm`'s own messages.
     Jvm(jvm::Message),
-    /// `SettingsAppearance`'s own messages.
     Appearance(appearance::Message),
-    /// `SettingsAudio`'s own messages.
     Audio(audio::Message),
-    /// `SettingsDownload`'s own messages.
     Download(download::Message),
-    /// `SettingsAccessibility`'s own messages.
     Accessibility(accessibility::Message),
-    /// `SettingsAbout`'s own messages.
     About(about::Message),
-    /// `Footer`'s own message.
     Footer(footer::Message),
 }
 

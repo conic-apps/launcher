@@ -2,20 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The tile cache, the render queue and the debounce behind
-//! [`crate::overlays::content::world_map`].
-//!
-//! The cache is a map of finished images and the model is whatever the visible
-//! range says is on screen.
-//!
-//! Newly rendered tiles are revealed a frame after they join the model, so the
-//! view fades them in over 100ms; a tile that already appeared keeps full
-//! strength when it returns to the range.
-//!
-//! On top of the cache and queue this also owns the map's gestures: a drag pans
-//! by pointer deltas, a precise scroll pans the offsets, and a wheel notch starts
-//! an 8ms timer glide that zooms about the pointer while keeping the anchored
-//! block fixed. Pinch has no iced source event.
+//! Tile cache, render queue and gesture handling behind the save world map.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
@@ -25,7 +12,9 @@ use iced::Task;
 use iced::widget::image::Handle;
 use tilemap::{RenderOptions, TileKey, TileRequest, TileSource, WorldId};
 
-use crate::overlays::content::world_map::{Message as ComponentMessage, Tile, WorldMap};
+use crate::overlays::content::world_map::{
+    CursorPosition, Message as ComponentMessage, Tile, WorldMap,
+};
 
 /// The save source, shared process-wide so its world cache survives a switch
 /// between saves.
@@ -35,25 +24,14 @@ fn save_source() -> Arc<dyn TileSource> {
     Arc::clone(SAVES.get_or_init(|| Arc::new(content::worldmap::LocalSaveSource::default())))
 }
 
-/// How many tiles may be rendering at once: a render walks every block column in
-/// a tile, so a few dozen in flight saturate the disk and everything past that is
-/// only queueing.
 const MAX_CONCURRENT: usize = 24;
 
-/// How many finished tiles the cache holds before it lets go: a 64×64 RGBA tile
-/// is 16 KiB, so a few thousand is a few tens of MiB. What is dropped is
-/// re-rendered on demand.
 const MAX_CACHED_TILES: usize = 2048;
 
-/// How far outside the visible range a queued render is kept: a drag moves the
-/// range many times a second, and without this the queue holds every tile of
-/// every range it passed through.
 const QUEUE_MARGIN: i32 = 8;
 
-/// The blocks along one edge of a tile.
 const TILE_SIZE: u32 = 64;
 
-/// `min-scale`, `max-scale` and `initial-view-blocks` on the map component.
 const MIN_SCALE: f32 = 0.15;
 const MAX_SCALE: f32 = 64.0;
 const INITIAL_VIEW_BLOCKS: f32 = 512.0;
@@ -248,7 +226,7 @@ impl WorldMapBinding {
                 )
                 .size(self.size.0, self.size.1)
                 .transform(self.scale, self.offset_x, self.offset_y)
-                .cursor_coordinates("bottom-center")
+                .cursor_coordinates(CursorPosition::BottomCenter)
                 .cursor(cursor)
                 .tiles(self.tiles())
                 .status(self.loading, self.error.clone()),
@@ -313,8 +291,6 @@ impl WorldMapBinding {
         let seq = self.world.as_ref().map_or(0, |(_, seq)| *seq) + 1;
         self.world = Some((world.clone(), seq));
 
-        // `reset-view`: the opening view fits 512 blocks across the smaller
-        // edge, centred on the spawn the map was given.
         if size.0 > 0.0 && size.1 > 0.0 {
             self.scale = (size.0.min(size.1) / INITIAL_VIEW_BLOCKS).clamp(MIN_SCALE, MAX_SCALE);
             self.offset_x = size.0 / 2.0 - self.center.0 as f32 * self.scale;
@@ -473,8 +449,6 @@ impl WorldMapBinding {
         self.target_scale = self.scale;
     }
 
-    /// A wheel notch zooms about the pointer, as `zoom-at` does; a small timer
-    /// glides `scale` towards the target while keeping the anchor fixed.
     fn start_zoom(&mut self, delta: f32) -> Task<Message> {
         if self.size.0 <= 0.0 || self.size.1 <= 0.0 {
             return Task::none();

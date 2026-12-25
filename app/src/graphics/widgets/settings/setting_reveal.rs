@@ -8,21 +8,15 @@
 //! the boolean comes from the caller, so a row above can drive the rows in the
 //! slot.
 //!
-//! Neither obvious iced spelling works. The rows cannot be left out of the tree
-//! — a `visible: false` element still occupies its
-//! layout cell, so the rows below never move up — so the rows are always laid
-//! out, and the reveal is the height they are drawn and measured at. iced cannot
-//! animate a height: a widget's height is fixed once the tree is laid out, and a
-//! layout is only recomputed when the element tree changes or a widget asks for
-//! it. So the animated fraction lives in the widget's own state, and every frame
-//! of the animation asks for both a redraw and a layout: the redraw moves the
-//! clip, the layout moves the rows below.
+//! The rows are always laid out and the reveal is the height they are drawn and
+//! measured at: iced cannot animate a widget's height directly, since a layout
+//! only recomputes when the element tree changes or a widget asks for it. The
+//! animated fraction lives in the widget's state, and every frame asks for both a
+//! redraw and a layout: the redraw moves the clip, the layout moves the rows
+//! below.
 //!
-//! The `opacity` that would animate alongside the height is the one part that is
-//! not reproduced. iced has no per-element opacity — a layer clips but does not
-//! fade, and the rows are the caller's elements, whose colours this
-//! widget cannot reach. The fade is therefore dropped rather than approximated;
-//! the rows appear as the clip opens.
+//! iced has no per-element opacity, and these rows are the caller's elements, so
+//! the rows appear as the clip opens without a fade.
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::overlay;
@@ -41,13 +35,13 @@ const DURATION: Duration = Duration::from_millis(200);
 /// The shortest gap between two relayouts while the height animates.
 const LAYOUT_INTERVAL: Duration = Duration::from_millis(8);
 
-/// `easing: cubic-bezier(0.215, 0.61, 0.355, 1)`, CSS `ease-out-cubic`.
+/// CSS `ease-out-cubic`.
 const EASING: Easing = Easing::Custom(ease);
 
-/// The `VerticalLayout`'s `spacing: 1px`.
+/// The vertical spacing between rows.
 const SPACING: f32 = 1.0;
 
-/// `visible: … || self.height > 0.5px`: below this the wrapper draws nothing.
+/// Below this height the wrapper draws nothing.
 const CLOSED: f32 = 0.5;
 
 /// A group of rows that opens and closes with an animated height.
@@ -57,11 +51,8 @@ pub struct SettingReveal<'a, Message> {
 }
 
 impl<'a, Message> SettingReveal<'a, Message> {
-    /// A group with no rows, shown.
-    ///
-    /// Nothing paints here, so the constructor takes no [`Tokens`](crate::graphics::Tokens): the
-    /// wrapper's background is transparent and its one animated property that
-    /// survives the port is a height.
+    /// A group with no rows, shown. Nothing paints here, so the constructor
+    /// takes no tokens.
     pub fn new() -> Self {
         Self {
             rows: Vec::new(),
@@ -75,8 +66,8 @@ impl<'a, Message> SettingReveal<'a, Message> {
         self
     }
 
-    /// `shown`: the switch the group is about. It may change at any time, and the
-    /// height eases between the two states from wherever it is.
+    /// Whether the rows are shown. It may change at any time, and the height
+    /// eases between the two states from wherever it is.
     pub fn shown(mut self, shown: bool) -> Self {
         self.shown = shown;
         self
@@ -96,7 +87,7 @@ struct State {
     /// The last interpolated fraction, kept because `draw` and `layout` have no
     /// `Instant` to interpolate with.
     painted: f32,
-    /// The `shown` the animation was last aimed at.
+    /// The shown state the animation was last aimed at.
     target: bool,
     /// The last time the animated height was handed to a relayout.
     last_layout: Option<Instant>,
@@ -253,7 +244,7 @@ impl<Message> Widget<Message, Theme, Renderer> for SettingReveal<'_, Message> {
             .zip(tree.children.iter_mut())
             .zip(layout.children())
         {
-            // `clip: true` hides the rows below the fold from the pointer too.
+            // Rows below the fold do not receive pointer events.
             if !child_layout.bounds().intersects(&clip) {
                 continue;
             }
@@ -386,8 +377,7 @@ where
     }
 }
 
-/// `cubic-bezier(0.215, 0.61, 0.355, 1)`, solved for a given time fraction the
-/// way a browser does: invert `x(t)` by bisection, then read `y(t)`.
+/// CSS `ease-out-cubic`, solved for a given time fraction.
 fn ease(x: f32) -> f32 {
     const X1: f32 = 0.215;
     const Y1: f32 = 0.61;
@@ -439,9 +429,8 @@ mod tests {
         assert_eq!(reveal.size().height, Length::Shrink);
     }
 
-    /// `cubic-bezier(0.215, 0.61, 0.355, 1)` is CSS `ease-out-cubic`: fast off
-    /// the mark and settling slowly, not the symmetric `ease-in-out` of the
-    /// chevron in `SettingCollapse`.
+    /// The height curve is CSS `ease-out-cubic`: fast off the mark and settling
+    /// slowly, unlike the symmetric curve of the chevron in `SettingCollapse`.
     #[test]
     fn the_height_eases_out() {
         assert!(ease(0.0).abs() < 1e-4);

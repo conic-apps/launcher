@@ -102,7 +102,7 @@ impl<'a> AccountAddOverlay<'a> {
         }
     }
 
-    /// `top`: the title bar's height.
+    /// The title bar's height.
     pub fn top(mut self, top: f32) -> Self {
         self.top = top;
         self
@@ -132,19 +132,19 @@ impl<'a> AccountAddOverlay<'a> {
         self
     }
 
-    /// The Microsoft screen's properties.
+    /// The Microsoft screen.
     pub fn microsoft(mut self, microsoft: AccountAddMicrosoft<'a>) -> Self {
         self.microsoft = microsoft;
         self
     }
 
-    /// The Yggdrasil screen's properties.
+    /// The Yggdrasil screen.
     pub fn yggdrasil(mut self, yggdrasil: AccountAddYggdrasil<'a>) -> Self {
         self.yggdrasil = yggdrasil;
         self
     }
 
-    /// The offline screen's properties.
+    /// The offline screen.
     pub fn offline(mut self, offline: AccountAddOffline<'a>) -> Self {
         self.offline = offline;
         self

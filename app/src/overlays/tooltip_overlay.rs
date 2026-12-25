@@ -2,29 +2,28 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The generic pointer tooltip, mounted at the app root
-//! so no clipping container cuts it off.
+//! The generic pointer tooltip, mounted at the app root so no clipping container
+//! cuts it off.
 //!
 //! It follows the pointer and flips sides when the window runs out of room; the
 //! pointer, the window size and the text are the caller's, because a `view` reads
 //! no global and cannot measure the window.
 //!
-//! [`crate::graphics::widgets::TooltipArea`] is the trigger and draws the panel through
-//! iced's own `tooltip` at a control's edge. This is the window-level panel for a
-//! caller that drives the pointer itself.
+//! [`crate::graphics::widgets::TooltipArea`] is the trigger and draws the panel
+//! through iced's own `tooltip` at a control's edge. This is the window-level
+//! panel for a caller that drives the pointer itself.
 //!
-//! What iced cannot express here:
+//! iced cannot express:
 //!
-//! * The `closed`/`starting`/`shown`/`leaving` phase machine with its 16ms start
-//!   frame and 160ms leave timer. A `view` owns no timer, so the caller keeps the
-//!   element mounted and says whether the panel is up with
+//! * The tooltip lifecycle's timers: a `view` owns no timer, so the caller keeps
+//!   the element mounted and says whether the panel is up with
 //!   [`TooltipOverlay::shown`].
-//! * The 160ms enter and 120ms leave on `panel-alpha`. iced applies no opacity to
-//!   an element, so the panel's fill carries the alpha it rests at and the fade
-//!   itself is the caller's.
-//! * `panel-width`/`panel-height` read the label's preferred size. iced lays the
-//!   panel out from its padding, so the caller passes the same measurement in —
-//!   the flip can only be decided once the panel's size is known.
+//! * The enter and leave fade on the panel: iced applies no opacity to an element,
+//!   so the panel's fill carries the alpha it rests at and the fade is the
+//!   caller's.
+//! * The label's preferred size: iced lays the panel out from its padding, so the
+//!   caller passes the same measurement in — the flip can only be decided once the
+//!   panel's size is known.
 
 use iced::widget::{container, text};
 use iced::{
@@ -33,16 +32,16 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 
-/// The panel's `border-radius: 8px`.
+/// The panel's corner radius.
 const PANEL_RADIUS: f32 = 8.0;
 
-/// `label.font-size: 12px`.
+/// The label's font size.
 const LABEL_SIZE: f32 = 12.0;
 
-/// `panel.background: Theme.surface-2.with-alpha(0.8)`.
+/// The panel background's alpha.
 const PANEL_ALPHA: f32 = 0.8;
 
-/// `panel.drop-shadow-color: #00000059`, `drop-shadow-blur: 12px`.
+/// The panel's drop shadow colour and blur.
 const SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 89.0 / 255.0);
 const SHADOW_BLUR: f32 = 12.0;
 
@@ -85,20 +84,19 @@ impl TooltipOverlay {
         }
     }
 
-    /// `TooltipState.text`, the label the panel draws.
+    /// The label the panel draws.
     pub fn text(mut self, text: impl Into<String>) -> Self {
         self.text = text.into();
         self
     }
 
-    /// Whether the panel is up: the `shown` end of the phase machine, with the fade
-    /// and the timers it takes the caller.
+    /// Whether the panel is up; the fade and timers are the caller's.
     pub fn shown(mut self, shown: bool) -> Self {
         self.shown = shown;
         self
     }
 
-    /// `TooltipState.pointer-x` and `TooltipState.pointer-y`, the anchor.
+    /// The anchor point.
     pub fn pointer(mut self, x: f32, y: f32) -> Self {
         self.pointer_x = x;
         self.pointer_y = y;
@@ -112,40 +110,40 @@ impl TooltipOverlay {
         self
     }
 
-    /// `panel-width` and `panel-height`: the label's own size plus the padding.
+    /// The label's own size plus the padding.
     pub fn panel_size(mut self, width: f32, height: f32) -> Self {
         self.panel_width = width;
         self.panel_height = height;
         self
     }
 
-    /// `offset-x` and `offset-y`: the pointer-to-panel distance.
+    /// The pointer-to-panel distance.
     pub fn offset(mut self, x: f32, y: f32) -> Self {
         self.offset_x = x;
         self.offset_y = y;
         self
     }
 
-    /// `edge-margin`: the room kept at the window's edges before flipping.
+    /// The room kept at the window's edges before flipping.
     pub fn edge_margin(mut self, edge_margin: f32) -> Self {
         self.edge_margin = edge_margin;
         self
     }
 
-    /// `padding-h` and `padding-v`: the label's inset inside the panel.
+    /// The label's inset inside the panel.
     pub fn padding(mut self, horizontal: f32, vertical: f32) -> Self {
         self.padding_h = horizontal;
         self.padding_v = vertical;
         self
     }
 
-    /// `flip-x`: the panel would break the right edge, so it grows left of the
-    /// pointer instead.
+    /// The panel would break the right edge, so it grows left of the pointer
+    /// instead.
     pub fn flip_x(&self) -> bool {
         self.pointer_x + self.offset_x + self.panel_width > self.window_width - self.edge_margin
     }
 
-    /// `flip-y`: the same upwards.
+    /// The same upwards.
     pub fn flip_y(&self) -> bool {
         self.pointer_y + self.offset_y + self.panel_height > self.window_height - self.edge_margin
     }

@@ -2,68 +2,49 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The new-instance dialog, its three
-//! screens and the form behind them.
+//! The new-instance dialog's controller: the three screens, the form and the
+//! write that creates the instance.
 //!
-//! The dialog fetches the Minecraft manifest and the four loader lists, holds the
-//! form in one struct, and writes the instance on creation. Every asynchronous
-//! answer comes back as a message so a late reply is dropped rather than applied
-//! to a form the player already changed.
-//!
-//! Three things the caller owes here:
-//!
-//! * **The step machine.** The step's two timers (80ms out, then 16ms
-//!   to settle) are driven by [`Message::Leave`] and [`Message::Arrive`], which
-//!   the shell schedules; the screen mounted is `shown`, the screen asked for is
-//!   `step`, and a step asked for while leaving turns the zoom around.
-//! * **The version and loader icons.** They are loaded once out of
-//!   `assets/images/`.
-//! * **The background picker.** `pick-background` opens the platform's panel,
-//!   writes the path back and decodes the picture.
-//!
-//! What the dialog does not do itself: the reload after `create()` is the
-//! shell's, which is why [`Message::Created`] reports the new instance's id.
+//! Every asynchronous answer returns as a message so a late reply cannot apply to
+//! a form the player already changed. The shell drives the step timers, provides
+//! the icons and picker, and reloads after creation through [`Message::Created`].
 
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use iced::Task;
 use iced::advanced::image::Handle;
-use iced::widget::image;
-use instance::{InstanceConfig, InstanceLaunchConfig, InstanceRuntime, ModLoaderType};
+use instance::{InstanceConfig, InstanceLaunchConfig, InstanceRuntime};
 
 use crate::graphics::Tokens;
 use crate::overlays::create_instance::minecraft_choose::{
-    MinecraftChoose, MinecraftChooseMessage, MinecraftVersionItem, VersionIcons,
+    MinecraftChoose, MinecraftChooseMessage, MinecraftVersionItem, VersionCategory, VersionIcons,
+    VersionKind,
 };
 use crate::overlays::create_instance::mod_loader_choose::{
     LoaderIcons, ModLoaderChoose, ModLoaderChooseMessage,
 };
 use crate::overlays::create_instance::version_list::{LOADER_LIST_ID, MINECRAFT_LIST_ID};
 use crate::overlays::create_instance::{
-    CreateInstance as Dialog, CreateInstanceMessage, Icon, NO_LOADER, SettingsStep,
+    CreateInstance as Dialog, CreateInstanceMessage, Icon, ModLoader, SettingsStep,
     SettingsStepMessage, Step,
 };
 use crate::overlays::dialogs::shell::Dialog as Shell;
 use crate::shared::Shared;
 
-/// The dialog's panel size, 480×480.
 const DIALOG_WIDTH: f32 = 480.0;
 const DIALOG_HEIGHT: f32 = 480.0;
 
-/// `leave-timer`: how long the mounted screen zooms out before the next mounts.
 const LEAVE: u64 = 80;
-/// `enter-timer`: one frame at the enter rest, so the renderer sees it.
 const ARRIVE: u64 = 16;
 
-/// The four loaders, in the order the form offers them, after `"None"`.
-const LOADERS: [&str; 4] = ["Fabric", "Quilt", "Forge", "Neoforge"];
+const LOADERS: [ModLoader; 4] = ModLoader::ALL;
 
 /// One Minecraft version, owned, so the chooser can borrow a slice of them.
 #[derive(Debug, Clone)]
 pub struct Version {
     pub id: String,
-    pub kind: String,
+    pub kind: VersionKind,
     pub year: i32,
     pub month: i32,
     pub day: i32,
@@ -88,7 +69,7 @@ impl Default for LoaderList {
     }
 }
 
-/// `Dialogs.create-instance-visible = false`, only when this dialog owns it.
+/// Clears the dialog flag only when this dialog owns it.
 fn clear_dialog_flag(shared: &mut Shared) {
     if shared.dialogs.open == Some(crate::shared::Dialog::CreateInstance) {
         shared.dialogs.close();
@@ -99,24 +80,20 @@ fn clear_dialog_flag(shared: &mut Shared) {
 #[derive(Debug, Default)]
 pub struct CreateInstance {
     open: bool,
-    /// The generation of the pending close settle, or `None` while open. A timed
-    /// close keeps the panel content mounted until the shell's leave ends.
+    /// The generation of the pending close settle, or `None` while open.
     closing: Option<u64>,
     generation: u64,
     /// The screen asked for; the title follows it at once.
     step: Step,
     /// The screen mounted, which follows `step` after the leave.
     shown: Step,
-    /// Whether the mounted screen is playing its leave half.
     leaving: bool,
-    /// Whether the arriving screen is at its enter rest for one frame.
     entering: bool,
-    /// Which way the zoom plays: `true` is "in".
+    /// `true` is "in".
     direction_in: bool,
 
     custom_name: String,
-    /// The name the card proposes while `custom_name` is empty, kept in step with
-    /// the version and the loader.
+    /// The name the card proposes while `custom_name` is empty.
     default_name: String,
     name_editing: bool,
     background_path: String,
@@ -125,18 +102,16 @@ pub struct CreateInstance {
 
     minecraft_loading: bool,
     manifest: Vec<Version>,
-    /// The rows the version chooser draws: the manifest filtered by the category
-    /// and the search query.
+    /// The manifest filtered by the category and the search query.
     visible: Vec<MinecraftVersionItem>,
-    category: String,
+    category: VersionCategory,
     minecraft_search: String,
     minecraft_version: String,
 
     loaders: [LoaderList; 4],
-    /// `loader-option-enabled`: the four loaders and "None", in the select's own
-    /// order.
+    /// The four loaders and "None", in the select's order.
     loader_options: [bool; 5],
-    mod_loader_type: String,
+    mod_loader_type: ModLoader,
     mod_loader_version: String,
     loader_search: String,
 
@@ -147,17 +122,14 @@ pub struct CreateInstance {
 /// The dialog's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// The dialog was dismissed: the dim, Escape, or the panel's own close.
+    /// The dialog was dismissed: the dim, Escape, or the panel's close.
     Close,
     /// The Minecraft manifest came back.
     Manifest(Option<Vec<Version>>),
-    /// One loader list came back: the index into [`LOADERS`].
-    LoaderList(usize, Option<Vec<String>>),
-    /// The settings step's own callbacks.
+    /// One loader list came back.
+    LoaderList(ModLoader, Option<Vec<String>>),
     Settings(SettingsStepMessage),
-    /// The version chooser's.
     Minecraft(MinecraftChooseMessage),
-    /// The loader chooser's.
     ModLoader(ModLoaderChooseMessage),
     /// The background picker's answer: the path and the decoded picture.
     Background(Option<(String, Option<Handle>)>),
@@ -165,7 +137,7 @@ pub enum Message {
     Leave,
     /// The arriving screen has rested for a frame and can settle.
     Arrive,
-    /// `create()` wrote the instance; the id is `None` when it failed.
+    /// The instance was written; the id is `None` when it failed.
     Created(Option<String>),
     /// The dialog shell's leave finished; the form can be cleared.
     Settled(u64),
@@ -175,11 +147,11 @@ impl CreateInstance {
     /// The dialog at rest: closed, with no manifest and no loader list.
     pub fn new() -> Self {
         Self {
-            category: "releases".to_owned(),
+            category: VersionCategory::Releases,
             default_name: crate::i18n::create_instance::create_instance::unnamed_instance()
                 .to_owned(),
             loader_options: [true, false, false, false, false],
-            mod_loader_type: NO_LOADER.to_owned(),
+            mod_loader_type: ModLoader::None,
             ..Self::default()
         }
     }
@@ -189,8 +161,7 @@ impl CreateInstance {
         self.open
     }
 
-    /// The dialog the shell asked for: `Dialogs.create-instance-visible`. Opening
-    /// resets the form and mounts the version chooser, which is the first screen.
+    /// Opening resets the form and mounts the version chooser.
     pub fn opened(&mut self) -> Task<Message> {
         if self.open {
             return Task::none();
@@ -208,8 +179,7 @@ impl CreateInstance {
         Task::batch([self.load_versions(), self.fetch_manifest()])
     }
 
-    /// `load-minecraft-versions`: the manifest, cached by the crate for half an
-    /// hour.
+    /// The manifest, cached by the crate for half an hour.
     fn fetch_manifest(&mut self) -> Task<Message> {
         Task::perform(
             async move {
@@ -221,12 +191,11 @@ impl CreateInstance {
         )
     }
 
-    /// The category's rows, which is what the version chooser draws.
     fn load_versions(&mut self) -> Task<Message> {
         self.fetch_manifest()
     }
 
-    /// `changed step`: where the zoom goes, and which screen is leaving.
+    /// Sets where the zoom goes and which screen is leaving.
     fn request_step(&mut self, step: Step) -> Task<Message> {
         if self.step == step {
             return Task::none();
@@ -234,18 +203,15 @@ impl CreateInstance {
 
         self.step = step;
 
-        // The direction comes from the screen being left.
         self.direction_in = step == Step::MinecraftChoose
             || (step == Step::Settings && self.shown == Step::ModLoaderChoose);
 
         if self.shown == Step::None {
-            // The first screen just appears; mounting is not animated.
             self.shown = step;
             return Task::none();
         }
 
         if step == self.shown {
-            // Asking for the screen that is leaving calls the swap off.
             self.leaving = false;
             return Task::none();
         }
@@ -260,7 +226,7 @@ impl CreateInstance {
         )
     }
 
-    /// `create()`: the instance is written off the event loop.
+    /// Writes the instance off the event loop.
     fn create(&mut self) -> Task<Message> {
         if self.creating {
             return Task::none();
@@ -272,7 +238,7 @@ impl CreateInstance {
             self.custom_name.clone()
         };
         let minecraft = self.minecraft_version.clone();
-        let loader_type = self.mod_loader_type.clone();
+        let loader_type = self.mod_loader_type;
         let loader_version = self.mod_loader_version.clone();
         let background = self.background_path.clone();
 
@@ -280,14 +246,7 @@ impl CreateInstance {
 
         Task::perform(
             async move {
-                write_instance(
-                    &name,
-                    &minecraft,
-                    &loader_type,
-                    &loader_version,
-                    &background,
-                )
-                .await
+                write_instance(&name, &minecraft, loader_type, &loader_version, &background).await
             },
             Message::Created,
         )
@@ -301,22 +260,19 @@ impl CreateInstance {
         } else {
             self.minecraft_version.clone()
         };
-        self.default_name = if self.mod_loader_type.is_empty()
-            || self.mod_loader_type.eq_ignore_ascii_case(NO_LOADER)
-        {
+        self.default_name = if self.mod_loader_type == ModLoader::None {
             base
         } else {
             format!(
                 "{}-{}{}",
                 base,
-                self.mod_loader_type.to_lowercase(),
+                self.mod_loader_type.key(),
                 self.mod_loader_version
             )
         };
     }
 
-    /// `loader-option-enabled`: a loader is only selectable once its list for the
-    /// chosen version came back with something in it.
+    /// A loader is selectable only once its list came back non-empty.
     fn refresh_loader_options(&mut self) {
         self.loader_options = [
             true,
@@ -334,15 +290,15 @@ impl CreateInstance {
         self.visible = self
             .manifest
             .iter()
-            .filter(|version| match self.category.as_str() {
-                "snapshot" => version.kind == "snapshot",
-                "old" => version.kind.contains("old"),
-                _ => version.kind == "release",
+            .filter(|version| match self.category {
+                VersionCategory::Snapshots => version.kind == VersionKind::Snapshot,
+                VersionCategory::Old => version.kind.is_old(),
+                VersionCategory::Releases => version.kind == VersionKind::Release,
             })
             .filter(|version| query.is_empty() || version.id.to_lowercase().contains(&query))
             .map(|version| MinecraftVersionItem {
                 id: version.id.clone(),
-                kind: version.kind.clone(),
+                kind: version.kind,
                 year: version.year,
                 month: version.month,
                 day: version.day,
@@ -350,8 +306,7 @@ impl CreateInstance {
             .collect();
     }
 
-    /// `select-minecraft-version`: the four loader lists refetch for the new
-    /// version, and the version picked twice is a no-op.
+    /// Refetches the four loader lists; picking the same version is a no-op.
     fn select_version(&mut self, version: String) -> Task<Message> {
         if self.minecraft_version == version {
             return Task::none();
@@ -370,8 +325,9 @@ impl CreateInstance {
         }
 
         Task::batch(
-            (0..LOADERS.len())
-                .map(|index| fetch_loader(index, version.clone()))
+            LOADERS
+                .iter()
+                .map(|loader| fetch_loader(*loader, version.clone()))
                 .collect::<Vec<_>>(),
         )
     }
@@ -401,7 +357,7 @@ impl CreateInstance {
 
                 let latest = manifest
                     .iter()
-                    .find(|version| version.kind == "release")
+                    .find(|version| version.kind == VersionKind::Release)
                     .map(|version| version.id.clone());
                 self.manifest = manifest;
                 self.refilter();
@@ -413,7 +369,10 @@ impl CreateInstance {
                     _ => Task::none(),
                 }
             }
-            Message::LoaderList(index, versions) => {
+            Message::LoaderList(loader, versions) => {
+                let Some(index) = loader_index(loader) else {
+                    return Task::none();
+                };
                 let Some(list) = self.loaders.get_mut(index) else {
                     return Task::none();
                 };
@@ -497,8 +456,6 @@ impl CreateInstance {
 
                     scroll_to_top(MINECRAFT_LIST_ID)
                 }
-                // A version row picks the version and returns to the form; the
-                // loader lists keep loading behind the form's spinner.
                 MinecraftChooseMessage::SelectVersion(version) => {
                     let fetch = self.select_version(version);
                     let step = self.request_step(Step::Settings);
@@ -526,7 +483,6 @@ impl CreateInstance {
 
                     scroll_to_top(LOADER_LIST_ID)
                 }
-                // A loader version picks the last screen: the form.
                 ModLoaderChooseMessage::SelectVersion(version) => {
                     self.mod_loader_version = version;
                     self.refresh_default_name();
@@ -611,7 +567,7 @@ impl CreateInstance {
         )
     }
 
-    /// Clears the form, as `changed open` did when the dialog closed.
+    /// Clears the form.
     pub fn close(&mut self) {
         let generation = self.generation;
         *self = Self::new();
@@ -640,10 +596,7 @@ impl CreateInstance {
             .dialog_height(DIALOG_HEIGHT)
             .loader_screen_height();
 
-        let loader = LOADERS
-            .iter()
-            .position(|name| *name == self.mod_loader_type);
-        let loader_versions: &[String] = loader
+        let loader_versions: &[String] = loader_index(self.mod_loader_type)
             .and_then(|index| self.loaders.get(index))
             .map_or(&[][..], |list| &list.versions);
 
@@ -663,7 +616,7 @@ impl CreateInstance {
             .background_path(&self.background_path)
             .creating(self.creating)
             .minecraft_version(&self.minecraft_version)
-            .mod_loader_type(&self.mod_loader_type)
+            .mod_loader_type(self.mod_loader_type)
             .mod_loader_loading(self.loaders.iter().any(|loader| loader.loading))
             .mod_loader_version(&self.mod_loader_version)
             .loader_option_enabled(&self.loader_options)
@@ -687,7 +640,7 @@ impl CreateInstance {
                     .direction(direction)
                     .screen_height(version_height)
                     .versions(&self.visible)
-                    .version_category(&self.category)
+                    .version_category(self.category)
                     .search_query(&self.minecraft_search)
                     .minecraft_loading(self.minecraft_loading)
                     .content_y(self.version_scroll.0)
@@ -699,7 +652,7 @@ impl CreateInstance {
                     .phase(phase)
                     .direction(direction)
                     .screen_height(loader_height)
-                    .loader_type(&self.mod_loader_type)
+                    .loader_type(self.mod_loader_type)
                     .versions(loader_versions)
                     .search_query(&self.loader_search)
                     .content_y(self.loader_scroll.0)
@@ -734,18 +687,22 @@ fn version_of(info: install::vanilla::VersionInfo) -> Version {
 
     Version {
         id: info.id,
-        kind: info.r#type,
+        kind: VersionKind::from_slug(&info.r#type),
         year: date.map(|date| date.year()).unwrap_or_default(),
         month: date.map(|date| date.month() as i32).unwrap_or_default(),
         day: date.map(|date| date.day() as i32).unwrap_or_default(),
     }
 }
 
-fn fetch_loader(index: usize, minecraft: String) -> Task<Message> {
+fn loader_index(loader: ModLoader) -> Option<usize> {
+    LOADERS.iter().position(|candidate| *candidate == loader)
+}
+
+fn fetch_loader(loader: ModLoader, minecraft: String) -> Task<Message> {
     Task::perform(
         async move {
-            match LOADERS.get(index).copied() {
-                Some("Fabric") => {
+            match loader {
+                ModLoader::Fabric => {
                     install::get_fabric_version_list(&minecraft)
                         .await
                         .ok()
@@ -756,7 +713,7 @@ fn fetch_loader(index: usize, minecraft: String) -> Task<Message> {
                                 .collect()
                         })
                 }
-                Some("Quilt") => {
+                ModLoader::Quilt => {
                     install::get_quilt_version_list(&minecraft)
                         .await
                         .ok()
@@ -767,33 +724,33 @@ fn fetch_loader(index: usize, minecraft: String) -> Task<Message> {
                                 .collect()
                         })
                 }
-                Some("Forge") => install::get_forge_version_list()
+                ModLoader::Forge => install::get_forge_version_list()
                     .await
                     .ok()
                     .map(|list| list.get(&minecraft).unwrap_or_default().to_vec()),
-                _ => install::get_neoforge_version_list()
+                ModLoader::Neoforge | ModLoader::None => install::get_neoforge_version_list()
                     .await
                     .ok()
                     .map(|list| filter_neoforge_version_list(&minecraft, &list)),
             }
         },
-        move |versions| Message::LoaderList(index, versions),
+        move |versions| Message::LoaderList(loader, versions),
     )
 }
 
 async fn write_instance(
     name: &str,
     minecraft: &str,
-    loader_type: &str,
+    loader_type: ModLoader,
     loader_version: &str,
     background: &str,
 ) -> Option<String> {
-    let modded = !loader_type.is_empty() && !loader_type.eq_ignore_ascii_case(NO_LOADER);
+    let modded = loader_type != ModLoader::None;
     let config = InstanceConfig {
         name: name.to_string(),
         runtime: InstanceRuntime {
             minecraft: minecraft.to_string(),
-            mod_loader_type: modded.then(|| mod_loader_of(loader_type)).flatten(),
+            mod_loader_type: loader_type.to_instance(),
             mod_loader_version: (modded && !loader_version.is_empty())
                 .then(|| loader_version.to_string()),
         },
@@ -820,16 +777,6 @@ async fn write_instance(
     }
 
     Some(id)
-}
-
-fn mod_loader_of(value: &str) -> Option<ModLoaderType> {
-    match value {
-        "Fabric" => Some(ModLoaderType::Fabric),
-        "Quilt" => Some(ModLoaderType::Quilt),
-        "Forge" => Some(ModLoaderType::Forge),
-        "Neoforge" => Some(ModLoaderType::Neoforge),
-        _ => None,
-    }
 }
 
 /// A Neoforge version as the filter picks them: those whose version string
@@ -905,8 +852,7 @@ fn scroll_to_top(list_id: &'static str) -> Task<Message> {
     )
 }
 
-/// `open-minecraft-version-wiki`: the version's page, on the Chinese wiki for a
-/// Chinese locale and the English one otherwise.
+/// The version's wiki page, in Chinese for a Chinese locale.
 fn open_wiki(version: &str, shared: &Shared) {
     let language = shared.config.language.as_deref().unwrap_or("en_us");
     let chinese = matches!(language, "zh_cn" | "zh_tw");
@@ -921,7 +867,7 @@ fn open_wiki(version: &str, shared: &Shared) {
     }
 }
 
-/// `version-icon(kind)`: the three bitmaps out of `assets/images/`.
+/// The three version icons out of `assets/images/`.
 fn version_icons() -> VersionIcons {
     static RELEASE: LazyLock<Icon> =
         LazyLock::new(|| Icon::Raster(Handle::from_bytes(RELEASE_BYTES.to_vec())));
@@ -937,7 +883,7 @@ fn version_icons() -> VersionIcons {
     }
 }
 
-/// `loader-icon(loader-type)`: the four marks out of `assets/images/`.
+/// The four loader marks out of `assets/images/`.
 fn loader_icons() -> LoaderIcons {
     static FABRIC: LazyLock<Icon> =
         LazyLock::new(|| Icon::Raster(Handle::from_bytes(FABRIC_BYTES.to_vec())));
@@ -963,11 +909,6 @@ const FABRIC_BYTES: &[u8] = crate::assets::images::FABRIC;
 const QUILT_BYTES: &[u8] = crate::assets::images::QUILT;
 const FORGE_BYTES: &[u8] = crate::assets::images::FORGE;
 const NEOFORGE_BYTES: &[u8] = crate::assets::images::NEOFORGE;
-
-/// Unused import guard: `iced::widget::image` is what `MinecraftChoose` draws the
-/// icons with.
-#[allow(unused)]
-type _Image = image::Handle;
 
 use crate::overlays::state::Message as OverlayMessage;
 use crate::overlays::state::OverlayContext;
@@ -1018,7 +959,7 @@ impl Overlays {
 #[cfg(test)]
 mod tests {
     use super::{CreateInstance, neoforge_minecraft_version};
-    use crate::overlays::create_instance::NO_LOADER;
+    use crate::overlays::create_instance::ModLoader;
 
     /// A Neoforge version names the Minecraft version it targets, in both the
     /// four-group and the short form.
@@ -1047,7 +988,7 @@ mod tests {
     fn the_default_name_leaves_out_the_no_loader_choice() {
         let mut dialog = CreateInstance::new();
         dialog.minecraft_version = "1.20.1".to_owned();
-        dialog.mod_loader_type = NO_LOADER.to_owned();
+        dialog.mod_loader_type = ModLoader::None;
 
         dialog.refresh_default_name();
 
@@ -1058,7 +999,7 @@ mod tests {
     fn the_default_name_carries_the_loader_and_its_version() {
         let mut dialog = CreateInstance::new();
         dialog.minecraft_version = "1.20.1".to_owned();
-        dialog.mod_loader_type = "Fabric".to_owned();
+        dialog.mod_loader_type = ModLoader::Fabric;
         dialog.mod_loader_version = "0.15.11".to_owned();
 
         dialog.refresh_default_name();

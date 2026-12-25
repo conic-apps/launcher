@@ -50,9 +50,9 @@ pub struct MarkdownPalette {
 }
 
 impl MarkdownPalette {
-    /// What the launcher binds: its own colors, rather than the GitHub defaults
-    /// below. The `details-*` slots are the settings row's surface, so an expanded
-    /// section reads as a control.
+    /// The launcher's own colors, rather than the GitHub defaults below. The
+    /// details colors are the settings row's surface, so an expanded section
+    /// reads as a control.
     pub fn from_tokens(tokens: &Tokens) -> Self {
         Self {
             text: tokens.text,
@@ -109,17 +109,15 @@ impl Default for MarkdownPalette {
     }
 }
 
-/// The disclosure marker, as an icon set draws one.
+/// The disclosure marker as SVG path data at its own view box.
 ///
-/// SVG path data at its own view box, which is what the launcher's `Icons` holds.
-/// A `viewbox` of zero means the built-in path, which is what keeps the crate
-/// usable with nothing but a palette. Nothing draws this yet: `MarkdownView` always
+/// A view box of zero means the built-in chevron. `MarkdownView` currently always
 /// draws the built-in chevron.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MdIconPath {
     /// The path data, in `viewbox` units.
     pub commands: String,
-    /// The view box the path is authored at — 512 for the launcher's icons.
+    /// The view box the path is authored at.
     pub viewbox: i32,
     /// The stroke width, in the same units.
     pub stroke_width: i32,

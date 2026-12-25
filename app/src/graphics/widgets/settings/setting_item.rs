@@ -6,34 +6,26 @@
 //!
 //! A row is a 40×28 icon box, a title row (the title, its tag chips, a reset
 //! button and the loading spinner), an optional description, and the caller's
-//! trailing control. Only a navigable or clickable row takes the pointer's
-//! fills and reports `clicked`; the other rows are inert until the caller drives
-//! `hovered` / `pressed`.
+//! trailing control. Only a navigable or clickable row takes pointer fills and
+//! reports a press; other rows are inert until the caller drives `hovered` /
+//! `pressed`. A press on the reset reports reset, not press.
 //!
-//! It is a widget of its own because the row animates its fill between the three
-//! `setting-item-background` tokens, and because the row, the reset button and
-//! the trailing control all see the same pointer: a press on the reset reports
-//! `reset`, not `clicked`.
+//! iced limitations and how this widget handles them:
 //!
-//! Four things iced cannot do here, and what stands in for them:
-//!
-//! * `opacity` — there is no per-widget opacity, so the 60% of `item-disabled`
-//!   multiplies into every colour this file paints or bakes into a text or icon.
-//!   The trailing control is the caller's element, so the caller has to hand it
-//!   the same state.
-//! * `overflow: elide` and `max-lines` — a one-line pinned description is
+//! * There is no per-widget opacity, so a disabled row's 60% alpha multiplies
+//!   into every color this file paints or bakes into text or an icon. The
+//!   trailing control is the caller's element and follows the same state.
+//! * iced has no ellipsis or line limit: a one-line pinned description is
 //!   measured and ended with `…` here, while multi-line descriptions and titles
-//!   are clipped to their box because iced shapes no ellipsis of its own.
-//! * A tooltip on an elided title is gated on a measurement only layout knows,
-//!   and iced fixes a tooltip's text when the element is built. The pinned
-//!   description's tooltip is the row's own overlay below, anchored to the
-//!   description box and measured at its width.
-//! * The 100ms fade of the loading spinner: `Loading` fixes its colour when it
-//!   is built, so the spinner appears and disappears at once.
+//!   are clipped to their box.
+//! * iced fixes a tooltip's text when the element is built and offers no
+//!   layout-time measurement, so the pinned description's tooltip is the row's
+//!   own overlay anchored to the description box.
+//! * `Loading` fixes its color when built, so the spinner appears and
+//!   disappears without the 100ms fade.
 //!
-//! iced has no window-wide focus to clear, so a screen that needs it runs
-//! `iced::widget::operation::focusable::unfocus()` when the row's message
-//! arrives.
+//! To clear focus, the call site runs `iced::widget::operation::focusable::unfocus()`
+//! when the row's message arrives.
 
 use std::borrow::Cow;
 use std::time::Duration;
@@ -62,47 +54,45 @@ use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Loading;
 
-/// The `HorizontalLayout`'s padding: ten above and below the content, so the
-/// row's height is the tallest part plus these.
+/// The row's padding: ten above and below the content, so the row's height is
+/// the tallest part plus these.
 const PADDING_TOP: f32 = 10.0;
 const PADDING_BOTTOM: f32 = 10.0;
 const PADDING_LEFT: f32 = 14.0;
 const PADDING_RIGHT: f32 = 16.0;
 
-/// `icon-box`: 28px of icon in a 40px box; the 12px left over and the layout's
-/// 8px `spacing` are the gap to the text column.
+/// 28px of icon in a 40px box; the 12px left over and the 8px spacing are the
+/// gap to the text column.
 const ICON_BOX_WIDTH: f32 = 40.0;
 const ICON_BOX_HEIGHT: f32 = 28.0;
-/// The `AppIcon`'s `size`.
+/// The named icon's size.
 const ICON_SIZE: f32 = 26.0;
 const CUSTOM_ICON_SIZE: f32 = 28.0;
-/// `border-radius: custom-icon-rounded ? 10000px : 0px`: a radius past half the
-/// box is the circle it draws, so half the box is what this file stores.
+/// A radius past half the box renders as a circle, so half the box is stored.
 const CUSTOM_ICON_RADIUS: f32 = CUSTOM_ICON_SIZE / 2.0;
 const ICON_SPACING: f32 = 8.0;
 
-/// The title row's `spacing`, between any two of the title, a tag, the reset
-/// button and the loading box.
+/// The title row's spacing, between the title, a tag, the reset button and the
+/// loading box.
 const TITLE_SPACING: f32 = 4.0;
 const TITLE_SIZE: f32 = 13.0;
 
-/// The tag chips: `height: 17px`, `width: preferred-width + 14px`, a 1px
-/// `Theme.blue` border and a full-radius corner.
+/// The tag chips: 17px tall, 14px wider than their text, a 1px blue border and
+/// a full-radius corner.
 const TAG_HEIGHT: f32 = 17.0;
 const TAG_FONT_SIZE: f32 = 11.0;
 const TAG_PADDING: f32 = 7.0;
 
-/// The reset button, its hover fill and its `refresh` glyph.
+/// The reset button, its hover fill and its refresh glyph.
 const RESET_SIZE: f32 = 20.0;
 const RESET_RADIUS: f32 = 3.0;
 const RESET_ICON: f32 = 16.0;
-/// `#ffffff1c`.
+/// The reset button's hover fill: white at 11%.
 const RESET_HOVER: Color = Color::from_rgba(1.0, 1.0, 1.0, 28.0 / 255.0);
 const RESET_PRESSED_ALPHA: f32 = 0.8;
 
-/// `loading-box`, and the `transform-scale: 80%` the spinner is drawn at inside
-/// it. iced has no per-element scale, but a spinner is a circle: drawing it at
-/// 80% of its box is the same picture as scaling a 15px one.
+/// The loading spinner's box and the size it is drawn at inside it (80% of
+/// the box, since iced has no per-element scale and a spinner is a circle).
 const LOADING_BOX: f32 = 15.0;
 const LOADING_SIZE: f32 = LOADING_BOX * 0.8;
 const LOADING_STROKE: f32 = 8.0;
@@ -112,28 +102,26 @@ const LOADING_GAP: f32 = 8.0;
 const CHEVRON_SIZE: f32 = 17.0;
 const CHEVRON_SPACING: f32 = 4.0;
 
-/// The text column's `spacing`.
+/// The text column's spacing.
 const TEXT_SPACING: f32 = 2.0;
 const DESCRIPTION_SIZE: f32 = 12.0;
-/// `with-alpha(0.509)` of the body text colour.
+/// The description's text alpha.
 const DESCRIPTION_ALPHA: f32 = 0.509;
-/// `line-height-factor: 1.1`.
 const DESCRIPTION_LINE_FACTOR: f32 = 1.1;
-/// `description-line-height`: the box each pinned line is given.
+/// The box each pinned line is given.
 const DESCRIPTION_LINE_HEIGHT: f32 = 18.0;
 /// The first line's own height inside the 18px box; the pinned description's
 /// text is clipped here so a second line never shows through the rest of it.
 const DESCRIPTION_LINE_PIXELS: f32 = DESCRIPTION_SIZE * DESCRIPTION_LINE_FACTOR;
 
-/// The description tooltip's reveal: 200ms `cubic-bezier(0.215, 0.61, 0.355, 1)`,
-/// a 16ms start frame and a 240ms leave before the panel unmounts.
+/// The description tooltip's reveal: 200ms, a 16ms start frame and a 240ms
+/// leave before the panel unmounts.
 const TOOLTIP_REVEAL: Duration = Duration::from_millis(200);
 const TOOLTIP_START_HOLD: Duration = Duration::from_millis(16);
 const TOOLTIP_LEAVE: Duration = Duration::from_millis(240);
 const TOOLTIP_EASING: Easing = Easing::Custom(tooltip_ease);
 
-/// The description tooltip's panel: `frame-width: 2px`, `padding-h: 10px`,
-/// `padding-v: 8px`, radius 8 and its shadow.
+/// The description tooltip's panel: 2px frame, padding, radius and shadow.
 const TOOLTIP_FRAME: f32 = 2.0;
 const TOOLTIP_PADDING_H: f32 = 10.0;
 const TOOLTIP_PADDING_V: f32 = 8.0;
@@ -141,18 +129,17 @@ const TOOLTIP_RADIUS: f32 = 8.0;
 const TOOLTIP_EDGE_MARGIN: f32 = 8.0;
 const TOOLTIP_LABEL_ALPHA: f32 = 0.9;
 const TOOLTIP_SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 0x71 as f32 / 255.0);
-/// A 16px blur reads noticeably heavier next to the panel, because iced ramps
-/// its shadow linearly over the whole blur radius while a CSS blur falls off with
-/// a Gaussian; 12px matches the near falloff.
+/// iced ramps its shadow linearly over the whole blur radius while a Gaussian
+/// falls off faster; 12px matches the near falloff.
 const TOOLTIP_SHADOW_BLUR: f32 = 12.0;
 
-/// `group-radius`: the group cannot round or clip its rows, so the two rows at
-/// its edges round their own corners.
+/// The group cannot round or clip its rows, so the two rows at its edges round
+/// their own corners.
 const GROUP_RADIUS: f32 = 8.0;
 
-/// `transparentize(0.1)`, the alpha of every label in the row.
+/// The alpha of every label in the row.
 const LABEL_ALPHA: f32 = 0.9;
-/// `opacity: item-disabled ? 0.6 : 1.0`.
+/// The alpha of a disabled row.
 const DISABLED_ALPHA: f32 = 0.6;
 
 /// The row's 50ms fill transition, linear.
@@ -246,8 +233,7 @@ where
         item
     }
 
-    /// `title`: the row's first line, and the row that the tags, the reset
-    /// button and the spinner hang from.
+    /// The row's first line, from which the tags, reset button and spinner hang.
     pub fn title(mut self, title: impl Into<Cow<'a, str>>) -> Self {
         self.title = title.into();
         self.refresh_texts();
@@ -255,7 +241,7 @@ where
         self
     }
 
-    /// `tags`: the chips appended to the title, e.g. a runtime's versions.
+    /// The chips appended to the title, e.g. a runtime's versions.
     pub fn tags<I, S>(mut self, tags: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -266,82 +252,80 @@ where
         self
     }
 
-    /// `description`: the second line, drawn only when it is not empty.
+    /// The second line, drawn only when it is not empty.
     pub fn description(mut self, description: impl Into<Cow<'a, str>>) -> Self {
         self.description = description.into();
         self.refresh_texts();
         self
     }
 
-    /// `icon`: the name of a glyph from the icon set.
+    /// The name of a glyph from the icon set.
     pub fn icon(mut self, icon: impl Into<Cow<'a, str>>) -> Self {
         self.icon = icon.into();
         self
     }
 
-    /// `icon-outline`: draw the icon and the chevron stroke-only.
+    /// Draw the icon and the chevron stroke-only.
     pub fn icon_outline(mut self, icon_outline: bool) -> Self {
         self.icon_outline = icon_outline;
         self
     }
 
-    /// `custom-icon`: a bitmapped glyph that replaces the named one.
+    /// A bitmapped glyph that replaces the named one.
     pub fn custom_icon(mut self, handle: image::Handle) -> Self {
         self.custom_icon = Some(handle);
         self.refresh_icon();
         self
     }
 
-    /// `custom-icon-rounded`.
+    /// Whether the custom icon is rounded into a circle.
     pub fn custom_icon_rounded(mut self, rounded: bool) -> Self {
         self.custom_icon_rounded = rounded;
         self.refresh_icon();
         self
     }
 
-    /// `navigable`: the row leads somewhere, so it shows a chevron and takes
-    /// the pointer's fills.
+    /// The row leads somewhere, so it shows a chevron and takes pointer fills.
     pub fn navigable(mut self, navigable: bool) -> Self {
         self.navigable = navigable;
         self
     }
 
-    /// `clickable`: a row that is clicked but leads nowhere — a collapse header
-    /// — so it takes the fills without the chevron.
+    /// A row that is clicked but leads nowhere — a collapse header — so it takes
+    /// fills without a chevron.
     pub fn clickable(mut self, clickable: bool) -> Self {
         self.clickable = clickable;
         self
     }
 
-    /// `resetable`: shows the reset button, which reports `reset`.
+    /// Shows the reset button, which reports [`Self::on_reset`]'s message.
     pub fn resetable(mut self, resetable: bool) -> Self {
         self.resetable = resetable;
         self
     }
 
-    /// `loading`: shows the spinner after the title while the row's value is
-    /// still on its way.
+    /// Shows the spinner after the title while the row's value is still on its
+    /// way.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self.refresh_loading();
         self
     }
 
-    /// `hovered`: the fill of a row the caller knows the pointer is on. The row
-    /// tracks its own pointer when it is navigable or clickable, so this is for
-    /// the ones that are neither.
+    /// The fill of a row the caller knows the pointer is on. The row tracks its
+    /// own pointer when navigable or clickable, so this is for the others.
     pub fn hovered(mut self, hovered: bool) -> Self {
         self.hovered = hovered;
         self
     }
 
-    /// `pressed`, the same for a row whose press lives in the caller.
+    /// The fill of a row whose press lives in the caller.
     pub fn pressed(mut self, pressed: bool) -> Self {
         self.pressed = pressed;
         self
     }
 
-    /// `item-disabled`: dims the row and stops it taking the pointer.
+    /// Dims the row and stops it taking the pointer.
     pub fn item_disabled(mut self, item_disabled: bool) -> Self {
         self.item_disabled = item_disabled;
         self.refresh_texts();
@@ -350,35 +334,33 @@ where
         self
     }
 
-    /// `group-first`: the row is the first of its group, so it rounds its top
-    /// corners.
+    /// The row is the first of its group, so it rounds its top corners.
     pub fn group_first(mut self, group_first: bool) -> Self {
         self.group_first = group_first;
         self
     }
 
-    /// `group-last`: the row is the last of its group, so it rounds its bottom
-    /// corners.
+    /// The row is the last of its group, so it rounds its bottom corners.
     pub fn group_last(mut self, group_last: bool) -> Self {
         self.group_last = group_last;
         self
     }
 
-    /// `description-lines`: pin the description to this many lines, `0` for its
-    /// natural height. A pinned row measures the same whatever its description
-    /// says, which is what makes a repeated row measurable.
+    /// Pin the description to this many lines, `0` for its natural height. A
+    /// pinned row measures the same whatever its description says, which makes
+    /// repeated rows measurable.
     pub fn description_lines(mut self, description_lines: i32) -> Self {
         self.description_lines = description_lines;
         self
     }
 
-    /// `clicked`.
+    /// The message a press reports.
     pub fn on_press(mut self, message: Message) -> Self {
         self.on_press = Some(message);
         self
     }
 
-    /// `reset`.
+    /// The message the reset button reports.
     pub fn on_reset(mut self, message: Message) -> Self {
         self.on_reset = Some(message);
         self
@@ -391,8 +373,7 @@ where
         self
     }
 
-    /// `opacity: item-disabled ? 0.6 : 1.0`, as the factor every colour here is
-    /// multiplied by.
+    /// The factor every color here is multiplied by.
     fn dim(&self) -> f32 {
         if self.item_disabled {
             DISABLED_ALPHA
@@ -401,7 +382,7 @@ where
         }
     }
 
-    /// `icon != "" || custom-icon.width > 0`: whether the row has an icon box.
+    /// Whether the row has an icon box.
     fn has_icon(&self) -> bool {
         !self.icon.is_empty() || self.custom_icon.is_some()
     }
@@ -414,7 +395,7 @@ where
         self.title_view =
             (!self.title.is_empty()).then(|| title_view(self.tokens, self.title.clone(), dim));
 
-        // `if root.title != ""` wraps the whole title row, tags included.
+        // Tags belong to the title row and are dropped with an empty title.
         self.tag_views = if self.title.is_empty() {
             Vec::new()
         } else {
@@ -447,8 +428,7 @@ where
     }
 
     fn refresh_loading(&mut self) {
-        // `loading-box` sits in the title row, so it has nowhere to go without a
-        // title.
+        // The loading box sits in the title row, so it needs a title.
         self.loading_view = (self.loading && !self.title.is_empty()).then(|| {
             Loading::new(self.tokens)
                 .size(LOADING_SIZE)
@@ -618,7 +598,7 @@ struct State {
     /// no `Instant` to interpolate with.
     progress: (f32, f32),
     /// Latched between the press and the release, so a drag away from the row
-    /// cancels the click the way `TouchArea` does.
+    /// cancels the click.
     row_pressed: bool,
     reset_pressed: bool,
     last: Option<(bool, bool)>,
@@ -627,7 +607,7 @@ struct State {
     description_hover: bool,
     /// The pointer is on the description tooltip's panel.
     over_panel: bool,
-    /// The description tooltip's `closed`/`starting`/`shown`/`leaving` machine.
+    /// The description tooltip's phase machine.
     tooltip: Tooltip,
 }
 
@@ -787,8 +767,7 @@ where
         let content_width = (width - PADDING_LEFT - PADDING_RIGHT).max(0.0);
 
         // The trailing control keeps the width it asks for and the text column
-        // takes what is left, which is what `horizontal-stretch: 0` on its
-        // `HorizontalLayout` does.
+        // takes what is left.
         let trailing = self.trailing.as_mut().map(|trailing| {
             trailing.as_widget_mut().layout(
                 &mut tree.children[slots.trailing],
@@ -888,10 +867,9 @@ where
             None
         };
 
-        // `description-lines` pins the box a line is given; the natural one is
-        // as tall as the wrapped text. The text is laid out at its natural height
-        // so its second line is known to exist; the draw pass clips it to the
-        // visible lines.
+        // A pinned description gives each line a fixed box; the natural one is
+        // as tall as the wrapped text. The text is laid out at natural height so
+        // a second line is known to exist, and the draw pass clips it.
         let pinned = self.description_lines > 0;
         let pinned_height = self.description_lines.max(0) as f32 * DESCRIPTION_LINE_HEIGHT;
 
@@ -1285,8 +1263,6 @@ where
         let dim = self.dim();
         let parts = absolute(state.parts, layout.bounds().position());
 
-        // `background: pressed ? active : hovered ? hover : base`, with the
-        // 50ms animation showing as one mix per step.
         let fill = mix(
             tokens.setting_item_background,
             tokens.setting_item_background_hover,
@@ -1376,8 +1352,8 @@ where
             );
         }
 
-        // `reset-button` lives in the title row, so a row without a title has no
-        // reset to draw.
+        // The reset button lives in the title row, so a row without a title has
+        // none to draw.
         if self.resetable && parts.reset.width > 0.0 {
             let reset = parts.reset;
 
@@ -1397,8 +1373,6 @@ where
                 );
             }
 
-            // `opacity: pressed ? 0.8 : 1`, on the button rather than its glyph,
-            // which for a fill and a glyph in one box is the same alpha on both.
             let alpha = LABEL_ALPHA
                 * dim
                 * if state.reset_pressed {
@@ -1698,8 +1672,7 @@ fn reserved_width(tags: &[f32], resetable: bool, loading: bool) -> f32 {
     width + count * TITLE_SPACING
 }
 
-/// `border-top-left-radius: group-first ? 8px : 0px` and the three others: the
-/// rows round the group's own corners because the group cannot.
+/// The rows round the group's own corners because the group cannot.
 fn group_radius(first: bool, last: bool) -> Radius {
     Radius {
         top_left: if first { GROUP_RADIUS } else { 0.0 },
@@ -1710,7 +1683,7 @@ fn group_radius(first: bool, last: bool) -> Radius {
 }
 
 /// Wraps `text` into lines no wider than `width`, breaking at whitespace and,
-/// for a token that cannot fit, between characters like `WordOrGlyph`.
+/// for a token that cannot fit, between characters.
 fn wrap_lines<Renderer>(tokens: Tokens, text: &str, width: f32) -> Vec<String>
 where
     Renderer: iced::advanced::text::Renderer<Font = iced::Font>,
@@ -1896,8 +1869,8 @@ fn title_view<'a, Message: 'a, Renderer>(
 where
     Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font> + 'a,
 {
-    // `overflow: elide`: one line, cut at the box the row gives it rather than
-    // at the column, so a long title cannot run into its own tags.
+    // One line, cut at the box the row gives it rather than at the column, so a
+    // long title cannot run into its own tags.
     iced::widget::container(
         iced::widget::text(title)
             .size(Pixels(TITLE_SIZE))
@@ -1965,8 +1938,8 @@ where
         .into()
 }
 
-/// With no per-widget opacity, a subtree's opacity multiplies into each colour
-/// instead.
+/// iced has no per-widget opacity, so a subtree's opacity multiplies into each
+/// color instead.
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color

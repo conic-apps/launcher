@@ -2,42 +2,20 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-// The two callers this exists for — news and content — have not landed their
-// binding modules yet; until one of them does, nothing here has a caller.
-#![allow(dead_code)]
-
-//! A changelog body arrives as HTML and is drawn by `iced::widget::markdown`,
-//! which parses CommonMark and drops raw HTML. [`reduce`] is the step between the
-//! two: the tags the markdown renderer can express become markdown, everything
-//! else is stripped to the text it wraps, and the entities are decoded.
+//! Converts an HTML changelog body into markdown that `MarkdownDocument::parse`
+//! reads. The tags the markdown renderer can express become markdown, everything
+//! else is stripped to the text it wraps, and entities are decoded.
 //!
-//! # What is dropped
+//! What is dropped:
 //!
-//! Each item below is something the HTML carries and iced's renderer cannot draw,
-//! listed rather than dropped silently. A changelog is written as headings,
-//! paragraphs, lists and links, which is why the list is short — but it is the
-//! loss.
-//!
-//! * **Tables.** `tr`/`td`/`th` keep their text and lose their boxes: a row reads
-//!   as one line of cells and no header row is marked. A markdown table is an
-//!   extension `MarkdownDocument` does not enable.
-//! * **`<details>`/`<summary>`.** Stripped to the text they wrap, so a summary and
-//!   its content read as consecutive prose. `MarkdownDocument` would keep one (it
-//!   splits on the tag before parsing), but this reduction runs first and the news
-//!   body never carries one — `body.rs`: "A changelog has no `<details>` and no
-//!   images".
-//! * **Inline images.** `<img>` is dropped rather than written as `![alt](src)`:
-//!   drawing it needs a fetched handle the news body has none of.
-//! * **Deep list nesting.** A list nested two levels deep keeps its indent; an
-//!   item's own second paragraph, a code block inside it, or a third level's
-//!   structure collapses into the item's one line.
-//! * **Inline colour and font styles.** `style` and `<font>` are dropped: iced's
-//!   markdown view carries no colour on an inline run either. Recorded because
-//!   comrak's HTML path would have carried it.
-//! * **Custom and presentational attributes.** Everything but `a`'s `href` and
-//!   `ol`'s `start` is dropped, `title`, `id`, `class` and `align` included.
-//! * **`sup`/`sub`.** Their text flows as ordinary text: CommonMark has no marker
-//!   for either and the ported view draws neither.
+//! * **Tables.** `tr`/`td`/`th` keep their text and lose their boxes.
+//! * **`<details>`/`<summary>`.** Stripped to the text they wrap.
+//! * **Inline images.** `<img>` is dropped rather than written as `![alt](src)`.
+//! * **Deep list nesting.** Content past the item's first line collapses into it.
+//! * **Inline colour and font styles.** `style` and `<font>` are dropped.
+//! * **Presentational attributes.** Everything but `a`'s `href` and `ol`'s
+//!   `start` is dropped.
+//! * **`sup`/`sub`.** Their text flows as ordinary text.
 
 /// The body as markdown, in the shape `MarkdownDocument::parse` reads.
 pub fn reduce(html: &str) -> String {
@@ -68,8 +46,8 @@ const BLOCKS: [&str; 17] = [
     "blockquote",
 ];
 
-/// Elements dropped with their contents, as `parse/html.rs` dropped them: a
-/// changelog's prose never wants a script's source or a page's title.
+/// Elements dropped with their contents: a changelog's prose never wants a
+/// script's source or a page's title.
 const DROPPED: [&str; 5] = ["script", "style", "head", "title", "noscript"];
 
 #[derive(Default)]
@@ -215,7 +193,7 @@ impl Reducer {
                     self.link = Some(href.to_owned());
                 }
             }
-            // `img` and every tag not named above: see the module's gap list.
+            // `img` and every tag not named above are dropped.
             _ => {}
         }
     }

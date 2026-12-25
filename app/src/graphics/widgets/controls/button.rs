@@ -22,7 +22,6 @@ use iced::advanced::{Clipboard, Shell, Widget};
 use iced::alignment;
 use iced::animation::Animation;
 
-/// CSS `ease`.
 use crate::graphics::motion::EASE as CSS_EASE;
 use iced::border::Radius;
 use iced::{
@@ -92,55 +91,55 @@ where
         }
     }
 
-    /// `button-width`: `Some` pins the width, `None` shrink-wraps the label.
+    /// Fixes the button width; `None` shrink-wraps the label.
     pub fn width(mut self, width: impl Into<Option<f32>>) -> Self {
         self.width = width.into();
         self
     }
 
-    /// `horizontal-stretch: 1`: fills the row it is placed in.
+    /// Fills the row the button is placed in.
     pub fn fill_width(mut self) -> Self {
         self.fill = true;
         self
     }
 
-    /// `button-radius`.
+    /// The corner radius.
     pub fn radius(mut self, radius: f32) -> Self {
         self.radius = Some(radius);
         self
     }
 
-    /// `button-background`: paints the fill in every state.
+    /// Paints the fill in every state.
     pub fn background(mut self, background: Color) -> Self {
         self.background = Some(background);
         self
     }
 
-    /// `button-border-color`.
+    /// The border color.
     pub fn border_color(mut self, color: Color) -> Self {
         self.border_color = Some(color);
         self
     }
 
-    /// `hover-background`.
+    /// The fill color while hovered.
     pub fn hover_background(mut self, color: Color) -> Self {
         self.hover_background = Some(color);
         self
     }
 
-    /// `text-color`.
+    /// The label color.
     pub fn text_color(mut self, color: Color) -> Self {
         self.text_color = Some(color);
         self
     }
 
-    /// `hover-text-color`.
+    /// The label color while hovered.
     pub fn hover_text_color(mut self, color: Color) -> Self {
         self.hover_text_color = Some(color);
         self
     }
 
-    /// `button-enabled`.
+    /// Whether the button accepts input.
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
@@ -160,7 +159,7 @@ struct State {
     /// no `Instant` to interpolate with.
     progress: (f32, f32),
     /// Latched between the press and the release, so a drag away from the button
-    /// cancels the click the way `TouchArea` does.
+    /// cancels the click.
     pressed: bool,
     last: Option<(bool, bool)>,
 }
@@ -219,7 +218,6 @@ where
                 .as_widget_mut()
                 .layout(&mut tree.children[0], renderer, &label_limits);
 
-        // `min-width: button-width > 0px ? button-width : label.preferred-width + 32px`
         let label_size = label.size();
         let width = if self.fill {
             limits
@@ -380,10 +378,6 @@ where
         let (hover, press) = state.progress;
         let tokens = &self.tokens;
 
-        // `background: button-background != transparent ? button-background
-        //   : pressed ? surface-2
-        //   : hovered ? (hover-background != transparent ? hover-background : surface-2 85%)
-        //   : controllers-background`
         let rest = self.background.unwrap_or(tokens.controllers_background);
         let hover_color = self.background.unwrap_or_else(|| {
             self.hover_background
@@ -414,7 +408,6 @@ where
             Background::Color(alpha(fill, opacity)),
         );
 
-        // `transform-scale: pressed ? 97% : hovered ? 102% : 100%`
         let scale = PRESSED_SCALE + (HOVERED_SCALE - PRESSED_SCALE) * (1.0 - press);
         let scale = 1.0 + (scale - 1.0) * hover;
 

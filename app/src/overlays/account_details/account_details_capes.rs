@@ -2,28 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The cape picker, led by a "no
-//! cape" entry and sliding sideways when the list outgrows the card.
+//! The cape picker, led by a "no cape" entry and sliding sideways when the list
+//! outgrows the card.
 //!
-//! A cape is a 44×72 tile: a 2px blue frame when it is the active one, a 40×68
-//! texture inside a 44×72 box otherwise, and — for the leading "no cape" entry —
-//! a ban glyph inside a dashed ring. The ring is one `canvas`, because iced's
-//! `Border` does not draw a dashed border.
-//!
-//! Three animations iced cannot express, each one handed to the
-//! caller or dropped with its consequence stated:
-//!
-//! * `opacity: cape-loading ? 0.4 : 1.0` on the tiles. There is no per-element
-//!   opacity, and a texture cannot be dimmed through a colour, so the tiles keep
-//!   their full strength while a change is in flight; the badge below the card is
-//!   what says a change is.
-//! * The badge's 220ms `ease-out-back` entrance and its 160ms leave, over
-//!   `opacity` and `transform-scale`. iced expresses neither, so the badge is
-//!   either in the tree at full size or not there at all. A caller that wants the
-//!   beat keeps it mounted for the fade and passes [`AccountDetailsCapes::loading`]
-//!   itself.
-//! * `TouchArea.enabled: !cape-loading`: the tiles simply have no press area while
-//!   [`AccountDetailsCapes::loading`] is set, which is the same thing.
+//! The "no cape" dashed ring is a canvas because iced's border cannot be dashed.
+//! iced has no per-element opacity or scale animation, so loading tiles keep full
+//! strength while a change is in flight, the spinner badge is either shown or
+//! not, and tiles take no press while loading.
 
 use std::borrow::Cow;
 
@@ -38,24 +23,18 @@ use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Loading, ScrollViewHorizontal};
 
-/// The tile's `width: 44px`, `height: 72px`, `border-radius: 8px`, and the 2px
-/// frame the selected one takes.
 const TILE_SIZE: Size = Size::new(44.0, 72.0);
 const TILE_RADIUS: f32 = 8.0;
 const SELECTED_BORDER: f32 = 2.0;
-/// `Image { x: 2px; y: 2px; width: 40px; height: 68px }` with
-/// `AvatarMask.rounded(cape.image, 6px, 40px)`.
 const TEX_OFFSET: f32 = 2.0;
 const TEX_SIZE: Size = Size::new(40.0, 68.0);
 const TEX_RADIUS: f32 = 6.0;
 
-/// The capes' `padding: 16px`, `spacing: 12px`, and the card's lavender fill.
 const TILES_PADDING: f32 = 16.0;
 const TILES_SPACING: f32 = 12.0;
 const BOX_TINT: f32 = 0.9;
 const BOX_RADIUS: f32 = 8.0;
 
-/// The heading, the empty line, the ban glyph and the spinner badge.
 const HEADING_SIZE: f32 = 13.5;
 const HEADING_ALPHA: f32 = 0.9;
 const EMPTY_SIZE: f32 = 12.0;
@@ -67,19 +46,16 @@ const SPINNER_SIZE: f32 = 18.0;
 const SPINNER_STROKE: f32 = 4.0;
 const SPINNER_GAP: f32 = 6.0;
 
-/// `Select cape`.
 fn heading() -> &'static str {
     crate::i18n::account::account_details::select_cape()
 }
 
-/// `No capes available`.
 fn empty() -> &'static str {
     crate::i18n::account::account_details::no_capes_available()
 }
 
 /// The dashed ring: one path of 2px segments around a 44×72 box.
 const RING_COMMANDS: &str = "M8.0 1.0L12.0 1.0M16.0 1.0L20.0 1.0M24.0 1.0L28.0 1.0M32.0 1.0L36.0 1.0M39.8 2.1L42.4 5.1M43.0 9.0L43.0 13.0M43.0 17.0L43.0 21.0M43.0 25.0L43.0 29.0M43.0 33.0L43.0 37.0M43.0 41.0L43.0 45.0M43.0 49.0L43.0 53.0M43.0 57.0L43.0 61.0M42.9 65.0L41.3 68.6M37.9 70.7L34.0 71.0M30.0 71.0L26.0 71.0M22.0 71.0L18.0 71.0M14.0 71.0L10.0 71.0M6.0 70.7L2.7 68.5M1.1 64.9L1.0 61.0M1.0 57.0L1.0 53.0M1.0 49.0L1.0 45.0M1.0 41.0L1.0 37.0M1.0 33.0L1.0 29.0M1.0 25.0L1.0 21.0M1.0 17.0L1.0 13.0M1.0 9.0L1.7 5.1M4.3 2.1L8.0 1.0";
-/// Its `stroke-width: 2px`.
 const RING_WIDTH: f32 = 2.0;
 
 /// One cape in the "Select cape" list.
@@ -99,9 +75,8 @@ pub struct CapeItem {
 /// The cape picker.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AccountDetailsCapes<'a> {
-    /// `AccountDetailsState.capes`.
     capes: Cow<'a, [CapeItem]>,
-    /// `AccountDetailsState.cape-loading`.
+    /// A change is in flight, so the tiles take no press and the badge is drawn.
     loading: bool,
 }
 
@@ -114,14 +89,11 @@ impl<'a> AccountDetailsCapes<'a> {
         }
     }
 
-    /// `AccountDetailsState.capes`.
     pub fn capes(mut self, capes: impl Into<Cow<'a, [CapeItem]>>) -> Self {
         self.capes = capes.into();
         self
     }
 
-    /// `AccountDetailsState.cape-loading`: a change is in flight, so the tiles
-    /// take no press and the badge is drawn.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
@@ -295,10 +267,10 @@ impl Default for AccountDetailsCapes<'_> {
     }
 }
 
-/// `AccountDetailsCapes`'s one callback.
+/// The cape picker's messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `select-cape(index)`: the cape that was picked.
+    /// The cape that was picked, by row.
     SelectCape(usize),
 }
 

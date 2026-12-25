@@ -6,9 +6,8 @@
 //! virtualized version list.
 //!
 //! Every row is a [`VersionRow`] card, so `ROW_HEIGHT` is that widget's height:
-//! the visible slice plus two rows of slack is what gets built, and the rows
-//! above and below it become the spacers that keep the scroll content
-//! `row-height * versions.length` tall.
+//! the visible slice plus two rows of slack is built, and the rows above and
+//! below it become spacers that keep the full list height.
 
 use iced::font::{Font, Weight};
 use iced::widget::{Stack, container, mouse_area, row, text};
@@ -40,7 +39,7 @@ const RELEASE_OPACITY: f32 = 0.8;
 const LOADING_SCRIM: Color = Color::from_rgba(0.0, 0.0, 0.0, 75.0 / 255.0);
 const LOADING_SIZE: f32 = 32.0;
 
-/// `Releases`, `Snapshots`, `Old versions`.
+/// The category names, in [`VersionCategory::ALL`] order.
 fn category_names() -> [&'static str; 3] {
     [
         crate::i18n::create_instance::minecraft_choose::releases(),
@@ -49,13 +48,53 @@ fn category_names() -> [&'static str; 3] {
     ]
 }
 
+/// The category filter of the version chooser.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum VersionCategory {
+    #[default]
+    Releases,
+    Snapshots,
+    Old,
+}
+
+impl VersionCategory {
+    pub const ALL: [VersionCategory; 3] = [
+        VersionCategory::Releases,
+        VersionCategory::Snapshots,
+        VersionCategory::Old,
+    ];
+}
+
+/// The release type of a Minecraft version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VersionKind {
+    Release,
+    Snapshot,
+    OldBeta,
+    OldAlpha,
+}
+
+impl VersionKind {
+    pub fn from_slug(slug: &str) -> Self {
+        match slug {
+            "release" => Self::Release,
+            "snapshot" => Self::Snapshot,
+            "old_beta" => Self::OldBeta,
+            _ => Self::OldAlpha,
+        }
+    }
+
+    pub const fn is_old(self) -> bool {
+        matches!(self, Self::OldBeta | Self::OldAlpha)
+    }
+}
+
 /// A row of the version chooser.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MinecraftVersionItem {
     /// The version id, e.g. `1.20.1`.
     pub id: String,
-    /// `"release"`, `"snapshot"`, `"old_beta"` or `"old_alpha"`.
-    pub kind: String,
+    pub kind: VersionKind,
     pub year: i32,
     pub month: i32,
     pub day: i32,
@@ -69,20 +108,14 @@ pub struct VersionIcons {
     pub old: Option<Icon>,
 }
 
-/// `MinecraftChoose`'s callbacks.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MinecraftChooseMessage {
-    /// The search query changed.
     SearchChanged(String),
     /// The category changed; the caller re-filters the list.
-    VersionCategory(String),
-    /// A version row was picked.
+    VersionCategory(VersionCategory),
     SelectVersion(String),
-    /// The row's wiki link was pressed.
     OpenVersionWiki(String),
-    /// The list scrolled; the caller stores the offset and the viewport height
-    /// and passes them back to [`MinecraftChoose::content_y`] and
-    /// [`MinecraftChoose::viewport_height`].
+    /// The caller stores the offset and viewport height and passes them back.
     Scrolled {
         content_y: f32,
         viewport_height: f32,
@@ -96,7 +129,7 @@ pub struct MinecraftChoose<'a> {
     direction: Direction,
     screen_height: f32,
     versions: &'a [MinecraftVersionItem],
-    version_category: &'a str,
+    version_category: VersionCategory,
     search_query: &'a str,
     minecraft_loading: bool,
     content_y: f32,
@@ -113,7 +146,7 @@ impl<'a> MinecraftChoose<'a> {
             direction: Direction::default(),
             screen_height: 0.0,
             versions: &[],
-            version_category: "",
+            version_category: VersionCategory::Releases,
             search_query: "",
             minecraft_loading: false,
             content_y: 0.0,
@@ -122,13 +155,11 @@ impl<'a> MinecraftChoose<'a> {
         }
     }
 
-    /// `phase`: which half of the zoom this screen is playing.
     pub fn phase(mut self, phase: Phase) -> Self {
         self.phase = phase;
         self
     }
 
-    /// `direction`: which way the swap zooms.
     pub fn direction(mut self, direction: Direction) -> Self {
         self.direction = direction;
         self
@@ -146,8 +177,8 @@ impl<'a> MinecraftChoose<'a> {
         self
     }
 
-    /// The key of the picked category.
-    pub fn version_category(mut self, version_category: &'a str) -> Self {
+    /// The picked category.
+    pub fn version_category(mut self, version_category: VersionCategory) -> Self {
         self.version_category = version_category;
         self
     }
@@ -164,7 +195,7 @@ impl<'a> MinecraftChoose<'a> {
         self
     }
 
-    /// The scroll offset, in the `Flickable` sign.
+    /// The scroll offset.
     pub fn content_y(mut self, content_y: f32) -> Self {
         self.content_y = content_y;
         self
@@ -182,11 +213,11 @@ impl<'a> MinecraftChoose<'a> {
         self
     }
 
-    fn version_icon(&self, kind: &str) -> Option<Icon> {
+    fn version_icon(&self, kind: VersionKind) -> Option<Icon> {
         match kind {
-            "release" => self.icons.release.clone(),
-            "snapshot" => self.icons.snapshot.clone(),
-            _ => self.icons.old.clone(),
+            VersionKind::Release => self.icons.release.clone(),
+            VersionKind::Snapshot => self.icons.snapshot.clone(),
+            VersionKind::OldBeta | VersionKind::OldAlpha => self.icons.old.clone(),
         }
     }
 
@@ -232,13 +263,12 @@ impl<'a> MinecraftChoose<'a> {
     }
 
     fn category_filter(&self, tokens: Tokens) -> Element<'a, MinecraftChooseMessage> {
-        let keys = ["releases", "snapshot", "old"];
         let mut filter = row![]
             .spacing(FILTER_SPACING)
             .align_y(alignment::Vertical::Center);
 
-        for (key, name) in keys.into_iter().zip(category_names()) {
-            let selected = self.version_category == key;
+        for (category, name) in VersionCategory::ALL.into_iter().zip(category_names()) {
+            let selected = self.version_category == category;
             let color = if selected {
                 tokens.lavender
             } else {
@@ -258,7 +288,7 @@ impl<'a> MinecraftChoose<'a> {
                 .color(color);
 
             filter = filter.push(
-                mouse_area(label).on_press(MinecraftChooseMessage::VersionCategory(key.to_owned())),
+                mouse_area(label).on_press(MinecraftChooseMessage::VersionCategory(category)),
             );
         }
 
@@ -338,8 +368,8 @@ impl<'a> MinecraftChoose<'a> {
             .wiki(wiki)
             .on_press(MinecraftChooseMessage::SelectVersion(version.id.clone()));
 
-        if let Some(icon) = self.version_icon(&version.kind) {
-            let opacity = if version.kind == "release" {
+        if let Some(icon) = self.version_icon(version.kind) {
+            let opacity = if version.kind == VersionKind::Release {
                 RELEASE_OPACITY
             } else {
                 1.0
@@ -376,8 +406,6 @@ fn wiki_link<'a>(tokens: Tokens, version: String) -> Element<'a, MinecraftChoose
     .into()
 }
 
-/// `GameTime.year-month-day(month, day, year)`, i.e.
-/// `{}/{}/{}`.
 fn year_month_day(month: i32, day: i32, year: i32) -> String {
     format!("{month}/{day}/{year}")
 }
@@ -391,14 +419,14 @@ fn with_alpha(mut color: Color, alpha: f32) -> Color {
 mod tests {
     use iced::{Element, Theme};
 
-    use super::{MinecraftChoose, MinecraftVersionItem, ROW_HEIGHT};
+    use super::{MinecraftChoose, MinecraftVersionItem, ROW_HEIGHT, VersionKind};
     use crate::graphics::Tokens;
 
     fn versions(count: usize) -> Vec<MinecraftVersionItem> {
         (0..count)
             .map(|index| MinecraftVersionItem {
                 id: "1.20.1".to_owned(),
-                kind: "release".to_owned(),
+                kind: VersionKind::Release,
                 year: 2023,
                 month: 6,
                 day: index as i32,

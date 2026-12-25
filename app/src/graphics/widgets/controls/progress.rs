@@ -24,37 +24,35 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 
-/// `height: 2px`, the box the track and the bar are clipped to.
+/// The box the track and the bar are clipped to.
 const HEIGHT: f32 = 2.0;
 
-/// The bar takes the width it is laid out with, and is 2px tall.
+/// The bar takes the width it is laid out with and is 2px tall.
 const SIZE: Size<Length> = Size::new(Length::Fill, Length::Fixed(HEIGHT));
 
-/// The track's `height: 1px`.
+/// The track height.
 const TRACK_HEIGHT: f32 = 1.0;
 
-/// The bar's `height: 3px`; the box's `clip: true` cuts it to [`HEIGHT`].
+/// The bar height; the clip cuts it to [`HEIGHT`].
 const BAR_HEIGHT: f32 = 3.0;
 
-/// The indeterminate bar's `width: root.width * 0.5`.
+/// The indeterminate bar's width as a fraction of the track.
 const LOADING_WIDTH: f32 = 0.5;
 
-/// `sweep-x: root.width * (-0.60 + sweep * 1.70)`: the sweep starts a bar's
-/// width and a bit off the left edge and leaves past the right one, so half its
-/// travel is off-screen at either end.
+/// The sweep starts a bar's width and a bit off the left edge and leaves past
+/// the right one, so half its travel is off-screen at either end.
 const SWEEP_START: f32 = -0.60;
 const SWEEP_DISTANCE: f32 = 1.70;
 
-/// `mod(animation-tick(), 1.25s) / 1.25s`: one left-to-right sweep per 1.25s.
+/// One left-to-right sweep per 1.25s.
 const SWEEP_PERIOD: f64 = 1.25;
 
-/// The determinate bar's `animate width { duration: 300ms; easing: ease }`.
+/// The determinate bar's 300ms width transition.
 const WIDTH_DURATION: Duration = Duration::from_millis(300);
 
-/// CSS `ease`.
 const CSS_EASE: Easing = Easing::Custom(css_ease);
 
-/// The bar's `#f0f0f0`.
+/// The bar color.
 const BAR_COLOR: Color = Color::from_rgb8(0xf0, 0xf0, 0xf0);
 
 /// A linear progress bar.
@@ -75,25 +73,25 @@ impl Progress {
         }
     }
 
-    /// `loading`: sweeps the indeterminate bar instead of filling one.
+    /// Sweeps the indeterminate bar instead of filling one.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
     }
 
-    /// `value`.
+    /// The progress value.
     pub fn value(mut self, value: f32) -> Self {
         self.value = value;
         self
     }
 
-    /// `max`: zero or less leaves the determinate bar empty.
+    /// Zero or less leaves the determinate bar empty.
     pub fn max(mut self, max: f32) -> Self {
         self.max = max;
         self
     }
 
-    /// `max > 0.0 ? min(value / max, 1.0) : 0.0`, the bar's share of the width.
+    /// The bar's share of the width.
     fn fill(&self) -> f32 {
         if self.max > 0.0 {
             (self.value / self.max).min(1.0)
@@ -105,8 +103,8 @@ impl Progress {
 
 #[derive(Debug)]
 struct State {
-    /// `mod(animation-tick(), 1.25s) / 1.25s`. iced has no process-wide
-    /// animation tick, so the phase is measured from this widget's first frame.
+    /// Sweep phase in `0..1`. iced has no process-wide animation tick, so the
+    /// phase is measured from this widget's first frame.
     phase: f32,
     tick: Option<Instant>,
     /// The determinate bar's animated width in px. `None` while `loading`, where
@@ -220,7 +218,7 @@ where
         let bounds = layout.bounds();
         let state = tree.state.downcast_ref::<State>();
 
-        // `clip: true`: the sweep runs off both edges and the bar overflows the box.
+        // The sweep runs off both edges and the bar overflows the box.
         renderer.with_layer(bounds, |renderer| {
             renderer.fill_quad(
                 quad(bounds.x, bounds.y, bounds.width, TRACK_HEIGHT),
@@ -264,16 +262,11 @@ fn quad(x: f32, y: f32, width: f32, height: f32) -> renderer::Quad {
     }
 }
 
-/// `sweep: phase * phase * (3.0 - 2.0 * phase)`, the ease of the sweep.
 fn smoothstep(phase: f32) -> f32 {
     phase * phase * (3.0 - 2.0 * phase)
 }
 
-/// CSS `ease`: `cubic-bezier(0.25, 0.1, 0.25, 1)`, solved for a given time
-/// fraction the way a browser does.
-///
-/// `widgets/controls/button.rs` carries the same curve for its 150ms fill; it is
-/// private there, so the two ports keep a copy each until a shared home exists.
+/// CSS ease, solved for a given time fraction.
 fn css_ease(x: f32) -> f32 {
     const X1: f32 = 0.25;
     const Y1: f32 = 0.1;

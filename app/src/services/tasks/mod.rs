@@ -8,42 +8,15 @@
 //!
 //! `TaskCenter` stays the only copy of the registry. What lands in
 //! [`Shared::tasks`] is a projection of its events, rebuilt by [`Tasks::apply`]
-//! whenever the centre reports one — so nothing here caches a task, and a `view`
+//! whenever the centre reports one, so nothing here caches a task and a `view`
 //! that reads `Shared` every frame needs no refresh call. Newest first; the task
-//! count is not stored, because the centre draws its badge from `items.len()`.
-//! The confirmation policy is the centre's, so the answer to a stop request is
-//! handed in, and what a confirm stops is returned, because the calls stay with
-//! the root.
+//! count is not stored because the centre draws its badge from `items.len()`.
 //!
-//! # What is the caller's
-//!
-//! * The beats. A preview's five seconds and its 220ms exit are the toast's own;
-//!   this module only marks a preview as leaving and drops it.
-//! * The sink. `TaskSink` is called from whichever thread runs the work, so the
-//!   root needs a channel it drains into [`Tasks::apply`], the arrangement the
-//!   notification centre documents for its own producers.
-//! * The notice action. `TaskNoticeAction` turns a finished task's target into the
-//!   click its `TaskFinished` notice carries, which needs the shell's own message.
-//! * Whether the centre is up: the flag is handed to [`Tasks::apply`] instead of
-//!   read from `Shared`.
-//!
-//! # Gaps
-//!
-//! * `failed` has no producer: the centre removes a task's row whatever its
-//!   outcome, and a failure arrives as a `TaskFailed` notice carrying the detail,
-//!   so no row is ever drawn red.
-//! * A language change reaches a task already on screen only when it next
-//!   reports, because the shared model keeps the two resolved sentences.
-//! * The detail panel's mirror of a content task's progress has no producer until
-//!   the content binding lands. Nothing is lost — [`Tasks::active_content_download`]
-//!   is the query the panel needs — but until then a panel opened from the centre
-//!   draws no progress of its own.
-//! * The two observers have no home yet. The launch screen's retry and the game
-//!   screen's install-button projection are screen state, so they run where the
-//!   root drains an event into [`Tasks::apply`].
+//! Preview timing belongs to the toast widget: this module only marks a preview
+//! as leaving and drops it. The notice action is supplied by the shell, because
+//! it needs the shell's own message, and whether the centre is open is handed in
+//! rather than read from `Shared`.
 
-// The surfaces that read this are ported but the shell does not route to them yet;
-// the allow goes away with the last of the controllers.
 #![allow(dead_code)]
 
 pub(crate) mod center;
@@ -112,8 +85,8 @@ impl Tasks {
         shared.tasks.active = !shared.tasks.items.is_empty();
     }
 
-    /// `setup`'s replay: a centre that already holds tasks when the binding is
-    /// built is projected in the order they were started.
+    /// Replays a centre that already holds tasks, in the order they were
+    /// started.
     ///
     /// The centre's snapshot is oldest first and each one is `Added`, so the
     /// lists come out newest first, as they do live.
@@ -128,9 +101,9 @@ impl Tasks {
         self.target(id).cloned()
     }
 
-    /// `action-kind`: what the card's body does, `"none"` when it does nothing.
-    pub fn action_kind(&self, id: u64) -> &'static str {
-        self.target(id).map_or("none", action_kind)
+    /// What the card's body does, `None` when it does nothing.
+    pub fn action_kind(&self, id: u64) -> TaskActionKind {
+        self.target(id).map_or(TaskActionKind::None, action_kind)
     }
 
     /// The centre's answer to a stop the card's X asked for.
@@ -149,7 +122,7 @@ impl Tasks {
         shared.dialogs.open = Some(Dialog::ConfirmCancelTask);
     }
 
-    /// `TaskState.pending-cancel-subject`, which the prompt's title interpolates.
+    /// The subject the prompt's title interpolates.
     pub fn pending_cancel_subject(&self) -> &str {
         self.pending
             .as_ref()
@@ -171,9 +144,8 @@ impl Tasks {
     }
 
     /// The content download running for `project_id` in `instance_id`, with the
-    /// card its id names: `active_content_download`, which the detail panel asks
-    /// when it opens so a panel reached from the centre starts on Cancel instead
-    /// of offering a second download of the same project.
+    /// card its id names. The detail panel asks when it opens so a panel reached
+    /// from the centre starts on Cancel instead of offering a second download.
     pub fn active_content_download<'a>(
         &self,
         shared: &'a Shared,
@@ -275,19 +247,18 @@ pub fn close_preview(shared: &mut Shared, id: u64) {
     }
 }
 
-/// `expire-toast`: one preview goes, and the centre keeps the row of its task.
+/// One preview goes, and the centre keeps the row of its task.
 pub fn expire_preview(shared: &mut Shared, id: u64) {
     shared.tasks.previews.retain(|preview| preview.id != id);
 }
 
-/// `expire-all-toasts`: the centre was opened, so every preview goes and every
-/// card stays.
+/// The centre was opened, so every preview goes and every card stays.
 pub fn expire_previews(shared: &mut Shared) {
     shared.tasks.previews.clear();
 }
 
-/// `close_confirmation`: the prompt goes. Only the prompt this binding raised is
-/// closed, so a dialog that opened over it survives.
+/// Closes the prompt this binding raised, so a dialog that opened over it
+/// survives.
 fn close_confirmation(shared: &mut Shared) {
     if shared.dialogs.open == Some(Dialog::ConfirmCancelTask) {
         shared.dialogs.close();
@@ -314,8 +285,7 @@ fn project(snapshot: &TaskSnapshot) -> TaskItem {
     }
 }
 
-/// `TaskText.title`: what the task is doing, with the subject the table
-/// interpolates.
+/// What the task is doing, with the subject interpolated.
 fn title_sentence(kind: TaskKind, subject: &str) -> String {
     use crate::i18n::tasks::task_text as text;
 
@@ -329,8 +299,8 @@ fn title_sentence(kind: TaskKind, subject: &str) -> String {
     }
 }
 
-/// `TaskText.detail`: the stage the task is in, unless a stop or the queue is
-/// what it is waiting on.
+/// The stage the task is in, unless a stop or the queue is what it is waiting
+/// on.
 fn detail_sentence(snapshot: &TaskSnapshot) -> String {
     use crate::i18n::tasks::task_text as text;
 
@@ -358,7 +328,7 @@ fn detail_sentence(snapshot: &TaskSnapshot) -> String {
     }
 }
 
-/// `TaskText.stage`: the sentence the stage `TaskStage` names.
+/// The sentence the stage names.
 fn stage_sentence(stage: TaskStage) -> &'static str {
     use crate::i18n::tasks::task_text as text;
 
@@ -400,18 +370,40 @@ fn kind_icon(kind: TaskKind) -> &'static str {
     }
 }
 
-fn action_kind(target: &TaskTarget) -> &'static str {
+/// Where a press on a task card leads.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum TaskActionKind {
+    Content,
+    Instance,
+    Library,
+    #[default]
+    None,
+}
+
+fn action_kind(target: &TaskTarget) -> TaskActionKind {
     match target {
-        TaskTarget::Content { .. } => "content",
-        TaskTarget::Instance { .. } => "instance",
-        TaskTarget::MultiplayerLibrary => "library",
-        TaskTarget::None => "none",
+        TaskTarget::Content { .. } => TaskActionKind::Content,
+        TaskTarget::Instance { .. } => TaskActionKind::Instance,
+        TaskTarget::MultiplayerLibrary => TaskActionKind::Library,
+        TaskTarget::None => TaskActionKind::None,
     }
 }
 
-/// The shared model carries a task's id unsigned, since it is what the card
-/// reports a press back with; the centre's own numbering is the signed one, and
-/// counts up from zero.
+/// Parses a task kind's stable key back into its enum. The notice arguments are
+/// strings, so this is where the key crosses back into the domain vocabulary.
+pub(crate) fn kind_from_key(key: &str) -> Option<TaskKind> {
+    match key {
+        "content-download" => Some(TaskKind::ContentDownload),
+        "content-install" => Some(TaskKind::ContentInstall),
+        "instance-import" => Some(TaskKind::InstanceImport),
+        "game-install" => Some(TaskKind::GameInstall),
+        "library-download" => Some(TaskKind::LibraryDownload),
+        _ => None,
+    }
+}
+
+/// The shared model carries a task's id unsigned because the card reports a
+/// press back with it; the centre's own numbering is signed.
 fn shared_id(id: TaskId) -> u64 {
     u64::try_from(id).unwrap_or_default()
 }
@@ -518,10 +510,10 @@ impl Overlays {
             } => {
                 let select = cx.screens.select_task_instance(&instance_id);
                 let mut content = std::mem::take(&mut self.content);
-                let panel = crate::overlays::content::controller::Panel::from_key(&kind)
-                    .map(|panel| panel.key())
-                    .unwrap_or(&kind);
-                let open = content.open_task_target(&instance_id, &kind, &platform, &project_id);
+                let panel = crate::overlays::content::controller::Panel::from_remote(
+                    crate::overlays::content::model::RemoteKind::from_target(kind),
+                );
+                let open = content.open_task_target(&instance_id, kind, platform, &project_id);
                 self.content = content;
                 self.content_open = true;
 
@@ -575,7 +567,7 @@ mod tests {
         TaskState as TaskPhase, TaskTarget,
     };
 
-    use super::{Tasks, close_preview, expire_preview, expire_previews};
+    use super::{TaskActionKind, Tasks, close_preview, expire_preview, expire_previews};
     use crate::services::tasks::center::CancelDecision;
     use crate::shared::{Dialog, Shared, TaskItem};
 
@@ -588,8 +580,8 @@ mod tests {
     fn content_target() -> TaskTarget {
         TaskTarget::Content {
             instance_id: "main".to_owned(),
-            kind: "mod".to_owned(),
-            platform: "modrinth".to_owned(),
+            kind: shared::task::TaskContentKind::Mods,
+            platform: shared::task::TaskPlatform::Modrinth,
             project_id: "sodium".to_owned(),
         }
     }
@@ -787,7 +779,7 @@ mod tests {
         // not played yet.
         assert!(shared.tasks.previews[0].closing);
         assert_eq!(tasks.activate(0), None);
-        assert_eq!(tasks.action_kind(0), "none");
+        assert_eq!(tasks.action_kind(0), TaskActionKind::None);
     }
 
     #[test]
@@ -903,16 +895,16 @@ mod tests {
         let mut tasks = Tasks::new();
 
         for (id, target, kind) in [
-            (0, content_target(), "content"),
+            (0, content_target(), TaskActionKind::Content),
             (
                 1,
                 TaskTarget::Instance {
                     instance_id: "main".to_owned(),
                 },
-                "instance",
+                TaskActionKind::Instance,
             ),
-            (2, TaskTarget::MultiplayerLibrary, "library"),
-            (3, TaskTarget::None, "none"),
+            (2, TaskTarget::MultiplayerLibrary, TaskActionKind::Library),
+            (3, TaskTarget::None, TaskActionKind::None),
         ] {
             tasks.apply(
                 &mut shared,
@@ -931,7 +923,7 @@ mod tests {
 
         // An id the card invented, or one whose task is gone, opens nothing.
         assert_eq!(tasks.activate(99), None);
-        assert_eq!(tasks.action_kind(99), "none");
+        assert_eq!(tasks.action_kind(99), TaskActionKind::None);
         assert_eq!(tasks.activate(i32::MAX as u64 + 1), None);
     }
 

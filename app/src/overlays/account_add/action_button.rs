@@ -2,11 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The add-account overlay's full-width action button.
-//!
-//! The design system's `Button` is the compact dialog button; this account
-//! overlay uses osu-style full-width actions with a primary and a secondary
-//! emphasis, built on the same hover/press fade.
+//! The add-account overlay's full-width action button, with primary, secondary
+//! and danger emphasis.
 
 use std::time::Duration;
 

@@ -2,38 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! One project's detail page — the header, the
-//! icon/title/metadata block, the action row and the README under it.
+//! The project detail panel: metadata, action pill, README body and gallery.
 //!
-//! Four declarations: [`MetadataEntry`], [`DetailPill`], [`DetailBody`] and
-//! [`DetailPanel`], the last being an [`OverlayPanel`] around the body.
-//!
-//! Everything arrives as a builder, since the panel is a view over state the
-//! content screen owns. The words are fields too, so the caller hands in the
-//! finished strings.
-//!
-//! # What a view cannot express
-//!
-//! * `DetailPill`'s installed face cross-fades to Remove while hovered through a
-//!   custom widget with its hover fill easing green→red; kind changes still swap
-//!   the face and width without the 200ms width transition.
-//! * The checking pill's `opacity: 0.6` on the whole box: the fill carries the
-//!   alpha instead, and the spinner inside it stays at full strength.
-//! * The body inputs that existed only so the engine could cull off-screen runs:
-//!   the parsed document arrives as the element [`DetailBody::body`] takes, so the
-//!   two conditions are the caller's, and iced's markdown widget draws its whole
-//!   document without being told where it sits in a scroll.
-//! * Clipping the gallery over a horizontal scroller: iced clips a container to
-//!   its bounds, and the scroller scrolls its own children, which is what the clip
-//!   was for.
-//! * `OverlayPanel`'s entrance — the phase machine, the timers and the bands —
-//!   stays with the caller, as its own module documents; [`DetailPanel`] hands it
-//!   the visibility and the close.
-//!
-//! The heart is drawn like the game view's action icons: a 32px box that fills on
-//! hover, with the tooltip named after the action a click would take. iced's
-//! tooltip owns the hover of the control it wraps, so the row needs no hover
-//! field here.
+//! iced cannot measure an image's natural size, so gallery shots carry their aspect ratio from the caller.
 
 use std::time::Duration;
 
@@ -53,122 +24,91 @@ use iced::{
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::scroll_view::{ScrollView, ScrollViewHorizontal};
 use crate::graphics::widgets::{AppIcon, HeaderBar, Link, Loading, Progress, TooltipArea};
+use crate::overlays::content::model::RemoteKind;
 use crate::overlays::overlay_panel::OverlayPanel;
 
-/// The content kind that has no installed state: its detail page only ever
-/// downloads or cancels, and its header carries a package glyph.
-const PACKS: &str = "packs";
+/// What the detail page's main action does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DetailsActionKind {
+    #[default]
+    Download,
+    Cancel,
+    Installed,
+    Checking,
+}
 
-/// `DetailPill`'s three kinds.
-const DOWNLOAD: &str = "download";
-const CANCEL: &str = "cancel";
-const INSTALLED: &str = "installed";
-
-/// `DetailBody`'s fourth action: the disk is still being asked.
-const CHECKING: &str = "checking";
-
-/// A header's glyph: `remote-kind == "packs" ? "package" : "extension-puzzle-outline"`.
 const HEADER_ICON_PACKS: &str = "package";
 const HEADER_ICON: &str = "extension-puzzle-outline";
 
-/// `MetadataEntry`'s `height: 20px`, its glyph, its label and the gap between
-/// them.
 const ENTRY_HEIGHT: f32 = 20.0;
 const ENTRY_ICON: f32 = 20.0;
 const ENTRY_TEXT: f32 = 14.0;
 const ENTRY_SPACING: f32 = 4.0;
 
-/// The hairline inside an entry, and the 13px the entry's row is offset by when
-/// it carries one.
 const ENTRY_DIVIDER_WIDTH: f32 = 1.0;
 const ENTRY_DIVIDER_HEIGHT: f32 = 16.0;
 const ENTRY_OFFSET: f32 = 13.0;
 
-/// `Theme.default-text-color.transparentize(0.1)`.
 const ENTRY_ALPHA: f32 = 0.9;
 
-/// `DetailPill`: `height: 40px` and `border-radius: 10000px`, a radius past half
-/// the box, so the box stores half of it.
 const PILL_HEIGHT: f32 = 40.0;
 const PILL_RADIUS: f32 = PILL_HEIGHT / 2.0;
 
-/// `private property <length> face-padding: 20px`, on each side.
 const FACE_PADDING: f32 = 20.0;
 
-/// The row inside a face: `spacing: 4px` and a 15px label.
 const FACE_SPACING: f32 = 4.0;
 const FACE_LABEL: f32 = 15.0;
 
-/// The faces' glyphs: 20px by default, 18px for the cross and 22px for the
-/// checkmark.
 const FACE_ICON: f32 = 20.0;
 const CANCEL_ICON: f32 = 18.0;
 const INSTALLED_ICON: f32 = 22.0;
 
-/// `opacity: touch.pressed ? 0.9 : 1.0`.
 const PRESSED_ALPHA: f32 = 0.9;
 
-/// The spinner block under the header: `height: 112px`, with the spinner 40px in.
 const LOADING_BLOCK: f32 = 112.0;
 const LOADING_OFFSET: f32 = 40.0;
 const LOADING_SPINNER: f32 = 32.0;
 const LOADING_STROKE: f32 = 4.0;
 const LOADING_GAP: f32 = 8.0;
 
-/// The inner column's padding, and its `spacing`.
 const INNER_PADDING_X: f32 = 24.0;
 const INNER_PADDING_Y: f32 = 8.0;
 const INNER_SPACING: f32 = 16.0;
 
-/// The 88px icon box, its `border-radius: 12px` and the 16px beside it.
 const ICON_BOX: f32 = 88.0;
 const ICON_RADIUS: f32 = 12.0;
 const ICON_GAP: f32 = 16.0;
 
-/// The title: 24px semibold over a 24px line, at 90 percent of the body colour.
 const TITLE_SIZE: f32 = 24.0;
 const TITLE_ALPHA: f32 = 0.9;
 
-/// The info column's `spacing: 8px`.
 const INFO_SPACING: f32 = 8.0;
 
-/// The metadata row: `spacing: 12px` between entries.
 const METADATA_SPACING: f32 = 12.0;
 
-/// The description, one step lighter than the title.
 const DESCRIPTION_SIZE: f32 = 14.0;
 const DESCRIPTION_ALPHA: f32 = 0.9;
 
-/// The action row: `height: 40px`, `spacing: 8px`.
 const ACTION_HEIGHT: f32 = 40.0;
 const ACTION_SPACING: f32 = 8.0;
 
-/// The checking pill: `width: 112px` of `Theme.blue` at `opacity: 0.6`, holding
-/// an 18px spinner of `stroke-width: 6`.
 const CHECKING_WIDTH: f32 = 112.0;
 const CHECKING_ALPHA: f32 = 0.6;
 const CHECKING_SPINNER: f32 = 18.0;
 const CHECKING_STROKE: f32 = 6.0;
 
-/// The heart: a 32px box with `border-radius: 100px`, a 20px glyph, filled
-/// `surface-0` while pressed and `surface-1` while hovered.
 const HEART_BOX: f32 = 32.0;
 const HEART_RADIUS: f32 = HEART_BOX / 2.0;
 const HEART_ICON: f32 = 20.0;
 
-/// The in-flight download's readout: a 160×36 column, `spacing: 4px`, a 12px
-/// label.
 const PROGRESS_WIDTH: f32 = 160.0;
 const PROGRESS_HEIGHT: f32 = 36.0;
 const PROGRESS_SPACING: f32 = 4.0;
 const PROGRESS_LABEL: f32 = 12.0;
 
-/// `Installed: …`: 13px italic over a 36px line at 60 percent.
 const VERSION_SIZE: f32 = 13.0;
 const VERSION_ALPHA: f32 = 0.6;
 
-/// The gallery: a 252px `surface-0` box, 24px inset on the sides and 16px on the
-/// top and bottom, its items 204px tall with `spacing: 12px`.
 const GALLERY_HEIGHT: f32 = 252.0;
 const GALLERY_RADIUS: f32 = 8.0;
 const GALLERY_INSET_X: f32 = 24.0;
@@ -177,7 +117,6 @@ const SHOT_HEIGHT: f32 = 204.0;
 const SHOT_RADIUS: f32 = 8.0;
 const GALLERY_SPACING: f32 = 12.0;
 
-/// The scrollbar's offset from the gallery's edges.
 const GALLERY_SCROLLBAR: f32 = 8.0;
 
 /// One fact beside the title: a glyph, a label, and the hairline before it.
@@ -203,32 +142,26 @@ impl<'a> MetadataEntry<'a> {
         }
     }
 
-    /// `icon`: the name of the entry's glyph in the icon set.
     pub fn icon(mut self, icon: &'a str) -> Self {
         self.icon = icon;
         self
     }
 
-    /// `text`.
     pub fn text(mut self, text: impl Into<String>) -> Self {
         self.text = text.into();
         self
     }
 
-    /// `link`: paints the label `Theme.blue` and makes the entry pressable.
     pub fn link(mut self, link: bool) -> Self {
         self.link = link;
         self
     }
 
-    /// `divider`: a hairline inside the entry's leading edge, which also offsets
-    /// its row by 13px.
     pub fn divider(mut self, divider: bool) -> Self {
         self.divider = divider;
         self
     }
 
-    /// `clicked`.
     pub fn on_press(mut self, on_press: Message) -> Self {
         self.on_press = Some(on_press);
         self
@@ -253,8 +186,6 @@ impl<'a> MetadataEntry<'a> {
                 .size(Pixels(ENTRY_TEXT))
                 .font(tokens.body_font())
                 .color(ink)
-                // `overflow: elide` has no counterpart; the label keeps to one
-                // line and is clipped by whatever pins the entry narrower.
                 .wrapping(Wrapping::None)
                 .into();
             match on_press {
@@ -287,107 +218,93 @@ impl<'a> MetadataEntry<'a> {
     }
 }
 
-/// One image of the gallery strip: `GalleryShot`'s `image` and `ratio`.
 #[derive(Debug, Clone)]
 pub struct DetailShot {
-    /// `image`.
     pub image: image::Handle,
-    /// `ratio`: width / height of the decoded bitmap, which the caller measures
-    /// because iced cannot read an image's natural size either.
     pub ratio: f32,
 }
 
 /// The detail row's action: one pill whose fill and face say what a click does.
-pub struct DetailPill<'a> {
+pub struct DetailPill {
     tokens: Tokens,
-    kind: &'a str,
+    kind: DetailsActionKind,
     removing: bool,
     on_press: Option<Message>,
 }
 
-impl<'a> DetailPill<'a> {
-    /// A `download` pill, with no faces but the labels.
+impl DetailPill {
+    /// A download pill.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
-            kind: DOWNLOAD,
+            kind: DetailsActionKind::Download,
             removing: false,
             on_press: None,
         }
     }
 
-    /// `kind`: `"download"`, `"cancel"` or `"installed"`. Anything else draws the
-    /// download face.
-    pub fn kind(mut self, kind: &'a str) -> Self {
+    pub fn kind(mut self, kind: DetailsActionKind) -> Self {
         self.kind = kind;
         self
     }
 
-    /// `removing`: the pointer is on an installed pill, which only then offers to
-    /// take the project away. See the module documentation.
     pub fn removing(mut self, removing: bool) -> Self {
         self.removing = removing;
         self
     }
 
-    /// `clicked`.
     pub fn on_press(mut self, on_press: Message) -> Self {
         self.on_press = Some(on_press);
         self
     }
 
-    /// The face on show, its glyph size and its label.
     fn face(&self) -> (&'static str, f32, &'static str) {
-        if self.kind == CANCEL {
-            (
+        match self.kind {
+            DetailsActionKind::Cancel => (
                 "xmark",
                 CANCEL_ICON,
                 crate::i18n::content::details_panel::cancel(),
-            )
-        } else if self.kind == INSTALLED {
-            if self.removing {
-                (
-                    "trash",
-                    FACE_ICON,
-                    crate::i18n::content::details_panel::remove(),
-                )
-            } else {
-                (
-                    "checkmark-outline",
-                    INSTALLED_ICON,
-                    crate::i18n::content::details_panel::downloaded(),
-                )
+            ),
+            DetailsActionKind::Installed => {
+                if self.removing {
+                    (
+                        "trash",
+                        FACE_ICON,
+                        crate::i18n::content::details_panel::remove(),
+                    )
+                } else {
+                    (
+                        "checkmark-outline",
+                        INSTALLED_ICON,
+                        crate::i18n::content::details_panel::downloaded(),
+                    )
+                }
             }
-        } else {
-            (
+            DetailsActionKind::Download | DetailsActionKind::Checking => (
                 "download",
                 FACE_ICON,
                 crate::i18n::content::details_panel::download(),
-            )
+            ),
         }
     }
 
-    /// `background`, in the state the pointer and the kind name.
     fn fill(&self, tokens: Tokens) -> Color {
-        if self.kind == CANCEL {
-            tokens.mauve
-        } else if self.removing && self.kind == INSTALLED {
-            tokens.red
-        } else if self.kind == INSTALLED {
-            tokens.green
-        } else {
-            tokens.blue
+        match self.kind {
+            DetailsActionKind::Cancel => tokens.mauve,
+            DetailsActionKind::Installed if self.removing => tokens.red,
+            DetailsActionKind::Installed => tokens.green,
+            DetailsActionKind::Download | DetailsActionKind::Checking => tokens.blue,
         }
     }
 
-    pub fn view(self) -> Element<'a, Message> {
+    pub fn view(self) -> Element<'static, Message> {
         let tokens = self.tokens;
-        let kind = if self.kind == CANCEL {
-            PillKind::Cancel
-        } else if self.kind == INSTALLED {
-            PillKind::Installed
-        } else {
-            PillKind::Download
+        let kind = match self.kind {
+            DetailsActionKind::Cancel => DetailsActionKind::Cancel,
+            DetailsActionKind::Installed => DetailsActionKind::Installed,
+            DetailsActionKind::Download | DetailsActionKind::Checking => {
+                DetailsActionKind::Download
+            }
         };
         let face =
             |glyph: &'static str, size: f32, label: &'static str| -> Element<'static, Message> {
@@ -410,17 +327,17 @@ impl<'a> DetailPill<'a> {
             };
 
         let faces = match kind {
-            PillKind::Download => vec![face(
+            DetailsActionKind::Download | DetailsActionKind::Checking => vec![face(
                 "download",
                 FACE_ICON,
                 crate::i18n::content::details_panel::download(),
             )],
-            PillKind::Cancel => vec![face(
+            DetailsActionKind::Cancel => vec![face(
                 "xmark",
                 CANCEL_ICON,
                 crate::i18n::content::details_panel::cancel(),
             )],
-            PillKind::Installed => vec![
+            DetailsActionKind::Installed => vec![
                 face(
                     "checkmark-outline",
                     INSTALLED_ICON,
@@ -443,16 +360,9 @@ impl<'a> DetailPill<'a> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum PillKind {
-    Download,
-    Cancel,
-    Installed,
-}
-
 struct PillWidget {
     tokens: Tokens,
-    kind: PillKind,
+    kind: DetailsActionKind,
     faces: Vec<Element<'static, Message>>,
     on_press: Option<Message>,
 }
@@ -592,7 +502,7 @@ impl Widget<Message, iced::Theme, iced::Renderer> for PillWidget {
                 }
             }
             Event::Window(window::Event::RedrawRequested(now)) => {
-                let target = f32::from(self.kind == PillKind::Installed && state.hovered);
+                let target = f32::from(self.kind == DetailsActionKind::Installed && state.hovered);
                 if state.last_hovered != (target > 0.5) {
                     state.hover.go_mut(target, *now);
                     state.last_hovered = target > 0.5;
@@ -648,9 +558,9 @@ impl Widget<Message, iced::Theme, iced::Renderer> for PillWidget {
         let hover = state.value.clamp(0.0, 1.0);
         let tokens = self.tokens;
         let base = match self.kind {
-            PillKind::Download => tokens.blue,
-            PillKind::Cancel => tokens.mauve,
-            PillKind::Installed => mix_color(tokens.green, tokens.red, hover),
+            DetailsActionKind::Download | DetailsActionKind::Checking => tokens.blue,
+            DetailsActionKind::Cancel => tokens.mauve,
+            DetailsActionKind::Installed => mix_color(tokens.green, tokens.red, hover),
         };
         let opacity = if state.pressed { 0.9 } else { 1.0 };
         renderer.fill_quad(
@@ -675,8 +585,8 @@ impl Widget<Message, iced::Theme, iced::Renderer> for PillWidget {
                 break;
             };
             let alpha = match self.kind {
-                PillKind::Installed if index == 0 => 1.0 - hover,
-                PillKind::Installed if index == 1 => hover,
+                DetailsActionKind::Installed if index == 0 => 1.0 - hover,
+                DetailsActionKind::Installed if index == 1 => hover,
                 _ => 1.0,
             } * opacity;
             if alpha <= 0.001 {
@@ -701,7 +611,6 @@ impl Widget<Message, iced::Theme, iced::Renderer> for PillWidget {
 
         if state.hovered {
             // A pressed pill dims its whole box: the group above already carries
-            // `opacity`; nothing else to draw.
         }
     }
 
@@ -727,7 +636,7 @@ fn mix_color(from: Color, to: Color, value: f32) -> Color {
 /// action row, the README and the gallery.
 pub struct DetailBody<'a> {
     tokens: Tokens,
-    remote_kind: &'a str,
+    remote_kind: RemoteKind,
     loading: bool,
     title: String,
     icon: Option<image::Handle>,
@@ -757,7 +666,7 @@ impl<'a> DetailBody<'a> {
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
-            remote_kind: "mods",
+            remote_kind: RemoteKind::Mods,
             loading: false,
             title: String::new(),
             icon: None,
@@ -783,92 +692,76 @@ impl<'a> DetailBody<'a> {
         }
     }
 
-    /// `ContentState.remote-kind`: `"packs"` swaps the header's glyph.
-    pub fn remote_kind(mut self, remote_kind: &'a str) -> Self {
+    pub fn remote_kind(mut self, remote_kind: RemoteKind) -> Self {
         self.remote_kind = remote_kind;
         self
     }
 
-    /// `ContentState.detail-loading`: a spinner where the project's block goes.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
     }
 
-    /// `ContentState.detail-title`: the project's own name in the page body.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
         self
     }
 
-    /// `ContentState.detail-icon`.
     pub fn icon(mut self, icon: impl Into<Option<image::Handle>>) -> Self {
         self.icon = icon.into();
         self
     }
 
-    /// `ContentState.detail-source`: the URL the link entry opens, and the reason
-    /// the entry exists at all.
     pub fn source(mut self, source: impl Into<String>) -> Self {
         self.source = source.into();
         self
     }
 
-    /// `ContentState.detail-source-label`.
     pub fn source_label(mut self, source_label: impl Into<String>) -> Self {
         self.source_label = source_label.into();
         self
     }
 
-    /// `ContentState.detail-source-is-github`: the entry's glyph.
     pub fn source_is_github(mut self, source_is_github: bool) -> Self {
         self.source_is_github = source_is_github;
         self
     }
 
-    /// `ContentState.detail-downloads`, already formatted.
     pub fn downloads(mut self, downloads: impl Into<String>) -> Self {
         self.downloads = downloads.into();
         self
     }
 
-    /// `ContentState.detail-followers`, already formatted.
     pub fn followers(mut self, followers: impl Into<String>) -> Self {
         self.followers = followers.into();
         self
     }
 
-    /// `ContentState.detail-has-followers`.
     pub fn has_followers(mut self, has_followers: bool) -> Self {
         self.has_followers = has_followers;
         self
     }
 
-    /// `ContentState.detail-description`.
     pub fn description(mut self, description: impl Into<String>) -> Self {
         self.description = description.into();
         self
     }
 
-    /// `ContentState.detail-gallery`.
     pub fn gallery(mut self, gallery: &'a [DetailShot]) -> Self {
         self.gallery = gallery;
         self
     }
 
-    /// `ContentState.detail-favorited`.
     pub fn favorited(mut self, favorited: bool) -> Self {
         self.favorited = favorited;
         self
     }
 
-    /// `ContentState.detail-can-remove`: a pack has no installed state at all.
     pub fn can_remove(mut self, can_remove: bool) -> Self {
         self.can_remove = can_remove;
         self
     }
 
-    /// `ContentState.detail-installed`.
     pub fn installed(mut self, installed: bool) -> Self {
         self.installed = installed;
         self
@@ -880,31 +773,26 @@ impl<'a> DetailBody<'a> {
         self
     }
 
-    /// `ContentState.detail-checking-installed`: the disk is still being asked.
     pub fn checking_installed(mut self, checking_installed: bool) -> Self {
         self.checking_installed = checking_installed;
         self
     }
 
-    /// `ContentState.detail-operating`: a download or a removal is running.
     pub fn operating(mut self, operating: bool) -> Self {
         self.operating = operating;
         self
     }
 
-    /// `ContentState.detail-progress`.
     pub fn progress(mut self, progress: f32) -> Self {
         self.progress = progress;
         self
     }
 
-    /// `ContentState.detail-progress-max`: zero hides the readout.
     pub fn progress_max(mut self, progress_max: f32) -> Self {
         self.progress_max = progress_max;
         self
     }
 
-    /// `ContentState.detail-progress-text`.
     pub fn progress_text(mut self, progress_text: impl Into<String>) -> Self {
         self.progress_text = progress_text.into();
         self
@@ -927,15 +815,15 @@ impl<'a> DetailBody<'a> {
     /// What the pill does next: still asking the disk → a spinner; a download
     /// running → cancel; installed → done, removing on hover; otherwise →
     /// download.
-    fn action(&self) -> &'static str {
+    fn action(&self) -> DetailsActionKind {
         if self.can_remove && self.checking_installed {
-            CHECKING
+            DetailsActionKind::Checking
         } else if self.operating {
-            CANCEL
+            DetailsActionKind::Cancel
         } else if self.can_remove && self.installed {
-            INSTALLED
+            DetailsActionKind::Installed
         } else {
-            DOWNLOAD
+            DetailsActionKind::Download
         }
     }
 
@@ -944,7 +832,7 @@ impl<'a> DetailBody<'a> {
         let action = self.action();
 
         let header = HeaderBar::new(tokens, header_title(self.remote_kind).to_owned())
-            .icon(if self.remote_kind == PACKS {
+            .icon(if self.remote_kind == RemoteKind::Packs {
                 HEADER_ICON_PACKS
             } else {
                 HEADER_ICON
@@ -1074,7 +962,6 @@ impl<'a> DetailBody<'a> {
             MetadataEntry::new(tokens)
                 .icon("download")
                 .text(self.downloads.clone())
-                // The divider belongs after the previous entry.
                 .divider(!self.source.is_empty())
                 .view(),
         );
@@ -1130,15 +1017,15 @@ impl<'a> DetailBody<'a> {
 
     /// The pill (or the spinner standing in for it), the heart, the progress
     /// readout and the installed line.
-    fn action_row(&self, tokens: Tokens, action: &'static str) -> Element<'a, Message> {
+    fn action_row(&self, tokens: Tokens, action: DetailsActionKind) -> Element<'a, Message> {
         let mut items: Vec<Element<'a, Message>> = Vec::with_capacity(4);
 
-        if action == CHECKING {
+        if action == DetailsActionKind::Checking {
             items.push(checking_pill(tokens));
         } else {
             let on_press = match action {
-                CANCEL => Message::RequestCancel,
-                INSTALLED => Message::Remove,
+                DetailsActionKind::Cancel => Message::RequestCancel,
+                DetailsActionKind::Installed => Message::Remove,
                 _ => Message::Download,
             };
 
@@ -1216,12 +1103,11 @@ impl<'a> DetailBody<'a> {
     }
 }
 
-/// `ContentText.detail-title(remote-kind)`: the header bar's title.
-fn header_title(remote_kind: &str) -> &'static str {
+fn header_title(remote_kind: RemoteKind) -> &'static str {
     match remote_kind {
-        "mods" => crate::i18n::content::details_panel::mod_info(),
-        "resourcepacks" => crate::i18n::content::details_panel::resource_pack_info(),
-        _ => crate::i18n::content::details_panel::modpack_info(),
+        RemoteKind::Mods => crate::i18n::content::details_panel::mod_info(),
+        RemoteKind::ResourcePacks => crate::i18n::content::details_panel::resource_pack_info(),
+        RemoteKind::Packs => crate::i18n::content::details_panel::modpack_info(),
     }
 }
 
@@ -1259,7 +1145,6 @@ impl<'a> DetailPanel<'a> {
     pub fn view(self) -> Element<'a, Message> {
         OverlayPanel::new(self.tokens, self.body)
             .panel_visible(self.open)
-            // `panel-background: Theme.base`.
             .panel_background(self.tokens.base)
             .window_size(self.window_size)
             .on_closed(Message::Close)
@@ -1270,27 +1155,20 @@ impl<'a> DetailPanel<'a> {
 /// The panel's callbacks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
-    /// The source entry's `clicked`: `ContentState.open-url(detail-source)`.
     OpenSource(String),
-    /// The pill while a download runs: `TaskState.request-cancel`. The panel
-    /// reports the click only; the centre applies its own rule — a download that
-    /// has been writing asks before it stops.
+    /// A running download's pill. The panel only reports the click; the task
+    /// centre decides whether stopping needs confirmation.
     RequestCancel,
-    /// The pill while installed: `ContentState.remove`.
     Remove,
-    /// The pill otherwise: `ContentState.download`.
     Download,
-    /// The heart's `clicked`: `ContentState.toggle-favorite(detail-id)`.
     ToggleFavorite,
-    /// The README's `link-clicked(url)`.
+    /// A link in the README was clicked.
     LinkClicked(String),
-    /// The README's `section-toggled(index)`.
+    /// A README section was toggled.
     SectionToggled(usize),
-    /// `OverlayPanel`'s `closed`: `ContentState.close-detail`.
     Close,
 }
 
-/// The hairline before an entry: `1px` by `16px` of `Theme.overlay-2`.
 fn hairline(tokens: Tokens) -> Element<'static, Message> {
     container(Space::new())
         .width(Length::Fixed(ENTRY_DIVIDER_WIDTH))
@@ -1302,8 +1180,6 @@ fn hairline(tokens: Tokens) -> Element<'static, Message> {
         .into()
 }
 
-/// The pill standing in for the action while the disk is being asked: `Theme.blue`
-/// at 60 percent, holding a spinner.
 fn checking_pill(tokens: Tokens) -> Element<'static, Message> {
     container(
         Loading::new(tokens)
@@ -1345,7 +1221,6 @@ fn heart<'a>(tokens: Tokens, favorited: bool, hint: &str) -> Element<'a, Message
         .view(heart)
 }
 
-/// The gallery: a 252px `surface-0` box with a horizontal strip of shots.
 fn gallery<'a>(tokens: Tokens, shots: &'a [DetailShot]) -> Element<'a, Message> {
     let items: Vec<Element<'a, Message>> = shots
         .iter()
@@ -1420,8 +1295,6 @@ fn pill_style(fill: Color, label: Color, status: button::Status) -> button::Styl
     }
 }
 
-/// The heart's fill: `surface-0` while pressed, `surface-1` while hovered, and
-/// nothing at rest.
 fn heart_style(tokens: Tokens, status: button::Status) -> button::Style {
     let background = match status {
         button::Status::Pressed => tokens.surface_0,
@@ -1450,8 +1323,9 @@ fn with_alpha(mut color: Color, alpha: f32) -> Color {
 mod tests {
     use iced::{Element, Length, Theme};
 
-    use super::{DetailBody, DetailPanel, DetailPill, Message, MetadataEntry};
+    use super::{DetailBody, DetailPanel, DetailPill, DetailsActionKind, Message, MetadataEntry};
     use crate::graphics::Tokens;
+    use crate::overlays::content::model::RemoteKind;
 
     #[test]
     fn a_metadata_entry_is_one_twenty_pixel_line() {
@@ -1465,7 +1339,7 @@ mod tests {
 
     #[test]
     fn the_pill_is_forty_pixels_of_the_face_its_kind_names() {
-        let pill = DetailPill::new(Tokens::default()).kind("cancel");
+        let pill = DetailPill::new(Tokens::default()).kind(DetailsActionKind::Cancel);
         assert_eq!(pill.face().0, "xmark");
         let view: Element<'_, Message, Theme> = pill.view();
         assert_eq!(view.as_widget().size_hint().height, Length::Fixed(40.0));
@@ -1473,11 +1347,11 @@ mod tests {
 
     #[test]
     fn an_installed_pill_says_remove_only_while_the_pointer_is_on_it() {
-        let resting = DetailPill::new(Tokens::default()).kind("installed");
+        let resting = DetailPill::new(Tokens::default()).kind(DetailsActionKind::Installed);
         assert_eq!(resting.face().0, "checkmark-outline");
 
         let hovered = DetailPill::new(Tokens::default())
-            .kind("installed")
+            .kind(DetailsActionKind::Installed)
             .removing(true);
         assert_eq!(hovered.face().0, "trash");
     }
@@ -1488,24 +1362,24 @@ mod tests {
             .can_remove(false)
             .checking_installed(true)
             .installed(true);
-        assert_eq!(pack.action(), "download");
+        assert_eq!(pack.action(), DetailsActionKind::Download);
 
         let running = DetailBody::new(Tokens::default())
             .can_remove(false)
             .operating(true);
-        assert_eq!(running.action(), "cancel");
+        assert_eq!(running.action(), DetailsActionKind::Cancel);
 
         let asking = DetailBody::new(Tokens::default()).checking_installed(true);
-        assert_eq!(asking.action(), "checking");
+        assert_eq!(asking.action(), DetailsActionKind::Checking);
 
         let done = DetailBody::new(Tokens::default()).installed(true);
-        assert_eq!(done.action(), "installed");
+        assert_eq!(done.action(), DetailsActionKind::Installed);
     }
 
     #[test]
     fn the_body_fills_the_panel_a_loading_one_included() {
         let loading: Element<'_, Message, Theme> = DetailBody::new(Tokens::default())
-            .remote_kind("packs")
+            .remote_kind(RemoteKind::Packs)
             .loading(true)
             .title("Modpack info")
             .view();

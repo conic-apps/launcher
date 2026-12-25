@@ -5,58 +5,17 @@
 //! The confirmations' controllers: which prompt is up, what each one names, and
 //! what its two buttons do.
 //!
-//! [`Shared::dialogs`] is the flags — one [`Dialog`], because the layer draws one
-//! prompt at a time — and this module is the form data, the two buttons and the
-//! work behind them. The widgets are `iced_ui::components::overlays::dialogs`.
+//! [`Shared::dialogs`] holds the one raised [`Dialog`]; this module holds the
+//! form data, the two buttons and the work behind them. The prompts raise
+//! themselves through [`raise`], filling their struct first when they name an
+//! instance, a save, an account or a task.
 //!
-//! The prompts raise themselves through [`raise`] — and the ones that name
-//! something
-//! fill their struct first, because the panel shows an instance, a save, an
-//! account or a task that the surface that asked already had.
-//!
-//! # What stays with another area
-//!
-//! * The task centre. `ConfirmCancelTask` confirmed reports [`Message::StopTask`]
-//!   and stops there: the centre is `services::tasks::center::TaskCenter`, whose one
-//!   instance the tasks area owns, so the shell routes that message to it. The
-//!   prompt's subject and pending id are this module's, as they were
-//!   `services/tasks.rs`'s.
-//! * The reloads a completed delete asks for. `GameState.refresh` after an
-//!   instance is deleted, the saves grid's re-read after a save is, and the
-//!   projection `accounts::update` already rebuilds after an account is: the
-//!   first two belong to the game screen and the content overlay, so the shell
-//!   routes [`Message::InstanceDeleted`] and [`Message::SaveDeleted`] to them
-//!   once they have a reload.
-//! * The launch flow's `Dialogs.confirm-quit-app-visible = false` once the game
-//!   is up (`screens/launch/ports.rs`) is one call to `Shared::dialogs.close`
-//!   from that port, not a second owner of the flag here.
-//!
-//! # Gaps
-//!
-//! * The four flows under `overlays/dialogs/` proper — `create_instance`,
-//!   `account_add`, `instance_import`, `mod_install` — are not here yet, so
-//!   their layers stay empty. Each needs the parts its controller joined:
-//!   `create_instance` the Minecraft manifest and the four loader lists,
-//!   `account_add` the Microsoft browser flow and the device-code polling,
-//!   `instance_import` and `mod_install` the task centre that carries the copy
-//!   they start. `MultiplayerExtension` is the multiplayer overlay's, not a
-//!   `Dialog`.
-//! * `ConfirmWarning` is the body five of these prompts are built from, with no
-//!   flag of its own; `Dialog::ConfirmWarning` therefore raises nothing.
-//! * The stop-game id is in [`DialogState::raise_stop_game`]'s field, so a prompt
-//!   cannot name one instance and stop another.
-//! * `Dialog` carries both `ConfirmDeleteInstance` and a `DeleteInstance`, and
-//!   `DeleteSave`/`DeleteAccount`. The layer reads `ConfirmDeleteInstance`,
-//!   `DeleteSave` and `DeleteAccount` — the last because
-//!   `crate::services::accounts` already closes on it when a removal lands.
-//! * `decode_background` also lives in the instance settings overlay, which
-//!   draws the same card's picture; the two decodes move together when that
-//!   overlay lands.
-//! * `play_time` is `format_play_time` and the play-time sentence in one
-//!   function: the game screen owns both halves, and this goes with its port.
+//! A confirmed task stop reports [`Message::StopTask`] and leaves the cancel to
+//! the shell, which owns the task centre. A completed delete reports
+//! [`Message::InstanceDeleted`] or [`Message::SaveDeleted`] so the screens that
+//! show the list can reload; deleting an account reports through
+//! [`accounts::update`], which already rebuilds the projection.
 
-// The shell that routes these messages is the composition root, which has not
-// wired the controllers yet; the allow goes away with the last area.
 #![allow(dead_code)]
 
 use crate::overlays::dialogs::confirm_cancel_task::{
@@ -92,7 +51,7 @@ use crate::screens::Screen;
 use crate::services::accounts;
 use crate::shared::{Dialog, Shared};
 
-/// `DeleteInstanceState.warning`, the paragraph above the instance card.
+/// The paragraph above the instance card.
 fn delete_instance_warning() -> &'static str {
     crate::i18n::dialogs::confirm_delete_instance::confirm_delete_instance()
 }
@@ -104,25 +63,25 @@ const BACKGROUND_LEFT_FADE: f32 = 0.5;
 /// The prompts' presses and the work they started.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `DialogRoot.confirm-quit`.
+    /// The quit confirmation.
     Quit(QuitMessage),
-    /// `GameState.stop-game`.
+    /// The stop-game confirmation.
     StopGame(StopGameMessage),
-    /// `TaskState.confirm-cancel` and `dismiss-cancel`.
+    /// The cancel-task confirmation.
     CancelTask(CancelTaskMessage),
-    /// `DeleteInstanceState`'s two callbacks.
+    /// The delete-instance confirmation.
     DeleteInstance(DeleteInstanceMessage),
-    /// `DeleteSaveState`'s two callbacks.
+    /// The delete-save confirmation.
     DeleteSave(DeleteSaveMessage),
-    /// `DeleteAccountState`'s two callbacks.
+    /// The delete-account confirmation.
     DeleteAccount(DeleteAccountMessage),
-    /// `DialogRoot.restart-app`.
+    /// The restart-required confirmation.
     RestartRequired(RestartMessage),
     /// A launch error's "Cancel launch".
     LaunchError(LaunchErrorMessage),
     /// A credits row, or the dim that dismisses the list.
     Licenses(LicensesMessage),
-    /// The prompt confirmed a stop: the task centre is the tasks area's to run.
+    /// The prompt confirmed a stop, for the shell's task centre to run.
     StopTask(TaskId),
     /// The account store's own replies, forwarded by [`accounts::update`].
     Accounts(accounts::Message),
@@ -138,7 +97,7 @@ pub struct DialogState {
     delete_instance: DeleteInstance,
     delete_save: DeleteSave,
     delete_account: DeleteAccount,
-    /// `Dialogs.stop-game-id`.
+    /// The instance the stop-game prompt acts on.
     stop_game: String,
     /// The task the cancel prompt is asking about, with its subject.
     cancel_task: Option<CancelTask>,
@@ -148,7 +107,7 @@ pub struct DialogState {
     /// The reason last shown, kept across the close so the leaving panel draws
     /// the same message it was showing.
     last_launch_error: Option<LaunchError>,
-    /// `Licenses`: the credits list, read from the JSON baked into the binary.
+    /// The credits list, read from the JSON baked into the binary.
     licenses: Licenses,
     /// The last confirmation, kept mounted while its leave animation plays.
     leaving: Option<Leaving>,
@@ -449,7 +408,7 @@ impl DialogState {
         }
     }
 
-    /// `on_close_requested`: whether the window must stay open for the prompt.
+    /// Whether the window must stay open for the prompt.
     ///
     /// Closing on the launch screen would abandon an install, a download or a
     /// launch, so that is the one place the prompt is raised; a request while it
@@ -467,24 +426,24 @@ impl DialogState {
         true
     }
 
-    /// `on_request_cancel` on a task that has run long enough to ask: confirming
-    /// reports its id as [`Message::StopTask`].
+    /// Raises the cancel prompt for a task that has run long enough to ask;
+    /// confirming reports its id as [`Message::StopTask`].
     pub fn raise_cancel_task(&mut self, shared: &mut Shared, id: TaskId) {
         self.cancel_task = Some(CancelTask { id });
 
         raise(shared, Dialog::ConfirmCancelTask);
     }
 
-    /// `Dialogs.stop-game-id` and the prompt that warns before the game is
-    /// killed. The id is the instance the prompt will stop, which need not be the
-    /// selection: the right-click menu acts on the card it was opened on.
+    /// Raises the prompt warning before the game is killed. The id is the
+    /// instance the prompt will stop, which need not be the selection: the
+    /// right-click menu acts on the card it was opened on.
     pub fn raise_stop_game(&mut self, shared: &mut Shared, instance_id: &str) {
         self.stop_game = instance_id.to_owned();
 
         raise(shared, Dialog::ConfirmStopGame);
     }
 
-    /// `open_delete_for`'s projection: the instance the settings row and the
+    /// Raises the delete prompt for the instance the settings row and the
     /// right-click menu both act on.
     pub fn open_delete_instance(
         &mut self,
@@ -652,7 +611,6 @@ impl DialogState {
         }
     }
 
-    /// `close`.
     fn close(&mut self, shared: &mut Shared) -> Task<Message> {
         shared.dialogs.close();
 
@@ -676,7 +634,7 @@ pub fn is_confirmation(dialog: Dialog) -> bool {
     )
 }
 
-/// Raises `dialog`: what `Dialogs.<flag> = true` was.
+/// Raises `dialog`.
 pub fn raise(shared: &mut Shared, dialog: Dialog) {
     shared.dialogs.open = Some(dialog);
 }
@@ -714,7 +672,7 @@ struct CancelTask {
     id: TaskId,
 }
 
-/// `Licenses`: the third-party credits, read once from the list
+/// The third-party credits, read once from the list
 /// `tools/generate-licenses.py` writes.
 #[derive(Debug, Clone, Default)]
 struct Licenses {
@@ -784,8 +742,8 @@ pub(crate) fn decode_background(path: &std::path::Path) -> Option<Handle> {
     Some(Handle::from_rgba(width, height, rgba.into_raw()))
 }
 
-/// The mod loader's display name, empty for a vanilla instance — which is what the
-/// card reads as "Vanilla".
+/// The mod loader's display name, empty for a vanilla instance, which the card
+/// draws as "Vanilla".
 pub(crate) fn loader_name(instance: &Instance) -> String {
     instance
         .config

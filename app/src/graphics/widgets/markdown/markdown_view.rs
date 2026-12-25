@@ -6,19 +6,13 @@
 //!
 //! `iced::widget::markdown` parses a document into an item tree and lays it out,
 //! so this module owns the palette and GitHub's `.markdown-body` type sizes and
-//! margins.
+//! margins. `<details>` sections, which iced's parser drops as raw HTML, are
+//! split out of the source by [`MarkdownDocument`].
 //!
-//! What the widget cannot parse or draw is rebuilt here and noted where it
-//! happens: `<details>` sections (raw HTML, which iced's parser drops) are split
-//! out of the source by [`MarkdownDocument`]. What is left without a counterpart:
-//!
-//! * A table's header surface, its header text color and its border color: the
-//!   widget hides a row's cells, so a cell cannot be restyled from outside it.
-//! * Animations — the 50ms summary-row fill, the 200ms reveal and the chevron's
-//!   200ms turn. iced animates from a widget's own `State`, and the summary row is
-//!   a `button`.
-//! * Culling, `shown-height` and `resized`: iced lays a document out at whatever
-//!   width it is given and the caller's `scrollable` measures it.
+//! Limitations: a table keeps iced's own separators and cannot restyle its cells
+//! from outside the widget; summary-row reveal animations are not implemented;
+//! and iced lays a document out at whatever width it is given, so the caller's
+//! `scrollable` measures it.
 //!
 //! A click is the returned [`Element`]'s own [`MarkdownMessage`], so links and
 //! sections are wired by mapping it:
@@ -48,95 +42,92 @@ use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::ScrollViewHorizontal;
 use crate::graphics::widgets::markdown::markdown_types::MarkdownPalette;
 
-/// `MdStyle::default().font-size`: the body size GitHub's stylesheet assumes.
+/// The body size GitHub's stylesheet assumes.
 const FONT_SIZE: f32 = 14.0;
 
-/// `line-height`.
+/// The body line height.
 const LINE_HEIGHT: f32 = 1.6;
 
-/// `heading_line_height`, tighter than the body's.
+/// Heading line height, tighter than the body's.
 const HEADING_LINE_HEIGHT: f32 = 1.25;
 
-/// `code_line_height`.
+/// Code line height.
 const CODE_LINE_HEIGHT: f32 = 1.45;
 
-/// `code_font_scale`: a fenced block is set smaller than the body.
+/// A fenced block is set smaller than the body.
 const CODE_SCALE: f32 = 0.85;
 
-/// `heading_sizes`, as factors of the body size.
+/// Heading sizes as factors of the body size.
 const HEADING_SCALES: [f32; 6] = [2.0, 1.5, 1.25, 1.0, 0.83, 0.67];
 
-/// `heading_rule`: the `padding-bottom` under `h1` and `h2`, relative to their
-/// own size, and the rule's thickness.
+/// Padding under `h1` and `h2`, relative to their own size, and the rule's
+/// thickness.
 const HEADING_RULE_PADDING: f32 = 0.3;
 const HEADING_RULE_WIDTH: f32 = 1.0;
 
-/// `paragraph_margin_bottom`, which every block but a horizontal rule also uses.
-/// It is the column's spacing: the engine gave each block its margin at the
-/// bottom, so one uniform gap reproduces the whole document's vertical rhythm.
+/// The vertical gap between blocks. One uniform gap gives the document its
+/// vertical rhythm.
 const BLOCK_SPACING: f32 = 16.0;
 
-/// `rule_margin`; the extra over [`BLOCK_SPACING`] is the rule's own padding.
+/// The horizontal rule's margin; the extra over [`BLOCK_SPACING`] is its own
+/// padding.
 const RULE_MARGIN: f32 = 24.0;
 
-/// `rule_thickness`.
+/// The horizontal rule's thickness.
 const RULE_THICKNESS: f32 = 3.5;
 
-/// `list_indent` and `list_marker_gap`: the marker's column, then the gap to the
-/// content.
+/// The marker's column width, then the gap to the content.
 const LIST_INDENT: f32 = 28.0;
 const LIST_MARKER_GAP: f32 = 7.0;
 
-/// `list_item_spacing`.
+/// The gap between list items.
 const LIST_ITEM_SPACING: f32 = 3.5;
 
-/// `task_marker_size`, with the box's radius and hairline.
+/// The task box's size, radius and hairline.
 const TASK_MARKER_SIZE: f32 = 13.0;
 const TASK_MARKER_RADIUS: f32 = 3.0;
 const TASK_MARKER_BORDER: f32 = 1.0;
 
-/// `quote_bar_width` and `quote_padding_x`.
+/// The quote bar width and horizontal padding.
 const QUOTE_BAR_WIDTH: f32 = 3.5;
 const QUOTE_PADDING_X: f32 = 14.0;
 
-/// `code_block_padding` and `code_block_radius`.
+/// Fenced code block padding and radius.
 const CODE_BLOCK_PADDING: f32 = 16.0;
 const CODE_BLOCK_RADIUS: f32 = 8.0;
 
-/// `code_radius`, and the capsule's padding inside the line: `code_padding_x` and
-/// `code_padding_y` applied to the chip's own size.
+/// Inline code radius and padding as fractions of the chip's own size.
 const CODE_RADIUS: f32 = 6.0;
 const CODE_PADDING_X: f32 = 4.8;
 const CODE_PADDING_Y: f32 = 2.4;
 
-/// `image_radius`, which also pads a placeholder so it does not sit on the text.
+/// Image radius, which also pads a placeholder so it does not sit on the text.
 const IMAGE_RADIUS: f32 = 8.0;
 
-/// `details_head_font_size`: a section row is sized like a launcher settings row
-/// rather than like GitHub's own summary.
+/// A section row is sized like a launcher settings row rather than a GitHub
+/// summary.
 const DETAILS_HEAD_SIZE: f32 = 13.0;
 
-/// `details_head_padding_x` and `details_head_padding_y`.
+/// The details header's horizontal and vertical padding.
 const DETAILS_HEAD_PADDING_X: f32 = 14.0;
 const DETAILS_HEAD_PADDING_Y: f32 = 10.0;
 
-/// `details_head_radius`.
+/// The details header's corner radius.
 const DETAILS_HEAD_RADIUS: f32 = 8.0;
 
-/// `details_marker_size` and `details_marker_gap`.
+/// The details marker's size and gap.
 const DETAILS_MARKER_SIZE: f32 = 17.0;
 const DETAILS_MARKER_GAP: f32 = 8.0;
 
-/// `details_content_inset`: the body of an open section is indented by this much,
-/// and loses it from its width.
+/// The body of an open section is indented by this much and loses it from its
+/// width.
 const DETAILS_CONTENT_INSET: f32 = 14.0;
 
-/// `details_gap`: the space between the row and the content it reveals.
+/// The space between a section row and the content it reveals.
 const DETAILS_GAP: f32 = 8.0;
 
 /// The width the markers are laid out in: [`LIST_INDENT`] less the gap that
-/// separates them from the content, so a bullet or a number ends where the
-/// engine ended it.
+/// separates them from the content.
 const MARKER_COLUMN: f32 = LIST_INDENT - LIST_MARKER_GAP;
 
 /// A parsed document, drawn in the design system's type and colors.
@@ -158,8 +149,7 @@ impl<'a> MarkdownView<'a> {
     pub fn new(tokens: Tokens, document: &'a MarkdownDocument) -> Self {
         Self {
             document,
-            // `section-open` is the caller's: a re-layout must not lose which
-            // sections the reader opened.
+            // The caller owns open state, so a re-layout keeps it.
             sections_open: None,
             tokens,
             // Every slot is bound from the theme; a view that did not would draw
@@ -171,27 +161,26 @@ impl<'a> MarkdownView<'a> {
         }
     }
 
-    /// `section-open`, index-aligned with the document's sections. `None` keeps
-    /// the `<details open>` each section was written with.
+    /// Open state index-aligned with the document's sections. `None` keeps the
+    /// `<details open>` each section was written with.
     pub fn sections_open(mut self, sections_open: &'a [bool]) -> Self {
         self.sections_open = Some(sections_open);
         self
     }
 
-    /// `palette`.
+    /// The document palette.
     pub fn palette(mut self, palette: MarkdownPalette) -> Self {
         self.palette = palette;
         self
     }
 
-    /// `family`: the body face. Defaults to the window's default family, which is
-    /// the theme's embedded one here.
+    /// The body face. Defaults to the theme's embedded body face.
     pub fn family(mut self, family: Font) -> Self {
         self.family = family;
         self
     }
 
-    /// `mono-family`: the code face.
+    /// The code face.
     pub fn mono_family(mut self, mono_family: Font) -> Self {
         self.mono_family = mono_family;
         self
@@ -370,7 +359,7 @@ fn link(url: markdown::Uri) -> MarkdownMessage {
 /// The split exists because iced's parser drops raw HTML, and a `<details>` is
 /// exactly that: without it a section's summary would vanish and its content would
 /// read as ordinary prose. A `<details>` written without a `<summary>` is not a
-/// control, so it stays prose — which is what the engine did with it too.
+/// control, so it stays prose.
 ///
 /// Parsing happens once, here, rather than in a `view`: a theme change repaints,
 /// it does not re-parse.
@@ -655,13 +644,12 @@ where
         .into();
     };
 
-    // `image-fit: contain`, clipped to `border-radius: 8px`.
     let picture = image(handle)
         .content_fit(ContentFit::Contain)
         .border_radius(IMAGE_RADIUS);
 
-    // A linked image takes the press like any other link. It reveals no rule:
-    // `text-decoration` does not reach a replaced element.
+    // A linked image takes the press like any other link, but reveals no rule:
+    // a text decoration does not reach a replaced element.
     match enclosing_link(alt, settings.style) {
         Some(target) => mouse_area(picture)
             .interaction(mouse::Interaction::Pointer)
@@ -766,8 +754,8 @@ impl<'a> PaletteViewer<'a> {
     }
 
     /// A task item's box. Drawn rather than given to `iced::widget::checkbox`,
-    /// which fills the box it checks with the same color it ticks in: the engine
-    /// draws an outline with the tick inside it.
+    /// which fills the box it checks with the same color it ticks in instead of
+    /// drawing an outline with the tick inside it.
     fn task_marker<'b, Renderer>(&self, done: bool) -> Element<'b, MarkdownMessage, Theme, Renderer>
     where
         Renderer: iced::advanced::text::Renderer<Font = Font> + 'b,

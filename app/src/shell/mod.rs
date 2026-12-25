@@ -28,20 +28,12 @@ pub struct App {
     services: Services,
 }
 
-/// The shell's messages: its own navigation, and each screen's.
-///
-/// `Navigate`/`Escape` are `Navigation`'s two actions; the ports of the screens
-/// are what will publish them once wired.
-///
-/// Every domain's variant is routed below. Several have no surface raising them
-/// yet — the screens publish their own messages through their controllers once
-/// they are wired — so the enum carries an allow with that reason.
+/// The shell's messages: its own navigation and each screen's.
 #[allow(dead_code)]
 #[derive(Clone)]
 pub enum Message {
-    /// A setting was written: `AppConfig.changed`'s handler re-resolves what the
-    /// config decides and arms the write-back. The settings drawer's own binding
-    /// is what will publish it, once it is wired.
+    /// A setting was written: re-resolve what the config decides and arm the
+    /// write-back.
     #[allow(dead_code)]
     ConfigChanged,
     /// The write-back window elapsed.
@@ -72,8 +64,7 @@ impl App {
 
         // The centre reports into the task binding's channel, which the shell
         // reads in its `subscription`: that is how a `Task`-less registry reaches
-        // a `view`. A notice is logged until the notification centre's producer is
-        // wired, and says so rather than disappearing.
+        // a `view`.
         let sink: shared::task::TaskSink = crate::services::tasks::sink();
         let notice_sink: shared::notification::NoticeSink = crate::services::notifications::sink();
         let action = crate::services::notifications::task_action();

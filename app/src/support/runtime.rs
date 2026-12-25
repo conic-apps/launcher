@@ -2,8 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The tokio runtime for background work. Neither entry point may touch the UI;
-//! tasks report back through `crate::ui::services::report`.
+//! The tokio runtime for background work. Entry points must not touch the UI;
+//! callers deliver results back on the event loop.
 
 use std::{
     future::Future,

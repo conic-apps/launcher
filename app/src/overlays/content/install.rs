@@ -2,9 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Resolving and downloading one project into an instance, and copying a file the
-//! user already has into one of its content folders. UI-neutral: the caller owns
-//! the task card, the spawned future and the post-install refresh.
+//! Resolving and downloading a project into an instance, and copying files the user already has into its content folder.
 
 use std::path::{Path, PathBuf};
 
@@ -13,7 +11,7 @@ use serde_json::{Value, json};
 use download::progress::{DownloadSnapshot, DownloadState};
 use shared::task::{TaskProgress, TaskStage};
 
-use crate::overlays::content::model::{OpenDetail, Platform, RemoteKind};
+use crate::overlays::content::model::{LoaderKind, OpenDetail, Platform, RemoteKind};
 use crate::services::tasks::center::TaskHandle;
 
 /// Copies files the user already has into an instance's `kind` folder, one at a
@@ -65,7 +63,7 @@ pub(crate) async fn install(
     let runtime = instance::get_instance_by_id(instance_id)
         .await
         .map(|instance| instance.config.runtime);
-    // `InstanceRuntime.minecraft` is a plain string; empty means unset.
+    // An empty Minecraft string means unset.
     let minecraft = runtime
         .as_ref()
         .map(|runtime| runtime.minecraft.clone())
@@ -266,13 +264,7 @@ pub(crate) async fn curseforge_install_task(
 }
 
 fn curseforge_loader_type(loader: &str) -> Option<i64> {
-    match loader {
-        "forge" => Some(1),
-        "fabric" => Some(4),
-        "quilt" => Some(5),
-        "neoforge" => Some(6),
-        _ => None,
-    }
+    LoaderKind::from_key(loader).and_then(LoaderKind::curseforge_type)
 }
 
 pub(crate) fn make_task(

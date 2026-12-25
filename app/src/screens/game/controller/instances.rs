@@ -6,37 +6,15 @@
 //! listed in, and the rows — with the geometry they are placed at — that the list
 //! draws.
 //!
-//! The list is the domain's: [`instance::list_instances`] reads one
-//! `instance.toml` per instance, so `reload` runs it on the runtime and
-//! [`Listing::land`] applies the answer. Everything else here is pure: the
-//! filter, the groups, the row geometry, and the persisted view state
-//! (`controller::view_state`), which is written on a sort, a grouping, a group toggle and
-//! an instance switch — not on a search or a refresh, because a write is a few
-//! kilobytes of JSON.
-//!
-//! Rows are placed at the `row-y` they are given rather than stacked end to end,
-//! `132px` above the first group and `100px` below the last card, so the list's
-//! content height is what the caller scrolls over.
-//!
-//! What is not here:
-//!
-//! * **The card backgrounds.** `GameRow.background` was decoded off the event
-//!   loop and cached per instance id against the file's stamp. That cache, and
-//!   the decode, are the remaining work: the server's sync
-//!   [`dialogs::decode_background`](crate::overlays::dialogs::controller) is
-//!   the decode half, and it must not run per frame, so a row draws no picture
-//!   until the cache lands.
-//! * **The reveal and the FLIP motion.** The rows carry `flip` and `opacity` so
-//!   the list can animate a reorder, a collapse and later rows; the list widget
-//!   owns the animation clocks and the 50ms reveal delay.
-//! * **Playtime is read lazily and memoised** by [`Listing::playtime`], the way
-//!   the controller cached it, so a frame that draws the summary costs one
-//!   `instance/` walk the first time and nothing after it.
+//! [`instance::list_instances`] reads the instances on the runtime; [`Listing::land`]
+//! applies the answer. The filter, groups, row geometry and persisted view state
+//! are pure. Playtime is read lazily and memoised per listing.
 
 use std::collections::{BTreeMap, HashMap};
 use std::convert::identity;
 
 use crate::graphics::Tokens;
+use crate::graphics::widgets::ModLoaderKind;
 use iced::Task;
 use iced::time::{Duration, Instant};
 use instance::{Instance, ModLoaderType, SortBy};
@@ -55,13 +33,13 @@ const GROUP_HEIGHT: f32 = 42.0;
 /// An instance card's height.
 const CARD_HEIGHT: f32 = 58.0;
 
-/// The loader groups: the key a group is named by and the title it draws.
-const LOADERS: [(&str, &str); 5] = [
-    ("quilt", "Quilt"),
-    ("fabric", "Fabric"),
-    ("neoforge", "Neoforge"),
-    ("forge", "Forge"),
-    ("vanilla", "Vanilla"),
+/// The loader groups, in display order.
+const LOADERS: [ModLoaderKind; 5] = [
+    ModLoaderKind::Quilt,
+    ModLoaderKind::Fabric,
+    ModLoaderKind::Neoforge,
+    ModLoaderKind::Forge,
+    ModLoaderKind::Vanilla,
 ];
 
 /// The rows [`Listing::rows`] built: what the list draws, the height its content
@@ -89,7 +67,7 @@ pub struct Listing {
     /// The selected instance's id.
     current: Option<String>,
     /// The sort the listing was read in.
-    sort: SortBy,
+    sort: SortMode,
     /// Whether the list is grouped by loader.
     group: GroupMode,
     /// The search filter, trimmed and lower-cased when it is matched.
@@ -100,18 +78,16 @@ pub struct Listing {
     landed: bool,
     /// The playtimes already counted, so the summary costs one walk.
     playtime: HashMap<String, u64>,
-    /// Whether the next layout animates on the FLIP curve (`true`) or the
-    /// collapse curve (`false`); reset after every build.
     flip: bool,
     /// A group that was just opened and whose header the list should bring below
     /// the toolbar once the new rows are measured.
     pending_group_scroll: Option<String>,
-    /// `group-scroll-y` and `group-scroll-serial`.
+    /// The group scroll target and its serial.
     group_scroll_y: f32,
     group_scroll_serial: u64,
     /// Bumped when the selection should glide to the centre.
     selection_serial: u64,
-    /// `settling` and `toggle-locked`, as deadlines rather than timers.
+    /// Deadlines for the collapse settle and group-toggle lock.
     settle_until: Option<Instant>,
     toggle_lock_until: Option<Instant>,
 }
@@ -121,7 +97,7 @@ impl Default for Listing {
         Self {
             instances: Vec::new(),
             current: None,
-            sort: SortBy::Name,
+            sort: SortMode::Name,
             group: GroupMode::None,
             search: String::new(),
             expanded: BTreeMap::new(),
@@ -143,7 +119,7 @@ impl Listing {
     /// which groups were left open.
     pub fn new() -> Self {
         let saved = game::load();
-        let sort = sort_of(saved.sort_mode());
+        let sort = saved.sort_mode();
         let group = saved.group();
         let current = Some(saved.current_id).filter(|id| !id.is_empty());
 
@@ -209,12 +185,10 @@ impl Listing {
         &self.instances
     }
 
-    /// `GameState.has-instances`.
     pub fn has_instances(&self) -> bool {
         !self.instances.is_empty()
     }
 
-    /// `listing-ready`: a listing has landed, whether or not it holds anything.
     pub fn landed(&self) -> bool {
         self.landed
     }
@@ -231,8 +205,13 @@ impl Listing {
         self.current.as_deref()
     }
 
-    /// The sort the listing is in.
+    /// The sort the listing is in, as the domain reads it.
     pub fn sort(&self) -> SortBy {
+        to_sort_by(self.sort)
+    }
+
+    /// The sort the listing is in, as the toolbar selector shows it.
+    pub fn sort_mode(&self) -> SortMode {
         self.sort
     }
 
@@ -246,28 +225,13 @@ impl Listing {
         &self.search
     }
 
-    /// The sort key the toolbar's selector shows.
-    pub fn sort_key(&self) -> &'static str {
-        sort_key(self.sort)
-    }
-
-    /// The grouping key the toolbar's selector shows.
-    pub fn group_key(&self) -> &'static str {
-        match self.group {
-            GroupMode::Loader => "loader",
-            GroupMode::None => "none",
-        }
-    }
-
-    /// `GameState.show-placeholder`: no instances at all, or a search that matches
-    /// none.
     pub fn show_placeholder(&self) -> bool {
         self.instances.is_empty() || (!self.search.trim().is_empty() && self.filtered().is_empty())
     }
 
     /// Sets the sort and writes it. The caller re-reads the listing with
     /// [`Listing::reload`], which is what applies the new order.
-    pub fn set_sort(&mut self, sort: SortBy) {
+    pub fn set_sort(&mut self, sort: SortMode) {
         self.sort = sort;
         self.persist();
     }
@@ -290,10 +254,6 @@ impl Listing {
         self.expanded.get(key).copied().unwrap_or(true)
     }
 
-    /// Makes `key` the current instance without moving any group. Returns
-    /// whether the selection moved.
-    ///
-    /// A key that names no listed instance changes nothing.
     pub fn select(&mut self, key: &str) -> bool {
         if self.current.as_deref() == Some(key) {
             return false;
@@ -327,11 +287,8 @@ impl Listing {
         let expanded = self.expanded(key);
         let now = Instant::now();
 
-        // The list holds the locks for the whole animation: the collapse curve is
-        // 300ms and the scroll is released a little later.
         self.settle_until = Some(now + Duration::from_millis(700));
         self.toggle_lock_until = Some(now + Duration::from_millis(350));
-        // Collapsing closes the gap on the 300ms curve; opening is a FLIP.
         self.flip = !expanded;
 
         if expanded {
@@ -354,13 +311,10 @@ impl Listing {
         let filtered = self.filtered();
         Group::of(&filtered, self.group)
             .into_iter()
-            .map(|group| group.key.to_string())
+            .map(|group| group.key.key().to_string())
             .collect()
     }
 
-    /// `move-selection`: steps the current instance one place through the
-    /// displayed order, opening the target's group when grouped. The ends do
-    /// not wrap. Returns whether the selection moved.
     pub fn move_selection(&mut self, direction: i32) -> bool {
         if direction == 0 {
             return false;
@@ -372,7 +326,7 @@ impl Listing {
         for group in Group::of(&filtered, self.group) {
             for instance in group.members {
                 if seen.insert(instance.id.clone()) {
-                    ordered.push((group.key.to_string(), instance.id.clone()));
+                    ordered.push((group.key.key().to_string(), instance.id.clone()));
                 }
             }
         }
@@ -421,8 +375,6 @@ impl Listing {
         true
     }
 
-    /// `GameState.toggle-group`'s accordion rule on a saved state that carried
-    /// several open groups: keep the current instance's group and close the rest.
     pub fn normalize_expanded(&mut self) {
         if self.group != GroupMode::Loader {
             return;
@@ -431,7 +383,7 @@ impl Listing {
         let filtered = self.filtered();
         let group_keys: Vec<String> = Group::of(&filtered, self.group)
             .into_iter()
-            .map(|group| group.key.to_string())
+            .map(|group| group.key.key().to_string())
             .collect();
         let open: Vec<&String> = group_keys.iter().filter(|key| self.expanded(key)).collect();
         if open.len() <= 1 {
@@ -440,10 +392,12 @@ impl Listing {
 
         let current_group = self.current().map(|instance| {
             if instance.is_starred() {
-                "starred".to_string()
+                GroupKey::Starred
             } else {
-                loader_key(instance).to_string()
+                GroupKey::Loader(loader_kind(instance))
             }
+            .key()
+            .to_string()
         });
         let keep = current_group
             .filter(|key| open.contains(&key))
@@ -517,13 +471,14 @@ impl Listing {
         let mut current = None;
 
         for group in Group::of(&filtered, self.group) {
-            let collapsed = !self.expanded(group.key);
+            let key = group.key.key();
+            let collapsed = !self.expanded(key);
             rows.push(RowData::Group {
-                uid: format!("group:{}", group.key),
-                key: group.key.to_string(),
+                uid: format!("group:{key}"),
+                key: key.to_string(),
                 title: group.title().to_string(),
                 count: group.members.len() as i32,
-                accent: accent(tokens, group.key),
+                accent: group.accent(tokens),
                 collapsed,
                 flip: self.flip,
                 opacity: 1.0,
@@ -532,21 +487,17 @@ impl Listing {
             });
             row_y += GROUP_HEIGHT;
 
-            // A collapsed group keeps its cards in the model, at the positions
-            // they would have when open, with `opacity: 0`: the cards fade in
-            // place while the rows below glide up, never moving themselves.
             let mut member_y = row_y;
             for instance in group.members {
                 let is_current = self.current.as_deref() == Some(instance.id.as_str());
                 rows.push(RowData::Card {
-                    uid: format!("{}:{}", group.key, instance.id),
+                    uid: format!("{}:{}", key, instance.id),
                     key: instance.id.clone(),
                     name: instance.config.name.clone(),
-                    loader: loader_name(instance),
-                    accent: accent(tokens, loader_key(instance)),
+                    loader: loader_kind(instance),
+                    accent: accent(tokens, loader_kind(instance)),
                     last_played: last_played(instance.last_played),
                     current: is_current,
-                    // See the module notes: the decode cache is not ported.
                     background: None,
                     flip: self.flip,
                     opacity: if collapsed { 0.0 } else { 1.0 },
@@ -587,7 +538,7 @@ impl Listing {
                 [
                     instance.config.name.to_lowercase(),
                     runtime.minecraft.to_lowercase(),
-                    loader_key(instance).to_string(),
+                    loader_kind(instance).key().to_string(),
                 ]
                 .iter()
                 .any(|field| field.contains(&query))
@@ -599,12 +550,8 @@ impl Listing {
     fn persist(&self) {
         game::save(&InstanceViewState {
             current_id: self.current.clone().unwrap_or_default(),
-            sort: sort_key(self.sort).to_string(),
-            group_mode: match self.group {
-                GroupMode::Loader => "loader",
-                GroupMode::None => "none",
-            }
-            .to_string(),
+            sort: self.sort,
+            group_mode: self.group,
             expanded: self
                 .expanded
                 .iter()
@@ -614,10 +561,27 @@ impl Listing {
     }
 }
 
-/// One group of the list: its key, the title it draws and the instances in it.
+/// A group's identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GroupKey {
+    Starred,
+    All,
+    Loader(ModLoaderKind),
+}
+
+impl GroupKey {
+    fn key(self) -> &'static str {
+        match self {
+            Self::Starred => "starred",
+            Self::All => "all",
+            Self::Loader(loader) => loader.key(),
+        }
+    }
+}
+
+/// One group of the list: its identity and the instances in it.
 struct Group<'a> {
-    key: &'static str,
-    title: Title,
+    key: GroupKey,
     members: Vec<&'a Instance>,
 }
 
@@ -634,32 +598,29 @@ impl<'a> Group<'a> {
             .collect();
         if !favorites.is_empty() {
             groups.push(Self {
-                key: "starred",
-                title: Title::Favorites,
+                key: GroupKey::Starred,
                 members: favorites,
             });
         }
 
         match mode {
             GroupMode::Loader => {
-                for (key, title) in LOADERS {
+                for loader in LOADERS {
                     let members: Vec<&Instance> = filtered
                         .iter()
                         .copied()
-                        .filter(|instance| loader_key(instance) == key)
+                        .filter(|instance| loader_kind(instance) == loader)
                         .collect();
                     if !members.is_empty() {
                         groups.push(Self {
-                            key,
-                            title: Title::Literal(title),
+                            key: GroupKey::Loader(loader),
                             members,
                         });
                     }
                 }
             }
             GroupMode::None if !filtered.is_empty() => groups.push(Self {
-                key: "all",
-                title: Title::All,
+                key: GroupKey::All,
                 members: filtered.to_vec(),
             }),
             GroupMode::None => {}
@@ -668,53 +629,38 @@ impl<'a> Group<'a> {
         groups
     }
 
-    /// The group's title, translated: a loader's is its own name and does not
-    /// change with the language.
+    /// The group's title: a loader's is its own name and does not change with
+    /// the language.
     fn title(&self) -> &'static str {
-        match self.title {
-            Title::Favorites => crate::i18n::game::instance_group_row::favorites(),
-            Title::All => crate::i18n::game::instance_group_row::all_instances(),
-            Title::Literal(title) => title,
+        match self.key {
+            GroupKey::Starred => crate::i18n::game::instance_group_row::favorites(),
+            GroupKey::All => crate::i18n::game::instance_group_row::all_instances(),
+            GroupKey::Loader(loader) => loader.name(),
+        }
+    }
+
+    fn accent(&self, tokens: Tokens) -> iced::Color {
+        match self.key {
+            GroupKey::Starred => tokens.yellow,
+            GroupKey::All => tokens.lavender,
+            GroupKey::Loader(loader) => accent(tokens, loader),
         }
     }
 }
 
-/// Where a group's title comes from.
-#[derive(Debug, Clone, Copy)]
-enum Title {
-    /// The favourites group, which every grouping shows first.
-    Favorites,
-    /// The one group an ungrouped list shows.
-    All,
-    /// A loader's own name.
-    Literal(&'static str),
-}
-
-/// The instance's mod loader as the card tags it, `Vanilla` when it has none.
-fn loader_name(instance: &Instance) -> String {
-    instance
-        .config
-        .runtime
-        .mod_loader_type
-        .as_ref()
-        .map(ModLoaderType::to_string)
-        .unwrap_or_else(|| "Vanilla".to_string())
-}
-
-/// The instance's loader as a group key and a colour key: lower case, `vanilla`
-/// when it has none.
-fn loader_key(instance: &Instance) -> &'static str {
+/// The instance's mod loader, `Vanilla` when it has none.
+fn loader_kind(instance: &Instance) -> ModLoaderKind {
     match instance.config.runtime.mod_loader_type {
-        Some(ModLoaderType::Quilt) => "quilt",
-        Some(ModLoaderType::Fabric) => "fabric",
-        Some(ModLoaderType::Neoforge) => "neoforge",
-        Some(ModLoaderType::Forge) => "forge",
-        None => "vanilla",
+        Some(ModLoaderType::Quilt) => ModLoaderKind::Quilt,
+        Some(ModLoaderType::Fabric) => ModLoaderKind::Fabric,
+        Some(ModLoaderType::Neoforge) => ModLoaderKind::Neoforge,
+        Some(ModLoaderType::Forge) => ModLoaderKind::Forge,
+        None => ModLoaderKind::Vanilla,
     }
 }
 
-/// The sorting the domain reads the listing in, from the saved one.
-fn sort_of(mode: SortMode) -> SortBy {
+/// The sorting the domain reads the listing in.
+fn to_sort_by(mode: SortMode) -> SortBy {
     match mode {
         SortMode::Name => SortBy::Name,
         SortMode::Version => SortBy::Version,
@@ -723,22 +669,13 @@ fn sort_of(mode: SortMode) -> SortBy {
     }
 }
 
-/// …and back, as the key the view state stores.
-fn sort_key(sort: SortBy) -> &'static str {
-    match sort {
-        SortBy::Name => "name",
-        SortBy::Version => "version",
-        SortBy::LastPlayed => "lastplay",
-        SortBy::Playtime => "playtime",
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{CARD_HEIGHT, GAP_TOP, GROUP_HEIGHT, Group, Listing, sort_key, sort_of};
+    use super::{CARD_HEIGHT, GAP_TOP, GROUP_HEIGHT, Group, GroupKey, Listing, to_sort_by};
     use crate::graphics::Tokens;
     use instance::{Instance, InstanceConfig, ModLoaderType, SortBy};
 
+    use crate::graphics::widgets::ModLoaderKind;
     use crate::screens::game::controller::view_state::{GroupMode, SortMode};
 
     fn instance(id: &str, loader: Option<ModLoaderType>) -> Instance {
@@ -787,7 +724,7 @@ mod tests {
         let groups = Group::of(&[&starred], GroupMode::Loader);
 
         assert_eq!(groups.len(), 1);
-        assert_eq!(groups[0].key, "fabric");
+        assert_eq!(groups[0].key, GroupKey::Loader(ModLoaderKind::Fabric));
     }
 
     #[test]
@@ -912,17 +849,17 @@ mod tests {
     }
 
     #[test]
-    fn the_saved_sort_round_trips_through_its_key() {
-        for (mode, sort, key) in [
-            (SortMode::Name, SortBy::Name, "name"),
-            (SortMode::Version, SortBy::Version, "version"),
-            (SortMode::LastPlay, SortBy::LastPlayed, "lastplay"),
-            (SortMode::Playtime, SortBy::Playtime, "playtime"),
+    fn the_saved_sort_maps_to_the_domain_order() {
+        for (mode, sort) in [
+            (SortMode::Name, SortBy::Name),
+            (SortMode::Version, SortBy::Version),
+            (SortMode::LastPlay, SortBy::LastPlayed),
+            (SortMode::Playtime, SortBy::Playtime),
         ] {
-            // `SortBy` is opaque: the key is what round-trips, so the key is
-            // what the test can compare.
-            assert_eq!(sort_key(sort_of(mode)), key);
-            assert_eq!(sort_key(sort), key);
+            assert_eq!(
+                std::mem::discriminant(&to_sort_by(mode)),
+                std::mem::discriminant(&sort)
+            );
         }
     }
 

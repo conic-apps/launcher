@@ -23,8 +23,8 @@ pub(crate) fn is_self_updating() -> bool {
     install_form().is_self_updating()
 }
 
-/// Maps the config's channel onto the server's two; `nightly` is no longer a
-/// server channel and is served the stable one.
+/// Maps the config's channel onto the server's two; nightly has no server
+/// channel and is served stable.
 pub(crate) fn channel(configured: &config::UpdateChannel) -> Channel {
     match configured {
         config::UpdateChannel::Beta => Channel::Beta,

@@ -2,19 +2,10 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The "download the Conic Nexus
-//! extension" screen.
+//! The "download the Conic Nexus extension" screen.
 //!
-//! Two measurements and two behaviours have no iced counterpart:
-//!
-//! * The Important note needed hand placement where a wrapping `Text` one layout
-//!   level deeper measured a single line. iced measures a
-//!   wrapped `text` inside a padded `container` correctly, so the note is a
-//!   plain container here.
-//! * `width: (root.width - 12px) / 2` on the two buttons — `horizontal-stretch`
-//!   alone only splits what the labels leave over, which would make "Start
-//!   download" the wider one. iced's [`Button`] takes a fixed `button-width`, so
-//!   the screen needs the width it is given.
+//! iced's [`Button`] takes a fixed width, so the two buttons split the width the
+//! caller gives the screen.
 
 use iced::widget::{self, container, text};
 use iced::{Background, Border, Element, Length, Padding, Pixels};
@@ -22,18 +13,13 @@ use iced::{Background, Border, Element, Length, Padding, Pixels};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Button;
 
-/// The `VerticalLayout`'s 8px gaps.
 const GAP: f32 = 8.0;
 
-/// The title's `font-size: 22px`, at `line-height-factor: 1`.
 const TITLE_SIZE: f32 = 22.0;
 
-/// The paragraphs' `font-size: 14px`, at `line-height-factor: 1.5`.
 const BODY_SIZE: f32 = 14.0;
 const BODY_LINE_FACTOR: f32 = 1.5;
 
-/// The Important note's box: `x: 16px`, `y: 8px`, `width: parent.width - 34px`,
-/// `border-radius: 8px` and a 1px border.
 const NOTE_PADDING: Padding = Padding {
     top: 8.0,
     right: 18.0,
@@ -42,16 +28,12 @@ const NOTE_PADDING: Padding = Padding {
 };
 const NOTE_RADIUS: f32 = 8.0;
 
-/// `Theme.red.with-alpha(0.15)` behind the note.
 const NOTE_ALPHA: f32 = 0.15;
 
-/// The action row's `spacing: 12px`, and the `<length>` half each button takes.
 const ACTIONS_SPACING: f32 = 12.0;
 
-/// `transparentize(0.1)`, the alpha of every label.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// `Download the Conic Nexus extension`.
 fn title() -> &'static str {
     crate::i18n::multiplayer::multiplayer::download_the_conic_nexus_extension()
 }
@@ -62,12 +44,10 @@ fn first() -> &'static str {
     crate::i18n::multiplayer::multiplayer::the_conic_nexus_extension_is_built_on_easytier_and_implements_the_scaffolding_protocol_so_it_can_play_together_with_many_other_launchers_hmcl_included()
 }
 
-/// `Conic Nexus only uses P2P connections. …`.
 fn second() -> &'static str {
     crate::i18n::multiplayer::multiplayer::conic_nexus_only_uses_p2p_connections_once_the_room_is_up_its_members_connect_to_each_other_directly_no_third_party_server_relays_your_traffic_how_well_it_works_depends_on_the_network_conditions_of_everyone_taking_part()
 }
 
-/// `Please note that you must strictly obey all laws and regulations …`.
 fn note() -> &'static str {
     crate::i18n::multiplayer::multiplayer::please_note_that_you_must_strictly_obey_all_laws_and_regulations_of_your_country_and_region_throughout_the_whole_multiplayer_session()
 }
@@ -79,12 +59,10 @@ fn start() -> &'static str {
     crate::i18n::multiplayer::multiplayer::start_download()
 }
 
-/// `MultiplayerDownloadDescription`'s callbacks.
+/// The download screen's callbacks.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MultiplayerDownloadDescriptionMessage {
-    /// `MultiplayerState.close()`.
     Close,
-    /// `MultiplayerState.component = "downloadProgress"`.
     StartDownload,
 }
 
@@ -106,7 +84,7 @@ impl MultiplayerDownloadDescription {
         self
     }
 
-    /// `root.action-width`: an exact half each.
+    /// An exact half of the action row each.
     fn action_width(&self) -> f32 {
         ((self.content_width - ACTIONS_SPACING) / 2.0).max(0.0)
     }
@@ -147,8 +125,6 @@ impl MultiplayerDownloadDescription {
         .into()
     }
 
-    /// The red note: 15% `Theme.red` behind it, a `Theme.red` border and the
-    /// text in `Theme.red`.
     fn note(&self, tokens: Tokens) -> Element<'static, MultiplayerDownloadDescriptionMessage> {
         container(
             text(note())

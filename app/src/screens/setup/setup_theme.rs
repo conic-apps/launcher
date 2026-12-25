@@ -2,67 +2,54 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The appearance step — the theme group
-//! without a title, at full width.
-//!
-//! The step shows the follow-system row and then `ThemeRow`, the four flavour
-//! swatches. `ThemeRow` is the same overlay component the appearance settings
-//! draw, and it sits in the group as its last child so it rounds the two bottom
-//! corners.
-//!
-//! The flavour the swatches are checked against is `Tokens.flavor` while
-//! follow-system is on and the configured value otherwise, which the caller
-//! resolves. A chosen tile arms
-//! [`Tokens::transitions_enabled`], the same way the follow-system switch does.
+//! The appearance step: the follow-system row and the four flavour swatches,
+//! using the same theme row as the appearance settings.
 
 use iced::widget::column;
 use iced::{Element, Length, Padding};
 
 use crate::graphics::Tokens;
+use crate::graphics::theme::Flavor;
 use crate::graphics::widgets::{SettingGroup, SettingItem, Switch};
 
 use crate::overlays::settings::theme_row::{self, ThemeRow};
 
 use super::wizard_text::{WizardMessage, WizardTitle};
 
-/// The inner `VerticalLayout`'s `padding-top`, the gap between the paragraph and
-/// the group.
 const GROUP_TOP: f32 = 16.0;
 
 /// This step's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `AppConfig.theme-follow-system`, with the value the switch moved to.
+    /// The follow-system switch moved.
     FollowSystem(bool),
-    /// `ThemeRow.chosen`: the new `AppConfig.theme`.
-    Theme(&'static str),
+    /// A theme tile was chosen.
+    Theme(Flavor),
 }
 
 /// The appearance step.
-pub struct SetupTheme<'a> {
+pub struct SetupTheme {
     follow_system: bool,
-    selected_theme: &'a str,
+    selected_theme: Flavor,
     previews: [Option<iced::widget::image::Handle>; 4],
 }
 
-impl<'a> SetupTheme<'a> {
+impl SetupTheme {
     pub fn new() -> Self {
         Self {
-            // `AppConfig.theme-follow-system`'s default.
             follow_system: true,
-            selected_theme: "",
+            selected_theme: Flavor::default(),
             previews: [None, None, None, None],
         }
     }
 
-    /// `AppConfig.theme-follow-system`.
     pub fn follow_system(mut self, follow_system: bool) -> Self {
         self.follow_system = follow_system;
         self
     }
 
-    /// `Theme.active`: the flavour the tiles outline.
-    pub fn selected_theme(mut self, selected_theme: &'a str) -> Self {
+    /// The flavour the tiles outline.
+    pub fn selected_theme(mut self, selected_theme: Flavor) -> Self {
         self.selected_theme = selected_theme;
         self
     }
@@ -73,7 +60,7 @@ impl<'a> SetupTheme<'a> {
         self
     }
 
-    pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let follow_system = SettingItem::new(
             tokens,
             crate::i18n::setup::setup_theme::follow_system_dark_mode(),
@@ -95,9 +82,10 @@ impl<'a> SetupTheme<'a> {
             .swatches_disabled(self.follow_system)
             .previews(self.previews);
 
-        let tile_view: Element<'a, Message> = tiles.view(tokens).map(|message| match message {
-            theme_row::Message::Chosen(theme) => Message::Theme(theme),
-        });
+        let tile_view: Element<'static, Message> =
+            tiles.view(tokens).map(|message| match message {
+                theme_row::Message::Chosen(theme) => Message::Theme(theme),
+            });
 
         let group = SettingGroup::new(tokens, [follow_system.into(), tile_view]);
 
@@ -119,7 +107,7 @@ impl<'a> SetupTheme<'a> {
     }
 }
 
-impl Default for SetupTheme<'_> {
+impl Default for SetupTheme {
     fn default() -> Self {
         Self::new()
     }

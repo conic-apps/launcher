@@ -2,15 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The storage step.
+//! The storage step: three navigable rows, one per root the bootstrap file
+//! chooses.
 //!
-//! Three navigable rows, one per root the bootstrap file chooses. Picking a
-//! folder only updates the row: Rust applies the choice at `finish`, since a
-//! launcher-data change moves `config.toml` and needs a restart. So the rows
-//! report [`Message::Pick`] and nothing here changes.
-//!
-//! Opening the OS picker belongs to the wizard's Rust side, which is why this step
-//! only names the root that was asked for.
+//! Picking a folder only reports which root was asked for; the controller opens
+//! the OS picker and applies the choice at `finish`, since a launcher-data change
+//! moves `config.toml` and needs a restart.
 
 use iced::widget::column;
 use iced::{Element, Length};
@@ -20,8 +17,6 @@ use crate::graphics::widgets::{SettingGroup, SettingItem};
 
 use super::wizard_text::{WizardMessage, WizardTitle};
 
-/// The step's `VerticalLayout` spacing: the title's own 8px margin, then the gap
-/// above the group.
 const SPACING: f32 = 16.0;
 
 /// Which root the user asked to change.
@@ -38,7 +33,7 @@ pub enum PickStorage {
 /// This step's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `pick-storage`: the row was clicked.
+    /// The row was clicked.
     Pick(PickStorage),
 }
 
@@ -58,19 +53,16 @@ impl<'a> SetupStorage<'a> {
         }
     }
 
-    /// `AppConfig.launcher-location`.
     pub fn launcher_location(mut self, location: &'a str) -> Self {
         self.launcher_location = location;
         self
     }
 
-    /// `AppConfig.minecraft-location`.
     pub fn minecraft_location(mut self, location: &'a str) -> Self {
         self.minecraft_location = location;
         self
     }
 
-    /// `AppConfig.instances-location`.
     pub fn instances_location(mut self, location: &'a str) -> Self {
         self.instances_location = location;
         self

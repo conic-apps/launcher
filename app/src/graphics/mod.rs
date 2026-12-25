@@ -8,11 +8,9 @@
 //! Kept as a directory of its own inside the frontend. Nothing here reaches the
 //! domain crates: a `view` takes plain data and returns an [`iced::Element`].
 
-// These were a library's public API until they moved in here; a binary crate has
-// no exported surface, so every re-export reads as unused.
+// A binary crate has no exported surface, so re-exports and audit-only items read
+// as unused.
 #![allow(unused_imports)]
-// The design system and the overlay surfaces were a library: a binary crate has no
-// exported surface, so what only the audit hooks render reads as dead.
 #![allow(dead_code)]
 
 pub mod fonts;
@@ -26,9 +24,8 @@ pub mod widgets;
 pub use styles::{ButtonClass, ButtonOverrides, ContainerClass};
 pub use theme::{Flavor, Tokens};
 
-/// A sass-style channel mix of two colors.
+/// Mixes two colors, weighing `factor` toward `from`.
 ///
-/// `factor` weighs the receiver: `color_mix(a, b, 0.9)` is 90% `a` and 10% `b`.
 /// The alpha is weighed the same way, so a translucent veil mixed over an opaque
 /// track lightens it instead of replacing it.
 pub fn color_mix(from: iced::Color, other: iced::Color, factor: f32) -> iced::Color {

@@ -4,17 +4,13 @@
 
 //! The widget styles the design system is built from.
 //!
-//! Every function takes the resolved [`Tokens`] and the widget's class, and
-//! returns the style iced's widget of that kind expects. Call sites pass
-//! `.style(move |_, status| tokens.button(ButtonClass::Default, status))`, so a
-//! color is never written into a view.
+//! Every function takes the resolved [`Tokens`] and the widget's class and
+//! returns the style iced's widget of that kind expects, so colors are never
+//! written into a view.
 //!
-//! Two things iced cannot express are handled here rather than at call sites:
-//!
-//! * There is no per-widget opacity, so a disabled control's colors carry the
-//!   alpha themselves.
-//! * There is no per-widget transform, so a press/hover scale lives in
-//!   [`iced::widget::Scaled`].
+//! iced has no per-widget opacity or transform: a disabled control's colors
+//! carry the alpha themselves, and a press/hover scale lives in
+//! [`iced::widget::Scaled`].
 
 use iced::widget::button;
 use iced::widget::{
@@ -28,10 +24,10 @@ use crate::graphics::theme::Tokens;
 /// per-widget opacity.
 const DISABLED: f32 = 0.5;
 
-/// `transparentize(0.15)`.
+/// Alpha applied to a hovered surface color.
 const HOVER_SOLID: f32 = 0.85;
 
-/// `transparentize(0.1)`, the default label alpha of every control.
+/// The default label alpha of every control.
 const LABEL: f32 = 0.9;
 
 /// What a button paints behind its label.
@@ -355,11 +351,11 @@ impl Tokens {
 pub enum ContainerClass {
     /// A bare surface with no border: the window body, a sidebar.
     Panel,
-    /// `Theme.card-background` and `Theme.card-border`.
+    /// The card surface and its border.
     Card,
-    /// `Theme.dialog-background` and `Theme.dialog-border`.
+    /// The dialog surface and its border.
     Dialog,
-    /// `Theme.setting-item-background`.
+    /// The setting row surface.
     SettingItem,
     /// No paint at all, for layout-only wrappers.
     Transparent,

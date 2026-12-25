@@ -21,20 +21,17 @@ use super::Dialog;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::ScrollView;
 
-/// `dialog-width: 520px`, `dialog-height: 480px`.
 const WIDTH: f32 = 520.0;
 const HEIGHT: f32 = 480.0;
 
-/// The body's inset from the shell's content slot (`x: 4px` and the 8px padding).
 const PADDING: f32 = 8.0;
 const SPACING: f32 = 8.0;
 
-/// `License not declared`.
 fn no_license() -> &'static str {
     crate::i18n::dialogs::licenses_dialog::license_not_declared()
 }
 
-/// One row of either list, as the `Licenses` global holds it.
+/// One row of either list.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LicenseEntry {
     pub name: String,
@@ -62,8 +59,7 @@ impl LicenseEntry {
         }
     }
 
-    /// A typeface, which carries no version: `Licenses.fonts` rows read the name
-    /// alone.
+    /// A typeface, which carries no version.
     pub fn font(
         name: impl Into<String>,
         license: impl Into<String>,
@@ -79,8 +75,7 @@ impl LicenseEntry {
         }
     }
 
-    /// `entry.name + " " + entry.version`, or the bare name when there is no
-    /// version to add.
+    /// The name and version, or the bare name when there is no version.
     fn title(&self) -> String {
         if self.version.is_empty() {
             self.name.clone()
@@ -99,7 +94,7 @@ pub struct LicensesDialog {
 }
 
 impl LicensesDialog {
-    /// The default: closed, both lists empty.
+    /// Closed, with both lists empty.
     pub fn new() -> Self {
         Self {
             visible: false,
@@ -108,25 +103,22 @@ impl LicensesDialog {
         }
     }
 
-    /// `Dialogs.licenses-visible`.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
     }
 
-    /// `Licenses.crates`.
     pub fn crates(mut self, crates: impl IntoIterator<Item = LicenseEntry>) -> Self {
         self.crates = crates.into_iter().collect();
         self
     }
 
-    /// `Licenses.fonts`.
     pub fn fonts(mut self, fonts: impl IntoIterator<Item = LicenseEntry>) -> Self {
         self.fonts = fonts.into_iter().collect();
         self
     }
 
-    /// `rows`: the two lists behind one scrollbar.
+    /// The two lists behind one scrollbar.
     pub fn rows(&self) -> usize {
         self.crates.len() + self.fonts.len()
     }
@@ -196,14 +188,14 @@ fn author_text(entry: &LicenseEntry) -> String {
     }
 }
 
-/// `LicensesDialog`'s three callbacks.
+/// The dialog's three callbacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
     /// A crate row was pressed: its URL is opened.
     OpenCrate(usize),
     /// A typeface row was pressed.
     OpenFont(usize),
-    /// `dismissed`: the dim was pressed, which closes the dialog.
+    /// The dim was pressed, which closes the dialog.
     Dismiss,
 }
 

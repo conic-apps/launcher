@@ -2,16 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The news browser's search field and its three
-//! fixed filter rows (type, year, month).
+//! The news browser's search field and its three fixed filter rows (type, year,
+//! month).
 //!
-//! iced publishes no measured width, so [`NewsFilterRow`] breaks the chips onto
-//! lines with `graphics::layout::wrap` using the same text estimate the caller's
-//! row heights use; [`Chip`] owns the 120ms background transition and
-//! [`SearchButton`] swaps to the inverse glyph while pressed.
-//!
-//! `NewsSearch.query` is the caller's: [`NewsSearchPanel`] takes the string and
-//! reports what was typed, and the field's focus is iced's own.
+//! iced publishes no measured width, so [`NewsFilterRow`] wraps chips with
+//! `graphics::layout::wrap`; the caller owns the query and iced owns focus.
 
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -25,38 +20,28 @@ use crate::graphics::widgets::{AppIcon, Chip, SearchButton};
 use super::NewsChip;
 use crate::graphics::theme::Tokens;
 
-/// The panel's `padding: 24px` and `spacing: 16px`.
 const PADDING: f32 = 24.0;
 const SPACING: f32 = 16.0;
 
-/// `Theme.crust.with-alpha(0.92)`: the panel's own fill.
 const PANEL_ALPHA: f32 = 0.92;
 
-/// The 16px gap below the panel's fill.
 const BELOW: f32 = 16.0;
 
-/// The search row: `height: 36px`, `spacing: 8px`, and an 8px radius on both
-/// halves.
 const SEARCH_HEIGHT: f32 = 36.0;
 const SEARCH_SPACING: f32 = 8.0;
 const SEARCH_RADIUS: f32 = 8.0;
 
-/// The field's own `x: 12px` inset.
 const FIELD_INSET: f32 = 12.0;
 const FIELD_SIZE: f32 = 13.0;
 
 /// The magnifier in the button.
 const SEARCH_ICON: f32 = 16.0;
 
-/// `transparentize(0.1)`.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// The filter rows sit inside the search field's edges, `padding: 0 8px`.
 const ROWS_INSET: f32 = 8.0;
 const ROWS_SPACING: f32 = 8.0;
 
-/// The chips: `height: 20px`, 8px of padding each side, 12px apart in a row and
-/// 10px after the row's label.
 const CHIP_HEIGHT: f32 = 20.0;
 const CHIP_PADDING_X: f32 = 8.0;
 const CHIP_SIZE: f32 = 12.0;
@@ -64,21 +49,28 @@ const CHIP_RADIUS: f32 = 999.0;
 const CHIP_SPACING: f32 = 6.0;
 const ROW_SPACING: f32 = 10.0;
 
-/// The row label's `min-width: 52px` and `font-size: 12px`.
 const ROW_LABEL_WIDTH: f32 = 52.0;
 const ROW_LABEL_SIZE: f32 = 12.0;
+
+/// Which filter row a chip belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FilterRow {
+    Type,
+    Year,
+    Month,
+}
 
 /// One filter chip.
 pub struct NewsChipView<'a, Message> {
     tokens: Tokens,
-    row_key: &'a str,
+    row_key: FilterRow,
     chip: &'a NewsChip,
     on_clicked: Option<Message>,
 }
 
 impl<'a, Message> NewsChipView<'a, Message> {
     /// A chip that labels itself from its row and value.
-    pub fn new(tokens: Tokens, row_key: &'a str, chip: &'a NewsChip) -> Self {
+    pub fn new(tokens: Tokens, row_key: FilterRow, chip: &'a NewsChip) -> Self {
         Self {
             tokens,
             row_key,
@@ -87,8 +79,6 @@ impl<'a, Message> NewsChipView<'a, Message> {
         }
     }
 
-    /// `clicked`: the chip reports itself, which is what `chip-clicked(row-key,
-    /// value)` carried.
     pub fn on_clicked(mut self, message: Message) -> Self {
         self.on_clicked = Some(message);
         self
@@ -121,8 +111,8 @@ impl<'a, Message> NewsChipView<'a, Message> {
     }
 }
 
-/// What a chip reports: `chip-clicked(row-key, value)`.
-type OnChipClicked<'a, Message> = Rc<dyn Fn(&str, &str) -> Message + 'a>;
+/// What a chip reports: its row and value.
+type OnChipClicked<'a, Message> = Rc<dyn Fn(FilterRow, &str) -> Message + 'a>;
 
 /// The query as the reader types it.
 type OnInput<'a, Message> = Rc<dyn Fn(String) -> Message + 'a>;
@@ -130,7 +120,7 @@ type OnInput<'a, Message> = Rc<dyn Fn(String) -> Message + 'a>;
 /// One filter row: its label, then its chips.
 pub struct NewsFilterRow<'a, Message> {
     tokens: Tokens,
-    row_key: &'a str,
+    row_key: FilterRow,
     chips: &'a [NewsChip],
     row_height: f32,
     /// The width the chips wrap inside. Zero draws them on one line, which is
@@ -140,8 +130,7 @@ pub struct NewsFilterRow<'a, Message> {
 }
 
 impl<'a, Message> NewsFilterRow<'a, Message> {
-    /// An empty row 20px tall.
-    pub fn new(tokens: Tokens, row_key: &'a str) -> Self {
+    pub fn new(tokens: Tokens, row_key: FilterRow) -> Self {
         Self {
             tokens,
             row_key,
@@ -152,13 +141,11 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
         }
     }
 
-    /// `row-key`: the key `chip-clicked` reports with the chip's value.
-    pub fn row_key(mut self, row_key: &'a str) -> Self {
+    pub fn row_key(mut self, row_key: FilterRow) -> Self {
         self.row_key = row_key;
         self
     }
 
-    /// `chips`.
     pub fn chips(mut self, chips: &'a [NewsChip]) -> Self {
         self.chips = chips;
         self
@@ -170,14 +157,13 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
         self
     }
 
-    /// `row-height`: the height Rust computed for the wrapped row.
     pub fn row_height(mut self, row_height: f32) -> Self {
         self.row_height = row_height;
         self
     }
 
-    /// The `chip-clicked(row-key, value)` callback.
-    pub fn on_clicked(mut self, on_clicked: impl Fn(&str, &str) -> Message + 'a) -> Self {
+    /// The callback for a pressed chip.
+    pub fn on_clicked(mut self, on_clicked: impl Fn(FilterRow, &str) -> Message + 'a) -> Self {
         self.on_clicked = Some(Rc::new(on_clicked));
         self
     }
@@ -255,33 +241,31 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
     }
 }
 
-/// `NewsText.row-label`: the three rows' labels.
-fn row_label(row_key: &str) -> &'static str {
+/// The three rows' labels.
+fn row_label(row_key: FilterRow) -> &'static str {
     match row_key {
-        "type" => crate::i18n::news::news_search_panel::type_label(),
-        "year" => crate::i18n::news::news_search_panel::year(),
-        "month" => crate::i18n::news::news_search_panel::month(),
-        _ => "",
+        FilterRow::Type => crate::i18n::news::news_search_panel::type_label(),
+        FilterRow::Year => crate::i18n::news::news_search_panel::year(),
+        FilterRow::Month => crate::i18n::news::news_search_panel::month(),
     }
 }
 
 /// One chip's label, from its row, value and own text.
-fn chip_label(row_key: &str, chip: &NewsChip) -> String {
+fn chip_label(row_key: FilterRow, chip: &NewsChip) -> String {
     if chip.value.is_empty() {
         return crate::i18n::news::news_search_panel::all().to_owned();
     }
 
     match row_key {
-        "type" if chip.value == "changelog" => {
+        FilterRow::Type if chip.value == "changelog" => {
             crate::i18n::news::news_search_panel::java_changelog().to_owned()
         }
-        "type" => crate::i18n::news::news_search_panel::mojang_news().to_owned(),
-        "month" => month_label(&chip.value),
-        _ => chip.text.clone(),
+        FilterRow::Type => crate::i18n::news::news_search_panel::mojang_news().to_owned(),
+        FilterRow::Month => month_label(&chip.value),
+        FilterRow::Year => chip.text.clone(),
     }
 }
 
-/// `NewsText.month-label`: the twelve abbreviations, over the chip's own number.
 fn month_label(value: &str) -> String {
     let name = match value {
         "1" => crate::i18n::news::news_search_panel::jan(),
@@ -321,9 +305,9 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
         Self {
             tokens,
             query: Cow::Borrowed(""),
-            type_row: NewsFilterRow::new(tokens, "type"),
-            year_row: NewsFilterRow::new(tokens, "year"),
-            month_row: NewsFilterRow::new(tokens, "month"),
+            type_row: NewsFilterRow::new(tokens, FilterRow::Type),
+            year_row: NewsFilterRow::new(tokens, FilterRow::Year),
+            month_row: NewsFilterRow::new(tokens, FilterRow::Month),
             on_input: None,
             on_search: None,
             available_width: 0.0,
@@ -340,31 +324,26 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
         self
     }
 
-    /// `NewsSearch.query`.
     pub fn query(mut self, query: impl Into<Cow<'a, str>>) -> Self {
         self.query = query.into();
         self
     }
 
-    /// `NewsSearch.type-chips`.
     pub fn type_chips(mut self, chips: &'a [NewsChip]) -> Self {
         self.type_row = self.type_row.chips(chips);
         self
     }
 
-    /// `NewsSearch.year-chips`.
     pub fn year_chips(mut self, chips: &'a [NewsChip]) -> Self {
         self.year_row = self.year_row.chips(chips);
         self
     }
 
-    /// `NewsSearch.month-chips`.
     pub fn month_chips(mut self, chips: &'a [NewsChip]) -> Self {
         self.month_row = self.month_row.chips(chips);
         self
     }
 
-    /// `NewsSearch.type-row-height`, `year-row-height`, `month-row-height`.
     pub fn row_heights(mut self, type_height: f32, year_height: f32, month_height: f32) -> Self {
         self.type_row = self.type_row.row_height(type_height);
         self.year_row = self.year_row.row_height(year_height);
@@ -372,39 +351,35 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
         self
     }
 
-    /// The `chip-clicked(row-key, value)` callback; `NewsSearch.chip-clicked`.
-    pub fn on_chip_clicked(mut self, on_clicked: impl Fn(&str, &str) -> Message + 'a) -> Self
+    /// The chip-clicked callback.
+    pub fn on_chip_clicked(mut self, on_clicked: impl Fn(FilterRow, &str) -> Message + 'a) -> Self
     where
         Message: 'a,
     {
         let on_clicked = Rc::new(on_clicked);
 
-        let by_row = |key: &'static str| {
+        let by_row = |row: FilterRow| {
             let on_clicked = Rc::clone(&on_clicked);
 
-            move |_row_key: &str, value: &str| on_clicked(key, value)
+            move |_row: FilterRow, value: &str| on_clicked(row, value)
         };
 
-        self.type_row = self.type_row.on_clicked(by_row("type"));
-        self.year_row = self.year_row.on_clicked(by_row("year"));
-        self.month_row = self.month_row.on_clicked(by_row("month"));
+        self.type_row = self.type_row.on_clicked(by_row(FilterRow::Type));
+        self.year_row = self.year_row.on_clicked(by_row(FilterRow::Year));
+        self.month_row = self.month_row.on_clicked(by_row(FilterRow::Month));
         self
     }
 
-    /// `NewsSearch.query` written back as the reader types.
     pub fn on_input(mut self, on_input: impl Fn(String) -> Message + 'a) -> Self {
         self.on_input = Some(Rc::new(on_input));
         self
     }
 
-    /// The field's `accepted` and the magnifier button, both `NewsSearch.search`.
     pub fn on_search(mut self, message: Message) -> Self {
         self.on_search = Some(message);
         self
     }
 
-    /// The height the panel takes, matching `NewsSearchPanel`'s own layout: its
-    /// content plus the 16px gap below the fill.
     pub fn preferred_height(&self) -> f32 {
         let rows = self.type_row.preferred_height()
             + self.year_row.preferred_height()
@@ -482,8 +457,6 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
             .padding(Padding::from(PADDING))
             .width(Length::Fill);
 
-        // The fill carries the panel's own height; the 16px below it is the
-        // layout's.
         column![
             container(content)
                 .width(Length::Fill)
@@ -500,8 +473,7 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
     }
 }
 
-/// The search field's own fill: `surface-1` under the pointer, `surface-0` at
-/// rest.
+/// The search field's fill.
 fn field_style(tokens: Tokens, status: text_input::Status) -> text_input::Style {
     let active = matches!(
         status,
@@ -532,25 +504,24 @@ fn fade(mut color: Color, alpha: f32) -> Color {
     color
 }
 
-/// `NewsSearchPanel`'s callbacks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
-    /// `NewsSearch.query`, as the reader types.
     Input(String),
-    /// `NewsSearch.search`: the field's Enter, or the magnifier.
     Search,
-    /// `NewsSearch.chip-clicked(row-key, value)`.
-    ChipClicked { row_key: String, value: String },
+    /// A filter chip was pressed.
+    ChipClicked {
+        row: FilterRow,
+        value: String,
+    },
 }
 
 #[cfg(test)]
 mod tests {
     use iced::{Element, Length};
 
-    use super::{Message, NewsChip, NewsFilterRow, NewsSearchPanel};
+    use super::{FilterRow, Message, NewsChip, NewsFilterRow, NewsSearchPanel};
     use crate::graphics::theme::Tokens;
 
-    /// The panel is as wide as its host and carries the 16px gap below its fill.
     #[test]
     fn the_search_panel_keeps_its_gap_below_the_fill() {
         let panel = NewsSearchPanel::new(Tokens::default());
@@ -563,13 +534,13 @@ mod tests {
     #[test]
     fn a_row_reports_its_own_key_with_the_chip_value() {
         let chips = [NewsChip::new("2024", "2024")];
-        let row = NewsFilterRow::<Message>::new(Tokens::default(), "year")
+        let row = NewsFilterRow::<Message>::new(Tokens::default(), FilterRow::Year)
             .chips(&chips)
-            .on_clicked(|row_key, value| Message::ChipClicked {
-                row_key: row_key.to_owned(),
+            .on_clicked(|row, value| Message::ChipClicked {
+                row,
                 value: value.to_owned(),
             });
 
-        assert_eq!(row.row_key, "year");
+        assert_eq!(row.row_key, FilterRow::Year);
     }
 }

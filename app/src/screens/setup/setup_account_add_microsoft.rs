@@ -2,34 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! "Sign in with Microsoft",
-//! the add-account step's first screen, in its four states — the browser flow, the
-//! device code, the wait and the error.
+//! "Sign in with Microsoft", the add-account step's first screen, in its browser,
+//! device-code, processing and error states.
 //!
-//! The two paragraphs that carry a link use iced's `rich_text`: spans, a link per
-//! span, and `on_link_click`, which underlines the link while the pointer is on
-//! it. The link colour is the theme's blue.
-//!
-//! Three things do not survive, and what stands in for them:
-//!
-//! * Spacing out the device code. iced's `Text` has no letter spacing, so the code
-//!   is drawn with the spacing the font gives it.
-//! * The code box's fixed twenty-character width: nothing can measure text while a
-//!   `view` is being built, so the box fits the code it holds.
-//! * The "Copied!" hints. iced gives the hover to the widget and not to the screen,
-//!   so the click sets the flag and the leaving does not clear it. The adapter is
-//!   where the clear belongs: it sees the pointer leave as the next event
-//!   elsewhere.
-//!
-//! The swap's state and its two timers are [`StepSwap`], which the screen owns;
-//! [`SetupAccountAddMicrosoft::swap`] is what it hands in, and [`direction_for`]
-//! is the rule for later states sliding in from the right and the first one
-//! sliding back from the left.
-//!
-//! Two jobs are the adapter's, not a view's: it binds a loopback listener while
-//! the browser flow is on show, released again when the view leaves, and the
-//! device code counts down a second at a time.
-//! Both key on the mounted view, which [`StepSwap::shown`] reports.
+//! The swap state is [`StepSwap`], owned by the screen; [`direction_for`] decides
+//! which way later states slide in. iced's text has no letter spacing and a `view`
+//! cannot measure text, so the device code keeps the font's spacing and its box
+//! fits the code.
 
 use iced::advanced::text::Wrapping;
 use iced::widget::{Space, column, container, rich_text, row, span, text};
@@ -38,53 +17,39 @@ use iced::{Color, Element, Length, Padding, alignment};
 use crate::graphics::Tokens;
 use crate::graphics::widgets::containers::slide_transition::{Direction, Phase};
 use crate::graphics::widgets::{Button, Loading, SlideTransition, TooltipArea};
+use crate::overlays::account_add::{LoginProgress, MicrosoftView};
 
 use super::pointer_fill::{Durations, PointerFill};
 use super::step_swap::StepSwap;
 
-/// The paragraphs' `default-font-size` and the wait screen's label.
 const PARAGRAPH_SIZE: f32 = 14.0;
-/// `default-text-color.transparentize(0.1)`.
 const PARAGRAPH_ALPHA: f32 = 0.9;
-
-/// `link-margin`: the gap under the paragraph, above its box — wider than the
-/// dialog copy's 8px, because the step has no panel padding around it.
 const LINK_MARGIN: f32 = 36.0;
-
-/// The device-code box: 48px tall, a 1px `controllers-border` hairline, the
-/// `controllers-border-radius` corner, and a 20px bold code.
 const CODE_BOX_HEIGHT: f32 = 48.0;
 const CODE_SIZE: f32 = 20.0;
 const CODE_WEIGHT: iced::font::Weight = iced::font::Weight::Bold;
-/// `font-size: Theme.font-size-base` of the invisible "0" glyph.
 const CODE_BORDER_WIDTH: f32 = 1.0;
-
-/// The wait screen's box, spinner and label.
 const PROCESSING_HEIGHT: f32 = 120.0;
 const LOADING_SIZE: f32 = 40.0;
 const LOADING_STROKE: f32 = 5.0;
 const LOADING_GAP: f32 = 12.0;
 const PROGRESS_SPACING: f32 = 8.0;
-
-/// The login link's row: its label, the box it sits in, and its inset.
 const LINK_LABEL_SIZE: f32 = 14.0;
 const LINK_BOX_HEIGHT: f32 = 30.0;
 const LINK_BOX_INSET: f32 = 8.0;
 const LINK_TEXT_SIZE: f32 = 12.5;
-
-/// `animate background { duration: 100ms }`.
 const DURATION: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// A link in one of the two paragraphs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Link {
-    /// `conic:open-verification`: opens the verification page.
+    /// Opens the verification page.
     OpenVerification,
-    /// `conic:use-auth-code`: back to the browser flow.
+    /// Back to the browser flow.
     UseAuthCode,
-    /// `conic:copy-link`: copies the login URL.
+    /// Copies the login URL.
     Copy,
-    /// `conic:device-code`: the device-code flow instead.
+    /// The device-code flow instead.
     UseDeviceCode,
 }
 
@@ -93,46 +58,57 @@ pub enum Link {
 pub enum Message {
     /// A link of one of the two paragraphs was clicked.
     Link(Link),
-    /// `copy-text`: the device code was clicked.
+    /// The device code was clicked.
     CopyCode,
-    /// The `Log in` button: open the URL Rust put in `auth-code-login-url`.
+    /// The `Log in` button: open the login URL.
     OpenLoginUrl,
     /// The device code lost a second.
     Countdown,
 }
 
-/// The direction of a swap to `view`: the later states slide in from the right,
-/// and the first one slides back from the left.
-pub fn direction_for(view: &str) -> Direction {
+/// The direction a swap to `view` slides in from: later states enter from the
+/// left, the browser screen from the right.
+pub fn direction_for(view: MicrosoftView) -> Direction {
     match view {
-        "processing" | "error" | "device-code" => Direction::Left,
-        _ => Direction::Right,
+        MicrosoftView::Processing | MicrosoftView::Error | MicrosoftView::DeviceCode => {
+            Direction::Left
+        }
+        MicrosoftView::AuthCode | MicrosoftView::Waiting => Direction::Right,
     }
 }
 
-/// The progress step's label.
-fn progress_text(job: &str) -> &'static str {
-    match job {
-        "prepare" => crate::i18n::account::account_add_microsoft::preparing_to_log_in(),
-        "request-device-code" => {
+fn progress_text(progress: Option<LoginProgress>) -> &'static str {
+    match progress {
+        Some(LoginProgress::Prepare) => {
+            crate::i18n::account::account_add_microsoft::preparing_to_log_in()
+        }
+        Some(LoginProgress::RequestDeviceCode) => {
             crate::i18n::account::account_add_microsoft::requesting_a_device_code()
         }
-        "redeem-access-token" => {
+        Some(LoginProgress::RedeemAccessToken) => {
             crate::i18n::account::account_add_microsoft::getting_the_access_token()
         }
-        "xbox-authenticate" => crate::i18n::account::account_add_microsoft::signing_in_to_xbox(),
-        "xsts-authenticate" => crate::i18n::account::account_add_microsoft::verifying_xsts(),
-        "minecraft-authenticate" => {
+        Some(LoginProgress::XboxAuthenticate) => {
+            crate::i18n::account::account_add_microsoft::signing_in_to_xbox()
+        }
+        Some(LoginProgress::XstsAuthenticate) => {
+            crate::i18n::account::account_add_microsoft::verifying_xsts()
+        }
+        Some(LoginProgress::MinecraftAuthenticate) => {
             crate::i18n::account::account_add_microsoft::getting_the_minecraft_access_token()
         }
-        "get-profile" => crate::i18n::account::account_add_microsoft::getting_the_game_profile(),
-        "save-account" => crate::i18n::account::account_add_microsoft::saving_the_account(),
-        _ => "",
+        Some(LoginProgress::GetProfile) => {
+            crate::i18n::account::account_add_microsoft::getting_the_game_profile()
+        }
+        Some(LoginProgress::SaveAccount) => {
+            crate::i18n::account::account_add_microsoft::saving_the_account()
+        }
+        None => "",
     }
 }
 
-/// The countdown under the device code: `"{} sec"`, or `"{} min {} sec"` past a
-/// minute.
+/// The countdown under the device code, in seconds under a minute and minutes
+/// plus seconds above.
 fn countdown_text(seconds: i32) -> String {
     if seconds < 60 {
         crate::i18n::account::account_add_microsoft::seconds().replace("{}", &seconds.to_string())
@@ -146,8 +122,8 @@ fn countdown_text(seconds: i32) -> String {
 
 /// "Sign in with Microsoft".
 pub struct SetupAccountAddMicrosoft<'a> {
-    view: &'a str,
-    progress: &'a str,
+    view: MicrosoftView,
+    progress: Option<LoginProgress>,
     error: &'a str,
     user_code: &'a str,
     verification_uri: &'a str,
@@ -155,14 +131,14 @@ pub struct SetupAccountAddMicrosoft<'a> {
     copied: bool,
     copied_code: bool,
     auth_code_login_url: &'a str,
-    swap: Option<&'a StepSwap>,
+    swap: Option<&'a StepSwap<MicrosoftView>>,
 }
 
 impl<'a> SetupAccountAddMicrosoft<'a> {
-    pub fn new(view: &'a str) -> Self {
+    pub fn new(view: MicrosoftView) -> Self {
         Self {
             view,
-            progress: "",
+            progress: None,
             error: "",
             user_code: "",
             verification_uri: "",
@@ -174,63 +150,59 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
         }
     }
 
-    /// `ms-view`: `"auth-code"`, `"processing"`, `"device-code"` or `"error"`.
-    pub fn view_name(mut self, view: &'a str) -> Self {
+    /// Which screen is shown.
+    pub fn view_state(mut self, view: MicrosoftView) -> Self {
         self.view = view;
         self
     }
 
-    /// `ms-progress`: the running login step, named after its `LoginEvent`.
-    pub fn progress(mut self, progress: &'a str) -> Self {
+    /// The running login step.
+    pub fn progress(mut self, progress: Option<LoginProgress>) -> Self {
         self.progress = progress;
         self
     }
 
-    /// `ms-error`.
     pub fn error(mut self, error: &'a str) -> Self {
         self.error = error;
         self
     }
 
-    /// `ms-user-code`.
     pub fn user_code(mut self, user_code: &'a str) -> Self {
         self.user_code = user_code;
         self
     }
 
-    /// `ms-verification-uri`.
     pub fn verification_uri(mut self, verification_uri: &'a str) -> Self {
         self.verification_uri = verification_uri;
         self
     }
 
-    /// `ms-expires-in`: the seconds left on the device code.
+    /// The seconds left on the device code.
     pub fn expires_in(mut self, expires_in: i32) -> Self {
         self.expires_in = expires_in;
         self
     }
 
-    /// `ms-copied`: the login link's hint.
+    /// The login link's copy hint.
     pub fn copied(mut self, copied: bool) -> Self {
         self.copied = copied;
         self
     }
 
-    /// `ms-copied-code`: the device code's hint.
+    /// The device code's copy hint.
     pub fn copied_code(mut self, copied_code: bool) -> Self {
         self.copied_code = copied_code;
         self
     }
 
-    /// `auth-code-login-url`: the URL Rust filled in when it bound the loopback
-    /// listener.
+    /// The login URL filled in when the loopback listener was bound.
     pub fn auth_code_login_url(mut self, url: &'a str) -> Self {
         self.auth_code_login_url = url;
         self
     }
 
     /// The mounted view and the half of the slide it plays.
-    pub fn swap(mut self, swap: &'a StepSwap) -> Self {
+    pub fn swap(mut self, swap: &'a StepSwap<MicrosoftView>) -> Self {
         self.swap = Some(swap);
         self
     }
@@ -247,7 +219,7 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
         };
 
         let body: Element<'a, Message> = match shown {
-            "error" => text(
+            MicrosoftView::Error => text(
                 crate::i18n::account::account_add_microsoft::login_failed()
                     .replace("{}", self.error),
             )
@@ -257,17 +229,16 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
             .wrapping(Wrapping::Word)
             .width(Length::Fill)
             .into(),
-            "processing" => self.processing(tokens),
-            "device-code" => self.device_code(tokens),
-            _ => self.auth_code(tokens),
+            MicrosoftView::Processing => self.processing(tokens),
+            MicrosoftView::DeviceCode => self.device_code(tokens),
+            MicrosoftView::AuthCode | MicrosoftView::Waiting => self.auth_code(tokens),
         };
 
         let key = match shown {
-            "auth-code" => 10,
-            "processing" => 11,
-            "device-code" => 12,
-            "error" => 13,
-            _ => 0,
+            MicrosoftView::AuthCode | MicrosoftView::Waiting => 10,
+            MicrosoftView::Processing => 11,
+            MicrosoftView::DeviceCode => 12,
+            MicrosoftView::Error => 13,
         };
 
         SlideTransition::new(body)

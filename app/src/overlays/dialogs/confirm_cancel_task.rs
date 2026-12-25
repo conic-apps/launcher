@@ -2,9 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The prompt raised before a task that has
-//! run for more than ten seconds is stopped. Shorter tasks are stopped at once by
-//! the task service, which is where that threshold lives.
+//! The prompt raised before a task that has run for more than ten seconds is
+//! stopped. Shorter tasks are stopped at once by the task service, which owns
+//! that threshold.
 
 use iced::Element;
 
@@ -12,12 +12,10 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `Keep waiting`.
 fn cancel() -> &'static str {
     crate::i18n::dialogs::confirm_cancel_task::keep_waiting()
 }
 
-/// `Stop task`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::confirm_cancel_task::stop_task()
 }
@@ -29,12 +27,11 @@ pub struct ConfirmCancelTask {
 }
 
 impl ConfirmCancelTask {
-    /// The defaults: closed.
+    /// Closed.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// `dialog-visible: Dialogs.confirm-cancel-task-visible`.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
@@ -52,16 +49,14 @@ impl ConfirmCancelTask {
     }
 }
 
-/// `ConfirmCancelTask`'s two callbacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `TaskState.dismiss-cancel()`: the task keeps running.
+    /// The task keeps running.
     Cancel,
-    /// `TaskState.confirm-cancel()`: the task is stopped and the prompt closes.
+    /// The task is stopped and the prompt closes.
     Confirm,
 }
 
-/// `Stop the task?`.
 fn title() -> &'static str {
     crate::i18n::dialogs::confirm_cancel_task::stop_the_task()
 }

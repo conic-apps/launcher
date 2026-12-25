@@ -2,16 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The card grid shared by all nine
-//! content lists.
-//!
-//! iced lays a `column` of `row`s out itself, so the placement is done here by
-//! grouping the cards by `y`, which is how the caller already spaced them, and
-//! `grid-height` (the rows × row height plus padding) is kept as the height the
-//! grid reports.
-//!
-//! The hover is the caller's; it names the card under the pointer with
-//! [`CardGrid::hovered`].
+//! The card grid shared by the content lists: rows grouped by each card's y position.
 
 use iced::widget::{column, container, row};
 use iced::{Element, Length, Padding};
@@ -19,9 +10,6 @@ use iced::{Element, Length, Padding};
 use crate::graphics::theme::Tokens;
 use crate::overlays::content::card::{Card, ContentCard, Message as CardMessage, SubtitleStyle};
 
-/// `grid { x: 32px; y: 16px; width: parent.width - 64px }` and the `72px` icon
-/// the content lists use, plus the 4px every card is shifted right and the 12px
-/// gap between them.
 const GRID_INSET: f32 = 32.0;
 const GRID_TOP: f32 = 16.0;
 const GRID_BOTTOM: f32 = 32.0;
@@ -51,25 +39,21 @@ impl CardGrid {
         }
     }
 
-    /// `cards`: every card of the grid, in the order the caller placed them.
     pub fn cards(mut self, cards: Vec<ContentCard>) -> Self {
         self.cards = cards;
         self
     }
 
-    /// `icon-size`: 72px for the content lists, 64px for the saves.
     pub fn icon_size(mut self, icon_size: f32) -> Self {
         self.icon_size = icon_size;
         self
     }
 
-    /// `subtitle-style`.
     pub fn subtitle_style(mut self, subtitle_style: SubtitleStyle) -> Self {
         self.subtitle_style = subtitle_style;
         self
     }
 
-    /// `grid-height`: Rust's rows × row height plus the grid's padding.
     pub fn grid_height(mut self, grid_height: f32) -> Self {
         self.grid_height = grid_height;
         self
@@ -147,16 +131,10 @@ impl Default for CardGrid {
 /// `CardGrid`'s five callbacks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
-    /// `select(id)`: a card's details are opened.
     Select(String),
-    /// `open-path(id)`.
     OpenPath(String),
-    /// `delete(id, title)`: the title travels too, because the save's id is the
-    /// folder and the confirmation names the world instead.
     Delete(String, String),
-    /// `toggle-favorite(id)`.
     ToggleFavorite(String),
-    /// `open-link(link)`.
     OpenLink(String),
 }
 

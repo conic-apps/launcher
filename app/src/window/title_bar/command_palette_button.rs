@@ -2,16 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The command palette button.
+//! The command palette button: a glyph, the placeholder and the hotkey chip,
+//! in one clipped row.
 //!
-//! The button publishes a width so the title bar can size the wrapper it sits in.
-//! iced measures while laying out and cannot hand a number back to a parent, so
-//! the widget shrinks to that width itself: a parent that pins a width gets
-//! `width: 100%` behaviour instead, and a parent that does not gets the published
-//! width. A clipping layer clips the placeholder to the same rectangle.
-//!
-//! The hotkey chip is painted by the widget rather than wrapped in a container:
-//! its width comes from the text it holds. The glyph is fixed at 20px.
+//! iced measures while laying out and cannot hand a content width back to a
+//! parent, so the widget shrinks to that width itself; a parent that pins a width
+//! gets the full width instead. The chip is painted here rather than wrapped in a
+//! container because its width comes from the text it holds.
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Quad};
@@ -26,38 +23,33 @@ use iced::{
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
-/// The button's `height`.
+/// The button's height.
 const HEIGHT: f32 = 26.0;
 
-/// The search glyph: `x: 10px`, `size: 20px`.
+/// The search glyph's inset, size and alpha reduction.
 const ICON_X: f32 = 10.0;
 const ICON_SIZE: f32 = 20.0;
-/// `icon-color: Theme.default-text-color.transparentize(0.1)`.
 const ICON_TRANSPARENTIZE: f32 = 0.1;
 
-/// The placeholder: `x: 36px`, `font-size: 13px`,
-/// `color: …transparentize(0.2)`.
+/// The placeholder's inset, font size and alpha reduction.
 const LABEL_X: f32 = 36.0;
 const LABEL_SIZE: f32 = 13.0;
 const LABEL_TRANSPARENTIZE: f32 = 0.2;
 
-/// What `content-width` adds after the placeholder while there is no hotkey.
+/// What is added after the placeholder while there is no hotkey.
 const TRAILING: f32 = 12.0;
 
-/// The hotkey chip: `height: 17px`, `x: root.width - self.width - 10px`,
-/// `border-radius: 4px`, `width: hotkey-text.preferred-width + 12px`,
-/// `background: Theme.surface-2.transparentize(0.3)`.
+/// The hotkey chip's height, inset, corner radius, padding and alpha reduction.
 const CHIP_HEIGHT: f32 = 17.0;
 const CHIP_INSET: f32 = 10.0;
 const CHIP_RADIUS: f32 = 4.0;
 const CHIP_PADDING: f32 = 12.0;
 const CHIP_TRANSPARENTIZE: f32 = 0.3;
 
-/// `content-width`'s other branch: the chip's own width, the 10px it is inset
-/// by, and the 8px between it and the placeholder.
+/// The chip's inset plus the gap between it and the placeholder.
 const CHIP_GAP: f32 = 18.0;
 
-/// `hotkey-text`: `font-size: 11px`, `color: …transparentize(0.4)`.
+/// The hotkey text's font size and alpha reduction.
 const HOTKEY_SIZE: f32 = 11.0;
 const HOTKEY_TRANSPARENTIZE: f32 = 0.4;
 
@@ -69,7 +61,7 @@ pub struct CommandPaletteButton<'a, Message> {
     on_press: Option<Message>,
     icon: Element<'a, Message>,
     placeholder: Element<'a, Message>,
-    /// `None` while `hotkey` is empty, which is what `visible` on the chip is.
+    /// `None` while the hotkey is empty.
     chip: Option<Element<'a, Message>>,
 }
 
@@ -104,7 +96,7 @@ where
         }
     }
 
-    /// `hotkey`: the chip's text. Empty draws no chip and narrows the button.
+    /// The chip's text; empty draws no chip and narrows the button.
     pub fn hotkey(mut self, hotkey: &'a str) -> Self {
         self.chip = (!hotkey.is_empty()).then(|| {
             iced::widget::text(hotkey)
@@ -120,7 +112,7 @@ where
         self
     }
 
-    /// `active`: the fill an open command palette marks itself with.
+    /// The fill an open command palette marks itself with.
     pub fn active(mut self, active: bool) -> Self {
         self.active = active;
         self
@@ -131,8 +123,6 @@ where
         self
     }
 
-    /// `background: root.active || touch.pressed ? surface-2 : touch.has-hover ?
-    /// surface-1 : transparent`.
     fn fill(&self, pressed: bool, hovered: bool) -> Color {
         if self.active || pressed {
             self.tokens.surface_2
@@ -153,7 +143,7 @@ struct State {
     /// The hover the last frame drew, so a change can ask for a new one.
     hovered: bool,
     /// Latched between the press and the release, so a drag away from the button
-    /// cancels the click the way `TouchArea` does.
+    /// cancels the click.
     pressed: bool,
 }
 
@@ -198,7 +188,6 @@ impl<Message> Widget<Message, Theme, Renderer> for CommandPaletteButton<'_, Mess
             ),
         );
 
-        // `content-width: 36px + placeholder-text.preferred-width + (…)`
         let content = LABEL_X + label.size().width + trailing;
         let width = limits
             .resolve(
@@ -423,7 +412,7 @@ where
     }
 }
 
-/// `transparentize(factor)` multiplies the alpha rather than replacing it.
+/// Multiplies the alpha by `1 - factor` rather than replacing it.
 fn transparentize(mut color: Color, factor: f32) -> Color {
     color.a *= 1.0 - factor;
     color
@@ -442,8 +431,7 @@ mod tests {
         CommandPaletteButton::new(Tokens::new(Flavor::Latte, false), "Search")
     }
 
-    /// The button is 26px tall whatever the parent says, and narrow enough to be
-    /// sized by its content.
+    /// The button is 26px tall whatever the parent says and sizes to its content.
     #[test]
     fn the_button_asks_for_its_own_height() {
         let size = button().size();
@@ -452,8 +440,8 @@ mod tests {
         assert_eq!(size.height, Length::Fixed(26.0));
     }
 
-    /// `touch.pressed` wins over `root.active`, which wins over the hover wash,
-    /// because `has-hover` stays true for the whole press.
+    /// A press or active state wins over the hover wash, because hover stays true
+    /// for the whole press.
     #[test]
     fn the_fill_ranks_press_over_active_over_hover() {
         let tokens = Tokens::new(Flavor::Latte, false);
@@ -482,7 +470,7 @@ mod tests {
         );
     }
 
-    /// `content-width` adds 12px after a bare placeholder, or the chip and 18px
+    /// The trailing space is 12px after a bare placeholder, or the chip and 18px
     /// once there is a hotkey: its own 10px inset and an 8px gap.
     #[test]
     fn the_content_width_leaves_room_for_what_it_shows() {
@@ -492,8 +480,7 @@ mod tests {
         assert_eq!(CHIP_PADDING / 2.0, 6.0);
     }
 
-    /// An empty hotkey is no chip at all, which is the branch `content-width`
-    /// takes too.
+    /// An empty hotkey draws no chip.
     #[test]
     fn an_empty_hotkey_draws_no_chip() {
         assert!(button().chip.is_none());

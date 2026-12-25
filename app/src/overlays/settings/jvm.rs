@@ -2,16 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The auto-install switch and the detected Java
-//! runtimes.
+//! The auto-install switch and the detected Java runtimes.
 //!
-//! The view takes the scan's result as [`JvmConfig`] and reports
-//! [`Message::RescanJava`], which the caller issues when the drawer opens — the
-//! scan belongs to an opening, not to the app start.
-//!
-//! `JavaRuntimeList`'s three branches are exclusive (an error, no runtime at all,
-//! or the list), and which row ends the collapse depends on the branch, so the
-//! last row it draws carries the `group_last` flag.
+//! The view takes the scan's result as [`JvmConfig`] and reports changes as
+//! [`Message`]. `JavaRuntimeList`'s three branches are exclusive (an error, no
+//! runtime, or the list), so its last drawn row carries the group-last flag.
 
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
@@ -19,14 +14,11 @@ use iced::{Element, Length, Padding};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{Loading, SettingCollapse, SettingGroup, SettingItem, Switch};
 
-/// `group-inset`, the section's default `padding-left`/`padding-right`.
 pub const GROUP_INSET: f32 = 8.0;
 
-/// The rows' `spacing: 16px`, and the runtime list's `spacing: 1px`.
 const SECTION_SPACING: f32 = 16.0;
 const LIST_SPACING: f32 = 1.0;
 
-/// `Auto-install Java runtime` and its description.
 fn auto_install() -> &'static str {
     crate::i18n::settings::jvm::auto_install_java_runtime()
 }
@@ -34,18 +26,14 @@ fn auto_install_description() -> &'static str {
     crate::i18n::settings::jvm::when_enabled_the_launcher_will_automatically_download_the_appropriate_java_runtime_before_launching_when_disabled_only_system_installed_java_will_be_used()
 }
 
-/// `Allow launching the game with these system Java runtimes`.
 fn allow_system() -> &'static str {
     crate::i18n::settings::jvm::allow_launching_the_game_with_these_system_java_runtimes()
 }
 
-/// `Scanning for installed Java runtimes`.
 fn scanning() -> &'static str {
     crate::i18n::settings::jvm::scanning_for_installed_java_runtimes()
 }
 
-/// `Scan failed` and `No installed Java runtimes detected` with its
-/// description.
 fn scan_failed() -> &'static str {
     crate::i18n::game::java_runtime_list::scan_failed()
 }
@@ -56,11 +44,8 @@ fn no_runtimes_description() -> &'static str {
     crate::i18n::game::java_runtime_list::after_enabling_prefer_mojang_provided_java_runtime_conic_launcher_will_automatically_download_the_required_java_from_mojang_servers()
 }
 
-/// `Java `, the prefix of every runtime row's title.
 const JAVA_PREFIX: &str = "Java ";
 
-/// The `Loading` inside the scanning row: `size: 16px`, `stroke-width: 8`,
-/// `gap: 8`.
 const LOADING_SIZE: f32 = 16.0;
 const LOADING_STROKE: f32 = 8.0;
 const LOADING_GAP: f32 = 8.0;
@@ -68,23 +53,21 @@ const LOADING_GAP: f32 = 8.0;
 /// One row of the detected-runtime list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JavaRuntime {
-    /// `runtime.major`, drawn as `Java <major>`.
+    /// Drawn as `Java <major>`.
     pub major: String,
     pub vendor: String,
     pub version: String,
     pub arch: String,
     pub display_path: String,
-    /// The path `set-java-enabled` takes.
     pub path: String,
     pub enabled: bool,
 }
 
-/// What `JavaRuntimeList` draws: the scan's error, or its runtimes.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct JvmConfig<'a> {
     pub prefer_mojang_java: bool,
     pub scanning: bool,
-    /// `AppConfig.java-scan-error`: empty when the scan succeeded.
+    /// Empty when the scan succeeded.
     pub scan_error: &'a str,
 }
 
@@ -104,20 +87,17 @@ impl<'a> SettingsJvm<'a> {
         }
     }
 
-    /// `group-inset`: the setup wizard drops the screen's 8px inset by passing
-    /// `0.0`.
+    /// The inset the setup wizard drops by passing `0.0`.
     pub fn group_inset(mut self, group_inset: f32) -> Self {
         self.group_inset = group_inset;
         self
     }
 
-    /// `AppConfig`.
     pub fn config(mut self, config: JvmConfig<'a>) -> Self {
         self.config = config;
         self
     }
 
-    /// `AppConfig.java-runtimes`.
     pub fn runtimes(mut self, runtimes: &'a [JavaRuntime]) -> Self {
         self.runtimes = runtimes;
         self
@@ -171,8 +151,7 @@ impl<'a> SettingsJvm<'a> {
     }
 }
 
-/// `JavaRuntimeList`: the scan's error, an empty state, or a row per runtime,
-/// whichever the scan produced.
+/// The scan's error, an empty state, or a row per runtime.
 pub struct JavaRuntimeList<'a> {
     tokens: Tokens,
     runtimes: &'a [JavaRuntime],
@@ -223,8 +202,7 @@ impl<'a> JavaRuntimeList<'a> {
         let count = self.runtimes.len();
 
         for (index, runtime) in self.runtimes.iter().enumerate() {
-            // Pinned to one line: a `for` measures rows at their preferred
-            // width, where a wrapping description never wraps.
+            // A wrapping description never wraps at its preferred width.
             column = column.push(
                 SettingItem::new(tokens, format!("{JAVA_PREFIX}{}", runtime.major))
                     .tags([&runtime.vendor, &runtime.version, &runtime.arch])
@@ -244,21 +222,15 @@ impl<'a> JavaRuntimeList<'a> {
     }
 }
 
-/// `SettingsJvm`'s callbacks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
-    /// `Switch.toggled`: `AppConfig.prefer-mojang-java`, followed by
-    /// `AppConfig.changed()`.
     PreferMojangJava(bool),
-    /// `AppConfig.set-java-enabled(path, enabled)`.
     SetJavaEnabled {
-        /// The runtime's `path`.
         path: String,
         /// What the switch is being moved to.
         enabled: bool,
     },
-    /// `init`'s `AppConfig.rescan-java()`: the caller scans when the drawer
-    /// opens.
+    /// The caller scans when the drawer opens.
     RescanJava,
 }
 

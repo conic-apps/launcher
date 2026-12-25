@@ -33,7 +33,7 @@ impl App {
             instance_id, kind, ..
         }) = completed
         {
-            let content = crate::overlays::content::model::RemoteKind::from_key(&kind);
+            let content = crate::overlays::content::model::RemoteKind::from_target(kind);
             let mut content_state = std::mem::take(&mut self.overlays.content);
             let refresh = content_state.refresh_installed();
             self.overlays.content = content_state;

@@ -2,29 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The current instance's summary on the left, the
-//! grouped instance list on the right, and the footer bar beneath.
+//! The current instance's summary on the left, the grouped instance list on the
+//! right, and the footer bar beneath.
 //!
-//! The left column is the summary and, under it, the quick-join panel; the right
-//! one is the instance list, 680px wide with its rightmost 320px hanging past the
-//! window. The list is anchored to the parent's right edge by the layout pass
-//! itself, so it follows a resize in the same frame; the footer overlays the
-//! bottom of the screen.
-//!
-//! What the port carries, and what stands in:
-//!
-//! * The screen's own `opacity` on `ScreenMotion.phase("game") == "leave"`: the
-//!   whole screen fades out over 200ms `ease-out-quad` once the swap's 16ms start
-//!   hold has passed, and stays mounted until the 250ms exit is over.
-//! * The intro: `GameIntro.played` drives the summary, quick-join, list, toolbar
-//!   and footer entrances; the list itself captures the centred top and plays its
-//!   staggered rows when the listing lands.
-//! * `FocusManager.clear()` on a press on empty space: iced moves focus with
-//!   `operation::focusable::unfocus()`.
-//! * The z-order: the dim, then the instance settings, then the content panels.
-//!   `stack!` draws in that order, and
-//!   the two overlay roots are still the app root's layers, so the screen draws
-//!   the dim alone.
+//! The left column holds the summary and quick-join panel; the list hangs past
+//! the window's right edge and is anchored by the layout pass, so it follows a
+//! resize in the same frame. The screen fades out while leaving; its blocks
+//! animate in once the listing lands.
 
 pub mod controller;
 pub mod install;
@@ -44,11 +28,13 @@ pub mod quick_join;
 pub mod quick_join_data;
 
 use crate::graphics::Tokens;
+use crate::graphics::widgets::ModLoaderKind;
 use iced::animation::Easing;
 use iced::widget::Animate;
 use iced::widget::{MouseArea, column, container, stack};
 use iced::{Color, Element, Length, Padding, Task};
 
+use super::game::controller::view_state::{GroupMode, SortMode};
 use super::game::footer::GameFooterBar;
 use super::game::instance_list_dropdown::{DropdownEvent, InstanceListDropdown, Kind};
 use super::game::instance_list_tool_bar::InstancesListToolBar;
@@ -63,16 +49,9 @@ use crate::shared::Shared;
 
 /// The title bar's height, which the app root reserves above every screen.
 pub const TITLE_BAR_HEIGHT: f32 = 44.0;
-/// The summary's `y: 8px`, shared with the list's toolbar so the two cards keep
-/// one top edge.
 const COLUMN_TOP: f32 = 8.0;
-/// The 4px between the summary and the quick-join panel under it.
 const SUMMARY_GAP: f32 = 4.0;
-/// The room the list leaves for the footer, which the quick-join panel also
-/// keeps clear: `height: parent.height - self.y - 60px`.
 const QUICK_JOIN_BOTTOM: f32 = 60.0;
-/// `InstancesList { width: 680px }` and the `320px` it hangs past the window's
-/// right edge: the visible slice is the window's rightmost 360px.
 const LIST_WIDTH: f32 = 680.0;
 const LIST_OVERHANG: f32 = 320.0;
 /// Fills the app-root dropdown from a toolbar selector's open/close report.
@@ -108,15 +87,16 @@ pub enum Message {
     ToggleGroup(String),
     /// A card was right-clicked: its menu opens at the pointer without
     /// selecting it.
-    InstanceMenu { key: String, x: f32, y: f32 },
+    InstanceMenu {
+        key: String,
+        x: f32,
+        y: f32,
+    },
     /// The summary's pill, which means launch, stop or cancel depending on the
     /// state the caller set.
     SummaryPress,
-    /// `open-instance-folder`.
     OpenFolder,
-    /// `toggle-starred`.
     ToggleStarred,
-    /// `open-instance-settings`.
     OpenSettings,
     /// The footer opened one of the content panels.
     OpenContent(footer::ContentKind),
@@ -135,15 +115,14 @@ pub enum Message {
     QuickJoinTab(quick_join::Kind),
     /// The toolbar's search field was edited.
     SearchChanged(String),
-    /// The toolbar's sort selector picked a key.
-    SetSort(String),
-    /// The toolbar's group selector picked a key.
-    SetGroup(String),
+    /// The toolbar's sort selector picked a mode.
+    SetSort(SortMode),
+    /// The toolbar's group selector picked a mode.
+    SetGroup(GroupMode),
     /// The sort dropdown opened or closed, with the data its list needs.
     SortDropdown(DropdownEvent),
     /// The group dropdown opened or closed, with the data its list needs.
     GroupDropdown(DropdownEvent),
-    /// `move-selection`: Up/Down or Alt-wheel stepped the selection.
     MoveSelection(i32),
     /// A press on empty space clears focus.
     FocusCleared,
@@ -160,21 +139,15 @@ pub enum RowData {
     Group {
         /// Stable identity of this row across reorders, for keyed animation state.
         uid: String,
-        /// The key `group-clicked` reports.
+        /// The group's key.
         key: String,
-        /// `title`.
         title: String,
-        /// `count`.
         count: i32,
-        /// `accent`.
         accent: Color,
-        /// `collapsed`.
         collapsed: bool,
-        /// Whether the next position change animates on the FLIP curve.
         flip: bool,
         /// The collapse fade target: a collapsed group's cards stay at 0.
         opacity: f32,
-        /// `row-y`, which the list places the row at.
         row_y: f32,
         /// The height the layout gave it.
         height: f32,
@@ -183,41 +156,43 @@ pub enum RowData {
     Card {
         /// Stable identity of this row across reorders, for keyed animation state.
         uid: String,
-        /// The key `card-clicked` reports.
+        /// The instance's id.
         key: String,
-        /// `name`.
         name: String,
-        /// The loader's display name, or empty when the instance has none.
-        loader: String,
-        /// `accent`.
+        /// The instance's mod loader.
+        loader: ModLoaderKind,
         accent: Color,
-        /// `last-played`.
         last_played: String,
-        /// `current`.
         current: bool,
         /// The background image behind the row, when it has one.
         background: Option<iced::widget::image::Handle>,
-        /// Whether the next position change animates on the FLIP curve.
         flip: bool,
         /// The collapse fade target.
         opacity: f32,
-        /// `row-y`.
         row_y: f32,
         /// The height the layout gave it.
         height: f32,
     },
 }
 
+/// How long ago a timestamp was, as the locale's last-played wording expects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RelativeTime {
+    Never,
+    JustNow,
+    HoursAgo(i32),
+    Yesterday,
+    MonthDay { month: i32, day: i32 },
+    YearMonthDay { month: i32, day: i32, year: i32 },
+}
+
 /// One quick-join row, as the caller built it.
 #[derive(Debug, Clone, Default)]
 pub struct QuickJoinData {
-    /// `name`: the world's folder name or the server's label.
     pub name: String,
-    /// `description`: the world's last-saved version or the server's address.
     pub description: String,
     /// `icon`, when the world or server has a picture.
     pub icon: Option<iced::widget::image::Handle>,
-    /// `GameTime.last-played(...)`, drawn for a world only.
     pub last_played: String,
 }
 
@@ -237,46 +212,38 @@ pub struct InstallData {
     pub max: f32,
 }
 
-/// `GameState`: what the screen prints. Every field is one of the global's
-/// properties, so a caller can copy them across without deciding anything.
+/// The current instance's loader: its kind and version.
+#[derive(Debug, Clone)]
+pub struct LoaderData {
+    pub kind: ModLoaderKind,
+    pub version: String,
+}
+
+/// What the game screen prints.
 #[derive(Debug, Clone)]
 pub struct GameData {
-    /// `has-current`.
     pub has_current: bool,
-    /// `current-name`.
     pub current_name: String,
-    /// `minecraft-version`.
     pub minecraft: String,
-    /// The loader's key, display name and version; `None` when there is none.
-    pub loader: Option<(String, String, String)>,
-    /// `last-played`.
+    /// The loader's kind and version; `None` when there is none.
+    pub loader: Option<LoaderData>,
     pub last_played: String,
     /// `playtime`; `None` hides the item.
     pub playtime: Option<String>,
-    /// `starred`.
     pub starred: bool,
-    /// `running`.
     pub running: bool,
-    /// `installed`.
     pub installed: bool,
-    /// `task-active`.
     pub task_active: bool,
     /// The install strip, when a `GameInstall` task is active for the current
     /// instance.
     pub install: Option<InstallData>,
     /// The rows, already ordered and measured.
     pub rows: Vec<RowData>,
-    /// `listing-ready`: the listing landed, so the intro may run. A `view` has no
-    /// timer to watch it with, so it is the caller's to act on.
     #[allow(dead_code)]
     pub listing_ready: bool,
-    /// `GameState.search-query`.
     pub search_query: String,
-    /// `GameState.sort-mode`: "name" | "version" | "playtime" | "lastplay".
-    pub sort_mode: String,
-    /// `GameState.group-mode`: "none" | "loader".
-    pub group_mode: String,
-    /// `GameState.show-placeholder`: the empty state over the list.
+    pub sort_mode: SortMode,
+    pub group_mode: GroupMode,
     pub show_placeholder: bool,
     /// The total scrollable height of the list content.
     pub content_height: f32,
@@ -284,19 +251,16 @@ pub struct GameData {
     pub current_row: Option<(f32, f32)>,
     /// Bumped when the list should glide its current row to the centre.
     pub selection_serial: u64,
-    /// `group-scroll-y` and the serial that asks the list to bring a newly
-    /// opened group's header below the toolbar.
+    /// The scroll target and serial for a newly opened group's header.
     pub group_scroll_y: f32,
     pub group_scroll_serial: u64,
-    /// `settling` and `toggle-locked`, as deadlines.
+    /// Deadlines for the collapse settle and group-toggle lock.
     pub settle_until: Option<iced::time::Instant>,
     pub toggle_lock_until: Option<iced::time::Instant>,
     /// True for the first batch of rows, which plays the staggered entrance;
     /// later rows use the shorter appear animation.
     pub list_intro: bool,
-    /// `has-loader`.
     pub has_loader: bool,
-    /// `music-live`.
     pub music_live: bool,
     /// The visualizer's `levels`.
     pub levels: Vec<f32>,
@@ -306,9 +270,7 @@ pub struct GameData {
     pub servers: Vec<QuickJoinData>,
     /// Whether the quick-join panel is still fetching.
     pub quick_join_loading: bool,
-    /// `quick-join-mode`.
     pub quick_join_kind: quick_join::Kind,
-    /// `quick-join-support`.
     pub quick_join_support: quick_join::Support,
 }
 
@@ -329,8 +291,8 @@ impl Default for GameData {
             rows: Vec::new(),
             listing_ready: false,
             search_query: String::new(),
-            sort_mode: "playtime".to_string(),
-            group_mode: "none".to_string(),
+            sort_mode: SortMode::Playtime,
+            group_mode: GroupMode::None,
             show_placeholder: false,
             content_height: 0.0,
             current_row: None,
@@ -354,9 +316,6 @@ impl Default for GameData {
 
 /// The game screen.
 pub struct GameScreen {
-    /// `GameState`. The shell fills it from the game binding once per update; the
-    /// screen draws it and never writes it, which is what keeps a view free of
-    /// `&mut`.
     data: GameData,
 }
 
@@ -368,7 +327,6 @@ impl GameScreen {
         }
     }
 
-    /// `GameState`.
     #[allow(dead_code)] // the app that seeds it is not wired yet
     pub fn data(mut self, data: GameData) -> Self {
         self.data = data;
@@ -404,11 +362,6 @@ impl GameScreen {
         let tokens = shared.tokens;
         let data = &shared.game;
 
-        // The two are siblings: the column at the left edge and the list 360px in
-        // from the right edge, running past the window. The
-        // right anchor is resolved against the parent's laid-out width, so it
-        // follows a window resize in the same frame instead of waiting for a
-        // stored window-size update.
         let sort_open = dropdown.is_open_for("instance-sort");
         let group_open = dropdown.is_open_for("instance-group");
         let list: Element<'_, AppMessage> = iced::widget::Position::new(
@@ -454,8 +407,6 @@ impl GameScreen {
             .height(Length::Fill)
             .into();
 
-        // `opacity: ScreenMotion.phase("game") == "leave" ? 0.0 : 1.0; animate
-        // opacity { 200ms; ease-out-quad }`.
         let leaving = shared.navigation.leaving == Some(crate::screens::Screen::Game)
             && shared.navigation.stage == TransitionStage::Running;
         let screen: Element<'_, AppMessage> = Animate::new(screen, if leaving { 0.0 } else { 1.0 })
@@ -511,8 +462,11 @@ impl GameScreen {
             .task_active(data.task_active)
             .intro_played(data.listing_ready);
 
-        if let Some((key, name, version)) = &data.loader {
-            summary = summary.loader(Loader { key, name, version });
+        if let Some(loader) = &data.loader {
+            summary = summary.loader(Loader {
+                kind: loader.kind,
+                version: &loader.version,
+            });
         }
 
         if let Some(playtime) = &data.playtime {
@@ -586,7 +540,6 @@ impl GameScreen {
             .map(AppMessage::Game)
     }
 
-    /// The grouped list, at its fixed 680px so the 320px overhang stays.
     fn instance_list<'d>(
         &'d self,
         tokens: Tokens,
@@ -637,7 +590,7 @@ impl GameScreen {
                     height,
                 } => {
                     let mut card = InstanceListCard::new(name)
-                        .loader(loader)
+                        .loader(*loader)
                         .accent(*accent)
                         .last_played(last_played);
                     card = card
@@ -661,13 +614,13 @@ impl GameScreen {
             .search_query(data.search_query.clone())
             .sort_dropdown(
                 InstanceListDropdown::new(Kind::Sort)
-                    .selected_key(data.sort_mode.clone())
+                    .selected_sort(data.sort_mode)
                     .dropdown_id("instance-sort")
                     .opened(sort_open),
             )
             .group_dropdown(
                 InstanceListDropdown::new(Kind::Group)
-                    .selected_key(data.group_mode.clone())
+                    .selected_group(data.group_mode)
                     .dropdown_id("instance-group")
                     .opened(group_open),
             )

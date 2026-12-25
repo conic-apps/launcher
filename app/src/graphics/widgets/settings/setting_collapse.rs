@@ -4,29 +4,19 @@
 
 //! A settings group whose rows fold away behind its header.
 //!
-//! Four things move, and each one is a separate track in the widget's state:
+//! Four separate tracks animate in the widget's state: the header's bottom
+//! corner radius (8px to 0 over 200ms ease, since a folded header is the group's
+//! last row), the chevron's 180° turn (200ms ease-in-out), the content's height
+//! (200ms ease-out-cubic) and the header's fill (50ms linear). The content's
+//! opacity follows its height through a renderer group, which also keeps the
+//! group's 8px bottom corners while the height is clipped mid-row.
 //!
-//! * the header's bottom corner radius, `8px` to `0px` over 200ms with `ease`,
-//!   because a header whose rows are gone is the last row of the group and rounds
-//!   like one;
-//! * the chevron's 180° turn, 200ms with `ease-in-out`;
-//! * the content's height, 200ms with `cubic-bezier(0.215, 0.61, 0.355, 1)`;
-//! * the header's own fill, 50ms and linear.
+//! The header draws the parts of a settings row the group needs — title,
+//! description, reset button and group corners — with the same metrics.
 //!
-//! The content's opacity animates with the same curve as its height through a
-//! renderer group, which also gives the revealed content the group's 8px bottom
-//! corners while its height is clipped mid-row.
-//!
-//! The header is not a `SettingItem`. What sits here is the part of one the group
-//! draws — the title, the optional description, the reset button and the 8px
-//! group corners — with the same metrics, because a setting row is what this
-//! component's header *is*.
-//!
-//! Two smaller things the row does are the caller's here: clearing the focused
-//! field on a click, because iced moves focus by an operation on the widget tree
-//! rather than from a widget, and eliding the title, which iced's text does not
-//! have — a long title is clipped at the header edge instead of ending in an
-//! ellipsis.
+//! Clearing the focused field is the caller's job, since iced moves focus by an
+//! operation on the widget tree. iced has no ellipsis, so a long title is clipped
+//! at the header edge.
 
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -52,15 +42,13 @@ use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
-/// `private property <length> group-radius: 8px`.
+/// The group's corner radius.
 const GROUP_RADIUS: f32 = 8.0;
 
-/// `animate background { duration: 50ms; }`, which names no easing and so is
-/// linear.
+/// The header fill's 50ms linear transition.
 const BACKGROUND_DURATION: Duration = Duration::from_millis(50);
 
-/// `animate border-bottom-left-radius, border-bottom-right-radius`, and the
-/// content's own `animate height`.
+/// The 200ms transition of the header corners, content height and chevron.
 const DURATION: Duration = Duration::from_millis(200);
 
 /// The shortest gap between two relayouts of the animated height. iced's winit
@@ -69,23 +57,23 @@ const DURATION: Duration = Duration::from_millis(200);
 /// roughly display cadence.
 const LAYOUT_INTERVAL: Duration = Duration::from_millis(8);
 
-/// `easing: ease`.
+/// The corner radius easing: CSS `ease`.
 const CORNER_EASING: Easing = Easing::Custom(css_ease);
 
-/// `animate height` and `animate opacity`: `cubic-bezier(0.215, 0.61, 0.355, 1)`.
+/// The content height and opacity easing: CSS `ease-out-cubic`.
 const CONTENT_EASING: Easing = Easing::Custom(ease_out_cubic);
 
-/// `animate transform-rotation { … easing: ease-in-out }`.
+/// The chevron rotation easing: CSS `ease-in-out`.
 const CHEVRON_EASING: Easing = Easing::Custom(css_ease_in_out);
 
-/// `AppIcon { size: 17px }`, the chevron.
+/// The chevron size.
 const CHEVRON_SIZE: f32 = 17.0;
 /// `chevron-down.svg` reaches x=424 of its 512 view box (the 400 endpoint plus
-/// the 24 round cap), leaving this much empty space on the right; the drawing
-/// box is shifted right by it so the glyph lines up with the row controls.
+/// the 24 round cap), leaving empty space on the right; the drawing box is
+/// shifted right by it so the glyph lines up with the row controls.
 const CHEVRON_INK_INSET: f32 = CHEVRON_SIZE * (512.0 - 424.0) / 512.0;
 
-/// The `SettingItem`'s own padding, which is what the header's height is made of.
+/// The header's padding, matching a settings row.
 const HEADER_PADDING: Padding = Padding {
     top: 10.0,
     right: 16.0,
@@ -93,31 +81,30 @@ const HEADER_PADDING: Padding = Padding {
     left: 14.0,
 };
 
-/// `Text.font-size` of the title.
+/// The title font size.
 const TITLE_SIZE: f32 = 13.0;
 
-/// `Text.font-size` of the description.
+/// The description font size.
 const DESCRIPTION_SIZE: f32 = 12.0;
 
-/// The text column's `spacing`.
+/// The text column's spacing.
 const TEXT_SPACING: f32 = 2.0;
 
-/// `line-height-factor: 1.1` on the description.
+/// The description's line height factor.
 const DESCRIPTION_LINE_HEIGHT: f32 = 1.1;
 
-/// `Theme.default-text-color.transparentize(0.1)`.
+/// The title label's alpha.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// `Theme.default-text-color.with-alpha(0.509)`.
+/// The description's text alpha.
 const DESCRIPTION_ALPHA: f32 = 0.509;
 
-/// The reset button: `width: 20px`, `height: 20px`, `border-radius: 3px`, a
-/// `refresh` glyph at 16px.
+/// The reset button: 20px box and radius 3, with a 16px refresh glyph.
 const RESET_SIZE: f32 = 20.0;
 const RESET_RADIUS: f32 = 3.0;
 const RESET_ICON: f32 = 16.0;
 
-/// The reset button's hover fill, `#ffffff1c`.
+/// The reset button's hover fill: white at 11%.
 const RESET_HOVER: Color = Color {
     r: 1.0,
     g: 1.0,
@@ -125,17 +112,17 @@ const RESET_HOVER: Color = Color {
     a: 28.0 / 255.0,
 };
 
-/// `opacity: reset-touch.pressed ? 0.8 : 1.0`.
+/// The reset button's pressed alpha.
 const RESET_PRESSED: f32 = 0.8;
 
-/// The `VerticalLayout`'s `spacing: 1px` between the rows.
+/// The spacing between rows.
 const ROW_SPACING: f32 = 1.0;
 
-/// `opacity: root.collapse-disabled ? 0.6 : 1.0`. There is no per-widget
-/// opacity, so the colours this widget paints carry the alpha.
+/// The alpha of a disabled group; iced has no per-widget opacity, so the
+/// colors this widget paints carry it.
 const DISABLED: f32 = 0.6;
 
-/// `visible: … || self.height > 0.5px`.
+/// Below this height the content wrapper draws nothing.
 const CLOSED: f32 = 0.5;
 
 /// A settings group that folds its rows away behind a clickable header.
@@ -172,36 +159,36 @@ where
         collapse
     }
 
-    /// `description`: the second header line, drawn only when it is not empty.
+    /// The second header line, drawn only when it is not empty.
     pub fn description(mut self, description: impl Into<Cow<'a, str>>) -> Self {
         self.description = description.into();
         self.header = self.build_header();
         self
     }
 
-    /// `resetable`: whether the header offers the row's reset button.
+    /// Whether the header offers the row's reset button.
     pub fn resetable(mut self, resetable: bool) -> Self {
         self.resetable = resetable;
         self.header = self.build_header();
         self
     }
 
-    /// `collapse-disabled`: dims the group and takes its controls away. The
-    /// header stops hovering and clicking, and every row in the slot is covered.
+    /// Dims the group and takes its controls away. The header stops hovering and
+    /// clicking, and every row in the slot is covered.
     pub fn collapse_disabled(mut self, collapse_disabled: bool) -> Self {
         self.collapse_disabled = collapse_disabled;
         self.header = self.build_header();
         self
     }
 
-    /// `reset`: what the header's reset button reports.
+    /// The message the header's reset button reports.
     pub fn on_reset(mut self, on_reset: impl Fn() -> Message + 'a) -> Self {
         self.on_reset = Some(Rc::new(on_reset));
         self.header = self.build_header();
         self
     }
 
-    /// One row of the group's `@children`, in the order they stack.
+    /// One row of the group, in stacking order.
     pub fn push(mut self, row: impl Into<Element<'a, Message>>) -> Self {
         self.rows.push(row.into());
         self
@@ -230,8 +217,8 @@ where
             .clip(true),
         );
 
-        // `reset => { if !root.collapse-disabled { root.reset(); } }`: the button
-        // does nothing while the group is disabled, so it is not built.
+        // The reset button does nothing while the group is disabled, so it is not
+        // built.
         if self.resetable
             && !self.collapse_disabled
             && let Some(on_reset) = &self.on_reset
@@ -277,9 +264,6 @@ where
             .collect()
     }
 
-    /// `background: root.pressed || (clickable && touch.pressed) ?
-    /// setting-item-background-active : root.hovered || (clickable && touch.has-hover)
-    /// ? setting-item-background-hover : setting-item-background`.
     fn background(&self, pressed: bool, hovered: bool) -> Color {
         let color = if self.collapse_disabled {
             self.tokens.setting_item_background
@@ -300,10 +284,8 @@ where
 
     /// The chevron, turned by the animation as a cached SVG image.
     ///
-    /// `AppIcon` cannot turn: iced's `Transformation` has translation and scale
-    /// and nothing else, and a widget's transformation is applied to the whole
-    /// renderer. A `canvas::Frame` carries the rotation into the image primitive,
-    /// where the renderer reuses the rasterized glyph across angles.
+    /// iced's `Transformation` has only translation and scale, so a
+    /// `canvas::Frame` carries the rotation into the image primitive instead.
     fn draw_chevron(&self, renderer: &mut Renderer, header: Rectangle, angle: f32) {
         let Some(handle) = icons::svg_handle("chevron-down") else {
             return;
@@ -341,7 +323,7 @@ where
     }
 }
 
-/// The reset button of the header: `refresh` at 16px in a 20px box.
+/// The header's reset button: a refresh glyph in a 20px box.
 fn reset_button<'a, Message>(tokens: Tokens, message: Message) -> Element<'a, Message>
 where
     Message: Clone + 'a,
@@ -383,15 +365,14 @@ struct State {
     /// Whether the rows are open.
     opened: bool,
     background: Fade,
-    /// `border-bottom-*-radius`: `8px` while the group is closed, `0px` once it
-    /// is the middle of a longer stack.
+    /// The header's bottom corner radius: 8px while closed, 0 once open.
     corners: Animation<f32>,
-    /// `0` folded away, `1` fully open: the content's height.
+    /// The content height: 0 folded away, 1 fully open.
     content: Animation<f32>,
-    /// `transform-rotation` in radians.
+    /// The chevron rotation in radians.
     chevron: Animation<f32>,
     /// Latched between the press and the release, so a drag away from the header
-    /// cancels the toggle the way `TouchArea` does.
+    /// cancels the toggle.
     pressed: bool,
     last_pointer: Option<(bool, bool)>,
     /// The last interpolated values, kept because `draw` has no `Instant`.
@@ -551,7 +532,7 @@ where
     ) {
         let bounds = layout.bounds();
         let header = layout.children().next().unwrap_or(layout);
-        // `clickable: !root.collapse-disabled`: a disabled header never hovers.
+        // A disabled header never hovers.
         let interactive = !self.collapse_disabled;
         let hovered = interactive && cursor.is_over(header.bounds());
 
@@ -803,10 +784,8 @@ where
         }
 
         // The content fades with its height, and its visible bottom edge keeps
-        // the group's 8px corners while the clip cuts through a row. The rows
-        // themselves still carry `group-last`; this rounded group is what keeps
-        // the shape during the transition rather than showing a raw rectangular
-        // clip.
+        // the group's 8px corners while the clip cuts through a row, instead of
+        // showing a raw rectangular clip.
         let content_height = painted.content.clamp(0.0, 1.0);
         renderer.with_group(
             content,
@@ -965,24 +944,22 @@ fn with_alpha(mut color: Color, alpha: f32) -> Color {
     color
 }
 
-/// CSS `ease`: `cubic-bezier(0.25, 0.1, 0.25, 1)`.
+/// CSS `ease`.
 fn css_ease(x: f32) -> f32 {
     cubic_bezier(x, (0.25, 0.1), (0.25, 1.0))
 }
 
-/// CSS `ease-in-out`: `cubic-bezier(0.42, 0, 0.58, 1)`.
+/// CSS `ease-in-out`.
 fn css_ease_in_out(x: f32) -> f32 {
     cubic_bezier(x, (0.42, 0.0), (0.58, 1.0))
 }
 
-/// `cubic-bezier(0.215, 0.61, 0.355, 1)`, CSS `ease-out-cubic`.
+/// CSS `ease-out-cubic`.
 fn ease_out_cubic(x: f32) -> f32 {
     cubic_bezier(x, (0.215, 0.61), (0.355, 1.0))
 }
 
-/// Solves a cubic bézier for a time fraction the way a browser does: the curve is
-/// parametric as `(x(t), y(t))`, so inverting `x(t) = x` by bisection and reading
-/// `y(t)` gives the eased value.
+/// Solves a cubic Bézier for a time fraction.
 fn cubic_bezier(x: f32, control1: (f32, f32), control2: (f32, f32)) -> f32 {
     let mut low = 0.0;
     let mut high = 1.0;
@@ -1046,8 +1023,7 @@ mod tests {
         assert_eq!(GROUP_RADIUS, 8.0);
     }
 
-    /// `opacity: 0.6` on a disabled group: the colours carry it, and the header
-    /// stops hovering.
+    /// A disabled group dims its colors and the header stops hovering.
     #[test]
     fn a_disabled_group_dims_the_header_and_ignores_the_pointer() {
         let tokens = Tokens::default();
@@ -1099,8 +1075,8 @@ mod tests {
         assert!(!fade.is_animating(now + BACKGROUND_DURATION));
     }
 
-    /// `cubic-bezier(0.215, 0.61, 0.355, 1)` leaves the origin fast; `ease` and
-    /// `ease-in-out` are the two other curves the file names.
+    /// The content curve leaves the origin faster than `ease` and
+    /// `ease-in-out`.
     #[test]
     fn each_track_has_its_own_curve() {
         for curve in [css_ease, css_ease_in_out, ease_out_cubic] {

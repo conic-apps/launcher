@@ -2,39 +2,31 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The background-music card in the window's
-//! top-right corner and the playlist popup beneath it.
+//! The background-music card in the window's top-right corner and the playlist
+//! popup beneath it.
 //!
-//! The overlay takes those values as fields of [`MusicPlayerOverlay`] and reports
-//! each control as its own [`Message`]. The transport rules around a seek (pause
-//! on press, restore on release) are the caller's: it is the side that knows
-//! whether the music was playing.
+//! The overlay takes its values as fields of [`MusicPlayerOverlay`] and reports
+//! each control as its own [`Message`]. The transport rules around a seek (pause on
+//! press, restore on release) are the caller's: it knows whether the music was
+//! playing.
 //!
-//! # What is the caller's
+//! iced cannot express:
 //!
-//! * **Both phase machines.** The overlay's 16ms `starting` frame, its 300ms
-//!   spring entrance and 180ms leave, and the playlist's own 200ms fold. iced
-//!   expresses neither a per-element opacity nor a subtree scale, so the card
-//!   appears at full strength; keep the element mounted for as long as
-//!   [`MusicPlayerOverlay::open`] says, and drive the entrance with
-//!   [`ease`](crate::graphics::motion) if the shell fades the overlay in.
-//! * **The playlist's height clamp.** `playlist-max-height` is
-//!   `min(320px, height - 2 * 16px - 125px - 12px)` against the overlay's own
-//!   height, which a widget cannot measure. Pass it in with
-//!   [`MusicPlayerOverlay::window_height`]; without it the 320px cap stands
-//!   alone.
-//! * **The seek's pause.** iced's slider has no press callback, only a change
-//!   and a release, so [`Message::SeekRatio`] arrives first: pause there and
-//!   resume on [`Message::EndDrag`].
+//! * Per-element opacity and subtree scale for the entrance: keep the element
+//!   mounted for as long as [`MusicPlayerOverlay::open`] says.
+//! * The playlist's height clamp against the window height, which a widget cannot
+//!   measure. Pass it in with [`MusicPlayerOverlay::window_height`]; without it the
+//!   320px cap stands alone.
+//! * A press callback on a slider, which has only change and release events, so
+//!   [`Message::SeekRatio`] arrives first: pause there and resume on
+//!   [`Message::EndDrag`].
 //!
-//! # Gaps
+//! Limitations:
 //!
-//! * `PlayerButton.ink` and `PlaylistItem`'s text are hover states of a
-//!   `iced::widget::button`, whose content cannot be restyled by the
-//!   status the style function sees. The background still reports the hover;
-//!   the 120ms ink fade to `text` does not.
-//! * `drop-shadow` becomes [`Shadow`], which has no spread and no per-flavor
-//!   blur.
+//! * A button's content cannot be restyled by its status, so the hover ink change
+//!   on player buttons and playlist rows does not animate; the background still
+//!   reports the hover.
+//! * [`Shadow`] has no spread and no per-flavor blur.
 
 use std::time::Duration;
 
@@ -58,20 +50,20 @@ fn card_enter_curve(x: f32) -> f32 {
     cubic_bezier(0.34, 1.56, 0.64, 1.0, x)
 }
 
-/// `card-cell`'s width and the playlist viewport's.
+/// The card's width and the playlist viewport's.
 const CARD_WIDTH: f32 = 340.0;
 
-/// `card-height: 125px`.
+/// The card's height.
 const CARD_HEIGHT: f32 = 125.0;
 
-/// The overlay layout's `padding: 16px` and `spacing: 12px`.
+/// The overlay's padding and the gap between the card and the playlist.
 const OVERLAY_PADDING: f32 = 16.0;
 const CARD_GAP: f32 = 12.0;
 
-/// `border-radius: 8px` on both cards.
+/// The corner radius on both cards.
 const CARD_RADIUS: f32 = 8.0;
 
-/// `drop-shadow-color: #0000004d; drop-shadow-blur: 24px`.
+/// The cards' drop shadow colour and blur.
 const CARD_SHADOW: Color = Color {
     r: 0.0,
     g: 0.0,
@@ -80,63 +72,59 @@ const CARD_SHADOW: Color = Color {
 };
 const CARD_SHADOW_BLUR: f32 = 24.0;
 
-/// `Theme.overlay-0.transparentize(0.5)`, the 1px border.
+/// The border's alpha factor.
 const BORDER_ALPHA: f32 = 0.5;
 
-/// `progress-bar`: `height: 4px; border-radius: 4px` and
-/// `Theme.surface-2.transparentize(0.2)`.
+/// The progress bar's height, radius and track alpha factor.
 const TRACK_HEIGHT: f32 = 4.0;
 const TRACK_RADIUS: f32 = 4.0;
 const TRACK_ALPHA: f32 = 0.8;
 
-/// `Theme.mauve.transparentize(0.45)` while buffering.
+/// The fill's alpha factor while buffering.
 const BUFFERING_ALPHA: f32 = 0.55;
 
-/// `PlayerButton`'s `size: 34px`, the play button's 40px override, the 10px
-/// radius and the 18px / 24px icons.
+/// The player button size, the play button's larger size, corner radius and icon
+/// sizes.
 const BUTTON_SIZE: f32 = 34.0;
 const BUTTON_PRIMARY_SIZE: f32 = 40.0;
 const BUTTON_RADIUS: f32 = 10.0;
 const BUTTON_ICON: f32 = 18.0;
 const BUTTON_PRIMARY_ICON: f32 = 24.0;
 
-/// `Theme.surface-2.transparentize(0.3)` under the pointer and
-/// `Theme.overlay-0.transparentize(0.3)` while pressed.
+/// The transparency amount of the hover and press wash.
 const BUTTON_HOVER_ALPHA: f32 = 0.7;
 
-/// `playlist-max-height: min(320px, …)`.
+/// The playlist's maximum height.
 const PLAYLIST_MAX_HEIGHT: f32 = 320.0;
 
-/// `playlist-row-height: 26px`, `playlist-empty-height: 36px` and the 4px + 8px
-/// inset around the items.
+/// The playlist row height, empty-state height and inset around the items.
 const PLAYLIST_ROW_HEIGHT: f32 = 26.0;
 const PLAYLIST_EMPTY_HEIGHT: f32 = 36.0;
 const PLAYLIST_INSET: f32 = 12.0;
 
-/// The playlist card's `padding: 8px`.
+/// The playlist card's padding.
 const PLAYLIST_PADDING: f32 = 8.0;
 
-/// The track title's `font-size: 16px` at the literal `font-weight: 600`, and
-/// the 11px clock labels.
+/// The track title's and clock labels' font sizes.
 const TITLE_SIZE: f32 = 16.0;
 const TIME_SIZE: f32 = 11.0;
 
-/// `track-info`'s `height: 34px` and `progress-area`'s `height: 19px` with an
-/// 8px bottom padding.
+/// The track info and progress area heights and the progress area's bottom
+/// padding.
 const TRACK_INFO_HEIGHT: f32 = 34.0;
 const PROGRESS_HEIGHT: f32 = 19.0;
 const PROGRESS_PADDING_BOTTOM: f32 = 8.0;
 
-/// `controls`' `height: 40px; spacing: 2px`.
+/// The controls row's height and spacing.
 const CONTROLS_HEIGHT: f32 = 40.0;
 const CONTROLS_SPACING: f32 = 2.0;
 
-/// `PlaylistItem`'s `height: 26px`, `padding-left/right: 8px` and 12px label.
+/// The playlist row's padding, label size and corner radius.
 const PLAYLIST_ITEM_PADDING: f32 = 8.0;
 const PLAYLIST_ITEM_SIZE: f32 = 12.0;
 const PLAYLIST_ITEM_RADIUS: f32 = 8.0;
 
-/// `No music` and `Nothing here`.
+/// The empty-state labels, translated.
 fn no_music() -> &'static str {
     crate::i18n::music::music_player_overlay::no_music()
 }
@@ -144,7 +132,7 @@ fn nothing_here() -> &'static str {
     crate::i18n::music::music_player_overlay::nothing_here()
 }
 
-/// The four accessible labels and the two play labels, translated.
+/// The accessible and transport labels, translated.
 fn shuffle() -> &'static str {
     crate::i18n::music::music_player_overlay::shuffle()
 }
@@ -182,7 +170,7 @@ pub struct PlayerButton {
 }
 
 impl PlayerButton {
-    /// The defaults: a 34px button that is neither `on` nor `primary`.
+    /// The defaults: an inactive button that is not primary.
     pub fn new(icon: &'static str) -> Self {
         Self {
             icon,
@@ -193,43 +181,43 @@ impl PlayerButton {
         }
     }
 
-    /// `icon`.
+    /// The icon name.
     pub fn icon(mut self, icon: &'static str) -> Self {
         self.icon = icon;
         self
     }
 
-    /// `size`: the button's edge.
+    /// The button's edge.
     pub fn size(mut self, size: f32) -> Self {
         self.size = size;
         self
     }
 
-    /// `on`: the control's state is active, which inks it with `mauve`.
+    /// The control's state is active, which inks it with `mauve`.
     pub fn on(mut self, on: bool) -> Self {
         self.on = on;
         self
     }
 
-    /// `primary`: the play button, drawn larger and inked with `mauve`.
+    /// The play button, drawn larger and inked with `mauve`.
     pub fn primary(mut self, primary: bool) -> Self {
         self.primary = primary;
         self
     }
 
-    /// `label`, the accessible label.
+    /// The accessible label.
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = label.into();
         self
     }
 
-    /// `label`, the accessible label. iced reports it only through the widget it
-    /// builds, so it is read here rather than stored.
+    /// The accessible label; iced reports it only through the widget it builds,
+    /// so it is read here rather than stored.
     pub fn accessible_label(&self) -> &str {
         &self.label
     }
 
-    /// `clicked`, as the button's press.
+    /// The button's press.
     pub fn view<'a, Message: Clone + 'a>(
         self,
         tokens: Tokens,
@@ -261,8 +249,7 @@ impl PlayerButton {
     }
 }
 
-/// `background: touch.pressed ? … : touch.has-hover ? … : Colors.transparent`,
-/// with the 120ms `animate background` folded into the status it settles on.
+/// The background wash for the pointer status.
 fn button_style(tokens: Tokens, status: button::Status) -> button::Style {
     let background = match status {
         button::Status::Pressed => Some(Background::Color(transparentize(
@@ -305,19 +292,19 @@ impl PlaylistItem {
         }
     }
 
-    /// `name`.
+    /// The track name.
     pub fn name(mut self, name: impl Into<String>) -> Self {
         self.name = name.into();
         self
     }
 
-    /// `playing`: the row is the current track, which inks it with `blue`.
+    /// Whether the row is the current track, which inks it with `blue`.
     pub fn playing(mut self, playing: bool) -> Self {
         self.playing = playing;
         self
     }
 
-    /// `clicked`, as the row's press.
+    /// The row's press.
     pub fn view<Message: Clone + 'static>(
         &self,
         tokens: Tokens,
@@ -348,8 +335,7 @@ impl PlaylistItem {
     }
 }
 
-/// `background: touch.has-hover ? Theme.surface-1.transparentize(0.3) :
-/// Colors.transparent`.
+/// The hover wash for the row.
 fn playlist_item_style(tokens: Tokens, status: button::Status) -> button::Style {
     let background = match status {
         button::Status::Hovered | button::Status::Pressed => {
@@ -379,7 +365,7 @@ fn transparentize(color: Color, amount: f32) -> Color {
     }
 }
 
-/// The `MusicState` values the panel draws.
+/// The values the panel draws.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MusicPlayerOverlay {
     open: bool,
@@ -448,86 +434,86 @@ impl MusicPlayerOverlay {
         Self::default()
     }
 
-    /// `open: MusicState.panel-open`, and with it whether the overlay is drawn.
+    /// Whether the overlay is drawn.
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
 
-    /// `MusicState.current-name`.
+    /// The current track's name.
     pub fn current_name(mut self, name: impl Into<String>) -> Self {
         self.current_name = name.into();
         self
     }
 
-    /// `MusicState.current-time-text`.
+    /// The current position as `mm:ss`.
     pub fn current_time_text(mut self, current_time_text: impl Into<String>) -> Self {
         self.current_time_text = current_time_text.into();
         self
     }
 
-    /// `MusicState.duration-text`.
+    /// The track length as `mm:ss`.
     pub fn duration_text(mut self, duration_text: impl Into<String>) -> Self {
         self.duration_text = duration_text.into();
         self
     }
 
-    /// `MusicState.progress`, `0` at the start and `1` at the end.
+    /// Playback progress, `0` at the start and `1` at the end.
     pub fn progress(mut self, progress: f32) -> Self {
         self.progress = progress;
         self
     }
 
-    /// `MusicState.buffering`.
+    /// Whether a selection is opening or the buffer ran dry.
     pub fn buffering(mut self, buffering: bool) -> Self {
         self.buffering = buffering;
         self
     }
 
-    /// `MusicState.is-playing`.
+    /// Whether the player is playing.
     pub fn playing(mut self, playing: bool) -> Self {
         self.playing = playing;
         self
     }
 
-    /// `MusicState.shuffle`.
+    /// Whether shuffle is on.
     pub fn shuffle(mut self, shuffle: bool) -> Self {
         self.shuffle = shuffle;
         self
     }
 
-    /// `MusicState.repeat`.
+    /// Whether repeat is on.
     pub fn repeat(mut self, repeat: bool) -> Self {
         self.repeat = repeat;
         self
     }
 
-    /// `MusicState.playlist-open`.
+    /// Whether the playlist popup is unfolded.
     pub fn playlist_open(mut self, playlist_open: bool) -> Self {
         self.playlist_open = playlist_open;
         self
     }
 
-    /// `MusicState.tracks`, by name.
+    /// The track names, in order.
     pub fn tracks(mut self, tracks: Vec<String>) -> Self {
         self.tracks = tracks;
         self
     }
 
-    /// `MusicState.current-index`: which track is highlighted, if any.
+    /// Which track is highlighted, if any.
     pub fn current_index(mut self, current_index: Option<usize>) -> Self {
         self.current_index = current_index;
         self
     }
 
-    /// The overlay's own height, which `playlist-max-height` clamps against.
+    /// The overlay's own height, which the playlist's height clamp uses.
     pub fn window_height(mut self, window_height: f32) -> Self {
         self.window_height = Some(window_height);
         self
     }
 
-    /// The panel is drawn only while `open`: the visibility tracks a phase machine
-    /// whose `closed` state is not the same frame the flag drops.
+    /// The panel is drawn only while `open`; keep it mounted while leaving so the
+    /// exit animation can play.
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let open = self.open;
 
@@ -571,7 +557,7 @@ impl MusicPlayerOverlay {
             .into()
     }
 
-    /// `card`: the 340x125 player card.
+    /// The player card.
     fn card(&self, tokens: Tokens) -> Element<'static, Message> {
         let name = if self.current_name.is_empty() {
             no_music().to_owned()
@@ -593,7 +579,7 @@ impl MusicPlayerOverlay {
             .width(Length::Fill)
             .align_x(alignment::Horizontal::Center);
 
-        // `alignment: start`: a 34px block with the 16px line at its top.
+        // The title sits at the top of a 34px block.
         let track_info = container(title)
             .width(Length::Fill)
             .height(Length::Fixed(TRACK_INFO_HEIGHT))
@@ -701,7 +687,7 @@ impl MusicPlayerOverlay {
             .into()
     }
 
-    /// The playlist popup: `playlist-viewport` around `playlist-card`.
+    /// The playlist popup around its viewport.
     fn playlist(&self, tokens: Tokens) -> Element<'static, Message> {
         let mut list = column![].width(Length::Fill).spacing(0.0);
 
@@ -736,7 +722,7 @@ impl MusicPlayerOverlay {
             .style(move |_| card_style(tokens));
 
         // The viewport keeps the card's final height while it folds open, so the
-        // shadow is not rebuilt every frame; `clip` is the rectangular scissors.
+        // shadow is not rebuilt every frame.
         container(opaque(card))
             .width(Length::Fixed(CARD_WIDTH))
             .height(Length::Fixed(self.playlist_height()))
@@ -757,8 +743,7 @@ impl MusicPlayerOverlay {
         .into()
     }
 
-    /// `playlist-natural-height`: the items plus their 4px + 8px inset, capped
-    /// at the viewport's maximum.
+    /// The items plus their 4px + 8px inset, capped at the viewport's maximum.
     fn playlist_height(&self) -> f32 {
         let items = if self.tracks.is_empty() {
             PLAYLIST_EMPTY_HEIGHT
@@ -777,8 +762,8 @@ impl MusicPlayerOverlay {
     }
 }
 
-/// `background: Theme.base`, a 1px `overlay-0` border at half alpha and the
-/// blurred shadow both cards share.
+/// The base fill, the 1px hairline border at half alpha and the blurred shadow
+/// both cards share.
 fn card_style(tokens: Tokens) -> container::Style {
     container::Style {
         background: Some(Background::Color(tokens.base)),
@@ -796,30 +781,27 @@ fn card_style(tokens: Tokens) -> container::Style {
     }
 }
 
-/// `MusicPlayerOverlay`'s controls, one variant per `MusicState` call.
+/// The overlay's controls.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
-    /// `MusicState.close-panel`, from a press on the scrim.
+    /// Closes the panel, from a press on the scrim.
     ClosePanel,
-    /// `MusicState.toggle-shuffle`.
+    /// Toggles shuffle.
     ToggleShuffle,
-    /// `MusicState.cycle-repeat`.
+    /// Cycles repeat.
     CycleRepeat,
-    /// `MusicState.previous`.
     Previous,
-    /// `MusicState.toggle-play`.
     TogglePlay,
-    /// `MusicState.next`.
     Next,
-    /// `MusicState.open-music-folder`.
+    /// Opens the music folder.
     OpenMusicFolder,
-    /// `MusicState.toggle-playlist`.
+    /// Unfolds or folds the playlist popup.
     TogglePlaylist,
-    /// `MusicState.play-index`.
+    /// Plays a playlist row.
     PlayIndex(usize),
-    /// `MusicState.seek-ratio`: the position the bar picked, from `0` to `1`.
+    /// The position the bar picked, from `0` to `1`.
     SeekRatio(f32),
-    /// `end-drag`: the pointer left the bar, so playback can resume.
+    /// The pointer left the bar, so playback can resume.
     EndDrag,
 }
 

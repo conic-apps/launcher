@@ -2,21 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A remote list's page bar.
-//!
-//! One `PageNumber` per page, an ellipsis where the range is folded, and a 30px
-//! arrow at each end that is disabled at the ends of the range. The bar is 82px
-//! tall — 20px above, 32px below the 30px row — and collapses to nothing when
-//! [`Pagination::shown`] is down, because a hidden bar would still take its 82px
-//! in the scroller.
-//!
-//! The page buttons and the arrows are their own rectangles, not the design
-//! system's button, so their fills come from a style closure here rather than from
-//! [`crate::graphics::widgets::Button`].
-//!
-//! One gap: `ArrowButton`'s chevron is `chevron-forward` turned a half turn, and
-//! iced has no rotated glyph, so the port draws the set's `chevron-back`, whose
-//! path is that same geometry.
+//! A remote list's page bar with page numbers and previous/next arrows.
 
 use iced::widget::button;
 use iced::widget::{container, row, text};
@@ -27,30 +13,22 @@ use iced::{
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
-/// The bar's `height: 82px`, its `padding-top: 20px` and `padding-bottom: 32px`,
-/// and the 6px between two cells.
 const BAR_HEIGHT: f32 = 82.0;
 const BAR_TOP: f32 = 20.0;
 const BAR_BOTTOM: f32 = 32.0;
 const BAR_SPACING: f32 = 6.0;
 
-/// A cell is one 30px square whether it holds a number or the ellipsis.
 const CELL: f32 = 30.0;
 
-/// `border-width: 1px`, `border-radius: 6px`.
 const BORDER: f32 = 1.0;
 const RADIUS: f32 = 6.0;
 
-/// The label is `font-size: 12px`.
 const LABEL_SIZE: f32 = 12.0;
 
-/// `transparentize(0.1)` on an inactive number's ink.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// `opacity: 0.4` on a disabled arrow.
 const DISABLED_ALPHA: f32 = 0.4;
 
-/// `AppIcon { size: 12px }`, aimed left at the start of the range.
 const ARROW: f32 = 12.0;
 const PREVIOUS_GLYPH: &str = "chevron-back";
 const NEXT_GLYPH: &str = "chevron-forward";
@@ -58,7 +36,6 @@ const NEXT_GLYPH: &str = "chevron-forward";
 /// One page button.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageButton {
-    /// `text`: the page number, or the ellipsis.
     pub text: String,
     /// `page`, and `-1` for an ellipsis.
     pub page: i32,
@@ -84,31 +61,26 @@ impl<'a> Pagination<'a> {
         }
     }
 
-    /// `pages`.
     pub fn pages(mut self, pages: &'a [PageButton]) -> Self {
         self.pages = pages;
         self
     }
 
-    /// `current-page`.
     pub fn current_page(mut self, current_page: i32) -> Self {
         self.current_page = current_page;
         self
     }
 
-    /// `total-pages`.
     pub fn total_pages(mut self, total_pages: i32) -> Self {
         self.total_pages = total_pages;
         self
     }
 
-    /// `shown`: whether this list's bar is the one on screen.
     pub fn shown(mut self, shown: bool) -> Self {
         self.shown = shown;
         self
     }
 
-    /// `page-change(int)`: a cell or an arrow asked for another page.
     pub fn on_page_change(mut self, on_page_change: impl Fn(i32) -> Message + 'a) -> Self {
         self.on_page_change = Some(Box::new(on_page_change));
         self
@@ -183,8 +155,6 @@ impl<'a> Pagination<'a> {
     }
 }
 
-/// `PageNumber`: the active page is filled with lavender and cannot be pressed
-/// again.
 struct PageNumber {
     label: String,
     active: bool,
@@ -239,12 +209,8 @@ impl PageNumber {
     }
 }
 
-/// `ArrowButton`: 30px, and dimmed rather than unpainted at the ends.
 struct ArrowButton {
-    /// `flipped`: the chevron drawn a half turn. iced has no rotated glyph, so
-    /// the set's own back-pointing chevron stands in for it.
     flipped: bool,
-    /// `disabled`: the pointer is off and the glyph dimmed.
     disabled: bool,
 }
 
@@ -309,10 +275,9 @@ impl ArrowButton {
     }
 }
 
-/// `Pagination`'s one callback.
+/// The pagination bar's messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `page-change(page)`: the page the cell or arrow asked for.
     PageChange(i32),
 }
 

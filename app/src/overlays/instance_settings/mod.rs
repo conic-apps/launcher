@@ -2,23 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The instance settings overlay, the card
-//! that renames the instance and the ten groups of rows under it.
+//! The instance settings overlay: the instance card and the groups of rows under
+//! it.
 //!
-//! The overlay takes its values as [`InstanceSettingsConfig`] and reports every
-//! edit as a [`Message`] carrying the new value, because an iced property is
-//! one-way. The save is therefore the caller's to perform on whichever field a
-//! message names, and the specific-JVM toggle arrives as
-//! [`Message::SpecificToggled`].
-//!
-//! The controller layer wraps [`InstanceSettings`] in `OverlayPanel`, with the
-//! scrim's press as [`controller::Message::Closed`]. Visibility is the caller's,
-//! and the panel's size comes from the window it is measured against, which a
-//! `view` cannot measure.
-//!
-//! What a `view` cannot do is in `overlay_panel.rs`'s own module docs: the
-//! entrance, its four wave sheets and the leave settle. The overlay
-//! holds no other animation.
+//! The overlay takes values as [`InstanceSettingsConfig`] and reports edits as
+//! [`Message`]; the caller saves them. The panel's size comes from the caller,
+//! because a `view` cannot measure the window.
 
 pub mod controller;
 
@@ -27,50 +16,41 @@ use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{
-    AppIcon, Button, Input, InstanceCard, ScrollView, Select, SettingCollapse, SettingGroup,
-    SettingItem, SliderBar, Switch,
+    AppIcon, Button, Input, InstanceCard, ModLoaderKind, ScrollView, Select, SettingCollapse,
+    SettingGroup, SettingItem, SliderBar, Switch,
 };
+use crate::services::config::{gc_from_str, gc_to_str};
+use instance::GC;
 
 use super::overlay_panel::OverlayPanel;
 use std::sync::OnceLock;
 
-/// The title bar: `height: 52px`, its 32px padding, its `8px` gap, the 20px icon
-/// and the 16px label.
 const TITLE_BAR_HEIGHT: f32 = 52.0;
 const TITLE_BAR_PADDING: f32 = 32.0;
 const TITLE_BAR_GAP: f32 = 8.0;
 const TITLE_ICON: f32 = 20.0;
 const TITLE_SIZE: f32 = 16.0;
 
-/// `transparentize(0.1)` on the title, and on the two inline labels ("Fullscreen:"
-/// and "MB") that are 12px at the normal weight.
 const INK_ALPHA: f32 = 0.9;
 const INLINE_LABEL_SIZE: f32 = 12.0;
 
-/// The spacers: 16px under the title bar, 4px at the top of the body, 12px under
-/// the card and 16px at its foot.
 const GAP_BELOW_TITLE: f32 = 16.0;
 const GAP_BODY_TOP: f32 = 4.0;
 const GAP_BELOW_CARD: f32 = 12.0;
 const GAP_BODY_BOTTOM: f32 = 16.0;
 
-/// The body's 16px inset, the groups' own 8px one, and their `spacing: 16px`.
 const BODY_INSET: f32 = 16.0;
 const GROUP_INSET: f32 = 8.0;
 const GROUP_SPACING: f32 = 16.0;
 
-/// The card: a 60px box with the card inset 8px on each side.
 const CARD_HEIGHT: f32 = 60.0;
 const CARD_INSET: f32 = 8.0;
 
-/// The window-size row: two 100px inputs, a 16px gap, an 8px gap before the
-/// "Fullscreen:" label. The memory row reuses the 100px input and the 8px gap.
 const SMALL_INPUT: f32 = 100.0;
 const WIDE_INPUT: f32 = 300.0;
 const WIDE_GAP: f32 = 16.0;
 const NARROW_GAP: f32 = 8.0;
 
-/// The memory slider: `min: 0`, `max: 100`, `step: 5`.
 const DARKNESS_MAX: i32 = 100;
 const DARKNESS_STEP: i32 = 5;
 
@@ -218,25 +198,20 @@ fn reset_description() -> &'static str {
     crate::i18n::instance_settings::instance_settings::resetting_this_instance_will_lose_all_saves_resource_packs_and_other_game_data_only_instance_configuration_will_be_preserved()
 }
 
-/// `Images`: the label `pick-background` passes to the native picker, so
-/// the caller hands its picker the same word.
+/// The label the native image picker receives.
 pub fn pick_background_label() -> &'static str {
     crate::i18n::instance_settings::instance_settings::images()
 }
 
-/// The garbage-collector select's options.
+/// The garbage-collector select's option keys.
 const GC_OPTIONS: [&str; 4] = ["G1", "Z", "Parallel", "Serial"];
 
-/// What the overlay reads out of `InstanceSettingsState`, plus the one
-/// `AppConfig` field it touches.
-///
-/// Numbers are strings, as in the global: the inputs edit text and the caller
-/// parses it back.
+/// Numbers are text because the inputs edit text and the caller parses it back.
 #[derive(Debug, Clone, Default)]
 pub struct InstanceSettingsConfig<'a> {
     pub name: &'a str,
     pub name_editing: bool,
-    pub loader: &'a str,
+    pub loader: ModLoaderKind,
     pub minecraft_version: &'a str,
     pub has_background: bool,
     /// The instance's background picture, which `has_background` says whether to
@@ -252,8 +227,8 @@ pub struct InstanceSettingsConfig<'a> {
     pub skip_file_check: bool,
     pub auto_memory: bool,
     pub max_memory: &'a str,
-    /// Empty for an instance whose `launch_config.gc` was never set.
-    pub gc: &'a str,
+    /// `None` when the instance never set its collector.
+    pub gc: Option<GC>,
     pub extra_jvm_args: &'a str,
     pub extra_mc_args: &'a str,
     pub extra_class_paths: &'a str,
@@ -262,23 +237,19 @@ pub struct InstanceSettingsConfig<'a> {
     pub after_launch: &'a str,
     pub ignore_invalid_certs: bool,
     pub ignore_patch_discrepancies: bool,
-    /// `AppConfig.launch-fullscreen`: the launcher's own setting disables the two
-    /// window-size inputs, not the instance's.
+    /// The launcher's own setting disables the two window-size inputs, not the
+    /// instance's.
     pub launch_fullscreen: bool,
 }
 
 impl InstanceSettingsConfig<'_> {
-    /// `specific-enabled`: the launch, memory and advanced groups are inert
-    /// until the instance overrides the launcher's own launch settings.
     fn specific_enabled(&self) -> bool {
         self.enable_specific
     }
 
-    /// `advanced-changed`: whether any of the nine advanced options is off its
-    /// default, which is what puts the reset button on the collapse's header. A
-    /// `gc` that was never set reads as changed, since the default is `G1`.
+    /// A never-set collector reads as changed, since the default is `G1`.
     fn advanced_changed(&self) -> bool {
-        self.gc != "G1"
+        self.gc != Some(GC::G1)
             || !self.extra_jvm_args.is_empty()
             || !self.extra_mc_args.is_empty()
             || !self.extra_class_paths.is_empty()
@@ -298,9 +269,7 @@ pub struct InstanceSettings<'a> {
     panel_height: f32,
 }
 
-/// The garbage collectors the advanced row offers, built once: the select borrows
-/// them for the element's own lifetime, so they cannot live in the struct that
-/// builds it.
+/// Built once because the select borrows the options for the element's lifetime.
 fn gc_options() -> &'static [String] {
     static OPTIONS: OnceLock<Vec<String>> = OnceLock::new();
 
@@ -313,8 +282,7 @@ fn gc_options() -> &'static [String] {
 }
 
 impl<'a> InstanceSettings<'a> {
-    /// The overlay as `config` describes it, sized 0 until [`Self::panel_width`]
-    /// and [`Self::panel_height`] are set.
+    /// Sized 0 until [`Self::panel_width`] and [`Self::panel_height`] are set.
     pub fn new(config: InstanceSettingsConfig<'a>) -> Self {
         Self {
             config,
@@ -323,14 +291,13 @@ impl<'a> InstanceSettings<'a> {
         }
     }
 
-    /// `panel-width`: passed in because the container is inset from the game
+    /// The width is passed in because the container is inset from the game
     /// screen.
     pub fn panel_width(mut self, panel_width: f32) -> Self {
         self.panel_width = panel_width;
         self
     }
 
-    /// `panel-height`.
     pub fn panel_height(mut self, panel_height: f32) -> Self {
         self.panel_height = panel_height;
         self
@@ -613,8 +580,8 @@ impl<'a> InstanceSettings<'a> {
 
         let gc = SettingItem::new(tokens, gc()).trailing(
             Select::new(tokens, gc_options())
-                .value(config.gc)
-                .on_selected(Message::GcSelected)
+                .value(config.gc.as_ref().map(gc_to_str).unwrap_or(""))
+                .on_selected(|name| Message::GcSelected(gc_from_str(&name)))
                 .view(),
         );
 
@@ -689,8 +656,6 @@ impl<'a> InstanceSettings<'a> {
                     ),
             );
 
-        // `resetable` and `collapse-disabled` are drawn from the header, which
-        // the builder rebuilt on every setter already.
         collapse = collapse.resetable(config.advanced_changed());
 
         collapse.into()
@@ -739,7 +704,7 @@ impl<'a> InstanceSettings<'a> {
     }
 }
 
-/// One advanced row: a 300px input under a title and its description.
+/// One advanced row: an input under a title and its description.
 fn text_row<'a>(
     tokens: Tokens,
     title: &'a str,
@@ -758,22 +723,18 @@ fn text_row<'a>(
         )
 }
 
-/// What the overlay's rows report. Each field that raises a save names itself
-/// here.
+/// What the overlay's rows report.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
-    /// The card's in-place field.
     NameChanged(String),
-    /// `name-clicked`: the title row was clicked, so the field shows.
+    /// The title row was clicked, so the field shows.
     NameEditStarted,
-    /// `name-edited`: the field was committed, which is `changed()`.
+    /// The field was committed.
     NameEdited,
-    /// `pick-background("Images")`; see [`pick_background_label()`].
     PickBackground,
     RemoveBackground,
     BackgroundDarknessChanged(i32),
     UseAsLauncherBackgroundToggled(bool),
-    /// `set-specific(…)`, with the value the switch moved to.
     SpecificToggled(bool),
     WidthChanged(String),
     HeightChanged(String),
@@ -782,7 +743,7 @@ pub enum Message {
     SkipFileCheckToggled(bool),
     AutoMemoryToggled(bool),
     MaxMemoryChanged(String),
-    GcSelected(String),
+    GcSelected(GC),
     ExtraJvmArgsChanged(String),
     ExtraMcArgsChanged(String),
     ExtraClassPathsChanged(String),
@@ -803,6 +764,7 @@ mod tests {
 
     use super::{InstanceSettings, InstanceSettingsConfig};
     use crate::graphics::theme::Tokens;
+    use instance::GC;
 
     /// The overlay fills the box the container gives it, and a config with every
     /// row at its default still draws.
@@ -817,15 +779,14 @@ mod tests {
         assert_eq!(view.as_widget().size_hint().height, Length::Fixed(720.0));
     }
 
-    /// `advanced-changed` reads a never-set `gc` as changed, since the default is
-    /// `G1`.
+    /// A never-set collector reads as changed, since the default is `G1`.
     #[test]
     fn an_unset_gc_counts_as_an_advanced_change() {
         let unset = InstanceSettingsConfig::default();
         assert!(unset.advanced_changed());
 
         let default = InstanceSettingsConfig {
-            gc: "G1",
+            gc: Some(GC::G1),
             ..InstanceSettingsConfig::default()
         };
         assert!(!default.advanced_changed());

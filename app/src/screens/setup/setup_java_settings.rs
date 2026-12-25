@@ -2,17 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The Java step — the settings
-//! Java section with the wizard's full-width layout and a 16px gap.
+//! The Java step, using the settings drawer's [`SettingsJvm`] section with the
+//! wizard's layout.
 //!
-//! The section itself is the settings drawer's own
-//! [`SettingsJvm`] with
-//! `group-inset: 0px`, because the wizard's column already carries the body's
-//! 36px inset.
-//!
-//! The `init` block turns `prefer-mojang-java` off on a platform that cannot
-//! download a runtime and runs the runtime scan. A `view` has no `init`, so the
-//! screen applies both when it mounts the step: the same moment, one level up.
+//! When the step mounts, the controller turns automatic Java installation off on
+//! a platform that cannot download a runtime and runs the runtime scan.
 
 use iced::widget::{Space, column};
 use iced::{Element, Length};
@@ -22,7 +16,6 @@ use crate::overlays::settings::jvm::{JavaRuntime, JvmConfig, Message as JvmMessa
 
 use super::wizard_text::{WizardMessage, WizardTitle, WizardWarning};
 
-/// The transparent `Rectangle` between the paragraph and the section.
 const GAP: f32 = 16.0;
 
 /// This step's messages: the Java section's own.
@@ -44,7 +37,6 @@ pub struct SetupJavaSettings<'a> {
 impl<'a> SetupJavaSettings<'a> {
     pub fn new() -> Self {
         Self {
-            // `jvm-auto-install-supported`'s default.
             auto_install_supported: true,
             prefer_mojang_java: false,
             scanning: false,
@@ -53,31 +45,26 @@ impl<'a> SetupJavaSettings<'a> {
         }
     }
 
-    /// `SetupWizardState.jvm-auto-install-supported`.
     pub fn auto_install_supported(mut self, supported: bool) -> Self {
         self.auto_install_supported = supported;
         self
     }
 
-    /// `AppConfig.prefer-mojang-java`.
     pub fn prefer_mojang_java(mut self, prefer: bool) -> Self {
         self.prefer_mojang_java = prefer;
         self
     }
 
-    /// `AppConfig.java-scanning`.
     pub fn scanning(mut self, scanning: bool) -> Self {
         self.scanning = scanning;
         self
     }
 
-    /// `AppConfig.java-scan-error`.
     pub fn scan_error(mut self, scan_error: &'a str) -> Self {
         self.scan_error = scan_error;
         self
     }
 
-    /// `AppConfig.java-runtimes`.
     pub fn runtimes(mut self, runtimes: &'a [JavaRuntime]) -> Self {
         self.runtimes = runtimes;
         self

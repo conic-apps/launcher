@@ -2,11 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The close-button prompt raised while on the
-//! launch screen, where closing would abandon an install, launch or download.
-//!
-//! The Chinese source text is the source string, so an untranslated locale still
-//! reads it.
+//! The close-button prompt raised while on the launch screen, where closing
+//! would abandon an install, launch or download.
 
 use iced::Element;
 
@@ -14,22 +11,18 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `正在进行的任务将被中止，你确定要退出吗？`.
 fn title() -> &'static str {
     crate::i18n::dialogs::confirm_quit_app::confirm_quit()
 }
 
-/// `最后的反悔机会`.
 fn detail() -> &'static str {
     crate::i18n::dialogs::confirm_quit_app::last_chance()
 }
 
-/// `稍等一下...`.
 fn cancel() -> &'static str {
     crate::i18n::dialogs::confirm_quit_app::wait_a_moment()
 }
 
-/// `让我出去！`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::confirm_quit_app::let_me_out()
 }
@@ -41,12 +34,11 @@ pub struct ConfirmQuitApp {
 }
 
 impl ConfirmQuitApp {
-    /// The default: closed.
+    /// Closed.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// `dialog-visible: Dialogs.confirm-quit-app-visible`.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
@@ -65,11 +57,10 @@ impl ConfirmQuitApp {
     }
 }
 
-/// `ConfirmQuitApp`'s two callbacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// The flag only goes down; the launch keeps running.
+    /// The launch keeps running.
     Cancel,
-    /// `confirm`, the app root's: it owns the exit animation and the window close.
+    /// The app root owns the exit animation and the window close.
     Confirm,
 }

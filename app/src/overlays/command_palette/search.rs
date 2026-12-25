@@ -2,8 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The command palette's two remote searches, the JSON they parse, and the
-//! icon pass for their hits.
+//! Remote searches for the command palette and their icon pass.
 
 use futures::{StreamExt, stream};
 use serde_json::Value;
@@ -13,6 +12,7 @@ use crate::overlays::content::model::PendingImage;
 use crate::support::json;
 
 use super::controller::{ICON_TIMEOUT, RemoteResult, SEARCH_LIMIT, Source};
+use crate::overlays::command_palette::SubtitleKind;
 
 /// Searches Modrinth with no facets, so the hits are mods, resource packs,
 /// modpacks and shaders alike — which is what the row's category subtitle is
@@ -50,7 +50,6 @@ pub(crate) async fn search_modrinth(keyword: &str) -> Result<Vec<RemoteResult>, 
         .collect())
 }
 
-/// `searchCurseForgeModsList`: `searchMods({ searchFilter, index: 0, pageSize: 20 })`.
 pub(crate) async fn search_curseforge(keyword: &str) -> Result<Vec<RemoteResult>, String> {
     let params = serde_json::json!({
         "searchFilter": keyword,
@@ -89,7 +88,7 @@ pub(crate) async fn search_curseforge(keyword: &str) -> Result<Vec<RemoteResult>
                         categories
                             .iter()
                             .filter_map(|category| category.get("slug").and_then(Value::as_str))
-                            .filter(|slug| LOADER_SLUGS.contains(slug))
+                            .filter(|slug| LOADER_SLUGS.iter().any(|loader| loader.key() == *slug))
                             .map(ToString::to_string)
                             .collect()
                     })
@@ -102,25 +101,24 @@ pub(crate) async fn search_curseforge(keyword: &str) -> Result<Vec<RemoteResult>
         .collect())
 }
 
-/// `CURSEFORGE_CLASS_TYPES`: 6 mods, 12 resource packs, 4471 modpacks. A class the
-/// map has no entry for — a shader, say — leaves the row without a subtitle.
-pub(crate) fn curseforge_type(class_id: Option<i64>) -> &'static str {
+/// CurseForge's class ids for the project types the subtitle knows.
+pub(crate) fn curseforge_type(class_id: Option<i64>) -> SubtitleKind {
     match class_id {
-        Some(6) => "mod",
-        Some(12) => "resourcepack",
-        Some(4471) => "modpack",
-        _ => "",
+        Some(6) => SubtitleKind::Mod,
+        Some(12) => SubtitleKind::Resourcepack,
+        Some(4471) => SubtitleKind::Modpack,
+        _ => SubtitleKind::None,
     }
 }
 
-/// The Modrinth `project_type`, which the search types as a plain string.
-pub(crate) fn modrinth_type(project_type: &str) -> &'static str {
+/// Maps Modrinth's `project_type` string to the subtitle kind.
+pub(crate) fn modrinth_type(project_type: &str) -> SubtitleKind {
     match project_type {
-        "mod" => "mod",
-        "modpack" => "modpack",
-        "resourcepack" => "resourcepack",
-        "shader" => "shader",
-        _ => "",
+        "mod" => SubtitleKind::Mod,
+        "modpack" => SubtitleKind::Modpack,
+        "resourcepack" => SubtitleKind::Resourcepack,
+        "shader" => SubtitleKind::Shader,
+        _ => SubtitleKind::None,
     }
 }
 
@@ -133,14 +131,13 @@ pub(crate) fn strings(value: Option<&Value>) -> Vec<String> {
             values
                 .iter()
                 .filter_map(Value::as_str)
-                .filter(|slug| LOADER_SLUGS.contains(slug))
+                .filter(|slug| LOADER_SLUGS.iter().any(|loader| loader.key() == *slug))
                 .map(ToString::to_string)
                 .collect()
         })
         .unwrap_or_default()
 }
 
-/// `hit.title ?? hit.slug ?? hit.project_id`.
 pub(crate) fn first_present(value: &Value, names: &[&str]) -> String {
     names
         .iter()
@@ -196,19 +193,19 @@ mod tests {
 
     #[test]
     fn curseforge_classes_follow_the_map() {
-        assert_eq!(curseforge_type(Some(6)), "mod");
-        assert_eq!(curseforge_type(Some(12)), "resourcepack");
-        assert_eq!(curseforge_type(Some(4471)), "modpack");
-        assert_eq!(curseforge_type(Some(6552)), "");
-        assert_eq!(curseforge_type(None), "");
+        assert_eq!(curseforge_type(Some(6)), SubtitleKind::Mod);
+        assert_eq!(curseforge_type(Some(12)), SubtitleKind::Resourcepack);
+        assert_eq!(curseforge_type(Some(4471)), SubtitleKind::Modpack);
+        assert_eq!(curseforge_type(Some(6552)), SubtitleKind::None);
+        assert_eq!(curseforge_type(None), SubtitleKind::None);
     }
 
     #[test]
     fn modrinth_project_types_map_to_a_subtitle() {
-        assert_eq!(modrinth_type("mod"), "mod");
-        assert_eq!(modrinth_type("modpack"), "modpack");
-        assert_eq!(modrinth_type("shader"), "shader");
-        assert_eq!(modrinth_type("plugin"), "");
+        assert_eq!(modrinth_type("mod"), SubtitleKind::Mod);
+        assert_eq!(modrinth_type("modpack"), SubtitleKind::Modpack);
+        assert_eq!(modrinth_type("shader"), SubtitleKind::Shader);
+        assert_eq!(modrinth_type("plugin"), SubtitleKind::None);
     }
 
     #[test]

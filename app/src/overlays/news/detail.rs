@@ -4,47 +4,13 @@
 
 #![allow(dead_code)] // the news overlay that mounts it is the other half
 
-//! The changelog detail panel, joined to the [`NewsDetailPanel`].
+//! The changelog detail panel: opens a changelog, fetches its hero and body,
+//! reduces the HTML to markdown and forwards the scroller, links and sections.
 //!
-//! # What it does not cover
-//!
-//! The news overlay is split in two, and the split is the scrim's: the list and
-//! the root own *when* the detail is up — `detail-visible`, the scrim press, the
-//! Escape key and the slide-away animation, which is also what decides when the
-//! body may be dropped — while this module owns *what* the panel draws once it is
-//! up. `news.rs` therefore calls [`NewsDetail::open`] from a card press, forwards
-//! its panel's messages into [`NewsDetail::update`], and keeps the panel in the
-//! tree while the animation runs.
-//!
-//! The projection is `NewsState`'s eight detail properties minus the ones the
-//! port moved: `detail-title`, `detail-subtitle`, the date's three parts, the
-//! hero image and `detail-loading` are fields of this struct, and `body-chunks`,
-//! `body-section-open`, `body-height` and `body-hovered` no longer exist — the
-//! `MarkdownDocument` the body draws is one element iced measures, not runs it
-//! places.
-//!
-//! # Gaps
-//!
-//! * **Culling.** The document was once laid out into runs and only those inside
-//!   a window from the scroller's offset and height were drawn. Those two now
-//!   arrive ([`Message::Scrolled`]) and are
-//!   handed to [`NewsBody`], whose `viewport_y()` is the window's top — but
-//!   `MarkdownView` draws the whole document it is given, so nothing consumes the
-//!   window yet and a very long changelog is measured whole. The wire is here;
-//!   the cull is the markdown view's.
-//! * **Dropping the body on exit.** The exit animation tells Rust when the body
-//!   can be dropped, which is [`NewsDetail::hidden`]. The animation is the
-//!   overlay's, so the call is `news.rs`'s to make; nothing here times it.
-//! * **Hovered links.** `body-hovered` was cleared when the body scrolled under
-//!   the pointer. Hover is the engine's own in iced and needs no state here.
-//! * **`<details>`.** The reduction strips the tag, so no section exists to
-//!   toggle and [`Message::SectionToggled`] is forwarded and dropped. `body.rs`
-//!   carried a `section-open` model that was false for every run for the same
-//!   reason.
-//! * **The hero on a cache hit.** `fetch_detail_image` answered from the decoded
-//!   icon cache before it went to the network. The news list's cache is that
-//!   module's (it decodes cards at their own size); this one decodes the URL it
-//!   is given, once per opening.
+//! The overlay owns when the detail is shown and when the body is dropped
+//! ([`NewsDetail::hidden`]). `MarkdownView` draws the whole document it is given,
+//! so a very long changelog is measured whole; the reduction strips `<details>`,
+//! so [`Message::SectionToggled`] has no sections to toggle.
 
 use std::sync::Arc;
 
@@ -64,8 +30,7 @@ use crate::support::html_to_markdown;
 /// arrive after it opens.
 #[derive(Debug, Default)]
 pub struct NewsDetail {
-    /// `detail-visible` plus the seven properties it draws. `None` is closed, and
-    /// [`NewsDetail::hidden`] is what puts it back.
+    /// The open changelog, if any. [`NewsDetail::hidden`] clears it.
     open: Option<Open>,
     /// The body, parsed from the reduced HTML. `None` until the fetch lands, which
     /// is not the same as a changelog with an empty body.
@@ -82,17 +47,13 @@ pub struct NewsDetail {
 /// One opening: the card's data, and what the two fetches fill in.
 #[derive(Debug)]
 struct Open {
-    /// The changelog the panel is on, which is what a late body is checked
-    /// against: a fetch that lands after the reader moved on is dropped.
     id: String,
     title: String,
     kind: ChangelogKind,
     year: u16,
     month: u8,
     day: u8,
-    /// `detail-loading`: the body is still on its way.
     loading: bool,
-    /// `detail-image`.
     hero: Option<Handle>,
 }
 
@@ -102,13 +63,11 @@ impl NewsDetail {
         self.open.is_some()
     }
 
-    /// `detail-loading`, for a surface that draws its own spinner.
+    /// Whether the body is still loading.
     pub fn loading(&self) -> bool {
         self.open.as_ref().is_some_and(|open| open.loading)
     }
 
-    /// `open-detail`: the panel takes the card's data and fetches its hero and its
-    /// body. The body's width is iced's to measure, so nothing waits on a layout.
     pub fn open(&mut self, entry: &ChangelogEntry) -> Task<Message> {
         self.open = Some(Open {
             id: entry.id.clone(),
@@ -131,8 +90,6 @@ impl NewsDetail {
         ])
     }
 
-    /// `detail-hidden`: the panel has finished leaving, so the document goes. The
-    /// next opening fetches its own.
     pub fn hidden(&mut self) {
         self.open = None;
         self.document = None;
@@ -221,7 +178,7 @@ impl NewsDetail {
             .panel_height(panel_height)
             .title(open.title.clone())
             .loading(open.loading)
-            .tag(open.kind.key())
+            .tag(open.kind)
             .date(open.year, open.month, open.day)
             .body(body)
             .on_scroll(news_detail::Message::Scrolled);
@@ -234,7 +191,7 @@ impl NewsDetail {
     }
 }
 
-/// `open_external`: the browser, or whatever the platform has for an `https` URL.
+/// Opens an external URL in the browser.
 fn open_external(url: &str) {
     if let Err(error) = open::that_detached(url) {
         log::warn!("failed to open {url}: {error}");
@@ -295,12 +252,12 @@ pub enum Message {
         id: String,
         html: Result<String, String>,
     },
-    /// The hero arrived. `None` is a fetch or a decode that failed, which leaves
-    /// the panel's empty `surface-0` box.
-    Hero { id: String, image: Option<Handle> },
-    /// `scrolled`: the body's scroller moved.
+    /// The hero arrived; `None` is a failed fetch or decode.
+    Hero {
+        id: String,
+        image: Option<Handle>,
+    },
     Scrolled(Viewport),
-    /// `open-url`: a link in the body.
     Link(String),
     /// A `<details>` row in the body, which never exists after the reduction.
     SectionToggled(usize),

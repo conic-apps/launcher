@@ -4,105 +4,78 @@
 
 //! The four Catppuccin theme tiles.
 //!
-//! Neither the blue outline nor the label is inside the 90 × 60 tile: the
-//! outline is drawn 4px outside it and the label sits below, which is why the
-//! radius is on the image box — the one element that has to be rounded and
-//! cropped. The outline is a 4px border around a 98 × 68 box, the same ring, and
-//! the label sits under it.
-//!
-//! `dim = swatch-disabled ? 0.6 : 1.0` has no subtree form in iced, so each
-//! element the tile draws carries it its own way: the preview through
-//! `Image::opacity`, the outline and the label through their colours.
-//!
-//! The previews are `@image-url` bitmaps, which iced decodes at runtime, so the
-//! caller hands them in as [`image::Handle`]s. A chosen tile also sets
-//! `Theme.transitions-enabled = true` before writing the config; arming the
-//! palette transition is the caller's, because it owns the theme.
-//!
-//! The labels are proper nouns and are not translated.
+//! The outline sits outside the image and the label below it. iced has no
+//! subtree opacity, so a disabled tile carries its alpha on each element. The
+//! previews arrive as [`image::Handle`]s, and the labels are proper nouns.
 
 use iced::advanced::image;
 use iced::border::Radius;
 use iced::widget::{Column, Row, Space, container, image as image_widget, text};
 use iced::{Border, Center, ContentFit, Element, Length, Padding};
 
-use crate::graphics::theme::Tokens;
+use crate::graphics::theme::{Flavor, Tokens};
 
-/// `width: 90px`, `height: 60px`, and the `border-radius: 6px` of the image box.
 const TILE_WIDTH: f32 = 90.0;
 const TILE_HEIGHT: f32 = 60.0;
 const TILE_RADIUS: f32 = 6.0;
 
-/// The selected outline: `x/y: -4px`, `width/height: +8px`, radius 10px, so a
-/// 4px ring around the tile.
 const OUTLINE: f32 = 4.0;
 const OUTLINE_RADIUS: f32 = 10.0;
-/// The tile plus the outline's overhang, which the row reserves so the ring
-/// never changes the layout when a tile becomes selected.
+/// Includes the outline's overhang, so selecting a tile never changes the layout.
 const TILE_OUTER_WIDTH: f32 = TILE_WIDTH + 2.0 * OUTLINE;
 const TILE_OUTER_HEIGHT: f32 = TILE_HEIGHT + 2.0 * OUTLINE;
 
-/// `y: parent.width - 20px`: the label sits 70px below the tile's top, which is
-/// 6px below the outer box that carries the outline's bottom overhang.
 const LABEL_GAP: f32 = (TILE_WIDTH - 20.0) - (TILE_HEIGHT + OUTLINE);
 const LABEL_SIZE: f32 = 12.3;
 
-/// `transparentize(0.1)`.
 const LABEL_ALPHA: f32 = 0.9;
-/// `dim` for a disabled swatch.
 const DISABLED_ALPHA: f32 = 0.6;
 
-/// The row: `height: 120px`, and the tiles' 24px gap plus 18px top inset.
 const ROW_HEIGHT: f32 = 120.0;
-/// The outer boxes carry the outline's 4px overhang, so the row starts 14px down
-/// and spaces them 16px apart; the tiles themselves land at 18px and 24px.
 const ROW_PADDING_TOP: f32 = 18.0 - OUTLINE;
 const ROW_SPACING: f32 = 24.0 - 2.0 * OUTLINE;
-/// `group-radius`, on the two bottom corners when the row ends its group.
 const GROUP_RADIUS: f32 = 8.0;
 
-/// The four tiles, in order: the config value first, the label
-/// second. `Frappe` is stored without its accent and drawn with it.
-pub const THEMES: [(&str, &str); 4] = [
-    ("Latte", "Latte"),
-    ("Frappe", "Frappé"),
-    ("Macchiato", "Macchiato"),
-    ("Mocha", "Mocha"),
+/// The four tiles, in order: the flavor first, the label second.
+pub const THEMES: [(Flavor, &str); 4] = [
+    (Flavor::Latte, "Latte"),
+    (Flavor::Frappe, "Frappé"),
+    (Flavor::Macchiato, "Macchiato"),
+    (Flavor::Mocha, "Mocha"),
 ];
 
 /// The four theme tiles, as a group's last row.
-pub struct ThemeRow<'a> {
-    selected: &'a str,
+pub struct ThemeRow {
+    selected: Option<Flavor>,
     swatches_disabled: bool,
     group_last: bool,
     previews: [Option<image::Handle>; 4],
 }
 
-impl<'a> Default for ThemeRow<'a> {
+impl Default for ThemeRow {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<'a> ThemeRow<'a> {
+impl ThemeRow {
     /// The row with no previews; each is the caller's to load.
     pub fn new() -> Self {
         Self {
-            selected: "",
+            selected: None,
             swatches_disabled: false,
             group_last: true,
             previews: [None, None, None, None],
         }
     }
 
-    /// The theme a tile is outlined for. With "follow system" on it is Mocha or
-    /// Latte, whichever the system is.
-    pub fn selected(mut self, selected: &'a str) -> Self {
-        self.selected = selected;
+    /// The flavor a tile is outlined for.
+    pub fn selected(mut self, selected: Flavor) -> Self {
+        self.selected = Some(selected);
         self
     }
 
-    /// `swatches-disabled`: no tile can be chosen.
+    /// No tile can be chosen.
     pub fn swatches_disabled(mut self, swatches_disabled: bool) -> Self {
         self.swatches_disabled = swatches_disabled;
         self
@@ -120,7 +93,7 @@ impl<'a> ThemeRow<'a> {
         self
     }
 
-    pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let (ink, dim) = {
             let mut ink = tokens.default_text_color;
             ink.a = LABEL_ALPHA;
@@ -141,9 +114,9 @@ impl<'a> ThemeRow<'a> {
 
         for (index, (value, label)) in THEMES.iter().enumerate() {
             let tile = ThemeSwatch {
-                value,
+                value: *value,
                 label,
-                selected: self.selected == *value,
+                selected: self.selected == Some(*value),
                 disabled: self.swatches_disabled,
                 preview: self.previews[index].clone(),
             };
@@ -187,7 +160,7 @@ impl<'a> ThemeRow<'a> {
 
 /// One tile: the outlined, rounded preview above its label.
 struct ThemeSwatch {
-    value: &'static str,
+    value: Flavor,
     label: &'static str,
     selected: bool,
     disabled: bool,
@@ -195,8 +168,8 @@ struct ThemeSwatch {
 }
 
 impl ThemeSwatch {
-    fn view<'b>(&self, tokens: Tokens, ink: iced::Color, dim: f32) -> Element<'b, Message> {
-        let tile: Element<'b, Message> = match self.preview.clone() {
+    fn view(&self, tokens: Tokens, ink: iced::Color, dim: f32) -> Element<'static, Message> {
+        let tile: Element<'static, Message> = match self.preview.clone() {
             Some(handle) => image_widget(handle)
                 .width(Length::Fixed(TILE_WIDTH))
                 .height(Length::Fixed(TILE_HEIGHT))
@@ -216,11 +189,9 @@ impl ThemeSwatch {
         outline.a *= dim;
         let selected = self.selected;
 
-        // The tile's outer box is laid out at 98x68 for every tile, selected or
-        // not, so the 4px ring sits outside the image and changing the selected
-        // tile never shifts the row. The disabled state has no subtree opacity in
-        // iced; each part carries it on its own.
-        let boxed: Element<'b, Message> = container(tile)
+        // The outer box is the same size whether outlined or not, so changing
+        // the selected tile never shifts the row.
+        let boxed: Element<'static, Message> = container(tile)
             .width(Length::Fixed(TILE_OUTER_WIDTH))
             .height(Length::Fixed(TILE_OUTER_HEIGHT))
             .padding(OUTLINE)
@@ -263,11 +234,10 @@ impl ThemeSwatch {
     }
 }
 
-/// `ThemeRow`'s one callback, with what `AppConfig.theme` is set to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Message {
-    /// `ThemeSwatch.chosen`: the theme's `AppConfig.theme` value.
-    Chosen(&'static str),
+    /// The chosen flavor.
+    Chosen(Flavor),
 }
 
 #[cfg(test)]
@@ -275,24 +245,32 @@ mod tests {
     use iced::{Element, Length};
 
     use super::{Message, THEMES, ThemeRow};
-    use crate::graphics::theme::Tokens;
+    use crate::graphics::theme::{Flavor, Tokens};
 
     /// The row is a full-width block with a fixed height.
     #[test]
     fn the_row_fills_its_width() {
-        let row = ThemeRow::new().selected("Mocha");
+        let row = ThemeRow::new().selected(Flavor::Mocha);
         let section: Element<'_, Message> = row.view(Tokens::default());
 
         assert_eq!(section.as_widget().size_hint().width, Length::Fill);
     }
 
-    /// The four tiles are stored under the config names, `Frappe` without its
-    /// accent.
+    /// The four tiles are the Catppuccin flavors, with `Frappé` accented only in
+    /// its label.
     #[test]
     fn the_tiles_are_the_four_catppuccin_flavours() {
-        let values: Vec<&str> = THEMES.iter().map(|(value, _)| *value).collect();
+        let values: Vec<Flavor> = THEMES.iter().map(|(value, _)| *value).collect();
 
-        assert_eq!(values, ["Latte", "Frappe", "Macchiato", "Mocha"]);
+        assert_eq!(
+            values,
+            [
+                Flavor::Latte,
+                Flavor::Frappe,
+                Flavor::Macchiato,
+                Flavor::Mocha
+            ]
+        );
         assert_eq!(THEMES[1].1, "Frappé");
     }
 

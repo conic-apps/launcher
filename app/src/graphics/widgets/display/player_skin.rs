@@ -2,31 +2,26 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The player skin raster: the square head the account surfaces draw at their
-//! own sizes, the bundled default skins the launcher ships, and the front face
-//! of a cape texture.
+//! The player skin raster: heads cropped for each surface size, the bundled
+//! default skins, and the front face of a cape texture.
 
 use base64::{Engine, engine::general_purpose};
 use iced::widget::image::Handle;
 
-/// `GameState.current-account-avatar`: the title bar's chip and the game screen's
-/// summary both draw it at 56px.
+/// The title bar chip and the game screen's summary.
 pub(crate) const CHIP_SIZE: u32 = 56;
-/// `AccountSummaryState.avatar`: the summary's current-account card.
+/// The summary's current-account card.
 pub(crate) const CARD_SIZE: u32 = 44;
-/// `AccountSummaryState.others[].avatar`: one row of the summary's list.
+/// One row of the summary's list.
 pub(crate) const ROW_SIZE: u32 = 24;
-/// `AccountDetailsState.avatar`: the details overlay's header.
+/// The details overlay's header.
 pub(crate) const DETAILS_SIZE: u32 = 64;
-/// `LaunchState.account-avatar`: the launch screen's hero avatar.
+/// The launch screen's hero avatar.
 pub(crate) const HERO_SIZE: u32 = 48;
 /// The add-account profile rows' heads.
 pub(crate) const PROFILE_HEAD_SIZE: u32 = 28;
 
 /// The current account's head, cropped once per size it is drawn at.
-///
-/// The sizes the account surfaces ask for are part of the projection, so a `view`
-/// never decodes a skin.
 #[derive(Clone, Default)]
 pub struct Heads {
     /// [`CHIP_SIZE`]: the title bar's chip and the game screen's summary.
@@ -64,7 +59,7 @@ pub(crate) fn head(skin_url: Option<&str>, uuid: &str, size: u32) -> Option<Hand
 /// The desaturated bundled Steve a logged-out surface draws at `size` pixels.
 pub(crate) fn unlogged_head(size: u32) -> Option<Handle> {
     let size = size.max(1);
-    let pixels = grayscale(&default_skin_pixels("steve", "wide", size)?);
+    let pixels = grayscale(&default_skin_pixels("steve", SkinModel::Wide, size)?);
 
     Some(Handle::from_rgba(size, size, pixels))
 }
@@ -85,15 +80,15 @@ fn skin_pixels(skin_url: Option<&str>, uuid: &str, size: u32) -> Option<Vec<u8>>
 }
 
 /// The head of a bundled default skin, by the two names a [`DefaultSkin`] carries.
-fn default_skin_pixels(texture_name: &str, model_type: &str, size: u32) -> Option<Vec<u8>> {
+fn default_skin_pixels(texture_name: &str, model: SkinModel, size: u32) -> Option<Vec<u8>> {
     let skin = DEFAULT_SKINS
         .iter()
-        .find(|skin| skin.texture_name == texture_name && skin.model_type == model_type)?;
+        .find(|skin| skin.texture_name == texture_name && skin.model == model)?;
 
     Some(head_pixels(&decode(skin.texture)?, size))
 }
 
-/// `filter: grayscale(1)`, in the CSS filter's own luminance weights.
+/// Desaturation using Rec. 709 luminance weights.
 fn grayscale(pixels: &[u8]) -> Vec<u8> {
     pixels
         .as_chunks::<4>()
@@ -130,11 +125,9 @@ fn decode(bytes: &[u8]) -> Option<image::RgbaImage> {
         .map(|image| image.into_rgba8())
 }
 
-/// The head of `skin`, square and straight-alpha: the face, inset by the margin the
-/// avatar's ring sits in, with the hat layer composited over it.
-///
-/// The corners are left square — iced's `image` widget rounds the raster with its
-/// own border radius.
+/// The head of `skin`, square and straight-alpha: the face with the hat layer
+/// composited over it. The corners stay square; the image widget rounds the
+/// raster with its border radius.
 fn head_pixels(skin: &image::RgbaImage, size: u32) -> Vec<u8> {
     let size = size.max(1);
     // An HD skin crops the same face: the texture is scaled from its 64px width.
@@ -228,11 +221,17 @@ fn over(source: [f32; 4], destination: [f32; 4]) -> [f32; 4] {
     [channel(0), channel(1), channel(2), alpha]
 }
 
-/// One bundled default skin: the texture, and the two names a surface may ask for
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SkinModel {
+    Slim,
+    Wide,
+}
+
+/// One bundled default skin: the texture, and the names a surface may ask for
 /// it by.
 struct DefaultSkin {
     texture_name: &'static str,
-    model_type: &'static str,
+    model: SkinModel,
     texture: &'static [u8],
 }
 
@@ -241,92 +240,92 @@ struct DefaultSkin {
 const DEFAULT_SKINS: [DefaultSkin; 18] = [
     DefaultSkin {
         texture_name: "alex",
-        model_type: "slim",
+        model: SkinModel::Slim,
         texture: crate::assets::skins::SLIM_ALEX,
     },
     DefaultSkin {
         texture_name: "ari",
-        model_type: "slim",
+        model: SkinModel::Slim,
         texture: crate::assets::skins::SLIM_ARI,
     },
     DefaultSkin {
         texture_name: "efe",
-        model_type: "slim",
+        model: SkinModel::Slim,
         texture: crate::assets::skins::SLIM_EFE,
     },
     DefaultSkin {
         texture_name: "kai",
-        model_type: "slim",
+        model: SkinModel::Slim,
         texture: crate::assets::skins::SLIM_KAI,
     },
     DefaultSkin {
         texture_name: "makena",
-        model_type: "slim",
+        model: SkinModel::Slim,
         texture: crate::assets::skins::SLIM_MAKENA,
     },
     DefaultSkin {
         texture_name: "noor",
-        model_type: "slim",
+        model: SkinModel::Slim,
         texture: crate::assets::skins::SLIM_NOOR,
     },
     DefaultSkin {
         texture_name: "steve",
-        model_type: "slim",
+        model: SkinModel::Slim,
         texture: crate::assets::skins::SLIM_STEVE,
     },
     DefaultSkin {
         texture_name: "sunny",
-        model_type: "slim",
+        model: SkinModel::Slim,
         texture: crate::assets::skins::SLIM_SUNNY,
     },
     DefaultSkin {
         texture_name: "zuri",
-        model_type: "slim",
+        model: SkinModel::Slim,
         texture: crate::assets::skins::SLIM_ZURI,
     },
     DefaultSkin {
         texture_name: "alex",
-        model_type: "wide",
+        model: SkinModel::Wide,
         texture: crate::assets::skins::WIDE_ALEX,
     },
     DefaultSkin {
         texture_name: "ari",
-        model_type: "wide",
+        model: SkinModel::Wide,
         texture: crate::assets::skins::WIDE_ARI,
     },
     DefaultSkin {
         texture_name: "efe",
-        model_type: "wide",
+        model: SkinModel::Wide,
         texture: crate::assets::skins::WIDE_EFE,
     },
     DefaultSkin {
         texture_name: "kai",
-        model_type: "wide",
+        model: SkinModel::Wide,
         texture: crate::assets::skins::WIDE_KAI,
     },
     DefaultSkin {
         texture_name: "makena",
-        model_type: "wide",
+        model: SkinModel::Wide,
         texture: crate::assets::skins::WIDE_MAKENA,
     },
     DefaultSkin {
         texture_name: "noor",
-        model_type: "wide",
+        model: SkinModel::Wide,
         texture: crate::assets::skins::WIDE_NOOR,
     },
     DefaultSkin {
         texture_name: "steve",
-        model_type: "wide",
+        model: SkinModel::Wide,
         texture: crate::assets::skins::WIDE_STEVE,
     },
     DefaultSkin {
         texture_name: "sunny",
-        model_type: "wide",
+        model: SkinModel::Wide,
         texture: crate::assets::skins::WIDE_SUNNY,
     },
     DefaultSkin {
         texture_name: "zuri",
-        model_type: "wide",
+        model: SkinModel::Wide,
         texture: crate::assets::skins::WIDE_ZURI,
     },
 ];
@@ -352,8 +351,7 @@ fn uuid_hash_code(uuid: &str) -> Option<i32> {
     Some(((hilo >> 32) as u32 ^ hilo as u32) as i32)
 }
 
-/// Pixels per skin pixel in a rendered cape; a cape face is 16×32 skin pixels,
-/// which the picker draws at 40×68.
+/// Pixels per skin pixel in a rendered cape; a 16×32 face is drawn at 40×68.
 const CAPE_UNIT: u32 = 4;
 
 /// The front face of the cape texture at `url`, ready for the picker.
@@ -363,8 +361,8 @@ pub(crate) fn cape_front(url: &str) -> Option<Handle> {
     cape_image(&texture)
 }
 
-/// The cape's front face, `10*UNIT` by `17*UNIT`, or `None` for a texture that is
-/// not a 2:1, 64px-wide cape sheet.
+/// The cape's front face, or `None` for a texture that is not a 2:1, 64px-wide
+/// cape sheet.
 fn cape_image(cape: &image::RgbaImage) -> Option<Handle> {
     let width = cape.width();
     // A cape texture is 64x32 or a multiple, and its face starts at (1, 0).
@@ -500,7 +498,8 @@ mod tests {
 
     #[test]
     fn the_logged_out_head_is_the_bundled_steve_desaturated() {
-        let pixels = default_skin_pixels("steve", "wide", ROW_SIZE).expect("the bundled skin");
+        let pixels =
+            default_skin_pixels("steve", SkinModel::Wide, ROW_SIZE).expect("the bundled skin");
         let logged_out = grayscale(&pixels);
 
         assert_eq!(logged_out.len(), pixels.len());

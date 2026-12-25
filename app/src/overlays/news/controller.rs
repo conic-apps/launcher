@@ -2,44 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The news overlay's list half — the two feeds, the flow
-//! of cards over them, its geometry and its images.
+//! The news overlay's list half: the two feeds, their filtered cards, geometry
+//! and images.
 //!
-//! The feeds and the filter over them are [`NewsSession`]; what this module adds
-//! is the projection behind them — `cards`, `list_height` and `loading`, read back
-//! through [`News::cards`], [`News::list_height`] and [`News::loading`].
-//!
-//! # How it works
-//!
-//! * [`Message::Opened`] claims the one fetch through `NewsSession::begin_load`
-//!   and reports the two results as [`Message::FeedsArrived`]. iced's `scrollable`
-//!   owns its offset, so the caller keeps the `scrollable::Id` and resets the
-//!   flow's scroll itself.
-//! * [`News::relayout`] walks the active feed's filtered entries, gives every
-//!   card its `y`, `height` and `in_view`, and memos the images.
-//!   [`NewsCard::in_view`] is the culling flag, and
-//!   `news_panel::NewsListPanel` filters on it before it stacks anything.
-//! * `list-resized` / `list-scrolled` — [`Message::Resized`] and
-//!   [`Message::Scrolled`], the second carrying the scroller's offset and height.
-//!   Only the height matters here: every card's height is fixed, so the panel's
-//!   width never enters the geometry.
-//! * `fetch_icon` / `ImageQueue` — [`News::image_for`] and
-//!   [`News::load_images`]: a card that scrolls into view is handed its decoded
-//!   picture if one is already in hand, and otherwise queued once per URL. The
-//!   fetch blocks on the round trip and the decode inside the task
-//!   (`shared::http_cache::fetch` then `image::load_from_memory`), the same trade
-//!   the content grid's icons make.
-//! * `open-card` — not a message here: a press is the panel's, and the shell
-//!   routes it, because a changelog opens the detail panel and a banner its
-//!   article.
-//!
-//! The dates are formatted here rather than in the view: `NewsCard.date` is what
-//! `GameTime.year-month-day` resolved to, and a catalogue lookup is a projection
-//! a `view` cannot do.
-//!
-//! //! The search chips and the detail half are projected by
-//! [`super::news_search_panel`] and [`super::detail`]; the shell resets the
-//! list's scroll with the id [`super::news_panel::SCROLL_ID`].
+//! [`NewsSession`] owns the feeds and filter; this module projects cards,
+//! culling and image loading, and formats dates because a view cannot look up
+//! translations.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -63,9 +31,6 @@ pub(crate) const FLOW_GAP: f32 = 12.0;
 pub(crate) const FLOW_PAD_TOP: f32 = 16.0;
 pub(crate) const FLOW_PAD_BOTTOM: f32 = 32.0;
 
-/// A news entry's banner height: the 200px picture plus the 110px copy block
-/// under it. Fixed rather than the image's own ratio, so the column reads as a
-/// column and a wide window does not turn every card into a billboard.
 pub(crate) const BANNER_HEIGHT: f32 = 310.0;
 /// A changelog row's height: the square image and the copy centred beside it.
 pub(crate) const CHANGELOG_HEIGHT: f32 = 96.0;
@@ -78,7 +43,6 @@ const MIN_VIEWPORT: f32 = 600.0;
 /// asked for.
 #[derive(Default)]
 pub struct News {
-    /// `NewsState.visible`: the overlay is up.
     visible: bool,
     session: NewsSession,
     /// The active feed's filtered entries as cards, geometry included.
@@ -95,9 +59,7 @@ pub struct News {
     /// rebuild runs on every scroll tick, so without this the same picture is
     /// requested again before the first response lands.
     in_flight: HashSet<String>,
-    /// `NewsSearch.query`.
     query: String,
-    /// The three filter rows, rebuilt whenever the filter can have moved.
     chips: NewsChips,
 }
 
@@ -118,28 +80,18 @@ fn chip(value: String, text: String, selected: bool) -> NewsChip {
 }
 
 impl News {
-    /// `NewsState.visible`.
     pub fn visible(&self) -> bool {
         self.visible
     }
 
-    /// `NewsState.cards`: the whole flow, in the feed's own newest-first order,
-    /// with the ones outside the window flagged rather than dropped.
     pub fn cards(&self) -> &[NewsCard] {
         &self.cards
     }
 
-    /// `NewsState.list-height`: the flow's height, padding included.
-    /// `NewsSearch.query`: the search field's text, which is also what the
-    /// session filters on.
     pub fn query(&self) -> &str {
         &self.query
     }
 
-    /// `NewsSearch.type-chips`, `year-chips`, `month-chips`, in that order.
-    ///
-    /// The chips' measured geometry is not here: iced publishes no measured width,
-    /// so the rows size themselves.
     pub fn chips(&self) -> &NewsChips {
         &self.chips
     }
@@ -196,8 +148,6 @@ impl News {
         self.session.news_item(id)
     }
 
-    /// `NewsState.loading`: whether the one fetch is still out. A feed that has
-    /// landed is never refetched, so this stays false once it is true.
     pub fn loading(&self) -> bool {
         !self.session.is_loaded()
     }
@@ -208,13 +158,9 @@ impl News {
         self.session.kind()
     }
 
-    /// `News` / `Changelogs`: the header bar's title for the feed
-    /// on screen.
+    /// The header bar's title for the active feed.
     pub fn title(&self) -> &'static str {
         match self.session.kind() {
-            // The news title has no explicit context, so it resolves in the panel's
-            // own: `NewsText` carries the pair with an empty translation, which
-            // would print English in every language.
             NewsKind::News => crate::i18n::news::news_list_panel::news(),
             NewsKind::Changelog => crate::i18n::news::news_text::changelogs(),
         }
@@ -411,8 +357,6 @@ impl News {
     }
 }
 
-/// `NewsState.cards`, `NewsSearch` and the flow's own measurements, as the
-/// messages [`News::update`] answers.
 #[derive(Debug, Clone)]
 pub enum Message {
     /// The overlay was opened: claim the one fetch of both feeds and draw
@@ -422,12 +366,12 @@ pub enum Message {
     /// The overlay was closed. Nothing is cancelled: a feed that lands while the
     /// panel is shut is still drawn on the next open.
     Closed,
-    /// `list-resized(height)`: the flow's visible height, which is the window the
-    /// culling pass uses.
+    /// The flow's visible height, which the culling pass uses.
     Resized(f32),
-    /// `list-scrolled`: the scroller's offset and height, from
-    /// `news_panel::NewsListPanel`'s `on_scroll`.
-    Scrolled { offset: f32, viewport: f32 },
+    Scrolled {
+        offset: f32,
+        viewport: f32,
+    },
     /// A press on the feed's type chip.
     SetKind(NewsKind),
     /// A press on a year chip; `None` is "all years".
@@ -439,7 +383,6 @@ pub enum Message {
     /// The search field's text, committed (the accepted value or a search
     /// action).
     SetQuery(String),
-    /// `NewsSearch.search`: commit the field's current text.
     Search,
     /// Both feeds are back. Either may be absent if its request failed; the
     /// other still shows, and a failed one is not retried.
@@ -449,7 +392,10 @@ pub enum Message {
     },
     /// One card's picture was fetched and decoded, or could not be. A failure is
     /// remembered so the same URL is not asked for again.
-    ImageArrived { url: String, image: Option<Handle> },
+    ImageArrived {
+        url: String,
+        image: Option<Handle>,
+    },
 }
 
 /// One news entry as the flow's banner.
@@ -458,11 +404,11 @@ fn banner_card(item: &NewsItem) -> NewsCard {
         y: 0.0,
         height: BANNER_HEIGHT,
         in_view: false,
-        kind: NewsKind::News.key().to_string(),
+        kind: NewsKind::News,
         id: item.id.clone(),
         title: item.title.clone(),
         subtitle: item.category.clone(),
-        tag: String::new(),
+        tag: None,
         date: format_date(item.year, item.month, item.day),
         description: item.text.clone(),
         image: None,
@@ -479,11 +425,11 @@ fn changelog_card(entry: &ChangelogEntry) -> NewsCard {
         y: 0.0,
         height: CHANGELOG_HEIGHT,
         in_view: false,
-        kind: NewsKind::Changelog.key().to_string(),
+        kind: NewsKind::Changelog,
         id: entry.id.clone(),
         title: entry.title.clone(),
         subtitle: entry.version.clone(),
-        tag: entry.kind.key().to_string(),
+        tag: Some(entry.kind),
         date: format_date(entry.year, entry.month, entry.day),
         description: entry.short_text.clone(),
         image: None,
@@ -493,8 +439,6 @@ fn changelog_card(entry: &ChangelogEntry) -> NewsCard {
     }
 }
 
-/// `GameTime.year-month-day`: the parts in the order the active catalogue writes
-/// them, which is why this is not a `chrono` format string.
 fn format_date(year: u16, month: u8, day: u8) -> String {
     crate::i18n::fill(
         crate::i18n::news::news_text::month_day_year(),
@@ -572,12 +516,18 @@ async fn fetch_image(url: &str) -> Option<Handle> {
 }
 
 /// The controller message for one filter-chip press in the news panel.
-pub fn chip_filter(row: &str, value: &str) -> Message {
+pub fn chip_filter(
+    row: crate::overlays::news::news_search_panel::FilterRow,
+    value: &str,
+) -> Message {
+    use crate::overlays::news::news_search_panel::FilterRow;
+
     match row {
-        "type" => Message::SetKind(crate::overlays::news::session::NewsKind::from_key(value)),
-        "year" => Message::SetYear(value.parse().ok()),
-        "month" => Message::SetMonth(value.parse().ok()),
-        _ => Message::SetQuery(String::new()),
+        FilterRow::Type => {
+            Message::SetKind(crate::overlays::news::session::NewsKind::from_key(value))
+        }
+        FilterRow::Year => Message::SetYear(value.parse().ok()),
+        FilterRow::Month => Message::SetMonth(value.parse().ok()),
     }
 }
 
@@ -645,7 +595,7 @@ impl Overlays {
                 )))
             }
             NewsUi::ChipClicked { row, value } => Task::done(ShellMessage::Overlays(
-                OverlayMessage::News(crate::overlays::news::controller::chip_filter(&row, &value)),
+                OverlayMessage::News(crate::overlays::news::controller::chip_filter(row, &value)),
             )),
             NewsUi::CardClicked(id) => self.open_news_card(&id, cx),
             NewsUi::CloseDetail | NewsUi::DetailHidden => {
@@ -775,7 +725,7 @@ mod tests {
         let mut news = loaded();
         assert_eq!(news.cards().len(), 2);
         let banner = &news.cards()[0];
-        assert_eq!(banner.kind, "news");
+        assert_eq!(banner.kind, NewsKind::News);
         assert_eq!(banner.height, BANNER_HEIGHT);
         // 772 / 350, kept for a view that wants the picture's own ratio.
         assert!((banner.image_ratio - 2.2057).abs() < 0.001);
@@ -784,9 +734,9 @@ mod tests {
         let _ = news.relayout();
         assert_eq!(news.cards().len(), 1);
         let row = &news.cards()[0];
-        assert_eq!(row.kind, "changelog");
+        assert_eq!(row.kind, NewsKind::Changelog);
         assert_eq!(row.height, CHANGELOG_HEIGHT);
-        assert_eq!(row.tag, "snapshot");
+        assert_eq!(row.tag, Some(news::ChangelogKind::Snapshot));
         assert_eq!(row.subtitle, "26.4-snapshot-2");
         assert!(row.link.is_empty());
     }
@@ -799,9 +749,6 @@ mod tests {
         assert_eq!(news.cards()[0].date, "3/14/2026");
     }
 
-    /// The panel's title is the catalogue's, and the context is the panel's own:
-    /// `NewsText` carries the same sentence with an empty translation, so asking
-    /// there printed English inside a Chinese window.
     #[test]
     fn the_panel_title_is_translated() {
         use crate::i18n::Lang;
@@ -831,11 +778,9 @@ mod tests {
     fn the_viewport_range_covers_what_it_touches() {
         let heights = [100.0; 10];
         let positions = positions_of(&heights);
-        // A 250px viewport at the top touches cards 0, 1 and 2; no margin.
         assert_eq!(visible_range(&positions, &heights, 0.0, 250.0, 0.0), 0..3);
         // Scrolled to 500 it covers y in 500..750, which cards 4 to 7 touch.
         assert_eq!(visible_range(&positions, &heights, 500.0, 250.0, 0.0), 4..8);
-        // A 100px margin widens the window to 400..850: cards 3 to 8.
         assert_eq!(
             visible_range(&positions, &heights, 500.0, 250.0, 100.0),
             3..9
@@ -863,8 +808,6 @@ mod tests {
         news.scrolled(0.0, MIN_VIEWPORT);
         let _ = news.relayout();
         let visible = news.cards().iter().filter(|card| card.in_view).count();
-        // A 600px window plus its own height of margin reaches four of the
-        // 310px banners, not all twenty.
         assert_eq!(visible, 4);
         assert!(news.cards().iter().skip(visible).all(|card| !card.in_view));
 

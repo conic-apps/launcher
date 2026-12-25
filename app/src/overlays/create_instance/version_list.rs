@@ -2,17 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The version list both choosers draw: a scrolled column whose rows are all
-//! `row-height` tall, each drawn as its own rounded card.
+//! The virtualized list both choosers draw: a scrolled column of equal-height
+//! rows.
 //!
-//! The list builds only the visible slice plus two rows of slack, and keeps the
-//! scroll content `row-height * count` tall with the rows
-//! they do not build. The port does the same, with two spacers standing in for
-//! the rows outside the slice.
-//!
-//! The offset is the scroll container's, not this module's: `content-y` and the
-//! viewport's height come in from the caller and go out through `on_scroll`, so
-//! a screen that wants the window has to feed them back.
+//! Only the visible slice plus two rows of slack is built; the rows outside it
+//! become spacers keeping the full list height. The scroll offset comes from the
+//! caller and goes back out through `on_scroll`.
 
 use iced::widget::{Column, container, space};
 use iced::{Element, Length};

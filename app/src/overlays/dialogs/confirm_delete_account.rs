@@ -2,8 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The confirmation for dropping the
-//! locally stored credentials. The account itself is untouched.
+//! The confirmation for dropping the locally stored credentials. The account
+//! itself is untouched.
 
 use iced::Element;
 
@@ -11,19 +11,14 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `The locally stored credentials will be
-/// removed. The account itself is not affected`. The iced frontend has no
-/// message catalogue yet, so the source string stands in for the translation.
 fn detail() -> &'static str {
     crate::i18n::dialogs::confirm_delete_account::the_locally_stored_credentials_will_be_removed_the_account_itself_is_not_affected()
 }
 
-/// `Wait a moment…`.
 fn cancel() -> &'static str {
     crate::i18n::dialogs::confirm_delete_account::wait_a_moment()
 }
 
-/// `Confirm delete`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::confirm_delete_account::confirm_delete()
 }
@@ -37,12 +32,11 @@ pub struct ConfirmDeleteAccount<'a> {
 }
 
 impl<'a> ConfirmDeleteAccount<'a> {
-    /// The defaults: closed, no name, and nothing in flight.
+    /// Closed, no name, and nothing in flight.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// `dialog-visible: Dialogs.confirm-delete-account-visible`.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
@@ -54,8 +48,7 @@ impl<'a> ConfirmDeleteAccount<'a> {
         self
     }
 
-    /// `DeleteAccountState.deleting`: while the delete runs, the confirm button
-    /// greys out and stops reporting.
+    /// While the delete runs, the confirm button greys out and stops reporting.
     pub fn deleting(mut self, deleting: bool) -> Self {
         self.deleting = deleting;
         self
@@ -75,18 +68,14 @@ impl<'a> ConfirmDeleteAccount<'a> {
     }
 }
 
-/// `ConfirmDeleteAccount`'s two callbacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `DeleteAccountState.cancel()`: the credentials are kept.
+    /// The credentials are kept.
     Cancel,
-    /// `DeleteAccountState.confirm()`: the credentials are removed.
+    /// The credentials are removed.
     Confirm,
 }
 
-/// The "Delete the account「{}」?" title, the `「`/`」` being CJK quotation marks,
-/// with the name interpolated into the source string for the reason [`detail()`]
-/// gives.
 fn title(name: &str) -> String {
     crate::i18n::dialogs::confirm_delete_account::delete_the_account().replace("{}", name)
 }

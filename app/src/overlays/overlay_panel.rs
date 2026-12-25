@@ -2,18 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The full-window panel overlays slide in with —
-//! a container 150px narrower than the window, centred, and the four sheared
-//! bands that lead it in.
+//! The full-window panel overlays: a container 150px narrower than the window,
+//! centred, with the four sheared bands that lead it in.
 //!
-//! The panel owns its own entrance and leave now, the way osu's overlays own a
-//! persistent visibility state instead of being rebuilt by the shell. The
-//! widget stays mounted while it leaves, clips its own travel, and gates input
-//! once it has settled closed; the caller only reports `panel-visible`.
+//! The panel owns its entrance and leave: it stays mounted while leaving, clips
+//! its travel, and gates input once closed; the caller reports whether it is open.
 //!
-//! The bands and the container share the same timings: 800ms
-//! `ease-out-quint`/`ease-out-sine` in, 500ms `ease-in-quad`/`ease-in-sine`
-//! out. The four bands live behind the container and disappear once it covers
+//! The bands and the container share their timings: 800ms ease-out in and 500ms
+//! ease-in out. The bands sit behind the container and disappear once it covers
 //! them.
 
 use std::f32::consts::FRAC_PI_2;
@@ -31,18 +27,18 @@ use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use iced::widget::Animate;
 
-/// How much narrower than the window the container is: `panel-width:
-/// max(0px, root.width - 150px)`. It is centred rather than pinned to the left.
+/// How much narrower than the window the container is; it is centred rather than
+/// pinned to the left.
 const PANEL_MARGIN: f32 = 150.0;
 
-/// `drop-shadow-color: #00000033`, `drop-shadow-blur: 10px`.
+/// The drop shadow behind the container.
 const PANEL_SHADOW: Shadow = Shadow {
     color: Color::from_rgba(0.0, 0.0, 0.0, 0x33 as f32 / 255.0),
     offset: Vector::ZERO,
     blur_radius: 10.0,
 };
 
-/// The four bands' `tilt`, `rest` and `accent`, in the order they stack.
+/// The four bands' tilt, rest and accent, in the order they stack.
 const WAVES: [(f32, f32, f32); 4] = [
     (0.231, -0.93, 0.68),
     (-0.123, -0.56, 0.54),
@@ -83,26 +79,24 @@ impl WaveSheet {
         }
     }
 
-    /// `band-width`.
     pub fn band_width(mut self, band_width: f32) -> Self {
         self.band_width = band_width;
         self
     }
 
-    /// `band-thickness`: the height measured vertically, before the shear widens
-    /// the box.
+    /// The height measured vertically, before the shear widens the box.
     pub fn band_thickness(mut self, band_thickness: f32) -> Self {
         self.band_thickness = band_thickness;
         self
     }
 
-    /// `band-tilt`: how far the edges drop across the width; negative rises.
+    /// How far the edges drop across the width; negative rises.
     pub fn band_tilt(mut self, band_tilt: f32) -> Self {
         self.band_tilt = band_tilt;
         self
     }
 
-    /// The `over` the sheet's box carries above the band proper.
+    /// The overhang the sheet's box carries above the band proper.
     fn over(&self) -> f32 {
         if self.band_tilt < 0.0 {
             -self.band_tilt
@@ -111,7 +105,7 @@ impl WaveSheet {
         }
     }
 
-    /// The `under` the sheet's box carries below it.
+    /// The overhang the sheet's box carries below the band proper.
     fn under(&self) -> f32 {
         if self.band_tilt > 0.0 {
             self.band_tilt
@@ -168,32 +162,28 @@ impl OverlayWaves {
         }
     }
 
-    /// `shown`: whether the container has arrived, and the bands are covered by
-    /// it.
+    /// Whether the container has arrived and covers the bands.
     pub fn shown(mut self, shown: bool) -> Self {
         self.shown = shown;
         self
     }
 
-    /// `leaving`: which of the two durations and easings the track is playing.
+    /// Which of the two durations and easings the track is playing.
     pub fn leaving(mut self, leaving: bool) -> Self {
         self.leaving = leaving;
         self
     }
 
-    /// `band-width`.
     pub fn band_width(mut self, band_width: f32) -> Self {
         self.band_width = band_width;
         self
     }
 
-    /// `appear`.
     pub fn appear(mut self, appear: Duration) -> Self {
         self.appear = appear;
         self
     }
 
-    /// `disappear`.
     pub fn disappear(mut self, disappear: Duration) -> Self {
         self.disappear = disappear;
         self
@@ -205,7 +195,7 @@ impl OverlayWaves {
         self
     }
 
-    /// `duration: root.leaving ? root.disappear : root.appear`.
+    /// The active duration: appear while arriving, disappear while leaving.
     pub fn duration(&self) -> Duration {
         if self.leaving {
             self.disappear
@@ -221,7 +211,7 @@ impl OverlayWaves {
             .clamp(0.0, 1.0)
     }
 
-    /// The four bands' sheets, resting on `top`'s scale.
+    /// The four bands' sheets and their resting positions.
     fn sheets(&self) -> Vec<(WaveSheet, f32)> {
         WAVES
             .iter()
@@ -380,13 +370,13 @@ impl<'a, Message> OverlayPanel<'a, Message> {
         }
     }
 
-    /// `panel-visible`.
+    /// Whether the panel is open.
     pub fn panel_visible(mut self, panel_visible: bool) -> Self {
         self.panel_visible = panel_visible;
         self
     }
 
-    /// `panel-background`: a colour, or a mix the panels tint with their accent.
+    /// The panel's background colour, or a mix the panels tint with their accent.
     pub fn panel_background(mut self, panel_background: Color) -> Self {
         self.panel_background = panel_background;
         self
@@ -398,18 +388,18 @@ impl<'a, Message> OverlayPanel<'a, Message> {
         self
     }
 
-    /// `closed`: a press landed on the scrim, or Escape was pressed.
+    /// The message published when a press lands on the scrim or Escape is pressed.
     pub fn on_closed(mut self, closed: Message) -> Self {
         self.closed = Some(closed);
         self
     }
 
-    /// `panel-width`: the window less 150px.
+    /// The window width less 150px.
     pub fn panel_width(&self) -> f32 {
         (self.window_size.width - PANEL_MARGIN).max(0.0)
     }
 
-    /// `panel-height`: the window's own height.
+    /// The window's own height.
     pub fn panel_height(&self) -> f32 {
         self.window_size.height
     }
@@ -550,8 +540,8 @@ mod tests {
         assert!((level.size().height - 50.0).abs() < f32::EPSILON);
     }
 
-    /// Unset, the travel follows `shown`; set, it wins; and the duration follows
-    /// `leaving`.
+    /// An explicit travel wins; otherwise it follows the shown state, and the
+    /// duration follows leaving.
     #[test]
     fn the_waves_take_the_travel_the_caller_reports() {
         let tokens = Tokens::default();

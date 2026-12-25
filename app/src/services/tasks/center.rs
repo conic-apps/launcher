@@ -728,8 +728,8 @@ mod tests {
                 target,
                 &TaskTarget::Content {
                     instance_id: "abc".into(),
-                    kind: "mods".into(),
-                    platform: "modrinth".into(),
+                    kind: shared::task::TaskContentKind::Mods,
+                    platform: shared::task::TaskPlatform::Modrinth,
                     project_id: "sodium".into(),
                 }
             );
@@ -745,8 +745,8 @@ mod tests {
                     context: "1.21".into(),
                     target: TaskTarget::Content {
                         instance_id: "abc".into(),
-                        kind: "mods".into(),
-                        platform: "modrinth".into(),
+                        kind: shared::task::TaskContentKind::Mods,
+                        platform: shared::task::TaskPlatform::Modrinth,
                         project_id: "sodium".into(),
                     },
                 },

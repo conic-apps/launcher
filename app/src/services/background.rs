@@ -5,25 +5,21 @@
 //! Which picture the window shows, and the state behind the cross-fade between
 //! two of them.
 //!
-//! The design values — the fade and burst timings, the picture's edge cap, the
-//! parallax and the edge-overlay shift — live with the window background widget
-//! in [`crate::window::window_background`]. This module owns resolution, the
-//! image cache and the slot/fade state that feeds [`crate::window::BackgroundData`].
+//! The design values live with the widget in [`crate::window::window_background`].
+//! This module owns resolution, the image cache and the slot/fade state that feeds
+//! [`crate::window::BackgroundData`].
 //!
-//! **Resolution.** [`resolve`] asks three questions in order and takes the first
-//! yes: does the current instance carry a background and mark it *use as launcher
-//! background*; does `AppConfig.appearance.background_image` name a file under the
-//! launcher root; and, failing both, nothing (the window colour). A file whose
-//! `(path, modified)` was already found unreadable is skipped, so a corrupt picture
-//! is not retried on every resolution, while a *new* timestamp at the same path is
-//! tried again.
+//! Resolution takes the first source that exists: the current instance's
+//! background when marked as launcher background, then the configured global image,
+//! then nothing (the window colour). A file whose `(path, modified)` was already
+//! found unreadable is skipped, so a corrupt picture is not retried on every
+//! resolution while a new timestamp at the same path is tried again.
 //!
-//! **The first picture does not fade.** It is decoded on the calling thread and
-//! placed without a transition, so a configured background is on the first frame.
+//! The first picture is decoded on the calling thread and placed without a
+//! transition, so a configured background is on the first frame.
 //!
-//! **The dim is composited.** Each slot's darkness is its owner's — the instance's
-//! own for a picture it owns, the global setting otherwise — weighted by the part of
-//! the window the slot covers, so cross-fading between two darknesses does not
+//! The dim is composited from each picture's own darkness weighted by how much of
+//! the window its slot covers, so cross-fading between two darknesses does not
 //! lighten in the middle.
 
 use std::collections::{HashMap, VecDeque};
@@ -385,8 +381,7 @@ impl Background {
         }
     }
 
-    /// `refresh`: re-resolves, and starts a fade, retargets one, or arms the
-    /// debounce, as the original did.
+    /// Re-resolves and starts a fade, retargets one, or arms the debounce.
     fn refresh(&mut self, shared: &Shared) -> Task<Message> {
         let target = resolve(&shared.config, self.instance.as_ref(), &self.failed);
         let now = Instant::now();
@@ -492,7 +487,7 @@ impl Background {
         true
     }
 
-    /// `start-fade`: from what is shown to `target`.
+    /// Fades from what is shown to `target`.
     fn start_fade(&mut self, target: Source, now: Instant) -> Task<Message> {
         match target {
             Source::Nothing => match self.shown {
@@ -612,8 +607,7 @@ impl Background {
         }
     }
 
-    /// `push-parallax`: the pointer's offset, eased over
-    /// [`PARALLAX_EASE_SECS`].
+    /// Eases the pointer's offset over [`PARALLAX_EASE_SECS`].
     fn push_parallax(&mut self, shared: &Shared, dt: f32) {
         let enabled = shared.config.appearance.background_parallax;
         let target = parallax_target(self.pointer, self.size, enabled);
@@ -634,8 +628,7 @@ impl Background {
         self.parallax = offset;
     }
 
-    /// `adjustGlobalScreenOffset`: the open edge overlays' horizontal offset,
-    /// damped continuously the way osu does.
+    /// Eases the open edge overlays' horizontal offset with continuous damping.
     fn push_overlay_shift(&mut self, dt: f32) {
         let target =
             overlay_offset_target(self.settings_open, self.notifications_open, self.size.0);
@@ -694,9 +687,9 @@ impl Background {
         self.overlay_shift
     }
 
-    /// `update-dim`: each picture dimmed at its owner's percentage and weighted by
-    /// the part of the window it covers, back to front. The window colour is never
-    /// dimmed, so a cross-fade between two pictures does not lighten in the middle.
+    /// Each picture dimmed at its owner's percentage and weighted by the part of
+    /// the window it covers, back to front. The window colour is never dimmed, so
+    /// a cross-fade between two pictures does not lighten in the middle.
     fn dim(&self, shared: &Shared) -> f32 {
         let global = f32::from(shared.config.appearance.background_darkness) / 100.0;
         let instance = self
@@ -1090,8 +1083,7 @@ mod tests {
         assert_eq!(background.dim(&shared), 0.0);
     }
     /// Removing the picture and choosing another one later must bring the new
-    /// picture in: the non-cached decode path used to leave the slot's target at
-    /// zero, so `Loaded` never started the fade until a restart.
+    /// picture in: a non-cached decode must start its fade when the bytes land.
     #[test]
     fn a_picture_chosen_after_a_removal_is_wanted_while_it_decodes() {
         let dir = std::env::temp_dir().join("conic-background-remove-readd");

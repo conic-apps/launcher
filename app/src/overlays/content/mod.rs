@@ -2,12 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The content manager — the four lists' grids, the
-//! search header, the detail pages and the map a save opens.
-//!
-//! Every piece of state arrives here as a field or a builder on the component that
-//! draws it, and what runs on timers belongs to the caller, which owns the frames.
-//! Each module states which of those it hands back.
+//! The content manager: panel views, controller, model and world map.
 
 pub mod card;
 pub mod card_grid;
@@ -31,11 +26,11 @@ pub mod world_map;
 pub mod world_map_data;
 
 /// The scroll view of one content panel, for the panel-open scroll reset.
-pub(crate) fn panel_scroll_id(key: &str) -> iced::widget::Id {
-    match key {
-        "saves" => iced::widget::Id::new("content-saves-list"),
-        "mods" => iced::widget::Id::new("content-mods-list"),
-        "resourcepacks" => iced::widget::Id::new("content-resourcepacks-list"),
-        _ => iced::widget::Id::new("content-packs-list"),
+pub(crate) fn panel_scroll_id(panel: controller::Panel) -> iced::widget::Id {
+    match panel {
+        controller::Panel::Saves => iced::widget::Id::new("content-saves-list"),
+        controller::Panel::Mods => iced::widget::Id::new("content-mods-list"),
+        controller::Panel::ResourcePacks => iced::widget::Id::new("content-resourcepacks-list"),
+        controller::Panel::Packs => iced::widget::Id::new("content-packs-list"),
     }
 }

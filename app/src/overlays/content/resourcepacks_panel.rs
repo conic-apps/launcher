@@ -2,28 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The resource packs list — a local list of files on disk and
-//! the two remote catalogs, behind one header's source switcher.
-//!
-//! One scroller holds the header, then whichever block the panel's state selects:
-//! the local grid or its empty state, or the filter form, the remote grid and its
-//! page bar. Two covers sit over the whole panel — the failure cover and the
-//! filter form's spinner — and both start below the 52px header, so the source
-//! switcher stays usable while nothing else does.
-//!
-//! What the caller owns here:
-//!
-//! * The grid width: iced lays the rows out itself, so the panels read
-//!   `grid-height` from the caller and report nothing back.
-//! * Resetting the scroll needs the scroller's `Id`, which the shell owns: it
-//!   scrolls the [`crate::graphics::widgets::ScrollView`] the panel gave the shared
-//!   id to.
-//! * The filter form arrives as an [`Element`] the caller built; without one the
-//!   panel draws no form, as for the local source.
-//! * The header's three sources: a `view` cannot borrow its own `String`s for a
-//!   widget that wants them for `'a`, so the caller passes the list in.
-//! * `PanelFailure`'s and `PanelLoading`'s phase machines are already the
-//!   caller's (see their modules); this panel asks them for the states.
+//! The resource packs panel: local files and the two remote catalogs behind a source switcher.
 
 use iced::widget::{Space, column, container, stack};
 use iced::{Element, Length};
@@ -31,30 +10,20 @@ use iced::{Element, Length};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::scroll_view::ScrollView;
 use crate::graphics::widgets::display::empty_state::{EmptyState, loading_state};
-use crate::graphics::widgets::display::header_bar::HeaderBar;
+use crate::graphics::widgets::display::header_bar::{ContentSource, HeaderBar};
 use crate::overlays::content::card::ContentCard;
 use crate::overlays::content::card_grid::{CardGrid, Message as CardMessage};
+use crate::overlays::content::controller::Panel;
 use crate::overlays::content::pagination::{Message as PageMessage, PageButton, Pagination};
 use crate::overlays::content::panel_failure::{Message as FailureMessage, PanelFailure};
 use crate::overlays::content::panel_loading::PanelLoading;
 
-/// The source the first block of the panel belongs to.
-const LOCAL: &str = "local";
-
-/// The source whose page bar is the first of the two.
-const MODRINTH: &str = "modrinth";
-const CURSEFORGE: &str = "curseforge";
-
-/// `HeaderBar`'s own `height: 52px`, which both covers clear.
 const HEADER_HEIGHT: f32 = 52.0;
 
-/// `icon-size: 72px` on both grids.
 const GRID_ICON_SIZE: f32 = 72.0;
 
-/// The header's glyph: `icon: "extension-puzzle-outline"`.
 const HEADER_ICON: &str = "palette";
 
-/// The placeholder's own 200px body plus the room left under it.
 const REMOTE_NOT_FOUND_BLOCK: f32 = 200.0;
 
 /// The resource packs panel.
@@ -62,8 +31,8 @@ pub struct ContentResourcepacksPanel<'a> {
     tokens: Tokens,
     panel_width: f32,
     panel_height: f32,
-    sources: &'a [&'a str],
-    source: &'a str,
+    sources: &'a [ContentSource],
+    source: ContentSource,
     local_cards: &'a [ContentCard],
     local_loading: bool,
     local_grid_height: f32,
@@ -88,7 +57,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
             panel_width: 0.0,
             panel_height: 0.0,
             sources: &[],
-            source: LOCAL,
+            source: ContentSource::Local,
             local_cards: &[],
             local_loading: false,
             local_grid_height: 0.0,
@@ -106,85 +75,71 @@ impl<'a> ContentResourcepacksPanel<'a> {
         }
     }
 
-    /// `panel-width`.
     pub fn panel_width(mut self, panel_width: f32) -> Self {
         self.panel_width = panel_width;
         self
     }
 
-    /// `panel-height`.
     pub fn panel_height(mut self, panel_height: f32) -> Self {
         self.panel_height = panel_height;
         self
     }
 
-    /// `sources: ["local", "modrinth", "curseforge"]`.
-    pub fn sources(mut self, sources: &'a [&'a str]) -> Self {
+    pub fn sources(mut self, sources: &'a [ContentSource]) -> Self {
         self.sources = sources;
         self
     }
 
-    /// `ContentState.source`.
-    pub fn source(mut self, source: &'a str) -> Self {
+    pub fn source(mut self, source: ContentSource) -> Self {
         self.source = source;
         self
     }
 
-    /// `ContentState.local-resourcepacks`.
     pub fn local_cards(mut self, cards: &'a [ContentCard]) -> Self {
         self.local_cards = cards;
         self
     }
 
-    /// `ContentState.local-resourcepacks-loading`.
     pub fn local_loading(mut self, loading: bool) -> Self {
         self.local_loading = loading;
         self
     }
 
-    /// `ContentState.local-resourcepacks-grid-height`.
     pub fn local_grid_height(mut self, grid_height: f32) -> Self {
         self.local_grid_height = grid_height;
         self
     }
 
-    /// `ContentState.remote-cards`.
     pub fn remote_cards(mut self, cards: &'a [ContentCard]) -> Self {
         self.remote_cards = cards;
         self
     }
 
-    /// `ContentState.remote-loading`.
     pub fn remote_loading(mut self, loading: bool) -> Self {
         self.remote_loading = loading;
         self
     }
 
-    /// `ContentState.remote-failed`.
     pub fn remote_failed(mut self, failed: bool) -> Self {
         self.remote_failed = failed;
         self
     }
 
-    /// `ContentState.remote-offline`.
     pub fn remote_offline(mut self, offline: bool) -> Self {
         self.remote_offline = offline;
         self
     }
 
-    /// `ContentState.remote-grid-height`.
     pub fn remote_grid_height(mut self, grid_height: f32) -> Self {
         self.remote_grid_height = grid_height;
         self
     }
 
-    /// `ContentSearch.filters-loading`.
     pub fn filters_loading(mut self, loading: bool) -> Self {
         self.filters_loading = loading;
         self
     }
 
-    /// `ContentSearch.filters-failed`.
     pub fn filters_failed(mut self, failed: bool) -> Self {
         self.filters_failed = failed;
         self
@@ -197,19 +152,16 @@ impl<'a> ContentResourcepacksPanel<'a> {
         self
     }
 
-    /// `ContentSearch.pages`.
     pub fn pages(mut self, pages: Vec<PageButton>) -> Self {
         self.pages = pages;
         self
     }
 
-    /// `ContentSearch.current-page`.
     pub fn current_page(mut self, current_page: i32) -> Self {
         self.current_page = current_page;
         self
     }
 
-    /// `ContentSearch.total-pages`.
     pub fn total_pages(mut self, total_pages: i32) -> Self {
         self.total_pages = total_pages;
         self
@@ -217,7 +169,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
 
     pub fn view(self) -> Element<'a, Message> {
         let tokens = self.tokens;
-        let remote = self.source != LOCAL;
+        let remote = self.source != ContentSource::Local;
         let panel_height = self.panel_height;
         let (current_page, total_pages, pages) = (self.current_page, self.total_pages, self.pages);
         let pages = &pages;
@@ -294,21 +246,23 @@ impl<'a> ContentResourcepacksPanel<'a> {
             pages,
             current_page,
             total_pages,
-            self.source == MODRINTH && total_pages > 1,
+            self.source == ContentSource::Modrinth && total_pages > 1,
         ));
         sections.push(page_bar(
             tokens,
             pages,
             current_page,
             total_pages,
-            self.source == CURSEFORGE && total_pages > 1,
+            self.source == ContentSource::CurseForge && total_pages > 1,
         ));
 
         let content = column(sections).spacing(0.0).width(Length::Fill);
 
         let list: Element<'a, Message> = container(
             ScrollView::new(tokens, content)
-                .id(crate::overlays::content::panel_scroll_id("resourcepacks"))
+                .id(crate::overlays::content::panel_scroll_id(
+                    Panel::ResourcePacks,
+                ))
                 .view(),
         )
         .width(Length::Fill)
@@ -387,25 +341,14 @@ fn grid_message(message: CardMessage) -> Message {
 pub enum Message {
     /// The filter form's own presses, which the panel passes on untouched.
     Filter(crate::overlays::content::filter_panel::Message),
-    /// `source-selected(source)`: `ContentState.set-source`.
-    SourceSelected(String),
-    /// `select(id)`: `ContentState.select-card`.
+    SourceSelected(ContentSource),
     SelectCard(String),
-    /// `open-path(id)`: `ContentState.open-path`.
     OpenPath(String),
-    /// `delete(id, title)`: `ContentState.delete-save(id)`, which takes the id
-    /// alone — the confirmation names the pack's own title.
     DeleteSave(String),
-    /// `open-link(url)`: `ContentState.open-url`.
     OpenUrl(String),
-    /// `toggle-favorite(id)`: `ContentState.toggle-favorite`.
     ToggleFavorite(String),
-    /// The not-found placeholder's `retry`: `ContentSearch.search`.
     Search,
-    /// The failure cover's `retry`: `ContentSearch.retry`, which also rebuilds
-    /// the filter form.
     Retry,
-    /// `page-change(page)`: `ContentSearch.go-to-page`.
     PageChange(i32),
 }
 
@@ -415,13 +358,14 @@ mod tests {
 
     use super::{ContentResourcepacksPanel, Message};
     use crate::graphics::Tokens;
+    use crate::graphics::widgets::display::header_bar::ContentSource;
 
     #[test]
     fn the_panel_draws_at_the_size_it_was_given() {
         let panel = ContentResourcepacksPanel::new(Tokens::default())
             .panel_width(640.0)
             .panel_height(480.0)
-            .source("local");
+            .source(ContentSource::Local);
         let view: Element<'_, Message, Theme> = panel.view();
         let size = view.as_widget().size_hint();
         assert_eq!(size.width, Length::Fixed(640.0));
@@ -433,7 +377,7 @@ mod tests {
         let panel = ContentResourcepacksPanel::new(Tokens::default())
             .panel_width(800.0)
             .panel_height(Size::new(800.0, 600.0).height)
-            .source("modrinth")
+            .source(ContentSource::Modrinth)
             .remote_loading(true)
             .total_pages(3)
             .current_page(2);

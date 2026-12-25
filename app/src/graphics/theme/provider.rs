@@ -11,12 +11,13 @@
 //! * Only a *user-made* change eases. Startup moves the theme twice before the
 //!   first frame — to the configured one, then to what the platform reports — and
 //!   must not fade, so a provider starts at rest. A change eases only when the
-//!   tokens it is made with say `transitions-enabled`.
-//! * 47 colors animate, over `transitions-duration` with CSS `ease`. Everything
-//!   else — the two radii, `latte-lavender`, the font sizes and weights, and the
-//!   flags themselves — arrives with the target's value on the first frame.
-//! * A change that moves no color starts nothing: arming the transition touches
-//!   no animated property, so there is nothing to interpolate.
+//!   target tokens enable transitions.
+//! * Only the colors animate, over the token's transition duration with CSS
+//!   `ease`. Everything else — radii, `latte_lavender`, font sizes and weights,
+//!   and the flags themselves — arrives with the target's value on the first
+//!   frame.
+//! * A change that moves no color starts nothing: nothing is left to
+//!   interpolate.
 //!
 //! Resolving which flavor is active — from the configuration and the operating
 //! system's own scheme — is the composition root's, and arrives here as a
@@ -30,7 +31,6 @@ use iced::time::Instant;
 
 use crate::graphics::theme::Tokens;
 
-/// CSS `ease`, which is what `ThemeProvider`'s `easing: ease` means.
 use crate::graphics::motion::EASE as CSS_EASE;
 
 /// The animation between two token sets.
@@ -78,9 +78,8 @@ impl ThemeTransition {
 
     /// Starts the move to `tokens` from wherever this one has got to.
     fn go(&mut self, tokens: Tokens, now: Instant) {
-        // `duration: Theme.transitions-enabled ? Theme.transitions-duration : 0ms`.
         // A zero-length animation completes on the frame it starts, which is how a
-        // change the caller did not arm snaps.
+        // change with transitions disabled snaps.
         let duration = if tokens.transitions_enabled {
             tokens.transitions_duration
         } else {
@@ -100,7 +99,7 @@ impl ThemeTransition {
     }
 }
 
-/// `ThemeProvider`: the tokens in effect, and the change that carried them there.
+/// The tokens in effect and the transition that carried them there.
 ///
 /// Owned by the shell, which reads [`ThemeProvider::tokens`] each time it builds a
 /// `view` and asks for another frame while [`ThemeProvider::is_animating`].
@@ -118,9 +117,8 @@ impl ThemeProvider {
         }
     }
 
-    /// `changed`: the active flavor or the contrast setting moved. A change made
-    /// with `transitions-enabled` eases over its duration; any other arrives at
-    /// once.
+    /// The active flavor or contrast setting changed. A change whose tokens
+    /// enable transitions eases over their duration; any other arrives at once.
     pub fn set(&mut self, tokens: Tokens, now: Instant) {
         self.transition.go(tokens, now);
     }
@@ -238,12 +236,11 @@ fn interpolate(from: &Tokens, to: &Tokens, fraction: f32) -> Tokens {
     out
 }
 
-/// Whether two token sets agree on everything `ThemeProvider` animates, so a
-/// change between them has nothing to draw.
+/// Whether two token sets agree on every animated color, so a change between
+/// them has nothing to draw.
 ///
-/// The fields `Theme` leaves out of its `animate` list are compared by copying
-/// them across first: a change to one of those moves at once, and must not start an
-/// animation that would show nothing.
+/// Non-animated fields are copied across first: a change to one of those moves
+/// at once and must not start an animation that would show nothing.
 fn same_colors(a: Tokens, b: Tokens) -> bool {
     let mut probe = a;
 

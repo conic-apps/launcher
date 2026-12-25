@@ -2,66 +2,18 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The content browser — the four lists the overlay
-//! draws, the filter form over the remote ones, the page bar under them, and the
-//! local parses that feed the three lists the instance already has.
-//!
-//! The lists are saves, local mods and local resource packs (read off the
-//! instance), and the remote list — `mods`, `resourcepacks` or `packs` on
-//! Modrinth or CurseForge, one at a time. [`Content`] holds the projection; the
-//! overlay that draws it is composed elsewhere and reads it through
-//! [`Content::grid`], [`Content::search`] and [`Content::pages`].
-//!
-//! # How it is put together
-//!
-//! [`Content`] holds the four lists' state (the open panel, the source, the remote
-//! kind and its loading or failure flags, the filter form's loading or failure,
-//! and the grid heights), the [`SearchView`] and [`PageCell`]s rebuilt whenever a
-//! filter changes, and the detail state this controller projects for
-//! `overlays/content/detail.rs`, `details_panel.rs` and `save_details_panel.rs`.
-//! The labels are resolved here rather than in the view, because a `view` cannot
-//! resolve a string per frame.
-//!
-//! [`Content::open`] and [`Content::open_packs`] take the instance they act on
-//! from the shell, which is the game screen's. The grid's placement is computed
-//! from the size [`Content::update`]'s `Resized` carries, which the overlay takes
-//! from `OverlayPanel::panel_width`/`panel_height`; `CardGrid` groups rows by
-//! `y`.
-//!
-//! # The local lists, and the cache they are read through
-//!
-//! [`LocalCache`] parses the instance's three lists once and keeps them, so
-//! opening a panel is a walk over memory and a write anywhere in the app
-//! invalidates one kind rather than each panel reloading what it showed: a 60s
-//! floor, a "the newest parse wins" sequence, and a landing parse that redraws the
-//! open panel of its kind. `ensure`/`refresh`/`clear` are the three calls the game
-//! screen makes into it — they stay `pub(crate)` because that screen re-reads the
-//! instance too, and the shell is what hands them together.
-//!
-//! # Gaps
-//!
-//! Nothing below is dropped silently; each is a piece the module does not carry
-//! yet.
-//!
-//! * **The version rows** — the page's body, its stats, its source and its
-//!   gallery are `overlays/content/detail.rs`; the version rows under them are
-//!   not, because the release request they come from is filed with the list
-//!   rather than with the project.
-//! * **Chip widths** — iced publishes no measured width, so the version track steps
-//!   in [`estimate_chip_width`]'s per character. The filter rows do wrap:
-//!   `graphics::layout` decides their line breaks from the same estimate.
-//! * **`quick_join::invalidate`/`ensure`** after a save is deleted — those two
-//!   calls re-read the game screen's quick-join rows, which is that screen's
-//!   binding; this module only re-reads the saves list.
-//!
+//! The content browser's state and projection: the four lists, remote search and filters, local cache, favourites and detail state.
+
 #![allow(dead_code)]
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::graphics::widgets::display::header_bar::ContentSource;
 use crate::overlays::content::card::{CardTag, ContentCard};
-use crate::overlays::content::save_details_panel::{SaveChip, SaveDetail};
+use crate::overlays::content::filter_panel::FilterAccent;
+use crate::overlays::content::save_details_panel::{SaveChip, SaveChipKind, SaveDetail};
 use chrono::{Datelike, Local, TimeZone};
 use content::mods::{ModLoader, ResolvedMod};
 use content::resourcepack::Resourcepack;
@@ -74,16 +26,15 @@ use serde_json::{Value, json};
 
 use crate::i18n::Lang;
 use crate::overlays::content::model::{
-    BuiltCard, CardTarget, CategoryOption, ContentSession, OpenDetail, PendingCard, PendingImage,
-    PendingTag, Platform, RemoteKind, SearchForm, category_key, favorite_key,
+    ActionKind, BuiltCard, CardTagKind, CardTarget, CategoryOption, ContentSession, GameMode,
+    LoaderKind, OpenDetail, PendingCard, PendingImage, PendingTag, Platform, RelativeTimeKind,
+    RemoteKind, SearchForm, category_key, favorite_key,
 };
 use crate::services::config::resolve_locale;
 use crate::shared::{Dialog, Shared};
 use crate::support::json;
 
-/// `MODRINTH_PAGE_SIZE`: how many results one Modrinth page carries.
 pub(crate) const MODRINTH_PAGE_SIZE: usize = 100;
-/// `CURSEFORGE_PAGE_SIZE`, the same for CurseForge.
 pub(crate) const CURSEFORGE_PAGE_SIZE: usize = 50;
 
 /// How many results one page of `platform`'s list carries.
@@ -94,12 +45,9 @@ pub(crate) fn page_size(platform: Platform) -> usize {
     }
 }
 
-/// How many version chips the carousel steps by; the whole track is drawn.
 pub(crate) const VERSIONS_PER_PAGE: usize = 6;
-/// The gap between two of the carousel's chips, which its offset sums.
 pub(crate) const VERSION_GAP: f32 = 6.0;
 
-/// Cards are at least this wide, with a 12px gap, inside the grid's own padding.
 pub(crate) const GRID_MIN_CARD: f32 = 290.0;
 pub(crate) const GRID_GAP: f32 = 12.0;
 pub(crate) const GRID_PAD_X: f32 = 32.0;
@@ -107,59 +55,36 @@ pub(crate) const GRID_PAD_TOP: f32 = 16.0;
 pub(crate) const GRID_PAD_BOTTOM: f32 = 32.0;
 pub(crate) const CARD_SHIFT: f32 = 4.0;
 
-/// A panel's header bar, below which the empty-state placeholder is given the
-/// room.
 pub(crate) const TITLE_BAR_HEIGHT: f32 = 52.0;
 
-/// Every card of one list has the same shape, so its height is one number: the
-/// info block's padding plus its lines.
 pub(crate) const CARD_HEIGHT: f32 = 75.0;
-/// The resource-pack cards, which have no authors line.
 pub(crate) const CARD_HEIGHT_NO_SUBTITLE: f32 = 60.0;
-/// The saves' cards, which have a folder line and no description.
 pub(crate) const CARD_HEIGHT_SAVES: f32 = 64.0;
 
-/// A filter chip is 20px tall, 6px apart in a row and 8px inside the field.
 pub(crate) const FILTER_CHIP_HEIGHT: f32 = 20.0;
 pub(crate) const FILTER_CHIP_GAP: f32 = 6.0;
 pub(crate) const FILTER_CAROUSEL_HEIGHT: f32 = 26.0;
 pub(crate) const FILTER_ROW_INSET: f32 = 8.0;
-/// A chip's own 8px padding on each side.
 pub(crate) const CHIP_PADDING_X: f32 = 8.0;
 
-/// Where one 12px chip character lands. iced reports no measured width, so the
-/// rows' heights and the carousel's offset are estimates over this advance.
 pub(crate) const CHIP_CHAR_WIDTH: f32 = 6.2;
 
-/// How many icons one page fetches at once: enough to keep a page in flight
-/// without looking like an attack.
 pub(crate) const ICON_FETCH_CONCURRENCY: usize = 16;
 
-/// How many decoded icons the cache holds. An entry is a bitmap at the source's
-/// own resolution, so a session that pages through thousands of projects would
-/// otherwise grow it without bound.
 const DECODED_IMAGE_LIMIT: usize = 500;
 
-/// A floor on how often the disk is walked, so a file dropped in by hand shows up
-/// without a reload. The app's own writes go through [`Content::refresh`].
 const CACHE_TTL: Duration = Duration::from_secs(60);
 
 /// The four grids, each laid out and drawn apart from the others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Grid {
-    /// `ContentState.saves`.
     Saves,
-    /// `ContentState.local-mods`.
     LocalMods,
-    /// `ContentState.local-resourcepacks`.
     LocalResourcePacks,
-    /// `ContentState.remote-cards`.
     Remote,
 }
 
 impl Grid {
-    /// The three lists read off the instance; [`Grid::Remote`] is the one that is
-    /// not.
     pub(crate) const LOCAL: [Grid; 3] = [Grid::Saves, Grid::LocalMods, Grid::LocalResourcePacks];
 
     /// The card height this grid lays out at.
@@ -171,7 +96,6 @@ impl Grid {
         }
     }
 
-    /// Whether this grid is one of the lists read off the instance.
     pub(crate) const fn local(self) -> bool {
         !matches!(self, Grid::Remote)
     }
@@ -187,8 +111,6 @@ pub(crate) enum Panel {
 }
 
 impl Panel {
-    /// The panel `open-panel`'s name stands for, or `None` for the content screen
-    /// without a list.
     pub(crate) fn from_key(key: &str) -> Option<Self> {
         match key {
             "saves" => Some(Self::Saves),
@@ -205,6 +127,22 @@ impl Panel {
             Self::Mods => "mods",
             Self::ResourcePacks => "resourcepacks",
             Self::Packs => "packs",
+        }
+    }
+
+    pub(crate) fn remote_kind(self) -> RemoteKind {
+        match self {
+            Self::Saves | Self::Mods => RemoteKind::Mods,
+            Self::ResourcePacks => RemoteKind::ResourcePacks,
+            Self::Packs => RemoteKind::Packs,
+        }
+    }
+
+    pub(crate) fn from_remote(kind: RemoteKind) -> Self {
+        match kind {
+            RemoteKind::Mods => Self::Mods,
+            RemoteKind::ResourcePacks => Self::ResourcePacks,
+            RemoteKind::Packs => Self::Packs,
         }
     }
 
@@ -234,9 +172,7 @@ pub(crate) struct ChipView {
     pub(crate) value: String,
     pub(crate) label: String,
     pub(crate) selected: bool,
-    /// `""` | `"fabric"` | `"forge"` | `"neoforge"` | `"quilt"`
-    /// | `"minecraft-version"` | `"favorites"`: the selected fill.
-    pub(crate) accent: &'static str,
+    pub(crate) accent: FilterAccent,
 }
 
 /// One row of the filter form.
@@ -244,7 +180,6 @@ pub(crate) struct ChipView {
 pub(crate) struct FilterRowView {
     pub(crate) label: &'static str,
     pub(crate) chips: Vec<ChipView>,
-    /// `is-version-row`: this row draws the carousel rather than its own chips.
     pub(crate) paginated: bool,
     pub(crate) height: f32,
 }
@@ -260,28 +195,21 @@ pub(crate) struct PageCell {
 /// The search header, as the filter panel draws it.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SearchView {
-    /// `ContentSearch.query`: the field's own text, before it is searched for.
     pub(crate) query: String,
-    /// `ContentText.search-placeholder`, by the open list's kind.
+    /// The placeholder for the open list's kind.
     pub(crate) placeholder: String,
     pub(crate) rows: Vec<FilterRowView>,
-    /// `version-chips`: the whole track, not one page of it.
     pub(crate) version_chips: Vec<ChipView>,
     /// The row index that draws the carousel; `None` when this list has no
     /// release list, which is `version-row: -1`.
     pub(crate) version_row: Option<usize>,
     pub(crate) version_page: usize,
     pub(crate) version_page_count: usize,
-    /// `version-offset`: how far the track is scrolled left.
     pub(crate) version_offset: f32,
-    /// `filters-loading` and `filters-failed`: the form's spinner and its failure
-    /// face.
     pub(crate) loading: bool,
     pub(crate) failed: bool,
 }
 
-/// `DeleteSaveState`: which world a confirmation is about, and whether its
-/// removal is running.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SaveDeletion {
     /// The save folder, which is also what the removal names.
@@ -308,18 +236,14 @@ impl<'a> Text<'a> {
 /// What the background work and the overlay's presses report back.
 #[derive(Clone)]
 pub(crate) enum Message {
-    /// `ContentState.open-panel`: which of the four lists the manager shows, and
-    /// with it the local source it reads.
-    Open(String),
-    /// `ContentState.set-source(source)`.
-    SetSource(String),
-    /// `ContentState.close`: the content screen without a list.
+    /// Opens one of the four lists on the local source.
+    Open(Panel),
+    /// Switches the open list to another source.
+    SetSource(ContentSource),
     Close,
-    /// `ContentState.close-detail`.
     CloseDetail,
     /// The detail's leave finished: its data can be dropped.
     DetailSettled(u64),
-    /// `ContentState.select-card`: a card was pressed, so its detail page opens.
     OpenDetail(String),
     /// The fetch behind that page answered, or failed.
     DetailLoaded {
@@ -345,8 +269,6 @@ pub(crate) enum Message {
         folder: String,
         image: Option<PendingImage>,
     },
-    /// `SaveDetailState.open`: a save's card was pressed, so its details — and its
-    /// map — are what the panel draws.
     OpenSave(String),
     /// The map's own: a pointer move, a drag, the wheel. The shell translates it
     /// into the world-map binding's vocabulary, because the panel speaks the
@@ -354,42 +276,31 @@ pub(crate) enum Message {
     Map(crate::overlays::content::world_map::Message),
     /// The filter field was written to.
     Input(String),
-    /// `ContentSearch.search`: the field's Enter, or the magnifier.
     Search,
-    /// `ContentSearch.chip-clicked(value)`: a chip asked to be toggled.
     ChipClicked(String),
-    /// `ContentSearch.go-to-page(page)`.
     GoToPage(i32),
-    /// `ContentSearch.version-page-prev()`.
     VersionPagePrev,
-    /// `ContentSearch.version-page-next()`.
     VersionPageNext,
-    /// `ContentSearch.retry()`: whatever failed is forgotten and asked for again.
     Retry,
-    /// `grid-resized(width, height)`.
-    Resized { width: f32, height: f32 },
-    /// `ContentState.toggle-favorite(id)`.
+    Resized {
+        width: f32,
+        height: f32,
+    },
     ToggleFavorite(String),
-    /// `ContentState.open-path(id)`: the card's folder, revealed in the file
-    /// manager.
     OpenPath(String),
-    /// `ContentState.open-url(url)`: a project's link opened in the browser.
     OpenUrl(String),
-    /// `ContentState.download()`: download the open project into the instance.
     Download,
-    /// `ContentState.remove()`: remove the open installed project.
     Remove,
     /// The cancel face of the action pill: stop the open project's download.
     RequestCancel,
     /// A local card's trash button: remove the file or folder, then re-read.
     DeleteLocal(String),
-    /// `body-section-toggled(id)`: a `<details>` section was clicked.
     ToggleDetailSection(usize),
-    /// `ContentState.request-delete-save(folder, name)`.
-    RequestDeleteSave { folder: String, name: String },
-    /// `DeleteSaveState.confirm`.
+    RequestDeleteSave {
+        folder: String,
+        name: String,
+    },
     ConfirmDeleteSave,
-    /// `DeleteSaveState.cancel`.
     CancelDeleteSave,
     /// The instance's `instance.toml` was read, so a remote list can be seeded
     /// from it.
@@ -412,7 +323,9 @@ pub(crate) enum Message {
         cards: Vec<PendingCard>,
     },
     /// The Minecraft release list answered, or failed to.
-    Versions { options: Option<Vec<String>> },
+    Versions {
+        options: Option<Vec<String>>,
+    },
     /// One list's category answer.
     Categories {
         key: String,
@@ -439,7 +352,10 @@ pub(crate) enum Message {
     },
     /// The favourites file could not be written, so an optimistic toggle is
     /// rolled back.
-    FavoriteFailed { key: String, added: bool },
+    FavoriteFailed {
+        key: String,
+        added: bool,
+    },
     /// The stored favourites, read once at start-up.
     Favorites(Vec<String>),
     /// A save's removal finished.
@@ -500,17 +416,12 @@ pub(crate) struct Content {
     /// The remote project whose detail page is open, fetched. `detail_seq` drops a
     /// reply that lands after the reader moved on.
     pub(crate) detail: Option<crate::overlays::content::detail::LoadedDetail>,
-    /// `detail-installed` and `detail-installed-version`: the disk's answer, which
-    /// lands after the page and is `None` until it does.
     pub(crate) detail_installed: Option<(bool, String)>,
-    /// `detail-loading`: the project page's own fetch is still out.
     detail_loading: bool,
-    /// `detail-body-section-open`: the reader's open state for the page's
     /// `<details>` sections.
     pub(crate) detail_sections: Vec<bool>,
     /// The page body's decoded images, by URL.
     pub(crate) detail_body_images: HashMap<String, Handle>,
-    /// `detail-operating`, `detail-task-id` and the three progress properties.
     detail_operating: bool,
     detail_task_id: i32,
     detail_progress: f32,
@@ -523,7 +434,6 @@ pub(crate) struct Content {
     detail_generation: u64,
     search: SearchView,
     version_page: usize,
-    /// `grid-resized`'s two numbers: the panel's own width and height.
     grid_width: f32,
     panel_height: f32,
     /// Which grid is on screen, so a resize knows what to lay out again.
@@ -550,36 +460,31 @@ impl Content {
         let cached = self.cache.instances.get(instance)?.saves.as_ref()?;
         let (folder, summary) = cached.data.iter().find(|(name, _)| name == folder)?;
 
-        let mode = crate::overlays::content::controller::game_mode_key(summary.game_type);
         let mut chips = Vec::new();
 
-        if !mode.is_empty() {
+        if let Some(mode) = GameMode::from_game_type(summary.game_type) {
             chips.push(SaveChip {
-                kind: "game-mode".to_owned(),
-                key: mode.to_owned(),
+                kind: SaveChipKind::GameMode(mode),
                 text: String::new(),
             });
         }
 
         if summary.allow_commands {
             chips.push(SaveChip {
-                kind: "cheats".to_owned(),
-                key: "cheats".to_owned(),
+                kind: SaveChipKind::Cheats,
                 text: String::new(),
             });
         }
 
         if let Some(version) = &summary.version {
             chips.push(SaveChip {
-                kind: "version".to_owned(),
-                key: "version".to_owned(),
+                kind: SaveChipKind::Version,
                 text: version.clone(),
             });
         }
 
         chips.push(SaveChip {
-            kind: "folder".to_owned(),
-            key: "folder".to_owned(),
+            kind: SaveChipKind::Folder,
             text: folder.clone(),
         });
 
@@ -845,7 +750,6 @@ impl Content {
         }
     }
 
-    /// `ContentState.open-panel`, or `None` while the content screen has no list.
     /// The filter form, from the search header's own projection.
     ///
     /// Only a platform list has one, so a local list gets its rows and nothing
@@ -885,21 +789,18 @@ impl Content {
         self.panel
     }
 
-    /// `ContentState.source`: `"local"`, `"modrinth"` or `"curseforge"`.
-    pub(crate) fn source(&self) -> &str {
-        &self.session.source
+    pub(crate) fn source(&self) -> ContentSource {
+        self.session.source
     }
 
     pub(crate) fn current_instance(&self) -> &str {
         &self.session.instance_id
     }
 
-    /// The open list's kind, as its key (`"mods"`, `"resourcepacks"`, `"packs"`).
-    pub(crate) fn kind(&self) -> &'static str {
-        self.session.kind.key()
+    pub(crate) fn kind(&self) -> RemoteKind {
+        self.session.kind
     }
 
-    /// `ContentState.remote-loading`, `-failed` and `-offline`.
     pub(crate) fn remote_loading(&self) -> bool {
         self.remote_loading
     }
@@ -922,7 +823,6 @@ impl Content {
         }
     }
 
-    /// `local-mods-loading` and its siblings: whether this kind is being parsed.
     pub(crate) fn local_loading(&self, grid: Grid) -> bool {
         self.cache.parsing(&self.session.instance_id, grid)
     }
@@ -932,7 +832,6 @@ impl Content {
         &self.search
     }
 
-    /// `ContentSearch.pages`.
     pub(crate) fn pages(&self) -> &[PageCell] {
         &self.pages
     }
@@ -940,43 +839,31 @@ impl Content {
     /// The open list's `(current page, total pages)`; `(1, 0)` for a list that has
     /// not searched yet, which hides its page bar.
     pub(crate) fn page(&self) -> (usize, usize) {
-        pages_of(&self.session.pages, self.session.kind, &self.session.source)
+        pages_of(&self.session.pages, self.session.kind, self.session.source)
     }
 
-    /// `DeleteSaveState`.
     pub(crate) fn deletion(&self) -> &SaveDeletion {
         &self.deletion
     }
 
-    /// `GameState.open-content(kind)`: one of the local lists opens, which is a
-    /// projection of what the cache already holds.
-    pub(crate) fn open(&mut self, instance: &str, kind: &str) -> Task<Message> {
+    pub(crate) fn open(&mut self, instance: &str, panel: Panel) -> Task<Message> {
         self.sync_instance(instance);
-        self.session.kind = RemoteKind::from_key(kind);
-        self.session.source = "local".into();
+        self.session.kind = panel.remote_kind();
+        self.session.source = ContentSource::Local;
         self.session.source_generation += 1;
         self.session.form = SearchForm::default();
         self.session.targets.clear();
-        if kind == "resourcepacks" {
-            // The list the row opened carries its kind; the packs panel is only
-            // reachable from the footer.
-            self.session.kind = RemoteKind::ResourcePacks;
-        }
-        if let Ok(source) = std::env::var("CONIC_CONTENT_SOURCE") {
+        if let Ok(source) = std::env::var("CONIC_CONTENT_SOURCE")
+            && let Some(source) = ContentSource::from_key(&source)
+        {
             self.session.source = source;
         }
-        self.panel = Panel::from_key(kind);
+        self.panel = Some(panel);
         self.search.query.clear();
         self.push_pages();
 
-        if self.session.source == "local" {
-            let grid = match kind {
-                "saves" => Some(Grid::Saves),
-                "resourcepacks" => Some(Grid::LocalResourcePacks),
-                "mods" => Some(Grid::LocalMods),
-                _ => None,
-            };
-            let listing = grid.map(|grid| self.show_local(grid));
+        if self.session.source == ContentSource::Local {
+            let listing = panel.grid().map(|grid| self.show_local(grid));
             self.push_search();
 
             listing.unwrap_or_else(Task::none)
@@ -990,25 +877,21 @@ impl Content {
     pub(crate) fn open_task_target(
         &mut self,
         instance: &str,
-        kind: &str,
-        platform: &str,
+        kind: shared::task::TaskContentKind,
+        platform: shared::task::TaskPlatform,
         project_id: &str,
     ) -> Task<Message> {
         self.sync_instance(instance);
-        let platform = if platform == "curseforge" {
-            Platform::CurseForge
-        } else {
-            Platform::Modrinth
-        };
-        let kind = RemoteKind::from_key(kind);
+        let platform = Platform::from_target(platform);
+        let kind = RemoteKind::from_target(kind);
         self.session.kind = kind;
         self.session.platform = platform;
-        self.session.source = platform.key().to_owned();
+        self.session.source = source_for_platform(platform);
         self.session.source_generation += 1;
         self.session.form = SearchForm::default();
         self.session.targets.clear();
         self.search.query.clear();
-        self.panel = Panel::from_key(kind.key());
+        self.panel = Some(Panel::from_remote(kind));
         self.push_pages();
         self.push_search();
 
@@ -1021,18 +904,13 @@ impl Content {
     pub(crate) fn open_project_detail(
         &mut self,
         instance: &str,
-        platform: &str,
+        platform: Platform,
         project_id: &str,
     ) -> Task<Message> {
         self.sync_instance(instance);
-        let platform = if platform == "curseforge" {
-            Platform::CurseForge
-        } else {
-            Platform::Modrinth
-        };
         self.session.kind = RemoteKind::Mods;
         self.session.platform = platform;
-        self.session.source = platform.key().to_owned();
+        self.session.source = source_for_platform(platform);
         self.session.source_generation += 1;
         self.session.form = SearchForm::default();
         self.session.targets.clear();
@@ -1040,13 +918,11 @@ impl Content {
         self.open_detail(project_id.to_owned())
     }
 
-    /// `GameState.open-packs()`: the modpack list, on Modrinth, seeded from the
-    /// instance's own loader and version.
     pub(crate) fn open_packs(&mut self, instance: &str) -> Task<Message> {
         self.sync_instance(instance);
         self.session.kind = RemoteKind::Packs;
         self.session.platform = Platform::Modrinth;
-        self.session.source = "modrinth".into();
+        self.session.source = ContentSource::Modrinth;
         self.session.source_generation += 1;
         self.session.form = SearchForm::default();
         self.session.targets.clear();
@@ -1064,16 +940,12 @@ impl Content {
         read_runtime(self.session.source_generation, instance)
     }
 
-    /// `cache::refresh`: one kind of one instance is forgotten and re-parsed after
-    /// a write, and the panel showing it is redrawn from that one re-parse.
     pub(crate) fn refresh(&mut self, instance: &str, grid: Grid) -> Task<Message> {
         self.cache.forget(instance, grid);
         self.start_parse(instance, grid, false)
             .unwrap_or_else(Task::none)
     }
 
-    /// `cache::ensure`: every local list of `instance` is read if it is not
-    /// current, which is what the game screen ran on each of its applies.
     pub(crate) fn ensure(&mut self, instance: &str) -> Task<Message> {
         let mut tasks = Vec::new();
         for grid in Grid::LOCAL {
@@ -1082,7 +954,6 @@ impl Content {
         Task::batch(tasks)
     }
 
-    /// `cache::clear`: every parsed list, dropped.
     pub(crate) fn clear(&mut self) {
         self.cache.instances.clear();
     }
@@ -1111,30 +982,23 @@ impl Content {
     /// Applies what the overlay pressed or the background work reported.
     pub(crate) fn update(&mut self, shared: &mut Shared, message: Message) -> Task<Message> {
         match message {
-            // `ContentState.open-panel` and `source` are two properties: the panel
-            // says which of the four grids is up, the source says local or remote.
-            // Opening from the footer sets both.
-            Message::Open(key) => {
-                self.panel = Panel::from_key(&key);
-                self.session.kind = RemoteKind::from_key(&key);
-                if key == "resourcepacks" {
-                    self.session.kind = RemoteKind::ResourcePacks;
-                }
+            Message::Open(panel) => {
+                self.panel = Some(panel);
+                self.session.kind = panel.remote_kind();
                 self.session.source_generation += 1;
-                self.session.source = "local".to_owned();
+                self.session.source = ContentSource::Local;
                 self.session.form = SearchForm::default();
                 self.session.targets.clear();
                 self.search.query.clear();
                 self.push_pages();
 
-                // The audit hook opens a list on a platform source instead, so the
-                // remote half — its filter form and its cards — can be looked at
-                // without a press that the headless harness cannot make.
-                if let Ok(source) = std::env::var("CONIC_CONTENT_SOURCE") {
+                if let Ok(source) = std::env::var("CONIC_CONTENT_SOURCE")
+                    && let Some(source) = ContentSource::from_key(&source)
+                {
                     self.session.source = source;
                 }
 
-                if self.session.source == "local" {
+                if self.session.source == ContentSource::Local {
                     match self.panel {
                         Some(Panel::Saves) => self.show_local(Grid::Saves),
                         Some(Panel::Mods) => self.show_local(Grid::LocalMods),
@@ -1146,7 +1010,7 @@ impl Content {
                     read_runtime(self.session.source_generation, &instance)
                 }
             }
-            Message::SetSource(source) => self.set_source(&source),
+            Message::SetSource(source) => self.set_source(source),
             Message::Close => {
                 self.session.source_generation += 1;
                 self.panel = None;
@@ -1421,7 +1285,6 @@ impl Content {
 
                 self.cache.file_parsed(&instance, lists);
                 // The open save's chips and spawn come from the parse, so a panel
-                // that is already up is re-read rather than left on the old file.
                 self.refresh_save_detail();
                 self.repanel(&instance, grid)
             }
@@ -1525,20 +1388,11 @@ impl Content {
         }
     }
 
-    /// `ContentState.set-source(source)`: the header's switcher, which seeds a
-    /// remote list from the instance's runtime before filling it in.
-    fn set_source(&mut self, source: &str) -> Task<Message> {
-        self.session.source = source.to_string();
+    fn set_source(&mut self, source: ContentSource) -> Task<Message> {
+        self.session.source = source;
         self.session.source_generation += 1;
-        if source != "local" {
-            self.session.platform = if source == "modrinth" {
-                Platform::Modrinth
-            } else {
-                Platform::CurseForge
-            };
-            // A source switch resets the query, the page and the selections — the
-            // filters it seeds come back only if this list has not already been
-            // opened on this instance.
+        if let Some(platform) = platform_of_source(source) {
+            self.session.platform = platform;
             self.session.form = SearchForm::default();
             self.search.query.clear();
         }
@@ -1556,9 +1410,9 @@ impl Content {
         if self.session.source_generation != generation {
             return Task::none();
         }
-        let local = self.session.source == "local";
+        let local = self.session.source == ContentSource::Local;
         if !local {
-            let list = list_key(self.session.kind, self.session.platform.key());
+            let list = list_key(self.session.kind, self.session.source);
             initialize_list(&mut self.session, &list, runtime);
             self.session.targets.clear();
         }
@@ -1709,7 +1563,6 @@ impl Content {
     }
 
     /// Makes `grid` the one on screen and re-lays it out: a grid loaded while
-    /// another list was open still carries the positions it was given at the old
     /// panel width.
     fn show_grid(&mut self, grid: Grid) {
         self.open_grid = Some(grid);
@@ -1732,9 +1585,6 @@ impl Content {
         self.grid_mut(grid).height = height;
     }
 
-    /// `sync-instance`: the list the overlay follows moved, so the old one's
-    /// targets go and the remote icons stay — a `cdn.modrinth.com` url belongs to
-    /// no instance, while a `data:` url is read out of one.
     pub(crate) fn sync_instance(&mut self, instance: &str) -> bool {
         if self.session.instance_id == instance {
             return false;
@@ -1780,10 +1630,9 @@ impl Content {
     }
 
     /// Puts the favourites as they are now into the remote grid.
-    /// `select-card`: the project's page opens empty and fills when its fetch
     /// lands, so a second card pressed before the first answered is not overridden.
     fn open_detail(&mut self, id: String) -> Task<Message> {
-        use crate::overlays::content::detail::{self, Platform};
+        use crate::overlays::content::detail;
 
         self.cancel_detail_close();
         self.save_detail = None;
@@ -1806,7 +1655,7 @@ impl Content {
         self.detail_progress_text.clear();
         self.detail_seq += 1;
         let seq = self.detail_seq;
-        let platform = Platform::from_key(self.session.platform.key());
+        let platform = self.session.platform;
 
         let owned = id.clone();
         let page = Task::perform(
@@ -1956,7 +1805,6 @@ impl Content {
         )
     }
 
-    /// `open-path(id)`: a card's folder, revealed in the file manager.
     fn open_path(&mut self, id: &str) {
         let path = match self.session.targets.get(id) {
             Some(CardTarget::Path(path)) => Some(path.clone()),
@@ -1977,7 +1825,6 @@ impl Content {
         }
     }
 
-    /// `delete-save`, confirmed: the world goes and the list is re-read.
     fn confirm_delete_save(&mut self, shared: &mut Shared) -> Task<Message> {
         if self.deletion.folder.is_empty() {
             return Task::none();
@@ -2073,7 +1920,7 @@ impl Content {
                 // A version is not in any table; it reads as itself.
                 label: option.clone(),
                 selected: form.versions.iter().any(|chosen| chosen == option),
-                accent: "minecraft-version",
+                accent: FilterAccent::MinecraftVersion,
             })
             .collect();
 
@@ -2081,15 +1928,20 @@ impl Content {
         if kind.has_loaders() {
             rows.push(FilterRowView {
                 label: crate::i18n::content::content_text::loader(),
-                chips: ["fabric", "forge", "neoforge", "quilt"]
-                    .iter()
-                    .map(|key| ChipView {
-                        value: (*key).to_string(),
-                        label: loader_name(key).to_string(),
-                        selected: form.loaders.iter().any(|loader| loader == key),
-                        accent: key,
-                    })
-                    .collect(),
+                chips: [
+                    LoaderKind::Fabric,
+                    LoaderKind::Forge,
+                    LoaderKind::Neoforge,
+                    LoaderKind::Quilt,
+                ]
+                .iter()
+                .map(|loader| ChipView {
+                    value: loader.key().to_string(),
+                    label: loader.name().to_string(),
+                    selected: form.loaders.iter().any(|chosen| chosen == loader.key()),
+                    accent: loader_accent(*loader),
+                })
+                .collect(),
                 paginated: false,
                 height: FILTER_CHIP_HEIGHT,
             });
@@ -2118,14 +1970,14 @@ impl Content {
                 value: option.value.clone(),
                 label: chip_label(kind, platform, &option.label_key, &option.name),
                 selected: form.categories.iter().any(|chosen| chosen == &option.value),
-                accent: "",
+                accent: FilterAccent::Lavender,
             })
             .collect();
         categories.push(ChipView {
             value: "favorites".to_string(),
             label: crate::i18n::content::content_text::favorites().to_string(),
             selected: form.favorites_only,
-            accent: "favorites",
+            accent: FilterAccent::Favorites,
         });
         rows.push(FilterRowView {
             label: crate::i18n::content::content_text::category(),
@@ -2152,8 +2004,6 @@ impl Content {
         self.search.failed = self.session.filters_failed;
     }
 
-    /// `filters-loading`: both answers are in, so the rows and the carousel's page
-    /// are settled before the first visible frame.
     fn filters_ready(&self) -> bool {
         self.session.versions_settled
             && self
@@ -2185,8 +2035,6 @@ impl Content {
         self.search.version_offset = self.version_offset();
     }
 
-    /// `version-offset`: the width of every chip before the page's first, each
-    /// followed by the track's gap.
     fn version_offset(&self) -> f32 {
         let first = self.version_page * VERSIONS_PER_PAGE;
         self.search
@@ -2221,21 +2069,19 @@ impl Content {
     }
 
     fn toggle_chip(&mut self, text: &Text, value: &str) -> Task<Message> {
-        let is_loader = ["fabric", "forge", "neoforge", "quilt"].contains(&value);
         let is_version = self
             .session
             .version_options
             .iter()
             .any(|option| option == value);
         let form = &mut self.session.form;
-        if is_loader {
+        if LoaderKind::from_key(value).is_some() {
             toggle(&mut form.loaders, value);
         } else if is_version {
             toggle(&mut form.versions, value);
         } else if value == "favorites" {
             form.favorites_only = !form.favorites_only;
         } else {
-            // Selecting a category clears the favourites filter.
             form.favorites_only = false;
             toggle(&mut form.categories, value);
         }
@@ -2249,7 +2095,7 @@ impl Content {
         // The request is identified, and every earlier request for this list is
         // invalidated, before anything else happens.
         self.session.form.page = page;
-        let list = list_key(self.session.kind, self.session.platform.key());
+        let list = list_key(self.session.kind, self.session.source);
         let request = request_key_of(&self.session, page);
         // The page the user picked is the page the bar shows *now*, before the
         // answer arrives; only the total comes from the result.
@@ -2262,8 +2108,6 @@ impl Content {
         entry.token += 1;
         let token = entry.token;
 
-        // A new request clears the previous failure before the cache is consulted:
-        // a cached page is a success, and a fresh request owns the loading state.
         self.remote_failed = false;
         self.remote_offline = false;
 
@@ -2331,7 +2175,6 @@ impl Content {
             Err(failure) => {
                 log::error!("content search failed: {}", failure.message);
                 // A failed request draws the failure placeholder and discards the
-                // previous list's cards: leaving them up would show them under the
                 // new source.
                 self.session.targets.clear();
                 self.session.pages.insert(list, (page, 0));
@@ -2363,8 +2206,8 @@ impl Content {
     /// Whether `list` is the remote list on screen. A local source has no remote
     /// list, even though `platform` still names the last remote one.
     fn list_is_open(&self, list: &str) -> bool {
-        self.session.source != "local"
-            && list_key(self.session.kind, self.session.platform.key()) == list
+        self.session.source != ContentSource::Local
+            && list_key(self.session.kind, self.session.source) == list
     }
 
     /// Draws a page of results — from the cache or straight off the wire.
@@ -2605,8 +2448,6 @@ fn favorited(session: &ContentSession, id: &str) -> bool {
     }
 }
 
-/// `initialize_list`: the loader and version a list opens on, seeded from the
-/// instance's runtime, once per instance.
 fn initialize_list(session: &mut ContentSession, list: &str, runtime: &instance::InstanceRuntime) {
     let key = format!(
         "{}|{}",
@@ -2625,8 +2466,6 @@ fn initialize_list(session: &mut ContentSession, list: &str, runtime: &instance:
     if session.kind.has_loaders()
         && let Some(loader) = &runtime.mod_loader_type
     {
-        // `ModLoaderType` displays as "Fabric"/"NeoForge"; the API and the chips
-        // use the lower-case key.
         session.form.loaders.push(loader.to_string().to_lowercase());
     }
     if !runtime.minecraft.is_empty() {
@@ -2702,6 +2541,31 @@ fn remote_api(platform: Platform) -> content::remote::RemotePlatform {
     }
 }
 
+fn platform_of_source(source: ContentSource) -> Option<Platform> {
+    match source {
+        ContentSource::Local => None,
+        ContentSource::Modrinth => Some(Platform::Modrinth),
+        ContentSource::CurseForge => Some(Platform::CurseForge),
+    }
+}
+
+fn source_for_platform(platform: Platform) -> ContentSource {
+    match platform {
+        Platform::Modrinth => ContentSource::Modrinth,
+        Platform::CurseForge => ContentSource::CurseForge,
+    }
+}
+
+fn loader_accent(loader: LoaderKind) -> FilterAccent {
+    match loader {
+        LoaderKind::Fabric => FilterAccent::Fabric,
+        LoaderKind::Forge => FilterAccent::Forge,
+        LoaderKind::Neoforge => FilterAccent::Neoforge,
+        LoaderKind::Quilt => FilterAccent::Quilt,
+        LoaderKind::LiteLoader => FilterAccent::Lavender,
+    }
+}
+
 fn estimate_chip_width(label: &str) -> f32 {
     crate::graphics::layout::estimated_text_width(label, 12.0) + 2.0 * CHIP_PADDING_X
 }
@@ -2741,15 +2605,15 @@ fn pagination_pages(total: usize, current: usize) -> Vec<PageCell> {
 /// The key one list's page state is filed under. It is the *source*
 /// (`"local" | "modrinth" | "curseforge"`), not the platform: the local lists have
 /// no platform of their own.
-fn list_key(kind: RemoteKind, source: &str) -> String {
-    format!("{}:{}", kind.key(), source)
+fn list_key(kind: RemoteKind, source: ContentSource) -> String {
+    format!("{}:{}", kind.key(), source.key())
 }
 
 /// `(1, 0)` for a list that has not searched yet, which hides its page bar.
 fn pages_of(
     pages: &HashMap<String, (usize, usize)>,
     kind: RemoteKind,
-    source: &str,
+    source: ContentSource,
 ) -> (usize, usize) {
     pages
         .get(&list_key(kind, source))
@@ -2846,7 +2710,7 @@ fn finish_card(favorited: bool, card: PendingCard) -> ContentCard {
         tags,
         icon,
         icon_loading,
-        action_kind: card.action_kind.to_string(),
+        action_kind: card.action_kind,
         favorited,
         mod_disabled: card.mod_disabled,
         ..ContentCard::default()
@@ -2856,23 +2720,24 @@ fn finish_card(favorited: bool, card: PendingCard) -> ContentCard {
 /// One tag as the card draws it. The words are resolved here because a `view`
 /// cannot resolve strings per frame.
 fn finish_tag(tag: PendingTag) -> CardTag {
-    let (time_kind, hours, month, day, year) = tag.time.unwrap_or(("", 0, 0, 0, 0));
-    let (label, text) = if tag.kind == "last-played" {
-        (
+    let (time_kind, hours, month, day, year) =
+        tag.time.unwrap_or((RelativeTimeKind::Never, 0, 0, 0, 0));
+    let (label, text) = match tag.kind {
+        CardTagKind::LastPlayed => (
             crate::i18n::content::content_text::last_played().to_string(),
             last_played(time_kind, hours, month, day, year),
-        )
-    } else if tag.kind.starts_with("game-mode-") || tag.kind == "command-enabled" {
-        (String::new(), save_tag(&tag.kind).to_string())
-    } else {
-        (tag.label, tag.text)
+        ),
+        CardTagKind::GameMode(_) | CardTagKind::CommandEnabled => {
+            (String::new(), save_tag(tag.kind).to_string())
+        }
+        _ => (tag.label, tag.text),
     };
 
     CardTag {
         text,
         label,
         kind: tag.kind,
-        time_kind: time_kind.to_string(),
+        time_kind,
         time_hours: hours,
         time_month: month,
         time_day: day,
@@ -2880,33 +2745,39 @@ fn finish_tag(tag: PendingTag) -> CardTag {
     }
 }
 
-/// `ContentText.save-tag`: a save card's game-mode and cheats chips.
-fn save_tag(kind: &str) -> &'static str {
+fn save_tag(kind: CardTagKind) -> &'static str {
     match kind {
-        "game-mode-survival" => crate::i18n::content::content_text::survival(),
-        "game-mode-creative" => crate::i18n::content::content_text::creative(),
-        "game-mode-adventure" => crate::i18n::content::content_text::adventure(),
-        "game-mode-spectator" => crate::i18n::content::content_text::spectator(),
-        "command-enabled" => crate::i18n::content::content_text::cheats(),
+        CardTagKind::GameMode(GameMode::Survival) => crate::i18n::content::content_text::survival(),
+        CardTagKind::GameMode(GameMode::Creative) => crate::i18n::content::content_text::creative(),
+        CardTagKind::GameMode(GameMode::Adventure) => {
+            crate::i18n::content::content_text::adventure()
+        }
+        CardTagKind::GameMode(GameMode::Spectator) => {
+            crate::i18n::content::content_text::spectator()
+        }
+        CardTagKind::CommandEnabled => crate::i18n::content::content_text::cheats(),
         _ => "",
     }
 }
 
-/// `GameTime.last-played`, over the parts [`relative_time`] produced.
-fn last_played(kind: &str, hours: i32, month: i32, day: i32, year: i32) -> String {
+fn last_played(kind: RelativeTimeKind, hours: i32, month: i32, day: i32, year: i32) -> String {
     match kind {
-        "just-now" => crate::i18n::game::game_time::just_now().to_string(),
-        "hours-ago" if hours == 1 => crate::i18n::game::game_time::n_1_hour_ago().to_string(),
-        "hours-ago" => crate::i18n::fill(crate::i18n::game::game_time::hours_ago(), &[&hours]),
-        "yesterday" => crate::i18n::game::game_time::yesterday().to_string(),
-        "month-day" => {
+        RelativeTimeKind::JustNow => crate::i18n::game::game_time::just_now().to_string(),
+        RelativeTimeKind::HoursAgo if hours == 1 => {
+            crate::i18n::game::game_time::n_1_hour_ago().to_string()
+        }
+        RelativeTimeKind::HoursAgo => {
+            crate::i18n::fill(crate::i18n::game::game_time::hours_ago(), &[&hours])
+        }
+        RelativeTimeKind::Yesterday => crate::i18n::game::game_time::yesterday().to_string(),
+        RelativeTimeKind::MonthDay => {
             crate::i18n::fill(crate::i18n::game::game_time::month_day(), &[&month, &day])
         }
-        "year-month-day" => crate::i18n::fill(
+        RelativeTimeKind::YearMonthDay => crate::i18n::fill(
             crate::i18n::game::game_time::month_day_year(),
             &[&month, &day, &year],
         ),
-        _ => crate::i18n::game::game_time::never_played().to_string(),
+        RelativeTimeKind::Never => crate::i18n::game::game_time::never_played().to_string(),
     }
 }
 
@@ -2920,7 +2791,7 @@ fn open_url(url: &str) {
     }
 }
 
-/// `Data.LastPlayed` as the save details page prints it, in the local zone.
+/// A save's last-played time as the details page prints it, in the local zone.
 fn last_played_text(timestamp: u64) -> Option<String> {
     let millis = i64::try_from(timestamp).ok()?;
     let instant = chrono::DateTime::from_timestamp_millis(millis)?;
@@ -2932,34 +2803,37 @@ fn last_played_text(timestamp: u64) -> Option<String> {
     )
 }
 
-/// A save's last-played stamp as the parts `GameTime.last-played` formats. The
-/// launch script stores the timestamp in milliseconds.
-///
-/// The game screen has the same projection; this is the content browser's half of
-/// it.
-fn relative_time(timestamp: Option<u64>) -> (&'static str, i32, i32, i32, i32) {
+/// A save's last-played stamp in the parts the last-played formatter needs.
+/// The launch script stores the timestamp in milliseconds.
+fn relative_time(timestamp: Option<u64>) -> (RelativeTimeKind, i32, i32, i32, i32) {
     let Some(date) =
         timestamp.and_then(|timestamp| Local.timestamp_millis_opt(timestamp as i64).single())
     else {
-        return ("never", 0, 0, 0, 0);
+        return (RelativeTimeKind::Never, 0, 0, 0, 0);
     };
     let now = Local::now();
 
     if date.date_naive() == now.date_naive() {
         let hours = (now - date).num_hours().max(0);
         if hours < 1 {
-            return ("just-now", 0, 0, 0, 0);
+            return (RelativeTimeKind::JustNow, 0, 0, 0, 0);
         }
-        return ("hours-ago", hours as i32, 0, 0, 0);
+        return (RelativeTimeKind::HoursAgo, hours as i32, 0, 0, 0);
     }
     if date.date_naive() == now.date_naive() - chrono::Duration::days(1) {
-        return ("yesterday", 0, 0, 0, 0);
+        return (RelativeTimeKind::Yesterday, 0, 0, 0, 0);
     }
     if date.year() == now.year() {
-        return ("month-day", 0, date.month() as i32, date.day() as i32, 0);
+        return (
+            RelativeTimeKind::MonthDay,
+            0,
+            date.month() as i32,
+            date.day() as i32,
+            0,
+        );
     }
     (
-        "year-month-day",
+        RelativeTimeKind::YearMonthDay,
         0,
         date.month() as i32,
         date.day() as i32,
@@ -2975,19 +2849,18 @@ fn save_card(folder: &str, level: &LevelSummary, icon: Option<PendingImage>) -> 
     // The four names are words the user reads, so they are resolved in the card
     // rather than composed here: a string pushed from Rust would not follow a
     // language change.
-    let game_mode = game_mode_key(level.game_type);
-    if !game_mode.is_empty() {
-        tags.push(translated_tag(game_mode));
+    if let Some(mode) = GameMode::from_game_type(level.game_type) {
+        tags.push(translated_tag(CardTagKind::GameMode(mode)));
     }
     if level.allow_commands {
-        tags.push(translated_tag("command-enabled"));
+        tags.push(translated_tag(CardTagKind::CommandEnabled));
     }
     if level.last_played.is_some() {
         let (kind, hours, month, day, year) = relative_time(level.last_played);
         tags.push(PendingTag {
             text: String::new(),
             label: String::new(),
-            kind: "last-played".to_string(),
+            kind: CardTagKind::LastPlayed,
             time: Some((kind, hours, month, day, year)),
         });
     }
@@ -2999,52 +2872,36 @@ fn save_card(folder: &str, level: &LevelSummary, icon: Option<PendingImage>) -> 
         has_subtitle: true,
         tags,
         icon,
-        action_kind: "file",
+        action_kind: ActionKind::File,
         ..PendingCard::default()
     }
 }
 
-/// The `ContentText.save-tag` key of a `Data.GameType` value: the four modes the
-/// game has, and nothing for a number it does not know.
-fn game_mode_key(game_type: Option<i32>) -> &'static str {
-    match game_type {
-        Some(0) => "game-mode-survival",
-        Some(1) => "game-mode-creative",
-        Some(2) => "game-mode-adventure",
-        Some(3) => "game-mode-spectator",
-        _ => "",
-    }
-}
-
-/// A tag whose *text* is a word the user reads and the card has to resolve: the
-/// saves' game-mode and cheats chips. Only the kind travels.
-fn translated_tag(kind: &str) -> PendingTag {
+fn translated_tag(kind: CardTagKind) -> PendingTag {
     PendingTag {
         text: String::new(),
         label: String::new(),
-        kind: kind.to_string(),
+        kind,
         time: None,
     }
 }
 
-/// The plain tags: a fill and a text, with no label of their own.
-fn plain_tag(text: &str, kind: &str) -> PendingTag {
+fn plain_tag(text: &str, kind: CardTagKind) -> PendingTag {
     PendingTag {
         text: text.to_string(),
         label: String::new(),
-        kind: kind.to_string(),
+        kind,
         time: None,
     }
 }
 
 fn local_mod_card(mod_info: &ResolvedMod) -> PendingCard {
     let mut tags: Vec<PendingTag> = Vec::new();
-    if mod_info.loader != ModLoader::Unknown {
-        let key = loader_key(mod_info.loader);
-        tags.push(plain_tag(&capitalize(key), &format!("loader-{key}")));
+    if let Some(loader) = loader_kind(mod_info.loader) {
+        tags.push(plain_tag(loader.name(), CardTagKind::Loader(loader)));
     }
     if let Some(version) = &mod_info.version {
-        tags.push(plain_tag(version, "version"));
+        tags.push(plain_tag(version, CardTagKind::Version));
     }
     PendingCard {
         id: mod_info.path.to_string_lossy().to_string(),
@@ -3066,7 +2923,7 @@ fn local_mod_card(mod_info: &ResolvedMod) -> PendingCard {
         // icons follow, so the list appears while they are still arriving.
         icon: None,
         icon_url: mod_info.icon.clone(),
-        action_kind: "file",
+        action_kind: ActionKind::File,
         mod_disabled: mod_info.disabled,
         ..PendingCard::default()
     }
@@ -3089,7 +2946,7 @@ fn resourcepack_card(pack: &Resourcepack) -> PendingCard {
     };
     let mut tags: Vec<PendingTag> = Vec::new();
     if !range.is_empty() {
-        tags.push(plain_tag(&range, "version"));
+        tags.push(plain_tag(&range, CardTagKind::Version));
     }
     PendingCard {
         id: pack.path.to_string_lossy().to_string(),
@@ -3104,19 +2961,19 @@ fn resourcepack_card(pack: &Resourcepack) -> PendingCard {
         // Deferred, like a local mod's: the cards go up with a spinner and the
         // data URLs decode after them.
         icon_url: pack.icon.clone(),
-        action_kind: "file",
+        action_kind: ActionKind::File,
         ..PendingCard::default()
     }
 }
 
-fn loader_key(loader: ModLoader) -> &'static str {
+fn loader_kind(loader: ModLoader) -> Option<LoaderKind> {
     match loader {
-        ModLoader::Fabric => "fabric",
-        ModLoader::Forge => "forge",
-        ModLoader::Quilt => "quilt",
-        ModLoader::NeoForge => "neoforge",
-        ModLoader::LiteLoader => "liteloader",
-        ModLoader::Unknown => "",
+        ModLoader::Fabric => Some(LoaderKind::Fabric),
+        ModLoader::Forge => Some(LoaderKind::Forge),
+        ModLoader::Quilt => Some(LoaderKind::Quilt),
+        ModLoader::NeoForge => Some(LoaderKind::Neoforge),
+        ModLoader::LiteLoader => Some(LoaderKind::LiteLoader),
+        ModLoader::Unknown => None,
     }
 }
 
@@ -3133,17 +2990,12 @@ fn capitalize(key: &str) -> String {
 
 /// The loader names, never translated.
 pub(crate) fn loader_name(key: &str) -> &str {
-    match key {
-        "fabric" => "Fabric",
-        "forge" => "Forge",
-        "neoforge" => "NeoForge",
-        "quilt" => "Quilt",
-        "liteloader" => "LiteLoader",
-        other => other,
+    match LoaderKind::from_key(key) {
+        Some(loader) => loader.name(),
+        None => key,
     }
 }
 
-/// `ContentText.search-placeholder`.
 fn search_placeholder(kind: RemoteKind) -> &'static str {
     match kind {
         RemoteKind::Mods => crate::i18n::content::content_text::search_mods(),
@@ -3152,15 +3004,12 @@ fn search_placeholder(kind: RemoteKind) -> &'static str {
     }
 }
 
-/// `ContentText.chip-label`: a category the catalogue does not know — the lists
-/// answer with their own set, which grows — reads as the platform's own name for
-/// it rather than as its slug.
 fn chip_label(kind: RemoteKind, platform: Platform, key: &str, fallback: &str) -> String {
     if key == "favorites" {
         return crate::i18n::content::content_text::favorites().to_string();
     }
-    if ["fabric", "forge", "neoforge", "quilt", "liteloader"].contains(&key) {
-        return loader_name(key).to_string();
+    if let Some(loader) = LoaderKind::from_key(key) {
+        return loader.name().to_string();
     }
     match category(kind, platform, key) {
         Some(label) => label.to_string(),
@@ -3169,12 +3018,11 @@ fn chip_label(kind: RemoteKind, platform: Platform, key: &str, fallback: &str) -
     }
 }
 
-/// `ContentText.category`'s table: every slug the catalogues carry a word for.
-/// `(kind, platform, slug, context, english)`.
+/// Every category slug the catalogues carry a label for.
 ///
 /// The table is data rather than a chain of `if`s because a lookup is what it is;
 /// the context travels with the row so a translator's `msgctxt` stays stable.
-// i18n-keys-begin: these are `ContentText.category` keys, not text a `view`
+// i18n-keys-begin: these are catalogue category labels, not text a `view`
 // draws — `category()` looks each one up in the catalogue when it is shown.
 type CategoryText = fn() -> &'static str;
 type Category = (&'static str, &'static str, &'static str, CategoryText);
@@ -3703,7 +3551,6 @@ const CATEGORIES: &[Category] = &[
         crate::i18n::content::category_packs_modrinth::technology,
     ),
 ];
-// i18n-keys-end
 
 /// The translated category name for `key`, if the table has one.
 fn category(kind: RemoteKind, platform: Platform, key: &str) -> Option<&'static str> {
@@ -3828,9 +3675,7 @@ pub(crate) fn unknown_icon() -> Option<Handle> {
     Some(built)
 }
 
-/// `image/png;base64,AAAA…` — the part of a `data:` URL after `data:`.
 ///
-/// The `content` crate emits two paddings — `STANDARD` for a save's icon and
 /// `STANDARD_NO_PAD` for a mod's or a resource pack's — so both are accepted.
 fn decode_base64(data: &str) -> Option<Vec<u8>> {
     let (meta, payload) = data.split_once(',')?;
@@ -4298,7 +4143,7 @@ fn modrinth_card(hit: &Value, kind: RemoteKind) -> Option<BuiltCard> {
                 .get("icon_url")
                 .and_then(Value::as_str)
                 .map(str::to_string),
-            action_kind: "favorite",
+            action_kind: ActionKind::Favorite,
             ..PendingCard::default()
         },
         target: CardTarget::Remote {
@@ -4322,14 +4167,18 @@ fn modrinth_loader_tags(hit: &Value, kind: RemoteKind) -> Vec<PendingTag> {
         .filter(|loader| {
             categories
                 .iter()
-                .any(|category| category.as_str() == Some(**loader))
+                .any(|category| category.as_str() == Some(loader.key()))
         })
-        .map(|loader| plain_tag(&capitalize(loader), &format!("loader-{loader}")))
+        .map(|loader| plain_tag(loader.name(), CardTagKind::Loader(*loader)))
         .collect()
 }
 
-/// The four loader slugs a Modrinth hit's categories are read against.
-pub(crate) const LOADER_SLUGS: [&str; 4] = ["fabric", "forge", "quilt", "neoforge"];
+pub(crate) const LOADER_SLUGS: [LoaderKind; 4] = [
+    LoaderKind::Fabric,
+    LoaderKind::Forge,
+    LoaderKind::Quilt,
+    LoaderKind::Neoforge,
+];
 
 async fn search_curseforge(
     kind: RemoteKind,
@@ -4418,7 +4267,7 @@ fn curseforge_card(entry: &Value) -> Option<BuiltCard> {
         .pointer("/latestFilesIndexes/0/gameVersion")
         .and_then(Value::as_str)
     {
-        tags.push(plain_tag(version, "version"));
+        tags.push(plain_tag(version, CardTagKind::Version));
     }
     let authors = entry
         .get("authors")
@@ -4449,7 +4298,7 @@ fn curseforge_card(entry: &Value) -> Option<BuiltCard> {
                 .pointer("/logo/url")
                 .and_then(Value::as_str)
                 .map(str::to_string),
-            action_kind: "favorite",
+            action_kind: ActionKind::Favorite,
             ..PendingCard::default()
         },
         target: CardTarget::Remote {
@@ -4459,15 +4308,8 @@ fn curseforge_card(entry: &Value) -> Option<BuiltCard> {
     })
 }
 
-/// CurseForge's `ModLoaderType` numbering.
 fn curseforge_loader_type(loader: &str) -> Option<i64> {
-    match loader {
-        "forge" => Some(1),
-        "fabric" => Some(4),
-        "quilt" => Some(5),
-        "neoforge" => Some(6),
-        _ => None,
-    }
+    LoaderKind::from_key(loader).and_then(LoaderKind::curseforge_type)
 }
 
 // ------------------------------------------------------------ OS integration --
@@ -4477,7 +4319,6 @@ fn curseforge_loader_type(loader: &str) -> Option<i64> {
 ///
 /// The three platform arms, until a shared OS-integration module exists. Linux
 /// falls back to the parent directory on desktops without
-/// `org.freedesktop.FileManager1`.
 fn reveal_in_dir(path: &str) -> std::io::Result<()> {
     #[cfg(target_os = "macos")]
     {
@@ -4580,9 +4421,9 @@ impl Overlays {
     }
 
     /// Resets a content panel's scroller when the panel opens.
-    pub(crate) fn reset_content_scroll(key: &str) -> Task<ShellMessage> {
+    pub(crate) fn reset_content_scroll(panel: Panel) -> Task<ShellMessage> {
         iced::widget::operation::scroll_to(
-            crate::overlays::content::panel_scroll_id(key),
+            crate::overlays::content::panel_scroll_id(panel),
             iced::widget::scrollable::AbsoluteOffset {
                 x: None,
                 y: Some(0.0),
@@ -4702,8 +4543,8 @@ impl Overlays {
             context,
             target: shared::task::TaskTarget::Content {
                 instance_id: instance.clone(),
-                kind: detail.kind.key().into(),
-                platform: detail.platform.key().into(),
+                kind: detail.kind.target(),
+                platform: detail.platform.target(),
                 project_id: detail.id.clone(),
             },
         };
@@ -4937,14 +4778,29 @@ mod tests {
     #[test]
     fn a_list_only_ever_reads_its_own_pages() {
         let mut pages = HashMap::new();
-        pages.insert(list_key(RemoteKind::Mods, "modrinth"), (1, 247));
-        pages.insert(list_key(RemoteKind::Mods, "curseforge"), (3, 158));
+        pages.insert(
+            list_key(RemoteKind::Mods, ContentSource::Modrinth),
+            (1, 247),
+        );
+        pages.insert(
+            list_key(RemoteKind::Mods, ContentSource::CurseForge),
+            (3, 158),
+        );
 
-        assert_eq!(pages_of(&pages, RemoteKind::Mods, "local"), (1, 0));
-        assert_eq!(pages_of(&pages, RemoteKind::Mods, "modrinth"), (1, 247));
-        assert_eq!(pages_of(&pages, RemoteKind::Mods, "curseforge"), (3, 158));
         assert_eq!(
-            pages_of(&pages, RemoteKind::ResourcePacks, "curseforge"),
+            pages_of(&pages, RemoteKind::Mods, ContentSource::Local),
+            (1, 0)
+        );
+        assert_eq!(
+            pages_of(&pages, RemoteKind::Mods, ContentSource::Modrinth),
+            (1, 247)
+        );
+        assert_eq!(
+            pages_of(&pages, RemoteKind::Mods, ContentSource::CurseForge),
+            (3, 158)
+        );
+        assert_eq!(
+            pages_of(&pages, RemoteKind::ResourcePacks, ContentSource::CurseForge),
             (1, 0)
         );
     }
@@ -4986,7 +4842,6 @@ mod tests {
     }
 
     /// A page steps by its own source's bound, so the next one neither overlaps the
-    /// previous page nor leaves a gap before it.
     #[test]
     fn a_page_steps_by_its_sources_bound() {
         assert_eq!(MODRINTH_PAGE_SIZE, 100);
@@ -5064,7 +4919,7 @@ mod tests {
         assert!(card.tags.is_empty());
         // The folder stands in for a world with no name of its own.
         assert_eq!(card.title, "world");
-        assert_eq!(relative_time(None).0, "never");
+        assert_eq!(relative_time(None).0, RelativeTimeKind::Never);
     }
 
     #[test]

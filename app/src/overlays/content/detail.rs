@@ -2,15 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What a remote project's detail page fetches, and the two shapes a body arrives
-//! in.
-//!
-//! A Modrinth project's README is Markdown and its gallery is a list of URLs; a
-//! CurseForge mod's description is HTML and it has no gallery at all. Both
-//! converge on [`LoadedDetail`], because the panel below them draws one page.
-//!
-//! The HTML half goes through `support/html_to_markdown::reduce` — the same
-//! reducer the news detail uses — rather than a second tag-soup front end.
+//! Remote project detail fetching and parsing for Modrinth and CurseForge.
 
 use iced::widget::image::Handle;
 use serde_json::Value;
@@ -18,23 +10,8 @@ use serde_json::Value;
 use crate::graphics::widgets::markdown::markdown_view::MarkdownDocument;
 use crate::overlays::content::controller::{fetch_icon, resolve_icon};
 use crate::overlays::content::details_panel::DetailShot;
+use crate::overlays::content::model::Platform;
 use crate::support::html_to_markdown;
-
-/// Which platform a detail page is for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Platform {
-    Modrinth,
-    CurseForge,
-}
-
-impl Platform {
-    pub fn from_key(key: &str) -> Self {
-        match key {
-            "curseforge" => Self::CurseForge,
-            _ => Self::Modrinth,
-        }
-    }
-}
 
 /// One project's detail page, as it crosses off the fetch.
 ///
@@ -105,7 +82,6 @@ pub struct LoadedDetail {
     pub gallery: Vec<DetailShot>,
 }
 
-/// `load_detail`: the two platforms' fetches, behind one answer.
 pub async fn load(platform: Platform, id: &str) -> Result<Fetched, String> {
     match platform {
         Platform::Modrinth => modrinth_detail(id).await,

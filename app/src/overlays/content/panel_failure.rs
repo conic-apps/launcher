@@ -2,18 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The connection face a remote panel
-//! draws over itself when no answer arrived.
-//!
-//! Neither the list nor its page bar says anything worth reading then, so the
-//! body is dimmed and one retry sits in the middle of it. The title bar stays
-//! clear: its source switcher is the way back to the local list, and a cover over
-//! it would leave the panel with no way out but closing it.
-//!
-//! The cover stays mounted and is driven by [`Animate`]: the dim fades and the
-//! centered body rises from 0.9 scale over a 300ms spring entrance, and both
-//! leave over 180ms ease-out-quad. While hidden the gated wrapper draws nothing
-//! and takes no input.
+//! The connection failure cover a remote panel draws over itself.
 
 use std::time::Duration;
 
@@ -24,33 +13,25 @@ use iced::{Background, Border, Color, Element, Length, Padding, Pixels, alignmen
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
-/// The cover's `#000000.with-alpha(0.45 * fade)`. Black rather than a palette
-/// color, which would brighten Latte's light `base`.
 const COVER: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);
 
-/// `bar-height: 52px`, the header the cover leaves uncovered.
 const DEFAULT_BAR_HEIGHT: f32 = 52.0;
 
-/// The body's `width: 380px`, its `spacing: 12px`, and the 64px icon wrapper.
 const BODY_WIDTH: f32 = 380.0;
 const BODY_SPACING: f32 = 12.0;
 const ICON_WRAPPER: f32 = 64.0;
 
-/// The glyph, the headline at 16px and the hint at 12px.
 const ICON: &str = "cloud-offline-outline";
 const ICON_SIZE: f32 = 64.0;
 const HEADLINE_SIZE: f32 = 16.0;
 const HINT_SIZE: f32 = 12.0;
 
-/// `transparentize(0.1)` on the hint.
 const HINT_ALPHA: f32 = 0.9;
 
-/// `Connection failed`.
 fn headline() -> &'static str {
     crate::i18n::content::panel_failure::connection_failed()
 }
 
-/// `Check your connection, then click here to retry`.
 fn hint() -> &'static str {
     crate::i18n::content::panel_failure::check_your_connection_then_click_here_to_retry()
 }
@@ -79,7 +60,6 @@ impl PanelFailure {
         self
     }
 
-    /// `bar-height`: the height of the header left uncovered above.
     pub fn bar_height(mut self, bar_height: f32) -> Self {
         self.bar_height = bar_height;
         self
@@ -154,7 +134,6 @@ impl PanelFailure {
             .gate(true)
             .into();
 
-        // `cover { y: bar-height; height: parent.height - bar-height }`.
         let below_bar = container(
             stack![dim, body_layer]
                 .width(Length::Fill)
@@ -182,10 +161,9 @@ impl Default for PanelFailure {
     }
 }
 
-/// `PanelFailure`'s one callback.
+/// The failed panel's messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `retry`: whatever could not be fetched is asked for again.
     Retry,
 }
 

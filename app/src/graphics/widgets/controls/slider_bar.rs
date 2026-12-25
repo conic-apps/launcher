@@ -9,9 +9,9 @@
 //! [`iced::widget::slider`](fn@iced::widget::slider), because four behaviours
 //! have no place in a [`slider::Style`](iced::widget::slider::Style): the thumb's
 //! 200ms scale, the glide that slides the thumb from the step it was on to the
-//! one a move picked, the `value-label` the tooltip shows, and a thumb centred on
-//! the value — iced's handle is inset by its own radius, so it never reaches
-//! either end.
+//! one a move picked, the tooltip's custom label, and a thumb centred on the
+//! value — iced's handle is inset by its own radius, so it never reaches either
+//! end.
 //!
 //! The pointer rules are iced's slider's: a press inside the bounds jumps the
 //! value and starts the drag, and the moves that follow land on the value a
@@ -35,19 +35,19 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 
-/// `width: 300px`.
+/// The default width.
 const WIDTH: f32 = 300.0;
 
-/// `height: 20px`, the band a press anywhere in starts a drag.
+/// The 20px band in which a press starts a drag.
 const HEIGHT: f32 = 20.0;
 
-/// The track's and the fill's `height: 3.5px`.
+/// The track and fill height.
 const RAIL_HEIGHT: f32 = 3.5;
 
-/// The track's and the fill's `border-radius: 10px`.
+/// The track and fill corner radius.
 const RAIL_RADIUS: f32 = 10.0;
 
-/// The track's `#00000045`.
+/// The track color, black at 27% alpha.
 const TRACK: Color = Color {
     r: 0.0,
     g: 0.0,
@@ -55,40 +55,35 @@ const TRACK: Color = Color {
     a: 0x45 as f32 / 255.0,
 };
 
-/// `width: 12px; height: 12px`.
+/// The thumb's size.
 const THUMB_SIZE: f32 = 12.0;
 /// Half the thumb, the distance its centre stops short of either end so the
 /// circle never paints outside the widget.
 const THUMB_INSET: f32 = THUMB_SIZE / 2.0;
 
-/// `border-radius: 100px` on a 12px square: a circle, which every renderer
-/// clamps to half the shortest side.
+/// A radius past half the square renders as a circle.
 const THUMB_RADIUS: f32 = 100.0;
 
-/// `opacity: root.slider-enabled ? 1.0 : 0.6`.
+/// The alpha of a disabled slider.
 const DISABLED: f32 = 0.6;
 
 const HOVERED_SCALE: f32 = 1.1;
 const DRAGGING_SCALE: f32 = 0.9;
 const RESTING_SCALE: f32 = 1.0;
 
-/// The thumb's `animate transform-scale-x, transform-scale-y { duration: 200ms;
-/// easing: ease }`.
+/// The thumb's 200ms scale transition.
 const SCALE_DURATION: Duration = Duration::from_millis(200);
 
-/// CSS `ease`.
 const CSS_EASE: Easing = Easing::Custom(css_ease);
 
-/// `lerp: 0.45`: the share of the remaining distance the glide covers in one
-/// 1/60s frame.
+/// The share of the remaining distance the glide covers in one 1/60s frame.
 const LERP: f32 = 0.45;
 
-/// `abs(percent - glide-percent) <= 0.0005` ends the glide.
+/// The distance below which the glide snaps to its target.
 const GLIDE_EPSILON: f32 = 0.0005;
 
-/// The `clamp(…, 0.004, 0.05)` on the frame time the lerp is scaled by. The
-/// lower bound keeps a burst of frames from stalling the glide; the upper one
-/// guards a whole-event-loop stall.
+/// Bounds on the frame time the lerp is scaled by: the lower bound keeps a burst
+/// of frames from stalling the glide, the upper one guards an event-loop stall.
 const FRAME_MIN: f32 = 0.004;
 const FRAME_MAX: f32 = 0.05;
 
@@ -134,51 +129,50 @@ impl<'a, Message> SliderBar<'a, Message> {
         }
     }
 
-    /// `max`.
+    /// The maximum value.
     pub fn max(mut self, max: i32) -> Self {
         self.max = max;
         self
     }
 
-    /// `min`.
+    /// The minimum value.
     pub fn min(mut self, min: i32) -> Self {
         self.min = min;
         self
     }
 
-    /// `step`: the ladder `value` snaps to.
+    /// The step `value` snaps to.
     pub fn step(mut self, step: i32) -> Self {
         self.step = step;
         self
     }
 
-    /// `slider-enabled`.
+    /// Whether the slider accepts input.
     pub fn slider_enabled(mut self, slider_enabled: bool) -> Self {
         self.slider_enabled = slider_enabled;
         self
     }
 
-    /// `value-label`: what the tooltip says instead of the percentage, for a
-    /// slider whose positions stand for values that are not evenly spread.
+    /// Text the tooltip shows instead of the percentage, for slider positions
+    /// that stand for unevenly spread values.
     pub fn value_label(mut self, value_label: impl Into<Cow<'a, str>>) -> Self {
         self.value_label = value_label.into();
         self
     }
 
-    /// `value`.
+    /// The current value.
     pub fn value(mut self, value: i32) -> Self {
         self.value = value;
         self
     }
 
-    /// The message `edited` reports, once the drag is over. A screen saves the
-    /// setting here rather than on every step of the drag.
+    /// The message reported once a drag ends. A screen saves the setting here
+    /// rather than on every step of the drag.
     pub fn on_edit(mut self, message: Message) -> Self {
         self.on_edit = Some(message);
         self
     }
 
-    /// `percent`.
     fn percent(&self) -> f32 {
         if self.max > self.min {
             ((self.value - self.min) as f32 / (self.max - self.min) as f32).clamp(0.0, 1.0)
@@ -187,8 +181,8 @@ impl<'a, Message> SliderBar<'a, Message> {
         }
     }
 
-    /// `value-at`: the value a pointer `x` off the track's left edge picks out.
-    /// A non-positive step holds the minimum, as does a degenerate range.
+    /// The value a pointer `x` off the track's left edge picks out. A
+    /// non-positive step holds the minimum, as does a degenerate range.
     fn value_at(&self, x: f32, width: f32) -> i32 {
         let travel = width - THUMB_SIZE;
         if self.max <= self.min || self.step <= 0 || travel <= 0.0 {
@@ -201,8 +195,8 @@ impl<'a, Message> SliderBar<'a, Message> {
         self.min + steps as i32 * self.step
     }
 
-    /// `start-glide`: begins the slide from where the thumb is drawn, which is
-    /// the step it is still resting on. A no-op while a glide is in flight.
+    /// Begins the slide from where the thumb is drawn, which is the step it is
+    /// still resting on. A no-op while a glide is in flight.
     fn start_glide(state: &mut State, from: f32, now: Instant) {
         if !state.gliding {
             state.glide = from;
@@ -242,7 +236,7 @@ impl<'a, Message> SliderBar<'a, Message> {
         }
     }
 
-    /// The tooltip's label: `value-label`, or the rounded percentage.
+    /// The tooltip's label: the custom label, or the rounded percentage.
     fn label(&self) -> Cow<'a, str> {
         if self.value_label.is_empty() {
             Cow::Owned(format!("{}%", (self.percent() * 100.0).round() as i32))
@@ -259,8 +253,8 @@ struct State {
     dragging: bool,
     /// The finger that started the drag, so a second one cannot move it.
     finger: Option<touch::Finger>,
-    /// `glide-percent`: where the thumb and the fill are drawn, between the step
-    /// the value left and the one it is on.
+    /// Where the thumb and the fill are drawn, between the step the value left
+    /// and the one it is on.
     glide: f32,
     gliding: bool,
     /// When the glide last advanced. The lerp is scaled by the real elapsed time
@@ -489,7 +483,6 @@ where
         let state = tree.state.downcast_ref::<State>();
         let tokens = &self.tokens;
 
-        // `shown-percent`.
         let shown = if state.gliding {
             state.glide
         } else {
@@ -566,7 +559,7 @@ where
     }
 }
 
-/// The value tooltip, anchored to the pointer the way `TooltipOverlay` is.
+/// The value tooltip, anchored to the pointer.
 struct SliderTooltip<'a, Message, Renderer> {
     tokens: Tokens,
     label: Element<'a, Message, Theme, Renderer>,
@@ -664,7 +657,6 @@ where
     }
 }
 
-/// `transform-scale: dragging ? 0.9 : has-hover ? 1.1 : 1.0`.
 fn aim<Message>(state: &mut State, hovered: bool, shell: &mut Shell<'_, Message>) {
     let target = if state.dragging {
         DRAGGING_SCALE
@@ -734,17 +726,13 @@ fn quad(x: f32, y: f32, width: f32, height: f32, radius: f32) -> renderer::Quad 
     }
 }
 
-/// `opacity`, which iced has no per-widget counterpart for: the colors carry it.
+/// iced has no per-widget opacity, so colors carry it.
 fn fade(mut color: Color, opacity: f32) -> Color {
     color.a *= opacity;
     color
 }
 
-/// CSS `ease`: `cubic-bezier(0.25, 0.1, 0.25, 1)`, solved for a given time
-/// fraction the way a browser does.
-///
-/// `widgets/controls/button.rs` and `widgets/controls/progress.rs` carry the same curve; it
-/// is private there, and `widgets/` is where a third copy would go instead.
+/// CSS ease, solved for a given time fraction.
 fn css_ease(x: f32) -> f32 {
     const X1: f32 = 0.25;
     const Y1: f32 = 0.1;
@@ -787,8 +775,7 @@ mod tests {
             .value(value)
     }
 
-    /// `value-at` snaps to the step, so the thumb rests exactly on one however
-    /// the pointer places it between two.
+    /// Pointer positions snap to the step, so the thumb rests exactly on one.
     #[test]
     fn a_pointer_snaps_to_the_nearest_step() {
         let slider = slider(0, 100, 5, 0);
@@ -801,8 +788,8 @@ mod tests {
         assert_eq!(slider.value_at(width, width), 100);
     }
 
-    /// A move past either end clamps to the range: `moved` keeps following the
-    /// grabbed pointer once the drag has left the band.
+    /// A move past either end clamps to the range while the drag keeps
+    /// following the grabbed pointer once it leaves the band.
     #[test]
     fn a_pointer_past_an_end_clamps_to_it() {
         let slider = slider(0, 100, 5, 0);
@@ -819,7 +806,7 @@ mod tests {
         assert_eq!(slider(40, 40, 1, 40).value_at(150.0, 300.0), 40);
     }
 
-    /// `percent` is what the fill and the thumb are placed with.
+    /// The percentage places the fill and the thumb.
     #[test]
     fn percent_stays_between_zero_and_one() {
         assert_eq!(slider(0, 100, 1, 25).percent(), 0.25);

@@ -26,27 +26,24 @@ use crate::overlays::account_add::account_add_microsoft::{self, Link};
 use crate::overlays::account_add::account_add_offline;
 use crate::overlays::account_add::account_add_yggdrasil::{self, YggdrasilProfileItem};
 use crate::overlays::account_add::{
-    AccountAddMicrosoft, AccountAddOffline, AccountAddOverlay, AccountAddYggdrasil, OverlayMessage,
-    Page, Service,
+    AccountAddMicrosoft, AccountAddOffline, AccountAddOverlay, AccountAddYggdrasil, LoginProgress,
+    MicrosoftView, OverlayMessage, Page, Service, YggdrasilView,
 };
 use crate::services::accounts;
 use crate::shared::Shared;
 
-/// The authorization code is good for ten minutes; the listener is released
-/// sooner the moment the code arrives, the user switches to the device code, or
-/// the overlay closes.
+/// The authorization code's lifetime; the listener is released early when the
+/// code arrives, the user switches to the device code, or the overlay closes.
 const AUTH_CODE_TIMEOUT: Duration = Duration::from_secs(600);
 
-/// The five characters the callback page uses for the launcher's font stack.
+/// The callback page's font stack.
 const CALLBACK_FONT_FAMILY: &str = "'Nunito', 'Comfortaa', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif, 'Yu Gothic UI', 'Microsoft YaHei UI'";
 
 /// The Microsoft subpage's own state.
 #[derive(Clone)]
 struct MicrosoftState {
-    /// `"waiting"` | `"processing"` | `"device-code"` | `"error"`.
-    view: &'static str,
-    /// The running login step, named after its `LoginEvent`.
-    progress: &'static str,
+    view: MicrosoftView,
+    progress: Option<LoginProgress>,
     error: String,
     user_code: String,
     verification_uri: String,
@@ -59,8 +56,8 @@ struct MicrosoftState {
 impl Default for MicrosoftState {
     fn default() -> Self {
         Self {
-            view: "waiting",
-            progress: "",
+            view: MicrosoftView::Waiting,
+            progress: None,
             error: String::new(),
             user_code: String::new(),
             verification_uri: String::new(),
@@ -75,9 +72,7 @@ impl Default for MicrosoftState {
 /// The Yggdrasil subpage's own state.
 #[derive(Clone)]
 struct YggdrasilState {
-    /// `"api-root"` | `"checking"` | `"credentials"` | `"processing"` |
-    /// `"error"` | `"profiles"`.
-    view: &'static str,
+    view: YggdrasilView,
     api_root: String,
     username: String,
     password: String,
@@ -90,7 +85,7 @@ struct YggdrasilState {
 impl Default for YggdrasilState {
     fn default() -> Self {
         Self {
-            view: "api-root",
+            view: YggdrasilView::ApiRoot,
             api_root: String::new(),
             username: String::new(),
             password: String::new(),
@@ -397,7 +392,7 @@ impl AccountAddFlow {
                     AuthCodeOutcome::Declined(reason) => {
                         log::info!("the browser refused the sign-in: {reason}");
                         self.microsoft.error = crate::i18n::account::account_add_microsoft::the_sign_in_was_cancelled_or_timed_out().to_owned();
-                        self.microsoft.view = "error";
+                        self.microsoft.view = MicrosoftView::Error;
 
                         Task::none()
                     }
@@ -406,7 +401,7 @@ impl AccountAddFlow {
                             "no browser came back to the sign-in callback in {AUTH_CODE_TIMEOUT:?}"
                         );
                         self.microsoft.error = crate::i18n::account::account_add_microsoft::the_sign_in_was_cancelled_or_timed_out().to_owned();
-                        self.microsoft.view = "error";
+                        self.microsoft.view = MicrosoftView::Error;
 
                         Task::none()
                     }
@@ -428,14 +423,14 @@ impl AccountAddFlow {
                     self.microsoft.verification_uri = verification_uri;
                     self.microsoft.expires_in = i32::try_from(expires_in).unwrap_or(i32::MAX);
                     copy_text(&user_code);
-                    self.microsoft.view = "device-code";
+                    self.microsoft.view = MicrosoftView::DeviceCode;
 
                     return device_code_tick(flow);
                 }
 
                 if let Some(kind) = progress_kind(&event) {
-                    self.microsoft.progress = kind;
-                    self.microsoft.view = "processing";
+                    self.microsoft.progress = Some(kind);
+                    self.microsoft.view = MicrosoftView::Processing;
                 }
 
                 Task::none()
@@ -453,10 +448,10 @@ impl AccountAddFlow {
                     }
                     MicrosoftResult::Aborted => {
                         if self.microsoft.device_flow {
-                            self.microsoft.view = "device-code";
+                            self.microsoft.view = MicrosoftView::DeviceCode;
                         } else {
                             self.microsoft.error = crate::i18n::account::account_add_microsoft::the_sign_in_was_cancelled_or_timed_out().to_owned();
-                            self.microsoft.view = "error";
+                            self.microsoft.view = MicrosoftView::Error;
                         }
 
                         Task::none()
@@ -466,13 +461,13 @@ impl AccountAddFlow {
                     }
                     MicrosoftResult::DeviceCodeExpired => {
                         self.microsoft.error = Error::DeviceCodeExpired.to_string();
-                        self.microsoft.view = "error";
+                        self.microsoft.view = MicrosoftView::Error;
 
                         Task::none()
                     }
                     MicrosoftResult::Error(error) => {
                         self.microsoft.error = error;
-                        self.microsoft.view = "error";
+                        self.microsoft.view = MicrosoftView::Error;
 
                         Task::none()
                     }
@@ -481,7 +476,7 @@ impl AccountAddFlow {
             Message::DeviceCodeTick { flow } => {
                 if flow != self.flow
                     || self.page != Page::Microsoft
-                    || self.microsoft.view != "device-code"
+                    || self.microsoft.view != MicrosoftView::DeviceCode
                 {
                     return Task::none();
                 }
@@ -505,11 +500,11 @@ impl AccountAddFlow {
                         self.yggdrasil.server_name = server.name;
                         self.yggdrasil.server_homepage = server.homepage;
                         self.yggdrasil.error.clear();
-                        self.yggdrasil.view = "credentials";
+                        self.yggdrasil.view = YggdrasilView::Credentials;
                     }
                     Err(error) => {
                         self.yggdrasil.error = yggdrasil_failure_message(&error);
-                        self.yggdrasil.view = "api-root";
+                        self.yggdrasil.view = YggdrasilView::ApiRoot;
                     }
                 }
 
@@ -524,7 +519,7 @@ impl AccountAddFlow {
                     Ok(auth) => self.yggdrasil_authenticated(auth),
                     Err(error) => {
                         self.yggdrasil.error = yggdrasil_failure_message(&error);
-                        self.yggdrasil.view = "error";
+                        self.yggdrasil.view = YggdrasilView::Error;
 
                         Task::none()
                     }
@@ -543,7 +538,7 @@ impl AccountAddFlow {
                     }
                     Err(error) => {
                         self.yggdrasil.error = yggdrasil_failure_message(&error);
-                        self.yggdrasil.view = "error";
+                        self.yggdrasil.view = YggdrasilView::Error;
 
                         Task::none()
                     }
@@ -643,7 +638,7 @@ impl AccountAddFlow {
                     self.microsoft.user_code.clear();
                     self.microsoft.verification_uri.clear();
                     self.microsoft.expires_in = 0;
-                    self.microsoft.view = "waiting";
+                    self.microsoft.view = MicrosoftView::Waiting;
 
                     self.prepare_auth_code(shared)
                 }
@@ -666,7 +661,7 @@ impl AccountAddFlow {
                 }
 
                 let flow = self.next_flow();
-                self.yggdrasil.view = "checking";
+                self.yggdrasil.view = YggdrasilView::Checking;
                 self.yggdrasil.error.clear();
 
                 Task::perform(
@@ -712,7 +707,7 @@ impl AccountAddFlow {
                 }
 
                 let flow = self.next_flow();
-                self.yggdrasil.view = "processing";
+                self.yggdrasil.view = YggdrasilView::Processing;
                 self.yggdrasil.error.clear();
 
                 Task::perform(
@@ -807,7 +802,7 @@ impl AccountAddFlow {
             Err(error) => {
                 log::error!("cannot listen for the Microsoft sign-in callback: {error}");
                 self.microsoft.error = error.to_string();
-                self.microsoft.view = "error";
+                self.microsoft.view = MicrosoftView::Error;
 
                 return Task::none();
             }
@@ -815,7 +810,7 @@ impl AccountAddFlow {
 
         let redirect_uri = callback.redirect_uri();
         self.microsoft.auth_code_login_url = authorize_url(&redirect_uri, callback.state());
-        self.microsoft.view = "waiting";
+        self.microsoft.view = MicrosoftView::Waiting;
 
         let flow = self.next_flow();
         let for_the_token_request = redirect_uri;
@@ -834,7 +829,7 @@ impl AccountAddFlow {
         task
     }
 
-    /// Gives the port back and takes the URL off the screen.
+    /// Releases the listener and takes the URL off the screen.
     fn release_auth_code(&mut self) {
         if let Some(handle) = self.callback.take() {
             handle.abort();
@@ -844,8 +839,8 @@ impl AccountAddFlow {
 
     fn start_microsoft_login(&mut self, request: LoginRequest, device_flow: bool) -> Task<Message> {
         self.microsoft.device_flow = device_flow;
-        self.microsoft.view = "processing";
-        self.microsoft.progress = "prepare";
+        self.microsoft.view = MicrosoftView::Processing;
+        self.microsoft.progress = Some(LoginProgress::Prepare);
         self.microsoft.error.clear();
 
         let flow = self.next_flow();
@@ -891,7 +886,7 @@ impl AccountAddFlow {
 
         if credentials.profiles.len() > 1 && auth.selected_profile.is_none() {
             self.yggdrasil.profiles = self.profile_items(&credentials);
-            self.yggdrasil.view = "profiles";
+            self.yggdrasil.view = YggdrasilView::Profiles;
             self.pending_yggdrasil = Some(credentials);
 
             return Task::none();
@@ -904,7 +899,7 @@ impl AccountAddFlow {
             self.yggdrasil.error =
                 crate::i18n::account::account_add_yggdrasil::this_account_has_no_game_profile()
                     .to_owned();
-            self.yggdrasil.view = "error";
+            self.yggdrasil.view = YggdrasilView::Error;
 
             return Task::none();
         };
@@ -954,7 +949,7 @@ impl AccountAddFlow {
             .map(|elapsed| elapsed.as_millis() as u64)
             .unwrap_or_default();
         let flow = self.next_flow();
-        self.yggdrasil.view = "processing";
+        self.yggdrasil.view = YggdrasilView::Processing;
         self.yggdrasil.error.clear();
 
         Task::perform(
@@ -1039,7 +1034,6 @@ impl Default for AccountAddFlow {
     }
 }
 
-/// The step a login event reports, named the way the Microsoft screen prints it.
 fn microsoft_view(state: &MicrosoftState) -> AccountAddMicrosoft<'_> {
     AccountAddMicrosoft::new()
         .shown(state.view)
@@ -1053,7 +1047,7 @@ fn microsoft_view(state: &MicrosoftState) -> AccountAddMicrosoft<'_> {
 
 fn yggdrasil_view(state: &YggdrasilState) -> AccountAddYggdrasil<'_> {
     AccountAddYggdrasil::new()
-        .view_name(state.view)
+        .view_state(state.view)
         .api_root(&state.api_root)
         .username(&state.username)
         .password(&state.password)
@@ -1170,16 +1164,16 @@ fn server_details(
     (name, homepage)
 }
 
-pub(crate) fn progress_kind(event: &LoginEvent) -> Option<&'static str> {
+pub(crate) fn progress_kind(event: &LoginEvent) -> Option<LoginProgress> {
     Some(match event {
-        LoginEvent::Prepare => "prepare",
-        LoginEvent::RequestDeviceCode => "request-device-code",
-        LoginEvent::RedeemAccessToken => "redeem-access-token",
-        LoginEvent::XboxAuthenticate => "xbox-authenticate",
-        LoginEvent::XstsAuthenticate => "xsts-authenticate",
-        LoginEvent::MinecraftAuthenticate => "minecraft-authenticate",
-        LoginEvent::GetProfile => "get-profile",
-        LoginEvent::SaveAccount => "save-account",
+        LoginEvent::Prepare => LoginProgress::Prepare,
+        LoginEvent::RequestDeviceCode => LoginProgress::RequestDeviceCode,
+        LoginEvent::RedeemAccessToken => LoginProgress::RedeemAccessToken,
+        LoginEvent::XboxAuthenticate => LoginProgress::XboxAuthenticate,
+        LoginEvent::XstsAuthenticate => LoginProgress::XstsAuthenticate,
+        LoginEvent::MinecraftAuthenticate => LoginProgress::MinecraftAuthenticate,
+        LoginEvent::GetProfile => LoginProgress::GetProfile,
+        LoginEvent::SaveAccount => LoginProgress::SaveAccount,
         LoginEvent::WaitingForAuthorization { .. } => return None,
     })
 }
@@ -1374,7 +1368,7 @@ impl Overlays {
 mod tests {
     use std::collections::HashMap;
 
-    use super::{AccountAddFlow, Message, Page, Service, authorize_url};
+    use super::{AccountAddFlow, Message, Page, Service, YggdrasilView, authorize_url};
     use crate::overlays::account_add::account_add_offline;
     use crate::shared::Shared;
 
@@ -1453,7 +1447,7 @@ mod tests {
         let mut flow = AccountAddFlow::new();
         let _ = flow.update(Message::SelectService(Service::Yggdrasil), &mut shared);
         assert_eq!(flow.page, Page::Yggdrasil);
-        assert_eq!(flow.yggdrasil.view, "api-root");
+        assert_eq!(flow.yggdrasil.view, YggdrasilView::ApiRoot);
 
         let flow_id = flow.flow;
         let _ = flow.update(
@@ -1463,7 +1457,7 @@ mod tests {
             },
             &mut shared,
         );
-        assert_eq!(flow.yggdrasil.view, "api-root");
+        assert_eq!(flow.yggdrasil.view, YggdrasilView::ApiRoot);
         assert!(flow.yggdrasil.error.contains("offline"));
 
         let flow_id = flow.flow;
@@ -1478,7 +1472,7 @@ mod tests {
             },
             &mut shared,
         );
-        assert_eq!(flow.yggdrasil.view, "credentials");
+        assert_eq!(flow.yggdrasil.view, YggdrasilView::Credentials);
         assert_eq!(flow.yggdrasil.api_root, "https://example.invalid/api");
         assert_eq!(flow.yggdrasil.server_name, "Example auth");
         assert_eq!(flow.yggdrasil.server_homepage, "https://example.invalid");
@@ -1522,7 +1516,7 @@ mod tests {
             &mut shared,
         );
 
-        assert_eq!(flow.yggdrasil.view, "profiles");
+        assert_eq!(flow.yggdrasil.view, YggdrasilView::Profiles);
         assert_eq!(flow.yggdrasil.profiles.len(), 2);
         assert!(flow.pending_yggdrasil.is_some());
     }

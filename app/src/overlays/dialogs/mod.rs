@@ -5,10 +5,8 @@
 //! The dialogs the shell raises over the window.
 //!
 //! Confirmations are built from [`confirm_dialog::ConfirmDialog`] on the shared
-//! [`PopupDialog`](popup_dialog::PopupDialog) widget: osu's `PopupDialog` /
-//! `ConfirmDialog` / `DangerousActionDialog` / `DeletionDialog` split, with the
-//! launcher's tokens and motion. The older [`shell::Dialog`] remains the shell for
-//! the forms, lists and messages that are not confirmations.
+//! [`PopupDialog`](popup_dialog::PopupDialog) widget; [`shell::Dialog`] is the
+//! shell for the forms, lists and messages that are not confirmations.
 
 pub mod controller;
 pub mod shell;
@@ -40,9 +38,9 @@ mod tests {
     use super::restart_required::RestartRequired;
     use crate::graphics::theme::{Flavor, Tokens};
 
-    /// Every dialog in this directory draws the same shell, and that is what a test
-    /// can reach without a renderer: an open dialog covers the window, and one whose
-    /// `dialog-visible` is down draws nothing.
+    /// Every dialog draws the same shell, which is what a test can reach without
+    /// a renderer: an open dialog covers the window and a closed one draws
+    /// nothing.
     #[test]
     fn an_open_dialog_fills_the_window_and_a_closed_one_draws_nothing() {
         let tokens = Tokens::new(Flavor::Mocha, false);

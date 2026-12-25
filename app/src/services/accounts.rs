@@ -21,8 +21,6 @@
 //! flag, and the add dialog's login task — including the device-code polling,
 //! which is that dialog's, so nothing in this module polls.
 
-// The surfaces that read this are ported but the shell does not route to them yet;
-// the allow goes away with the last of the controllers.
 #![allow(dead_code)]
 
 use std::collections::HashMap;
@@ -35,6 +33,7 @@ use futures::{StreamExt, channel::mpsc, stream};
 use iced::Subscription;
 use iced::widget::image::Handle;
 
+use crate::graphics::widgets::AccountKind;
 use crate::graphics::widgets::display::player_skin::{self, Heads};
 use launch::running::{self, RunningInstance, SessionEvent};
 use shared::Sink;
@@ -61,12 +60,10 @@ pub enum RefreshState {
     NeedsLogin,
 }
 
-/// The account data the surfaces read: `GameState.has-account`,
-/// `current-account-name`, `-kind` and `-avatar`, plus what the summary panel's
-/// cards show.
+/// The account projection the surfaces read: the current account, the other
+/// stored accounts and what the summary panel's cards show.
 ///
-/// The account list is in the store and this is a projection of it, so a field
-/// that is not here is one no surface draws.
+/// The account list is in the store; this is a projection of it.
 #[derive(Clone, Default)]
 pub struct Accounts {
     /// The launcher's current account, or `None` when none is selected.
@@ -85,7 +82,7 @@ pub struct Accounts {
 }
 
 impl Accounts {
-    /// `GameState.has-account`, which the chip draws logged out without.
+    /// Whether any account is selected.
     pub fn has_account(&self) -> bool {
         self.current.is_some()
     }
@@ -104,19 +101,19 @@ impl Accounts {
 /// draw it.
 #[derive(Clone)]
 pub struct CurrentAccount {
-    /// The record's id, which is what a selection or a removal names and what
-    /// `update` compares a server name against.
+    /// The record's id; a selection or removal names it, and server-name answers
+    /// are matched against it.
     pub id: Uuid,
-    /// `GameState.current-account-name`.
+    /// The profile name.
     pub name: String,
-    /// `GameState.current-account-kind`, and the summary card's `kind`.
-    pub kind: &'static str,
-    /// `AccountSummaryState.uuid`.
+    /// The account kind.
+    pub kind: AccountKind,
+    /// The profile UUID.
     pub uuid: String,
-    /// `AccountSummaryState.auth_server`: the Yggdrasil server's own name once its
-    /// API has answered, and [`default_auth_server`] until then.
+    /// The Yggdrasil server's display name once its API has answered, or
+    /// [`default_auth_server`].
     pub auth_server: String,
-    /// `refresh-kind` / `-year` / `-month` / `-day`.
+    /// The last refresh date.
     pub refresh: RefreshDate,
     /// The head at each size a surface draws it.
     pub heads: Heads,
@@ -127,22 +124,31 @@ pub struct CurrentAccount {
 pub struct OtherAccount {
     /// The record's id.
     pub id: Uuid,
-    /// `name`.
+    /// The profile name.
     pub name: String,
-    /// `kind`.
-    pub kind: &'static str,
-    /// The Yggdrasil server's own name once its API has answered.
+    /// The account kind.
+    pub kind: AccountKind,
+    /// The Yggdrasil server's display name once its API has answered.
     pub auth_server: String,
     /// The row's head at the summary list's row size.
     pub avatar: Option<Handle>,
 }
 
-/// `refresh-kind`/`-year`/`-month`/`-day`, which the summary card and the details
-/// header translate into a sentence.
+/// How much of the refresh date is known.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum RefreshKind {
+    /// No refresh on record.
+    #[default]
+    Never,
+    /// A full date is known.
+    YearMonthDay,
+}
+
+/// The last refresh date, which the summary card and the details header
+/// translate into a sentence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RefreshDate {
-    /// `"year-month-day"`, or `"never"`.
-    pub kind: &'static str,
+    pub kind: RefreshKind,
     pub year: i32,
     pub month: i32,
     pub day: i32,
@@ -152,7 +158,7 @@ impl RefreshDate {
     /// An account with no refresh on record: an offline profile, or a Microsoft
     /// token whose expiry says nothing about when it was refreshed.
     pub const NEVER: Self = Self {
-        kind: "never",
+        kind: RefreshKind::Never,
         year: 0,
         month: 0,
         day: 0,
@@ -251,8 +257,8 @@ pub fn load(shared: &mut Shared) -> iced::Task<Message> {
 /// reload does not reset them to `Yggdrasil` while the new request is in flight.
 fn known_server_names(accounts: &Accounts) -> HashMap<Uuid, String> {
     let mut names = HashMap::new();
-    let is_resolved = |kind: &str, auth_server: &str| {
-        kind == "Yggdrasil" && !auth_server.is_empty() && auth_server != "Yggdrasil"
+    let is_resolved = |kind: AccountKind, auth_server: &str| {
+        kind == AccountKind::Yggdrasil && !auth_server.is_empty() && auth_server != "Yggdrasil"
     };
     if let Some(current) = &accounts.current
         && is_resolved(current.kind, &current.auth_server)
@@ -318,7 +324,7 @@ pub fn refresh_current(shared: &mut Shared) -> iced::Task<Message> {
         return iced::Task::none();
     };
     let id = current.id;
-    if current.kind == "Offline" {
+    if current.kind == AccountKind::Offline {
         shared.accounts.refresh = RefreshState::Idle;
 
         return iced::Task::none();
@@ -593,6 +599,15 @@ fn sort_sessions(sessions: &mut [RunningInstance]) {
     sessions.sort_by(|a, b| a.name.cmp(&b.name).then(a.pid.cmp(&b.pid)));
 }
 
+/// Maps a stored account to the kind the surfaces display.
+pub fn account_kind(account: &Account) -> AccountKind {
+    match account {
+        Account::Microsoft(_) => AccountKind::Microsoft,
+        Account::Yggdrasil(_) => AccountKind::Yggdrasil,
+        Account::Offline(_) => AccountKind::Offline,
+    }
+}
+
 /// The stores' accounts as the surfaces draw them.
 fn project(stored: &[Account], current: Option<&Account>) -> Accounts {
     let has_microsoft = stored
@@ -610,7 +625,7 @@ fn project(stored: &[Account], current: Option<&Account>) -> Accounts {
         current: Some(CurrentAccount {
             id: current.id(),
             name: current.get_profile_name(),
-            kind: current.kind(),
+            kind: account_kind(current),
             uuid: current.get_profile_uuid(),
             auth_server: default_auth_server(current),
             refresh: refresh_date(current),
@@ -625,7 +640,7 @@ fn project(stored: &[Account], current: Option<&Account>) -> Accounts {
             .map(|account| OtherAccount {
                 id: account.id(),
                 name: account.get_profile_name(),
-                kind: account.kind(),
+                kind: account_kind(account),
                 auth_server: default_auth_server(account),
                 avatar: player_skin::head(
                     account_skin_url(account).as_deref(),
@@ -683,7 +698,7 @@ fn refresh_date_at(seconds: u64) -> RefreshDate {
     let date = moment.date_naive();
 
     RefreshDate {
-        kind: "year-month-day",
+        kind: RefreshKind::YearMonthDay,
         year: date.year(),
         month: date.month() as i32,
         day: date.day() as i32,
@@ -823,7 +838,7 @@ mod tests {
     fn a_refresh_moment_is_dated_in_local_time() {
         let refresh = refresh_date_at(86_500);
 
-        assert_eq!(refresh.kind, "year-month-day");
+        assert_eq!(refresh.kind, RefreshKind::YearMonthDay);
         assert!(refresh.year >= 1970);
         assert!((1..=12).contains(&refresh.month));
         assert!((1..=31).contains(&refresh.day));
@@ -840,7 +855,7 @@ mod tests {
         let shown = accounts.current.expect("the current account");
         assert_eq!(shown.id, current.id());
         assert_eq!(shown.name, "Alex");
-        assert_eq!(shown.kind, "Offline");
+        assert_eq!(shown.kind, AccountKind::Offline);
         assert_eq!(shown.auth_server, "");
         assert!(shown.heads.chip.is_some() && shown.heads.card.is_some());
         assert!(shown.heads.details.is_some());
@@ -892,7 +907,7 @@ mod tests {
         shared.accounts.current = Some(CurrentAccount {
             id: current.id(),
             name: "Alex".to_owned(),
-            kind: "Offline",
+            kind: AccountKind::Offline,
             uuid: "0000".to_owned(),
             auth_server: String::new(),
             refresh: RefreshDate::NEVER,
@@ -901,7 +916,7 @@ mod tests {
         shared.accounts.others = vec![OtherAccount {
             id: other,
             name: "Little".to_owned(),
-            kind: "Yggdrasil",
+            kind: AccountKind::Yggdrasil,
             auth_server: "Yggdrasil".to_owned(),
             avatar: None,
         }];

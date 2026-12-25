@@ -24,10 +24,9 @@
 //! on each side, where clipping at the transition would cut the slide and any
 //! control that grows past a screen's edge.
 //!
-//! The fade of `opacity` to 0 over the same time is not carried. iced has no
-//! per-widget opacity — a layer clips, it does not blend — and a screen draws
-//! colours of its own, so the fade belongs to the surface that knows what is
-//! behind the screen.
+//! There is no fade: iced has no per-widget opacity — a layer clips, it does not
+//! blend — and a screen draws colours of its own, so a fade belongs to the
+//! surface that knows what is behind the screen.
 
 use std::time::Duration;
 
@@ -58,23 +57,22 @@ const ENTER_EASING: Easing = Easing::Custom(enter_curve);
 /// value down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Phase {
-    /// `"enter"`: waiting at the start of the enter half.
+    /// Waiting at the start of the enter half.
     Enter,
-    /// `"shown"`: at rest.
+    /// At rest.
     #[default]
     Shown,
-    /// `"leave"`: playing the leave half.
+    /// Playing the leave half.
     Leave,
 }
 
 /// Which way the two screens swap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Direction {
-    /// `"left"`: the outgoing screen travels left, the incoming one waits on the
-    /// right.
+    /// The outgoing screen travels left and the incoming one waits on the right.
     #[default]
     Left,
-    /// `"right"`: the mirror of [`Direction::Left`].
+    /// The mirror of [`Direction::Left`].
     Right,
 }
 
@@ -104,14 +102,14 @@ where
         }
     }
 
-    /// `phase`: which half of the slide this screen is playing.
+    /// Which half of the slide this screen is playing.
     pub fn phase(mut self, phase: Phase) -> Self {
         self.phase = phase;
         self
     }
 
-    /// `direction`: which way the swap travels. Set by the outgoing screen, which
-    /// is why a call site fixes it for both halves.
+    /// Which way the swap travels. Set by the outgoing screen, so a call site
+    /// fixes it for both halves.
     pub fn direction(mut self, direction: Direction) -> Self {
         self.direction = direction;
         self
@@ -125,7 +123,6 @@ where
     }
 }
 
-/// The offset derived from `phase` and `direction`.
 fn offset(phase: Phase, direction: Direction) -> f32 {
     match (phase, direction) {
         (Phase::Enter, Direction::Left) => OFFSET,
@@ -248,9 +245,8 @@ where
         }
         let offset = state.current;
 
-        // `width: root.width` for the content, and `min-height:
-        // content.preferred-height` for the root: a rectangle has no preferred
-        // size of its own, so the content dictates the height.
+        // The content takes the full width and dictates the height, since the
+        // wrapper has no preferred size of its own.
         let content_limits = layout::Limits::new(
             Size::new(limits.max().width, limits.min().height),
             limits.max(),
@@ -323,9 +319,8 @@ where
             let target = offset(self.phase, self.direction);
             let previous = state.current;
 
-            // Only a moving target animates: a phase the offset already satisfies
-            // — "shown" either way, or a direction change while resting — leaves
-            // it where it is.
+            // Only a moving target animates: a phase or direction the offset
+            // already satisfies leaves it where it is.
             let retargeted = state.offset.target != target;
             if retargeted {
                 state
@@ -430,8 +425,7 @@ where
     }
 }
 
-/// A `cubic-bezier(x1, y1, x2, y2)` timing function, solved for a time fraction
-/// the way a browser does.
+/// A cubic Bézier timing function, solved for a time fraction.
 fn cubic_bezier(x: f32, x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
     // The curve is parametric: `(x(t), y(t))` with `t` in `[0, 1]`. Invert
     // `x(t) = x` by bisection, then read `y(t)`.

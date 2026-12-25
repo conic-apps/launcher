@@ -2,36 +2,25 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The window colour, the user's two background slots and the dim over them.
+//! The window colour, the user's two background picture slots and the dim over
+//! them.
 //!
-//! What the two slots hold is the picture the user chose:
+//! The slots cross-fade; [`BackgroundData`] carries the alphas, pictures, dim and
+//! parallax the view draws, while the clock lives in
+//! [`crate::services::background`]. A change lands over [`FADE_MS`] with
+//! [`ease_in_out`]; two changes inside [`BURST_MS`] are one gesture, and a change
+//! after a fade's midpoint waits for [`DEBOUNCE_MS`].
 //!
-//! * The two slots cross-fade, and Rust eases their alphas from one clock so the
-//!   picture never jumps. [`BackgroundData`] carries the alphas, the pictures and
-//!   the dim; the view draws whatever it was last given. A change lands over
-//!   [`FADE_MS`] with [`ease_in_out`]; two changes inside [`BURST_MS`] are one
-//!   gesture, and a change after a fade's midpoint waits for the [`DEBOUNCE_MS`]
-//!   debounce.
-//! * The stack sits in a wrapper scaled by 1.12 and offset by the pointer
-//!   parallax, which is what lets the picture move without showing an edge while
-//!   the scaled wrapper covers the window when the shell shifts the whole screen.
-//!   The pointer moves it up to [`MAX_OFFSET`] logical pixels, eased over
-//!   [`PARALLAX_EASE_SECS`]; the open edge overlays push the screen by
-//!   [`OVERLAY_OFFSET_RATIO`] of their width, damped over
-//!   [`OVERLAY_OFFSET_HALF_TIME_MS`] per halving.
-//! * A picture is decoded at no more than [`IMAGE_MAX_EDGE`] on its longest edge,
-//!   and the fade and parallax advance on [`TICK`].
+//! The stack sits in a wrapper scaled by [`BACKGROUND_SCALE`] and shifted by the
+//! pointer parallax, hiding the edge while it moves and while the shell shifts the
+//! screen for open edge overlays. The pointer moves it up to [`MAX_OFFSET`] logical
+//! pixels, eased over [`PARALLAX_EASE_SECS`]; open edge overlays push the screen by
+//! [`OVERLAY_OFFSET_RATIO`] of their width, damped over
+//! [`OVERLAY_OFFSET_HALF_TIME_MS`] per halving. A picture is decoded at no more
+//! than [`IMAGE_MAX_EDGE`] on its longest edge.
 //!
-//! What a `view` cannot express, and what stands in:
-//!
-//! * The frame pump — the zero-sized `Rectangle` whose `x` depends on
-//!   `animation-tick()` while a fade or the parallax is in flight. iced repaints on
-//!   state change, so the caller drives that by writing new alphas or a new
-//!   parallax offset.
-//! * `image-fit: cover` on the two slots, which iced has as `ContentFit::Cover`.
-//! * The wrapper's 1.12 scale: [`Scaled`] draws the subtree at 1.12, centred, which
-//!   leaves 6% past each edge, and the pointer parallax shifts it inside that
-//!   spill.
+//! iced cannot advance an animation from a `view`, so the caller drives the fade
+//! and parallax by writing new alphas or offsets; iced repaints on state change.
 
 use std::time::Duration;
 
@@ -47,7 +36,7 @@ pub(crate) const FADE_MS: f32 = 400.0;
 /// Two changes inside this window are one gesture.
 pub(crate) const BURST_MS: u64 = 500;
 
-/// How long a queue of bursts waits before the fade it was arming starts.
+/// How long a burst waits before the fade it armed starts.
 pub(crate) const DEBOUNCE_MS: u64 = 200;
 
 /// The longest edge a picture is kept at, which bounds what an 8K wallpaper costs.
@@ -60,12 +49,12 @@ pub(crate) const MAX_OFFSET: f32 = 4.0;
 /// flicking in and out moves the picture a little rather than flashing.
 pub(crate) const PARALLAX_EASE_SECS: f32 = 0.035;
 
-/// osu's `SIDE_OVERLAY_OFFSET_RATIO`: how far an open edge overlay pushes the
-/// screen, as a share of the overlay's width.
+/// How far an open edge overlay pushes the screen, as a share of the overlay's
+/// width.
 pub(crate) const OVERLAY_OFFSET_RATIO: f32 = 0.05;
 
-/// osu's `DampContinuously` half-time for the edge-overlay offset, in
-/// milliseconds: every 100ms covers half the remaining distance.
+/// The edge-overlay offset's damping half-life in milliseconds: every 100ms
+/// covers half the remaining distance.
 pub(crate) const OVERLAY_OFFSET_HALF_TIME_MS: f32 = 100.0;
 
 /// The clock a fade and the parallax advance on. Faster than any display, so the
@@ -84,9 +73,9 @@ pub(crate) enum Alpha {
     Unknown,
 }
 
-/// The horizontal offset the open edge overlays ask for: osu pushes the screen
-/// away from the settings drawer on the left and the notification centre on the
-/// right, each by a share of its width.
+/// The horizontal offset the open edge overlays ask for: the settings drawer on
+/// the left and the notification centre on the right, each by a share of its
+/// width.
 pub(crate) fn overlay_offset_target(
     settings_open: bool,
     notifications_open: bool,
@@ -105,8 +94,8 @@ pub(crate) fn overlay_offset_target(
     adjust
 }
 
-/// osu framework's `Interpolation.DampContinuously`: `half_time_ms` is the time
-/// it takes to cover half the distance to `target`.
+/// Damps `current` toward `target`: every [`OVERLAY_OFFSET_HALF_TIME_MS`] covers
+/// half the remaining distance.
 pub(crate) fn damp_continuously(current: f32, target: f32, elapsed_ms: f32) -> f32 {
     if elapsed_ms <= 0.0 {
         return current;
@@ -140,7 +129,7 @@ pub(crate) fn parallax_target(
     )
 }
 
-/// CSS `ease`: smoothstep, `t²(3-2t)`.
+/// Smoothstep easing, `t²(3-2t)`.
 pub(crate) fn ease_in_out(progress: f32) -> f32 {
     let t = progress.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -154,8 +143,8 @@ pub(crate) fn decode_picture(bytes: &[u8]) -> Result<(Handle, Alpha), String> {
 
     let scaled = if width.max(height) > IMAGE_MAX_EDGE {
         let ratio = IMAGE_MAX_EDGE as f32 / width.max(height) as f32;
-        // The fast integer box down-scale: a triangle filter is smoother and an
-        // order of magnitude slower, and invisible under `image-fit: cover`.
+        // The fast integer box down-scale: a triangle filter is smoother, much
+        // slower, and invisible at `ContentFit::Cover`.
         image.thumbnail_exact(
             ((width as f32 * ratio) as u32).max(1),
             ((height as f32 * ratio) as u32).max(1),
@@ -176,26 +165,25 @@ pub(crate) fn decode_picture(bytes: &[u8]) -> Result<(Handle, Alpha), String> {
     ))
 }
 
-/// The wrapper's `1.12`: the pictures are drawn 1.12x the window so the pointer
-/// parallax can move inside the spill and the shifted screen still covers the
-/// window without showing an edge.
+/// The wrapper scale: pictures are drawn larger than the window so the parallax
+/// can move inside the spill and a shifted screen still covers the window.
 pub const BACKGROUND_SCALE: f32 = 1.12;
 
-/// The two pictures, the alphas Rust eases for them, and the dim over them.
+/// The two pictures, the alphas eased for them, and the dim over them.
 #[derive(Debug, Clone, Default)]
 pub struct BackgroundData {
-    /// `custom-a`: the picture in the slot a transition leaves.
+    /// The picture in the slot a transition leaves.
     pub custom_a: Option<iced::widget::image::Handle>,
-    /// `custom-b`: …and the one it arrives in.
+    /// The picture the transition arrives in.
     pub custom_b: Option<iced::widget::image::Handle>,
-    /// `custom-a-alpha`.
+    /// The opacity of `custom_a`.
     pub custom_a_alpha: f32,
-    /// `custom-b-alpha`.
+    /// The opacity of `custom_b`.
     pub custom_b_alpha: f32,
-    /// `dim-alpha`: the black layer over both, composited from each picture's own
-    /// darkness weighted by how much of the window it covers.
+    /// The black layer over both, composited from each picture's own darkness
+    /// weighted by how much of the window it covers.
     pub dim_alpha: f32,
-    /// `parallax-x` and `parallax-y`, which the wrapper is shifted by.
+    /// The horizontal and vertical shift of the wrapper.
     pub parallax: (f32, f32),
 }
 
@@ -216,8 +204,8 @@ impl<'a> WindowBackground<'a> {
         }
     }
 
-    /// The composited layer: the two slots in order, then the dim, all inside the
-    /// 1.12 wrapper the parallax moves.
+    /// The two slots in order, then the dim, inside the scaled wrapper the
+    /// parallax moves.
     pub fn view(self) -> Element<'a, ()> {
         // `stack!` shrinks unless told otherwise, and a shrinking stack clamps its
         // layers to the base layer's intrinsic size: a `Fill` picture would have
@@ -268,9 +256,8 @@ impl<'a> WindowBackground<'a> {
                 }),
         );
 
-        // The wrapper is the window grown by 12% and moved by the offset: the extra
-        // spill covers the edge overlays' push. The scale is [`Scaled`]'s and the
-        // shift moves it inside that spill.
+        // The extra spill from the scale covers the edge overlays' push; the shift
+        // moves the picture inside that spill.
         let (parallax_x, parallax_y) = self.data.parallax;
 
         Scaled::new(
@@ -306,7 +293,7 @@ mod tests {
         assert_eq!(view.as_widget().size_hint().width, Length::Fill);
     }
 
-    /// The dim is a layer of its own even with no picture: `dim-alpha` is 0 with no
+    /// The dim is a layer of its own even with no picture: its alpha is 0 with no
     /// background set.
     #[test]
     fn the_dim_layer_is_always_there() {

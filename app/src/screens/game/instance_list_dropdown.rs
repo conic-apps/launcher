@@ -2,46 +2,33 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The sort and group selectors of
-//! the instance list's toolbar.
+//! The sort and group selectors of the instance list's toolbar.
 //!
-//! The head is a surface-1 label chip, the selected option's label and a 14px
-//! chevron, in one surface-0 box with a 4px radius. The list is the app-root
-//! dropdown-overlay panel: pressing the head reports an anchor, a current key, the
-//! options and the owner id so
-//! the shell can fill the app-root dropdown and route the chosen key back.
-//!
-//! `overflow: elide` on the selected label is still a one-line clip: iced shapes
-//! no ellipsis in this field.
+//! Pressing the head reports an anchor, the options, the current key and the
+//! owner id so the shell can fill the app-root dropdown and route the chosen key
+//! back. iced clips the selected label instead of shaping an ellipsis.
 
 use iced::widget::{container, row, text};
 use iced::{Element, Length, Padding, Pixels};
 
+use super::controller::view_state::{GroupMode, SortMode};
 use crate::graphics::widgets::DropdownAction;
 use crate::graphics::widgets::controls::dropdown::{
     DropdownAnchor, DropdownChevron, DropdownOption,
 };
 
-/// `height: 25px`.
 const HEIGHT: f32 = 25.0;
 
-/// `border-radius: 4px`, on the root and on the label chip.
 const RADIUS: f32 = 4.0;
 
-/// `font-size: 13px` on the chip's label and on the selection.
 const TEXT_SIZE: f32 = 13.0;
 
-/// The label chip's `padding-left` and `padding-right`.
 const LABEL_PADDING_X: f32 = 12.0;
 
-/// The selected box's `padding-left` and `padding-right`.
 const SELECTED_PADDING_X: f32 = 12.0;
 
-/// `AppIcon { size: 14px }`, the chevron.
 const CHEVRON_SIZE: f32 = 14.0;
 
-/// `Theme.default-text-color.transparentize(0.1)` on the chip, the selection and
-/// the chevron.
 const LABEL_ALPHA: f32 = 0.9;
 
 /// The list a head opens, or the press that closes it.
@@ -80,40 +67,72 @@ impl Kind {
     }
 
     fn options(self) -> Vec<DropdownOption> {
-        use crate::i18n::game::instance_list_dropdown as text;
-
-        let entries: &[(&str, &'static str)] = match self {
-            Self::Sort => &[
-                ("name", text::name()),
-                ("version", text::version()),
-                ("playtime", text::play_time()),
-                ("lastplay", text::last_played()),
-            ],
-            Self::Group => &[("none", text::ungrouped()), ("loader", text::mod_loader())],
+        let entries: Vec<(&'static str, &'static str)> = match self {
+            Self::Sort => [
+                SortMode::Name,
+                SortMode::Version,
+                SortMode::Playtime,
+                SortMode::LastPlay,
+            ]
+            .into_iter()
+            .map(|mode| (mode.key(), sort_label(mode)))
+            .collect(),
+            Self::Group => [GroupMode::None, GroupMode::Loader]
+                .into_iter()
+                .map(|mode| (mode.key(), group_label(mode)))
+                .collect(),
         };
 
         entries
-            .iter()
+            .into_iter()
             .map(|(key, label)| DropdownOption {
-                key: (*key).to_string(),
-                label: (*label).to_string(),
+                key: key.to_string(),
+                label: label.to_string(),
                 icon: String::new(),
             })
             .collect()
     }
+}
 
-    fn selected(self, key: &str) -> &'static str {
-        use crate::i18n::game::instance_list_dropdown as text;
+fn sort_label(mode: SortMode) -> &'static str {
+    use crate::i18n::game::instance_list_dropdown as text;
 
+    match mode {
+        SortMode::Name => text::name(),
+        SortMode::Version => text::version(),
+        SortMode::LastPlay => text::last_played(),
+        SortMode::Playtime => text::play_time(),
+    }
+}
+
+fn group_label(mode: GroupMode) -> &'static str {
+    use crate::i18n::game::instance_list_dropdown as text;
+
+    match mode {
+        GroupMode::Loader => text::mod_loader(),
+        GroupMode::None => text::ungrouped(),
+    }
+}
+
+/// The current selection, matching the dropdown's kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Selected {
+    Sort(SortMode),
+    Group(GroupMode),
+}
+
+impl Selected {
+    fn key(self) -> &'static str {
         match self {
-            Self::Sort => match key {
-                "name" => text::name(),
-                "version" => text::version(),
-                "lastplay" => text::last_played(),
-                _ => text::play_time(),
-            },
-            Self::Group if key == "loader" => text::mod_loader(),
-            Self::Group => text::ungrouped(),
+            Self::Sort(mode) => mode.key(),
+            Self::Group(mode) => mode.key(),
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Sort(mode) => sort_label(mode),
+            Self::Group(mode) => group_label(mode),
         }
     }
 }
@@ -121,35 +140,43 @@ impl Kind {
 /// A sort or group selector.
 pub struct InstanceListDropdown {
     kind: Kind,
-    selected_key: String,
+    selected: Selected,
     dropdown_id: String,
     opened: bool,
 }
 
 impl InstanceListDropdown {
-    /// The defaults: no key and the `instance-list` id.
+    /// The defaults: the default mode and the dropdown id.
     pub fn new(kind: Kind) -> Self {
+        let selected = match kind {
+            Kind::Sort => Selected::Sort(SortMode::default()),
+            Kind::Group => Selected::Group(GroupMode::default()),
+        };
         Self {
             kind,
-            selected_key: String::new(),
+            selected,
             dropdown_id: "instance-list".to_string(),
             opened: false,
         }
     }
 
-    /// `selected-key`: the key the menu marks as current.
-    pub fn selected_key(mut self, selected_key: impl Into<String>) -> Self {
-        self.selected_key = selected_key.into();
+    /// The sort the menu marks as current.
+    pub fn selected_sort(mut self, selected: SortMode) -> Self {
+        self.selected = Selected::Sort(selected);
         self
     }
 
-    /// `dropdown-id`: the owner the app-root dropdown routes a choice back to.
+    /// The group the menu marks as current.
+    pub fn selected_group(mut self, selected: GroupMode) -> Self {
+        self.selected = Selected::Group(selected);
+        self
+    }
+
     pub fn dropdown_id(mut self, dropdown_id: impl Into<String>) -> Self {
         self.dropdown_id = dropdown_id.into();
         self
     }
 
-    /// `opened`: the chevron turns over while this dropdown is the open one.
     pub fn opened(mut self, opened: bool) -> Self {
         self.opened = opened;
         self
@@ -162,7 +189,7 @@ impl InstanceListDropdown {
 
     pub fn view(&self, tokens: crate::graphics::Tokens) -> Element<'static, Message> {
         let options = self.kind.options();
-        let current = self.selected_key.clone();
+        let current = self.selected.key().to_string();
         let owner = self.dropdown_id.clone();
         let on_action = move |action: DropdownAction| {
             Message::Dropdown(match action {
@@ -211,7 +238,7 @@ impl InstanceListDropdown {
             .into();
 
         let selected = container(
-            text(self.kind.selected(&self.selected_key))
+            text(self.selected.label())
                 .size(Pixels(TEXT_SIZE))
                 .font(tokens.body_font())
                 .color(label)

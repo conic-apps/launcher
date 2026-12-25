@@ -2,22 +2,17 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The reveal a floating list grows out of its anchor on.
+//! A floating list revealing itself from its anchor.
 //!
-//! The dropdown overlay and the instance menu both grow a clipping viewport's
-//! height from 0 to the panel's natural height over 200ms `ease` while the panel
-//! inside stays at its final size, downward from the anchor or upward from the
-//! bottom edge when the list had to flip. A `view` cannot clip a subtree to a
-//! growing rectangle, so the travel lives in this widget: the content is laid out
-//! at its final size and drawn through a layer clipped to the band that has been
-//! revealed so far.
+//! The panel grows from 0 to its natural height over 200ms `ease` while its
+//! content stays at final size, downward from the anchor or upward when flipped.
+//! iced cannot clip a subtree to a growing rectangle, so the content is laid out
+//! at final size and drawn through a layer clipped to the revealed band.
 //!
 //! The panel fades in as it grows: the band is drawn in a [`renderer::Group`] at
 //! the reveal's progress, which the patched renderer flattens into a texture and
-//! fades as one picture (see `framework/PATCHES.md`). The panel's shadow is cast
-//! here rather than by the panel: inside the clipped layer it would be cut away
-//! at the band's edge, so the shadow is cast from a separate box that follows the
-//! revealed band, faded by the same progress.
+//! fades as one picture. The panel's shadow follows the revealed band; inside the
+//! clip it would be cut off at the band's edge.
 
 use std::time::Duration;
 
@@ -35,7 +30,6 @@ use iced::{
 /// The reveal and the fade last 200ms on CSS `ease`.
 const REVEAL: Duration = Duration::from_millis(200);
 
-/// CSS `ease`: `cubic-bezier(0.25, 0.1, 0.25, 1.0)`.
 fn ease(x: f32) -> f32 {
     cubic_bezier(0.25, 0.1, 0.25, 1.0, x)
 }
@@ -68,7 +62,7 @@ where
 {
     content: Element<'a, Message, Theme, Renderer>,
     shown: bool,
-    /// `flip-y`: the panel grew upwards, so the band is pinned to the bottom edge.
+    /// The panel grows upwards, so the band is pinned to the bottom edge.
     flip_y: bool,
     /// The shadow cast from the revealed band itself, which the clip would
     /// otherwise cut off the panel.
@@ -89,7 +83,7 @@ where
         }
     }
 
-    /// `flip-y`: the band is pinned to the content's bottom edge.
+    /// Pins the band to the content's bottom edge.
     pub fn flip_y(mut self, flip_y: bool) -> Self {
         self.flip_y = flip_y;
         self
@@ -296,8 +290,8 @@ where
             return;
         }
 
-        // `panel-opacity`: the band clips the content to what has been revealed
-        // and fades what is inside it as one picture.
+        // The band clips the content to what has been revealed and fades what is
+        // inside it as one picture.
         renderer.with_group(clip, renderer::Group::opacity(value), |renderer| {
             self.content.as_widget().draw(
                 &tree.children[0],

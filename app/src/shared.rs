@@ -14,12 +14,7 @@
 //! Each controller lives beside the screen, overlay or service it drives under
 //! `screens/`, `overlays/` or `services/`, given `&mut Shared` and the surface it
 //! fills. A controller writes into a field here or into a surface's own state,
-//! and the `view` renders from it — so a value that used to be reachable from
-//! anywhere is now only reachable from what is given a `&mut Shared`.
-
-// The controllers that fill and read this state are still being ported area by
-// area; until each area lands, its fields here have no caller. The allow goes away
-// with the last one.
+//! and the `view` renders from it; only what is given a `&mut Shared` can write.
 #![allow(dead_code)]
 
 use crate::graphics::Tokens;
@@ -30,8 +25,6 @@ use crate::services::accounts::{Accounts, Sessions};
 use crate::services::music::Music;
 
 /// State more than one screen reads.
-///
-/// The fields below `navigation` are the feature controllers' to fill.
 pub struct Shared {
     /// The window's size in logical units.
     ///
@@ -39,46 +32,40 @@ pub struct Shared {
     /// one that must state a size — a scrollable whose parent only offers `Fill`
     /// resolves to nothing — takes it from here.
     pub window_size: iced::Size,
-    /// `AppConfig`: the persisted settings, which the settings drawer writes field
-    /// by field and every surface reads.
+    /// The persisted settings.
     pub config: config::Config,
-    /// `AppConfig.language` as it is in effect: the bundled catalogue the i18n
-    /// runtime loads (`"zh_TW"`), which is not always the configured key —
-    /// `CONIC_LOCALE` and the system locale can make the two differ.
+    /// The bundled catalogue the i18n runtime loads (`"zh_TW"`), which is not
+    /// always the configured key: `CONIC_LOCALE` and the system locale can make
+    /// the two differ.
     pub locale: &'static str,
     /// The resolved theme.
     pub tokens: Tokens,
     /// The language the interface is drawn in. The strings themselves live in
     /// `crate::i18n`, one module per interface area.
     pub i18n: Lang,
-    /// `Navigation`: the current screen and the one being left, which is what
-    /// the transitions animate between.
+    /// The current screen and the one being left, which the transitions animate
+    /// between.
     pub navigation: Navigation,
-    /// `TaskState`: the downloads and installs the footer and the notification
-    /// centre report.
+    /// The downloads and installs the footer and the notification centre report.
     pub tasks: TaskState,
-    /// `Dialogs`: at most one of the confirmation dialogs is up, and which one is
-    /// a value rather than eight booleans.
+    /// The confirmation dialog that is up, if any.
     pub dialogs: Dialogs,
-    /// `TooltipState` and `DescriptionTooltip`: the generic pointer tooltip and
-    /// the one that follows a truncated description.
+    /// The generic pointer tooltip and the one that follows a truncated
+    /// description.
     pub tooltips: Tooltips,
-    /// `WindowDrag` and the window controls' own state, which the chrome reads and
-    /// the platform writes.
+    /// The window drag and controls state, which the chrome reads and the
+    /// platform writes.
     pub window: WindowState,
-    /// `GameState.has-account`, `current-account-name`, `-kind` and `-avatar`, and
-    /// what the account summary's cards draw: the store's list, projected.
+    /// The account list projected for every surface.
     pub accounts: Accounts,
     /// The live launch sessions, which the game screen reads.
     pub sessions: Sessions,
-    /// `MusicState`: the background player's playlist, transport and bar levels.
+    /// The background player's playlist, transport and bar levels.
     pub music: Music,
-    /// `LaunchState`, projected: what the launch screen draws.
+    /// The launch screen's projected data.
     pub launch: crate::screens::launch::LaunchData,
-    /// `GameState`, projected: the instance list's rows with their geometry and
-    /// the current instance's summary. The game screen draws from here, which is
-    /// what lets its controller produce the data once per update instead of per
-    /// frame.
+    /// The instance list's rows and current-instance summary, projected once per
+    /// update rather than per frame.
     pub game: crate::screens::game::GameData,
 }
 
@@ -129,13 +116,11 @@ impl Shared {
 /// summary all read.
 #[derive(Debug, Clone, Default)]
 pub struct TaskState {
-    /// `active`: whether a task is running at all.
     pub active: bool,
     /// The tasks, in the order they were started.
     pub items: Vec<TaskItem>,
-    /// `toasts`: one preview per newly started task, until its deadline expires
-    /// it or its task ends. The centre's own row stays when a preview goes, which
-    /// is why the two lists hold copies rather than indices into one.
+    /// One preview per newly started task; the centre's row stays when a preview
+    /// goes, which is why the two lists hold copies rather than shared indices.
     pub previews: Vec<TaskItem>,
 }
 
@@ -147,37 +132,33 @@ impl TaskState {
     }
 }
 
-/// One `TaskItem`.
+/// One task row.
 ///
-/// The card draws a sentence, so the projection resolves the kind, the subject,
-/// the context and the stage into `title` and `detail` once rather than leaving
-/// every reader to do it.
+/// The projection resolves the task's description into `title` and `detail` once
+/// rather than leaving every reader to do it.
 #[derive(Debug, Clone, Default)]
 pub struct TaskItem {
-    /// `id`, which is what a cancel reports.
+    /// The id a cancel reports.
     pub id: u64,
-    /// `title`.
     pub title: String,
-    /// `detail`.
     pub detail: String,
-    /// `icon`, an `AppIcon` name.
+    /// An `AppIcon` name.
     pub icon: &'static str,
-    /// `value` over `max`.
     pub value: f32,
-    /// `max`; zero means the task has no measure and the bar scans instead.
+    /// Zero means the task has no measure and the bar scans instead.
     pub max: f32,
-    /// `indeterminate`: the bar scans instead of filling.
+    /// The bar scans instead of filling.
     pub indeterminate: bool,
-    /// `queued`: submitted but not started, so nothing has been written yet.
+    /// Submitted but not started, so nothing has been written yet.
     pub queued: bool,
-    /// `cancelling`: a stop was asked for and has not landed.
+    /// A stop was asked for and has not landed.
     pub cancelling: bool,
-    /// `closing`: a preview whose deadline passed or whose task ended, on its way
-    /// out. The centre's row of the same task is not closing.
+    /// A preview on its way out; the centre's row of the same task is not
+    /// closing.
     pub closing: bool,
-    /// `running`: a finished task keeps its row until it is dropped.
+    /// A finished task keeps its row until it is dropped.
     pub running: bool,
-    /// `failed`: the row turns red and stays.
+    /// The row turns red and stays.
     pub failed: bool,
 }
 
@@ -196,7 +177,7 @@ impl Dialogs {
         self.open.is_some()
     }
 
-    /// `confirm-quit-app-visible`.
+    /// Raises the quit confirmation and answers whether it was already up.
     pub fn confirm_quit(&mut self) -> bool {
         let already = self.open == Some(Dialog::ConfirmQuitApp);
         self.open = Some(Dialog::ConfirmQuitApp);
@@ -204,7 +185,6 @@ impl Dialogs {
         already
     }
 
-    /// `close`.
     pub fn close(&mut self) {
         self.open = None;
     }
@@ -213,82 +193,61 @@ impl Dialogs {
 /// The dialogs the shell can raise, one value each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dialog {
-    /// `Dialogs.confirm-quit-app-visible`.
     ConfirmQuitApp,
-    /// `Dialogs.confirm-stop-game-visible`.
     ConfirmStopGame,
-    /// `Dialogs.confirm-cancel-task-visible`.
     ConfirmCancelTask,
-    /// `Dialogs.confirm-delete-instance-visible`.
     ConfirmDeleteInstance,
-    /// `Dialogs.confirm-warning-visible`.
     ConfirmWarning,
-    /// `Dialogs.restart-required-visible`.
     RestartRequired,
-    /// `Dialogs.launch-errors-visible`.
     LaunchErrors,
-    /// `Dialogs.licenses-visible`.
     Licenses,
-    /// `CreateInstanceState.visible`.
     CreateInstance,
-    /// `AccountAddState.visible`.
     AccountAdd,
-    /// `DeleteInstanceState.visible`.
     DeleteInstance,
-    /// `DeleteSaveState.visible`.
     DeleteSave,
-    /// `DeleteAccountState.visible`.
     DeleteAccount,
-    /// `InstanceImportState.visible`.
     InstanceImport,
-    /// `ModInstallState.visible`.
     ModInstall,
 }
 
 /// The generic pointer tooltip and the one that follows a truncated description.
 #[derive(Debug, Clone, Default)]
 pub struct Tooltips {
-    /// `TooltipState`: the text and where the pointer put it, or `None` when the
-    /// pointer is on nothing that has one.
+    /// The pointer tooltip, or `None` when the pointer is on nothing that has one.
     pub generic: Option<Tooltip>,
-    /// `DescriptionTooltip`: the panel that explains a description that was cut
-    /// short, and whether its own panel is hovered so it does not close.
+    /// The panel that explains a description cut short.
     pub description: Option<DescriptionTooltip>,
 }
 
 /// One tooltip.
 #[derive(Debug, Clone, Default)]
 pub struct Tooltip {
-    /// `text`.
     pub text: String,
-    /// `x` and `y`, in window coordinates.
+    /// The position in window coordinates.
     pub position: (f32, f32),
-    /// `over-description`: whether the tooltip is the description's long form.
+    /// Whether the tooltip is a description's long form.
     pub over_description: bool,
 }
 
 /// The description tooltip's own state.
 #[derive(Debug, Clone, Default)]
 pub struct DescriptionTooltip {
-    /// `text`.
     pub text: String,
-    /// `over-description`.
     pub over_description: bool,
-    /// `PanelHovered`, which keeps it up while the pointer is inside it.
+    /// Keeps the panel up while the pointer is inside it.
     pub panel_hovered: bool,
 }
 
 /// The window drag and the window controls' state.
 #[derive(Debug, Clone, Default)]
 pub struct WindowState {
-    /// `WindowDrag.active`: a press on the chrome is dragging the window.
+    /// A press on the chrome is dragging the window.
     pub dragging: bool,
-    /// `window-fullscreen`, pushed from the platform: macOS hides the traffic
-    /// lights there.
+    /// Pushed from the platform: macOS hides the traffic lights in fullscreen.
     pub fullscreen: bool,
-    /// `window-controls-inset`, which only Windows fills.
+    /// Filled only on Windows.
     pub controls_inset: f32,
-    /// `window-control-hovered` and `-pressed`, in the platform's numbering.
+    /// The hovered and pressed control, in the platform's numbering.
     pub control_hovered: i32,
     pub control_pressed: i32,
 }

@@ -7,24 +7,17 @@
 //!
 //! These live with the notification overlay rather than in `Shared`, because the
 //! centre is the only surface that reads the list; the previews ride with it,
-//! since the toast layer reads the same two lists. The title bar reads nothing but
-//! [`Notifications::visible`], which is what its bell draws selected and toggles.
+//! since the toast layer reads the same two lists. The title bar reads only
+//! [`Notifications::visible`] to draw and toggle its bell.
 //!
-//! # What is the caller's
+//! The timers belong to the caller: this module says which beat follows which as
+//! a [`Task`], and the card's own widget carries the toss until it lands. The
+//! durations live with the notification surface.
 //!
-//! The timers, as the cards document: this module says which beat follows which
-//! as a [`Task`], and the card's own widget carries the toss until it lands. The
-//! durations themselves live with the notification surface.
-//!
-//! # The `NoticeSink`
-//!
-//! A producer posts through `shared::notification::NoticeSink`, which may be
-//! called from any thread; here that needs a channel the event loop drains, and
-//! the channel is the shell's to own. [`Notifications::push`] is where a notice
-//! lands once it has crossed.
-// No surface reads the centre yet: the shell that owns the notice sink and
-// schedules the beats below lands with the composition root. The allow goes away
-// with it.
+//! A producer posts through `shared::notification::NoticeSink` from any thread,
+//! so the channel is drained on the event loop; [`Notifications::push`] is where
+//! a notice lands once it has crossed.
+
 #![allow(dead_code)]
 
 use std::collections::{HashMap, VecDeque};
@@ -33,7 +26,7 @@ use std::time::Duration;
 
 use iced::{Subscription, Task};
 use shared::notification::{Notice, NoticeAction, NoticeKind, NoticeSink};
-use shared::task::TaskTarget;
+use shared::task::{TaskKind, TaskTarget};
 
 use crate::overlays::notifications::{CLEAR_LEAVE, CLEAR_STAGGER, PREVIEW_LEAVE};
 
@@ -65,7 +58,7 @@ pub fn sink() -> NoticeSink {
     })
 }
 
-/// Posts the startup notices: the update the previous session applied, the
+/// Posts the startup notices: the update the last session applied, the
 /// Minecraft release reminder, and the update check.
 pub(crate) fn spawn_startup_notices(config: &config::Config) {
     let notices = sink();
@@ -201,12 +194,12 @@ fn take_posted() -> Option<Notice> {
     POSTED.lock().ok().and_then(|mut queue| queue.pop_front())
 }
 
-/// `NotificationState`'s calls and the beats the cards cannot own.
+/// The centre's calls and the beats its cards cannot own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `activate`: the notice's action runs, then the notice's own close policy.
+    /// The notice's action runs, then its own close policy.
     Activate(u64),
-    /// `dismiss`: the notice starts leaving from the centre and the previews.
+    /// The notice starts leaving from the centre and the previews.
     Dismiss(u64),
     /// The toast's checkmark started its toss.
     Fall(u64),
@@ -214,15 +207,15 @@ pub enum Message {
     FallDone(u64),
     /// The leave finished: the notice is dropped from both lists.
     Remove(u64),
-    /// `expire`: only the preview goes.
+    /// Only the preview goes.
     Expire(u64),
-    /// `expire-all`: every preview goes, every card stays.
+    /// Every preview goes, every card stays.
     ExpireAll,
     /// Clear all was pressed; the stagger starts.
     ClearAll,
-    /// `clear`: the stagger ended, so the cards go.
+    /// The stagger ended, so the cards go.
     Clear,
-    /// `close`: the scrim was pressed.
+    /// The scrim was pressed.
     Close,
     /// A preview's five seconds ran out.
     Deadline(u64),
@@ -249,7 +242,7 @@ pub struct NotificationCard {
 /// An action the notice carries, and what a press does to the card after it ran.
 struct PendingAction {
     action: NoticeAction,
-    /// `dismiss-on-click`: remove the card, or only stop it being clickable.
+    /// Remove the card after running, or only stop it being clickable.
     dismiss: bool,
 }
 
@@ -272,28 +265,26 @@ impl Notifications {
         Self::default()
     }
 
-    /// `NotificationState.visible`.
     pub fn visible(&self) -> bool {
         self.visible
     }
 
-    /// `NotificationState.notifications`, newest first.
+    /// Newest first.
     pub fn items(&self) -> Vec<NotificationCard> {
         self.items.clone()
     }
 
-    /// `NotificationState.toasts`, newest first.
+    /// Newest first.
     pub fn previews(&self) -> Vec<NotificationCard> {
         self.previews.clone()
     }
 
-    /// `notification-count`, which the panel's heading draws beside its title.
+    /// The count the panel's heading draws beside its title.
     pub fn count(&self) -> usize {
         self.items.len()
     }
 
-    /// The centre's `clearing`, which its rows are drawn with while Clear all
-    /// staggers them out.
+    /// Whether Clear all is staggering its rows out.
     pub fn clearing(&self) -> bool {
         self.clearing
     }
@@ -418,18 +409,17 @@ impl Notifications {
         }
     }
 
-    /// `open`: the centre is up, and the previews it would list twice are dropped.
+    /// Raises the centre and drops the previews it would list twice.
     pub fn open(&mut self) {
         self.visible = true;
         self.previews.clear();
     }
 
-    /// `close`.
     pub fn close(&mut self) {
         self.visible = false;
     }
 
-    /// The title bar's bell, which is `NotificationState.visible` inverted.
+    /// The title bar's bell.
     pub fn toggle(&mut self) {
         if self.visible {
             self.close();
@@ -514,7 +504,7 @@ impl Notifications {
         }
     }
 
-    /// `clear`: every card, every preview, and every action nobody ran.
+    /// Drops every card, preview and unrun action.
     fn clear(&mut self) {
         self.items.clear();
         self.previews.clear();
@@ -545,7 +535,6 @@ fn remove_from(cards: &mut Vec<NotificationCard>, id: u64) -> bool {
     true
 }
 
-/// `NotificationText.notification-title`.
 fn title(kind: NoticeKind, literal: Option<&str>) -> String {
     match literal.filter(|title| !title.is_empty()) {
         Some(title) => title.to_owned(),
@@ -556,8 +545,7 @@ fn title(kind: NoticeKind, literal: Option<&str>) -> String {
     }
 }
 
-/// `NotificationText.notification-body`, with `arg(item, i)` read off the
-/// notice's own argument list.
+/// The notice body, with placeholders read off the notice's argument list.
 fn body(kind: NoticeKind, literal: Option<&str>, args: &[String]) -> String {
     if let Some(body) = literal.filter(|body| !body.is_empty()) {
         return body.to_owned();
@@ -574,19 +562,19 @@ fn body(kind: NoticeKind, literal: Option<&str>, args: &[String]) -> String {
         NoticeKind::UpdateApplied => crate::i18n::notifications::notification_text::conic_launcher_has_been_updated_to_version_click_here_to_view_the_release_notes().replace("{}", arg(0)
         ),
         NoticeKind::TaskFailed => arg(0).to_owned(),
-        NoticeKind::TaskFinished => match arg(1) {
-            "content-download" | "library-download" => {
+        NoticeKind::TaskFinished => match crate::services::tasks::kind_from_key(arg(1)) {
+            Some(TaskKind::ContentDownload | TaskKind::LibraryDownload) => {
                 crate::i18n::notifications::notification_text::downloaded_click_here_to_view().replace("{}", arg(0))
             }
-            "instance-import" | "game-install" => {
+            Some(TaskKind::InstanceImport | TaskKind::GameInstall) => {
                 crate::i18n::notifications::notification_text::installed_click_here_to_view().replace("{}", arg(0))
             }
             // A dropped file has no project page behind it, so only the copy the
             // other kinds add would be a dead link.
-            "content-install" => {
+            Some(TaskKind::ContentInstall) => {
                 crate::i18n::notifications::notification_text::installed().replace("{}", arg(0))
             }
-            _ => crate::i18n::notifications::notification_text::the_task_finished().to_owned(),
+            None => crate::i18n::notifications::notification_text::the_task_finished().to_owned(),
         },
         NoticeKind::SetupSkipped => crate::i18n::notifications::notification_text::click_here_to_return_to_first_run_setup().to_owned(),
         NoticeKind::MinecraftReleased => crate::i18n::notifications::notification_text::minecraft_has_been_released_click_here_for_details().replace("{}", arg(0)

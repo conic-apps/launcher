@@ -2,16 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The saves list — one header and a 64px-icon grid
-//! of the worlds on disk.
-//!
-//! The placeholder sits outside the scroller and over the whole panel, so an
-//! empty list is centred against the window rather than against the content it
-//! does not have.
-//!
-//! What the caller owns here, as in [`super::mods_panel`]: the grid is iced's own
-//! layout, and resetting the scroll needs the scroller's [`iced::widget::Id`],
-//! which the shell owns.
+//! The saves list panel: a header and the worlds on disk.
 
 use iced::widget::{Space, column, container, stack};
 use iced::{Element, Length};
@@ -23,14 +14,12 @@ use crate::graphics::widgets::display::header_bar::HeaderBar;
 use crate::overlays::content::card::ContentCard;
 use crate::overlays::content::card::SubtitleStyle;
 use crate::overlays::content::card_grid::{CardGrid, Message as CardMessage};
+use crate::overlays::content::controller::Panel;
 
-/// The header's `title-gap: 16px`, which this panel alone sets.
 const TITLE_GAP: f32 = 16.0;
 
-/// `icon-size: 64px`.
 const ICON_SIZE: f32 = 64.0;
 
-/// `icon: "save-outline"`.
 const HEADER_ICON: &str = "save-outline";
 
 /// The saves panel.
@@ -56,31 +45,26 @@ impl<'a> ContentSavesPanel<'a> {
         }
     }
 
-    /// `panel-width`.
     pub fn panel_width(mut self, panel_width: f32) -> Self {
         self.panel_width = panel_width;
         self
     }
 
-    /// `panel-height`.
     pub fn panel_height(mut self, panel_height: f32) -> Self {
         self.panel_height = panel_height;
         self
     }
 
-    /// `ContentState.saves`.
     pub fn cards(mut self, cards: &'a [ContentCard]) -> Self {
         self.cards = cards;
         self
     }
 
-    /// `ContentState.saves-loading`.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
     }
 
-    /// `ContentState.saves-grid-height`.
     pub fn grid_height(mut self, grid_height: f32) -> Self {
         self.grid_height = grid_height;
         self
@@ -115,7 +99,7 @@ impl<'a> ContentSavesPanel<'a> {
 
         let list: Element<'a, Message> = container(
             ScrollView::new(tokens, content)
-                .id(crate::overlays::content::panel_scroll_id("saves"))
+                .id(crate::overlays::content::panel_scroll_id(Panel::Saves))
                 .view(),
         )
         .width(Length::Fill)
@@ -158,18 +142,11 @@ fn grid_message(message: CardMessage) -> Message {
 /// The panel's callbacks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
-    /// `select(id)`: `ContentState.open-save`, which opens the details overlay.
     OpenSave(String),
-    /// `open-path(id)`: `ContentState.open-path`.
     OpenPath(String),
-    /// `delete(id, title)`: `ContentState.request-delete-save`, which opens the
-    /// confirmation the title names.
     RequestDeleteSave(String, String),
-    /// `toggle-favorite(id)`. The saves grid wires no such column, so a save card
-    /// never reports it; the panel passes it through rather than dropping a
-    /// click the card did report.
     ToggleFavorite(String),
-    /// `open-link(url)`, equally unwired on this panel.
+    /// A link in the save details was clicked.
     OpenLink(String),
 }
 

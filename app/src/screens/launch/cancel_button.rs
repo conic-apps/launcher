@@ -23,17 +23,11 @@ use super::{BEAT_TWO_DELAY, BEAT_TWO_DURATION, ENTRY_SINK, entry_curve};
 use crate::graphics::Tokens;
 use crate::graphics::motion::EASE;
 
-/// `width: 240px` and `height: 30px`.
 const WIDTH: f32 = 240.0;
 const HEIGHT: f32 = 30.0;
-/// The label's `font-size: 11px`.
 const LABEL_SIZE: f32 = 11.0;
-/// `animate background, transform-scale` and the label colour: 200ms `ease`.
 const DURATION: Duration = Duration::from_millis(200);
 
-/// A 240x30 cancel button: a `red` border on `surface-0`, filled with `red` and
-/// scaled to 98% while pressed. Its entrance is in this widget rather than an
-/// `Animate` wrapper so it is hittable from the moment the screen opens.
 pub(super) struct CancelButton<'a, Message> {
     tokens: Tokens,
     label: Element<'a, Message>,

@@ -2,13 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The modpack list — two remote catalogs behind one
-//! header's source switcher, and no local list at all.
-//!
-//! The same blocks as [`super::mods_panel`] minus the local ones: the filter form
-//! is always drawn, its spinner and the failure cover are the two covers, and the
-//! page bar under the grid is the only one this panel can show. iced lays the
-//! grid out itself; the panel's scroll reset uses the id the overlay owns.
+//! The modpack list panel over Modrinth and CurseForge.
 
 use iced::widget::{Space, column, container, stack};
 use iced::{Element, Length};
@@ -16,27 +10,20 @@ use iced::{Element, Length};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::scroll_view::ScrollView;
 use crate::graphics::widgets::display::empty_state::{EmptyState, loading_state};
-use crate::graphics::widgets::display::header_bar::HeaderBar;
+use crate::graphics::widgets::display::header_bar::{ContentSource, HeaderBar};
 use crate::overlays::content::card::ContentCard;
 use crate::overlays::content::card_grid::{CardGrid, Message as CardMessage};
+use crate::overlays::content::controller::Panel;
 use crate::overlays::content::pagination::{Message as PageMessage, PageButton, Pagination};
 use crate::overlays::content::panel_failure::{Message as FailureMessage, PanelFailure};
 use crate::overlays::content::panel_loading::PanelLoading;
 
-/// The source whose page bar is the first of the two.
-const MODRINTH: &str = "modrinth";
-const CURSEFORGE: &str = "curseforge";
-
-/// `HeaderBar`'s own `height: 52px`, which both covers clear.
 const HEADER_HEIGHT: f32 = 52.0;
 
-/// `icon-size: 72px` on the grid.
 const GRID_ICON_SIZE: f32 = 72.0;
 
-/// `icon: "package"`, the glyph a pack is drawn with everywhere.
 const HEADER_ICON: &str = "package";
 
-/// `block-height: remote-not-found.content-height + 80px`.
 const REMOTE_NOT_FOUND_BLOCK: f32 = 200.0;
 
 /// The modpacks panel.
@@ -44,8 +31,8 @@ pub struct ContentPacksPanel<'a> {
     tokens: Tokens,
     panel_width: f32,
     panel_height: f32,
-    sources: &'a [&'a str],
-    source: &'a str,
+    sources: &'a [ContentSource],
+    source: ContentSource,
     remote_cards: &'a [ContentCard],
     remote_loading: bool,
     remote_failed: bool,
@@ -67,7 +54,7 @@ impl<'a> ContentPacksPanel<'a> {
             panel_width: 0.0,
             panel_height: 0.0,
             sources: &[],
-            source: "",
+            source: ContentSource::Modrinth,
             remote_cards: &[],
             remote_loading: false,
             remote_failed: false,
@@ -82,67 +69,56 @@ impl<'a> ContentPacksPanel<'a> {
         }
     }
 
-    /// `panel-width`.
     pub fn panel_width(mut self, panel_width: f32) -> Self {
         self.panel_width = panel_width;
         self
     }
 
-    /// `panel-height`.
     pub fn panel_height(mut self, panel_height: f32) -> Self {
         self.panel_height = panel_height;
         self
     }
 
-    /// `sources: ["modrinth", "curseforge"]`.
-    pub fn sources(mut self, sources: &'a [&'a str]) -> Self {
+    pub fn sources(mut self, sources: &'a [ContentSource]) -> Self {
         self.sources = sources;
         self
     }
 
-    /// `ContentState.source`.
-    pub fn source(mut self, source: &'a str) -> Self {
+    pub fn source(mut self, source: ContentSource) -> Self {
         self.source = source;
         self
     }
 
-    /// `ContentState.remote-cards`.
     pub fn remote_cards(mut self, cards: &'a [ContentCard]) -> Self {
         self.remote_cards = cards;
         self
     }
 
-    /// `ContentState.remote-loading`.
     pub fn remote_loading(mut self, loading: bool) -> Self {
         self.remote_loading = loading;
         self
     }
 
-    /// `ContentState.remote-failed`.
     pub fn remote_failed(mut self, failed: bool) -> Self {
         self.remote_failed = failed;
         self
     }
 
-    /// `ContentState.remote-offline`.
     pub fn remote_offline(mut self, offline: bool) -> Self {
         self.remote_offline = offline;
         self
     }
 
-    /// `ContentState.remote-grid-height`.
     pub fn remote_grid_height(mut self, grid_height: f32) -> Self {
         self.remote_grid_height = grid_height;
         self
     }
 
-    /// `ContentSearch.filters-loading`.
     pub fn filters_loading(mut self, loading: bool) -> Self {
         self.filters_loading = loading;
         self
     }
 
-    /// `ContentSearch.filters-failed`.
     pub fn filters_failed(mut self, failed: bool) -> Self {
         self.filters_failed = failed;
         self
@@ -154,19 +130,16 @@ impl<'a> ContentPacksPanel<'a> {
         self
     }
 
-    /// `ContentSearch.pages`.
     pub fn pages(mut self, pages: Vec<PageButton>) -> Self {
         self.pages = pages;
         self
     }
 
-    /// `ContentSearch.current-page`.
     pub fn current_page(mut self, current_page: i32) -> Self {
         self.current_page = current_page;
         self
     }
 
-    /// `ContentSearch.total-pages`.
     pub fn total_pages(mut self, total_pages: i32) -> Self {
         self.total_pages = total_pages;
         self
@@ -233,21 +206,21 @@ impl<'a> ContentPacksPanel<'a> {
             pages,
             current_page,
             total_pages,
-            self.source == MODRINTH && total_pages > 1,
+            self.source == ContentSource::Modrinth && total_pages > 1,
         ));
         sections.push(page_bar(
             tokens,
             pages,
             current_page,
             total_pages,
-            self.source == CURSEFORGE && total_pages > 1,
+            self.source == ContentSource::CurseForge && total_pages > 1,
         ));
 
         let content = column(sections).spacing(0.0).width(Length::Fill);
 
         let list: Element<'a, Message> = container(
             ScrollView::new(tokens, content)
-                .id(crate::overlays::content::panel_scroll_id("packs"))
+                .id(crate::overlays::content::panel_scroll_id(Panel::Packs))
                 .view(),
         )
         .width(Length::Fill)
@@ -321,25 +294,14 @@ fn grid_message(message: CardMessage) -> Message {
 pub enum Message {
     /// The filter form's own presses, which the panel passes on untouched.
     Filter(crate::overlays::content::filter_panel::Message),
-    /// `source-selected(source)`: `ContentState.set-source`.
-    SourceSelected(String),
-    /// `select(id)`: `ContentState.select-card`.
+    SourceSelected(ContentSource),
     SelectCard(String),
-    /// `open-path(id)`. No pack card draws a file action, so nothing produces it
-    /// on this panel; the panel passes it through rather than dropping a click.
     OpenPath(String),
-    /// `delete(id, title)`. Equally unwired here: a remote card's action column
-    /// is the heart and the link.
     DeleteFile(String, String),
-    /// `open-link(url)`: `ContentState.open-url`.
     OpenUrl(String),
-    /// `toggle-favorite(id)`: `ContentState.toggle-favorite`.
     ToggleFavorite(String),
-    /// The not-found placeholder's `retry`: `ContentSearch.search`.
     Search,
-    /// The failure cover's `retry`: `ContentSearch.retry`.
     Retry,
-    /// `page-change(page)`: `ContentSearch.go-to-page`.
     PageChange(i32),
 }
 
@@ -349,13 +311,14 @@ mod tests {
 
     use super::{ContentPacksPanel, Message};
     use crate::graphics::Tokens;
+    use crate::graphics::widgets::display::header_bar::ContentSource;
 
     #[test]
     fn the_panel_draws_at_the_size_it_was_given() {
         let panel = ContentPacksPanel::new(Tokens::default())
             .panel_width(640.0)
             .panel_height(480.0)
-            .source("modrinth");
+            .source(ContentSource::Modrinth);
         let view: Element<'_, Message, Theme> = panel.view();
         let size = view.as_widget().size_hint();
         assert_eq!(size.width, Length::Fixed(640.0));
@@ -367,7 +330,7 @@ mod tests {
         let panel = ContentPacksPanel::new(Tokens::default())
             .panel_width(800.0)
             .panel_height(600.0)
-            .source("curseforge")
+            .source(ContentSource::CurseForge)
             .filters_failed(true)
             .total_pages(4);
         let view: Element<'_, Message, Theme> = panel.view();

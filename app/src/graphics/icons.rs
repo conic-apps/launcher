@@ -6,8 +6,8 @@
 //! images the renderer rasterizes into its texture atlas and caches by size and
 //! tint.
 //!
-//! The repeated `AppIcon`/`draw_glyph` drawing goes through one synthetic SVG
-//! markup, so every caller gets identical fill, stroke and tint behaviour.
+//! Widgets and direct glyph drawing share one synthetic SVG markup, so every
+//! caller gets identical fill, stroke and tint behaviour.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -91,7 +91,7 @@ pub fn scaled_handle(name: &str, scale_y: f32) -> Option<Handle> {
 }
 
 /// An SVG handle for `name` with the given stroke override (in frame pixels)
-/// and fill suppression, matching the way `AppIcon` used to draw paths.
+/// and optional fill suppression.
 pub fn variant_handle(
     name: &str,
     stroke_width_px: Option<f32>,
@@ -190,13 +190,12 @@ fn markup_with_transform(
     svg
 }
 
-/// Draws `name` into `at`, a `size`-sided box, the way `AppIcon` does: the SVG's
-/// view box is scaled to the box, the fill is painted in `color` unless
-/// `no_fill`, and the stroke keeps it.
+/// Draws `name` into `at`, a `size`-sided box: the SVG's view box is scaled to
+/// the box, the fill is painted in `color` unless `no_fill`, and the stroke
+/// keeps it.
 ///
-/// The components that own their draw pass — `SettingItem`'s icon column, the
-/// `EmptyState` block — cannot hold an `AppIcon` element, so they draw the glyph
-/// through this instead.
+/// Components that own their draw pass call this directly instead of holding an
+/// element.
 pub fn draw_glyph<Renderer>(
     renderer: &mut Renderer,
     at: Rectangle,
@@ -221,7 +220,7 @@ pub fn draw_glyph<Renderer>(
     });
 }
 
-/// Every name in the set, for the table-driven call sites (`<icon-name>` props).
+/// Every name in the set.
 pub fn names() -> impl Iterator<Item = &'static str> {
     ICONS.iter().map(|icon| icon.name)
 }

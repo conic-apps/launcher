@@ -2,27 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! "Sign in with Yggdrasil",
-//! the add-account step's second screen, in its four states — the form, the
-//! wait, the error and the profile chooser — swapped without an animation.
+//! "Sign in with Yggdrasil", the add-account step's second screen, in its form,
+//! processing, error and profile chooser states.
 //!
-//! The form is a direct child of the screen's column rather than a form row: one
-//! level deeper, a wrapping `Text` was once measured as a single line and clipped
-//! the buttons away. iced measures a `Text` where it is laid out, so the nesting
-//! is free here.
-//!
-//! The 500ms debounce that looks an API root's name up after typing stops has no
-//! home in a `view`: [`Message::ApiRoot`] reports every keystroke, and the
-//! adapter restarts its timer on each one.
-//!
-//! A profile row's `id` is its index, and its `avatar` is the head cut out of the
-//! skin, so a row without one draws the `AccountAvatar`'s placeholder — which the
-//! chooser only ever sees for a profile whose skin has not answered yet.
-//!
-//! The chooser rows take `opacity: added ? 0.4 : 1.0`; iced has no per-element
-//! opacity, so the factor multiplies into the row's fills and into the name —
-//! and the checkbox and the head, whose colours are fixed when they are built,
-//! keep full strength.
+//! iced has no per-element opacity, so an added chooser row's alpha multiplies
+//! into its fills and name; the checkbox and head keep full strength.
 
 use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{Space, column, container, image, row, text};
@@ -30,55 +14,39 @@ use iced::{Color, Element, Length, Padding, alignment};
 
 use crate::graphics::Tokens;
 use crate::graphics::widgets::{Button, Checkbox, Input, Loading, ScrollView};
+use crate::overlays::account_add::YggdrasilView;
 
 use super::pointer_fill::{Durations, PointerFill};
 
-/// The description's `font-size` and `line-height-factor`.
 const DESCRIPTION_SIZE: f32 = 14.0;
 const DESCRIPTION_LINE_FACTOR: f32 = 1.3;
-/// `default-text-color.transparentize(0.1)`.
 const LABEL_ALPHA: f32 = 0.9;
-/// The sub-label and the field labels.
 const HINT_SIZE: f32 = 12.0;
 const HINT_ALPHA: f32 = 0.5;
 const ROW_LABEL_SIZE: f32 = 13.0;
-/// The sub-label's `width`, which is what its elision is measured against.
 const SERVER_NAME_WIDTH: f32 = 200.0;
-/// The fields' `input-width`.
 const INPUT_WIDTH: f32 = 300.0;
-/// The description's 8px bottom margin, and the form's own spacing.
 const FORM_TOP: f32 = 8.0;
 const FORM_SPACING: f32 = 8.0;
-/// The buttons' `padding-top`, and the gap between the two of them.
 const BUTTON_TOP: f32 = 12.0;
 const BUTTON_GAP: f32 = 16.0;
-/// The error state's `Button`'s `button-width`.
 const BACK_BUTTON_WIDTH: f32 = 100.0;
-
-/// The processing box: 180px tall; the error box: 120px.
 const PROCESSING_HEIGHT: f32 = 180.0;
 const ERROR_HEIGHT: f32 = 120.0;
-/// The spinner's box and its padding.
 const LOADING_SIZE: f32 = 40.0;
 const LOADING_STROKE: f32 = 5.0;
 const LOADING_GAP: f32 = 12.0;
-
-/// The chooser: a row is 44px in a list that stops growing at 234px, 8px apart,
-/// inside 2px of vertical and 4px of horizontal padding.
 const PROFILE_HEIGHT: f32 = 44.0;
 const PROFILE_RADIUS: f32 = 8.0;
 const PROFILE_GAP: f32 = 8.0;
 const LIST_TOP: f32 = 2.0;
 const LIST_SIDE: f32 = 4.0;
 const LIST_MAX_HEIGHT: f32 = 234.0;
-/// Where a row puts its checkbox, its head and its name.
 const CHECKBOX_SLOT: f32 = 28.0;
 const ROW_INSET: f32 = 10.0;
 const HEAD_SIZE: f32 = 28.0;
 const NAME_TOP: f32 = 10.0;
-/// The row's `animate background { duration: 150ms }`.
 const ROW_DURATION: std::time::Duration = std::time::Duration::from_millis(150);
-/// `opacity: added ? 0.4 : 1.0`.
 const ADDED_ALPHA: f32 = 0.4;
 
 /// One row of the profile chooser.
@@ -97,25 +65,23 @@ pub struct Profile {
 /// This screen's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `yggdrasil-api-root`, with the text the field now holds.
+    /// The API-root field changed.
     ApiRoot(String),
-    /// `yggdrasil-username`.
     Username(String),
-    /// `yggdrasil-password`.
     Password(String),
-    /// `yggdrasil-login`: "Verify and add profile".
+    /// "Verify and add profile".
     Submit,
-    /// `yggdrasil-view = "form"`: the "Back" buttons.
+    /// The "Back" buttons.
     Back,
-    /// `yggdrasil-add-profiles`.
+    /// Store the selected profiles.
     AddProfiles,
-    /// `toggle-yggdrasil-profile`, by row.
+    /// Toggle a chooser row.
     ToggleProfile(usize),
 }
 
 /// "Sign in with Yggdrasil".
 pub struct SetupAccountAddYggdrasil<'a> {
-    view: &'a str,
+    view: YggdrasilView,
     api_root: &'a str,
     username: &'a str,
     password: &'a str,
@@ -129,7 +95,7 @@ pub struct SetupAccountAddYggdrasil<'a> {
 impl<'a> SetupAccountAddYggdrasil<'a> {
     pub fn new() -> Self {
         Self {
-            view: "form",
+            view: YggdrasilView::Form,
             api_root: "",
             username: "",
             password: "",
@@ -141,55 +107,48 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
         }
     }
 
-    /// `yggdrasil-view`: `"form"`, `"processing"`, `"error"` or `"profiles"`.
-    pub fn view_name(mut self, view: &'a str) -> Self {
+    /// Which screen is shown.
+    pub fn view_state(mut self, view: YggdrasilView) -> Self {
         self.view = view;
         self
     }
 
-    /// `yggdrasil-api-root`.
     pub fn api_root(mut self, api_root: &'a str) -> Self {
         self.api_root = api_root;
         self
     }
 
-    /// `yggdrasil-username`.
     pub fn username(mut self, username: &'a str) -> Self {
         self.username = username;
         self
     }
 
-    /// `yggdrasil-password`.
     pub fn password(mut self, password: &'a str) -> Self {
         self.password = password;
         self
     }
 
-    /// `yggdrasil-error`.
     pub fn error(mut self, error: &'a str) -> Self {
         self.error = error;
         self
     }
 
-    /// `yggdrasil-server-name`: the `meta.serverName` the API root answered with.
+    /// The server name the API root answered with.
     pub fn server_name(mut self, server_name: &'a str) -> Self {
         self.server_name = server_name;
         self
     }
 
-    /// `yggdrasil-profiles`.
     pub fn profiles(mut self, profiles: &'a [Profile]) -> Self {
         self.profiles = profiles;
         self
     }
 
-    /// `yggdrasil-can-submit`.
     pub fn can_submit(mut self, can_submit: bool) -> Self {
         self.can_submit = can_submit;
         self
     }
 
-    /// `yggdrasil-has-selection`.
     pub fn has_selection(mut self, has_selection: bool) -> Self {
         self.has_selection = has_selection;
         self
@@ -197,10 +156,13 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         match self.view {
-            "processing" => self.processing(tokens),
-            "error" => self.error_view(tokens),
-            "profiles" => self.profiles_view(tokens),
-            _ => self.form(tokens),
+            YggdrasilView::Processing => self.processing(tokens),
+            YggdrasilView::Error => self.error_view(tokens),
+            YggdrasilView::Profiles => self.profiles_view(tokens),
+            YggdrasilView::Form
+            | YggdrasilView::ApiRoot
+            | YggdrasilView::Checking
+            | YggdrasilView::Credentials => self.form(tokens),
         }
     }
 
@@ -428,9 +390,7 @@ impl Default for SetupAccountAddYggdrasil<'_> {
 fn profile_row<'a>(tokens: Tokens, index: usize, profile: &'a Profile) -> Element<'a, Message> {
     let alpha = if profile.added { ADDED_ALPHA } else { 1.0 };
 
-    // `if profile.avatar.width > 0: Image`, rounded in the pixels by
-    // `border_radius` rounds the raster. The row's `y` is off, so the box and the
-    // head sit at the top of the 44px row while the name centres in it.
+    // The box and head sit at the top of the 44px row while the name centres.
     let head: Element<'a, Message> = match &profile.avatar {
         Some(handle) => image::Image::new(handle.clone())
             .width(Length::Fixed(HEAD_SIZE))
@@ -502,7 +462,7 @@ fn profile_row<'a>(tokens: Tokens, index: usize, profile: &'a Profile) -> Elemen
         .into()
 }
 
-/// `height: min(234px, 4px + length*44px + max(0, length - 1)*8px)`.
+/// The chooser list's height, capped at its maximum.
 fn list_height(rows: usize) -> f32 {
     if rows == 0 {
         return LIST_TOP * 2.0;

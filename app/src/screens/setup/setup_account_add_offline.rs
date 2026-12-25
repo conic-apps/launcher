@@ -2,28 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! "Create an offline profile",
-//! the add-account step's third screen.
+//! "Create an offline profile", the add-account step's third screen.
 //!
-//! The UUID is derived or validated in Rust, since iced has no regular expressions,
-//! so the field is only an ordinary text field here: [`Message::Username`] and
-//! [`Message::Uuid`] carry the edits, and recomputing the derived UUID is the
-//! screen's reaction to the same message.
-//!
-//! Two parts do not survive:
-//!
-//! * A form that emptied itself when the screen is built, which is how the step
-//!   stops one service's input bleeding into the next. A `view` has no such
-//!   moment, so the screen resets the form when it mounts this service.
-//! * The UUID row's 0.4 alpha while advanced options are off, and the 200ms fade
-//!   of it.
-//!   iced has no per-element opacity and [`Input`] fixes its colours when it is
-//!   built, so the two labels are dimmed by the factor and the field keeps its
-//!   strength; the fade snaps with it.
-//!
-//! `Button`'s `horizontal-stretch: 1` is the other one: the design system's iced
-//! `Button` is as wide as its label unless it is given a width, and the stretched
-//! width is whatever the card is.
+//! The UUID is derived or validated by the controller. iced has no per-element
+//! opacity and the input fixes its colours when built, so while advanced options
+//! are off the labels dim and the field keeps its strength.
 
 use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{Animate, Space, column, row, text};
@@ -34,38 +17,29 @@ use crate::graphics::motion::EASE;
 use crate::graphics::Tokens;
 use crate::graphics::widgets::{Button, Input, Switch};
 
-/// The description's `font-size` and `line-height-factor`.
 const DESCRIPTION_SIZE: f32 = 14.0;
 const DESCRIPTION_LINE_FACTOR: f32 = 1.3;
-/// `default-text-color.transparentize(0.1)`.
 const LABEL_ALPHA: f32 = 0.9;
-/// The sub-label's `font-size` and its `.transparentize(0.5)`.
 const HINT_SIZE: f32 = 12.0;
 const HINT_ALPHA: f32 = 0.5;
-/// The row label's `font-size`.
 const ROW_LABEL_SIZE: f32 = 13.0;
-/// The fields' `input-width`.
 const INPUT_WIDTH: f32 = 260.0;
-/// The description's 8px bottom margin, and the `VerticalLayout`'s spacing.
 const FORM_TOP: f32 = 8.0;
 const FORM_SPACING: f32 = 8.0;
-/// The label column's `spacing`.
 const LABEL_SPACING: f32 = 2.0;
-/// The button row's `padding-top`.
 const BUTTON_TOP: f32 = 12.0;
-/// `opacity: advanced ? 1.0 : 0.4`.
 const DERIVED_ALPHA: f32 = 0.4;
 
 /// This screen's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `offline-username`, with the text the field now holds.
+    /// The username field changed.
     Username(String),
-    /// `offline-uuid`, with the text the field now holds.
+    /// The UUID field changed.
     Uuid(String),
-    /// `toggle-offline-advanced`: the switch moved, so the derived UUID goes.
+    /// The advanced switch moved, so the derived UUID goes.
     Advanced(bool),
-    /// `add-offline-account`.
+    /// The create button was pressed.
     Submit,
 }
 
@@ -89,32 +63,27 @@ impl<'a> SetupAccountAddOffline<'a> {
         }
     }
 
-    /// `offline-username`.
     pub fn username(mut self, username: &'a str) -> Self {
         self.username = username;
         self
     }
 
-    /// `offline-uuid`.
     pub fn uuid(mut self, uuid: &'a str) -> Self {
         self.uuid = uuid;
         self
     }
 
-    /// `offline-advanced`.
     pub fn advanced(mut self, advanced: bool) -> Self {
         self.advanced = advanced;
         self
     }
 
-    /// `offline-uuid-invalid`: only true in advanced mode, since the field
-    /// otherwise holds the UUID the launcher derived.
+    /// Only true in advanced mode; otherwise the field holds the derived UUID.
     pub fn uuid_invalid(mut self, invalid: bool) -> Self {
         self.uuid_invalid = invalid;
         self
     }
 
-    /// `offline-can-submit`.
     pub fn can_submit(mut self, can_submit: bool) -> Self {
         self.can_submit = can_submit;
         self

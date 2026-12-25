@@ -2,9 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The combined crash report written from the crash dialog: the diagnosis first,
-//! then the evidence a helper needs — the game's own report, the console and
-//! `latest.log`, and the launcher log tail.
+//! The combined crash report written from the crash overlay: the diagnosis
+//! first, then the evidence a helper needs — the game's own report, the console
+//! and `latest.log`, and the launcher log tail.
 
 use std::{
     path::{Path, PathBuf},
@@ -14,7 +14,7 @@ use std::{
 /// How many trailing lines of the launcher log the exported report keeps.
 const LAUNCHER_LOG_TAIL_LINES: usize = 500;
 
-/// The plain strings the dialog collected for one crash.
+/// The plain strings the overlay collected for one crash.
 pub(crate) struct Source {
     pub(crate) instance_name: String,
     pub(crate) summary: String,

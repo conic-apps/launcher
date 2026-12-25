@@ -2,17 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The Conic Nexus dialog — its four screens,
-//! the session it drives and the peers it polls.
+//! The Conic Nexus dialog: its screens, the session it drives, the peers it polls
+//! and the library download.
 //!
-//! One module holds what five did: the events turn the poll thread's notices into
-//! state, the extension's download runs through the task centre, and a download
-//! snapshot becomes the progress bar's numbers. The state is a field and the
-//! service travels with it.
-//!
-//! The crate reports through sinks that may be called on a worker thread, so both
-//! streams — the session's notices and the download's ticks — land in channels and
-//! reach the shell as one subscription.
+//! The crate reports through sinks that may be called on a worker thread, so the
+//! session notices and download ticks land in channels and reach the shell as one
+//! subscription.
 
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -25,7 +20,7 @@ use shared::task::{TaskKind, TaskSpec, TaskTarget};
 
 use crate::overlays::multiplayer::{
     Component, MultiplayerDownloadProgress, MultiplayerExtension, MultiplayerExtensionMessage,
-    MultiplayerManager, MultiplayerManagerMessage, MultiplayerPlayer,
+    MultiplayerManager, MultiplayerManagerMessage, MultiplayerPlayer, PlayerKind, RoomState,
 };
 use crate::services::tasks::center::{CancelDecision, TaskCenter, TaskHandle};
 use crate::support::generation::{Gate, Token};
@@ -54,17 +49,13 @@ async fn library_ready() -> bool {
 const NAT_POLL_KNOWN: std::time::Duration = std::time::Duration::from_secs(60);
 const NAT_POLL_UNKNOWN: std::time::Duration = std::time::Duration::from_secs(10);
 
-/// `MultiplayerState.component`, as a value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum Screen {
     /// `""`: nothing mounted.
     #[default]
     None,
-    /// `"downloadDescription"`.
     Description,
-    /// `"downloadProgress"`.
     Progress,
-    /// `"multiplayerManager"`.
     Manager,
 }
 
@@ -79,11 +70,19 @@ impl Screen {
     }
 }
 
-/// `MultiplayerState.download-*`: the progress bar's numbers and its headline.
+/// Where the library download is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum DownloadStage {
+    #[default]
+    Prepare,
+    Downloading,
+    Finished,
+}
+
+/// The progress bar's numbers and its headline.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct Download {
-    /// `"prepare"` | `"downloading"` | `"finished"`.
-    phase: &'static str,
+    phase: DownloadStage,
     loading: bool,
     value: f32,
     max: f32,
@@ -92,16 +91,19 @@ struct Download {
 }
 
 impl Download {
-    /// `download-phase-text`.
     fn phase_text(&self) -> &'static str {
         match self.phase {
-            "finished" => crate::i18n::multiplayer::multiplayer::done(),
-            "downloading" => crate::i18n::multiplayer::multiplayer::downloading_the_conic_nexus_extension(),
-            _ => crate::i18n::multiplayer::multiplayer::preparing_to_download_the_conic_nexus_extension(),
+            DownloadStage::Finished => crate::i18n::multiplayer::multiplayer::done(),
+            DownloadStage::Downloading => {
+                crate::i18n::multiplayer::multiplayer::downloading_the_conic_nexus_extension()
+            }
+            DownloadStage::Prepare => {
+                crate::i18n::multiplayer::multiplayer::preparing_to_download_the_conic_nexus_extension()
+            }
         }
     }
 
-    /// `show-download-bytes`: the counter is drawn only once both are known.
+    /// The counter is drawn only once both values are known.
     fn show_bytes(&self) -> bool {
         self.value > 0.0 && self.max > 0.0
     }
@@ -112,8 +114,6 @@ impl Download {
 pub enum Message {
     /// The title bar's globe: the library decides which screen opens.
     Open,
-    /// `MultiplayerState.close`: hides the dialog while the session keeps its
-    /// state, as a press on the scrim does.
     Close,
     /// The library probe came back.
     Library(bool),
@@ -138,26 +138,16 @@ pub enum Message {
 pub struct Multiplayer {
     visible: bool,
     screen: Screen,
-    /// `MultiplayerState.state`.
-    state: &'static str,
-    /// `MultiplayerState.room-code`.
+    state: RoomState,
     room_code: String,
-    /// `MultiplayerState.players`, already in the card's own shape so the overlay
-    /// can borrow it.
     players: Vec<MultiplayerPlayer>,
-    /// `MultiplayerState.url`: the address a guest is handed.
     url: String,
-    /// `MultiplayerState.has-fault` with its code and message.
     fault: Option<(i32, String)>,
-    /// `MultiplayerState.code-input`, `-open` and `-valid`.
     code_input: String,
     code_input_open: bool,
-    /// `MultiplayerState.code-copied`.
     copied: bool,
-    /// `MultiplayerState.has-local-peer` and `local-nat-code`.
     has_local_peer: bool,
     local_nat_code: i32,
-    /// `MultiplayerState.download-*`.
     download: Download,
     /// The service, built once: a dialog that opened before it existed would have
     /// no session to drive.
@@ -192,7 +182,7 @@ impl Multiplayer {
         Self {
             visible: false,
             screen: Screen::None,
-            state: "waiting",
+            state: RoomState::Waiting,
             room_code: String::new(),
             players: Vec::new(),
             url: String::new(),
@@ -203,7 +193,6 @@ impl Multiplayer {
             has_local_peer: false,
             local_nat_code: -1,
             download: Download {
-                phase: "prepare",
                 loading: true,
                 ..Download::default()
             },
@@ -215,7 +204,6 @@ impl Multiplayer {
         }
     }
 
-    /// `MultiplayerState.visible`.
     pub fn visible(&self) -> bool {
         self.visible
     }
@@ -224,7 +212,7 @@ impl Multiplayer {
     pub fn overlay(&self) -> MultiplayerExtension {
         use crate::overlays::multiplayer::MultiplayerConnect;
 
-        let nat = nat_label(self.local_nat_code);
+        let nat = nat_type(self.local_nat_code).name();
         let (fault_code, fault_message) = self
             .fault
             .as_ref()
@@ -349,7 +337,7 @@ impl Multiplayer {
             Message::Downloaded(ok) => {
                 self.download_task = None;
                 if ok {
-                    self.download.phase = "finished";
+                    self.download.phase = DownloadStage::Finished;
                     self.download.loading = false;
                     self.download.value = self.download.max;
                     self.download.value_text = self.download.max_text.clone();
@@ -508,8 +496,6 @@ impl Multiplayer {
         }
     }
 
-    /// `leave-room`: the session goes back to waiting and everything it filled in
-    /// goes with it, because a stale room code would be shown to the next guest.
     fn leave(&mut self) -> iced::Task<Message> {
         let service = Arc::clone(&self.service);
 
@@ -531,7 +517,6 @@ impl Multiplayer {
         )
     }
 
-    /// `push-refresh`: the session state.
     fn refresh(&mut self) -> iced::Task<Message> {
         let service = Arc::clone(&self.service);
 
@@ -546,8 +531,6 @@ impl Multiplayer {
         )
     }
 
-    /// `push-refresh-peers`: the mesh's peers, which is where the NAT code comes
-    /// from.
     fn poll_peers(&mut self) -> iced::Task<Message> {
         let service = Arc::clone(&self.service);
 
@@ -562,11 +545,8 @@ impl Multiplayer {
         )
     }
 
-    /// `start-download`: the extension's download, through the task centre so its
-    /// card, its lane and its cancel rule are every other download's.
     fn start_download(&mut self, centre: &Arc<TaskCenter>) -> iced::Task<Message> {
         self.download = Download {
-            phase: "prepare",
             loading: true,
             ..Download::default()
         };
@@ -612,7 +592,7 @@ impl Multiplayer {
                         machine_id: text("machine_id"),
                         name: text("name"),
                         vendor: text("vendor"),
-                        kind: text("kind"),
+                        kind: PlayerKind::from_name(&text("kind")),
                     }
                 })
                 .collect();
@@ -684,7 +664,7 @@ impl Multiplayer {
                         .unwrap_or_default()
                         .to_owned(),
                 ));
-                self.state = "exception";
+                self.state = RoomState::Exception;
             }
             _ => return iced::Task::none(),
         }
@@ -696,7 +676,7 @@ impl Multiplayer {
     pub fn subscription(&self) -> Subscription<Message> {
         let mut subscriptions = vec![notices(), ticks()];
 
-        if self.visible && matches!(self.state, "host-ok" | "guest-ok") {
+        if self.visible && matches!(self.state, RoomState::HostOk | RoomState::GuestOk) {
             let interval = if self.has_local_peer && self.local_nat_code != 0 {
                 NAT_POLL_KNOWN
             } else {
@@ -779,66 +759,86 @@ fn tick_stream() -> impl futures::Stream<Item = Message> {
     })
 }
 
-/// The session state machine's names, from the library's key or its numeric code.
-fn state_name(value: &Value) -> &'static str {
+/// Parses the session state from the library's key or numeric code.
+fn state_name(value: &Value) -> RoomState {
     if let Some(name) = value.as_str() {
-        return match name {
-            "waiting" => "waiting",
-            "host-scanning" => "host-scanning",
-            "host-starting" => "host-starting",
-            "host-ok" => "host-ok",
-            "guest-connecting" => "guest-connecting",
-            "guest-starting" => "guest-starting",
-            "guest-ok" => "guest-ok",
-            "exception" => "exception",
-            _ => "unknown",
-        };
+        return RoomState::from_name(name);
     }
 
-    match value.as_i64() {
-        Some(0) => "waiting",
-        Some(1) => "host-scanning",
-        Some(2) => "host-starting",
-        Some(3) => "host-ok",
-        Some(4) => "guest-connecting",
-        Some(5) => "guest-starting",
-        Some(6) => "guest-ok",
-        Some(7) => "exception",
-        _ => "unknown",
+    value
+        .as_i64()
+        .map_or(RoomState::Unknown, RoomState::from_code)
+}
+
+/// The library's NAT vocabulary, left untranslated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NatType {
+    Unset,
+    Unknown,
+    OpenInternet,
+    NoPat,
+    FullCone,
+    Restricted,
+    PortRestricted,
+    Symmetric,
+    SymUdpFirewall,
+    SymmetricEasyInc,
+    SymmetricEasyDec,
+    Other,
+}
+
+impl NatType {
+    fn from_code(code: i32) -> Self {
+        match code {
+            0 => Self::Unknown,
+            1 => Self::OpenInternet,
+            2 => Self::NoPat,
+            3 => Self::FullCone,
+            4 => Self::Restricted,
+            5 => Self::PortRestricted,
+            6 => Self::Symmetric,
+            7 => Self::SymUdpFirewall,
+            8 => Self::SymmetricEasyInc,
+            9 => Self::SymmetricEasyDec,
+            -1 => Self::Unset,
+            _ => Self::Other,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Unset => "",
+            Self::Unknown => "Unknown",
+            Self::OpenInternet => "OpenInternet",
+            Self::NoPat => "NoPAT",
+            Self::FullCone => "FullCone",
+            Self::Restricted => "Restricted",
+            Self::PortRestricted => "PortRestricted",
+            Self::Symmetric => "Symmetric",
+            Self::SymUdpFirewall => "SymUdpFirewall",
+            Self::SymmetricEasyInc => "SymmetricEasyInc",
+            Self::SymmetricEasyDec => "SymmetricEasyDec",
+            Self::Other => "NAT?",
+        }
     }
 }
 
-/// The library's own NAT names, which are left untranslated because they are the
-/// mesh's vocabulary.
-fn nat_label(code: i32) -> &'static str {
-    match code {
-        0 => "Unknown",
-        1 => "OpenInternet",
-        2 => "NoPAT",
-        3 => "FullCone",
-        4 => "Restricted",
-        5 => "PortRestricted",
-        6 => "Symmetric",
-        7 => "SymUdpFirewall",
-        8 => "SymmetricEasyInc",
-        9 => "SymmetricEasyDec",
-        -1 => "",
-        _ => "NAT?",
-    }
+fn nat_type(code: i32) -> NatType {
+    NatType::from_code(code)
 }
 
-/// The download's numbers, as `presenter.rs` computed them: verification and a
-/// download of unknown size prepare with a small bar, a counted one shows bytes.
+/// Verification and a download of unknown size prepare with a small bar; a
+/// counted one shows bytes.
 fn download_view(snapshot: &download::progress::DownloadSnapshot) -> Download {
     use download::progress::DownloadPhase;
 
     let (phase, loading, value, max) = match snapshot.phase {
-        DownloadPhase::VerifyExistingFiles => ("prepare", true, 0, 10),
+        DownloadPhase::VerifyExistingFiles => (DownloadStage::Prepare, true, 0, 10),
         DownloadPhase::DownloadFiles => (
             if snapshot.total_bytes == 0 {
-                "prepare"
+                DownloadStage::Prepare
             } else {
-                "downloading"
+                DownloadStage::Downloading
             },
             snapshot.total_bytes == 0,
             snapshot.completed_bytes,
@@ -879,19 +879,20 @@ impl Overlays {
 mod tests {
     use serde_json::json;
 
-    use super::{download_view, nat_label, state_name};
+    use super::{DownloadStage, NatType, RoomState, download_view, nat_type, state_name};
 
     #[test]
     fn a_state_arrives_as_a_key_or_as_a_code() {
-        assert_eq!(state_name(&json!("host-ok")), "host-ok");
-        assert_eq!(state_name(&json!(3)), "host-ok");
-        assert_eq!(state_name(&json!(99)), "unknown");
+        assert_eq!(state_name(&json!("host-ok")), RoomState::HostOk);
+        assert_eq!(state_name(&json!(3)), RoomState::HostOk);
+        assert_eq!(state_name(&json!(99)), RoomState::Unknown);
     }
 
     #[test]
     fn the_nat_label_is_the_librarys_own_name() {
-        assert_eq!(nat_label(6), "Symmetric");
-        assert_eq!(nat_label(-1), "");
+        assert_eq!(nat_type(6), NatType::Symmetric);
+        assert_eq!(nat_type(6).name(), "Symmetric");
+        assert_eq!(nat_type(-1).name(), "");
     }
 
     #[test]
@@ -903,8 +904,8 @@ mod tests {
         });
 
         // A count of zero is not a bar: the phase prepares and no byte counter is
-        // drawn, which is what `show-download-bytes` asked for.
-        assert_eq!(view.phase, "prepare");
+        // drawn.
+        assert_eq!(view.phase, DownloadStage::Prepare);
         assert!(view.loading);
         assert_eq!(view.max, 0.0);
         assert!(!view.show_bytes());

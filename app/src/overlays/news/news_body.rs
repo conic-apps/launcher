@@ -2,22 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A changelog's body in the shared markdown engine.
+//! A changelog's body in the shared markdown engine: the frame around
+//! [`MarkdownView`] and the geometry it forwards.
 //!
-//! The frame around the engine: a `surface-0` card, 8px rounded, with the document
-//! inset 16px inside it. The engine itself is [`MarkdownView`], so this is the
-//! frame and the geometry it forwards.
-//!
-//! What the port cannot hold, and who owns it now:
-//!
-//! * `height: view.shown-height + 2 * inset` — iced measures the document at the
-//!   width it is given, so the box is as tall as its content.
-//! * The culling window that skipped off-screen runs. iced lays out and draws the
-//!   document it is given; a caller fronting a very long one vets it before
-//!   handing it over.
-//! * `hovered-link <=> NewsState.body-hovered`, and the `changed scroll-y` that
-//!   cleared it — hover is the engine's own here. The scroll offset is still a
-//!   builder, so a caller that keys anything else off it can pass it down.
+//! iced measures the document at the width it is given, so the box is as tall as
+//! its content and a caller fronting a very long changelog must cull it before
+//! handing it over.
 
 use iced::widget::{container, space};
 use iced::{Border, Color, Element, Length, Padding, Shadow};
@@ -28,10 +18,8 @@ use crate::graphics::widgets::markdown::markdown_view::{
     MarkdownDocument, MarkdownMessage, MarkdownView,
 };
 
-/// `inset: 16px`.
 const INSET: f32 = 16.0;
 
-/// `border-radius: 8px`.
 const RADIUS: f32 = 8.0;
 
 /// A changelog's rendered body.
@@ -59,45 +47,37 @@ impl<'a> NewsBody<'a> {
         }
     }
 
-    /// `chunks`: the parsed document the engine lays out.
     pub fn document(mut self, document: &'a MarkdownDocument) -> Self {
         self.document = Some(document);
         self
     }
 
-    /// `section-open`: index-aligned with the document's `<details>` sections.
     pub fn sections_open(mut self, sections_open: &'a [bool]) -> Self {
         self.sections_open = Some(sections_open);
         self
     }
 
-    /// `mono-family`: the code face the engine measured with. Left unset, the
-    /// document takes the theme's embedded monospace.
     pub fn mono_family(mut self, mono_family: iced::Font) -> Self {
         self.mono_family = Some(mono_family);
         self
     }
 
-    /// `palette`. Left unset, every slot comes from [`Tokens`].
+    /// The palette; unset, every slot comes from [`Tokens`].
     pub fn palette(mut self, palette: MarkdownPalette) -> Self {
         self.palette = Some(palette);
         self
     }
 
-    /// `scroll-y`: the scroller's offset, in the shared `ScrollView` sign
-    /// (negative down).
     pub fn scroll_y(mut self, scroll_y: f32) -> Self {
         self.scroll_y = scroll_y;
         self
     }
 
-    /// `top-in-scroll`: where this box sits in the scrolled content.
     pub fn top_in_scroll(mut self, top_in_scroll: f32) -> Self {
         self.top_in_scroll = top_in_scroll;
         self
     }
 
-    /// `viewport-height`: the scroller's height.
     pub fn viewport_height(mut self, viewport_height: f32) -> Self {
         self.viewport_height = viewport_height;
         self
@@ -137,7 +117,6 @@ impl<'a> NewsBody<'a> {
         )
     }
 
-    /// The box around the document: `surface-0`, 8px rounded, inset by 16px.
     fn frame(&self, tokens: Tokens, content: Element<'a, Message>) -> Element<'a, Message> {
         container(content)
             .width(Length::Fill)
@@ -162,12 +141,10 @@ impl Default for NewsBody<'_> {
     }
 }
 
-/// `NewsBody`'s two callbacks, the engine's own.
+/// The body's two callbacks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
-    /// `link-clicked`: the caller opens it.
     OpenUrl(String),
-    /// `section-toggled`: a `<details>` row was clicked.
     SectionToggled(usize),
 }
 
@@ -188,7 +165,7 @@ mod tests {
         assert_eq!(view.as_widget().size_hint().width, Length::Fill);
     }
 
-    /// The viewport position follows `scroll-y` minus the box's own offset.
+    /// The document's top relative to the viewport.
     #[test]
     fn the_viewport_offset_follows_the_scroll() {
         let body = NewsBody::new()

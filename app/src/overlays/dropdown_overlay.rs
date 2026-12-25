@@ -2,14 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The list a dropdown field opens, mounted
-//! at the app root so no clipping container cuts it off.
+//! The app-root dropdown list overlay and its owner routing.
 //!
-//! The panel keeps its final size while its viewport grows from the anchor over
-//! 200ms `ease`, or shrinks back for the closing half; the rows are 26px with
-//! 4px gaps, a 10px/8px inset and the 1px `controllers-border` hairline, and a
-//! row eases its fill over 30ms. The panel is mounted by the shell until the
-//! leave timer has played out, so the closing animation is not a snap.
+//! The panel stays mounted through its leave animation and keeps its final size while its viewport is revealed.
 
 use std::time::Duration;
 
@@ -28,13 +23,12 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, DropdownOption, Reveal};
+use crate::screens::game::controller::view_state::{GroupMode, SortMode};
 
-/// `natural-height: 18px + count * 26px + max(0, count - 1) * 4px`.
 const PANEL_PADDING: f32 = 18.0;
 const ROW_HEIGHT: f32 = 26.0;
 const ROW_SPACING: f32 = 4.0;
 
-/// The inner list: `padding: 8px 10px`, a 4px gap, inside the 1px border.
 const LIST_PADDING: Padding = Padding {
     top: 8.0,
     right: 10.0,
@@ -42,23 +36,15 @@ const LIST_PADDING: Padding = Padding {
     left: 10.0,
 };
 
-/// `panel.border-radius: Theme.dialog-border-radius`.
 const BORDER_WIDTH: f32 = 1.0;
 
-/// `drop-shadow-color: #4500611d`, `drop-shadow-blur: 10px`.
 const SHADOW: Color = Color::from_rgba8(0x45, 0x00, 0x61, 0x1d as f32 / 255.0);
 
-/// The current entry's `#ffffff17` and the hovered row's `#ffffff1f` white
-/// veils. They are composited over the panel's `base` in sRGB rather than passed
-/// as translucent fills: the renderer blends in linear RGB, which makes a 9%
-/// white veil look several times brighter than intended.
 const CURRENT_VEIL: f32 = 23.0 / 255.0;
 const HOVER_VEIL: f32 = 31.0 / 255.0;
 
-/// `animate background { duration: 30ms }` on a row.
 const ROW_FADE: Duration = Duration::from_millis(30);
 
-/// The labels: `font-size: 12px`, `transparentize(0.1)`.
 const LABEL_SIZE: f32 = 12.0;
 const LABEL_ALPHA: f32 = 0.9;
 
@@ -91,25 +77,21 @@ impl DropdownOverlay {
         }
     }
 
-    /// `Dropdown.open`.
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
 
-    /// `Dropdown.current`: the key drawn in the filled row.
     pub fn current(mut self, current: impl Into<String>) -> Self {
         self.current = current.into();
         self
     }
 
-    /// `Dropdown.options`.
     pub fn options(mut self, options: impl IntoIterator<Item = DropdownOption>) -> Self {
         self.options = options.into_iter().collect();
         self
     }
 
-    /// `anchor-x`, `anchor-y` and `anchor-width`: the box the panel grows out of.
     pub fn anchor(mut self, x: f32, y: f32, width: f32) -> Self {
         self.anchor_x = x;
         self.anchor_y = y;
@@ -117,24 +99,20 @@ impl DropdownOverlay {
         self
     }
 
-    /// `Dropdown.expand-upwards`: the panel opens above the anchor.
     pub fn expand_upwards(mut self, expand_upwards: bool) -> Self {
         self.expand_upwards = expand_upwards;
         self
     }
 
-    /// `natural-height`, derived from the entry count.
     pub fn natural_height(mut self, natural_height: f32) -> Self {
         self.natural_height = natural_height;
         self
     }
 
-    /// `option-count`: the number of entries in the list.
     pub fn option_count(&self) -> usize {
         self.options.len()
     }
 
-    /// `natural-height` from the entry count.
     pub fn height_for(count: usize) -> f32 {
         PANEL_PADDING + count as f32 * ROW_HEIGHT + count.saturating_sub(1) as f32 * ROW_SPACING
     }
@@ -443,8 +421,6 @@ impl From<DropdownRow> for Element<'static, Message> {
 /// `DropdownOverlay`'s callback.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
-    /// A row was pressed: its key becomes `Dropdown.chosen`, the serial bumps and
-    /// the list closes.
     Chosen(String),
     /// The outside shield was pressed or the wheel was swallowed.
     Dismissed,
@@ -468,6 +444,42 @@ fn over(base: Color, veil: Color, amount: f32) -> Color {
     }
 }
 
+/// The surface a dropdown list belongs to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum DropdownOwner {
+    Language,
+    InstanceSort,
+    InstanceGroup,
+    Other(String),
+}
+
+impl Default for DropdownOwner {
+    fn default() -> Self {
+        Self::Other(String::new())
+    }
+}
+
+impl DropdownOwner {
+    fn parse(key: impl Into<String>) -> Self {
+        let key = key.into();
+        match key.as_str() {
+            crate::overlays::settings::general::LANGUAGE_DROPDOWN => Self::Language,
+            "instance-sort" => Self::InstanceSort,
+            "instance-group" => Self::InstanceGroup,
+            _ => Self::Other(key),
+        }
+    }
+
+    fn key(&self) -> &str {
+        match self {
+            Self::Language => crate::overlays::settings::general::LANGUAGE_DROPDOWN,
+            Self::InstanceSort => "instance-sort",
+            Self::InstanceGroup => "instance-group",
+            Self::Other(key) => key,
+        }
+    }
+}
+
 /// The app-root dropdown's own state: which select opened the list, its options
 /// and where the panel is anchored.
 #[derive(Debug, Clone, Default)]
@@ -475,7 +487,7 @@ pub struct Dropdown {
     open: bool,
     options: Vec<DropdownOption>,
     current: String,
-    owner: String,
+    owner: DropdownOwner,
     anchor: (f32, f32, f32),
     expand_upwards: bool,
 }
@@ -492,7 +504,7 @@ impl Dropdown {
         self.open = true;
         self.options = options;
         self.current = current.into();
-        self.owner = owner.into();
+        self.owner = DropdownOwner::parse(owner);
         self.anchor = anchor;
         self.expand_upwards = false;
     }
@@ -509,12 +521,12 @@ impl Dropdown {
 
     /// Whether the list belongs to `owner`.
     pub fn is_open_for(&self, owner: &str) -> bool {
-        self.open && self.owner == owner
+        self.open && self.owner.key() == owner
     }
 
     /// The select the open list belongs to.
     pub fn owner(&self) -> &str {
-        &self.owner
+        self.owner.key()
     }
 
     /// The dropdown layer.
@@ -548,35 +560,39 @@ impl Overlays {
 
         match message {
             Overlay::Chosen(key) => {
-                let owner = self.dropdown.owner().to_owned();
+                let owner = self.dropdown.owner.clone();
                 self.dropdown.close();
 
-                match owner.as_str() {
-                    crate::overlays::settings::general::LANGUAGE_DROPDOWN => self.settings_message(
+                match owner {
+                    DropdownOwner::Language => self.settings_message(
                         crate::overlays::settings::controller::Message::General(
                             crate::overlays::settings::general::Message::Language(key),
                         ),
                         cx,
                     ),
-                    "instance-sort" => {
+                    DropdownOwner::InstanceSort => {
                         let mut scx = ScreenContext {
                             shared: &mut *cx.shared,
                             overlays: self,
                             services: &mut *cx.services,
                         };
-                        cx.screens
-                            .game_message(crate::screens::game::Message::SetSort(key), &mut scx)
+                        cx.screens.game_message(
+                            crate::screens::game::Message::SetSort(SortMode::from_key(&key)),
+                            &mut scx,
+                        )
                     }
-                    "instance-group" => {
+                    DropdownOwner::InstanceGroup => {
                         let mut scx = ScreenContext {
                             shared: &mut *cx.shared,
                             overlays: self,
                             services: &mut *cx.services,
                         };
-                        cx.screens
-                            .game_message(crate::screens::game::Message::SetGroup(key), &mut scx)
+                        cx.screens.game_message(
+                            crate::screens::game::Message::SetGroup(GroupMode::from_key(&key)),
+                            &mut scx,
+                        )
                     }
-                    other => {
+                    DropdownOwner::Other(other) => {
                         log::debug!(
                             target: "app",
                             "the dropdown owned by '{other}' chose '{key}', with no surface to route it to"

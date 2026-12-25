@@ -2,13 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The launch options step, which is
-//! the settings launch section under the wizard's title and gap.
-//!
-//! The section itself is the settings drawer's own
-//! [`SettingsGame`] with
-//! `group-inset: 0px`, because the wizard's column already carries the body's
-//! 36px inset.
+//! The launch options step: the settings launch section under the wizard's title
+//! and gap, using [`SettingsGame`].
 
 use iced::widget::{Space, column};
 use iced::{Element, Length};
@@ -18,7 +13,6 @@ use crate::overlays::settings::game::{GameConfig, Message as GameMessage, Settin
 
 use super::wizard_text::{WizardMessage, WizardTitle};
 
-/// The transparent `Rectangle` between the paragraph and the section.
 const GAP: f32 = 16.0;
 
 /// This step's messages: the launch section's own.

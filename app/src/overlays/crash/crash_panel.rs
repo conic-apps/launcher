@@ -2,43 +2,29 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The crash report — the instance card, the
-//! runtime facts, the analysis and the log tail.
+//! The crash report — the instance card, the runtime facts, the analysis and
+//! the log tail.
 //!
-//! Every value the panel draws is a builder here, and the two pure functions the
-//! panel needs from `CrashText` live in this module, because it is their only
-//! caller. The strings they return are the table's own source strings.
-//!
-//! Three things the port does not carry, none of them the panel's own:
-//!
-//! * `panel-width`/`panel-height` are the shell's. `OverlayPanel` sizes its
-//!   container to the window less 150px and hands the children their box; this
-//!   panel fills whatever box it is given.
-//! * The monospace face needs no runtime name: [`Tokens::mono_font`] already
-//!   resolves it.
-//! * The source string is fixed until the i18n runtime lands.
-//!
-//! The report scrolls as one panel: the log is a content-sized card inside the
-//! scroller, not a second scroller.
+//! Every value the panel draws is a builder here. The report scrolls as one
+//! panel, with the log as a content-sized card inside it.
 
 use std::borrow::Cow;
 
 use iced::widget::{column, container, row, text};
 
 use iced::{Alignment, Background, Border, Color, Element, Font, Length, Padding, font};
+use launch::crash::ExitType;
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::HeaderBar;
 use crate::graphics::widgets::containers::scroll_view::ScrollView;
 use crate::graphics::widgets::display::instance_card::InstanceCard;
+use crate::graphics::widgets::{HeaderBar, ModLoaderKind};
 
-/// The header's `icon: "warning"` and `title`.
 const HEADER_ICON: &str = "warning";
 fn header_title() -> &'static str {
     crate::i18n::crash::crash_view::crash_report()
 }
 
-/// `CrashView`'s three meta labels and the keywords lead-in.
 fn launcher_version() -> &'static str {
     crate::i18n::crash::crash_text::launcher_version()
 }
@@ -52,12 +38,9 @@ fn keywords() -> &'static str {
     crate::i18n::crash::crash_view::suspicious_keywords()
 }
 
-/// `body { padding: 32px; spacing: 14px }`.
 const BODY_PADDING: f32 = 32.0;
 const BODY_SPACING: f32 = 14.0;
 
-/// A meta column's text box: `padding: 2px 4px`, `spacing: 2px`, and its two
-/// font sizes.
 const META_PADDING: Padding = Padding {
     top: 2.0,
     right: 4.0,
@@ -68,63 +51,66 @@ const META_SPACING: f32 = 2.0;
 const META_LABEL_SIZE: f32 = 12.0;
 const META_VALUE_SIZE: f32 = 15.0;
 
-/// `Theme.default-text-color.with-alpha(0.8)` on a meta label.
 const META_LABEL_ALPHA: f32 = 0.8;
 
-/// `transparentize(0.1)`: the meta values, the summary and a log line's own
-/// fallback colour.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// The exit line's `transparentize(0.4)`.
 const EXIT_ALPHA: f32 = 0.6;
 
-/// `MetaSeparator`: 17×26, with a 1px line at `x: 8px`.
 const SEPARATOR_WIDTH: f32 = 17.0;
 const SEPARATOR_HEIGHT: f32 = 26.0;
 const SEPARATOR_INSET: f32 = 8.0;
 const SEPARATOR_LINE: f32 = 1.0;
 
-/// The summary's `font-size: 15px`, the exit line's 12px and the keyword line's
-/// 12px.
 const SUMMARY_SIZE: f32 = 15.0;
 const EXIT_SIZE: f32 = 12.0;
 const KEYWORDS_SIZE: f32 = 12.0;
 
-/// The reasons' `spacing: 3px`, at 12px.
 const REASONS_SPACING: f32 = 3.0;
 const REASON_SIZE: f32 = 12.0;
 
-/// `LogLine`'s `font-size: 11px`.
 const LOG_SIZE: f32 = 11.0;
 
-/// The log card: `border-radius: 8px`, a 1px `surface-0` hairline at 0.55, a
-/// `crust` fill at 0.72 and `padding: 12px`.
 const LOG_RADIUS: f32 = 8.0;
 const LOG_BORDER_ALPHA: f32 = 0.55;
 const LOG_BACKGROUND_ALPHA: f32 = 0.72;
 const LOG_PADDING: f32 = 12.0;
 
-/// One crash-analysis match: `CrashReason.rule` and the fields it captured.
+/// The syntax class of one line of a crash report or log.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LogLineKind {
+    #[default]
+    Plain,
+    Stack,
+    Caused,
+    Muted,
+    Header,
+    Error,
+    Warning,
+    Info,
+    Debug,
+    Trace,
+}
+
+/// One crash-analysis match: its rule code and the fields it captured.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrashReason {
     pub rule: String,
     pub fields: String,
 }
 
-/// One row of `CrashState.detail-lines`: a line and the colour it deserves.
+/// One row of the detail log: a line and the colour it deserves.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrashLogLine {
     pub text: String,
-    /// `error`, `warning`, `info`, `debug`, `trace`, `stack`, `caused`, `header`,
-    /// `muted`, or anything else for the plain text colour.
-    pub kind: String,
+    pub kind: LogLineKind,
 }
 
 /// The crash report's panel.
 #[derive(Debug, Default)]
 pub struct CrashPanel {
     instance_name: String,
-    loader: String,
+    loader: ModLoaderKind,
     minecraft_version: String,
     launcher_version: String,
     allocated_memory: String,
@@ -132,7 +118,7 @@ pub struct CrashPanel {
     java_version: String,
     summary: String,
     exit_code_number: String,
-    exit_kind: String,
+    exit_kind: Option<ExitType>,
     reason_items: Vec<CrashReason>,
     keywords: String,
     detail_lines: Vec<CrashLogLine>,
@@ -143,79 +129,71 @@ impl CrashPanel {
         Self::default()
     }
 
-    /// `CrashState.instance-name`: the crashed instance's card.
+    /// The crashed instance's card.
     pub fn instance_name(mut self, instance_name: impl Into<String>) -> Self {
         self.instance_name = instance_name.into();
         self
     }
 
-    /// `CrashState.loader`: the instance's mod loader, empty for vanilla.
-    pub fn loader(mut self, loader: impl Into<String>) -> Self {
-        self.loader = loader.into();
+    /// The instance's mod loader.
+    pub fn loader(mut self, loader: ModLoaderKind) -> Self {
+        self.loader = loader;
         self
     }
 
-    /// `CrashState.minecraft-version`.
     pub fn minecraft_version(mut self, minecraft_version: impl Into<String>) -> Self {
         self.minecraft_version = minecraft_version.into();
         self
     }
 
-    /// `CrashState.launcher-version`.
     pub fn launcher_version(mut self, launcher_version: impl Into<String>) -> Self {
         self.launcher_version = launcher_version.into();
         self
     }
 
-    /// `CrashState.allocated-memory`, shown against `total_memory`.
+    /// Shown against `total_memory`.
     pub fn allocated_memory(mut self, allocated_memory: impl Into<String>) -> Self {
         self.allocated_memory = allocated_memory.into();
         self
     }
 
-    /// `CrashState.total-memory`.
     pub fn total_memory(mut self, total_memory: impl Into<String>) -> Self {
         self.total_memory = total_memory.into();
         self
     }
 
-    /// `CrashState.java-version`.
     pub fn java_version(mut self, java_version: impl Into<String>) -> Self {
         self.java_version = java_version.into();
         self
     }
 
-    /// `CrashState.summary`: one line naming the crash.
+    /// One line naming the crash.
     pub fn summary(mut self, summary: impl Into<String>) -> Self {
         self.summary = summary.into();
         self
     }
 
-    /// `CrashState.exit-code-number`.
     pub fn exit_code_number(mut self, exit_code_number: impl Into<String>) -> Self {
         self.exit_code_number = exit_code_number.into();
         self
     }
 
-    /// `CrashState.exit-kind`: empty draws no exit line at all.
-    pub fn exit_kind(mut self, exit_kind: impl Into<String>) -> Self {
-        self.exit_kind = exit_kind.into();
+    /// The exit kind; absent draws no exit line at all.
+    pub fn exit_kind(mut self, exit_kind: ExitType) -> Self {
+        self.exit_kind = Some(exit_kind);
         self
     }
 
-    /// `CrashState.reason-items`.
     pub fn reason_items(mut self, reason_items: Vec<CrashReason>) -> Self {
         self.reason_items = reason_items;
         self
     }
 
-    /// `CrashState.keywords`.
     pub fn keywords(mut self, keywords: impl Into<String>) -> Self {
         self.keywords = keywords.into();
         self
     }
 
-    /// `CrashState.detail-lines`.
     pub fn detail_lines(mut self, detail_lines: Vec<CrashLogLine>) -> Self {
         self.detail_lines = detail_lines;
         self
@@ -224,7 +202,7 @@ impl CrashPanel {
     pub fn view<Message: Clone + 'static>(self, tokens: Tokens) -> Element<'static, Message> {
         let instance = InstanceCard::new(tokens)
             .name(self.instance_name.clone())
-            .loader(self.loader.clone())
+            .loader(self.loader)
             .minecraft_version(self.minecraft_version.clone())
             .version_always(true);
 
@@ -255,9 +233,9 @@ impl CrashPanel {
                 .color(fade(tokens.default_text_color, LABEL_ALPHA)),
         );
 
-        if !self.exit_kind.is_empty() {
+        if let Some(exit_kind) = self.exit_kind {
             body = body.push(
-                text(exit_line(&self.exit_code_number, &self.exit_kind))
+                text(exit_line(&self.exit_code_number, exit_kind))
                     .size(EXIT_SIZE)
                     .font(tokens.body_font())
                     .wrapping(iced::widget::text::Wrapping::Word)
@@ -306,8 +284,6 @@ impl CrashPanel {
         ScrollView::new(tokens, scrolling).view()
     }
 
-    /// `log-card`: every line stacked at its own height, so the card grows with
-    /// the report.
     fn view_log<Message: 'static>(self, tokens: Tokens) -> Element<'static, Message> {
         let mut lines = column![].spacing(0).width(Length::Fill);
 
@@ -331,7 +307,7 @@ impl CrashPanel {
     }
 }
 
-/// The runtime facts' label/value pair, `MetaColumn`.
+/// A runtime fact's label/value pair.
 #[derive(Debug, Clone)]
 struct MetaColumn<'a> {
     label: Cow<'a, str>,
@@ -367,7 +343,7 @@ impl<'a> MetaColumn<'a> {
     }
 }
 
-/// `MetaSeparator`: a hairline between two meta columns.
+/// A hairline between two meta columns.
 #[derive(Debug, Clone, Copy)]
 struct MetaSeparator;
 
@@ -395,8 +371,7 @@ impl MetaSeparator {
     }
 }
 
-/// `LogLine`: one line of the report tail, in the monospace face and the colour
-/// its kind deserves.
+/// One line of the report tail in the monospace face.
 struct LogLine {
     line: CrashLogLine,
 }
@@ -414,7 +389,7 @@ impl LogLine {
             self.line.text
         };
 
-        let font = if line_italic(&self.line.kind) {
+        let font = if line_italic(self.line.kind) {
             Font {
                 style: font::Style::Italic,
                 ..tokens.mono_font()
@@ -427,22 +402,20 @@ impl LogLine {
             .size(LOG_SIZE)
             .font(font)
             .wrapping(iced::widget::text::Wrapping::Word)
-            .color(line_color(tokens, &self.line.kind))
+            .color(line_color(tokens, self.line.kind))
             .width(Length::Fill)
             .into()
     }
 }
 
-/// `CrashText.summary`: the game's own description, translated when it names a
-/// cause the launcher knows.
+/// The game's own description.
 pub fn summary(source: &str) -> &str {
-    // Translating this one cause is owed; the source is handed back unchanged.
     source
 }
 
-/// `CrashText.exit-line`: the exit kind is kept apart from the code so the
-/// sentence and the kind's name can both be translated.
-pub fn exit_line(code: &str, kind: &str) -> String {
+/// The exit kind is kept apart from the code so the sentence and the kind's name
+/// can both be translated.
+pub fn exit_line(code: &str, kind: ExitType) -> String {
     if code.is_empty() {
         crate::i18n::crash::crash_text::exit().replace("{}", exit_kind(kind))
     } else {
@@ -450,20 +423,17 @@ pub fn exit_line(code: &str, kind: &str) -> String {
     }
 }
 
-/// `CrashText.exit-kind`.
-pub fn exit_kind(kind: &str) -> &str {
+fn exit_kind(kind: ExitType) -> &'static str {
     match kind {
-        "JVM_ERROR" => crate::i18n::crash::crash_text::jvm_error(),
-        "APPLICATION_ERROR" => crate::i18n::crash::crash_text::application_error(),
-        "SIGKILL" => crate::i18n::crash::crash_text::killed_by_the_system(),
-        "INTERRUPTED" => crate::i18n::crash::crash_text::interrupted(),
-        "NORMAL" => crate::i18n::crash::crash_text::normal_exit(),
-        other => other,
+        ExitType::JvmError => crate::i18n::crash::crash_text::jvm_error(),
+        ExitType::ApplicationError => crate::i18n::crash::crash_text::application_error(),
+        ExitType::Sigkill => crate::i18n::crash::crash_text::killed_by_the_system(),
+        ExitType::Interrupted => crate::i18n::crash::crash_text::interrupted(),
+        ExitType::Normal => crate::i18n::crash::crash_text::normal_exit(),
     }
 }
 
-/// `CrashText.reason-line`: one analysis rule, with the fields it captured when
-/// it captured any.
+/// One analysis rule, with the fields it captured when it captured any.
 pub fn reason_line(rule: &str, fields: &str) -> String {
     if fields.is_empty() {
         reason(rule).to_owned()
@@ -472,8 +442,7 @@ pub fn reason_line(rule: &str, fields: &str) -> String {
     }
 }
 
-/// `CrashText.reason`: a crashed-launcher analysis rule, named the way a reader
-/// can act on it.
+/// A crash-analysis rule, named the way a reader can act on it.
 pub fn reason(rule: &str) -> &str {
     match rule {
         "OPENJ9" => crate::i18n::crash::crash_text::openj9_is_not_supported(),
@@ -563,24 +532,24 @@ pub fn reason(rule: &str) -> &str {
     }
 }
 
-/// `CrashText.line-color`: the colour a report line is drawn in.
-pub fn line_color(tokens: Tokens, kind: &str) -> Color {
+/// The colour a report line is drawn in.
+pub fn line_color(tokens: Tokens, kind: LogLineKind) -> Color {
     match kind {
-        "error" => tokens.red,
-        "warning" => tokens.yellow,
-        "info" => tokens.blue,
-        "debug" => tokens.overlay_2,
-        "trace" | "stack" => tokens.overlay_1,
-        "caused" => tokens.peach,
-        "header" => tokens.mauve,
-        "muted" => tokens.overlay_0,
-        _ => fade(tokens.default_text_color, LABEL_ALPHA),
+        LogLineKind::Error => tokens.red,
+        LogLineKind::Warning => tokens.yellow,
+        LogLineKind::Info => tokens.blue,
+        LogLineKind::Debug => tokens.overlay_2,
+        LogLineKind::Trace | LogLineKind::Stack => tokens.overlay_1,
+        LogLineKind::Caused => tokens.peach,
+        LogLineKind::Header => tokens.mauve,
+        LogLineKind::Muted => tokens.overlay_0,
+        LogLineKind::Plain => fade(tokens.default_text_color, LABEL_ALPHA),
     }
 }
 
-/// `CrashText.line-italic`: a stack frame is set in italic.
-pub fn line_italic(kind: &str) -> bool {
-    kind == "stack"
+/// A stack frame is set in italic.
+pub fn line_italic(kind: LogLineKind) -> bool {
+    kind == LogLineKind::Stack
 }
 
 /// No per-widget opacity in iced: each colour carries the alpha instead.
@@ -593,10 +562,14 @@ fn fade(mut color: Color, factor: f32) -> Color {
 mod tests {
     use iced::Element;
 
+    use launch::crash::ExitType;
+
     use super::{
-        CrashLogLine, CrashPanel, CrashReason, exit_line, line_italic, reason, reason_line, summary,
+        CrashLogLine, CrashPanel, CrashReason, LogLineKind, exit_line, line_italic, reason,
+        reason_line, summary,
     };
     use crate::graphics::theme::{Flavor, Tokens};
+    use crate::graphics::widgets::ModLoaderKind;
 
     #[test]
     fn a_known_rule_is_named_and_an_unknown_one_is_left_as_it_came() {
@@ -611,12 +584,15 @@ mod tests {
 
     #[test]
     fn the_exit_line_keeps_the_code_and_the_kind_apart() {
-        assert_eq!(exit_line("", "SIGKILL"), "Exit: killed by the system");
         assert_eq!(
-            exit_line("1", "APPLICATION_ERROR"),
+            exit_line("", ExitType::Sigkill),
+            "Exit: killed by the system"
+        );
+        assert_eq!(
+            exit_line("1", ExitType::ApplicationError),
             "Exit code: 1 (application error)"
         );
-        assert_eq!(exit_line("", "WHATEVER"), "Exit: WHATEVER");
+        assert_eq!(exit_line("", ExitType::Normal), "Exit: normal exit");
     }
 
     #[test]
@@ -633,8 +609,8 @@ mod tests {
 
     #[test]
     fn a_stack_frame_is_the_only_italic_line() {
-        assert!(line_italic("stack"));
-        assert!(!line_italic("error"));
+        assert!(line_italic(LogLineKind::Stack));
+        assert!(!line_italic(LogLineKind::Error));
     }
 
     #[test]
@@ -646,12 +622,12 @@ mod tests {
         }];
         let lines = [CrashLogLine {
             text: "java.lang.OutOfMemoryError".to_owned(),
-            kind: "error".to_owned(),
+            kind: LogLineKind::Error,
         }];
 
         let full = CrashPanel::new()
             .instance_name("New World")
-            .loader("fabric")
+            .loader(ModLoaderKind::Fabric)
             .minecraft_version("1.20.1")
             .launcher_version("3.0.0")
             .allocated_memory("4G")
@@ -659,7 +635,7 @@ mod tests {
             .java_version("21")
             .summary("Out of memory")
             .exit_code_number("1")
-            .exit_kind("APPLICATION_ERROR")
+            .exit_kind(ExitType::ApplicationError)
             .reason_items(reasons.to_vec())
             .keywords("OutOfMemoryError")
             .detail_lines(lines.to_vec());

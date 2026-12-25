@@ -2,31 +2,18 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The wizard's own pressable fills: a `Rectangle` with a `TouchArea`, whose
-//! `background` eases between a resting, a hovered and a pressed colour.
+//! The wizard's pressable fills, easing between a resting, hovered and pressed
+//! colour.
 //!
-//! The wizard draws seven of them — the language tiles, the import buttons, the
-//! footer buttons, the header's close button, the service buttons of the
-//! account-add selector, and that step's two copy boxes — and they differ only in
-//! their colours, sizes and durations. They are one widget here because an
-//! animated background needs a `State` of its own, and seven copies of that state
-//! machine is how the seven fades would drift apart.
+//! One widget keeps the animation state in one place for the language tiles,
+//! import buttons, footer buttons, close button, service selector and copy boxes.
+//! The widget eases the background colour, including changes no pointer makes
+//! through [`Durations::paint`].
 //!
-//! The widget eases the *background colour*, not a hover factor: it keeps the pair
-//! it is moving between and the
-//! fraction of the way across, which is what `ThemeProvider`
-//! does for the whole palette. That also carries the changes no pointer makes —
-//! the language tile that becomes selected keeps its 200ms fade — through
-//! [`Durations::paint`].
-//!
-//! Two parts are the caller's because they are its colours:
-//!
-//! * `opacity` has no iced counterpart, so [`PointerFill::opacity`] multiplies
-//!   into the fills this file draws and the caller applies the same factor to the
-//!   text or icon it puts inside.
-//! * The white "wash" the import and footer buttons layer *over* their fill is
-//!   [`PointerFill::wash`], drawn between the fill and the content, so the `error`
-//!   variant repaints underneath it.
+//! iced has no per-element opacity, so [`PointerFill::opacity`] multiplies into
+//! the fills here and the caller applies the same factor to its content. The wash
+//! is drawn over the fill and under the content so an error variant repaints
+//! underneath it.
 
 use std::time::Duration;
 
@@ -110,19 +97,19 @@ impl<'a, Message> PointerFill<'a, Message> {
         }
     }
 
-    /// `background` while neither hovered nor pressed.
+    /// The fill while neither hovered nor pressed.
     pub fn rest(mut self, rest: Color) -> Self {
         self.rest = rest;
         self
     }
 
-    /// `background` while hovered.
+    /// The fill while hovered.
     pub fn hover(mut self, hover: Color) -> Self {
         self.hover = hover;
         self
     }
 
-    /// `background` while pressed.
+    /// The fill while pressed.
     pub fn press(mut self, press: Color) -> Self {
         self.press = press;
         self
@@ -134,7 +121,7 @@ impl<'a, Message> PointerFill<'a, Message> {
         self
     }
 
-    /// The rectangle's `border`, as iced writes one: colour, width and radius.
+    /// The border: colour, width and radius.
     pub fn border(mut self, border: Border) -> Self {
         self.border = border;
         self
@@ -159,19 +146,18 @@ impl<'a, Message> PointerFill<'a, Message> {
         self
     }
 
-    /// `opacity: inactive ? 0.7 : 1.0`, multiplied into the fills and the wash.
+    /// Multiplied into the fills and the wash.
     pub fn opacity(mut self, opacity: f32) -> Self {
         self.opacity = opacity;
         self
     }
 
-    /// A `TouchArea` that is not `enabled` takes no pointer at all.
+    /// A disabled fill takes no pointer at all.
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
     }
 
-    /// `clicked`.
     pub fn on_press(mut self, message: Message) -> Self {
         self.on_press = Some(message);
         self
@@ -237,8 +223,8 @@ struct State {
     fraction: Animation<f32>,
     /// The paint `draw` should reach for, kept because `draw` has no `Instant`.
     current: Paint,
-    /// Latched between the press and the release, so dragging off the control
-    /// cancels the click the way a `TouchArea` does.
+    /// Latched between press and release, so dragging off the control cancels
+    /// the click.
     pressed: bool,
     /// The pointer state the last transition was started for.
     last: Option<(bool, bool)>,

@@ -2,15 +2,10 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The confirmation dialog's modal shell and layout, modelled after osu's
-//! `PopupDialog`.
-//!
-//! A popup dialog is a scrim over the window with a centred card: a badge whose
-//! ring grows around the icon as the card springs in, a centred header and
-//! body, an optional content slot, and a vertical stack of full-width action
-//! buttons. The card scales and fades in with the spring curve and scales and
-//! fades back out on the way out; the icon ring and glyph play their own
-//! entrance on a delayed clock.
+//! The confirmation dialog's modal shell and layout: a scrim over the window
+//! with a centred card, a badge whose ring grows around the icon as the card
+//! springs in, a centred header and body, an optional content slot, and a
+//! vertical stack of full-width action buttons.
 
 use std::borrow::Cow;
 use std::time::Duration;
@@ -73,7 +68,7 @@ const ICON_ALPHA: f32 = 0.9;
 const SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 113.0 / 255.0);
 const SHADOW_BLUR: f32 = 50.0;
 
-/// osu's `Easing.OutElasticHalf`, the curve its popup dialog springs in on.
+/// The spring curve the card enters on.
 fn out_elastic_half(x: f32) -> f32 {
     const ELASTIC_CONST: f64 = 2.0 * std::f64::consts::PI / 0.3;
     const ELASTIC_CONST2: f64 = 0.3 / 4.0;

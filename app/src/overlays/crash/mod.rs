@@ -8,4 +8,4 @@ pub mod controller;
 pub mod crash_panel;
 pub(crate) mod report;
 
-pub use crash_panel::{CrashLogLine, CrashPanel, CrashReason};
+pub use crash_panel::{CrashLogLine, CrashPanel, CrashReason, LogLineKind};

@@ -2,47 +2,36 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Window size, memory and the advanced launch
-//! options.
+//! Window size, memory and the advanced launch options.
 //!
-//! The view takes the values as [`GameConfig`] and reports each change as its own
-//! [`Message`]. The two
-//! `edited` callbacks that call `AppConfig.changed()` are the caller's save, as
-//! is writing the value back.
-//!
-//! `reset` writes nine keys and saves once: the caller owns that, because it
-//! owns the configuration.
+//! The view takes values as [`GameConfig`] and reports changes as [`Message`];
+//! the caller writes them back and owns the save.
 
 use iced::widget::{Column, container, row, text};
 use iced::{Element, Length, Padding, Pixels};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{Input, Select, SettingCollapse, SettingGroup, SettingItem, Switch};
+use crate::services::config::{gc_from_str, gc_to_str};
+use instance::GC;
 
-/// The rows' `spacing: 16px`, and their default `padding-left/right: 8px`.
 const SECTION_SPACING: f32 = 16.0;
 const GROUP_INSET: f32 = 8.0;
 
-/// `spacer-16`, `spacer-8` and `spacer-mb`: the gaps inside a row.
 const SPACER_16: f32 = 16.0;
 const SPACER_8: f32 = 8.0;
 
-/// The `input-width: 100px` of the two size fields and of the heap field.
 const FIELD_WIDTH: f32 = 100.0;
 
-/// The `input-width: 260px` of every advanced field.
 const ADVANCED_FIELD_WIDTH: f32 = 260.0;
 
-/// The labels beside a field: `font-size: 12px`, at `transparentize(0.1)`.
 const SIDE_LABEL_SIZE: f32 = 12.0;
 const LABEL_ALPHA: f32 = 0.9;
 
-/// `Basic settings`.
 fn group_basic() -> &'static str {
     crate::i18n::settings::game::basic_settings()
 }
 
-/// `Game window size`, `Quit launcher after launching game`.
 fn window_size() -> &'static str {
     crate::i18n::settings::game::game_window_size()
 }
@@ -50,12 +39,10 @@ fn quit_after_launch() -> &'static str {
     crate::i18n::settings::game::quit_launcher_after_launching_game()
 }
 
-/// `Fullscreen`.
 fn fullscreen() -> &'static str {
     crate::i18n::settings::game::fullscreen()
 }
 
-/// `W` and `H`, the two size fields' placeholders.
 fn width_placeholder() -> &'static str {
     crate::i18n::settings::game::w()
 }
@@ -63,8 +50,6 @@ fn height_placeholder() -> &'static str {
     crate::i18n::settings::game::h()
 }
 
-/// `Memory`, `Auto-allocate memory`,
-/// `Manual memory allocation` and its description.
 fn memory() -> &'static str {
     crate::i18n::settings::game::memory()
 }
@@ -78,15 +63,12 @@ fn manual_memory_description() -> &'static str {
     crate::i18n::settings::game::manually_set_the_maximum_java_heap_size()
 }
 
-/// `MB`, the unit label after the heap field.
 const MEGABYTES: &str = "MB";
 
-/// `Advanced launch options`.
 fn advanced() -> &'static str {
     crate::i18n::settings::game::advanced_launch_options()
 }
 
-/// The advanced rows' titles and descriptions, in order.
 fn gc() -> &'static str {
     crate::i18n::settings::game::java_garbage_collector()
 }
@@ -143,11 +125,9 @@ fn skip_file_check() -> &'static str {
     crate::i18n::settings::game::skip_game_file_check()
 }
 
-/// The four garbage collectors `AppConfig.gc` picks between; the labels are the
-/// keys themselves.
+/// The four garbage collectors, whose labels are the keys themselves.
 const COLLECTORS: [&str; 4] = ["G1", "Z", "Parallel", "Serial"];
 
-/// The `AppConfig` keys this section reads.
 #[derive(Debug, Clone, Copy)]
 pub struct GameConfig<'a> {
     pub launch_width: &'a str,
@@ -156,7 +136,7 @@ pub struct GameConfig<'a> {
     pub quit_after_launch: bool,
     pub auto_memory: bool,
     pub max_memory: &'a str,
-    pub gc: &'a str,
+    pub gc: GC,
     pub extra_jvm_args: &'a str,
     pub extra_mc_args: &'a str,
     pub extra_class_paths: &'a str,
@@ -169,9 +149,7 @@ pub struct GameConfig<'a> {
 }
 
 impl Default for GameConfig<'_> {
-    /// `LaunchConfig::default`: the memory booleans on, 854x480, and `G1` as the
-    /// collector — a section that
-    /// matches it offers no reset.
+    /// The memory booleans on, 854x480, and `G1` as the collector.
     fn default() -> Self {
         Self {
             launch_width: "854",
@@ -180,7 +158,7 @@ impl Default for GameConfig<'_> {
             quit_after_launch: false,
             auto_memory: true,
             max_memory: "2048",
-            gc: "G1",
+            gc: GC::G1,
             extra_jvm_args: "",
             extra_mc_args: "",
             extra_class_paths: "",
@@ -194,7 +172,6 @@ impl Default for GameConfig<'_> {
     }
 }
 
-/// `COLLECTORS`, materialised once so a section borrows the table and not itself.
 mod tables {
     use std::sync::OnceLock;
 
@@ -211,7 +188,6 @@ mod tables {
 pub struct SettingsGame<'a> {
     config: GameConfig<'a>,
     group_inset: f32,
-    /// `COLLECTORS`, materialised once; see the note in `accessibility`.
     collectors: &'static [String],
 }
 
@@ -224,23 +200,21 @@ impl<'a> SettingsGame<'a> {
         }
     }
 
-    /// `AppConfig`.
     pub fn config(mut self, config: GameConfig<'a>) -> Self {
         self.config = config;
         self
     }
 
-    /// `group-inset`: the 8px each group carries, which the setup wizard drops
-    /// by passing `0px`.
+    /// The inset each group carries; the setup wizard drops it by passing `0.0`.
     pub fn group_inset(mut self, group_inset: f32) -> Self {
         self.group_inset = group_inset;
         self
     }
 
-    /// `advanced-changed`: whether any advanced key differs from its default, so
-    /// the reset button is worth showing.
+    /// Whether any advanced key differs from its default, so the reset button
+    /// is worth showing.
     pub fn advanced_changed(&self) -> bool {
-        self.config.gc != "G1"
+        self.config.gc != GC::G1
             || !self.config.extra_jvm_args.is_empty()
             || !self.config.extra_mc_args.is_empty()
             || !self.config.extra_class_paths.is_empty()
@@ -334,8 +308,8 @@ impl<'a> SettingsGame<'a> {
                 SettingItem::new(tokens, gc()).trailing(
                     Select::new(tokens, self.collectors)
                         .display_name(self.collectors)
-                        .value(self.config.gc)
-                        .on_selected(Message::Gc)
+                        .value(gc_to_str(&self.config.gc))
+                        .on_selected(|name| Message::Gc(gc_from_str(&name)))
                         .view(),
                 ),
             )
@@ -432,7 +406,7 @@ impl<'a> SettingsGame<'a> {
     }
 }
 
-/// One advanced row: a title, its description and a 260px field.
+/// One advanced row: a title, its description and a field.
 fn advanced_text_row<'a, Message: Clone + 'a>(
     tokens: Tokens,
     title: &'a str,
@@ -451,7 +425,6 @@ fn advanced_text_row<'a, Message: Clone + 'a>(
         )
 }
 
-/// The small label beside a field: `font-size: 12px`, `transparentize(0.1)`.
 fn side_label<'a, Message: 'a>(
     tokens: Tokens,
     label: impl Into<std::borrow::Cow<'a, str>>,
@@ -469,8 +442,7 @@ fn fade(mut color: iced::Color, alpha: f32) -> iced::Color {
     color
 }
 
-/// `SettingsGame`'s callbacks: every save is the caller's, and each field reports
-/// the value it is moving to.
+/// The section's callbacks; each field reports the value it is moving to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
     LaunchWidth(String),
@@ -479,7 +451,7 @@ pub enum Message {
     QuitAfterLaunch(bool),
     AutoMemory(bool),
     MaxMemory(String),
-    Gc(String),
+    Gc(GC),
     ExtraJvmArgs(String),
     ExtraMcArgs(String),
     ExtraClassPaths(String),
@@ -489,7 +461,7 @@ pub enum Message {
     IgnoreInvalidCerts(bool),
     IgnorePatchDiscrepancies(bool),
     SkipFileCheck(bool),
-    /// `reset`: nine keys go back to their defaults in one save.
+    /// Nine keys go back to their defaults in one save.
     ResetAdvanced,
 }
 
@@ -497,12 +469,13 @@ pub enum Message {
 mod tests {
     use super::{GameConfig, Message, SettingsGame};
     use crate::graphics::theme::Tokens;
+    use instance::GC;
 
     fn game() -> SettingsGame<'static> {
         SettingsGame::new(GameConfig {
             launch_width: "854",
             launch_height: "480",
-            gc: "G1",
+            gc: GC::G1,
             skip_file_check: true,
             ..GameConfig::default()
         })
@@ -520,14 +493,13 @@ mod tests {
         assert!(edited.advanced_changed());
 
         let collector = SettingsGame::new(GameConfig {
-            gc: "Z",
+            gc: GC::Z,
             ..GameConfig::default()
         });
         assert!(collector.advanced_changed());
     }
 
-    /// The setup wizard drops the drawer's 8px inset; passing `0px` closes the
-    /// section up to its group.
+    /// The setup wizard drops the drawer's inset.
     #[test]
     fn the_group_inset_can_be_dropped() {
         let section = game().group_inset(0.0);
@@ -537,8 +509,7 @@ mod tests {
         assert_eq!(section.as_widget().size_hint().width, iced::Length::Fill);
     }
 
-    /// `skip-file-check` is not part of `advanced-changed`, so a section that
-    /// only moved it still offers no reset.
+    /// Skipping the file check is not an advanced change.
     #[test]
     fn skipping_the_file_check_is_not_an_advanced_change() {
         let section = SettingsGame::new(GameConfig {

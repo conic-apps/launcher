@@ -4,9 +4,8 @@
 
 //! "Sign in with Yggdrasil", the add-account overlay's third-party screen.
 //!
-//! The flow first asks only for the server's API root; the caller checks that
-//! it answers before mounting the username and password form. After signing in
-//! it either stores the single profile directly or shows the chooser.
+//! The flow asks for the server's API root, checks it, then collects credentials
+//! and either stores the single profile or shows the chooser.
 
 use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{Space, column, container, image, row, text};
@@ -21,44 +20,50 @@ use crate::graphics::widgets::controls::loading::Loading;
 use crate::overlays::account_add::action_button::{Action, action_button};
 use crate::overlays::pressable_fill::PressableFill;
 
-/// The supporting text's `font-size` and `line-height-factor`.
 const DESCRIPTION_SIZE: f32 = 13.5;
 const DESCRIPTION_LINE_FACTOR: f32 = 1.35;
 const BODY_ALPHA: f32 = 0.86;
-/// The sub-label's and server line's `font-size`.
 const HINT_SIZE: f32 = 12.0;
 const SERVER_LABEL_SIZE: f32 = 13.0;
-/// The fields fill the narrow panel.
 const INPUT_WIDTH: Length = Length::Fill;
-/// The status and error cards' corner radius.
 const CARD_RADIUS: f32 = 10.0;
-/// The rows' `padding-top` under the supporting text.
 const PROFILES_TOP: f32 = 8.0;
-/// The buttons' `padding-top`, and the gaps between two of them.
 const BUTTON_TOP: f32 = 12.0;
-/// The wait screen's box.
 const PROCESSING_HEIGHT: f32 = 180.0;
-/// The spinner's box and its padding.
 const LOADING_SIZE: f32 = 40.0;
 const LOADING_STROKE: f32 = 5.0;
 const LOADING_GAP: f32 = 12.0;
-/// The chooser: a row is 44px in a list that stops growing at 234px, 8px apart,
-/// inside 2px of vertical and 4px of horizontal padding.
 const PROFILE_HEIGHT: f32 = 44.0;
 const PROFILE_RADIUS: f32 = 10.0;
 const PROFILE_GAP: f32 = 8.0;
 const LIST_TOP: f32 = 2.0;
 const LIST_SIDE: f32 = 4.0;
 const LIST_MAX_HEIGHT: f32 = 234.0;
-/// Where a row puts its checkbox, its head and its name.
 const CHECKBOX_SLOT: f32 = 24.0;
 const ROW_INSET: f32 = 10.0;
 const HEAD_SIZE: f32 = 28.0;
 const NAME_TOP: f32 = 10.0;
-/// The row's `animate background { duration: 150ms }`.
 const ROW_FADE: std::time::Duration = std::time::Duration::from_millis(150);
-/// `opacity: added ? 0.4 : 1.0`.
 const ADDED_ALPHA: f32 = 0.42;
+
+/// Which screen the Yggdrasil flow shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum YggdrasilView {
+    /// The API-root field.
+    ApiRoot,
+    /// Checking that the API root answers.
+    Checking,
+    /// The username and password form.
+    Credentials,
+    /// The setup wizard's combined API-root and credentials form.
+    Form,
+    /// Signing in or storing profiles.
+    Processing,
+    /// The last attempt failed.
+    Error,
+    /// The profile chooser.
+    Profiles,
+}
 
 /// One profile the auth server answered with, as a chooser row.
 #[derive(Debug, Clone)]
@@ -78,25 +83,23 @@ pub struct YggdrasilProfileItem {
 pub enum Message {
     /// The API-root field changed.
     ApiRoot(String),
-    /// "Continue": check that the API root answers before asking for credentials.
+    /// Check that the API root answers before asking for credentials.
     ConfirmApiRoot,
-    /// `yggdrasil-username`.
     Username(String),
-    /// `yggdrasil-password`.
     Password(String),
     /// "Verify and add profile".
     Submit,
     /// The auth service line was clicked.
     OpenServerHomepage,
-    /// `yggdrasil-add-profiles`.
+    /// Store the selected profiles.
     AddProfiles,
-    /// `toggle-yggdrasil-profile`, by row.
+    /// Toggle a chooser row.
     ToggleProfile(usize),
 }
 
 /// "Sign in with Yggdrasil".
 pub struct AccountAddYggdrasil<'a> {
-    view: &'a str,
+    view: YggdrasilView,
     api_root: &'a str,
     username: &'a str,
     password: &'a str,
@@ -111,7 +114,7 @@ impl<'a> AccountAddYggdrasil<'a> {
     /// The defaults: the API-root page, empty.
     pub fn new() -> Self {
         Self {
-            view: "api-root",
+            view: YggdrasilView::ApiRoot,
             api_root: "",
             username: "",
             password: "",
@@ -123,57 +126,50 @@ impl<'a> AccountAddYggdrasil<'a> {
         }
     }
 
-    /// `yggdrasil-view`: `"api-root"`, `"checking"`, `"credentials"`,
-    /// `"processing"`, `"error"` or `"profiles"`.
-    pub fn view_name(mut self, view: &'a str) -> Self {
+    /// Which screen is shown.
+    pub fn view_state(mut self, view: YggdrasilView) -> Self {
         self.view = view;
         self
     }
 
-    /// `yggdrasil-api-root`.
     pub fn api_root(mut self, api_root: &'a str) -> Self {
         self.api_root = api_root;
         self
     }
 
-    /// `yggdrasil-username`.
     pub fn username(mut self, username: &'a str) -> Self {
         self.username = username;
         self
     }
 
-    /// `yggdrasil-password`.
     pub fn password(mut self, password: &'a str) -> Self {
         self.password = password;
         self
     }
 
-    /// `yggdrasil-error`: the lookup or sign-in failure.
+    /// The lookup or sign-in failure.
     pub fn error(mut self, error: &'a str) -> Self {
         self.error = error;
         self
     }
 
-    /// `yggdrasil-server-name`: the `meta.serverName` the API root answered
-    /// with, or the API root itself.
+    /// The server name the API root answered with, or the API root itself.
     pub fn server_name(mut self, server_name: &'a str) -> Self {
         self.server_name = server_name;
         self
     }
 
-    /// The auth server's homepage from `meta.links.homepage`, or empty.
+    /// The auth server's homepage, or empty.
     pub fn server_homepage(mut self, server_homepage: &'a str) -> Self {
         self.server_homepage = server_homepage;
         self
     }
 
-    /// `yggdrasil-profiles`.
     pub fn profiles(mut self, profiles: &'a [YggdrasilProfileItem]) -> Self {
         self.profiles = profiles;
         self
     }
 
-    /// `yggdrasil-has-selection`.
     pub fn has_selection(mut self, has_selection: bool) -> Self {
         self.has_selection = has_selection;
         self
@@ -181,12 +177,12 @@ impl<'a> AccountAddYggdrasil<'a> {
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         match self.view {
-            "checking" => self.checking(tokens),
-            "credentials" => self.credentials(tokens),
-            "processing" => self.processing(tokens),
-            "error" => self.error_view(tokens),
-            "profiles" => self.profiles_view(tokens),
-            _ => self.api_root_view(tokens),
+            YggdrasilView::Checking => self.checking(tokens),
+            YggdrasilView::Credentials => self.credentials(tokens),
+            YggdrasilView::Processing => self.processing(tokens),
+            YggdrasilView::Error => self.error_view(tokens),
+            YggdrasilView::Profiles => self.profiles_view(tokens),
+            YggdrasilView::ApiRoot | YggdrasilView::Form => self.api_root_view(tokens),
         }
     }
 
@@ -566,7 +562,7 @@ fn server_label<'a>(tokens: Tokens, name: &'a str, homepage: &'a str) -> Element
         .into()
 }
 
-/// `height: min(234px, 4px + length*44px + max(0, length - 1)*8px)`.
+/// The chooser list's height, capped at its maximum.
 fn list_height(rows: usize) -> f32 {
     let gaps = rows.saturating_sub(1) as f32;
 

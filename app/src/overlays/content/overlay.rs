@@ -2,12 +2,10 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The content manager's overlay, composed from its controller's four grids.
-//!
-//! The composition lives here rather than in the controller because the panels
-//! are mapped into the shell's message here and not into the controller's own.
+//! The content manager's overlay, composed from the open panel and detail views.
 
 use crate::graphics::Tokens;
+use crate::graphics::widgets::display::header_bar::ContentSource;
 use crate::overlays::content::{
     details_panel, markdown_body, mods_panel, packs_panel, resourcepacks_panel, save_details_panel,
     saves_panel,
@@ -20,9 +18,17 @@ use crate::overlays::content::controller::{Content, Grid, Message as Binding, Pa
 use crate::overlays::content::pagination::PageButton;
 use crate::overlays::state::Message;
 
-const MODS_SOURCES: &[&str] = &["local", "modrinth", "curseforge"];
-const RESOURCE_PACKS_SOURCES: &[&str] = &["local", "modrinth", "curseforge"];
-const PACKS_SOURCES: &[&str] = &["modrinth", "curseforge"];
+const MODS_SOURCES: &[ContentSource] = &[
+    ContentSource::Local,
+    ContentSource::Modrinth,
+    ContentSource::CurseForge,
+];
+const RESOURCE_PACKS_SOURCES: &[ContentSource] = &[
+    ContentSource::Local,
+    ContentSource::Modrinth,
+    ContentSource::CurseForge,
+];
+const PACKS_SOURCES: &[ContentSource] = &[ContentSource::Modrinth, ContentSource::CurseForge];
 
 /// The filter form's presses, in the content controller's words.
 fn filter_binding(message: crate::overlays::content::filter_panel::Message) -> Binding {
@@ -219,7 +225,7 @@ pub fn view<'a>(
             .icon(card.icon.clone())
             .description(card.description.clone())
             .favorited(content.detail_favorited())
-            .can_remove(kind != "packs")
+            .can_remove(kind != crate::overlays::content::model::RemoteKind::Packs)
             .checking_installed(content.detail_checking_installed())
             .operating(content.detail_operating())
             .progress(content.detail_progress())

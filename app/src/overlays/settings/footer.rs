@@ -2,12 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The app's name, version, copyright and the
-//! Mojang disclaimer, below the drawer's last section.
+//! The app's name, version, copyright and the Mojang disclaimer, below the
+//! drawer's last section.
 //!
-//! The logo is `@image-url("../../assets/logo-flat.svg")` `colorize`d with
-//! `Theme.text`, so the caller passes an SVG handle and the footer tints it.
-//! The disclaimer is one rich-text paragraph with its single link inline.
+//! The inline SVG logo is tinted by the footer; the disclaimer is one rich-text
+//! paragraph with its link inline.
 
 use iced::advanced::text::Wrapping;
 use iced::widget::text::Span;
@@ -16,36 +15,28 @@ use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
 
-/// The `padding-top: 16px`.
 const PADDING_TOP: f32 = 16.0;
 
-/// `spacer-logo`, `spacer-version` and `spacer-copyright`.
 const SPACER_LOGO: f32 = 8.0;
 const SPACER_VERSION: f32 = 2.0;
 const SPACER_COPYRIGHT: f32 = 6.0;
 
-/// The logo box: `width: 24px`, `height: self.preferred-height`.
 const LOGO_WIDTH: f32 = 24.0;
 
-/// The three fixed lines: `12px`/`600` for the name, `9px` for the rest.
 const NAME_SIZE: f32 = 12.0;
 const FINE_SIZE: f32 = 9.0;
 
-/// `transparentize(0.1)`, the alpha of every line.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// `width: parent.width - 96px`.
 const DISCLAIMER_INSET: f32 = 96.0;
 
-/// `Conic Launcher`.
 fn name() -> &'static str {
     crate::i18n::app::app::conic_launcher()
 }
 
-/// `Copyright 2022-2026 ConicMC developers. All rights reserved.`
 const COPYRIGHT: &str = "Copyright 2022-2026 ConicMC developers. All rights reserved.";
 
-/// The link's target, which `AppConfig.open-url` receives.
+/// The disclaimer link's target.
 pub const GUIDELINES_URL: &str = "https://www.minecraft.net/en-us/usage-guidelines";
 
 /// The settings drawer's footer.
@@ -159,9 +150,7 @@ impl Footer {
     }
 }
 
-/// `Footer`'s one callback: `AppConfig.open-url(link)` from the disclaimer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Message {
-    /// `AppConfig.open-url(…)`.
     OpenUrl(&'static str),
 }

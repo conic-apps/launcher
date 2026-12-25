@@ -30,28 +30,28 @@ use iced::{
 use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
 
-/// `height: 28px`.
+/// The field height.
 const HEIGHT: f32 = 28.0;
 
-/// `font-size: 12px`.
+/// The label font size.
 const TEXT_SIZE: f32 = 12.0;
 
-/// `padding-left: 8px` and `padding-right: 8px` on the field's row.
+/// The horizontal text inset.
 const TEXT_INSET: f32 = 8.0;
 
-/// `select-width: 240px`.
+/// The default field width.
 const SELECT_WIDTH: f32 = 240.0;
 
-/// `AppIcon { size: 14px }`, the chevron.
+/// The chevron size.
 const CHEVRON_SIZE: f32 = 14.0;
 
-/// `Theme.default-text-color.transparentize(0.1)`, the label and the chevron.
+/// The label and chevron alpha.
 const LABEL: f32 = 0.9;
 
-/// The hover fill's 70ms ease, linear.
+/// The hover fill's 70ms linear transition.
 const HOVER_DURATION: std::time::Duration = std::time::Duration::from_millis(70);
 
-/// `animate chevron-flip { duration: 200ms; easing: ease-in-out }`.
+/// The chevron's 200ms turn.
 const CHEVRON_DURATION: std::time::Duration = std::time::Duration::from_millis(200);
 
 /// An option of the dropdown: the key a selection reports, the label it shows
@@ -114,27 +114,26 @@ impl<'a, Message> DropdownSelect<'a, Message> {
         }
     }
 
-    /// `placeholder`, shown while `value` names no option — an empty value, the
-    /// "follow system" one, shows it too.
+    /// Shown while `value` names no option, including an empty value or the
+    /// follow-system placeholder value.
     pub fn placeholder(mut self, placeholder: &'a str) -> Self {
         self.placeholder = placeholder;
         self
     }
 
-    /// `select-width`.
+    /// The field width.
     pub fn select_width(mut self, width: f32) -> Self {
         self.select_width = width;
         self
     }
 
-    /// `value`: the key of the picked option.
+    /// The key of the picked option.
     pub fn value(mut self, value: &'a str) -> Self {
         self.value = value;
         self
     }
 
-    /// `is-open`: `Dropdown.open && Dropdown.owner == dropdown-id`, which turns
-    /// the chevron over.
+    /// Whether this field's list is open, which turns the chevron over.
     pub fn opened(mut self, opened: bool) -> Self {
         self.opened = opened;
         self
@@ -537,10 +536,8 @@ where
     }
 }
 
-/// The 14px chevron that turns over while its dropdown is open.
-///
-/// `AppIcon { name: "chevron-down"; transform-scale-y: (1 - 2 * flip) * 100%;
-/// opacity: 1 - 0.3 * (1 - abs(1 - 2 * flip)) }`, 200ms `ease-in-out`.
+/// The chevron that turns over while its dropdown is open. Its vertical scale
+/// flips and its opacity dips over 200ms with `ease-in-out`.
 pub struct DropdownChevron {
     tokens: Tokens,
     size: f32,

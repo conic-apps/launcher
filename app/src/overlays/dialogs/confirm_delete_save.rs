@@ -3,9 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The confirmation for deleting a save.
-//!
-//! The Chinese source text is the source string, so an untranslated locale still
-//! reads it.
 
 use iced::Element;
 
@@ -13,7 +10,6 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `存档文件夹将永久删除，这是最后的反悔机会`.
 fn detail() -> &'static str {
     crate::i18n::dialogs::confirm_delete_save::delete_save_warning()
 }
@@ -22,7 +18,6 @@ fn cancel() -> &'static str {
     crate::i18n::dialogs::confirm_delete_save::wait_a_moment()
 }
 
-/// `确认删除`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::confirm_delete_save::confirm_delete()
 }
@@ -37,37 +32,35 @@ pub struct ConfirmDeleteSave<'a> {
 }
 
 impl<'a> ConfirmDeleteSave<'a> {
-    /// The defaults: closed, no name, no folder, and nothing in flight.
+    /// Closed, no name, no folder, and nothing in flight.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// `dialog-visible: Dialogs.confirm-delete-save-visible`.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
     }
 
-    /// `DeleteSaveState.level-name`: the name in `level.dat`.
+    /// The name in `level.dat`.
     pub fn level_name(mut self, level_name: &'a str) -> Self {
         self.level_name = level_name;
         self
     }
 
-    /// `DeleteSaveState.folder`: the fallback name, and the folder being deleted.
+    /// The fallback name, and the folder being deleted.
     pub fn folder(mut self, folder: &'a str) -> Self {
         self.folder = folder;
         self
     }
 
-    /// `DeleteSaveState.deleting`: while the delete runs, the confirm button greys
-    /// out and stops reporting.
+    /// While the delete runs, the confirm button greys out and stops reporting.
     pub fn deleting(mut self, deleting: bool) -> Self {
         self.deleting = deleting;
         self
     }
 
-    /// `save-name`: a save with no name in `level.dat` uses its folder.
+    /// A save with no name in `level.dat` uses its folder.
     fn save_name(&self) -> &'a str {
         if self.level_name.is_empty() {
             self.folder
@@ -90,17 +83,14 @@ impl<'a> ConfirmDeleteSave<'a> {
     }
 }
 
-/// `ConfirmDeleteSave`'s two callbacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `DeleteSaveState.cancel()`: the folder is kept.
+    /// The folder is kept.
     Cancel,
-    /// `DeleteSaveState.confirm()`: the folder is deleted.
+    /// The folder is deleted.
     Confirm,
 }
 
-/// The "是否确认删除存档「{}」？" title, the `「`/`」` being CJK quotation marks and
-/// not braces, with the save name interpolated.
 fn title(save_name: &str) -> String {
     crate::i18n::dialogs::confirm_delete_save::confirm_delete_save().replace("{}", save_name)
 }

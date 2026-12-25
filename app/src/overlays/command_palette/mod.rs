@@ -2,30 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The command palette that hangs out of the
-//! title bar, with its results list and key hints.
+//! The command palette overlay: input, results list, footer and panel animation.
 //!
-//! The overlay takes its data as fields of [`CommandPaletteOverlay`], reports
-//! each interaction as its own [`Message`], and leaves keys to the caller: iced
-//! has no ancestor key capture,
-//! so an overlay's keys come from a `keyboard` subscription and are dispatched
-//! into the same variants ([`Message::MoveSelection`], [`Message::Escape`],
-//! [`Message::BackToRoot`], [`Message::Submit`]).
-//!
-//! The panel's phase machine — its 150ms entrance, 120ms leave, top-centred
-//! scale, opacity and the 200ms easing of `results-height` — lives in
-//! [`CommandPaletteBody`], which asks for frames and invalidates its layout while the
-//! height track moves. What remains with the caller:
-//!
-//! * **The 250ms search debounce.** A widget owns no timer; the controller arms
-//!   it on [`Message::QueryChanged`] and runs the search when it beats.
-//! * **The scroll into view.** the shell scrolls the list named [`LIST_ID`] when
-//!   the controller's `items_seq` or `selected_seq` changes.
-//! * **The panel's width.** `width: max(600px, root.width - 500px)` needs the
-//!   window width, which a widget cannot measure: pass the result in.
+//! A widget owns no timer, so the search debounce and the scroll into view belong to the caller.
 
 pub mod controller;
 pub(crate) mod search;
+
+use controller::{Mode, Source};
 
 use std::time::Duration;
 
@@ -50,8 +34,6 @@ use crate::graphics::motion::cubic_bezier;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Loading, ScrollView};
 
-/// The widget Id the command palette input is focused by, and the one the result
-/// list is scrolled by.
 pub const INPUT_ID: &str = "command-palette-input";
 pub const LIST_ID: &str = "command-palette-results";
 
@@ -67,110 +49,82 @@ fn results_curve(x: f32) -> f32 {
     cubic_bezier(0.215, 0.61, 0.355, 1.0, x)
 }
 
-/// The panel's `y: 4px`, `border-radius: 12px` and the content box's 11px.
 const PANEL_TOP: f32 = 4.0;
 const PANEL_RADIUS: f32 = 12.0;
 const CONTENT_RADIUS: f32 = 11.0;
 
-/// `width: max(600px, root.width - 500px)`.
 const PANEL_MIN_WIDTH: f32 = 600.0;
 const PANEL_SIDE_INSET: f32 = 500.0;
 
-/// `panel-height: 74px + results-height + 2px`.
 const PANEL_HEIGHT_BASE: f32 = 76.0;
 
-/// `input-row`'s 41px, and the 1px divider at its bottom.
 const INPUT_ROW_HEIGHT: f32 = 41.0;
-/// The field's own `y: 12px` and `height: 16px` inside the input row.
 const INPUT_TOP: f32 = 12.0;
 const INPUT_FIELD_HEIGHT: f32 = 16.0;
 const INPUT_LEFT: f32 = 16.0;
 const INPUT_RIGHT: f32 = 16.0;
 const INPUT_SPACING: f32 = 10.0;
 
-/// `min(320px, … + 12px)`, the cap on the results list.
 const RESULTS_MAX_HEIGHT: f32 = 320.0;
 const RESULTS_PADDING: f32 = 12.0;
-/// `results`' own 6px inset around the view, and the padding on both sides.
 const RESULTS_INSET: f32 = 6.0;
 
-/// `empty-height: root.empty-kind == "searching" ? 72px : 61px`.
 const EMPTY_SEARCHING_HEIGHT: f32 = 72.0;
 const EMPTY_HEIGHT: f32 = 61.0;
 
-/// The 24px spinner `Loading` is given in the empty state.
 const EMPTY_SPINNER: f32 = 24.0;
 
-/// `footer`'s `height: 31px`.
 const FOOTER_HEIGHT: f32 = 31.0;
-/// The footer's `x: 12px`, `y: 8px` and 14px line.
 const FOOTER_TOP: f32 = 8.0;
 
-/// `CommandPaletteRow`'s 8px top and bottom inset, 10px side padding, 10px spacing.
 const ROW_INSET: f32 = 8.0;
 const ROW_PADDING: f32 = 10.0;
 const ROW_SPACING: f32 = 10.0;
 const ROW_RADIUS: f32 = 8.0;
 
-/// `icon-box`'s 24px with an 18px icon, and the 4px radius of a project image.
 const ICON_BOX: f32 = 24.0;
 const ROW_ICON: f32 = 18.0;
 const IMAGE_RADIUS: f32 = 4.0;
 
-/// The title's 13px, the author's 11px, the loader tags' 10px and the
-/// subtitle's 12px.
 const TITLE_SIZE: f32 = 13.0;
 const AUTHOR_SIZE: f32 = 11.0;
 const LOADER_SIZE: f32 = 10.0;
 const SUBTITLE_SIZE: f32 = 12.0;
 
-/// `main-height`: the title line, plus 17px for the tag row when there are tags.
 const MAIN_LINE: f32 = 13.0;
 const MAIN_WITH_TAGS: f32 = 30.0;
-/// The tag row's `y: 16px` below the title line's 13px.
 const TAG_TOP: f32 = 16.0;
-/// The 6px gap between the title and its author.
 const TITLE_GAP: f32 = 6.0;
 
-/// A loader tag's `height: 14px` and 4px radius, with 10px of padding.
 const TAG_HEIGHT: f32 = 14.0;
 const TAG_RADIUS: f32 = 4.0;
 const TAG_PADDING: f32 = 5.0;
 
-/// The section heading's `height: 11px` at `y: 6px`, inset 10px each side.
 const SECTION_SIZE: f32 = 11.0;
 const SECTION_INSET: f32 = 10.0;
 const SECTION_TOP: f32 = 6.0;
 const SECTION_LINE: f32 = 11.0;
 
-/// `KeyCap`'s `height: 13px`, 4px radius and 11px glyph, plus its 5px sides.
 const KEYCAP_HEIGHT: f32 = 13.0;
 const KEYCAP_RADIUS: f32 = 4.0;
 const KEYCAP_SIZE: f32 = 11.0;
 const KEYCAP_PADDING: f32 = 5.0;
 
-/// The footer's `x: 12px`, `height: 14px`, and the 12px breadcrumb and hints.
 const FOOTER_INSET: f32 = 12.0;
 const FOOTER_LINE: f32 = 14.0;
 const FOOTER_SIZE: f32 = 12.0;
 
-/// The search glyph in the input row and the chevron on a drillable row.
 const SEARCH_ICON: f32 = 16.0;
 const CHEVRON_ICON: f32 = 14.0;
 const ACTION_ICON: f32 = 14.0;
 
-/// `transparentize(0.9)` on the panel border and `transparentize(0.8)` on the two
-/// dividers, which keeps 90% and 80% of the color.
 const PANEL_BORDER_ALPHA: f32 = 0.9;
 const DIVIDER_ALPHA: f32 = 0.8;
 
-/// `transparentize(0.15)` on both icon inks, and `transparentize(0.2)` /
-/// `transparentize(0.5)` In the input row.
 const ICON_ALPHA: f32 = 0.85;
 const SEARCH_ALPHA: f32 = 0.8;
 const PLACEHOLDER_ALPHA: f32 = 0.5;
 
-/// `drop-shadow-color: #00000071; drop-shadow-blur: 50px`.
 const PANEL_SHADOW: Color = Color {
     r: 0.0,
     g: 0.0,
@@ -179,10 +133,8 @@ const PANEL_SHADOW: Color = Color {
 };
 const PANEL_SHADOW_BLUR: f32 = 50.0;
 
-/// `selection-background-color: Theme.default-text-color.with-alpha(0.3)`.
 const SELECTION_ALPHA: f32 = 0.3;
 
-/// `Search`, the fallback placeholder when the caller resolves none.
 const SEARCH: &str = "Search";
 
 /// Scales the alpha by `1 - amount`.
@@ -193,19 +145,63 @@ fn transparentize(color: Color, amount: f32) -> Color {
     }
 }
 
+/// The translated title a row carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TitleKind {
+    #[default]
+    None,
+    LaunchInstance,
+    CreateInstance,
+    AddAccount,
+    SearchModrinth,
+    SearchCurseForge,
+    InstanceLaunch,
+    InstanceSettings,
+    InstanceSaves,
+    InstanceMods,
+    InstanceResourcepacks,
+}
+
+/// The translated project type a row's subtitle names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SubtitleKind {
+    #[default]
+    None,
+    Mod,
+    Modpack,
+    Resourcepack,
+    Shader,
+}
+
+/// The footer hint a row offers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ActionKind {
+    #[default]
+    None,
+    Open,
+    Launch,
+}
+
+/// The heading drawn above a row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SectionKind {
+    #[default]
+    None,
+    Commands,
+    Instances,
+    Results,
+}
+
 /// One result.
-///
-/// `title-kind`, `subtitle-kind` and `section-kind` are kept beside the text they
-/// classify: the view resolves the translated text from the kind.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CommandPaletteItem {
     key: String,
     title: String,
-    title_kind: String,
+    title_kind: TitleKind,
     author: String,
     loaders: Vec<String>,
     subtitle: String,
-    subtitle_kind: String,
+    subtitle_kind: SubtitleKind,
     icon: String,
     icon_is_brand: bool,
     icon_image: Option<image::Handle>,
@@ -213,7 +209,7 @@ pub struct CommandPaletteItem {
     has_children: bool,
     row_height: f32,
     label_height: f32,
-    section_kind: String,
+    section_kind: SectionKind,
 }
 
 impl CommandPaletteItem {
@@ -238,9 +234,8 @@ impl CommandPaletteItem {
         self
     }
 
-    /// `title-kind`: the command key the title names, or `""` for data titles.
-    pub fn title_kind(mut self, title_kind: impl Into<String>) -> Self {
-        self.title_kind = title_kind.into();
+    pub fn title_kind(mut self, title_kind: TitleKind) -> Self {
+        self.title_kind = title_kind;
         self
     }
 
@@ -250,7 +245,6 @@ impl CommandPaletteItem {
         self
     }
 
-    /// `loaders`: the mod loader slugs the tag row shows.
     pub fn loaders(mut self, loaders: Vec<String>) -> Self {
         self.loaders = loaders;
         self
@@ -262,58 +256,48 @@ impl CommandPaletteItem {
         self
     }
 
-    /// `subtitle-kind`, which names the translated subtitle.
-    pub fn subtitle_kind(mut self, subtitle_kind: impl Into<String>) -> Self {
-        self.subtitle_kind = subtitle_kind.into();
+    pub fn subtitle_kind(mut self, subtitle_kind: SubtitleKind) -> Self {
+        self.subtitle_kind = subtitle_kind;
         self
     }
 
-    /// `icon`: an `AppIcon` name, or the site an online result came from.
     pub fn icon(mut self, icon: impl Into<String>) -> Self {
         self.icon = icon.into();
         self
     }
 
-    /// `icon-is-brand`: the icon is a site mark, which is inked differently.
     pub fn icon_is_brand(mut self, icon_is_brand: bool) -> Self {
         self.icon_is_brand = icon_is_brand;
         self
     }
 
-    /// `icon-image`, the project's own image, already decoded.
     pub fn icon_image(mut self, icon_image: image::Handle) -> Self {
         self.icon_image = Some(icon_image);
         self
     }
 
-    /// `has-icon-image`.
     pub fn has_icon_image(mut self, has_icon_image: bool) -> Self {
         self.has_icon_image = has_icon_image;
         self
     }
 
-    /// `has-children`: the row opens a sub-menu, so it carries a chevron.
     pub fn has_children(mut self, has_children: bool) -> Self {
         self.has_children = has_children;
         self
     }
 
-    /// `row-height`, measured by the caller so the row never measures itself.
     pub fn row_height(mut self, row_height: f32) -> Self {
         self.row_height = row_height;
         self
     }
 
-    /// `label-height`: the section heading above this row, `0` except on a
-    /// section's first row.
     pub fn label_height(mut self, label_height: f32) -> Self {
         self.label_height = label_height;
         self
     }
 
-    /// `section-kind`: the heading drawn above the row.
-    pub fn section_kind(mut self, section_kind: impl Into<String>) -> Self {
-        self.section_kind = section_kind.into();
+    pub fn section_kind(mut self, section_kind: SectionKind) -> Self {
+        self.section_kind = section_kind;
         self
     }
 }
@@ -330,7 +314,6 @@ impl KeyCap {
         Self { text }
     }
 
-    /// `text`.
     pub fn text(mut self, text: &'static str) -> Self {
         self.text = text;
         self
@@ -382,19 +365,16 @@ impl CommandPaletteRow {
         }
     }
 
-    /// `item`.
     pub fn item(mut self, item: CommandPaletteItem) -> Self {
         self.item = item;
         self
     }
 
-    /// `selected`: the keyboard selection, drawn with `surface-1`.
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
         self
     }
 
-    /// `hovered`: the pointer's row, drawn with `surface-0`.
     pub fn hovered(mut self, hovered: bool) -> Self {
         self.hovered = hovered;
         self
@@ -406,7 +386,6 @@ impl CommandPaletteRow {
         self
     }
 
-    /// `pointer-moved` and `pressed`, as a `mouse_area`'s move, exit and press.
     pub fn view(
         self,
         tokens: Tokens,
@@ -449,8 +428,6 @@ impl CommandPaletteRow {
             .into()
     }
 
-    /// `HorizontalLayout`: the icon, the title block, the subtitle and the
-    /// chevron.
     fn content(item: &CommandPaletteItem, tokens: Tokens) -> Element<'static, Message> {
         let main_height = if item.loaders.is_empty() {
             MAIN_LINE
@@ -475,8 +452,8 @@ impl CommandPaletteRow {
             .width(Length::Fill)
             .clip(true);
 
-        let subtitle = subtitle_text(&item.subtitle_kind, &item.subtitle);
-        if !item.subtitle_kind.is_empty() || !item.subtitle.is_empty() {
+        let subtitle = subtitle_text(item.subtitle_kind, &item.subtitle);
+        if item.subtitle_kind != SubtitleKind::None || !item.subtitle.is_empty() {
             line = line.push(
                 text(subtitle)
                     .size(SUBTITLE_SIZE)
@@ -499,7 +476,6 @@ impl CommandPaletteRow {
         line.into()
     }
 
-    /// `icon-box`: a project image, a glyph, or nothing.
     fn icon_box(item: &CommandPaletteItem, tokens: Tokens) -> Element<'static, Message> {
         let box_ = container(iced::widget::space())
             .width(Length::Fixed(ICON_BOX))
@@ -547,13 +523,12 @@ impl CommandPaletteRow {
     fn title_line(item: &CommandPaletteItem, tokens: Tokens) -> Element<'static, Message> {
         TitleLine::new(
             tokens,
-            title_text(&item.title_kind, &item.title),
+            title_text(item.title_kind, &item.title),
             author_text(&item.author),
         )
         .into()
     }
 
-    /// The loader tags, `height: 14px` each at `font-size: 10px`.
     fn tag_row(item: &CommandPaletteItem, tokens: Tokens) -> Element<'static, Message> {
         let mut tags = row![]
             .spacing(4.0)
@@ -793,7 +768,6 @@ pub enum EmptyKind {
 }
 
 /// The panel's phase tracks: the entrance and leave of the panel (opacity and
-/// scale about its top edge) and the 200ms easing of `results-height`.
 struct PanelState {
     alpha: Animation<f32>,
     alpha_value: f32,
@@ -1206,7 +1180,6 @@ impl From<CommandPaletteBody> for Element<'static, Message> {
     }
 }
 
-/// `results-height`: `min(320px, max(content, empty) + 12px)`.
 pub fn results_height(content_height: f32, empty_kind: EmptyKind) -> f32 {
     let empty_height = if empty_kind == EmptyKind::Searching {
         EMPTY_SEARCHING_HEIGHT
@@ -1216,8 +1189,6 @@ pub fn results_height(content_height: f32, empty_kind: EmptyKind) -> f32 {
     RESULTS_MAX_HEIGHT.min(content_height.max(empty_height) + RESULTS_PADDING)
 }
 
-/// The visible height of the results scroller: `results-height` less its 12px
-/// inset.
 pub fn results_viewport_height(content_height: f32, empty_kind: EmptyKind) -> f32 {
     (results_height(content_height, empty_kind) - RESULTS_PADDING).max(0.0)
 }
@@ -1226,15 +1197,15 @@ pub fn results_viewport_height(content_height: f32, empty_kind: EmptyKind) -> f3
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CommandPaletteOverlay {
     visible: bool,
-    mode: String,
-    source: String,
+    mode: Mode,
+    source: Source,
     target_name: String,
     query: String,
     items: Vec<CommandPaletteItem>,
     items_content_height: f32,
     selected_key: String,
     hovered_key: String,
-    selected_action_kind: String,
+    selected_action_kind: ActionKind,
     online_searching: bool,
     online_error: bool,
     query_empty: bool,
@@ -1247,22 +1218,18 @@ impl CommandPaletteOverlay {
         Self::default()
     }
 
-    /// `CommandPaletteState.visible`, and with it whether the overlay is drawn.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
     }
 
-    /// `CommandPaletteState.mode`: `"root"`, `"launch"`, `"instance-actions"` or
-    /// `"search-online"`.
-    pub fn mode(mut self, mode: impl Into<String>) -> Self {
-        self.mode = mode.into();
+    pub fn mode(mut self, mode: Mode) -> Self {
+        self.mode = mode;
         self
     }
 
-    /// `CommandPaletteState.source`: the site an online search names.
-    pub fn source(mut self, source: impl Into<String>) -> Self {
-        self.source = source.into();
+    pub fn source(mut self, source: Source) -> Self {
+        self.source = source;
         self
     }
 
@@ -1272,63 +1239,51 @@ impl CommandPaletteOverlay {
         self
     }
 
-    /// `CommandPaletteState.query`.
     pub fn query(mut self, query: impl Into<String>) -> Self {
         self.query = query.into();
         self
     }
 
-    /// `CommandPaletteState.items`, each carrying its own heading height.
     pub fn items(mut self, items: Vec<CommandPaletteItem>) -> Self {
         self.items = items;
         self
     }
 
-    /// `CommandPaletteState.items-content-height`.
     pub fn items_content_height(mut self, items_content_height: f32) -> Self {
         self.items_content_height = items_content_height;
         self
     }
 
-    /// `CommandPaletteState.selected-key`.
     pub fn selected_key(mut self, selected_key: impl Into<String>) -> Self {
         self.selected_key = selected_key.into();
         self
     }
 
-    /// `CommandPaletteState.hovered-key`.
     pub fn hovered_key(mut self, hovered_key: impl Into<String>) -> Self {
         self.hovered_key = hovered_key.into();
         self
     }
 
-    /// `CommandPaletteState.selected-action-kind`, `""` when the selection has
-    /// no action to offer.
-    pub fn selected_action_kind(mut self, selected_action_kind: impl Into<String>) -> Self {
-        self.selected_action_kind = selected_action_kind.into();
+    pub fn selected_action_kind(mut self, selected_action_kind: ActionKind) -> Self {
+        self.selected_action_kind = selected_action_kind;
         self
     }
 
-    /// `CommandPaletteState.online-searching`.
     pub fn online_searching(mut self, online_searching: bool) -> Self {
         self.online_searching = online_searching;
         self
     }
 
-    /// `CommandPaletteState.online-error`.
     pub fn online_error(mut self, online_error: bool) -> Self {
         self.online_error = online_error;
         self
     }
 
-    /// `CommandPaletteState.query-empty`.
     pub fn query_empty(mut self, query_empty: bool) -> Self {
         self.query_empty = query_empty;
         self
     }
 
-    /// `width: max(600px, root.width - 500px)`. Without it, 600px stands alone;
-    /// a widget cannot measure the window it is given.
     pub fn window_width(mut self, window_width: f32) -> Self {
         self.panel_width = Some(PANEL_MIN_WIDTH.max(window_width - PANEL_SIDE_INSET));
         self
@@ -1336,11 +1291,11 @@ impl CommandPaletteOverlay {
 
     /// The empty state, in the order it is tested.
     pub fn empty_kind(&self) -> EmptyKind {
-        if self.mode == "instance-actions" && self.items.is_empty() {
+        if self.mode == Mode::InstanceActions && self.items.is_empty() {
             return EmptyKind::NoMatches;
         }
 
-        if self.mode != "search-online" {
+        if self.mode != Mode::SearchOnline {
             return EmptyKind::None;
         }
 
@@ -1413,9 +1368,8 @@ impl CommandPaletteOverlay {
         )
     }
 
-    /// `input-row`: the search glyph, the placeholder and the text field.
     fn input_row(&self, tokens: Tokens) -> Element<'static, Message> {
-        let placeholder = placeholder_text(&self.mode, &self.source);
+        let placeholder = placeholder_text(self.mode, self.source);
         let placeholder = if placeholder.is_empty() {
             SEARCH.to_owned()
         } else {
@@ -1492,7 +1446,6 @@ impl CommandPaletteOverlay {
             .into()
     }
 
-    /// `results`: the row list, or the empty state.
     fn results(&self, tokens: Tokens) -> Element<'static, Message> {
         let mut list = column![].width(Length::Fill).spacing(0.0);
 
@@ -1522,7 +1475,6 @@ impl CommandPaletteOverlay {
             .into()
     }
 
-    /// One `row-slot`: the section heading a row carries, then the row itself.
     fn row_slot(
         &self,
         tokens: Tokens,
@@ -1539,7 +1491,7 @@ impl CommandPaletteOverlay {
 
         if item.label_height > 0.0 {
             let label = container(
-                text(section_text(&item.section_kind))
+                text(section_text(item.section_kind))
                     .size(SECTION_SIZE)
                     .font(tokens.body_font())
                     .line_height(1.0)
@@ -1580,7 +1532,7 @@ impl CommandPaletteOverlay {
         let body: Element<'static, Message> = if self.empty_kind() == EmptyKind::Searching {
             Loading::new(tokens).size(EMPTY_SPINNER).into()
         } else {
-            text(empty_text(self.empty_kind(), &self.source))
+            text(empty_text(self.empty_kind(), self.source))
                 .size(TITLE_SIZE)
                 .font(tokens.body_font())
                 .line_height(1.0)
@@ -1601,10 +1553,9 @@ impl CommandPaletteOverlay {
             .into()
     }
 
-    /// `footer`: the breadcrumb on the left, the key hints on the right.
     fn footer(&self, tokens: Tokens) -> Element<'static, Message> {
         let breadcrumb = container(
-            text(breadcrumb_text(&self.mode, &self.source, &self.target_name))
+            text(breadcrumb_text(self.mode, self.source, &self.target_name))
                 .size(FOOTER_SIZE)
                 .font(tokens.body_font())
                 .line_height(1.0)
@@ -1637,7 +1588,7 @@ impl CommandPaletteOverlay {
                 .wrapping(Wrapping::None)
         };
 
-        if self.mode != "root" {
+        if self.mode != Mode::Root {
             hints = hints.push(
                 row![
                     KeyCap::new("⌫").view(tokens),
@@ -1663,11 +1614,11 @@ impl CommandPaletteOverlay {
             );
         }
 
-        if !self.selected_action_kind.is_empty() {
+        if self.selected_action_kind != ActionKind::None {
             hints = hints.push(
                 row![
                     hint_text(
-                        action_text(&self.selected_action_kind),
+                        action_text(self.selected_action_kind),
                         tokens.default_text_color,
                     ),
                     AppIcon::new(tokens, "corner-down-left")
@@ -1713,30 +1664,18 @@ impl CommandPaletteOverlay {
     }
 }
 
-/// The overlay's interactions, one variant per `CommandPaletteState` or
-/// `Navigation` call.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
-    /// `CommandPaletteState.close`, from the scrim.
     Close,
-    /// `CommandPaletteState.move-selection`: `↑` is `-1`, `↓` is `1`.
     MoveSelection(i32),
-    /// `CommandPaletteState.back-to-root`, on a Backspace at the root of a
-    /// sub-mode or an Escape after the query was cleared.
     BackToRoot,
-    /// `CommandPaletteState.clear-query`, on an Escape with text in the field.
     ClearQuery,
-    /// `Navigation.escape`, on an Escape at the root mode.
     Escape,
-    /// `CommandPaletteState.query-changed`: the field's new value.
     QueryChanged(String),
-    /// `CommandPaletteState.perform-selected`, on Enter.
     Submit,
-    /// `CommandPaletteState.hover`: the row the pointer entered.
     Hover(usize),
     /// The pointer left `index`'s row, or moved onto the panel between rows.
     HoverOut(usize),
-    /// `CommandPaletteState.click`: the row pressed.
     Press(usize),
     /// The result list was scrolled to the offset it reports.
     Scrolled(f32),
@@ -1765,28 +1704,27 @@ pub fn binding_message(message: Message) -> Option<controller::Message> {
     }
 }
 
-/// `CommandText.title`: a row's title, resolved from the kind it carries.
-pub(crate) fn title_text(kind: &str, text: &str) -> String {
+pub(crate) fn title_text(kind: TitleKind, text: &str) -> String {
     use crate::i18n::command_palette::command_text as strings;
+    use TitleKind::*;
 
     let resolved = match kind {
-        "launch-instance" => strings::launch_instance(),
-        "create-instance" => strings::create_instance(),
-        "add-account" => strings::add_game_profile(),
-        "search-modrinth" => strings::search_on_modrinth(),
-        "search-curseforge" => strings::search_on_curseforge(),
-        "instance-launch" => strings::launch(),
-        "instance-settings" => strings::open_settings(),
-        "instance-saves" => strings::open_saves_list(),
-        "instance-mods" => strings::open_mods_list(),
-        "instance-resourcepacks" => strings::open_resource_packs_list(),
-        _ => return text.to_owned(),
+        LaunchInstance => strings::launch_instance(),
+        CreateInstance => strings::create_instance(),
+        AddAccount => strings::add_game_profile(),
+        SearchModrinth => strings::search_on_modrinth(),
+        SearchCurseForge => strings::search_on_curseforge(),
+        InstanceLaunch => strings::launch(),
+        InstanceSettings => strings::open_settings(),
+        InstanceSaves => strings::open_saves_list(),
+        InstanceMods => strings::open_mods_list(),
+        InstanceResourcepacks => strings::open_resource_packs_list(),
+        None => return text.to_owned(),
     };
 
     resolved.to_owned()
 }
 
-/// `CommandText.author`, the `by <name>` suffix of a project's title line.
 pub(crate) fn author_text(name: &str) -> String {
     if name.is_empty() {
         return String::new();
@@ -1795,85 +1733,78 @@ pub(crate) fn author_text(name: &str) -> String {
     crate::i18n::fill(crate::i18n::command_palette::command_text::by(), &[&name])
 }
 
-/// `CommandText.section`: the heading above a section of results.
-pub(crate) fn section_text(kind: &str) -> String {
+pub(crate) fn section_text(kind: SectionKind) -> String {
     use crate::i18n::command_palette::command_text as text;
 
     match kind {
-        "instances" => text::instances(),
-        "results" => text::search_results(),
-        "commands" => text::commands(),
-        _ => return String::new(),
+        SectionKind::Instances => text::instances(),
+        SectionKind::Results => text::search_results(),
+        SectionKind::Commands => text::commands(),
+        SectionKind::None => return String::new(),
     }
     .to_owned()
 }
 
-/// `CommandText.action`: the footer's hint for the selected row.
-pub(crate) fn action_text(kind: &str) -> String {
+pub(crate) fn action_text(kind: ActionKind) -> String {
     use crate::i18n::command_palette::command_text as text;
 
     match kind {
-        "launch" => text::launch(),
-        "open" => text::open(),
-        _ => return String::new(),
+        ActionKind::Launch => text::launch(),
+        ActionKind::Open => text::open(),
+        ActionKind::None => return String::new(),
     }
     .to_owned()
 }
 
-/// A row's subtitle: the project type's name, or the data the row already holds.
-pub(crate) fn subtitle_text(kind: &str, subtitle: &str) -> String {
+pub(crate) fn subtitle_text(kind: SubtitleKind, subtitle: &str) -> String {
     use crate::i18n::command_palette::command_text as text;
 
     match kind {
-        "modpack" => text::modpack(),
-        "resourcepack" => text::resource_pack(),
-        "shader" => text::shader(),
-        "mod" => text::mod_item(),
-        _ => return subtitle.to_owned(),
+        SubtitleKind::Modpack => text::modpack(),
+        SubtitleKind::Resourcepack => text::resource_pack(),
+        SubtitleKind::Shader => text::shader(),
+        SubtitleKind::Mod => text::mod_item(),
+        SubtitleKind::None => return subtitle.to_owned(),
     }
     .to_owned()
 }
 
-/// `CommandText.placeholder`, which depends on the mode and, online, on the site.
-fn placeholder_text(mode: &str, source: &str) -> String {
+pub(crate) fn placeholder_text(mode: Mode, source: Source) -> String {
     use crate::i18n::command_palette::command_text as text;
 
     match mode {
-        "launch-instance" => text::select_an_instance_to_launch(),
-        "instance-actions" => text::search_actions(),
-        "search-online" => match source {
-            "curseforge" => text::search_on_curseforge_prompt(),
-            _ => text::search_on_modrinth_prompt(),
+        Mode::LaunchInstance => text::select_an_instance_to_launch(),
+        Mode::InstanceActions => text::search_actions(),
+        Mode::SearchOnline => match source {
+            Source::CurseForge => text::search_on_curseforge_prompt(),
+            Source::Modrinth => text::search_on_modrinth_prompt(),
         },
-        _ => text::search_commands_or_instances(),
+        Mode::Root => text::search_commands_or_instances(),
     }
     .to_owned()
 }
 
-/// `CommandText.breadcrumb`: the footer's left-hand label, which names the mode —
-/// or, in an instance's sub-menu, the instance it will act on.
-fn breadcrumb_text(mode: &str, source: &str, target: &str) -> String {
+pub(crate) fn breadcrumb_text(mode: Mode, source: Source, target: &str) -> String {
     use crate::i18n::command_palette::command_text as text;
 
     match mode {
-        "instance-actions" => target.to_owned(),
-        "launch-instance" => text::launch_instance().to_owned(),
-        "search-online" => match source {
-            "curseforge" => text::search_on_curseforge().to_owned(),
-            _ => text::search_on_modrinth().to_owned(),
+        Mode::InstanceActions => target.to_owned(),
+        Mode::LaunchInstance => text::launch_instance().to_owned(),
+        Mode::SearchOnline => match source {
+            Source::CurseForge => text::search_on_curseforge().to_owned(),
+            Source::Modrinth => text::search_on_modrinth().to_owned(),
         },
-        _ => text::commands().to_owned(),
+        Mode::Root => text::commands().to_owned(),
     }
 }
 
-/// `CommandText.empty`: the line the empty list draws.
-fn empty_text(kind: EmptyKind, source: &str) -> String {
+pub(crate) fn empty_text(kind: EmptyKind, source: Source) -> String {
     use crate::i18n::command_palette::command_text as text;
 
     match kind {
         EmptyKind::TypeToSearch => match source {
-            "curseforge" => text::type_keywords_to_search_on_curseforge(),
-            _ => text::type_keywords_to_search_on_modrinth(),
+            Source::CurseForge => text::type_keywords_to_search_on_curseforge(),
+            Source::Modrinth => text::type_keywords_to_search_on_modrinth(),
         },
         EmptyKind::Failed => text::search_failed_please_try_again(),
         EmptyKind::NoMatches | EmptyKind::None => text::no_matching_results(),
@@ -1901,7 +1832,7 @@ mod tests {
 
     #[test]
     fn the_root_mode_has_no_empty_state() {
-        let command_palette = CommandPaletteOverlay::new().mode("root").visible(true);
+        let command_palette = CommandPaletteOverlay::new().mode(Mode::Root).visible(true);
 
         assert_eq!(command_palette.empty_kind(), EmptyKind::None);
         let _: Element<'_, Message> = command_palette.view(tokens());
@@ -1909,7 +1840,7 @@ mod tests {
 
     #[test]
     fn an_instance_sub_menu_reports_its_own_empty_kind() {
-        let command_palette = CommandPaletteOverlay::new().mode("instance-actions");
+        let command_palette = CommandPaletteOverlay::new().mode(Mode::InstanceActions);
 
         assert_eq!(command_palette.empty_kind(), EmptyKind::NoMatches);
     }
@@ -1917,16 +1848,16 @@ mod tests {
     #[test]
     fn the_online_modes_tests_run_in_the_sources_order() {
         let searching = CommandPaletteOverlay::new()
-            .mode("search-online")
+            .mode(Mode::SearchOnline)
             .online_searching(true)
             .query_empty(true)
             .online_error(true);
         let empty = CommandPaletteOverlay::new()
-            .mode("search-online")
+            .mode(Mode::SearchOnline)
             .query_empty(true)
             .online_error(true);
         let failed = CommandPaletteOverlay::new()
-            .mode("search-online")
+            .mode(Mode::SearchOnline)
             .online_error(true);
 
         assert_eq!(searching.empty_kind(), EmptyKind::Searching);
@@ -1938,14 +1869,14 @@ mod tests {
     fn every_row_is_drawn_with_its_selection() {
         let command_palette = CommandPaletteOverlay::new()
             .visible(true)
-            .mode("root")
+            .mode(Mode::Root)
             .selected_key("launch-instance")
             .items(vec![
                 CommandPaletteItem::new("launch-instance")
                     .title("Launch")
                     .row_height(45.0)
                     .label_height(17.0)
-                    .section_kind("commands"),
+                    .section_kind(SectionKind::Commands),
                 CommandPaletteItem::new("add-account")
                     .title("Add account")
                     .row_height(45.0),

@@ -2,23 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The last step — the import
-//! button, and the two "create a blank instance" buttons under it.
+//! The last step: the import button and the two "create a blank instance"
+//! buttons under it.
 //!
-//! `ImportButton` is 240×36 with a white wash over its fill, painted red once an
-//! attempt has failed and held at 70% while one is running. The wash is a separate
-//! layer so the error variant can repaint the fill underneath it; [`PointerFill`]
-//! keeps that order.
-//!
-//! The "Import instances" button has no click handler — it is a known dead button —
-//! so it is drawn without a message, with its wash and its pointer state.
-//!
-//! `SetupWizardState`'s four flags arrive as properties: `creating-release` and
-//! `release-error` (and their snapshot twins) are Rust's to set while it fetches
-//! the Mojang manifest and writes the `instance.toml`, and `created-release`
-//! doubles as the button's label once it has. The two names a new instance is
-//! created under are translated strings; they are the adapter's, so the labels
-//! here are the source strings.
+//! The import button has no click handler, so it is drawn without a message. Each
+//! create button paints red once failed, dims while running, and shows the created
+//! version as its label.
 
 use std::time::Duration;
 
@@ -37,12 +26,8 @@ const BUTTON_RADIUS: f32 = 8.0;
 const WASH_HOVER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0x2f as f32 / 255.0);
 const WASH_PRESSED: Color = Color::from_rgba(1.0, 1.0, 1.0, 0x6f as f32 / 255.0);
 
-/// The button's label: `font-size: 12px`.
 const LABEL_SIZE: f32 = 12.0;
-/// `opacity: inactive ? 0.7 : 1.0`.
 const INACTIVE_OPACITY: f32 = 0.7;
-
-/// `animate background { duration: 100ms }`.
 const DURATION: Duration = Duration::from_millis(100);
 
 /// The margins, and the gap between the two create buttons.
@@ -52,9 +37,9 @@ const BUTTON_GAP: f32 = 16.0;
 /// This step's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `create-latest-release`.
+    /// Create a blank instance with the latest release.
     CreateRelease,
-    /// `create-latest-snapshot`.
+    /// Create a blank instance with the latest snapshot.
     CreateSnapshot,
 }
 
@@ -76,25 +61,23 @@ impl<'a> ImportButton<'a> {
         }
     }
 
-    /// `text`.
     pub fn text(mut self, text: &'a str) -> Self {
         self.text = text;
         self
     }
 
-    /// `error`: paints the button red, over the lavender.
+    /// Paints the button red, over the lavender.
     pub fn error(mut self, error: bool) -> Self {
         self.error = error;
         self
     }
 
-    /// `inactive`: 70% opacity, and the pointer stops reaching it.
+    /// Dims the button and stops the pointer reaching it.
     pub fn inactive(mut self, inactive: bool) -> Self {
         self.inactive = inactive;
         self
     }
 
-    /// `clicked`.
     pub fn on_press(mut self, message: Message) -> Self {
         self.on_press = Some(message);
         self
@@ -158,39 +141,34 @@ impl<'a> SetupImportInstances<'a> {
         }
     }
 
-    /// `SetupWizardState.creating-release`.
     pub fn creating_release(mut self, creating: bool) -> Self {
         self.creating_release = creating;
         self
     }
 
-    /// `SetupWizardState.creating-snapshot`.
     pub fn creating_snapshot(mut self, creating: bool) -> Self {
         self.creating_snapshot = creating;
         self
     }
 
-    /// `SetupWizardState.release-error`: never cleared, so a failed attempt stays
-    /// red for the rest of the session.
+    /// Never cleared, so a failed attempt stays red for the rest of the session.
     pub fn release_error(mut self, error: bool) -> Self {
         self.release_error = error;
         self
     }
 
-    /// `SetupWizardState.snapshot-error`.
     pub fn snapshot_error(mut self, error: bool) -> Self {
         self.snapshot_error = error;
         self
     }
 
-    /// `SetupWizardState.created-release`: the version the instance is on, or
-    /// empty; the button reads it as its label.
+    /// The version the instance is on, or empty; the button reads it as its
+    /// label.
     pub fn created_release(mut self, version: &'a str) -> Self {
         self.created_release = version;
         self
     }
 
-    /// `SetupWizardState.created-snapshot`.
     pub fn created_snapshot(mut self, version: &'a str) -> Self {
         self.created_snapshot = version;
         self
@@ -261,7 +239,6 @@ fn create_label<'a>(error: bool, creating: bool, created: &'a str, idle: &'a str
     }
 }
 
-/// A `Rectangle { width: 100%; height: 12px; background: transparent }`.
 fn margin() -> Element<'static, Message> {
     Space::new()
         .width(Length::Fill)

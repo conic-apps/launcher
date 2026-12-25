@@ -2,20 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The launch graph — a year of
-//! days, GitHub-style, with the month captions above the grid and the less/more
-//! legend below it.
+//! The launch graph: a year of days with month captions above and a less/more
+//! legend below.
 //!
-//! The grid is one `canvas`: its cells and captions are placed at
-//! `column * 13px` / `16px + row * 13px`, and a canvas is the only iced element
-//! that draws at a coordinate rather than in a flow. `column`/`row` come in with
-//! each day because a year starts on an arbitrary weekday; nothing here does date
-//! arithmetic.
-//!
-//! The content is measured against the scroll viewport so a graph that fits
-//! leaves no scrollable blank. A `view` cannot measure its viewport, so the canvas
-//! is exactly `column_count * 13px` wide: a graph that fits is drawn left-aligned
-//! with no scrollbar.
+//! The grid is one canvas because it places cells by column and row coordinates
+//! rather than in a flow; days carry their own column and row. A `view` cannot
+//! measure its viewport, so the canvas is exactly as wide as its columns.
 
 use std::borrow::Cow;
 
@@ -30,21 +22,14 @@ use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::ScrollViewHorizontal;
 
-/// `cell: 11px`, and the 13px pitch its 2px gap makes.
 const CELL: f32 = 11.0;
 const PITCH: f32 = 13.0;
-/// The grid's `height: 112px`, with the captions on the first 12px and the first
-/// row of cells at `16px`.
 const GRID_HEIGHT: f32 = 112.0;
 const CAPTION_TOP: f32 = 0.0;
 const ROWS_TOP: f32 = 16.0;
-/// The weekday captions' `width: 26px`.
 const WEEKDAY_WIDTH: f32 = 26.0;
-/// A cell's `border-radius: 2px`.
 const CELL_RADIUS: f32 = 2.0;
 
-/// The card's `padding-left/right: 32px`, `padding-top/bottom: 16px`, and its
-/// `border-radius: 8px` with the lavender it is mixed with.
 const CARD_PADDING: Padding = Padding {
     top: 16.0,
     right: 32.0,
@@ -61,7 +46,6 @@ const LEGEND_SIZE: f32 = 12.0;
 const LEGEND_ALPHA: f32 = 0.65;
 const LEGEND_SWATCH: f32 = 10.0;
 
-/// `Less` and `More`.
 fn less() -> &'static str {
     crate::i18n::account::account_details::less()
 }
@@ -69,7 +53,7 @@ fn more() -> &'static str {
     crate::i18n::account::account_details::more()
 }
 
-/// `weekday-label(row)`: only rows 1, 3 and 5 are labelled, like GitHub's graph.
+/// Only rows 1, 3 and 5 are labelled, like GitHub's graph.
 fn weekdays() -> [(usize, &'static str); 3] {
     [
         (1, crate::i18n::account::account_details::mon()),
@@ -99,13 +83,9 @@ pub struct AccountMonthLabel {
 /// The launch graph card.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccountDetailsGraph<'a> {
-    /// `AccountDetailsState.days`.
     days: Cow<'a, [AccountDay]>,
-    /// `AccountDetailsState.months`.
     months: Cow<'a, [AccountMonthLabel]>,
-    /// `AccountDetailsState.column-count`.
     column_count: i32,
-    /// `AccountDetailsState.total-launches`.
     total_launches: i32,
 }
 
@@ -120,25 +100,22 @@ impl<'a> AccountDetailsGraph<'a> {
         }
     }
 
-    /// `AccountDetailsState.days`.
     pub fn days(mut self, days: impl Into<Cow<'a, [AccountDay]>>) -> Self {
         self.days = days.into();
         self
     }
 
-    /// `AccountDetailsState.months`.
     pub fn months(mut self, months: impl Into<Cow<'a, [AccountMonthLabel]>>) -> Self {
         self.months = months.into();
         self
     }
 
-    /// `AccountDetailsState.column-count`: how many 13px columns the year spans.
+    /// How many columns the year spans.
     pub fn column_count(mut self, column_count: i32) -> Self {
         self.column_count = column_count;
         self
     }
 
-    /// `AccountDetailsState.total-launches`, for the sentence under the grid.
     pub fn total_launches(mut self, total_launches: i32) -> Self {
         self.total_launches = total_launches;
         self
@@ -293,7 +270,7 @@ fn weekday_column(tokens: Tokens) -> Element<'static, Message> {
         .into()
 }
 
-/// `level-color(level)`: five steps from a faint outline to solid green.
+/// Five steps from a faint outline to solid green.
 fn level_color(tokens: Tokens, level: i32) -> Color {
     match level {
         i32::MIN..=0 => fade(tokens.overlay_0, 0.2),
@@ -311,8 +288,7 @@ fn launched_sentence(total_launches: i32) -> String {
         .replace("{}", &total_launches.to_string())
 }
 
-/// The "{}月" caption: the text is Chinese in the source, so the月份 numbering is
-/// not a translated pattern.
+/// The month caption sentence.
 fn month_label(month: i32) -> String {
     crate::i18n::account::account_details::month_suffix().replace("{}", &month.to_string())
 }
@@ -323,7 +299,6 @@ struct GraphCanvas {
     months: Vec<AccountMonthLabel>,
     font: iced::Font,
     text_color: Color,
-    /// `level-color`, indexed by level 0..=4.
     colors: [Color; 5],
 }
 

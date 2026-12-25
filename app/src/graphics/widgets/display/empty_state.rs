@@ -33,38 +33,37 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 
-/// `transparentize(0.1)`.
+/// The default text alpha.
 const LABEL: f32 = 0.9;
 
-/// `body`'s fixed width.
+/// The body's fixed width.
 const BODY_WIDTH: f32 = 380.0;
 
 /// The title row's fixed height, and the size of the title in it.
 const TITLE_HEIGHT: f32 = 16.0;
 const TITLE_SIZE: f32 = 16.0;
 
-/// The description's `font-size`.
+/// The description's font size.
 const DESCRIPTION_SIZE: f32 = 12.0;
 
 /// The glyph's size, and the height of the row that centres it.
 const ICON_SIZE: f32 = 64.0;
 
-/// The body column's `spacing`.
+/// The body column's spacing.
 const SPACING: f32 = 12.0;
 
-/// `block-height`'s default: a measured component collapses to nothing as a
-/// child of a column, which every panel's state block is.
+/// The default block height: a measured component would otherwise collapse to
+/// nothing as a child of a column.
 const BLOCK_HEIGHT: f32 = 150.0;
 
 /// The reveal a body rests at.
 const REST: f32 = 0.0;
 const SHOWN: f32 = 1.0;
 
-/// `spring`: the scale the body starts from and shrinks back to.
+/// The scale the body starts from and shrinks back to.
 const SPRING_REST: f32 = 0.9;
 
-/// `start-timer`: the frame the body shows at the rest values before the reveal
-/// runs.
+/// The frame the body shows at rest values before the reveal runs.
 const START_DELAY: Duration = Duration::from_millis(16);
 
 /// The longer of the leave's two tracks.
@@ -80,12 +79,10 @@ fn failed_title() -> &'static str {
     crate::i18n::common::empty_state::search_failed_please_try_again()
 }
 
-/// `No results match the current filter`.
 fn empty_title() -> &'static str {
     crate::i18n::common::empty_state::no_results_match_the_current_filter()
 }
 
-/// `Click here to retry`.
 fn retry_label() -> &'static str {
     crate::i18n::common::empty_state::click_here_to_retry()
 }
@@ -109,10 +106,9 @@ where
     Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font> + 'a,
 {
     /// `failed` and `description` are arguments rather than builders because
-    /// they decide the body's own text widgets, and an iced element cannot be
-    /// changed once it has been built. The 64px glyph is the component's own —
-    /// `about`, or `cloud-offline-outline` on the failure variant — so a caller
-    /// cannot leave it out.
+    /// they decide the body's text widgets, which iced cannot change after
+    /// building. The 64px glyph is the component's own — `about`, or
+    /// `cloud-offline-outline` on the failure variant.
     pub fn new(tokens: Tokens, failed: bool, description: impl Into<Cow<'a, str>>) -> Self {
         let description = description.into();
 
@@ -160,19 +156,19 @@ where
         }
     }
 
-    /// `show`: whether the placeholder is up.
+    /// Whether the placeholder is up.
     pub fn show(mut self, show: bool) -> Self {
         self.show = show;
         self
     }
 
-    /// `block-height`.
+    /// The height of the block the placeholder occupies.
     pub fn block_height(mut self, height: f32) -> Self {
         self.block_height = height;
         self
     }
 
-    /// `retry`: sent when the failure body is clicked.
+    /// Sent when the failure body is clicked.
     pub fn on_retry(mut self, message: Message) -> Self {
         self.on_retry = Some(message);
         self
@@ -193,8 +189,8 @@ enum Phase {
     Leaving(Instant),
 }
 
-/// `animate reveal, spring`: both tracks share their duration and easing, so one
-/// transition drives the fade and the scale together.
+/// Both tracks share their duration and easing, so one transition drives the
+/// fade and the scale together.
 #[derive(Debug)]
 struct Fade {
     origin: f32,
@@ -252,7 +248,7 @@ struct State {
     /// The glyph's box, recorded by `layout` for `draw`.
     icon: Rectangle,
     /// Latched between the press and the release, so a drag off the body
-    /// cancels the retry the way `TouchArea` does.
+    /// cancels the retry.
     pressed: bool,
 }
 
@@ -261,7 +257,7 @@ impl State {
         let level = if show { SHOWN } else { REST };
 
         Self {
-            // `init`: a body that starts out shown never plays the reveal.
+            // A body that starts out shown never plays the reveal.
             phase: if show { Phase::Shown } else { Phase::Closed },
             fade: Fade::rest(level),
             progress: level,
@@ -480,7 +476,6 @@ where
         let center = body.center();
         let scale = SPRING_REST + (1.0 - SPRING_REST) * state.progress;
 
-        // `transform-scale: root.spring`, about the body's own centre.
         let transformation = Transformation::translate(center.x, center.y)
             * Transformation::scale(scale)
             * Transformation::translate(-center.x, -center.y);
@@ -547,19 +542,18 @@ fn alpha(mut color: Color, alpha: f32) -> Color {
     color
 }
 
-/// `cubic-bezier(0.34, 1.56, 0.64, 1)`: the body rises past its size and settles
-/// back into it.
+/// The body rises past its size and settles back into it.
 fn spring(x: f32) -> f32 {
     cubic_bezier(x, 0.34, 1.56, 0.64, 1.0)
 }
 
-/// `cubic-bezier(0.215, 0.61, 0.355, 1)`: the leave, which does not overshoot.
+/// The leave curve, which does not overshoot.
 fn leave(x: f32) -> f32 {
     cubic_bezier(x, 0.215, 0.61, 0.355, 1.0)
 }
 
-/// One CSS `cubic-bezier()`, solved for a time fraction the way a browser does:
-/// the curve is parametric, so `x` is inverted by bisection before `y` is read.
+/// A cubic Bézier solved for a time fraction: the curve is parametric, so `x`
+/// is inverted by bisection before `y` is read.
 fn cubic_bezier(x: f32, x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
     let mut low = 0.0;
     let mut high = 1.0;
@@ -582,8 +576,8 @@ fn bezier(t: f32, p1: f32, p2: f32) -> f32 {
     3.0 * inverse * inverse * t * p1 + 3.0 * inverse * t * t * p2 + t * t * t
 }
 
-/// `LoadingState`: the placeholder a list shows while its content is on the
-/// way — a 64px tile holding the spinner, centred in a 144px band.
+/// The placeholder a list shows while its content is on the way — a 64px tile
+/// holding the spinner, centred in a 144px band.
 ///
 /// It is a sibling of [`EmptyState`] rather than a variant of it, because the two
 /// are shown by different conditions: this one while a fetch is in flight, that
@@ -610,8 +604,7 @@ where
         ..iced::widget::container::Style::default()
     });
 
-    // `padding-top/bottom: 40px` with `cross-axis-alignment: center` centres the
-    // tile horizontally and leaves the 144px band's height alone.
+    // 40px top and bottom padding centres the tile in the 144px band.
     iced::widget::container(
         iced::widget::column![tile].align_x(iced::alignment::Horizontal::Center),
     )

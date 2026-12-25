@@ -2,14 +2,10 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The Conic Nexus library download
-//! screen.
+//! The Conic Nexus library download screen.
 //!
-//! A `view` runs no callbacks, so starting the download belongs to the caller: it
-//! starts as it mounts this screen.
-//!
-//! `horizontal-stretch: 1` on the stop button becomes a fixed width — iced's
-//! [`Button`] takes a `button-width` — so the screen needs the width it is given.
+//! A `view` runs no callbacks, so the caller starts the download when it mounts
+//! the screen; the stop button takes the width the caller gives it.
 
 use iced::widget::{self, text};
 use iced::{Element, Length, Padding, Pixels};
@@ -17,34 +13,26 @@ use iced::{Element, Length, Padding, Pixels};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Button, Progress};
 
-/// The icon row's `height: 50px`, its `spacing: 16px`, and the 16px between the
-/// two lines and the bar.
 const ICON_SIZE: f32 = 50.0;
 const ROW_SPACING: f32 = 16.0;
 const BAR_GAP: f32 = 16.0;
 
-/// The phase text's `font-size: 16px`, and the byte counter's 14px.
 const PHASE_SIZE: f32 = 16.0;
 const BYTES_SIZE: f32 = 14.0;
 
-/// The action row's `padding-top: 16px` and `spacing: 12px`.
 const ACTIONS_TOP: f32 = 16.0;
 
-/// `transparentize(0.1)`, the alpha of every label.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// `Theme.red.with-alpha(0.6)`, the stop button's border.
 const STOP_BORDER_ALPHA: f32 = 0.6;
 
-/// `Stop download`.
 fn stop() -> &'static str {
     crate::i18n::multiplayer::multiplayer::stop_download()
 }
 
-/// `MultiplayerDownloadProgress`'s callbacks.
+/// The download screen's callbacks.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MultiplayerDownloadProgressMessage {
-    /// `MultiplayerState.cancel-download()`.
     CancelDownload,
 }
 
@@ -77,44 +65,36 @@ impl MultiplayerDownloadProgress {
         self
     }
 
-    /// `MultiplayerState.download-phase-text`.
     pub fn download_phase_text(mut self, download_phase_text: impl Into<String>) -> Self {
         self.download_phase_text = download_phase_text.into();
         self
     }
 
-    /// `MultiplayerState.show-download-bytes`: the counter is drawn once both
-    /// values are known.
     pub fn show_download_bytes(mut self, show_download_bytes: bool) -> Self {
         self.show_download_bytes = show_download_bytes;
         self
     }
 
-    /// `MultiplayerState.download-value-text`.
     pub fn download_value_text(mut self, download_value_text: impl Into<String>) -> Self {
         self.download_value_text = download_value_text.into();
         self
     }
 
-    /// `MultiplayerState.download-max-text`.
     pub fn download_max_text(mut self, download_max_text: impl Into<String>) -> Self {
         self.download_max_text = download_max_text.into();
         self
     }
 
-    /// `MultiplayerState.download-loading`.
     pub fn download_loading(mut self, download_loading: bool) -> Self {
         self.download_loading = download_loading;
         self
     }
 
-    /// `MultiplayerState.download-value`.
     pub fn download_value(mut self, download_value: f32) -> Self {
         self.download_value = download_value;
         self
     }
 
-    /// `MultiplayerState.download-max`.
     pub fn download_max(mut self, download_max: f32) -> Self {
         self.download_max = download_max;
         self
@@ -159,7 +139,6 @@ impl MultiplayerDownloadProgress {
         .width(Length::Fill)
         .align_x(iced::alignment::Horizontal::Left);
 
-        // The 50px icon sets the row height; the message centres against it.
         let body = widget::row![
             AppIcon::new(tokens, ICON).size(ICON_SIZE),
             widget::container(details)
@@ -170,7 +149,6 @@ impl MultiplayerDownloadProgress {
         .height(Length::Fixed(ICON_SIZE))
         .align_y(iced::alignment::Vertical::Center);
 
-        // The row is the button itself; the 12px gap is dead for a single child.
         let actions = widget::container(
             Button::new(tokens, stop())
                 .width(Some(self.content_width))
@@ -192,7 +170,6 @@ impl MultiplayerDownloadProgress {
     }
 }
 
-/// `AppIcon { name: "download" }`.
 const ICON: &str = "download";
 
 /// No per-widget opacity in iced: each colour carries the alpha instead.

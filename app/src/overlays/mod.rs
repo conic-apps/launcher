@@ -2,39 +2,23 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The overlay layers: the surfaces the app root mounts over every screen, in the
-//! order they declare.
+//! The overlay layers: the surfaces the app root mounts over every screen, in
+//! their z-order.
 //!
-//! The order is the z-order, and it is load-bearing. The title bar sits above the
-//! notification, news and music layers so it stays reachable, but below the
-//! command palette and the dialogs, whose dims cover it; the generic tooltip is
-//! above everything, including the dialogs. A `stack!` draws in the order it is
-//! given, so the list below is the layer order, and the scrims are placed where
-//! their z-order puts them.
+//! The order is load-bearing. The title bar sits above the notification, news and
+//! music layers so it stays reachable, but below the command palette and the
+//! dialogs, whose dims cover it; the generic tooltip is above everything. A
+//! `stack!` draws in the order it is given, so the list in [`view`] is the layer
+//! order, and the scrims are placed where their z-order puts them.
 //!
-//! What a `view` cannot express, and what stands in:
-//!
-//! * The `z` numbers. iced stacks by order, not by a number, so they become the
-//!   order below and nothing else — a layer that needs to move has to move here.
-//! * The screen-only scrim. It dims only the screen, so `screens/mod.rs` mounts
-//!   it over the screen slots and below this stack.
-//! * `Animation` on the quit flow (`quit-alpha`, `quit-scale` over 250ms, then a
-//!   `Timer` that closes 500ms later): the shell's, and recorded in
-//!   `screens/mod.rs`'s screen-swap note.
-//! * **The floating list and the tooltips.** The dropdown and the tooltips are
-//!   app-root overlays so no clipping container cuts them off. The
-//!   dropdown is mounted here from the shell's dropdown controller and is the one
-//!   the language picker and the instance-list selectors open, so its panel and
-//!   its 200ms reveal stay above the drawer and the list. The generic and
-//!   description tooltips keep their slots here as well.
-//! * `Scrim`'s `wanted` flags are computed by the shell from the open layers and
-//!   passed in with the layer elements.
+//! iced stacks by order rather than by a `z` number, so a layer that needs to move
+//! has to move in [`view`]. The screen-only scrim is mounted in `screens/mod.rs`
+//! over the screen slots and below this stack. The dropdown and the tooltips are
+//! app-root overlays so no clipping container cuts them off.
 
-// These were a library's public API until they moved in here; a binary crate has
-// no exported surface, so every re-export reads as unused.
+// The binary crate has no exported surface, so re-exports and audit hooks read
+// as unused.
 #![allow(unused_imports)]
-// The design system and the overlay surfaces were a library: a binary crate has no
-// exported surface, so what only the audit hooks render reads as dead.
 #![allow(dead_code)]
 
 use iced::widget::stack;
@@ -161,7 +145,8 @@ pub fn view<'a, M: 'a>(layers: Layers<'a, M>) -> Element<'a, M> {
 /// absent, so an overlay appearing or leaving never shifts a sibling's widget
 /// tree and replays its entrance animation.
 fn layer_slot<'a, M: 'a>(layer: Option<Element<'a, M>>) -> Element<'a, M> {
-    // NOTE: iced pairs child state trees by position, so skipping a missing layer would shift every later layer's state tree and replay its animations.
+    // iced pairs child state trees by position, so a missing layer must keep its
+    // slot or later layers would replay their animations.
     layer.unwrap_or_else(|| {
         iced::widget::Space::new()
             .width(Length::Fill)

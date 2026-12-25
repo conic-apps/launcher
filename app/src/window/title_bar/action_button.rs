@@ -6,10 +6,9 @@
 //!
 //! The button takes the icon's name and resolves it through the icon table.
 //!
-//! The background eases over 120ms. iced hands a style closure a [`button::Status`]
-//! and nothing else — no progress — so the four fills are exact and the transition
-//! between them snaps. Closing that needs the widget-owned animation
-//! `widgets/controls/button.rs` already demonstrates.
+//! iced hands a style closure a [`button::Status`] and no progress, so the four
+//! fills are exact and the background transition snaps; a smooth transition needs
+//! a widget-owned animation.
 
 use iced::widget::button;
 use iced::{Background, Border, Color, Element, Length, Shadow};
@@ -17,10 +16,10 @@ use iced::{Background, Border, Color, Element, Length, Shadow};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
-/// The tile's size.
+/// The tile's size and corner radius.
 const TILE: f32 = 28.0;
 const RADIUS: f32 = 6.0;
-/// The glyph inside it.
+/// The glyph size inside the tile.
 const ICON: f32 = 18.0;
 
 /// A title-bar icon button.
@@ -54,13 +53,13 @@ where
         self
     }
 
-    /// `selected`: the accent fill an open overlay marks itself with.
+    /// The accent fill an open overlay marks itself with.
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
         self
     }
 
-    /// `accessible-label`, kept so a screen reader still has a name for it.
+    /// The accessible label, for a screen reader.
     pub fn label(mut self, label: &'a str) -> Self {
         self.label = Some(label);
         self
@@ -81,7 +80,6 @@ where
             .color(if selected { tokens.mauve } else { tokens.text })
             .view();
 
-        // `touch.pressed ? overlay-0 : selected ? mauve 30% : has-hover ? surface-2 70% : transparent`
         let fill = move |status: button::Status| {
             let (color, radius) = match status {
                 button::Status::Pressed => (tokens.overlay_0, RADIUS),

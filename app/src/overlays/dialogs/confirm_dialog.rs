@@ -2,18 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The three confirmation presets, after osu's `ConfirmDialog`,
-//! `DangerousActionDialog` and `DeletionDialog`.
-//!
-//! * [`ConfirmDialog::confirm`] is the ordinary question: a warning badge, the
-//!   affirmative button and the cancel button.
-//! * [`ConfirmDialog::dangerous`] is for actions with a permanent consequence:
-//!   the affirmative button must be held until its sweep fills.
-//! * [`ConfirmDialog::deletion`] is [`ConfirmDialog::dangerous`] wearing the
-//!   trash badge.
-//!
-//! All three mount the same [`PopupDialog`], so the layout, entrance and leave
-//! stay in one place while a confirmation only chooses its wording.
+//! The three confirmation presets: an ordinary question, a dangerous action
+//! whose affirmative button must be held until its sweep fills, and a deletion
+//! with the trash badge. All three mount the shared [`PopupDialog`].
 
 use std::borrow::Cow;
 

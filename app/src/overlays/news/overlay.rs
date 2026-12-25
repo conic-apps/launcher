@@ -12,10 +12,10 @@ use crate::graphics::theme::Tokens;
 use crate::overlays::news::controller::News;
 use crate::overlays::news::detail::NewsDetail;
 use crate::overlays::news::news_panel::NewsListPanel;
+use crate::overlays::news::news_search_panel::FilterRow;
 use crate::overlays::news::news_search_panel::NewsSearchPanel;
 use crate::overlays::overlay_panel::OverlayPanel;
 
-/// The news panel's width: `OverlayPanel`'s `max(0px, root.width - 150px)`.
 fn panel_width(window_width: f32) -> f32 {
     (window_width - 150.0).max(0.0)
 }
@@ -27,7 +27,6 @@ pub enum Message {
     /// The detail has finished leaving, so its body can be dropped; a `view` sees
     /// no time pass.
     DetailHidden,
-    /// The list's close button, which the caller maps to `NewsState.close`.
     Close,
     /// A card was pressed, carrying the entry's own key.
     CardClicked(String),
@@ -35,14 +34,16 @@ pub enum Message {
     CloseDetail,
     /// The search field's text, as the reader types it.
     Query(String),
-    /// `NewsSearch.search`: the field's Enter, or the magnifier.
     Search,
-    /// `list-scrolled`: the flow's visible window, already relative to its top.
-    ListScrolled { offset: f32, viewport: f32 },
-    /// A filter chip in one of the three rows: the row's key (`type`, `year` or
-    /// `month`) and the chip's value, empty for "all".
-    ChipClicked { row: String, value: String },
-    /// The detail's body moved: the scroller's viewport.
+    ListScrolled {
+        offset: f32,
+        viewport: f32,
+    },
+    /// A filter chip was pressed.
+    ChipClicked {
+        row: FilterRow,
+        value: String,
+    },
     DetailScrolled(iced::widget::scrollable::Viewport),
     /// A link in the detail's body was pressed.
     DetailLink(String),
@@ -67,15 +68,13 @@ pub fn view<'a>(
     let chips = news.chips();
     let search_available = (panel_width - 2.0 * 24.0 - 2.0 * 8.0 - 52.0 - 10.0).max(0.0);
     let search = NewsSearchPanel::new(tokens)
-        // The rows wrap inside the panel's padding and the rows' own inset,
-        // less the 52px label column and the 10px after it.
         .available_width(search_available)
         .query(news.query().to_owned())
         .type_chips(&chips.type_chips)
         .year_chips(&chips.year_chips)
         .month_chips(&chips.month_chips)
         .on_chip_clicked(|row, value| Message::ChipClicked {
-            row: row.to_owned(),
+            row,
             value: value.to_owned(),
         })
         .on_input(Message::Query)

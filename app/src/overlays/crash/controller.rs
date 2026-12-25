@@ -3,169 +3,101 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The crash overlay — the report a game that died abnormally leaves behind, the
-//! notice it posts, and the combined report the panel's one button writes.
+//! notice it posts, and the combined report the panel's button writes.
 //!
-//! The launch crate's session events are read here, the crash is logged, a
-//! `GameCrashed` notice whose click raises the overlay is posted, and one report
-//! with everything a helper needs is written. Nothing of that is a widget, so all
-//! of it is here; [`CrashBinding`] owns one [`Crash`] projection of a
-//! [`CrashReport`], rebuilt when the overlay is raised.
+//! [`CrashBinding::crashed`] handles a session event, logs the crash, and returns
+//! a notice whose click leaves the report in a slot the shell drains through
+//! [`CrashBinding::activated`]. `NoticeAction` cannot produce a message, so the
+//! shell calls `activated` right after routing a notification activation.
 //!
-//! * [`Message::Close`] and [`Message::OpenReport`] are the two things the layer
-//!   reports.
-//! * `Crash::show` writes the projection. The raw exit code is kept apart from
-//!   the panel's sentence, because the combined report carries the raw line.
-//! * [`CrashBinding::crashed`] handles a session event. The one subscriber to
-//!   `launch::running` is `crate::services::accounts`'s subscription, so the shell
-//!   hands each event to both areas. The log line stays with the crash: it is
-//!   logged when the crash is posted, not when the report is opened.
-//! * [`Crash::reason_items`], [`Crash::detail_lines`], [`expand_tabs`] and
-//!   [`log_line_kind`] do the parsing. The panel's own pure functions (`summary`,
-//!   `reason-line`, `exit-line`, `exit-kind`, `line-color`, `line-italic`) are
-//!   `crash_panel`'s, since the panel is their only caller.
-//! * [`format_reasons`] builds the untranslated `RULE: fields` list the report
-//!   carries.
-//! * [`Crash::open_report`] writes the combined report into the launcher's log
-//!   directory and opens it.
-//!
-//! # What is the caller's
-//!
-//! * The notice. The centre is `crate::services::notifications::Notifications`, so
-//!   [`CrashBinding::crashed`] returns the notice and the shell pushes it.
-//! * The click. `NoticeAction` is a `Box<dyn FnOnce() + Send>`, which cannot
-//!   produce a message, so the closure it builds only leaves the report in
-//!   [`CrashBinding::clicked`]; the shell calls [`CrashBinding::activated`]
-//!   right after routing a notification activation, which raises the overlay if
-//!   the click left one.
-//! * The exit animation. `CrashRoot` records it as its caller's: the container
-//!   slides in over 800ms and out over 500ms with four tinted sheets ahead of
-//!   it, and iced has no subtree transform, so the layer is at its resting place
-//!   and appears and disappears with `visible`.
-//!
-//! # Gaps
-//!
-//! * **The panel's two row lists.** `CrashPanel::reason_items` and
-//!   `detail_lines` take `&'a [CrashReason<'a>]` / `&'a [CrashLogLine<'a>]` — a
-//!   *borrowed array* of rows whose own fields are borrowed. [`Crash`] owns its
-//!   strings (the report's text is not `'static`), so the array can only be
-//!   built per frame, and a `view` cannot return an element borrowing a local —
-//!   `E0515`. The same wall stands in front of every `iced-ui` overlay that
-//!   takes a row slice (`Pagination::pages`, `FilterPanel::chips`,
-//!   `AccountSummary::others`, `MultiplayerManager::players`); the app layer's
-//!   own components already take the rows by value (`QuickJoinPanel::worlds`),
-//!   which is the shape this needs. Until the component owns its rows,
-//!   [`Crash::reason_items`] and [`Crash::detail_lines`] are the bridge, and
-//!   [`CrashBinding`] keeps the overlay's `visible`/`instance-name` half.
-//! * **The entrance and the exit.** See above: `CrashRoot` appears and
-//!   disappears rather than travelling, and `disappeared` — the callback that
-//!   unmounts the layer once the exit has been drawn — has no counterpart, since
-//!   nothing animates.
-//! * **A translated summary.** `CrashText.summary` translated the one cause the
-//!   launcher knows; `crash_panel::summary` hands the catalogue's source back
-//!   unchanged, so until the i18n runtime is used from the panel the game's own
-//!   English text is what a translated build shows.
-//! * **The report's own `details`.** Only the combined report reads them; the
-//!   panel draws [`Crash::detail_lines`]. They are kept because dropping them
-//!   would drop a section of the file the user is asked to send.
+//! The exit animation belongs to the layer's caller: iced has no subtree
+//! transform, so the overlay appears and disappears at its resting place.
 
-// The shell that routes these messages is the composition root, which has not
-// wired the controllers yet; the allow goes away with the last area.
 #![allow(dead_code)]
 
 use std::sync::{Arc, Mutex};
 
-use crate::overlays::crash::crash_panel::{CrashLogLine, CrashReason};
+use crate::graphics::widgets::ModLoaderKind;
+use crate::overlays::crash::crash_panel::{CrashLogLine, CrashReason, LogLineKind};
 use iced::Task;
-use launch::crash::{CrashReport, Reason};
+use launch::crash::{CrashReport, ExitType, Reason};
 use launch::running::SessionEvent;
 use shared::notification::{Notice, NoticeKind};
 
 /// Tabs become spaces: a tab stop four columns wide.
 const TAB_WIDTH: usize = 4;
 
-/// `CrashText.reason`: the manual-debug rule repeats the summary the report
-/// already showed, so its row is the one the panel is not given.
+/// The manual-debug rule repeats the summary the report already showed, so its
+/// row is omitted from the panel.
 const DEBUG_CRASH: &str = "DEBUG_CRASH";
 
-/// `CrashState`, projected: what the panel draws and what the combined report is
+/// The crash projection: what the panel draws and what the combined report is
 /// written from.
-///
-/// A field that is not here is one neither the panel nor the report reads.
-/// `mono-family` is not one: [`Tokens::mono_font`](crate::graphics::Tokens::mono_font)
-/// already resolves the embedded face.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Crash {
-    /// `visible`: up until the layer is dismissed.
+    /// Whether the overlay is up.
     pub visible: bool,
-    /// `instance-name`.
     pub instance_name: String,
-    /// `loader`, empty for vanilla.
-    pub loader: String,
-    /// `minecraft-version`.
+    /// The instance's mod loader.
+    pub loader: ModLoaderKind,
     pub minecraft_version: String,
-    /// `launcher-version`.
     pub launcher_version: String,
-    /// `allocated-memory`, formatted.
     pub allocated_memory: String,
-    /// `total-memory`, formatted, or `--` when the platform could not report it.
+    /// Formatted, or `--` when the platform could not report it.
     pub total_memory: String,
-    /// `java-version`, or `--` when the report has none.
+    /// Or `--` when the report has none.
     pub java_version: String,
-    /// `summary`: one line naming the crash.
+    /// One line naming the crash.
     pub summary: String,
-    /// `exit-code`: the raw exit line, which only the combined report carries.
+    /// The raw exit line, which only the combined report carries.
     pub exit_code: String,
-    /// `exit-code-number`, empty when the platform reported none.
+    /// Empty when the platform reported none.
     pub exit_code_number: String,
-    /// `exit-kind`, which the panel translates.
-    pub exit_kind: String,
-    /// `reasons`: the matched rules as `RULE: fields` lines, untranslated, which
-    /// is what the combined report is read for.
+    /// How the process ended.
+    pub exit_kind: Option<ExitType>,
+    /// The matched rules as `RULE: fields` lines, untranslated, for the combined
+    /// report.
     pub reasons: String,
-    /// `reason-items`: the same matches as rows, so the panel can name each rule
-    /// without parsing the line back apart.
+    /// The same matches as rows, so the panel can name each rule separately.
     pub reason_items: Vec<ReasonRow>,
-    /// `keywords`, comma-separated.
+    /// Comma-separated.
     pub keywords: String,
-    /// `report-path`: the game's own report, empty when it wrote none.
+    /// The game's own report, empty when it wrote none.
     pub report_path: String,
-    /// `details`: the crash report or the log tail, kept for the combined report.
+    /// The crash report or the log tail, kept for the combined report.
     pub details: String,
-    /// `detail-lines`: the same text split into rows and tagged by colour.
+    /// The same text split into rows and tagged by colour.
     pub detail_lines: Vec<LogLineRow>,
-    /// `game-console`: the captured stdout and stderr before the crash.
+    /// The captured stdout and stderr before the crash.
     pub game_console: String,
-    /// `game-log`: the tail of `logs/latest.log`.
+    /// The tail of `logs/latest.log`.
     pub game_log: String,
 }
 
-/// One `CrashReason` row, with its two strings owned: the report's rules are not
-/// `'static`, and the row outlives the frame the projection was built in.
+/// One analysis rule row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReasonRow {
-    /// `rule`, e.g. `"OUT_OF_MEMORY"`.
     pub rule: String,
-    /// `fields`: the captured groups, empty strings dropped, joined by a comma.
     pub fields: String,
 }
 
-/// One `CrashLogLine` row, with its text owned.
+/// One log row with its text owned.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogLineRow {
-    /// `text`, with its tabs expanded.
+    /// The line's text, with tabs expanded.
     pub text: String,
-    /// `kind`, which decides the colour and the italic face.
-    pub kind: &'static str,
+    /// The line's syntax class.
+    pub kind: LogLineKind,
 }
 
 impl Crash {
-    /// `show`: writes the report into the projection and raises the overlay.
+    /// Writes the report into the projection and raises the overlay.
     ///
     /// The two memory fields are formatted here rather than in the panel because
     /// they are formatted with a fixed number of decimals.
     pub fn show(&mut self, report: &CrashReport) {
         self.instance_name.clone_from(&report.instance_name);
-        self.loader.clone_from(&report.loader);
+        self.loader = ModLoaderKind::from_name(&report.loader);
         self.minecraft_version.clone_from(&report.minecraft_version);
         self.launcher_version.clone_from(&report.launcher_version);
         self.allocated_memory =
@@ -189,7 +121,7 @@ impl Crash {
             .exit_code
             .map(|code| code.to_string())
             .unwrap_or_default();
-        self.exit_kind = report.exit_type.as_str().to_owned();
+        self.exit_kind = Some(report.exit_type);
         self.reasons = format_reasons(&report.reasons);
         self.reason_items = reason_rows(&report.reasons);
         self.keywords = report.keywords.join(", ");
@@ -201,8 +133,8 @@ impl Crash {
         self.visible = true;
     }
 
-    /// `close`: hides the overlay, keeping the report it holds so the same crash
-    /// can be reopened from its notice while the notice is still up.
+    /// Hides the overlay while keeping its report, so the same crash can be
+    /// reopened from its notice.
     pub fn close(&mut self) {
         self.visible = false;
     }
@@ -221,7 +153,7 @@ impl Crash {
 
         let panel = CrashPanel::new()
             .instance_name(self.instance_name.clone())
-            .loader(self.loader.clone())
+            .loader(self.loader)
             .minecraft_version(self.minecraft_version.clone())
             .launcher_version(self.launcher_version.clone())
             .allocated_memory(self.allocated_memory.clone())
@@ -229,10 +161,13 @@ impl Crash {
             .java_version(self.java_version.clone())
             .summary(self.summary.clone())
             .exit_code_number(self.exit_code_number.clone())
-            .exit_kind(self.exit_kind.clone())
             .reason_items(self.reason_items())
             .keywords(self.keywords.clone())
             .detail_lines(self.detail_lines());
+        let panel = match self.exit_kind {
+            Some(exit_kind) => panel.exit_kind(exit_kind),
+            None => panel,
+        };
 
         let body = panel.view(tokens);
 
@@ -244,10 +179,7 @@ impl Crash {
             .view()
     }
 
-    /// `CrashState.reason-items`, as the panel's rows.
-    ///
-    /// The panel owns them now, so a caller can build it and hand the element on
-    /// without keeping the store alive.
+    /// The panel's reason rows.
     pub fn reason_items(&self) -> Vec<CrashReason> {
         self.reason_items
             .iter()
@@ -258,7 +190,7 @@ impl Crash {
             .collect()
     }
 
-    /// `CrashState.detail-lines`, as the panel's borrowed rows.
+    /// The panel's log rows.
     pub fn detail_lines(&self) -> Vec<CrashLogLine> {
         self.detail_lines
             .iter()
@@ -269,8 +201,7 @@ impl Crash {
             .collect()
     }
 
-    /// `open-report`: writes one report with everything a helper needs and opens
-    /// it.
+    /// Writes one combined report and opens it.
     ///
     /// Opening the game's own report alone would throw away what led to it, so
     /// the file carries the diagnosis, both logs and the collected details. A
@@ -313,18 +244,16 @@ impl Crash {
 /// The layer's two calls, as the panel and the root report them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `close`: a press on the strip beside the panel.
+    /// A press on the strip beside the panel.
     Close,
-    /// `open-report`: the panel's one button.
+    /// The panel's one button.
     OpenReport,
 }
 
 /// The overlay's own state and the two things that reach out of it.
 ///
-/// The report the panel draws lives here; the notice a crash posts and the
-/// report its click leaves behind are the edge. `NoticeAction` runs on whatever
-/// thread the centre activates it on and cannot produce a message, so the
-/// click's only way back is a slot the shell drains — see this module's gaps.
+/// `NoticeAction` cannot produce a message, so the click leaves its report in a
+/// slot the shell drains through [`CrashBinding::activated`].
 #[derive(Clone, Default)]
 pub struct CrashBinding {
     crash: Crash,
@@ -500,19 +429,19 @@ fn expand_tabs(line: &str) -> String {
 ///
 /// Stack frames come first: they are the bulk of a report and the one thing that
 /// must stay out of the way, which is why they are drawn in italic grey.
-fn log_line_kind(line: &str) -> &'static str {
+fn log_line_kind(line: &str) -> LogLineKind {
     let trimmed = line.trim_start();
     if trimmed.is_empty() {
-        return "plain";
+        return LogLineKind::Plain;
     }
     if trimmed.starts_with("at ") || (trimmed.starts_with("... ") && trimmed.ends_with(" more")) {
-        return "stack";
+        return LogLineKind::Stack;
     }
     if trimmed.starts_with("Caused by:") {
-        return "caused";
+        return LogLineKind::Caused;
     }
     if trimmed.starts_with("Suppressed:") || trimmed.starts_with("//") {
-        return "muted";
+        return LogLineKind::Muted;
     }
     if trimmed.starts_with("----")
         || trimmed.starts_with("#@!@#")
@@ -521,28 +450,28 @@ fn log_line_kind(line: &str) -> &'static str {
         || trimmed.starts_with("Stacktrace:")
         || trimmed.starts_with("-- ")
     {
-        return "header";
+        return LogLineKind::Header;
     }
     if trimmed.contains("/ERROR]") || trimmed.contains("[ERROR]") || trimmed.contains("| ERROR") {
-        return "error";
+        return LogLineKind::Error;
     }
     if trimmed.contains("/WARN]") || trimmed.contains("[WARN]") || trimmed.contains("| WARN") {
-        return "warning";
+        return LogLineKind::Warning;
     }
     if trimmed.contains("/INFO]") || trimmed.contains("[INFO]") || trimmed.contains("| INFO") {
-        return "info";
+        return LogLineKind::Info;
     }
     if trimmed.contains("/DEBUG]") || trimmed.contains("[DEBUG]") || trimmed.contains("| DEBUG") {
-        return "debug";
+        return LogLineKind::Debug;
     }
     if trimmed.contains("/TRACE]") || trimmed.contains("[TRACE]") || trimmed.contains("| TRACE") {
-        return "trace";
+        return LogLineKind::Trace;
     }
     if trimmed.contains("Exception") || trimmed.contains("Error") {
-        return "error";
+        return LogLineKind::Error;
     }
 
-    "plain"
+    LogLineKind::Plain
 }
 
 #[cfg(test)]
@@ -589,29 +518,38 @@ mod tests {
     fn stack_frames_are_the_quiet_italic_lines() {
         assert_eq!(
             log_line_kind("\tat net.minecraft.Main.main(Main.java:1)"),
-            "stack"
+            LogLineKind::Stack
         );
-        assert_eq!(log_line_kind("... 3 more"), "stack");
+        assert_eq!(log_line_kind("... 3 more"), LogLineKind::Stack);
     }
 
     #[test]
     fn log_levels_and_exceptions_get_their_own_colours() {
         assert_eq!(
             log_line_kind("[12:00:00] [Render thread/ERROR]: boom"),
-            "error"
+            LogLineKind::Error
         );
-        assert_eq!(log_line_kind("[12:00:00] [main/WARN]: careful"), "warning");
-        assert_eq!(log_line_kind("[12:00:00] [main/INFO]: hello"), "info");
+        assert_eq!(
+            log_line_kind("[12:00:00] [main/WARN]: careful"),
+            LogLineKind::Warning
+        );
+        assert_eq!(
+            log_line_kind("[12:00:00] [main/INFO]: hello"),
+            LogLineKind::Info
+        );
         assert_eq!(
             log_line_kind("java.lang.NullPointerException: boom"),
-            "error"
+            LogLineKind::Error
         );
-        assert_eq!(log_line_kind("Caused by: java.io.IOException"), "caused");
+        assert_eq!(
+            log_line_kind("Caused by: java.io.IOException"),
+            LogLineKind::Caused
+        );
         assert_eq!(
             log_line_kind("Description: Manually triggered debug crash"),
-            "header"
+            LogLineKind::Header
         );
-        assert_eq!(log_line_kind("ordinary message"), "plain");
+        assert_eq!(log_line_kind("ordinary message"), LogLineKind::Plain);
     }
 
     #[test]
@@ -670,12 +608,13 @@ mod tests {
 
         assert!(crash.visible);
         assert_eq!(crash.instance_name, "New World");
+        assert_eq!(crash.loader, ModLoaderKind::Fabric);
         assert_eq!(crash.allocated_memory, "4.00 GB");
         assert_eq!(crash.total_memory, "8.00 GB");
         assert_eq!(crash.java_version, "21");
         assert_eq!(crash.exit_code, "exit code: 1 (APPLICATION_ERROR)");
         assert_eq!(crash.exit_code_number, "1");
-        assert_eq!(crash.exit_kind, "APPLICATION_ERROR");
+        assert_eq!(crash.exit_kind, Some(ExitType::ApplicationError));
         assert_eq!(crash.keywords, "OutOfMemoryError, heap");
         assert_eq!(crash.report_path, "/tmp/crash-2026-01-01.txt");
         assert_eq!(crash.detail_lines.len(), 2);
@@ -683,7 +622,7 @@ mod tests {
             crash.detail_lines[1].text,
             "    at net.minecraft.Main.main(Main.java:1)"
         );
-        assert_eq!(crash.detail_lines[1].kind, "stack");
+        assert_eq!(crash.detail_lines[1].kind, LogLineKind::Stack);
     }
 
     #[test]
@@ -727,7 +666,7 @@ mod tests {
 
         assert_eq!(reasons[0].rule, "OUT_OF_MEMORY");
         assert_eq!(reasons[0].fields, "4096M");
-        assert_eq!(lines[0].kind, "header");
+        assert_eq!(lines[0].kind, LogLineKind::Header);
     }
 
     #[test]

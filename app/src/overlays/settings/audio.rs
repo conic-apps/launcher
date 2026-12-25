@@ -2,15 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The background-music switches and the two
-//! volume sliders.
+//! The background-music switches and the two volume sliders.
 //!
-//! The view takes the values as [`AudioConfig`] and reports each change from
-//! every toggle and slider edit. The save is the caller's.
-//!
-//! The four music rows sit in a [`SettingReveal`], so they take no space while
-//! the music is off — that is why the first row's `group-last` follows the same
-//! flag instead of being fixed.
+//! The view takes values as [`AudioConfig`] and reports changes as [`Message`];
+//! the save is the caller's. The four music rows sit in a [`SettingReveal`], so
+//! the first row's group-last state follows the music-enabled flag.
 
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
@@ -18,16 +14,13 @@ use iced::{Element, Length, Padding};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{SettingGroup, SettingItem, SettingReveal, SliderBar, Switch};
 
-/// The section's `padding-left`/`padding-right` and its `spacing: 16px`.
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
 
-/// The `SliderBar`'s `min`, `max` and `step` on both volumes.
 const VOLUME_MIN: i32 = 0;
 const VOLUME_MAX: i32 = 100;
 const VOLUME_STEP: i32 = 5;
 
-/// `Background music` and `Volume`.
 fn background_music() -> &'static str {
     crate::i18n::settings::audio::background_music()
 }
@@ -35,14 +28,10 @@ fn volume() -> &'static str {
     crate::i18n::settings::audio::volume()
 }
 
-/// `Enable background music`.
 fn enable_music() -> &'static str {
     crate::i18n::settings::audio::enable_background_music()
 }
 
-/// `Resume on start`, `Show background music animation`,
-/// `Pause on game launch` and `Open music folder` with its
-/// description.
 fn resume_on_start() -> &'static str {
     crate::i18n::settings::audio::resume_on_start()
 }
@@ -59,10 +48,9 @@ fn open_music_folder_description() -> &'static str {
     crate::i18n::settings::audio::place_the_music_you_want_to_play_in_this_folder()
 }
 
-/// The `music` root the folder row's `AppConfig.open-path` names.
+/// The `music` root the folder row opens.
 pub const MUSIC_PATH: &str = "music";
 
-/// `Master volume` and `Master volume (window inactive)`.
 fn master_volume() -> &'static str {
     crate::i18n::settings::audio::master_volume()
 }
@@ -70,7 +58,6 @@ fn background_volume() -> &'static str {
     crate::i18n::settings::audio::master_volume_window_inactive()
 }
 
-/// The `AppConfig` keys this section reads.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AudioConfig {
     pub music_enabled: bool,
@@ -93,7 +80,6 @@ impl SettingsAudio {
         Self { config }
     }
 
-    /// `AppConfig`.
     pub fn config(mut self, config: AudioConfig) -> Self {
         self.config = config;
         self
@@ -188,24 +174,16 @@ impl SettingsAudio {
     }
 }
 
-/// `SettingsAudio`'s callbacks, each carrying the value the control is being
-/// moved to. Every one of them is followed by `AppConfig.changed()`, which is
-/// the caller's save.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Message {
-    /// `Switch.toggled`: `AppConfig.music-enabled`.
     MusicEnabled(bool),
-    /// `Switch.toggled`: `AppConfig.resume-on-startup`.
     ResumeOnStartup(bool),
-    /// `Switch.toggled`: `AppConfig.show-visualizer`.
     ShowVisualizer(bool),
-    /// `Switch.toggled`: `AppConfig.pause-on-launch`.
     PauseOnLaunch(bool),
-    /// `AppConfig.open-path("music")`.
     OpenMusicFolder,
-    /// `SliderBar.edited`: `AppConfig.main-volume`, in percent.
+    /// In percent.
     MainVolume(i32),
-    /// `SliderBar.edited`: `AppConfig.background-volume`, in percent.
+    /// In percent.
     BackgroundVolume(i32),
 }
 

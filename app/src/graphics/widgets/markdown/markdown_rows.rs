@@ -2,29 +2,19 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The rows of a document's display list, and the palette-slot resolver that
+//! The rows of a document's display list and the palette-slot resolver that
 //! colours them.
 //!
 //! [`crate::graphics::widgets::markdown::markdown_view`] draws a document with
-//! iced's markdown widget and never asks for a display list; these rows are for a
-//! caller rendering a list of its own.
+//! iced's markdown widget and does not use these rows; they are for callers
+//! rendering a display list of their own.
 //!
-//! What a row cannot carry:
-//!
-//! * `x` and `y` — an item's place in the document. iced lays a widget out where
-//!   its container puts it; a row therefore draws at the origin of the cell it is
-//!   given, and the two coordinates are kept only so a caller mirroring a display
-//!   list does not lose them.
-//! * The absolute box of a *text* row. [`MdText`] lets its glyphs size it, the way
-//!   every iced text does, and keeps the parts that are not geometry: `no-wrap`
-//!   becomes [`Wrapping::None`], `clip` is the parent's clip, and centred
-//!   vertical alignment centres the glyphs in whatever height the cell has.
-//! * The `kind` field of an item (`"text"` or `"rect"`): a widget tree does not
-//!   need it, because the row's kind is its Rust type — [`MdText`] or [`MdRect`].
-//!
-//! [`MdText`] and [`MdRect`] are a run of glyphs in one style, and a rounded box
-//! filled or outlined. [`MdLink`] is the transparent box that takes a link's press
-//! and reveals its rule.
+//! iced lays a widget out where its container puts it, so a row draws at the
+//! origin of the cell it is given and keeps its `x`/`y` only for callers that
+//! mirror a display list. [`MdText`] lets its glyphs size it, supports no-wrap
+//! via [`Wrapping::None`], and centres the glyphs in the cell's height.
+//! [`MdText`] and [`MdRect`] are a run of glyphs in one style and a rounded box
+//! filled or outlined; [`MdLink`] takes a link's press and reveals its rule.
 
 use iced::advanced::text::Wrapping;
 use iced::border::Radius;
@@ -37,15 +27,40 @@ use iced::{
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::markdown::markdown_types::MarkdownPalette;
 
-/// The link rule's `height: 1px`.
+/// The link rule's thickness.
 const RULE_THICKNESS: f32 = 1.0;
 
-/// One item of the engine's display list, in paint order.
+/// The palette slot a run or box takes its colour from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MarkdownColor {
+    Heading,
+    Link,
+    CodeText,
+    CodeBackground,
+    CodeBlockText,
+    CodeBlockBackground,
+    QuoteText,
+    QuoteBar,
+    TableBorder,
+    TableHeadText,
+    TableHeadBackground,
+    Rule,
+    Strike,
+    Marker,
+    Placeholder,
+    DetailsHead,
+    DetailsHeadHover,
+    DetailsHeadActive,
+    DetailsMarker,
+    #[default]
+    Text,
+}
+
+/// One item of a document's display list, in paint order.
 ///
-/// The engine emitted one of these per run and per box, in the order they paint.
-/// Nothing here is animated and nothing is resolved: a row names the palette slot
-/// it takes its colour from, and [`MarkdownColors::resolve`] turns the name into a
-/// colour, so a theme change repaints a document instead of rebuilding it.
+/// Nothing here is animated or resolved: a row names the palette slot it takes
+/// its colour from, and [`MarkdownColors::resolve`] turns the slot into a colour,
+/// so a theme change repaints a document instead of rebuilding it.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct MdItem<'a> {
     /// Where the run starts in the document.
@@ -56,21 +71,20 @@ pub struct MdItem<'a> {
     /// The glyphs of a text run, empty for a box.
     pub text: &'a str,
     pub font_size: f32,
-    /// A CSS weight: the engine sets 400 for the body, 600 for a heading and 700
-    /// for a bold run.
+    /// A CSS weight: 400 for the body, 600 for a heading and 700 for a bold run.
     pub font_weight: i32,
     pub font_italic: bool,
     /// Set with the code face rather than the body face.
     pub mono: bool,
     /// The palette slot this run takes its colour from.
-    pub color: &'a str,
+    pub color: MarkdownColor,
     pub radius: f32,
     /// Whether a box is filled at all; some cells are outline only.
     pub filled: bool,
     /// A box's outline width, drawn inside it.
     pub border_width: f32,
     /// The palette slot the outline takes its colour from.
-    pub border_color: &'a str,
+    pub border_color: MarkdownColor,
     /// On a box link: the URL the press opens.
     pub link_url: &'a str,
     /// Groups every piece of one link, so a hover covers all of its lines.
@@ -82,45 +96,40 @@ pub struct MdItem<'a> {
     pub rule: bool,
 }
 
-/// The palette slot a run's `color` names.
-///
-/// A name is the one thing a display list can carry that a theme can still change
-/// the meaning of. A name that resolves to
-/// nothing falls back to the text colour, so a missing slot shows the wrong tint
-/// rather than nothing.
+/// Resolves palette slots to colours.
 pub struct MarkdownColors;
 
 impl MarkdownColors {
-    /// The colour `name` resolves to in `palette`.
-    pub fn resolve(palette: &MarkdownPalette, name: &str) -> Color {
-        match name {
-            "heading" => palette.heading,
-            "link" => palette.link,
-            "code-text" => palette.code_text,
-            "code-background" => palette.code_background,
-            "code-block-text" => palette.code_block_text,
-            "code-block-background" => palette.code_block_background,
-            "quote-text" => palette.quote_text,
-            "quote-bar" => palette.quote_bar,
-            "table-border" => palette.table_border,
-            "table-head-text" => palette.table_head_text,
-            "table-head-background" => palette.table_head_background,
-            "rule" => palette.rule,
-            "strike" => palette.strike,
-            "marker" => palette.marker,
-            "placeholder" => palette.placeholder,
-            "details-head" => palette.details_head,
-            "details-head-hover" => palette.details_head_hover,
-            "details-head-active" => palette.details_head_active,
-            "details-marker" => palette.details_marker,
-            _ => palette.text,
+    /// The colour `slot` resolves to in `palette`.
+    pub fn resolve(palette: &MarkdownPalette, slot: MarkdownColor) -> Color {
+        match slot {
+            MarkdownColor::Heading => palette.heading,
+            MarkdownColor::Link => palette.link,
+            MarkdownColor::CodeText => palette.code_text,
+            MarkdownColor::CodeBackground => palette.code_background,
+            MarkdownColor::CodeBlockText => palette.code_block_text,
+            MarkdownColor::CodeBlockBackground => palette.code_block_background,
+            MarkdownColor::QuoteText => palette.quote_text,
+            MarkdownColor::QuoteBar => palette.quote_bar,
+            MarkdownColor::TableBorder => palette.table_border,
+            MarkdownColor::TableHeadText => palette.table_head_text,
+            MarkdownColor::TableHeadBackground => palette.table_head_background,
+            MarkdownColor::Rule => palette.rule,
+            MarkdownColor::Strike => palette.strike,
+            MarkdownColor::Marker => palette.marker,
+            MarkdownColor::Placeholder => palette.placeholder,
+            MarkdownColor::DetailsHead => palette.details_head,
+            MarkdownColor::DetailsHeadHover => palette.details_head_hover,
+            MarkdownColor::DetailsHeadActive => palette.details_head_active,
+            MarkdownColor::DetailsMarker => palette.details_marker,
+            MarkdownColor::Text => palette.text,
         }
     }
 }
 
 /// A run of glyphs in one style.
 ///
-/// The text is the line already broken, and is told not to break it again.
+/// The text is the line already broken and is told not to break it again.
 pub struct MdText<'a> {
     item: MdItem<'a>,
     text_color: Color,
@@ -132,31 +141,27 @@ impl<'a> MdText<'a> {
     pub fn new(tokens: Tokens, item: MdItem<'a>) -> Self {
         Self {
             item,
-            // `text-color: black` is the default: the view that draws a document
-            // resolves `item.color` against its palette and passes the result
-            // here.
+            // The view resolves the item's color role against its palette and passes the
+            // result here.
             text_color: Color::BLACK,
-            // `family: ""` stands for the window's default face and
-            // `mono-family: "monospace"` for the code one; the theme registers
-            // both, so that is what "default" means here.
             family: tokens.body_font(),
             mono_family: tokens.mono_font(),
         }
     }
 
-    /// `text-color`.
+    /// The text colour.
     pub fn text_color(mut self, color: Color) -> Self {
         self.text_color = color;
         self
     }
 
-    /// `family`: the face a `mono` run does not use.
+    /// The face a `mono` run does not use.
     pub fn family(mut self, family: Font) -> Self {
         self.family = family;
         self
     }
 
-    /// `mono-family`: the face a `mono` run uses.
+    /// The face a `mono` run uses.
     pub fn mono_family(mut self, mono_family: Font) -> Self {
         self.mono_family = mono_family;
         self
@@ -186,10 +191,8 @@ impl<'a> MdText<'a> {
                 ..face
             })
             .color(self.text_color)
-            // `wrap: no-wrap` and `horizontal-alignment: left`.
             .wrapping(Wrapping::None)
             .align_x(alignment::Horizontal::Left)
-            // `vertical-alignment: center`.
             .align_y(alignment::Vertical::Center)
             .into()
     }
@@ -197,8 +200,8 @@ impl<'a> MdText<'a> {
 
 /// A rounded box, filled or outlined.
 ///
-/// Unlike a text row this one has no content to take a size from: the engine sized
-/// it, so the port keeps the box it was given.
+/// Unlike a text row this one has no content to take a size from, so it keeps the
+/// box it was given.
 pub struct MdRect<'a> {
     item: MdItem<'a>,
     fill: Color,
@@ -216,13 +219,13 @@ impl<'a> MdRect<'a> {
         }
     }
 
-    /// `fill`: the colour a `filled` box paints with.
+    /// The colour a `filled` box paints with.
     pub fn fill(mut self, fill: Color) -> Self {
         self.fill = fill;
         self
     }
 
-    /// `outline`: the colour of `border-width`, drawn inside the box.
+    /// The colour of `border_width`, drawn inside the box.
     pub fn outline(mut self, outline: Color) -> Self {
         self.outline = outline;
         self
@@ -240,7 +243,6 @@ impl<'a> MdRect<'a> {
         container(space())
             .width(Length::Fixed(item.width))
             .height(Length::Fixed(item.height))
-            // `background: item.filled ? fill : transparent`, and `clip: true`.
             .clip(true)
             .style(move |_| container::Style {
                 background: item.filled.then_some(Background::Color(fill)),
@@ -255,12 +257,11 @@ impl<'a> MdRect<'a> {
     }
 }
 
-/// The transparent box that takes a link's press, and the rule it reveals.
+/// The transparent box that takes a link's press and reveals its rule.
 ///
-/// The engine emitted one per line of a link, all sharing a `link-id`, and the view
-/// owned `hovered-link` so every piece of the link underlines at once. The port
-/// keeps both halves: `hovered-id` is the caller's, and `on-hover-changed` reports
-/// the pointer entering and leaving so it can be updated.
+/// One link is drawn as several boxes sharing a `link_id`; the caller passes the
+/// `hovered_id` of the link the pointer is inside and is told when the pointer
+/// enters or leaves this box.
 pub struct MdLink<'a, Message> {
     box_item: MdItem<'a>,
     link_color: Color,
@@ -273,36 +274,33 @@ impl<'a, Message> MdLink<'a, Message> {
     pub fn new(box_item: MdItem<'a>) -> Self {
         Self {
             box_item,
-            // `link-color: black` is the default; the view that draws a document
-            // passes its palette's `link` slot here.
+            // The view that draws a document passes its palette's link colour.
             link_color: Color::BLACK,
-            // `hovered-id: ""`: nothing is hovered, so no rule is drawn.
             hovered_id: "",
             on_hover_changed: None,
             on_link_clicked: None,
         }
     }
 
-    /// `link-color`: the rule's colour.
+    /// The rule's colour.
     pub fn link_color(mut self, color: Color) -> Self {
         self.link_color = color;
         self
     }
 
-    /// `hovered-id`: the id of the link the pointer is inside. Empty draws no rule.
+    /// The id of the link the pointer is inside; empty draws no rule.
     pub fn hovered_id(mut self, hovered_id: &'a str) -> Self {
         self.hovered_id = hovered_id;
         self
     }
 
-    /// `hover-changed(bool)`: the pointer entered or left this link. The id is this
-    /// box's own, which the caller passed in.
+    /// The pointer entered or left this link.
     pub fn on_hover_changed(mut self, on_hover_changed: impl Fn(bool) -> Message + 'a) -> Self {
         self.on_hover_changed = Some(Box::new(on_hover_changed));
         self
     }
 
-    /// `link-clicked`: the press, with the URL the caller built the message from.
+    /// The press, with the message the caller built from the URL.
     pub fn on_link_clicked(mut self, message: Message) -> Self {
         self.on_link_clicked = Some(message);
         self
@@ -316,7 +314,6 @@ impl<'a, Message> MdLink<'a, Message> {
         let item = self.box_item;
         let link_color = self.link_color;
 
-        // `visible: box-item.rule && hovered-id != "" && hovered-id == link-id`.
         let hovered = item.rule && !self.hovered_id.is_empty() && self.hovered_id == item.link_id;
 
         let rule: Element<'a, Message, Theme, Renderer> = rule::horizontal(RULE_THICKNESS)
@@ -331,9 +328,6 @@ impl<'a, Message> MdLink<'a, Message> {
         let inside: Element<'a, Message, Theme, Renderer> =
             if hovered { rule } else { space().into() };
 
-        // The box the engine placed, with the rule at the offset it asked for: a
-        // link has no shape of its own, so the box and the hand cursor are the
-        // whole of it.
         let mut area = mouse_area(
             container(inside)
                 .width(Length::Fixed(item.width))
@@ -356,7 +350,7 @@ impl<'a, Message> MdLink<'a, Message> {
     }
 }
 
-/// A CSS `font-weight`, rounded to the nearest face iced names.
+/// A CSS font weight, rounded to the nearest face iced names.
 fn weight(value: i32) -> font::Weight {
     match value {
         ..=149 => font::Weight::Thin,
@@ -373,31 +367,27 @@ fn weight(value: i32) -> font::Weight {
 
 #[cfg(test)]
 mod tests {
-    use super::{MarkdownColors, MdItem, weight};
+    use super::{MarkdownColor, MarkdownColors, MdItem, weight};
     use crate::graphics::theme::Tokens;
     use crate::graphics::widgets::markdown::markdown_types::MarkdownPalette;
     use iced::font;
 
     #[test]
-    fn a_named_slot_takes_its_palette_colour() {
+    fn a_palette_slot_takes_its_colour() {
         let palette = MarkdownPalette::from_tokens(&Tokens::default());
 
         assert_eq!(
-            MarkdownColors::resolve(&palette, "details-head"),
+            MarkdownColors::resolve(&palette, MarkdownColor::DetailsHead),
             palette.details_head
         );
-        assert_eq!(MarkdownColors::resolve(&palette, "link"), palette.link);
-    }
-
-    #[test]
-    fn an_unknown_slot_falls_back_to_the_text_colour() {
-        let palette = MarkdownPalette::from_tokens(&Tokens::default());
-
         assert_eq!(
-            MarkdownColors::resolve(&palette, "no-such-slot"),
+            MarkdownColors::resolve(&palette, MarkdownColor::Link),
+            palette.link
+        );
+        assert_eq!(
+            MarkdownColors::resolve(&palette, MarkdownColor::Text),
             palette.text
         );
-        assert_eq!(MarkdownColors::resolve(&palette, ""), palette.text);
     }
 
     #[test]
@@ -411,7 +401,7 @@ mod tests {
     }
 
     #[test]
-    fn the_weights_the_engine_emits_are_the_three_the_design_uses() {
+    fn the_weights_the_design_uses_map_to_iced_faces() {
         assert_eq!(weight(400), font::Weight::Normal);
         assert_eq!(weight(600), font::Weight::Semibold);
         assert_eq!(weight(700), font::Weight::Bold);

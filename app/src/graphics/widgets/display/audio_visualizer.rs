@@ -7,20 +7,16 @@
 //!
 //! The bars are drawn, not composed: each is a rounded box filled with a linear
 //! gradient that depends on its own level, its count is the laid-out width
-//! divided by `min-bar-width`, and both need the draw pass. The spectrum itself
-//! arrives as `levels`, one bar height per bar in `0..1` of the height — the
-//! conversion from the analyser's bins is the caller's.
+//! divided by the minimum bar width, and both need the draw pass. The spectrum
+//! arrives as one bar height per bar in `0..1` of the height — the caller
+//! converts the analyser's bins.
 //!
-//! What a widget needs beyond a plain element:
-//!
-//! * [`Message::Resized`] carries the bar count, published on the first frame and
-//!   whenever a layout gave the block another bar count, since the analyser's
-//!   resolution follows it.
-//! * `update` asks for the next frame for as long as `live` is set, so a new
-//!   spectrum is drawn every tick.
-//! * `opacity: 0.3` on the footer's copy is carried by wrapping this block in
-//!   [`iced::widget::Faded`], which fades the bar and its geometry as one picture.
-//! * The live bars are drawn from the levels they were handed.
+//! * [`Message::Resized`] carries the bar count on the first frame and whenever
+//!   a layout changes it, since the analyser's resolution follows it.
+//! * `update` asks for the next frame while `live` is set, so a new spectrum is
+//!   drawn every tick.
+//! * A parent that needs the footer's 30% opacity wraps this block in
+//!   [`iced::widget::Faded`], which fades the bars as one picture.
 
 use std::time::Duration;
 
@@ -143,34 +139,33 @@ use iced::{
 use crate::graphics::Tokens;
 use crate::graphics::color_mix;
 
-/// The height `states [ block when !root.fill { height: 48px } ]` gives the block
-/// when it does not fill its parent.
+/// The block height when it does not fill its parent.
 const HEIGHT: f32 = 48.0;
 
-/// `border-radius: root.fill ? 0 : 8px`.
+/// The block's corner radius.
 const RADIUS: f32 = 8.0;
 
-/// `clamp(floor(width / min-bar-width), 32, 256)`.
+/// Bounds on the bar count.
 const MIN_BAR_COUNT: usize = 32;
 const MAX_BAR_COUNT: usize = 256;
 
-/// `min-bar-width`'s default: the width one bar is given, at least.
+/// The default minimum width given to one bar.
 const MIN_BAR_WIDTH: f32 = 8.0;
 
-/// `gap-ratio`: the share of a bar's slot the gap takes, so widening it narrows
-/// the bars without changing their count.
+/// The share of a bar's slot the gap takes, so widening it narrows the bars
+/// without changing their count.
 const GAP_RATIO: f32 = 0.5;
 
 /// The floor that keeps a silent bar visible.
 const MIN_BAR_HEIGHT: f32 = 1.0;
 
-/// The idle baseline's `height`.
+/// The idle baseline's height.
 const IDLE_HEIGHT: f32 = 2.0;
 
 /// This block's messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `resized(bar-count)`: the count the analyser's resolution follows.
+    /// The bar count the analyser's resolution follows.
     Resized(usize),
 }
 
@@ -197,31 +192,31 @@ impl<'a> AudioVisualizer<'a> {
         }
     }
 
-    /// `fill`: take the whole container and drop the block's own border radius.
+    /// Take the whole container and drop the block's own border radius.
     pub fn fill(mut self, fill: bool) -> Self {
         self.fill = fill;
         self
     }
 
-    /// `transparent`: draw no background, keeping the radius.
+    /// Draw no background, keeping the radius.
     pub fn transparent(mut self, transparent: bool) -> Self {
         self.transparent = transparent;
         self
     }
 
-    /// `live`: the spectrum rather than the idle baseline.
+    /// Draw the spectrum rather than the idle baseline.
     pub fn live(mut self, live: bool) -> Self {
         self.live = live;
         self
     }
 
-    /// `levels`: one bar height per bar, `0..1` of the block's height.
+    /// One bar height per bar, `0..1` of the block's height.
     pub fn levels(mut self, levels: &'a [f32]) -> Self {
         self.levels = levels;
         self
     }
 
-    /// `min-bar-width`: the container width divided by this is the bar count.
+    /// The container width divided by this is the bar count.
     pub fn min_bar_width(mut self, min_bar_width: f32) -> Self {
         self.min_bar_width = min_bar_width;
         self
@@ -239,7 +234,7 @@ impl<'a> AudioVisualizer<'a> {
         )
     }
 
-    /// `clamp(floor(width / min-bar-width), 32, 256)`.
+    /// The bar count for `width`, clamped to the design bounds.
     fn bar_count(&self, width: f32) -> usize {
         let count = (width / self.min_bar_width).floor();
 
@@ -252,7 +247,7 @@ impl<'a> AudioVisualizer<'a> {
         }
     }
 
-    /// `bar-gap: max(1px, floor(bar-width * gap-ratio / 1px) * 1px)`.
+    /// The gap between bars, never below a pixel.
     fn bar_gap(bar_width: f32) -> f32 {
         (bar_width * GAP_RATIO).floor().max(1.0)
     }
@@ -360,7 +355,6 @@ where
         let visualizer = &self.visualizer;
         let tokens = self.tokens;
 
-        // `background: (fill || transparent) ? transparent : Theme.mantle`
         if !visualizer.fill && !visualizer.transparent {
             renderer.fill_quad(
                 renderer::Quad {
@@ -477,8 +471,7 @@ mod tests {
         assert_eq!(visualizer.bar_count(400.0), 200);
     }
 
-    /// `bar-gap: max(1px, floor(bar-width * 0.5) * 1px)`: half of the slot,
-    /// never below a pixel.
+    /// Half of the slot, never below a pixel.
     #[test]
     fn the_gap_is_half_a_slot_with_a_floor_of_one_pixel() {
         assert_eq!(AudioVisualizer::bar_gap(1.0), 1.0);

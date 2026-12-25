@@ -2,22 +2,10 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The paragraphs every wizard step opens
-//! with — a lavender 22px title, the 13px message, and the yellow warning box.
+//! The title, message and warning box every wizard step opens with.
 //!
-//! `WizardMessage` is a `Text` a step can put straight into its own column: iced's
-//! `Text` is measured by whatever lays it
-//! out, so the inheritance becomes a `view` that returns the `Text` itself
-//! rather than a wrapper — a step composes it as an element, and the width it is
-//! given is the width it wraps at.
-//!
-//! The reason `WizardTitle` adds a level survives as the container it returns:
-//! the title keeps its own height instead of being handed the column's, so a
-//! step's `start`-aligned column does not stretch it.
-//!
-//! Nothing here raises a message, so the three components are generic over one
-//! rather than owning an empty enum: a step's own `Message` reaches them without
-//! a mapping in between.
+//! Nothing here raises a message, so the components are generic over the step's
+//! own message type.
 
 use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{container, text};
@@ -25,27 +13,13 @@ use iced::{Color, Element, Length, Padding};
 
 use crate::graphics::Tokens;
 
-/// The title's `font-size`.
 const TITLE_SIZE: f32 = 22.0;
-/// Its `padding-bottom`, which a layout has no margin for.
 const TITLE_PADDING_BOTTOM: f32 = 8.0;
-
-/// The message's `font-size`.
 const MESSAGE_SIZE: f32 = 13.0;
-/// `line-height-factor: 1.5`, which multiplies the font's natural line box
-/// (~1.115em) rather than the font size, so it comes out a shade taller than the
-/// 19.5px it was meant to be.
 const MESSAGE_LINE_FACTOR: f32 = 1.5;
-/// `default-text-color.transparentize(0.1)`.
 const MESSAGE_ALPHA: f32 = 0.9;
-
-/// The warning box's `border-radius`.
 const WARNING_RADIUS: f32 = 4.0;
-/// `with-alpha(0.1)`, the yellow behind the text.
 const WARNING_BACKGROUND_ALPHA: f32 = 0.1;
-/// The `x: 9px` and `y: 5px`, and the box being `preferred-height + 10px`: the
-/// border is drawn inside the box and does not inset the children, so
-/// the padding is one pixel larger on every side than the text needs.
 const WARNING_PADDING_X: f32 = 9.0;
 const WARNING_PADDING_Y: f32 = 5.0;
 
@@ -59,7 +33,6 @@ impl<'a> WizardTitle<'a> {
         Self { title }
     }
 
-    /// `title`.
     pub fn title(mut self, title: &'a str) -> Self {
         self.title = title;
         self
@@ -103,13 +76,12 @@ impl<'a> WizardMessage<'a> {
         }
     }
 
-    /// `message`.
     pub fn message(mut self, message: &'a str) -> Self {
         self.message = message;
         self
     }
 
-    /// `width`: full by default, as a wrapping paragraph is given.
+    /// Full width by default, as a wrapping paragraph is given.
     pub fn width(mut self, width: impl Into<Length>) -> Self {
         self.width = width.into();
         self
@@ -140,7 +112,6 @@ impl<'a> WizardWarning<'a> {
         Self { message }
     }
 
-    /// `message`.
     pub fn message(mut self, message: &'a str) -> Self {
         self.message = message;
         self
@@ -179,7 +150,6 @@ impl<'a> WizardWarning<'a> {
     }
 }
 
-/// Sets the alpha of `color`.
 fn fade(mut color: Color, alpha: f32) -> Color {
     color.a *= alpha;
     color

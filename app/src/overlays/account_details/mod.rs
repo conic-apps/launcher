@@ -2,24 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! One account's details, as a panel over the
-//! screen.
+//! One account's details as a panel over the screen: the title band, the head,
+//! the launch graph and the three cards.
 //!
-//! The cards live in `account_details/`, one module each.
-//!
-//! `AccountDetailsState` is not a type of its own: every field of it is a
-//! property of the card that draws it, and its callbacks are each card's own
-//! `Message`.
-
-//! The overlay itself — the title band, the head, the launch graph and the
-//! three cards.
-//!
-//! Every value is a property of the card that draws it, and its callbacks are
-//! each card's own message. [`AccountDetails`] takes what it needs as fields, so
-//! the overlay reads no application state.
-//!
-//! `OverlayPanel`'s phase machine stays with the caller: it keeps the element
-//! mounted through the entrance and the leave.
+//! Every value is passed to the card that draws it, and its callbacks are each
+//! card's own message. [`AccountDetails`] reads no application state. The caller
+//! keeps the panel mounted through its entrance and leave.
 
 pub mod account_details_activity;
 pub mod account_details_capes;
@@ -36,25 +24,21 @@ use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
-pub use account_details_activity::{AccountActivity, AccountDetailsActivity};
+pub use account_details_activity::{AccountActivity, AccountDetailsActivity, ActivityKind};
 pub use account_details_capes::{AccountDetailsCapes, CapeItem};
 pub use account_details_danger::AccountDetailsDanger;
 pub use account_details_empty::AccountDetailsEmpty;
 pub use account_details_graph::{AccountDay, AccountDetailsGraph, AccountMonthLabel};
 pub use account_details_summary::{AccountDetailsSummary, DetailItem};
 
-/// The title band's `height: 52px`, with its lavender mix and its inset.
 const BAND_HEIGHT: f32 = 52.0;
 const BAND_TINT: f32 = 0.82;
 const BAND_SPACING: f32 = 8.0;
 const BAND_INSET: f32 = 32.0;
 const BAND_ICON: f32 = 20.0;
 const BAND_TEXT: f32 = 16.0;
-/// `transparentize(0.1)` on the title.
 const BAND_ALPHA: f32 = 0.9;
 
-/// The cards' inset: `padding-left/right: 24px`, `padding-top: 16px`,
-/// `spacing: 16px`.
 const CARDS_PADDING: Padding = Padding {
     top: 16.0,
     right: 24.0,
@@ -66,7 +50,6 @@ const CARDS_SPACING: f32 = 16.0;
 /// The trailing 16px spacer.
 const TRAILING: f32 = 16.0;
 
-/// `Account details`.
 fn title() -> &'static str {
     crate::i18n::account::account_details::account_details()
 }
@@ -75,10 +58,10 @@ fn title() -> &'static str {
 /// band, then the activity, cape and danger cards.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AccountDetails<'a> {
-    /// `panel-width` / `panel-height`: the box the overlay fills.
+    /// The box the overlay fills.
     panel_width: f32,
     panel_height: f32,
-    /// `AccountDetailsState.has-account`: nothing but the empty card otherwise.
+    /// Nothing but the empty card otherwise.
     has_account: bool,
     summary: AccountDetailsSummary<'a>,
     graph: AccountDetailsGraph<'a>,
@@ -100,14 +83,12 @@ impl<'a> AccountDetails<'a> {
         }
     }
 
-    /// `panel-width` / `panel-height`.
     pub fn panel_size(mut self, width: f32, height: f32) -> Self {
         self.panel_width = width;
         self.panel_height = height;
         self
     }
 
-    /// `AccountDetailsState.has-account`.
     pub fn has_account(mut self, has_account: bool) -> Self {
         self.has_account = has_account;
         self
@@ -228,7 +209,7 @@ impl Default for AccountDetails<'_> {
 /// The overlay's callbacks, and the panel's own dismissal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `AccountDetailsState.close()`: the backdrop was pressed.
+    /// The backdrop was pressed.
     Close,
     /// The launch graph has no callbacks; the variant keeps one message type.
     Graph(account_details_graph::Message),

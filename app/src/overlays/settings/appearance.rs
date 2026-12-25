@@ -2,39 +2,31 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The theme tiles, the background image
-//! and the two background switches.
+//! The theme tiles, the background image and the two background switches.
 //!
-//! The view takes the values as [`AppearanceConfig`], and the theme a tile is
-//! outlined for is
-//! resolved by the caller (with "follow system" on it is Latte or Mocha,
-//! whichever the system is). Arming the palette transition is the caller's too,
-//! because it owns the tokens.
-//!
-//! The tiles' previews are bitmaps, so they arrive as [`image::Handle`]s and
-//! default to none (`super::theme_row`).
+//! The outlined flavor is resolved by the caller: with "follow system" on it is
+//! Latte or Mocha, whichever the system is. Arming the palette transition is the
+//! caller's too, because it owns the tokens. The tile previews arrive as
+//! [`image::Handle`]s.
 
 use iced::advanced::image;
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
-use crate::graphics::theme::Tokens;
+use crate::graphics::theme::{Flavor, Tokens};
 use crate::graphics::widgets::{
     Button, SettingGroup, SettingItem, SettingReveal, SliderBar, Switch,
 };
 
 use super::theme_row::{self, ThemeRow};
 
-/// The section's `padding-left`/`padding-right` and its `spacing: 16px`.
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
 
-/// The dim slider's `min`, `max` and `step`.
 const DIM_MIN: i32 = 0;
 const DIM_MAX: i32 = 100;
 const DIM_STEP: i32 = 5;
 
-/// `Theme` and `Background image`.
 fn theme() -> &'static str {
     crate::i18n::settings::appearance::theme()
 }
@@ -49,7 +41,6 @@ fn follow_system_description() -> &'static str {
     crate::i18n::settings::appearance::uses_latte_when_the_system_is_set_to_light_mode_otherwise_uses_mocha()
 }
 
-/// `Custom background image`, and the remove button beside it.
 fn custom_background() -> &'static str {
     crate::i18n::settings::appearance::custom_background_image()
 }
@@ -57,12 +48,10 @@ fn remove_image() -> &'static str {
     crate::i18n::settings::appearance::remove_image()
 }
 
-/// `Background dim`.
 fn background_dim() -> &'static str {
     crate::i18n::settings::appearance::background_dim()
 }
 
-/// `3D background camera movement` and its description.
 fn camera_movement() -> &'static str {
     crate::i18n::settings::appearance::n_3d_background_camera_movement()
 }
@@ -70,24 +59,22 @@ fn camera_movement_description() -> &'static str {
     crate::i18n::settings::appearance::when_disabled_the_camera_stops_moving_forward_and_the_background_stops_updating_after_rendering_completely_eliminating_background_overhead()
 }
 
-/// `Background image follows mouse`.
 fn parallax() -> &'static str {
     crate::i18n::settings::appearance::background_image_follows_mouse()
 }
 
-/// The `AppConfig` keys and the one `Background` flag this section reads.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AppearanceConfig<'a> {
     pub theme_follow_system: bool,
-    /// The theme the tiles outline; resolved by the caller.
-    pub selected_theme: &'a str,
+    /// The flavor the tiles outline; resolved by the caller.
+    pub selected_theme: Flavor,
     /// Empty means no custom background, which reveals no dim slider.
     pub background_image: &'a str,
     /// Percent, `0..=100`.
     pub background_darkness: i32,
     pub background_camera_move: bool,
     pub background_parallax: bool,
-    /// `Background.software-only`: nothing moves a world that is not drawn.
+    /// Nothing moves a world that is not drawn.
     pub software_only: bool,
 }
 
@@ -105,7 +92,6 @@ impl<'a> SettingsAppearance<'a> {
         }
     }
 
-    /// `AppConfig`.
     pub fn config(mut self, config: AppearanceConfig<'a>) -> Self {
         self.config = config;
         self
@@ -214,25 +200,17 @@ impl<'a> SettingsAppearance<'a> {
     }
 }
 
-/// `SettingsAppearance`'s callbacks. Each one is followed by
-/// `AppConfig.changed()`, which is the caller's save.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Message {
-    /// `Switch.toggled`: `AppConfig.theme-follow-system`, which also arms the
-    /// palette transition.
+    /// Also arms the palette transition.
     ThemeFollowSystem(bool),
-    /// `ThemeRow.chosen`, re-emitted: the new `AppConfig.theme`, which also
-    /// arms the palette transition.
-    Theme(&'static str),
-    /// `AppConfig.pick-background-image()`.
+    /// Also arms the palette transition.
+    Theme(Flavor),
     PickBackgroundImage,
-    /// `AppConfig.remove-background-image()`.
     RemoveBackgroundImage,
-    /// `SliderBar.edited`: `AppConfig.background-darkness`, in percent.
+    /// In percent.
     BackgroundDarkness(i32),
-    /// `Switch.toggled`: `AppConfig.background-camera-move`.
     BackgroundCameraMove(bool),
-    /// `Switch.toggled`: `AppConfig.background-parallax`.
     BackgroundParallax(bool),
 }
 
@@ -249,12 +227,12 @@ mod tests {
     use iced::{Element, Length};
 
     use super::{AppearanceConfig, Message, SettingsAppearance};
-    use crate::graphics::theme::Tokens;
+    use crate::graphics::theme::{Flavor, Tokens};
 
     fn appearance(background_image: &'static str) -> SettingsAppearance<'static> {
         SettingsAppearance::new(AppearanceConfig {
             theme_follow_system: false,
-            selected_theme: "Mocha",
+            selected_theme: Flavor::Mocha,
             background_image,
             background_darkness: 40,
             background_camera_move: true,
@@ -285,8 +263,8 @@ mod tests {
     /// A tile's choice is re-emitted as the section's own theme message.
     #[test]
     fn a_chosen_tile_becomes_the_theme_message() {
-        let message: Message = super::theme_row::Message::Chosen("Latte").into();
+        let message: Message = super::theme_row::Message::Chosen(Flavor::Latte).into();
 
-        assert_eq!(message, Message::Theme("Latte"));
+        assert_eq!(message, Message::Theme(Flavor::Latte));
     }
 }

@@ -2,41 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The persisted config, the theme and the catalogue it resolves to, and the
+//! The persisted config, the theme and catalogue it resolves to, and the
 //! debounced write-back.
 //!
-//! `Shared::config` *is* the shared state, typed: the settings drawer writes a
-//! field and every surface reads it, so what is left of a change is only what it
-//! does beyond copying —
-//!
-//! * the tokens follow `appearance.theme`, `appearance.theme-follow-system` and
-//!   `accessibility.high-contrast`, so they are recomputed here;
-//! * a language change selects another catalogue and re-applies the font
-//!   fallbacks;
-//! * the background controller and the music player are told to re-read what they
-//!   resolve from the config;
-//! * and the file is written 400ms after the last edit.
-//!
-//! The storage roots are not config: they live in `storage::LOCATIONS`, which the
-//! drawer reads directly. The app version for the drawer's footer is
-//! `shared::app_version()`, which the updater sets. The OS integration —
-//! `open_external`, `reveal_in_dir`, `copy_to_clipboard`, the Minecraft wiki url
-//! and `relaunch` — is owed by the surface that raises it, with `relaunch` shared
-//! through `support::process`.
-//!
-//! What this module cannot do, recorded rather than dropped:
-//!
-//! * **The catalogue.** The i18n runtime loads a catalogue from `Shared::locale`,
-//!   so until it lands a language change moves that name and nothing else.
-//! * **The font fallbacks.** iced shapes through `cosmic-text`, whose fallback is
-//!   the system's own: there is no shaping collection here to patch.
-//! * **The two controllers.** `changed` nudges the background controller and the
-//!   music player. Both read `Shared::config` where they are ported, so that
-//!   re-read is part of their port — and of the shell calling it — rather than of
-//!   this module.
+//! A change recomputes the tokens and the locale; `CONIC_LOCALE` fixes the
+//! locale, and the save waits 400ms after the last edit. iced shapes text through
+//! `cosmic-text`, whose fallback is the system's, so font fallbacks cannot be
+//! patched here.
 
-// The controllers land area by area and the shell that calls them is still being
-// written; until then these have no caller outside the tests.
 #![allow(dead_code)]
 
 use std::sync::Mutex;
@@ -63,13 +36,13 @@ pub(crate) fn tokens_for(config: &config::Config) -> Tokens {
     )
 }
 
-/// `AppConfig.changed`, as the state of the save window it arms.
+/// The state of the debounced save window.
 pub struct ConfigBinding {
-    /// The window the last edit armed. iced cannot cancel a `Task`, so a window a
-    /// later edit overtook is dropped when it elapses.
+    /// iced cannot cancel a `Task`, so a window a later edit overtook is dropped
+    /// when it elapses.
     revision: u64,
-    /// `CONIC_LOCALE` fixes the catalogue, so a language change neither selects
-    /// nor reloads one.
+    /// `CONIC_LOCALE` fixes the locale, so a language change neither selects nor
+    /// reloads one.
     forced_locale: bool,
 }
 
@@ -83,13 +56,11 @@ impl ConfigBinding {
         }
     }
 
-    /// `AppConfig.changed`: re-resolves what the config decides beyond its own
-    /// fields, then arms the write-back [`SAVE_DELAY`] out.
+    /// Re-resolves what the config decides beyond its own fields, then arms the
+    /// write-back [`SAVE_DELAY`] out.
     ///
     /// Both resolved values are recomputed from the config rather than tracked,
-    /// so neither can drift from it. A surface that cached what *it* resolves
-    /// from the config — the background's picture and movement, the music
-    /// player's volumes — re-reads `Shared::config` itself.
+    /// so neither can drift from it.
     pub fn changed(&mut self, shared: &mut Shared) -> Task<Message> {
         let mut tokens = tokens_for(&shared.config);
         tokens.transitions_enabled = shared.tokens.transitions_enabled;
@@ -119,7 +90,6 @@ impl ConfigBinding {
         )
     }
 
-    /// This binding's messages.
     pub fn update(&mut self, message: Message, shared: &mut Shared) -> Task<Message> {
         if let Message::Save(revision) = message
             && self.current(revision)
@@ -130,8 +100,7 @@ impl ConfigBinding {
         Task::none()
     }
 
-    /// Whether `revision` is still the window in flight, i.e. whether the save it
-    /// would write is the one the last edit asked for.
+    /// Whether `revision` is still the window in flight.
     fn current(&self, revision: u64) -> bool {
         revision == self.revision
     }
@@ -150,13 +119,9 @@ pub enum Message {
     Save(u64),
 }
 
-/// Writes the config to disk now, for the paths that are saved without the
-/// debounce: the wizard finishing or being skipped, the Java toggles, the
-/// background picture.
-///
-/// A window [`ConfigBinding::changed`] armed still elapses afterwards and writes
-/// the same bytes again, which is cheaper than the cancellation every such caller
-/// would otherwise need.
+/// Writes the config to disk now, for paths saved without the debounce. A window
+/// [`ConfigBinding::changed`] armed still elapses afterwards and writes the same
+/// bytes again, which is cheaper than cancelling it.
 pub fn save(shared: &Shared) {
     if let Err(error) = config::save_config(&shared.config) {
         log::error!("failed to save config: {error}");
@@ -194,10 +159,10 @@ pub fn resolve_locale(language: &str) -> &'static str {
     .unwrap_or("en_US")
 }
 
-/// `select_locale`: the catalogue a start-up resolves to.
+/// The catalogue a start-up resolves to.
 ///
-/// `CONIC_LOCALE` overrides both the config and the system locale; a value the
-/// launcher does not bundle selects nothing, which leaves the system's.
+/// `CONIC_LOCALE` overrides both the config and the system locale; an unknown
+/// value falls back to the system locale.
 pub fn select_locale(language: Option<&str>) -> &'static str {
     match std::env::var("CONIC_LOCALE") {
         Ok(forced) => bundled_locale(&forced).unwrap_or_else(|| resolve_locale("")),
@@ -211,8 +176,8 @@ pub fn language_tag(locale: &str) -> String {
     locale.replace('_', "-")
 }
 
-/// `active_language_code`: the language the Minecraft wiki is read in —
-/// `CONIC_LOCALE`, else the configured key, else the system's.
+/// The language the Minecraft wiki is read in: `CONIC_LOCALE`, else the
+/// configured key, else the system's.
 pub fn active_language_code(configured: Option<&str>) -> String {
     std::env::var("CONIC_LOCALE")
         .ok()
@@ -225,8 +190,8 @@ pub fn active_language_code(configured: Option<&str>) -> String {
         .unwrap_or_else(|| config::get_system_language().to_string())
 }
 
-/// `minecraft_version_wiki_url`: the wiki page for a Java Edition version, in
-/// Chinese for the `zh_cn`/`zh_tw` interface and English otherwise.
+/// The wiki page for a Java Edition version, in Chinese for the
+/// `zh_cn`/`zh_tw` interface and English otherwise.
 pub fn minecraft_version_wiki_url(language: &str, version: &str) -> String {
     if language.starts_with("zh") {
         format!("https://zh.minecraft.wiki/w/Java%E7%89%88{version}")
@@ -235,7 +200,7 @@ pub fn minecraft_version_wiki_url(language: &str, version: &str) -> String {
     }
 }
 
-/// `AppConfig.gc`, as the label the drawer's dropdown and the instance form carry.
+/// The collector's label in the drawer's dropdown and the instance form.
 pub fn gc_to_str(gc: &config::launch::GC) -> &'static str {
     match gc {
         config::launch::GC::Z => "Z",
@@ -245,7 +210,7 @@ pub fn gc_to_str(gc: &config::launch::GC) -> &'static str {
     }
 }
 
-/// …and back from a label; one the launcher does not know is the default.
+/// Parses a collector label; an unknown label is the default.
 pub fn gc_from_str(value: &str) -> config::launch::GC {
     match value {
         "Z" => config::launch::GC::Z,
@@ -255,9 +220,8 @@ pub fn gc_from_str(value: &str) -> config::launch::GC {
     }
 }
 
-/// What a launch width or height field becomes. `AppConfig` kept the previous
-/// number when the field did not parse, so a half-typed value left the launch
-/// size where it was rather than resetting it.
+/// What a launch width or height field becomes: a half-typed value keeps the
+/// previous number rather than resetting the launch size.
 pub fn parse_usize_keep(value: &str, previous: usize) -> usize {
     value.trim().parse().unwrap_or(previous)
 }

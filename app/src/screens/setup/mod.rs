@@ -2,29 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The first-run wizard — a mauve header, a step
-//! card, and a bottom button bar.
+//! The first-run wizard: a mauve header, a step card and a bottom button bar.
 //!
-//! The wizard state lives in private fields and two timers, because which step is
-//! *mounted* lags the one that was *asked for* by an 80ms beat. That machine is
-//! `StepSwap`, shared with the add-account step, and this screen is what turns the
-//! beat it reports into a `Task`.
-//!
-//! What a `view` cannot express, and what stands in:
-//!
-//! * The header, body and footer transitions use [`Animate`]: the header slides
-//!   from -118px, the body fades and scales from 90% to 100%, and the footer
-//!   drops 100px, on two timings and one curve.
-//! * `ScreenMotion.phase("setup")`'s enter and leave halves come from the shell's
-//!   transition stage, so the screen's animation stays sequenced with the screen
-//!   it replaces.
-//! * `clip: true` on the body card, which cuts a step taller than the card. The
-//!   [`ScrollView`] is what scrolls it instead, so the cut is not missed.
-//! * `FocusManager.clear()` on the close press: iced moves focus by an operation
-//!   on a widget id, and the wizard's fields are the steps' own.
-//! * `TouchArea`'s hover and press washes animate over 100ms and `ease`; the
-//!   `PointerFill` stand-in holds the
-//!   colours but not the interpolation.
+//! Which step is mounted lags the requested one by an 80ms beat ([`StepSwap`]);
+//! the screen turns the beat into a [`Task`]. The header, body and footer
+//! animate through [`Animate`], and the body scrolls through [`ScrollView`] so a
+//! step taller than its card stays reachable.
 
 pub mod account;
 pub mod controller;
@@ -60,7 +43,8 @@ use std::time::Duration;
 
 use crate::graphics::Tokens;
 use crate::graphics::widgets::containers::slide_transition::SlideTransition;
-use crate::graphics::widgets::{AppIcon, ScrollView};
+use crate::graphics::widgets::{AccountKind, AppIcon, ScrollView};
+use crate::overlays::account_add::{LoginProgress, MicrosoftView, Service, YggdrasilView};
 
 use iced::alignment::Vertical;
 use iced::animation::Easing;
@@ -118,66 +102,39 @@ pub fn reopen_subscription() -> Subscription<crate::screens::Message> {
     })
 }
 
-/// The header band's `height`, with 8px of plain `base` under it.
 const HEADER_HEIGHT: f32 = 76.0;
-/// The `8px` the wrapper adds below the band, which is what the card is placed
-/// against.
 const HEADER_WRAPPER_EXTRA: f32 = 8.0;
-/// `header-inset: 100px` — the wrapper is this much narrower than the window,
-/// half of it on each side.
 const HEADER_INSET: f32 = 100.0;
-/// `body-inset: 186px`, likewise.
 const BODY_INSET: f32 = 186.0;
-/// `body-height: root.height - 176px`: the window minus the header band and the
-/// 76px bottom area. [`SetupScreen::body`] lets the column take the remaining
-/// height instead, which is the same number without measuring the window.
 #[allow(dead_code)]
 const BODY_BOTTOM_RESERVE: f32 = 176.0;
-/// The card's `y`: the wrapper's height plus 16px.
 const BODY_TOP_GAP: f32 = 16.0;
-/// The 28px left between the card's bottom and the footer bar.
 const BODY_EXTRA_BOTTOM: f32 = 28.0;
-/// `motion != shown`: the header wrapper slides up to -118px and the footer down
-/// to +100px.
 const HEADER_HIDDEN: f32 = 118.0;
 const FOOTER_DROP: f32 = 100.0;
-/// `content-column`'s padding.
 const BODY_PADDING_TOP: f32 = 24.0;
 const BODY_PADDING_LEFT: f32 = 36.0;
-/// The card's `border-radius`.
 const BODY_RADIUS: f32 = 12.0;
-/// `background: Theme.base.with-alpha(0.9)`.
 const BODY_ALPHA: f32 = 0.9;
-/// The header's `background: Theme.mauve.with-alpha(0.2)`, which is also its
-/// `border-color`.
 const HEADER_ALPHA: f32 = 0.2;
-/// The two `Text` lines' inset from the band's top-left.
 const HEADER_TEXT_INSET: f32 = 32.0;
 const TITLE_SIZE: f32 = 16.0;
 const SUBTITLE_SIZE: f32 = 12.0;
 const SUBTITLE_TOP: f32 = 36.0;
-/// `default-text-color.transparentize(0.1)`.
 const HEADER_TEXT_ALPHA: f32 = 0.9;
 
-/// The close button: a 20px box 16px from the band's top and 32px from its right
-/// edge, with a 16px `xmark` inset by 2px.
 const CLOSE_SIZE: f32 = 20.0;
 const CLOSE_TOP: f32 = 16.0;
 const CLOSE_INSET: f32 = 32.0;
 const CLOSE_GLYPH_SIZE: f32 = 16.0;
 
-/// The footer bar and the two 40px buttons positioned into it: 8px above the
-/// bar's top edge, 16px from its sides, 32px apart.
 const FOOTER_HEIGHT: f32 = 48.0;
 const FOOTER_PADDING: f32 = 16.0;
 const FOOTER_BUTTON_HEIGHT: f32 = 40.0;
-/// `y: 16px - 24px`: the buttons overhang the 48px bar by 8px at the top.
 const FOOTER_OVERHANG: f32 = 8.0;
 const FOOTER_BUTTON_GAP: f32 = 32.0;
 const FOOTER_BUTTON_WIDTH: f32 = 200.0;
-/// `background: Theme.surface-0.with-alpha(0.6)`.
 const FOOTER_ALPHA: f32 = 0.6;
-/// `border-radius: 8px` on a footer button.
 fn footer_button_border() -> Border {
     Border {
         color: Color::TRANSPARENT,
@@ -185,67 +142,42 @@ fn footer_button_border() -> Border {
         radius: iced::border::Radius::new(8.0),
     }
 }
-/// The wash drawn *over* the fill rather than mixing into it.
 const WASH_HOVER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0x2f as f32 / 255.0);
 const WASH_PRESSED: Color = Color::from_rgba(1.0, 1.0, 1.0, 0x6f as f32 / 255.0);
-/// A footer button's label and the icon's 4px gap.
 const FOOTER_LABEL_SIZE: f32 = 13.0;
 const FOOTER_ICON_SIZE: f32 = 20.0;
 const FOOTER_ICON_GAP: f32 = 4.0;
 
 /// The steps the wizard walks, in order. [`Step::Storage`] is dropped from the
-/// list once the machine has answered it, so a reopened wizard does not ask
-/// again.
+/// list once answered, so a reopened wizard does not ask again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
-    /// `"language"`.
     Language,
-    /// `"storage"`.
     Storage,
-    /// `"palette"`.
     Palette,
-    /// `"add-account"`.
     AddAccount,
-    /// `"java-settings"`.
     JavaSettings,
-    /// `"launch-options"`.
     LaunchOptions,
-    /// `"import-instances"`.
     ImportInstances,
-}
-
-impl Step {
-    /// The step's name.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Language => "language",
-            Self::Storage => "storage",
-            Self::Palette => "palette",
-            Self::AddAccount => "add-account",
-            Self::JavaSettings => "java-settings",
-            Self::LaunchOptions => "launch-options",
-            Self::ImportInstances => "import-instances",
-        }
-    }
 }
 
 /// The half of the 80/16ms step beat that just elapsed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Beat {
-    /// `leave-timer`: the outgoing step played out.
+    /// The outgoing step played out.
     Leave,
-    /// `enter-timer`: the arriving step reached its rest.
+    /// The arriving step reached its rest.
     Enter,
 }
 
 /// This screen's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `FooterButton` "Back".
+    /// The footer's Back button.
     Back,
-    /// `FooterButton` `next-label`, which finishes the wizard on the last step.
+    /// The footer's forward button, which finishes the wizard on the last step.
     Next,
-    /// The header's `close`, which skips the wizard.
+    /// The header's close button, which skips the wizard.
     Close,
     /// One half of the step beat elapsed.
     Beat(Beat),
@@ -256,7 +188,7 @@ pub enum Message {
     /// The palette step toggled "follow system".
     FollowSystem(bool),
     /// The palette step chose a flavour.
-    Theme(&'static str),
+    Theme(crate::graphics::theme::Flavor),
     /// A row of the Java step's settings.
     Jvm(crate::overlays::settings::jvm::Message),
     /// A row of the launch-options step's settings.
@@ -271,28 +203,21 @@ pub enum Message {
 
 /// The wizard.
 pub struct SetupScreen {
-    /// `phases`, with the storage step dropped once it is answered.
     steps: Vec<Step>,
-    /// `wanted`: the step the user asked for, which `swap` follows.
+    /// The step the user asked for, which `swap` follows.
     wanted: usize,
-    /// `shown`, `direction`, the two armed flags and `arrive-phase`, one beat
-    /// behind `wanted`.
-    swap: StepSwap,
-    /// `AppConfig.language`, the tile the language step marks as selected.
+    /// The mounted step and slide state, one beat behind `wanted`.
+    swap: StepSwap<Step>,
+    /// The language the step marks as selected.
     language: String,
-    /// `AppConfig.launcher-location` / `minecraft-location` /
-    /// `instances-location`, which the storage rows print.
+    /// The paths the storage rows print.
     launcher_location: String,
     minecraft_location: String,
     instances_location: String,
-    /// `AppConfig.appearance.theme-follow-system`.
     follow_system: bool,
-    /// `SetupWizardState.jvm-auto-install-supported`.
     jvm_auto_install_supported: bool,
-    /// `SetupWizardState.storage-configured`.
     storage_configured: bool,
-    /// `SetupWizardState.creating-release` and its four siblings, which the
-    /// import step's two buttons print.
+    /// The import step's state.
     import: ImportState,
     /// The add-account step's projected state.
     account: AccountAddData,
@@ -323,7 +248,7 @@ impl SetupScreen {
         let mut screen = Self {
             steps: Vec::new(),
             wanted: 0,
-            swap: StepSwap::new(""),
+            swap: StepSwap::new(Step::Language),
             language: String::new(),
             launcher_location: String::new(),
             minecraft_location: String::new(),
@@ -357,7 +282,7 @@ impl SetupScreen {
 
         screen.seed(data);
         screen.steps = screen.rebuild_steps();
-        screen.swap = StepSwap::new(screen.step().name());
+        screen.swap = StepSwap::new(screen.step());
 
         screen
     }
@@ -365,18 +290,17 @@ impl SetupScreen {
     /// Re-seeds what the steps print, keeping the step the user is standing on and
     /// the beat it is in.
     ///
-    /// Three of these values move while the wizard is open — a language tile
-    /// writes `AppConfig.language`, a storage row's chooser answers, and the
-    /// import step's two buttons report while they run — so rebuilding the screen
-    /// for one of them would restart the step it is on.
-    #[allow(dead_code)] // the wizard's binding is what calls it
+    /// A language tile, a storage chooser and an import button can change while
+    /// the wizard is open, so rebuilding the screen for one of them would restart
+    /// the current step.
+    #[allow(dead_code)] // the wizard's controller calls it
     pub fn set_data(&mut self, data: WizardData) {
         if self.seed(data) {
             // `storage_configured` is whether the storage step is in the list at
             // all, so it is the one value whose change moves the requested step.
             self.steps = self.rebuild_steps();
             self.wanted = self.wanted.min(self.steps.len().saturating_sub(1));
-            self.swap = StepSwap::new(self.step().name());
+            self.swap = StepSwap::new(self.step());
         }
     }
 
@@ -385,7 +309,7 @@ impl SetupScreen {
         self.seed(data);
         self.steps = self.rebuild_steps();
         self.wanted = 0;
-        self.swap = StepSwap::new(self.step().name());
+        self.swap = StepSwap::new(self.step());
     }
 
     /// Takes `data`, and answers whether it moved the step list.
@@ -443,8 +367,8 @@ impl SetupScreen {
             .unwrap_or(Step::Language)
     }
 
-    /// `next-label`: what the forward button reads, keyed on the *next* step
-    /// because the optional storage step shifts every index behind it.
+    /// What the forward button reads, keyed on the next step because the
+    /// optional storage step shifts every index behind it.
     pub fn next_label(&self) -> &'static str {
         if self.wanted == 0 {
             return crate::i18n::setup::setup_view::let_s_get_started();
@@ -470,12 +394,11 @@ impl SetupScreen {
         self.steps
             .iter()
             .copied()
-            .find(|step| step.name() == self.swap.shown())
+            .find(|step| *step == self.swap.shown())
             .unwrap_or_else(|| self.step())
     }
 
-    /// `goto-step`: asks for `index` and starts the beat, unless it is the step
-    /// already asked for.
+    /// Asks for `index` and starts the beat, unless it is already requested.
     fn goto_step(&mut self, index: usize, towards_left: bool) -> Task<Message> {
         if index >= self.steps.len() || index == self.wanted {
             return Task::none();
@@ -489,7 +412,7 @@ impl SetupScreen {
             crate::graphics::widgets::containers::slide_transition::Direction::Right
         };
 
-        match self.swap.go(self.step().name(), direction) {
+        match self.swap.go(self.step(), direction) {
             Some(duration) => Task::perform(sleep(duration), |()| Message::Beat(Beat::Leave)),
             None => Task::none(),
         }
@@ -507,15 +430,13 @@ impl SetupScreen {
 
                 self.goto_step(next, true).map(AppMessage::Setup)
             }
-            // The last step: the wizard's two ways out are
-            // `crate::screens::setup::controller`'s `Finish` and `Skip`. Committing the storage
-            // choice writes the config and the bootstrap file and can restart the
-            // process, none of which a screen may do, so the press is republished
-            // unchanged and the shell routes it there.
+            // The last step: committing the storage choice writes the config and
+            // the bootstrap file and can restart the process, none of which a
+            // screen may do, so the shell routes this press there.
             Message::Next => Task::none(),
             // Closing skips the wizard: Rust keeps its defaults.
             Message::Close => Task::none(),
-            Message::Beat(Beat::Leave) => match self.swap.leave_elapsed(self.step().name()) {
+            Message::Beat(Beat::Leave) => match self.swap.leave_elapsed(self.step()) {
                 Some(duration) => Task::perform(sleep(duration), |()| Message::Beat(Beat::Enter))
                     .map(AppMessage::Setup),
                 None => Task::none(),
@@ -601,8 +522,8 @@ impl SetupScreen {
             .into()
     }
 
-    /// `ScreenMotion.phase("setup") == "shown"`: the wizard is at rest, or held
-    /// at its start values while the swap's first frame plays.
+    /// Whether the wizard is at rest, or held at its start values while the
+    /// swap's first frame plays.
     fn motion_shown(&self, shared: &Shared) -> bool {
         use crate::screens::Screen;
         use crate::screens::TransitionStage;
@@ -737,8 +658,7 @@ impl SetupScreen {
             .into()
     }
 
-    /// The step card: `body-inset` narrower than the window, `BODY_TOP_GAP`
-    /// under the header wrapper, and `body-height` tall.
+    /// The step card, inset from the window and placed under the header wrapper.
     fn body<'v>(&'v self, shared: &'v Shared) -> Element<'v, AppMessage> {
         let tokens = shared.tokens;
         let content = self.step_body(shared);
@@ -815,9 +735,9 @@ impl SetupScreen {
                 .map(AppMessage::Setup),
             Step::Palette => {
                 let selected = if self.follow_system {
-                    shared.tokens.flavor.name()
+                    shared.tokens.flavor
                 } else {
-                    shared.config.appearance.theme.as_str()
+                    crate::graphics::theme::Flavor::from_name(&shared.config.appearance.theme)
                 };
 
                 setup_theme::SetupTheme::new()
@@ -835,11 +755,11 @@ impl SetupScreen {
             }
             Step::AddAccount => {
                 let account = &self.account;
-                let select_enabled = account.microsoft.view != "processing";
+                let select_enabled = account.microsoft.view != MicrosoftView::Processing;
                 let microsoft = setup_account_add_microsoft::SetupAccountAddMicrosoft::new(
-                    &account.microsoft.view,
+                    account.microsoft.view,
                 )
-                .progress(&account.microsoft.progress)
+                .progress(account.microsoft.progress)
                 .error(&account.microsoft.error)
                 .user_code(&account.microsoft.user_code)
                 .verification_uri(&account.microsoft.verification_uri)
@@ -849,7 +769,7 @@ impl SetupScreen {
                 .auth_code_login_url(&account.microsoft.auth_code_login_url)
                 .swap(&account.microsoft.swap);
                 let yggdrasil = setup_account_add_yggdrasil::SetupAccountAddYggdrasil::new()
-                    .view_name(&account.yggdrasil.view)
+                    .view_state(account.yggdrasil.view)
                     .api_root(&account.yggdrasil.api_root)
                     .username(&account.yggdrasil.username)
                     .password(&account.yggdrasil.password)
@@ -865,7 +785,7 @@ impl SetupScreen {
                     .uuid_invalid(account.offline.uuid_invalid)
                     .can_submit(account.offline.can_submit);
 
-                let add = setup_account_add::SetupAccountAdd::new(&account.service)
+                let add = setup_account_add::SetupAccountAdd::new(account.service)
                     .select_enabled(select_enabled)
                     .swap(&account.swap)
                     .microsoft(microsoft)
@@ -875,7 +795,7 @@ impl SetupScreen {
                 setup_add_account::SetupAddAccount::new(add)
                     .has_account(account.has_account)
                     .name(&account.account_name)
-                    .kind(&account.account_kind)
+                    .kind(account.account_kind)
                     .avatar(account.account_avatar.clone())
                     .view(tokens)
                     .map(|message| match message {
@@ -905,7 +825,7 @@ impl SetupScreen {
                     quit_after_launch: launch.quit_app_after_launch,
                     auto_memory: launch.auto_memory,
                     max_memory: &self.max_memory,
-                    gc: crate::services::config::gc_to_str(&launch.gc),
+                    gc: launch.gc,
                     extra_jvm_args: &launch.extra_jvm_args,
                     extra_mc_args: &launch.extra_mc_args,
                     extra_class_paths: &launch.extra_class_paths,
@@ -982,33 +902,25 @@ impl SetupScreen {
     }
 }
 
-/// What the import step's two buttons print: `SetupWizardState`'s five flags,
-/// which Rust sets while it fetches the Mojang manifest and writes the
-/// `instance.toml`.
+/// What the import step's two buttons print while the Mojang manifest is
+/// fetched and the instance is written.
 #[derive(Debug, Clone, Default)]
 pub struct ImportState {
-    /// `creating-release`.
     pub creating_release: bool,
-    /// `creating-snapshot`.
     pub creating_snapshot: bool,
-    /// `release-error`: never cleared, so a failed attempt stays red for the rest
-    /// of the session.
+    /// Never cleared, so a failed attempt stays red for the rest of the session.
     pub release_error: bool,
-    /// `snapshot-error`.
     pub snapshot_error: bool,
-    /// `created-release`: the version the instance is on, the button's label once
-    /// it has, or empty.
+    /// The version the instance is on, the button's label once it has, or empty.
     pub created_release: String,
-    /// `created-snapshot`.
     pub created_snapshot: String,
 }
 
-/// `AccountAddState`'s Microsoft screen.
+/// The add-account step's Microsoft screen.
 #[derive(Debug, Clone)]
 pub struct MicrosoftData {
-    /// `ms-view`: `"auth-code"`, `"processing"`, `"device-code"` or `"error"`.
-    pub view: String,
-    pub progress: String,
+    pub view: MicrosoftView,
+    pub progress: Option<LoginProgress>,
     pub error: String,
     pub user_code: String,
     pub verification_uri: String,
@@ -1017,14 +929,14 @@ pub struct MicrosoftData {
     pub copied_code: bool,
     pub auth_code_login_url: String,
     /// The state actually mounted, one 80ms beat behind `view`.
-    pub swap: StepSwap,
+    pub swap: StepSwap<MicrosoftView>,
 }
 
 impl Default for MicrosoftData {
     fn default() -> Self {
         Self {
-            view: "auth-code".to_owned(),
-            progress: String::new(),
+            view: MicrosoftView::AuthCode,
+            progress: None,
             error: String::new(),
             user_code: String::new(),
             verification_uri: String::new(),
@@ -1032,16 +944,15 @@ impl Default for MicrosoftData {
             copied: false,
             copied_code: false,
             auth_code_login_url: String::new(),
-            swap: StepSwap::new("auth-code"),
+            swap: StepSwap::new(MicrosoftView::AuthCode),
         }
     }
 }
 
-/// `AccountAddState`'s Yggdrasil screen.
+/// The add-account step's Yggdrasil screen.
 #[derive(Debug, Clone)]
 pub struct YggdrasilData {
-    /// `yggdrasil-view`: `"form"`, `"processing"`, `"error"` or `"profiles"`.
-    pub view: String,
+    pub view: YggdrasilView,
     pub api_root: String,
     pub username: String,
     pub password: String,
@@ -1055,7 +966,7 @@ pub struct YggdrasilData {
 impl Default for YggdrasilData {
     fn default() -> Self {
         Self {
-            view: "form".to_owned(),
+            view: YggdrasilView::Form,
             api_root: String::new(),
             username: String::new(),
             password: String::new(),
@@ -1068,7 +979,7 @@ impl Default for YggdrasilData {
     }
 }
 
-/// `AccountAddState`'s offline screen.
+/// The add-account step's offline screen.
 #[derive(Debug, Clone)]
 pub struct OfflineData {
     pub username: String,
@@ -1094,66 +1005,54 @@ impl Default for OfflineData {
 /// account exists.
 #[derive(Debug, Clone)]
 pub struct AccountAddData {
-    /// `AccountAddState.auth-service`.
-    pub service: String,
+    pub service: Service,
     /// The mounted service, one 80ms beat behind `service`.
-    pub swap: StepSwap,
+    pub swap: StepSwap<Service>,
     pub microsoft: MicrosoftData,
     pub yggdrasil: YggdrasilData,
     pub offline: OfflineData,
-    /// `GameState.has-account` and the three fields the added card draws.
+    /// The added card's state.
     pub has_account: bool,
     pub account_name: String,
-    pub account_kind: String,
+    pub account_kind: AccountKind,
     pub account_avatar: Option<iced::widget::image::Handle>,
 }
 
 impl Default for AccountAddData {
     fn default() -> Self {
         Self {
-            service: "microsoft".to_owned(),
-            swap: StepSwap::new("microsoft"),
+            service: Service::Microsoft,
+            swap: StepSwap::new(Service::Microsoft),
             microsoft: MicrosoftData::default(),
             yggdrasil: YggdrasilData::default(),
             offline: OfflineData::default(),
             has_account: false,
             account_name: String::new(),
-            account_kind: String::new(),
+            account_kind: AccountKind::default(),
             account_avatar: None,
         }
     }
 }
 
-/// What Rust knows that the wizard prints, so a reopened wizard shows the
-/// answers already given. Every field is a `SetupWizardState` property or an
-/// `AppConfig` one.
+/// What the wizard prints, so a reopened wizard shows the answers already given.
 #[derive(Debug, Clone, Default)]
 pub struct WizardData {
-    /// `AppConfig.language`.
     pub language: String,
-    /// `AppConfig.launcher-location`.
     pub launcher_location: String,
-    /// `AppConfig.minecraft-location`.
     pub minecraft_location: String,
-    /// `AppConfig.instances-location`.
     pub instances_location: String,
-    /// `AppConfig.appearance.theme-follow-system`.
     pub follow_system: bool,
-    /// `SetupWizardState.jvm-auto-install-supported`, a platform fact: x86-64 or
-    /// arm64 on Windows and macOS, x86-64 only on Linux.
+    /// A platform fact: x86-64 or arm64 on Windows and macOS, x86-64 only on
+    /// Linux.
     pub jvm_auto_install_supported: bool,
-    /// `SetupWizardState.storage-configured`: a `locations.toml` marked
-    /// `initialized`.
+    /// A `locations.toml` marked `initialized`.
     pub storage_configured: bool,
-    /// The import step's five flags.
     pub import: ImportState,
-    /// The add-account step's state.
     pub account: AccountAddData,
     /// The launch-options step's formatted numeric fields.
     pub launch_width: String,
     pub launch_height: String,
     pub max_memory: String,
-    /// The Java step's scan state.
     pub java_runtimes: Vec<crate::overlays::settings::jvm::JavaRuntime>,
     pub java_scanning: bool,
     pub java_scan_error: String,
@@ -1173,9 +1072,8 @@ const fn step_key(step: Step) -> u64 {
     }
 }
 
-/// The footer button: a 40px bar of `blue` or `mauve` with a wash over it, an
-/// optional back chevron, and the
-/// `text-inverse` label.
+/// The footer button: a coloured bar with an optional back chevron and an
+/// inverse-coloured label.
 struct FooterButton<'a> {
     tokens: Tokens,
     text: &'a str,
@@ -1214,7 +1112,6 @@ impl<'a> FooterButton<'a> {
         self
     }
 
-    /// `horizontal-stretch: 1`.
     fn fill_width(mut self) -> Self {
         self.stretch = true;
         self.width = None;
@@ -1276,12 +1173,10 @@ impl<'a> FooterButton<'a> {
     }
 }
 
-/// `cubic-bezier(0.215, 0.61, 0.355, 1)`.
 fn setup_curve(x: f32) -> f32 {
     iced::animation::cubic_bezier(0.215, 0.61, 0.355, 1.0, x)
 }
 
-/// `Theme.<color>.with-alpha(α)`.
 fn with_alpha(color: Color, alpha: f32) -> Color {
     Color {
         a: color.a * alpha,
@@ -1374,7 +1269,7 @@ mod tests {
             ..WizardData::default()
         });
         step.wanted = step.steps.len() - 2;
-        step.swap = super::step_swap::StepSwap::new(Step::LaunchOptions.name());
+        step.swap = super::step_swap::StepSwap::new(Step::LaunchOptions);
 
         let _ = step.update(super::Message::Next, &mut shared);
 

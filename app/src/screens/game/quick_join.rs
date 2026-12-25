@@ -2,24 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The worlds and servers the current instance
-//! can start into, one list at a time behind two tabs.
+//! The worlds and servers the current instance can start into, one list at a time
+//! behind two tabs.
 //!
-//! The capability comes from the version, which Rust resolves, so the panel only
-//! chooses between three states: a server-only version shows the servers and no
-//! worlds tab, a version with neither shows the placeholder, and a 1.20+ version
-//! shows both lists behind the toggle.
-//!
-//! What the port carries, and what stands in:
-//!
-//! * The tabs: one underline slides and stretches between them over 220ms
-//!   `ease-out-quart`, and the labels ease their colour over 160ms.
-//! * A row eases its background through rest, hover and press over 120ms
-//!   `ease-out-quad`; its disabled 55% is a renderer group over the whole row.
-//! * `overflow: elide` on the name and the description: a line too long is
-//!   clipped rather than ended in an ellipsis.
-//! * `item.icon` with `image-fit: cover` clips square in iced rather than keeping
-//!   the box's 6px corners.
+//! The version's capability decides whether the panel shows both tabs, servers
+//! only, or the placeholder. iced clips long text instead of ending it in an
+//! ellipsis, and clips a row's icon square rather than to its rounded box.
 
 use crate::graphics::Tokens;
 use crate::graphics::widgets::{AppIcon, Loading, ScrollView};
@@ -41,65 +29,50 @@ use iced::{
 
 use iced::widget::Faded;
 
-/// The panel's `padding` and `spacing`.
 const PANEL_PADDING: f32 = 14.0;
 const PANEL_TOP_PADDING: f32 = 6.0;
 const PANEL_SPACING: f32 = 6.0;
 
-/// The tabs' `height`, their `spacing` in the header and the underline's own.
 const TAB_HEIGHT: f32 = 20.0;
 const TAB_GAP: f32 = 16.0;
 const TAB_SPACING: f32 = 2.0;
 const TAB_SIZE: f32 = 11.0;
 
-/// `underline`: a 2px rule with a 1px radius, so it reads as a rounded line.
 const UNDERLINE_HEIGHT: f32 = 2.0;
 const UNDERLINE_RADIUS: f32 = 1.0;
 
-/// A row's `height`, `border-radius` and its `padding-left`/`padding-right`.
 const ROW_HEIGHT: f32 = 48.0;
 const ROW_RADIUS: f32 = 8.0;
 const ROW_LEFT: f32 = 8.0;
 const ROW_RIGHT: f32 = 10.0;
 
-/// A row's `spacing`, and the two label lines' own.
 const ROW_SPACING: f32 = 10.0;
 const LABEL_SPACING: f32 = 2.0;
 
-/// The glyph box beside a row's labels: `28px`, its `border-radius` and the
-/// glyph inside it.
 const THUMB: f32 = 28.0;
 const THUMB_RADIUS: f32 = 6.0;
 const THUMB_GLYPH: f32 = 16.0;
 
-/// The name's and the description's `font-size`.
 const NAME_SIZE: f32 = 13.0;
 const DESCRIPTION_SIZE: f32 = 11.0;
 
-/// `Theme.default-text-color.transparentize(0.1)`.
 const NAME_ALPHA: f32 = 0.9;
 
-/// `opacity: root.can-launch ? 1.0 : 0.55`.
 const ROW_DISABLED_FADE: f32 = 0.55;
 
-/// The three fills a row takes: `border-radius: 8px` over `surface-2` while
-/// pressed, `surface-1` while hovered, `surface-0` at rest.
 const ROW_PRESSED_ALPHA: f32 = 0.8;
 const ROW_HOVERED_ALPHA: f32 = 0.7;
 const ROW_REST_ALPHA: f32 = 0.35;
 
-/// The list's `padding` and `spacing`.
 const LIST_PADDING: f32 = 4.0;
 const LIST_SPACING: f32 = 4.0;
 
-/// `Loading { size: 28px }`.
 const SPINNER: f32 = 28.0;
 
 /// The placeholder's glyph and the gap under it.
 const WARNING_GLYPH: f32 = 22.0;
 const WARNING_SPACING: f32 = 10.0;
 
-/// `Text { width: 260px }` in the placeholder, and its `font-size`.
 const WARNING_TEXT_WIDTH: f32 = 260.0;
 const PLACEHOLDER_SIZE: f32 = 12.0;
 
@@ -107,8 +80,6 @@ const ICON_SERVER: &str = "server";
 const ICON_SAVE: &str = "save";
 const ICON_WARNING: &str = "warning";
 
-/// `Recent worlds` and `Recent servers`. The iced frontend has no
-/// message catalogue yet, so the source strings stand in for the translations.
 fn tab_worlds() -> &'static str {
     crate::i18n::game::quick_join_panel::recent_worlds()
 }
@@ -116,7 +87,6 @@ fn tab_servers() -> &'static str {
     crate::i18n::game::quick_join_panel::recent_servers()
 }
 
-/// `No worlds yet` and `No servers yet`.
 fn no_worlds() -> &'static str {
     crate::i18n::game::quick_join_panel::no_worlds_yet()
 }
@@ -124,7 +94,6 @@ fn no_servers() -> &'static str {
     crate::i18n::game::quick_join_panel::no_servers_yet()
 }
 
-/// `Quick join is not available for this version`.
 fn unavailable() -> &'static str {
     crate::i18n::game::quick_join_panel::quick_join_is_not_available_for_this_version()
 }
@@ -132,10 +101,7 @@ fn unavailable() -> &'static str {
 /// This panel's messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `GameState.quick-join-mode`: the list on show.
     SelectTab(Kind),
-    /// `GameState.quick-join(kind, id)`. The index is into the list on show, since
-    /// that is the one the panel drew.
     Join { kind: Kind, index: usize },
 }
 
@@ -146,7 +112,6 @@ pub enum Kind {
     Server,
 }
 
-/// `GameState.quick-join-support`: what the version's capability allows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Support {
     /// Both lists, behind the two tabs.
@@ -160,15 +125,11 @@ pub enum Support {
 /// One world or server the panel lists.
 #[derive(Debug, Clone)]
 pub struct QuickJoinItem<'a> {
-    /// `kind`, which picks the glyph, the play time and what a click launches.
+    /// The row kind, which picks the glyph, play time and launch target.
     pub kind: Kind,
-    /// `name`: the world's folder name or the server's label.
     pub name: &'a str,
-    /// `description`: the world's last-saved version or the server's address.
     pub description: &'a str,
-    /// `icon`: the world's or server's own picture, when it has one.
     pub icon: Option<iced::widget::image::Handle>,
-    /// `GameTime.last-played(...)`, drawn for a world only.
     pub last_played: &'a str,
 }
 
@@ -188,14 +149,11 @@ impl<'a> QuickJoinRow<'a> {
         }
     }
 
-    /// `item`.
     pub fn item(mut self, item: QuickJoinItem<'a>) -> Self {
         self.item = Some(item);
         self
     }
 
-    /// `can-launch`: a launch is the one action the panel offers, so it follows
-    /// the summary's own rules — installed, idle and not already running.
     pub fn can_launch(mut self, can_launch: bool) -> Self {
         self.can_launch = can_launch;
         self
@@ -303,8 +261,6 @@ impl<'a> QuickJoinRow<'a> {
     }
 }
 
-/// The row's background, hover and press fill, animated over 120ms
-/// `ease-out-quad`.
 struct RowButton<'a> {
     tokens: Tokens,
     child: Element<'a, Message>,
@@ -580,49 +536,41 @@ impl<'a> QuickJoinPanel<'a> {
         }
     }
 
-    /// `GameState.quick-join-support`.
     pub fn support(mut self, support: Support) -> Self {
         self.support = support;
         self
     }
 
-    /// `GameState.quick-join-mode`.
     pub fn mode(mut self, mode: Kind) -> Self {
         self.mode = mode;
         self
     }
 
-    /// `GameState.quick-join-worlds`.
     pub fn worlds(mut self, worlds: Vec<QuickJoinItem<'a>>) -> Self {
         self.worlds = worlds;
         self
     }
 
-    /// `GameState.quick-join-servers`.
     pub fn servers(mut self, servers: Vec<QuickJoinItem<'a>>) -> Self {
         self.servers = servers;
         self
     }
 
-    /// `GameState.quick-join-loading`.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
     }
 
-    /// `GameState.current-installed`.
     pub fn installed(mut self, installed: bool) -> Self {
         self.installed = installed;
         self
     }
 
-    /// `GameState.current-running`.
     pub fn running(mut self, running: bool) -> Self {
         self.running = running;
         self
     }
 
-    /// `GameState.current-task != "idle"`.
     pub fn task_active(mut self, task_active: bool) -> Self {
         self.task_active = task_active;
         self
@@ -777,8 +725,6 @@ impl<'a> QuickJoinPanel<'a> {
     }
 }
 
-/// The two switchable tabs, with the underline sliding and stretching between
-/// them over 220ms `ease-out-quart` and the label colours easing over 160ms.
 struct TabBar<'a> {
     tokens: Tokens,
     support: Support,
@@ -1124,7 +1070,6 @@ impl Default for QuickJoinPanel<'_> {
     }
 }
 
-/// `from` mixed towards `to` by `value`.
 fn mix_color(from: Color, to: Color, value: f32) -> Color {
     Color {
         r: from.r + (to.r - from.r) * value,
@@ -1148,7 +1093,6 @@ fn filled(background: Color, radius: f32) -> container::Style {
     }
 }
 
-/// `.with-alpha(...)`, which sets the alpha rather than scaling it.
 fn with_alpha(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color

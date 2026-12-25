@@ -17,10 +17,6 @@
 //! while the projection says the clock is worth running, and the seek pauses the
 //! transport for the length of a drag, putting back on [`Message::EndDrag`] what
 //! it stopped.
-//!
-// No surface reads the player yet: the shell that owns the binding and mounts the
-// clock's subscription lands with the composition root. The allow goes away with
-// it.
 #![allow(dead_code)]
 
 use std::sync::Arc;
@@ -30,40 +26,38 @@ use iced::{Subscription, Task};
 use crate::graphics::widgets::display::audio_visualizer::{BarLevels, TICK};
 use crate::shared::Shared;
 
-/// The `MusicState` values the panel and the footer's visualizer draw.
+/// The values the panel and the footer's visualizer draw.
 ///
 /// The playlist, the transport and the analyser are the player's and this is a
 /// projection of them, so a field that is not here is one no surface draws.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Music {
-    /// `MusicState.tracks`, by name. The path a `MusicTrack` also carried is the
-    /// player's — it is what a saved position is restored by — and no surface
-    /// draws it.
+    /// The track names, in order. The path the player keeps is what a saved
+    /// position is restored by, and no surface draws it.
     pub tracks: Vec<String>,
-    /// `MusicState.current-index`, whose `-1` is `None`.
+    /// The selected track's index, or `None` when nothing is selected.
     pub current_index: Option<usize>,
-    /// `MusicState.is-playing`.
+    /// Whether the player is playing.
     pub playing: bool,
-    /// `MusicState.shuffle`.
+    /// Whether shuffle is on.
     pub shuffle: bool,
-    /// `MusicState.repeat`.
+    /// Whether repeat is on.
     pub repeat: bool,
-    /// `MusicState.buffering`: a selection being opened, or the device having run
-    /// the buffer dry.
+    /// Whether a selection is being opened or the device ran the buffer dry.
     pub buffering: bool,
-    /// `MusicState.current-time`, in seconds.
+    /// The playback position in seconds.
     pub current_time: f64,
-    /// `MusicState.duration`, in seconds; zero while the length is unknown.
+    /// The track length in seconds; zero while unknown.
     pub duration: f64,
-    /// `MusicState.current-time-text`, `mm:ss`.
+    /// The position as `mm:ss`.
     pub current_time_text: String,
-    /// `MusicState.duration-text`, `mm:ss`.
+    /// The length as `mm:ss`.
     pub duration_text: String,
-    /// `MusicState.progress`, `0` at the start and `1` at the end.
+    /// Playback progress, `0` at the start and `1` at the end.
     pub progress: f32,
-    /// `MusicState.levels`, one bar height in `0..=1` per bar.
+    /// One bar height in `0..=1` per bar.
     pub levels: Vec<f32>,
-    /// `MusicState.live`: the bars show a spectrum rather than the idle baseline.
+    /// Whether the bars show a spectrum rather than the idle baseline.
     pub live: bool,
 }
 
@@ -189,8 +183,7 @@ impl MusicBinding {
         }
     }
 
-    /// Whether the clock is running, which the shell's own entrance and fold
-    /// frames want to agree with.
+    /// Whether the clock is running.
     pub fn ticking(&self) -> bool {
         self.ticking
     }
@@ -294,20 +287,17 @@ impl MusicBinding {
         self.apply(shared);
     }
 
-    /// `close-panel`, as the scrim's press and the card's own control both ask for
-    /// it.
-    ///
-    /// The panel closes as a whole, so the playlist goes with it — above all it
-    /// must not still be open the next time the panel is — and a drag that never
-    /// got its release does not leave the music paused.
+    /// Closes the panel from the scrim's press or the card's own control. The
+    /// playlist closes with it, and a drag that never got its release does not
+    /// leave the music paused.
     fn close_panel(&mut self, shared: &mut Shared) {
         self.panel_open = false;
         self.playlist_open = false;
         self.end_drag(shared);
     }
 
-    /// `begin-drag`: a seek asks "where", not "playing", so the transport stops
-    /// for its length and the release puts back what it stopped.
+    /// A seek asks where, not whether playing, so the transport stops for the drag
+    /// and the release puts back what it stopped.
     fn begin_drag(&mut self, shared: &mut Shared) {
         if self.dragging {
             return;
@@ -322,7 +312,7 @@ impl MusicBinding {
         }
     }
 
-    /// `end-drag`, safe to call when no drag is in flight.
+    /// Ends a drag; safe to call when no drag is in flight.
     fn end_drag(&mut self, shared: &mut Shared) {
         self.dragging = false;
 
@@ -405,7 +395,7 @@ impl MusicBinding {
         music.live = live;
         if !live {
             // The idle branch draws its own baseline, so the levels of the last
-            // playing frame are not carried over.
+            // playing frame are not kept.
             music.levels.clear();
         }
 
@@ -436,44 +426,37 @@ impl MusicBinding {
     }
 }
 
-/// `MusicState`'s calls, the clock's frame, and what the rest of the app reports
+/// The player's calls, the clock's frame, and what the rest of the app reports
 /// about the player: the title bar's toggle, the launch flow's pause and the
 /// footer visualizer's bar count.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Message {
     /// The clock's frame.
     Tick,
-    /// `toggle-play`: with nothing selected the first track starts, otherwise
-    /// this is the play/pause switch.
+    /// With nothing selected the first track starts; otherwise this is the
+    /// play/pause switch.
     TogglePlay,
-    /// `play-index(index)`, from a press on a playlist row.
+    /// A press on a playlist row.
     PlayIndex(usize),
-    /// `previous`.
     Previous,
-    /// `next`.
     Next,
-    /// `pause`, which the launch flow's `pause_on_launch` asks for: it runs
-    /// without a view.
+    /// A pause request from the launch flow's pause-on-launch, which runs without
+    /// a view.
     Pause,
-    /// `toggle-shuffle`.
     ToggleShuffle,
-    /// `cycle-repeat`.
     CycleRepeat,
-    /// `seek-ratio`: also the moment `begin-drag` names, so the transport stops
+    /// The position the bar picked, from `0` to `1`; also pauses the transport
     /// while the bar is dragged.
     SeekRatio(f32),
-    /// `end-drag`: the pointer left the bar, so playback can resume.
+    /// The pointer left the bar, so playback can resume.
     EndDrag,
-    /// `open-music-folder`.
     OpenMusicFolder,
-    /// `close-panel`, from a press on the scrim.
+    /// Closes the panel, from a press on the scrim.
     ClosePanel,
-    /// `toggle-playlist`.
     TogglePlaylist,
-    /// The title bar's music button, which toggled `panel-open` directly.
+    /// The title bar's music button toggles the panel.
     TogglePanel,
-    /// `resized(bar-count)`: the visualizer's own width, which decides the
-    /// analyser's resolution.
+    /// The visualizer's width changed, which decides the analyser's resolution.
     Resized(usize),
 }
 
@@ -498,8 +481,8 @@ fn format_time(seconds: f64) -> String {
     format!("{:02}:{:02}", total / 60, total % 60)
 }
 
-/// `MusicState.progress`: `0` while the duration is unknown, so the bar is empty
-/// rather than a division by zero.
+/// `0` while the duration is unknown, so the bar is empty rather than a division
+/// by zero.
 fn progress(current_time: f64, duration: f64) -> f32 {
     if duration > 0.0 {
         (current_time / duration).clamp(0.0, 1.0) as f32
@@ -523,8 +506,8 @@ use crate::overlays::state::Overlays;
 use crate::shell::Message as ShellMessage;
 
 impl Overlays {
-    /// The music player's press, which the binding takes almost verbatim: the
-    /// component draws the card and the transport, and the binding owns the player
+    /// A music player press. The component draws the card and transport; the
+    /// binding owns the player
     /// behind them.
     pub(crate) fn player(
         &mut self,

@@ -510,7 +510,8 @@ impl Overlays {
 }
 
 impl Overlays {
-    /// `Navigation.escape`: the app-wide shortcut.
+    /// The app-wide Escape shortcut: closes the topmost transient surface or
+    /// leaves the current screen.
     pub(crate) fn escape(&mut self, cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
         if cx
             .shared

@@ -2,17 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The account page's data, and the four
-//! asynchronous answers it waits for.
+//! The account page's data and the asynchronous answers it waits for.
 //!
-//! The page draws one account — the store's current one — so the head band and
-//! the danger card are projected from [`crate::shared::Shared`]'s
-//! accounts. What is *not* in the store is what this module holds: the cape faces
-//! cut out of their textures, the one-year launch graph, the recent-launch list
-//! and the Yggdrasil server name that lands after the frame.
-//!
-//! The skin model fields are deliberately absent: nothing draws them and the
-//! skin action is never reported.
+//! The page draws the store's current account, so the head band is projected from
+//! [`crate::shared::Shared`]'s accounts. What the store does not hold lives here:
+//! the cape faces cut out of their textures and the one-year launch graph with
+//! its recent-launch list.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -26,33 +21,25 @@ use uuid::Uuid;
 use crate::graphics::widgets::display::player_skin;
 use crate::overlays::account_details::{
     AccountActivity, AccountDay, AccountDetails, AccountDetailsCapes, AccountDetailsGraph,
-    AccountDetailsSummary, CapeItem,
+    AccountDetailsSummary, ActivityKind, CapeItem,
 };
 use crate::overlays::dialogs::controller::DialogState;
 use crate::shared::Shared;
 
 /// The overlay's own state.
 ///
-/// Everything owned, because the page is rebuilt from it every frame and an
-/// element cannot outlive the vectors it borrows.
+/// Owned, because the page is rebuilt from it every frame and an element cannot
+/// outlive the vectors it borrows.
 #[derive(Debug, Default, Clone)]
 pub struct AccountDetailsState {
-    /// `AccountDetailsState.capes`, with the "no cape" entry's own shape.
     capes: Vec<CapeItem>,
-    /// `AccountDetailsState.cape-loading`.
     cape_loading: bool,
-    /// `AccountDetailsState.days`.
     days: Vec<AccountDay>,
-    /// `AccountDetailsState.months`.
     months: Vec<crate::overlays::account_details::AccountMonthLabel>,
-    /// `AccountDetailsState.column-count`.
     column_count: i32,
-    /// `AccountDetailsState.total-launches`.
     total_launches: i32,
-    /// `AccountDetailsState.activities`, whose names and times are read off the
-    /// statistics crate's entries.
     activities: Vec<AccountActivity>,
-    /// `AccountDetailsState.stats-loaded`: the graph's placeholder until then.
+    /// Whether the graph has real data rather than its placeholder.
     stats_loaded: bool,
     /// The account the pending statistics and server-name reads were asked for,
     /// so a reply that races a switch is dropped instead of written.
@@ -297,8 +284,7 @@ impl AccountDetailsPage {
     fn apply_statistics(&mut self, entries: &[StatisticsEntry], names: &HashMap<String, String>) {
         let today = Local::now().date_naive();
         let year = today.year();
-        // The same day a year ago, a day back when the year has no such day,
-        // matching JavaScript's `setFullYear` overflow.
+        // The same day a year ago, or a day back when the year has no such day.
         let start = NaiveDate::from_ymd_opt(year - 1, today.month(), today.day())
             .or_else(|| NaiveDate::from_ymd_opt(year - 1, today.month(), today.day() - 1))
             .unwrap_or(today - Duration::days(365));
@@ -348,10 +334,27 @@ impl AccountDetailsPage {
                     .get(&entry.instance_id)
                     .cloned()
                     .unwrap_or_else(|| entry.instance_id.clone());
-                let (kind, hours, month, day, year) =
-                    crate::screens::game::controller::relative_time(Some(
-                        entry.launch_at_unix_secs * 1000,
-                    ));
+                let time = crate::screens::game::controller::relative_time(Some(
+                    entry.launch_at_unix_secs * 1000,
+                ));
+                let (kind, hours, month, day, year) = match time {
+                    crate::screens::game::RelativeTime::Never => (ActivityKind::Never, 0, 0, 0, 0),
+                    crate::screens::game::RelativeTime::JustNow => {
+                        (ActivityKind::JustNow, 0, 0, 0, 0)
+                    }
+                    crate::screens::game::RelativeTime::HoursAgo(hours) => {
+                        (ActivityKind::HoursAgo, hours, 0, 0, 0)
+                    }
+                    crate::screens::game::RelativeTime::Yesterday => {
+                        (ActivityKind::Yesterday, 0, 0, 0, 0)
+                    }
+                    crate::screens::game::RelativeTime::MonthDay { month, day } => {
+                        (ActivityKind::MonthDay, 0, month, day, 0)
+                    }
+                    crate::screens::game::RelativeTime::YearMonthDay { month, day, year } => {
+                        (ActivityKind::YearMonthDay, 0, month, day, year)
+                    }
+                };
 
                 AccountActivity {
                     name,
@@ -365,7 +368,7 @@ impl AccountDetailsPage {
             .collect();
     }
 
-    /// The delete card's row: the confirmation the dialogs binding raises.
+    /// The delete card's row: raises the delete confirmation.
     pub fn open_delete(&self, shared: &mut Shared, dialogs: &mut DialogState) {
         let Some(account) = account::store().selected() else {
             return;
@@ -374,7 +377,7 @@ impl AccountDetailsPage {
     }
 }
 
-/// `GitHub`'s five levels over a day's launch count.
+/// Five levels over a day's launch count.
 fn level(count: u32) -> i32 {
     match count {
         0 => 0,
@@ -481,8 +484,8 @@ use iced::Task;
 impl Overlays {
     /// The account page.
     ///
-    /// Everything but its close is the accounts binding's or a dialog's; the page
-    /// draws the account it was opened on.
+    /// The page draws the account it was opened on; the dialog controller owns the
+    /// delete confirmation.
     pub(crate) fn account_details(
         &mut self,
         message: crate::overlays::account_details::Message,
@@ -506,8 +509,8 @@ impl Overlays {
 
                 task.map(|inner| ShellMessage::Overlays(OverlayMessage::Details(inner)))
             }
-            // The danger card raises the confirmation; the dialogs binding owns the
-            // removal, and the store is what the page re-reads afterwards.
+            // The danger card raises the confirmation; the dialogs controller owns
+            // the removal, and the page re-reads the store afterwards.
             Page::Danger(
                 crate::overlays::account_details::account_details_danger::Message::Delete,
             ) => {
@@ -564,8 +567,6 @@ mod tests {
         assert_eq!(labels.len(), 2);
         assert_eq!(labels[0].column, 0);
         assert_eq!(labels[1].column, 4);
-        // `.rem_euclid(12) + 1` over a `year * 12 + month` key answers the month
-        // after the column's; kept verbatim.
         assert_eq!(labels[0].month, 2);
         assert_eq!(labels[1].month, 3);
     }

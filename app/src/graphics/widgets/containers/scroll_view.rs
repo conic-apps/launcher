@@ -13,10 +13,9 @@
 //! computes against ([`content_y`] and [`content_height`] for the vertical one,
 //! [`content_x`] and [`content_width`] for the horizontal one).
 //!
-//! The content slot is one [`Element`], so the `VerticalLayout` /
-//! `HorizontalLayout` around the children is the caller's: a `column!` or `row!`
-//! that brings the spacing, the cross-axis alignment, and the `Fill` expressed as
-//! `width: parent.width` (vertical) or `height: parent.height` (horizontal).
+//! The content slot is one [`Element`], so the layout around the children is
+//! the caller's: a `column!` or `row!` brings the spacing, cross-axis alignment
+//! and filling along the cross axis.
 
 use iced::advanced::text;
 use iced::widget::MouseArea;
@@ -27,15 +26,13 @@ use iced::{Element, Length, Task, Theme};
 
 use crate::graphics::theme::Tokens;
 
-/// `scrollbar-inset-right`: the gap between the vertical rail and the edge it
-/// hugs.
+/// The gap between the vertical rail and the right edge.
 const SCROLLBAR_INSET_RIGHT: f32 = 8.0;
 
-/// `scrollbar-inset-bottom`, the horizontal rail's version of the same gap.
+/// The gap between the horizontal rail and the bottom edge.
 const SCROLLBAR_INSET_BOTTOM: f32 = 4.0;
 
-/// `scrollbar-width` and `scrollbar-height`: the rail is narrower than the thumb,
-/// which overhangs it.
+/// The rail thickness; the thumb overhangs it.
 const SCROLLBAR_THICKNESS: f32 = 6.0;
 
 /// The thumb is 8px at rest and 10px while hovered or pressed.
@@ -45,13 +42,13 @@ const THUMB_THICKNESS_HOT: f32 = 10.0;
 /// The thumb's 32px minimum length.
 const THUMB_MIN_LENGTH: f32 = 32.0;
 
-/// The smoothing rate the original Lenis container uses.
+/// The scroll smoothing rate.
 const SCROLL_LERP: f32 = 0.16;
 
-/// The default of `scrollbar-top` and `scrollbar-bottom`.
+/// The default top and bottom track insets.
 const SCROLLBAR_INSET_VERTICAL: f32 = 8.0;
 
-/// The default of `scrollbar-left` and `scrollbar-right`.
+/// The default left and right track insets.
 const SCROLLBAR_INSET_HORIZONTAL: f32 = 8.0;
 
 /// A vertical scroll container.
@@ -101,19 +98,19 @@ where
         self
     }
 
-    /// `scrollbar-top`: how far the track stops short of the viewport's top edge.
+    /// How far the track stops short of the viewport's top edge.
     pub fn scrollbar_top(mut self, top: f32) -> Self {
         self.scrollbar_top = top;
         self
     }
 
-    /// `scrollbar-bottom`; see [`ScrollView::scrollbar_top`].
+    /// How far the track stops short of the viewport's bottom edge.
     pub fn scrollbar_bottom(mut self, bottom: f32) -> Self {
         self.scrollbar_bottom = bottom;
         self
     }
 
-    /// `scrollbar-disabled`: hides the scrollbar without touching the scrolling.
+    /// Hides the scrollbar without touching the scrolling.
     pub fn scrollbar_disabled(mut self, disabled: bool) -> Self {
         self.scrollbar_disabled = disabled;
         self
@@ -126,8 +123,8 @@ where
         self
     }
 
-    /// `content-y` and `content-height`, read off the [`Viewport`] iced reports
-    /// when the offset moves:
+    /// Reports the [`Viewport`] whenever the offset moves; [`content_y`] and
+    /// [`content_height`] read the values a call site needs:
     ///
     /// ```
     /// # use crate::graphics::widgets::containers::scroll_view::{content_y, ScrollView};
@@ -144,8 +141,7 @@ where
         self
     }
 
-    /// `background-clicked`: a press on the scroll area that no control inside it
-    /// took.
+    /// A press on the scroll area that no control inside it took.
     ///
     /// iced keeps focus in the widget tree, so the call site that handles this
     /// message clears it with `operation::focusable::unfocus()`.
@@ -154,9 +150,8 @@ where
         self
     }
 
-    /// `scroll-to`: puts `y` — the `content-y` sign, so negative scrolls down —
-    /// at the top of the viewport, clamped to the content. `smooth` glides there
-    /// along the lerp; `!smooth` jumps.
+    /// Scrolls to `y` in the [`content_y`] sign (negative scrolls down), clamped
+    /// to the content. `smooth` glides there; `!smooth` jumps.
     pub fn scroll_to(&self, y: f32, smooth: bool) -> Task<Message> {
         let offset = AbsoluteOffset {
             x: None,
@@ -177,9 +172,7 @@ where
     {
         let tokens = self.tokens;
 
-        // `visible: !scrollbar-disabled && max-scroll > 0.5px`: a hidden rail
-        // keeps the scrolling and paints nothing, and a shown one appears only
-        // once the content overflows.
+        // A hidden rail keeps the scrolling and paints nothing.
         let scrollbar = if self.scrollbar_disabled {
             Scrollbar::hidden()
         } else {
@@ -193,8 +186,7 @@ where
                 .inset_end(self.scrollbar_bottom)
         };
 
-        // `width: 100%; height: 100%; clip: true`. No `spacing`: the rail floats
-        // over the content rather than taking a column of its own.
+        // The rail floats over the content rather than taking a column of its own.
         let height = self.height;
 
         let scrollable = iced::widget::scrollable(self.content)
@@ -221,9 +213,9 @@ where
 
 /// A horizontal scroll container.
 ///
-/// The wheel is read as `delta-x`, falling back to `delta-y` when the latter is
+/// The wheel is read as horizontal delta, falling back to vertical when that is
 /// larger, so a vertical mouse wheel and a diagonal trackpad gesture both turn
-/// it as the original does.
+/// it.
 pub struct ScrollViewHorizontal<'a, Message, Renderer>
 where
     Renderer: text::Renderer,
@@ -256,20 +248,19 @@ where
         }
     }
 
-    /// `scrollbar-left`: how far the track stops short of the viewport's left
-    /// edge.
+    /// How far the track stops short of the viewport's left edge.
     pub fn scrollbar_left(mut self, left: f32) -> Self {
         self.scrollbar_left = left;
         self
     }
 
-    /// `scrollbar-right`; see [`ScrollViewHorizontal::scrollbar_left`].
+    /// How far the track stops short of the viewport's right edge.
     pub fn scrollbar_right(mut self, right: f32) -> Self {
         self.scrollbar_right = right;
         self
     }
 
-    /// `scrollbar-disabled`: hides the scrollbar without touching the scrolling.
+    /// Hides the scrollbar without touching the scrolling.
     pub fn scrollbar_disabled(mut self, disabled: bool) -> Self {
         self.scrollbar_disabled = disabled;
         self
@@ -282,8 +273,8 @@ where
         self
     }
 
-    /// `content-x` and `content-width`, read off the [`Viewport`] iced reports
-    /// when the offset moves:
+    /// Reports the [`Viewport`] whenever the offset moves; [`content_x`] and
+    /// [`content_width`] read the values a call site needs:
     ///
     /// ```
     /// # use crate::graphics::widgets::containers::scroll_view::{content_x, ScrollViewHorizontal};
@@ -309,9 +300,8 @@ where
         self
     }
 
-    /// `scroll-to`: puts `x` — the `content-x` sign, so negative scrolls right —
-    /// at the left of the viewport, clamped to the content. `smooth` glides there
-    /// along the lerp; `!smooth` jumps.
+    /// Scrolls to `x` in the [`content_x`] sign (negative scrolls right), clamped
+    /// to the content. `smooth` glides there; `!smooth` jumps.
     pub fn scroll_to(&self, x: f32, smooth: bool) -> Task<Message> {
         let offset = AbsoluteOffset {
             x: Some(-x),
@@ -345,8 +335,6 @@ where
                 .inset_end(self.scrollbar_right)
         };
 
-        // `width: 100%; height: 100%; clip: true`, and the rail floats over the
-        // content as it does in `ScrollView`.
         let scrollable = iced::widget::scrollable(self.content)
             .direction(Direction::Horizontal(scrollbar))
             .id(self.id)
@@ -368,8 +356,8 @@ where
     }
 }
 
-/// `content-height`: the height of the scrollable content — the natural height
-/// of what was put in, or the viewport when that is shorter.
+/// The height of the scrollable content: the natural height of what was put in,
+/// or the viewport when that is shorter.
 pub fn content_height(viewport: &Viewport) -> f32 {
     viewport
         .content_bounds()
@@ -377,20 +365,18 @@ pub fn content_height(viewport: &Viewport) -> f32 {
         .max(viewport.bounds().height)
 }
 
-/// `content-y`: the offset in the `Flickable` sign — 0 at the top, negative
-/// scrolled down.
+/// The vertical offset: 0 at the top, negative scrolled down.
 pub fn content_y(viewport: &Viewport) -> f32 {
     -viewport.absolute_offset().y
 }
 
-/// `content-width`: the width of the scrollable content — the natural width, or
-/// the viewport when that is narrower.
+/// The width of the scrollable content: the natural width, or the viewport when
+/// that is narrower.
 pub fn content_width(viewport: &Viewport) -> f32 {
     viewport.content_bounds().width.max(viewport.bounds().width)
 }
 
-/// `content-x`: the offset in the `Flickable` sign — 0 at the left, negative
-/// scrolled right.
+/// The horizontal offset: 0 at the left, negative scrolled right.
 pub fn content_x(viewport: &Viewport) -> f32 {
     -viewport.absolute_offset().x
 }

@@ -2,28 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The manager body — title row, screen
-//! swap and bottom button bar — and the eleven components it is made of.
+//! The manager body: title row, screen swap and bottom button bar, and the
+//! components it is made of.
 //!
-//! Four machines cannot live in a `view`, so the caller runs them and hands the
-//! results back:
-//!
-//! * Starting the session — subscribing is the caller's, run as it mounts the
-//!   manager.
-//! * The out-in screen swap (80ms out, 16ms in), so [`MultiplayerManager::shown`]
-//!   is the mounted screen and [`MultiplayerManager::phase`] the half it is
-//!   playing, with [`screen_direction`] the direction the swap takes.
-//! * The same beat for the "Copied!" bubble in [`HostReadyScreen`], which takes
-//!   its own [`HostReadyScreen::copy_phase`].
-//! * The one-second scan countdown, and its reset to 60 when a scan starts, and
-//!   the 1.5s that clears `code-copied` — both are subscriptions in iced.
-//!
-//! Two smaller notes: `WaitAction`'s scale (101% hovered, 98% pressed, 150ms
-//! `ease`) has no counterpart, because the row is an iced `button` whose fills
-//! come from a style closure that cannot scale; and the two hand-placed notes
-//! (their height is `preferred-height + 18px` because a wrapping `Text` one layout
-//! level deeper measured a single line) are plain padded containers, since iced
-//! measures a wrapped `text` correctly.
+//! The caller runs the session subscription, the out-in screen swap, the copy
+//! bubble and the scan/copy timers. A wait action cannot scale in an iced style
+//! closure, and a wrapped `text` is measured correctly by iced.
 
 use iced::widget::button;
 use iced::widget::{self, container, text};
@@ -37,29 +21,21 @@ use crate::graphics::widgets::containers::slide_transition::{
 use crate::graphics::widgets::containers::zoom_transition::{Direction, Phase, ZoomTransition};
 use crate::graphics::widgets::{AppIcon, Button, Input, Progress};
 
-/// The title row: `padding-top: 4px`, `padding-bottom: 20px`,
-/// `spacing: 8px`.
 const HEADER_TOP: f32 = 4.0;
 const HEADER_BOTTOM: f32 = 20.0;
 const HEADER_SPACING: f32 = 8.0;
 
-/// The title's `font-size: 22px`; the NAT label's 14px.
 const TITLE_SIZE: f32 = 22.0;
 const NAT_SIZE: f32 = 14.0;
 
-/// `transparentize(0.1)`, the alpha of every label.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// `opacity: 0.7` on the NAT label.
 const NAT_OPACITY: f32 = 0.7;
 
-/// `opacity: 0.8` on a player's vendor line and on a wait action's description.
 const SECONDARY_OPACITY: f32 = 0.8;
 
-/// `opacity: 0.6` on the empty-guest-list line.
 const FAINT_OPACITY: f32 = 0.6;
 
-/// The cards: `Theme.surface-0`, an 8px radius, and the 16px between them.
 const CARD_RADIUS: f32 = 8.0;
 const CARD_SPACING: f32 = 16.0;
 
@@ -67,11 +43,8 @@ const CARD_SPACING: f32 = 16.0;
 const ACTIONS_STRETCH: u16 = 44;
 const GUESTS_STRETCH: u16 = 56;
 
-/// The wait actions: two halves of the room the row's 12px gap leaves.
 const ACTIONS_SPACING: f32 = 12.0;
 
-/// A wait action's `padding-left/right: 16px`, `padding-top/bottom: 12px`, its
-/// `spacing: 8px`, its 30px glyph, its border and its radius.
 const ACTION_PADDING: Padding = Padding {
     top: 12.0,
     right: 16.0,
@@ -85,10 +58,8 @@ const ACTION_LABEL_SIZE: f32 = 15.0;
 const ACTION_DESCRIPTION_SIZE: f32 = 12.0;
 const ACTION_TEXT_SPACING: f32 = 4.0;
 
-/// `Theme.surface-2.with-alpha(0.85)`, a hovered wait action's fill.
 const ACTION_HOVER_ALPHA: f32 = 0.85;
 
-/// An info note's text box: `x: 16px`, `y: 8px`, `width: parent.width - 34px`.
 const NOTE_PADDING: Padding = Padding {
     top: 8.0,
     right: 18.0,
@@ -100,18 +71,13 @@ const NOTE_ALPHA: f32 = 0.15;
 const NOTE_SIZE: f32 = 14.0;
 const NOTE_LINE_FACTOR: f32 = 1.5;
 
-/// The 16px gap under a note.
 const NOTE_GAP: f32 = 16.0;
 
-/// A scan progress row: `padding: 16px`, `spacing: 16px`, the 10px between the
-/// status row and the bar.
 const SCAN_PADDING: f32 = 16.0;
 const SCAN_SPACING: f32 = 16.0;
 const SCAN_GAP: f32 = 10.0;
 const SCAN_SIZE: f32 = 14.0;
 
-/// A player row: the name at 14px, the "Host" tag (15px tall, radius 4, a 4px
-/// padding and 11px text) and the vendor line at 12px.
 const PLAYER_NAME_SIZE: f32 = 14.0;
 const PLAYER_ROW_SPACING: f32 = 4.0;
 const TAG_HEIGHT: f32 = 15.0;
@@ -122,35 +88,26 @@ const TAG_ALPHA: f32 = 0.2;
 const VENDOR_SIZE: f32 = 12.0;
 const VENDOR_TOP: f32 = 4.0;
 
-/// The host's cards: `padding: 12px`, and the guests' `padding: 12px 16px`.
 const ACTIONS_PADDING: f32 = 12.0;
 const GUESTS_PADDING_VERTICAL: f32 = 12.0;
 const GUESTS_PADDING_HORIZONTAL: f32 = 16.0;
 
-/// The invite code card's inner block: `padding-top: 6px`, `spacing: 12px`, and
-/// the 16px line the code and the "Copied!" hint share.
 const CODE_TOP: f32 = 6.0;
 const CODE_SPACING: f32 = 12.0;
 const CODE_LINE_HEIGHT: f32 = 16.0;
 const CODE_SIZE: f32 = 13.0;
 const CODE_VALUE_SIZE: f32 = 16.0;
 
-/// The guests list's `spacing: 8px`, and the 8px the empty line is pushed down
-/// by (the list's spacing has no rows to sit between).
 const GUESTS_SPACING: f32 = 8.0;
 const EMPTY_TOP: f32 = 8.0;
 const EMPTY_SIZE: f32 = 12.0;
 
-/// The join-code card: `padding: 16px`, the 16px above the field row, the 8px
-/// between the field and the button, and the 16px above the Back button.
 const CODE_CARD_PADDING: f32 = 16.0;
 const CODE_CARD_GAP: f32 = 16.0;
 const CODE_ROW_SPACING: f32 = 8.0;
 
-/// The guest-ready card's `spacing: 12px` between the players.
 const PLAYERS_SPACING: f32 = 12.0;
 
-/// The exception row: `padding: 8px 16px`, `spacing: 8px`.
 const EXCEPTION_PADDING: Padding = Padding {
     top: 8.0,
     right: 16.0,
@@ -160,17 +117,14 @@ const EXCEPTION_PADDING: Padding = Padding {
 const EXCEPTION_SPACING: f32 = 8.0;
 const EXCEPTION_SIZE: f32 = 14.0;
 
-/// `Conic Nexus cross-LAN multiplayer`.
 fn title() -> &'static str {
     crate::i18n::multiplayer::multiplayer::conic_nexus_cross_lan_multiplayer()
 }
 
-/// `Host`.
 fn host_tag() -> &'static str {
     crate::i18n::multiplayer::multiplayer::host()
 }
 
-/// `How well multiplayer works depends on your network environment …`.
 fn network_note() -> &'static str {
     crate::i18n::multiplayer::multiplayer::how_well_multiplayer_works_depends_on_your_network_environment_and_the_other_participants_if_it_fails_try_improving_your_nat_type_or_connect_to_a_network_with_ipv6_to_make_it_more_likely_to_succeed()
 }
@@ -192,22 +146,18 @@ fn join_group_detail() -> &'static str {
     crate::i18n::multiplayer::multiplayer::join_with_an_invite_code_and_enter_the_world()
 }
 
-/// `Start the game, open a single-player save and press ESC, …`.
 fn lan_first() -> &'static str {
     crate::i18n::multiplayer::multiplayer::start_the_game_open_a_single_player_save_and_press_esc_then_choose_open_to_lan()
 }
 
-/// `The room code appears once a Minecraft world has been found.`.
 fn lan_second() -> &'static str {
     crate::i18n::multiplayer::multiplayer::the_room_code_appears_once_a_minecraft_world_has_been_found()
 }
 
-/// `Scanning for LAN worlds...`.
 fn scanning() -> &'static str {
     crate::i18n::multiplayer::multiplayer::scanning_for_lan_worlds()
 }
 
-/// `Send the invite code below to your friends …`.
 fn invite_note() -> &'static str {
     crate::i18n::multiplayer::multiplayer::send_the_invite_code_below_to_your_friends_and_remind_them_to_enter_it_in_the_launcher_to_join_the_group()
 }
@@ -220,18 +170,14 @@ fn copied() -> &'static str {
     crate::i18n::multiplayer::multiplayer::copied()
 }
 
-/// `Close connection`.
 fn close_connection() -> &'static str {
     crate::i18n::multiplayer::multiplayer::close_connection()
 }
 
-/// `Waiting for other players to join...`.
 fn waiting_for_players() -> &'static str {
     crate::i18n::multiplayer::multiplayer::waiting_for_other_players_to_join()
 }
 
-/// `Enter the invite code your friend sent you to connect` and
-/// `Invite code format: U/BBBB-AAAA-KKKK-AAAA`.
 fn enter_code() -> &'static str {
     crate::i18n::multiplayer::multiplayer::enter_the_invite_code_your_friend_sent_you_to_connect()
 }
@@ -247,65 +193,121 @@ fn back() -> &'static str {
     crate::i18n::multiplayer::multiplayer::back()
 }
 
-/// `Trying to join the group...`.
 fn joining() -> &'static str {
     crate::i18n::multiplayer::multiplayer::trying_to_join_the_group()
 }
 
-/// `Leave group`.
 fn leave_group() -> &'static str {
     crate::i18n::multiplayer::multiplayer::leave_group()
 }
 
-/// `Something went wrong with the connection. Please start over.`.
 fn fault_plain() -> &'static str {
     crate::i18n::multiplayer::multiplayer::something_went_wrong_with_the_connection_please_start_over()
 }
 
-/// `Start over`.
 fn start_over() -> &'static str {
     crate::i18n::multiplayer::multiplayer::start_over()
 }
 
-/// The manager's seven screens, matching `MultiplayerState.screen`.
+/// The Conic Nexus session's state, parsed at the library boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum Screen {
-    /// `"waiting"`, and the fallback for an unknown state.
+pub enum RoomState {
     #[default]
     Waiting,
-    /// `"hostScan"`.
+    HostScanning,
+    HostStarting,
+    HostOk,
+    GuestConnecting,
+    GuestStarting,
+    GuestOk,
+    Exception,
+    Unknown,
+}
+
+impl RoomState {
+    /// Parses the library's string name.
+    pub fn from_name(name: &str) -> Self {
+        match name {
+            "waiting" => Self::Waiting,
+            "host-scanning" => Self::HostScanning,
+            "host-starting" => Self::HostStarting,
+            "host-ok" => Self::HostOk,
+            "guest-connecting" => Self::GuestConnecting,
+            "guest-starting" => Self::GuestStarting,
+            "guest-ok" => Self::GuestOk,
+            "exception" => Self::Exception,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// Parses the library's numeric state code.
+    pub fn from_code(code: i64) -> Self {
+        match code {
+            0 => Self::Waiting,
+            1 => Self::HostScanning,
+            2 => Self::HostStarting,
+            3 => Self::HostOk,
+            4 => Self::GuestConnecting,
+            5 => Self::GuestStarting,
+            6 => Self::GuestOk,
+            7 => Self::Exception,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+/// A room member's role, parsed at the library boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PlayerKind {
+    Host,
+    Local,
+    Guest,
+    #[default]
+    Unknown,
+}
+
+impl PlayerKind {
+    /// Parses the library's role tag.
+    pub fn from_name(name: &str) -> Self {
+        match name {
+            "HOST" => Self::Host,
+            "LOCAL" => Self::Local,
+            "GUEST" => Self::Guest,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+/// The manager's seven screens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Screen {
+    #[default]
+    Waiting,
     HostScan,
-    /// `"hostReady"`.
     HostReady,
-    /// `"guestCodeInput"`.
     GuestCodeInput,
-    /// `"guestJoining"`.
     GuestJoining,
-    /// `"guestReady"`.
     GuestReady,
-    /// `"exception"`.
     Exception,
 }
 
-/// `MultiplayerState.screen`: the join-code screen is up regardless of the
-/// session state, and everything else follows `state`.
-pub fn screen(state: &str, code_input_open: bool) -> Screen {
+/// The join-code screen is up regardless of the session state; everything else
+/// follows `state`.
+pub fn screen(state: RoomState, code_input_open: bool) -> Screen {
     if code_input_open {
         return Screen::GuestCodeInput;
     }
 
     match state {
-        "host-scanning" | "host-starting" => Screen::HostScan,
-        "host-ok" => Screen::HostReady,
-        "guest-connecting" | "guest-starting" => Screen::GuestJoining,
-        "guest-ok" => Screen::GuestReady,
-        "exception" => Screen::Exception,
-        _ => Screen::Waiting,
+        RoomState::HostScanning | RoomState::HostStarting => Screen::HostScan,
+        RoomState::HostOk => Screen::HostReady,
+        RoomState::GuestConnecting | RoomState::GuestStarting => Screen::GuestJoining,
+        RoomState::GuestOk => Screen::GuestReady,
+        RoomState::Exception => Screen::Exception,
+        RoomState::Waiting | RoomState::Unknown => Screen::Waiting,
     }
 }
 
-/// `MultiplayerState.screen-direction`: a swap that lands on `waiting` comes
-/// from the right.
 pub fn screen_direction(screen: Screen) -> SlideDirection {
     if screen == Screen::Waiting {
         SlideDirection::Right
@@ -320,33 +322,24 @@ pub struct MultiplayerPlayer {
     pub machine_id: String,
     pub name: String,
     pub vendor: String,
-    /// `"HOST"`, `"LOCAL"` or `"GUEST"`.
-    pub kind: String,
+    /// The member's role in the room.
+    pub kind: PlayerKind,
 }
 
 /// Every callback of the manager and the components it is made of.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MultiplayerManagerMessage {
-    /// `MultiplayerState.create-room()`.
     CreateRoom,
-    /// `MultiplayerState.join-room()`.
     JoinRoom,
-    /// `MultiplayerState.leave-room()`: the cancel buttons, "Close connection",
-    /// "Leave group" and "Start over" are all this.
     LeaveRoom,
-    /// `MultiplayerState.copy-room-code()`.
     CopyRoomCode,
-    /// `code-input` changed; the caller recomputes `code-input-valid`.
+    /// The invite-code field changed.
     CodeInput(String),
-    /// `code-input-open = true`, the field cleared, then
-    /// `code-input-changed()`.
     OpenCodeInput,
-    /// `code-input-open = false`, the field cleared, then
-    /// `code-input-changed()`.
     CloseCodeInput,
 }
 
-/// `PlayerRow`: a name, a "Host" tag and the vendor line.
+/// A player row: a name, a "Host" tag and the vendor line.
 #[derive(Debug, Clone)]
 pub struct PlayerRow {
     player: MultiplayerPlayer,
@@ -357,7 +350,6 @@ impl PlayerRow {
         Self { player }
     }
 
-    /// `player`.
     pub fn player(mut self, player: MultiplayerPlayer) -> Self {
         self.player = player;
         self
@@ -374,7 +366,7 @@ impl PlayerRow {
         .spacing(PLAYER_ROW_SPACING)
         .align_y(alignment::Vertical::Center);
 
-        if self.player.kind == "HOST" {
+        if self.player.kind == PlayerKind::Host {
             let tag = container(
                 text(host_tag())
                     .size(Pixels(TAG_SIZE))
@@ -427,8 +419,7 @@ impl PlayerRow {
     }
 }
 
-/// `WaitAction`: the glyph, the label and the description of one of the two
-/// waiting-screen cards.
+/// One of the two waiting-screen cards.
 #[derive(Debug, Clone)]
 pub struct WaitAction {
     icon: String,
@@ -439,7 +430,7 @@ pub struct WaitAction {
 }
 
 impl WaitAction {
-    /// `icon: "add-circle"`, an empty label and description.
+    /// The defaults: the add icon and empty copy.
     pub fn new() -> Self {
         Self {
             icon: "add-circle".into(),
@@ -450,31 +441,26 @@ impl WaitAction {
         }
     }
 
-    /// `icon`.
     pub fn icon(mut self, icon: impl Into<String>) -> Self {
         self.icon = icon.into();
         self
     }
 
-    /// `label`.
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = label.into();
         self
     }
 
-    /// `description`.
     pub fn description(mut self, description: impl Into<String>) -> Self {
         self.description = description.into();
         self
     }
 
-    /// `width: root.action-width`, which the waiting screen computes.
     pub fn width(mut self, width: f32) -> Self {
         self.width = width;
         self
     }
 
-    /// `clicked`.
     pub fn on_press(mut self, message: MultiplayerManagerMessage) -> Self {
         self.on_press = Some(message);
         self
@@ -511,9 +497,7 @@ impl WaitAction {
         let action = button(content)
             .padding(ACTION_PADDING)
             .style(move |_theme, status| {
-                // `surface-2` pressed, `surface-2` at 85% hovered, `surface-0`
-                // at rest; the scale that would animate alongside has no counterpart
-                // in a style closure.
+                // A style closure cannot scale the button on hover or press.
                 let background = match status {
                     button::Status::Hovered => fade(tokens.surface_2, ACTION_HOVER_ALPHA),
                     button::Status::Pressed => tokens.surface_2,
@@ -552,7 +536,7 @@ impl Default for WaitAction {
     }
 }
 
-/// `InfoNote`: the blue bordered note above the two waiting cards.
+/// The blue bordered note above the two waiting cards.
 #[derive(Debug, Clone)]
 pub struct InfoNote {
     note: String,
@@ -560,7 +544,6 @@ pub struct InfoNote {
 }
 
 impl InfoNote {
-    /// `note: ""`, `tone: Theme.blue`.
     pub fn new(note: impl Into<String>) -> Self {
         Self {
             note: note.into(),
@@ -568,13 +551,11 @@ impl InfoNote {
         }
     }
 
-    /// `note`.
     pub fn note(mut self, note: impl Into<String>) -> Self {
         self.note = note.into();
         self
     }
 
-    /// `tone`: the border, the fill's hue and the text colour.
     pub fn tone(mut self, tone: Color) -> Self {
         self.tone = Some(tone);
         self
@@ -585,8 +566,7 @@ impl InfoNote {
     }
 }
 
-/// `ScanProgress`: the status line, the indeterminate bar and the Cancel
-/// button.
+/// The status line, indeterminate bar and Cancel button.
 #[derive(Debug, Clone)]
 pub struct ScanProgress {
     status: String,
@@ -595,7 +575,7 @@ pub struct ScanProgress {
 }
 
 impl ScanProgress {
-    /// `status: ""`, no countdown, nothing remaining.
+    /// The defaults: empty status and no countdown.
     pub fn new(status: impl Into<String>) -> Self {
         Self {
             status: status.into(),
@@ -604,19 +584,17 @@ impl ScanProgress {
         }
     }
 
-    /// `status`.
     pub fn status(mut self, status: impl Into<String>) -> Self {
         self.status = status.into();
         self
     }
 
-    /// `show-countdown`.
     pub fn show_countdown(mut self, show_countdown: bool) -> Self {
         self.show_countdown = show_countdown;
         self
     }
 
-    /// `remaining`, in seconds.
+    /// Seconds remaining.
     pub fn remaining(mut self, remaining: i32) -> Self {
         self.remaining = remaining;
         self
@@ -673,12 +651,11 @@ impl ScanProgress {
     }
 }
 
-/// `Cancel`.
 fn cancel() -> &'static str {
     crate::i18n::multiplayer::multiplayer::cancel()
 }
 
-/// `WaitingScreen`: the network note and the two cards.
+/// The network note and the two cards.
 #[derive(Debug, Clone, Default)]
 pub struct WaitingScreen {
     content_width: f32,
@@ -695,8 +672,8 @@ impl WaitingScreen {
         self
     }
 
-    /// `root.action-width`: an exact half each, since a stretch factor alone
-    /// only splits what the two cards' own text leaves over.
+    /// An exact half each, since a stretch factor alone only splits what the
+    /// cards' own text leaves over.
     fn action_width(&self) -> f32 {
         ((self.content_width - ACTIONS_SPACING) / 2.0).max(0.0)
     }
@@ -730,7 +707,7 @@ impl WaitingScreen {
     }
 }
 
-/// `HostScanScreen`: how to open a LAN world, and the scan.
+/// How to open a LAN world, and the scan.
 #[derive(Debug, Clone, Default)]
 pub struct HostScanScreen {
     scan_remaining: i32,
@@ -742,13 +719,11 @@ impl HostScanScreen {
         Self::default()
     }
 
-    /// `MultiplayerState.scan-remaining`.
     pub fn scan_remaining(mut self, scan_remaining: i32) -> Self {
         self.scan_remaining = scan_remaining;
         self
     }
 
-    /// `MultiplayerState.state == "host-scanning"`.
     pub fn show_countdown(mut self, show_countdown: bool) -> Self {
         self.show_countdown = show_countdown;
         self
@@ -800,7 +775,6 @@ impl HostScanScreen {
     }
 }
 
-/// `HostReadyScreen`: the invite code, the "Copied!" bubble and the guest list.
 #[derive(Debug, Clone, Default)]
 pub struct HostReadyScreen {
     content_width: f32,
@@ -821,32 +795,26 @@ impl HostReadyScreen {
         self
     }
 
-    /// `MultiplayerState.room-code`.
     pub fn room_code(mut self, room_code: impl Into<String>) -> Self {
         self.room_code = room_code.into();
         self
     }
 
-    /// `MultiplayerState.code-copied`: which of the two lines is mounted.
     pub fn code_copied(mut self, code_copied: bool) -> Self {
         self.code_copied = code_copied;
         self
     }
 
-    /// The copy swap's half: `Leave` while the old line goes, `Enter` for the
-    /// frame the new one is mounted, `Shown` once it settles.
     pub fn copy_phase(mut self, copy_phase: Phase) -> Self {
         self.copy_phase = copy_phase;
         self
     }
 
-    /// `MultiplayerState.players`.
     pub fn players(mut self, players: Vec<MultiplayerPlayer>) -> Self {
         self.players = players;
         self
     }
 
-    /// The 44:56 split of the room the cards' 16px gap leaves.
     fn split(&self) -> (f32, f32) {
         let room = (self.content_width - CARD_SPACING).max(0.0);
         let total = f32::from(ACTIONS_STRETCH) + f32::from(GUESTS_STRETCH);
@@ -915,7 +883,7 @@ impl HostReadyScreen {
         })
         .width(Length::Fill);
 
-        // `space-between` puts the button at the bottom of the card.
+        // The button sits at the bottom of the card.
         let actions = container(
             widget::column![
                 code_block,
@@ -1007,7 +975,7 @@ impl HostReadyScreen {
     }
 }
 
-/// `GuestCodeInputScreen`: the invite code field and the Join button.
+/// The invite code field and the Join button.
 #[derive(Debug, Clone, Default)]
 pub struct GuestCodeInputScreen {
     content_width: f32,
@@ -1026,13 +994,12 @@ impl GuestCodeInputScreen {
         self
     }
 
-    /// `MultiplayerState.code-input`.
     pub fn code_input(mut self, code_input: impl Into<String>) -> Self {
         self.code_input = code_input.into();
         self
     }
 
-    /// `code-input-valid`, computed in Rust since iced has no regular expressions.
+    /// The invite-code field is valid; iced has no regular expressions.
     pub fn code_input_valid(mut self, code_input_valid: bool) -> Self {
         self.code_input_valid = code_input_valid;
         self
@@ -1076,9 +1043,6 @@ impl GuestCodeInputScreen {
             ..container::Style::default()
         });
 
-        // The step's own exit, not a bar beside the swap: a sibling keyed on the
-        // target screen would change the dialog's height 80ms before the screen
-        // it belongs to.
         widget::column![
             card,
             widget::space().height(Length::Fixed(CODE_CARD_GAP)),
@@ -1091,7 +1055,7 @@ impl GuestCodeInputScreen {
     }
 }
 
-/// `GuestJoiningScreen`: the join's scan row.
+/// The join's scan row.
 #[derive(Debug, Clone, Default)]
 pub struct GuestJoiningScreen;
 
@@ -1105,7 +1069,7 @@ impl GuestJoiningScreen {
     }
 }
 
-/// `GuestReadyScreen`: the room's players and the way out.
+/// The room's players and the way out.
 #[derive(Debug, Clone, Default)]
 pub struct GuestReadyScreen {
     content_width: f32,
@@ -1124,7 +1088,6 @@ impl GuestReadyScreen {
         self
     }
 
-    /// `MultiplayerState.players`.
     pub fn players(mut self, players: Vec<MultiplayerPlayer>) -> Self {
         self.players = players;
         self
@@ -1171,7 +1134,7 @@ impl GuestReadyScreen {
     }
 }
 
-/// `ExceptionScreen`: what went wrong, and the way to start over.
+/// What went wrong, and the way to start over.
 #[derive(Debug, Clone, Default)]
 pub struct ExceptionScreen {
     has_fault: bool,
@@ -1184,20 +1147,16 @@ impl ExceptionScreen {
         Self::default()
     }
 
-    /// `MultiplayerState.has-fault`: whether the session reported a code and a
-    /// message, or the screen falls back to its plain sentence.
     pub fn has_fault(mut self, has_fault: bool) -> Self {
         self.has_fault = has_fault;
         self
     }
 
-    /// `MultiplayerState.fault-code`.
     pub fn fault_code(mut self, fault_code: i32) -> Self {
         self.fault_code = fault_code;
         self
     }
 
-    /// `MultiplayerState.fault-message`.
     pub fn fault_message(mut self, fault_message: impl Into<String>) -> Self {
         self.fault_message = fault_message.into();
         self
@@ -1238,7 +1197,7 @@ impl ExceptionScreen {
     }
 }
 
-/// `MultiplayerManager`: the title row, the mounted screen and the bar under it.
+/// The title row, mounted screen and button bar.
 #[derive(Debug, Clone)]
 pub struct MultiplayerManager {
     shown: Screen,
@@ -1284,20 +1243,16 @@ impl MultiplayerManager {
         }
     }
 
-    /// `shown`: the mounted screen, following `screen` only after the leave.
     pub fn shown(mut self, shown: Screen) -> Self {
         self.shown = shown;
         self
     }
 
-    /// `phase`: which half of the slide the mounted screen is playing.
     pub fn phase(mut self, phase: SlidePhase) -> Self {
         self.phase = phase;
         self
     }
 
-    /// `direction`: [`screen_direction`]'s answer for the screen being swapped
-    /// in.
     pub fn direction(mut self, direction: SlideDirection) -> Self {
         self.direction = direction;
         self
@@ -1310,79 +1265,66 @@ impl MultiplayerManager {
         self
     }
 
-    /// `MultiplayerState.show-nat`.
     pub fn show_nat(mut self, show_nat: bool) -> Self {
         self.show_nat = show_nat;
         self
     }
 
-    /// `MultiplayerState.local-nat-label`.
     pub fn local_nat_label(mut self, local_nat_label: impl Into<String>) -> Self {
         self.local_nat_label = local_nat_label.into();
         self
     }
 
-    /// `MultiplayerState.room-code`.
     pub fn room_code(mut self, room_code: impl Into<String>) -> Self {
         self.room_code = room_code.into();
         self
     }
 
-    /// `MultiplayerState.code-copied`.
     pub fn code_copied(mut self, code_copied: bool) -> Self {
         self.code_copied = code_copied;
         self
     }
 
-    /// The copy swap's half, for [`HostReadyScreen`].
     pub fn copy_phase(mut self, copy_phase: Phase) -> Self {
         self.copy_phase = copy_phase;
         self
     }
 
-    /// `MultiplayerState.players`.
     pub fn players(mut self, players: Vec<MultiplayerPlayer>) -> Self {
         self.players = players;
         self
     }
 
-    /// `MultiplayerState.code-input`.
     pub fn code_input(mut self, code_input: impl Into<String>) -> Self {
         self.code_input = code_input.into();
         self
     }
 
-    /// `MultiplayerState.code-input-valid`.
     pub fn code_input_valid(mut self, code_input_valid: bool) -> Self {
         self.code_input_valid = code_input_valid;
         self
     }
 
-    /// `MultiplayerState.scan-remaining`.
     pub fn scan_remaining(mut self, scan_remaining: i32) -> Self {
         self.scan_remaining = scan_remaining;
         self
     }
 
-    /// `MultiplayerState.state == "host-scanning"`.
     pub fn show_countdown(mut self, show_countdown: bool) -> Self {
         self.show_countdown = show_countdown;
         self
     }
 
-    /// `MultiplayerState.has-fault`.
     pub fn has_fault(mut self, has_fault: bool) -> Self {
         self.has_fault = has_fault;
         self
     }
 
-    /// `MultiplayerState.fault-code`.
     pub fn fault_code(mut self, fault_code: i32) -> Self {
         self.fault_code = fault_code;
         self
     }
 
-    /// `MultiplayerState.fault-message`.
     pub fn fault_message(mut self, fault_message: impl Into<String>) -> Self {
         self.fault_message = fault_message.into();
         self
@@ -1474,9 +1416,6 @@ impl Default for MultiplayerManager {
     }
 }
 
-/// The network-environment label, split so it can be its own string.
-/// The blue note: 15% of `tone` behind it, a `tone` border and the text in
-/// `tone`.
 fn note_box(
     tokens: Tokens,
     note: impl Into<String>,
@@ -1524,8 +1463,8 @@ mod tests {
     use iced::{Element, Theme};
 
     use super::{
-        ExceptionScreen, MultiplayerManager, MultiplayerManagerMessage, MultiplayerPlayer, Screen,
-        WaitingScreen, screen, screen_direction,
+        ExceptionScreen, MultiplayerManager, MultiplayerManagerMessage, MultiplayerPlayer,
+        PlayerKind, RoomState, Screen, WaitingScreen, screen, screen_direction,
     };
     use crate::graphics::Tokens;
     use crate::graphics::widgets::containers::slide_transition::{Direction, Phase};
@@ -1537,22 +1476,25 @@ mod tests {
                 machine_id: name.to_owned(),
                 name: name.to_owned(),
                 vendor: "Conic Nexus 0.2".to_owned(),
-                kind: "HOST".to_owned(),
+                kind: PlayerKind::Host,
             })
             .collect()
     }
 
     #[test]
     fn the_screen_follows_the_session_state() {
-        assert_eq!(screen("waiting", false), Screen::Waiting);
-        assert_eq!(screen("host-scanning", false), Screen::HostScan);
-        assert_eq!(screen("host-ok", false), Screen::HostReady);
-        assert_eq!(screen("guest-connecting", false), Screen::GuestJoining);
-        assert_eq!(screen("guest-ok", false), Screen::GuestReady);
-        assert_eq!(screen("exception", false), Screen::Exception);
-        assert_eq!(screen("nonsense", false), Screen::Waiting);
+        assert_eq!(screen(RoomState::Waiting, false), Screen::Waiting);
+        assert_eq!(screen(RoomState::HostScanning, false), Screen::HostScan);
+        assert_eq!(screen(RoomState::HostOk, false), Screen::HostReady);
         assert_eq!(
-            screen("host-ok", true),
+            screen(RoomState::GuestConnecting, false),
+            Screen::GuestJoining
+        );
+        assert_eq!(screen(RoomState::GuestOk, false), Screen::GuestReady);
+        assert_eq!(screen(RoomState::Exception, false), Screen::Exception);
+        assert_eq!(screen(RoomState::Unknown, false), Screen::Waiting);
+        assert_eq!(
+            screen(RoomState::HostOk, true),
             Screen::GuestCodeInput,
             "the join-code screen is up regardless of the session state"
         );

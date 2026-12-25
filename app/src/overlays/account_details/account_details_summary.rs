@@ -2,9 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The account's head band —
-//! the avatar, the name and the auth details — edge to edge under the title bar
-//! so the two read as one.
+//! The account's head band: the avatar, the name and the auth details, edge to
+//! edge under the title bar.
 //!
 //! The shadow under the avatar stays with the caller: it is a bitmap built from
 //! the head's alpha, which iced's square drop shadow cannot express.
@@ -16,13 +15,12 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixel
 
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::AppIcon;
+use crate::graphics::widgets::{AccountKind, AppIcon};
+use crate::services::accounts::RefreshKind;
 
-/// The band's `height: 108px` and its lavender mix.
 const BAND_HEIGHT: f32 = 108.0;
 const BAND_TINT: f32 = 0.93;
 
-/// The band's `padding-left/right: 32px`, `padding-top/bottom: 18px`, spacing.
 const BAND_PADDING: Padding = Padding {
     top: 18.0,
     right: 32.0,
@@ -31,38 +29,28 @@ const BAND_PADDING: Padding = Padding {
 };
 const BAND_SPACING: f32 = 18.0;
 
-/// `avatar-size: 64px`, drawn square.
 const AVATAR_SIZE: f32 = 64.0;
-/// The name column's `spacing: 10px`, and the two rows inside it.
 const COLUMN_SPACING: f32 = 10.0;
 const DETAIL_ROW_SPACING: f32 = 18.0;
 
-/// The name and the detail rows.
 const NAME_SIZE: f32 = 20.0;
 const NAME_ALPHA: f32 = 0.95;
-/// The detail rows' icon (16px, `with-alpha(0.509)`) and label (12px, alpha 0.65).
 const DETAIL_ICON: f32 = 16.0;
 const DETAIL_ICON_ALPHA: f32 = 0.509;
 const DETAIL_ICON_SPACING: f32 = 6.0;
 const DETAIL_SIZE: f32 = 12.0;
 const DETAIL_ALPHA: f32 = 0.65;
 
-fn never() -> &'static str {
-    crate::i18n::account::account_details::never()
-}
-
 /// One meta line of the head band: the glyph names the field and the value
-/// elides rather than growing the band.
+/// stays on one line rather than growing the band.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DetailItem<'a> {
     icon: &'a str,
     label: Cow<'a, str>,
-    /// `flexible`: this pair takes the leftover width.
     flexible: bool,
 }
 
 impl<'a> DetailItem<'a> {
-    /// The defaults: `flexible: false`.
     pub fn new(icon: &'a str, label: impl Into<Cow<'a, str>>) -> Self {
         Self {
             icon,
@@ -71,7 +59,7 @@ impl<'a> DetailItem<'a> {
         }
     }
 
-    /// `flexible`: the item takes the width left over and the label may elide.
+    /// The item takes the width left over and the label may elide.
     pub fn flexible(mut self, flexible: bool) -> Self {
         self.flexible = flexible;
         self
@@ -82,8 +70,8 @@ impl<'a> DetailItem<'a> {
             .size(Pixels(DETAIL_SIZE))
             .font(tokens.body_font())
             .color(fade(tokens.default_text_color, DETAIL_ALPHA))
-            // `overflow: elide` has no iced counterpart: a value wider than the
-            // column is clipped at the band's edge.
+            // iced has no elision: a value wider than the column is clipped at
+            // the band's edge.
             .wrapping(iced::widget::text::Wrapping::None);
 
         if self.flexible {
@@ -105,20 +93,15 @@ impl<'a> DetailItem<'a> {
 /// The account's head band.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AccountDetailsSummary<'a> {
-    /// `AccountDetailsState.name`.
     name: Cow<'a, str>,
-    /// `AccountDetailsState.kind`: `"Microsoft"`, `"Yggdrasil"` or `"Offline"`.
-    kind: Cow<'a, str>,
-    /// `AccountDetailsState.auth-server`: a third-party server's name, if any.
+    kind: AccountKind,
+    /// A third-party server's name, if any.
     auth_server: Cow<'a, str>,
-    /// `AccountDetailsState.uuid`.
     uuid: Cow<'a, str>,
-    /// `AccountDetailsState.refresh-kind` with its parts.
-    refresh_kind: Cow<'a, str>,
+    refresh_kind: RefreshKind,
     refresh_year: i32,
     refresh_month: i32,
     refresh_day: i32,
-    /// `AccountDetailsState.avatar`: the 72px head the band draws at 64px.
     avatar: Option<image::Handle>,
 }
 
@@ -127,10 +110,10 @@ impl<'a> AccountDetailsSummary<'a> {
     pub fn new() -> Self {
         Self {
             name: Cow::Borrowed(""),
-            kind: Cow::Borrowed(""),
+            kind: AccountKind::default(),
             auth_server: Cow::Borrowed(""),
             uuid: Cow::Borrowed(""),
-            refresh_kind: Cow::Borrowed("never"),
+            refresh_kind: RefreshKind::Never,
             refresh_year: 0,
             refresh_month: 0,
             refresh_day: 0,
@@ -138,46 +121,35 @@ impl<'a> AccountDetailsSummary<'a> {
         }
     }
 
-    /// `AccountDetailsState.name`.
     pub fn name(mut self, name: impl Into<Cow<'a, str>>) -> Self {
         self.name = name.into();
         self
     }
 
-    /// `AccountDetailsState.kind`.
-    pub fn kind(mut self, kind: impl Into<Cow<'a, str>>) -> Self {
-        self.kind = kind.into();
+    pub fn kind(mut self, kind: AccountKind) -> Self {
+        self.kind = kind;
         self
     }
 
-    /// `AccountDetailsState.auth-server`.
     pub fn auth_server(mut self, auth_server: impl Into<Cow<'a, str>>) -> Self {
         self.auth_server = auth_server.into();
         self
     }
 
-    /// `AccountDetailsState.uuid`.
     pub fn uuid(mut self, uuid: impl Into<Cow<'a, str>>) -> Self {
         self.uuid = uuid.into();
         self
     }
 
-    /// `AccountDetailsState.refresh-kind`, `-year`, `-month`, `-day`.
-    pub fn refresh(
-        mut self,
-        kind: impl Into<Cow<'a, str>>,
-        year: i32,
-        month: i32,
-        day: i32,
-    ) -> Self {
-        self.refresh_kind = kind.into();
+    /// The last token refresh.
+    pub fn refresh(mut self, kind: RefreshKind, year: i32, month: i32, day: i32) -> Self {
+        self.refresh_kind = kind;
         self.refresh_year = year;
         self.refresh_month = month;
         self.refresh_day = day;
         self
     }
 
-    /// `AccountDetailsState.avatar`.
     pub fn avatar(mut self, avatar: impl Into<Option<image::Handle>>) -> Self {
         self.avatar = avatar.into();
         self
@@ -189,8 +161,7 @@ impl<'a> AccountDetailsSummary<'a> {
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .content_fit(iced::ContentFit::Fill)
-                // `image-rendering: pixelated`: a head is 8x8 pixels of skin
-                // blown up, and smoothing it would blur the face.
+                // A head is 8x8 pixels of skin blown up; smoothing would blur it.
                 .filter_method(image::FilterMethod::Nearest)
                 .into(),
             None => container(iced::widget::space())
@@ -218,14 +189,14 @@ impl<'a> AccountDetailsSummary<'a> {
 
         let details = row![
             DetailItem::new(
-                auth_icon(&self.kind),
-                auth_text(&self.kind, &self.auth_server)
+                auth_icon(self.kind),
+                auth_text(self.kind, &self.auth_server)
             )
             .view(tokens),
             DetailItem::new(
                 "time",
                 refresh_text(
-                    &self.refresh_kind,
+                    self.refresh_kind,
                     self.refresh_year,
                     self.refresh_month,
                     self.refresh_day,
@@ -273,28 +244,29 @@ impl Default for AccountDetailsSummary<'_> {
     }
 }
 
-/// `auth-icon()`.
-fn auth_icon(kind: &str) -> &'static str {
+fn auth_icon(kind: AccountKind) -> &'static str {
     match kind {
-        "Microsoft" => "logo-microsoft",
-        "Yggdrasil" => "server",
-        _ => "cloud-offline-outline",
+        AccountKind::Microsoft => "logo-microsoft",
+        AccountKind::Yggdrasil => "server",
+        AccountKind::Offline => "cloud-offline-outline",
     }
 }
 
-/// `auth-text()`.
-fn auth_text(kind: &str, auth_server: &str) -> String {
+fn auth_text(kind: AccountKind, auth_server: &str) -> String {
     match kind {
-        "Microsoft" => crate::i18n::account::account_details::microsoft_auth_service().to_owned(),
-        "Yggdrasil" => crate::i18n::account::account_details::third_party_yggdrasil()
+        AccountKind::Microsoft => {
+            crate::i18n::account::account_details::microsoft_auth_service().to_owned()
+        }
+        AccountKind::Yggdrasil => crate::i18n::account::account_details::third_party_yggdrasil()
             .replace("{}", auth_server),
-        _ => crate::i18n::account::account_details::no_auth_service_offline_account().to_owned(),
+        AccountKind::Offline => {
+            crate::i18n::account::account_details::no_auth_service_offline_account().to_owned()
+        }
     }
 }
 
-/// `refresh-text()`, i.e. `GameTime.year-month-day(month, day, year)`.
-fn refresh_text(kind: &str, year: i32, month: i32, day: i32) -> String {
-    if kind == "year-month-day" {
+fn refresh_text(kind: RefreshKind, year: i32, month: i32, day: i32) -> String {
+    if kind == RefreshKind::YearMonthDay {
         format!("{month}/{day}/{year}")
     } else {
         crate::i18n::account::account_details::never().to_owned()
@@ -312,16 +284,22 @@ mod tests {
 
     use super::{AccountDetailsSummary, DetailItem, auth_icon, auth_text, refresh_text};
     use crate::graphics::Tokens;
+    use crate::graphics::widgets::AccountKind;
+    use crate::services::accounts::RefreshKind;
 
     #[test]
     fn the_head_band_builds_for_every_kind() {
-        for kind in ["Microsoft", "Yggdrasil", "Offline"] {
+        for kind in [
+            AccountKind::Microsoft,
+            AccountKind::Yggdrasil,
+            AccountKind::Offline,
+        ] {
             let summary = AccountDetailsSummary::new()
                 .name("Conic")
                 .kind(kind)
                 .auth_server("example.org")
                 .uuid("0000")
-                .refresh("year-month-day", 2026, 5, 20);
+                .refresh(RefreshKind::YearMonthDay, 2026, 5, 20);
 
             let element: Element<'_, (), Theme> = summary.view(Tokens::default());
             assert_eq!(element.as_widget().size_hint().width, Length::Fill);
@@ -341,21 +319,27 @@ mod tests {
 
     #[test]
     fn the_three_sentences() {
-        assert_eq!(auth_icon("Microsoft"), "logo-microsoft");
-        assert_eq!(auth_icon("Yggdrasil"), "server");
-        assert_eq!(auth_icon("Offline"), "cloud-offline-outline");
+        assert_eq!(auth_icon(AccountKind::Microsoft), "logo-microsoft");
+        assert_eq!(auth_icon(AccountKind::Yggdrasil), "server");
+        assert_eq!(auth_icon(AccountKind::Offline), "cloud-offline-outline");
 
-        assert_eq!(auth_text("Microsoft", ""), "Microsoft (auth service)");
         assert_eq!(
-            auth_text("Yggdrasil", "example.org"),
+            auth_text(AccountKind::Microsoft, ""),
+            "Microsoft (auth service)"
+        );
+        assert_eq!(
+            auth_text(AccountKind::Yggdrasil, "example.org"),
             "example.org (third-party Yggdrasil)"
         );
         assert_eq!(
-            auth_text("Offline", ""),
+            auth_text(AccountKind::Offline, ""),
             "No auth service (offline account)"
         );
 
-        assert_eq!(refresh_text("year-month-day", 2026, 5, 20), "5/20/2026");
-        assert_eq!(refresh_text("never", 0, 0, 0), "Never");
+        assert_eq!(
+            refresh_text(RefreshKind::YearMonthDay, 2026, 5, 20),
+            "5/20/2026"
+        );
+        assert_eq!(refresh_text(RefreshKind::Never, 0, 0, 0), "Never");
     }
 }

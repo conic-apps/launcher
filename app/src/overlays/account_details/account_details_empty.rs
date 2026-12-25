@@ -2,12 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What the overlay shows before
-//! any account exists — a 220px card whose only way out is the add-account
-//! dialog.
-//!
-//! The card is a `SettingGroup` with no title and one child, so the hairline and
-//! the fill are the design system's, as they are in the neighbouring cards.
+//! What the overlay shows before any account exists: a card whose only way out
+//! is the add-account dialog.
 
 use iced::widget::{column, container, text};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Pixels};
@@ -15,11 +11,9 @@ use iced::{Alignment, Background, Border, Element, Length, Padding, Pixels};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Button, SettingGroup};
 
-/// The card's `height: 220px` and `border-radius: 8px`.
 const CARD_HEIGHT: f32 = 220.0;
 const CARD_RADIUS: f32 = 8.0;
 
-/// The overlay's inset: `padding-left/right: 24px`, `padding-top: 16px`.
 const PADDING: Padding = Padding {
     top: 16.0,
     right: 24.0,
@@ -27,25 +21,19 @@ const PADDING: Padding = Padding {
     left: 24.0,
 };
 
-/// The centred column's `spacing`.
 const SPACING: f32 = 12.0;
 
-/// The glyph, the label and the button.
 const ICON: &str = "person-circle-outline";
 const ICON_SIZE: f32 = 48.0;
-/// `with-alpha(0.4)` on the glyph and `transparentize(0.2)` on the label.
 const ICON_ALPHA: f32 = 0.4;
 const LABEL_ALPHA: f32 = 0.8;
 const LABEL_SIZE: f32 = 15.0;
-/// `button-width: 160px`.
 const BUTTON_WIDTH: f32 = 160.0;
 
-/// `No account selected`.
 fn label() -> &'static str {
     crate::i18n::account::account_details::no_account_selected()
 }
 
-/// `Add account`.
 fn add_account() -> &'static str {
     crate::i18n::account::account_details::add_account()
 }
@@ -99,10 +87,10 @@ impl AccountDetailsEmpty {
     }
 }
 
-/// `AccountDetailsEmpty`'s one callback.
+/// The empty account-details card's messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `add-account`: opens the add-account dialog.
+    /// Opens the add-account dialog.
     AddAccount,
 }
 

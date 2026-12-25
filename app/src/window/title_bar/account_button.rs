@@ -4,15 +4,14 @@
 
 //! The title bar's account chip.
 //!
-//! The chip eases its background over 120ms, which is why it is a widget of its
-//! own: a style closure is handed a state and nothing else, so a `container`
-//! could not carry the transition. The ease runs from the colour on screen to the
-//! colour the pointer now asks for; the interpolation is alpha-weighted, because
-//! a plain channel blend out of `transparent` would darken the wash instead of
-//! raising it.
+//! The chip is a widget of its own because its background eases over 120ms; iced
+//! hands a style closure a state and nothing else, so a `container` could not
+//! carry the transition. The ease interpolates from the colour on screen to the
+//! colour the pointer asks for; the blend is alpha-weighted, because a plain
+//! channel blend out of transparent would darken the wash instead of raising it.
 //!
-//! `overflow: elide` does not exist in iced, so a name longer than `name-width`
-//! is cut at the edge instead of ending in an ellipsis.
+//! iced has no text elision, so a name longer than the cap is cut at the edge
+//! instead of ending in an ellipsis.
 
 use std::time::Duration;
 
@@ -35,39 +34,33 @@ use crate::graphics::motion::EASE;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AccountAvatar, AppIcon, Loading};
 
-/// `height: 28px`.
+/// The chip's height and corner radius.
 const HEIGHT: f32 = 28.0;
-
-/// `border-radius: 6px`.
 const RADIUS: f32 = 6.0;
 
-/// `name-text`: `x: 14px`, `font-size: 13px`, `color: …transparentize(0.1)`.
+/// The name's inset, font size and alpha reduction.
 const NAME_X: f32 = 14.0;
 const NAME_SIZE: f32 = 13.0;
 const NAME_TRANSPARENTIZE: f32 = 0.1;
 
-/// `private property <length> name-width: min(name-text.preferred-width, 140px)`,
-/// capped so a long name cannot crowd the bar.
+/// The name cap, so a long name cannot crowd the bar.
 const NAME_MAX_WIDTH: f32 = 140.0;
 
-/// `private property <length> avatar-size: 24px`, `corner-radius: 5px` and the
-/// 6px it is inset by on the right; `ring-width: 0px` leaves the head the whole
-/// box.
+/// The avatar's size, corner radius and right inset; the head has no ring.
 const AVATAR_SIZE: f32 = 24.0;
 const AVATAR_RADIUS: f32 = 5.0;
 const AVATAR_INSET: f32 = 6.0;
 
-/// The 8px between the name and the head, in
-/// `width: 14px + name-width + 8px + avatar-size + 6px`.
+/// The gap between the name and the head.
 const GAP: f32 = 8.0;
 
-/// The dim layer, spinner and failing glyph the chip draws over its head while
-/// the account refreshes.
+/// The dim, spinner and warning glyph drawn over the head while the account
+/// refreshes.
 const AVATAR_DIM: f32 = 0.5;
 const SPINNER_SIZE: f32 = 17.0;
 const WARNING_ICON: f32 = 9.0;
 
-/// `animate background { duration: 120ms; easing: Easing.ease; }`.
+/// The background ease duration.
 const DURATION: Duration = Duration::from_millis(120);
 
 /// The current account's refresh state, as the chip's head shows it.
@@ -84,7 +77,7 @@ pub enum AccountStatus {
     NeedsLogin,
 }
 
-/// `Not logged in`.
+/// The stand-in name when no account is logged in.
 fn not_logged_in() -> &'static str {
     crate::i18n::title_bar::title_bar_account_button::not_logged_in()
 }
@@ -125,20 +118,20 @@ where
         }
     }
 
-    /// `unlogged`: the chip shows "Not logged in" and a placeholder head.
+    /// Whether the chip shows the stand-in name and a placeholder head.
     pub fn unlogged(mut self, unlogged: bool) -> Self {
         self.unlogged = unlogged;
         self.rebuild();
         self
     }
 
-    /// `selected`: the accent tint an open account overlay marks itself with.
+    /// The accent tint an open account overlay marks itself with.
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
         self
     }
 
-    /// `status`: the refresh state the head draws over itself.
+    /// The refresh state the head draws over itself.
     pub fn status(mut self, status: AccountStatus) -> Self {
         self.status = status;
         self.rebuild();
@@ -150,10 +143,6 @@ where
         self
     }
 
-    /// `background: touch.pressed ? Theme.overlay-0
-    ///   : root.selected ? Theme.mauve.transparentize(0.7)
-    ///   : touch.has-hover ? Theme.surface-2.transparentize(0.3)
-    ///   : transparent`.
     fn fill(&self, pressed: bool, hovered: bool) -> Color {
         if pressed {
             self.tokens.overlay_0
@@ -167,7 +156,7 @@ where
     }
 
     /// The name and the head are the chip's whole content and both read
-    /// `unlogged`, so the two are rebuilt together rather than one going stale.
+    /// `unlogged`, so they are rebuilt together rather than one going stale.
     fn rebuild(&mut self) {
         let name = if self.unlogged {
             not_logged_in()
@@ -184,7 +173,7 @@ where
     }
 }
 
-/// `name-text`, whose text is the account's name or the stand-in.
+/// The name text: the account's name or the stand-in.
 fn label<'a, Message>(tokens: Tokens, name: &'a str) -> Element<'a, Message>
 where
     Message: 'a,
@@ -196,14 +185,14 @@ where
             tokens.default_text_color,
             NAME_TRANSPARENTIZE,
         ))
-        // `overflow: elide` has no iced counterpart; without a wrap the name keeps
-        // to one line and is cut at `name-width` instead of ending in an ellipsis.
+        // iced has no text elision; without a wrap the name keeps to one line and
+        // is cut at the cap instead of ending in an ellipsis.
         .wrapping(Wrapping::None)
         .into()
 }
 
-/// The head: 24px, cut to a 5px corner, with no account-type ring, carrying the
-/// spinner (and, while a failed refresh is retried, the warning glyph) over it.
+/// The head, carrying the spinner and, while a failed refresh is retried, the
+/// warning glyph over it.
 fn avatar<Message>(
     tokens: Tokens,
     skin: Option<image::Handle>,
@@ -263,9 +252,9 @@ where
 #[derive(Debug)]
 struct State {
     /// Latched between the press and the release, so a drag away from the chip
-    /// cancels the click the way `TouchArea` does.
+    /// cancels the click.
     pressed: bool,
-    /// `animate background`: the eased fraction from `from` to `to`.
+    /// The eased fraction from `from` to `to`.
     progress: Animation<f32>,
     from: Color,
     to: Color,
@@ -300,8 +289,8 @@ impl<Message: 'static> Widget<Message, Theme, Renderer> for TitleBarAccountButto
         renderer: &Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        // `name-width: min(name-text.preferred-width, 140px)`: the text lays out
-        // to its preferred width and the cap is a limit it cannot pass.
+        // The text lays out to its preferred width and the cap is a limit it
+        // cannot pass.
         let room = (limits.max().width - (NAME_X + GAP + AVATAR_SIZE + AVATAR_INSET))
             .clamp(0.0, NAME_MAX_WIDTH);
 
@@ -316,7 +305,6 @@ impl<Message: 'static> Widget<Message, Theme, Renderer> for TitleBarAccountButto
             &layout::Limits::new(Size::ZERO, Size::new(AVATAR_SIZE, AVATAR_SIZE)),
         );
 
-        // `width: 14px + name-width + 8px + avatar-size + 6px`
         let label_height = label.size().height;
         let avatar_height = avatar.size().height;
         let content = NAME_X + label.size().width + GAP + AVATAR_SIZE + AVATAR_INSET;
@@ -548,21 +536,21 @@ fn warning<Message: 'static>(tokens: Tokens) -> Element<'static, Message> {
     .into()
 }
 
-/// `transparentize(factor)` multiplies the alpha rather than replacing it.
+/// Multiplies the alpha by `1 - factor` rather than replacing it.
 fn transparentize(mut color: Color, factor: f32) -> Color {
     color.a *= 1.0 - factor;
     color
 }
 
-/// Interpolates a [`Color`] the way Sass's `mix` does, weighing the channels by the
-/// two alphas. Blending them plainly would drag a fade out of `transparent`
-/// towards black instead of merely raising its alpha.
+/// Interpolates two colours weighing channels by the two alphas; a plain blend
+/// out of transparent would drag the result towards black instead of raising its
+/// alpha.
 fn mix(from: Color, to: Color, t: f32) -> Color {
     let t = t.clamp(0.0, 1.0);
     let normal = 2.0 * t - 1.0;
     let distance = to.a - from.a;
     let weighted = normal * distance;
-    // Guarding the division, as Sass's own formula does.
+    // Guard the division.
     let combined = if weighted == -1.0 {
         normal
     } else {
@@ -618,8 +606,8 @@ mod tests {
         assert_eq!(frappe().fill(false, false), Color::TRANSPARENT);
     }
 
-    /// The alphas the design asks for: 30% for the selected tint, 70% for the hover
-    /// wash, 90% for the name.
+    /// The alphas: 30% for the selected tint, 70% for the hover wash, 90% for the
+    /// name.
     #[test]
     fn the_alphas_are_the_transparentized_ones() {
         let tokens = Tokens::default();
@@ -633,7 +621,7 @@ mod tests {
     }
 
     /// A name that is too long stops at the cap instead of crowding the window
-    /// controls, which is the whole point of `name-width`.
+    /// controls.
     #[test]
     fn a_long_name_is_capped_at_its_width() {
         assert_eq!(NAME_MAX_WIDTH, 140.0);
@@ -653,7 +641,7 @@ mod tests {
     }
 
     /// The ease starts on its `from` colour and lands on its `to`, and a fade out
-    /// of `transparent` carries the destination's channels rather than black's.
+    /// of transparent carries the destination's channels rather than black's.
     #[test]
     fn the_ease_keeps_its_ends_and_its_hue() {
         let tokens = Tokens::default();
@@ -665,8 +653,8 @@ mod tests {
         let half = mix(Color::TRANSPARENT, hovered, 0.5);
 
         assert!((half.a - hovered.a / 2.0).abs() < 1e-6, "{half:?}");
-        // Sass weighs the channels by the two alphas, so half way through the
-        // wash is already most of the way to its colour.
+        // Weighing channels by the two alphas means halfway through the wash is
+        // already most of the way to its colour.
         assert!(half.r > hovered.r * 0.5, "{half:?}");
     }
 

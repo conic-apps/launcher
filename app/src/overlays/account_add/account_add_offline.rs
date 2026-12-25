@@ -14,9 +14,9 @@ use crate::overlays::account_add::action_button::{Action, action_button};
 /// This screen's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `offline-username`, with the text the field now holds.
+    /// The username field changed.
     Username(String),
-    /// `add-offline-account`.
+    /// The create button was pressed.
     Submit,
 }
 
@@ -35,13 +35,11 @@ impl<'a> AccountAddOffline<'a> {
         }
     }
 
-    /// `offline-username`.
     pub fn username(mut self, username: &'a str) -> Self {
         self.username = username;
         self
     }
 
-    /// `offline-can-submit`.
     pub fn can_submit(mut self, can_submit: bool) -> Self {
         self.can_submit = can_submit;
         self

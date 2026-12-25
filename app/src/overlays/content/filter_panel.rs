@@ -2,22 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The remote lists' search and filter
-//! header — a search field, its magnifier button, and one row of chips per
-//! filter. The version row is paginated by a 26px pager at each end and a track
-//! that is translated by the chips' own widths.
+//! The remote lists' search field and filter chips, with a paginated version carousel.
 //!
-//! Everything is a field here: the query, the placeholder, the rows with their
-//! labels already resolved, the carousel's page and the track's offset. Edits
-//! become [`Message`], and the field's focus is iced's own.
-//!
-//! iced shapes text during layout and publishes no width back, so the row
-//! heights are estimated from the same text advance the panels pass to
-//! `graphics::layout::wrap`; the chips themselves wrap onto as many lines as
-//! that estimate gives. [`Chip`] owns the 120ms background transition and
-//! [`SearchButton`] swaps to the inverse glyph while pressed; the version track
-//! eases its offset over 240ms ease-out-quad through `TrackWidget`, snapping
-//! while the filters are still loading.
+//! iced shapes text during layout and publishes no measured width, so row heights are estimated from the label text.
 
 use std::time::Duration;
 
@@ -37,35 +24,25 @@ use iced::{
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Chip, SearchButton};
 
-/// The panel's `padding: 24px`, its `spacing: 16px`, and the 16px it leaves
-/// below its own fill, against the grid.
 const PADDING: f32 = 24.0;
 const SPACING: f32 = 16.0;
 const BELOW: f32 = 16.0;
 
-/// `Theme.crust.with-alpha(0.92)`.
 const PANEL_ALPHA: f32 = 0.92;
 
-/// The search row: 36px tall, 8px between the field and the button, an 8px
-/// radius on both, and the field's own 12px text inset.
 const SEARCH_HEIGHT: f32 = 36.0;
 const SEARCH_SPACING: f32 = 8.0;
 const SEARCH_RADIUS: f32 = 8.0;
 const FIELD_INSET: f32 = 12.0;
 const FIELD_SIZE: f32 = 13.0;
 
-/// The magnifier in the button.
 const SEARCH_ICON: f32 = 16.0;
 
-/// `transparentize(0.1)` on the body text.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// The rows sit inside the field's edges, `padding: 0 8px` and `spacing: 8px`.
 const ROWS_INSET: f32 = 8.0;
 const ROWS_SPACING: f32 = 8.0;
 
-/// A chip is 20px tall with 8px of padding each side, 6px apart in a row and
-/// 10px after the row's label.
 const CHIP_HEIGHT: f32 = 20.0;
 const CHIP_PADDING_X: f32 = 8.0;
 const CHIP_SIZE: f32 = 12.0;
@@ -73,23 +50,30 @@ const CHIP_RADIUS: f32 = 999.0;
 const CHIP_SPACING: f32 = 6.0;
 const ROW_SPACING: f32 = 10.0;
 
-/// The row label's `min-width: 52px`, its `font-size: 12px` and the 20px line
-/// it is centred in.
 const ROW_LABEL_WIDTH: f32 = 52.0;
 const ROW_LABEL_SIZE: f32 = 12.0;
 
-/// The carousel: 26px, 6px between its pager and its track.
 const CAROUSEL_HEIGHT: f32 = 26.0;
 const CAROUSEL_SPACING: f32 = 6.0;
 
-/// `ChipPager` is a 26px square with a 1px hairline, round because its
-/// `border-radius: 999px`.
 const PAGER: f32 = 26.0;
 const PAGER_BORDER: f32 = 1.0;
 
-/// `AppIcon { size: 12px }` on the pager, and `opacity: 0.4` when disabled.
 const PAGER_GLYPH: f32 = 12.0;
 const DISABLED_ALPHA: f32 = 0.4;
+
+/// The fill a selected filter chip draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FilterAccent {
+    #[default]
+    Lavender,
+    Fabric,
+    Forge,
+    Neoforge,
+    Quilt,
+    MinecraftVersion,
+    Favorites,
+}
 
 /// One chip of a filter row.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,9 +84,7 @@ pub struct FilterChip {
     /// its own re-layout.
     pub label: String,
     pub selected: bool,
-    /// `""` (lavender) | `"fabric"` | `"forge"` | `"neoforge"` | `"quilt"`
-    /// | `"minecraft-version"` | `"favorites"`: the selected fill.
-    pub accent: String,
+    pub accent: FilterAccent,
 }
 
 impl FilterChip {
@@ -112,27 +94,27 @@ impl FilterChip {
             value: value.into(),
             label: label.into(),
             selected: false,
-            accent: String::new(),
+            accent: FilterAccent::Lavender,
         }
     }
 
-    /// `selected` and `accent`: the two decide the fill.
-    pub fn selected(mut self, selected: bool, accent: impl Into<String>) -> Self {
+    /// The two values decide the selected fill.
+    pub fn selected(mut self, selected: bool, accent: FilterAccent) -> Self {
         self.selected = selected;
-        self.accent = accent.into();
+        self.accent = accent;
         self
     }
 
     /// The fill of a selected chip: the accent's hue, or lavender for the ones
     /// without a colour of their own.
     fn fill(&self, tokens: Tokens) -> Color {
-        match self.accent.as_str() {
-            "fabric" | "favorites" => tokens.yellow,
-            "forge" => tokens.blue,
-            "neoforge" => tokens.peach,
-            "quilt" => tokens.mauve,
-            "minecraft-version" => tokens.green,
-            _ => tokens.lavender,
+        match self.accent {
+            FilterAccent::Fabric | FilterAccent::Favorites => tokens.yellow,
+            FilterAccent::Forge => tokens.blue,
+            FilterAccent::Neoforge => tokens.peach,
+            FilterAccent::Quilt => tokens.mauve,
+            FilterAccent::MinecraftVersion => tokens.green,
+            FilterAccent::Lavender => tokens.lavender,
         }
     }
 }
@@ -141,7 +123,6 @@ impl FilterChip {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FilterRow {
     /// `"loader"` | `"version"` | `"category"`, already resolved through
-    /// `ContentText.row-label`.
     pub label: String,
     pub chips: Vec<FilterChip>,
     /// The height Rust computed from the chips' measured widths. A wrapping row
@@ -168,15 +149,9 @@ impl FilterRow {
     }
 }
 
-/// `ChipPager`: the carousel's 26px step button, dimmed at the ends of the
-/// range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChipPager {
-    /// `flipped`: the chevron turned a half turn. iced has no rotated glyph, so
-    /// the icon set's own back-pointing chevron stands in for it.
     pub flipped: bool,
-    /// `disabled`: at the end of the range, so the pointer is off and the glyph
-    /// is faded rather than unpainted.
     pub disabled: bool,
 }
 
@@ -245,7 +220,6 @@ impl ChipPager {
     }
 }
 
-/// `FilterChipView`: one 20px chip, filled by its accent when selected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FilterChipView<'a> {
     chip: &'a FilterChip,
@@ -473,8 +447,6 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for TrackWidget<'_, Message
     }
 }
 
-/// `VersionCarousel`: a `ChipPager` at each end and the whole track of version
-/// chips, clipped to the window and shifted by [`VersionCarousel::offset`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct VersionCarousel {
     chips: Vec<FilterChip>,
@@ -484,7 +456,6 @@ pub struct VersionCarousel {
 }
 
 impl VersionCarousel {
-    /// `ContentSearch.version-chips`, page 0 of no pages, at the track's start.
     pub fn new(chips: Vec<FilterChip>) -> Self {
         Self {
             chips,
@@ -494,15 +465,12 @@ impl VersionCarousel {
         }
     }
 
-    /// `version-page` and `version-page-count`.
     pub fn page(mut self, page: i32, page_count: i32) -> Self {
         self.page = page;
         self.page_count = page_count;
         self
     }
 
-    /// `version-offset`: how far the track is scrolled left, in pixels, summed
-    /// by the caller from the chips' widths.
     pub fn offset(mut self, offset: f32) -> Self {
         self.offset = offset;
         self
@@ -545,8 +513,6 @@ impl VersionCarousel {
     }
 }
 
-/// `FilterRowView`: a row's label, then either the version carousel or the
-/// row's own chips.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FilterRowView<'a> {
     row: &'a FilterRow,
@@ -580,8 +546,6 @@ impl<'a> FilterRowView<'a> {
         self
     }
 
-    /// `is-version-row`: the version row draws the whole track from the carousel
-    /// rather than its own `FilterRow` chips.
     pub fn carousel(mut self, carousel: &'a VersionCarousel) -> Self {
         self.version = Some(carousel);
         self
@@ -657,14 +621,11 @@ impl FilterPanel {
         }
     }
 
-    /// `ContentSearch.filters-loading`: the carousel snaps while the filters are
-    /// still being built.
     pub fn filters_loading(mut self, loading: bool) -> Self {
         self.filters_loading = loading;
         self
     }
 
-    /// `ContentSearch.query`.
     pub fn query(mut self, query: impl Into<String>) -> Self {
         self.query = query.into();
         self
@@ -676,20 +637,16 @@ impl FilterPanel {
         self
     }
 
-    /// `ContentText.search-placeholder`: the words over the empty field.
     pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
         self.placeholder = placeholder.into();
         self
     }
 
-    /// `ContentSearch.filters`.
     pub fn filters(mut self, filters: Vec<FilterRow>) -> Self {
         self.filters = filters;
         self
     }
 
-    /// `version-row`: which row index draws the carousel, `-1` for none, and the
-    /// carousel itself.
     pub fn version_row(mut self, version_row: i32, carousel: VersionCarousel) -> Self {
         self.version_row = version_row;
         self.carousel = Some(carousel);
@@ -802,21 +759,13 @@ fn field_style(tokens: Tokens, status: text_input::Status) -> text_input::Style 
     }
 }
 
-/// The panel's callbacks, `ContentSearch`'s search half.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
-    /// `query`: the field was written to.
     Input(String),
-    /// `search()`: the field's Enter, or the magnifier.
     Search,
-    /// `chip-clicked(value)`: a chip asked to be toggled.
     ChipClicked(String),
-    /// `chip-measured(value, width)`. Never produced — iced measures during
-    /// layout and reports nothing back; see the module documentation.
     ChipMeasured(String, u32),
-    /// `version-page-prev()`.
     VersionPagePrev,
-    /// `version-page-next()`.
     VersionPageNext,
 }
 
@@ -834,7 +783,7 @@ mod tests {
 
     fn chips() -> Vec<FilterChip> {
         vec![
-            FilterChip::new("fabric", "Fabric").selected(true, "fabric"),
+            FilterChip::new("fabric", "Fabric").selected(true, super::FilterAccent::Fabric),
             FilterChip::new("forge", "Forge"),
         ]
     }

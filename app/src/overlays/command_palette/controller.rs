@@ -2,73 +2,17 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Four modes over one list. The root mode
-//! offers the five fixed commands and, when the query matches none, the instance
-//! list; `launch-instance` offers the instances alone; `instance-actions` the five
-//! operations of one instance; `search-online` whatever Modrinth or CurseForge
-//! has for the keyword. Rows carry label *kinds* rather than translated text, so a
-//! language change re-resolves them: [`command_palette`] resolves against the catalogue
-//! in `Shared::i18n` every time the layer builds the overlay.
-//!
-//! [`CommandPalette`] is the projection, owned by the shell; its methods are its
-//! acts:
-//!
-//! * `open` / `open_with` — the instance list is read on the runtime and the
-//!   projection is reset when it lands, so opening does not wait on a read of
-//!   every `instance.toml`: [`CommandPalette::open`] and [`Message::Instances`].
-//! * `toggle`, `close`, `enter_mode`, `enter_instance_actions`, `back_to_root` —
-//!   the same methods. The mode is one value and the way back is the root, which
-//!   is one level deep; there is no stack to keep.
-//! * `rebuild` / `publish` — the rows, their heights and offsets and the
-//!   selection, rebuilt whenever the query, the mode or the results change and
-//!   *not* when only icons land: [`CommandPalette::publish`].
-//! * `attach_icons`, `apply_online_results` — [`CommandPalette::attach_icons`] and
-//!   [`CommandPalette::apply_results`], each under the token that makes a late
-//!   answer stale.
-//! * `filtered`, `move_selection`, `select`, `push_selection`, `keyword`,
-//!   `hover` — the same, except that `hover` is [`CommandPalette::key_of`]: the
-//!   row the pointer is over is transient, so it is the layer's
-//!   (`CommandPaletteOverlay::hovered_key`) and this module only says which key
-//!   that is.
-//! * `click` and `perform` — [`CommandPalette::click`] and
-//!   [`CommandPalette::perform`], which return the [`Action`] they cannot carry
-//!   out: the launch flow, the game screen's selection and open-content calls, the
-//!   instance settings drawer and the content detail panels are other surfaces',
-//!   and a `Message` has no way to hand one back to the shell. The acts that only
-//!   need `Shared` — the two dialogs, the navigation — are performed here.
-//! * `query_changed`, `reset_search` — [`CommandPalette::query_changed`] and the
-//!   250ms debounce it arms.
-//! * `run_search` — [`CommandPalette::search`], which settles the search's state
-//!   and hands back the [`Request`] the update runs through `search.rs`.
-//!
-//! # What is the caller's
-//!
-//! * **The scroll into view.** [`reveal`] is that arithmetic and
-//!   [`CommandPalette::selected_span`] is the row it acts on; the
-//!   shell owns the list's offset and the task. [`CommandPalette::items_seq`]
-//!   and `selected_seq` are the two beats it fires on.
-//! * **The keys.** [`subscription`] maps them; the shell mounts it and leaves the
-//!   open command palette's Escape, Enter and arrows to it.
-//! * **The panel's phase machine**: the 16ms `starting` frame, the 150ms entrance,
-//!   the 120ms leave and the 200ms `results-height` ease are the overlay's, next
-//!   to the panel that draws them.
-//! * **The shell's actions.** [`Action::LaunchInstance`],
-//!   [`Action::InstanceCommand`] and [`Action::OpenProject`] come back to the
-//!   shell: the launch flow, the game screen's selection and open-content calls,
-//!   the instance settings drawer and the content detail panels are other
-//!   surfaces'.
-//!
-//! # Gaps
-//!
-//! * **The app-wide Escape.** The command palette closes itself on its own Escape; the
-//!   other surfaces' closes are still owed by the shell's escape.
+//! The command palette's state, actions, search debounce and shell bindings.
 
 use std::time::Duration;
 
-use crate::overlays::command_palette::{CommandPaletteItem, CommandPaletteOverlay, EmptyKind};
+use crate::overlays::command_palette::{
+    ActionKind, CommandPaletteItem, CommandPaletteOverlay, EmptyKind, SectionKind, SubtitleKind,
+    TitleKind,
+};
 
 use super::search;
-use crate::overlays::content::controller::{cached_icon, resolve_icon, unknown_icon};
+use crate::overlays::content::controller::{Panel, cached_icon, resolve_icon, unknown_icon};
 use crate::overlays::content::model::PendingImage;
 
 use iced::keyboard::{Key, key};
@@ -81,38 +25,22 @@ use crate::screens::Navigation;
 use crate::screens::Screen;
 use crate::shared::{Dialog, Dialogs, Shared};
 
-/// The search debounce: a keystroke restarts this deadline, and the search runs
-/// when it elapses.
 pub const SEARCH_DELAY: Duration = Duration::from_millis(250);
 
-/// The page size one search asks for, which is `search.rs`'s to pass on.
 pub const SEARCH_LIMIT: usize = 20;
 
-/// How long one project icon may take before the row keeps the site's mark.
-///
-/// The shared client has no timeout of its own, so a CDN that accepts the
-/// connection and then says nothing would hold the icon pass open indefinitely —
-/// and with it the next search's. `search.rs`'s to apply.
 pub const ICON_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// `.section-label`'s box plus 4px, so the heading does not sit flush on the row
-/// under it.
 pub const LABEL_HEIGHT: f32 = 23.0;
 
-/// `.command-palette-item` with no loader tags: `padding: 8px 10px` around the 24px icon
-/// box, which is taller than the 13px title line.
 pub const ROW_HEIGHT: f32 = 40.0;
 
-/// The same row with the tag line, whose `.item-main` is 30px.
 pub const ROW_HEIGHT_TAGGED: f32 = 46.0;
 
-/// `reveal-selected`'s 8px of slack past either edge.
 const REVEAL_SLACK: f32 = 8.0;
 
-/// The i18n context every string in this file resolves under.
 const CONTEXT: &str = "CommandText";
 
-/// The command palette's four modes, `CommandPaletteState.mode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mode {
     /// The five commands, or the instances when the query matches none of them.
@@ -126,30 +54,6 @@ pub enum Mode {
     SearchOnline,
 }
 
-impl Mode {
-    /// The name the projection holds and the ported overlay reads.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Root => "root",
-            Self::LaunchInstance => "launch-instance",
-            Self::InstanceActions => "instance-actions",
-            Self::SearchOnline => "search-online",
-        }
-    }
-
-    /// The mode `kind` names, which is what an [`Action::EnterMode`] carries.
-    /// Anything else is the root.
-    pub const fn from_name(kind: &str) -> Self {
-        match kind.as_bytes() {
-            b"launch-instance" => Self::LaunchInstance,
-            b"instance-actions" => Self::InstanceActions,
-            b"search-online" => Self::SearchOnline,
-            _ => Self::Root,
-        }
-    }
-}
-
-/// `CommandPaletteState.source`: which site `search-online` searches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Source {
     #[default]
@@ -158,19 +62,10 @@ pub enum Source {
 }
 
 impl Source {
-    /// The name the projection holds, and the site a row's brand mark draws.
-    pub const fn name(self) -> &'static str {
+    pub const fn key(self) -> &'static str {
         match self {
             Self::Modrinth => "modrinth",
             Self::CurseForge => "curseforge",
-        }
-    }
-
-    /// The site `name` names, defaulting to Modrinth.
-    pub const fn from_name(name: &str) -> Self {
-        match name.as_bytes() {
-            b"curseforge" => Self::CurseForge,
-            _ => Self::Modrinth,
         }
     }
 }
@@ -218,20 +113,17 @@ pub enum Action {
 pub enum InstanceCommandKind {
     Launch,
     Settings,
-    /// What the game screen's open-content call takes: "saves" | "mods" |
-    /// "resourcepacks".
-    Content(&'static str),
+    Content(Panel),
 }
 
-/// One of the root mode's five commands.
-///
-/// `title` is the source string the *filter* matches against; the row shows
-/// [`title`], the translated form of `title_kind`.
+/// One of the root mode's five commands: the source title the filter matches,
+/// the kind that labels it, its icon and its action.
 struct Command {
     key: &'static str,
-    title_kind: &'static str,
+    title_kind: TitleKind,
     title: &'static str,
     icon: &'static str,
+    icon_is_brand: bool,
     has_children: bool,
     action: Action,
 }
@@ -240,9 +132,10 @@ fn commands() -> [Command; 5] {
     [
         Command {
             key: "launch-instance",
-            title_kind: "launch-instance",
+            title_kind: TitleKind::LaunchInstance,
             title: "Launch instance",
             icon: "play",
+            icon_is_brand: false,
             has_children: true,
             action: Action::EnterMode {
                 mode: Mode::LaunchInstance,
@@ -251,25 +144,28 @@ fn commands() -> [Command; 5] {
         },
         Command {
             key: "create-instance",
-            title_kind: "create-instance",
+            title_kind: TitleKind::CreateInstance,
             title: "Create instance",
             icon: "add",
+            icon_is_brand: false,
             has_children: false,
             action: Action::CreateInstance,
         },
         Command {
             key: "add-account",
-            title_kind: "add-account",
+            title_kind: TitleKind::AddAccount,
             title: "Add game profile",
             icon: "user-add",
+            icon_is_brand: false,
             has_children: false,
             action: Action::AddAccount,
         },
         Command {
             key: "search-modrinth",
-            title_kind: "search-modrinth",
+            title_kind: TitleKind::SearchModrinth,
             title: "Search on Modrinth",
             icon: "modrinth",
+            icon_is_brand: true,
             has_children: true,
             action: Action::EnterMode {
                 mode: Mode::SearchOnline,
@@ -278,9 +174,10 @@ fn commands() -> [Command; 5] {
         },
         Command {
             key: "search-curseforge",
-            title_kind: "search-curseforge",
+            title_kind: TitleKind::SearchCurseForge,
             title: "Search on CurseForge",
             icon: "curseforge",
+            icon_is_brand: true,
             has_children: true,
             action: Action::EnterMode {
                 mode: Mode::SearchOnline,
@@ -290,13 +187,11 @@ fn commands() -> [Command; 5] {
     ]
 }
 
-/// One operation of an instance's sub-menu.
-///
-/// `title` is the source string the filter matches, like [`Command::title`]; the
-/// row draws [`title`] of `title_kind`.
+/// One operation of an instance's sub-menu: its filter title, label kind, icon
+/// and action.
 struct InstanceCommand {
     key: &'static str,
-    title_kind: &'static str,
+    title_kind: TitleKind,
     title: &'static str,
     icon: &'static str,
     kind: InstanceCommandKind,
@@ -307,38 +202,38 @@ fn instance_commands() -> [InstanceCommand; 5] {
     [
         InstanceCommand {
             key: "instance-launch",
-            title_kind: "instance-launch",
+            title_kind: TitleKind::InstanceLaunch,
             title: "Launch",
             icon: "play",
             kind: InstanceCommandKind::Launch,
         },
         InstanceCommand {
             key: "instance-settings",
-            title_kind: "instance-settings",
+            title_kind: TitleKind::InstanceSettings,
             title: "Open settings",
             icon: "settings",
             kind: InstanceCommandKind::Settings,
         },
         InstanceCommand {
             key: "instance-saves",
-            title_kind: "instance-saves",
+            title_kind: TitleKind::InstanceSaves,
             title: "Open saves list",
             icon: "save-outline",
-            kind: InstanceCommandKind::Content("saves"),
+            kind: InstanceCommandKind::Content(Panel::Saves),
         },
         InstanceCommand {
             key: "instance-mods",
-            title_kind: "instance-mods",
+            title_kind: TitleKind::InstanceMods,
             title: "Open mods list",
             icon: "extension-puzzle-outline",
-            kind: InstanceCommandKind::Content("mods"),
+            kind: InstanceCommandKind::Content(Panel::Mods),
         },
         InstanceCommand {
             key: "instance-resourcepacks",
-            title_kind: "instance-resourcepacks",
+            title_kind: TitleKind::InstanceResourcepacks,
             title: "Open resource packs list",
             icon: "folder-outline",
-            kind: InstanceCommandKind::Content("resourcepacks"),
+            kind: InstanceCommandKind::Content(Panel::ResourcePacks),
         },
     ]
 }
@@ -353,14 +248,11 @@ struct Row {
     /// `instance-<id>`, `modrinth-<id>`, `curseforge-<id>`, or a command's key.
     key: String,
     title: String,
-    /// `""` for a title that is data (an instance's name, a project's), else the
-    /// key of the command or operation it names.
-    title_kind: &'static str,
+    title_kind: TitleKind,
     author: String,
     loaders: Vec<String>,
     subtitle: String,
-    /// `""`, or the project type the subtitle names.
-    subtitle_kind: &'static str,
+    subtitle_kind: SubtitleKind,
     /// The `AppIcon` name, or the site an online result came from.
     icon: &'static str,
     /// Whether `icon` is a site mark rather than a glyph, which is inked
@@ -371,10 +263,8 @@ struct Row {
     /// The bitmap the icon pass decoded, if any.
     icon_image: Option<Handle>,
     has_children: bool,
-    /// `"open"` | `"launch"`, the footer hint's key.
-    action_kind: &'static str,
-    /// `""` | `"commands"` | `"instances"` | `"results"`, the heading's key.
-    section_kind: &'static str,
+    action_kind: ActionKind,
+    section_kind: SectionKind,
     /// The row's offset from the top of the list, heading included.
     row_y: f32,
     action: Action,
@@ -382,7 +272,7 @@ struct Row {
 
 impl Row {
     fn label_height(&self) -> f32 {
-        if self.section_kind.is_empty() {
+        if self.section_kind == SectionKind::None {
             0.0
         } else {
             LABEL_HEIGHT
@@ -405,7 +295,6 @@ impl Row {
         }
     }
 
-    /// The ported row, carrying the source text and the kinds that resolve it.
     fn item(&self) -> CommandPaletteItem {
         let mut item = CommandPaletteItem::new(self.key.as_str())
             .title(self.title.clone())
@@ -447,8 +336,7 @@ pub struct RemoteResult {
     pub author: String,
     pub icon_url: String,
     pub loaders: Vec<String>,
-    /// `""` when the site says nothing the command palette has a word for.
-    pub subtitle_kind: &'static str,
+    pub subtitle_kind: SubtitleKind,
     pub platform: Source,
     pub id: String,
 }
@@ -463,10 +351,10 @@ impl RemoteResult {
             subtitle_kind: self.subtitle_kind,
             // The site's own mark is used as the project icon when the search
             // returned none.
-            icon: self.platform.name(),
+            icon: self.platform.key(),
             icon_is_brand: true,
             icon_url: self.icon_url.clone(),
-            action_kind: "open",
+            action_kind: ActionKind::Open,
             action: Action::OpenProject {
                 platform: self.platform,
                 id: self.id.clone(),
@@ -533,7 +421,6 @@ pub struct Request {
     pub source: Source,
 }
 
-/// `CommandPaletteState`, as the command palette's own value.
 ///
 /// Everything here is either a projection of the domain or a choice the command palette
 /// alone reads. The pointer's row and the list's scroll are not: both are
@@ -572,17 +459,14 @@ pub struct CommandPalette {
 }
 
 impl CommandPalette {
-    /// `CommandPaletteState.visible`.
     pub fn visible(&self) -> bool {
         self.visible
     }
 
-    /// `CommandPaletteState.mode`.
     pub fn mode(&self) -> Mode {
         self.mode
     }
 
-    /// `CommandPaletteState.source`.
     pub fn source(&self) -> Source {
         self.source
     }
@@ -593,17 +477,14 @@ impl CommandPalette {
     }
 
     /// The trimmed query — the keyword as a search takes it, and what
-    /// `query-empty` answers.
     pub fn keyword(&self) -> &str {
         self.query.trim()
     }
 
-    /// `CommandPaletteState.items`.
     fn rows(&self) -> &[Row] {
         &self.rows
     }
 
-    /// `items-content-height`: the rows laid out end to end, headings included.
     pub fn content_height(&self) -> f32 {
         self.rows
             .iter()
@@ -611,16 +492,14 @@ impl CommandPalette {
             .sum()
     }
 
-    /// `selected-key`, `""` when there is nothing to select.
     pub fn selected_key(&self) -> &str {
         &self.selected_key
     }
 
-    /// `selected-action-kind`: `"open"`, `"launch"`, or `""`.
-    pub fn selected_action_kind(&self) -> &'static str {
+    pub fn selected_action_kind(&self) -> ActionKind {
         self.rows
             .get(self.selected)
-            .map_or("", |row| row.action_kind)
+            .map_or(ActionKind::None, |row| row.action_kind)
     }
 
     /// The index of the selected row.
@@ -628,8 +507,6 @@ impl CommandPalette {
         self.selected
     }
 
-    /// `perform-selected`: acts on the selected row, handing back the part of
-    /// the act another surface owns.
     pub fn perform_selected(
         &mut self,
         dialogs: &mut Dialogs,
@@ -640,7 +517,6 @@ impl CommandPalette {
         self.perform(dialogs, navigation, selected)
     }
 
-    /// `selected-row-y` and `selected-row-height`, which [`reveal`] acts on.
     pub fn selected_span(&self) -> Option<Span> {
         self.rows.get(self.selected).map(Row::span)
     }
@@ -650,7 +526,6 @@ impl CommandPalette {
         token == self.token
     }
 
-    /// The overlay's `empty-kind` chain, from the projection's own fields.
     pub fn empty_kind(&self) -> EmptyKind {
         if self.mode == Mode::InstanceActions && self.rows.is_empty() {
             return EmptyKind::NoMatches;
@@ -671,28 +546,23 @@ impl CommandPalette {
     }
 
     /// The key of the row at `index`, which is what the pointer's row is drawn
-    /// by. `CommandPaletteState.hover` published the same key; here it is the
     /// layer's to hold, because the pointer is not the selection.
     pub fn key_of(&self, index: usize) -> Option<&str> {
         self.rows.get(index).map(|row| row.key.as_str())
     }
 
-    /// `online-searching`.
     pub fn searching(&self) -> bool {
         self.searching
     }
 
-    /// `online-error`.
     pub fn error(&self) -> bool {
         self.error
     }
 
-    /// `items-seq`: the list was replaced, so the layer scrolls it back to the top.
     pub fn items_seq(&self) -> u64 {
         self.items_seq
     }
 
-    /// `selected-seq`: the selected key changed, so the layer reveals the row.
     pub fn selected_seq(&self) -> u64 {
         self.selected_seq
     }
@@ -736,7 +606,6 @@ impl CommandPalette {
         self.publish(true);
     }
 
-    /// `CommandPaletteState.close`.
     pub fn close(&mut self) {
         self.visible = false;
     }
@@ -767,8 +636,6 @@ impl CommandPalette {
         self.set_mode(Mode::InstanceActions, Source::Modrinth);
     }
 
-    /// `CommandPaletteState.back-to-root`, which Escape and Backspace reach
-    /// outside the root mode.
     pub fn back_to_root(&mut self) {
         self.enter_mode(Mode::Root, self.source);
     }
@@ -797,7 +664,6 @@ impl CommandPalette {
         self.arm()
     }
 
-    /// `CommandPaletteState.clear-query`: empty the field and reset the results.
     pub fn clear_query(&mut self) -> Task<Message> {
         self.query_changed(String::new())
     }
@@ -855,8 +721,6 @@ impl CommandPalette {
         self.perform(dialogs, navigation, index)
     }
 
-    /// `perform-selected`: acts on the row at `index`, and hands back the part of
-    /// the act another surface owns.
     pub fn perform(
         &mut self,
         dialogs: &mut Dialogs,
@@ -924,8 +788,6 @@ impl CommandPalette {
         }
     }
 
-    /// `Navigation.navigate("game")`, which the operations and the project rows
-    /// have to do before an overlay reads the current instance.
     fn up_to_game(&self, navigation: &mut Navigation) {
         if navigation.current != Screen::Game {
             navigation.navigate(Screen::Game);
@@ -1003,7 +865,11 @@ impl CommandPalette {
                 .enumerate()
                 .map(|(index, mut row)| {
                     // The heading belongs to the first row alone.
-                    row.section_kind = if index == 0 { "results" } else { "" };
+                    row.section_kind = if index == 0 {
+                        SectionKind::Results
+                    } else {
+                        SectionKind::None
+                    };
                     row
                 })
                 .collect(),
@@ -1025,7 +891,11 @@ impl CommandPalette {
                         .enumerate()
                         .map(|(index, instance)| {
                             let mut row = instance_row(instance, false);
-                            row.section_kind = if index == 0 { "instances" } else { "" };
+                            row.section_kind = if index == 0 {
+                                SectionKind::Instances
+                            } else {
+                                SectionKind::None
+                            };
                             row
                         })
                         .collect()
@@ -1084,8 +954,7 @@ impl CommandPalette {
     /// The 250ms beat landed: whether the request it makes is still the one the
     /// user is waiting for.
     ///
-    /// The two site clients are `search.rs`'s port; this settles the state a live
-    /// beat changes and hands back what it asks for.
+    /// Settles the state a live search beat changes and returns its request.
     pub fn search(&mut self, beat: u64) -> Option<Request> {
         if beat != self.beat || self.mode != Mode::SearchOnline {
             return None;
@@ -1150,7 +1019,11 @@ fn instance_row(instance: &Instance, launch: bool) -> Row {
         },
         // Only the root mode's row opens a list, so only it gets the chevron.
         has_children: !launch,
-        action_kind: if launch { "launch" } else { "open" },
+        action_kind: if launch {
+            ActionKind::Launch
+        } else {
+            ActionKind::Open
+        },
         action: if launch {
             Action::LaunchInstance {
                 id: instance.id.clone(),
@@ -1171,12 +1044,14 @@ fn command_row(command: &Command, first: bool) -> Row {
         title: command.title.to_owned(),
         title_kind: command.title_kind,
         icon: command.icon,
-        // A site mark is drawn from its own SVG and takes its ink from a
-        // different variable; a glyph comes from the icon set.
-        icon_is_brand: matches!(command.icon, "modrinth" | "curseforge"),
+        icon_is_brand: command.icon_is_brand,
         has_children: command.has_children,
-        action_kind: "open",
-        section_kind: if first { "commands" } else { "" },
+        action_kind: ActionKind::Open,
+        section_kind: if first {
+            SectionKind::Commands
+        } else {
+            SectionKind::None
+        },
         action: command.action.clone(),
         ..Row::default()
     }
@@ -1188,7 +1063,7 @@ fn instance_command_row(command: &InstanceCommand, id: &str) -> Row {
         title: command.title.to_owned(),
         title_kind: command.title_kind,
         icon: command.icon,
-        action_kind: "open",
+        action_kind: ActionKind::Open,
         action: Action::InstanceCommand {
             id: id.to_owned(),
             kind: command.kind,
@@ -1368,9 +1243,6 @@ pub fn update(
                 return Task::none();
             }
 
-            // `Navigation.escape` closed every transient surface through its own
-            // path, the command palette's included; that controller is not ported, so the
-            // command palette closes itself here.
             command_palette.close();
             shared.navigation.escape();
 
@@ -1452,7 +1324,6 @@ pub fn update(
 /// The command palette's keys, as a subscription.
 ///
 /// `iced::keyboard`'s only subscription is `listen`, which reports the events no
-/// widget captured — and the ported command palette input captures Escape and
 /// Backspace while it has focus. `event::listen_with` is the same listener with
 /// the captured events kept, so the keys below arrive whether the command palette
 /// input has focus or not.
@@ -1499,7 +1370,6 @@ fn on_key(
 ///
 /// `hovered` is the row the pointer is over — the layer's own, since the pointer
 /// is not the selection — and `window_width` is what
-/// `width: max(600px, root.width - 500px)` needs, which a widget cannot measure.
 pub fn command_palette(
     state: &CommandPalette,
     hovered: Option<usize>,
@@ -1511,8 +1381,8 @@ pub fn command_palette(
 
     CommandPaletteOverlay::new()
         .visible(state.visible())
-        .mode(state.mode().name())
-        .source(state.source().name())
+        .mode(state.mode())
+        .source(state.source())
         .target_name(state.target_name())
         .query(state.query())
         .items(state.rows().iter().map(Row::item).collect())
@@ -1760,7 +1630,11 @@ impl Overlays {
                     .map(str::to_owned)
                     .unwrap_or_default();
                 let mut content = std::mem::take(&mut self.content);
-                let task = content.open_project_detail(&instance, platform.name(), &id);
+                let platform = match platform {
+                    Source::Modrinth => crate::overlays::content::model::Platform::Modrinth,
+                    Source::CurseForge => crate::overlays::content::model::Platform::CurseForge,
+                };
+                let task = content.open_project_detail(&instance, platform, &id);
                 self.content = content;
 
                 task.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)))
@@ -1888,27 +1762,16 @@ mod tests {
         assert_eq!(tagged.row_height(), ROW_HEIGHT_TAGGED);
 
         let headed = Row {
-            section_kind: "commands",
+            section_kind: SectionKind::Commands,
             ..Row::default()
         };
         assert_eq!(headed.label_height(), LABEL_HEIGHT);
     }
 
     #[test]
-    fn the_mode_and_site_names_round_trip() {
-        for mode in [
-            Mode::Root,
-            Mode::LaunchInstance,
-            Mode::InstanceActions,
-            Mode::SearchOnline,
-        ] {
-            assert_eq!(Mode::from_name(mode.name()), mode);
-        }
-
-        assert_eq!(Source::from_name("curseforge"), Source::CurseForge);
-        // Anything else is the default.
-        assert_eq!(Source::from_name(""), Source::Modrinth);
-        assert_eq!(Mode::from_name("nonsense"), Mode::Root);
+    fn the_sites_have_stable_keys() {
+        assert_eq!(Source::Modrinth.key(), "modrinth");
+        assert_eq!(Source::CurseForge.key(), "curseforge");
     }
 
     #[test]
@@ -1927,8 +1790,11 @@ mod tests {
             ]
         );
         // The heading belongs to the first row alone.
-        assert_eq!(command_palette.rows()[0].section_kind, "commands");
-        assert_eq!(command_palette.rows()[1].section_kind, "");
+        assert_eq!(
+            command_palette.rows()[0].section_kind,
+            SectionKind::Commands
+        );
+        assert_eq!(command_palette.rows()[1].section_kind, SectionKind::None);
         assert_eq!(command_palette.selected_key(), "launch-instance");
     }
 
@@ -1939,8 +1805,11 @@ mod tests {
         let _ = command_palette.query_changed("world".to_owned());
 
         assert_eq!(keys(&command_palette), ["instance-abc"]);
-        assert_eq!(command_palette.rows()[0].section_kind, "instances");
-        assert_eq!(command_palette.rows()[0].action_kind, "open");
+        assert_eq!(
+            command_palette.rows()[0].section_kind,
+            SectionKind::Instances
+        );
+        assert_eq!(command_palette.rows()[0].action_kind, ActionKind::Open);
         assert!(matches!(
             command_palette.rows()[0].action,
             Action::EnterInstanceActions { ref id, ref name } if id == "abc" && name == "World"
@@ -1974,7 +1843,7 @@ mod tests {
 
         assert_eq!(command_palette.mode(), Mode::LaunchInstance);
         assert_eq!(keys(&command_palette), ["instance-abc"]);
-        assert_eq!(command_palette.rows()[0].action_kind, "launch");
+        assert_eq!(command_palette.rows()[0].action_kind, ActionKind::Launch);
         assert!(!command_palette.rows()[0].has_children);
         assert!(matches!(
             command_palette.rows()[0].action,
@@ -1994,7 +1863,7 @@ mod tests {
 
         for (row, command) in command_palette.rows().iter().zip(&instance_commands()) {
             assert_eq!(row.key, command.key);
-            assert_eq!(row.action_kind, "open");
+            assert_eq!(row.action_kind, ActionKind::Open);
             assert!(matches!(
                 row.action,
                 Action::InstanceCommand { ref id, .. } if id == "abc"
@@ -2090,7 +1959,7 @@ mod tests {
                 author: "jellysquid".to_owned(),
                 icon_url: String::new(),
                 loaders: vec!["fabric".to_owned()],
-                subtitle_kind: "mod",
+                subtitle_kind: SubtitleKind::Mod,
                 platform: Source::Modrinth,
                 id: "1".to_owned(),
             }],
@@ -2109,7 +1978,7 @@ mod tests {
         // matches is what reveals the instances.
         let _ = command_palette.query_changed("world".to_owned());
 
-        assert_eq!(command_palette.rows()[0].action_kind, "open");
+        assert_eq!(command_palette.rows()[0].action_kind, ActionKind::Open);
         assert!(command_palette.rows()[0].has_children);
         assert!(matches!(
             command_palette.rows()[0].action,
@@ -2124,7 +1993,6 @@ mod tests {
         let mut dialogs = Dialogs::default();
         let mut navigation = Navigation::default();
 
-        // `create-instance` is the second command.
         let action = command_palette.perform(&mut dialogs, &mut navigation, 1);
 
         assert!(action.is_none());
@@ -2326,7 +2194,7 @@ mod tests {
             author: "author".to_owned(),
             icon_url: String::new(),
             loaders: Vec::new(),
-            subtitle_kind: "mod",
+            subtitle_kind: SubtitleKind::Mod,
             platform: Source::Modrinth,
             id: title.to_owned(),
         }
@@ -2351,8 +2219,8 @@ mod tests {
             keys(&command_palette),
             ["modrinth-sodium", "modrinth-shader"]
         );
-        assert_eq!(command_palette.rows()[0].section_kind, "results");
-        assert_eq!(command_palette.rows()[1].section_kind, "");
+        assert_eq!(command_palette.rows()[0].section_kind, SectionKind::Results);
+        assert_eq!(command_palette.rows()[1].section_kind, SectionKind::None);
         assert_eq!(command_palette.selected_key(), "modrinth-sodium");
         assert!(!command_palette.searching());
     }
@@ -2471,41 +2339,43 @@ mod tests {
     #[test]
     fn the_strings_follow_the_mode_and_the_site() {
         assert_eq!(
-            super::super::placeholder_text("root", "modrinth"),
+            super::super::placeholder_text(Mode::Root, Source::Modrinth),
             "Search commands or instances…"
         );
         assert_eq!(
-            super::super::placeholder_text("search-online", "curseforge"),
+            super::super::placeholder_text(Mode::SearchOnline, Source::CurseForge),
             "Search on CurseForge…"
         );
         assert_eq!(
-            super::super::breadcrumb_text("instance-actions", "modrinth", "World"),
+            super::super::breadcrumb_text(Mode::InstanceActions, Source::Modrinth, "World"),
             "World"
         );
         assert_eq!(
-            super::super::breadcrumb_text("search-online", "modrinth", ""),
+            super::super::breadcrumb_text(Mode::SearchOnline, Source::Modrinth, ""),
             "Search on Modrinth"
         );
         assert_eq!(
-            super::super::empty_text(EmptyKind::TypeToSearch, "modrinth"),
+            super::super::empty_text(EmptyKind::TypeToSearch, Source::Modrinth),
             "Type keywords to search on Modrinth"
         );
         assert_eq!(
-            super::super::empty_text(EmptyKind::Failed, "modrinth"),
+            super::super::empty_text(EmptyKind::Failed, Source::Modrinth),
             "Search failed, please try again"
         );
         assert_eq!(
-            super::super::title_text("add-account", "Add game profile"),
+            super::super::title_text(TitleKind::AddAccount, "Add game profile"),
             "Add game profile"
         );
-        // A data title is drawn as it came.
-        assert_eq!(super::super::title_text("", "World"), "World");
+        assert_eq!(super::super::title_text(TitleKind::None, "World"), "World");
         assert_eq!(super::super::author_text("jellysquid"), "by jellysquid");
         assert_eq!(super::super::author_text(""), "");
-        assert_eq!(super::super::section_text("commands"), "Commands");
-        assert_eq!(super::super::section_text(""), "");
-        assert_eq!(super::super::action_text("launch"), "Launch");
-        assert_eq!(super::super::action_text(""), "");
+        assert_eq!(
+            super::super::section_text(SectionKind::Commands),
+            "Commands"
+        );
+        assert_eq!(super::super::section_text(SectionKind::None), "");
+        assert_eq!(super::super::action_text(ActionKind::Launch), "Launch");
+        assert_eq!(super::super::action_text(ActionKind::None), "");
     }
 
     #[test]

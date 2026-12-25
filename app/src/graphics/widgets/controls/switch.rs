@@ -48,26 +48,25 @@ const THUMB_SIZE: f32 = 10.5;
 const THUMB_OFF_X: f32 = 3.0;
 const THUMB_ON_X: f32 = 19.0;
 
-/// `border-radius: 200px` on a 10.5px square: a circle, which every renderer
-/// clamps to half the shortest side.
+/// A radius past half the shortest side renders as a circle.
 const THUMB_RADIUS: f32 = 200.0;
 
 const HOVER_SCALE: f32 = 1.1;
 const PRESSED_SCALE: f32 = 0.85;
 const RESTING_SCALE: f32 = 1.0;
 
-/// `animate … { duration: 300ms; easing: cubic-bezier(0, 0.6, 0.32, 0.99) }`.
+/// The 300ms transition shared by the track, thumb travel and scale.
 const DURATION: Duration = Duration::from_millis(300);
 const EASING: Easing = Easing::Custom(ease);
 
-/// `#ffffff14`: white at 8%, laid over the track while it is hovered.
+/// White at 8%, laid over the track while it is hovered.
 const HOVER_VEIL: Color = Color {
     r: 1.0,
     g: 1.0,
     b: 1.0,
     a: 20.0 / 255.0,
 };
-/// `#ffffff`, the thumb of a checked switch.
+/// The thumb of a checked switch.
 const THUMB_CHECKED: Color = Color::WHITE;
 
 /// A toggle switch.
@@ -86,22 +85,18 @@ impl<Message> Switch<Message> {
         }
     }
 
-    /// `checked`. The switch reports `toggled` and takes the value back, the way
-    /// [`iced::widget::toggler()`] does, so the caller stays the one that holds
-    /// the setting.
+    /// Whether the switch is on. The caller owns the setting and drives this.
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
         self
     }
 
-    /// The message `toggled` reports.
+    /// The message reported when toggled.
     pub fn on_toggle(mut self, message: Message) -> Self {
         self.on_toggle = Some(message);
         self
     }
 
-    /// `background: root.checked ? toggle-switch-active : touch.has-hover ?
-    /// #ffffff14 : toggle-switch-background`.
     fn track(&self, hovered: bool) -> Color {
         if self.checked {
             self.tokens.toggle_switch_active
@@ -112,7 +107,6 @@ impl<Message> Switch<Message> {
         }
     }
 
-    /// `background: root.checked ? #ffffff : toggle-switch-button`.
     fn thumb(&self) -> Color {
         if self.checked {
             THUMB_CHECKED
@@ -134,15 +128,15 @@ impl<Message> Switch<Message> {
 struct State {
     track: Fade,
     thumb: Fade,
-    /// The travel and the press/hover scale are their own axes: a thumb that is
-    /// neither hovered nor pressed slides back to `x: 3` at 300ms.
+    /// The travel and the press/hover scale are separate: a thumb that is neither
+    /// hovered nor pressed slides back to its resting position over 300ms.
     thumb_travel: Animation<f32>,
     thumb_scale: Animation<f32>,
     /// The last interpolated values, kept because `draw` has no `Instant` to
     /// interpolate with.
     painted: Painted,
     /// Latched between the press and the release, so a drag away from the track
-    /// cancels the click the way `TouchArea` does.
+    /// cancels the click.
     pressed: bool,
     last: Option<(bool, bool)>,
 }
@@ -465,14 +459,12 @@ fn mix(from: Color, to: Color, t: f32) -> Color {
     }
 }
 
-/// `first` at `t == 1`, `second` at `t == 0`, the factor order Sass's `mix`
-/// lerps its channels with.
+/// `first` at `t == 1`, `second` at `t == 0`.
 fn lerp(first: f32, second: f32, t: f32) -> f32 {
     (first * t + second * (1.0 - t)).clamp(0.0, 1.0)
 }
 
-/// `cubic-bezier(0, 0.6, 0.32, 0.99)`, solved for a given time fraction the way
-/// a browser does.
+/// A cubic Bézier timing curve, solved for a time fraction.
 fn ease(x: f32) -> f32 {
     const X1: f32 = 0.0;
     const Y1: f32 = 0.6;
@@ -543,8 +535,8 @@ mod tests {
         assert_eq!(switch.thumb_x(), 19.0);
     }
 
-    /// `#ffffff14` is white at 8%: over the track it lightens it instead of
-    /// replacing it, which is what the alpha weighed mix is for.
+    /// White at 8% lightens the track instead of replacing it; the alpha-weighted
+    /// mix keeps that.
     #[test]
     fn the_veil_lays_white_over_the_track() {
         assert_eq!(HOVER_VEIL.a, 20.0 / 255.0);
@@ -555,8 +547,7 @@ mod tests {
         assert!(halfway.r > track.r && halfway.r < 1.0);
     }
 
-    /// `cubic-bezier(0, 0.6, 0.32, 0.99)` leaves the origin fast and settles late,
-    /// unlike `ease`.
+    /// The curve leaves the origin fast and settles late.
     #[test]
     fn the_slide_eases_out() {
         assert!(ease(0.0).abs() < 1e-4);

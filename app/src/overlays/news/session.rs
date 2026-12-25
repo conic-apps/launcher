@@ -10,7 +10,7 @@ use news::{ChangelogEntry, NewsItem};
 
 /// Which of the two feeds the panel is showing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum NewsKind {
+pub enum NewsKind {
     /// The Mojang news feed — every edition, as the feed carries it.
     #[default]
     News,
@@ -19,17 +19,16 @@ pub(crate) enum NewsKind {
 }
 
 impl NewsKind {
-    /// The key the filter chip and the card model share.
-    pub(crate) fn key(self) -> &'static str {
+    /// The key the filter chip uses.
+    pub fn key(self) -> &'static str {
         match self {
             Self::News => "news",
             Self::Changelog => "changelog",
         }
     }
 
-    /// The inverse of [`Self::key`]; anything but "changelog" is the news feed,
-    /// which is the default the panel opens on.
-    pub(crate) fn from_key(key: &str) -> Self {
+    /// Parses a filter chip's key; anything but "changelog" is the news feed.
+    pub fn from_key(key: &str) -> Self {
         if key == "changelog" {
             Self::Changelog
         } else {

@@ -7,9 +7,8 @@ impl App {
     /// The title bar over the screen stack, both inside the window's own
     /// background.
     pub fn view(&self) -> Element<'_, Message> {
-        // The layer the binding resolved: its sky, its world, its customs and the
-        // configured dim. An empty `BackgroundData` draws the window colour and
-        // nothing else, which is what a boot with no data looks like.
+        // An empty `BackgroundData` draws the window colour and nothing else,
+        // which is what a boot with no data looks like.
         let background = crate::window::WindowBackground::new(
             self.shared.tokens,
             self.services.background.data(&self.shared),
@@ -43,8 +42,8 @@ impl App {
         .height(iced::Length::Fill)
         .into();
 
-        // The background and the current screen move together, as osu shifts its
-        // screen container, while the overlays and the title bar stay put.
+        // The background and the current screen move together while the overlays
+        // and the title bar stay put.
         let screens: Element<'_, Message> = iced::widget::stack![background, screens]
             .width(iced::Length::Fill)
             .height(iced::Length::Fill)
@@ -54,9 +53,8 @@ impl App {
                 .clip(true)
                 .into();
 
-        // The prompts, in layer order: the create dialog is the first layer, so the
-        // prompts the binding composes draw over it. The binding fills every slot
-        // its prompt is ported for; a closed one draws nothing.
+        // The prompts, in layer order: the create dialog sits below the other
+        // dialogs; a closed one draws nothing.
         let dialogs: Element<'_, Message> = iced::widget::stack![
             self.overlays
                 .create_instance
@@ -92,8 +90,7 @@ impl App {
                 .map(Message::Overlays)
             });
 
-        // The news browser: the list and the changelog detail, both built from
-        // their bindings on this frame.
+        // The news browser: the list and the changelog detail.
         let news: Option<Element<'_, Message>> = (self
             .overlays
             .layers
@@ -113,8 +110,7 @@ impl App {
             .map(|inner| Message::Overlays(OverlayMessage::Overlay(overlays::Message::News(inner))))
         });
 
-        // The per-instance drawer, from the draft the instance-settings binding
-        // holds: only an open form has anything to draw.
+        // The per-instance drawer: only an open form has anything to draw.
         let instance_settings: Option<Element<'_, Message>> = self
             .overlays
             .instance_settings
@@ -357,8 +353,8 @@ impl App {
             tooltip,
         });
 
-        // The Conic Nexus dialog sits above the layer stack because its body is
-        // driven by the multiplayer binding.
+        // The Conic Nexus dialog sits above the layer stack because its body comes
+        // from the multiplayer extension.
         let extension = self.overlays.multiplayer.overlay();
         let dialog: Element<'_, Message> = if self.overlays.layers.active(
             OverlaySlot::Multiplayer,

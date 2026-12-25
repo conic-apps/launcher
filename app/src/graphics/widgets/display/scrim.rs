@@ -28,10 +28,10 @@ use iced::{
 /// The alpha every scrim draws at rest.
 const DIM: f32 = 0.26;
 
-/// The dim `level` rests at once an overlay has taken it.
+/// The dim level once an overlay has taken it.
 const SHOWN: f32 = 1.0;
 
-/// The `level` of a band no overlay is holding.
+/// The dim level of a band no overlay is holding.
 const HIDDEN: f32 = 0.0;
 
 const SHOW_DURATION: Duration = Duration::from_millis(150);
@@ -65,7 +65,7 @@ impl Scrim {
         }
     }
 
-    /// `wanted`: whether the overlay this band carries is asking for the dim.
+    /// Whether the overlay this band carries is asking for the dim.
     pub fn wanted(mut self, wanted: bool) -> Self {
         self.wanted = wanted;
         self
@@ -96,12 +96,12 @@ impl Scrim {
     }
 }
 
-/// `animate level`: 150ms to take the dim, 200ms with a 100ms delay to give it
-/// back, both `ease-out-quad`.
+/// 150ms to take the dim, 200ms with a 100ms delay to give it back, both
+/// `ease-out-quad`.
 ///
-/// The duration *and* the delay follow the direction of the fade, and
-/// [`iced::animation::Animation`] carries one duration and one delay for both
-/// directions, so a transition keeps its own origin, start and timing instead.
+/// The duration and delay follow the direction of the fade;
+/// [`iced::animation::Animation`] carries one duration and delay for both
+/// directions, so this transition keeps its own origin, start and timing.
 #[derive(Debug)]
 struct Fade {
     origin: f32,
@@ -164,7 +164,7 @@ impl Fade {
 #[derive(Debug)]
 struct State {
     fade: Fade,
-    /// The last interpolated `level`, kept because `draw` has no `Instant`.
+    /// The last interpolated dim level, kept because `draw` has no `Instant`.
     level: f32,
     last_wanted: bool,
 }

@@ -6,21 +6,19 @@
 //! because it has none.
 //!
 //! `SystemWindowControl` is non-client area on Windows: the system hit tests and
-//! clicks it and reports the pointer through `hovered`/`pressed`, so the component
-//! has no callback and reacts to no press of its own. The two ramps that remain
-//! need the passage of time, which a style closure is never handed, so the widget
-//! owns them.
+//! clicks it and reports the pointer through `hovered`/`pressed`, so it has no
+//! callback of its own. Its hover and press ramps need time, which a style
+//! closure is not handed, so the widget owns them.
 //!
 //! iced has no per-element opacity, so the fill ramp multiplies into each fill's
-//! alpha and both are drawn as quads, while the glyphs go through
-//! `image::Image`'s own per-draw opacity.
+//! alpha and both are drawn as quads, while the glyphs use `image::Image`'s own
+//! per-draw opacity.
 //!
-//! `LinuxWindowControlButton` receives SVG path data and draws it with a `Path`
-//! element. iced's `canvas` needs a path that has already been built and the
-//! workspace has no runtime path-data parser, so the commands are handed over
-//! verbatim inside a one-path SVG document drawn by the `svg` widget — the same
-//! resvg pipeline the `svg` feature already pays for. The ink is that widget's
-//! colour filter, which keeps one document per glyph rather than one per theme.
+//! `LinuxWindowControlButton` receives SVG path data. iced's `canvas` needs a
+//! path that has already been built and the workspace has no runtime path parser,
+//! so the commands are handed over verbatim in a one-path SVG document drawn by
+//! the `svg` widget. The widget's colour filter inks the document, so one
+//! document serves every theme.
 
 use std::time::Duration;
 
@@ -41,22 +39,19 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 
-/// `width: 46px`. The height is `100%`, so the bar decides it.
+/// The control's fixed width; the bar decides its height.
 const WIDTH: f32 = 46.0;
 
-/// `animate hover-level { duration: 120ms; … }` and
-/// `animate press-level { duration: 60ms; … }`: two numbers so the press can ride
-/// on top of the hover quicker than it arrives.
+/// The hover and press ramps; the press rides on top of the hover quicker than it
+/// arrives.
 const HOVER_DURATION: Duration = Duration::from_millis(120);
 const PRESS_DURATION: Duration = Duration::from_millis(60);
 
-/// `easing: ease-out` is `cubic-bezier(0, 0, 0.58, 1)`, which `lilt` has no
-/// variant for.
+/// The cubic-bezier `(0, 0, 0.58, 1)` ease-out.
 const EASE_OUT: Easing = Easing::Custom(ease_out);
 
-/// `LinuxWindowControlButton`: `width`/`height: 18px`, `border-radius: 9px`, and
-/// the `Path` inside it, drawn at 14px from a 512-unit view box with a 1px
-/// stroke.
+/// The button's size, and the glyph drawn at 14px from a 512-unit view box with a
+/// 1px stroke.
 const SIDE: f32 = 18.0;
 const GLYPH: f32 = 14.0;
 const VIEWBOX: u32 = 512;
@@ -69,7 +64,7 @@ pub struct WindowControl {
     pub index: i32,
     /// The glyph at rest, in the caption's own ink.
     pub glyph: image::Handle,
-    /// The same glyph in the ink that reads on `plate`.
+    /// The same glyph in the ink that reads on the plate fill.
     pub plate_glyph: image::Handle,
     /// Whether this control's fill is an opaque plate rather than a translucent
     /// wash, so its glyph changes ink. Only close is.
@@ -78,7 +73,7 @@ pub struct WindowControl {
     pub hover_fill: Color,
     /// What the press adds on top of `hover_fill`. Compositing `a` and `b` gives
     /// `a + b - a·b`, so the increment is `(pressed - hover) / (1 - hover)`;
-    /// `src/native/windows/caption.rs` computes it.
+    /// `app/src/native/windows/caption.rs` computes it.
     pub press_fill: Color,
 }
 
@@ -100,13 +95,13 @@ impl SystemWindowControl {
         }
     }
 
-    /// `hovered`: the index the pointer is over, and `-1` for none.
+    /// The index the pointer is over, and `-1` for none.
     pub fn hovered(mut self, hovered: i32) -> Self {
         self.hovered = hovered;
         self
     }
 
-    /// `pressed`: the index the pointer pressed, and `-1` for none.
+    /// The index the pointer pressed, and `-1` for none.
     pub fn pressed(mut self, pressed: i32) -> Self {
         self.pressed = pressed;
         self
@@ -117,8 +112,8 @@ impl SystemWindowControl {
 struct State {
     hover: Animation<f32>,
     press: Animation<f32>,
-    /// The last interpolated `(hover-level, press-level)`, kept because `draw`
-    /// has no `Instant` to interpolate with.
+    /// The last interpolated `(hover, press)` levels, kept because `draw` has no
+    /// `Instant` to interpolate with.
     level: (f32, f32),
     /// The `(hovered, pressed)` the ramps were last pointed at.
     last: Option<(bool, bool)>,
@@ -232,7 +227,6 @@ impl<Message> Widget<Message, Theme, Renderer> for SystemWindowControl {
         let state = tree.state.downcast_ref::<State>();
         let (hover_level, press_level) = state.level;
 
-        // `level: root.hover-level + root.press-level`, running 0, 1, 2.
         let level = hover_level + press_level;
         let (hover, press) = fills(level);
 
@@ -286,7 +280,7 @@ impl<Message> LinuxWindowControlButton<Message>
 where
     Message: Clone,
 {
-    /// `icon-commands`: the glyph's SVG path data, in a 512-unit view box.
+    /// The glyph's SVG path data, in a 512-unit view box.
     pub fn new(tokens: Tokens, icon_commands: &str) -> Self {
         Self {
             tokens,
@@ -310,15 +304,12 @@ where
             .width(Length::Fixed(GLYPH))
             .height(Length::Fixed(GLYPH))
             .content_fit(ContentFit::Contain)
-            // `stroke: Theme.default-text-color`, applied to the whole document:
-            // it holds one stroked path and no fill.
+            // The colour filter strokes the whole document, which holds one
+            // stroked path and no fill.
             .style(move |_, _| svg::Style {
                 color: Some(tokens.default_text_color),
             });
 
-        // `background: touch.pressed ? Theme.overlay-0
-        //   : touch.has-hover ? Theme.surface-2
-        //   : Theme.surface-1`
         let fill = move |_: &Theme, status: button::Status| {
             let color = match status {
                 button::Status::Pressed => tokens.overlay_0,
@@ -362,7 +353,7 @@ where
 }
 
 /// The two fill layers' opacities: the hover layer takes the first unit of
-/// `level`, `clamp(level - 1, 0, 1)` the second.
+/// `level`, the press layer the second.
 fn fills(level: f32) -> (f32, f32) {
     (level.clamp(0.0, 1.0), (level - 1.0).clamp(0.0, 1.0))
 }
@@ -380,8 +371,6 @@ fn inks(plate: bool, level: f32) -> (f32, f32) {
 }
 
 fn draw_image(renderer: &mut Renderer, handle: &image::Handle, bounds: Rectangle, opacity: f32) {
-    // `image-fit: fill`: the artwork is rendered at this rectangle's device size,
-    // so it is stretched to the control rather than kept at its own aspect.
     renderer.draw_image(
         image::Image::new(handle.clone())
             .opacity(opacity)
@@ -407,8 +396,7 @@ fn glyph_document(commands: &str) -> String {
     )
 }
 
-/// `cubic-bezier(0, 0, 0.58, 1)`, CSS's `ease-out`, solved for the value at time
-/// fraction `x`.
+/// The cubic-bezier `(0, 0, 0.58, 1)` ease-out, solved at time fraction `x`.
 fn ease_out(x: f32) -> f32 {
     const X1: f32 = 0.0;
     const Y1: f32 = 0.0;
@@ -501,7 +489,7 @@ mod tests {
         assert!((with_alpha(wash, 0.5).a - 0.25).abs() < 1e-6);
     }
 
-    /// `ease-out` starts and ends on its ends and never runs backwards.
+    /// The ease-out curve starts and ends on its ends and never runs backwards.
     #[test]
     fn the_ease_out_curve_only_ever_rises() {
         assert!(ease_out(0.0).abs() < 1e-4);

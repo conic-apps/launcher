@@ -4,15 +4,13 @@
 
 //! One face of a cross-faded pill button.
 //!
-//! The face lays out its own row instead of leaning on `row!` because
-//! `side-padding` insets the row on each side and the pill sizes itself from
-//! what is left of it: a longer translation widens the pill rather than having
-//! its label elided. The width is the row's measured width, so a parent that
-//! shrink-wraps the face gets the pill's width without the face having to
-//! publish it.
+//! The face lays out its own row instead of leaning on `row!` because its side
+//! padding insets the row and the pill sizes itself from what is left: a longer
+//! translation widens the pill rather than eliding its label. The width is the
+//! row's measured width, so a parent that shrink-wraps the face gets the pill's
+//! width.
 //!
-//! The glyph arrives as an [`Element`]; everything the face decides about it —
-//! its box, and the colour it inherits — stays here.
+//! The glyph arrives as an [`Element`]; its box and inherited colour stay here.
 
 use std::borrow::Cow;
 
@@ -25,16 +23,16 @@ use iced::{Element, Length, Pixels, Point, Rectangle, Size, Theme, mouse};
 
 use crate::graphics::theme::Tokens;
 
-/// `icon-size`'s default: the glyph's box.
+/// The glyph's default box size.
 const ICON_SIZE: f32 = 20.0;
 
-/// `side-padding`'s default, on each side of the icon and label.
+/// The row's default inset on each side of the icon and label.
 const SIDE_PADDING: f32 = 24.0;
 
-/// The row's `spacing`.
+/// The row's spacing.
 const SPACING: f32 = 4.0;
 
-/// The label's `font-size`.
+/// The label's font size.
 const LABEL_SIZE: f32 = 15.0;
 
 /// One face of a cross-faded pill button: a glyph and its label as one centred
@@ -68,10 +66,8 @@ where
                 .size(Pixels(LABEL_SIZE))
                 .font(tokens.body_font())
                 .color(tokens.text_inverse)
-                // `overflow: elide` has no iced counterpart. The row carries no
-                // wrap, so the label keeps to one line and a caller that pins
-                // the pill narrower than its label clips it, as the pill button
-                // around this face already does.
+                // iced has no ellipsis; the row does not wrap, so a pill pinned
+                // narrower than its label clips it.
                 .wrapping(Wrapping::None)
                 .into(),
             icon_size: ICON_SIZE,
@@ -79,13 +75,13 @@ where
         }
     }
 
-    /// `icon-size`.
+    /// The glyph's box size.
     pub fn icon_size(mut self, size: f32) -> Self {
         self.icon_size = size;
         self
     }
 
-    /// `side-padding`: how far the row is inset on each side.
+    /// How far the row is inset on each side.
     pub fn side_padding(mut self, padding: f32) -> Self {
         self.side_padding = padding;
         self
@@ -127,8 +123,6 @@ where
                 .layout(&mut tree.children[1], renderer, &label_limits);
         let label_size = label.size();
 
-        // `alignment: center` on the row, `cross-axis-alignment: center` for
-        // the glyph and the label.
         let row = icon_size.width + SPACING + label_size.width;
         let x = self.side_padding + (content - row) / 2.0;
         let middle = size.height / 2.0;
@@ -166,8 +160,7 @@ where
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        // `icon-color: Theme.text-inverse`, handed to the glyph as the colour it
-        // inherits rather than the one it was built with.
+        // The glyph inherits this colour rather than the one it was built with.
         let style = renderer::Style {
             text_color: self.tokens.text_inverse,
         };

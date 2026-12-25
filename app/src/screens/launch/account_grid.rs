@@ -16,15 +16,10 @@ use iced::{Color, Element, Length, Point, Size, Theme};
 
 use crate::graphics::Tokens;
 
-/// `font-size: 13px` and the 13px box every cell reserves.
 const CELL_SIZE: f32 = 13.0;
-/// `spacing-horizontal: 12px`.
 const SPACING_X: f32 = 12.0;
-/// `spacing-vertical: 6px`.
 const SPACING_Y: f32 = 6.0;
-/// `default-text-color.transparentize(0.1)`.
 const TEXT_ALPHA: f32 = 0.9;
-/// The labels' own `opacity: 0.8`.
 const LABEL_ALPHA: f32 = 0.8;
 
 /// Two rows of a right-aligned label and a left-aligned value.

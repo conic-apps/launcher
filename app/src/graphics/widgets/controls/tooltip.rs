@@ -39,10 +39,10 @@ use iced::{Background, Border, Color, Element, Padding, Shadow, Theme, Vector};
 
 use crate::graphics::theme::Tokens;
 
-/// `hover-delay`.
+/// How long the pointer must rest before the panel appears.
 const HOVER_DELAY: Duration = Duration::from_millis(400);
 
-/// The overlay's `padding-h` and `padding-v`.
+/// The panel's padding.
 const PANEL_PADDING: Padding = Padding {
     top: 7.0,
     right: 10.0,
@@ -50,25 +50,21 @@ const PANEL_PADDING: Padding = Padding {
     left: 10.0,
 };
 
-/// `panel.border-radius`.
+/// The panel's corner radius.
 const PANEL_RADIUS: f32 = 8.0;
 
-/// `panel.background: Theme.surface-2.with-alpha(0.8)`.
+/// The panel background's alpha.
 const PANEL_ALPHA: f32 = 0.8;
 
-/// `panel.drop-shadow-color: #00000059`.
+/// The panel shadow color and blur.
 const PANEL_SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 0x59 as f32 / 255.0);
-
-/// `panel.drop-shadow-blur: 12px`.
 const PANEL_SHADOW_BLUR: f32 = 12.0;
 
-/// `label.font-size`.
+/// The label font size.
 const PANEL_FONT_SIZE: f32 = 12.0;
 
-/// The overlay's `offset-y`, which is the pointer-to-panel distance iced uses as
-/// the tooltip's `gap`. Its `offset-x` has no counterpart: `gap` is one number,
-/// and a panel that follows the pointer ignores it in favour of iced's own
-/// placement.
+/// The pointer-to-panel distance iced uses as the tooltip's `gap`. iced has one
+/// gap value and no horizontal offset.
 const GAP: f32 = 20.0;
 
 /// A tooltip trigger.
@@ -100,33 +96,31 @@ impl<'a> TooltipArea<'a> {
         }
     }
 
-    /// `hovered`: the pointer is on a control that owns its own hover.
+    /// Whether the pointer is on a control that owns its own hover.
     pub fn hovered(mut self, hovered: bool) -> Self {
         self.hovered = hovered;
         self
     }
 
-    /// `pressed`: a button is down on that control.
+    /// Whether a button is down on that control.
     pub fn pressed(mut self, pressed: bool) -> Self {
         self.pressed = pressed;
         self
     }
 
-    /// `show-on-press`: show at once while pressed, instead of after
-    /// [`TooltipArea::hover_delay`].
+    /// Show at once while pressed, instead of after [`TooltipArea::hover_delay`].
     pub fn show_on_press(mut self, show_on_press: bool) -> Self {
         self.show_on_press = show_on_press;
         self
     }
 
-    /// `hover-delay`: how long the pointer must rest on the control before the
-    /// panel appears.
+    /// How long the pointer must rest on the control before the panel appears.
     pub fn hover_delay(mut self, hover_delay: Duration) -> Self {
         self.hover_delay = hover_delay;
         self
     }
 
-    /// `wrap`: the content is plain enough for the tooltip to track the pointer
+    /// Whether the content is plain enough for the tooltip to track the pointer
     /// itself. Turn it off when [`TooltipArea::hovered`] is bound instead.
     pub fn wrap(mut self, wrap: bool) -> Self {
         self.wrap = wrap;
@@ -158,8 +152,7 @@ impl<'a> TooltipArea<'a> {
     {
         let content = content.into();
 
-        // `immediate: show-on-press && down` and `active: over || immediate`:
-        // an empty label claims nothing, and nothing raised means nothing shown.
+        // An empty label claims nothing, and nothing raised means nothing shown.
         let immediate = self.show_on_press && self.pressed;
         let over = self.wrap || self.hovered;
 
@@ -171,8 +164,7 @@ impl<'a> TooltipArea<'a> {
             .size(PANEL_FONT_SIZE)
             .font(self.tokens.body_font())
             .color(self.tokens.default_text_color)
-            // The label wraps only to honour a `max_width` the caller asked
-            // for.
+            // The label wraps only to honour a caller's `max_width`.
             .wrapping(match self.max_width {
                 Some(_) => Wrapping::Word,
                 None => Wrapping::None,

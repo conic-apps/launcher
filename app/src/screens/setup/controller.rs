@@ -2,64 +2,25 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The first-run wizard's controller — the platform answer its Java step asks
-//! for, the folder chooser behind its storage rows, the two "create the latest
+//! The first-run wizard's controller: the platform answer its Java step asks for,
+//! the folder chooser behind its storage rows, the two "create the latest
 //! instance" flows on its last step, and the two ways out.
 //!
-//! The step machine is [`crate::screens::setup`]'s: which step is *mounted* lags
-//! the one that was *asked for* by the 80ms beat in [`super::step_swap`], and a
-//! press that changes a step is the screen's.
+//! The step machine is [`crate::screens::setup`]'s; the screen's own arms for the
+//! last-step `Next` and `Close` are empty on purpose, and the shell routes those
+//! presses here as [`Message::Finish`] and [`Message::Skip`].
 //!
-//! Three writes the steps make come through this module, since a ported `view` has
-//! no change handler to make them in: the language ([`Message::Language`]), the
-//! follow-system switch ([`Message::FollowSystem`]) and the Java step's initial
-//! scan ([`Setup::step_shown`]); the storage rows' picks are [`StoragePicks`].
+//! The controller writes `Shared::config`, the storage bootstrap file and the
+//! instance folder. [`Message::ConfigChanged`] re-resolves the config and
+//! remounts the screen with [`Setup::data`]; [`Setup::screen_changed`] raises the
+//! abandoned notice; [`Message::Reopen`] navigates back to the wizard.
 //!
-//! # What the shell owes
-//!
-//! * **The routing.** A press reaches this module and the screen: the screen keeps
-//!   the step it is on, and this module writes what the screen may not —
-//!   `Shared::config`, `storage::LOCATIONS`' bootstrap file, the instance folder.
-//!   The wizard's last-step `Next` and its `Close` are [`Message::Finish`] and
-//!   [`Message::Skip`] here; the screen's own arms for them are empty on purpose.
-//! * **The re-seed.** Every message that answers [`Message::ConfigChanged`] or
-//!   [`Message::Picked`] leaves the screen printing the old value:
-//!   [`Setup::data`] is what `SetupScreen::set_data` takes, and it keeps the step
-//!   the user is standing on.
-//! * **The reminder.** [`Setup::screen_changed`] answers [`Message::Abandoned`],
-//!   which is [`abandoned_notice`] posted to the notification centre. iced's
-//!   `NoticeAction` is a boxed `FnOnce + Send`, so the notice cannot capture the
-//!   app; the sender its press posts [`Message::Reopen`] through is the shell's,
-//!   as it is for every notice action in this frontend
-//!   (`services::notifications::task_action` is the other end of that seam).
-//! * **The navigation.** [`Setup::finish`], [`Setup::skip`] and [`Message::Reopen`]
-//!   write `Shared::navigation`, and [`Message::LeftWizard`] is the hook the shell
-//!   applies its screen swap on — the same work its own `Navigate` does.
-//! * **The instance list.** The last step asks for a refresh so the new instance is
-//!   there when the game screen is next drawn. The game
-//!   screen reads the store when it is entered, which is where the wizard ends, so
-//!   there is nothing to ask: [`Message::Created`] only fills the button's label.
-//! * **The first run.** `main.rs` opened on the wizard when
-//!   `config.setup_completed` was false. That is the shell's, and it is
-//!   `Shared::config.setup_completed` here.
-//!
-//! # Gaps
-//!
-//! * The folder chooser is a standalone panel rather than a sheet over the
-//!   window; the async entry points are what keep the event loop out of `rfd`'s
-//!   nested modal
-//!   loop, which is kept. Attaching it needs the platform handle, which iced only
-//!   lends inside `iced::window::run`; the panel is centered on the screen instead
-//!   of on the window until then.
-//! * [`Setup::finish`] and [`Setup::skip`] write `config.toml` and the bootstrap
-//!   file at their real paths, so no test sends them: what they are built from —
-//!   [`StoragePicks::overrides`], [`move_contents`] — is what is tested.
-//! * `skip` raises the reminder itself ([`Message::Abandoned`] chained after the
-//!   save), which is why [`Setup::settle`] runs first: the visit had its say, and
-//!   leaving it is not a second report.
+//! [`Setup::finish`] and [`Setup::skip`] write `config.toml` and the bootstrap
+//! file at their real paths, so tests cover what they build from instead
+//! ([`StoragePicks::overrides`], [`move_contents`]). The folder chooser is a
+//! standalone panel rather than a window sheet; `rfd`'s async entry points keep
+//! the event loop out of its nested modal loop.
 
-// The shell that routes these messages is the composition root, which has not
-// wired the controllers yet; the allow goes away with the last area.
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
@@ -80,8 +41,7 @@ use crate::shared::Shared;
 /// chrome rather than the interface.
 const PICK_PROMPT: &str = "Select a folder";
 
-/// Which end of the Mojang manifest a wizard-created instance is built on —
-/// `latest.release` or `latest.snapshot`.
+/// Which end of the Mojang manifest a wizard-created instance is built on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Channel {
     Release,
@@ -109,12 +69,12 @@ impl Channel {
 /// The wizard's presses and the replies its flows report back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
-    /// A language tile was pressed: `AppConfig.language = code; changed()`.
+    /// A language tile was pressed.
     Language(String),
     /// The appearance step's follow-system switch moved.
     FollowSystem(bool),
     /// A theme tile was chosen.
-    Theme(&'static str),
+    Theme(crate::graphics::theme::Flavor),
     /// A launch-options row.
     Game(game::Message),
     /// A Java-settings row.
@@ -125,7 +85,7 @@ pub enum Message {
     AccountAdded,
     /// The Java scan answered.
     JavaScanned(Result<Vec<java_discovery::JavaRuntime>, String>),
-    /// `create-latest-release` / `-snapshot`.
+    /// A create-latest button was pressed.
     Create(Channel),
     /// The manifest fetch and the instance write finished: the version the
     /// instance is on, or why it could not be made.
@@ -140,42 +100,39 @@ pub enum Message {
         which: PickStorage,
         path: Option<PathBuf>,
     },
-    /// The last step's forward button: `finish`.
+    /// The last step's forward button.
     Finish,
-    /// The header's close, which is `skip`.
+    /// The header's close button.
     Skip,
     /// The "return to setup" notice was pressed.
     Reopen,
     /// The visit ran out without finishing or skipping, so the reminder is due.
     Abandoned,
-    /// A setting this module wrote. `AppConfig.changed()` re-resolved what the
-    /// config decides and armed its write-back; both are `crate::services::config`'s,
-    /// so the shell routes this there.
+    /// A setting this module wrote; the shell re-resolves the config and saves it.
     ConfigChanged,
     /// The wizard is over and `Shared::navigation` already names the game screen.
     LeftWizard,
 }
 
-/// `SetupWizardState`, and the visit it belongs to.
+/// The wizard state and the visit it belongs to.
 pub struct Setup {
-    /// Whether the visit on screen ended through `finish` or `skip`.
+    /// Whether the visit on screen ended through [`Setup::finish`] or
+    /// [`Setup::skip`].
     ///
     /// The persisted `config.setup_completed` cannot stand in for this: the
     /// wizard is reopened from the settings drawer, so on a configured launcher
     /// it is already true when the visit starts.
     settled: bool,
-    /// The "latest release" button: `creating-release`, `release-error` and
-    /// `created-release`.
+    /// The "latest release" button's state.
     release: Creating,
-    /// …and its snapshot twin.
+    /// The "latest snapshot" button's state.
     snapshot: Creating,
     /// The three storage rows.
     picks: StoragePicks,
-    /// Whether the storage step has been answered, read once at construction
-    /// and moved by `finish` / `skip` so projecting the screen does not touch
-    /// the bootstrap file on every keystroke.
+    /// Whether the storage step has been answered, moved by `finish`/`skip` so
+    /// projecting the screen does not touch the bootstrap file on every keystroke.
     storage_configured: bool,
-    /// Whether the Java step's `init` has run this visit.
+    /// Whether the Java step's initial check has run this visit.
     java_checked: bool,
     /// The add-account step's flows.
     account: setup_account::SetupAccountFlow,
@@ -250,7 +207,7 @@ impl Setup {
                 Task::done(Message::ConfigChanged)
             }
             Message::Theme(theme) => {
-                shared.config.appearance.theme = theme.to_owned();
+                shared.config.appearance.theme = theme.name().to_owned();
                 shared.tokens.transitions_enabled = true;
 
                 Task::done(Message::ConfigChanged)
@@ -324,12 +281,11 @@ impl Setup {
         }
     }
 
-    /// `Navigation.screen-changed` for the wizard: entering starts a fresh visit,
-    /// and leaving one that neither finished nor skipped answers the reminder.
+    /// Entering starts a fresh visit; leaving one that neither finished nor
+    /// skipped answers the reminder.
     ///
-    /// Every way off the screen comes through here — the title bar's home button
-    /// and settings gear, the palette, Escape — which is why the reminder is
-    /// raised once, here, rather than at each of them.
+    /// Every way off the screen comes through here, which is why the reminder is
+    /// raised once, here, rather than at each exit.
     pub fn screen_changed(&mut self, from: Screen, to: Screen) -> Option<Message> {
         if to == Screen::Setup {
             self.settled = false;
@@ -369,11 +325,9 @@ impl Setup {
             .map(Message::Account)
     }
 
-    /// The Java step's `init`: on a platform that cannot download a runtime,
-    /// `prefer-mojang-java` is turned off, once per visit.
-    ///
-    /// `SetupScreen::shown` is what the caller passes, since a `view` has no
-    /// `init` of its own.
+    /// On a platform that cannot download a runtime, turn off Java
+    /// auto-install once per visit. The caller passes the shown step because a
+    /// `view` has no mount hook.
     pub fn step_shown(&mut self, step: Step, shared: &mut Shared) -> Task<Message> {
         if step != Step::JavaSettings || self.java_checked {
             return Task::none();
@@ -389,7 +343,6 @@ impl Setup {
         Task::batch(tasks)
     }
 
-    /// `AppConfig.rescan-java()`.
     fn rescan_java(&mut self) -> Task<Message> {
         if self.scanning {
             return Task::none();
@@ -422,7 +375,7 @@ impl Setup {
         )
     }
 
-    /// `SettingsJvm`'s write-backs.
+    /// Applies a Java settings row to the config.
     fn apply_jvm(&mut self, message: jvm::Message, shared: &mut Shared) -> Task<Message> {
         match message {
             jvm::Message::PreferMojangJava(prefer) => {
@@ -658,13 +611,10 @@ fn jvm_auto_install_supported() -> bool {
 /// One of the two "create the latest instance" buttons.
 #[derive(Debug, Clone, Default)]
 struct Creating {
-    /// `creating-release` / `creating-snapshot`.
     running: bool,
-    /// `release-error` / `snapshot-error`: never cleared, so a failed attempt stays
-    /// red for the rest of the session.
+    /// Never cleared, so a failed attempt stays red for the rest of the session.
     failed: bool,
-    /// `created-release` / `created-snapshot`: the version the instance is on, or
-    /// empty. The button reads it as its label.
+    /// The version the instance is on, or empty; the button reads it as its label.
     version: String,
 }
 
@@ -845,7 +795,7 @@ fn apply_game(message: game::Message, shared: &mut Shared) {
                 launch.max_memory = memory;
             }
         }
-        Game::Gc(collector) => launch.gc = crate::services::config::gc_from_str(&collector),
+        Game::Gc(collector) => launch.gc = collector,
         Game::ExtraJvmArgs(args) => launch.extra_jvm_args = args,
         Game::ExtraMcArgs(args) => launch.extra_mc_args = args,
         Game::ExtraClassPaths(paths) => launch.extra_class_paths = paths,
@@ -872,7 +822,7 @@ fn apply_game(message: game::Message, shared: &mut Shared) {
     }
 }
 
-/// `"854"` to `854`; a non-numeric edit keeps the previous value.
+/// Parses a numeric field; a non-numeric edit keeps the previous value.
 fn parse_usize(text: &str) -> Option<usize> {
     text.trim().parse().ok()
 }
@@ -924,10 +874,8 @@ impl Screens {
             .map(ShellMessage::Notifications)
     }
 
-    /// The wizard's press, as its binding names it.
-    ///
-    /// `None` for the ones the screen owns: the step machine, the two halves of
-    /// the beat, and the add-account step, which is its own flow.
+    /// Routes a wizard press to a controller message, or `None` when the screen
+    /// owns it: the step machine, the beat halves and the add-account step.
     pub(crate) fn route_setup(
         &self,
         message: crate::screens::setup::Message,

@@ -2,36 +2,18 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The launch screen's presenter: a pure mapping — the launch crate's
-//! [`LaunchProgress`] becomes a write to the screen's data, and the tests come
-//! with it.
+//! The launch screen's presenter: the launch crate's [`LaunchProgress`] becomes
+//! a write to the screen's data.
 //!
-//! The controller's invariants:
+//! Invariants:
 //!
-//! * **A launch is not a task.** It waits for `TaskCenter` to go idle and then
-//!   takes the exclusive lane with `reserve_exclusive()`, which is what the queue
-//!   behind an install must not be held by. `TaskReservation` gives the lane back
-//!   on drop, so it lives exactly as long as the flow.
-//! * **Cancelling aborts the flow and ignores late reports.** The run's task is
-//!   abortable and its handle is aborted on cancel, while the run's `Token` from
-//!   `support::generation` also drops any report that was already queued.
-//! * **The sink becomes a stream.** `screens::launch::flow::run` reports through a
-//!   `shared::Sink<LaunchUpdate>`; giving it an `mpsc::unbounded` sender and
-//!   turning the receiver into `Task::stream` is how those updates arrive as
-//!   messages, each carrying the run's token.
-//! * **Cancelling stops the session too.** Once the crate has spawned the game the
-//!   process outlives the flow, so a cancel terminates the pids this launch
-//!   started — the ones already running for the instance are recorded first and
-//!   skipped, or an older game of the same instance would die with it.
-//! * `instance.toml` is read on the runtime, so the request is two steps: read,
-//!   then start. `Instance` carries `config`/`id`, not the name and version the
-//!   screen prints, so the projection reads them through `InstanceConfig`.
-//! * The dialogs a launch can raise (`LaunchDialog`), the "pause music on launch"
-//!   setting and closing the app are carried back as messages for the shell to
-//!   route. The refreshed account is projected into `LaunchData` directly.
-//!
-//! [`ProgressKind::from_name`](crate::screens::launch::ProgressKind::from_name)
-//! maps an unknown stage to `Preparing`.
+//! * A launch is not a task: it waits for `TaskCenter` to go idle and takes the
+//!   exclusive lane with `reserve_exclusive()`. `TaskReservation` releases it on
+//!   drop, so it lives as long as the flow.
+//! * Cancelling aborts the flow, invalidates late reports through the run's
+//!   `Token`, and stops the processes this launch spawned — pids already running
+//!   for the instance are skipped.
+//! * `instance.toml` is read on the runtime, so a request reads and then starts.
 
 use std::sync::Arc;
 
@@ -44,6 +26,7 @@ use crate::services::tasks::center::{TaskCenter, TaskReservation};
 use crate::support::generation::{Gate, Token};
 use iced::Task;
 
+use crate::graphics::widgets::AccountKind;
 use crate::screens::launch::{LaunchData, ProgressKind};
 use crate::shared::Shared;
 
@@ -51,22 +34,19 @@ use crate::shared::Shared;
 #[derive(Debug, Default, PartialEq)]
 pub struct LaunchView {
     /// The stage the screen names.
-    pub kind: &'static str,
-    /// `progress-current`: the bytes already fetched, formatted.
+    pub kind: ProgressKind,
+    /// The bytes already fetched, formatted.
     pub current: String,
-    /// `progress-total`.
     pub total: String,
-    /// `progress-loading`: the bar scans instead of filling.
+    /// The bar scans instead of filling.
     pub loading: bool,
-    /// `progress-value`.
     pub value: f32,
-    /// `progress-max`.
     pub max: f32,
 }
 
 impl LaunchView {
     /// A stage with no measure of its own.
-    fn stage(kind: &'static str) -> Self {
+    fn stage(kind: ProgressKind) -> Self {
         Self {
             kind,
             loading: true,
@@ -76,7 +56,7 @@ impl LaunchView {
 
     /// Writes this view into the screen's data.
     pub fn apply(&self, data: &mut LaunchData) {
-        data.progress_kind = ProgressKind::from_name(self.kind);
+        data.progress_kind = self.kind;
         data.progress_current.clone_from(&self.current);
         data.progress_total.clone_from(&self.total);
         data.progress_loading = self.loading;
@@ -88,7 +68,7 @@ impl LaunchView {
 /// The view for a launch event, or `None` for the ones the screen does not show.
 pub fn launch_view(progress: &LaunchProgress) -> Option<LaunchView> {
     let view = match progress {
-        LaunchProgress::Prepare => LaunchView::stage("preparing-launch"),
+        LaunchProgress::Prepare => LaunchView::stage(ProgressKind::PreparingLaunch),
         // The authlib-injector step updates no screen state.
         LaunchProgress::InstallAuthlibInjector(_) => return None,
         LaunchProgress::CompleteFiles(snapshot) => {
@@ -96,10 +76,10 @@ pub fn launch_view(progress: &LaunchProgress) -> Option<LaunchView> {
             // the snapshot before `complete_files` has produced any, or a batch
             // with everything already on disk.
             if snapshot.phase == DownloadPhase::VerifyExistingFiles || snapshot.total_bytes == 0 {
-                LaunchView::stage("verify-files")
+                LaunchView::stage(ProgressKind::VerifyFiles)
             } else {
                 LaunchView {
-                    kind: "download-files",
+                    kind: ProgressKind::DownloadFiles,
                     current: crate::support::formatting::bytes(snapshot.completed_bytes),
                     total: crate::support::formatting::bytes(snapshot.total_bytes),
                     loading: false,
@@ -108,7 +88,7 @@ pub fn launch_view(progress: &LaunchProgress) -> Option<LaunchView> {
                 }
             }
         }
-        LaunchProgress::GenerateScriptlet => LaunchView::stage("generate-script"),
+        LaunchProgress::GenerateScriptlet => LaunchView::stage(ProgressKind::GenerateScript),
         // The three startup markers share one screen state. Cancelling still works:
         // the process exists by now, so the screen stops it rather than leaving it
         // running.
@@ -116,12 +96,12 @@ pub fn launch_view(progress: &LaunchProgress) -> Option<LaunchView> {
         | LaunchProgress::LogSettingUser
         | LaunchProgress::LogLwjglVersion
         | LaunchProgress::LogOpenALLoaded => LaunchView {
-            kind: "wait-for-launch",
+            kind: ProgressKind::WaitForLaunch,
             loading: true,
             ..LaunchView::default()
         },
         LaunchProgress::LogTextureLoaded => LaunchView {
-            kind: "game-started",
+            kind: ProgressKind::GameStarted,
             loading: true,
             ..LaunchView::default()
         },
@@ -154,10 +134,9 @@ pub enum Event {
     /// The flow refreshed and selected an account.
     Account {
         /// The account kind, which names the auth service and tints the ring.
-        kind: &'static str,
+        kind: AccountKind,
         /// The profile name shown in the summary.
         profile_name: String,
-        /// The 48px head the launch screen draws.
         avatar: Option<iced::widget::image::Handle>,
     },
     /// A failure shown on the screen rather than in a dialog.
@@ -171,6 +150,11 @@ pub enum Event {
         /// Whether the player's setting asks for music to pause.
         pause_music: bool,
     },
+}
+
+/// Parses the account crate's kind tag at its boundary.
+fn account_kind(kind: &str) -> AccountKind {
+    AccountKind::from_name(kind).unwrap_or_default()
 }
 
 impl Event {
@@ -189,7 +173,7 @@ impl Event {
                 pause_music: *pause_music,
             },
             LaunchUpdate::Account(account) => Self::Account {
-                kind: account.kind(),
+                kind: account_kind(account.kind()),
                 profile_name: account.get_profile_name(),
                 avatar: crate::services::accounts::account_head(
                     Some(account),
@@ -406,9 +390,6 @@ impl LaunchBinding {
             .collect();
         self.instance_id = Some(instance.id.clone());
 
-        // The screen opens at once, so the wait has somewhere to be shown and a
-        // cancel button. A fresh projection clears whatever the previous launch
-        // left on screen.
         let mut data = LaunchData {
             has_instance: true,
             instance_name: instance.config.name.clone(),
@@ -434,7 +415,7 @@ impl LaunchBinding {
 
         if let Some(account) = account::store().selected() {
             data.has_account = true;
-            data.account_kind = account.kind().to_owned();
+            data.account_kind = account_kind(account.kind());
             data.profile_name = account.get_profile_name();
             data.account_avatar = crate::services::accounts::account_head(
                 Some(&account),
@@ -536,7 +517,7 @@ impl LaunchBinding {
                 avatar,
             } => {
                 shared.launch.has_account = true;
-                shared.launch.account_kind = kind.to_owned();
+                shared.launch.account_kind = kind;
                 shared.launch.profile_name = profile_name;
                 shared.launch.account_avatar = avatar;
             }
@@ -816,7 +797,10 @@ mod tests {
         )))
         .expect("a download is shown");
 
-        assert_eq!(view.kind, "download-files");
+        assert_eq!(
+            view.kind,
+            crate::screens::launch::ProgressKind::DownloadFiles
+        );
         assert!(!view.loading);
         assert_eq!(view.value, 1024.0);
         assert_eq!(view.max, 4096.0);
@@ -831,7 +815,7 @@ mod tests {
         )))
         .expect("a verify is shown");
 
-        assert_eq!(view.kind, "verify-files");
+        assert_eq!(view.kind, crate::screens::launch::ProgressKind::VerifyFiles);
         assert!(view.loading);
     }
 
@@ -844,7 +828,7 @@ mod tests {
         )))
         .expect("an empty batch is shown");
 
-        assert_eq!(view.kind, "verify-files");
+        assert_eq!(view.kind, crate::screens::launch::ProgressKind::VerifyFiles);
     }
 
     #[test]
@@ -857,7 +841,10 @@ mod tests {
         ] {
             let view = launch_view(&progress).expect("a startup marker is shown");
 
-            assert_eq!(view.kind, "wait-for-launch");
+            assert_eq!(
+                view.kind,
+                crate::screens::launch::ProgressKind::WaitForLaunch
+            );
         }
     }
 
@@ -880,7 +867,7 @@ mod tests {
         assert_eq!(
             view,
             LaunchView {
-                kind: "preparing-launch",
+                kind: crate::screens::launch::ProgressKind::PreparingLaunch,
                 loading: true,
                 ..LaunchView::default()
             }

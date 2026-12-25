@@ -2,12 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The prompt raised after a storage location
-//! change, since the roots resolve only at startup.
-//!
-//! Confirm spawns the next run and quits this one — the app root's work, not this
-//! widget's — and closes the prompt on the way out, so both of its callbacks report
-//! the close as well as what the root does next.
+//! The prompt raised after a storage location change, since the roots resolve
+//! only at startup. Confirming spawns the next run and quits this one, which is
+//! the app root's work, not this widget's.
 
 use iced::Element;
 
@@ -15,22 +12,18 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `Restart required`.
 fn title() -> &'static str {
     crate::i18n::dialogs::restart_required::restart_required()
 }
 
-/// `The launcher must restart before the new storage location is used.`.
 fn detail() -> &'static str {
     crate::i18n::dialogs::restart_required::the_launcher_must_restart_before_the_new_storage_location_is_used()
 }
 
-/// `Later`.
 fn cancel() -> &'static str {
     crate::i18n::dialogs::restart_required::later()
 }
 
-/// `Restart now`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::restart_required::restart_now()
 }
@@ -42,12 +35,11 @@ pub struct RestartRequired {
 }
 
 impl RestartRequired {
-    /// The default: closed.
+    /// Closed.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// `dialog-visible: Dialogs.restart-required-visible`.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
@@ -66,11 +58,10 @@ impl RestartRequired {
     }
 }
 
-/// `RestartRequired`'s two callbacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// The flag only goes down; the launcher stays on the old location.
+    /// The launcher stays on the old location.
     Cancel,
-    /// The flag goes down and the app root re-execs the binary.
+    /// The app root re-execs the binary.
     Confirm,
 }

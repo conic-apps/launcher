@@ -2,10 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The warning before the launch button's Stop
-//! kills a live game. The launch screen's own cancel does not ask — there the
-//! player is taking back a launch they just started, not stopping a game they have
-//! been playing.
+//! The warning before the launch button's Stop kills a live game. The launch
+//! screen's own cancel does not ask: there the player is taking back a launch
+//! they just started, not stopping a game they have been playing.
 
 use iced::Element;
 
@@ -13,23 +12,18 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `This may corrupt your game data. Only use it when
-/// Minecraft is stuck.`.
 fn detail() -> &'static str {
     crate::i18n::dialogs::confirm_stop_game::this_may_corrupt_your_game_data_only_use_it_when_minecraft_is_stuck()
 }
 
-/// `Keep playing`.
 fn cancel() -> &'static str {
     crate::i18n::dialogs::confirm_stop_game::keep_playing()
 }
 
-/// `Stop game`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::confirm_stop_game::stop_game()
 }
 
-/// `Stop the running game?`.
 fn title() -> &'static str {
     crate::i18n::dialogs::confirm_stop_game::stop_the_running_game()
 }
@@ -41,12 +35,11 @@ pub struct ConfirmStopGame {
 }
 
 impl ConfirmStopGame {
-    /// The default: closed.
+    /// Closed.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// `dialog-visible: Dialogs.confirm-stop-game-visible`.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
@@ -65,13 +58,11 @@ impl ConfirmStopGame {
     }
 }
 
-/// `ConfirmStopGame`'s two callbacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// The flag only goes down; the game keeps running.
+    /// The game keeps running.
     Cancel,
-    /// `GameState.stop-game(Dialogs.stop-game-id)`: it closes the dialog itself,
-    /// after reading the id it acts on, so closing it here too would be a second
-    /// owner of the flag.
+    /// The caller closes the dialog after reading the id it acts on, so closing
+    /// it here too would be a second owner of the flag.
     Confirm,
 }

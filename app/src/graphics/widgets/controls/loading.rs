@@ -34,10 +34,10 @@ const VIEW_BOX: f32 = 48.0;
 /// The circle's radius in view box units; its centre is [`VIEW_BOX`] / 2.
 const RADIUS: f32 = 20.0;
 
-/// `mod(animation-tick(), 1.9s) / 1.9s`: one turn per 1.9s.
+/// One turn per 1.9s.
 const PERIOD: f64 = 1.9;
 
-/// `Theme.default-text-color.transparentize(0.1)`.
+/// The icon color's alpha.
 const ICON_ALPHA: f32 = 0.9;
 
 /// A spinning arc, shown while something loads.
@@ -59,48 +59,41 @@ impl Loading {
         }
     }
 
-    /// `size`: the diameter of the circle, in pixels.
+    /// The diameter of the circle, in pixels.
     pub fn size(mut self, size: f32) -> Self {
         self.size = size;
         self
     }
 
-    /// `stroke-width`, in the SVG's 48-unit view box.
+    /// The stroke width in the SVG's 48-unit view box.
     pub fn stroke_width(mut self, stroke_width: f32) -> Self {
         self.stroke_width = stroke_width;
         self
     }
 
-    /// `gap`: how much of the ring the stroke leaves unpainted, in the same
-    /// view box units and split with the stroke width the way
-    /// `100 - (gap + strokeWidth)` splits it.
+    /// How much of the ring the stroke leaves unpainted, in view box units,
+    /// leaving room for the stroke width too.
     pub fn gap(mut self, gap: f32) -> Self {
         self.gap = gap;
         self
     }
 
-    /// `icon-color`.
+    /// The icon color.
     pub fn icon_color(mut self, icon_color: Color) -> Self {
         self.icon_color = icon_color;
         self
     }
 
-    /// How much of the circle the dash covers, as an angle: `100 - (gap +
-    /// strokeWidth)` out of 100 of the circumference. Clamped at both ends
-    /// because the arithmetic is unclamped — a `gap` past 100 leaves nothing to
-    /// paint, and a negative one has no arc to draw.
-    ///
-    /// The dash is short by the stroke width as well as the gap because a round
-    /// cap straddles the dash's start and paints half its width on each side: a
-    /// dash shortened by only `gap` would close the ring. Normalising the
-    /// circumference to 100 keeps that arithmetic in the same units as the dash.
+    /// How much of the circle the dash covers, as an angle. Clamped at both
+    /// ends; the dash is also short by the stroke width because a round cap
+    /// straddles the dash's start and paints half its width on each side, so a
+    /// dash shortened by only `gap` would close the ring.
     fn arc_sweep(&self) -> f32 {
         ((100.0 - self.gap - self.stroke_width) * 3.6)
             .clamp(0.0, 360.0)
             .to_radians()
     }
 
-    /// `width: size; height: size`.
     fn extent(&self) -> Size<Length> {
         Size::new(Length::Fixed(self.size), Length::Fixed(self.size))
     }
@@ -108,8 +101,8 @@ impl Loading {
 
 #[derive(Debug)]
 struct State {
-    /// `mod(animation-tick(), 1.9s) / 1.9s`. iced has no process-wide animation
-    /// tick, so the phase is measured from this widget's first frame.
+    /// Turn phase in `0..1`. iced has no process-wide animation tick, so the
+    /// phase is measured from this widget's first frame.
     phase: f32,
     tick: Option<Instant>,
 }
@@ -188,8 +181,7 @@ where
     ) {
         let bounds = layout.bounds();
 
-        // An empty box has no geometry worth building, and the canvas widget
-        // skips it for the same reason.
+        // An empty box has no geometry worth building.
         if bounds.width < 1.0 || bounds.height < 1.0 {
             return;
         }

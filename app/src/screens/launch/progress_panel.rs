@@ -2,12 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The launch screen's progress panel: a 340px translucent box that eases
-//! between 58px and 50px when the error border appears.
+//! The launch screen's progress panel, which eases between its normal and error
+//! heights.
 //!
 //! iced fixes a widget's height once it is laid out, so the height lives in this
-//! widget's own state. Every frame of the 300ms change asks for both a redraw
-//! and a layout, which is what moves the blocks under the panel.
+//! widget's own state; each frame asks for a redraw and a layout.
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -23,20 +22,14 @@ use iced::{
 use crate::graphics::Tokens;
 use crate::graphics::motion::EASE;
 
-/// `width: 340px`.
 pub(super) const PROGRESS_WIDTH: f32 = 340.0;
-/// `height: LaunchState.error ? 50px : 58px`.
 pub(super) const PROGRESS_HEIGHT: f32 = 58.0;
 pub(super) const PROGRESS_ERROR_HEIGHT: f32 = 50.0;
-/// Its 16/32px padding.
 const PADDING_Y: f32 = 16.0;
 const PADDING_X: f32 = 32.0;
-/// `border-radius: 8px`, `background: overlay-2 with-alpha 0.16`, and the 2px
-/// error border.
 const RADIUS: f32 = 8.0;
 const OVERLAY_ALPHA: f32 = 0.16;
 const ERROR_BORDER: f32 = 2.0;
-/// `animate height { duration: 300ms; easing: ease; }`.
 const DURATION: Duration = Duration::from_millis(300);
 
 /// The translucent panel holding the description and progress bar.

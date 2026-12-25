@@ -119,14 +119,64 @@ pub enum TaskProgress {
     },
 }
 
+/// Which kind of content a task targets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TaskContentKind {
+    Mods,
+    ResourcePacks,
+    Packs,
+}
+
+impl TaskContentKind {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Mods => "mods",
+            Self::ResourcePacks => "resourcepacks",
+            Self::Packs => "packs",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        match key {
+            "mods" | "mod" => Some(Self::Mods),
+            "resourcepacks" | "resourcepack" => Some(Self::ResourcePacks),
+            "packs" | "modpack" => Some(Self::Packs),
+            _ => None,
+        }
+    }
+}
+
+/// Which platform a task's project comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TaskPlatform {
+    Modrinth,
+    CurseForge,
+}
+
+impl TaskPlatform {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Modrinth => "modrinth",
+            Self::CurseForge => "curseforge",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        match key {
+            "modrinth" => Some(Self::Modrinth),
+            "curseforge" => Some(Self::CurseForge),
+            _ => None,
+        }
+    }
+}
+
 /// Where a click on the task card goes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TaskTarget {
     Content {
         instance_id: String,
-        kind: String,
-        /// "modrinth" | "curseforge"
-        platform: String,
+        kind: TaskContentKind,
+        platform: TaskPlatform,
         project_id: String,
     },
     Instance {

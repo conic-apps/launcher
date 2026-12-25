@@ -2,17 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Concurrent downloads, the speed ladder
-//! and the system proxy.
+//! Concurrent downloads, the speed ladder and the system proxy.
 //!
-//! The speed cap is one control, not two: the last rung of [`SPEED_STEPS`] is
-//! `0`, so "unlimited" is a position on the ladder rather than a separate
-//! switch. [`speed_index`] maps a stored rate back onto a rung and
-//! [`speed_label`] renders it in the largest unit that keeps it whole; both are
-//! plain functions, so the caller can use them to read the same rate back.
-//!
-//! The speed is kept as a pair of fields, recomputed whenever a new config
-//! arrives.
+//! The last rung of [`SPEED_STEPS`] is `0`, so "unlimited" is a position on the
+//! ladder rather than a separate switch. [`speed_index`] maps a stored rate back
+//! onto a rung and [`speed_label`] renders it in the largest unit that keeps it
+//! whole.
 
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
@@ -20,7 +15,6 @@ use iced::{Element, Length, Padding};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{SettingGroup, SettingItem, SliderBar, Switch};
 
-/// The section's `padding-left`/`padding-right` and its `spacing: 16px`.
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
 
@@ -34,7 +28,6 @@ pub const SPEED_STEPS: [i32; 9] = [
 /// The rung that lifts the cap.
 pub const UNLIMITED_STEP: usize = SPEED_STEPS.len() - 1;
 
-/// `Download options` and `Proxy`.
 fn download_options() -> &'static str {
     crate::i18n::settings::download::download_options()
 }
@@ -42,7 +35,6 @@ fn proxy() -> &'static str {
     crate::i18n::settings::download::proxy()
 }
 
-/// `Concurrent downloads` and `Max download speed`.
 fn concurrent_downloads() -> &'static str {
     crate::i18n::settings::download::concurrent_downloads()
 }
@@ -50,20 +42,17 @@ fn max_speed() -> &'static str {
     crate::i18n::settings::download::max_download_speed()
 }
 
-/// `Unlimited`.
 fn unlimited() -> &'static str {
     crate::i18n::settings::download::unlimited()
 }
 
-/// `Use system proxy (requires app restart)`.
 fn use_system_proxy() -> &'static str {
     crate::i18n::settings::download::use_system_proxy_requires_app_restart()
 }
 
-/// The rung a stored rate falls on, by geometric neighbour: a rate from before
-/// the ladder existed lands on its nearest rung instead of at an end. A rate at
-/// or above the top rung reads as unlimited, which is what the downloader does
-/// with it anyway, and so does anything it cannot parse.
+/// The rung a stored rate falls on, by geometric neighbour: a rate off the
+/// ladder lands on its nearest rung instead of at an end. A rate at or above the
+/// top rung reads as unlimited, as does anything unparseable.
 pub fn speed_index(value: &str) -> usize {
     let Ok(rate) = value.trim().parse::<f64>() else {
         return UNLIMITED_STEP;
@@ -106,11 +95,10 @@ pub fn speed_label(rate: i32) -> String {
     format!("{rate} B/s")
 }
 
-/// The `AppConfig` keys this section reads.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct DownloadConfig<'a> {
     pub concurrent_downloads: bool,
-    /// `AppConfig.max-download-speed`, the stored bytes-per-second string.
+    /// The stored bytes-per-second rate as text.
     pub max_download_speed: &'a str,
     pub use_system_proxy: bool,
 }
@@ -118,7 +106,7 @@ pub struct DownloadConfig<'a> {
 /// The download section of the settings drawer.
 pub struct SettingsDownload<'a> {
     config: DownloadConfig<'a>,
-    /// The thumb position, mirroring the stored rate in `AppConfig`.
+    /// The thumb position, mirroring the stored rate.
     speed_step: usize,
 }
 
@@ -130,7 +118,7 @@ impl<'a> SettingsDownload<'a> {
         }
     }
 
-    /// `AppConfig`, which the private `speed-step` is derived from.
+    /// Also recomputes the thumb position from the stored rate.
     pub fn config(mut self, config: DownloadConfig<'a>) -> Self {
         self.config = config;
         self.speed_step = speed_index(config.max_download_speed);
@@ -208,17 +196,11 @@ impl<'a> SettingsDownload<'a> {
     }
 }
 
-/// `SettingsDownload`'s callbacks, each carrying the value the control is being
-/// moved to. Every one of them is followed by `AppConfig.changed()`, which is
-/// the caller's save.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Message {
-    /// `Switch.toggled`: `AppConfig.concurrent-downloads`.
     ConcurrentDownloads(bool),
-    /// `SliderBar.edited`: the new `AppConfig.max-download-speed`, in
-    /// bytes per second, taken from [`SPEED_STEPS`].
+    /// The new rung position in [`SPEED_STEPS`].
     MaxDownloadSpeed(i32),
-    /// `Switch.toggled`: `AppConfig.use-system-proxy`.
     UseSystemProxy(bool),
 }
 

@@ -2,35 +2,18 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The floating previews in the window's
-//! top-right corner and the notification centre they belong to.
+//! The floating previews in the window's top-right corner and the notification
+//! centre they belong to.
 //!
 //! The two lists are fields and each call is reported as its own [`Message`], so
-//! nothing here reads application state.
+//! nothing here reads application state. Widgets own no timers: the caller keeps
+//! a card mounted for its leave, drops it when the animation ends, and drives
+//! the five-second deadline and Clear all stagger through [`Deadline`] and its
+//! own clock.
 //!
-//! # What is the caller's
-//!
-//! Every timer in the file, because a widget owns none:
-//!
-//! * the entrance phase (`starting` for one frame, then `shown`) and the leave
-//!   (`leaving` for 220ms, then `finished` / `dismiss-requested`),
-//! * `TaskToast`'s five-second deadline and the hover that pauses it (the
-//!   [`Deadline`] widget owns both),
-//! * the 160ms body fade before a preview's action runs,
-//! * the `clear-index * 40ms` stagger of Clear all and the centre's slide.
-//!
-//! `NotificationRow`'s toss owns its 450ms parabola and slot collapse, and
-//! reports [`Message::NotificationFallDone`] when it lands. The caller keeps a
-//! card mounted while its leave plays and drops it when the animation ends. The
-//! progress sweep, the hover fills and the stack layout are the design's; the
-//! remaining differences are:
-//!
-//! * The queued task's card dims its ink rather than the whole card; iced has no
-//!   opacity on a plain container.
-//! * `overflow: elide` clips, as everywhere else in the port: a task's detail is
-//!   cut rather than ellipsized.
-//! * The toast body fade runs as the normal 200ms leave, so the action waits for
-//!   no separate beat.
+//! iced has no opacity on a plain container, so a queued card dims its ink
+//! rather than the whole card; long task details are clipped rather than
+//! ellipsized, and the toast body fade runs as the normal leave.
 
 use std::time::Duration;
 
@@ -57,9 +40,7 @@ use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 use crate::graphics::widgets::ScrollView;
 
-/// osu's `NotificationOverlay.TRANSITION_LENGTH`: the centre slides.
 const PANEL_TRANSITION: Duration = Duration::from_millis(600);
-/// `TRANSITION_LENGTH / 2`: the centre fades.
 const PANEL_FADE: Duration = Duration::from_millis(300);
 const ROW_ENTER: Duration = Duration::from_millis(240);
 const ROW_LEAVE: Duration = Duration::from_millis(200);
@@ -67,26 +48,16 @@ const ROW_FADE_LEAVE: Duration = Duration::from_millis(160);
 pub(crate) const CLEAR_STAGGER: Duration = Duration::from_millis(40);
 pub(crate) const PREVIEW_LIFETIME: Duration = Duration::from_secs(5);
 pub(crate) const PREVIEW_LEAVE: Duration = Duration::from_millis(220);
-/// The last row's own exit, after the stagger: the clear timer waits for it.
 pub(crate) const CLEAR_LEAVE: Duration = Duration::from_millis(220);
 
-/// `NotificationRow`'s `fall-timer`: how long the toast's toss runs.
 const FALL_DURATION: Duration = Duration::from_millis(450);
-/// `fall-ticking`'s `animation-tick() - fall-start` is divided by one second,
-/// and the timer stops it at 0.45.
 const FALL_SECONDS: f32 = 0.45;
-/// `fall-dx: root.fall-t * -620px`.
 const FALL_DX: f32 = -620.0;
-/// `fall-dy: root.fall-t * -110px + root.fall-t * root.fall-t * 2400px`.
 const FALL_DY_LIFT: f32 = -110.0;
 const FALL_DY_GRAVITY: f32 = 2400.0;
-/// `fall-rotation: root.fall-t * -50deg`.
 const FALL_ROTATION: f32 = -50.0;
-/// The slot's `animate height { delay: 250ms; duration: 200ms; easing:
-/// cubic-bezier(0.33, 1, 0.68, 1); }` while falling.
 const FALL_SLOT_DELAY: Duration = Duration::from_millis(250);
 const FALL_SLOT_COLLAPSE: Duration = Duration::from_millis(200);
-/// Room around the flying card in its opacity group, for the floating shadow.
 const FALL_GROUP_MARGIN: f32 = 36.0;
 
 fn fall_slot_easing(x: f32) -> f32 {
@@ -128,50 +99,35 @@ fn row_leave_curve(x: f32) -> f32 {
     cubic_bezier(0.55, 0.0, 1.0, 0.45, x)
 }
 
-/// The toast column's `toast-width: 320px` and `toast-margin: 16px`.
 const TOAST_WIDTH: f32 = 320.0;
 const TOAST_MARGIN: f32 = 16.0;
 
-/// `task-toast-pitch: 84px`, the 76px card plus its 8px gap.
 const TASK_TOAST_PITCH: f32 = 84.0;
 
-/// A task card's `height: 76px`.
 const TASK_HEIGHT: f32 = 76.0;
 
-/// A task card's and a notification card's `border-radius: 10px`.
 const CARD_RADIUS: f32 = 10.0;
 
-/// The `42px` icon column, the `32px` dismiss column, and the text's `x: 52px`
-/// with a `root.width - 92px` width.
 const ICON_COLUMN: f32 = 42.0;
 const DISMISS_COLUMN: f32 = 32.0;
 const TEXT_INSET_LEFT: f32 = 52.0;
 const TEXT_INSET_RIGHT: f32 = 92.0;
 
-/// `AppIcon`'s 20px in an icon column and its 16px in a dismiss column, plus the
-/// 16px glyph on a notification's dismiss button.
 const ICON_SIZE: f32 = 20.0;
 const DISMISS_ICON: f32 = 16.0;
 
-/// Both cards' 12px labels, with the title at weight 600.
 const LABEL_SIZE: f32 = 12.0;
 
-/// A task card's title's `y: 11px` / `height: 16px` and its detail's `y: 28px`
-/// / `height: 36px`, and the 4px progress strip.
 const TASK_TITLE_TOP: f32 = 11.0;
 const TASK_TITLE_HEIGHT: f32 = 16.0;
 const TASK_DETAIL_TOP: f32 = 28.0;
 const TASK_DETAIL_HEIGHT: f32 = 36.0;
 const TASK_BAR: f32 = 4.0;
-/// The indeterminate strip's sweep: `width * 0.5`, from `-0.60` to `1.70`
-/// across a 1.25s period.
 const SWEEP_START: f32 = -0.60;
 const SWEEP_DISTANCE: f32 = 1.70;
 const SWEEP_PERIOD: f64 = 1.25;
 const BAR_ANIMATE: Duration = Duration::from_millis(300);
 
-/// A notification card's title at `y: 11px` and body starting at 28px, with the
-/// `68px` floor and the `38px` / `20px` chrome above the body.
 const NOTICE_TITLE_TOP: f32 = 11.0;
 const NOTICE_TITLE_HEIGHT: f32 = 16.0;
 const NOTICE_BODY_TOP: f32 = 28.0;
@@ -179,30 +135,22 @@ const NOTICE_MIN_HEIGHT: f32 = 68.0;
 const NOTICE_TITLE_CHROME: f32 = 38.0;
 const NOTICE_BODY_CHROME: f32 = 20.0;
 
-/// The centre's `panel-width: 300px`, its `8px` scrollbar insets, `24px` side
-/// padding and `8px` row spacing.
 pub const PANEL_WIDTH: f32 = 300.0;
 const PANEL_PADDING: f32 = 24.0;
 const PANEL_SPACING: f32 = 8.0;
 
-/// The two section headings, `height: 24px` at `font-size: 13px`.
 const HEADING_HEIGHT: f32 = 24.0;
 const HEADING_SIZE: f32 = 13.0;
 
-/// A task row's `84px` pitch in the centre, and the `6px` / `8px` spacings.
 const TASK_ROW_PITCH: f32 = 84.0;
 const TASK_SPACING: f32 = 6.0;
 const NOTICE_SPACING: f32 = 8.0;
 
-/// `Clear all`: `font-size: 12px`.
 const CLEAR_SIZE: f32 = 12.0;
 
-/// The dismiss button's `Theme.surface-1.transparentize(0.82)`, and the
-/// `transparentize(0.6)` its hover and press take.
 const DISMISS_REST_ALPHA: f32 = 0.18;
 const DISMISS_ACTIVE_ALPHA: f32 = 0.4;
 
-/// `#f0f0f0`, the progress strip's fill.
 const BAR_FILL: Color = Color {
     r: 0xf0 as f32 / 255.0,
     g: 0xf0 as f32 / 255.0,
@@ -210,8 +158,6 @@ const BAR_FILL: Color = Color {
     a: 1.0,
 };
 
-/// `drop-shadow-color: #00000073; drop-shadow-blur: 20px; drop-shadow-offset-y:
-/// 6px`, the floating cards'.
 const TOAST_SHADOW: Color = Color {
     r: 0.0,
     g: 0.0,
@@ -221,7 +167,6 @@ const TOAST_SHADOW: Color = Color {
 const TOAST_SHADOW_BLUR: f32 = 20.0;
 const TOAST_SHADOW_OFFSET: f32 = 6.0;
 
-/// `drop-shadow-color: #00000033; drop-shadow-blur: 10px`, the centre's panel.
 const PANEL_SHADOW: Color = Color {
     r: 0.0,
     g: 0.0,
@@ -230,7 +175,6 @@ const PANEL_SHADOW: Color = Color {
 };
 const PANEL_SHADOW_BLUR: f32 = 10.0;
 
-/// A queued task's `opacity: 0.75`, carried by its colours.
 const QUEUED_ALPHA: f32 = 0.75;
 
 fn title() -> &'static str {
@@ -255,7 +199,6 @@ fn transparentize(color: Color, amount: f32) -> Color {
     }
 }
 
-/// The right half of a card's radius, which a dismiss column carries.
 fn dismiss_radius() -> Radius {
     Radius {
         top_left: 0.0,
@@ -265,7 +208,6 @@ fn dismiss_radius() -> Radius {
     }
 }
 
-/// The dismiss column, easing between three 120ms fills.
 fn dismiss_button(
     tokens: Tokens,
     icon: &'static str,
@@ -296,7 +238,6 @@ fn dismiss_button(
     dismiss.into()
 }
 
-/// The 42px icon column over a card's left rounded corners.
 fn icon_column(tokens: Tokens, icon: String, ink: Color) -> Element<'static, Message> {
     container(AppIcon::new(tokens, icon).size(ICON_SIZE).color(ink))
         .width(Length::Fixed(ICON_COLUMN))
@@ -732,6 +673,14 @@ impl<'a, Message: Clone + 'a> From<Toss<'a, Message>> for Element<'a, Message> {
     }
 }
 
+/// What a press on a task card runs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum TaskActionKind {
+    #[default]
+    None,
+    Cancel,
+}
+
 /// One running task, with its two sentences resolved by the caller.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TaskItem {
@@ -744,15 +693,14 @@ pub struct TaskItem {
     indeterminate: bool,
     queued: bool,
     cancelling: bool,
-    /// `action-kind`: what pressing the card runs, `"none"` when it runs
-    /// nothing.
-    action_kind: String,
-    /// `closing`: the preview's deadline passed and it is leaving.
+    /// What pressing the card runs.
+    action_kind: TaskActionKind,
+    /// The preview's deadline passed and it is leaving.
     closing: bool,
 }
 
 impl TaskItem {
-    /// A task with the struct's defaults: nothing running, nothing to press.
+    /// A task with nothing running and nothing to press.
     pub fn new(id: u64) -> Self {
         Self {
             id,
@@ -764,67 +712,63 @@ impl TaskItem {
             indeterminate: false,
             queued: false,
             cancelling: false,
-            action_kind: String::new(),
+            action_kind: TaskActionKind::None,
             closing: false,
         }
     }
 
-    /// `id`.
     pub fn id(mut self, id: u64) -> Self {
         self.id = id;
         self
     }
 
-    /// `icon`, an `AppIcon` name.
+    /// An `AppIcon` name.
     pub fn icon(mut self, icon: impl Into<String>) -> Self {
         self.icon = icon.into();
         self
     }
 
-    /// `TaskText.title(item)`, resolved.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
         self
     }
 
-    /// `TaskText.detail(item)`, resolved.
     pub fn detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = detail.into();
         self
     }
 
-    /// `value` and `max`, the progress strip's share.
+    /// The progress strip's share.
     pub fn progress(mut self, value: f32, max: f32) -> Self {
         self.value = value;
         self.max = max;
         self
     }
 
-    /// `indeterminate`: no measurable progress, so the strip does not fill.
+    /// No measurable progress, so the strip does not fill.
     pub fn indeterminate(mut self, indeterminate: bool) -> Self {
         self.indeterminate = indeterminate;
         self
     }
 
-    /// `queued`: the task has not written anything yet.
+    /// The task has not written anything yet.
     pub fn queued(mut self, queued: bool) -> Self {
         self.queued = queued;
         self
     }
 
-    /// `cancelling`: a stop was asked for and has not landed.
+    /// A stop was asked for and has not landed.
     pub fn cancelling(mut self, cancelling: bool) -> Self {
         self.cancelling = cancelling;
         self
     }
 
-    /// `action-kind`, `"none"` when the card has nothing to press.
-    pub fn action_kind(mut self, action_kind: impl Into<String>) -> Self {
-        self.action_kind = action_kind.into();
+    /// What pressing the card runs.
+    pub fn action_kind(mut self, action_kind: TaskActionKind) -> Self {
+        self.action_kind = action_kind;
         self
     }
 
-    /// `closing`.
     pub fn closing(mut self, closing: bool) -> Self {
         self.closing = closing;
         self
@@ -838,16 +782,15 @@ pub struct NotificationItem {
     icon: String,
     title: String,
     body: String,
-    /// `has-action`: the notice runs something when its body is pressed.
+    /// The notice runs something when its body is pressed.
     has_action: bool,
-    /// `closing`.
     closing: bool,
-    /// `falling`: a toast's toss is in flight.
+    /// A toast's toss is in flight.
     falling: bool,
 }
 
 impl NotificationItem {
-    /// A notice with the struct's defaults.
+    /// A notice with no content.
     pub fn new(id: u64) -> Self {
         Self {
             id,
@@ -860,51 +803,45 @@ impl NotificationItem {
         }
     }
 
-    /// `id`.
     pub fn id(mut self, id: u64) -> Self {
         self.id = id;
         self
     }
 
-    /// `icon`, an `AppIcon` name.
+    /// An `AppIcon` name.
     pub fn icon(mut self, icon: impl Into<String>) -> Self {
         self.icon = icon.into();
         self
     }
 
-    /// `NotificationText.notification-title(item)`, resolved; `""` for an
-    /// untitled notice, whose body then centres in the floor's spare height.
+    /// The resolved title; empty for an untitled notice, whose body centres in
+    /// the floor's spare height.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
         self
     }
 
-    /// `NotificationText.notification-body(item)`, resolved.
     pub fn body(mut self, body: impl Into<String>) -> Self {
         self.body = body.into();
         self
     }
 
-    /// `has-action`.
     pub fn has_action(mut self, has_action: bool) -> Self {
         self.has_action = has_action;
         self
     }
 
-    /// `closing`.
     pub fn closing(mut self, closing: bool) -> Self {
         self.closing = closing;
         self
     }
 
-    /// `falling`.
     pub fn falling(mut self, falling: bool) -> Self {
         self.falling = falling;
         self
     }
 }
 
-/// The 4px progress strip at the bottom of a task card.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TaskBar {
     value: f32,
@@ -922,21 +859,19 @@ impl TaskBar {
         }
     }
 
-    /// `value`, against `max`.
+    /// Against `max`.
     pub fn value(mut self, value: f32) -> Self {
         self.value = value;
         self
     }
 
-    /// `max`.
     pub fn max(mut self, max: f32) -> Self {
         self.max = max;
         self
     }
 
-    /// `loading`: the strip shows a sweep instead of a share. The sweep is an
-    /// `animation-tick()` phase, which a widget cannot read, so the bar holds a
-    /// half-width fill.
+    /// The strip shows a sweep instead of a share. A widget cannot read an
+    /// animation clock, so the bar holds a half-width fill.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
@@ -1161,7 +1096,6 @@ impl<'a> TaskRow<'a> {
         Self { item }
     }
 
-    /// `item`.
     pub fn item(mut self, item: &'a TaskItem) -> Self {
         self.item = item;
         self
@@ -1223,7 +1157,7 @@ impl<'a> TaskRow<'a> {
         })
         .align_y(alignment::Vertical::Top);
 
-        let has_action = item.action_kind != "none";
+        let has_action = item.action_kind != TaskActionKind::None;
         let actionable = has_action && !item.cancelling;
         let hover = if has_action {
             tokens.surface_1
@@ -1312,8 +1246,8 @@ impl<'a> TaskRow<'a> {
 
 /// One floating preview of a running task.
 ///
-/// The card is [`TaskRow`]'s with a shadow; the entrance, the deadline and the
-/// body fade are the caller's, as the module documentation says.
+/// The card is [`TaskRow`]'s with a shadow; the entrance, deadline and body fade
+/// are the caller's.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TaskToast<'a> {
     item: &'a TaskItem,
@@ -1325,14 +1259,13 @@ impl<'a> TaskToast<'a> {
         Self { item }
     }
 
-    /// `item`.
     pub fn item(mut self, item: &'a TaskItem) -> Self {
         self.item = item;
         self
     }
 
-    /// The 76px slot: the card floats on its own shadow, so the card is drawn
-    /// inside a transparent slot rather than carrying it.
+    /// The card floats on its own shadow, so it is drawn inside a transparent
+    /// slot rather than carrying the shadow itself.
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let item = self.item;
         let card = TaskRow::card(item, tokens, true);
@@ -1359,13 +1292,7 @@ impl<'a> TaskToast<'a> {
     }
 }
 
-/// One notification card.
-///
-/// The card carries properties that steer its own animations; they are kept as
-/// builders. `slide-distance`, `slide-on-exit`, `clearing` and
-/// `clear-index` shape the slide and stagger the row wraps, `fall-on-dismiss`
-/// turns its checkmark into the toss, `floating` draws this card's shadow and
-/// `fade-on-body-click` names the 160ms body fade left to the caller.
+/// One notification card, with builders for the animations on its row.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NotificationRow<'a> {
     item: &'a NotificationItem,
@@ -1380,7 +1307,7 @@ pub struct NotificationRow<'a> {
 }
 
 impl<'a> NotificationRow<'a> {
-    /// A centre row: 24px of travel, flat, sliding on exit.
+    /// A centre row: flat and sliding on exit.
     pub fn new(item: &'a NotificationItem) -> Self {
         Self {
             item,
@@ -1395,49 +1322,46 @@ impl<'a> NotificationRow<'a> {
         }
     }
 
-    /// `item`.
     pub fn item(mut self, item: &'a NotificationItem) -> Self {
         self.item = item;
         self
     }
 
-    /// `slide-distance`: how far the card travels on its way out.
+    /// How far the card travels on its way out.
     pub fn slide_distance(mut self, slide_distance: f32) -> Self {
         self.slide_distance = slide_distance;
         self
     }
 
-    /// `floating`: a preview draws a shadow, the centre card stays flat.
+    /// A preview draws a shadow, the centre card stays flat.
     pub fn floating(mut self, floating: bool) -> Self {
         self.floating = floating;
         self
     }
 
-    /// `clearing`: the centre's Clear all is running.
+    /// The centre's Clear all is running.
     pub fn clearing(mut self, clearing: bool) -> Self {
         self.clearing = clearing;
         self
     }
 
-    /// `clear-index`: the row's place in Clear all's 40ms stagger.
+    /// The row's place in Clear all's 40ms stagger.
     pub fn clear_index(mut self, clear_index: usize) -> Self {
         self.clear_index = clear_index;
         self
     }
 
-    /// `fall-on-dismiss`: a toast's toss drops the card instead of sliding it.
+    /// A toast's toss drops the card instead of sliding it.
     pub fn fall_on_dismiss(mut self, fall_on_dismiss: bool) -> Self {
         self.fall_on_dismiss = fall_on_dismiss;
         self
     }
 
-    /// `slide-on-exit`.
     pub fn slide_on_exit(mut self, slide_on_exit: bool) -> Self {
         self.slide_on_exit = slide_on_exit;
         self
     }
 
-    /// `fade-on-body-click`.
     pub fn fade_on_body_click(mut self, fade_on_body_click: bool) -> Self {
         self.fade_on_body_click = fade_on_body_click;
         self
@@ -1451,7 +1375,7 @@ impl<'a> NotificationRow<'a> {
         self
     }
 
-    /// The slide distance's own property, which the caller's animation uses.
+    /// The distance the caller's animation uses.
     pub fn travel(&self) -> f32 {
         if self.slide_on_exit || self.clearing {
             self.slide_distance
@@ -1665,14 +1589,12 @@ impl<'a> NotificationToast<'a> {
         Self { item }
     }
 
-    /// `item`.
     pub fn item(mut self, item: &'a NotificationItem) -> Self {
         self.item = item;
         self
     }
 
-    /// `slide-distance: 48px`, floating, tossing on dismiss and fading before its
-    /// action runs.
+    /// Floating, tossing on dismiss and fading before its action runs.
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let item = self.item;
         let content: Element<'static, Message> = NotificationRow::new(item)
@@ -1707,13 +1629,13 @@ impl NotificationToasts {
         Self::default()
     }
 
-    /// `TaskState.toasts`: the running task previews, drawn first.
+    /// The running task previews, drawn first.
     pub fn tasks(mut self, tasks: Vec<TaskItem>) -> Self {
         self.tasks = tasks;
         self
     }
 
-    /// `NotificationState.toasts`: the notice previews, below the task ones.
+    /// The notice previews, below the task ones.
     pub fn notifications(mut self, notifications: Vec<NotificationItem>) -> Self {
         self.notifications = notifications;
         self
@@ -1776,12 +1698,10 @@ impl NotificationToasts {
     }
 }
 
-/// The notification centre: a right-side panel like the news surface, over the
-/// shared scrim.
+/// The notification centre: a right-side panel over the shared scrim.
 ///
-/// The panel's 600ms `ease-out-quint` slide, its 300ms fade and the
-/// `clear-index * 40ms` stagger of Clear all are the caller's; so is keeping the
-/// rows mounted while they leave.
+/// The panel's slide and fade and the Clear all stagger belong to the caller, as
+/// does keeping the rows mounted while they leave.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct NotificationOverlay {
     visible: bool,
@@ -1796,25 +1716,25 @@ impl NotificationOverlay {
         Self::default()
     }
 
-    /// `NotificationState.visible`, and with it whether the panel is drawn.
+    /// Whether the panel is drawn.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
     }
 
-    /// The centre's `clearing`: Clear all has started and the rows are leaving.
+    /// Clear all has started and the rows are leaving.
     pub fn clearing(mut self, clearing: bool) -> Self {
         self.clearing = clearing;
         self
     }
 
-    /// `TaskState.tasks`, drawn above the notices.
+    /// Drawn above the notices.
     pub fn tasks(mut self, tasks: Vec<TaskItem>) -> Self {
         self.tasks = tasks;
         self
     }
 
-    /// `NotificationState.notifications`.
+    /// The notices drawn below the tasks.
     pub fn notifications(mut self, notifications: Vec<NotificationItem>) -> Self {
         self.notifications = notifications;
         self
@@ -1888,7 +1808,7 @@ impl NotificationOverlay {
             .into()
     }
 
-    /// The panel's `ScrollView`, 8px inset top and bottom.
+    /// The panel's scroller.
     fn scroll(
         &self,
         tokens: Tokens,
@@ -1905,7 +1825,7 @@ impl NotificationOverlay {
             .into()
     }
 
-    /// The heading row: the title, the count in `mauve`, the slack, Clear all.
+    /// The heading row: the title, the count, the slack and Clear all.
     fn heading(&self, tokens: Tokens) -> Element<'static, Message> {
         let bold = Font {
             weight: iced::font::Weight::Bold,
@@ -1942,7 +1862,7 @@ impl NotificationOverlay {
         .into()
     }
 
-    /// "Active tasks" and the rows under it, each at its own 84px pitch.
+    /// The active-tasks heading and its rows.
     fn task_section(&self, tokens: Tokens, visible: bool) -> Element<'static, Message> {
         let bold = Font {
             weight: iced::font::Weight::Bold,
@@ -1997,8 +1917,7 @@ impl NotificationOverlay {
         TaskRow::new(item).view(tokens)
     }
 
-    /// The notices, each in its own slot: a card's height follows its text, so
-    /// they stack in a column rather than at a pitch.
+    /// The notices, each in its own slot; their heights follow their text.
     fn notice_section(&self, tokens: Tokens, visible: bool) -> Element<'static, Message> {
         let rows = keyed_column(self.notifications.iter().enumerate().map(|(index, item)| {
             let row: Element<'static, Message> = NotificationRow::new(item)
@@ -2043,11 +1962,11 @@ pub fn task_item(item: &crate::shared::TaskItem) -> TaskItem {
         .queued(item.queued)
         .cancelling(item.cancelling)
         .action_kind(if item.failed {
-            "none"
+            TaskActionKind::None
         } else if item.running {
-            "cancel"
+            TaskActionKind::Cancel
         } else {
-            "none"
+            TaskActionKind::None
         })
         .closing(item.closing)
 }
@@ -2090,33 +2009,32 @@ pub fn toasts_layer(
         .view(tokens)
 }
 
-/// The two lists' calls, one variant per `TaskState` / `NotificationState` call.
+/// The two lists' calls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `NotificationState.close`, from the scrim.
+    /// The scrim was pressed.
     Close,
-    /// `NotificationState.clear`, once Clear all's stagger ended.
+    /// Clear all's stagger ended, so the cards go.
     ClearAll,
-    /// `TaskState.activate`: the task's card was pressed.
+    /// The task's card was pressed.
     TaskActivate(u64),
-    /// `TaskState.request-cancel`: the task's X was pressed.
+    /// The task's X was pressed.
     TaskCancel(u64),
     /// A task preview's five seconds ran out with the pointer away.
     TaskDeadline(u64),
-    /// `TaskState.expire-toast`: the preview's deadline passed or it was
-    /// dismissed.
+    /// The preview's deadline passed or it was dismissed.
     TaskExpireToast(u64),
     /// A notice preview's five seconds ran out with the pointer away.
     NotificationDeadline(u64),
-    /// `NotificationState.activate`: the notice's action runs.
+    /// The notice's action runs.
     NotificationActivate(u64),
-    /// `NotificationState.dismiss`: the notice itself goes.
+    /// The notice itself goes.
     NotificationDismiss(u64),
-    /// `NotificationRow`'s checkmark on a toast: the preview starts its toss.
+    /// The checkmark on a toast started its toss.
     NotificationFall(u64),
     /// The toss landed: the notice and its preview are dropped.
     NotificationFallDone(u64),
-    /// `NotificationState.expire`: only the preview goes.
+    /// Only the preview goes.
     NotificationExpire(u64),
 }
 

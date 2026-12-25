@@ -2,21 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The wizard's first step, which has no
-//! intro of its own — a title, three paragraphs, and the tiles of every
+//! The wizard's first step: a title, three paragraphs and a tile for every
 //! catalogue the launcher ships.
 //!
-//! The tiles are laid out as many 100px tracks as the card's width holds,
-//! stretched to fill it, eight pixels apart, with the first row sixteen pixels
-//! down. That is a measure-then-lay-out decision, which iced spells `responsive`.
-//! The arithmetic runs on the width the card gives the step.
-//!
-//! A tile eases its fill over a duration it picks from the state it is moving
-//! *to* — 200ms into a selected or pressed fill, no time at all into a hover,
-//! 100ms back out — so the four durations go to
-//! `PointerFill` one at a time. Selecting a
-//! tile is [`Message::Selected`]: writing `AppConfig.language` and saving is the
-//! screen's to do, not this view's.
+//! The tile grid is laid out from the width the card gives the step through
+//! `responsive`. Selecting a tile is [`Message::Selected`]; writing the config is
+//! the caller's job.
 
 use std::time::Duration;
 
@@ -28,16 +19,11 @@ use crate::graphics::Tokens;
 use super::pointer_fill::{Durations, PointerFill, centred};
 use super::wizard_text::{WizardMessage, WizardTitle};
 
-/// The tile's `height` and `border-radius`.
 const TILE_HEIGHT: f32 = 42.0;
 const TILE_RADIUS: f32 = 8.0;
-/// The tile's label: `font-size: 12px`, above the default button label size
-/// since these are read rather than recognised.
 const TILE_FONT_SIZE: f32 = 12.0;
-/// `default-text-color.transparentize(0.1)`.
 const TILE_LABEL_ALPHA: f32 = 0.9;
 
-/// The grid's `16px` top margin, its `8px` gaps, and the `100px` track.
 const GRID_TOP: f32 = 16.0;
 const GRID_GAP: f32 = 8.0;
 const MIN_TRACK_WIDTH: f32 = 100.0;
@@ -97,25 +83,24 @@ impl<'a> LanguageButton<'a> {
         }
     }
 
-    /// `code`: the catalogue this tile picks.
+    /// The catalogue this tile picks.
     pub fn code(mut self, code: &'a str) -> Self {
         self.code = code;
         self
     }
 
-    /// `label`.
     pub fn label(mut self, label: &'a str) -> Self {
         self.label = label;
         self
     }
 
-    /// `track-width`: the column width the grid worked out for this tile.
+    /// The column width the grid worked out for this tile.
     pub fn track_width(mut self, track_width: f32) -> Self {
         self.track_width = track_width;
         self
     }
 
-    /// `selected`: the catalogue in effect.
+    /// Whether this is the catalogue in effect.
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
         self
@@ -159,7 +144,6 @@ impl<'a> LanguageButton<'a> {
             press: DURATION_TO_SELECTED,
             paint: DURATION_TO_SELECTED,
         })
-        // `clicked` writes `root.code` into `AppConfig.language`.
         .on_press(Message::Selected(self.code.to_owned()));
 
         fill.into()
@@ -176,8 +160,7 @@ impl<'a> SetupLanguage<'a> {
         Self { language }
     }
 
-    /// `AppConfig.language`: the catalogue in effect, which one tile shows as
-    /// selected.
+    /// The catalogue in effect, which one tile shows as selected.
     #[allow(dead_code)] // `new` already takes it; the setter is for a live change
     pub fn language(mut self, language: &'a str) -> Self {
         self.language = language;
@@ -244,19 +227,18 @@ impl<'a> SetupLanguage<'a> {
     }
 }
 
-/// `columns: max(1, floor((self.width + 8px) / 108px))`.
+/// As many grid columns as fit at the minimum track width.
 fn columns(width: f32) -> usize {
     const CELL: f32 = MIN_TRACK_WIDTH + GRID_GAP;
 
     ((width + GRID_GAP) / CELL).floor().max(1.0) as usize
 }
 
-/// `track-width: (self.width - (self.columns - 1) * 8px) / self.columns`.
+/// The width of one tile track, dividing the available width evenly.
 fn track_width(width: f32, columns: usize) -> f32 {
     (width - (columns as f32 - 1.0) * GRID_GAP) / columns as f32
 }
 
-/// `default-text-color.transparentize(0.1)`.
 fn fade(mut color: Color, alpha: f32) -> Color {
     color.a *= alpha;
     color

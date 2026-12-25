@@ -2,31 +2,23 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The overlay's last card, and
-//! the only destructive action it offers.
+//! The overlay's danger card, with its only destructive action.
 //!
-//! The card is a `SettingGroup` around a single navigable row, so its danger
-//! hairline and its hover fills come from the design system's own tokens rather
-//! than from a second fill here. A click opens the confirmation dialog; deleting
-//! is that dialog's business, not this card's.
+//! A click opens the confirmation dialog; deleting is that dialog's business.
 
 use iced::Element;
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{SettingGroup, SettingItem};
 
-/// `Delete account`.
 fn group() -> &'static str {
     crate::i18n::account::account_details::delete_account()
 }
 
-/// `Delete from Conic Launcher`.
 fn title() -> &'static str {
     crate::i18n::account::account_details::delete_from_conic_launcher()
 }
 
-/// `Removes the locally stored credentials. The account
-/// itself is not affected`.
 const DESCRIPTION: &str =
     "Removes the locally stored credentials. The account itself is not affected";
 
@@ -58,10 +50,10 @@ impl AccountDetailsDanger {
     }
 }
 
-/// `AccountDetailsDanger`'s one callback.
+/// The delete card's messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `delete-account`: raises the confirmation dialog.
+    /// Raises the confirmation dialog.
     Delete,
 }
 

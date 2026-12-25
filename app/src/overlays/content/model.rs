@@ -2,13 +2,118 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! UI-neutral data for the content browser: the cards a search or a local scan
-//! builds, the search bookkeeping and the open list's query. Turning a card into
-//! a widget is the binding's job.
+//! UI-neutral data for the content browser: cards, tags, search bookkeeping and session state.
 
 use std::collections::{HashMap, HashSet};
 
 use content::remote::{ContentKind, InstalledFile, RemotePlatform};
+
+/// The action column a card draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum ActionKind {
+    #[default]
+    None,
+    Favorite,
+    File,
+}
+
+/// The mod loaders the content lists recognise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum LoaderKind {
+    Fabric,
+    Forge,
+    Quilt,
+    Neoforge,
+    LiteLoader,
+}
+
+impl LoaderKind {
+    pub(crate) const fn key(self) -> &'static str {
+        match self {
+            Self::Fabric => "fabric",
+            Self::Forge => "forge",
+            Self::Quilt => "quilt",
+            Self::Neoforge => "neoforge",
+            Self::LiteLoader => "liteloader",
+        }
+    }
+
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Fabric => "Fabric",
+            Self::Forge => "Forge",
+            Self::Quilt => "Quilt",
+            Self::Neoforge => "NeoForge",
+            Self::LiteLoader => "LiteLoader",
+        }
+    }
+
+    pub(crate) const fn from_key(key: &str) -> Option<Self> {
+        match key.as_bytes() {
+            b"fabric" => Some(Self::Fabric),
+            b"forge" => Some(Self::Forge),
+            b"quilt" => Some(Self::Quilt),
+            b"neoforge" => Some(Self::Neoforge),
+            b"liteloader" => Some(Self::LiteLoader),
+            _ => None,
+        }
+    }
+
+    pub(crate) const fn curseforge_type(self) -> Option<i64> {
+        match self {
+            Self::Forge => Some(1),
+            Self::Fabric => Some(4),
+            Self::Quilt => Some(5),
+            Self::Neoforge => Some(6),
+            Self::LiteLoader => None,
+        }
+    }
+}
+
+/// A save's game mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GameMode {
+    Survival,
+    Creative,
+    Adventure,
+    Spectator,
+}
+
+impl GameMode {
+    pub(crate) const fn from_game_type(game_type: Option<i32>) -> Option<Self> {
+        match game_type {
+            Some(0) => Some(Self::Survival),
+            Some(1) => Some(Self::Creative),
+            Some(2) => Some(Self::Adventure),
+            Some(3) => Some(Self::Spectator),
+            _ => None,
+        }
+    }
+}
+
+/// The kind of a card tag, which decides its pill and colour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum CardTagKind {
+    #[default]
+    Plain,
+    Version,
+    Loader(LoaderKind),
+    GameMode(GameMode),
+    CommandEnabled,
+    LastPlayed,
+}
+
+/// The relative-time bucket a save's last-played tag names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum RelativeTimeKind {
+    #[default]
+    Never,
+    JustNow,
+    HoursAgo,
+    Yesterday,
+    MonthDay,
+    YearMonthDay,
+}
 
 /// The kind of remote list showing; only one list is ever open.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -50,7 +155,6 @@ impl RemoteKind {
         matches!(self, Self::Mods | Self::Packs)
     }
 
-    /// Where a download of this kind lands, under the instance root.
     pub(crate) fn folder(self) -> &'static str {
         match self {
             Self::Mods => "mods",
@@ -76,6 +180,22 @@ impl RemoteKind {
             _ => Self::Mods,
         }
     }
+
+    pub(crate) fn from_target(kind: shared::task::TaskContentKind) -> Self {
+        match kind {
+            shared::task::TaskContentKind::Mods => Self::Mods,
+            shared::task::TaskContentKind::ResourcePacks => Self::ResourcePacks,
+            shared::task::TaskContentKind::Packs => Self::Packs,
+        }
+    }
+
+    pub(crate) fn target(self) -> shared::task::TaskContentKind {
+        match self {
+            Self::Mods => shared::task::TaskContentKind::Mods,
+            Self::ResourcePacks => shared::task::TaskContentKind::ResourcePacks,
+            Self::Packs => shared::task::TaskContentKind::Packs,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -96,6 +216,27 @@ impl Platform {
         match self {
             Self::Modrinth => RemotePlatform::Modrinth,
             Self::CurseForge => RemotePlatform::CurseForge,
+        }
+    }
+
+    pub(crate) fn from_key(key: &str) -> Self {
+        match key {
+            "curseforge" => Self::CurseForge,
+            _ => Self::Modrinth,
+        }
+    }
+
+    pub(crate) fn from_target(platform: shared::task::TaskPlatform) -> Self {
+        match platform {
+            shared::task::TaskPlatform::Modrinth => Self::Modrinth,
+            shared::task::TaskPlatform::CurseForge => Self::CurseForge,
+        }
+    }
+
+    pub(crate) fn target(self) -> shared::task::TaskPlatform {
+        match self {
+            Self::Modrinth => shared::task::TaskPlatform::Modrinth,
+            Self::CurseForge => shared::task::TaskPlatform::CurseForge,
         }
     }
 }
@@ -119,8 +260,7 @@ pub(crate) struct PendingCard {
     /// no icon at all the card shows the unknown-server texture, while this one
     /// shows a spinner until the fetch lands or fails.
     pub(crate) icon_url: Option<String>,
-    /// "" | "favorite" | "file"
-    pub(crate) action_kind: &'static str,
+    pub(crate) action_kind: ActionKind,
     pub(crate) mod_disabled: bool,
 }
 
@@ -140,10 +280,8 @@ pub(crate) struct PendingImage {
 pub(crate) struct PendingTag {
     pub(crate) text: String,
     pub(crate) label: String,
-    pub(crate) kind: String,
-    /// A relative time's `(kind, hours, month, day, year)`, for the saves'
-    /// last-played tag — which the frontend translates.
-    pub(crate) time: Option<(&'static str, i32, i32, i32, i32)>,
+    pub(crate) kind: CardTagKind,
+    pub(crate) time: Option<(RelativeTimeKind, i32, i32, i32, i32)>,
 }
 
 /// What a card's id stands for, so a callback carrying only the id can find the
@@ -193,7 +331,6 @@ pub(crate) struct ListSearch {
     /// is dropped rather than drawn over a newer one.
     pub(crate) token: u64,
     /// The instance runtime this list last seeded its filters from, as
-    /// `"<loader>|<minecraft>"`. A list seeds once per instance.
     pub(crate) initialized_for: Option<String>,
 }
 
@@ -202,8 +339,7 @@ pub(crate) struct ListSearch {
 pub(crate) struct CategoryOption {
     /// What the API filters by: a Modrinth slug or a CurseForge id.
     pub(crate) value: String,
-    /// The key `ContentText.category` looks the label up under, which is the
-    /// slug for both platforms.
+    /// The key the category label is looked up under, the slug for both platforms.
     pub(crate) label_key: String,
     /// The platform's own name for it, shown when no catalogue has a label for
     /// the slug.
@@ -227,7 +363,6 @@ pub(crate) struct OpenDetail {
     pub(crate) installed_files: Vec<InstalledFile>,
 }
 
-/// `<platform>:<kind>:<id>` — the favourites key.
 pub(crate) fn favorite_key(platform: &str, kind: &str, id: &str) -> String {
     format!("{platform}:{kind}:{id}")
 }
@@ -238,13 +373,11 @@ pub(crate) fn favorite_key(platform: &str, kind: &str, id: &str) -> String {
 pub(crate) struct ContentSession {
     /// The game screen's current instance. Re-read whenever a panel opens.
     pub(crate) instance_id: String,
-    /// `<platform>:<kind>:<id>` — the favourites key.
     pub(crate) favorites: HashSet<String>,
     pub(crate) targets: HashMap<String, CardTarget>,
     pub(crate) kind: RemoteKind,
     pub(crate) platform: Platform,
-    /// "" | "local" | "modrinth" | "curseforge"
-    pub(crate) source: String,
+    pub(crate) source: crate::graphics::widgets::display::header_bar::ContentSource,
     /// Bumped whenever the source changes, so an instance-runtime lookup cannot
     /// apply after a newer switch has replaced it.
     pub(crate) source_generation: u64,
@@ -286,7 +419,7 @@ impl Default for ContentSession {
             targets: HashMap::new(),
             kind: RemoteKind::Mods,
             platform: Platform::Modrinth,
-            source: "local".into(),
+            source: crate::graphics::widgets::display::header_bar::ContentSource::Local,
             source_generation: 0,
             form: SearchForm::default(),
             version_options: Vec::new(),

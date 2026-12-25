@@ -2,26 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! One card of a content grid, shared by all
-//! nine lists.
-//!
-//! Three overlapping boxes — the icon, the info block pulled 8px back over it,
-//! and the action column on the trailing edge — plus the tag pills at the foot
-//! of the info block.
-//!
-//! iced has no absolute positioning: a grid stacks rows, so the four geometry
-//! fields are kept and read as the card's size, and their position belongs to the
-//! caller's layout.
-//!
-//! The pointer lives in [`CardWidget`], which owns the 200ms ease-out-quad
-//! hover: the info block widens 16px, its fill moves to `surface-1`, the action
-//! column fades and scales in, and a folder icon dims. A click routes by
-//! position to the two action glyphs or to `select`, and a disabled mod is
-//! dimmed through a renderer group rather than its colours.
-//!
-//! The translated words (`save-tag`, the "last played:" label and the last-played
-//! sentence) are the caller's: it hands the finished words in [`CardTag::label`]
-//! and [`CardTag::text`].
+//! A content card: icon, info block, tag pills and action column, with hover animation and pointer routing.
 
 use std::time::Duration;
 
@@ -39,20 +20,17 @@ use iced::{
 use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Loading;
+use crate::overlays::content::model::{
+    ActionKind, CardTagKind, GameMode, LoaderKind, RelativeTimeKind,
+};
 
-/// The default icon size, 72px, and the saves' 64px.
 const DEFAULT_ICON_SIZE: f32 = 72.0;
 
-/// `border-radius: 8px` on the card, its info block and the icon's left corners.
 const RADIUS: f32 = 8.0;
 
-/// The 2px hairline the icon box gives up, and the 8px the info block is pulled
-/// back over the image.
 const ICON_BORDER: f32 = 2.0;
 const INFO_OVERLAP: f32 = 8.0;
 
-/// The info block's `padding`, the 16px it gains while hovered, and the 14/15/18
-/// line boxes its three text rows take.
 const INFO_PADDING: f32 = 12.0;
 const INFO_INSET: f32 = 16.0;
 const NAME_LINE: f32 = 14.0;
@@ -61,15 +39,11 @@ const SUBTITLE_LINE_FOLDER: f32 = 18.0;
 const DESCRIPTION_LINE: f32 = 14.0;
 const TAG_LINE: f32 = 16.0;
 
-/// `background: card-background.transparentize(0.6)`, i.e. four tenths opaque.
 const CARD_ALPHA: f32 = 0.4;
 
-/// The name at 14px bold, the subtitle at 11px (10px for a folder) and the
-/// description at 10px, each `default-text-color` at 90 / 90 / 60 percent.
 const NAME_SIZE: f32 = 14.0;
 const SUBTITLE_SIZE: f32 = 11.0;
 
-/// `ContentText.disabled-prefix`: the marker before a disabled mod's name.
 fn disabled_prefix() -> &'static str {
     crate::i18n::content::content_text::disabled()
 }
@@ -80,16 +54,12 @@ const SUBTITLE_ALPHA: f32 = 0.9;
 const SUBTITLE_FOLDER_ALPHA: f32 = 0.6;
 const DESCRIPTION_ALPHA: f32 = 0.6;
 
-/// `Image { opacity: hovered && subtitle-style == "folder" ? 0.4 : 1.0 }`.
 const FOLDER_HOVER_ALPHA: f32 = 0.4;
 
-/// The action column's `14px` glyphs, its `12px` inset and its `18px` offset from
-/// the trailing edge.
 const ACTION_GLYPH: f32 = 14.0;
 const ACTION_INSET: f32 = 12.0;
 const ACTION_OFFSET: f32 = 18.0;
 
-/// `Loading { size: 24px; stroke-width: 4; gap: 8 }` in the icon box.
 const SPINNER: f32 = 24.0;
 const SPINNER_STROKE: f32 = 4.0;
 const SPINNER_GAP: f32 = 8.0;
@@ -97,28 +67,18 @@ const SPINNER_GAP: f32 = 8.0;
 /// The subtitle style, one of two variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SubtitleStyle {
-    /// `"authors"`: content lists, whose subtitle names a project's authors.
     #[default]
     Authors,
-    /// `"folder"`: the saves, whose subtitle names the folder the save lives in.
     Folder,
 }
 
 /// One pill of a card's tag row.
-///
-/// `kind` carries the kind string verbatim (`"loader-forge"`, `"version"`,
-/// `"game-mode-survival"`, `"last-played"`, …) because it picks both the pill's
-/// colour and whether it is a pill at all.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CardTag {
-    /// The tag's own text, e.g. `"1.21.1"`.
     pub text: String,
-    /// A dimmed prefix drawn with no gap, such as the saves' "last played:".
     pub label: String,
-    /// The kind string.
-    pub kind: String,
-    /// When `kind` is `"last-played"`, the parts the caller formats from.
-    pub time_kind: String,
+    pub(crate) kind: CardTagKind,
+    pub(crate) time_kind: RelativeTimeKind,
     pub time_hours: i32,
     pub time_month: i32,
     pub time_day: i32,
@@ -126,51 +86,47 @@ pub struct CardTag {
 }
 
 impl CardTag {
-    /// A tag of `kind` carrying `text`.
-    pub fn new(kind: impl Into<String>, text: impl Into<String>) -> Self {
+    pub(crate) fn new(kind: CardTagKind, text: impl Into<String>) -> Self {
         Self {
-            kind: kind.into(),
+            kind,
             text: text.into(),
             ..Self::default()
         }
     }
 
-    /// `label + text`, the label the caller translated.
     fn resolved(&self) -> String {
         format!("{}{}", self.label, self.text)
     }
 
-    /// A loader, version and game-mode tag is a pill; a last-played or plain tag
-    /// is bare text on the card's own surface.
     fn is_pill(&self) -> bool {
-        !matches!(self.kind.as_str(), "last-played" | "plain")
+        !matches!(self.kind, CardTagKind::LastPlayed | CardTagKind::Plain)
     }
 
     fn margin_before(&self) -> f32 {
-        match self.kind.as_str() {
-            "command-enabled" | "last-played" => 4.0,
+        match self.kind {
+            CardTagKind::CommandEnabled | CardTagKind::LastPlayed => 4.0,
             _ => 0.0,
         }
     }
 
     fn margin_after(&self) -> f32 {
-        match self.kind.as_str() {
-            "version" | "loader-fabric" | "loader-forge" | "loader-neoforge" | "loader-quilt"
-            | "loader-liteloader" => 4.0,
+        match self.kind {
+            CardTagKind::Version | CardTagKind::Loader(_) => 4.0,
             _ => 0.0,
         }
     }
 
     fn pill_color(&self, tokens: Tokens) -> Color {
-        match self.kind.as_str() {
-            "loader-fabric" | "loader-liteloader" | "command-enabled" => tokens.yellow,
-            "loader-forge" => tokens.blue,
-            "loader-neoforge" => tokens.peach,
-            "loader-quilt" => tokens.mauve,
-            "game-mode-survival" => tokens.green,
-            "game-mode-creative" => tokens.mauve,
-            "game-mode-adventure" => tokens.peach,
-            "game-mode-spectator" => tokens.blue,
+        match self.kind {
+            CardTagKind::Loader(LoaderKind::Fabric | LoaderKind::LiteLoader)
+            | CardTagKind::CommandEnabled => tokens.yellow,
+            CardTagKind::Loader(LoaderKind::Forge) => tokens.blue,
+            CardTagKind::Loader(LoaderKind::Neoforge) => tokens.peach,
+            CardTagKind::Loader(LoaderKind::Quilt) => tokens.mauve,
+            CardTagKind::GameMode(GameMode::Survival) => tokens.green,
+            CardTagKind::GameMode(GameMode::Creative) => tokens.mauve,
+            CardTagKind::GameMode(GameMode::Adventure) => tokens.peach,
+            CardTagKind::GameMode(GameMode::Spectator) => tokens.blue,
             _ => Color::TRANSPARENT,
         }
     }
@@ -198,9 +154,7 @@ pub struct ContentCard {
     /// The decoded icon, and the spinner that stands in while it is fetched.
     pub icon: Option<image::Handle>,
     pub icon_loading: bool,
-    /// The trailing action column: `""`, `"favorite"` (heart + link) or `"file"`
-    /// (folder + trash).
-    pub action_kind: String,
+    pub(crate) action_kind: ActionKind,
     pub favorited: bool,
     /// A disabled local mod: struck-through name, dimmed card.
     pub mod_disabled: bool,
@@ -219,7 +173,7 @@ impl ContentCard {
     }
 
     fn action_shown(&self) -> bool {
-        !self.action_kind.is_empty()
+        self.action_kind != ActionKind::None
     }
 }
 
@@ -245,20 +199,16 @@ impl Card {
         }
     }
 
-    /// `icon-size`: 72px for the content lists, 64px for the saves.
     pub fn icon_size(mut self, icon_size: f32) -> Self {
         self.icon_size = icon_size;
         self
     }
 
-    /// `interactive`: the empty-state placeholder that covers an empty grid turns
-    /// the card's own input off.
     pub fn interactive(mut self, interactive: bool) -> Self {
         self.interactive = interactive;
         self
     }
 
-    /// `subtitle-style`.
     pub fn subtitle_style(mut self, subtitle_style: SubtitleStyle) -> Self {
         self.subtitle_style = subtitle_style;
         self
@@ -679,7 +629,7 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
         );
 
         if self.card.action_shown() {
-            let favorite = self.card.action_kind == "favorite";
+            let favorite = self.card.action_kind == ActionKind::Favorite;
             let first = if favorite {
                 if self.card.favorited {
                     "heart"
@@ -867,7 +817,7 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
 
 impl CardWidget {
     fn click_message(&self, pointed: Option<usize>, local: Option<(f32, f32)>) -> Option<Message> {
-        let favorite = self.card.action_kind == "favorite";
+        let favorite = self.card.action_kind == ActionKind::Favorite;
         if let Some(pointed) = pointed {
             return Some(match (favorite, pointed) {
                 (true, 0) => Message::ToggleFavorite,
@@ -899,11 +849,15 @@ fn mix_color(from: Color, to: Color, value: f32) -> Color {
 fn tag_chip(tag: &CardTag, tokens: Tokens) -> Element<'static, Message> {
     let pill = tag.is_pill();
     let words = tag.resolved();
-    let kind = tag.kind.clone();
+    let kind = tag.kind;
     let pill_color = tag.pill_color(tokens);
-    let border_width = if kind == "version" { 1.0 } else { 0.0 };
+    let border_width = if kind == CardTagKind::Version {
+        1.0
+    } else {
+        0.0
+    };
 
-    let color = if !pill || kind == "version" {
+    let color = if !pill || kind == CardTagKind::Version {
         let alpha = if pill { SUBTITLE_ALPHA } else { 0.7 };
         fade(tokens.default_text_color, alpha)
     } else {
@@ -1075,15 +1029,10 @@ fn build_info(
 /// `Card`'s five callbacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `select`: the card's details are opened.
     Select,
-    /// `open-path`: the card's file is revealed in the file manager.
     OpenPath,
-    /// `delete`: the card's file is removed, after the caller's confirmation.
     Delete,
-    /// `toggle-favorite`.
     ToggleFavorite,
-    /// `open-link`: the card's URL is opened in the browser.
     OpenLink,
 }
 
@@ -1098,6 +1047,7 @@ mod tests {
 
     use super::{Card, ContentCard, Message, SubtitleStyle};
     use crate::graphics::Tokens;
+    use crate::overlays::content::model::ActionKind;
 
     #[test]
     fn a_card_draws_at_the_size_the_grid_gave_it() {
@@ -1113,7 +1063,7 @@ mod tests {
         let mut card = ContentCard::new("World", 300.0, 64.0);
         card.has_subtitle = true;
         card.subtitle = "saves/World".into();
-        card.action_kind = "favorite".into();
+        card.action_kind = ActionKind::Favorite;
         let card = Card::new(card)
             .subtitle_style(SubtitleStyle::Folder)
             .icon_size(64.0)

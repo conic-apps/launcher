@@ -2,18 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The account's last launches,
-//! each with the instance and when it ran.
+//! The account's recent launches, each with the instance and when it ran.
 //!
-//! The box is hand-written rather than a `SettingGroup` so its fill can carry the
-//! account's lavender, as the cape card's does.
-//!
-//! Two gaps, both the overlay's to fill:
-//!
-//! * `overflow: elide` has no iced counterpart — the instance names are clipped
-//!   at the box's edge instead of ending in an ellipsis.
-//! * `GameTime.last-played` is not ported yet, so `last_played` carries the same
-//!   sentences.
+//! The box is hand-written so its fill can carry the account's lavender, as the
+//! cape card's does. iced has no text elision, so long instance names are clipped
+//! at the box's edge.
 
 use std::borrow::Cow;
 
@@ -24,14 +17,11 @@ use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
-/// The card's heading and its box.
 const HEADING_SIZE: f32 = 13.5;
 const HEADING_ALPHA: f32 = 0.9;
-/// The box's `border-radius: 8px` and the lavender it is mixed with.
 const BOX_RADIUS: f32 = 8.0;
 const BOX_TINT: f32 = 0.9;
 
-/// The inner layout: `padding-left/right: 16px`, `padding-top/bottom: 12px`.
 const BOX_PADDING: Padding = Padding {
     top: 12.0,
     right: 16.0,
@@ -39,45 +29,50 @@ const BOX_PADDING: Padding = Padding {
     left: 16.0,
 };
 
-/// One row's `height: 32px`, `spacing: 6px`.
 const ROW_HEIGHT: f32 = 32.0;
 const ROW_SPACING: f32 = 6.0;
 
-/// The glyph and the four texts of a row.
 const ICON: &str = "play-circle-outline";
 const ICON_SIZE: f32 = 16.0;
 const NAME_SIZE: f32 = 13.0;
 const VERB_ALPHA: f32 = 0.7;
 const TIME_SIZE: f32 = 11.0;
 const TIME_ALPHA: f32 = 0.45;
-/// `with-alpha(0.509)` on the empty state's line.
 const EMPTY_ALPHA: f32 = 0.509;
 const EMPTY_SIZE: f32 = 12.0;
 
-/// `Recent activity`.
 fn heading() -> &'static str {
     crate::i18n::account::account_details::recent_activity()
 }
 
-/// `launched`.
 fn verb() -> &'static str {
     crate::i18n::account::account_details::launched()
 }
 
-/// `No launches recorded yet`.
 fn empty() -> &'static str {
     crate::i18n::account::account_details::no_launches_recorded_yet()
 }
 
+/// How a launch's relative time is expressed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ActivityKind {
+    JustNow,
+    HoursAgo,
+    Yesterday,
+    MonthDay,
+    YearMonthDay,
+    #[default]
+    Never,
+}
+
 /// One recent launch, for the activity list.
 ///
-/// `kind`/`hours`/`month`/`day`/`year` are what `GameTime.last-played` needs, so
-/// the relative time is formatted (and translated) here rather than being handed
-/// in as a finished sentence.
+/// The relative time is formatted and translated here rather than handed in as a
+/// finished sentence.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccountActivity {
     pub name: String,
-    pub kind: &'static str,
+    pub kind: ActivityKind,
     pub hours: i32,
     pub month: i32,
     pub day: i32,
@@ -87,10 +82,10 @@ pub struct AccountActivity {
 /// The account's recent-launch list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccountDetailsActivity<'a> {
-    /// `AccountDetailsState.name`: whose launches these are, printed on each row.
+    /// Whose launches these are, printed on each row.
     name: Cow<'a, str>,
     activities: Cow<'a, [AccountActivity]>,
-    /// `activities-empty`: the list can be empty for a reason worth saying.
+    /// Whether the empty-list sentence is shown.
     activities_empty: bool,
 }
 
@@ -104,19 +99,16 @@ impl<'a> AccountDetailsActivity<'a> {
         }
     }
 
-    /// `AccountDetailsState.name`.
     pub fn name(mut self, name: impl Into<Cow<'a, str>>) -> Self {
         self.name = name.into();
         self
     }
 
-    /// `AccountDetailsState.activities`.
     pub fn activities(mut self, activities: impl Into<Cow<'a, [AccountActivity]>>) -> Self {
         self.activities = activities.into();
         self
     }
 
-    /// `AccountDetailsState.activities-empty`.
     pub fn activities_empty(mut self, activities_empty: bool) -> Self {
         self.activities_empty = activities_empty;
         self
@@ -217,20 +209,20 @@ impl Default for AccountDetailsActivity<'_> {
 pub enum Message {}
 
 /// The last-played sentence for `(kind, hours, month, day, year)`.
-fn last_played(kind: &str, hours: i32, month: i32, day: i32, year: i32) -> String {
+fn last_played(kind: ActivityKind, hours: i32, month: i32, day: i32, year: i32) -> String {
     match kind {
-        "just-now" => crate::i18n::game::game_time::just_now().to_owned(),
-        "hours-ago" => {
+        ActivityKind::JustNow => crate::i18n::game::game_time::just_now().to_owned(),
+        ActivityKind::HoursAgo => {
             if hours == 1 {
                 crate::i18n::game::game_time::n_1_hour_ago().to_owned()
             } else {
                 format!("{hours} hours ago")
             }
         }
-        "yesterday" => crate::i18n::game::game_time::yesterday().to_owned(),
-        "month-day" => format!("{month}/{day}"),
-        "year-month-day" => format!("{month}/{day}/{year}"),
-        _ => crate::i18n::game::game_time::never_played().to_owned(),
+        ActivityKind::Yesterday => crate::i18n::game::game_time::yesterday().to_owned(),
+        ActivityKind::MonthDay => format!("{month}/{day}"),
+        ActivityKind::YearMonthDay => format!("{month}/{day}/{year}"),
+        ActivityKind::Never => crate::i18n::game::game_time::never_played().to_owned(),
     }
 }
 
@@ -243,7 +235,7 @@ fn fade(mut color: Color, factor: f32) -> Color {
 mod tests {
     use iced::{Element, Theme};
 
-    use super::{AccountActivity, AccountDetailsActivity, last_played};
+    use super::{AccountActivity, AccountDetailsActivity, ActivityKind, last_played};
     use crate::graphics::Tokens;
 
     #[test]
@@ -257,7 +249,7 @@ mod tests {
     fn every_row_prints_its_relative_time() {
         let activities = [AccountActivity {
             name: "1.20.1".to_owned(),
-            kind: "hours-ago",
+            kind: ActivityKind::HoursAgo,
             hours: 3,
             month: 6,
             day: 2,
@@ -272,12 +264,24 @@ mod tests {
 
     #[test]
     fn the_relative_time_sentences() {
-        assert_eq!(last_played("just-now", 0, 0, 0, 0), "Just now");
-        assert_eq!(last_played("hours-ago", 1, 0, 0, 0), "1 hour ago");
-        assert_eq!(last_played("hours-ago", 4, 0, 0, 0), "4 hours ago");
-        assert_eq!(last_played("yesterday", 0, 0, 0, 0), "Yesterday");
-        assert_eq!(last_played("month-day", 0, 6, 2, 2024), "6/2");
-        assert_eq!(last_played("year-month-day", 0, 6, 2, 2024), "6/2/2024");
-        assert_eq!(last_played("", 0, 0, 0, 0), "Never played");
+        assert_eq!(last_played(ActivityKind::JustNow, 0, 0, 0, 0), "Just now");
+        assert_eq!(
+            last_played(ActivityKind::HoursAgo, 1, 0, 0, 0),
+            "1 hour ago"
+        );
+        assert_eq!(
+            last_played(ActivityKind::HoursAgo, 4, 0, 0, 0),
+            "4 hours ago"
+        );
+        assert_eq!(
+            last_played(ActivityKind::Yesterday, 0, 0, 0, 0),
+            "Yesterday"
+        );
+        assert_eq!(last_played(ActivityKind::MonthDay, 0, 6, 2, 2024), "6/2");
+        assert_eq!(
+            last_played(ActivityKind::YearMonthDay, 0, 6, 2, 2024),
+            "6/2/2024"
+        );
+        assert_eq!(last_played(ActivityKind::Never, 0, 0, 0, 0), "Never played");
     }
 }

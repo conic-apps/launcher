@@ -2,32 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The search field and the two
-//! selectors above the instance list.
+//! The search field and the two selectors above the instance list.
 //!
-//! The panel is a surface-0 box with its two left corners rounded, holding a 40px
-//! search row and the 25px dropdown row 12px below it. Its two dropdowns are the
-//! caller's, since a `view` may not read the game state.
-//!
-//! What the port carries, and what stands in:
-//!
-//! * The entrance slides in from `100px` and fades over 500ms `ease-out-quart`,
-//!   50ms after the footer and summary, as one renderer group.
-//! * `search-touch` above the field has no handler: it takes the press so the
-//!   card underneath does not. iced's `button` is `Disabled` — and so draws the
-//!   wrong fill with no hover or press — when it has no message, so the press
-//!   is [`Message::SearchPressed`] and a screen ignores it.
-//! * The placeholder is drawn only while the field is empty *and* unfocused;
-//!   iced's `text_input` draws its own whenever the value
-//!   is empty, so it stays up while an empty field is being edited.
-//! * `shield`'s `scroll-event => { accept }` keeps the list from scrolling under
-//!   the panel. iced captures a wheel through a `MouseArea`'s scroll handler,
-//!   which needs a message, so the wheel reports [`Message::WheelSwallowed`] and
-//!   nothing acts on it.
-//! * `changed clear-sequence => { input.clear-focus() }`: the `FocusManager`
-//!   global is gone, and iced keeps focus in the widget tree. A press on the
-//!   panel's own space reports [`Message::BackgroundPressed`], which is where a
-//!   screen runs `operation::focusable::unfocus()`.
+//! iced's `button` loses its hover and press fills without a message, so the
+//! search button reports [`Message::SearchPressed`]. Capturing the wheel needs a
+//! message, so it reports [`Message::WheelSwallowed`]. A press on the panel's own
+//! space reports [`Message::BackgroundPressed`] so the screen can clear focus.
 
 use std::time::Duration;
 
@@ -44,33 +24,22 @@ use crate::graphics::widgets::AppIcon;
 
 use super::instance_list_dropdown::{self, InstanceListDropdown};
 
-/// `width: 400px`.
 pub const WIDTH: f32 = 400.0;
 
-/// `height: 112px`.
 pub const HEIGHT: f32 = 112.0;
 
-/// The `VerticalLayout`'s `padding`.
 const PADDING: f32 = 16.0;
 
-/// The `VerticalLayout`'s `spacing`.
 const SPACING: f32 = 12.0;
 
-/// `search-row.height`, and the search button's `width`.
 const SEARCH_ROW: f32 = 40.0;
 
-/// `other-row.height`.
 const OTHER_ROW: f32 = 25.0;
 
-/// `border-top-left-radius: 16px` and `border-bottom-left-radius: 16px`; the
-/// right corners are square where the panel meets the list.
 const PANEL_RADIUS: f32 = 16.0;
 
-/// `border-top-left-radius: 8px` and `border-bottom-left-radius: 8px` on the
-/// field, and the same two on the button's other side.
 const FIELD_RADIUS: f32 = 8.0;
 
-/// `font-size: 14px`, on the field and on the placeholder.
 const TEXT_SIZE: f32 = 14.0;
 
 /// The line height iced's `text_input` defaults to.
@@ -80,29 +49,21 @@ const LINE_HEIGHT: f32 = 1.3;
 /// the row.
 const TEXT_PADDING_Y: f32 = (SEARCH_ROW - TEXT_SIZE * LINE_HEIGHT) / 2.0;
 
-/// `padding-left: 16px` on the field's inner `HorizontalLayout`, which is where
-/// the placeholder's `x: 16px` comes from.
 const TEXT_INSET: f32 = 16.0;
 
-/// `AppIcon { size: 20px }`, the search glyph.
 const SEARCH_ICON: f32 = 20.0;
 
-/// `Theme.default-text-color.with-alpha(0.3)`, the field's selection.
 const SELECTION_ALPHA: f32 = 0.3;
 
-/// `Theme.default-text-color.transparentize(0.4)`, the placeholder.
 const PLACEHOLDER_ALPHA: f32 = 0.6;
 
-/// `Theme.surface-0.transparentize(0.6)`, the panel's fill.
 const PANEL_ALPHA: f32 = 0.4;
 
-/// `Theme.surface-2.transparentize(0.2)`, the pressed-out search button's hover.
 const SEARCH_HOVER_ALPHA: f32 = 0.8;
 
 /// This toolbar's messages.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
-    /// `GameState.search-changed(self.text)`.
     SearchChanged(String),
     /// A press on the search button: it has no handler, and this message exists so
     /// iced keeps its hover and press fills.
@@ -138,7 +99,6 @@ impl InstancesListToolBar {
         }
     }
 
-    /// `GameState.search-query`.
     pub fn search_query(mut self, search_query: impl Into<String>) -> Self {
         self.search_query = search_query.into();
         self
@@ -156,8 +116,6 @@ impl InstancesListToolBar {
         self
     }
 
-    /// `GameIntro.played`: the panel slides in from 100px and fades over 500ms,
-    /// 50ms after the footer and summary.
     pub fn intro_played(mut self, played: bool) -> Self {
         self.intro_played = played;
         self
@@ -170,14 +128,11 @@ impl InstancesListToolBar {
                 .height(Length::Fixed(HEIGHT))
                 .padding(Padding::from(PADDING));
 
-        // `body`: one element, so the background slides in with the controls.
         let body = container(body)
             .width(Length::Fixed(WIDTH))
             .height(Length::Fixed(HEIGHT))
             .style(move |_| panel(tokens));
 
-        // `shield`: a bare `Rectangle` takes no pointer events, so the presses
-        // on the panel's own space are swallowed here.
         let shielded = MouseArea::new(body)
             .on_press(Message::BackgroundPressed)
             .on_scroll(|_| Message::WheelSwallowed);
@@ -190,7 +145,6 @@ impl InstancesListToolBar {
             .into()
     }
 
-    /// The field and the search button, 40px tall.
     fn search_row(&self, tokens: Tokens) -> Element<'static, Message> {
         let field = TextInput::new(
             crate::i18n::game::instances_list_tool_bar::search(),
@@ -225,8 +179,6 @@ impl InstancesListToolBar {
 
         let glyph = AppIcon::new(tokens, "search").size(SEARCH_ICON).view();
 
-        // `search-touch` is declared inside the button, so the press lights the
-        // button and goes no further.
         let button = button(glyph)
             .width(Length::Fixed(SEARCH_ROW))
             .height(Length::Fixed(SEARCH_ROW))
@@ -237,7 +189,7 @@ impl InstancesListToolBar {
         row![field, button].height(Length::Fixed(SEARCH_ROW)).into()
     }
 
-    /// `sort` and `group`, each with half the row.
+    /// The two selectors, each with half the row.
     fn other_row(&self, tokens: Tokens) -> Element<'static, Message> {
         row![
             self.sort_dropdown.view(tokens).map(Message::Sort),
@@ -255,8 +207,6 @@ impl Default for InstancesListToolBar {
     }
 }
 
-/// `body`: `Theme.surface-0.transparentize(0.6)` with its two left corners
-/// rounded.
 fn panel(tokens: Tokens) -> iced::widget::container::Style {
     filled(
         alpha(tokens.surface_0, PANEL_ALPHA),
@@ -268,8 +218,6 @@ fn panel(tokens: Tokens) -> iced::widget::container::Style {
     )
 }
 
-/// `search-touch.pressed ? Theme.surface-2 : search-touch.has-hover ?
-/// Theme.surface-2.transparentize(0.2) : Theme.surface-1`.
 fn search_button(tokens: Tokens, status: button::Status) -> button::Style {
     let fill = match status {
         button::Status::Pressed => tokens.surface_2,

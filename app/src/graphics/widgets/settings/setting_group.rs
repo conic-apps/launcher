@@ -13,17 +13,14 @@
 //! and not a styled `container`: iced draws a container's border under its
 //! content.
 //!
-//! `Tokens::setting_group_border` already carries what the two dark flavors do
-//! with it — nothing, unless high contrast, and Mocha's high-contrast hairline
-//! points at Latte's `overlay2` — so the border is the token and nothing here
-//! second-guesses it.
+//! The border comes from [`Tokens::setting_group_border`], which already encodes
+//! the dark flavors' rules.
 //!
 //! There is no per-widget opacity: this file dims the parts it draws, and the
 //! rows are the caller's elements, so a disabled group's rows need
-//! `SettingItem::item_disabled` too. No pointer events reach a disabled group's
-//! controls: this widget simply does not hand its children the event. The wheel
-//! is not handed down either, so the scroller the group sits in still gets
-//! it.
+//! [`crate::graphics::widgets::SettingItem::item_disabled`] too. No pointer
+//! events reach a disabled group's controls; the wheel is not handed down either,
+//! so the scroller the group sits in still gets it.
 
 use std::borrow::Cow;
 
@@ -43,36 +40,35 @@ use iced::{
 use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
 
-/// The title row's `height`, which the label and the reset button are centred
-/// in.
+/// The title row height, in which the label and reset button are centred.
 const TITLE_HEIGHT: f32 = 16.0;
-/// The title `HorizontalLayout`'s `padding-left`.
+/// The title row's left padding.
 const TITLE_PADDING_LEFT: f32 = 8.0;
-/// Its `spacing`, which is the gap between the label and the reset button.
+/// The gap between the label and the reset button.
 const TITLE_SPACING: f32 = 3.0;
 const TITLE_SIZE: f32 = 13.5;
 
-/// The reset button and its `refresh` glyph.
+/// The reset button and its refresh glyph.
 const RESET_SIZE: f32 = 20.0;
 const RESET_RADIUS: f32 = 3.0;
 const RESET_ICON: f32 = 16.0;
-/// `#ffffff1c`.
+/// The reset button's hover fill: white at 11%.
 const RESET_HOVER: Color = Color::from_rgba(1.0, 1.0, 1.0, 28.0 / 255.0);
 const RESET_PRESSED_ALPHA: f32 = 0.8;
-/// The reset button is four pixels taller than the row it sits in: cross-axis
-/// centring puts it at -2.
+/// The reset button is taller than the row it sits in, so it starts above the
+/// row's top edge.
 const RESET_TOP: f32 = (TITLE_HEIGHT - RESET_SIZE) / 2.0;
 
-/// The root `VerticalLayout`'s `spacing`.
+/// The spacing between the title and the rows.
 const SPACING: f32 = 10.0;
-/// The rows' `VerticalLayout`'s `spacing`: the hairline seam between two rows.
+/// The hairline seam between two rows.
 const SEAM: f32 = 1.0;
-/// `group-border`'s `border-radius`.
+/// The group's corner radius.
 const GROUP_RADIUS: f32 = 8.0;
 
-/// `transparentize(0.1)`, the alpha of the title label.
+/// The alpha of the title label.
 const LABEL_ALPHA: f32 = 0.9;
-/// `opacity: group-disabled ? 0.6 : 1.0`.
+/// The alpha of a disabled group.
 const DISABLED_ALPHA: f32 = 0.6;
 
 /// A titled group of settings rows.
@@ -88,7 +84,7 @@ where
     danger: bool,
     group_disabled: bool,
     on_reset: Option<Message>,
-    /// `@children`: the group's rows.
+    /// The group's rows.
     items: Vec<Element<'a, Message, Theme, Renderer>>,
     /// The title label, rebuilt whenever the state its colour depends on
     /// changes: an element cannot be recoloured once built.
@@ -124,40 +120,40 @@ where
         group
     }
 
-    /// `title`: drawn above the rows, with the reset button beside it.
+    /// The title drawn above the rows, with the reset button beside it.
     pub fn title(mut self, title: impl Into<Cow<'a, str>>) -> Self {
         self.title = title.into();
         self.refresh_title();
         self
     }
 
-    /// `resetable`: shows the reset button, which reports `reset`.
+    /// Shows the reset button, which reports [`Self::on_reset`]'s message.
     pub fn resetable(mut self, resetable: bool) -> Self {
         self.resetable = resetable;
         self
     }
 
-    /// `danger`: paints the hairline in `setting-group-danger-border`.
+    /// Paints the hairline in the danger border color.
     pub fn danger(mut self, danger: bool) -> Self {
         self.danger = danger;
         self
     }
 
-    /// `group-disabled`: dims the group and stops its rows taking the pointer.
+    /// Dims the group and stops its rows taking the pointer.
     pub fn group_disabled(mut self, group_disabled: bool) -> Self {
         self.group_disabled = group_disabled;
         self.refresh_title();
         self
     }
 
-    /// `reset`.
+    /// The message the reset button reports.
     pub fn on_reset(mut self, message: Message) -> Self {
         self.on_reset = Some(message);
         self
     }
 
-    /// `opacity: group-disabled ? 0.6 : 1.0`, as the factor this file's own
-    /// colours are multiplied by.
+    /// The factor this file's own colors are multiplied by when the group is
+    /// disabled.
     fn dim(&self) -> f32 {
         if self.group_disabled {
             DISABLED_ALPHA
@@ -166,7 +162,7 @@ where
         }
     }
 
-    /// The hairline: `danger ? setting-group-danger-border : setting-group-border`.
+    /// The hairline color, dimmed when the group is disabled.
     fn border_color(&self) -> Color {
         let color = if self.danger {
             self.tokens.setting_group_danger_border
@@ -187,7 +183,7 @@ where
                     LABEL_ALPHA * self.dim(),
                 ))
                 .width(Length::Fill)
-                // `overflow: elide`: one line, cut by the title row's clip.
+                // iced has no ellipsis; the title keeps one line and is clipped.
                 .wrapping(Wrapping::None)
                 .into()
         });
@@ -592,8 +588,6 @@ where
                 );
             }
 
-            // `opacity: pressed ? 0.8 : 1`, on the button rather than its glyph,
-            // which for a fill and a glyph in one box is the same alpha on both.
             let alpha = LABEL_ALPHA
                 * self.dim()
                 * if state.reset_pressed {
@@ -713,9 +707,7 @@ where
     }
 }
 
-/// Draws the glyph `name` into a `size`-sized box at `at`'s top-left corner,
-/// the way `AppIcon` does: the SVG's view box is scaled to the box, the fill is
-/// painted in `color` unless `no_fill`, and the stroke keeps it.
+/// Draws the glyph `name` into a `size`-sized box at `at`'s top-left corner.
 fn draw_glyph<Renderer>(
     renderer: &mut Renderer,
     at: Rectangle,
@@ -735,8 +727,8 @@ fn is_pointer(event: &Event) -> bool {
     matches!(event, Event::Mouse(_) | Event::Touch(_))
 }
 
-/// With no per-widget opacity, a subtree's opacity multiplies into each colour
-/// instead.
+/// iced has no per-widget opacity, so a subtree's opacity multiplies into each
+/// color instead.
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color

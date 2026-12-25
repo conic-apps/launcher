@@ -37,10 +37,10 @@ const RADIUS: f32 = 4.0;
 /// The only 1.5px hairline among the controls; every other one is 1px.
 const BORDER_WIDTH: f32 = 1.5;
 
-/// `animate background, border-color { duration: 150ms; easing: ease; }`.
+/// The 150ms fill and border transition.
 const DURATION: Duration = Duration::from_millis(150);
 
-/// `opacity: root.checkbox-enabled ? 1.0 : 0.5`.
+/// The alpha of a disabled box.
 const DISABLED: f32 = 0.5;
 
 /// The tick is a 5x9 rectangle holding two 2px bars — one down its right edge,
@@ -49,15 +49,13 @@ const TICK_WIDTH: f32 = 5.0;
 const TICK_HEIGHT: f32 = 9.0;
 const TICK_BAR: f32 = 2.0;
 
-/// `y: (parent.height - self.height) / 2 - 1px`. `x` is unset, which centres the
-/// tick horizontally.
+/// The tick's offset, centred horizontally and one pixel above the middle.
 const TICK_X: f32 = (SIZE - TICK_WIDTH) / 2.0;
 const TICK_Y: f32 = (SIZE - TICK_HEIGHT) / 2.0 - 1.0;
 
 /// The bars are white.
 const TICK_COLOR: Color = Color::WHITE;
 
-/// CSS `ease`.
 const EASE: Easing = Easing::Custom(css_ease);
 
 /// A tick box.
@@ -78,27 +76,25 @@ impl<Message> Checkbox<Message> {
         }
     }
 
-    /// `checked`.
+    /// Whether the box is checked.
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
         self
     }
 
-    /// `checkbox-enabled`: a disabled box keeps its 18x18 area but neither
-    /// hovers nor reports a click, the way a disabled `TouchArea` behaves.
+    /// A disabled box keeps its area but neither hovers nor reports a click.
     pub fn checkbox_enabled(mut self, checkbox_enabled: bool) -> Self {
         self.checkbox_enabled = checkbox_enabled;
         self
     }
 
-    /// The message `toggled` reports. The box never changes `checked` itself:
-    /// its caller drives the selection from the whole row.
+    /// The message reported when toggled. The box never changes `checked`
+    /// itself: its caller drives the selection from the whole row.
     pub fn on_toggle(mut self, message: Message) -> Self {
         self.on_toggle = Some(message);
         self
     }
 
-    /// `background: root.checked ? Theme.latte-lavender : transparent`.
     fn fill(&self) -> Color {
         if self.checked {
             self.tokens.latte_lavender
@@ -107,8 +103,6 @@ impl<Message> Checkbox<Message> {
         }
     }
 
-    /// `border-color: root.checked ? latte-lavender : hover.has-hover ?
-    /// subtext-0 : overlay-0`.
     fn border_color(&self, hovered: bool) -> Color {
         if self.checked {
             self.tokens.latte_lavender
@@ -122,15 +116,14 @@ impl<Message> Checkbox<Message> {
 
 #[derive(Debug)]
 struct State {
-    /// The two `animate`d properties reach different colours, so each fades on
-    /// its own.
+    /// The fill and border reach different colours, so each fades on its own.
     background: Fade,
     border: Fade,
     /// The last interpolated colours, kept because `draw` has no `Instant` to
     /// interpolate with.
     painted: Painted,
     /// Latched between the press and the release, so a drag away from the box
-    /// cancels the click the way `TouchArea` does.
+    /// cancels the click.
     pressed: bool,
     last: Option<(bool, bool)>,
 }
@@ -288,7 +281,6 @@ where
     }
 }
 
-/// `if root.checked: glyph := Rectangle { … transform-rotation: 45deg }`.
 fn draw_tick<Renderer>(renderer: &mut Renderer, bounds: Rectangle, color: Color)
 where
     Renderer: geometry::Renderer,
@@ -403,14 +395,12 @@ fn mix(from: Color, to: Color, t: f32) -> Color {
     }
 }
 
-/// `first` at `t == 1`, `second` at `t == 0`, the factor order Sass's `mix`
-/// lerps its channels with.
+/// `first` at `t == 1`, `second` at `t == 0`.
 fn lerp(first: f32, second: f32, t: f32) -> f32 {
     (first * t + second * (1.0 - t)).clamp(0.0, 1.0)
 }
 
-/// CSS `ease`: `cubic-bezier(0.25, 0.1, 0.25, 1)`, solved for a given time
-/// fraction the way a browser does.
+/// CSS ease, solved for a given time fraction.
 fn css_ease(x: f32) -> f32 {
     const X1: f32 = 0.25;
     const Y1: f32 = 0.1;
@@ -506,8 +496,7 @@ mod tests {
         assert_eq!(halfway.a, 0.5);
     }
 
-    /// The tick sits 6.5px from the left — `x` is unset, which centres it — and
-    /// one pixel above the middle.
+    /// The tick sits 6.5px from the left and one pixel above the middle.
     #[test]
     fn the_tick_sits_where_the_geometry_puts_it() {
         assert_eq!(TICK_X, 6.5);

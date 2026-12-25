@@ -2,13 +2,10 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Language, updates and the three data
-//! roots.
+//! Language, updates and the three data roots.
 //!
-//! The view takes the values as [`GeneralConfig`] and reports what it changed as
-//! its own
-//! [`Message`]. `AppConfig.changed()` is the caller's: every save goes through
-//! one place.
+//! The view takes values as [`GeneralConfig`] and reports changes as [`Message`];
+//! the caller saves them through `ConfigBinding`.
 
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
@@ -19,15 +16,12 @@ use crate::graphics::widgets::controls::dropdown::{
 };
 use crate::graphics::widgets::{Select, SettingCollapse, SettingGroup, SettingItem};
 
-/// The `Dropdown.owner` of the language picker.
+/// The dropdown id of the language picker.
 pub const LANGUAGE_DROPDOWN: &str = "settings-language";
 
-/// The section's `padding-left`/`padding-right` and its `spacing: 16px`.
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
 
-/// `Language`, `Auto update`, `Update channel` and
-/// `Open setup wizard`.
 fn language() -> &'static str {
     crate::i18n::settings::general::language()
 }
@@ -41,22 +35,18 @@ fn open_setup_wizard() -> &'static str {
     crate::i18n::settings::general::open_setup_wizard()
 }
 
-/// `Updates are provided by your package manager`.
 fn package_manager() -> &'static str {
     crate::i18n::settings::general::updates_are_provided_by_your_package_manager()
 }
 
-/// `Controls how frequently the launcher receives updates`.
 fn channel_description() -> &'static str {
     crate::i18n::settings::general::controls_how_frequently_the_launcher_receives_updates()
 }
 
-/// `Follow system`.
 fn follow_system() -> &'static str {
     crate::i18n::settings::general::follow_system()
 }
 
-/// `Data storage`, and the three roots under it.
 fn data_storage() -> &'static str {
     crate::i18n::settings::general::data_storage()
 }
@@ -86,18 +76,18 @@ const LANGUAGE_KEYS: [(&str, &str); 12] = [
     ("pl_pl", "Polski"),
 ];
 
-/// The update channels `AppConfig.update-channel` picks between.
-const CHANNELS: [&str; 2] = ["stable", "beta"];
+/// The update channels the picker offers.
+const CHANNELS: [config::UpdateChannel; 2] =
+    [config::UpdateChannel::Stable, config::UpdateChannel::Beta];
 
-/// The `AppConfig` keys this section reads.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct GeneralConfig<'a> {
     pub language: &'a str,
     /// Whether this install updates itself at all; a package-manager install
     /// does not.
     pub update_self_updating: bool,
     pub auto_update: bool,
-    pub update_channel: &'a str,
+    pub update_channel: config::UpdateChannel,
     pub launcher_location: &'a str,
     pub minecraft_location: &'a str,
     pub instances_location: &'a str,
@@ -138,7 +128,12 @@ mod tables {
     pub(super) fn channels() -> &'static [String] {
         static TABLE: OnceLock<Vec<String>> = OnceLock::new();
 
-        TABLE.get_or_init(|| CHANNELS.iter().map(|name| (*name).to_owned()).collect())
+        TABLE.get_or_init(|| {
+            CHANNELS
+                .iter()
+                .map(|channel| channel.as_str().to_owned())
+                .collect()
+        })
     }
 
     pub(super) fn channel_names() -> &'static [String] {
@@ -150,8 +145,8 @@ mod tables {
         tables[crate::i18n::active().index()].get_or_init(|| {
             CHANNELS
                 .iter()
-                .map(|name| match *name {
-                    "beta" => beta().to_owned(),
+                .map(|channel| match channel {
+                    config::UpdateChannel::Beta => beta().to_owned(),
                     _ => stable().to_owned(),
                 })
                 .collect()
@@ -191,14 +186,13 @@ impl<'a> SettingsGeneral<'a> {
         }
     }
 
-    /// `AppConfig`.
     pub fn config(mut self, config: GeneralConfig<'a>) -> Self {
         self.config = config;
         self
     }
 
-    /// `is-open`: the app-root dropdown currently belongs to the language
-    /// field, which turns its chevron over.
+    /// Whether the app-root dropdown currently belongs to the language field,
+    /// which turns its chevron over.
     pub fn language_open(mut self, language_open: bool) -> Self {
         self.language_open = language_open;
         self
@@ -235,8 +229,10 @@ impl<'a> SettingsGeneral<'a> {
             .trailing(
                 Select::new(tokens, self.channels)
                     .display_name(self.channel_names)
-                    .value(self.config.update_channel)
-                    .on_selected(Message::UpdateChannel)
+                    .value(self.config.update_channel.as_str())
+                    .on_selected(|key| {
+                        Message::UpdateChannel(config::UpdateChannel::from_slug(&key))
+                    })
                     .view(),
             );
 
@@ -301,7 +297,7 @@ pub enum DataRoot {
 }
 
 impl DataRoot {
-    /// The name `AppConfig.pick-data-location` takes.
+    /// The lower-case key naming the root.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Launcher => "launcher",
@@ -311,26 +307,20 @@ impl DataRoot {
     }
 }
 
-/// `SettingsGeneral`'s callbacks, plus the two read off `Navigation` and
-/// `AppConfig`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
-    /// `DropdownSelect.selected`: the new `AppConfig.language`, reported by the
-    /// app-root list the field opened.
+    /// The new language key.
     Language(String),
     /// The language field's open/close press and its anchor.
     LanguageDropdown(DropdownAction),
-    /// `Switch.toggled`, carrying the value the switch is being moved to.
+    /// The switch's new value.
     AutoUpdate(bool),
-    /// `Select.selected`: `"stable"` or `"beta"`.
-    UpdateChannel(String),
-    /// `Navigation.navigate("setup")`.
+    /// The selected update channel.
+    UpdateChannel(config::UpdateChannel),
     OpenSetupWizard,
-    /// `AppConfig.pick-data-location(…)`.
     PickDataLocation(DataRoot),
 }
 
-/// `Stable` and `Beta`, the channel labels.
 fn stable() -> &'static str {
     crate::i18n::settings::general::stable()
 }
@@ -350,7 +340,7 @@ mod tests {
             language: "zh_cn",
             update_self_updating: true,
             auto_update: true,
-            update_channel: "beta",
+            update_channel: config::UpdateChannel::Beta,
             launcher_location: "/tmp/launcher",
             minecraft_location: "/tmp/minecraft",
             instances_location: "/tmp/instances",
@@ -366,7 +356,7 @@ mod tests {
         assert_eq!(section.as_widget().size_hint().width, Length::Fill);
     }
 
-    /// The language keys are the ones `AppConfig.language` stores.
+    /// The language keys are the ones the config stores.
     #[test]
     fn the_language_options_are_the_config_keys() {
         let section = general();
@@ -381,7 +371,7 @@ mod tests {
         assert_eq!(section.languages.len(), 12);
     }
 
-    /// A data root reports the name `pick-data-location` takes.
+    /// A data root names itself.
     #[test]
     fn a_data_root_names_itself() {
         assert_eq!(DataRoot::Launcher.as_str(), "launcher");

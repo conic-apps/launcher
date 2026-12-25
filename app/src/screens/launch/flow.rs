@@ -122,7 +122,7 @@ pub async fn run(
     match launch::launch(options, instance.clone(), sink).await {
         Ok(pid) => {
             // The process id is the one handle a bug report can be correlated
-            // with, against `running.rs`'s own lines about the same process.
+            // against the session registry's own record for the same process.
             log::info!(target: "launch", "the game is up (pid {pid})");
             let quit_app = instance
                 .config

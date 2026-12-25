@@ -2,17 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The feedback rows, the credits and the
-//! licences entry.
+//! The feedback rows, the credits and the licences entry.
 //!
-//! Each row's `clicked` handler calls `AppConfig.open-url` or
-//! `AppConfig.open-path` with a fixed target, so the port reports the target and
-//! leaves opening it to the caller. The last row sets `Dialogs.licenses-visible`,
-//! which is the caller's dialog state.
-//!
-//! The two brand marks are bitmaps. iced decodes those at runtime, so the caller
-//! hands them in as [`image::Handle`]s; a missing handle draws the row without its
-//! icon.
+//! Each row reports a fixed target and leaves opening it or raising the licence
+//! dialog to the caller. The two brand marks arrive as [`image::Handle`]s; a
+//! missing handle draws the row without its icon.
 
 use iced::advanced::image;
 use iced::widget::{Column, container};
@@ -21,11 +15,9 @@ use iced::{Element, Length, Padding};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{SettingGroup, SettingItem};
 
-/// The section's `padding-left`/`padding-right` and its `spacing: 16px`.
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
 
-/// `Feedback` and `Credits`.
 fn feedback_line() -> &'static str {
     crate::i18n::settings::about::feedback()
 }
@@ -33,7 +25,6 @@ fn credits() -> &'static str {
     crate::i18n::settings::about::credits()
 }
 
-/// `Submit feedback` and its description.
 fn submit_feedback() -> &'static str {
     crate::i18n::settings::about::submit_feedback()
 }
@@ -41,7 +32,6 @@ fn submit_feedback_description() -> &'static str {
     crate::i18n::settings::about::open_a_github_issue_remember_to_upload_launcher_logs_when_reporting_bugs()
 }
 
-/// `View source code` and its description.
 fn view_source() -> &'static str {
     crate::i18n::settings::about::view_source_code()
 }
@@ -49,7 +39,6 @@ fn view_source_description() -> &'static str {
     crate::i18n::settings::about::view_the_launcher_source_code_on_github()
 }
 
-/// `View launcher logs` and its description.
 fn view_logs() -> &'static str {
     crate::i18n::settings::about::view_launcher_logs()
 }
@@ -57,36 +46,32 @@ fn view_logs_description() -> &'static str {
     crate::i18n::settings::about::open_the_launcher_log_folder_please_upload_logs_when_reporting_issues()
 }
 
-/// `osu!`, untranslated.
+/// Untranslated.
 const OSU: &str = "osu!";
 
-/// `The UI interaction style of Conic Launcher is inspired by osu!`.
 fn osu_description() -> &'static str {
     crate::i18n::settings::about::the_ui_interaction_style_of_conic_launcher_is_inspired_by_osu()
 }
 
-/// `Catppuccin`, untranslated.
+/// Untranslated.
 const CATPPUCCIN: &str = "Catppuccin";
 
-/// `The four built-in color schemes of Conic Launcher come from Catppuccin`.
 fn catppuccin_description() -> &'static str {
     crate::i18n::settings::about::the_four_built_in_color_schemes_of_conic_launcher_come_from_catppuccin()
 }
 
-/// `Open source projects`.
 fn open_source() -> &'static str {
     crate::i18n::dialogs::licenses_dialog::open_source_projects()
 }
 
-/// The target of the feedback row's `AppConfig.open-url`.
+/// The target of the feedback row.
 pub const ISSUES_URL: &str = "https://github.com/conic-apps/launcher/issues/new/choose";
-/// The target of the source row's `AppConfig.open-url`.
+/// The target of the source row.
 pub const SOURCE_URL: &str = "https://github.com/conic-apps/launcher";
-/// The `logs` root the launcher-log row's `AppConfig.open-path` names.
-pub const LOGS_PATH: &str = "logs";
-/// The target of the osu! row's `AppConfig.open-url`.
+/// The `logs` root the launcher-log row opens.
+/// The target of the osu! row.
 pub const OSU_URL: &str = "https://osu.ppy.sh";
-/// The target of the Catppuccin row's `AppConfig.open-url`.
+/// The target of the Catppuccin row.
 pub const CATPPUCCIN_URL: &str = "https://catppuccin.com";
 
 /// The about section of the settings drawer.
@@ -110,13 +95,13 @@ impl SettingsAbout {
         }
     }
 
-    /// `@image-url("../../assets/images/osu-logo.png")`.
+    /// The osu! mark.
     pub fn osu_logo(mut self, osu_logo: image::Handle) -> Self {
         self.osu_logo = Some(osu_logo);
         self
     }
 
-    /// `@image-url("../../assets/images/catppuccin-circle.png")`.
+    /// The Catppuccin mark.
     pub fn catppuccin_mark(mut self, catppuccin_mark: image::Handle) -> Self {
         self.catppuccin_mark = Some(catppuccin_mark);
         self
@@ -142,7 +127,7 @@ impl SettingsAbout {
                     .icon("document-text")
                     .group_last(true)
                     .navigable(true)
-                    .on_press(Message::OpenPath(LOGS_PATH)),
+                    .on_press(Message::OpenLogs),
             ],
         );
         let feedback = feedback.title(feedback_line());
@@ -198,15 +183,10 @@ impl SettingsAbout {
     }
 }
 
-/// `SettingsAbout`'s callbacks: the three `AppConfig` open calls, each with its
-/// fixed target, plus `Dialogs.licenses-visible = true`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Message {
-    /// `AppConfig.open-url(…)`.
     OpenUrl(&'static str),
-    /// `AppConfig.open-path(…)`.
-    OpenPath(&'static str),
-    /// `Dialogs.licenses-visible = true`.
+    OpenLogs,
     ShowLicenses,
 }
 
@@ -214,7 +194,7 @@ pub enum Message {
 mod tests {
     use iced::{Element, Length};
 
-    use super::{CATPPUCCIN_URL, ISSUES_URL, LOGS_PATH, Message, SOURCE_URL, SettingsAbout};
+    use super::{CATPPUCCIN_URL, ISSUES_URL, Message, SOURCE_URL, SettingsAbout};
     use crate::graphics::theme::Tokens;
 
     /// The section is a full-width block, so the drawer's column measures it.
@@ -226,7 +206,7 @@ mod tests {
         assert_eq!(section.as_widget().size_hint().width, Length::Fill);
     }
 
-    /// The rows open the expected targets.
+    /// The rows carry the expected targets.
     #[test]
     fn the_rows_carry_the_targets() {
         assert_eq!(
@@ -234,7 +214,6 @@ mod tests {
             "https://github.com/conic-apps/launcher/issues/new/choose"
         );
         assert_eq!(SOURCE_URL, "https://github.com/conic-apps/launcher");
-        assert_eq!(LOGS_PATH, "logs");
         assert_eq!(CATPPUCCIN_URL, "https://catppuccin.com");
     }
 

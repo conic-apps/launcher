@@ -3,26 +3,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The overlays' own pressable fill: a rectangle with a click area whose
-//! `background` eases between a resting, a hovered and a pressed colour.
+//! background eases between a resting, a hovered and a pressed colour.
 //!
-//! Four places in the account-add family draw one — the selector's service
+//! The account-add family draws several of these — the selector's service
 //! buttons, the device-code box, the login-link box and the Yggdrasil profile
-//! rows — and they differ only in their colours, sizes and duration. They are
-//! one widget here because an animated background needs a `State` of its own, and
-//! four copies of that state machine is how the four fades would
-//! drift apart.
+//! rows — differing only in colours, sizes and duration. One widget holds the
+//! animated state machine so the fades cannot drift apart.
 //!
-//! This is the wizard's `PointerFill` (`app/src/screens/setup/pointer_fill.rs`)
-//! without the wash it layers over the import and footer buttons: `iced-ui` is a
-//! frontend adapter and cannot name a type from the app crate, so the widget the
-//! two frontends share is written once more rather than the port inventing a
-//! different shape. Two consequences of that shape are kept:
+//! It eases the background colour rather than a hover factor, so a state change
+//! that no pointer makes — a profile row becoming selected — fades as well.
 //!
-//! * It eases the *background colour*, not a hover factor, so a change no pointer
-//!   makes — a profile row becoming selected — fades as well.
-//! * There is no per-widget `opacity` in iced; [`PressableFill::opacity`]
-//!   multiplies into the fill and the border, and the caller applies the same
-//!   factor to the text or icon it puts inside.
+//! iced has no per-widget opacity; [`PressableFill::opacity`] multiplies into the
+//! fill and the border, and the caller applies the same factor to the content it
+//! puts inside.
 
 use std::time::Duration;
 
@@ -79,25 +72,25 @@ impl<'a, Message> PressableFill<'a, Message> {
         }
     }
 
-    /// `background` while neither hovered nor pressed.
+    /// The fill colour while neither hovered nor pressed.
     pub fn rest(mut self, rest: Color) -> Self {
         self.rest = rest;
         self
     }
 
-    /// `background` while hovered.
+    /// The fill colour while hovered.
     pub fn hover(mut self, hover: Color) -> Self {
         self.hover = hover;
         self
     }
 
-    /// `background` while pressed.
+    /// The fill colour while pressed.
     pub fn press(mut self, press: Color) -> Self {
         self.press = press;
         self
     }
 
-    /// The rectangle's `border`, as iced writes one: colour, width and radius.
+    /// The border colour, width and radius.
     pub fn border(mut self, border: Border) -> Self {
         self.border = border;
         self
@@ -128,25 +121,25 @@ impl<'a, Message> PressableFill<'a, Message> {
         self
     }
 
-    /// `animate background { duration: … }`.
+    /// How long the colour transition takes.
     pub fn duration(mut self, duration: Duration) -> Self {
         self.duration = duration;
         self
     }
 
-    /// `opacity: inactive ? 0.6 : 1.0`, multiplied into the fill and the border.
+    /// The opacity multiplier applied to the fill and the border.
     pub fn opacity(mut self, opacity: f32) -> Self {
         self.opacity = opacity;
         self
     }
 
-    /// A `TouchArea` that is not `enabled` takes no pointer at all.
+    /// Whether the control takes pointer input at all.
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
     }
 
-    /// `clicked`.
+    /// The message published on a click.
     pub fn on_press(mut self, message: Message) -> Self {
         self.on_press = Some(message);
         self
@@ -200,7 +193,7 @@ struct State {
     /// The colour `draw` should reach for, kept because `draw` has no `Instant`.
     current: Paint,
     /// Latched between the press and the release, so dragging off the control
-    /// cancels the click the way a `TouchArea` does.
+    /// cancels the click.
     pressed: bool,
     /// The pointer state the last transition was started for.
     last: Option<(bool, bool)>,
@@ -497,8 +490,7 @@ mod tests {
             .press(PRESS)
     }
 
-    /// `background: active ? surface-2 : pressed ? … : hovered ? … : transparent`
-    /// resolves one state at a time, and a press outranks the hover.
+    /// The fill resolves one state at a time, and a press outranks the hover.
     #[test]
     fn a_press_outranks_a_hover_which_outranks_the_rest() {
         let fill = fill();

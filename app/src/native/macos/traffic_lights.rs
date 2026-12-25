@@ -108,8 +108,8 @@ pub fn install() {
     arm_self_check();
 }
 
-/// Keeps the shell's `window.fullscreen` state in step with the window, so the
-/// title bar knows whether to leave room for the traffic lights.
+/// Reports the window's fullscreen state to the shell, so the title bar knows
+/// whether to leave room for the traffic lights.
 fn watch_fullscreen() {
     let block = RcBlock::new(|notification: NonNull<NSNotification>| {
         let notification = unsafe { notification.as_ref() };

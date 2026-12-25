@@ -4,24 +4,19 @@
 
 //! The text and number field.
 //!
-//! The field is iced's `text_input`, styled from [`Tokens`]: its style carries
-//! the background, the border and the focus/error colors, the value, the
-//! placeholder and the selection. iced has no fixed height for it — the height
-//! is the line height plus the padding — so the vertical padding is derived from
-//! the field's 30px.
+//! The field is iced's `text_input`, styled from [`Tokens`]. iced has no fixed
+//! height for it — the height is the line height plus the padding — so the
+//! vertical padding produces the 30px design height.
 //!
-//! `number-only` fields get the stacked step buttons: two `button`s over the
-//! field's right edge, which is why the field and the buttons sit in a `stack`
-//! and not in a `row` — the field has to keep its own border underneath them.
-//! Their chevrons are iced's icon font, the closest glyph this crate can reach
-//! without the icon component.
+//! Number-only fields get stacked step buttons over the field's right edge,
+//! which is why the field and buttons sit in a `Stack`: the field keeps its own
+//! border underneath them. Their chevrons come from iced's icon font.
 //!
-//! Number fields filter instead of refusing input: an edit that would leave a
-//! non-digit is answered with the value the field already had and the field snaps
-//! back.
+//! Number fields filter input: an edit that would leave a non-digit is answered
+//! with the value the field already had and the field snaps back.
 //!
 //! iced reports no blur, so every change goes out through `on_input` and the
-//! caller owns the debounce; `on_edited` is iced's `on_submit`, i.e. Enter.
+//! caller owns the debounce; `on_edited` is iced's `on_submit` (Enter).
 
 use std::rc::Rc;
 
@@ -35,45 +30,45 @@ use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Theme, a
 
 use crate::graphics::theme::Tokens;
 
-/// `height: 30px`.
+/// The field height.
 const HEIGHT: f32 = 30.0;
 
-/// `font-size: 13px`, on both the field and the placeholder.
+/// The font size of the field and the placeholder.
 const TEXT_SIZE: f32 = 13.0;
 
 /// The line height iced's `text_input` defaults to, taken as the text box's
 /// height so that [`PADDING_Y`] can produce [`HEIGHT`].
 const LINE_HEIGHT: f32 = 1.3;
 
-/// `x: 8px`.
+/// The horizontal text inset.
 const TEXT_INSET: f32 = 8.0;
 
-/// `spinner-width: root.number-only ? 17px : 0px`.
+/// Width of the number-only step buttons.
 const SPINNER_WIDTH: f32 = 17.0;
 
-/// The spinner is `parent.height - 2px` tall and holds two buttons.
+/// Each step button's height.
 const STEPPER_HEIGHT: f32 = (HEIGHT - 2.0) / 2.0;
 
-/// `border-top-right-radius: 5px`, and the same on the bottom for the down step.
+/// The step buttons' outer corner radius.
 const STEPPER_RADIUS: f32 = 5.0;
 
-/// `AppIcon { size: 9px }` on both step buttons.
+/// The chevron size on both step buttons.
 const CHEVRON_SIZE: f32 = 9.0;
 
 /// The padding that makes iced's `text_input` [`HEIGHT`] tall with the text
 /// vertically centered.
 const PADDING_Y: f32 = (HEIGHT - TEXT_SIZE * LINE_HEIGHT) / 2.0;
 
-/// `Theme.default-text-color.transparentize(0.1)`, the field's text.
+/// The field text's alpha.
 const LABEL: f32 = 0.9;
 
-/// `Theme.default-text-color.transparentize(0.2)`, the placeholder.
+/// The placeholder alpha.
 const PLACEHOLDER: f32 = 0.8;
 
-/// `Theme.default-text-color.with-alpha(0.3)`, the selection background.
+/// The selection background alpha.
 const SELECTION: f32 = 0.3;
 
-/// `Theme.default-text-color.transparentize(0.25)`, the step buttons' chevrons.
+/// The step buttons' chevron alpha.
 const CHEVRON: f32 = 0.75;
 
 /// The alpha a disabled field paints its colors at, since there is no
@@ -112,27 +107,26 @@ impl<'a, Message> Input<'a, Message> {
         }
     }
 
-    /// `placeholder`.
+    /// The placeholder shown while the value is empty.
     pub fn placeholder(mut self, placeholder: &'a str) -> Self {
         self.placeholder = placeholder;
         self
     }
 
-    /// `input-width`. iced has no `min-width`/`preferred-width` pair, so a field
-    /// that has to stretch next to a fit-content button asks for
-    /// [`Length::Fill`].
+    /// The field's width. iced has no min/preferred width pair, so a field that
+    /// stretches next to a fit-content button asks for [`Length::Fill`].
     pub fn input_width(mut self, width: impl Into<Length>) -> Self {
         self.input_width = width.into();
         self
     }
 
-    /// `number-only`: adds the step buttons and keeps the value to digits.
+    /// Adds the step buttons and keeps the value to digits.
     pub fn number_only(mut self, number_only: bool) -> Self {
         self.number_only = number_only;
         self
     }
 
-    /// `input-enabled`.
+    /// Whether the field accepts input.
     pub fn input_enabled(mut self, enabled: bool) -> Self {
         self.input_enabled = enabled;
         self
@@ -144,25 +138,25 @@ impl<'a, Message> Input<'a, Message> {
         self
     }
 
-    /// `error`: a red border, which outranks the focus outline.
+    /// A red border, which outranks the focus outline.
     pub fn error(mut self, error: bool) -> Self {
         self.error = error;
         self
     }
 
-    /// `value`: the field's text, owned by the caller and handed in per frame.
+    /// The field's text, owned by the caller and handed in per frame.
     pub fn value(mut self, value: impl Into<Cow<'a, str>>) -> Self {
         self.value = value.into();
         self
     }
 
-    /// The in-out property's write-back: every keystroke and every step.
+    /// Reports every keystroke and every step.
     pub fn on_input(mut self, on_input: impl Fn(String) -> Message + 'a) -> Self {
         self.on_input = Some(Rc::new(on_input));
         self
     }
 
-    /// `edited`, as far as iced can report it: the field was submitted.
+    /// Reports submission (Enter).
     pub fn on_edited(mut self, message: Message) -> Self {
         self.on_edited = Some(message);
         self
@@ -243,8 +237,8 @@ impl<'a, Message> Input<'a, Message> {
     }
 }
 
-/// `input-type: number` takes digits only, so text that is not all digits
-/// leaves the field on the value it had.
+/// A number field takes digits only, so text that is not all digits leaves the
+/// field on the value it had.
 fn accepted_text(number_only: bool, current: &str, next: String) -> String {
     if number_only && !next.chars().all(|c| c.is_ascii_digit()) {
         current.to_owned()
@@ -253,8 +247,8 @@ fn accepted_text(number_only: bool, current: &str, next: String) -> String {
     }
 }
 
-/// `step`: a number-only field steps only when its text reads as a number, and
-/// `round` drops the fraction, which is why the stepped value has no decimals.
+/// A number-only field steps only when its text reads as a number; rounding
+/// drops the fraction, so a stepped value has no decimals.
 fn step_message<Message>(
     on_input: &dyn Fn(String) -> Message,
     value: &str,
@@ -369,7 +363,6 @@ fn field_style(
         tokens.controllers_background
     };
 
-    // `error` is checked ahead of the focus test: it outranks the focus outline.
     let border = if error {
         tokens.red
     } else if focused {

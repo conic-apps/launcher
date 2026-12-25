@@ -9,18 +9,15 @@
 //! border as its padding: the 22px cells sit on the inner 22px and the border
 //! makes up the rest of the 24px height.
 //!
-//! Three things iced does not have here. A separator needs a column of its own,
-//! because a `container` can only draw a border on all four sides, which widens
-//! the row by a pixel per separator. The rounded `clip` that trims the end
-//! options' fill to the border radius has no counterpart, so those two corners
-//! stay square. And clearing the focused field when a select is clicked belongs
-//! to the caller here: iced's focus is moved by an operation on the widget tree,
-//! not by a widget.
+//! iced limitations: a separator needs a column of its own because a `container`
+//! can only draw a border on all four sides; the rounded clip that trims end
+//! option fills to the border radius has no counterpart; and clearing focus when
+//! a select is clicked belongs to the caller because iced moves focus by an
+//! operation on the widget tree.
 //!
-//! `display-name` and `option-enabled` are taken as slices parallel to
-//! `options`; a `display-name` that does not reach an option leaves that option
-//! showing its own key, and an `option-enabled` that does not reach it leaves it
-//! enabled.
+//! `display_name` and `option_enabled` are taken as slices parallel to `options`;
+//! a missing `display_name` falls back to the option's own key, and a missing
+//! `option_enabled` leaves the option enabled.
 
 use std::rc::Rc;
 
@@ -29,26 +26,26 @@ use iced::{Background, Border, Color, Element, Length, Padding, Pixels, Shadow, 
 
 use crate::graphics::theme::Tokens;
 
-/// `width: option-label.preferred-width + 16px`.
+/// The horizontal padding added to the label width.
 const CELL_PADDING: f32 = 8.0;
 
-/// `height: 22px`.
+/// The cell height.
 const CELL_HEIGHT: f32 = 22.0;
 
-/// `border-width: 1px`, on the root and on every separator.
+/// The border width on the root and on every separator.
 const BORDER: f32 = 1.0;
 
-/// `border-radius: 4px`.
+/// The outer corner radius.
 const RADIUS: f32 = 4.0;
 
-/// `font-size: 12px`.
+/// The label font size.
 const TEXT_SIZE: f32 = 12.0;
 
-/// `Theme.default-text-color.transparentize(0.1)`.
+/// The label alpha.
 const LABEL: f32 = 0.9;
 
-/// The `opacity: … ? 0.4 : 1.0` of an option that cannot be picked. There is no
-/// per-widget opacity, so its colors carry the alpha.
+/// The alpha of an option that cannot be picked; iced has no per-widget opacity,
+/// so its colors carry the alpha.
 const OPTION_DISABLED: f32 = 0.4;
 
 /// A segmented select.
@@ -62,7 +59,7 @@ pub struct Select<'a, Message> {
 }
 
 impl<'a, Message> Select<'a, Message> {
-    /// `display-name` and `option-enabled` empty, an empty `value`.
+    /// A select with no display names, all options enabled, and an empty value.
     pub fn new(tokens: Tokens, options: &'a [String]) -> Self {
         Self {
             tokens,
@@ -74,32 +71,32 @@ impl<'a, Message> Select<'a, Message> {
         }
     }
 
-    /// `display-name`, parallel to `options`.
+    /// Display names parallel to `options`.
     pub fn display_name(mut self, display_name: &'a [String]) -> Self {
         self.display_name = display_name;
         self
     }
 
-    /// `option-enabled`, parallel to `options`; shorter means the options it
-    /// does not reach are enabled.
+    /// Enabled flags parallel to `options`; shorter leaves the remaining
+    /// options enabled.
     pub fn option_enabled(mut self, option_enabled: &'a [bool]) -> Self {
         self.option_enabled = option_enabled;
         self
     }
 
-    /// `value`: the key of the picked option.
+    /// The key of the picked option.
     pub fn value(mut self, value: &'a str) -> Self {
         self.value = value;
         self
     }
 
-    /// `selected`: the key of the option that was clicked.
+    /// Reports the key of the option that was clicked.
     pub fn on_selected(mut self, on_selected: impl Fn(String) -> Message + 'a) -> Self {
         self.on_selected = Some(Rc::new(on_selected));
         self
     }
 
-    /// `display-name[index]`, falling back to the option's own key.
+    /// The display name at `index`, falling back to the option's own key.
     fn label(&self, index: usize) -> &'a str {
         match self.display_name.get(index) {
             Some(name) => name.as_str(),
@@ -107,8 +104,7 @@ impl<'a, Message> Select<'a, Message> {
         }
     }
 
-    /// `option-enabled[index]`: an array shorter than `options` leaves the
-    /// options it does not reach enabled.
+    /// Whether the option at `index` accepts input; defaults to enabled.
     fn enabled(&self, index: usize) -> bool {
         self.option_enabled.get(index).copied().unwrap_or(true)
     }
@@ -209,7 +205,6 @@ where
         });
 
     match message {
-        // `clicked`: the pointer was released inside the cell.
         Some(message) => mouse_area(cell).on_release(message).into(),
         None => cell.into(),
     }

@@ -2,19 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The live map of a save.
-//!
-//! [`WorldMap`] draws one `Image` per tile at the transform it is handed — `scale`
-//! pixels per block, and the offset of block (0, 0). The caches, the render queue
-//! and the fetch debounce live in [`super::world_map_data`].
-//!
-//! A drag pans by the pointer delta, a precise (trackpad) scroll pans the view,
-//! and a wheel notch zooms about the pointer through an eased glide owned by
-//! [`super::world_map_data::WorldMapBinding`]. Tiles fade in over 100ms the
-//! first time their image arrives, return from the cache at full strength,
-//! magnify with nearest-neighbour filtering, and their range follows the
-//! transform. Pinch and wheel-modifier acceleration remain without an iced
-//! event counterpart.
+//! The live map widget for a save: tiles, transform, gestures and coordinates overlay.
 
 use std::time::Duration;
 
@@ -27,28 +15,56 @@ use iced::{Background, Border, Color, ContentFit, Element, Length, Padding, Pixe
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Loading};
 
-/// `border-radius: 8px`.
 const RADIUS: f32 = 8.0;
 
-/// The 8px between the status overlay's parts, and the spinner's own
-/// `size: 22px` and `stroke-width: 5`.
 const STATUS_SPACING: f32 = 8.0;
 const SPINNER: f32 = 22.0;
 const SPINNER_STROKE: f32 = 5.0;
 const SPINNER_GAP: f32 = 2.0;
 
-/// The error glyph's `size: 16px` and its `font-size: 12px`.
 const ERROR_GLYPH: f32 = 16.0;
 const ERROR_TEXT: f32 = 12.0;
 
-/// The coordinates label: `font-size: 12px`, its 10px inset, 20px of width and
-/// 8px of height around the text, an 8px `inset` from the map's own edges, a 6px
-/// radius and a 1px hairline.
 const COORDS_INSET: f32 = 8.0;
 const COORDS_TEXT_SIZE: f32 = 12.0;
 const COORDS_RADIUS: f32 = 6.0;
 const COORDS_BORDER: f32 = 1.0;
 const COORDS_FILL_ALPHA: f32 = 0.7;
+
+/// Where the cursor coordinates overlay sits inside the map.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CursorPosition {
+    TopLeft,
+    TopCenter,
+    TopRight,
+    CenterLeft,
+    Center,
+    CenterRight,
+    BottomLeft,
+    #[default]
+    BottomCenter,
+    BottomRight,
+}
+
+impl CursorPosition {
+    fn horizontal(self) -> alignment::Horizontal {
+        match self {
+            Self::TopLeft | Self::CenterLeft | Self::BottomLeft => alignment::Horizontal::Left,
+            Self::TopRight | Self::CenterRight | Self::BottomRight => alignment::Horizontal::Right,
+            Self::TopCenter | Self::Center | Self::BottomCenter => alignment::Horizontal::Center,
+        }
+    }
+
+    fn vertical(self) -> alignment::Vertical {
+        match self {
+            Self::TopLeft | Self::TopCenter | Self::TopRight => alignment::Vertical::Top,
+            Self::BottomLeft | Self::BottomCenter | Self::BottomRight => {
+                alignment::Vertical::Bottom
+            }
+            Self::CenterLeft | Self::Center | Self::CenterRight => alignment::Vertical::Center,
+        }
+    }
+}
 
 /// One tile of the map.
 #[derive(Debug, Clone, PartialEq)]
@@ -85,10 +101,8 @@ pub struct WorldMap {
     pub min_scale: f32,
     pub max_scale: f32,
     pub show_cursor_coords: bool,
-    /// `"bottom-center"` unless the overlay says otherwise.
-    pub cursor_coordinates_position: String,
+    pub cursor_coordinates_position: CursorPosition,
     /// Pixels per block, and the screen position of block (0, 0) — the two
-    /// `in-out` properties the zoom glide and the drag wrote.
     pub scale: f32,
     pub offset_x: f32,
     pub offset_y: f32,
@@ -119,7 +133,7 @@ impl WorldMap {
             min_scale: 0.15,
             max_scale: 64.0,
             show_cursor_coords: false,
-            cursor_coordinates_position: "bottom-center".to_owned(),
+            cursor_coordinates_position: CursorPosition::BottomCenter,
             scale: 1.0,
             offset_x: 0.0,
             offset_y: 0.0,
@@ -132,21 +146,17 @@ impl WorldMap {
         }
     }
 
-    /// `center-x` and `center-z`: the spawn the map opens on.
     pub fn center(mut self, center_x: i32, center_z: i32) -> Self {
         self.center_x = center_x;
         self.center_z = center_z;
         self
     }
 
-    /// `dimension`.
     pub fn dimension(mut self, dimension: String) -> Self {
         self.dimension = dimension;
         self
     }
 
-    /// `tile-size`, `water` and the two shading options: the world identity and
-    /// the render request, both of which the caller sends.
     pub fn render_options(
         mut self,
         tile_size: i32,
@@ -161,14 +171,12 @@ impl WorldMap {
         self
     }
 
-    /// `min-scale` and `max-scale`.
     pub fn zoom_limits(mut self, min_scale: f32, max_scale: f32) -> Self {
         self.min_scale = min_scale;
         self.max_scale = max_scale;
         self
     }
 
-    /// `scale`, `offset-x` and `offset-y`.
     pub fn transform(mut self, scale: f32, offset_x: f32, offset_y: f32) -> Self {
         self.scale = scale;
         self.offset_x = offset_x;
@@ -183,27 +191,22 @@ impl WorldMap {
         self
     }
 
-    /// `show-cursor-coords` and `cursor-coordinates-position`.
-    pub fn cursor_coordinates(mut self, position: impl Into<String>) -> Self {
+    pub fn cursor_coordinates(mut self, position: CursorPosition) -> Self {
         self.show_cursor_coords = true;
-        self.cursor_coordinates_position = position.into();
+        self.cursor_coordinates_position = position;
         self
     }
 
-    /// `cursor`: the block under the pointer, when it is over the map.
     pub fn cursor(mut self, cursor: Option<(i32, i32)>) -> Self {
         self.cursor = cursor;
         self
     }
 
-    /// `WorldMapState.tiles`.
     pub fn tiles(mut self, tiles: impl Into<Vec<Tile>>) -> Self {
         self.tiles = tiles.into();
         self
     }
 
-    /// `WorldMapState.loading` and `WorldMapState.error`, which share one status
-    /// overlay.
     pub fn status(mut self, loading: bool, error: String) -> Self {
         self.loading = loading;
         self.error = error;
@@ -215,8 +218,6 @@ impl WorldMap {
         self.tile_size as f32 * self.scale
     }
 
-    /// `snap-x`: a tile boundary rounded to the pixel grid, so two tiles sharing
-    /// an edge round to the same pixel instead of leaving a hairline.
     fn snap(&self, index: i32, origin: f32) -> f32 {
         (index as f32 * self.tile_edge() + origin).round()
     }
@@ -379,21 +380,9 @@ impl WorldMap {
     /// The block under the pointer, pinned to one of the nine positions the
     /// overlay named.
     fn coordinates(&self, tokens: Tokens, x: i32, z: i32) -> Element<'static, Message> {
-        let position = self.cursor_coordinates_position.as_str();
-        let horizontal = if position.ends_with("left") {
-            alignment::Horizontal::Left
-        } else if position.ends_with("right") {
-            alignment::Horizontal::Right
-        } else {
-            alignment::Horizontal::Center
-        };
-        let vertical = if position.starts_with("top") {
-            alignment::Vertical::Top
-        } else if position.starts_with("bottom") {
-            alignment::Vertical::Bottom
-        } else {
-            alignment::Vertical::Center
-        };
+        let position = self.cursor_coordinates_position;
+        let horizontal = position.horizontal();
+        let vertical = position.vertical();
 
         container(
             container(

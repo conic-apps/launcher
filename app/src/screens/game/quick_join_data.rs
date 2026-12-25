@@ -2,28 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! As a projection: the current instance's
-//! targets become the two row lists the panel draws, and the support decides
-//! which tab is on show.
+//! The current instance's quick-join targets as the two row lists the panel
+//! draws; the version's support decides which tab is on show.
 //!
-//! [`load`] is the read, and who calls it and when is the game screen's to
-//! decide. The mapping — [`QuickJoin::project`] — is pure, and the
-//! tests come with it.
-//!
-//! What the controller still owes, recorded so the port does not rediscover it:
-//!
-//! * **The read is spawned.** `load` awaits `instance.toml` and the two
-//!   directories, so the panel shows `loading` until the `Task` that runs it
-//!   reports back with the instance id it was asked about — a late view of an
-//!   instance that is no longer current is dropped, not applied.
-//! * **The icon decode is in the projection.** A world's and a server's icon are
-//!   `data:image/png;base64,` payloads already in memory, so [`icon_handle`]
-//!   decodes without a thread hop; an `image::Handle` carries its bytes.
-//! * **The tab is the screen's.** The tab survives an apply of the same instance
-//!   and resets on a new one; [`mode_after`] keeps that rule as a value the caller
-//!   feeds the previous `GameData.quick_join_kind` into.
-//! * The cache invalidation points (`invalidate` after a launch returns,
-//!   `forget_all` after the listing is re-read) are the screen's reload hook.
+//! [`load`] reads the instance and its worlds and servers; [`QuickJoin::project`]
+//! is pure. The icon decode runs inline because the icons are in-memory data URLs.
 
 // The game screen does not ask for this projection yet: its builder is the next
 // step. The allow goes with it.
@@ -38,8 +21,8 @@ use instance::Instance;
 use storage::LOCATIONS;
 use version::{QuickJoinSupport, Version, resolve_version};
 
-use crate::screens::game::QuickJoinData;
 use crate::screens::game::quick_join::{Kind, Support};
+use crate::screens::game::{QuickJoinData, RelativeTime};
 
 /// The panel is a shortcut, not a second content browser: a long list belongs in
 /// the saves overlay. The cap also bounds the icon reads.
@@ -200,9 +183,7 @@ fn server_item(server: ServerEntry) -> ServerItem {
 /// rows of both lists.
 #[derive(Debug, Clone)]
 pub(crate) struct QuickJoin {
-    /// `quick-join-support`: which tabs exist at all.
     pub support: Support,
-    /// `quick-join-mode`: the tab on show.
     pub mode: Kind,
     /// Whether the read is still in flight.
     pub loading: bool,
@@ -260,7 +241,7 @@ impl QuickJoin {
     }
 }
 
-/// `quick-join-support` as the version's capability allows it.
+/// The version's quick-join capability as the panel's support.
 fn support(support: QuickJoinSupport) -> Support {
     match support {
         QuickJoinSupport::WorldsAndServers => Support::Both,
@@ -269,7 +250,7 @@ fn support(support: QuickJoinSupport) -> Support {
     }
 }
 
-/// `quick-join-mode` after an apply.
+/// The tab to show after an apply.
 ///
 /// A server-only version has nothing to toggle to and an unsupported one shows no
 /// toggle at all, so both are fixed. A version with both keeps the tab the player
@@ -325,68 +306,62 @@ fn icon_handle(url: Option<&str>) -> Option<iced::widget::image::Handle> {
     Some(iced::widget::image::Handle::from_bytes(bytes))
 }
 
-/// `GameTime.last-played`, over the parts [`relative_time`] produced.
+/// The localized last-played line.
 fn last_played(timestamp: Option<u64>, now: DateTime<Local>) -> String {
     match relative_time(timestamp, now) {
-        ("just-now", ..) => crate::i18n::game::game_time::just_now().to_string(),
-        ("hours-ago", 1, ..) => crate::i18n::game::game_time::n_1_hour_ago().to_string(),
-        ("hours-ago", hours, ..) => {
+        RelativeTime::JustNow => crate::i18n::game::game_time::just_now().to_string(),
+        RelativeTime::HoursAgo(1) => crate::i18n::game::game_time::n_1_hour_ago().to_string(),
+        RelativeTime::HoursAgo(hours) => {
             crate::i18n::fill(crate::i18n::game::game_time::hours_ago(), &[&hours])
         }
-        ("yesterday", ..) => crate::i18n::game::game_time::yesterday().to_string(),
-        ("month-day", _, month, day, _) => {
+        RelativeTime::Yesterday => crate::i18n::game::game_time::yesterday().to_string(),
+        RelativeTime::MonthDay { month, day } => {
             crate::i18n::fill(crate::i18n::game::game_time::month_day(), &[&month, &day])
         }
-        ("year-month-day", _, month, day, year) => crate::i18n::fill(
+        RelativeTime::YearMonthDay { month, day, year } => crate::i18n::fill(
             crate::i18n::game::game_time::month_day_year(),
             &[&month, &day, &year],
         ),
-        _ => crate::i18n::game::game_time::never_played().to_string(),
+        RelativeTime::Never => crate::i18n::game::game_time::never_played().to_string(),
     }
 }
 
-/// A world's `LastPlayed` as the parts `GameTime.last-played` formats. The game
-/// stores it in milliseconds.
-///
-/// `overlays/content/controller.rs` has the same projection for a save card; the
-/// two are deliberately separate copies, and one shared helper is a later cleanup,
-/// not a prerequisite.
-fn relative_time(
-    timestamp: Option<u64>,
-    now: DateTime<Local>,
-) -> (&'static str, i32, i32, i32, i32) {
+/// Classifies a world's `LastPlayed` timestamp, stored in milliseconds.
+fn relative_time(timestamp: Option<u64>, now: DateTime<Local>) -> RelativeTime {
     let Some(date) =
         timestamp.and_then(|timestamp| Local.timestamp_millis_opt(timestamp as i64).single())
     else {
-        return ("never", 0, 0, 0, 0);
+        return RelativeTime::Never;
     };
 
     if date.date_naive() == now.date_naive() {
         let hours = (now - date).num_hours().max(0);
         if hours < 1 {
-            return ("just-now", 0, 0, 0, 0);
+            return RelativeTime::JustNow;
         }
-        return ("hours-ago", hours as i32, 0, 0, 0);
+        return RelativeTime::HoursAgo(hours as i32);
     }
     if date.date_naive() == now.date_naive() - chrono::Duration::days(1) {
-        return ("yesterday", 0, 0, 0, 0);
+        return RelativeTime::Yesterday;
     }
     if date.year() == now.year() {
-        return ("month-day", 0, date.month() as i32, date.day() as i32, 0);
+        return RelativeTime::MonthDay {
+            month: date.month() as i32,
+            day: date.day() as i32,
+        };
     }
-    (
-        "year-month-day",
-        0,
-        date.month() as i32,
-        date.day() as i32,
-        date.year(),
-    )
+    RelativeTime::YearMonthDay {
+        month: date.month() as i32,
+        day: date.day() as i32,
+        year: date.year(),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{QuickJoin, icon_handle, last_played, mode_after, relative_time};
     use super::{QuickJoinView, ServerItem, WorldItem};
+    use crate::screens::game::RelativeTime;
     use crate::screens::game::quick_join::{Kind, Support};
     use chrono::{Local, TimeZone};
     use version::QuickJoinSupport;
@@ -579,8 +554,8 @@ mod tests {
             .expect("a valid local time");
 
         assert_eq!(
-            relative_time(Some(earlier.timestamp_millis() as u64), late).0,
-            "yesterday"
+            relative_time(Some(earlier.timestamp_millis() as u64), late),
+            RelativeTime::Yesterday
         );
     }
 }

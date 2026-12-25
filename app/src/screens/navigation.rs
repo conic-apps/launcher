@@ -33,14 +33,13 @@ pub struct Navigation {
     pub leaving: Option<Screen>,
     /// Whether the in-flight move is a `back`, for the directional animations.
     pub back: bool,
-    /// `transition-stage`: `"starting"` holds a screen at its start values for one
-    /// frame, `"running"` plays the swap, `"idle"` is at rest.
+    /// The transition stage: `Starting` holds a screen at its start values for one
+    /// frame, `Running` plays the swap, `Idle` is at rest.
     pub stage: TransitionStage,
 }
 
 impl Navigation {
-    /// `navigate`: leaving `launch` keeps `previous` alone, so back returns to
-    /// wherever the launch was started from.
+    /// Switches the current screen and starts a transition.
     pub fn navigate(&mut self, screen: Screen) {
         if self.current == screen {
             return;
@@ -52,7 +51,7 @@ impl Navigation {
         self.stage = TransitionStage::Starting;
     }
 
-    /// `escape`: back to the game screen when no transient surface wants the key.
+    /// Returns to the game screen when no transient surface wants the key.
     pub fn escape(&mut self) {
         // Set after `navigate`, which clears it: the flag describes the move it
         // just made.
@@ -61,14 +60,14 @@ impl Navigation {
     }
 }
 
-/// `Navigation.transition-stage`.
+/// The navigation transition stage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TransitionStage {
-    /// `"starting"`: the arriving screen is at its start values and has not moved.
+    /// The arriving screen is at its start values and has not moved.
     Starting,
-    /// `"running"`: the swap is playing.
+    /// The swap is playing.
     Running,
-    /// `"idle"`: at rest, and a screen that is only kept mounted may unmount.
+    /// At rest, and a screen that is only kept mounted may unmount.
     #[default]
     Idle,
 }
@@ -80,7 +79,7 @@ pub const SETTLE: Duration = Duration::from_millis(16);
 pub const SWAP: Duration = Duration::from_millis(250);
 
 impl Screens {
-    /// `Navigation.navigate`.
+    /// Switches the shell to `screen`, starting its transition.
     pub(crate) fn navigate(
         &mut self,
         screen: Screen,

@@ -2,12 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The game-update reminder, the
-//! launcher-language hand-off and the high-contrast switch.
+//! The game-update reminder, the launcher-language hand-off and the
+//! high-contrast switch.
 //!
-//! The view takes the values as [`AccessibilityConfig`]
-//! and reports what changed. Arming the palette transition is the caller's,
-//! because the tokens are read from the event loop that owns the theme.
+//! The view takes values as [`AccessibilityConfig`] and reports changes as
+//! [`Message`]. Arming the palette transition is the caller's.
 
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
@@ -15,7 +14,6 @@ use iced::{Element, Length, Padding};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{Select, SettingGroup, SettingItem, Switch};
 
-/// The section's `padding-left`/`padding-right` and its `spacing: 16px`.
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
 
@@ -23,8 +21,6 @@ fn accessibility() -> &'static str {
     crate::i18n::settings::accessibility::accessibility()
 }
 
-/// `Game update reminder`, `Auto-change game language` and its
-/// description.
 fn game_update_reminder() -> &'static str {
     crate::i18n::settings::accessibility::game_update_reminder()
 }
@@ -38,26 +34,24 @@ fn auto_game_lang_description() -> &'static str {
 /// The second group's title, left untranslated.
 const A11Y_GROUP: &str = "无障碍";
 
-/// `High contrast mode`.
 fn high_contrast() -> &'static str {
     crate::i18n::settings::accessibility::high_contrast_mode()
 }
 
-/// The `version-reminder` options, which are the values `AppConfig` stores.
-const REMINDERS: [&str; 3] = ["off", "release", "all"];
+/// The reminder options the picker offers.
+const REMINDERS: [config::VersionReminder; 3] = [
+    config::VersionReminder::Off,
+    config::VersionReminder::Release,
+    config::VersionReminder::All,
+];
 
-/// The `AppConfig` keys this section reads.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct AccessibilityConfig<'a> {
-    /// `"off"`, `"release"` or `"all"`.
-    pub version_reminder: &'a str,
+pub struct AccessibilityConfig {
+    pub version_reminder: config::VersionReminder,
     pub auto_game_lang: bool,
     pub high_contrast: bool,
 }
 
-/// The option tables, materialised once: `Select` and the dropdowns
-/// take slices, and a slice owned by a per-frame struct would tie every element to
-/// it.
 mod tables {
     use std::sync::OnceLock;
 
@@ -66,7 +60,12 @@ mod tables {
     pub(super) fn reminders() -> &'static [String] {
         static TABLE: OnceLock<Vec<String>> = OnceLock::new();
 
-        TABLE.get_or_init(|| REMINDERS.iter().map(|name| (*name).to_owned()).collect())
+        TABLE.get_or_init(|| {
+            REMINDERS
+                .iter()
+                .map(|reminder| reminder.as_str().to_owned())
+                .collect()
+        })
     }
 
     pub(super) fn reminder_names() -> &'static [String] {
@@ -86,18 +85,16 @@ mod tables {
 }
 
 /// The accessibility section of the settings drawer.
-pub struct SettingsAccessibility<'a> {
-    config: AccessibilityConfig<'a>,
-    /// `REMINDERS` and `reminder_names()`, materialised once. Held as `'static`
-    /// slices rather than owned vectors so a `view` borrows the tables and not the
-    /// section: a caller that builds a section per frame can then mount the
-    /// element it returns.
+pub struct SettingsAccessibility {
+    config: AccessibilityConfig,
+    /// Held as `'static` slices so a `view` borrows the tables and not the
+    /// section, which lets a caller build the section per frame.
     reminders: &'static [String],
     reminder_names: &'static [String],
 }
 
-impl<'a> SettingsAccessibility<'a> {
-    pub fn new(config: AccessibilityConfig<'a>) -> Self {
+impl SettingsAccessibility {
+    pub fn new(config: AccessibilityConfig) -> Self {
         Self {
             config,
             reminders: tables::reminders(),
@@ -105,20 +102,21 @@ impl<'a> SettingsAccessibility<'a> {
         }
     }
 
-    /// `AppConfig`.
-    pub fn config(mut self, config: AccessibilityConfig<'a>) -> Self {
+    pub fn config(mut self, config: AccessibilityConfig) -> Self {
         self.config = config;
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let reminder = SettingItem::new(tokens, game_update_reminder())
             .group_first(true)
             .trailing(
                 Select::new(tokens, self.reminders)
                     .display_name(self.reminder_names)
-                    .value(self.config.version_reminder)
-                    .on_selected(Message::VersionReminder)
+                    .value(self.config.version_reminder.as_str())
+                    .on_selected(|key| {
+                        Message::VersionReminder(config::VersionReminder::from_slug(&key))
+                    })
                     .view(),
             );
 
@@ -165,17 +163,11 @@ impl<'a> SettingsAccessibility<'a> {
     }
 }
 
-/// `SettingsAccessibility`'s callbacks, each carrying the value the control is
-/// being moved to. Every one of them is followed by `AppConfig.changed()`, which
-/// is the caller's save.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
-    /// `Select.selected`: the new `AppConfig.version-reminder`.
-    VersionReminder(String),
-    /// `Switch.toggled`: `AppConfig.auto-game-lang`.
+    VersionReminder(config::VersionReminder),
     AutoGameLang(bool),
-    /// `Switch.toggled`: `AppConfig.high-contrast`, which also arms the palette
-    /// transition.
+    /// Also arms the palette transition.
     HighContrast(bool),
 }
 
@@ -186,9 +178,9 @@ mod tests {
     use super::{AccessibilityConfig, Message, SettingsAccessibility};
     use crate::graphics::theme::Tokens;
 
-    fn accessibility() -> SettingsAccessibility<'static> {
+    fn accessibility() -> SettingsAccessibility {
         SettingsAccessibility::new(AccessibilityConfig {
-            version_reminder: "release",
+            version_reminder: config::VersionReminder::Release,
             auto_game_lang: true,
             high_contrast: false,
         })
@@ -203,7 +195,7 @@ mod tests {
         assert_eq!(section.as_widget().size_hint().width, Length::Fill);
     }
 
-    /// The reminder options are the three `AppConfig` stores.
+    /// The reminder options are the three stored values.
     #[test]
     fn the_reminder_options_are_the_config_values() {
         let section = accessibility();

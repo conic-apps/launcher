@@ -7,21 +7,11 @@
 //! The two feeds draw different shapes — a Mojang article is a wide banner with
 //! its picture above the copy, a Java changelog is a square row with the picture
 //! beside it — so [`NewsCardView`] picks between [`NewsBannerCard`] and
-//! [`NewsRowCard`] on `card.kind`.
+//! [`NewsRowCard`] on the card's kind.
 //!
-//! iced lays the flow out itself, so the geometry survives only as
-//! [`NewsCard::height`], which the two cards take as their own height.
-//!
-//! What has no iced counterpart, and where it went:
-//!
-//! * Eliding every run of copy: iced clips text instead of shaping an ellipsis;
-//!   each run keeps its fixed height so the card's box is unchanged.
-//! * `TooltipArea`'s hover, which the card owned through its own `TouchArea`: a
-//!   `button` reports no hover to a sibling, so the
-//!   `crate::i18n::news::news_banner_card::view_in_browser()` hint is
-//!   [`crate::graphics::widgets::TooltipArea`]'s to place. The 160ms backdrop
-//!   ease lives in `NewsCardShell`, and `CardMedia` fades a picture in over 200ms
-//!   as it lands.
+//! iced lays the flow out itself, so each card takes [`NewsCard::height`] as its
+//! own height. iced clips text instead of shaping an ellipsis, so each run keeps
+//! its fixed height.
 
 use std::time::Duration;
 
@@ -40,23 +30,20 @@ use iced::{
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{Loading, TooltipArea};
 
+use news::ChangelogKind;
+
 use super::NewsCard;
 
-/// `border-radius: 8px` on the card and on its artwork.
 const RADIUS: f32 = 8.0;
 
-/// `media-height: 200px`, which matches `layout::NEWS_MEDIA_HEIGHT` in Rust.
 const MEDIA_HEIGHT: f32 = 200.0;
 
-/// `border-radius: 999px` on the date chip and the tag pill.
 const PILL_RADIUS: f32 = 999.0;
 
-/// The banner's copy: `padding: 16px 12px`, `spacing: 4px`.
 const BANNER_PADDING_X: f32 = 16.0;
 const BANNER_PADDING_Y: f32 = 12.0;
 const BANNER_SPACING: f32 = 4.0;
 
-/// The banner's three runs: 22px title, 16px subtitle, 40px description.
 const BANNER_TITLE_SIZE: f32 = 16.0;
 const BANNER_SUBTITLE_SIZE: f32 = 12.0;
 const BANNER_DESCRIPTION_SIZE: f32 = 13.0;
@@ -64,44 +51,34 @@ const BANNER_TITLE_HEIGHT: f32 = 22.0;
 const BANNER_SUBTITLE_HEIGHT: f32 = 16.0;
 const BANNER_DESCRIPTION_HEIGHT: f32 = 40.0;
 
-/// The date chip: `height: 22px` and 10px of padding each side.
 const CHIP_HEIGHT: f32 = 22.0;
 const CHIP_PADDING_X: f32 = 10.0;
 const CHIP_INSET: f32 = 12.0;
 const CHIP_SIZE: f32 = 12.0;
 
-/// `Theme.crust.with-alpha(0.65)`.
 const CHIP_ALPHA: f32 = 0.65;
 
-/// The two card fills: `surface-0` at `transparentize(0.6)` at rest, `surface-1`
-/// at `transparentize(0.4)` under the pointer.
 const REST_ALPHA: f32 = 0.4;
 const HOVER_ALPHA: f32 = 0.6;
 
-/// The row's artwork is as wide as the card is tall times `image-ratio`; the copy
-/// starts 14px after it and leaves 14px at the right.
 const ROW_GAP: f32 = 14.0;
 
-/// The row's top line: `y: 8px`, `height: 18px`, `spacing: 8px`.
 const ROW_LINE_TOP: f32 = 8.0;
 const ROW_LINE_HEIGHT: f32 = 18.0;
 const ROW_LINE_SPACING: f32 = 8.0;
 
-/// The copy under it starts at `y: 32px` and leaves 8px below.
 const ROW_DESCRIPTION_TOP: f32 = 32.0;
 const ROW_DESCRIPTION_BOTTOM: f32 = 8.0;
 const ROW_DESCRIPTION_SIZE: f32 = 12.0;
 
-/// The tag pill: `height: 18px`, 7px of padding each side, a 10px label.
 const TAG_HEIGHT: f32 = 18.0;
 const TAG_PADDING_X: f32 = 7.0;
 const TAG_SIZE: f32 = 10.0;
 
-/// The row's title and date, and the `subtext-0` the date is set in.
+/// The row's title and date sizes.
 const ROW_TITLE_SIZE: f32 = 15.0;
 const ROW_DATE_SIZE: f32 = 12.0;
 
-/// `transparentize(0.1)`, `transparentize(0.3)`.
 const TITLE_ALPHA: f32 = 0.9;
 const DESCRIPTION_ALPHA: f32 = 0.7;
 
@@ -110,8 +87,6 @@ const LOADING_SIZE: f32 = 24.0;
 const LOADING_STROKE: f32 = 4.0;
 const LOADING_GAP: f32 = 8.0;
 
-/// `CardMedia`: an 8px rounded picture that crops rather than letterboxing, with
-/// the spinner over it while it is still being fetched.
 pub struct CardMedia {
     source: Option<image::Handle>,
     loading: bool,
@@ -130,20 +105,16 @@ impl CardMedia {
         }
     }
 
-    /// `source`.
     pub fn source(mut self, source: image::Handle) -> Self {
         self.source = Some(source);
         self
     }
 
-    /// `loading`.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
     }
 
-    /// The box the callers give it: the banner's is full width and 200px tall,
-    /// the row's is the card's height times the image's ratio.
     pub fn bounds(mut self, width: Length, height: Length) -> Self {
         self.width = width;
         self.height = height;
@@ -234,7 +205,6 @@ impl<Message> NewsBannerCard<Message> {
         }
     }
 
-    /// `clicked`.
     pub fn on_clicked(mut self, message: Message) -> Self {
         self.on_clicked = Some(message);
         self
@@ -353,7 +323,6 @@ impl<Message> NewsRowCard<Message> {
         }
     }
 
-    /// `clicked`.
     pub fn on_clicked(mut self, message: Message) -> Self {
         self.on_clicked = Some(message);
         self
@@ -372,12 +341,13 @@ impl<Message> NewsRowCard<Message> {
         };
         let media = media.loading(self.card.image_loading);
 
-        let tag = match self.card.tag.as_str() {
-            "release" => crate::i18n::news::news_card::release().to_owned(),
-            "snapshot" => crate::i18n::news::news_card::snapshot().to_owned(),
-            other => other.to_owned(),
+        let tag = match self.card.tag {
+            Some(ChangelogKind::Release) => crate::i18n::news::news_card::release().to_owned(),
+            Some(ChangelogKind::Snapshot) | None => {
+                crate::i18n::news::news_card::snapshot().to_owned()
+            }
         };
-        let release = is_release(&self.card.tag);
+        let release = self.card.tag == Some(ChangelogKind::Release);
         let pill = container(
             container(
                 text(tag)
@@ -475,7 +445,7 @@ impl<Message> NewsRowCard<Message> {
     }
 }
 
-/// Either shape, picked by `card.kind`.
+/// Either card shape, picked by the card's kind.
 pub struct NewsCardView<Message> {
     card: NewsCard,
     on_clicked: Option<Message>,
@@ -490,7 +460,6 @@ impl<Message> NewsCardView<Message> {
         }
     }
 
-    /// `clicked`.
     pub fn on_clicked(mut self, message: Message) -> Self {
         self.on_clicked = Some(message);
         self
@@ -518,7 +487,6 @@ impl<Message> NewsCardView<Message> {
     }
 }
 
-/// The card as a button-like widget that owns its 160ms background ease.
 fn card_button<Message>(
     tokens: Tokens,
     body: Element<'static, Message>,
@@ -753,11 +721,6 @@ where
     fn state(&self) -> tree::State {
         tree::State::new(NewsCardState::new())
     }
-}
-
-/// The tag pill is green for a release and yellow otherwise.
-fn is_release(tag: &str) -> bool {
-    tag == "release"
 }
 
 /// Replaces the colour's alpha with `factor`.

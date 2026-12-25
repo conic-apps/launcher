@@ -2,29 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The instance list's right-click menu, opened
-//! where the card was right-clicked.
+//! The instance list's right-click context menu.
 //!
-//! Mounted at the app root, because the list's viewport clips its rows and the
-//! menu has to open over the summary and the scrollbar. Every item acts on
-//! [`InstanceMenuOverlay::target`], so opening the menu never changes the
-//! selection; only "Instance settings" switches to it first, which is the
-//! caller's: this reports [`Message::InstanceSettings`] and the caller selects
-//! the instance and opens the overlay.
-//!
-//! What iced cannot express here:
-//!
-//! * The 200ms reveal — a clipped viewport growing from the anchor with the panel
-//!   kept at its final size behind it, faded by `panel-opacity` — is
-//!   [`crate::graphics::widgets::Reveal`], which clips the band as it grows and
-//!   fades what is in it as one picture. The caller keeps the layer mounted for
-//!   the closing half, since iced unmounts an element the moment its layer stops
-//!   asking for it.
-//! * `MenuRow`'s hover and press fills (`surface-0` / `surface-1`). A ported
-//!   `container` does not track the pointer, so a row reports its press and keeps
-//!   its resting fill.
-//! * The dismiss area's `scroll-event => accept`, which keeps a wheel over the
-//!   dim from scrolling the screen below. iced's `mouse_area` reports no wheel.
+//! The reveal keeps the panel at its final size while its clipped viewport grows; the caller keeps it mounted through the closing half.
 
 use iced::widget::{Space, column, container, mouse_area, opaque, row, text};
 use iced::{
@@ -35,47 +15,42 @@ use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 use crate::graphics::widgets::Reveal;
 
-/// `menu-width: 224px`.
 const MENU_WIDTH: f32 = 224.0;
 
-/// The rows box: `padding: 6px; spacing: 2px`.
 const ROWS_PADDING: f32 = 6.0;
 const ROWS_SPACING: f32 = 2.0;
 
-/// `MenuRow`'s `height: 30px`, its 10px padding and its 10px gap, the 16px glyph
-/// and the 13px label.
 const ROW_HEIGHT: f32 = 30.0;
 const ROW_PADDING: f32 = 10.0;
 const ROW_SPACING: f32 = 10.0;
 const ICON_SIZE: f32 = 16.0;
 const LABEL_SIZE: f32 = 13.0;
 
-/// The separator before the red item: `height: 1px`.
 const SEPARATOR_HEIGHT: f32 = 1.0;
 
-/// `panel.border-width: 1px`.
 const BORDER_WIDTH: f32 = 1.0;
 
-/// `drop-shadow-color: #4500611d`, `drop-shadow-blur: 10px`.
 const SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 69.0 / 255.0);
 const SHADOW_BLUR: f32 = 10.0;
 
-/// The window edge the menu keeps clear before it flips.
 const EDGE: f32 = 16.0;
-/// The gap the panel keeps from the window's own edge.
 const WINDOW_MARGIN: f32 = 8.0;
 
-/// `transparentize(0.1)` on a row's label.
 const LABEL_ALPHA: f32 = 0.9;
+
+/// Whether an install or other task is active on the instance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum InstanceTaskState {
+    #[default]
+    Idle,
+    Running,
+}
 
 /// What the instance is doing, which decides the primary row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrimaryKind {
-    /// `InstanceMenu.task != "idle"`.
     Cancel,
-    /// `InstanceMenu.running`.
     Stop,
-    /// `InstanceMenu.installed`.
     Launch,
     /// Neither installed nor running.
     Download,
@@ -95,7 +70,7 @@ impl PrimaryKind {
 #[derive(Debug, Clone, PartialEq)]
 pub struct InstanceMenuOverlay {
     target: String,
-    task: String,
+    task: InstanceTaskState,
     running: bool,
     installed: bool,
     starred: bool,
@@ -112,7 +87,7 @@ impl InstanceMenuOverlay {
     pub fn new() -> Self {
         Self {
             target: String::new(),
-            task: "idle".to_owned(),
+            task: InstanceTaskState::Idle,
             running: false,
             installed: false,
             starred: false,
@@ -124,43 +99,36 @@ impl InstanceMenuOverlay {
         }
     }
 
-    /// `InstanceMenu.target`: the instance every item acts on.
     pub fn target(mut self, target: impl Into<String>) -> Self {
         self.target = target.into();
         self
     }
 
-    /// `InstanceMenu.task`: `"idle"` unless a task is running.
-    pub fn task(mut self, task: impl Into<String>) -> Self {
-        self.task = task.into();
+    pub fn task(mut self, task: InstanceTaskState) -> Self {
+        self.task = task;
         self
     }
 
-    /// `InstanceMenu.running`.
     pub fn running(mut self, running: bool) -> Self {
         self.running = running;
         self
     }
 
-    /// `InstanceMenu.installed`.
     pub fn installed(mut self, installed: bool) -> Self {
         self.installed = installed;
         self
     }
 
-    /// `InstanceMenu.starred`, which names the favourites row.
     pub fn starred(mut self, starred: bool) -> Self {
         self.starred = starred;
         self
     }
 
-    /// `InstanceMenu.visible`.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
     }
 
-    /// `InstanceMenu.anchor-x` and `anchor-y`: where the card was right-clicked.
     pub fn anchor(mut self, x: f32, y: f32) -> Self {
         self.anchor_x = x;
         self.anchor_y = y;
@@ -174,9 +142,8 @@ impl InstanceMenuOverlay {
         self
     }
 
-    /// `primary-kind`.
     pub fn primary_kind(&self) -> PrimaryKind {
-        if self.task != "idle" {
+        if self.task != InstanceTaskState::Idle {
             PrimaryKind::Cancel
         } else if self.running {
             PrimaryKind::Stop
@@ -187,7 +154,6 @@ impl InstanceMenuOverlay {
         }
     }
 
-    /// `primary-text`.
     pub fn primary_text(&self) -> &'static str {
         match self.primary_kind() {
             PrimaryKind::Cancel => crate::i18n::game::instance_menu::cancel(),
@@ -197,8 +163,6 @@ impl InstanceMenuOverlay {
         }
     }
 
-    /// `natural-height`: six 30px rows, the 1px separator and the padding and
-    /// gaps around them.
     pub fn natural_height(&self) -> f32 {
         ROWS_PADDING * 2.0
             + ROW_HEIGHT * 6.0
@@ -207,18 +171,14 @@ impl InstanceMenuOverlay {
             + BORDER_WIDTH * 2.0
     }
 
-    /// `flip-x`: the menu would break the window's 16px edge, so it grows left of
-    /// the pointer.
     pub fn flip_x(&self) -> bool {
         self.anchor_x + MENU_WIDTH + EDGE > self.window_width
     }
 
-    /// `flip-y`: the same upwards.
     pub fn flip_y(&self) -> bool {
         self.anchor_y + self.natural_height() + EDGE > self.window_height
     }
 
-    /// `panel-x`: the horizontal placement, clamped to keep an 8px margin.
     pub fn panel_x(&self) -> f32 {
         let x = if self.flip_x() {
             self.anchor_x - MENU_WIDTH
@@ -232,7 +192,6 @@ impl InstanceMenuOverlay {
         )
     }
 
-    /// `panel-y`.
     pub fn panel_y(&self) -> f32 {
         let y = if self.flip_y() {
             self.anchor_y - self.natural_height()
@@ -381,8 +340,6 @@ impl Default for InstanceMenuOverlay {
     }
 }
 
-/// `InstanceMenuOverlay`'s callbacks, the `InstanceMenu.close()` every row runs
-/// included as [`Message::Close`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
     /// The primary row: cancel, stop, download or launch, by [`PrimaryKind`].
@@ -623,8 +580,6 @@ impl Overlays {
         )))
     }
 
-    /// `toggle-starred` on one instance: the "starred" group is the marker, so
-    /// the write is the group list and the listing is re-read after it.
     pub(crate) fn toggle_starred(
         &mut self,
         key: &str,
@@ -682,7 +637,7 @@ impl Overlays {
 mod tests {
     use iced::{Element, Length, Theme};
 
-    use super::{InstanceMenuOverlay, Message, PrimaryKind};
+    use super::{InstanceMenuOverlay, InstanceTaskState, Message, PrimaryKind};
     use crate::graphics::Tokens;
 
     #[test]
@@ -697,7 +652,9 @@ mod tests {
         let downloading = InstanceMenuOverlay::new();
         assert_eq!(downloading.primary_kind(), PrimaryKind::Download);
 
-        let busy = InstanceMenuOverlay::new().installed(true).task("install");
+        let busy = InstanceMenuOverlay::new()
+            .installed(true)
+            .task(InstanceTaskState::Running);
         assert_eq!(busy.primary_kind(), PrimaryKind::Cancel);
     }
 

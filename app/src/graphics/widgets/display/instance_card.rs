@@ -2,39 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The instance card. The instance settings and the delete-confirmation dialog
-//! draw the same block, so it is one component rather than two near-copies.
+//! The instance card shared by instance settings and the delete confirmation.
 //!
-//! The card is the lavender frame and the content card inset into it. Both are
-//! a `container` carrying a `Border` radius, which draws the frame's lines and
-//! arcs; only the frame's punch-out has no counterpart.
-//!
-//! What a `view` cannot express, and what stands in:
-//!
-//! * The frame is one path with the content card punched out of it, so the
-//!   card's translucent fill lands on whatever is behind the card. Two nested
-//!   boxes paint the frame first and the fill over it, which leaves the card
-//!   body tinted by the frame's lavender where the punch-out keeps it clear. A
-//!   `canvas::Fill` with `fill::Rule::EvenOdd` would draw the same ring, at the
-//!   cost of the two containers.
-//! * iced's `container::clip` narrows the viewport to the bounds rectangle, so a
-//!   corner clips square; the background picture carries the corner radii itself,
-//!   which is the only place the difference showed.
-//! * An elided title: the text is measured 30px short of the row, but a name long
-//!   enough to elide is clipped by the content card rather than ended in an
-//!   ellipsis.
-//! * The title row owns the widget state that animates the edit glyph's scale;
-//!   clearing the focus manager is left to the screen, because iced has no
-//!   window-wide focus to clear.
-//! * A `view` cannot focus a widget, and iced reports no blur.
-//!   [`InstanceCard::name_input_id`] names the field so a screen can run
-//!   `operation::focus` with the id when it sets `name_editing`.
-//! * iced reports every change to the field itself, so the write-back carries
-//!   it: [`InstanceCard::on_name_input`] is where a screen does the work.
-//!   [`InstanceCard::on_name_edited`] is the extra report iced can give — Enter
-//!   in the field, the one point a screen can end an edit from without a blur.
-//! * An `image::Handle` cannot be measured from a `view`, so the card draws the
-//!   picture whenever it was handed one and `has_background` is set.
+//! A bare container cannot read the pointer for the edit glyph's hover scale, so [`NameRow`] does it; iced also has no window-wide focus or blur, so name editing is driven by the caller.
 
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -62,97 +32,115 @@ use iced::{
 use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
 
-/// `height: 60px`.
 const HEIGHT: f32 = 60.0;
 
-/// The frame's `ArcTo` radius.
 const FRAME_RADIUS: f32 = 8.0;
 
-/// The content card's `border-radius`.
 const CONTENT_RADIUS: f32 = 6.0;
 
-/// `Theme.lavender.with-alpha(0.8)`.
 const FRAME_ALPHA: f32 = 0.8;
 
-/// `Theme.surface-0.with-alpha(0.4)`.
 const CONTENT_ALPHA: f32 = 0.4;
 
-/// `Rectangle { x: 16px }`: the colour strip the frame shows on the left.
 const FRAME_LEFT: f32 = 16.0;
 
-/// The frame's 1px on the other three sides of the content card.
 const FRAME_EDGE: f32 = 1.0;
 
-/// The title and the details start 16px into the content card, which puts them
-/// at the card's `x: 32px`.
 const TEXT_INSET: f32 = 16.0;
 
-/// `name-row.y: 9px` less the content card's 1px frame.
 const TITLE_TOP: f32 = 8.0;
 
 const TITLE_HEIGHT: f32 = 16.0;
 const TITLE_SIZE: f32 = 16.0;
 
-/// `AppIcon { size: 16px }`.
 const EDIT_ICON_SIZE: f32 = 16.0;
 
-/// The glyph sits `4px` past the title's own width.
 const EDIT_ICON_GAP: f32 = 4.0;
 
-/// `width: min(self.preferred-width, parent.width - 30px)`: the room the edit
-/// glyph keeps for itself.
 const TITLE_RESERVE: f32 = 30.0;
 
 const EDIT_ICON_NAME: &str = "create-outline";
 
-/// `y: 9px + 16px + 6px` for the details, so the two rows are 6px apart.
 const DETAILS_GAP: f32 = 6.0;
 
 const DETAILS_HEIGHT: f32 = 13.0;
 const DETAILS_SIZE: f32 = 11.0;
 
-/// The details row's `spacing`.
 const DETAILS_SPACING: f32 = 8.0;
 
 const TAG_HEIGHT: f32 = 13.0;
 
-/// Half of the `12px` the tag adds around its label.
 const TAG_PADDING: f32 = 6.0;
 
-/// `border-radius: 100px` on a 13px box, i.e. a pill; both renderers clamp a
-/// radius larger than half the box.
 const TAG_RADIUS: f32 = 100.0;
 
-/// `Image { x: 100px }`: the picture starts this far into the content card.
 const BACKGROUND_INSET: f32 = 100.0;
 
-/// `Theme.default-text-color.transparentize(0.1)`.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// `.transparentize(0.1).with-alpha(0.72)`: the labels keep the default colour
-/// at 0.72, since `with-alpha` sets the alpha rather than shrinking it.
 const SECONDARY_ALPHA: f32 = 0.72;
 
-/// `selection-background-color: Theme.default-text-color.with-alpha(0.3)`.
 const SELECTION_ALPHA: f32 = 0.3;
 
-/// `transform-scale: pressed ? 97% : hovered ? 102% : 100%`.
 const HOVER_SCALE: f32 = 1.02;
 const PRESSED_SCALE: f32 = 0.97;
 
-/// The 100ms linear scale transition.
 const SCALE_DURATION: Duration = Duration::from_millis(100);
 
-/// The fill of the loader tag: the name, lowercased, picks the fill, and an
-/// instance with no loader — or one this list does not name — is vanilla and
-/// draws the green one.
-pub fn tag_color(tokens: Tokens, loader: &str) -> Color {
-    match loader.to_lowercase().as_str() {
-        "quilt" => tokens.mauve,
-        "fabric" => tokens.yellow,
-        "forge" => tokens.blue,
-        "neoforge" => tokens.peach,
-        _ => tokens.green,
+/// The mod loader an instance runs, as the tag names and tints it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ModLoaderKind {
+    #[default]
+    Vanilla,
+    Fabric,
+    Quilt,
+    Forge,
+    Neoforge,
+}
+
+impl ModLoaderKind {
+    /// The name the tag prints.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Vanilla => "Vanilla",
+            Self::Fabric => "Fabric",
+            Self::Quilt => "Quilt",
+            Self::Forge => "Forge",
+            Self::Neoforge => "Neoforge",
+        }
+    }
+
+    /// The lower-case key the instance configuration and the platform APIs use.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Vanilla => "vanilla",
+            Self::Fabric => "fabric",
+            Self::Quilt => "quilt",
+            Self::Forge => "forge",
+            Self::Neoforge => "neoforge",
+        }
+    }
+
+    /// Parses the instance configuration's key or display name.
+    pub fn from_name(name: &str) -> Self {
+        match name.to_ascii_lowercase().as_str() {
+            "fabric" => Self::Fabric,
+            "quilt" => Self::Quilt,
+            "forge" => Self::Forge,
+            "neoforge" | "neo-forge" => Self::Neoforge,
+            _ => Self::Vanilla,
+        }
+    }
+}
+
+/// The fill of the loader tag.
+pub fn tag_color(tokens: Tokens, loader: ModLoaderKind) -> Color {
+    match loader {
+        ModLoaderKind::Quilt => tokens.mauve,
+        ModLoaderKind::Fabric => tokens.yellow,
+        ModLoaderKind::Forge => tokens.blue,
+        ModLoaderKind::Neoforge => tokens.peach,
+        ModLoaderKind::Vanilla => tokens.green,
     }
 }
 
@@ -170,7 +158,7 @@ where
     name_editable: bool,
     name_editing: bool,
     name_input_id: Option<Id>,
-    loader: Cow<'a, str>,
+    loader: ModLoaderKind,
     minecraft_version: Cow<'a, str>,
     has_background: bool,
     card_background: Option<image::Handle>,
@@ -200,7 +188,7 @@ where
             name_editable: false,
             name_editing: false,
             name_input_id: None,
-            loader: Cow::Borrowed(""),
+            loader: ModLoaderKind::Vanilla,
             minecraft_version: Cow::Borrowed(""),
             has_background: false,
             card_background: None,
@@ -213,19 +201,16 @@ where
         }
     }
 
-    /// `name`.
     pub fn name(mut self, name: impl Into<Cow<'a, str>>) -> Self {
         self.name = name.into();
         self
     }
 
-    /// `name-editable`: whether the title row can be edited at all.
     pub fn name_editable(mut self, name_editable: bool) -> Self {
         self.name_editable = name_editable;
         self
     }
 
-    /// `name-editing`: the title row is swapped for a field.
     pub fn name_editing(mut self, name_editing: bool) -> Self {
         self.name_editing = name_editing;
         self
@@ -238,44 +223,36 @@ where
         self
     }
 
-    /// `loader`: the loader's display name, empty for a vanilla instance.
-    pub fn loader(mut self, loader: impl Into<Cow<'a, str>>) -> Self {
-        self.loader = loader.into();
+    pub fn loader(mut self, loader: ModLoaderKind) -> Self {
+        self.loader = loader;
         self
     }
 
-    /// `minecraft-version`.
     pub fn minecraft_version(mut self, minecraft_version: impl Into<Cow<'a, str>>) -> Self {
         self.minecraft_version = minecraft_version.into();
         self
     }
 
-    /// `has-background`: whether the instance has a picture to draw.
     pub fn has_background(mut self, has_background: bool) -> Self {
         self.has_background = has_background;
         self
     }
 
-    /// `card-background`: the decoded picture.
     pub fn card_background(mut self, background: image::Handle) -> Self {
         self.card_background = Some(background);
         self
     }
 
-    /// `playtime`: empty draws no playtime row.
     pub fn playtime(mut self, playtime: &'a str) -> Self {
         self.playtime = playtime;
         self
     }
 
-    /// `version-always`: draw the version row even with no version.
     pub fn version_always(mut self, version_always: bool) -> Self {
         self.version_always = version_always;
         self
     }
 
-    /// The `name` property's write-back. Every keystroke reports the whole new
-    /// value.
     pub fn on_name_input(mut self, on_name_input: impl Fn(String) -> Message + 'a) -> Self {
         self.on_name_input = Some(Rc::new(on_name_input));
         self
@@ -288,7 +265,6 @@ where
         self
     }
 
-    /// `name-clicked`: the title row was clicked while it was not edited.
     pub fn on_name_clicked(mut self, message: Message) -> Self {
         self.on_name_clicked = Some(message);
         self
@@ -298,9 +274,6 @@ where
         let tokens = self.tokens;
         let editing = self.name_editing;
 
-        // `if !root.name-editing` guards the title and
-        // `if root.name-editable && root.name-editing` guards the field, so a
-        // card put into edit mode without an editor draws neither.
         let title = if self.name_editable && editing {
             self.name_field()
         } else if editing {
@@ -324,8 +297,6 @@ where
             on_click: self.on_name_clicked.clone(),
         };
 
-        // `name-row` at y: 9px and `details` at y: 31px, both inside the content
-        // card, which is where the 8px and the 6px come from.
         let body = Column::new()
             .spacing(DETAILS_GAP)
             .width(Length::Fill)
@@ -367,8 +338,6 @@ where
             .into()
     }
 
-    /// `Image { x: 100px; width: parent.width - 100px; height: 100%; image-fit: cover }`,
-    /// flush with the content card's right edge.
     fn background(&self) -> Option<Element<'a, Message, Theme, Renderer>> {
         if !self.has_background {
             return None;
@@ -402,8 +371,6 @@ where
         )
     }
 
-    /// `name-input`: a bare field over the content card, 16px tall like the
-    /// title it replaces.
     fn name_field(&self) -> Element<'a, Message, Theme, Renderer> {
         let tokens = self.tokens;
 
@@ -431,15 +398,9 @@ where
     /// The tag, the Minecraft version and the playtime, 8px apart.
     fn details(&self) -> Row<'a, Message, Theme, Renderer> {
         let tokens = self.tokens;
-        let key = self.loader.clone();
-        let loader = if key.is_empty() {
-            Cow::Borrowed("Vanilla")
-        } else {
-            key.clone()
-        };
-
+        let loader = self.loader;
         let tag = container(
-            text(loader)
+            text(loader.name())
                 .size(Pixels(DETAILS_SIZE))
                 .font(Font {
                     weight: Weight::Medium,
@@ -456,7 +417,7 @@ where
             left: TAG_PADDING,
         })
         .align_y(alignment::Vertical::Center)
-        .style(move |_| filled(tag_color(tokens, key.as_ref()), TAG_RADIUS));
+        .style(move |_| filled(tag_color(tokens, loader), TAG_RADIUS));
 
         let mut details = Row::new().spacing(DETAILS_SPACING);
         details = details
@@ -524,12 +485,9 @@ where
     }
 }
 
-/// The card's title row: the title, and the edit glyph the row animates.
-///
-/// It is a widget of its own because the row hangs both the click and the glyph's
-/// scale (102% hovered, 97% pressed, 100ms) off one area: the pointer's state has
-/// to be read at draw time, which a
-/// composed `mouse_area` cannot give.
+/// The card's title row: the title and the edit glyph, whose scale follows the
+/// pointer over the whole row. A composed `mouse_area` cannot read the pointer at
+/// draw time, so this is a widget of its own.
 struct NameRow<'a, Message, Renderer>
 where
     Renderer: iced::advanced::text::Renderer<Font = Font> + geometry::Renderer,
@@ -545,11 +503,7 @@ where
 struct State {
     hover: Animation<f32>,
     press: Animation<f32>,
-    /// The last interpolated `(hover, press)` progress, kept because `draw` has
-    /// no `Instant` to interpolate with.
     progress: (f32, f32),
-    /// Latched between the press and the release, so a drag away from the row
-    /// cancels the click the way `TouchArea` does.
     pressed: bool,
     last: Option<(bool, bool)>,
 }
@@ -745,7 +699,6 @@ where
         let state = tree.state.downcast_ref::<State>();
         let (hover, press) = state.progress;
 
-        // `transform-scale: pressed ? 97% : hovered ? 102% : 100%`
         let scale = PRESSED_SCALE + (HOVER_SCALE - PRESSED_SCALE) * (1.0 - press);
         let scale = 1.0 + (scale - 1.0) * hover;
 
@@ -771,9 +724,6 @@ where
     }
 }
 
-/// `AppIcon { name: "create-outline"; size: 16px }`, drawn here rather than
-/// through [`crate::graphics::widgets::AppIcon`] because that element is fixed to the
-/// default renderer and this card is generic over its own.
 fn draw_glyph<Renderer>(renderer: &mut Renderer, tokens: Tokens, origin: Point, scale: f32)
 where
     Renderer: geometry::Renderer,
@@ -801,7 +751,6 @@ where
 
     let geometry = frame.into_geometry();
 
-    // `transform-scale` turns about the element's centre, its default origin.
     let center = Point::new(
         origin.x + EDIT_ICON_SIZE / 2.0,
         origin.y + EDIT_ICON_SIZE / 2.0,
@@ -877,14 +826,13 @@ mod tests {
     use iced::{Element, Length, Theme};
 
     use super::{
-        DETAILS_GAP, DETAILS_HEIGHT, FRAME_EDGE, FRAME_LEFT, HEIGHT, InstanceCard, TEXT_INSET,
-        TITLE_HEIGHT, TITLE_TOP, tag_color,
+        DETAILS_GAP, DETAILS_HEIGHT, FRAME_EDGE, FRAME_LEFT, HEIGHT, InstanceCard, ModLoaderKind,
+        TEXT_INSET, TITLE_HEIGHT, TITLE_TOP, tag_color,
     };
     use crate::graphics::theme::{Flavor, Tokens};
 
-    /// The card's own comment puts the title row at (32, 9): 16px of colour
-    /// strip plus 16px of title inset, and 1px of frame plus an 8px top inset.
-    /// The details follow it 6px below the 16px row.
+    /// The content card is inset into the frame and the details follow the title
+    /// row after its gap.
     #[test]
     fn the_rows_sit_where_the_file_says() {
         assert_eq!(FRAME_LEFT + TEXT_INSET, 32.0);
@@ -897,37 +845,38 @@ mod tests {
     fn the_loader_picks_the_tag_colour() {
         let tokens = Tokens::new(Flavor::Mocha, false);
 
-        assert_eq!(tag_color(tokens, "quilt"), tokens.mauve);
-        assert_eq!(tag_color(tokens, "fabric"), tokens.yellow);
-        assert_eq!(tag_color(tokens, "forge"), tokens.blue);
-        assert_eq!(tag_color(tokens, "neoforge"), tokens.peach);
-        assert_eq!(tag_color(tokens, "NeoForge"), tokens.peach);
+        assert_eq!(tag_color(tokens, ModLoaderKind::Quilt), tokens.mauve);
+        assert_eq!(tag_color(tokens, ModLoaderKind::Fabric), tokens.yellow);
+        assert_eq!(tag_color(tokens, ModLoaderKind::Forge), tokens.blue);
+        assert_eq!(tag_color(tokens, ModLoaderKind::Neoforge), tokens.peach);
+        assert_eq!(
+            tag_color(tokens, ModLoaderKind::from_name("NeoForge")),
+            tokens.peach
+        );
     }
 
-    /// `Rectangle { x: 16px; width: parent.width - 16px - 1px; height:
-    /// parent.height - 2px }`: the content card is the frame's colour strip plus
-    /// a 1px edge.
     #[test]
     fn the_content_card_is_inset_into_the_frame() {
         assert_eq!(FRAME_LEFT + FRAME_EDGE, 17.0);
         assert_eq!(HEIGHT - FRAME_EDGE - FRAME_EDGE, 58.0);
     }
 
-    /// The tag colour falls through to the vanilla case, which is the one the
-    /// empty loader of a vanilla instance takes.
     #[test]
     fn the_vanilla_tag_is_green() {
         let tokens = Tokens::new(Flavor::Latte, true);
 
-        assert_eq!(tag_color(tokens, ""), tokens.green);
-        assert_eq!(tag_color(tokens, "liteloader"), tokens.green);
+        assert_eq!(tag_color(tokens, ModLoaderKind::Vanilla), tokens.green);
+        assert_eq!(
+            tag_color(tokens, ModLoaderKind::from_name("liteloader")),
+            tokens.green
+        );
     }
 
     #[test]
     fn the_card_is_a_full_width_sixty_pixel_row() {
         let element: Element<'_, (), Theme, iced::Renderer> = InstanceCard::new(Tokens::default())
             .name("1.21")
-            .loader("Fabric")
+            .loader(ModLoaderKind::Fabric)
             .minecraft_version("1.21.4")
             .on_name_clicked(())
             .on_name_edited(())

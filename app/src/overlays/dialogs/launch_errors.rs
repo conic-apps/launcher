@@ -2,14 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The four dialogs the launch screen raises when
-//! it cannot start a game.
-//!
-//! Each is built on the same [`PopupDialog`] shell as the confirmations: a
-//! warning badge, a centred message, and one "Cancel launch" button that hides
-//! it and goes back. The caller passes the visibility flag in through
-//! [`LaunchErrorDialogs::visible`] and answers [`Message::CancelLaunch`] by
-//! hiding the flag and going back.
+//! The four dialogs the launch screen raises when it cannot start a game. Each
+//! is built on the shared [`PopupDialog`] with a warning badge, a centred
+//! message and one "Cancel launch" button.
 
 use iced::Element;
 
@@ -17,7 +12,6 @@ use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{DialogButton, DialogButtonKind};
 use crate::overlays::dialogs::popup_dialog::PopupDialog;
 
-/// The strings, kept as written for an untranslated locale.
 fn no_account() -> &'static str {
     crate::i18n::launch::launch_dialogs::to_launch_the_game_you_must_have_added_at_least_one_account(
     )
@@ -41,13 +35,9 @@ fn cancel_launch() -> &'static str {
 /// Which of the four launch errors a panel is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LaunchError {
-    /// `Dialogs.no-account-error-visible`.
     NoAccount,
-    /// `Dialogs.no-microsoft-account-error-visible`.
     NoMicrosoftAccount,
-    /// `Dialogs.account-refresh-failed-visible`.
     AccountRefreshFailed,
-    /// `Dialogs.no-suitable-java-error-visible`.
     NoSuitableJava,
 }
 
@@ -87,7 +77,6 @@ impl LaunchErrorDialogs {
         }
     }
 
-    /// The panel's `dialog-visible` flag.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
@@ -113,10 +102,10 @@ impl LaunchErrorDialogs {
     }
 }
 
-/// `LaunchErrorDialogs`' one callback, shared by the four panels.
+/// The callback shared by the four panels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    /// `clicked`: the flag goes down and the navigation stack goes back.
+    /// The flag goes down and the navigation stack goes back.
     CancelLaunch,
 }
 

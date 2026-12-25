@@ -12,6 +12,7 @@ use iced::{Element, Length, Pixels, alignment};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::zoom_transition::{Direction, Phase, ZoomTransition};
 
+use super::ModLoader;
 use super::search_box;
 use super::version_list::{self, LOADER_LIST_ID};
 use super::version_row::{Icon, ROW_HEIGHT, VersionRow};
@@ -34,12 +35,9 @@ pub struct LoaderIcons {
     pub neoforge: Option<Icon>,
 }
 
-/// `ModLoaderChoose`'s callbacks.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ModLoaderChooseMessage {
-    /// The search query changed.
     SearchChanged(String),
-    /// The loader version was picked.
     SelectVersion(String),
     /// The list scrolled; see [`super::MinecraftChooseMessage::Scrolled`].
     Scrolled {
@@ -54,7 +52,7 @@ pub struct ModLoaderChoose<'a> {
     phase: Phase,
     direction: Direction,
     screen_height: f32,
-    loader_type: &'a str,
+    loader_type: ModLoader,
     versions: &'a [String],
     search_query: &'a str,
     content_y: f32,
@@ -63,13 +61,12 @@ pub struct ModLoaderChoose<'a> {
 }
 
 impl<'a> ModLoaderChoose<'a> {
-    /// The chooser at rest: no versions, no loader type and no search.
     pub fn new() -> Self {
         Self {
             phase: Phase::default(),
             direction: Direction::default(),
             screen_height: 0.0,
-            loader_type: "",
+            loader_type: ModLoader::None,
             versions: &[],
             search_query: "",
             content_y: 0.0,
@@ -78,13 +75,11 @@ impl<'a> ModLoaderChoose<'a> {
         }
     }
 
-    /// `phase`: which half of the zoom this screen is playing.
     pub fn phase(mut self, phase: Phase) -> Self {
         self.phase = phase;
         self
     }
 
-    /// `direction`: which way the swap zooms.
     pub fn direction(mut self, direction: Direction) -> Self {
         self.direction = direction;
         self
@@ -97,7 +92,7 @@ impl<'a> ModLoaderChoose<'a> {
     }
 
     /// Which logo the rows carry.
-    pub fn loader_type(mut self, loader_type: &'a str) -> Self {
+    pub fn loader_type(mut self, loader_type: ModLoader) -> Self {
         self.loader_type = loader_type;
         self
     }
@@ -108,13 +103,12 @@ impl<'a> ModLoaderChoose<'a> {
         self
     }
 
-    /// The current search query.
     pub fn search_query(mut self, search_query: &'a str) -> Self {
         self.search_query = search_query;
         self
     }
 
-    /// The scroll offset, in the `Flickable` sign.
+    /// The scroll offset.
     pub fn content_y(mut self, content_y: f32) -> Self {
         self.content_y = content_y;
         self
@@ -134,10 +128,11 @@ impl<'a> ModLoaderChoose<'a> {
 
     fn loader_icon(&self) -> Option<Icon> {
         match self.loader_type {
-            "Fabric" => self.icons.fabric.clone(),
-            "Quilt" => self.icons.quilt.clone(),
-            "Forge" => self.icons.forge.clone(),
-            _ => self.icons.neoforge.clone(),
+            ModLoader::Fabric => self.icons.fabric.clone(),
+            ModLoader::Quilt => self.icons.quilt.clone(),
+            ModLoader::Forge => self.icons.forge.clone(),
+            ModLoader::Neoforge => self.icons.neoforge.clone(),
+            ModLoader::None => None,
         }
     }
 
@@ -203,7 +198,7 @@ impl<'a> ModLoaderChoose<'a> {
 
     fn row(&self, tokens: Tokens, version: &str) -> Element<'a, ModLoaderChooseMessage> {
         let identity = row![
-            text(self.loader_type.to_owned())
+            text(self.loader_type.name().to_owned())
                 .size(Pixels(TYPE_SIZE))
                 .font(tokens.body_font())
                 .color(with_alpha(tokens.default_text_color, TYPE_ALPHA)),
@@ -244,14 +239,14 @@ fn with_alpha(mut color: iced::Color, alpha: f32) -> iced::Color {
 mod tests {
     use iced::{Element, Theme};
 
-    use super::{ModLoaderChoose, ModLoaderChooseMessage};
+    use super::{ModLoader, ModLoaderChoose, ModLoaderChooseMessage};
     use crate::graphics::Tokens;
 
     #[test]
     fn a_screen_without_a_height_still_builds() {
         let versions = ["0.15.11".to_owned(), "0.15.10".to_owned()];
         let choose = ModLoaderChoose::new()
-            .loader_type("Fabric")
+            .loader_type(ModLoader::Fabric)
             .versions(&versions)
             .screen_height(400.0);
 

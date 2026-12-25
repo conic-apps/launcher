@@ -25,6 +25,6 @@ pub use multiplayer_extension::{
     Component, MultiplayerConnect, MultiplayerExtension, MultiplayerExtensionMessage,
 };
 pub use multiplayer_manager::{
-    MultiplayerManager, MultiplayerManagerMessage, MultiplayerPlayer, Screen, screen,
-    screen_direction,
+    MultiplayerManager, MultiplayerManagerMessage, MultiplayerPlayer, PlayerKind, RoomState,
+    Screen, screen, screen_direction,
 };

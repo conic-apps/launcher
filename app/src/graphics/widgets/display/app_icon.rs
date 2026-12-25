@@ -42,22 +42,21 @@ impl<'a, Message> AppIcon<'a, Message> {
         self
     }
 
-    /// `icon-color`: the tint of both passes.
+    /// The tint of both passes.
     pub fn color(mut self, color: Color) -> Self {
         self.color = Some(color);
         self
     }
 
     /// Overrides the stroke width the icon's own file declares, in frame
-    /// pixels. `0` draws no stroke at all, which is `TitleBarActionButton`'s
-    /// default.
+    /// pixels. `0` draws no stroke at all.
     pub fn stroke_width_units(mut self, width: f32) -> Self {
         self.stroke_width = Some(width);
         self
     }
 
-    /// `no-fill`: drops the fill pass and keeps the stroke, which is what a few
-    /// icons need to read as an outline at small sizes.
+    /// Drops the fill pass and keeps the stroke, which a few icons need to read
+    /// as an outline at small sizes.
     pub fn no_fill(mut self, no_fill: bool) -> Self {
         self.no_fill = no_fill;
         self

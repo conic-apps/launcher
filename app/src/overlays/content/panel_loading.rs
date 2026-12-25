@@ -2,17 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The cover a remote panel draws over
-//! itself while its filter form is being built.
-//!
-//! One spinner for the whole panel, because the rows cannot be shown one request
-//! at a time and the list underneath would be a second spinner saying the same
-//! thing.
-//!
-//! The dim and the spinner's mark stay mounted behind [`Animate`]: the dim
-//! fades over 300ms in and 180ms out, and the mark fades while scaling from 0.9
-//! to 1 over the same edges. While closed the gated wrappers draw nothing and
-//! take no input.
+//! The loading cover shown while a remote panel builds its filter form.
 
 use std::time::Duration;
 
@@ -23,15 +13,11 @@ use iced::{Background, Border, Color, Element, Length};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Loading;
 
-/// The cover's `#000000.with-alpha(0.45 * fade)`. Black rather than a palette
-/// color, which would brighten Latte's light `base`.
 const COVER: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);
 
-/// The box the spinner sits in: `64px`, an 8px radius, `Theme.mantle`.
 const BOX: f32 = 64.0;
 const BOX_RADIUS: f32 = 8.0;
 
-/// `Loading { size: 32px; stroke-width: 4; gap: 8 }`.
 const SPINNER: f32 = 32.0;
 const SPINNER_STROKE: f32 = 4.0;
 const SPINNER_GAP: f32 = 8.0;

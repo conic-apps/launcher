@@ -2,16 +2,15 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The dispatcher that maps the navigation's screen
-//! name to a component, and the only thing the shell knows about the screens.
+//! The screen dispatcher: the only thing the shell knows about the screens.
 //!
 //! Each screen owns its state and its messages. The shell hands a screen
 //! `&mut self` plus `&mut Shared` and nothing else, so one screen cannot reach
 //! another's state — the compiler refuses it.
 //!
-//! A screen playing its exit stays mounted while `leaving-screen` is set, which is
-//! why the dispatcher checks a disjunction rather than `current` alone. Every
-//! screen keeps its slot in the stack so its widget state, and therefore its
+//! A screen playing its exit stays mounted while navigation names it as leaving,
+//! so the dispatcher keeps it alongside the current screen.
+//! Every screen keeps its slot in the stack so its widget state, and therefore its
 //! running animation, survives the swap.
 
 pub mod game;
@@ -39,7 +38,7 @@ pub(crate) struct ScreenContext<'a> {
 /// the instance listings they reload.
 #[derive(Clone)]
 pub enum Message {
-    /// `Navigation.navigate`: switch the screen the shell shows.
+    /// Switch the screen the shell shows.
     Navigate(Screen),
     Game(game::Message),
     Launch(launch::Message),
@@ -52,7 +51,7 @@ pub enum Message {
     OpenLaunch,
     /// A listing that also selects one instance as it lands.
     InstancesSelecting(std::sync::Arc<Vec<instance::Instance>>, String),
-    /// The bug listing the game screen's reload produced.
+    /// The listing the game screen's reload produced.
     Instances(std::sync::Arc<Vec<instance::Instance>>),
     /// The quick-join read for one instance came back.
     QuickJoin(std::sync::Arc<(String, crate::screens::game::quick_join_data::QuickJoinView)>),

@@ -2,31 +2,26 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The full text behind a pinned setting
-//! description, on hover.
+//! The full text behind a pinned setting description, on hover.
 //!
-//! Mounted at the app root because the settings collapse and scroll area would
-//! clip it. It is anchored to the description's window position, not the pointer,
+//! Mounted at the app root because the settings panel and scroll area would clip
+//! it. It is anchored to the description's window position, not the pointer,
 //! and grows upwards when there is no room below.
 //!
-//! What iced cannot express here:
+//! iced cannot express:
 //!
-//! * The 200ms `cubic-bezier(0.215, 0.61, 0.355, 1)` growth between one line and
-//!   the wrapped height, and the fade that comes with it. iced applies no
-//!   per-element opacity and a `view` owns no animation, so the panel appears at
-//!   its full height; the caller keeps it mounted and drives the reveal with
+//! * The growth between one line and the wrapped height and its fade: iced applies
+//!   no per-element opacity and a `view` owns no animation, so the panel appears at
+//!   full height. The caller keeps it mounted and drives the reveal with
 //!   [`DescriptionTooltipOverlay::shown`].
-//! * The `closed`/`starting`/`shown`/`leaving` phase machine with its 16ms start
-//!   frame and 240ms leave timer, and the `dismiss()` a screen swap triggers.
-//!   Keeping `over-description` from going stale with the anchor row is the
-//!   caller's, as is resetting it when the row is gone.
-//! * `natural-height`, which reads the label's measured wrapped height. iced lays
-//!   the panel out from its padding, so the caller passes the measurement in and
-//!   the same number decides the upward flip.
+//! * The timers and dismissal of the tooltip lifecycle; the caller owns them and
+//!   keeps the anchor from going stale with its row.
+//! * The wrapped label's measured height: iced lays the panel out from its padding,
+//!   so the caller passes the measurement in and the same number decides the upward
+//!   flip.
 //!
-//! The panel's own hover is not a gap: the `TouchArea`'s `has-hover` is this
-//! component's [`Message::PanelHovered`], so the caller can keep the description
-//! hovered while the pointer is on the panel.
+//! The panel reports its own hover through [`Message::PanelHovered`] so the caller
+//! can keep the description hovered while the pointer is on the panel.
 
 use iced::widget::{container, mouse_area, text};
 use iced::{
@@ -35,24 +30,24 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 
-/// `description-line-height: 18px`, which matches `SettingItem`'s line.
+/// The description line height, matching the settings row's line.
 const DESCRIPTION_LINE_HEIGHT: f32 = 18.0;
 
-/// `panel.border-radius: 8px`.
+/// The panel's corner radius.
 const PANEL_RADIUS: f32 = 8.0;
 
-/// `label.font-size: 12px`, `line-height-factor: 1.1`.
+/// The label's font size and line-height factor.
 const LABEL_SIZE: f32 = 12.0;
 const LABEL_LINE_HEIGHT: f32 = 1.1;
 
-/// `label.color: Theme.default-text-color.transparentize(0.1)`.
+/// The label's alpha factor.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// `panel.drop-shadow-color: #00000071`, `drop-shadow-blur: 16px`.
+/// The panel's drop shadow colour and blur.
 const SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 113.0 / 255.0);
 const SHADOW_BLUR: f32 = 16.0;
 
-/// The `8px` room the panel leaves at the window's top before flipping down.
+/// The room kept at the window's top before flipping down.
 const EDGE_MARGIN: f32 = 8.0;
 
 /// The full-text panel of a pinned description.
@@ -90,21 +85,19 @@ impl DescriptionTooltipOverlay {
         }
     }
 
-    /// `DescriptionTooltip.text`.
+    /// The text the panel draws.
     pub fn text(mut self, text: impl Into<String>) -> Self {
         self.text = text.into();
         self
     }
 
-    /// Whether the panel is up. The phase machine, its timers and the height
-    /// reveal are the caller's.
+    /// Whether the panel is up; the reveal and timers are the caller's.
     pub fn shown(mut self, shown: bool) -> Self {
         self.shown = shown;
         self
     }
 
-    /// `DescriptionTooltip.anchor-x`, `anchor-y` and `anchor-width`: the
-    /// description row's own box, in window coordinates.
+    /// The description row's box, in window coordinates.
     pub fn anchor(mut self, x: f32, y: f32, width: f32) -> Self {
         self.anchor_x = x;
         self.anchor_y = y;
@@ -118,40 +111,38 @@ impl DescriptionTooltipOverlay {
         self
     }
 
-    /// `natural-height`: the wrapped label's measured height plus the insets.
+    /// The wrapped label's measured height plus the insets.
     pub fn natural_height(mut self, natural_height: f32) -> Self {
         self.natural_height = natural_height;
         self
     }
 
-    /// `description-line-height`, which must match `SettingItem`'s line.
+    /// The description line height, which must match the settings row's line.
     pub fn description_line_height(mut self, description_line_height: f32) -> Self {
         self.description_line_height = description_line_height;
         self
     }
 
-    /// `padding-h` and `padding-v`.
+    /// The horizontal and vertical padding.
     pub fn padding(mut self, horizontal: f32, vertical: f32) -> Self {
         self.padding_h = horizontal;
         self.padding_v = vertical;
         self
     }
 
-    /// `frame-width`: the blue hairline around the panel.
+    /// The blue hairline around the panel.
     pub fn frame_width(mut self, frame_width: f32) -> Self {
         self.frame_width = frame_width;
         self
     }
 
-    /// `collapsed-height`: one description line plus the insets, where the reveal
-    /// starts from.
+    /// One description line plus the insets, where the reveal starts from.
     pub fn collapsed_height(&self) -> f32 {
         let inset = self.frame_width + self.padding_v;
         self.description_line_height + 2.0 * inset
     }
 
-    /// `expand-upwards`: no room below, so the panel grows up from the
-    /// description's line instead.
+    /// No room below, so the panel grows up from the description's line instead.
     pub fn expand_upwards(&self) -> bool {
         self.anchor_y + self.natural_height > self.window_height - EDGE_MARGIN
     }
@@ -229,7 +220,7 @@ impl Default for DescriptionTooltipOverlay {
     }
 }
 
-/// `DescriptionTooltip`'s own state the panel reports.
+/// What the panel reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
     /// The pointer entered (`true`) or left (`false`) the panel.

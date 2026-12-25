@@ -2,52 +2,39 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The auth-service selector —
-//! "Microsoft | External | Offline" — and the button it is made of.
+//! The auth-service selector — "Microsoft | External | Offline" — and the
+//! button it is made of.
 //!
-//! A selected button ignores the pointer, so hovering the selected service changes
-//! nothing. [`ServiceButton`] passes the same three fills, and the icon and label
-//! take their alpha from `active` rather than from the pointer.
-//!
-//! `select-enabled` is frozen while a Microsoft login runs, so its progress
-//! cannot be lost by switching away; iced has no per-element opacity, so the 0.6
-//! multiplies into the fills and into the colours this file paints — which is
-//! exact here, since every colour in this file is one of them — and the buttons
-//! are built disabled, which is the pointer half of the cover.
+//! The selector is disabled while a Microsoft login runs, so its progress cannot
+//! be lost by switching away. iced has no per-element opacity, so the alpha
+//! multiplies into the fills and colours here and the buttons are built disabled.
 
 use iced::widget::{row, text};
 use iced::{Color, Element, Length, Padding};
 
 use crate::graphics::Tokens;
 use crate::graphics::widgets::AppIcon;
+use crate::overlays::account_add::Service;
 
 use super::pointer_fill::{Durations, PointerFill};
 
-/// The button's box, radius and inner padding: `width: content.preferred-width`.
 const BUTTON_HEIGHT: f32 = 32.0;
 const BUTTON_RADIUS: f32 = 4.0;
 const BUTTON_PADDING: f32 = 12.0;
-/// The `HorizontalLayout`'s `spacing`.
 const BUTTON_SPACING: f32 = 4.0;
-/// The `AppIcon`'s `size`.
 const ICON_SIZE: f32 = 15.0;
-/// The label's `font-size`.
 const LABEL_SIZE: f32 = 13.0;
-/// `text.with-alpha(active ? 1.0 : 0.7)`.
 const LABEL_ALPHA_ACTIVE: f32 = 1.0;
 const LABEL_ALPHA: f32 = 0.7;
-/// `opacity: select-enabled ? 1.0 : 0.6`.
 const DISABLED_ALPHA: f32 = 0.6;
-/// The selector's `spacing` between two buttons.
 const SELECT_SPACING: f32 = 4.0;
-/// `animate background { duration: 100ms }`.
 const DURATION: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// This selector's message.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `selected`: which auth service the user picked.
-    Selected(&'static str),
+    /// Which auth service the user picked.
+    Selected(Service),
 }
 
 /// One service button.
@@ -70,31 +57,27 @@ impl<'a> ServiceButton<'a> {
         }
     }
 
-    /// `label`.
     pub fn label(mut self, label: &'a str) -> Self {
         self.label = label;
         self
     }
 
-    /// `icon`: the name of the glyph in the icon set.
+    /// The glyph's name in the icon set.
     pub fn icon(mut self, icon: &'a str) -> Self {
         self.icon = icon;
         self
     }
 
-    /// `active`: the selected service.
     pub fn active(mut self, active: bool) -> Self {
         self.active = active;
         self
     }
 
-    /// The `select-enabled` half of the selector's freeze.
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
     }
 
-    /// `clicked`.
     pub fn on_press(mut self, message: Message) -> Self {
         self.on_press = Some(message);
         self
@@ -159,39 +142,37 @@ impl<'a> ServiceButton<'a> {
 }
 
 /// The auth-service selector.
-pub struct SetupAccountAddSelect<'a> {
-    value: &'a str,
+pub struct SetupAccountAddSelect {
+    value: Service,
     select_enabled: bool,
 }
 
-impl<'a> SetupAccountAddSelect<'a> {
-    pub fn new(value: &'a str) -> Self {
+impl SetupAccountAddSelect {
+    pub fn new(value: Service) -> Self {
         Self {
             value,
             select_enabled: true,
         }
     }
 
-    /// `value`: `"microsoft"`, `"yggdrasil"` or `"offline"`.
-    pub fn value(mut self, value: &'a str) -> Self {
+    pub fn value(mut self, value: Service) -> Self {
         self.value = value;
         self
     }
 
-    /// `select-enabled`.
     pub fn select_enabled(mut self, select_enabled: bool) -> Self {
         self.select_enabled = select_enabled;
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
+    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let opacity = if self.select_enabled {
             1.0
         } else {
             DISABLED_ALPHA
         };
 
-        let button = |label: &'static str, icon: &'static str, service: &'static str| {
+        let button = |label: &'static str, icon: &'static str, service: Service| {
             ServiceButton::new(label, icon)
                 .active(self.value == service)
                 .enabled(self.select_enabled)
@@ -203,17 +184,17 @@ impl<'a> SetupAccountAddSelect<'a> {
             button(
                 crate::i18n::account::account_add_select::microsoft(),
                 "logo-microsoft",
-                "microsoft",
+                Service::Microsoft,
             ),
             button(
                 crate::i18n::account::account_add_select::external(),
                 "extension-puzzle-outline",
-                "yggdrasil",
+                Service::Yggdrasil,
             ),
             button(
                 crate::i18n::account::account_add_select::offline(),
                 "cloud-offline-outline",
-                "offline",
+                Service::Offline,
             ),
         ]
         .spacing(SELECT_SPACING)

@@ -2,34 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The grouped instance list the game
-//! screen is built around.
+//! The grouped instance list the game screen is built around.
 //!
-//! [`InstancesList`] composes the [`InstancesListToolBar`] pinned over the top
-//! right, the empty state and [`InstanceListContent`], whose view is a custom
-//! list viewport. A row is an [`InstanceListCard`] or an [`InstanceGroupRow`]
-//! with the geometry Rust computed for it.
-//!
-//! The viewport owns:
-//!
-//! * Rows are placed at the model's `row-y` and their own `flip` flag. A reorder
-//!   glides on the 400ms `ease-out-quint` FLIP, a collapse on the 300ms cubic
-//!   curve; the rail x follows the animated y. A collapsed group's cards stay in
-//!   the model at their open positions and fade to zero in place.
-//! * The entrance: the list jumps to the current row, captures that top, then
-//!   plays a 40px / opacity intro over 300ms
-//!   `ease-out-quart` at 165ms plus 30ms per row in the viewport; rows added
-//!   later play `appear-dx` 24px / opacity after the 50ms reveal delay.
-//! * The smooth scroll (`lerp: 0.16` per 60Hz frame, `wheel-step: 2`, trackpad
-//!   pixels applied directly), the collapse/expand locks (`settling`,
-//!   `toggle-locked`), the Alt-wheel selection step, selection centring and the
-//!   opened-group scroll all live in the same widget state.
-//! * The scrollbar: a 6px track inset from the top and bottom, a thumb that widens
-//!   from 8px to 10px and scales to 90% while dragged, and the intro fade/slide.
-//!
-//! The frame shapes, fills and interaction states stay with each row: the card's
-//! hover, press, current nudge/scale and background fade, and the group's hover
-//! and chevron turn.
+//! [`InstancesList`] composes the toolbar pinned over the top right, the empty
+//! state and [`InstanceListContent`], a custom list viewport. The viewport places
+//! rows at the model's geometry and owns row animations, smooth scroll,
+//! collapse/expand locks, selection and the scrollbar.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -58,151 +36,106 @@ use crate::graphics::Tokens;
 use crate::graphics::icons;
 use crate::graphics::motion::EASE as CSS_EASE;
 use crate::graphics::widgets::AppIcon;
+use crate::graphics::widgets::ModLoaderKind;
 use iced::widget::Animate;
 
 use super::instance_list_tool_bar::{self, InstancesListToolBar};
 
-/// `width: 480px`, on both rows.
 const ROW_WIDTH: f32 = 480.0;
 
-/// `InstanceListCard`'s `height: 56px` and `InstanceGroupRow`'s `height: 40px`.
 const CARD_HEIGHT: f32 = 56.0;
 const GROUP_HEIGHT: f32 = 40.0;
 
-/// Both rows' `y: 2px`, applied by the content.
 const ROW_TOP: f32 = 2.0;
 
-/// The outer frame's `ArcTo` radii, 8px on both rows.
 const FRAME_RADIUS: f32 = 8.0;
 
-/// The content card's and the group card's `border-radius: 6px`.
 const CONTENT_RADIUS: f32 = 6.0;
 
-/// `InstanceListCard`'s content card at `x: 16px`, and `InstanceGroupRow`'s at
-/// `x: 20px`.
 pub const CARD_LEFT: f32 = 16.0;
 const GROUP_LEFT: f32 = 20.0;
 
-/// The frame's 1px above, below and to the right of both content cards.
 const FRAME_EDGE: f32 = 1.0;
 const FRAME_RIGHT: f32 = 3.0;
 
-/// `Theme.lavender`/`Theme.surface-1` at `with-alpha(0.85)`, and the group's
-/// `accent.with-alpha(0.8)`.
 const FRAME_ALPHA: f32 = 0.85;
 const GROUP_FRAME_ALPHA: f32 = 0.8;
 
-/// `Theme.surface-0`'s three alphas on the content card.
 const CONTENT_ALPHA: f32 = 0.4;
 const CONTENT_HOVER_ALPHA: f32 = 0.8;
 
-/// `Theme.default-text-color.transparentize(0.1)`, on the card's name, the
-/// group's title and the last-played value.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// The name's `font-size: 15.2px`.
 const NAME_SIZE: f32 = 15.2;
 
-/// The name's `x: 16px + 16px` and `y: 8px`, measured from the row's own box.
 const TEXT_INSET: f32 = 16.0;
 const NAME_TOP: f32 = 8.0;
 
-/// The details' `y: 27px` and `height: 14px`.
 const DETAILS_TOP: f32 = 27.0;
 const DETAILS_HEIGHT: f32 = 14.0;
 
-/// The details' `width: parent.width - 48px`, which leaves 13px of the content
-/// card after the 32px it starts at.
 const DETAILS_RIGHT: f32 = 13.0;
 
-/// The details' and the group title row's `spacing: 8px`.
 const DETAILS_SPACING: f32 = 8.0;
 
-/// The tag's and the count badge's `font-size: 10px`.
 const TAG_SIZE: f32 = 10.0;
 
-/// `height: 13px` on both pills, and `border-radius: 100px`.
 const TAG_HEIGHT: f32 = 13.0;
 const TAG_RADIUS: f32 = 100.0;
 
-/// Half of the `12px` both pills add around their text.
 const TAG_PADDING: f32 = 6.0;
 
-/// `font-size: 10px` on the last-played line.
 const TIME_SIZE: f32 = 10.0;
 
-/// `Theme.default-text-color.with-alpha(0.509)` on the line's label.
 const TIME_LABEL_ALPHA: f32 = 0.509;
 
-/// `Image { x: 100px }`: the picture starts 100px into the row, which is 84px
-/// into the content card it is clipped by.
 const BACKGROUND_INSET: f32 = 100.0 - CARD_LEFT;
 
-/// `transform-scale-x/y` of the card the list is on.
 const CURRENT_SCALE: f32 = 1.03;
 
-/// `transform-scale-x/y` of a non-current card while pressed.
 const PRESSED_SCALE: f32 = 0.99;
 
-/// `current-shift`: the current card's `x` nudge.
 const CURRENT_SHIFT: f32 = -20.0;
 
-/// `card-left`, and `group-left` 40px to its left.
 pub const CONTENT_CARD_LEFT: f32 = 200.0;
 pub const CONTENT_GROUP_LEFT: f32 = 160.0;
 
-/// `rail-offset`: how far a row is pulled left at the viewport's centre.
 const RAIL_OFFSET: f32 = 160.0;
 
-/// A row's entrance offsets: `intro-dx` while `GameIntro.played` is false, and
-/// `appear-dx` while the row has not been revealed.
 const INTRO_DX: f32 = 40.0;
 const APPEAR_DX: f32 = 24.0;
 
-/// The entrance ladder: cards start 165ms in, staggered 30ms per card row over
-/// the rows the viewport holds.
 const INTRO_CARD_DELAY: u64 = 165;
 const INTRO_STAGGER: u64 = 30;
 const INTRO_ROW_PITCH: f32 = 58.0;
 const INTRO_DURATION: u64 = 300;
 
-/// `InstanceGroupRow`'s `AppIcon { size: 14px }`, at `x: 4px`.
 const GROUP_CHEVRON: f32 = 14.0;
 const GROUP_CHEVRON_LEFT: f32 = 4.0;
 
-/// The group title row's `x: 20px + 16px`, `height: 14px` and `font-size: 14px`.
 const GROUP_TITLE_LEFT: f32 = 36.0;
 const GROUP_TITLE_HEIGHT: f32 = 14.0;
 const GROUP_TITLE_SIZE: f32 = 14.0;
 
-/// The placeholder's `AppIcon { name: "about"; size: 64px }`, the two gaps around
-/// it and its `width: 380px`.
 const PLACEHOLDER_ICON: f32 = 64.0;
 const PLACEHOLDER_ICON_GAP: f32 = 12.0;
 const PLACEHOLDER_TEXT_GAP: f32 = 8.0;
 const PLACEHOLDER_WIDTH: f32 = 380.0;
 
-/// The placeholder's two `font-size`s.
 const PLACEHOLDER_TITLE_SIZE: f32 = 16.0;
 const PLACEHOLDER_HINT_SIZE: f32 = 14.0;
 
-/// The list's 680px width and the 320px it hangs past the window's right edge.
 const ROOT_WIDTH: f32 = 680.0;
 const OVERHANG: f32 = 320.0;
 /// The visible slice of the list inside the window.
 const VIEWPORT_WIDTH: f32 = ROOT_WIDTH - OVERHANG;
 
-/// The toolbar's `y: 8px`.
 const TOOL_BAR_TOP: f32 = 8.0;
 
-/// `scrollbar-top: 8px + 112px + 6px`, the toolbar's height and its gap.
 const SCROLLBAR_TOP: f32 = 8.0 + 112.0 + 6.0;
 
-/// `scrollbar-bottom: 56px + 4px`, the footer's height and its gap.
 const SCROLLBAR_BOTTOM: f32 = 56.0 + 4.0;
 
-/// `scrollbar-right: 8px`, `scrollbar-width: 6px`, and the thumb's rest, hot
-/// and minimum sizes.
 const SCROLLBAR_RIGHT: f32 = 8.0;
 const SCROLLBAR_WIDTH: f32 = 6.0;
 const THUMB_REST: f32 = 8.0;
@@ -211,7 +144,6 @@ const THUMB_MIN: f32 = 32.0;
 const THUMB_OPACITY_REST: f32 = 0.35;
 const THUMB_OPACITY_HOT: f32 = 0.55;
 
-/// `group-scroll-top: 8px + 112px + 6px`, where an opened group's header lands.
 const GROUP_SCROLL_TOP: f32 = SCROLLBAR_TOP;
 
 /// The scroll glide's fraction per 60Hz frame, its wheel multiplier and the
@@ -231,33 +163,29 @@ const SCROLLBAR_PRESS_DURATION: u64 = 120;
 /// The messages this list reports.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
-    /// `move-selection(direction)`, which Alt/Option + wheel raises.
+    /// A keyboard/Alt-wheel selection step.
     MoveSelection(i32),
-    /// `group-clicked(key)`.
     GroupClicked(String),
-    /// `card-clicked(key)`.
     CardClicked(String),
-    /// `card-right-clicked(key, x, y)`: the menu opens on that card at the
-    /// pointer without selecting it.
-    CardRightClicked { key: String, x: f32, y: f32 },
-    /// The list's `clicked => { FocusManager.clear() }`.
+    /// The context menu opens on that card at the pointer without selecting it.
+    CardRightClicked {
+        key: String,
+        x: f32,
+        y: f32,
+    },
     FocusCleared,
     /// The toolbar's own.
     ToolBar(instance_list_tool_bar::Message),
 }
 
-/// `InstanceListContent.accent` and `GameLoader.accent`: the colour a row's tag,
-/// count badge and frame take. A group is keyed by its own kind (`starred`), an
-/// instance by its lower-case loader key.
-pub fn accent(tokens: Tokens, key: &str) -> Color {
-    match key {
-        "starred" => tokens.yellow,
-        "quilt" => tokens.mauve,
-        "fabric" => tokens.yellow,
-        "neoforge" => tokens.peach,
-        "forge" => tokens.blue,
-        "vanilla" => tokens.green,
-        _ => tokens.lavender,
+/// The colour a loader's tag, count badge and frame take.
+pub fn accent(tokens: Tokens, loader: ModLoaderKind) -> Color {
+    match loader {
+        ModLoaderKind::Quilt => tokens.mauve,
+        ModLoaderKind::Fabric => tokens.yellow,
+        ModLoaderKind::Neoforge => tokens.peach,
+        ModLoaderKind::Forge => tokens.blue,
+        ModLoaderKind::Vanilla => tokens.green,
     }
 }
 
@@ -265,7 +193,7 @@ pub fn accent(tokens: Tokens, key: &str) -> Color {
 /// inset into it, the loader tag and the last-played line.
 pub struct InstanceListCard<'a> {
     name: &'a str,
-    loader: &'a str,
+    loader: ModLoaderKind,
     accent: Color,
     last_played: &'a str,
     current: bool,
@@ -275,12 +203,12 @@ pub struct InstanceListCard<'a> {
 }
 
 impl<'a> InstanceListCard<'a> {
-    /// The defaults: an empty name, loader and time, no
-    /// accent, not current and no picture.
+    /// The defaults: an empty name and time, no accent, not current and no
+    /// picture.
     pub fn new(name: &'a str) -> Self {
         Self {
             name,
-            loader: "",
+            loader: ModLoaderKind::Vanilla,
             accent: Color::TRANSPARENT,
             last_played: "",
             current: false,
@@ -290,45 +218,38 @@ impl<'a> InstanceListCard<'a> {
         }
     }
 
-    /// `item.loader`: the tag's text, which Rust fills with `Vanilla` for an
-    /// instance with no mod loader.
-    pub fn loader(mut self, loader: &'a str) -> Self {
+    /// The instance's mod loader, which labels the tag.
+    pub fn loader(mut self, loader: ModLoaderKind) -> Self {
         self.loader = loader;
         self
     }
 
-    /// `accent`: the tag's and the frame's colour, from [`accent`].
     pub fn accent(mut self, accent: Color) -> Self {
         self.accent = accent;
         self
     }
 
-    /// `GameTime.last-played(…)`, formatted by the caller.
     pub fn last_played(mut self, last_played: &'a str) -> Self {
         self.last_played = last_played;
         self
     }
 
-    /// `item.current`: the list is on this instance.
     pub fn current(mut self, current: bool) -> Self {
         self.current = current;
         self
     }
 
-    /// `item.background`, drawn once it is there: `has-background` is what
-    /// `background.width > 0` would report.
     pub fn background(mut self, background: image::Handle) -> Self {
         self.background = Some(background);
         self
     }
 
-    /// `clicked`.
     pub fn on_clicked(mut self, message: Message) -> Self {
         self.on_clicked = Some(message);
         self
     }
 
-    /// `right-clicked`, which reports the card's key and the pointer position.
+    /// The card was right-clicked at the pointer.
     pub fn on_right_clicked(mut self, key: impl Into<String>) -> Self {
         self.on_right_clicked = Some(key.into());
         self
@@ -376,9 +297,6 @@ impl<'a> InstanceListCard<'a> {
                 left: BACKGROUND_INSET,
             });
 
-        // `opacity: has-background && background.width > 0 ? 1 : 0; animate
-        // opacity { 200ms; ease-out }`: `Animate` starts at rest when the picture
-        // is already there and fades it in when it lands later.
         let picture = Animate::new(picture, target)
             .duration(std::time::Duration::from_millis(200))
             .easing(Easing::Custom(css_ease_out));
@@ -392,7 +310,6 @@ impl<'a> InstanceListCard<'a> {
             .into()
     }
 
-    /// `Text { x: 32px; y: 8px }`.
     fn name_layer(&self, tokens: Tokens) -> Element<'a, Message> {
         container(
             text(self.name)
@@ -412,13 +329,11 @@ impl<'a> InstanceListCard<'a> {
         .into()
     }
 
-    /// `details := HorizontalLayout { x: 32px; y: 27px; width: parent.width -
-    /// 48px; spacing: 8px }`.
     fn details_layer(&self, tokens: Tokens) -> Element<'a, Message> {
         let accent = self.accent;
 
         let tag = container(
-            text(self.loader)
+            text(self.loader.name())
                 .size(Pixels(TAG_SIZE))
                 // 700 falls out of the merged face into the fallback family;
                 // 600 stays on Comfortaa Nunito at the boldest usable weight.
@@ -438,8 +353,6 @@ impl<'a> InstanceListCard<'a> {
         .align_y(iced::alignment::Vertical::Center)
         .style(move |_| filled(accent, TAG_RADIUS));
 
-        // No `spacing` on the last-played pair: the label's trailing space is the
-        // only separator.
         let time = Row::new()
             .spacing(0.0)
             .align_y(Alignment::Center)
@@ -810,19 +723,16 @@ impl<'a> InstanceGroupRow<'a> {
         }
     }
 
-    /// `item.count`.
     pub fn count(mut self, count: i32) -> Self {
         self.count = count;
         self
     }
 
-    /// `accent`: the group's key colour, from [`accent`].
     pub fn accent(mut self, accent: Color) -> Self {
         self.accent = accent;
         self
     }
 
-    /// `item.collapsed`: the chevron points at the group while it is open.
     pub fn collapsed(mut self, collapsed: bool) -> Self {
         self.collapsed = collapsed;
         self
@@ -835,7 +745,6 @@ impl<'a> InstanceGroupRow<'a> {
         self
     }
 
-    /// `clicked`.
     pub fn on_clicked(mut self, message: Message) -> Self {
         self.on_clicked = Some(message);
         self
@@ -1291,8 +1200,8 @@ fn rounded_rect_path(out: &mut String, x: f32, y: f32, w: f32, h: f32, radius: f
     );
 }
 
-/// One flattened row of the list: a group header or an instance card, at the
-/// position Rust gave it.
+/// One flattened row of the list: a group header or an instance card at its
+/// position.
 pub struct InstanceListRow<'a> {
     key: String,
     row_y: f32,
@@ -1308,8 +1217,6 @@ enum RowBody<'a> {
 }
 
 impl<'a> InstanceListRow<'a> {
-    /// A `GameRow` of kind `group`, at the `row-y` and `height` the model gives
-    /// it.
     pub fn group(row_y: f32, height: f32, row: InstanceGroupRow<'a>) -> Self {
         Self {
             key: String::new(),
@@ -1321,8 +1228,6 @@ impl<'a> InstanceListRow<'a> {
         }
     }
 
-    /// A `GameRow` of kind `instance`, at the `row-y` and `height` the model
-    /// gives it.
     pub fn card(row_y: f32, height: f32, row: InstanceListCard<'a>) -> Self {
         Self {
             key: String::new(),
@@ -1334,15 +1239,11 @@ impl<'a> InstanceListRow<'a> {
         }
     }
 
-    /// `item.opacity`: a collapsed group's cards fade in place instead of leaving
-    /// the model, so their slot stays until this reaches 0.
     pub fn opacity(mut self, opacity: f32) -> Self {
         self.opacity = opacity;
         self
     }
 
-    /// `row.flip`: a collapse animates on the 300ms curve, a reorder on the
-    /// 400ms FLIP curve.
     pub fn flip(mut self, flip: bool) -> Self {
         self.flip = flip;
         self
@@ -1355,8 +1256,6 @@ impl<'a> InstanceListRow<'a> {
         self
     }
 
-    /// Where the row's own box starts along the rail: `card-left` or
-    /// `group-left`, plus the current card's `current-shift`.
     fn base_left(&self) -> f32 {
         match &self.body {
             RowBody::Group(_) => CONTENT_GROUP_LEFT,
@@ -1386,8 +1285,6 @@ impl<'a> InstanceListRow<'a> {
     }
 }
 
-/// `rail-x`: a row is pulled `rail-offset` left at the viewport's centre and
-/// rests near its top and bottom, along a parabola of its own `y`.
 fn rail_x(viewport_center_y: f32, viewport_height: f32) -> f32 {
     if viewport_height <= 0.0 {
         return 0.0;
@@ -1431,13 +1328,11 @@ impl<'a> InstanceListContent<'a> {
         }
     }
 
-    /// `GameState.rows`, flattened by the caller.
     pub fn rows(mut self, rows: Vec<InstanceListRow<'a>>) -> Self {
         self.rows = rows;
         self
     }
 
-    /// `GameIntro.played`: false while the entrance has not played.
     pub fn intro_played(mut self, intro_played: bool) -> Self {
         self.intro_played = intro_played;
         self
@@ -1556,13 +1451,11 @@ impl<'a> InstancesList<'a> {
         }
     }
 
-    /// `GameState.rows`.
     pub fn rows(mut self, rows: Vec<InstanceListRow<'a>>) -> Self {
         self.content = self.content.rows(rows);
         self
     }
 
-    /// `GameIntro.played`.
     pub fn intro_played(mut self, intro_played: bool) -> Self {
         self.content = self.content.intro_played(intro_played);
         self
@@ -1615,7 +1508,6 @@ impl<'a> InstancesList<'a> {
         self
     }
 
-    /// `GameState.show-placeholder`: the empty state over the list.
     pub fn show_placeholder(mut self, show_placeholder: bool) -> Self {
         self.show_placeholder = show_placeholder;
         self
@@ -1643,8 +1535,6 @@ impl<'a> InstancesList<'a> {
         body = body.push(placeholder);
 
         if let Some(tool_bar) = &tool_bar {
-            // `x: root.width - 320px - self.width`, `y: 8px`, and above both the
-            // list and the empty state.
             let x = ROOT_WIDTH - OVERHANG - instance_list_tool_bar::WIDTH;
             body = body.push(
                 iced::widget::Position::new(
@@ -1660,8 +1550,6 @@ impl<'a> InstancesList<'a> {
         body.into()
     }
 
-    /// The empty state: a 64px `about` glyph, the title and the hint, centred on
-    /// the list and kept 320px off its right edge.
     fn placeholder(&self, tokens: Tokens) -> Element<'a, Message> {
         let line = |size: f32, label: &'static str| {
             text(label)
@@ -1724,8 +1612,6 @@ impl Default for InstancesList<'_> {
     }
 }
 
-/// One row owned by the list widget: the geometry Rust computed and the
-/// element that draws it.
 struct ListRow<'a> {
     row_y: f32,
     height: f32,
@@ -1737,8 +1623,6 @@ struct ListRow<'a> {
     content: Element<'a, Message>,
 }
 
-/// One row's animated values. Kept with its key across reorders so a moved row
-/// keeps its animation and its move target.
 struct RowAnim {
     y: Animation<f32>,
     y_value: f32,
@@ -2555,9 +2439,6 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for ListWidget<'a> {
                     draw(renderer);
                 } else {
                     let bounds = child_layout.bounds();
-                    // The margin covers the current card's -20px shift and its
-                    // 1.03 scale, whose draw transformation can reach past the
-                    // row's own box.
                     let margin = 32.0;
                     let bounds = Rectangle {
                         x: bounds.x + tx - margin,
@@ -2618,8 +2499,7 @@ impl ListWidget<'_> {
     }
 }
 
-/// A piece of the last-played line: `font-weight` and two alphas are all that
-/// differ between its two halves.
+/// A piece of the last-played line.
 fn detail_text<'a>(
     tokens: Tokens,
     label: &'a str,
@@ -2636,7 +2516,6 @@ fn detail_text<'a>(
         .into()
 }
 
-/// `fill` mixed `factor` of the way from `rest` to `hover`.
 fn mix_color(rest: Color, hover: Color, factor: f32) -> Color {
     Color {
         r: rest.r + (hover.r - rest.r) * factor,
@@ -2646,7 +2525,6 @@ fn mix_color(rest: Color, hover: Color, factor: f32) -> Color {
     }
 }
 
-/// CSS `ease-out`: `cubic-bezier(0, 0, 0.58, 1)`.
 fn css_ease_out(x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0);
     let (mut low, mut high) = (0.0_f32, 1.0_f32);
@@ -2690,30 +2568,24 @@ mod tests {
     use iced::{Element, Length, Theme};
 
     use crate::graphics::Tokens;
+    use crate::graphics::widgets::ModLoaderKind;
 
     use super::{
         CURRENT_SHIFT, CardState, GROUP_HEIGHT, GroupState, InstanceGroupRow, InstanceListCard,
         InstanceListContent, InstanceListRow, Message, ROW_WIDTH, accent, rail_x,
     };
 
-    /// `GameLoader.accent` and `InstanceListContent.accent`: a group is keyed by
-    /// its own kind, an instance by its lower-case loader key, and anything else
-    /// is the lavender one.
     #[test]
-    fn a_row_takes_the_colour_its_key_names() {
+    fn a_row_takes_the_colour_of_its_loader() {
         let tokens = Tokens::default();
 
-        assert_eq!(accent(tokens, "quilt"), tokens.mauve);
-        assert_eq!(accent(tokens, "fabric"), tokens.yellow);
-        assert_eq!(accent(tokens, "neoforge"), tokens.peach);
-        assert_eq!(accent(tokens, "forge"), tokens.blue);
-        assert_eq!(accent(tokens, "vanilla"), tokens.green);
-        assert_eq!(accent(tokens, "starred"), tokens.yellow);
-        assert_eq!(accent(tokens, "unknown"), tokens.lavender);
+        assert_eq!(accent(tokens, ModLoaderKind::Quilt), tokens.mauve);
+        assert_eq!(accent(tokens, ModLoaderKind::Fabric), tokens.yellow);
+        assert_eq!(accent(tokens, ModLoaderKind::Neoforge), tokens.peach);
+        assert_eq!(accent(tokens, ModLoaderKind::Forge), tokens.blue);
+        assert_eq!(accent(tokens, ModLoaderKind::Vanilla), tokens.green);
     }
 
-    /// `rail-x`: a row at the viewport's centre is pulled the whole `rail-offset`
-    /// left, and the pull eases to nothing at either end.
     #[test]
     fn the_rail_pulls_hardest_at_the_viewports_centre() {
         assert_eq!(rail_x(200.0, 400.0), -160.0);
@@ -2732,7 +2604,6 @@ mod tests {
         assert_eq!(rail_x(120.0, 0.0), 0.0);
     }
 
-    /// `width: 480px` on both rows, whatever the list is given.
     #[test]
     fn a_row_is_480_wide() {
         let tokens = Tokens::default();
@@ -2775,8 +2646,6 @@ mod tests {
         let _: &CardState = tree.children[2].state.downcast_ref::<CardState>();
     }
 
-    /// The current card rests 20px further left than the others, which is what
-    /// `current-shift` does to the rail.
     #[test]
     fn the_current_card_is_nudged_left() {
         let tokens = Tokens::default();

@@ -2,46 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The current instance's summary and the instance list, as
-//! the game screen reads them.
+//! The current instance's summary and the instance list, as the game screen
+//! reads them.
 //!
-//! The screen draws two things — the summary card on the left and the grouped
-//! list on the right — and [`Game::data`] is the one write that fills both, in
-//! the shape [`GameData`] already has. [`Game::update`] is the other direction:
-//! the presses the binding owns are applied here and the rest come back out as
-//! the message the app routes.
-//!
-//! [`Listing`] owns the list half; this module owns the summary and the two
-//! projections the screen cannot make itself, because they are translated
-//! lookups: the last-played sentence and the playtime pair.
-//!
-//! What is not here, and where each goes:
-//!
-//! * **Install and launch.** `GameState.running`, `task-active` and
-//!   `button-label` were written by `install::project` and the launch flow, which
-//!   is the next module's. What stands in is what those two already sit on:
-//!   `running` reads [`Sessions`](crate::services::accounts::Sessions),
-//!   so a launched game is reported, and the label is `Stop` for it and `Launch`
-//!   otherwise. An install or a download in flight is not reflected in the label,
-//!   and `task_active` stays false.
-//! * **Favourites.** `toggle-starred` writes an instance's star and rebuilds the
-//!   groups; it is a domain write (a marker file) that the list would have to be
-//!   re-read for, so the press is reported and nothing here writes it.
-//! * **The instance context menu.** A right-click reports [`Message::InstanceMenu`]
-//!   and the overlay that opens is the app's — the row is not selected by it, so
-//!   the take-away is that no list state changes.
-//! * **Quick join and the content panels.** Their data is the next module's; the
-//!   [`GameData`] fields for them keep their defaults here, so the panels draw
-//!   empty rather than wrong.
-//! * **The music bar's levels**, `music_live` and the footer's visualiser: the
-//!   music binding projects them, and a caller that has them overwrites the two
-//!   fields after [`Game::data`] returns.
-//! * **`GameIntro.played` and `listing_ready`.** The screen's blocks animate off
-//!   `GameData::listing_ready`; the list captures `current_row` and its serials
-//!   from [`GameData`] to centre and scroll on its own.
+//! [`Game::data`] fills both from the binding; [`Game::update`] applies the
+//! presses the binding owns and returns the rest for the shell to route.
+//! [`Listing`] owns the list half; this module owns the summary and its
+//! translated last-played and playtime projections.
 
-// The screen that reads this is ported but the shell does not route to it yet;
-// the allow goes away with the last of the controllers.
 #![allow(dead_code)]
 
 pub mod instances;
@@ -51,13 +19,24 @@ use chrono::{Datelike, Local, TimeZone};
 
 pub use instances::Listing;
 
+use crate::graphics::widgets::ModLoaderKind;
 use crate::screens::game::install::{InstallPhase, task_view};
-use crate::screens::game::{GameData, InstallData, Message};
+use crate::screens::game::{GameData, InstallData, Message, RelativeTime};
 use crate::shared::Shared;
 use iced::Task;
+use instance::ModLoaderType;
 use shared::task::TaskSnapshot;
 
 /// The game screen's shell-side state, including the quick-join read.
+fn loader_kind(loader: &ModLoaderType) -> ModLoaderKind {
+    match loader {
+        ModLoaderType::Fabric => ModLoaderKind::Fabric,
+        ModLoaderType::Quilt => ModLoaderKind::Quilt,
+        ModLoaderType::Forge => ModLoaderKind::Forge,
+        ModLoaderType::Neoforge => ModLoaderKind::Neoforge,
+    }
+}
+
 pub struct GameShell {
     pub quick_join: crate::screens::game::quick_join_data::QuickJoin,
     pub quick_join_for: Option<String>,
@@ -122,8 +101,8 @@ impl Game {
             listing_ready: landed,
             list_intro,
             search_query: self.list.search().to_string(),
-            sort_mode: self.list.sort_key().to_string(),
-            group_mode: self.list.group_key().to_string(),
+            sort_mode: self.list.sort_mode(),
+            group_mode: self.list.group(),
             show_placeholder: landed && self.list.show_placeholder(),
             ..GameData::default()
         };
@@ -146,17 +125,14 @@ impl Game {
             .runtime
             .mod_loader_type
             .as_ref()
-            .map(|loader| {
-                (
-                    loader.to_string().to_lowercase(),
-                    loader.to_string(),
-                    instance
-                        .config
-                        .runtime
-                        .mod_loader_version
-                        .clone()
-                        .unwrap_or_default(),
-                )
+            .map(|loader| crate::screens::game::LoaderData {
+                kind: loader_kind(loader),
+                version: instance
+                    .config
+                    .runtime
+                    .mod_loader_version
+                    .clone()
+                    .unwrap_or_default(),
             });
         data.last_played = last_played(instance.last_played);
         data.playtime = (playtime > 0).then(|| play_time(playtime));
@@ -227,7 +203,11 @@ pub fn instance_menu(
     use crate::overlays::instance_menu::InstanceMenuOverlay;
 
     let data = &shared.game;
-    let task = if data.task_active { "running" } else { "idle" };
+    let task = if data.task_active {
+        crate::overlays::instance_menu::InstanceTaskState::Running
+    } else {
+        crate::overlays::instance_menu::InstanceTaskState::Idle
+    };
 
     // The menu names the card it was raised over, which a right-click does not
     // select; with no instance it falls back to the current one.
@@ -255,28 +235,25 @@ pub fn instance_menu(
         .window(shared.window_size.width, shared.window_size.height)
 }
 
-/// `GameTime.last-played`, over the parts [`relative_time`] produced.
 pub fn last_played(timestamp: Option<u64>) -> String {
-    let (kind, hours, month, day, year) = relative_time(timestamp);
-
-    match kind {
-        "just-now" => crate::i18n::game::game_time::just_now().to_string(),
-        "hours-ago" if hours == 1 => crate::i18n::game::game_time::n_1_hour_ago().to_string(),
-        "hours-ago" => crate::i18n::fill(crate::i18n::game::game_time::hours_ago(), &[&hours]),
-        "yesterday" => crate::i18n::game::game_time::yesterday().to_string(),
-        "month-day" => {
+    match relative_time(timestamp) {
+        RelativeTime::JustNow => crate::i18n::game::game_time::just_now().to_string(),
+        RelativeTime::HoursAgo(1) => crate::i18n::game::game_time::n_1_hour_ago().to_string(),
+        RelativeTime::HoursAgo(hours) => {
+            crate::i18n::fill(crate::i18n::game::game_time::hours_ago(), &[&hours])
+        }
+        RelativeTime::Yesterday => crate::i18n::game::game_time::yesterday().to_string(),
+        RelativeTime::MonthDay { month, day } => {
             crate::i18n::fill(crate::i18n::game::game_time::month_day(), &[&month, &day])
         }
-        "year-month-day" => crate::i18n::fill(
+        RelativeTime::YearMonthDay { month, day, year } => crate::i18n::fill(
             crate::i18n::game::game_time::month_day(),
             &[&month, &day, &year],
         ),
-        _ => crate::i18n::game::game_time::never_played().to_string(),
+        RelativeTime::Never => crate::i18n::game::game_time::never_played().to_string(),
     }
 }
 
-/// `GameTime.play-time`, which the summary draws as one value under its label:
-/// seconds under a minute, then minutes, then hours, to one decimal.
 fn play_time(seconds: u64) -> String {
     if seconds < 60 {
         return crate::i18n::fill(crate::i18n::game::game_time::seconds_short(), &[&seconds]);
@@ -306,39 +283,36 @@ fn decimal(value: f64) -> String {
     format!("{rounded}")
 }
 
-/// The relative-time parts `GameTime.last-played` formats: `(kind, hours, month,
-/// day, year)`.
-///
-/// A launch script stores the timestamp in milliseconds.
-pub(crate) fn relative_time(timestamp: Option<u64>) -> (&'static str, i32, i32, i32, i32) {
+pub(crate) fn relative_time(timestamp: Option<u64>) -> RelativeTime {
     let Some(date) =
         timestamp.and_then(|timestamp| Local.timestamp_millis_opt(timestamp as i64).single())
     else {
-        return ("never", 0, 0, 0, 0);
+        return RelativeTime::Never;
     };
     let now = Local::now();
 
     if date.date_naive() == now.date_naive() {
         let hours = (now - date).num_hours().max(0);
         if hours < 1 {
-            return ("just-now", 0, 0, 0, 0);
+            return RelativeTime::JustNow;
         }
-        return ("hours-ago", hours as i32, 0, 0, 0);
+        return RelativeTime::HoursAgo(hours as i32);
     }
     if date.date_naive() == now.date_naive() - chrono::Duration::days(1) {
-        return ("yesterday", 0, 0, 0, 0);
+        return RelativeTime::Yesterday;
     }
     if date.year() == now.year() {
-        return ("month-day", 0, date.month() as i32, date.day() as i32, 0);
+        return RelativeTime::MonthDay {
+            month: date.month() as i32,
+            day: date.day() as i32,
+        };
     }
 
-    (
-        "year-month-day",
-        0,
-        date.month() as i32,
-        date.day() as i32,
-        date.year(),
-    )
+    RelativeTime::YearMonthDay {
+        month: date.month() as i32,
+        day: date.day() as i32,
+        year: date.year(),
+    }
 }
 
 use crate::overlays::state::Message as OverlayMessage;
@@ -456,24 +430,13 @@ impl Screens {
 
                 return Task::none();
             }
-            GameMessage::SetGroup(key) => {
-                let group = if key == "loader" {
-                    crate::screens::game::controller::view_state::GroupMode::Loader
-                } else {
-                    crate::screens::game::controller::view_state::GroupMode::None
-                };
-                self.game_binding.list.set_group(group);
+            GameMessage::SetGroup(group) => {
+                self.game_binding.list.set_group(*group);
 
                 return Task::none();
             }
-            GameMessage::SetSort(key) => {
-                let sort = match key.as_str() {
-                    "name" => instance::SortBy::Name,
-                    "version" => instance::SortBy::Version,
-                    "lastplay" => instance::SortBy::LastPlayed,
-                    _ => instance::SortBy::Playtime,
-                };
-                self.game_binding.list.set_sort(sort);
+            GameMessage::SetSort(sort) => {
+                self.game_binding.list.set_sort(*sort);
 
                 return self.reload_instances();
             }
@@ -489,9 +452,6 @@ impl Screens {
         match self.game_binding.update(message, &mut *cx.shared) {
             Some(message) => self.route_game_shell(message, cx),
             None if selecting && before.as_deref() != self.game_binding.list.current_id() => {
-                // The selection moved: the background and the quick-join targets
-                // are the new instance's; the list itself glides to the new row
-                // through the serial its controller bumped.
                 Task::batch([self.refresh_quick_join(), self.push_background_instance()])
             }
             None => Task::none(),
@@ -527,12 +487,12 @@ impl Screens {
                 cx.overlays.content_open = true;
 
                 let mut content = std::mem::take(&mut cx.overlays.content);
-                let task = content.open(&instance, panel.key());
+                let task = content.open(&instance, panel);
                 cx.overlays.content = content;
 
                 Task::batch([
                     task.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner))),
-                    Overlays::reset_content_scroll(panel.key()),
+                    Overlays::reset_content_scroll(panel),
                 ])
             }
             // The modpack tile: the remote list, seeded from the instance.
@@ -549,7 +509,9 @@ impl Screens {
 
                 Task::batch([
                     task.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner))),
-                    Overlays::reset_content_scroll("packs"),
+                    Overlays::reset_content_scroll(
+                        crate::overlays::content::controller::Panel::Packs,
+                    ),
                 ])
             }
             GameMessage::InstanceMenu { key, x, y } => {
@@ -619,7 +581,6 @@ impl Screens {
                     crate::screens::launch::controller::Message::Request(id),
                 )))
             }
-            // `open-instance-folder`: the instance's own root, in the file manager.
             GameMessage::OpenFolder => {
                 if let Some(id) = self.game_binding.list.current_id() {
                     open_instance_folder(id);
@@ -627,7 +588,6 @@ impl Screens {
 
                 Task::none()
             }
-            // `toggle-starred`: the "starred" group is the marker.
             GameMessage::ToggleStarred => {
                 match self.game_binding.list.current_id().map(str::to_owned) {
                     Some(id) => {

@@ -2,41 +2,31 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Two states — the add-account body
-//! while there is no account, or the new profile's card once there is.
+//! The add-account body while there is no account, or the new profile's card
+//! once there is.
 //!
-//! `GameState` is reloaded by Rust once sign-in writes the config, which is why
-//! the card's four properties arrive from outside rather than being filled in
-//! here.
-//!
-//! The card is the rows' height plus a 24px inset above and below; iced lays a
-//! container's padding out the same way, so the card asks for [`CARD_PADDING`] and
-//! lets the height follow.
-//! Its fill is raw `surface-0` rather than a token: the setting-item background is
-//! remapped to mantle in Latte, and the card is not meant to move with it.
+//! The card's fill is raw `surface_0` rather than a token: the setting-item
+//! background is remapped to mantle in Latte, and the card should not move with
+//! it.
 
 use iced::widget::{Space, column, container, text};
 use iced::{Color, Element, Length, alignment};
 
 use crate::graphics::Tokens;
-use crate::graphics::widgets::AccountAvatar;
+use crate::graphics::widgets::{AccountAvatar, AccountKind};
 
 use super::setup_account_add::SetupAccountAdd;
 use super::wizard_text::{WizardMessage, WizardTitle};
 
-/// The card: its width, its `border-radius` and its 24px inset.
 const CARD_WIDTH: f32 = 320.0;
 const CARD_RADIUS: f32 = 12.0;
 const CARD_PADDING: f32 = 24.0;
-/// The head's box, the gap under it, the name's size, and the kind's gap.
 const HEAD_BOX: f32 = 56.0;
 const HEAD_GAP: f32 = 16.0;
 const NAME_SIZE: f32 = 16.0;
 const KIND_GAP: f32 = 8.0;
 const KIND_SIZE: f32 = 13.0;
-/// `default-text-color.transparentize(0.1)`.
 const LABEL_ALPHA: f32 = 0.9;
-/// The gap between the card and whatever follows it.
 const CARD_GAP: f32 = 24.0;
 
 /// This step's messages: the embedded service screens'.
@@ -50,7 +40,7 @@ pub enum Message {
 pub struct SetupAddAccount<'a> {
     has_account: bool,
     name: &'a str,
-    kind: &'a str,
+    kind: AccountKind,
     avatar: Option<iced::widget::image::Handle>,
     account_add: SetupAccountAdd<'a>,
 }
@@ -60,32 +50,29 @@ impl<'a> SetupAddAccount<'a> {
         Self {
             has_account: false,
             name: "",
-            kind: "",
+            kind: AccountKind::default(),
             avatar: None,
             account_add,
         }
     }
 
-    /// `GameState.has-account`.
     pub fn has_account(mut self, has_account: bool) -> Self {
         self.has_account = has_account;
         self
     }
 
-    /// `GameState.current-account-name`.
     pub fn name(mut self, name: &'a str) -> Self {
         self.name = name;
         self
     }
 
-    /// `GameState.current-account-kind`: `"Microsoft"`, `"Yggdrasil"` or
-    /// anything else for an offline profile.
-    pub fn kind(mut self, kind: &'a str) -> Self {
+    /// The current account kind.
+    pub fn kind(mut self, kind: AccountKind) -> Self {
         self.kind = kind;
         self
     }
 
-    /// `GameState.current-account-avatar`, the head Rust cut out of the skin.
+    /// The head cut out of the skin.
     pub fn avatar(mut self, avatar: Option<iced::widget::image::Handle>) -> Self {
         self.avatar = avatar;
         self
@@ -109,15 +96,15 @@ impl<'a> SetupAddAccount<'a> {
 
         // Matches the ring colours `AccountAvatar` uses.
         let kind = match self.kind {
-            "Microsoft" => (
+            AccountKind::Microsoft => (
                 crate::i18n::setup::setup_add_account::microsoft_official_account(),
                 tokens.green,
             ),
-            "Yggdrasil" => (
+            AccountKind::Yggdrasil => (
                 crate::i18n::setup::setup_add_account::yggdrasil_external_login(),
                 tokens.yellow,
             ),
-            _ => (
+            AccountKind::Offline => (
                 crate::i18n::setup::setup_add_account::no_auth_service_offline_account(),
                 tokens.red,
             ),
