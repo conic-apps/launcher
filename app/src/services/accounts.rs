@@ -760,6 +760,37 @@ fn account_skin_url(account: &Account) -> Option<String> {
     }
 }
 
+use crate::overlays::state::OverlayContext;
+use crate::overlays::state::Overlays;
+use crate::shell::Message as ShellMessage;
+use iced::Task;
+
+impl Overlays {
+    pub(crate) fn accounts_message(
+        &mut self,
+        inner: crate::services::accounts::Message,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        let notice = match &inner {
+            crate::services::accounts::Message::Session(event) => self.crash.crashed(event),
+            _ => None,
+        };
+        let accounts =
+            crate::services::accounts::update(&mut *cx.shared, inner).map(ShellMessage::Accounts);
+
+        match notice {
+            Some(notice) => Task::batch([
+                accounts,
+                cx.services
+                    .notifications
+                    .push(notice)
+                    .map(ShellMessage::Notifications),
+            ]),
+            None => accounts,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

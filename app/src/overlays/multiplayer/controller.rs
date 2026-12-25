@@ -29,6 +29,7 @@ use crate::overlays::multiplayer::{
 };
 use crate::usecases::generation::{Gate, Token};
 use crate::usecases::tasks::{CancelDecision, TaskCenter, TaskHandle};
+use iced::Task;
 use shared::task::{TaskProgress, TaskStage};
 
 /// How often the peer list is asked for: slowly once the local peer's NAT code is
@@ -835,6 +836,25 @@ fn download_view(snapshot: &download::progress::DownloadSnapshot) -> Download {
         max: max as f32,
         value_text: crate::support::formatting::bytes(value),
         max_text: crate::support::formatting::bytes(max),
+    }
+}
+
+use crate::overlays::state::Message as OverlayMessage;
+use crate::overlays::state::OverlayContext;
+use crate::overlays::state::Overlays;
+use crate::shell::Message as ShellMessage;
+
+impl Overlays {
+    pub(crate) fn multiplayer_message(
+        &mut self,
+        inner: crate::overlays::multiplayer::controller::Message,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        let mut dialog = std::mem::take(&mut self.multiplayer);
+        let task = dialog.update(inner, &mut *cx.shared, &cx.services.centre);
+        self.multiplayer = dialog;
+
+        task.map(|inner| ShellMessage::Overlays(OverlayMessage::Multiplayer(inner)))
     }
 }
 

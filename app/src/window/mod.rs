@@ -9,6 +9,7 @@
 //! controls. The background is the sky, the 3D world's picture and the user's own
 //! two slots, composited into one layer.
 
+pub mod controller;
 pub mod shortcuts;
 pub mod title_bar;
 pub mod window_background;

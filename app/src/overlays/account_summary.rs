@@ -673,6 +673,50 @@ fn fade(mut color: Color, factor: f32) -> Color {
     color
 }
 
+use crate::overlays::state::Message as OverlayMessage;
+use crate::overlays::state::OverlayContext;
+use crate::overlays::state::Overlays;
+use crate::shell::Message as ShellMessage;
+use iced::Task;
+
+impl Overlays {
+    /// The account chip's menu.
+    ///
+    /// Its four presses are navigation between the two account panels, a change of
+    /// the current account — which is the accounts binding's — and the add-account
+    /// overlay.
+    pub(crate) fn account_summary(
+        &mut self,
+        message: crate::overlays::account_summary::Message,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        use crate::overlays::account_summary::Message as Menu;
+
+        match message {
+            Menu::Close => {
+                self.account_panels.summary_open = false;
+
+                Task::none()
+            }
+            Menu::Details => {
+                self.account_panels.summary_open = false;
+                self.account_panels.details_open = true;
+
+                let task = self.account_panels.details.open(&mut *cx.shared);
+
+                task.map(|inner| ShellMessage::Overlays(OverlayMessage::Details(inner)))
+            }
+            Menu::SelectAccount(key) => {
+                self.account_panels.summary_open = false;
+                self.account_panels.pending_selection = Some(key);
+
+                Task::none()
+            }
+            Menu::AddAccount => self.open_account_add(cx),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use iced::{Element, Length, Size, Theme};

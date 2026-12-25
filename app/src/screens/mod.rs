@@ -26,6 +26,13 @@ use crate::graphics::widgets::Scrim;
 use super::shared::Shared;
 use super::shell::Screen;
 
+/// The parts a screen's message handlers can reach outside the screens.
+pub(crate) struct ScreenContext<'a> {
+    pub(crate) shared: &'a mut Shared,
+    pub(crate) overlays: &'a mut crate::overlays::state::Overlays,
+    pub(crate) services: &'a mut crate::services::Services,
+}
+
 /// The screens' messages: each screen's own, the screen bindings' replies and
 /// the instance listings they reload.
 #[derive(Clone)]
@@ -70,7 +77,7 @@ impl Screens {
     pub(crate) fn route(
         &mut self,
         message: Message,
-        cx: &mut crate::shell::ScreenContext<'_>,
+        cx: &mut ScreenContext<'_>,
     ) -> Task<crate::shell::Message> {
         match message {
             Message::Navigate(screen) => self.navigate(screen, cx),
@@ -90,14 +97,18 @@ impl Screens {
         }
     }
 
-    pub fn subscription(&self, shared: &Shared, palette_open: bool) -> Subscription<Message> {
+    pub fn subscription(
+        &self,
+        shared: &Shared,
+        command_palette_open: bool,
+    ) -> Subscription<Message> {
         let game_active = shared.navigation.current == Screen::Game;
 
         Subscription::batch([
             iced::keyboard::listen()
-                .with((game_active, palette_open))
-                .filter_map(|((game_active, palette_open), event)| {
-                    screen_key(game_active, palette_open, event)
+                .with((game_active, command_palette_open))
+                .filter_map(|((game_active, command_palette_open), event)| {
+                    screen_key(game_active, command_palette_open, event)
                 }),
             setup::reopen_subscription(),
         ])
@@ -184,13 +195,13 @@ impl Screens {
 /// The screen-owned keys: the game screen's up and down list navigation.
 fn screen_key(
     game_active: bool,
-    palette_open: bool,
+    command_palette_open: bool,
     event: iced::keyboard::Event,
 ) -> Option<Message> {
     use iced::keyboard::Key;
     use iced::keyboard::key::Named;
 
-    if !game_active || palette_open {
+    if !game_active || command_palette_open {
         return None;
     }
 
@@ -215,6 +226,37 @@ fn active(screen: Screen, current: Screen, leaving: Option<Screen>) -> bool {
     match screen {
         Screen::Launch => current == Screen::Launch,
         _ => current == screen || leaving == Some(screen),
+    }
+}
+
+use crate::shell::Message as ShellMessage;
+
+impl Screens {
+    /// `Navigation.navigate`.
+    pub(crate) fn navigate(
+        &mut self,
+        screen: Screen,
+        cx: &mut ScreenContext<'_>,
+    ) -> Task<ShellMessage> {
+        cx.shared.navigation.navigate(screen);
+
+        Task::none()
+    }
+
+    /// The start hold elapsed; the outgoing screen begins its exit.
+    pub(crate) fn swap_running(&mut self, cx: &mut ScreenContext<'_>) -> Task<ShellMessage> {
+        cx.shared.navigation.stage = crate::shared::TransitionStage::Running;
+
+        Task::none()
+    }
+
+    /// The swap's exit finished; the outgoing screen unmounts.
+    pub(crate) fn settled(&mut self, cx: &mut ScreenContext<'_>) -> Task<ShellMessage> {
+        cx.shared.navigation.leaving = None;
+        cx.shared.navigation.stage = crate::shared::TransitionStage::Idle;
+        self.leaving = None;
+
+        Task::none()
     }
 }
 

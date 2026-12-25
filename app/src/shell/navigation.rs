@@ -1,77 +1,6 @@
 use super::*;
 use iced::Task;
 
-impl Screens {
-    /// `Navigation.navigate`.
-    pub(crate) fn navigate(&mut self, screen: Screen, cx: &mut ScreenContext<'_>) -> Task<Message> {
-        cx.shared.navigation.navigate(screen);
-
-        Task::none()
-    }
-
-    /// The start hold elapsed; the outgoing screen begins its exit.
-    pub(crate) fn swap_running(&mut self, cx: &mut ScreenContext<'_>) -> Task<Message> {
-        cx.shared.navigation.stage = crate::shared::TransitionStage::Running;
-
-        Task::none()
-    }
-
-    /// The swap's exit finished; the outgoing screen unmounts.
-    pub(crate) fn settled(&mut self, cx: &mut ScreenContext<'_>) -> Task<Message> {
-        cx.shared.navigation.leaving = None;
-        cx.shared.navigation.stage = crate::shared::TransitionStage::Idle;
-        self.leaving = None;
-
-        Task::none()
-    }
-}
-
-impl Overlays {
-    /// `Navigation.escape`: the app-wide shortcut.
-    pub(crate) fn escape(&mut self, cx: &mut OverlayContext<'_>) -> Task<Message> {
-        if cx
-            .shared
-            .dialogs
-            .open
-            .is_some_and(crate::overlays::dialogs::controller::is_confirmation)
-        {
-            return self
-                .dialogs
-                .cancel_current(cx.shared)
-                .map(|inner| Message::Overlays(OverlayMessage::Dialogs(inner)));
-        }
-
-        if self.dropdown.is_open() {
-            self.dropdown.close();
-
-            return Task::none();
-        }
-
-        if self.account_panels.add_open {
-            self.close_account_add(cx);
-
-            return Task::none();
-        }
-
-        if self.palette.visible() {
-            return self.palette_message(
-                crate::overlays::command_palette::controller::Message::Escape,
-                cx,
-            );
-        }
-
-        let close_content = if self.content_open {
-            self.content_message(crate::overlays::content::controller::Message::Close, cx)
-        } else {
-            Task::none()
-        };
-
-        cx.shared.navigation.escape();
-
-        close_content
-    }
-}
-
 impl App {
     /// Answers a screen change, whether it came through [`crate::screens::Message::Navigate`],
     /// Escape, or a controller that wrote `Shared::navigation` itself.
@@ -161,16 +90,5 @@ impl App {
         ));
 
         Task::batch(tasks)
-    }
-
-    /// A terminate request asks before quitting when a task is running.
-    pub(crate) fn quit_requested(&mut self) -> Task<Message> {
-        if self.shared.tasks.running() {
-            self.shared.dialogs.confirm_quit();
-
-            Task::none()
-        } else {
-            iced::exit()
-        }
     }
 }

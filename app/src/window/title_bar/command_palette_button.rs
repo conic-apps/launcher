@@ -2,9 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The field that opens the command palette.
+//! The command palette button.
 //!
-//! The field publishes a width so the title bar can size the wrapper it sits in.
+//! The button publishes a width so the title bar can size the wrapper it sits in.
 //! iced measures while laying out and cannot hand a number back to a parent, so
 //! the widget shrinks to that width itself: a parent that pins a width gets
 //! `width: 100%` behaviour instead, and a parent that does not gets the published
@@ -26,7 +26,7 @@ use iced::{
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
-/// The field's `height`.
+/// The button's `height`.
 const HEIGHT: f32 = 26.0;
 
 /// The search glyph: `x: 10px`, `size: 20px`.
@@ -61,9 +61,9 @@ const CHIP_GAP: f32 = 18.0;
 const HOTKEY_SIZE: f32 = 11.0;
 const HOTKEY_TRANSPARENTIZE: f32 = 0.4;
 
-/// The field that opens the command palette: a glyph, the placeholder and the
+/// The command palette button: a glyph, the placeholder and the
 /// hotkey chip, in one clipped row.
-pub struct QuickActionButton<'a, Message> {
+pub struct CommandPaletteButton<'a, Message> {
     tokens: Tokens,
     active: bool,
     on_press: Option<Message>,
@@ -73,7 +73,7 @@ pub struct QuickActionButton<'a, Message> {
     chip: Option<Element<'a, Message>>,
 }
 
-impl<'a, Message> QuickActionButton<'a, Message>
+impl<'a, Message> CommandPaletteButton<'a, Message>
 where
     Message: 'a,
 {
@@ -97,14 +97,14 @@ where
                     LABEL_TRANSPARENTIZE,
                 ))
                 // The text is never given a width: it lays out at its preferred
-                // width and the field is sized around it.
+                // width and the button is sized around it.
                 .wrapping(Wrapping::None)
                 .into(),
             chip: None,
         }
     }
 
-    /// `hotkey`: the chip's text. Empty draws no chip and narrows the field.
+    /// `hotkey`: the chip's text. Empty draws no chip and narrows the button.
     pub fn hotkey(mut self, hotkey: &'a str) -> Self {
         self.chip = (!hotkey.is_empty()).then(|| {
             iced::widget::text(hotkey)
@@ -152,12 +152,12 @@ where
 struct State {
     /// The hover the last frame drew, so a change can ask for a new one.
     hovered: bool,
-    /// Latched between the press and the release, so a drag away from the field
+    /// Latched between the press and the release, so a drag away from the button
     /// cancels the click the way `TouchArea` does.
     pressed: bool,
 }
 
-impl<Message> Widget<Message, Theme, Renderer> for QuickActionButton<'_, Message> {
+impl<Message> Widget<Message, Theme, Renderer> for CommandPaletteButton<'_, Message> {
     fn size(&self) -> Size<Length> {
         Size::new(Length::Shrink, Length::Fixed(HEIGHT))
     }
@@ -383,8 +383,8 @@ impl<Message> Widget<Message, Theme, Renderer> for QuickActionButton<'_, Message
                 Quad {
                     bounds: Rectangle {
                         x: text_bounds.x - CHIP_PADDING / 2.0,
-                        // The chip is centred in the field, and a quad is drawn in
-                        // the window's own coordinates, so the field's top edge is
+                        // The chip is centred in the button, and a quad is drawn in
+                        // the window's own coordinates, so the button's top edge is
                         // added to the local offset.
                         y: bounds.y + (HEIGHT - CHIP_HEIGHT) / 2.0,
                         width: text_bounds.width + CHIP_PADDING,
@@ -414,12 +414,12 @@ impl<Message> Widget<Message, Theme, Renderer> for QuickActionButton<'_, Message
     }
 }
 
-impl<'a, Message> From<QuickActionButton<'a, Message>> for Element<'a, Message>
+impl<'a, Message> From<CommandPaletteButton<'a, Message>> for Element<'a, Message>
 where
     Message: 'a,
 {
-    fn from(field: QuickActionButton<'a, Message>) -> Self {
-        field.view()
+    fn from(button: CommandPaletteButton<'a, Message>) -> Self {
+        button.view()
     }
 }
 
@@ -434,19 +434,19 @@ mod tests {
     use super::*;
     use crate::graphics::theme::Flavor;
 
-    fn field<'a>() -> QuickActionButton<'a, ()> {
-        QuickActionButton::new(Tokens::default(), "Search")
+    fn button<'a>() -> CommandPaletteButton<'a, ()> {
+        CommandPaletteButton::new(Tokens::default(), "Search")
     }
 
-    fn latte<'a>() -> QuickActionButton<'a, ()> {
-        QuickActionButton::new(Tokens::new(Flavor::Latte, false), "Search")
+    fn latte<'a>() -> CommandPaletteButton<'a, ()> {
+        CommandPaletteButton::new(Tokens::new(Flavor::Latte, false), "Search")
     }
 
-    /// The field is 26px tall whatever the parent says, and narrow enough to be
+    /// The button is 26px tall whatever the parent says, and narrow enough to be
     /// sized by its content.
     #[test]
-    fn the_field_asks_for_its_own_height() {
-        let size = field().size();
+    fn the_button_asks_for_its_own_height() {
+        let size = button().size();
 
         assert_eq!(size.width, Length::Shrink);
         assert_eq!(size.height, Length::Fixed(26.0));
@@ -496,8 +496,8 @@ mod tests {
     /// takes too.
     #[test]
     fn an_empty_hotkey_draws_no_chip() {
-        assert!(field().chip.is_none());
-        assert!(field().hotkey("").chip.is_none());
-        assert!(field().hotkey("Ctrl+K").chip.is_some());
+        assert!(button().chip.is_none());
+        assert!(button().hotkey("").chip.is_none());
+        assert!(button().hotkey("Ctrl+K").chip.is_some());
     }
 }

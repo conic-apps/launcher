@@ -6,48 +6,19 @@
 
 use iced::{Task, Theme};
 
-use crate::overlays::account_add as iced_ui_account_add;
-use crate::overlays::account_add::controller as account_add_controller;
-use crate::overlays::account_details as iced_ui_account_details;
-use crate::overlays::account_summary as iced_ui_account_summary;
-use crate::overlays::command_palette as iced_ui_palette;
-use crate::overlays::instance_menu as iced_ui_instance_menu;
-use crate::overlays::music_player as iced_ui_music;
-use crate::overlays::notifications as iced_ui_notifications;
-use crate::overlays::settings as iced_ui_settings;
-
 use super::overlays;
-use super::screens::{self, Screens};
+use super::screens::Screens;
 use super::shared::Shared;
-use super::window::title_bar::{self, TitleBar};
+use super::window::title_bar::TitleBar;
 
-// Feature-owned shell slices.
-mod accounts;
-mod chrome;
 mod config_events;
-mod content;
-mod create_instance;
-mod dialogs;
-mod dropdown;
-mod game;
-mod instance_menu;
-mod launch;
-mod layers;
-mod multiplayer;
-mod music;
 mod navigation;
-mod news;
-mod notifications;
-mod palette;
-mod settings;
-mod setup;
 mod tasks;
 mod view;
-mod window;
 
-pub use crate::overlays::state::OverlaySlot;
-use crate::overlays::state::{Message as OverlayMessage, Overlays};
-use crate::screens::Message as ScreenMessage;
+use crate::overlays::state::{Message as OverlayMessage, OverlayContext, Overlays};
+use crate::screens::{Message as ScreenMessage, ScreenContext};
+use crate::services::Services;
 
 /// The screens the shell navigates between.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -56,52 +27,6 @@ pub enum Screen {
     #[default]
     Game,
     Launch,
-}
-
-impl Screen {
-    /// The name `Navigation.navigate` takes. Unused until a screen or the
-    /// settings surface publishes a navigation.
-    #[allow(dead_code)]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Setup => "setup",
-            Self::Game => "game",
-            Self::Launch => "launch",
-        }
-    }
-
-    #[allow(dead_code)]
-    pub fn from_name(name: &str) -> Self {
-        match name {
-            "setup" => Self::Setup,
-            "launch" => Self::Launch,
-            _ => Self::Game,
-        }
-    }
-}
-
-pub(crate) struct Services {
-    pub(crate) notifications: crate::services::notifications::Notifications,
-    pub(crate) background: crate::services::background::Background,
-    #[allow(dead_code)]
-    pub(crate) centre: std::sync::Arc<crate::usecases::tasks::TaskCenter>,
-    pub(crate) tasks: crate::services::tasks::Tasks,
-    pub(crate) config: crate::services::config::ConfigBinding,
-    pub(crate) title_bar: TitleBar,
-}
-
-/// The parts an overlay's message handlers can reach outside the overlays.
-pub(crate) struct OverlayContext<'a> {
-    pub(crate) shared: &'a mut Shared,
-    pub(crate) screens: &'a mut Screens,
-    pub(crate) services: &'a mut Services,
-}
-
-/// The parts a screen's message handlers can reach outside the screens.
-pub(crate) struct ScreenContext<'a> {
-    pub(crate) shared: &'a mut Shared,
-    pub(crate) overlays: &'a mut Overlays,
-    pub(crate) services: &'a mut Services,
 }
 
 pub struct App {
@@ -124,8 +49,6 @@ pub struct App {
 #[allow(dead_code)]
 #[derive(Clone)]
 pub enum Message {
-    /// The window chrome's own.
-    TitleBar(title_bar::Message),
     /// A setting was written: `AppConfig.changed`'s handler re-resolves what the
     /// config decides and arms the write-back. The settings drawer's own binding
     /// is what will publish it, once it is wired.
@@ -141,21 +64,10 @@ pub enum Message {
     TaskNotice(shared::task::TaskTarget),
     /// The window background's own.
     Background(crate::services::background::Message),
-    /// The window's size, which the background renders at and the layers that
-    /// size themselves to it need.
-    Resized(iced::Size),
-    /// iced handed the shell its native window, so the platform hooks that need
-    /// the event loop can be installed.
-    WindowAttached,
-    /// The macOS window entered or left fullscreen, which hides the traffic
-    /// lights.
-    Fullscreen(bool),
     /// The task centre's own.
     Tasks(crate::services::tasks::Message),
-    /// The platform asked the app to quit: `⌘Q`, the application menu, a logout.
-    QuitRequested,
-    /// A later launch was handed over; bring the window forward.
-    FocusRequested,
+    /// The window's own lifecycle and chrome messages.
+    Window(crate::window::controller::Message),
     /// The app-root overlays' own messages.
     Overlays(OverlayMessage),
     /// The screens' own messages.
@@ -213,8 +125,7 @@ impl App {
             app.screens.sync_setup_screen(&app.shared);
         }
 
-        let size = iced::window::latest()
-            .and_then(|window| iced::window::size(window).map(Message::Resized));
+        let window = crate::window::controller::boot().map(Message::Window);
 
         // What the first frame draws with. A window that loads nothing shows the
         // chrome over an empty screen, which is not the interface.
@@ -227,7 +138,6 @@ impl App {
         .map(|instances| {
             Message::Screens(ScreenMessage::Instances(std::sync::Arc::new(instances)))
         });
-        let attach = super::native::attach_window().map(|()| Message::WindowAttached);
         let favorites = app
             .overlays
             .content
@@ -254,7 +164,7 @@ impl App {
 
         (
             app,
-            Task::batch([size, accounts, refresh, instances, attach, favorites, intro]),
+            Task::batch([window, accounts, refresh, instances, favorites, intro]),
         )
     }
 
@@ -272,7 +182,7 @@ impl App {
         let dialog_before = self.shared.dialogs.open;
         let settings_open_before = self.overlays.settings.is_open();
         let notifications_visible_before = self.services.notifications.visible();
-        let palette_visible_before = self.overlays.palette.visible();
+        let command_palette_visible_before = self.overlays.command_palette.visible();
         let content_open_before = self.overlays.content_open;
         let task = self.route(message);
         let navigation = self.reconcile_navigation(&navigation_before);
@@ -305,15 +215,15 @@ impl App {
         } else {
             Task::none()
         };
-        let palette_visible = self.overlays.palette.visible();
-        let palette_focus = if !palette_visible_before && palette_visible {
-            palette::palette_focus()
-        } else if palette_visible_before && !palette_visible {
-            palette::palette_unfocus()
+        let command_palette_visible = self.overlays.command_palette.visible();
+        let command_palette_focus = if !command_palette_visible_before && command_palette_visible {
+            crate::overlays::command_palette::controller::command_palette_focus()
+        } else if command_palette_visible_before && !command_palette_visible {
+            crate::overlays::command_palette::controller::command_palette_unfocus()
         } else {
             Task::none()
         };
-        let palette_scroll = {
+        let command_palette_scroll = {
             let mut cx = OverlayContext {
                 shared: &mut self.shared,
                 screens: &mut self.screens,
@@ -364,9 +274,15 @@ impl App {
         self.screens.game_shell.quick_join.apply(&mut data);
         self.shared.game = data;
 
-        // The bar's own projection: the chip, the field's placeholder and the
+        // The bar's own projection: the chip, the command palette's placeholder and the
         // hotkey, none of which the widget can read for itself.
-        self.services.title_bar.set_data(self.title_bar_data());
+        self.services
+            .title_bar
+            .set_data(crate::window::controller::title_bar_data(
+                &self.shared,
+                &self.overlays,
+                &self.services,
+            ));
         self.services
             .title_bar
             .set_fullscreen(self.shared.window.fullscreen);
@@ -390,8 +306,8 @@ impl App {
                 dialog_settle,
                 settings_open,
                 overlay_offset,
-                palette_focus,
-                palette_scroll,
+                command_palette_focus,
+                command_palette_scroll,
                 content_sync,
                 content_resize,
             ]);
@@ -404,8 +320,8 @@ impl App {
             dialog_settle,
             settings_open,
             overlay_offset,
-            palette_focus,
-            palette_scroll,
+            command_palette_focus,
+            command_palette_scroll,
             content_sync,
             content_resize,
         ])
@@ -446,7 +362,6 @@ impl App {
     /// One message, and what the shell does about it.
     fn route(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::TitleBar(inner) => self.title_bar_message(inner),
             Message::ConfigChanged => self.config_changed(),
             Message::Config(inner) => self.config_message(inner),
             Message::Accounts(inner) => {
@@ -466,12 +381,20 @@ impl App {
             Message::Tasks(crate::services::tasks::Message::Event(event)) => {
                 self.tasks_event(event)
             }
-            Message::Background(inner) => self.background_message(inner),
-            Message::Resized(size) => self.resized(size),
-            Message::WindowAttached => self.window_attached(),
-            Message::Fullscreen(fullscreen) => self.fullscreen(fullscreen),
-            Message::QuitRequested => self.quit_requested(),
-            Message::FocusRequested => iced::window::latest().and_then(iced::window::gain_focus),
+            Message::Background(inner) => self
+                .services
+                .background
+                .update(inner, &mut self.shared)
+                .map(Message::Background),
+            Message::Window(inner) => {
+                let mut cx = crate::window::controller::WindowContext {
+                    shared: &mut self.shared,
+                    overlays: &mut self.overlays,
+                    screens: &mut self.screens,
+                    services: &mut self.services,
+                };
+                crate::window::controller::update(&mut cx, inner)
+            }
             Message::Overlays(inner) => {
                 let mut cx = OverlayContext {
                     shared: &mut self.shared,
@@ -496,9 +419,9 @@ impl App {
             crate::services::accounts::subscription().map(Message::Accounts),
             self.overlays.subscription().map(Message::Overlays),
             self.screens
-                .subscription(&self.shared, self.overlays.palette.visible())
+                .subscription(&self.shared, self.overlays.command_palette.visible())
                 .map(Message::Screens),
-            crate::window::shortcuts::subscription(),
+            crate::window::controller::subscription().map(Message::Window),
             self.services
                 .background
                 .subscription(&self.shared)
@@ -506,14 +429,6 @@ impl App {
             crate::services::tasks::subscription().map(Message::Tasks),
             crate::services::notifications::subscription().map(Message::Notifications),
             crate::services::notifications::target_subscription().map(Message::TaskNotice),
-            super::native::quit_requests().map(|()| Message::QuitRequested),
-            super::native::focus_requests().map(|()| Message::FocusRequested),
-            super::native::fullscreen_changes().map(Message::Fullscreen),
-            // A close button on the frame runs the same flow as `⌘W`.
-            iced::window::close_requests().map(|_| Message::QuitRequested),
-            // The window's size drives the background, the overlays and the game
-            // screen's right-aligned list.
-            iced::window::resize_events().map(|(_window, size)| Message::Resized(size)),
             // The pointer drives the background's parallax, and only while the
             // setting asks for it: a listener that wakes on every motion for a
             // feature that is off is a cost with no picture.

@@ -11,3 +11,15 @@ pub mod config;
 pub mod music;
 pub mod notifications;
 pub mod tasks;
+
+/// The shell-scoped controllers and bindings, grouped for the shell and the
+/// feature handlers that reach them through their context.
+pub(crate) struct Services {
+    pub(crate) notifications: crate::services::notifications::Notifications,
+    pub(crate) background: crate::services::background::Background,
+    #[allow(dead_code)]
+    pub(crate) centre: std::sync::Arc<crate::usecases::tasks::TaskCenter>,
+    pub(crate) tasks: crate::services::tasks::Tasks,
+    pub(crate) config: crate::services::config::ConfigBinding,
+    pub(crate) title_bar: crate::window::title_bar::TitleBar,
+}

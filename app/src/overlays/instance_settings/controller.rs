@@ -870,6 +870,124 @@ pub fn inherit_launch_config(launcher: &config::launch::LaunchConfig) -> Instanc
     }
 }
 
+use crate::overlays::state::Message as OverlayMessage;
+use crate::overlays::state::OverlayContext;
+use crate::overlays::state::Overlays;
+use crate::screens::Message as ScreenMessage;
+use crate::screens::Screens;
+use crate::shell::Message as ShellMessage;
+
+impl Overlays {
+    /// The presses the instance-settings drawer reports for the shell to carry
+    /// out: the picks, the folders and the delete prompt.
+    pub(crate) fn instance_settings_request(
+        &mut self,
+        request: crate::overlays::instance_settings::controller::Request,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        use crate::overlays::instance_settings::controller::Request;
+
+        match request {
+            Request::RefreshGameView => {
+                let sort = cx.screens.game_binding.list.sort();
+                crate::screens::game::controller::instances::Listing::reload(sort).map(
+                    |instances| {
+                        ShellMessage::Screens(ScreenMessage::Instances(std::sync::Arc::new(
+                            instances,
+                        )))
+                    },
+                )
+            }
+            Request::OpenGameLogFolder { path } => {
+                if let Err(error) = open::that(&path) {
+                    log::warn!(
+                        target: "app",
+                        "failed to open the game logs at {}: {error}",
+                        path.display()
+                    );
+                }
+
+                Task::none()
+            }
+            // `pick-background`: the panel, then the copy into the instance, then a
+            // fresh read so the card and the window background show the picture.
+            Request::PickBackground { instance_id, label } => Task::perform(
+                async move {
+                    const IMAGE_EXTENSIONS: [&str; 9] = [
+                        "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "svg", "ico",
+                    ];
+
+                    let file = rfd::AsyncFileDialog::new()
+                        .add_filter(label, &IMAGE_EXTENSIONS)
+                        .pick_file()
+                        .await?;
+
+                    if let Err(error) =
+                        instance::add_background_image(file.path(), &instance_id).await
+                    {
+                        log::error!(
+                            target: "app",
+                            "failed to set the background of '{instance_id}': {error}"
+                        );
+                    }
+
+                    Some(instance_id)
+                },
+                |picked| match picked {
+                    Some(id) => ShellMessage::Overlays(OverlayMessage::ReopenInstanceSettings(id)),
+                    None => ShellMessage::Overlays(OverlayMessage::InstanceSettings(
+                        crate::overlays::instance_settings::controller::Message::Closed,
+                    )),
+                },
+            ),
+            // "Repair install" needs the install producer, which is not ported yet:
+            // logged rather than half-done, so the lock is never dropped without
+            // the reinstall behind it.
+            Request::Repair { instance_id } => {
+                log::warn!(
+                    target: "app",
+                    "repairing '{instance_id}' needs the install producer, which is not wired yet"
+                );
+
+                Task::none()
+            }
+            // `open-delete-for`: the instance is read again on the runtime, then
+            // the confirm prompt is raised over it.
+            Request::Delete { instance_id } => Task::perform(
+                async move { instance::get_instance_by_id(&instance_id).await },
+                |instance| {
+                    ShellMessage::Overlays(OverlayMessage::OpenDeleteInstance(
+                        instance.map(Box::new),
+                    ))
+                },
+            ),
+        }
+    }
+
+    pub(crate) fn instance_settings_message(
+        &mut self,
+        inner: crate::overlays::instance_settings::controller::Message,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        if let crate::overlays::instance_settings::controller::Message::Request(request) = inner {
+            return self.instance_settings_request(request, cx);
+        }
+
+        self.instance_settings
+            .update(inner, &mut *cx.shared)
+            .map(|inner| ShellMessage::Overlays(OverlayMessage::InstanceSettings(inner)))
+    }
+
+    pub(crate) fn reopen_instance_settings(
+        &mut self,
+        id: String,
+        _cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        crate::overlays::instance_settings::controller::InstanceSettings::open(&id)
+            .map(|inner| ShellMessage::Overlays(OverlayMessage::InstanceSettings(inner)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

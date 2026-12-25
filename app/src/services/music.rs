@@ -517,6 +517,38 @@ fn volume_percent(percent: u8) -> u8 {
     percent.min(100)
 }
 
+use crate::overlays::state::Message as OverlayMessage;
+use crate::overlays::state::OverlayContext;
+use crate::overlays::state::Overlays;
+use crate::shell::Message as ShellMessage;
+
+impl Overlays {
+    /// The music player's press, which the binding takes almost verbatim: the
+    /// component draws the card and the transport, and the binding owns the player
+    /// behind them.
+    pub(crate) fn player(
+        &mut self,
+        message: crate::overlays::music_player::Message,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        let converted = crate::overlays::music_player::binding_message(message);
+
+        self.music
+            .update(converted, &mut *cx.shared)
+            .map(|inner| ShellMessage::Overlays(OverlayMessage::Music(inner)))
+    }
+
+    pub(crate) fn music_message(
+        &mut self,
+        inner: crate::services::music::Message,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        self.music
+            .update(inner, &mut *cx.shared)
+            .map(|inner| ShellMessage::Overlays(OverlayMessage::Music(inner)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,4 +1,5 @@
 use super::*;
+use crate::overlays::state::OverlaySlot;
 use iced::Element;
 use iced::widget::column;
 
@@ -16,7 +17,7 @@ impl App {
         .view()
         .map(|()| Message::Overlays(OverlayMessage::Escape));
 
-        let window_shadow = self.overlays.palette.visible();
+        let window_shadow = self.overlays.command_palette.visible();
         let screen_shadow = !window_shadow
             && (self.overlays.settings.is_open()
                 || self.overlays.news.visible()
@@ -30,7 +31,7 @@ impl App {
                 || self.overlays.instance_settings.panel_visible());
 
         // The screen stack reserves the bar's 44px row and the bar is mounted as a
-        // layer of its own, which is what lets the palette and the dialogs cover
+        // layer of its own, which is what lets the command palette and the dialogs cover
         // it while the news, music and notification layers stay under it.
         let screens: Element<'_, Message> = column![
             iced::widget::Space::new().height(iced::Length::Fixed(44.0)),
@@ -307,20 +308,25 @@ impl App {
                 })
             });
 
-        let palette = self
+        let command_palette = self
             .overlays
             .layers
-            .active(OverlaySlot::Palette, self.overlays.palette.visible())
+            .active(
+                OverlaySlot::CommandPalette,
+                self.overlays.command_palette.visible(),
+            )
             .then(|| {
-                crate::overlays::command_palette::controller::palette(
-                    &self.overlays.palette,
+                crate::overlays::command_palette::controller::command_palette(
+                    &self.overlays.command_palette,
                     &self.shared,
-                    self.overlays.palette_shell.hover,
+                    self.overlays.command_palette_shell.hover,
                     window_size.width,
                 )
                 .view(tokens)
                 .map(|inner| {
-                    Message::Overlays(OverlayMessage::Overlay(overlays::Message::Palette(inner)))
+                    Message::Overlays(OverlayMessage::Overlay(overlays::Message::CommandPalette(
+                        inner,
+                    )))
                 })
             });
 
@@ -344,8 +350,12 @@ impl App {
             notifications,
             toasts,
             crash,
-            title_bar: self.services.title_bar.view(&self.shared),
-            palette,
+            title_bar: self
+                .services
+                .title_bar
+                .view(&self.shared)
+                .map(Message::Window),
+            command_palette,
             dialogs,
             tooltip,
         });

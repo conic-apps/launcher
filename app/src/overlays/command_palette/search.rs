@@ -125,7 +125,7 @@ pub(crate) fn modrinth_type(project_type: &str) -> &'static str {
 }
 
 /// The loader slugs of a Modrinth hit's `display_categories`, the ones the
-/// palette has a tag for.
+/// command palette has a tag for.
 pub(crate) fn strings(value: Option<&Value>) -> Vec<String> {
     value
         .and_then(Value::as_array)

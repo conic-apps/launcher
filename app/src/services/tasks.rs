@@ -55,6 +55,7 @@ use shared::task::{
 
 use crate::shared::{Dialog, Shared, TaskItem};
 use crate::usecases::tasks::CancelDecision;
+use iced::Task;
 
 /// The projection's own memory: what each live task's card opens, and the stop
 /// the confirmation dialog is asking about.
@@ -454,6 +455,112 @@ pub fn subscription() -> iced::Subscription<Message> {
             Some((Message::Event(event), Some(receiver)))
         })
     })
+}
+
+use crate::overlays::state::Message as OverlayMessage;
+use crate::overlays::state::OverlayContext;
+use crate::overlays::state::Overlays;
+use crate::screens::Message as ScreenMessage;
+use crate::shell::Message as ShellMessage;
+use crate::shell::Screen;
+
+impl Overlays {
+    /// Queues the installer for `instance` through the task centre.
+    pub(crate) fn start_install(
+        &mut self,
+        instance: instance::Instance,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        let id = instance.id.clone();
+        if cx
+            .services
+            .centre
+            .active_on(shared::task::TaskKind::GameInstall, &id)
+            .is_some()
+        {
+            return Task::none();
+        }
+
+        crate::screens::game::install::start(
+            &cx.services.centre,
+            crate::usecases::install::settings(&cx.shared.config),
+            instance,
+        );
+
+        Task::none()
+    }
+
+    /// Opens what a finished or running task's card points at.
+    pub(crate) fn activate_task_target(
+        &mut self,
+        target: shared::task::TaskTarget,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        cx.services.notifications.close();
+
+        match target {
+            shared::task::TaskTarget::Content {
+                instance_id,
+                kind,
+                platform,
+                project_id,
+            } => {
+                let select = cx.screens.select_task_instance(&instance_id);
+                let mut content = std::mem::take(&mut self.content);
+                let panel = crate::overlays::content::controller::Panel::from_key(&kind)
+                    .map(|panel| panel.key())
+                    .unwrap_or(&kind);
+                let open = content.open_task_target(
+                    cx.shared,
+                    &instance_id,
+                    &kind,
+                    &platform,
+                    &project_id,
+                );
+                self.content = content;
+                self.content_open = true;
+
+                Task::batch([
+                    select,
+                    open.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner))),
+                    Overlays::reset_content_scroll(panel),
+                ])
+            }
+            shared::task::TaskTarget::Instance { instance_id } => {
+                let select = cx.screens.select_task_instance(&instance_id);
+
+                Task::batch([
+                    select,
+                    Task::done(ShellMessage::Screens(ScreenMessage::Navigate(Screen::Game))),
+                ])
+            }
+            shared::task::TaskTarget::MultiplayerLibrary => self
+                .multiplayer
+                .open()
+                .map(|inner| ShellMessage::Overlays(OverlayMessage::Multiplayer(inner))),
+            shared::task::TaskTarget::None => Task::none(),
+        }
+    }
+
+    /// Asks the task centre to stop `id`, raising the confirmation after the
+    /// centre's grace period.
+    pub(crate) fn cancel_task(
+        &mut self,
+        id: shared::task::TaskId,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        match cx.services.centre.request_cancel(id) {
+            crate::usecases::tasks::CancelDecision::Immediate => {
+                cx.services.centre.cancel_now(id);
+            }
+            crate::usecases::tasks::CancelDecision::NeedsConfirm(_) => {
+                self.dialogs.raise_cancel_task(cx.shared, id);
+            }
+            crate::usecases::tasks::CancelDecision::Unknown => {}
+        }
+
+        Task::none()
+    }
 }
 
 #[cfg(test)]

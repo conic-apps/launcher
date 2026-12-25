@@ -472,6 +472,72 @@ fn cape_items(account: &Account) -> Vec<CapeItem> {
     items
 }
 
+use crate::overlays::state::Message as OverlayMessage;
+use crate::overlays::state::OverlayContext;
+use crate::overlays::state::Overlays;
+use crate::shell::Message as ShellMessage;
+use iced::Task;
+
+impl Overlays {
+    /// The account page.
+    ///
+    /// Everything but its close is the accounts binding's or a dialog's; the page
+    /// draws the account it was opened on.
+    pub(crate) fn account_details(
+        &mut self,
+        message: crate::overlays::account_details::Message,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        use crate::overlays::account_details::Message as Page;
+
+        match message {
+            Page::Close => {
+                self.account_panels.details_open = false;
+
+                Task::none()
+            }
+            Page::Capes(
+                crate::overlays::account_details::account_details_capes::Message::SelectCape(index),
+            ) => {
+                let task = self
+                    .account_panels
+                    .details
+                    .select_cape(&mut *cx.shared, index);
+
+                task.map(|inner| ShellMessage::Overlays(OverlayMessage::Details(inner)))
+            }
+            // The danger card raises the confirmation; the dialogs binding owns the
+            // removal, and the store is what the page re-reads afterwards.
+            Page::Danger(
+                crate::overlays::account_details::account_details_danger::Message::Delete,
+            ) => {
+                self.account_panels.details_open = false;
+
+                self.account_panels
+                    .details
+                    .open_delete(&mut *cx.shared, &mut self.dialogs);
+
+                Task::none()
+            }
+            Page::Empty(
+                crate::overlays::account_details::account_details_empty::Message::AddAccount,
+            ) => self.open_account_add(cx),
+            Page::Graph(never) => match never {},
+            Page::Activity(never) => match never {},
+        }
+    }
+
+    pub(crate) fn details_message(
+        &mut self,
+        inner: crate::overlays::account_details::controller::Message,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        let task = self.account_panels.details.update(inner, &mut *cx.shared);
+
+        task.map(|inner| ShellMessage::Overlays(OverlayMessage::Details(inner)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::NaiveDate;

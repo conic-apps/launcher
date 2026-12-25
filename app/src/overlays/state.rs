@@ -11,6 +11,13 @@ use crate::services::music::MusicBinding;
 use crate::shared::Shared;
 use crate::shell::Message as AppMessage;
 
+/// The parts an overlay's message handlers can reach outside the overlays.
+pub(crate) struct OverlayContext<'a> {
+    pub(crate) shared: &'a mut crate::shared::Shared,
+    pub(crate) screens: &'a mut crate::screens::Screens,
+    pub(crate) services: &'a mut crate::services::Services,
+}
+
 /// The app-root overlays' messages: every controller and surface they own.
 #[derive(Clone)]
 pub enum Message {
@@ -49,7 +56,7 @@ pub enum Message {
     /// A content panel press with no binding counterpart.
     ContentIgnored,
     /// The command palette's binding.
-    Palette(crate::overlays::command_palette::controller::Message),
+    CommandPalette(crate::overlays::command_palette::controller::Message),
     /// The add-account flow's asynchronous replies.
     AccountAdd(crate::overlays::account_add::controller::Message),
     /// The account page's binding.
@@ -114,10 +121,10 @@ impl InstanceMenu {
     }
 }
 
-/// The palette's transient UI state: the pointer's row and the result list's
+/// The command palette's transient UI state: the pointer's row and the result list's
 /// scroll position, neither of which belongs in `Shared`.
 #[derive(Default)]
-pub(crate) struct PaletteShell {
+pub(crate) struct CommandPaletteShell {
     pub(crate) hover: Option<usize>,
     /// The result list's offset from the top of its content, as the scrollable
     /// reports it.
@@ -140,7 +147,7 @@ pub enum OverlaySlot {
     AccountAdd,
     Music,
     Multiplayer,
-    Palette,
+    CommandPalette,
     Dropdown,
 }
 
@@ -162,7 +169,7 @@ impl OverlaySlot {
             }
             Self::AccountSummary | Self::AccountAdd => Duration::from_millis(200),
             Self::Music | Self::Multiplayer => Duration::from_millis(300),
-            Self::Palette => Duration::from_millis(210),
+            Self::CommandPalette => Duration::from_millis(210),
             Self::Dropdown => Duration::from_millis(200),
         }
     }
@@ -180,7 +187,7 @@ fn overlay_slot(index: usize) -> OverlaySlot {
         7 => OverlaySlot::AccountAdd,
         8 => OverlaySlot::Music,
         9 => OverlaySlot::Multiplayer,
-        10 => OverlaySlot::Palette,
+        10 => OverlaySlot::CommandPalette,
         _ => OverlaySlot::Dropdown,
     }
 }
@@ -259,8 +266,8 @@ pub struct Overlays {
     pub(crate) account_panels: AccountPanels,
     pub(crate) instance_menu: InstanceMenu,
     pub(crate) dropdown: crate::overlays::dropdown_overlay::Dropdown,
-    pub(crate) palette: crate::overlays::command_palette::controller::CommandPalette,
-    pub(crate) palette_shell: PaletteShell,
+    pub(crate) command_palette: crate::overlays::command_palette::controller::CommandPalette,
+    pub(crate) command_palette_shell: CommandPaletteShell,
     pub(crate) layers: Layers,
     pub(crate) content: crate::overlays::content::controller::Content,
     pub(crate) world_map: crate::overlays::content::world_map_data::WorldMapBinding,
@@ -272,11 +279,13 @@ impl Overlays {
     pub(crate) fn route(
         &mut self,
         message: Message,
-        cx: &mut crate::shell::OverlayContext<'_>,
+        cx: &mut OverlayContext<'_>,
     ) -> Task<AppMessage> {
         match message {
             Message::Overlay(crate::overlays::Message::AppScrim) => self.app_scrim(cx),
-            Message::Overlay(crate::overlays::Message::PaletteScrim) => self.palette_scrim(cx),
+            Message::Overlay(crate::overlays::Message::CommandPaletteScrim) => {
+                self.command_palette_scrim(cx)
+            }
             Message::Overlay(inner) => self.route_surface(inner, cx),
             Message::Escape => self.escape(cx),
             Message::Music(inner) => self.music_message(inner, cx),
@@ -294,7 +303,7 @@ impl Overlays {
             Message::Content(inner) => self.content_message(inner, cx),
             Message::WorldMap(inner) => self.world_map_message(inner, cx),
             Message::ContentIgnored => self.content_ignored(cx),
-            Message::Palette(inner) => self.palette_message(inner, cx),
+            Message::CommandPalette(inner) => self.command_palette_message(inner, cx),
             Message::AccountAdd(inner) => self.account_add_flow(inner, cx),
             Message::Details(inner) => self.details_message(inner, cx),
             Message::InstanceMenuSettled => self.instance_menu_settled(cx),
@@ -308,11 +317,13 @@ impl Overlays {
     fn route_surface(
         &mut self,
         message: crate::overlays::Message,
-        cx: &mut crate::shell::OverlayContext<'_>,
+        cx: &mut OverlayContext<'_>,
     ) -> Task<AppMessage> {
         match message {
             crate::overlays::Message::Settings(inner) => self.drawer(inner, cx),
-            crate::overlays::Message::Palette(inner) => self.palette_overlay_message(inner, cx),
+            crate::overlays::Message::CommandPalette(inner) => {
+                self.command_palette_overlay_message(inner, cx)
+            }
             crate::overlays::Message::Notifications(inner) => self.notice(inner, cx),
             crate::overlays::Message::Music(inner) => self.player(inner, cx),
             crate::overlays::Message::AccountSummary(inner) => self.account_summary(inner, cx),
@@ -330,22 +341,25 @@ impl Overlays {
         }
     }
 
-    /// The overlay-owned subscriptions: the palette's keys, the dialogs' keys,
+    /// The overlay-owned subscriptions: the command palette's keys, the dialogs' keys,
     /// the music clock and the multiplayer session.
     pub fn subscription(&self) -> Subscription<Message> {
         Subscription::batch([
-            crate::overlays::command_palette::controller::subscription().map(Message::Palette),
+            crate::overlays::command_palette::controller::subscription()
+                .map(Message::CommandPalette),
             self.music.subscription().map(Message::Music),
             self.multiplayer.subscription().map(Message::Multiplayer),
             iced::keyboard::listen()
-                .with(self.palette.visible())
-                .filter_map(|(palette_open, event)| overlay_key(palette_open, event)),
+                .with(self.command_palette.visible())
+                .filter_map(|(command_palette_open, event)| {
+                    overlay_key(command_palette_open, event)
+                }),
         ])
     }
 }
 
-/// The keys the open palette owns, which the overlay shortcuts must leave alone.
-fn palette_key(key: iced::keyboard::Key<&str>) -> bool {
+/// The keys the open command palette owns, which the overlay shortcuts must leave alone.
+fn command_palette_key(key: iced::keyboard::Key<&str>) -> bool {
     use iced::keyboard::{Key, key::Named};
 
     matches!(
@@ -355,7 +369,7 @@ fn palette_key(key: iced::keyboard::Key<&str>) -> bool {
 }
 
 /// The dialog and navigation keys the overlay layer owns.
-fn overlay_key(palette_open: bool, event: iced::keyboard::Event) -> Option<Message> {
+fn overlay_key(command_palette_open: bool, event: iced::keyboard::Event) -> Option<Message> {
     use iced::keyboard::Key;
     use iced::keyboard::key::Named;
 
@@ -363,7 +377,7 @@ fn overlay_key(palette_open: bool, event: iced::keyboard::Event) -> Option<Messa
         return None;
     };
 
-    if palette_open && palette_key(key.as_ref()) {
+    if command_palette_open && command_palette_key(key.as_ref()) {
         return None;
     }
 
@@ -403,12 +417,143 @@ impl Overlays {
             account_panels: AccountPanels::new(),
             instance_menu: InstanceMenu::default(),
             dropdown: crate::overlays::dropdown_overlay::Dropdown::default(),
-            palette: crate::overlays::command_palette::controller::CommandPalette::default(),
-            palette_shell: PaletteShell::default(),
+            command_palette: crate::overlays::command_palette::controller::CommandPalette::default(
+            ),
+            command_palette_shell: CommandPaletteShell::default(),
             layers: Layers::default(),
             content: crate::overlays::content::controller::Content::default(),
             world_map: crate::overlays::content::world_map_data::WorldMapBinding::new(),
             content_open: false,
         }
+    }
+}
+
+use crate::shell::Message as ShellMessage;
+
+impl Overlays {
+    /// Which overlay layers are open right now.
+    pub(crate) fn overlay_open_snapshot(&self) -> [bool; OVERLAY_SLOTS] {
+        [
+            self.settings.is_open(),
+            self.news.visible(),
+            self.news_detail_visible,
+            self.account_panels.details_open,
+            self.content_open,
+            self.crash.is_visible(),
+            self.account_panels.summary_open,
+            self.account_panels.add_open,
+            self.music.panel_open(),
+            self.multiplayer.visible(),
+            self.command_palette.visible(),
+            self.dropdown.is_open(),
+        ]
+    }
+
+    /// An overlay layer's leave track finished; drop it when the generation matches.
+    pub(crate) fn overlay_settled(
+        &mut self,
+        slot: OverlaySlot,
+        generation: u64,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        if !self.layers.settled(slot, generation) {
+            return Task::none();
+        }
+
+        if slot == OverlaySlot::NewsDetail && !self.news_detail_visible {
+            self.news_detail.hidden();
+        }
+        if slot == OverlaySlot::AccountSummary
+            && !self.account_panels.summary_open
+            && let Some(key) = self.account_panels.pending_selection.take()
+        {
+            return crate::services::accounts::select(&mut *cx.shared, &key)
+                .map(ShellMessage::Accounts);
+        }
+
+        Task::none()
+    }
+
+    /// A press on the app-level scrim closes what is above it.
+    pub(crate) fn app_scrim(&mut self, cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
+        let mut tasks = Vec::new();
+        self.settings.close();
+        self.account_panels.details_open = false;
+
+        if self.news.visible() {
+            self.news_detail_visible = false;
+            tasks.push(
+                self.news
+                    .update(
+                        crate::overlays::news::controller::Message::Closed,
+                        &*cx.shared,
+                    )
+                    .map(|inner| ShellMessage::Overlays(Message::News(inner))),
+            );
+        }
+
+        tasks.push(self.player(crate::overlays::music_player::Message::ClosePanel, cx));
+
+        if cx.services.notifications.visible() {
+            cx.services.notifications.close();
+        }
+
+        Task::batch(tasks)
+    }
+
+    /// A press on the command palette scrim closes the command palette.
+    pub(crate) fn command_palette_scrim(
+        &mut self,
+        _cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        self.command_palette.close();
+
+        Task::none()
+    }
+}
+
+impl Overlays {
+    /// `Navigation.escape`: the app-wide shortcut.
+    pub(crate) fn escape(&mut self, cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
+        if cx
+            .shared
+            .dialogs
+            .open
+            .is_some_and(crate::overlays::dialogs::controller::is_confirmation)
+        {
+            return self
+                .dialogs
+                .cancel_current(cx.shared)
+                .map(|inner| ShellMessage::Overlays(Message::Dialogs(inner)));
+        }
+
+        if self.dropdown.is_open() {
+            self.dropdown.close();
+
+            return Task::none();
+        }
+
+        if self.account_panels.add_open {
+            self.close_account_add(cx);
+
+            return Task::none();
+        }
+
+        if self.command_palette.visible() {
+            return self.command_palette_message(
+                crate::overlays::command_palette::controller::Message::Escape,
+                cx,
+            );
+        }
+
+        let close_content = if self.content_open {
+            self.content_message(crate::overlays::content::controller::Message::Close, cx)
+        } else {
+            Task::none()
+        };
+
+        cx.shared.navigation.escape();
+
+        close_content
     }
 }

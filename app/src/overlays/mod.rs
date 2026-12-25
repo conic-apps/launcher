@@ -52,8 +52,8 @@ use crate::graphics::widgets::Scrim;
 pub enum Message {
     /// A press on the app-root scrim.
     AppScrim,
-    /// A press on the palette's scrim.
-    PaletteScrim,
+    /// A press on the command palette's scrim.
+    CommandPaletteScrim,
     /// The settings drawer's own.
     Settings(crate::overlays::settings::Message),
     /// The per-instance settings drawer was closed from outside it.
@@ -61,7 +61,7 @@ pub enum Message {
     /// One of the per-instance drawer's rows.
     InstanceSettingsEdit(crate::overlays::instance_settings::Message),
     /// The command palette's own.
-    Palette(crate::overlays::command_palette::Message),
+    CommandPalette(crate::overlays::command_palette::Message),
     /// The music player's own.
     Music(crate::overlays::music_player::Message),
     /// The news browser's own.
@@ -122,7 +122,7 @@ pub struct Layers<'a, M> {
     /// The title bar.
     pub title_bar: Element<'a, M>,
     /// The command palette.
-    pub palette: Option<Element<'a, M>>,
+    pub command_palette: Option<Element<'a, M>>,
     /// The dialogs.
     pub dialogs: Element<'a, M>,
     /// The generic tooltip.
@@ -150,7 +150,7 @@ pub fn view<'a, M: 'a>(layers: Layers<'a, M>) -> Element<'a, M> {
         .push(below_bar(layer_slot(layers.crash)))
         .push(layers.title_bar)
         .push(Element::from(Scrim::new().wanted(layers.window_shadow)))
-        .push(layer_slot(layers.palette))
+        .push(layer_slot(layers.command_palette))
         .push(layers.dialogs)
         .push(layer_slot(layers.tooltip));
 

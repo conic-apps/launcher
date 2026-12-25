@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The search palette that hangs out of the
+//! The command palette that hangs out of the
 //! title bar, with its results list and key hints.
 //!
 //! The overlay takes its data as fields of [`CommandPaletteOverlay`], reports
@@ -14,7 +14,7 @@
 //!
 //! The panel's phase machine — its 150ms entrance, 120ms leave, top-centred
 //! scale, opacity and the 200ms easing of `results-height` — lives in
-//! [`PaletteBody`], which asks for frames and invalidates its layout while the
+//! [`CommandPaletteBody`], which asks for frames and invalidates its layout while the
 //! height track moves. What remains with the caller:
 //!
 //! * **The 250ms search debounce.** A widget owns no timer; the controller arms
@@ -52,8 +52,8 @@ use crate::graphics::motion::cubic_bezier;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Loading, ScrollView};
 
-/// The widget Id the search field is focused by, and the one the result list is
-/// scrolled by.
+/// The widget Id the command palette input is focused by, and the one the result
+/// list is scrolled by.
 pub const INPUT_ID: &str = "command-palette-input";
 pub const LIST_ID: &str = "command-palette-results";
 
@@ -108,7 +108,7 @@ const FOOTER_HEIGHT: f32 = 31.0;
 /// The footer's `x: 12px`, `y: 8px` and 14px line.
 const FOOTER_TOP: f32 = 8.0;
 
-/// `PaletteRow`'s 8px top and bottom inset, 10px side padding, 10px spacing.
+/// `CommandPaletteRow`'s 8px top and bottom inset, 10px side padding, 10px spacing.
 const ROW_INSET: f32 = 8.0;
 const ROW_PADDING: f32 = 10.0;
 const ROW_SPACING: f32 = 10.0;
@@ -201,7 +201,7 @@ fn transparentize(color: Color, amount: f32) -> Color {
 /// classify: the view renders what the caller already resolved and keeps the kinds
 /// for the caller's own use.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct PaletteItem {
+pub struct CommandPaletteItem {
     key: String,
     title: String,
     title_kind: String,
@@ -219,7 +219,7 @@ pub struct PaletteItem {
     section_kind: String,
 }
 
-impl PaletteItem {
+impl CommandPaletteItem {
     /// An entry with no title, no icon and a zero height, as the struct's own
     /// defaults are.
     pub fn new(key: impl Into<String>) -> Self {
@@ -367,16 +367,16 @@ impl KeyCap {
 
 /// One row of the result list.
 #[derive(Debug, Clone, PartialEq)]
-pub struct PaletteRow {
-    item: PaletteItem,
+pub struct CommandPaletteRow {
+    item: CommandPaletteItem,
     selected: bool,
     hovered: bool,
     index: usize,
 }
 
-impl PaletteRow {
+impl CommandPaletteRow {
     /// A row that is neither selected nor hovered.
-    pub fn new(item: PaletteItem) -> Self {
+    pub fn new(item: CommandPaletteItem) -> Self {
         Self {
             item,
             selected: false,
@@ -386,7 +386,7 @@ impl PaletteRow {
     }
 
     /// `item`.
-    pub fn item(mut self, item: PaletteItem) -> Self {
+    pub fn item(mut self, item: CommandPaletteItem) -> Self {
         self.item = item;
         self
     }
@@ -454,7 +454,7 @@ impl PaletteRow {
 
     /// `HorizontalLayout`: the icon, the title block, the subtitle and the
     /// chevron.
-    fn content(item: &PaletteItem, tokens: Tokens) -> Element<'static, Message> {
+    fn content(item: &CommandPaletteItem, tokens: Tokens) -> Element<'static, Message> {
         let main_height = if item.loaders.is_empty() {
             MAIN_LINE
         } else {
@@ -502,7 +502,7 @@ impl PaletteRow {
     }
 
     /// `icon-box`: a project image, a glyph, or nothing.
-    fn icon_box(item: &PaletteItem, tokens: Tokens) -> Element<'static, Message> {
+    fn icon_box(item: &CommandPaletteItem, tokens: Tokens) -> Element<'static, Message> {
         let box_ = container(iced::widget::space())
             .width(Length::Fixed(ICON_BOX))
             .height(Length::Fixed(ICON_BOX));
@@ -546,12 +546,12 @@ impl PaletteRow {
 
     /// The title line: the title, then the author, then the slack that keeps the
     /// author against the title.
-    fn title_line(item: &PaletteItem, tokens: Tokens) -> Element<'static, Message> {
+    fn title_line(item: &CommandPaletteItem, tokens: Tokens) -> Element<'static, Message> {
         TitleLine::new(tokens, item.title.clone(), item.author.clone()).into()
     }
 
     /// The loader tags, `height: 14px` each at `font-size: 10px`.
-    fn tag_row(item: &PaletteItem, tokens: Tokens) -> Element<'static, Message> {
+    fn tag_row(item: &CommandPaletteItem, tokens: Tokens) -> Element<'static, Message> {
         let mut tags = row![]
             .spacing(4.0)
             .align_y(alignment::Vertical::Center)
@@ -774,7 +774,7 @@ impl From<TitleLine> for Element<'static, Message> {
     }
 }
 
-/// The state the palette draws while its list is empty.
+/// The state the command palette draws while its list is empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EmptyKind {
     /// Nothing to say: a sub-mode query that matched, or a mode with its own.
@@ -843,7 +843,7 @@ impl PanelState {
 
 /// The panel itself: its border, shadow, the three bands inside it and the
 /// phase machine that drives their entrance, leave and height changes.
-struct PaletteBody {
+struct CommandPaletteBody {
     tokens: Tokens,
     panel_width: f32,
     results_target: f32,
@@ -853,7 +853,7 @@ struct PaletteBody {
     footer: Element<'static, Message>,
 }
 
-impl Widget<Message, Theme, iced::Renderer> for PaletteBody {
+impl Widget<Message, Theme, iced::Renderer> for CommandPaletteBody {
     fn size(&self) -> Size<Length> {
         Size::new(
             Length::Fixed(self.panel_width),
@@ -1197,8 +1197,8 @@ impl Widget<Message, Theme, iced::Renderer> for PaletteBody {
     }
 }
 
-impl From<PaletteBody> for Element<'static, Message> {
-    fn from(panel: PaletteBody) -> Self {
+impl From<CommandPaletteBody> for Element<'static, Message> {
+    fn from(panel: CommandPaletteBody) -> Self {
         Self::new(panel)
     }
 }
@@ -1231,7 +1231,7 @@ pub struct CommandPaletteOverlay {
     close_hint: String,
     action: String,
     empty_text: String,
-    items: Vec<PaletteItem>,
+    items: Vec<CommandPaletteItem>,
     items_content_height: f32,
     selected_key: String,
     hovered_key: String,
@@ -1304,7 +1304,7 @@ impl CommandPaletteOverlay {
     }
 
     /// `CommandPaletteState.items`, each carrying its own heading height.
-    pub fn items(mut self, items: Vec<PaletteItem>) -> Self {
+    pub fn items(mut self, items: Vec<CommandPaletteItem>) -> Self {
         self.items = items;
         self
     }
@@ -1393,7 +1393,7 @@ impl CommandPaletteOverlay {
         let results_height = self.results_height();
         let panel_width = self.panel_width.unwrap_or(PANEL_MIN_WIDTH);
 
-        let panel: Element<'static, Message> = PaletteBody {
+        let panel: Element<'static, Message> = CommandPaletteBody {
             tokens,
             panel_width,
             results_target: results_height,
@@ -1421,7 +1421,7 @@ impl CommandPaletteOverlay {
                 ..Padding::ZERO
             });
 
-        // The scrim is beneath: a press on it closes the palette and the wheel is
+        // The scrim is beneath: a press on it closes the command palette and the wheel is
         // taken so the screens behind do not scroll.
         let scrim = mouse_area(
             iced::widget::space()
@@ -1550,10 +1550,10 @@ impl CommandPaletteOverlay {
     fn row_slot(
         &self,
         tokens: Tokens,
-        item: &PaletteItem,
+        item: &CommandPaletteItem,
         index: usize,
     ) -> Element<'static, Message> {
-        let row = PaletteRow::new(item.clone())
+        let row = CommandPaletteRow::new(item.clone())
             .selected(item.key == self.selected_key)
             .hovered(item.key == self.hovered_key)
             .index(index)
@@ -1760,7 +1760,7 @@ pub enum Message {
     Consumed,
 }
 
-/// The palette controller message for one overlay press, if it has one.
+/// The command palette controller message for one overlay press, if it has one.
 pub fn binding_message(message: Message) -> Option<controller::Message> {
     use controller::Message as Binding;
 
@@ -1791,25 +1791,25 @@ mod tests {
 
     #[test]
     fn a_hidden_palette_draws_nothing() {
-        let palette = CommandPaletteOverlay::new();
+        let command_palette = CommandPaletteOverlay::new();
 
-        assert!(!palette.visible);
-        let _: Element<'_, Message> = palette.view(tokens());
+        assert!(!command_palette.visible);
+        let _: Element<'_, Message> = command_palette.view(tokens());
     }
 
     #[test]
     fn the_root_mode_has_no_empty_state() {
-        let palette = CommandPaletteOverlay::new().mode("root").visible(true);
+        let command_palette = CommandPaletteOverlay::new().mode("root").visible(true);
 
-        assert_eq!(palette.empty_kind(), EmptyKind::None);
-        let _: Element<'_, Message> = palette.view(tokens());
+        assert_eq!(command_palette.empty_kind(), EmptyKind::None);
+        let _: Element<'_, Message> = command_palette.view(tokens());
     }
 
     #[test]
     fn an_instance_sub_menu_reports_its_own_empty_kind() {
-        let palette = CommandPaletteOverlay::new().mode("instance-actions");
+        let command_palette = CommandPaletteOverlay::new().mode("instance-actions");
 
-        assert_eq!(palette.empty_kind(), EmptyKind::NoMatches);
+        assert_eq!(command_palette.empty_kind(), EmptyKind::NoMatches);
     }
 
     #[test]
@@ -1834,22 +1834,22 @@ mod tests {
 
     #[test]
     fn every_row_is_drawn_with_its_selection() {
-        let palette = CommandPaletteOverlay::new()
+        let command_palette = CommandPaletteOverlay::new()
             .visible(true)
             .mode("root")
             .selected_key("launch-instance")
             .items(vec![
-                PaletteItem::new("launch-instance")
+                CommandPaletteItem::new("launch-instance")
                     .title("Launch")
                     .row_height(45.0)
                     .label_height(17.0)
                     .section_kind("Commands"),
-                PaletteItem::new("add-account")
+                CommandPaletteItem::new("add-account")
                     .title("Add account")
                     .row_height(45.0),
             ]);
 
-        let _: Element<'_, Message> = palette.view(tokens());
+        let _: Element<'_, Message> = command_palette.view(tokens());
     }
 
     #[test]

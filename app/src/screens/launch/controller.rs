@@ -42,7 +42,6 @@ use shared::Sink;
 use crate::usecases::generation::{Gate, Token};
 use crate::usecases::launch::{self as launch_usecase, LaunchUpdate};
 use crate::usecases::tasks::{TaskCenter, TaskReservation};
-
 use iced::Task;
 
 use crate::screens::launch::{LaunchData, ProgressKind};
@@ -642,6 +641,139 @@ impl LaunchBinding {
 impl Default for LaunchBinding {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+use crate::overlays::state::Message as OverlayMessage;
+use crate::screens::Message as ScreenMessage;
+use crate::screens::ScreenContext;
+use crate::screens::Screens;
+use crate::shell::Message as ShellMessage;
+use crate::shell::Screen;
+
+impl Screens {
+    /// The launch flow's own messages and the shell's answers to them.
+    pub(crate) fn launch_flow(
+        &mut self,
+        inner: crate::screens::launch::controller::Message,
+
+        cx: &mut ScreenContext<'_>,
+    ) -> Task<ShellMessage> {
+        use crate::screens::launch::controller::Message as LaunchMessage;
+
+        let centre = std::sync::Arc::clone(&cx.services.centre);
+        let requested = matches!(
+            inner,
+            LaunchMessage::Request(_) | LaunchMessage::RequestWithTarget(_, _)
+        );
+        let dialog = match &inner {
+            LaunchMessage::Dialog(dialog) => Some(*dialog),
+            _ => None,
+        };
+        let finished = match &inner {
+            LaunchMessage::Finished {
+                quit_app,
+                pause_music,
+            } => Some((*quit_app, *pause_music)),
+            _ => None,
+        };
+        let task = self
+            .launch_binding
+            .update(inner, &mut *cx.shared, &centre)
+            .map(|inner| ShellMessage::Screens(ScreenMessage::LaunchFlow(inner)));
+
+        if let Some(dialog) = dialog {
+            cx.overlays
+                .dialogs
+                .raise_launch_error(&mut *cx.shared, launch_error(dialog));
+
+            return task;
+        }
+
+        if let Some((quit_app, pause_music)) = finished {
+            let mut tasks = vec![task];
+
+            if pause_music {
+                tasks.push(
+                    cx.overlays
+                        .music
+                        .update(crate::services::music::Message::Pause, &mut *cx.shared)
+                        .map(|inner| ShellMessage::Overlays(OverlayMessage::Music(inner))),
+                );
+            }
+
+            if quit_app {
+                crate::native::leave_dock();
+                tasks.push(iced::exit());
+            } else {
+                tasks.push(Task::done(ShellMessage::Screens(ScreenMessage::Navigate(
+                    Screen::Game,
+                ))));
+            }
+
+            return Task::batch(tasks);
+        }
+
+        if requested {
+            task.chain(Task::done(ShellMessage::Screens(ScreenMessage::OpenLaunch)))
+        } else if self.launch_binding.phase() == crate::screens::launch::controller::Phase::Idle
+            && cx.shared.navigation.current == Screen::Launch
+        {
+            task.chain(Task::done(ShellMessage::Screens(ScreenMessage::Navigate(
+                Screen::Game,
+            ))))
+        } else {
+            task
+        }
+    }
+
+    /// Opens the launch screen once its instance exists.
+    pub(crate) fn open_launch(&mut self, cx: &mut ScreenContext<'_>) -> Task<ShellMessage> {
+        if cx.shared.launch.has_instance {
+            Task::done(ShellMessage::Screens(ScreenMessage::Navigate(
+                Screen::Launch,
+            )))
+        } else {
+            Task::none()
+        }
+    }
+
+    /// The launch screen's one press is the cancel.
+    pub(crate) fn launch_screen_message(
+        &mut self,
+        inner: crate::screens::launch::Message,
+
+        cx: &mut ScreenContext<'_>,
+    ) -> Task<ShellMessage> {
+        let task = self
+            .update(
+                ScreenMessage::Launch(inner.clone()),
+                &mut *cx.shared,
+                &mut cx.overlays.dropdown,
+            )
+            .map(ShellMessage::Screens);
+
+        match inner {
+            crate::screens::launch::Message::Cancel => {
+                task.chain(Task::done(ShellMessage::Screens(
+                    ScreenMessage::LaunchFlow(crate::screens::launch::controller::Message::Cancel),
+                )))
+            }
+        }
+    }
+}
+
+fn launch_error(
+    dialog: crate::usecases::launch::LaunchDialog,
+) -> crate::overlays::dialogs::launch_errors::LaunchError {
+    use crate::overlays::dialogs::launch_errors::LaunchError;
+    use crate::usecases::launch::LaunchDialog;
+
+    match dialog {
+        LaunchDialog::NoAccount => LaunchError::NoAccount,
+        LaunchDialog::NoMicrosoftAccount => LaunchError::NoMicrosoftAccount,
+        LaunchDialog::AccountRefreshFailed => LaunchError::AccountRefreshFailed,
+        LaunchDialog::NoSuitableJava => LaunchError::NoSuitableJava,
     }
 }
 

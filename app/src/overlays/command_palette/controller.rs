@@ -7,7 +7,7 @@
 //! list; `launch-instance` offers the instances alone; `instance-actions` the five
 //! operations of one instance; `search-online` whatever Modrinth or CurseForge
 //! has for the keyword. Rows carry label *kinds* rather than translated text, so a
-//! language change re-resolves them: [`palette`] resolves against the catalogue
+//! language change re-resolves them: [`command_palette`] resolves against the catalogue
 //! in `Shared::i18n` every time the layer builds the overlay.
 //!
 //! [`CommandPalette`] is the projection, owned by the shell; its methods are its
@@ -48,7 +48,7 @@
 //!   shell owns the list's offset and the task. [`CommandPalette::items_seq`]
 //!   and `selected_seq` are the two beats it fires on.
 //! * **The keys.** [`subscription`] maps them; the shell mounts it and leaves the
-//!   open palette's Escape, Enter and arrows to it.
+//!   open command palette's Escape, Enter and arrows to it.
 //! * **The panel's phase machine**: the 16ms `starting` frame, the 150ms entrance,
 //!   the 120ms leave and the 200ms `results-height` ease are the overlay's, next
 //!   to the panel that draws them.
@@ -60,12 +60,12 @@
 //!
 //! # Gaps
 //!
-//! * **The app-wide Escape.** The palette closes itself on its own Escape; the
+//! * **The app-wide Escape.** The command palette closes itself on its own Escape; the
 //!   other surfaces' closes are still owed by the shell's escape.
 
 use std::time::Duration;
 
-use crate::overlays::command_palette::{CommandPaletteOverlay, EmptyKind, PaletteItem};
+use crate::overlays::command_palette::{CommandPaletteItem, CommandPaletteOverlay, EmptyKind};
 
 use super::search;
 use crate::overlays::content::controller::{cached_icon, resolve_icon, unknown_icon};
@@ -98,7 +98,7 @@ pub const ICON_TIMEOUT: Duration = Duration::from_secs(10);
 /// under it.
 pub const LABEL_HEIGHT: f32 = 23.0;
 
-/// `.palette-item` with no loader tags: `padding: 8px 10px` around the 24px icon
+/// `.command-palette-item` with no loader tags: `padding: 8px 10px` around the 24px icon
 /// box, which is taller than the 13px title line.
 pub const ROW_HEIGHT: f32 = 40.0;
 
@@ -111,7 +111,7 @@ const REVEAL_SLACK: f32 = 8.0;
 /// The i18n context every string in this file resolves under.
 const CONTEXT: &str = "CommandText";
 
-/// The palette's four modes, `CommandPaletteState.mode`.
+/// The command palette's four modes, `CommandPaletteState.mode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mode {
     /// The five commands, or the instances when the query matches none of them.
@@ -405,8 +405,8 @@ impl Row {
     }
 
     /// The ported row, with every key resolved against `lang`.
-    fn item(&self, lang: Lang) -> PaletteItem {
-        let mut item = PaletteItem::new(self.key.as_str())
+    fn item(&self, lang: Lang) -> CommandPaletteItem {
+        let mut item = CommandPaletteItem::new(self.key.as_str())
             .title(title(lang, self.title_kind, &self.title))
             .title_kind(self.title_kind)
             .author(author(lang, &self.author))
@@ -446,7 +446,7 @@ pub struct RemoteResult {
     pub author: String,
     pub icon_url: String,
     pub loaders: Vec<String>,
-    /// `""` when the site says nothing the palette has a word for.
+    /// `""` when the site says nothing the command palette has a word for.
     pub subtitle_kind: &'static str,
     pub platform: Source,
     pub id: String,
@@ -532,9 +532,9 @@ pub struct Request {
     pub source: Source,
 }
 
-/// `CommandPaletteState`, as the palette's own value.
+/// `CommandPaletteState`, as the command palette's own value.
 ///
-/// Everything here is either a projection of the domain or a choice the palette
+/// Everything here is either a projection of the domain or a choice the command palette
 /// alone reads. The pointer's row and the list's scroll are not: both are
 /// transient, so they stay with the layer that draws them.
 #[derive(Clone, Default)]
@@ -644,7 +644,7 @@ impl CommandPalette {
         self.rows.get(self.selected).map(Row::span)
     }
 
-    /// Whether `token` is still the search the palette is waiting for.
+    /// Whether `token` is still the search the command palette is waiting for.
     pub fn accepts_token(&self, token: u64) -> bool {
         token == self.token
     }
@@ -703,12 +703,12 @@ impl CommandPalette {
             .map_or("", |target| target.name.as_str())
     }
 
-    /// Opens the palette: reads the instance list on the runtime, then resets the
+    /// Opens the command palette: reads the instance list on the runtime, then resets the
     /// projection when it lands.
     pub fn open(&mut self) -> Task<Message> {
         // Read from the crate rather than borrowed from the game screen's rows,
         // which are the grouped, filtered model and not the instance list the
-        // palette filters. `list_instances` sorts by last played itself.
+        // command palette filters. `list_instances` sorts by last played itself.
         Task::perform(
             async {
                 instance::list_instances(SortBy::Playtime)
@@ -887,8 +887,8 @@ impl CommandPalette {
 
                 None
             }
-            // The instance is selected *before* the palette closes, so the screen
-            // behind has already been told by the time the palette is gone. Both
+            // The instance is selected *before* the command palette closes, so the screen
+            // behind has already been told by the time the command palette is gone. Both
             // the selection and the launch are the game screen's and the launch
             // flow's.
             Action::LaunchInstance { .. } => {
@@ -904,7 +904,7 @@ impl CommandPalette {
             Action::InstanceCommand { ref kind, .. } => {
                 self.close();
                 // Every operation but launch is one of the game screen's buttons,
-                // and the palette opens from the title bar on every screen — so
+                // and the command palette opens from the title bar on every screen — so
                 // bring that screen up before it reads its own state.
                 if !matches!(kind, InstanceCommandKind::Launch) {
                     self.up_to_game(navigation);
@@ -1222,13 +1222,13 @@ fn loader_name(instance: &Instance) -> String {
         .unwrap_or_else(|| "vanilla".to_owned())
 }
 
-/// The palette's messages: the presses a surface reports, the keys a subscription
+/// The command palette's messages: the presses a surface reports, the keys a subscription
 /// maps, and the two beats it waits for.
 #[derive(Clone)]
 pub enum Message {
-    /// `Ctrl`/`⌘` + `/`, the app-wide binding whose handler is the palette's.
+    /// `Ctrl`/`⌘` + `/`, the app-wide binding whose handler is the command palette's.
     Toggle,
-    /// The title bar's search field opens the palette.
+    /// The title bar opens the command palette.
     Open,
     /// The scrim, or a command that finishes its work.
     Close,
@@ -1241,7 +1241,7 @@ pub enum Message {
     /// `ArrowUp` (`-1`) and `ArrowDown` (`1`).
     MoveSelection(i32),
     /// Backspace, which is the way out of a sub-mode only while the field is
-    /// empty: with text in it the field edits and the palette does nothing.
+    /// empty: with text in it the field edits and the command palette does nothing.
     Backspace,
     /// Escape: clear the query, leave the sub-mode, or close and go home.
     Escape,
@@ -1303,82 +1303,88 @@ impl std::fmt::Debug for Message {
     }
 }
 
-/// Applies one of the palette's messages.
+/// Applies one of the command palette's messages.
 ///
 /// The presses that reach another surface are not messages: [`CommandPalette::click`]
 /// and [`CommandPalette::perform`] return the [`Action`] for the shell to carry
 /// out, which a message has nowhere to put.
 pub fn update(
-    palette: &mut CommandPalette,
+    command_palette: &mut CommandPalette,
     shared: &mut Shared,
     message: Message,
 ) -> Task<Message> {
     match message {
-        Message::Toggle => palette.toggle(),
+        Message::Toggle => command_palette.toggle(),
         Message::Open => {
-            if palette.visible() {
+            if command_palette.visible() {
                 Task::none()
             } else {
-                palette.open()
+                command_palette.open()
             }
         }
         Message::Close => {
-            palette.close();
+            command_palette.close();
 
             Task::none()
         }
         Message::QueryChanged(query) => {
-            if query == palette.query() {
+            if query == command_palette.query() {
                 // A Backspace on an empty field in a sub-mode arrives as the same
                 // query; the field's own no-op edit must not republish the list.
-                if query.is_empty() && palette.visible() && palette.mode() != Mode::Root {
-                    palette.back_to_root();
+                if query.is_empty()
+                    && command_palette.visible()
+                    && command_palette.mode() != Mode::Root
+                {
+                    command_palette.back_to_root();
                 }
                 return Task::none();
             }
-            palette.query_changed(query)
+            command_palette.query_changed(query)
         }
-        Message::ClearQuery => palette.clear_query(),
+        Message::ClearQuery => command_palette.clear_query(),
         Message::Submit => Task::none(),
         Message::BackToRoot => {
-            palette.back_to_root();
+            command_palette.back_to_root();
 
             Task::none()
         }
-        // The arrows belong to the palette only while it is up: at rest they move
+        // The arrows belong to the command palette only while it is up: at rest they move
         // the game screen's instance selection, which is the shell's binding.
-        Message::MoveSelection(_) if !palette.visible() => Task::none(),
+        Message::MoveSelection(_) if !command_palette.visible() => Task::none(),
         Message::MoveSelection(delta) => {
-            palette.move_selection(delta);
+            command_palette.move_selection(delta);
 
             Task::none()
         }
         Message::Backspace => {
-            if palette.visible() && palette.keyword().is_empty() && palette.mode() != Mode::Root {
-                palette.back_to_root();
+            if command_palette.visible()
+                && command_palette.keyword().is_empty()
+                && command_palette.mode() != Mode::Root
+            {
+                command_palette.back_to_root();
             }
 
             Task::none()
         }
         Message::Escape => {
-            if !palette.visible() {
+            if !command_palette.visible() {
                 return Task::none();
             }
 
-            if !palette.query().is_empty() {
-                return palette.clear_query();
+            if !command_palette.query().is_empty() {
+                return command_palette.clear_query();
             }
 
-            if palette.mode() != Mode::Root {
-                palette.back_to_root();
+            if command_palette.mode() != Mode::Root {
+                command_palette.back_to_root();
 
                 return Task::none();
             }
 
             // `Navigation.escape` closed every transient surface through its own
-            // path, the palette's included; that controller is not ported, so the
-            // palette closes itself here.
-            palette.close();
+            // path, the command palette's included; that controller is not ported, so the
+            // command palette closes itself here.
+            command_palette.close();
             shared.navigation.escape();
 
             Task::none()
@@ -1386,7 +1392,7 @@ pub fn update(
         // The beat settles the search's state and asks the site client for its
         // answer.
         Message::Search(beat) => {
-            let Some(request) = palette.search(beat) else {
+            let Some(request) = command_palette.search(beat) else {
                 return Task::none();
             };
             let token = request.token;
@@ -1416,7 +1422,7 @@ pub fn update(
             results,
             failed,
         } => {
-            if !palette.accepts_token(token) {
+            if !command_palette.accepts_token(token) {
                 return Task::none();
             }
             let wanted: Vec<(usize, String)> = results
@@ -1425,7 +1431,7 @@ pub fn update(
                 .filter(|(_, result)| !result.icon_url.is_empty())
                 .map(|(index, result)| (index, result.icon_url.clone()))
                 .collect();
-            palette.apply_results(token, results, failed);
+            command_palette.apply_results(token, results, failed);
             if wanted.is_empty() {
                 return Task::none();
             }
@@ -1435,7 +1441,7 @@ pub fn update(
             })
         }
         Message::Icons { token, icons } => {
-            if !palette.accepts_token(token) {
+            if !command_palette.accepts_token(token) {
                 return Task::none();
             }
             let icons = icons
@@ -1445,27 +1451,27 @@ pub fn update(
                     (index, handle)
                 })
                 .collect();
-            palette.apply_icons(icons);
+            command_palette.apply_icons(icons);
             Task::none()
         }
         Message::Instances(instances) => {
-            palette.open_with(instances);
+            command_palette.open_with(instances);
 
             Task::none()
         }
     }
 }
 
-/// The palette's keys, as a subscription.
+/// The command palette's keys, as a subscription.
 ///
 /// `iced::keyboard`'s only subscription is `listen`, which reports the events no
-/// widget captured — and the ported search field captures Escape and Backspace
-/// while it has focus. `event::listen_with` is the same listener with the
-/// captured events kept, so the keys below arrive whether the field has focus or
-/// not.
+/// widget captured — and the ported command palette input captures Escape and
+/// Backspace while it has focus. `event::listen_with` is the same listener with
+/// the captured events kept, so the keys below arrive whether the command palette
+/// input has focus or not.
 ///
-/// Enter is not here: the field's own submit handles it, and catching it twice
-/// would launch twice.
+/// Enter is not here: the command palette input's own submit handles it, and
+/// catching it twice would launch twice.
 pub fn subscription() -> Subscription<Message> {
     iced::event::listen_with(on_key)
 }
@@ -1488,8 +1494,8 @@ fn on_key(
 
     match key.as_ref() {
         Key::Named(key::Named::Escape) => Some(Message::Escape),
-        // A focused field handles Backspace itself; the palette only sees keys the
-        // field left alone.
+        // A focused command palette input handles Backspace itself; the command palette only
+        // sees keys the input left alone.
         Key::Named(key::Named::Backspace) if matches!(status, iced::event::Status::Ignored) => {
             Some(Message::Backspace)
         }
@@ -1619,7 +1625,7 @@ fn empty(lang: Lang, kind: EmptyKind, source: Source) -> String {
 /// `hovered` is the row the pointer is over — the layer's own, since the pointer
 /// is not the selection — and `window_width` is what
 /// `width: max(600px, root.width - 500px)` needs, which a widget cannot measure.
-pub fn palette(
+pub fn command_palette(
     state: &CommandPalette,
     shared: &Shared,
     hovered: Option<usize>,
@@ -1667,6 +1673,320 @@ pub fn palette(
     overlay.empty_text(empty_text)
 }
 
+use crate::overlays::state::Message as OverlayMessage;
+use crate::overlays::state::OverlayContext;
+use crate::overlays::state::Overlays;
+use crate::screens::Message as ScreenMessage;
+use crate::screens::ScreenContext;
+use crate::screens::Screens;
+use crate::shell::Message as ShellMessage;
+
+use iced::widget::scrollable::AbsoluteOffset;
+
+/// The command palette input's focus, asked for when it opens and when an Escape
+/// clears the query without closing it.
+pub(crate) fn command_palette_focus() -> Task<ShellMessage> {
+    iced::widget::operation::focus(iced::widget::Id::new(
+        crate::overlays::command_palette::INPUT_ID,
+    ))
+}
+
+/// Drops focus when the command palette closes, so the app-wide shortcuts see the keys
+/// again while the closing layer is still mounted.
+pub(crate) fn command_palette_unfocus() -> Task<ShellMessage> {
+    iced::advanced::widget::operate(iced::advanced::widget::operation::focusable::unfocus())
+}
+
+impl Overlays {
+    /// The command palette's own presses.
+    pub(crate) fn command_palette_overlay_message(
+        &mut self,
+        message: crate::overlays::command_palette::Message,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        use crate::overlays::command_palette::Message as Overlay;
+
+        match message {
+            Overlay::Submit => self.command_palette_submit(cx),
+            Overlay::Press(index) => self.command_palette_click(index, cx),
+            Overlay::Hover(index) => {
+                self.command_palette_shell.hover = Some(index);
+
+                Task::none()
+            }
+            Overlay::HoverOut(index) => {
+                if self.command_palette_shell.hover == Some(index) {
+                    self.command_palette_shell.hover = None;
+                }
+
+                Task::none()
+            }
+            Overlay::Scrolled(offset) => {
+                self.command_palette_shell.scroll = offset.max(0.0);
+
+                Task::none()
+            }
+            Overlay::Consumed => Task::none(),
+            other => match crate::overlays::command_palette::binding_message(other) {
+                Some(binding) => self.command_palette_message(binding, cx),
+                None => Task::none(),
+            },
+        }
+    }
+
+    /// The command palette controller's own messages.
+    pub(crate) fn command_palette_message(
+        &mut self,
+        inner: crate::overlays::command_palette::controller::Message,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        use crate::overlays::command_palette::controller::Message as CommandPalette;
+
+        if matches!(inner, CommandPalette::Submit) {
+            return self.command_palette_submit(cx);
+        }
+
+        let refocus = matches!(inner, CommandPalette::Escape | CommandPalette::ClearQuery);
+        let task = crate::overlays::command_palette::controller::update(
+            &mut self.command_palette,
+            &mut *cx.shared,
+            inner,
+        )
+        .map(|inner| ShellMessage::Overlays(OverlayMessage::CommandPalette(inner)));
+        let after = self.command_palette_after_action(cx);
+        let focus = if refocus && self.command_palette.visible() {
+            command_palette_focus()
+        } else {
+            Task::none()
+        };
+
+        Task::batch([task, after, focus])
+    }
+
+    fn command_palette_submit(&mut self, cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
+        if !self.command_palette.visible() {
+            return Task::none();
+        }
+
+        let action = self.command_palette_take_selected(cx);
+        let apply = self.command_palette_action(action, cx);
+        let after = self.command_palette_after_action(cx);
+        let focus = if self.command_palette.visible() {
+            command_palette_focus()
+        } else {
+            Task::none()
+        };
+
+        Task::batch([apply, after, focus])
+    }
+
+    fn command_palette_click(
+        &mut self,
+        index: usize,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        if !self.command_palette.visible() {
+            return Task::none();
+        }
+
+        let mut dialogs = cx.shared.dialogs;
+        let mut navigation = cx.shared.navigation.clone();
+        let action = self
+            .command_palette
+            .click(&mut dialogs, &mut navigation, index);
+        cx.shared.dialogs = dialogs;
+        cx.shared.navigation = navigation;
+
+        let apply = self.command_palette_action(action, cx);
+        let after = self.command_palette_after_action(cx);
+        let focus = if self.command_palette.visible() {
+            command_palette_focus()
+        } else {
+            Task::none()
+        };
+
+        Task::batch([apply, after, focus])
+    }
+
+    fn command_palette_take_selected(
+        &mut self,
+        cx: &mut OverlayContext<'_>,
+    ) -> Option<crate::overlays::command_palette::controller::Action> {
+        let mut dialogs = cx.shared.dialogs;
+        let mut navigation = cx.shared.navigation.clone();
+        let action = self
+            .command_palette
+            .perform_selected(&mut dialogs, &mut navigation);
+        cx.shared.dialogs = dialogs;
+        cx.shared.navigation = navigation;
+
+        action
+    }
+
+    /// Carries out what a command palette action hands back to the shell.
+    fn command_palette_action(
+        &mut self,
+        action: Option<crate::overlays::command_palette::controller::Action>,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        use crate::overlays::command_palette::controller::{Action, InstanceCommandKind};
+
+        match action {
+            None
+            | Some(Action::None)
+            | Some(Action::EnterMode { .. })
+            | Some(Action::EnterInstanceActions { .. })
+            | Some(Action::CreateInstance)
+            | Some(Action::AddAccount) => Task::none(),
+            Some(Action::LaunchInstance { id }) => {
+                let select = {
+                    let mut scx = ScreenContext {
+                        shared: &mut *cx.shared,
+                        overlays: &mut *self,
+                        services: &mut *cx.services,
+                    };
+                    cx.screens.route_game(
+                        crate::screens::game::Message::SelectInstance(id.clone()),
+                        &mut scx,
+                    )
+                };
+                let launch = Task::done(ShellMessage::Screens(ScreenMessage::LaunchFlow(
+                    crate::screens::launch::controller::Message::Request(id),
+                )));
+
+                Task::batch([select, launch])
+            }
+            Some(Action::InstanceCommand { id, kind }) => {
+                let select = {
+                    let mut scx = ScreenContext {
+                        shared: &mut *cx.shared,
+                        overlays: &mut *self,
+                        services: &mut *cx.services,
+                    };
+                    cx.screens.route_game(
+                        crate::screens::game::Message::SelectInstance(id.clone()),
+                        &mut scx,
+                    )
+                };
+                let command = match kind {
+                    InstanceCommandKind::Launch => {
+                        Task::done(ShellMessage::Screens(ScreenMessage::LaunchFlow(
+                            crate::screens::launch::controller::Message::Request(id),
+                        )))
+                    }
+                    InstanceCommandKind::Settings => {
+                        crate::overlays::instance_settings::controller::InstanceSettings::open(&id)
+                            .map(|inner| {
+                                ShellMessage::Overlays(OverlayMessage::InstanceSettings(inner))
+                            })
+                    }
+                    InstanceCommandKind::Content(panel) => {
+                        self.content_open = true;
+                        let mut content = std::mem::take(&mut self.content);
+                        let task = content.open(&mut *cx.shared, &id, panel);
+                        self.content = content;
+
+                        Task::batch([
+                            task.map(|inner| {
+                                ShellMessage::Overlays(OverlayMessage::Content(inner))
+                            }),
+                            Overlays::reset_content_scroll(panel),
+                        ])
+                    }
+                };
+
+                Task::batch([select, command])
+            }
+            Some(Action::OpenProject { platform, id }) => {
+                self.content_open = true;
+                let instance = cx
+                    .screens
+                    .game_binding
+                    .list
+                    .current_id()
+                    .map(str::to_owned)
+                    .unwrap_or_default();
+                let mut content = std::mem::take(&mut self.content);
+                let task = content.open_project_detail(&instance, platform.name(), &id);
+                self.content = content;
+
+                task.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)))
+            }
+        }
+    }
+
+    /// The add-account dialog flag is the shell's: the command palette's action closes
+    /// itself and raises the flag, which this turns into the overlay's own open.
+    fn command_palette_after_action(&mut self, cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
+        if cx.shared.dialogs.open == Some(crate::shared::Dialog::AccountAdd) {
+            cx.shared.dialogs.close();
+
+            self.open_account_add(cx)
+        } else {
+            Task::none()
+        }
+    }
+
+    /// Scrolls the list back to the top when it is replaced, and reveals the
+    /// selected row when the selection moved off screen.
+    pub(crate) fn sync_palette(&mut self, _cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
+        if !self.command_palette.visible() {
+            self.command_palette_shell.hover = None;
+            self.command_palette_shell.scroll = 0.0;
+
+            return Task::none();
+        }
+
+        let items_seq = self.command_palette.items_seq();
+        let selected_seq = self.command_palette.selected_seq();
+        let mut tasks = Vec::new();
+
+        if items_seq != self.command_palette_shell.seen_items_seq {
+            self.command_palette_shell.seen_items_seq = items_seq;
+            self.command_palette_shell.scroll = 0.0;
+            self.command_palette_shell.hover = None;
+            tasks.push(iced::widget::operation::scroll_to(
+                iced::widget::Id::new(crate::overlays::command_palette::LIST_ID),
+                AbsoluteOffset {
+                    x: None,
+                    y: Some(0.0),
+                },
+            ));
+        }
+
+        if selected_seq != self.command_palette_shell.seen_selected_seq {
+            self.command_palette_shell.seen_selected_seq = selected_seq;
+
+            if let Some(span) = self.command_palette.selected_span() {
+                let empty_kind = self.command_palette.empty_kind();
+                let height = crate::overlays::command_palette::results_viewport_height(
+                    self.command_palette.content_height(),
+                    empty_kind,
+                );
+                let viewport = crate::overlays::command_palette::controller::Viewport {
+                    offset: self.command_palette_shell.scroll,
+                    height,
+                };
+
+                if let Some(target) =
+                    crate::overlays::command_palette::controller::reveal(span, viewport)
+                {
+                    self.command_palette_shell.scroll = target;
+                    tasks.push(iced::widget::operation::scroll_to_animated(
+                        iced::widget::Id::new(crate::overlays::command_palette::LIST_ID),
+                        AbsoluteOffset {
+                            x: None,
+                            y: Some(target),
+                        },
+                    ));
+                }
+            }
+        }
+
+        Task::batch(tasks)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1684,18 +2004,22 @@ mod tests {
     }
 
     fn opened(instances: Vec<Instance>) -> CommandPalette {
-        let mut palette = CommandPalette::default();
-        palette.open_with(instances);
+        let mut command_palette = CommandPalette::default();
+        command_palette.open_with(instances);
 
-        palette
+        command_palette
     }
 
     fn shared() -> Shared {
         Shared::new(config::Config::default())
     }
 
-    fn keys(palette: &CommandPalette) -> Vec<&str> {
-        palette.rows().iter().map(|row| row.key.as_str()).collect()
+    fn keys(command_palette: &CommandPalette) -> Vec<&str> {
+        command_palette
+            .rows()
+            .iter()
+            .map(|row| row.key.as_str())
+            .collect()
     }
 
     #[test]
@@ -1736,11 +2060,11 @@ mod tests {
 
     #[test]
     fn the_root_mode_offers_the_five_commands() {
-        let palette = opened(vec![instance("abc", "World")]);
+        let command_palette = opened(vec![instance("abc", "World")]);
 
-        assert_eq!(palette.mode(), Mode::Root);
+        assert_eq!(command_palette.mode(), Mode::Root);
         assert_eq!(
-            keys(&palette),
+            keys(&command_palette),
             [
                 "launch-instance",
                 "create-instance",
@@ -1750,22 +2074,22 @@ mod tests {
             ]
         );
         // The heading belongs to the first row alone.
-        assert_eq!(palette.rows()[0].section_kind, "commands");
-        assert_eq!(palette.rows()[1].section_kind, "");
-        assert_eq!(palette.selected_key(), "launch-instance");
+        assert_eq!(command_palette.rows()[0].section_kind, "commands");
+        assert_eq!(command_palette.rows()[1].section_kind, "");
+        assert_eq!(command_palette.selected_key(), "launch-instance");
     }
 
     #[test]
     fn a_query_the_commands_do_not_match_falls_through_to_the_instances() {
-        let mut palette = opened(vec![instance("abc", "World"), instance("def", "Nether")]);
+        let mut command_palette = opened(vec![instance("abc", "World"), instance("def", "Nether")]);
 
-        let _ = palette.query_changed("world".to_owned());
+        let _ = command_palette.query_changed("world".to_owned());
 
-        assert_eq!(keys(&palette), ["instance-abc"]);
-        assert_eq!(palette.rows()[0].section_kind, "instances");
-        assert_eq!(palette.rows()[0].action_kind, "open");
+        assert_eq!(keys(&command_palette), ["instance-abc"]);
+        assert_eq!(command_palette.rows()[0].section_kind, "instances");
+        assert_eq!(command_palette.rows()[0].action_kind, "open");
         assert!(matches!(
-            palette.rows()[0].action,
+            command_palette.rows()[0].action,
             Action::EnterInstanceActions { ref id, ref name } if id == "abc" && name == "World"
         ));
     }
@@ -1783,39 +2107,39 @@ mod tests {
             },
             ..Instance::default()
         };
-        let mut palette = opened(vec![instance]);
+        let mut command_palette = opened(vec![instance]);
 
-        let _ = palette.query_changed("fabric".to_owned());
+        let _ = command_palette.query_changed("fabric".to_owned());
 
-        assert_eq!(keys(&palette), ["instance-abc"]);
+        assert_eq!(keys(&command_palette), ["instance-abc"]);
     }
 
     #[test]
     fn the_launch_mode_lists_the_instances_alone() {
-        let mut palette = opened(vec![instance("abc", "World")]);
-        palette.enter_mode(Mode::LaunchInstance, Source::Modrinth);
+        let mut command_palette = opened(vec![instance("abc", "World")]);
+        command_palette.enter_mode(Mode::LaunchInstance, Source::Modrinth);
 
-        assert_eq!(palette.mode(), Mode::LaunchInstance);
-        assert_eq!(keys(&palette), ["instance-abc"]);
-        assert_eq!(palette.rows()[0].action_kind, "launch");
-        assert!(!palette.rows()[0].has_children);
+        assert_eq!(command_palette.mode(), Mode::LaunchInstance);
+        assert_eq!(keys(&command_palette), ["instance-abc"]);
+        assert_eq!(command_palette.rows()[0].action_kind, "launch");
+        assert!(!command_palette.rows()[0].has_children);
         assert!(matches!(
-            palette.rows()[0].action,
+            command_palette.rows()[0].action,
             Action::LaunchInstance { ref id } if id == "abc"
         ));
     }
 
     #[test]
     fn an_instance_sub_menu_offers_its_five_operations() {
-        let mut palette = opened(vec![instance("abc", "World")]);
-        palette.enter_instance_actions("abc".to_owned(), "World".to_owned());
+        let mut command_palette = opened(vec![instance("abc", "World")]);
+        command_palette.enter_instance_actions("abc".to_owned(), "World".to_owned());
 
-        assert_eq!(palette.mode(), Mode::InstanceActions);
-        assert_eq!(palette.target_name(), "World");
+        assert_eq!(command_palette.mode(), Mode::InstanceActions);
+        assert_eq!(command_palette.target_name(), "World");
         assert_eq!(instance_commands().len(), 5);
-        assert_eq!(palette.rows().len(), 5);
+        assert_eq!(command_palette.rows().len(), 5);
 
-        for (row, command) in palette.rows().iter().zip(&instance_commands()) {
+        for (row, command) in command_palette.rows().iter().zip(&instance_commands()) {
             assert_eq!(row.key, command.key);
             assert_eq!(row.action_kind, "open");
             assert!(matches!(
@@ -1827,78 +2151,81 @@ mod tests {
 
     #[test]
     fn the_sub_menu_filters_its_operations() {
-        let mut palette = opened(Vec::new());
-        palette.enter_instance_actions("abc".to_owned(), "World".to_owned());
+        let mut command_palette = opened(Vec::new());
+        command_palette.enter_instance_actions("abc".to_owned(), "World".to_owned());
 
-        let _ = palette.query_changed("mods".to_owned());
+        let _ = command_palette.query_changed("mods".to_owned());
 
-        assert_eq!(keys(&palette), ["instance-mods"]);
+        assert_eq!(keys(&command_palette), ["instance-mods"]);
     }
 
     #[test]
     fn back_to_root_empties_the_query_and_forgets_the_instance() {
-        let mut palette = opened(vec![instance("abc", "World")]);
-        palette.enter_instance_actions("abc".to_owned(), "World".to_owned());
+        let mut command_palette = opened(vec![instance("abc", "World")]);
+        command_palette.enter_instance_actions("abc".to_owned(), "World".to_owned());
 
-        palette.back_to_root();
+        command_palette.back_to_root();
 
-        assert_eq!(palette.mode(), Mode::Root);
-        assert_eq!(palette.query(), "");
-        assert_eq!(palette.target_name(), "");
+        assert_eq!(command_palette.mode(), Mode::Root);
+        assert_eq!(command_palette.query(), "");
+        assert_eq!(command_palette.target_name(), "");
     }
 
     #[test]
     fn the_selection_wraps_at_both_ends() {
-        let mut palette = opened(Vec::new());
+        let mut command_palette = opened(Vec::new());
 
-        assert_eq!(palette.selected_key(), "launch-instance");
+        assert_eq!(command_palette.selected_key(), "launch-instance");
 
-        palette.move_selection(-1);
-        assert_eq!(palette.selected_key(), "search-curseforge");
+        command_palette.move_selection(-1);
+        assert_eq!(command_palette.selected_key(), "search-curseforge");
 
-        palette.move_selection(1);
-        assert_eq!(palette.selected_key(), "launch-instance");
+        command_palette.move_selection(1);
+        assert_eq!(command_palette.selected_key(), "launch-instance");
     }
 
     #[test]
     fn the_selection_sequence_only_moves_with_the_key() {
-        let mut palette = opened(Vec::new());
-        let at_rest = palette.selected_seq();
+        let mut command_palette = opened(Vec::new());
+        let at_rest = command_palette.selected_seq();
 
-        palette.select(0);
-        assert_eq!(palette.selected_seq(), at_rest);
+        command_palette.select(0);
+        assert_eq!(command_palette.selected_seq(), at_rest);
 
-        palette.move_selection(1);
-        assert_eq!(palette.selected_seq(), at_rest + 1);
+        command_palette.move_selection(1);
+        assert_eq!(command_palette.selected_seq(), at_rest + 1);
 
         // The same key reached through the list's own moves is not a move.
-        palette.move_selection(-1);
-        let moved = palette.selected_seq();
-        palette.select(0);
-        assert_eq!(palette.selected_seq(), moved);
+        command_palette.move_selection(-1);
+        let moved = command_palette.selected_seq();
+        command_palette.select(0);
+        assert_eq!(command_palette.selected_seq(), moved);
     }
 
     #[test]
     fn a_replaced_list_asks_the_layer_to_scroll_back_to_the_top() {
-        let mut palette = opened(Vec::new());
-        let at_rest = palette.items_seq();
+        let mut command_palette = opened(Vec::new());
+        let at_rest = command_palette.items_seq();
 
-        let _ = palette.query_changed("launch".to_owned());
-        let typed = palette.items_seq();
+        let _ = command_palette.query_changed("launch".to_owned());
+        let typed = command_palette.items_seq();
         assert!(typed > at_rest);
 
         // Only the icons landing must not move the list.
-        palette.attach_icons(Vec::new());
-        assert_eq!(palette.items_seq(), typed);
+        command_palette.attach_icons(Vec::new());
+        assert_eq!(command_palette.items_seq(), typed);
     }
 
     #[test]
     fn the_content_height_sums_headings_and_rows() {
-        let mut palette = opened(Vec::new());
-        let _ = palette.query_changed(String::new());
+        let mut command_palette = opened(Vec::new());
+        let _ = command_palette.query_changed(String::new());
 
         // Five commands, the first of them headed.
-        assert_eq!(palette.content_height(), LABEL_HEIGHT + ROW_HEIGHT * 5.0);
+        assert_eq!(
+            command_palette.content_height(),
+            LABEL_HEIGHT + ROW_HEIGHT * 5.0
+        );
 
         let mut tagged = opened(Vec::new());
         tagged.enter_mode(Mode::SearchOnline, Source::Modrinth);
@@ -1922,17 +2249,17 @@ mod tests {
 
     #[test]
     fn root_instance_rows_open_the_action_menu() {
-        let mut palette = opened(vec![instance("abc", "World")]);
-        palette.enter_mode(Mode::Root, Source::Modrinth);
+        let mut command_palette = opened(vec![instance("abc", "World")]);
+        command_palette.enter_mode(Mode::Root, Source::Modrinth);
 
         // The root mode shows the commands while they match; a query none of them
         // matches is what reveals the instances.
-        let _ = palette.query_changed("world".to_owned());
+        let _ = command_palette.query_changed("world".to_owned());
 
-        assert_eq!(palette.rows()[0].action_kind, "open");
-        assert!(palette.rows()[0].has_children);
+        assert_eq!(command_palette.rows()[0].action_kind, "open");
+        assert!(command_palette.rows()[0].has_children);
         assert!(matches!(
-            palette.rows()[0].action,
+            command_palette.rows()[0].action,
             Action::EnterInstanceActions { ref id, ref name }
                 if id == "abc" && name == "World"
         ));
@@ -1940,28 +2267,28 @@ mod tests {
 
     #[test]
     fn a_dialog_command_closes_the_palette_and_raises_the_dialog() {
-        let mut palette = opened(Vec::new());
+        let mut command_palette = opened(Vec::new());
         let mut dialogs = Dialogs::default();
         let mut navigation = Navigation::default();
 
         // `create-instance` is the second command.
-        let action = palette.perform(&mut dialogs, &mut navigation, 1);
+        let action = command_palette.perform(&mut dialogs, &mut navigation, 1);
 
         assert!(action.is_none());
-        assert!(!palette.visible());
+        assert!(!command_palette.visible());
         assert_eq!(dialogs.open, Some(Dialog::CreateInstance));
     }
 
     #[test]
     fn a_launch_row_is_reported_to_the_shell() {
-        let mut palette = opened(vec![instance("abc", "World")]);
-        palette.enter_mode(Mode::LaunchInstance, Source::Modrinth);
+        let mut command_palette = opened(vec![instance("abc", "World")]);
+        command_palette.enter_mode(Mode::LaunchInstance, Source::Modrinth);
         let mut dialogs = Dialogs::default();
         let mut navigation = Navigation::default();
 
-        let action = palette.perform(&mut dialogs, &mut navigation, 0);
+        let action = command_palette.perform(&mut dialogs, &mut navigation, 0);
 
-        assert!(!palette.visible());
+        assert!(!command_palette.visible());
         assert_eq!(
             action,
             Some(Action::LaunchInstance {
@@ -1972,17 +2299,17 @@ mod tests {
 
     #[test]
     fn an_instance_operation_brings_the_game_screen_up_first() {
-        let mut palette = opened(vec![instance("abc", "World")]);
-        palette.enter_instance_actions("abc".to_owned(), "World".to_owned());
+        let mut command_palette = opened(vec![instance("abc", "World")]);
+        command_palette.enter_instance_actions("abc".to_owned(), "World".to_owned());
         // The settings operation, which is the game screen's own button.
-        palette.select(1);
+        command_palette.select(1);
         let mut dialogs = Dialogs::default();
         let mut navigation = Navigation {
             current: Screen::Setup,
             ..Navigation::default()
         };
 
-        let action = palette.perform(&mut dialogs, &mut navigation, 1);
+        let action = command_palette.perform(&mut dialogs, &mut navigation, 1);
 
         assert_eq!(navigation.current, Screen::Game);
         assert!(matches!(
@@ -1996,29 +2323,33 @@ mod tests {
 
     #[test]
     fn launch_does_not_move_the_screen_because_the_launch_flow_does() {
-        let mut palette = opened(vec![instance("abc", "World")]);
-        palette.enter_instance_actions("abc".to_owned(), "World".to_owned());
+        let mut command_palette = opened(vec![instance("abc", "World")]);
+        command_palette.enter_instance_actions("abc".to_owned(), "World".to_owned());
         let mut dialogs = Dialogs::default();
         let mut navigation = Navigation {
             current: Screen::Setup,
             ..Navigation::default()
         };
 
-        palette.perform(&mut dialogs, &mut navigation, 0);
+        command_palette.perform(&mut dialogs, &mut navigation, 0);
 
         assert_eq!(navigation.current, Screen::Setup);
     }
 
     #[test]
     fn a_press_selects_and_a_second_press_opens() {
-        let mut palette = opened(Vec::new());
+        let mut command_palette = opened(Vec::new());
         let mut dialogs = Dialogs::default();
         let mut navigation = Navigation::default();
 
-        assert!(palette.click(&mut dialogs, &mut navigation, 1).is_none());
-        assert_eq!(palette.selected_key(), "create-instance");
+        assert!(
+            command_palette
+                .click(&mut dialogs, &mut navigation, 1)
+                .is_none()
+        );
+        assert_eq!(command_palette.selected_key(), "create-instance");
 
-        let action = palette.click(&mut dialogs, &mut navigation, 1);
+        let action = command_palette.click(&mut dialogs, &mut navigation, 1);
 
         assert!(action.is_none());
         assert_eq!(dialogs.open, Some(Dialog::CreateInstance));
@@ -2027,106 +2358,112 @@ mod tests {
     #[test]
     fn escape_empties_the_query_before_it_leaves_the_mode() {
         let mut shared = shared();
-        let mut palette = opened(vec![instance("abc", "World")]);
-        palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
-        let _ = palette.query_changed("sodium".to_owned());
+        let mut command_palette = opened(vec![instance("abc", "World")]);
+        command_palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
+        let _ = command_palette.query_changed("sodium".to_owned());
 
-        let _ = update(&mut palette, &mut shared, Message::Escape);
+        let _ = update(&mut command_palette, &mut shared, Message::Escape);
 
-        assert_eq!(palette.query(), "");
-        assert_eq!(palette.mode(), Mode::SearchOnline);
+        assert_eq!(command_palette.query(), "");
+        assert_eq!(command_palette.mode(), Mode::SearchOnline);
 
-        let _ = update(&mut palette, &mut shared, Message::Escape);
+        let _ = update(&mut command_palette, &mut shared, Message::Escape);
 
-        assert_eq!(palette.mode(), Mode::Root);
-        assert!(palette.visible());
+        assert_eq!(command_palette.mode(), Mode::Root);
+        assert!(command_palette.visible());
     }
 
     #[test]
     fn escape_at_the_root_closes_and_goes_home() {
         let mut shared = shared();
         shared.navigation.current = Screen::Launch;
-        let mut palette = opened(Vec::new());
+        let mut command_palette = opened(Vec::new());
 
-        let _ = update(&mut palette, &mut shared, Message::Escape);
+        let _ = update(&mut command_palette, &mut shared, Message::Escape);
 
-        assert!(!palette.visible());
+        assert!(!command_palette.visible());
         assert_eq!(shared.navigation.current, Screen::Game);
     }
 
     #[test]
     fn backspace_leaves_a_sub_mode_only_while_the_field_is_empty() {
         let mut shared = shared();
-        let mut palette = opened(Vec::new());
-        palette.enter_mode(Mode::LaunchInstance, Source::Modrinth);
+        let mut command_palette = opened(Vec::new());
+        command_palette.enter_mode(Mode::LaunchInstance, Source::Modrinth);
 
-        let _ = palette.query_changed("world".to_owned());
-        let _ = update(&mut palette, &mut shared, Message::Backspace);
-        assert_eq!(palette.mode(), Mode::LaunchInstance);
+        let _ = command_palette.query_changed("world".to_owned());
+        let _ = update(&mut command_palette, &mut shared, Message::Backspace);
+        assert_eq!(command_palette.mode(), Mode::LaunchInstance);
 
-        let _ = palette.query_changed(String::new());
-        let _ = update(&mut palette, &mut shared, Message::Backspace);
-        assert_eq!(palette.mode(), Mode::Root);
+        let _ = command_palette.query_changed(String::new());
+        let _ = update(&mut command_palette, &mut shared, Message::Backspace);
+        assert_eq!(command_palette.mode(), Mode::Root);
     }
 
     #[test]
     fn the_arrows_are_the_palettes_only_while_it_is_up() {
         let mut shared = shared();
-        let mut palette = opened(Vec::new());
-        palette.close();
+        let mut command_palette = opened(Vec::new());
+        command_palette.close();
 
-        let _ = update(&mut palette, &mut shared, Message::MoveSelection(1));
+        let _ = update(&mut command_palette, &mut shared, Message::MoveSelection(1));
 
-        assert_eq!(palette.selected_key(), "launch-instance");
+        assert_eq!(command_palette.selected_key(), "launch-instance");
     }
 
     #[test]
     fn a_live_beat_asks_for_the_search_and_a_stale_one_does_not() {
-        let mut palette = opened(Vec::new());
-        palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
-        let _ = palette.query_changed("sodium".to_owned());
+        let mut command_palette = opened(Vec::new());
+        command_palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
+        let _ = command_palette.query_changed("sodium".to_owned());
 
         // A beat a later keystroke overtook.
-        assert_eq!(palette.search(palette.beat - 1), None);
-        assert!(!palette.searching());
+        assert_eq!(command_palette.search(command_palette.beat - 1), None);
+        assert!(!command_palette.searching());
 
-        let request = palette.search(palette.beat).expect("a live beat searches");
+        let request = command_palette
+            .search(command_palette.beat)
+            .expect("a live beat searches");
 
         assert_eq!(request.keyword, "sodium");
         assert_eq!(request.source, Source::Modrinth);
-        assert!(palette.searching());
+        assert!(command_palette.searching());
     }
 
     #[test]
     fn the_beat_is_noop_outside_the_online_mode() {
-        let mut palette = opened(Vec::new());
-        let _ = palette.query_changed("launch".to_owned());
+        let mut command_palette = opened(Vec::new());
+        let _ = command_palette.query_changed("launch".to_owned());
 
-        assert_eq!(palette.search(palette.beat), None);
-        assert!(!palette.searching());
+        assert_eq!(command_palette.search(command_palette.beat), None);
+        assert!(!command_palette.searching());
     }
 
     #[test]
     fn an_answer_to_a_request_nobody_waits_for_is_dropped() {
-        let mut palette = opened(Vec::new());
-        palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
-        let _ = palette.query_changed("sodium".to_owned());
-        let first = palette.search(palette.beat).expect("a live beat searches");
+        let mut command_palette = opened(Vec::new());
+        command_palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
+        let _ = command_palette.query_changed("sodium".to_owned());
+        let first = command_palette
+            .search(command_palette.beat)
+            .expect("a live beat searches");
 
         // The user types on and the next beat searches for the newer keyword, so
         // the first request's answer is one nobody waits for any more.
-        let _ = palette.query_changed("lithium".to_owned());
-        let second = palette.search(palette.beat).expect("a live beat searches");
+        let _ = command_palette.query_changed("lithium".to_owned());
+        let second = command_palette
+            .search(command_palette.beat)
+            .expect("a live beat searches");
         assert_ne!(first.token, second.token);
 
-        palette.apply_results(first.token, vec![remote("sodium")], false);
+        command_palette.apply_results(first.token, vec![remote("sodium")], false);
 
-        assert!(palette.searching());
-        assert!(palette.rows().is_empty());
+        assert!(command_palette.searching());
+        assert!(command_palette.rows().is_empty());
 
-        palette.apply_results(second.token, vec![remote("lithium")], false);
+        command_palette.apply_results(second.token, vec![remote("lithium")], false);
 
-        assert_eq!(keys(&palette), ["modrinth-lithium"]);
+        assert_eq!(keys(&command_palette), ["modrinth-lithium"]);
     }
 
     fn remote(title: &str) -> RemoteResult {
@@ -2144,69 +2481,80 @@ mod tests {
 
     #[test]
     fn a_landed_search_becomes_the_list_and_the_selection_returns_to_the_top() {
-        let mut palette = opened(Vec::new());
-        palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
-        let _ = palette.query_changed("s".to_owned());
-        let request = palette.search(palette.beat).expect("a live beat searches");
+        let mut command_palette = opened(Vec::new());
+        command_palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
+        let _ = command_palette.query_changed("s".to_owned());
+        let request = command_palette
+            .search(command_palette.beat)
+            .expect("a live beat searches");
 
-        palette.apply_results(
+        command_palette.apply_results(
             request.token,
             vec![remote("sodium"), remote("shader")],
             false,
         );
 
-        assert_eq!(keys(&palette), ["modrinth-sodium", "modrinth-shader"]);
-        assert_eq!(palette.rows()[0].section_kind, "results");
-        assert_eq!(palette.rows()[1].section_kind, "");
-        assert_eq!(palette.selected_key(), "modrinth-sodium");
-        assert!(!palette.searching());
+        assert_eq!(
+            keys(&command_palette),
+            ["modrinth-sodium", "modrinth-shader"]
+        );
+        assert_eq!(command_palette.rows()[0].section_kind, "results");
+        assert_eq!(command_palette.rows()[1].section_kind, "");
+        assert_eq!(command_palette.selected_key(), "modrinth-sodium");
+        assert!(!command_palette.searching());
     }
 
     #[test]
     fn a_failed_search_keeps_its_error() {
-        let mut palette = opened(Vec::new());
-        palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
-        let _ = palette.query_changed("sodium".to_owned());
-        let request = palette.search(palette.beat).expect("a live beat searches");
+        let mut command_palette = opened(Vec::new());
+        command_palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
+        let _ = command_palette.query_changed("sodium".to_owned());
+        let request = command_palette
+            .search(command_palette.beat)
+            .expect("a live beat searches");
 
-        palette.apply_results(request.token, Vec::new(), true);
+        command_palette.apply_results(request.token, Vec::new(), true);
 
-        assert!(palette.error());
-        assert!(!palette.searching());
+        assert!(command_palette.error());
+        assert!(!command_palette.searching());
     }
 
     #[test]
     fn an_emptied_query_resets_the_search_at_once() {
-        let mut palette = opened(Vec::new());
-        palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
-        let _ = palette.query_changed("sodium".to_owned());
-        let request = palette.search(palette.beat).expect("a live beat searches");
-        palette.apply_results(request.token, vec![remote("sodium")], false);
+        let mut command_palette = opened(Vec::new());
+        command_palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
+        let _ = command_palette.query_changed("sodium".to_owned());
+        let request = command_palette
+            .search(command_palette.beat)
+            .expect("a live beat searches");
+        command_palette.apply_results(request.token, vec![remote("sodium")], false);
 
-        let _ = palette.query_changed(String::new());
+        let _ = command_palette.query_changed(String::new());
 
-        assert!(!palette.searching());
-        assert!(palette.rows().is_empty());
+        assert!(!command_palette.searching());
+        assert!(command_palette.rows().is_empty());
     }
 
     #[test]
     fn icons_land_without_moving_the_list() {
-        let mut palette = opened(Vec::new());
-        palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
-        let _ = palette.query_changed("s".to_owned());
-        let request = palette.search(palette.beat).expect("a live beat searches");
+        let mut command_palette = opened(Vec::new());
+        command_palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
+        let _ = command_palette.query_changed("s".to_owned());
+        let request = command_palette
+            .search(command_palette.beat)
+            .expect("a live beat searches");
         let mut result = remote("sodium");
         result.icon_url = "https://example.invalid/sodium.png".to_owned();
-        palette.apply_results(request.token, vec![result], false);
-        let typed = palette.items_seq();
+        command_palette.apply_results(request.token, vec![result], false);
+        let typed = command_palette.items_seq();
 
-        palette.attach_icons(vec![(0, Handle::from_bytes(vec![0u8; 4]))]);
+        command_palette.attach_icons(vec![(0, Handle::from_bytes(vec![0u8; 4]))]);
 
-        assert_eq!(palette.items_seq(), typed);
-        assert!(palette.rows()[0].icon_image.is_some());
+        assert_eq!(command_palette.items_seq(), typed);
+        assert!(command_palette.rows()[0].icon_image.is_some());
         // A URL is what the row is drawn broken on, whether or not the bitmap
         // arrived.
-        assert!(!palette.rows()[0].icon_url.is_empty());
+        assert!(!command_palette.rows()[0].icon_url.is_empty());
     }
 
     #[test]
@@ -2312,21 +2660,21 @@ mod tests {
     #[test]
     fn the_overlay_is_built_from_the_projection() {
         let shared = shared();
-        let mut palette = opened(vec![instance("abc", "World")]);
+        let mut command_palette = opened(vec![instance("abc", "World")]);
 
         // The overlay keeps its fields to itself, so what a test can check is that
         // every mode builds one and that it answers the empty state's chain from
         // the inputs above.
-        let overlay = super::palette(&palette, &shared, None, 840.0);
+        let overlay = super::command_palette(&command_palette, &shared, None, 840.0);
         assert_eq!(overlay.empty_kind(), EmptyKind::None);
 
-        palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
-        let overlay = super::palette(&palette, &shared, None, 840.0);
+        command_palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
+        let overlay = super::command_palette(&command_palette, &shared, None, 840.0);
         assert_eq!(overlay.empty_kind(), EmptyKind::TypeToSearch);
 
         // The pointer's row is drawn by key; off the rows there is none.
-        assert_eq!(palette.key_of(0), None);
-        assert_eq!(palette.key_of(99), None);
+        assert_eq!(command_palette.key_of(0), None);
+        assert_eq!(command_palette.key_of(99), None);
     }
 
     #[test]

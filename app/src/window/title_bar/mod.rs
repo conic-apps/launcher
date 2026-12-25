@@ -5,7 +5,7 @@
 //! The 44px bar over every screen.
 //!
 //! Its contents are the design system's three buttons — settings and home on the
-//! left, the search field beside them, the account chip and the action group on
+//! left, the command palette button beside them, the account chip and the action group on
 //! the right — and the platform's own controls at the right-hand end of Linux and
 //! Windows.
 //!
@@ -24,7 +24,7 @@
 
 mod account_button;
 mod action_button;
-mod quick_action_button;
+mod command_palette_button;
 
 use super::window_control::{LinuxWindowControlButton, SystemWindowControl, WindowControl};
 use crate::graphics::widgets::TooltipArea;
@@ -32,14 +32,14 @@ use crate::graphics::{ContainerClass, Tokens};
 pub use account_button::AccountStatus;
 use account_button::TitleBarAccountButton;
 use action_button::TitleBarActionButton;
-use quick_action_button::QuickActionButton;
+use command_palette_button::CommandPaletteButton;
 
 use iced::alignment::Vertical;
 use iced::widget::{container, mouse_area, row};
 use iced::{Color, Element, Length, Task};
 
+use super::controller::Message as WindowMessage;
 use crate::shared::Shared;
-use crate::shell::Message as AppMessage;
 
 /// `height: 44px`.
 pub const HEIGHT: f32 = 44.0;
@@ -51,8 +51,8 @@ const LEFT_ACTIONS_WIDTH: f32 = 60.0;
 /// `left-actions-start`: 16px, or 90px on macOS where the traffic lights sit.
 const LEFT_START: f32 = 16.0;
 const LEFT_START_MACOS: f32 = 90.0;
-/// The 8px between the left actions and the search field.
-const SEARCH_GAP: f32 = 8.0;
+/// The 8px between the left actions and the command palette button.
+const COMMAND_PALETTE_GAP: f32 = 8.0;
 /// The 8px between the account chip and the action group, and between the actions.
 const RIGHT_GAP: f32 = 8.0;
 /// `Icons.stroke-commands(...)` at an 18px glyph: 32 * 18 / 512.
@@ -96,8 +96,8 @@ pub enum Message {
     OpenSettings,
     /// `open-account`.
     OpenAccount,
-    /// `open-search`.
-    OpenSearch,
+    /// `open-command-palette`.
+    OpenCommandPalette,
     /// `open-news`.
     OpenNews,
     /// `open-multiplayer`.
@@ -147,10 +147,10 @@ pub struct TitleBarData {
     /// Whether background music is on at all: off hides its button and closes the
     /// player.
     pub music_enabled: bool,
-    /// `search-placeholder`.
-    pub search_placeholder: String,
-    /// `search-hotkey`.
-    pub search_hotkey: String,
+    /// `command-palette-placeholder`.
+    pub command_palette_placeholder: String,
+    /// `command-palette-hotkey`.
+    pub command_palette_hotkey: String,
 }
 
 /// The title bar.
@@ -232,7 +232,7 @@ impl TitleBar {
         self
     }
 
-    pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Task<AppMessage> {
+    pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Task<WindowMessage> {
         // The shell owns what most of these open; the two the bar can answer on
         // its own are its own window controls' state.
         match message {
@@ -246,11 +246,11 @@ impl TitleBar {
 
                 Task::none()
             }
-            other => Task::done(AppMessage::TitleBar(other)),
+            other => Task::done(WindowMessage::TitleBar(other)),
         }
     }
 
-    pub fn view(&self, shared: &Shared) -> Element<'_, AppMessage> {
+    pub fn view(&self, shared: &Shared) -> Element<'_, WindowMessage> {
         let tokens = shared.tokens;
 
         // `controls-inset`: Linux's own 86px, or the platform's inset plus a gap.
@@ -275,13 +275,14 @@ impl TitleBar {
         content = content.push(iced::widget::Space::new().width(Length::Fixed(left_start)));
         content = content.push(self.left_actions(tokens));
 
-        // The search field, 8px after them.
-        content = content.push(iced::widget::Space::new().width(Length::Fixed(SEARCH_GAP)));
+        // The command palette button, 8px after them.
+        content =
+            content.push(iced::widget::Space::new().width(Length::Fixed(COMMAND_PALETTE_GAP)));
         content = content.push(
-            QuickActionButton::new(tokens, &self.data.search_placeholder)
-                .hotkey(&self.data.search_hotkey)
+            CommandPaletteButton::new(tokens, &self.data.command_palette_placeholder)
+                .hotkey(&self.data.command_palette_hotkey)
                 .active(self.data.command_palette_open)
-                .on_press(AppMessage::TitleBar(Message::OpenSearch))
+                .on_press(WindowMessage::TitleBar(Message::OpenCommandPalette))
                 .view(),
         );
 
@@ -308,7 +309,7 @@ impl TitleBar {
         .unlogged(self.data.unlogged)
         .selected(self.data.account_summary_open || self.data.account_add_open)
         .status(self.data.account_status)
-        .on_press(AppMessage::TitleBar(Message::OpenAccount))
+        .on_press(WindowMessage::TitleBar(Message::OpenAccount))
         .view();
         content = content.push(
             TooltipArea::new(tokens, status_hint)
@@ -338,24 +339,24 @@ impl TitleBar {
         // `WindowMoveArea` plus the double click: the drag itself is winit's, so
         // the bar's own surface reports the click that maximizes.
         mouse_area(bar)
-            .on_press(AppMessage::TitleBar(Message::ToggleMaximize))
+            .on_press(WindowMessage::TitleBar(Message::ToggleMaximize))
             .into()
     }
 
     /// Settings and home, the two the bar always shows.
-    fn left_actions(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+    fn left_actions(&self, tokens: Tokens) -> Element<'_, WindowMessage> {
         row![
             TitleBarActionButton::new(tokens, "settings")
                 .stroke_width(STROKED_ICON_WIDTH)
                 .selected(self.data.settings_open)
                 .label(crate::i18n::title_bar::title_bar::settings())
-                .on_press(AppMessage::TitleBar(Message::OpenSettings))
+                .on_press(WindowMessage::TitleBar(Message::OpenSettings))
                 .view(),
             iced::widget::Space::new().width(Length::Fixed(LEFT_ACTION_GAP)),
             TitleBarActionButton::new(tokens, "house")
                 .stroke_width(STROKED_ICON_WIDTH)
                 .label(crate::i18n::title_bar::title_bar::home())
-                .on_press(AppMessage::TitleBar(Message::OpenHome))
+                .on_press(WindowMessage::TitleBar(Message::OpenHome))
                 .view(),
         ]
         .width(Length::Fixed(LEFT_ACTIONS_WIDTH))
@@ -365,7 +366,7 @@ impl TitleBar {
     }
 
     /// Multiplayer, news, music and notifications, 8px apart.
-    fn right_actions(&self, tokens: Tokens) -> Element<'_, AppMessage> {
+    fn right_actions(&self, tokens: Tokens) -> Element<'_, WindowMessage> {
         let mut actions = row![]
             .height(Length::Fixed(ACTION_SIZE))
             .align_y(Vertical::Center)
@@ -376,7 +377,7 @@ impl TitleBar {
                 .stroke_width(STROKED_ICON_WIDTH)
                 .selected(self.data.multiplayer_open)
                 .label(crate::i18n::title_bar::title_bar::multiplayer())
-                .on_press(AppMessage::TitleBar(Message::OpenMultiplayer))
+                .on_press(WindowMessage::TitleBar(Message::OpenMultiplayer))
                 .view(),
         );
         actions = actions.push(
@@ -384,7 +385,7 @@ impl TitleBar {
                 .stroke_width(STROKED_ICON_WIDTH)
                 .selected(self.data.news_open)
                 .label(crate::i18n::title_bar::title_bar::news())
-                .on_press(AppMessage::TitleBar(Message::OpenNews))
+                .on_press(WindowMessage::TitleBar(Message::OpenNews))
                 .view(),
         );
 
@@ -393,7 +394,7 @@ impl TitleBar {
                 TitleBarActionButton::new(tokens, "musical-notes")
                     .stroke_width(STROKED_ICON_WIDTH)
                     .label(crate::i18n::title_bar::title_bar::music())
-                    .on_press(AppMessage::TitleBar(Message::ToggleMusic))
+                    .on_press(WindowMessage::TitleBar(Message::ToggleMusic))
                     .view(),
             );
         }
@@ -403,7 +404,7 @@ impl TitleBar {
                 .stroke_width(STROKED_ICON_WIDTH)
                 .selected(self.data.notifications_open)
                 .label(crate::i18n::title_bar::title_bar::notifications())
-                .on_press(AppMessage::TitleBar(Message::OpenNotifications))
+                .on_press(WindowMessage::TitleBar(Message::OpenNotifications))
                 .view(),
         );
 
@@ -412,14 +413,14 @@ impl TitleBar {
 
     /// The platform's own controls, when it draws them here rather than below the
     /// bar.
-    fn platform_controls(&self, tokens: Tokens) -> Option<Element<'_, AppMessage>> {
+    fn platform_controls(&self, tokens: Tokens) -> Option<Element<'_, WindowMessage>> {
         match self.os_family {
             // macOS keeps its traffic lights, which AppKit draws.
             OsFamily::Macos => None,
             OsFamily::Linux => {
                 let button = |icon: &'static str, message: Message| {
                     LinuxWindowControlButton::new(tokens, icon)
-                        .on_press(AppMessage::TitleBar(message))
+                        .on_press(WindowMessage::TitleBar(message))
                         .view()
                 };
 
