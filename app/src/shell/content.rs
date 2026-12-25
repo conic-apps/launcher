@@ -7,46 +7,58 @@ impl App {
     pub(super) fn resize_content(&mut self, size: iced::Size) -> Task<Message> {
         let width = (size.width - 150.0).max(0.0);
         let height = (size.height - crate::window::title_bar::HEIGHT).max(0.0);
-        let mut content = std::mem::take(&mut self.content);
+        let mut content = std::mem::take(&mut self.overlays.content);
         let task = content.update(
             &mut self.shared,
             crate::overlays::content::controller::Message::Resized { width, height },
         );
-        self.content = content;
+        self.overlays.content = content;
 
-        task.map(Message::Content)
+        task.map(|inner| Message::Overlays(OverlayMessage::Content(inner)))
     }
 
     /// Keeps the content browser's instance in step with the game screen's and
     /// warms its local lists.
     pub(super) fn sync_content_instance(&mut self) -> Task<Message> {
-        let Some(id) = self.game.list.current_id().map(str::to_owned) else {
+        let Some(id) = self
+            .screens
+            .game_binding
+            .list
+            .current_id()
+            .map(str::to_owned)
+        else {
             return Task::none();
         };
-        let mut content = std::mem::take(&mut self.content);
+        let mut content = std::mem::take(&mut self.overlays.content);
         let changed = content.sync_instance(&id);
         let task = if changed {
             content.ensure(&id)
         } else {
             Task::none()
         };
-        self.content = content;
+        self.overlays.content = content;
 
-        task.map(Message::Content)
+        task.map(|inner| Message::Overlays(OverlayMessage::Content(inner)))
     }
 
     /// Re-warms the content browser after the instance listing was re-read.
     pub(super) fn warm_content_lists(&mut self) -> Task<Message> {
-        let Some(id) = self.game.list.current_id().map(str::to_owned) else {
+        let Some(id) = self
+            .screens
+            .game_binding
+            .list
+            .current_id()
+            .map(str::to_owned)
+        else {
             return Task::none();
         };
-        let mut content = std::mem::take(&mut self.content);
+        let mut content = std::mem::take(&mut self.overlays.content);
         content.sync_instance(&id);
         content.clear();
         let task = content.ensure(&id);
-        self.content = content;
+        self.overlays.content = content;
 
-        task.map(Message::Content)
+        task.map(|inner| Message::Overlays(OverlayMessage::Content(inner)))
     }
 
     /// Resets a content panel's scroller when the panel opens.
@@ -88,19 +100,20 @@ impl App {
         let request_cancel = matches!(&inner, ContentMessage::RequestCancel);
 
         if let Some((folder, name)) = request_delete {
-            let instance = self.content.current_instance().to_owned();
-            self.dialogs
+            let instance = self.overlays.content.current_instance().to_owned();
+            self.overlays
+                .dialogs
                 .open_delete_save(&mut self.shared, &instance, &folder, &name);
             return Task::none();
         }
 
         if matches!(&inner, ContentMessage::Close) {
-            self.content_open = false;
+            self.overlays.content_open = false;
         } else if matches!(&inner, ContentMessage::CloseDetail) {
-            self.content_open = self.content.panel().is_some();
+            self.overlays.content_open = self.overlays.content.panel().is_some();
         }
         if detail_settled {
-            self.world_map.close();
+            self.overlays.world_map.close();
         }
 
         if download {
@@ -110,7 +123,7 @@ impl App {
             return self.remove_content();
         }
         if request_cancel {
-            let id = self.content.detail_task_id();
+            let id = self.overlays.content.detail_task_id();
             if id >= 0 {
                 return self.cancel_task(id);
             }
@@ -122,12 +135,13 @@ impl App {
             _ => None,
         };
         let task = self
+            .overlays
             .content
             .update(&mut self.shared, inner)
-            .map(Message::Content);
+            .map(|inner| Message::Overlays(OverlayMessage::Content(inner)));
 
-        if open_detail && self.content.save_detail.is_none() {
-            self.world_map.close();
+        if open_detail && self.overlays.content.save_detail.is_none() {
+            self.overlays.world_map.close();
         }
 
         if opened {
@@ -135,9 +149,11 @@ impl App {
         }
 
         if let Some(gesture) = gesture {
-            let task = self.world_map.gesture(gesture);
+            let task = self.overlays.world_map.gesture(gesture);
 
-            return Task::batch([task.map(Message::WorldMap)]);
+            return Task::batch([
+                task.map(|inner| Message::Overlays(OverlayMessage::WorldMap(inner)))
+            ]);
         }
 
         task
@@ -145,15 +161,16 @@ impl App {
 
     /// Queues the open project for download through the task centre.
     fn start_content_download(&mut self) -> Task<Message> {
-        let Some((detail, instance)) = self.content.open_detail_info() else {
+        let Some((detail, instance)) = self.overlays.content.open_detail_info() else {
             return Task::none();
         };
-        if self.content.detail_operating() {
+        if self.overlays.content.detail_operating() {
             return Task::none();
         }
-        let title = self.content.open_detail_title();
+        let title = self.overlays.content.open_detail_title();
         let context = self
-            .game
+            .screens
+            .game_binding
             .list
             .current()
             .map(|instance| instance.config.name.clone())
@@ -194,7 +211,8 @@ impl App {
             runner.attach_cancel(id, std::sync::Arc::new(move || handle.abort()));
         });
         let id = centre.submit(spec, work);
-        self.content
+        self.overlays
+            .content
             .set_detail_task(true, id, 0.0, 0.0, String::new());
 
         Task::none()
@@ -202,10 +220,10 @@ impl App {
 
     /// Removes the open project's installed files and re-reads its list.
     fn remove_content(&mut self) -> Task<Message> {
-        let Some((detail, instance)) = self.content.open_detail_info() else {
+        let Some((detail, instance)) = self.overlays.content.open_detail_info() else {
             return Task::none();
         };
-        self.content.set_detail_operating(true);
+        self.overlays.content.set_detail_operating(true);
         let files: Vec<String> = detail
             .installed_files
             .iter()
@@ -213,13 +231,17 @@ impl App {
             .collect();
         match ::content::remote::remove_content_files(&instance, files) {
             Ok(()) => {
-                let refresh = self.content.refresh_installed().map(Message::Content);
-                self.content.set_detail_operating(false);
+                let refresh = self
+                    .overlays
+                    .content
+                    .refresh_installed()
+                    .map(|inner| Message::Overlays(OverlayMessage::Content(inner)));
+                self.overlays.content.set_detail_operating(false);
                 Task::batch([refresh, self.reload_content_kind(&instance, detail.kind)])
             }
             Err(error) => {
                 log::error!("failed to remove content: {error}");
-                self.content.set_detail_operating(false);
+                self.overlays.content.set_detail_operating(false);
                 Task::none()
             }
         }
@@ -239,16 +261,16 @@ impl App {
             RemoteKind::ResourcePacks => Grid::LocalResourcePacks,
             RemoteKind::Packs => return Task::none(),
         };
-        let mut content = std::mem::take(&mut self.content);
+        let mut content = std::mem::take(&mut self.overlays.content);
         let task = content.refresh(instance, grid);
-        self.content = content;
+        self.overlays.content = content;
 
-        task.map(Message::Content)
+        task.map(|inner| Message::Overlays(OverlayMessage::Content(inner)))
     }
 
     /// Projects the active content download into the open detail panel.
     pub(super) fn sync_content_detail_task(&mut self) {
-        let Some((detail, instance)) = self.content.open_detail_info() else {
+        let Some((detail, instance)) = self.overlays.content.open_detail_info() else {
             return;
         };
         let active = self
@@ -265,10 +287,12 @@ impl App {
                         crate::support::formatting::bytes(item.max as u64)
                     )
                 };
-                self.content
+                self.overlays
+                    .content
                     .set_detail_task(true, id, item.value, item.max, text);
             }
             None => self
+                .overlays
                 .content
                 .set_detail_task(false, -1, 0.0, 0.0, String::new()),
         }
@@ -278,18 +302,18 @@ impl App {
         &mut self,
         inner: crate::overlays::content::world_map_data::Message,
     ) -> Task<Message> {
-        let task = self.world_map.update(inner);
+        let task = self.overlays.world_map.update(inner);
 
-        task.map(Message::WorldMap)
+        task.map(|inner| Message::Overlays(OverlayMessage::WorldMap(inner)))
     }
 
     /// The save whose details just opened, and its map with it.
     pub(super) fn open_save_map(&mut self) -> Task<Message> {
-        let Some(detail) = self.content.save_detail.as_ref() else {
+        let Some(detail) = self.overlays.content.save_detail.as_ref() else {
             return Task::none();
         };
         if !detail.map_supported {
-            self.world_map.close();
+            self.overlays.world_map.close();
 
             return Task::none();
         }
@@ -297,8 +321,9 @@ impl App {
         let spawn = detail.has_spawn.then_some((detail.spawn_x, detail.spawn_z));
         let size = crate::overlays::content::save_details_panel::map_size(self.shared.window_size);
 
-        self.world_map
+        self.overlays
+            .world_map
             .open(&detail.instance_id, &detail.folder, spawn, size)
-            .map(Message::WorldMap)
+            .map(|inner| Message::Overlays(OverlayMessage::WorldMap(inner)))
     }
 }

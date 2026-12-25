@@ -9,13 +9,14 @@ impl App {
     /// the shell's, and the eight sections' are the binding's, which is why this
     /// is a mapping and not a `map` on the element.
     pub(super) fn drawer(&mut self, message: iced_ui_settings::Message) -> Task<Message> {
-        self.settings
+        self.overlays
+            .settings
             .update(
                 crate::overlays::settings::controller::Message::Drawer(message),
                 &mut self.shared,
-                &mut self.dropdown,
+                &mut self.overlays.dropdown,
             )
-            .map(Message::Settings)
+            .map(|inner| Message::Overlays(OverlayMessage::Settings(inner)))
     }
 
     pub(super) fn settings_message(
@@ -27,12 +28,13 @@ impl App {
             crate::overlays::settings::controller::Message::ConfigChanged
         );
         let task = self
+            .overlays
             .settings
-            .update(inner, &mut self.shared, &mut self.dropdown)
-            .map(Message::Settings);
+            .update(inner, &mut self.shared, &mut self.overlays.dropdown)
+            .map(|inner| Message::Overlays(OverlayMessage::Settings(inner)));
 
         if config_changed {
-            self.music.config_changed(&mut self.shared);
+            self.overlays.music.config_changed(&mut self.shared);
             let background = self
                 .background
                 .update(

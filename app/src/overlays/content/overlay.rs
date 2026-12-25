@@ -18,7 +18,7 @@ use iced::{Element, Length, Size};
 
 use crate::overlays::content::controller::{Content, Grid, Message as Binding, Panel};
 use crate::overlays::content::pagination::PageButton;
-use crate::shell::Message;
+use crate::overlays::state::Message;
 
 const MODS_SOURCES: &[&str] = &["local", "modrinth", "curseforge"];
 const RESOURCE_PACKS_SOURCES: &[&str] = &["local", "modrinth", "curseforge"];

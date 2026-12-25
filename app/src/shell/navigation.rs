@@ -19,8 +19,8 @@ impl App {
             return Task::none();
         }
 
-        if to != Screen::Game && self.settings.is_open() {
-            self.settings.close();
+        if to != Screen::Game && self.overlays.settings.is_open() {
+            self.overlays.settings.close();
         }
 
         self.screens.leaving = self.shared.navigation.leaving;
@@ -28,7 +28,7 @@ impl App {
         let mut tasks = Vec::new();
 
         if from == Screen::Launch {
-            if self.launch.cancel(&mut self.shared) {
+            if self.screens.launch_binding.cancel(&mut self.shared) {
                 log::info!(
                     target: "launch",
                     "the launch screen was left; the launch was cancelled"
@@ -41,11 +41,11 @@ impl App {
         }
 
         if to == Screen::Game {
-            self.game.restart_intro();
+            self.screens.game_binding.restart_intro();
         }
 
         if from == Screen::Setup || to == Screen::Setup {
-            if let Some(message) = self.setup.screen_changed(from, to)
+            if let Some(message) = self.screens.setup_binding.screen_changed(from, to)
                 && matches!(
                     message,
                     crate::screens::setup::controller::Message::Abandoned
@@ -54,14 +54,14 @@ impl App {
                 tasks.push(self.push_setup_reminder());
             }
             if to == Screen::Setup {
-                let data = self.setup.data(&self.shared);
+                let data = self.screens.setup_binding.data(&self.shared);
                 self.screens.setup.restart(data);
             } else {
                 self.sync_setup_screen();
             }
         }
 
-        if to != Screen::Game && self.content_open {
+        if to != Screen::Game && self.overlays.content_open {
             let close = self.content_message(crate::overlays::content::controller::Message::Close);
             tasks.push(close);
         }
@@ -73,13 +73,13 @@ impl App {
             async {
                 tokio::time::sleep(crate::shared::SETTLE).await;
             },
-            |()| Message::SwapRunning,
+            |()| Message::Screens(ScreenMessage::SwapRunning),
         ));
         tasks.push(Task::perform(
             async {
                 tokio::time::sleep(crate::shared::SETTLE + crate::shared::SWAP).await;
             },
-            |()| Message::Settled,
+            |()| Message::Screens(ScreenMessage::Settled),
         ));
 
         Task::batch(tasks)
@@ -117,29 +117,30 @@ impl App {
             .is_some_and(crate::overlays::dialogs::controller::is_confirmation)
         {
             return self
+                .overlays
                 .dialogs
                 .cancel_current(&mut self.shared)
-                .map(Message::Dialogs);
+                .map(|inner| Message::Overlays(OverlayMessage::Dialogs(inner)));
         }
 
-        if self.dropdown.is_open() {
-            self.dropdown.close();
+        if self.overlays.dropdown.is_open() {
+            self.overlays.dropdown.close();
 
             return Task::none();
         }
 
-        if self.account_panels.add_open {
+        if self.overlays.account_panels.add_open {
             self.close_account_add();
 
             return Task::none();
         }
 
-        if self.palette.visible() {
+        if self.overlays.palette.visible() {
             return self
                 .palette_message(crate::overlays::command_palette::controller::Message::Escape);
         }
 
-        let close_content = if self.content_open {
+        let close_content = if self.overlays.content_open {
             self.content_message(crate::overlays::content::controller::Message::Close)
         } else {
             Task::none()
@@ -152,11 +153,13 @@ impl App {
 
     /// `move-selection`: Up and Down walk the instance list.
     pub(super) fn move_selection(&mut self, delta: i32) -> Task<Message> {
-        if self.shared.navigation.current != Screen::Game || self.palette.visible() {
+        if self.shared.navigation.current != Screen::Game || self.overlays.palette.visible() {
             return Task::none();
         }
 
-        Task::done(Message::Game(screens::game::Message::MoveSelection(delta)))
+        Task::done(Message::Screens(ScreenMessage::Game(
+            screens::game::Message::MoveSelection(delta),
+        )))
     }
 
     /// A terminate request asks before quitting when a task is running.

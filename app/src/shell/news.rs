@@ -5,18 +5,19 @@ impl App {
     /// A card in the flow was pressed: a changelog opens over the list, a news
     /// card opens its link in the browser.
     pub(super) fn open_news_card(&mut self, id: &str) -> Task<Message> {
-        let Some(entry) = self.news.changelog(id).cloned() else {
-            return match self.news.news_item(id) {
+        let Some(entry) = self.overlays.news.changelog(id).cloned() else {
+            return match self.overlays.news.news_item(id) {
                 Some(item) => open_external_url(&item.read_more),
                 None => Task::none(),
             };
         };
 
-        self.news_detail_visible = true;
+        self.overlays.news_detail_visible = true;
         let open = self
+            .overlays
             .news_detail
             .update(crate::overlays::news::detail::Message::open(&entry))
-            .map(Message::NewsDetail);
+            .map(|inner| Message::Overlays(OverlayMessage::NewsDetail(inner)));
         let reset = iced::widget::operation::scroll_to(
             iced::widget::Id::new("news-detail"),
             iced::widget::scrollable::AbsoluteOffset {
@@ -37,43 +38,47 @@ impl App {
 
         match news {
             NewsUi::Close => {
-                self.news_detail_visible = false;
+                self.overlays.news_detail_visible = false;
 
-                Task::done(Message::News(
+                Task::done(Message::Overlays(OverlayMessage::News(
                     crate::overlays::news::controller::Message::Closed,
-                ))
+                )))
             }
-            NewsUi::Query(query) => Task::done(Message::News(
+            NewsUi::Query(query) => Task::done(Message::Overlays(OverlayMessage::News(
                 crate::overlays::news::controller::Message::InputQuery(query),
-            )),
-            NewsUi::Search => Task::done(Message::News(
+            ))),
+            NewsUi::Search => Task::done(Message::Overlays(OverlayMessage::News(
                 crate::overlays::news::controller::Message::Search,
-            )),
-            NewsUi::ListScrolled { offset, viewport } => Task::done(Message::News(
-                crate::overlays::news::controller::Message::Scrolled { offset, viewport },
-            )),
-            NewsUi::ChipClicked { row, value } => Task::done(Message::News(
-                crate::overlays::news::controller::chip_filter(&row, &value),
+            ))),
+            NewsUi::ListScrolled { offset, viewport } => {
+                Task::done(Message::Overlays(OverlayMessage::News(
+                    crate::overlays::news::controller::Message::Scrolled { offset, viewport },
+                )))
+            }
+            NewsUi::ChipClicked { row, value } => Task::done(Message::Overlays(
+                OverlayMessage::News(crate::overlays::news::controller::chip_filter(&row, &value)),
             )),
             NewsUi::CardClicked(id) => self.open_news_card(&id),
             NewsUi::CloseDetail | NewsUi::DetailHidden => {
-                self.news_detail_visible = false;
+                self.overlays.news_detail_visible = false;
 
                 Task::none()
             }
             NewsUi::DetailScrolled(viewport) => self
+                .overlays
                 .news_detail
                 .update(crate::overlays::news::detail::Message::Scrolled(viewport))
-                .map(Message::NewsDetail),
-            NewsUi::DetailLink(url) => Task::done(Message::NewsDetail(
+                .map(|inner| Message::Overlays(OverlayMessage::NewsDetail(inner))),
+            NewsUi::DetailLink(url) => Task::done(Message::Overlays(OverlayMessage::NewsDetail(
                 crate::overlays::news::detail::Message::Link(url),
-            )),
+            ))),
             NewsUi::DetailSection(index) => self
+                .overlays
                 .news_detail
                 .update(crate::overlays::news::detail::Message::SectionToggled(
                     index,
                 ))
-                .map(Message::NewsDetail),
+                .map(|inner| Message::Overlays(OverlayMessage::NewsDetail(inner))),
         }
     }
 
@@ -81,14 +86,20 @@ impl App {
         &mut self,
         inner: crate::overlays::news::controller::Message,
     ) -> Task<Message> {
-        self.news.update(inner, &self.shared).map(Message::News)
+        self.overlays
+            .news
+            .update(inner, &self.shared)
+            .map(|inner| Message::Overlays(OverlayMessage::News(inner)))
     }
 
     pub(super) fn news_detail_message(
         &mut self,
         inner: crate::overlays::news::detail::Message,
     ) -> Task<Message> {
-        self.news_detail.update(inner).map(Message::NewsDetail)
+        self.overlays
+            .news_detail
+            .update(inner)
+            .map(|inner| Message::Overlays(OverlayMessage::NewsDetail(inner)))
     }
 }
 

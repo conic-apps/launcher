@@ -16,12 +16,27 @@ impl App {
         .view()
         .map(|()| Message::Escape);
 
+        let window_shadow = self.overlays.palette.visible();
+        let screen_shadow = !window_shadow
+            && (self.overlays.settings.is_open()
+                || self.overlays.news.visible()
+                || self.overlays.music.panel_open()
+                || self.overlays.account_panels.details_open
+                || self.overlays.account_panels.summary_open
+                || self.overlays.account_panels.add_open
+                || self.notifications.visible()
+                || self.overlays.crash.is_visible()
+                || self.overlays.content_open
+                || self.overlays.instance_settings.panel_visible());
+
         // The screen stack reserves the bar's 44px row and the bar is mounted as a
         // layer of its own, which is what lets the palette and the dialogs cover
         // it while the news, music and notification layers stay under it.
         let screens: Element<'_, Message> = column![
             iced::widget::Space::new().height(iced::Length::Fixed(44.0)),
-            self.screens.view(&self.shared, &self.dropdown),
+            self.screens
+                .view(&self.shared, &self.overlays.dropdown, screen_shadow)
+                .map(Message::Screens),
         ]
         .width(iced::Length::Fill)
         .height(iced::Length::Fill)
@@ -42,10 +57,14 @@ impl App {
         // prompts the binding composes draw over it. The binding fills every slot
         // its prompt is ported for; a closed one draws nothing.
         let dialogs: Element<'_, Message> = iced::widget::stack![
-            self.create_instance
+            self.overlays
+                .create_instance
                 .view(self.shared.tokens)
-                .map(Message::CreateInstance),
-            self.dialogs.view(&self.shared).map(Message::Dialogs),
+                .map(|inner| Message::Overlays(OverlayMessage::CreateInstance(inner))),
+            self.overlays
+                .dialogs
+                .view(&self.shared)
+                .map(|inner| Message::Overlays(OverlayMessage::Dialogs(inner))),
         ]
         .width(iced::Length::Fill)
         .height(iced::Length::Fill)
@@ -59,44 +78,51 @@ impl App {
 
         // The content manager's overlay sits over the screens and under the bar.
         let content = self
+            .overlays
             .layers
-            .active(OverlaySlot::Content, self.content_open)
+            .active(OverlaySlot::Content, self.overlays.content_open)
             .then(|| {
                 crate::overlays::content::overlay::view(
-                    &self.content,
+                    &self.overlays.content,
                     tokens,
                     window_size,
                     self.shared.i18n,
-                    &self.world_map,
+                    &self.overlays.world_map,
                 )
+                .map(Message::Overlays)
             });
 
         // The news browser: the list and the changelog detail, both built from
         // their bindings on this frame.
-        let news: Option<Element<'_, Message>> =
-            (self.layers.active(OverlaySlot::News, self.news.visible())
-                || self
-                    .layers
-                    .active(OverlaySlot::NewsDetail, self.news_detail_visible))
-            .then(|| {
-                crate::overlays::news::view(
-                    &self.news,
-                    &self.news_detail,
-                    tokens,
-                    self.shared.i18n,
-                    window_size,
-                    self.news_detail_visible,
-                )
-                .map(|inner| Message::Overlay(overlays::Message::News(inner)))
-            });
+        let news: Option<Element<'_, Message>> = (self
+            .overlays
+            .layers
+            .active(OverlaySlot::News, self.overlays.news.visible())
+            || self
+                .overlays
+                .layers
+                .active(OverlaySlot::NewsDetail, self.overlays.news_detail_visible))
+        .then(|| {
+            crate::overlays::news::view(
+                &self.overlays.news,
+                &self.overlays.news_detail,
+                tokens,
+                self.shared.i18n,
+                window_size,
+                self.overlays.news_detail_visible,
+            )
+            .map(|inner| Message::Overlays(OverlayMessage::Overlay(overlays::Message::News(inner))))
+        });
 
         // The per-instance drawer, from the draft the instance-settings binding
         // holds: only an open form has anything to draw.
         let instance_settings: Option<Element<'_, Message>> = self
+            .overlays
             .instance_settings
             .view(&self.shared, window_size)
             .map(|layer| {
-                let layer = layer.map(Message::InstanceSettings);
+                let layer =
+                    layer.map(|inner| Message::Overlays(OverlayMessage::InstanceSettings(inner)));
 
                 // The drawer sits below the title bar's 44px: its own top edge is
                 // under the bar.
@@ -113,40 +139,49 @@ impl App {
             });
 
         let settings = self
+            .overlays
             .layers
-            .active(OverlaySlot::Settings, self.settings.is_open())
+            .active(OverlaySlot::Settings, self.overlays.settings.is_open())
             .then(|| {
-                self.settings
-                    .view(&self.shared, &self.dropdown)
-                    .map(Message::Settings)
+                self.overlays
+                    .settings
+                    .view(&self.shared, &self.overlays.dropdown)
+                    .map(|inner| Message::Overlays(OverlayMessage::Settings(inner)))
             });
 
         let dropdown = self
+            .overlays
             .layers
-            .active(OverlaySlot::Dropdown, self.dropdown.is_open())
+            .active(OverlaySlot::Dropdown, self.overlays.dropdown.is_open())
             .then(|| {
-                self.dropdown
-                    .overlay(tokens)
-                    .map(|inner| Message::Overlay(overlays::Message::Dropdown(inner)))
+                self.overlays.dropdown.overlay(tokens).map(|inner| {
+                    Message::Overlays(OverlayMessage::Overlay(overlays::Message::Dropdown(inner)))
+                })
             });
 
-        let menu_instance = self.instance_menu.key.as_deref().and_then(|key| {
-            self.game
+        let menu_instance = self.overlays.instance_menu.key.as_deref().and_then(|key| {
+            self.screens
+                .game_binding
                 .list
                 .instances()
                 .iter()
                 .find(|instance| instance.id == key)
         });
-        let instance_menu = (self.instance_menu.open || self.instance_menu.closing).then(|| {
-            crate::screens::game::controller::instance_menu(
-                &self.shared,
-                menu_instance,
-                self.instance_menu.anchor,
-            )
-            .visible(self.instance_menu.open)
-            .view(tokens)
-            .map(|inner| Message::Overlay(overlays::Message::InstanceMenu(inner)))
-        });
+        let instance_menu =
+            (self.overlays.instance_menu.open || self.overlays.instance_menu.closing).then(|| {
+                crate::screens::game::controller::instance_menu(
+                    &self.shared,
+                    menu_instance,
+                    self.overlays.instance_menu.anchor,
+                )
+                .visible(self.overlays.instance_menu.open)
+                .view(tokens)
+                .map(|inner| {
+                    Message::Overlays(OverlayMessage::Overlay(overlays::Message::InstanceMenu(
+                        inner,
+                    )))
+                })
+            });
 
         let description_tooltip = self
             .shared
@@ -154,60 +189,90 @@ impl App {
             .description
             .as_ref()
             .map(|description| {
-                crate::overlays::description_tooltip::overlay(description, tokens)
-                    .map(|inner| Message::Overlay(overlays::Message::DescriptionTooltip(inner)))
+                crate::overlays::description_tooltip::overlay(description, tokens).map(|inner| {
+                    Message::Overlays(OverlayMessage::Overlay(
+                        overlays::Message::DescriptionTooltip(inner),
+                    ))
+                })
             });
 
         let music = self
+            .overlays
             .layers
-            .active(OverlaySlot::Music, self.music.panel_open())
+            .active(OverlaySlot::Music, self.overlays.music.panel_open())
             .then(|| {
                 crate::overlays::music_player::MusicPlayerOverlay::from_music(
                     &self.shared.music,
-                    self.music.panel_open(),
-                    self.music.playlist_open(),
+                    self.overlays.music.panel_open(),
+                    self.overlays.music.playlist_open(),
                     window_size.height,
                 )
                 .view(tokens)
-                .map(|inner| Message::Overlay(overlays::Message::Music(inner)))
+                .map(|inner| {
+                    Message::Overlays(OverlayMessage::Overlay(overlays::Message::Music(inner)))
+                })
             });
 
         let account_details = self
+            .overlays
             .layers
             .active(
                 OverlaySlot::AccountDetails,
-                self.account_panels.details_open,
+                self.overlays.account_panels.details_open,
             )
             .then(|| {
-                self.account_panels
+                self.overlays
+                    .account_panels
                     .details
-                    .view(&self.shared, window_size, self.account_panels.details_open)
-                    .map(|inner| Message::Overlay(overlays::Message::AccountDetails(inner)))
+                    .view(
+                        &self.shared,
+                        window_size,
+                        self.overlays.account_panels.details_open,
+                    )
+                    .map(|inner| {
+                        Message::Overlays(OverlayMessage::Overlay(
+                            overlays::Message::AccountDetails(inner),
+                        ))
+                    })
             });
 
         let account_summary = self
+            .overlays
             .layers
             .active(
                 OverlaySlot::AccountSummary,
-                self.account_panels.summary_open,
+                self.overlays.account_panels.summary_open,
             )
             .then(|| {
                 crate::overlays::account_summary::from_shared(
                     &self.shared,
-                    self.account_panels.summary_open,
+                    self.overlays.account_panels.summary_open,
                     tokens,
                 )
-                .map(|inner| Message::Overlay(overlays::Message::AccountSummary(inner)))
+                .map(|inner| {
+                    Message::Overlays(OverlayMessage::Overlay(overlays::Message::AccountSummary(
+                        inner,
+                    )))
+                })
             });
 
         let account_add = self
+            .overlays
             .layers
-            .active(OverlaySlot::AccountAdd, self.account_panels.add_open)
+            .active(
+                OverlaySlot::AccountAdd,
+                self.overlays.account_panels.add_open,
+            )
             .then(|| {
-                self.account_panels
+                self.overlays
+                    .account_panels
                     .add
-                    .view(&self.shared, self.account_panels.add_open)
-                    .map(|inner| Message::Overlay(overlays::Message::AccountAdd(inner)))
+                    .view(&self.shared, self.overlays.account_panels.add_open)
+                    .map(|inner| {
+                        Message::Overlays(OverlayMessage::Overlay(overlays::Message::AccountAdd(
+                            inner,
+                        )))
+                    })
             });
 
         let notifications = crate::overlays::notifications::overlay_layer(
@@ -215,63 +280,58 @@ impl App {
             &self.shared.tasks,
             tokens,
         )
-        .map(|inner| Message::Overlay(overlays::Message::Notifications(inner)));
+        .map(|inner| {
+            Message::Overlays(OverlayMessage::Overlay(overlays::Message::Notifications(
+                inner,
+            )))
+        });
 
         let toasts = crate::overlays::notifications::toasts_layer(
             &self.notifications,
             &self.shared.tasks,
             tokens,
         )
-        .map(|inner| Message::Overlay(overlays::Message::Notifications(inner)));
+        .map(|inner| {
+            Message::Overlays(OverlayMessage::Overlay(overlays::Message::Notifications(
+                inner,
+            )))
+        });
 
         let crash = self
+            .overlays
             .layers
-            .active(OverlaySlot::Crash, self.crash.is_visible())
+            .active(OverlaySlot::Crash, self.overlays.crash.is_visible())
             .then(|| {
-                self.crash
-                    .view(tokens, window_size)
-                    .map(|inner| Message::Overlay(overlays::Message::Crash(inner)))
+                self.overlays.crash.view(tokens, window_size).map(|inner| {
+                    Message::Overlays(OverlayMessage::Overlay(overlays::Message::Crash(inner)))
+                })
             });
 
         let palette = self
+            .overlays
             .layers
-            .active(OverlaySlot::Palette, self.palette.visible())
+            .active(OverlaySlot::Palette, self.overlays.palette.visible())
             .then(|| {
                 crate::overlays::command_palette::controller::palette(
-                    &self.palette,
+                    &self.overlays.palette,
                     &self.shared,
-                    self.palette_shell.hover,
+                    self.overlays.palette_shell.hover,
                     window_size.width,
                 )
                 .view(tokens)
-                .map(|inner| Message::Overlay(overlays::Message::Palette(inner)))
+                .map(|inner| {
+                    Message::Overlays(OverlayMessage::Overlay(overlays::Message::Palette(inner)))
+                })
             });
 
         let tooltip = self.shared.tooltips.generic.as_ref().map(|tooltip| {
             crate::overlays::tooltip_overlay::overlay(tooltip, tokens).map(|never| match never {})
         });
 
-        let palette_shadow = self.palette.visible();
-        let app_shadow = !palette_shadow
-            && (self.settings.is_open()
-                || self.news.visible()
-                || self.music.panel_open()
-                || self.account_panels.details_open
-                || self.account_panels.summary_open
-                || self.account_panels.add_open
-                || self.notifications.visible()
-                || self.crash.is_visible());
-        let screen_shadow = !palette_shadow
-            && !app_shadow
-            && (self.content_open || self.instance_settings.panel_visible());
-
         let layers: Element<'_, Message> = overlays::view(overlays::Layers {
-            screens,
             instance_settings,
             content,
-            screen_shadow,
-            app_shadow,
-            palette_shadow,
+            window_shadow,
             settings,
             dropdown,
             instance_menu,
@@ -292,27 +352,27 @@ impl App {
 
         // The Conic Nexus dialog sits above the layer stack because its body is
         // driven by the multiplayer binding.
-        let extension = self.multiplayer.overlay();
-        let dialog: Element<'_, Message> = if self
-            .layers
-            .active(OverlaySlot::Multiplayer, self.multiplayer.visible())
-        {
+        let extension = self.overlays.multiplayer.overlay();
+        let dialog: Element<'_, Message> = if self.overlays.layers.active(
+            OverlaySlot::Multiplayer,
+            self.overlays.multiplayer.visible(),
+        ) {
             // `MultiplayerExtension` is the dialog's *body*: `Dialog` is what mounts
             // it over the scrim, centres it and closes on a press outside.
             let dialog_width = extension.dialog_width();
             let body = extension.view(self.shared.tokens).map(|inner| {
-                Message::Multiplayer(
+                Message::Overlays(OverlayMessage::Multiplayer(
                     crate::overlays::multiplayer::controller::Message::Extension(inner),
-                )
+                ))
             });
 
             crate::overlays::dialogs::shell::Dialog::new(self.shared.tokens, body)
-                .dialog_visible(self.multiplayer.visible())
+                .dialog_visible(self.overlays.multiplayer.visible())
                 .dialog_width(dialog_width)
                 .dismissible(true)
-                .on_dismiss(Message::Multiplayer(
+                .on_dismiss(Message::Overlays(OverlayMessage::Multiplayer(
                     crate::overlays::multiplayer::controller::Message::Close,
-                ))
+                )))
                 .view()
         } else {
             iced::widget::Space::new()
@@ -324,10 +384,10 @@ impl App {
         // `stack!` is `Length::Shrink` by construction, and a shrinking stack lays
         // its layers out inside the base layer's intrinsic size: a `Fill` background
         // resolves to nothing and every later layer is clamped to nothing. The
-        // stack states that size itself. The third slot stays present so opening
-        // the multiplayer dialog does not change the tree above the screens and
-        // replay their entrance.
-        iced::widget::stack![layers, dialog]
+        // stack states that size itself. Every slot stays present so opening a
+        // layer does not change the tree above the screens and replay their
+        // entrance.
+        iced::widget::stack![screens, layers, dialog]
             .width(iced::Length::Fill)
             .height(iced::Length::Fill)
             .into()

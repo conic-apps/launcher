@@ -5,10 +5,10 @@ impl App {
         &mut self,
         inner: crate::overlays::multiplayer::controller::Message,
     ) -> Task<Message> {
-        let mut dialog = std::mem::take(&mut self.multiplayer);
+        let mut dialog = std::mem::take(&mut self.overlays.multiplayer);
         let task = dialog.update(inner, &mut self.shared, &self.centre);
-        self.multiplayer = dialog;
+        self.overlays.multiplayer = dialog;
 
-        task.map(Message::Multiplayer)
+        task.map(|inner| Message::Overlays(OverlayMessage::Multiplayer(inner)))
     }
 }

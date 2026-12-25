@@ -2,18 +2,6 @@ use super::*;
 use iced::Task;
 use iced::widget::scrollable::AbsoluteOffset;
 
-/// The palette's transient UI state: the pointer's row and the result list's
-/// scroll position, neither of which belongs in `Shared`.
-#[derive(Default)]
-pub(super) struct PaletteShell {
-    pub(super) hover: Option<usize>,
-    /// The result list's offset from the top of its content, as the scrollable
-    /// reports it.
-    scroll: f32,
-    seen_items_seq: u64,
-    seen_selected_seq: u64,
-}
-
 /// The search field's focus, asked for when the palette opens and when an Escape
 /// clears the query without closing it.
 pub(super) fn palette_focus() -> Task<Message> {
@@ -28,26 +16,29 @@ pub(super) fn palette_unfocus() -> Task<Message> {
 
 impl App {
     /// The command palette's own presses.
-    pub(super) fn palette(&mut self, message: iced_ui_palette::Message) -> Task<Message> {
+    pub(super) fn palette_overlay_message(
+        &mut self,
+        message: iced_ui_palette::Message,
+    ) -> Task<Message> {
         use iced_ui_palette::Message as Overlay;
 
         match message {
             Overlay::Submit => self.palette_submit(),
             Overlay::Press(index) => self.palette_click(index),
             Overlay::Hover(index) => {
-                self.palette_shell.hover = Some(index);
+                self.overlays.palette_shell.hover = Some(index);
 
                 Task::none()
             }
             Overlay::HoverOut(index) => {
-                if self.palette_shell.hover == Some(index) {
-                    self.palette_shell.hover = None;
+                if self.overlays.palette_shell.hover == Some(index) {
+                    self.overlays.palette_shell.hover = None;
                 }
 
                 Task::none()
             }
             Overlay::Scrolled(offset) => {
-                self.palette_shell.scroll = offset.max(0.0);
+                self.overlays.palette_shell.scroll = offset.max(0.0);
 
                 Task::none()
             }
@@ -72,13 +63,13 @@ impl App {
 
         let refocus = matches!(inner, Palette::Escape | Palette::ClearQuery);
         let task = crate::overlays::command_palette::controller::update(
-            &mut self.palette,
+            &mut self.overlays.palette,
             &mut self.shared,
             inner,
         )
-        .map(Message::Palette);
+        .map(|inner| Message::Overlays(OverlayMessage::Palette(inner)));
         let after = self.palette_after_action();
-        let focus = if refocus && self.palette.visible() {
+        let focus = if refocus && self.overlays.palette.visible() {
             palette_focus()
         } else {
             Task::none()
@@ -88,14 +79,14 @@ impl App {
     }
 
     fn palette_submit(&mut self) -> Task<Message> {
-        if !self.palette.visible() {
+        if !self.overlays.palette.visible() {
             return Task::none();
         }
 
         let action = self.palette_take_selected();
         let apply = self.palette_action(action);
         let after = self.palette_after_action();
-        let focus = if self.palette.visible() {
+        let focus = if self.overlays.palette.visible() {
             palette_focus()
         } else {
             Task::none()
@@ -105,19 +96,22 @@ impl App {
     }
 
     fn palette_click(&mut self, index: usize) -> Task<Message> {
-        if !self.palette.visible() {
+        if !self.overlays.palette.visible() {
             return Task::none();
         }
 
         let mut dialogs = self.shared.dialogs;
         let mut navigation = self.shared.navigation.clone();
-        let action = self.palette.click(&mut dialogs, &mut navigation, index);
+        let action = self
+            .overlays
+            .palette
+            .click(&mut dialogs, &mut navigation, index);
         self.shared.dialogs = dialogs;
         self.shared.navigation = navigation;
 
         let apply = self.palette_action(action);
         let after = self.palette_after_action();
-        let focus = if self.palette.visible() {
+        let focus = if self.overlays.palette.visible() {
             palette_focus()
         } else {
             Task::none()
@@ -131,7 +125,10 @@ impl App {
     ) -> Option<crate::overlays::command_palette::controller::Action> {
         let mut dialogs = self.shared.dialogs;
         let mut navigation = self.shared.navigation.clone();
-        let action = self.palette.perform_selected(&mut dialogs, &mut navigation);
+        let action = self
+            .overlays
+            .palette
+            .perform_selected(&mut dialogs, &mut navigation);
         self.shared.dialogs = dialogs;
         self.shared.navigation = navigation;
 
@@ -154,47 +151,53 @@ impl App {
             | Some(Action::AddAccount) => Task::none(),
             Some(Action::LaunchInstance { id }) => {
                 let select = self.route_game(screens::game::Message::SelectInstance(id.clone()));
-                let launch = Task::done(Message::LaunchFlow(
+                let launch = Task::done(Message::Screens(ScreenMessage::LaunchFlow(
                     crate::screens::launch::controller::Message::Request(id),
-                ));
+                )));
 
                 Task::batch([select, launch])
             }
             Some(Action::InstanceCommand { id, kind }) => {
                 let select = self.route_game(screens::game::Message::SelectInstance(id.clone()));
                 let command = match kind {
-                    InstanceCommandKind::Launch => Task::done(Message::LaunchFlow(
-                        crate::screens::launch::controller::Message::Request(id),
-                    )),
+                    InstanceCommandKind::Launch => {
+                        Task::done(Message::Screens(ScreenMessage::LaunchFlow(
+                            crate::screens::launch::controller::Message::Request(id),
+                        )))
+                    }
                     InstanceCommandKind::Settings => {
                         crate::overlays::instance_settings::controller::InstanceSettings::open(&id)
-                            .map(Message::InstanceSettings)
+                            .map(|inner| Message::Overlays(OverlayMessage::InstanceSettings(inner)))
                     }
                     InstanceCommandKind::Content(panel) => {
-                        self.content_open = true;
-                        let mut content = std::mem::take(&mut self.content);
+                        self.overlays.content_open = true;
+                        let mut content = std::mem::take(&mut self.overlays.content);
                         let task = content.open(&mut self.shared, &id, panel);
-                        self.content = content;
+                        self.overlays.content = content;
 
-                        Task::batch([task.map(Message::Content), App::reset_content_scroll(panel)])
+                        Task::batch([
+                            task.map(|inner| Message::Overlays(OverlayMessage::Content(inner))),
+                            App::reset_content_scroll(panel),
+                        ])
                     }
                 };
 
                 Task::batch([select, command])
             }
             Some(Action::OpenProject { platform, id }) => {
-                self.content_open = true;
+                self.overlays.content_open = true;
                 let instance = self
-                    .game
+                    .screens
+                    .game_binding
                     .list
                     .current_id()
                     .map(str::to_owned)
                     .unwrap_or_default();
-                let mut content = std::mem::take(&mut self.content);
+                let mut content = std::mem::take(&mut self.overlays.content);
                 let task = content.open_project_detail(&instance, platform.name(), &id);
-                self.content = content;
+                self.overlays.content = content;
 
-                task.map(Message::Content)
+                task.map(|inner| Message::Overlays(OverlayMessage::Content(inner)))
             }
         }
     }
@@ -214,21 +217,21 @@ impl App {
     /// Scrolls the list back to the top when it is replaced, and reveals the
     /// selected row when the selection moved off screen.
     pub(super) fn sync_palette(&mut self) -> Task<Message> {
-        if !self.palette.visible() {
-            self.palette_shell.hover = None;
-            self.palette_shell.scroll = 0.0;
+        if !self.overlays.palette.visible() {
+            self.overlays.palette_shell.hover = None;
+            self.overlays.palette_shell.scroll = 0.0;
 
             return Task::none();
         }
 
-        let items_seq = self.palette.items_seq();
-        let selected_seq = self.palette.selected_seq();
+        let items_seq = self.overlays.palette.items_seq();
+        let selected_seq = self.overlays.palette.selected_seq();
         let mut tasks = Vec::new();
 
-        if items_seq != self.palette_shell.seen_items_seq {
-            self.palette_shell.seen_items_seq = items_seq;
-            self.palette_shell.scroll = 0.0;
-            self.palette_shell.hover = None;
+        if items_seq != self.overlays.palette_shell.seen_items_seq {
+            self.overlays.palette_shell.seen_items_seq = items_seq;
+            self.overlays.palette_shell.scroll = 0.0;
+            self.overlays.palette_shell.hover = None;
             tasks.push(iced::widget::operation::scroll_to(
                 iced::widget::Id::new(iced_ui_palette::LIST_ID),
                 AbsoluteOffset {
@@ -238,24 +241,24 @@ impl App {
             ));
         }
 
-        if selected_seq != self.palette_shell.seen_selected_seq {
-            self.palette_shell.seen_selected_seq = selected_seq;
+        if selected_seq != self.overlays.palette_shell.seen_selected_seq {
+            self.overlays.palette_shell.seen_selected_seq = selected_seq;
 
-            if let Some(span) = self.palette.selected_span() {
-                let empty_kind = self.palette.empty_kind();
+            if let Some(span) = self.overlays.palette.selected_span() {
+                let empty_kind = self.overlays.palette.empty_kind();
                 let height = iced_ui_palette::results_viewport_height(
-                    self.palette.content_height(),
+                    self.overlays.palette.content_height(),
                     empty_kind,
                 );
                 let viewport = crate::overlays::command_palette::controller::Viewport {
-                    offset: self.palette_shell.scroll,
+                    offset: self.overlays.palette_shell.scroll,
                     height,
                 };
 
                 if let Some(target) =
                     crate::overlays::command_palette::controller::reveal(span, viewport)
                 {
-                    self.palette_shell.scroll = target;
+                    self.overlays.palette_shell.scroll = target;
                     tasks.push(iced::widget::operation::scroll_to_animated(
                         iced::widget::Id::new(iced_ui_palette::LIST_ID),
                         AbsoluteOffset {

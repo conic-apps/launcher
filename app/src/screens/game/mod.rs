@@ -46,7 +46,7 @@ pub mod quick_join;
 pub mod quick_join_data;
 
 use crate::graphics::Tokens;
-use crate::graphics::widgets::{DropdownOption, Scrim};
+use crate::graphics::widgets::DropdownOption;
 use iced::animation::Easing;
 use iced::widget::Animate;
 use iced::widget::{MouseArea, column, container, stack};
@@ -60,8 +60,8 @@ use super::game::instances_list::{
     InstanceGroupRow, InstanceListCard, InstanceListRow, InstancesList,
 };
 use super::game::quick_join::{QuickJoinItem, QuickJoinPanel};
+use crate::screens::Message as AppMessage;
 use crate::shared::{Shared, TransitionStage};
-use crate::shell::Message as AppMessage;
 
 /// The title bar's height, which the app root reserves above every screen.
 pub const TITLE_BAR_HEIGHT: f32 = 44.0;
@@ -372,16 +372,13 @@ pub struct GameScreen {
     /// screen draws it and never writes it, which is what keeps a view free of
     /// `&mut`.
     data: GameData,
-    /// `OverlayShadow.screen-open`: whether the dim behind the overlay is up.
-    screen_open: bool,
 }
 
 impl GameScreen {
-    /// The screen at its defaults: no instance, no rows, the dim down.
+    /// The screen at its defaults: no instance, no rows.
     pub fn new(_shared: &Shared) -> Self {
         Self {
             data: GameData::default(),
-            screen_open: false,
         }
     }
 
@@ -389,13 +386,6 @@ impl GameScreen {
     #[allow(dead_code)] // the app that seeds it is not wired yet
     pub fn data(mut self, data: GameData) -> Self {
         self.data = data;
-        self
-    }
-
-    /// `OverlayShadow.screen-open`.
-    #[allow(dead_code)] // the app that seeds it is not wired yet
-    pub fn screen_open(mut self, open: bool) -> Self {
-        self.screen_open = open;
         self
     }
 
@@ -486,17 +476,6 @@ impl GameScreen {
             .duration(std::time::Duration::from_millis(200))
             .easing(Easing::EaseOutQuad)
             .into();
-
-        // `Scrim` is the layer the overlays mount above. The instance-settings and
-        // content roots are not ported yet, so the dim stands alone.
-        if self.screen_open {
-            let dim: Element<'_, AppMessage> = Element::from(Scrim::new().wanted(true));
-
-            return stack![screen, dim]
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .into();
-        }
 
         screen
     }

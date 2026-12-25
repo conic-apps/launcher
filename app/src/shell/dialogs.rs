@@ -5,7 +5,10 @@ impl App {
         &mut self,
         inner: crate::overlays::crash::controller::Message,
     ) -> Task<Message> {
-        self.crash.update(inner).map(Message::Crash)
+        self.overlays
+            .crash
+            .update(inner)
+            .map(|inner| Message::Overlays(OverlayMessage::Crash(inner)))
     }
 
     pub(super) fn dialogs_message(
@@ -25,9 +28,10 @@ impl App {
             crate::overlays::dialogs::controller::Message::SaveDeleted(Ok(()))
         );
         let task = self
+            .overlays
             .dialogs
             .update(inner, &mut self.shared)
-            .map(Message::Dialogs);
+            .map(|inner| Message::Overlays(OverlayMessage::Dialogs(inner)));
         if let Some(id) = stop_task {
             self.centre.cancel_now(id);
         }
@@ -37,13 +41,13 @@ impl App {
             follow.push(self.reload_instances());
         }
         if save_deleted {
-            let instance = self.content.current_instance().to_owned();
-            let mut content = std::mem::take(&mut self.content);
+            let instance = self.overlays.content.current_instance().to_owned();
+            let mut content = std::mem::take(&mut self.overlays.content);
             let refresh =
                 content.refresh(&instance, crate::overlays::content::controller::Grid::Saves);
-            self.content = content;
-            follow.push(refresh.map(Message::Content));
-            self.game_shell.quick_join_for = None;
+            self.overlays.content = content;
+            follow.push(refresh.map(|inner| Message::Overlays(OverlayMessage::Content(inner))));
+            self.screens.game_shell.quick_join_for = None;
             follow.push(self.refresh_quick_join());
         }
 
@@ -56,19 +60,21 @@ impl App {
     }
 
     pub(super) fn dialog_confirm(&mut self) -> Task<Message> {
-        self.dialogs
+        self.overlays
+            .dialogs
             .confirm_current(&mut self.shared)
-            .map(Message::Dialogs)
+            .map(|inner| Message::Overlays(OverlayMessage::Dialogs(inner)))
     }
 
     pub(super) fn dialog_shortcut(&mut self, index: usize) -> Task<Message> {
-        self.dialogs
+        self.overlays
+            .dialogs
             .shortcut(index, &mut self.shared)
-            .map(Message::Dialogs)
+            .map(|inner| Message::Overlays(OverlayMessage::Dialogs(inner)))
     }
 
     pub(super) fn dialog_leave_settled(&mut self, generation: u64) -> Task<Message> {
-        self.dialogs.settle_leave(generation);
+        self.overlays.dialogs.settle_leave(generation);
 
         Task::none()
     }
@@ -79,9 +85,10 @@ impl App {
     ) -> Task<Message> {
         match instance {
             Some(instance) => self
+                .overlays
                 .dialogs
                 .open_delete_instance(&mut self.shared, &instance)
-                .map(Message::Dialogs),
+                .map(|inner| Message::Overlays(OverlayMessage::Dialogs(inner))),
             None => Task::none(),
         }
     }

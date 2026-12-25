@@ -21,13 +21,44 @@ pub mod setup;
 use iced::widget::Space;
 use iced::{Element, Length, Task};
 
+use crate::graphics::widgets::Scrim;
+
 use super::shared::Shared;
-use super::shell::{Message, Screen};
+use super::shell::Screen;
+
+/// The screens' messages: each screen's own, the screen bindings' replies and
+/// the instance listings they reload.
+#[derive(Clone)]
+pub enum Message {
+    Game(game::Message),
+    Launch(launch::Message),
+    Setup(setup::Message),
+    /// The first-run wizard's binding.
+    Wizard(setup::controller::Message),
+    /// The launch flow's binding.
+    LaunchFlow(launch::controller::Message),
+    /// The instance read finished: open the launch screen when it produced one.
+    OpenLaunch,
+    /// A listing that also selects one instance as it lands.
+    InstancesSelecting(std::sync::Arc<Vec<instance::Instance>>, String),
+    /// The bug listing the game screen's reload produced.
+    Instances(std::sync::Arc<Vec<instance::Instance>>),
+    /// The quick-join read for one instance came back.
+    QuickJoin(std::sync::Arc<(String, crate::usecases::quick_join::QuickJoinView)>),
+    /// The screen swap's 16ms start hold elapsed.
+    SwapRunning,
+    /// The screen swap's 250ms elapsed.
+    Settled,
+}
 
 pub struct Screens {
     pub game: game::GameScreen,
     pub launch: launch::LaunchScreen,
     pub setup: setup::SetupScreen,
+    pub game_binding: game::controller::Game,
+    pub game_shell: game::controller::GameShell,
+    pub launch_binding: launch::controller::LaunchBinding,
+    pub setup_binding: setup::controller::Setup,
     /// The screen being left while a swap plays, kept mounted for its exit.
     pub leaving: Option<Screen>,
 }
@@ -38,6 +69,10 @@ impl Screens {
             game: game::GameScreen::new(shared),
             launch: launch::LaunchScreen::new(shared),
             setup: setup::SetupScreen::new(shared),
+            game_binding: game::controller::Game::new(),
+            game_shell: game::controller::GameShell::new(),
+            launch_binding: launch::controller::LaunchBinding::new(),
+            setup_binding: setup::controller::Setup::new(),
             leaving: None,
         }
     }
@@ -56,10 +91,12 @@ impl Screens {
         }
     }
 
+    /// The screen stack, with `screen_shadow` mounting its scrim over the slots.
     pub fn view<'v>(
         &'v self,
         shared: &'v Shared,
         dropdown: &crate::overlays::dropdown_overlay::Dropdown,
+        screen_shadow: bool,
     ) -> Element<'v, Message> {
         // The three slots keep their child trees across every swap, so an
         // outgoing screen's animation is the one that was already running and
@@ -80,10 +117,15 @@ impl Screens {
         let game = slot(Screen::Game);
         let launch = slot(Screen::Launch);
 
-        iced::widget::stack![setup, game, launch]
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .into()
+        iced::widget::stack![
+            setup,
+            game,
+            launch,
+            Element::from(Scrim::new().wanted(screen_shadow))
+        ]
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
     }
 
     fn screen<'v>(

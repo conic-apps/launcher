@@ -2,32 +2,6 @@ use super::game::open_instance_folder;
 use super::*;
 use iced::Task;
 
-#[derive(Default)]
-pub(super) struct InstanceMenu {
-    pub(super) open: bool,
-    pub(super) closing: bool,
-    pub(super) anchor: (f32, f32),
-    pub(super) key: Option<String>,
-}
-
-impl InstanceMenu {
-    pub(super) fn open_at(&mut self, key: String, x: f32, y: f32) {
-        self.open = true;
-        self.closing = false;
-        self.key = Some(key);
-        self.anchor = (x, y);
-    }
-
-    pub(super) fn begin_close(&mut self) {
-        self.open = false;
-        self.closing = true;
-    }
-
-    pub(super) fn settled(&mut self) {
-        self.closing = false;
-    }
-}
-
 impl App {
     /// The instance list's context menu.
     ///
@@ -36,17 +10,17 @@ impl App {
     /// is a translation, not new behaviour.
     /// Closes the menu over the 200ms its reveal takes to shrink back.
     pub(super) fn close_instance_menu(&mut self) -> Task<Message> {
-        self.instance_menu.begin_close();
+        self.overlays.instance_menu.begin_close();
 
         Task::perform(
             async {
                 std::thread::sleep(std::time::Duration::from_millis(220));
             },
-            |()| Message::InstanceMenuSettled,
+            |()| Message::Overlays(OverlayMessage::InstanceMenuSettled),
         )
     }
 
-    pub(super) fn instance_menu(
+    pub(super) fn instance_menu_message(
         &mut self,
         message: iced_ui_instance_menu::Message,
     ) -> Task<Message> {
@@ -54,11 +28,13 @@ impl App {
 
         // Every item acts on the card the menu was raised over: a right-click
         // does not select it, so the current instance is only the fallback.
-        let key = self
-            .instance_menu
-            .key
-            .clone()
-            .or_else(|| self.game.list.current_id().map(str::to_owned));
+        let key = self.overlays.instance_menu.key.clone().or_else(|| {
+            self.screens
+                .game_binding
+                .list
+                .current_id()
+                .map(str::to_owned)
+        });
 
         match message {
             Menu::Close => self.close_instance_menu(),
@@ -75,7 +51,7 @@ impl App {
             Menu::InstanceSettings => {
                 let task = match key {
                     Some(key) => {
-                        self.game.list.select(&key);
+                        self.screens.game_binding.list.select(&key);
 
                         Task::batch([
                             self.refresh_quick_join(),
@@ -83,7 +59,9 @@ impl App {
                             crate::overlays::instance_settings::controller::InstanceSettings::open(
                                 &key,
                             )
-                            .map(Message::InstanceSettings),
+                            .map(|inner| {
+                                Message::Overlays(OverlayMessage::InstanceSettings(inner))
+                            }),
                         ])
                     }
                     None => Task::none(),
@@ -115,7 +93,11 @@ impl App {
                 let task = match key {
                     Some(id) => Task::perform(
                         async move { instance::get_instance_by_id(&id).await },
-                        |instance| Message::OpenDeleteInstance(instance.map(Box::new)),
+                        |instance| {
+                            Message::Overlays(OverlayMessage::OpenDeleteInstance(
+                                instance.map(Box::new),
+                            ))
+                        },
                     ),
                     None => Task::none(),
                 };
@@ -130,7 +112,8 @@ impl App {
     /// running task.
     pub(super) fn menu_primary(&mut self, key: &str) -> Task<Message> {
         let Some(instance) = self
-            .game
+            .screens
+            .game_binding
             .list
             .instances()
             .iter()
@@ -147,7 +130,9 @@ impl App {
             .iter()
             .any(|s| s.id == instance.id)
         {
-            self.dialogs.raise_stop_game(&mut self.shared, &instance.id);
+            self.overlays
+                .dialogs
+                .raise_stop_game(&mut self.shared, &instance.id);
 
             return Task::none();
         }
@@ -163,16 +148,17 @@ impl App {
             return self.start_install(instance);
         }
 
-        Task::done(Message::LaunchFlow(
+        Task::done(Message::Screens(ScreenMessage::LaunchFlow(
             crate::screens::launch::controller::Message::Request(instance.id),
-        ))
+        )))
     }
 
     /// `toggle-starred` on one instance: the "starred" group is the marker, so
     /// the write is the group list and the listing is re-read after it.
     pub(super) fn toggle_starred(&mut self, key: &str) -> Task<Message> {
         let Some(instance) = self
-            .game
+            .screens
+            .game_binding
             .list
             .instances()
             .iter()
@@ -191,7 +177,7 @@ impl App {
         }
         config.group = Some(groups);
         let id = instance.id;
-        let sort = self.game.list.sort();
+        let sort = self.screens.game_binding.list.sort();
 
         Task::perform(
             async move {
@@ -202,12 +188,12 @@ impl App {
 
                 instance::list_instances(sort).await.unwrap_or_default()
             },
-            |instances| Message::Instances(std::sync::Arc::new(instances)),
+            |instances| Message::Screens(ScreenMessage::Instances(std::sync::Arc::new(instances))),
         )
     }
 
     pub(super) fn instance_menu_settled(&mut self) -> Task<Message> {
-        self.instance_menu.settled();
+        self.overlays.instance_menu.settled();
 
         Task::none()
     }

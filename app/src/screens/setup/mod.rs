@@ -66,8 +66,8 @@ use iced::animation::Easing;
 use iced::widget::{Animate, Position, Space, column, container, row, text};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Task};
 
+use crate::screens::Message as AppMessage;
 use crate::shared::Shared;
-use crate::shell::Message as AppMessage;
 
 use pointer_fill::PointerFill;
 use setup_storage::{PickStorage, SetupStorage};

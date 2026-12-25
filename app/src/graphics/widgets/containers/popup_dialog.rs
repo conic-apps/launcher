@@ -43,7 +43,6 @@ const ENTER_FADE: Duration = Duration::from_millis(500);
 const ENTER_SCALE: Duration = Duration::from_millis(750);
 const LEAVE: Duration = Duration::from_millis(500);
 const SCRIM_FADE: Duration = Duration::from_millis(500);
-const SCRIM_DIM: f32 = 0.5;
 
 const WIDTH: f32 = 460.0;
 const MARGIN: f32 = 10.0;
@@ -313,7 +312,6 @@ where
 
         let scrim = Scrim::new()
             .wanted(visible)
-            .dim(SCRIM_DIM)
             .show_duration(SCRIM_FADE)
             .hide_duration(SCRIM_FADE)
             .hide_delay(Duration::ZERO)

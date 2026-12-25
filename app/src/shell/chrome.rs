@@ -10,21 +10,21 @@ impl App {
             Bar::ToggleMaximize => iced::window::latest().and_then(iced::window::toggle_maximize),
             Bar::Close => iced::window::latest().and_then(iced::window::close),
             Bar::OpenSettings => {
-                if self.settings.is_open() {
-                    self.settings.close();
+                if self.overlays.settings.is_open() {
+                    self.overlays.settings.close();
                 } else {
                     if self.shared.navigation.current != Screen::Game {
                         self.shared.navigation.navigate(Screen::Game);
                     }
-                    self.settings.open_settings();
+                    self.overlays.settings.open_settings();
                 }
 
                 Task::none()
             }
             Bar::OpenHome => Task::done(Message::Navigate(Screen::Game)),
-            Bar::OpenSearch => Task::done(Message::Palette(
+            Bar::OpenSearch => Task::done(Message::Overlays(OverlayMessage::Palette(
                 crate::overlays::command_palette::controller::Message::Open,
-            )),
+            ))),
             Bar::OpenNotifications => {
                 if !self.notifications.visible() {
                     crate::services::tasks::expire_previews(&mut self.shared);
@@ -34,19 +34,19 @@ impl App {
                 Task::none()
             }
             Bar::OpenAccount => {
-                if self.account_panels.add_open {
+                if self.overlays.account_panels.add_open {
                     self.close_account_add();
 
                     Task::none()
-                } else if self.account_panels.summary_open {
-                    self.account_panels.summary_open = false;
+                } else if self.overlays.account_panels.summary_open {
+                    self.overlays.account_panels.summary_open = false;
 
                     Task::none()
                 } else if self.shared.accounts.has_account() {
-                    self.account_panels.summary_open = true;
-                    self.account_panels.details_open = false;
+                    self.overlays.account_panels.summary_open = true;
+                    self.overlays.account_panels.details_open = false;
 
-                    if let Some(key) = self.account_panels.pending_selection.take() {
+                    if let Some(key) = self.overlays.account_panels.pending_selection.take() {
                         crate::services::accounts::select(&mut self.shared, &key)
                             .map(Message::Accounts)
                     } else {
@@ -57,17 +57,17 @@ impl App {
                 }
             }
             Bar::OpenNews => {
-                if self.news.visible() || self.news_detail_visible {
-                    self.news_detail_visible = false;
+                if self.overlays.news.visible() || self.overlays.news_detail_visible {
+                    self.overlays.news_detail_visible = false;
 
-                    Task::done(Message::News(
+                    Task::done(Message::Overlays(OverlayMessage::News(
                         crate::overlays::news::controller::Message::Closed,
-                    ))
+                    )))
                 } else {
                     let height = (self.shared.window_size.height
                         - crate::window::title_bar::HEIGHT)
                         .max(0.0);
-                    let mut news = std::mem::take(&mut self.news);
+                    let mut news = std::mem::take(&mut self.overlays.news);
                     let opened = news.update(
                         crate::overlays::news::controller::Message::Opened,
                         &self.shared,
@@ -76,7 +76,7 @@ impl App {
                         crate::overlays::news::controller::Message::Resized(height),
                         &self.shared,
                     );
-                    self.news = news;
+                    self.overlays.news = news;
 
                     let reset = iced::widget::operation::scroll_to(
                         iced::widget::Id::new(crate::overlays::news::news_panel::SCROLL_ID),
@@ -86,15 +86,19 @@ impl App {
                         },
                     );
 
-                    Task::batch([opened.map(Message::News), resized.map(Message::News), reset])
+                    Task::batch([
+                        opened.map(|inner| Message::Overlays(OverlayMessage::News(inner))),
+                        resized.map(|inner| Message::Overlays(OverlayMessage::News(inner))),
+                        reset,
+                    ])
                 }
             }
-            Bar::ToggleMusic => {
-                Task::done(Message::Music(crate::services::music::Message::TogglePanel))
-            }
-            Bar::OpenMultiplayer => Task::done(Message::Multiplayer(
+            Bar::ToggleMusic => Task::done(Message::Overlays(OverlayMessage::Music(
+                crate::services::music::Message::TogglePanel,
+            ))),
+            Bar::OpenMultiplayer => Task::done(Message::Overlays(OverlayMessage::Multiplayer(
                 crate::overlays::multiplayer::controller::Message::Open,
-            )),
+            ))),
             other => self.title_bar.update(other, &mut self.shared),
         }
     }
@@ -104,13 +108,13 @@ impl App {
         let account = self.shared.accounts.current.as_ref();
 
         title_bar::TitleBarData {
-            settings_open: self.settings.is_open(),
-            command_palette_open: self.palette.visible(),
-            multiplayer_open: self.multiplayer.visible(),
-            news_open: self.news.visible() || self.news_detail_visible,
+            settings_open: self.overlays.settings.is_open(),
+            command_palette_open: self.overlays.palette.visible(),
+            multiplayer_open: self.overlays.multiplayer.visible(),
+            news_open: self.overlays.news.visible() || self.overlays.news_detail_visible,
             notifications_open: self.notifications.visible(),
-            account_summary_open: self.account_panels.summary_open,
-            account_add_open: self.account_panels.add_open,
+            account_summary_open: self.overlays.account_panels.summary_open,
+            account_add_open: self.overlays.account_panels.add_open,
             account_name: account
                 .map(|account| account.name.clone())
                 .unwrap_or_default(),

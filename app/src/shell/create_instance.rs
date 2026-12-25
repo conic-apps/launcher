@@ -13,10 +13,13 @@ impl App {
                 if self.shared.dialogs.open == Some(crate::shared::Dialog::CreateInstance) {
                     self.shared.dialogs.close();
                 }
-                let task = self.create_instance.update(inner, &mut self.shared);
+                let task = self
+                    .overlays
+                    .create_instance
+                    .update(inner, &mut self.shared);
 
                 Task::batch([
-                    task.map(Message::CreateInstance),
+                    task.map(|inner| Message::Overlays(OverlayMessage::CreateInstance(inner))),
                     match written {
                         Some(id) => self.reload_selecting(id),
                         None => self.reload_instances(),
@@ -28,14 +31,16 @@ impl App {
                     self.shared.dialogs.close();
                 }
 
-                self.create_instance
+                self.overlays
+                    .create_instance
                     .update(inner, &mut self.shared)
-                    .map(Message::CreateInstance)
+                    .map(|inner| Message::Overlays(OverlayMessage::CreateInstance(inner)))
             }
             inner => self
+                .overlays
                 .create_instance
                 .update(inner, &mut self.shared)
-                .map(Message::CreateInstance),
+                .map(|inner| Message::Overlays(OverlayMessage::CreateInstance(inner))),
         }
     }
 }

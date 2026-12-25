@@ -25,12 +25,14 @@ impl App {
             _ => None,
         };
         let task = self
-            .launch
+            .screens
+            .launch_binding
             .update(inner, &mut self.shared, &centre)
-            .map(Message::LaunchFlow);
+            .map(|inner| Message::Screens(ScreenMessage::LaunchFlow(inner)));
 
         if let Some(dialog) = dialog {
-            self.dialogs
+            self.overlays
+                .dialogs
                 .raise_launch_error(&mut self.shared, launch_error(dialog));
 
             return task;
@@ -41,9 +43,10 @@ impl App {
 
             if pause_music {
                 tasks.push(
-                    self.music
+                    self.overlays
+                        .music
                         .update(crate::services::music::Message::Pause, &mut self.shared)
-                        .map(Message::Music),
+                        .map(|inner| Message::Overlays(OverlayMessage::Music(inner))),
                 );
             }
 
@@ -58,8 +61,9 @@ impl App {
         }
 
         if requested {
-            task.chain(Task::done(Message::OpenLaunch))
-        } else if self.launch.phase() == crate::screens::launch::controller::Phase::Idle
+            task.chain(Task::done(Message::Screens(ScreenMessage::OpenLaunch)))
+        } else if self.screens.launch_binding.phase()
+            == crate::screens::launch::controller::Phase::Idle
             && self.shared.navigation.current == Screen::Launch
         {
             task.chain(Task::done(Message::Navigate(Screen::Game)))
@@ -82,15 +86,18 @@ impl App {
         &mut self,
         inner: screens::launch::Message,
     ) -> Task<Message> {
-        let task = self.screens.update(
-            Message::Launch(inner.clone()),
-            &mut self.shared,
-            &mut self.dropdown,
-        );
+        let task = self
+            .screens
+            .update(
+                ScreenMessage::Launch(inner.clone()),
+                &mut self.shared,
+                &mut self.overlays.dropdown,
+            )
+            .map(Message::Screens);
 
         match inner {
-            screens::launch::Message::Cancel => task.chain(Task::done(Message::LaunchFlow(
-                crate::screens::launch::controller::Message::Cancel,
+            screens::launch::Message::Cancel => task.chain(Task::done(Message::Screens(
+                ScreenMessage::LaunchFlow(crate::screens::launch::controller::Message::Cancel),
             ))),
         }
     }

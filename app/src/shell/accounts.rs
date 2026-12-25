@@ -1,43 +1,21 @@
 use super::*;
 use iced::Task;
 
-pub(super) struct AccountPanels {
-    pub(super) summary_open: bool,
-    pub(super) details_open: bool,
-    pub(super) pending_selection: Option<String>,
-    pub(super) add_open: bool,
-    pub(super) add: crate::overlays::account_add::controller::AccountAddFlow,
-    pub(super) details: crate::overlays::account_details::controller::AccountDetailsPage,
-}
-
-impl AccountPanels {
-    pub(super) fn new() -> Self {
-        Self {
-            summary_open: false,
-            details_open: false,
-            pending_selection: None,
-            add_open: false,
-            add: crate::overlays::account_add::controller::AccountAddFlow::new(),
-            details: crate::overlays::account_details::controller::AccountDetailsPage::default(),
-        }
-    }
-}
-
 impl App {
     /// Opens the add-account overlay from whichever surface asked for it.
     pub(super) fn open_account_add(&mut self) -> Task<Message> {
-        self.account_panels.summary_open = false;
-        self.account_panels.details_open = false;
-        self.account_panels.add_open = true;
-        self.account_panels.add.reset();
+        self.overlays.account_panels.summary_open = false;
+        self.overlays.account_panels.details_open = false;
+        self.overlays.account_panels.add_open = true;
+        self.overlays.account_panels.add.reset();
 
         crate::services::accounts::load(&mut self.shared).map(Message::Accounts)
     }
 
     /// Closes the add-account overlay, stopping every running flow.
     pub(super) fn close_account_add(&mut self) {
-        self.account_panels.add_open = false;
-        self.account_panels.add.close();
+        self.overlays.account_panels.add_open = false;
+        self.overlays.account_panels.add.close();
     }
 
     /// The add-account overlay's presses.
@@ -47,10 +25,11 @@ impl App {
     ) -> Task<Message> {
         match crate::overlays::account_add::controller::from_overlay(message) {
             Some(message) => self
+                .overlays
                 .account_panels
                 .add
                 .update(message, &mut self.shared)
-                .map(Message::AccountAdd),
+                .map(|inner| Message::Overlays(OverlayMessage::AccountAdd(inner))),
             None => {
                 self.close_account_add();
 
@@ -66,10 +45,11 @@ impl App {
     ) -> Task<Message> {
         let done = matches!(message, account_add_controller::Message::Done);
         let task = self
+            .overlays
             .account_panels
             .add
             .update(message, &mut self.shared)
-            .map(Message::AccountAdd);
+            .map(|inner| Message::Overlays(OverlayMessage::AccountAdd(inner)));
 
         if done {
             self.close_account_add();
@@ -96,21 +76,21 @@ impl App {
 
         match message {
             Menu::Close => {
-                self.account_panels.summary_open = false;
+                self.overlays.account_panels.summary_open = false;
 
                 Task::none()
             }
             Menu::Details => {
-                self.account_panels.summary_open = false;
-                self.account_panels.details_open = true;
+                self.overlays.account_panels.summary_open = false;
+                self.overlays.account_panels.details_open = true;
 
-                let task = self.account_panels.details.open(&mut self.shared);
+                let task = self.overlays.account_panels.details.open(&mut self.shared);
 
-                task.map(Message::Details)
+                task.map(|inner| Message::Overlays(OverlayMessage::Details(inner)))
             }
             Menu::SelectAccount(key) => {
-                self.account_panels.summary_open = false;
-                self.account_panels.pending_selection = Some(key);
+                self.overlays.account_panels.summary_open = false;
+                self.overlays.account_panels.pending_selection = Some(key);
 
                 Task::none()
             }
@@ -130,7 +110,7 @@ impl App {
 
         match message {
             Page::Close => {
-                self.account_panels.details_open = false;
+                self.overlays.account_panels.details_open = false;
 
                 Task::none()
             }
@@ -138,20 +118,22 @@ impl App {
                 index,
             )) => {
                 let task = self
+                    .overlays
                     .account_panels
                     .details
                     .select_cape(&mut self.shared, index);
 
-                task.map(Message::Details)
+                task.map(|inner| Message::Overlays(OverlayMessage::Details(inner)))
             }
             // The danger card raises the confirmation; the dialogs binding owns the
             // removal, and the store is what the page re-reads afterwards.
             Page::Danger(iced_ui_account_details::account_details_danger::Message::Delete) => {
-                self.account_panels.details_open = false;
+                self.overlays.account_panels.details_open = false;
 
-                self.account_panels
+                self.overlays
+                    .account_panels
                     .details
-                    .open_delete(&mut self.shared, &mut self.dialogs);
+                    .open_delete(&mut self.shared, &mut self.overlays.dialogs);
 
                 Task::none()
             }
@@ -167,9 +149,13 @@ impl App {
         &mut self,
         inner: crate::overlays::account_details::controller::Message,
     ) -> Task<Message> {
-        let task = self.account_panels.details.update(inner, &mut self.shared);
+        let task = self
+            .overlays
+            .account_panels
+            .details
+            .update(inner, &mut self.shared);
 
-        task.map(Message::Details)
+        task.map(|inner| Message::Overlays(OverlayMessage::Details(inner)))
     }
 
     pub(super) fn accounts_message(
@@ -177,7 +163,9 @@ impl App {
         inner: crate::services::accounts::Message,
     ) -> Task<Message> {
         let notice = match &inner {
-            crate::services::accounts::Message::Session(event) => self.crash.crashed(event),
+            crate::services::accounts::Message::Session(event) => {
+                self.overlays.crash.crashed(event)
+            }
             _ => None,
         };
         let accounts =

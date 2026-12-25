@@ -55,8 +55,6 @@ const PADDING: f32 = 15.0;
 const SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 113.0 / 255.0);
 const SHADOW_BLUR: f32 = 50.0;
 
-/// `background: #000000.with-alpha(0.259 * scrim-alpha)`.
-const SCRIM_DIM: f32 = 0.259;
 const SCRIM_SHOW: Duration = Duration::from_millis(200);
 const SCRIM_HIDE: Duration = Duration::from_millis(200);
 const SCRIM_HIDE_DELAY: Duration = Duration::from_millis(100);
@@ -141,11 +139,10 @@ impl<'a, Message> Dialog<'a, Message> {
         let tokens = self.tokens;
         let visible = self.dialog_visible;
 
-        // The dim is `Scrim`, but at the dialog shell's own 200ms/100ms timing
-        // and 0.259 strength. It stays mounted through the leave.
+        // The dim is `Scrim`, but at the dialog shell's own 200ms/100ms timing.
+        // It stays mounted through the leave.
         let scrim = Scrim::new()
             .wanted(visible)
-            .dim(SCRIM_DIM)
             .show_duration(SCRIM_SHOW)
             .hide_duration(SCRIM_HIDE)
             .hide_delay(SCRIM_HIDE_DELAY);

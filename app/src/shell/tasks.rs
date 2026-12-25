@@ -37,7 +37,7 @@ impl App {
                 project_id,
             } => {
                 let select = self.select_task_instance(&instance_id);
-                let mut content = std::mem::take(&mut self.content);
+                let mut content = std::mem::take(&mut self.overlays.content);
                 let panel = crate::overlays::content::controller::Panel::from_key(&kind)
                     .map(|panel| panel.key())
                     .unwrap_or(&kind);
@@ -48,12 +48,12 @@ impl App {
                     &platform,
                     &project_id,
                 );
-                self.content = content;
-                self.content_open = true;
+                self.overlays.content = content;
+                self.overlays.content_open = true;
 
                 Task::batch([
                     select,
-                    open.map(Message::Content),
+                    open.map(|inner| Message::Overlays(OverlayMessage::Content(inner))),
                     App::reset_content_scroll(panel),
                 ])
             }
@@ -62,9 +62,11 @@ impl App {
 
                 Task::batch([select, Task::done(Message::Navigate(Screen::Game))])
             }
-            shared::task::TaskTarget::MultiplayerLibrary => {
-                self.multiplayer.open().map(Message::Multiplayer)
-            }
+            shared::task::TaskTarget::MultiplayerLibrary => self
+                .overlays
+                .multiplayer
+                .open()
+                .map(|inner| Message::Overlays(OverlayMessage::Multiplayer(inner))),
             shared::task::TaskTarget::None => Task::none(),
         }
     }
@@ -73,15 +75,16 @@ impl App {
     /// has not landed yet.
     pub(super) fn select_task_instance(&mut self, instance_id: &str) -> Task<Message> {
         let listed = self
-            .game
+            .screens
+            .game_binding
             .list
             .instances()
             .iter()
             .any(|instance| instance.id == instance_id);
 
         if listed {
-            self.game.list.select(instance_id);
-            self.game.list.center();
+            self.screens.game_binding.list.select(instance_id);
+            self.screens.game_binding.list.center();
 
             Task::batch([self.push_background_instance(), self.refresh_quick_join()])
         } else {
@@ -97,7 +100,9 @@ impl App {
                 self.centre.cancel_now(id);
             }
             crate::usecases::tasks::CancelDecision::NeedsConfirm(_) => {
-                self.dialogs.raise_cancel_task(&mut self.shared, id);
+                self.overlays
+                    .dialogs
+                    .raise_cancel_task(&mut self.shared, id);
             }
             crate::usecases::tasks::CancelDecision::Unknown => {}
         }
@@ -120,10 +125,11 @@ impl App {
         self.tasks.apply(&mut self.shared, false, event);
 
         let mut follow = Vec::new();
-        if self.launch.phase() == crate::screens::launch::controller::Phase::Waiting {
-            follow.push(Task::done(Message::LaunchFlow(
+        if self.screens.launch_binding.phase() == crate::screens::launch::controller::Phase::Waiting
+        {
+            follow.push(Task::done(Message::Screens(ScreenMessage::LaunchFlow(
                 crate::screens::launch::controller::Message::TryStart,
-            )));
+            ))));
         }
         if removed {
             follow.push(self.reload_instances());
@@ -134,10 +140,10 @@ impl App {
         {
             let content = crate::usecases::content::RemoteKind::from_key(&kind);
             follow.push(self.reload_content_kind(&instance_id, content));
-            let mut content_state = std::mem::take(&mut self.content);
+            let mut content_state = std::mem::take(&mut self.overlays.content);
             let refresh = content_state.refresh_installed();
-            self.content = content_state;
-            follow.push(refresh.map(Message::Content));
+            self.overlays.content = content_state;
+            follow.push(refresh.map(|inner| Message::Overlays(OverlayMessage::Content(inner))));
         }
 
         Task::batch(follow)

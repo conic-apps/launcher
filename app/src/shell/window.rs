@@ -25,30 +25,32 @@ impl App {
                 .map(Message::Background),
         ];
 
-        if self.content_open {
+        if self.overlays.content_open {
             tasks.push(self.resize_content(size));
         }
 
-        if self.content.save_detail_visible()
+        if self.overlays.content.save_detail_visible()
             && self
+                .overlays
                 .content
                 .save_detail
                 .as_ref()
                 .is_some_and(|detail| detail.map_supported)
         {
             let map_size = crate::overlays::content::save_details_panel::map_size(size);
-            self.world_map.resize(map_size);
+            self.overlays.world_map.resize(map_size);
         }
 
-        if self.news.visible() {
+        if self.overlays.news.visible() {
             let height = (size.height - crate::window::title_bar::HEIGHT).max(0.0);
             let news = self
+                .overlays
                 .news
                 .update(
                     crate::overlays::news::controller::Message::Resized(height),
                     &self.shared,
                 )
-                .map(Message::News);
+                .map(|inner| Message::Overlays(OverlayMessage::News(inner)));
             tasks.push(news);
         }
 

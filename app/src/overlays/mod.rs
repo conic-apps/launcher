@@ -9,13 +9,15 @@
 //! notification, news and music layers so it stays reachable, but below the
 //! command palette and the dialogs, whose dims cover it; the generic tooltip is
 //! above everything, including the dialogs. A `stack!` draws in the order it is
-//! given, so the list below is the layer order, and the two scrims are placed
-//! where their z-order puts them.
+//! given, so the list below is the layer order, and the scrims are placed where
+//! their z-order puts them.
 //!
 //! What a `view` cannot express, and what stands in:
 //!
 //! * The `z` numbers. iced stacks by order, not by a number, so they become the
 //!   order below and nothing else — a layer that needs to move has to move here.
+//! * The screen-only scrim. It dims only the screen, so `screens/mod.rs` mounts
+//!   it over the screen slots and below this stack.
 //! * `Animation` on the quit flow (`quit-alpha`, `quit-scale` over 250ms, then a
 //!   `Timer` that closes 500ms later): the shell's, and recorded in
 //!   `screens/mod.rs`'s screen-swap note.
@@ -87,18 +89,12 @@ pub enum Message {
 /// Every field is an element for this frame; the shell owns the state and builds
 /// the surfaces again on the next one.
 pub struct Layers<'a, M> {
-    /// The window background and the screens.
-    pub screens: Element<'a, M>,
     /// The per-instance settings drawer, mounted under the content manager.
     pub instance_settings: Option<Element<'a, M>>,
     /// The content manager.
     pub content: Option<Element<'a, M>>,
-    /// Whether the screen scrim is up.
-    pub screen_shadow: bool,
-    /// Whether the app scrim is up.
-    pub app_shadow: bool,
-    /// Whether the palette scrim is up.
-    pub palette_shadow: bool,
+    /// Whether the whole-window scrim is up.
+    pub window_shadow: bool,
     /// The settings drawer.
     pub settings: Option<Element<'a, M>>,
     /// The floating dropdown list.
@@ -138,11 +134,8 @@ pub fn view<'a, M: 'a>(layers: Layers<'a, M>) -> Element<'a, M> {
     let stack = stack![]
         .width(Length::Fill)
         .height(Length::Fill)
-        .push(layers.screens)
-        .push(Element::from(Scrim::new().wanted(layers.screen_shadow)))
         .push(layer_slot(layers.instance_settings))
         .push(layer_slot(layers.content))
-        .push(Element::from(Scrim::new().wanted(layers.app_shadow)))
         .push(below_bar(layer_slot(layers.settings)))
         .push(layer_slot(layers.dropdown))
         .push(layer_slot(layers.instance_menu))
@@ -156,7 +149,7 @@ pub fn view<'a, M: 'a>(layers: Layers<'a, M>) -> Element<'a, M> {
         .push(below_bar(layers.toasts))
         .push(below_bar(layer_slot(layers.crash)))
         .push(layers.title_bar)
-        .push(Element::from(Scrim::new().wanted(layers.palette_shadow)))
+        .push(Element::from(Scrim::new().wanted(layers.window_shadow)))
         .push(layer_slot(layers.palette))
         .push(layers.dialogs)
         .push(layer_slot(layers.tooltip));
@@ -211,4 +204,5 @@ pub mod notifications;
 pub mod overlay_panel;
 pub mod pressable_fill;
 pub mod settings;
+pub mod state;
 pub mod tooltip_overlay;

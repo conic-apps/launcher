@@ -25,7 +25,7 @@ use iced::{
     Background, Border, Color, Element, Event, Length, Rectangle, Shadow, Size, Theme, window,
 };
 
-/// Takes half the screen's light; in sRGB that is 0.26 of black.
+/// The alpha every scrim draws at rest.
 const DIM: f32 = 0.26;
 
 /// The dim `level` rests at once an overlay has taken it.
@@ -42,7 +42,6 @@ const HIDE_DELAY: Duration = Duration::from_millis(100);
 #[derive(Debug, Clone, Copy)]
 pub struct Scrim {
     wanted: bool,
-    dim: f32,
     show_duration: Duration,
     hide_duration: Duration,
     hide_delay: Duration,
@@ -59,7 +58,6 @@ impl Scrim {
     pub fn new() -> Self {
         Self {
             wanted: false,
-            dim: DIM,
             show_duration: SHOW_DURATION,
             hide_duration: HIDE_DURATION,
             hide_delay: HIDE_DELAY,
@@ -70,12 +68,6 @@ impl Scrim {
     /// `wanted`: whether the overlay this band carries is asking for the dim.
     pub fn wanted(mut self, wanted: bool) -> Self {
         self.wanted = wanted;
-        self
-    }
-
-    /// The resting alpha, for a shell with its own dim strength.
-    pub fn dim(mut self, dim: f32) -> Self {
-        self.dim = dim;
         self
     }
 
@@ -320,7 +312,7 @@ where
                 snap: true,
             },
             Background::Color(Color {
-                a: self.dim * state.level,
+                a: DIM * state.level,
                 ..Color::BLACK
             }),
         );

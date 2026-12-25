@@ -36,7 +36,9 @@ pub(super) fn reopen_subscription() -> Subscription<Message> {
             futures::StreamExt::next(&mut receiver).await?;
 
             Some((
-                Message::Wizard(crate::screens::setup::controller::Message::Reopen),
+                Message::Screens(ScreenMessage::Wizard(
+                    crate::screens::setup::controller::Message::Reopen,
+                )),
                 Some(receiver),
             ))
         })
@@ -46,7 +48,7 @@ pub(super) fn reopen_subscription() -> Subscription<Message> {
 impl App {
     /// Rebuilds the wizard's projection from the controller and the config.
     pub(super) fn sync_setup_screen(&mut self) {
-        let data = self.setup.data(&self.shared);
+        let data = self.screens.setup_binding.data(&self.shared);
         self.screens.setup.set_data(data);
     }
 
@@ -124,11 +126,14 @@ impl App {
             && self.screens.setup.shown() == self.screens.setup.requested();
         let was_last_step = self.screens.setup.is_last_step()
             && self.screens.setup.shown() == self.screens.setup.requested();
-        let task = self.screens.update(
-            Message::Setup(inner.clone()),
-            &mut self.shared,
-            &mut self.dropdown,
-        );
+        let task = self
+            .screens
+            .update(
+                ScreenMessage::Setup(inner.clone()),
+                &mut self.shared,
+                &mut self.overlays.dropdown,
+            )
+            .map(Message::Screens);
         let mut tasks = vec![task];
 
         if add_shown_before
@@ -137,7 +142,11 @@ impl App {
                 screens::setup::Step::AddAccount
             )
         {
-            let close = self.setup.close_account(&self.shared).map(Message::Wizard);
+            let close = self
+                .screens
+                .setup_binding
+                .close_account(&self.shared)
+                .map(|inner| Message::Screens(ScreenMessage::Wizard(inner)));
             tasks.push(close);
         }
 
@@ -146,16 +155,18 @@ impl App {
             match shown_after {
                 screens::setup::Step::JavaSettings => {
                     let task = self
-                        .setup
+                        .screens
+                        .setup_binding
                         .step_shown(screens::setup::Step::JavaSettings, &mut self.shared)
-                        .map(Message::Wizard);
+                        .map(|inner| Message::Screens(ScreenMessage::Wizard(inner)));
                     tasks.push(task);
                 }
                 screens::setup::Step::AddAccount => {
                     let task = self
-                        .setup
+                        .screens
+                        .setup_binding
                         .account_mounted(&self.shared)
-                        .map(Message::Wizard);
+                        .map(|inner| Message::Screens(ScreenMessage::Wizard(inner)));
                     tasks.push(task);
                 }
                 _ => {}
@@ -164,9 +175,10 @@ impl App {
 
         if let Some(binding) = self.route_setup(inner, was_first_step, was_last_step) {
             let task = self
-                .setup
+                .screens
+                .setup_binding
                 .update(binding, &mut self.shared)
-                .map(Message::Wizard);
+                .map(|inner| Message::Screens(ScreenMessage::Wizard(inner)));
             tasks.push(task);
         }
 
@@ -187,9 +199,10 @@ impl App {
         let created = matches!(&inner, Binding::Created { result: Ok(_), .. });
 
         let task = self
-            .setup
+            .screens
+            .setup_binding
             .update(inner, &mut self.shared)
-            .map(Message::Wizard);
+            .map(|inner| Message::Screens(ScreenMessage::Wizard(inner)));
         let mut tasks = vec![task];
 
         if config_changed {

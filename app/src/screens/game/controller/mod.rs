@@ -56,6 +56,21 @@ use crate::screens::game::{GameData, InstallData, Message};
 use crate::shared::Shared;
 use shared::task::TaskSnapshot;
 
+/// The game screen's shell-side state, including the quick-join read.
+pub struct GameShell {
+    pub quick_join: crate::screens::game::quick_join_data::QuickJoin,
+    pub quick_join_for: Option<String>,
+}
+
+impl GameShell {
+    pub fn new() -> Self {
+        Self {
+            quick_join: crate::screens::game::quick_join_data::QuickJoin::idle(),
+            quick_join_for: None,
+        }
+    }
+}
+
 /// The game screen's binding: the listing, the selection and the summary.
 #[derive(Clone, Default)]
 pub struct Game {
