@@ -23,17 +23,13 @@ use iced::widget::image::Handle;
 use statistics::{StatisticsEntry, StatisticsProfile};
 use uuid::Uuid;
 
+use crate::graphics::widgets::display::player_skin;
 use crate::overlays::account_details::{
     AccountActivity, AccountDay, AccountDetails, AccountDetailsCapes, AccountDetailsGraph,
     AccountDetailsSummary, CapeItem,
 };
 use crate::overlays::dialogs::controller::DialogState;
-use crate::services::accounts;
 use crate::shared::Shared;
-
-/// Pixels per skin pixel in a rendered texture; a cape face is 16×32 skin pixels,
-/// which the picker draws at 40×68.
-const UNIT: u32 = 4;
 
 /// The overlay's own state.
 ///
@@ -450,8 +446,7 @@ fn cape_items(account: &Account) -> Vec<CapeItem> {
     let mut items: Vec<CapeItem> = capes
         .into_iter()
         .filter_map(|cape| {
-            let texture = accounts::decode_skin_url(&cape.url)?;
-            let image = cape_image(&texture)?;
+            let image = player_skin::cape_front(&cape.url)?;
             Some(CapeItem {
                 image: Some(image),
                 none: false,
@@ -477,109 +472,11 @@ fn cape_items(account: &Account) -> Vec<CapeItem> {
     items
 }
 
-/// The cape's front face, `10*UNIT` by `17*UNIT`, or `None` for a texture that is
-/// not a 2:1, 64px-wide cape sheet.
-fn cape_image(cape: &image::RgbaImage) -> Option<Handle> {
-    let width = cape.width();
-    // A cape texture is 64x32 or a multiple, and its face starts at (1, 0).
-    if width == 0 || !width.is_multiple_of(64) || width != cape.height() * 2 {
-        return None;
-    }
-
-    let (out_w, out_h) = (10 * UNIT, 17 * UNIT);
-    let mut buffer = vec![0u8; (out_w * out_h * 4) as usize];
-    let scale = width as f32 / 64.0;
-
-    blit(
-        &mut buffer,
-        out_w,
-        out_h,
-        cape,
-        scale,
-        1,
-        0,
-        10,
-        17,
-        0,
-        0,
-        out_w,
-        out_h,
-    );
-
-    Some(Handle::from_rgba(out_w, out_h, buffer))
-}
-
-/// Nearest-neighbour blit of a source region into a destination rectangle,
-/// source-over onto whatever is already there.
-#[allow(clippy::too_many_arguments)]
-fn blit(
-    dst: &mut [u8],
-    dst_w: u32,
-    dst_h: u32,
-    src: &image::RgbaImage,
-    scale: f32,
-    src_x: u32,
-    src_y: u32,
-    src_w: u32,
-    src_h: u32,
-    dst_x: u32,
-    dst_y: u32,
-    dst_w_box: u32,
-    dst_h_box: u32,
-) {
-    for y in 0..dst_h_box {
-        for x in 0..dst_w_box {
-            let sample_x = (src_x as f32 * scale
-                + (x as f32 + 0.5) * (src_w as f32 * scale / dst_w_box as f32))
-                .floor() as i64;
-            let sample_y = (src_y as f32 * scale
-                + (y as f32 + 0.5) * (src_h as f32 * scale / dst_h_box as f32))
-                .floor() as i64;
-            if sample_x < 0 || sample_y < 0 {
-                continue;
-            }
-            let (sample_x, sample_y) = (sample_x as u32, sample_y as u32);
-            if sample_x >= src.width() || sample_y >= src.height() {
-                continue;
-            }
-            let source = src.get_pixel(sample_x, sample_y).0;
-            if source[3] == 0 {
-                continue;
-            }
-            let (dx, dy) = (dst_x + x, dst_y + y);
-            if dx >= dst_w || dy >= dst_h {
-                continue;
-            }
-            let index = ((dy * dst_w + dx) * 4) as usize;
-            let destination = [dst[index], dst[index + 1], dst[index + 2], dst[index + 3]];
-            dst[index..index + 4].copy_from_slice(&over(source, destination));
-        }
-    }
-}
-
-/// One texel over another, in straight alpha.
-fn over(source: [u8; 4], destination: [u8; 4]) -> [u8; 4] {
-    let channel = |index: usize| source[index] as f32 / 255.0;
-    let alpha_s = channel(3);
-    let alpha_d = destination[3] as f32 / 255.0;
-    let alpha = alpha_s + alpha_d * (1.0 - alpha_s);
-    if alpha <= 0.0 {
-        return [0; 4];
-    }
-    let mix = |index: usize| {
-        let value = (channel(index) * alpha_s
-            + (destination[index] as f32 / 255.0) * alpha_d * (1.0 - alpha_s))
-            / alpha;
-        (value * 255.0).round().clamp(0.0, 255.0) as u8
-    };
-    [mix(0), mix(1), mix(2), (alpha * 255.0).round() as u8]
-}
-
 #[cfg(test)]
 mod tests {
     use chrono::NaiveDate;
 
-    use super::{cape_image, level, month_labels};
+    use super::{level, month_labels};
 
     #[test]
     fn a_day_is_one_of_five_levels_by_its_count() {
@@ -605,19 +502,5 @@ mod tests {
         // after the column's; kept verbatim.
         assert_eq!(labels[0].month, 2);
         assert_eq!(labels[1].month, 3);
-    }
-
-    #[test]
-    fn a_cape_sheet_is_cut_to_its_front_face() {
-        let sheet = image::RgbaImage::from_pixel(64, 32, image::Rgba([255, 0, 0, 255]));
-        // A 64x32 sheet is a cape: cut, it is 10x17 skin pixels at four each.
-        assert!(cape_image(&sheet).is_some());
-    }
-
-    #[test]
-    fn a_texture_that_is_not_a_cape_sheet_is_refused() {
-        let square = image::RgbaImage::from_pixel(64, 64, image::Rgba([0, 0, 0, 255]));
-
-        assert!(cape_image(&square).is_none());
     }
 }

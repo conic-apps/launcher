@@ -30,6 +30,8 @@ use super::shell::Screen;
 /// the instance listings they reload.
 #[derive(Clone)]
 pub enum Message {
+    /// `Navigation.navigate`: switch the screen the shell shows.
+    Navigate(Screen),
     Game(game::Message),
     Launch(launch::Message),
     Setup(setup::Message),
@@ -64,6 +66,30 @@ pub struct Screens {
 }
 
 impl Screens {
+    /// One screen message, answered by the screen it belongs to.
+    pub(crate) fn route(
+        &mut self,
+        message: Message,
+        cx: &mut crate::shell::ScreenContext<'_>,
+    ) -> Task<crate::shell::Message> {
+        match message {
+            Message::Navigate(screen) => self.navigate(screen, cx),
+            Message::Game(inner) => self.game_message(inner, cx),
+            Message::Launch(inner) => self.launch_screen_message(inner, cx),
+            Message::Setup(inner) => self.wizard_message(inner, cx),
+            Message::Wizard(inner) => self.setup_binding_message(inner, cx),
+            Message::LaunchFlow(inner) => self.launch_flow(inner, cx),
+            Message::OpenLaunch => self.open_launch(cx),
+            Message::InstancesSelecting(instances, id) => {
+                self.instances_selecting(instances, id, cx)
+            }
+            Message::Instances(instances) => self.instances_landed(instances, cx),
+            Message::QuickJoin(read) => self.quick_join_loaded(read, cx),
+            Message::SwapRunning => self.swap_running(cx),
+            Message::Settled => self.settled(cx),
+        }
+    }
+
     pub fn subscription(&self, shared: &Shared, palette_open: bool) -> Subscription<Message> {
         let game_active = shared.navigation.current == Screen::Game;
 

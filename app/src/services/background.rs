@@ -2,10 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Which picture the window shows, and
-//! the cross-fade between two of them.
+//! Which picture the window shows, and the state behind the cross-fade between
+//! two of them.
 //!
-//! The launcher draws a picture or the window colour:
+//! The design values — the fade and burst timings, the picture's edge cap, the
+//! parallax and the edge-overlay shift — live with the window background widget
+//! in [`crate::window::window_background`]. This module owns resolution, the
+//! image cache and the slot/fade state that feeds [`crate::window::BackgroundData`].
 //!
 //! **Resolution.** [`resolve`] asks three questions in order and takes the first
 //! yes: does the current instance carry a background and mark it *use as launcher
@@ -15,17 +18,6 @@
 //! is not retried on every resolution, while a *new* timestamp at the same path is
 //! tried again.
 //!
-//! **Two slots, one clock.** The picture that is leaving and the one arriving are
-//! both on screen, their alphas driven from one clock, so a change is a cross-fade
-//! rather than a swap: 400ms, smoothstep, the incoming half rising from wherever
-//! it was to 1 and the outgoing falling from wherever it was to 0.
-//!
-//! **A burst retargets.** Two changes inside 500ms are one gesture: the second
-//! replaces the picture of the slot still fading in, while the fade is in its first
-//! half, rather than restarting. A change while a fade is already past its middle
-//! waits for it — and a further change inside that wait only *arms* the 200ms
-//! debounce rather than queueing twice.
-//!
 //! **The first picture does not fade.** It is decoded on the calling thread and
 //! placed without a transition, so a configured background is on the first frame.
 //!
@@ -33,15 +25,6 @@
 //! own for a picture it owns, the global setting otherwise — weighted by the part of
 //! the window the slot covers, so cross-fading between two darknesses does not
 //! lighten in the middle.
-//!
-//! **The parallax.** The picture sits in a wrapper larger than the window, and
-//! the pointer moves it by up to 4px, eased over 35ms: entering, leaving and
-//! flicking across the edge all ease rather than jump.
-//!
-//! **The edge overlays.** Opening the settings drawer or the notification centre
-//! asks the shell to shift the screen horizontally, as osu's
-//! `adjustGlobalScreenOffset` does: the left drawer pushes it right and the right
-//! centre pushes it left, each by 5% of its width, damped continuously over 100ms.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -50,43 +33,17 @@ use std::time::{Duration, Instant, SystemTime};
 use iced::Task;
 use iced::widget::image::Handle;
 
+use crate::window::window_background::{
+    Alpha, BURST_MS, DEBOUNCE_MS, FADE_MS, PARALLAX_EASE_SECS, TICK, damp_continuously,
+    ease_in_out, overlay_offset_target, parallax_target,
+};
+
 use crate::shared::Shared;
-
-/// How long a cross-fade takes.
-pub const FADE_MS: f32 = 400.0;
-
-/// Two changes inside this window are one gesture.
-pub const BURST_MS: u64 = 500;
-
-/// How long a queue of bursts waits before the fade it was arming starts.
-pub const DEBOUNCE_MS: u64 = 200;
 
 /// How many decoded pictures are kept: the fixed on-disk names mean a path seen
 /// before is normally the same picture, and the bound keeps a long session from
 /// holding every wallpaper it ever showed.
 pub const CACHE_LIMIT: usize = 6;
-
-/// The longest edge a picture is kept at, which bounds what an 8K wallpaper costs.
-pub const IMAGE_MAX_EDGE: u32 = 2560;
-
-/// How far the parallax moves the picture, in logical pixels.
-pub const MAX_OFFSET: f32 = 4.0;
-
-/// The parallax time constant, in seconds: every change eases, so a pointer
-/// flicking in and out moves the picture a little rather than flashing.
-pub const PARALLAX_EASE_SECS: f32 = 0.035;
-
-/// osu's `SIDE_OVERLAY_OFFSET_RATIO`: how far an open edge overlay pushes the
-/// screen, as a share of the overlay's width.
-pub const OVERLAY_OFFSET_RATIO: f32 = 0.05;
-
-/// osu's `DampContinuously` half-time for the edge-overlay offset, in
-/// milliseconds: every 100ms covers half the remaining distance.
-pub const OVERLAY_OFFSET_HALF_TIME_MS: f32 = 100.0;
-
-/// The clock a fade and the parallax advance on. Faster than any display, so the
-/// steps come from real elapsed time rather than the interval.
-pub const TICK: Duration = Duration::from_millis(8);
 
 /// What the window draws.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,18 +66,6 @@ pub enum Source {
 /// `(id, use_as_launcher_background, has_background, background_darkness)`: what
 /// the controller keeps about the current instance.
 pub type InstanceBackground = (String, bool, bool, u8);
-
-/// Whether a picture hides what is behind it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Alpha {
-    /// Fully opaque.
-    Opaque,
-    /// Has transparent pixels.
-    Translucent,
-    /// Not decoded yet, which is treated as translucent rather than assumed.
-    #[default]
-    Unknown,
-}
 
 /// One of the two slots.
 #[derive(Debug, Clone, Default)]
@@ -173,12 +118,6 @@ impl Fade {
 
         self.incoming.is_some() && cached && progress <= 0.5
     }
-}
-
-/// CSS `ease`: smoothstep, `t²(3-2t)`.
-pub fn ease_in_out(progress: f32) -> f32 {
-    let t = progress.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 /// Whether a change landing at `now`, with the last one at `last_change`, is part
@@ -263,7 +202,7 @@ pub enum Message {
         slot: usize,
         path: PathBuf,
         modified: SystemTime,
-        result: Box<Result<(Alpha, Handle), String>>,
+        result: Box<Result<(Handle, Alpha), String>>,
     },
 }
 
@@ -412,7 +351,7 @@ impl Background {
                 }
 
                 match *result {
-                    Ok((alpha, image)) => {
+                    Ok((image, alpha)) => {
                         self.cache.insert(
                             path.clone(),
                             Cached {
@@ -498,8 +437,7 @@ impl Background {
         };
 
         match decode(path) {
-            Ok((decoded, alpha)) => {
-                let image = to_handle(&decoded);
+            Ok((image, alpha)) => {
                 self.cache.insert(
                     path.clone(),
                     Cached {
@@ -733,7 +671,7 @@ impl Background {
                 slot,
                 path,
                 modified,
-                result: Box::new(result.map(|(decoded, alpha)| (alpha, to_handle(&decoded)))),
+                result: Box::new(result),
             },
         )
     }
@@ -805,54 +743,6 @@ impl Default for Background {
     fn default() -> Self {
         Self::new()
     }
-}
-
-/// The horizontal offset the open edge overlays ask for: osu pushes the screen
-/// away from the settings drawer on the left and the notification centre on the
-/// right, each by a share of its width.
-fn overlay_offset_target(settings_open: bool, notifications_open: bool, window_width: f32) -> f32 {
-    let mut adjust = 0.0;
-
-    if settings_open {
-        adjust += crate::overlays::settings::drawer_width(window_width) * OVERLAY_OFFSET_RATIO;
-    }
-
-    if notifications_open {
-        adjust -= crate::overlays::notifications::PANEL_WIDTH * OVERLAY_OFFSET_RATIO;
-    }
-
-    adjust
-}
-
-/// osu framework's `Interpolation.DampContinuously`: `half_time_ms` is the time
-/// it takes to cover half the distance to `target`.
-fn damp_continuously(current: f32, target: f32, elapsed_ms: f32) -> f32 {
-    if elapsed_ms <= 0.0 {
-        return current;
-    }
-
-    let exponent = elapsed_ms / OVERLAY_OFFSET_HALF_TIME_MS;
-    current + (target - current) * (1.0 - 0.5f32.powf(exponent))
-}
-
-/// The offset the pointer asks for: the window's own normalised to -1..1, scaled by
-/// [`MAX_OFFSET`]. Disabled, outside, or with no size it is the centre.
-fn parallax_target(pointer: Option<(f32, f32)>, size: (f32, f32), enabled: bool) -> (f32, f32) {
-    if !enabled || size.0 <= 0.0 || size.1 <= 0.0 {
-        return (0.0, 0.0);
-    }
-
-    let Some((x, y)) = pointer else {
-        return (0.0, 0.0);
-    };
-
-    let normalized_x = (x / size.0) * 2.0 - 1.0;
-    let normalized_y = (y / size.1) * 2.0 - 1.0;
-
-    (
-        normalized_x.clamp(-1.0, 1.0) * MAX_OFFSET,
-        normalized_y.clamp(-1.0, 1.0) * MAX_OFFSET,
-    )
 }
 
 /// Whether a source was already found unreadable, and so must not be retried.
@@ -930,60 +820,28 @@ pub fn resolve(
     Source::Nothing
 }
 
-/// A decoded picture: its edge bounded by [`IMAGE_MAX_EDGE`], and whether any
-/// pixel is transparent.
-type Decoded = image::RgbaImage;
-
-/// Decodes `path` at no more than [`IMAGE_MAX_EDGE`] on its longest edge.
-fn decode(path: &Path) -> Result<(Decoded, Alpha), String> {
+/// Decodes `path` off the event loop, capped to the widget's edge limit.
+fn decode(path: &Path) -> Result<(Handle, Alpha), String> {
     let started = Instant::now();
     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
-    let image = image::load_from_memory(&bytes).map_err(|error| error.to_string())?;
-    let (width, height) = (image.width(), image.height());
-
-    let scaled = if width.max(height) > IMAGE_MAX_EDGE {
-        let ratio = IMAGE_MAX_EDGE as f32 / width.max(height) as f32;
-        // The fast integer box down-scale: a triangle filter is smoother and an
-        // order of magnitude slower, and invisible under `image-fit: cover`.
-        image.thumbnail_exact(
-            ((width as f32 * ratio) as u32).max(1),
-            ((height as f32 * ratio) as u32).max(1),
-        )
-    } else {
-        image
-    };
-    let scaled = scaled.into_rgba8();
-    let alpha = if scaled.pixels().any(|pixel| pixel.0[3] < 250) {
-        Alpha::Translucent
-    } else {
-        Alpha::Opaque
-    };
+    let decoded = crate::window::window_background::decode_picture(&bytes)?;
 
     log::debug!(
         target: "background",
-        "decoded '{}' at {}x{} in {:?}",
+        "decoded '{}' in {:?}",
         path.display(),
-        scaled.width(),
-        scaled.height(),
         started.elapsed(),
     );
 
-    Ok((scaled, alpha))
-}
-
-/// A decoded picture as a widget handle.
-fn to_handle(decoded: &Decoded) -> Handle {
-    Handle::from_rgba(decoded.width(), decoded.height(), decoded.as_raw().clone())
+    Ok(decoded)
 }
 
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{
-        Alpha, BURST_MS, DEBOUNCE_MS, FADE_MS, Fade, OVERLAY_OFFSET_RATIO, Source,
-        damp_continuously, ease_in_out, is_burst, overlay_offset_target, parallax_target,
-    };
+    use super::{Alpha, Fade, Source, is_burst};
+    use crate::window::window_background::FADE_MS;
 
     fn config_with(image: Option<&str>, darkness: u8) -> config::Config {
         let mut config = config::Config::default();
@@ -1046,24 +904,10 @@ mod tests {
     }
 
     #[test]
-    fn the_burst_window_is_the_design_ones() {
-        assert_eq!(BURST_MS, 500);
-        assert_eq!(DEBOUNCE_MS, 200);
-        assert_eq!(FADE_MS, 400.0);
-    }
-
-    #[test]
     fn a_change_inside_the_window_is_the_same_gesture() {
         let now = Instant::now();
         assert!(is_burst(now + Duration::from_millis(100), now));
         assert!(!is_burst(now + Duration::from_millis(600), now));
-    }
-
-    #[test]
-    fn the_ease_is_smoothstep() {
-        assert_eq!(ease_in_out(0.0), 0.0);
-        assert_eq!(ease_in_out(0.5), 0.5);
-        assert_eq!(ease_in_out(1.0), 1.0);
     }
 
     #[test]
@@ -1112,55 +956,6 @@ mod tests {
         assert!(!fade.may_retarget(started, false));
     }
 
-    #[test]
-    fn the_parallax_is_the_pointer_normalised_to_four_pixels() {
-        assert_eq!(
-            parallax_target(Some((50.0, 50.0)), (100.0, 100.0), true),
-            (0.0, 0.0)
-        );
-        assert_eq!(
-            parallax_target(Some((100.0, 100.0)), (100.0, 100.0), true),
-            (4.0, 4.0)
-        );
-        assert_eq!(
-            parallax_target(Some((100.0, 100.0)), (100.0, 100.0), false),
-            (0.0, 0.0)
-        );
-        assert_eq!(parallax_target(None, (100.0, 100.0), true), (0.0, 0.0));
-    }
-
-    #[test]
-    fn the_edge_overlays_push_the_screen_apart() {
-        let settings_width = crate::overlays::settings::drawer_width(840.0) * OVERLAY_OFFSET_RATIO;
-        let notifications_width =
-            crate::overlays::notifications::PANEL_WIDTH * OVERLAY_OFFSET_RATIO;
-
-        assert_eq!(overlay_offset_target(false, false, 840.0), 0.0);
-        assert_eq!(overlay_offset_target(true, false, 840.0), settings_width);
-        assert_eq!(
-            overlay_offset_target(false, true, 840.0),
-            -notifications_width
-        );
-        assert_eq!(
-            overlay_offset_target(true, true, 840.0),
-            settings_width - notifications_width
-        );
-    }
-
-    #[test]
-    fn the_overlay_offset_damps_continuously() {
-        assert_eq!(damp_continuously(10.0, 30.0, 0.0), 10.0);
-
-        let midway = damp_continuously(0.0, 30.0, 16.0);
-        assert!(midway > 0.0 && midway < 15.0);
-
-        let half = damp_continuously(0.0, 30.0, 100.0);
-        assert!((half - 15.0).abs() < 1e-3);
-
-        let settled = damp_continuously(0.0, 30.0, 1200.0);
-        assert!((settled - 30.0).abs() < 0.01);
-    }
-
     /// The whole fade, driven end to end: a picture is placed without a fade, a
     /// second one arrives over 400ms, and the slot it arrived in is the one shown
     /// afterwards.
@@ -1188,7 +983,7 @@ mod tests {
         assert!(background.fade.is_none());
 
         // The second picture, decoded into the cache the way a `Loaded` reply would.
-        let (decoded, alpha) = super::decode(&second).expect("a decode");
+        let (image, alpha) = super::decode(&second).expect("a decode");
         let modified = std::fs::metadata(&second)
             .and_then(|metadata| metadata.modified())
             .expect("an mtime");
@@ -1197,7 +992,7 @@ mod tests {
             super::Cached {
                 modified,
                 alpha,
-                image: super::to_handle(&decoded),
+                image,
             },
         );
 
@@ -1247,11 +1042,10 @@ mod tests {
         let mut background = super::Background::new();
         let _ = background.refresh(&shared);
 
-        let (_decoded, alpha) = super::decode(&second).expect("a decode");
+        let (image, alpha) = super::decode(&second).expect("a decode");
         let modified = std::fs::metadata(&second)
             .and_then(|metadata| metadata.modified())
             .expect("an mtime");
-        let image = super::to_handle(&super::decode(&second).expect("a decode").0);
         background.cache.insert(
             second.clone(),
             super::Cached {

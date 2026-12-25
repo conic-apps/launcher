@@ -26,8 +26,6 @@
 //!   the two overlay roots are still the app root's layers, so the screen draws
 //!   the dim alone.
 
-#[allow(dead_code)] // the app that drives it is not wired yet
-pub mod audio_visualizer;
 pub mod controller;
 pub mod install;
 

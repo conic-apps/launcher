@@ -1,52 +1,59 @@
 use super::*;
 use iced::Task;
 
-impl App {
+impl Overlays {
     /// The notification centre's press.
     ///
     /// A task's cancel is the task binding's — it owns the confirmation — so the
     /// centre reports it and the shell does not answer it here.
-    pub(super) fn notice(&mut self, message: iced_ui_notifications::Message) -> Task<Message> {
+    pub(crate) fn notice(
+        &mut self,
+        message: iced_ui_notifications::Message,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<Message> {
         use crate::services::notifications::Message as Binding;
         use iced_ui_notifications::Message as Centre;
 
         match message {
             Centre::TaskActivate(id) => {
-                crate::services::tasks::expire_preview(&mut self.shared, id);
+                crate::services::tasks::expire_preview(&mut *cx.shared, id);
 
-                match self.tasks.activate(id) {
-                    Some(target) => self.activate_task_target(target),
+                match cx.services.tasks.activate(id) {
+                    Some(target) => self.activate_task_target(target, cx),
                     None => Task::none(),
                 }
             }
             Centre::TaskDeadline(id) => {
-                crate::services::tasks::close_preview(&mut self.shared, id);
+                crate::services::tasks::close_preview(&mut *cx.shared, id);
 
                 Task::none()
             }
             Centre::TaskExpireToast(id) => {
-                crate::services::tasks::expire_preview(&mut self.shared, id);
+                crate::services::tasks::expire_preview(&mut *cx.shared, id);
 
                 Task::none()
             }
-            Centre::NotificationDeadline(id) => self
+            Centre::NotificationDeadline(id) => cx
+                .services
                 .notifications
                 .update(Binding::Deadline(id))
                 .map(Message::Notifications),
             Centre::TaskCancel(id) => match shared::task::TaskId::try_from(id) {
-                Ok(task_id) => self.cancel_task(task_id),
+                Ok(task_id) => self.cancel_task(task_id, cx),
                 Err(_) => Task::none(),
             },
             Centre::NotificationActivate(id) => {
-                let activated = self
+                let activated = cx
+                    .services
                     .notifications
                     .update(Binding::Activate(id))
                     .map(Message::Notifications);
-                let expired = self
+                let expired = cx
+                    .services
                     .notifications
                     .update(Binding::Expire(id))
                     .map(Message::Notifications);
-                self.overlays.crash.activated();
+                self.crash.activated();
 
                 Task::batch([activated, expired])
             }
@@ -67,7 +74,8 @@ impl App {
                 };
 
                 match converted {
-                    Some(message) => self
+                    Some(message) => cx
+                        .services
                         .notifications
                         .update(message)
                         .map(Message::Notifications),

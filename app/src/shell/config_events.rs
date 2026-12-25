@@ -1,8 +1,12 @@
 use super::*;
 use iced::Task;
 impl App {
-    pub(super) fn config_changed(&mut self) -> Task<Message> {
-        let task = self.config.changed(&mut self.shared).map(Message::Config);
+    pub(crate) fn config_changed(&mut self) -> Task<Message> {
+        let task = self
+            .services
+            .config
+            .changed(&mut self.shared)
+            .map(Message::Config);
 
         Task::batch([
             task,
@@ -12,11 +16,12 @@ impl App {
         ])
     }
 
-    pub(super) fn config_message(
+    pub(crate) fn config_message(
         &mut self,
         inner: crate::services::config::Message,
     ) -> Task<Message> {
         let task = self
+            .services
             .config
             .update(inner, &mut self.shared)
             .map(Message::Config);

@@ -1,13 +1,14 @@
 use super::*;
 use iced::Task;
-impl App {
-    pub(super) fn multiplayer_message(
+impl Overlays {
+    pub(crate) fn multiplayer_message(
         &mut self,
         inner: crate::overlays::multiplayer::controller::Message,
+        cx: &mut OverlayContext<'_>,
     ) -> Task<Message> {
-        let mut dialog = std::mem::take(&mut self.overlays.multiplayer);
-        let task = dialog.update(inner, &mut self.shared, &self.centre);
-        self.overlays.multiplayer = dialog;
+        let mut dialog = std::mem::take(&mut self.multiplayer);
+        let task = dialog.update(inner, &mut *cx.shared, &cx.services.centre);
+        self.multiplayer = dialog;
 
         task.map(|inner| Message::Overlays(OverlayMessage::Multiplayer(inner)))
     }

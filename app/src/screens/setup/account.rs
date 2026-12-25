@@ -41,9 +41,6 @@ const AUTH_CODE_TIMEOUT: Duration = Duration::from_secs(600);
 /// The Yggdrasil server name lookup waits this long after the API root's last
 /// keystroke.
 const SERVER_LOOKUP_DELAY: Duration = Duration::from_millis(500);
-/// The profile chooser cuts heads at 28px.
-const PROFILE_HEAD_SIZE: u32 = 28;
-
 impl std::fmt::Debug for Message {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("setup::account::Message")
@@ -1036,7 +1033,7 @@ impl SetupAccountFlow {
                     selected: false,
                     avatar: crate::services::accounts::yggdrasil_profile_head(
                         profile,
-                        PROFILE_HEAD_SIZE,
+                        crate::graphics::widgets::display::player_skin::PROFILE_HEAD_SIZE,
                     ),
                 }
             })

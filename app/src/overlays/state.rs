@@ -268,6 +268,68 @@ pub struct Overlays {
 }
 
 impl Overlays {
+    /// One overlay message, answered by the overlay it belongs to.
+    pub(crate) fn route(
+        &mut self,
+        message: Message,
+        cx: &mut crate::shell::OverlayContext<'_>,
+    ) -> Task<AppMessage> {
+        match message {
+            Message::Overlay(crate::overlays::Message::AppScrim) => self.app_scrim(cx),
+            Message::Overlay(crate::overlays::Message::PaletteScrim) => self.palette_scrim(cx),
+            Message::Overlay(inner) => self.route_surface(inner, cx),
+            Message::Escape => self.escape(cx),
+            Message::Music(inner) => self.music_message(inner, cx),
+            Message::Settings(inner) => self.settings_message(inner, cx),
+            Message::Crash(inner) => self.crash_message(inner, cx),
+            Message::Dialogs(inner) => self.dialogs_message(inner, cx),
+            Message::DialogConfirm => self.dialog_confirm(cx),
+            Message::DialogShortcut(index) => self.dialog_shortcut(index, cx),
+            Message::DialogLeaveSettled(generation) => self.dialog_leave_settled(generation, cx),
+            Message::InstanceSettings(inner) => self.instance_settings_message(inner, cx),
+            Message::News(inner) => self.news_message(inner, cx),
+            Message::NewsDetail(inner) => self.news_detail_message(inner, cx),
+            Message::CreateInstance(inner) => self.create_instance_message(inner, cx),
+            Message::Multiplayer(inner) => self.multiplayer_message(inner, cx),
+            Message::Content(inner) => self.content_message(inner, cx),
+            Message::WorldMap(inner) => self.world_map_message(inner, cx),
+            Message::ContentIgnored => self.content_ignored(cx),
+            Message::Palette(inner) => self.palette_message(inner, cx),
+            Message::AccountAdd(inner) => self.account_add_flow(inner, cx),
+            Message::Details(inner) => self.details_message(inner, cx),
+            Message::InstanceMenuSettled => self.instance_menu_settled(cx),
+            Message::OverlaySettled(slot, generation) => self.overlay_settled(slot, generation, cx),
+            Message::OpenDeleteInstance(instance) => self.open_delete_instance(instance, cx),
+            Message::ReopenInstanceSettings(id) => self.reopen_instance_settings(id, cx),
+        }
+    }
+
+    /// A layered surface's own message, translated to its binding.
+    fn route_surface(
+        &mut self,
+        message: crate::overlays::Message,
+        cx: &mut crate::shell::OverlayContext<'_>,
+    ) -> Task<AppMessage> {
+        match message {
+            crate::overlays::Message::Settings(inner) => self.drawer(inner, cx),
+            crate::overlays::Message::Palette(inner) => self.palette_overlay_message(inner, cx),
+            crate::overlays::Message::Notifications(inner) => self.notice(inner, cx),
+            crate::overlays::Message::Music(inner) => self.player(inner, cx),
+            crate::overlays::Message::AccountSummary(inner) => self.account_summary(inner, cx),
+            crate::overlays::Message::AccountAdd(inner) => self.account_add_ui(inner, cx),
+            crate::overlays::Message::InstanceMenu(inner) => self.instance_menu_message(inner, cx),
+            crate::overlays::Message::AccountDetails(inner) => self.account_details(inner, cx),
+            crate::overlays::Message::Crash(inner) => self.crash_message(inner, cx),
+            crate::overlays::Message::News(news) => self.news_overlay_message(news, cx),
+            crate::overlays::Message::Dropdown(inner) => self.dropdown_overlay_message(inner, cx),
+            other => {
+                log::debug!(target: "app", "an overlay reported {other:?}; its binding is not wired yet");
+
+                Task::none()
+            }
+        }
+    }
+
     /// The overlay-owned subscriptions: the palette's keys, the dialogs' keys,
     /// the music clock and the multiplayer session.
     pub fn subscription(&self) -> Subscription<Message> {

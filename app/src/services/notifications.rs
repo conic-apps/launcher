@@ -13,8 +13,8 @@
 //! # What is the caller's
 //!
 //! The timers, as the cards document: this module says which beat follows which
-//! as a [`Task`], and the card's own widget carries the toss until it lands.
-//! Every duration below is part of the design.
+//! as a [`Task`], and the card's own widget carries the toss until it lands. The
+//! durations themselves live with the notification surface.
 //!
 //! # The `NoticeSink`
 //!
@@ -22,17 +22,6 @@
 //! called from any thread; here that needs a channel the event loop drains, and
 //! the channel is the shell's to own. [`Notifications::push`] is where a notice
 //! lands once it has crossed.
-//!
-//! # Gaps
-//!
-//! * A preview's deadline pauses while the pointer is over its card. iced's
-//!   toast reports presses and no hover, so the deadline keeps running under the
-//!   pointer.
-//! * The 160ms body fade before a preview's action runs (`body-fade-timer`)
-//!   exists only to animate; the action runs at once.
-//! * The panel's own beats — `starting` for 16ms, the 220ms slide in and the
-//!   180ms out — are the layer's, next to the panel that draws them.
-
 // No surface reads the centre yet: the shell that owns the notice sink and
 // schedules the beats below lands with the composition root. The allow goes away
 // with it.
@@ -46,18 +35,7 @@ use iced::{Subscription, Task};
 use shared::notification::{Notice, NoticeAction, NoticeKind, NoticeSink};
 use shared::task::TaskTarget;
 
-/// `NotificationToast`'s `remaining-ms: 5000`, ticked in 50ms steps.
-pub const PREVIEW_LIFETIME: Duration = Duration::from_secs(5);
-
-/// The `leave-timer`'s `interval: 220ms`: how long a preview on its way out is
-/// still drawn.
-pub const PREVIEW_LEAVE: Duration = Duration::from_millis(220);
-
-/// `clear-timer`'s `delay: clear-index * 40ms`.
-pub const CLEAR_STAGGER: Duration = Duration::from_millis(40);
-
-/// …and the `220ms` it adds for the last row's own exit.
-pub const CLEAR_LEAVE: Duration = Duration::from_millis(220);
+use crate::overlays::notifications::{CLEAR_LEAVE, CLEAR_STAGGER, PREVIEW_LEAVE};
 
 /// Notices posted from any thread wait here for the event loop to drain them.
 static POSTED: Mutex<VecDeque<Notice>> = Mutex::new(VecDeque::new());

@@ -8,10 +8,19 @@
 //!
 //! * The two slots cross-fade, and Rust eases their alphas from one clock so the
 //!   picture never jumps. [`BackgroundData`] carries the alphas, the pictures and
-//!   the dim; the view draws whatever it was last given.
+//!   the dim; the view draws whatever it was last given. A change lands over
+//!   [`FADE_MS`] with [`ease_in_out`]; two changes inside [`BURST_MS`] are one
+//!   gesture, and a change after a fade's midpoint waits for the [`DEBOUNCE_MS`]
+//!   debounce.
 //! * The stack sits in a wrapper scaled by 1.12 and offset by the pointer
 //!   parallax, which is what lets the picture move without showing an edge while
 //!   the scaled wrapper covers the window when the shell shifts the whole screen.
+//!   The pointer moves it up to [`MAX_OFFSET`] logical pixels, eased over
+//!   [`PARALLAX_EASE_SECS`]; the open edge overlays push the screen by
+//!   [`OVERLAY_OFFSET_RATIO`] of their width, damped over
+//!   [`OVERLAY_OFFSET_HALF_TIME_MS`] per halving.
+//! * A picture is decoded at no more than [`IMAGE_MAX_EDGE`] on its longest edge,
+//!   and the fade and parallax advance on [`TICK`].
 //!
 //! What a `view` cannot express, and what stands in:
 //!
@@ -24,10 +33,148 @@
 //!   leaves 6% past each edge, and the pointer parallax shifts it inside that
 //!   spill.
 
+use std::time::Duration;
+
 use crate::graphics::Tokens;
 use iced::widget::Scaled;
-use iced::widget::{container, image, stack};
+use iced::widget::image::Handle;
+use iced::widget::{container, image as image_widget, stack};
 use iced::{ContentFit, Element, Length};
+
+/// How long a cross-fade takes.
+pub(crate) const FADE_MS: f32 = 400.0;
+
+/// Two changes inside this window are one gesture.
+pub(crate) const BURST_MS: u64 = 500;
+
+/// How long a queue of bursts waits before the fade it was arming starts.
+pub(crate) const DEBOUNCE_MS: u64 = 200;
+
+/// The longest edge a picture is kept at, which bounds what an 8K wallpaper costs.
+pub(crate) const IMAGE_MAX_EDGE: u32 = 2560;
+
+/// How far the parallax moves the picture, in logical pixels.
+pub(crate) const MAX_OFFSET: f32 = 4.0;
+
+/// The parallax time constant, in seconds: every change eases, so a pointer
+/// flicking in and out moves the picture a little rather than flashing.
+pub(crate) const PARALLAX_EASE_SECS: f32 = 0.035;
+
+/// osu's `SIDE_OVERLAY_OFFSET_RATIO`: how far an open edge overlay pushes the
+/// screen, as a share of the overlay's width.
+pub(crate) const OVERLAY_OFFSET_RATIO: f32 = 0.05;
+
+/// osu's `DampContinuously` half-time for the edge-overlay offset, in
+/// milliseconds: every 100ms covers half the remaining distance.
+pub(crate) const OVERLAY_OFFSET_HALF_TIME_MS: f32 = 100.0;
+
+/// The clock a fade and the parallax advance on. Faster than any display, so the
+/// steps come from real elapsed time rather than the interval.
+pub(crate) const TICK: Duration = Duration::from_millis(8);
+
+/// Whether a picture hides what is behind it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Alpha {
+    /// Fully opaque.
+    Opaque,
+    /// Has transparent pixels.
+    Translucent,
+    /// Not decoded yet, which is treated as translucent rather than assumed.
+    #[default]
+    Unknown,
+}
+
+/// The horizontal offset the open edge overlays ask for: osu pushes the screen
+/// away from the settings drawer on the left and the notification centre on the
+/// right, each by a share of its width.
+pub(crate) fn overlay_offset_target(
+    settings_open: bool,
+    notifications_open: bool,
+    window_width: f32,
+) -> f32 {
+    let mut adjust = 0.0;
+
+    if settings_open {
+        adjust += crate::overlays::settings::drawer_width(window_width) * OVERLAY_OFFSET_RATIO;
+    }
+
+    if notifications_open {
+        adjust -= crate::overlays::notifications::PANEL_WIDTH * OVERLAY_OFFSET_RATIO;
+    }
+
+    adjust
+}
+
+/// osu framework's `Interpolation.DampContinuously`: `half_time_ms` is the time
+/// it takes to cover half the distance to `target`.
+pub(crate) fn damp_continuously(current: f32, target: f32, elapsed_ms: f32) -> f32 {
+    if elapsed_ms <= 0.0 {
+        return current;
+    }
+
+    let exponent = elapsed_ms / OVERLAY_OFFSET_HALF_TIME_MS;
+    current + (target - current) * (1.0 - 0.5f32.powf(exponent))
+}
+
+/// The offset the pointer asks for: the window's own normalised to -1..1, scaled by
+/// [`MAX_OFFSET`]. Disabled, outside, or with no size it is the centre.
+pub(crate) fn parallax_target(
+    pointer: Option<(f32, f32)>,
+    size: (f32, f32),
+    enabled: bool,
+) -> (f32, f32) {
+    if !enabled || size.0 <= 0.0 || size.1 <= 0.0 {
+        return (0.0, 0.0);
+    }
+
+    let Some((x, y)) = pointer else {
+        return (0.0, 0.0);
+    };
+
+    let normalized_x = (x / size.0) * 2.0 - 1.0;
+    let normalized_y = (y / size.1) * 2.0 - 1.0;
+
+    (
+        normalized_x.clamp(-1.0, 1.0) * MAX_OFFSET,
+        normalized_y.clamp(-1.0, 1.0) * MAX_OFFSET,
+    )
+}
+
+/// CSS `ease`: smoothstep, `t²(3-2t)`.
+pub(crate) fn ease_in_out(progress: f32) -> f32 {
+    let t = progress.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Decodes `bytes` at no more than [`IMAGE_MAX_EDGE`] on its longest edge, and
+/// reports whether any pixel is transparent.
+pub(crate) fn decode_picture(bytes: &[u8]) -> Result<(Handle, Alpha), String> {
+    let image = image::load_from_memory(bytes).map_err(|error| error.to_string())?;
+    let (width, height) = (image.width(), image.height());
+
+    let scaled = if width.max(height) > IMAGE_MAX_EDGE {
+        let ratio = IMAGE_MAX_EDGE as f32 / width.max(height) as f32;
+        // The fast integer box down-scale: a triangle filter is smoother and an
+        // order of magnitude slower, and invisible under `image-fit: cover`.
+        image.thumbnail_exact(
+            ((width as f32 * ratio) as u32).max(1),
+            ((height as f32 * ratio) as u32).max(1),
+        )
+    } else {
+        image
+    };
+    let scaled = scaled.into_rgba8();
+    let alpha = if scaled.pixels().any(|pixel| pixel.0[3] < 250) {
+        Alpha::Translucent
+    } else {
+        Alpha::Opaque
+    };
+
+    Ok((
+        Handle::from_rgba(scaled.width(), scaled.height(), scaled.as_raw().clone()),
+        alpha,
+    ))
+}
 
 /// The wrapper's `1.12`: the pictures are drawn 1.12x the window so the pointer
 /// parallax can move inside the spill and the shifted screen still covers the
@@ -80,7 +227,7 @@ impl<'a> WindowBackground<'a> {
         if let Some(picture) = self.data.custom_a.clone() {
             layers = layers.push(
                 container(
-                    image(picture)
+                    image_widget(picture)
                         .width(Length::Fill)
                         .height(Length::Fill)
                         .content_fit(ContentFit::Cover)
@@ -94,7 +241,7 @@ impl<'a> WindowBackground<'a> {
         if let Some(picture) = self.data.custom_b.clone() {
             layers = layers.push(
                 container(
-                    image(picture)
+                    image_widget(picture)
                         .width(Length::Fill)
                         .height(Length::Fill)
                         .content_fit(ContentFit::Cover)
@@ -145,7 +292,10 @@ impl<'a> WindowBackground<'a> {
 mod tests {
     use iced::{Element, Length, Theme};
 
-    use super::{BackgroundData, WindowBackground};
+    use super::{
+        BURST_MS, BackgroundData, DEBOUNCE_MS, FADE_MS, OVERLAY_OFFSET_RATIO, WindowBackground,
+        damp_continuously, ease_in_out, overlay_offset_target, parallax_target,
+    };
     use crate::graphics::Tokens;
 
     #[test]
@@ -168,5 +318,67 @@ mod tests {
 
         assert_eq!(view.as_widget().size_hint().height, Length::Fill);
         let _ = Theme::Dark;
+    }
+    #[test]
+    fn the_burst_window_is_the_design_ones() {
+        assert_eq!(BURST_MS, 500);
+        assert_eq!(DEBOUNCE_MS, 200);
+        assert_eq!(FADE_MS, 400.0);
+    }
+
+    #[test]
+    fn the_ease_is_smoothstep() {
+        assert_eq!(ease_in_out(0.0), 0.0);
+        assert_eq!(ease_in_out(0.5), 0.5);
+        assert_eq!(ease_in_out(1.0), 1.0);
+    }
+
+    #[test]
+    fn the_parallax_is_the_pointer_normalised_to_four_pixels() {
+        assert_eq!(
+            parallax_target(Some((50.0, 50.0)), (100.0, 100.0), true),
+            (0.0, 0.0)
+        );
+        assert_eq!(
+            parallax_target(Some((100.0, 100.0)), (100.0, 100.0), true),
+            (4.0, 4.0)
+        );
+        assert_eq!(
+            parallax_target(Some((100.0, 100.0)), (100.0, 100.0), false),
+            (0.0, 0.0)
+        );
+        assert_eq!(parallax_target(None, (100.0, 100.0), true), (0.0, 0.0));
+    }
+
+    #[test]
+    fn the_edge_overlays_push_the_screen_apart() {
+        let settings_width = crate::overlays::settings::drawer_width(840.0) * OVERLAY_OFFSET_RATIO;
+        let notifications_width =
+            crate::overlays::notifications::PANEL_WIDTH * OVERLAY_OFFSET_RATIO;
+
+        assert_eq!(overlay_offset_target(false, false, 840.0), 0.0);
+        assert_eq!(overlay_offset_target(true, false, 840.0), settings_width);
+        assert_eq!(
+            overlay_offset_target(false, true, 840.0),
+            -notifications_width
+        );
+        assert_eq!(
+            overlay_offset_target(true, true, 840.0),
+            settings_width - notifications_width
+        );
+    }
+
+    #[test]
+    fn the_overlay_offset_damps_continuously() {
+        assert_eq!(damp_continuously(10.0, 30.0, 0.0), 10.0);
+
+        let midway = damp_continuously(0.0, 30.0, 16.0);
+        assert!(midway > 0.0 && midway < 15.0);
+
+        let half = damp_continuously(0.0, 30.0, 100.0);
+        assert!((half - 15.0).abs() < 1e-3);
+
+        let settled = damp_continuously(0.0, 30.0, 1200.0);
+        assert!((settled - 30.0).abs() < 0.01);
     }
 }

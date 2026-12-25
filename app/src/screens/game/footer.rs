@@ -49,7 +49,7 @@ use iced::{
     Theme, Vector, alignment, mouse, window,
 };
 
-use super::audio_visualizer::{self, AudioVisualizer};
+use crate::graphics::widgets::display::audio_visualizer::{self, AudioVisualizer};
 
 /// `height: 42px`: what the bar covers, the entry tiles being 56px tall and on
 /// the window's bottom edge.

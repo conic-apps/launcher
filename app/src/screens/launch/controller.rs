@@ -194,7 +194,7 @@ impl Event {
                 profile_name: account.get_profile_name(),
                 avatar: crate::services::accounts::account_head(
                     Some(account),
-                    crate::services::accounts::HERO_SIZE,
+                    crate::graphics::widgets::display::player_skin::HERO_SIZE,
                 ),
             },
         }
@@ -439,7 +439,7 @@ impl LaunchBinding {
             data.profile_name = account.get_profile_name();
             data.account_avatar = crate::services::accounts::account_head(
                 Some(&account),
-                crate::services::accounts::HERO_SIZE,
+                crate::graphics::widgets::display::player_skin::HERO_SIZE,
             );
         }
 

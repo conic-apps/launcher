@@ -11,7 +11,7 @@ impl App {
         // nothing else, which is what a boot with no data looks like.
         let background = crate::window::WindowBackground::new(
             self.shared.tokens,
-            self.background.data(&self.shared),
+            self.services.background.data(&self.shared),
         )
         .view()
         .map(|()| Message::Overlays(OverlayMessage::Escape));
@@ -24,7 +24,7 @@ impl App {
                 || self.overlays.account_panels.details_open
                 || self.overlays.account_panels.summary_open
                 || self.overlays.account_panels.add_open
-                || self.notifications.visible()
+                || self.services.notifications.visible()
                 || self.overlays.crash.is_visible()
                 || self.overlays.content_open
                 || self.overlays.instance_settings.panel_visible());
@@ -49,7 +49,7 @@ impl App {
             .height(iced::Length::Fill)
             .into();
         let screens: Element<'_, Message> =
-            iced::widget::Position::new(screens, self.background.screen_offset(), 0.0)
+            iced::widget::Position::new(screens, self.services.background.screen_offset(), 0.0)
                 .clip(true)
                 .into();
 
@@ -276,7 +276,7 @@ impl App {
             });
 
         let notifications = crate::overlays::notifications::overlay_layer(
-            &self.notifications,
+            &self.services.notifications,
             &self.shared.tasks,
             tokens,
         )
@@ -287,7 +287,7 @@ impl App {
         });
 
         let toasts = crate::overlays::notifications::toasts_layer(
-            &self.notifications,
+            &self.services.notifications,
             &self.shared.tasks,
             tokens,
         )
@@ -344,7 +344,7 @@ impl App {
             notifications,
             toasts,
             crash,
-            title_bar: self.title_bar.view(&self.shared),
+            title_bar: self.services.title_bar.view(&self.shared),
             palette,
             dialogs,
             tooltip,

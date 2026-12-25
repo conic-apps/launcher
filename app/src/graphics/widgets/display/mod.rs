@@ -6,8 +6,10 @@
 
 pub mod account_avatar;
 pub mod app_icon;
+pub mod audio_visualizer;
 pub mod empty_state;
 pub mod header_bar;
 pub mod instance_card;
 pub mod pill;
+pub mod player_skin;
 pub mod scrim;

@@ -80,26 +80,37 @@ impl Screen {
     }
 }
 
+pub(crate) struct Services {
+    pub(crate) notifications: crate::services::notifications::Notifications,
+    pub(crate) background: crate::services::background::Background,
+    #[allow(dead_code)]
+    pub(crate) centre: std::sync::Arc<crate::usecases::tasks::TaskCenter>,
+    pub(crate) tasks: crate::services::tasks::Tasks,
+    pub(crate) config: crate::services::config::ConfigBinding,
+    pub(crate) title_bar: TitleBar,
+}
+
+/// The parts an overlay's message handlers can reach outside the overlays.
+pub(crate) struct OverlayContext<'a> {
+    pub(crate) shared: &'a mut Shared,
+    pub(crate) screens: &'a mut Screens,
+    pub(crate) services: &'a mut Services,
+}
+
+/// The parts a screen's message handlers can reach outside the screens.
+pub(crate) struct ScreenContext<'a> {
+    pub(crate) shared: &'a mut Shared,
+    pub(crate) overlays: &'a mut Overlays,
+    pub(crate) services: &'a mut Services,
+}
+
 pub struct App {
     shared: Shared,
     /// The app-root overlays and their controllers.
     overlays: Overlays,
     /// The screens and their controllers.
     screens: Screens,
-    /// The notification centre, whose notices and previews several surfaces share.
-    notifications: crate::services::notifications::Notifications,
-    background: crate::services::background::Background,
-    /// The task centre: the one registry of downloads and installs. The launch
-    /// binding takes its exclusive lane.
-    #[allow(dead_code)]
-    centre: std::sync::Arc<crate::usecases::tasks::TaskCenter>,
-    /// What the centre reports, projected into `Shared::tasks`.
-    tasks: crate::services::tasks::Tasks,
-    /// `AppConfig.changed`: re-resolves the theme and the catalogue, then writes
-    /// the config back after a delay. The drawer and every other surface that
-    /// edits a setting publish [`Message::ConfigChanged`].
-    config: crate::services::config::ConfigBinding,
-    title_bar: TitleBar,
+    services: Services,
 }
 
 /// The shell's messages: its own navigation, and each screen's.
@@ -113,10 +124,6 @@ pub struct App {
 #[allow(dead_code)]
 #[derive(Clone)]
 pub enum Message {
-    /// `Navigation.navigate`. The shell answers a screen's own request with it
-    /// once the screens' controllers publish one.
-    #[allow(dead_code)]
-    Navigate(Screen),
     /// The window chrome's own.
     TitleBar(title_bar::Message),
     /// A setting was written: `AppConfig.changed`'s handler re-resolves what the
@@ -178,12 +185,14 @@ impl App {
             shared,
             overlays,
             screens,
-            notifications: crate::services::notifications::Notifications::new(),
-            background: crate::services::background::Background::new(),
-            centre,
-            tasks: crate::services::tasks::Tasks::new(),
-            config: crate::services::config::ConfigBinding::new(),
-            title_bar,
+            services: Services {
+                notifications: crate::services::notifications::Notifications::new(),
+                background: crate::services::background::Background::new(),
+                centre,
+                tasks: crate::services::tasks::Tasks::new(),
+                config: crate::services::config::ConfigBinding::new(),
+                title_bar,
+            },
         }
     }
 
@@ -201,7 +210,7 @@ impl App {
         if first_run {
             app.shared.navigation.current = Screen::Setup;
             app.shared.navigation.stage = crate::shared::TransitionStage::Starting;
-            app.sync_setup_screen();
+            app.screens.sync_setup_screen(&app.shared);
         }
 
         let size = iced::window::latest()
@@ -259,10 +268,10 @@ impl App {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         let navigation_before = self.shared.navigation.clone();
-        let open_before = self.overlay_open_snapshot();
+        let open_before = self.overlays.overlay_open_snapshot();
         let dialog_before = self.shared.dialogs.open;
         let settings_open_before = self.overlays.settings.is_open();
-        let notifications_visible_before = self.notifications.visible();
+        let notifications_visible_before = self.services.notifications.visible();
         let palette_visible_before = self.overlays.palette.visible();
         let content_open_before = self.overlays.content_open;
         let task = self.route(message);
@@ -270,7 +279,7 @@ impl App {
         let settle = self
             .overlays
             .layers
-            .track_closes(open_before, self.overlay_open_snapshot());
+            .track_closes(open_before, self.overlays.overlay_open_snapshot());
         let dialog_settle = self.track_dialog_close(dialog_before, self.shared.dialogs.open);
         let settings_open = if !settings_open_before && self.overlays.settings.is_open() {
             self.overlays
@@ -281,13 +290,14 @@ impl App {
             Task::none()
         };
         let overlay_offset = if settings_open_before != self.overlays.settings.is_open()
-            || notifications_visible_before != self.notifications.visible()
+            || notifications_visible_before != self.services.notifications.visible()
         {
-            self.background
+            self.services
+                .background
                 .update(
                     crate::services::background::Message::Overlays {
                         settings: self.overlays.settings.is_open(),
-                        notifications: self.notifications.visible(),
+                        notifications: self.services.notifications.visible(),
                     },
                     &mut self.shared,
                 )
@@ -303,20 +313,48 @@ impl App {
         } else {
             Task::none()
         };
-        let palette_scroll = self.sync_palette();
-        let content_sync = self.sync_content_instance();
+        let palette_scroll = {
+            let mut cx = OverlayContext {
+                shared: &mut self.shared,
+                screens: &mut self.screens,
+                services: &mut self.services,
+            };
+            self.overlays.sync_palette(&mut cx)
+        };
+        let content_sync = {
+            let mut cx = OverlayContext {
+                shared: &mut self.shared,
+                screens: &mut self.screens,
+                services: &mut self.services,
+            };
+            self.overlays.sync_content_instance(&mut cx)
+        };
         let content_resize = if !content_open_before && self.overlays.content_open {
-            self.resize_content(self.shared.window_size)
+            let window_size = self.shared.window_size;
+            let mut cx = OverlayContext {
+                shared: &mut self.shared,
+                screens: &mut self.screens,
+                services: &mut self.services,
+            };
+            self.overlays.resize_content(window_size, &mut cx)
         } else {
             Task::none()
         };
-        self.sync_content_detail_task();
+        {
+            let mut cx = OverlayContext {
+                shared: &mut self.shared,
+                screens: &mut self.screens,
+                services: &mut self.services,
+            };
+            self.overlays.sync_content_detail_task(&mut cx);
+        }
 
         // Everything a surface draws is projected after the message, not before
         // it: a listing that just landed, a setting that was just written and an
         // overlay that just opened are all in the frame that follows them.
         let install = self.screens.game_binding.list.current_id().and_then(|id| {
-            self.centre
+            self.services
+                .centre
                 .active_on(shared::task::TaskKind::GameInstall, id)
         });
         let mut data = self
@@ -328,8 +366,10 @@ impl App {
 
         // The bar's own projection: the chip, the field's placeholder and the
         // hotkey, none of which the widget can read for itself.
-        self.title_bar.set_data(self.title_bar_data());
-        self.title_bar.set_fullscreen(self.shared.window.fullscreen);
+        self.services.title_bar.set_data(self.title_bar_data());
+        self.services
+            .title_bar
+            .set_fullscreen(self.shared.window.fullscreen);
 
         // The create dialog's flag is the shell's: when it asks for that dialog the
         // binding resets its form and starts the manifest fetch.
@@ -406,14 +446,22 @@ impl App {
     /// One message, and what the shell does about it.
     fn route(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Navigate(screen) => self.navigate(screen),
             Message::TitleBar(inner) => self.title_bar_message(inner),
             Message::ConfigChanged => self.config_changed(),
             Message::Config(inner) => self.config_message(inner),
-            Message::Accounts(inner) => self.accounts_message(inner),
-            Message::Notifications(inner) => {
-                self.notifications.update(inner).map(Message::Notifications)
+            Message::Accounts(inner) => {
+                let mut cx = OverlayContext {
+                    shared: &mut self.shared,
+                    screens: &mut self.screens,
+                    services: &mut self.services,
+                };
+                self.overlays.accounts_message(inner, &mut cx)
             }
+            Message::Notifications(inner) => self
+                .services
+                .notifications
+                .update(inner)
+                .map(Message::Notifications),
             Message::TaskNotice(target) => self.task_notice(target),
             Message::Tasks(crate::services::tasks::Message::Event(event)) => {
                 self.tasks_event(event)
@@ -424,83 +472,22 @@ impl App {
             Message::Fullscreen(fullscreen) => self.fullscreen(fullscreen),
             Message::QuitRequested => self.quit_requested(),
             Message::FocusRequested => iced::window::latest().and_then(iced::window::gain_focus),
-            Message::Overlays(inner) => self.route_overlay(inner),
-            Message::Screens(inner) => self.route_screen(inner),
-        }
-    }
-
-    /// One overlay message, answered by the overlay it belongs to.
-    fn route_overlay(&mut self, message: OverlayMessage) -> Task<Message> {
-        match message {
-            OverlayMessage::Overlay(overlays::Message::AppScrim) => self.app_scrim(),
-            OverlayMessage::Overlay(overlays::Message::PaletteScrim) => self.palette_scrim(),
-            OverlayMessage::Overlay(inner) => self.route_overlay_surface(inner),
-            OverlayMessage::Escape => self.escape(),
-            OverlayMessage::Music(inner) => self.music_message(inner),
-            OverlayMessage::Settings(inner) => self.settings_message(inner),
-            OverlayMessage::Crash(inner) => self.crash_message(inner),
-            OverlayMessage::Dialogs(inner) => self.dialogs_message(inner),
-            OverlayMessage::DialogConfirm => self.dialog_confirm(),
-            OverlayMessage::DialogShortcut(index) => self.dialog_shortcut(index),
-            OverlayMessage::DialogLeaveSettled(generation) => self.dialog_leave_settled(generation),
-            OverlayMessage::InstanceSettings(inner) => self.instance_settings_message(inner),
-            OverlayMessage::News(inner) => self.news_message(inner),
-            OverlayMessage::NewsDetail(inner) => self.news_detail_message(inner),
-            OverlayMessage::CreateInstance(inner) => self.create_instance_message(inner),
-            OverlayMessage::Multiplayer(inner) => self.multiplayer_message(inner),
-            OverlayMessage::Content(inner) => self.content_message(inner),
-            OverlayMessage::WorldMap(inner) => self.world_map_message(inner),
-            OverlayMessage::ContentIgnored => self.content_ignored(),
-            OverlayMessage::Palette(inner) => self.palette_message(inner),
-            OverlayMessage::AccountAdd(inner) => self.account_add_flow(inner),
-            OverlayMessage::Details(inner) => self.details_message(inner),
-            OverlayMessage::InstanceMenuSettled => self.instance_menu_settled(),
-            OverlayMessage::OverlaySettled(slot, generation) => {
-                self.overlay_settled(slot, generation)
+            Message::Overlays(inner) => {
+                let mut cx = OverlayContext {
+                    shared: &mut self.shared,
+                    screens: &mut self.screens,
+                    services: &mut self.services,
+                };
+                self.overlays.route(inner, &mut cx)
             }
-            OverlayMessage::OpenDeleteInstance(instance) => self.open_delete_instance(instance),
-            OverlayMessage::ReopenInstanceSettings(id) => self.reopen_instance_settings(id),
-        }
-    }
-
-    /// A layered surface's own message, translated to its binding.
-    fn route_overlay_surface(&mut self, message: overlays::Message) -> Task<Message> {
-        match message {
-            overlays::Message::Settings(inner) => self.drawer(inner),
-            overlays::Message::Palette(inner) => self.palette_overlay_message(inner),
-            overlays::Message::Notifications(inner) => self.notice(inner),
-            overlays::Message::Music(inner) => self.player(inner),
-            overlays::Message::AccountSummary(inner) => self.account_summary(inner),
-            overlays::Message::AccountAdd(inner) => self.account_add_ui(inner),
-            overlays::Message::InstanceMenu(inner) => self.instance_menu_message(inner),
-            overlays::Message::AccountDetails(inner) => self.account_details(inner),
-            overlays::Message::Crash(inner) => self.crash_message(inner),
-            overlays::Message::News(news) => self.news_overlay_message(news),
-            overlays::Message::Dropdown(inner) => self.dropdown_overlay_message(inner),
-            other => {
-                log::debug!(target: "app", "an overlay reported {other:?}; its binding is not wired yet");
-
-                Task::none()
+            Message::Screens(inner) => {
+                let mut cx = ScreenContext {
+                    shared: &mut self.shared,
+                    overlays: &mut self.overlays,
+                    services: &mut self.services,
+                };
+                self.screens.route(inner, &mut cx)
             }
-        }
-    }
-
-    /// One screen message, answered by the screen it belongs to.
-    fn route_screen(&mut self, message: ScreenMessage) -> Task<Message> {
-        match message {
-            ScreenMessage::Game(inner) => self.game_message(inner),
-            ScreenMessage::Launch(inner) => self.launch_screen_message(inner),
-            ScreenMessage::Setup(inner) => self.wizard_message(inner),
-            ScreenMessage::Wizard(inner) => self.setup_binding_message(inner),
-            ScreenMessage::LaunchFlow(inner) => self.launch_flow(inner),
-            ScreenMessage::OpenLaunch => self.open_launch(),
-            ScreenMessage::InstancesSelecting(instances, id) => {
-                self.instances_selecting(instances, id)
-            }
-            ScreenMessage::Instances(instances) => self.instances_landed(instances),
-            ScreenMessage::QuickJoin(read) => self.quick_join_loaded(read),
-            ScreenMessage::SwapRunning => self.swap_running(),
-            ScreenMessage::Settled => self.settled(),
         }
     }
 
@@ -512,7 +499,8 @@ impl App {
                 .subscription(&self.shared, self.overlays.palette.visible())
                 .map(Message::Screens),
             crate::window::shortcuts::subscription(),
-            self.background
+            self.services
+                .background
                 .subscription(&self.shared)
                 .map(Message::Background),
             crate::services::tasks::subscription().map(Message::Tasks),
@@ -541,7 +529,7 @@ impl App {
 /// The pointer, for the background's parallax: its position while it is inside the
 /// window, and `None` once it leaves — leaving is a target of zero, not a position,
 /// so the picture eases back rather than snapping.
-pub(super) fn on_pointer(
+pub(crate) fn on_pointer(
     event: iced::Event,
     _status: iced::event::Status,
     _window: iced::window::Id,

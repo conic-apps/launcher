@@ -2,7 +2,7 @@ use super::*;
 use iced::Task;
 impl App {
     /// The title bar's window controls and actions.
-    pub(super) fn title_bar_message(&mut self, inner: title_bar::Message) -> Task<Message> {
+    pub(crate) fn title_bar_message(&mut self, inner: title_bar::Message) -> Task<Message> {
         use title_bar::Message as Bar;
 
         match inner {
@@ -21,21 +21,28 @@ impl App {
 
                 Task::none()
             }
-            Bar::OpenHome => Task::done(Message::Navigate(Screen::Game)),
+            Bar::OpenHome => Task::done(Message::Screens(ScreenMessage::Navigate(Screen::Game))),
             Bar::OpenSearch => Task::done(Message::Overlays(OverlayMessage::Palette(
                 crate::overlays::command_palette::controller::Message::Open,
             ))),
             Bar::OpenNotifications => {
-                if !self.notifications.visible() {
+                if !self.services.notifications.visible() {
                     crate::services::tasks::expire_previews(&mut self.shared);
                 }
-                self.notifications.toggle();
+                self.services.notifications.toggle();
 
                 Task::none()
             }
             Bar::OpenAccount => {
                 if self.overlays.account_panels.add_open {
-                    self.close_account_add();
+                    {
+                        let mut cx = OverlayContext {
+                            shared: &mut self.shared,
+                            screens: &mut self.screens,
+                            services: &mut self.services,
+                        };
+                        self.overlays.close_account_add(&mut cx);
+                    }
 
                     Task::none()
                 } else if self.overlays.account_panels.summary_open {
@@ -53,7 +60,14 @@ impl App {
                         crate::services::accounts::load(&mut self.shared).map(Message::Accounts)
                     }
                 } else {
-                    self.open_account_add()
+                    {
+                        let mut cx = OverlayContext {
+                            shared: &mut self.shared,
+                            screens: &mut self.screens,
+                            services: &mut self.services,
+                        };
+                        self.overlays.open_account_add(&mut cx)
+                    }
                 }
             }
             Bar::OpenNews => {
@@ -99,12 +113,12 @@ impl App {
             Bar::OpenMultiplayer => Task::done(Message::Overlays(OverlayMessage::Multiplayer(
                 crate::overlays::multiplayer::controller::Message::Open,
             ))),
-            other => self.title_bar.update(other, &mut self.shared),
+            other => self.services.title_bar.update(other, &mut self.shared),
         }
     }
 
     /// The title-bar properties, from what the shell knows.
-    pub(super) fn title_bar_data(&self) -> title_bar::TitleBarData {
+    pub(crate) fn title_bar_data(&self) -> title_bar::TitleBarData {
         let account = self.shared.accounts.current.as_ref();
 
         title_bar::TitleBarData {
@@ -112,7 +126,7 @@ impl App {
             command_palette_open: self.overlays.palette.visible(),
             multiplayer_open: self.overlays.multiplayer.visible(),
             news_open: self.overlays.news.visible() || self.overlays.news_detail_visible,
-            notifications_open: self.notifications.visible(),
+            notifications_open: self.services.notifications.visible(),
             account_summary_open: self.overlays.account_panels.summary_open,
             account_add_open: self.overlays.account_panels.add_open,
             account_name: account

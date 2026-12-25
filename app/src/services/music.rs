@@ -18,27 +18,6 @@
 //! transport for the length of a drag, putting back on [`Message::EndDrag`] what
 //! it stopped.
 //!
-//! What stays with the surface that owns it: the two phase machines (the 16ms
-//! `starting` frame, the 300ms spring entrance, the 180ms leave and the
-//! playlist's 200ms fold), which the overlay names as its caller's, and the window
-//! geometry the playlist's height clamps against, which the shell passes to the
-//! overlay.
-//!
-//! # Gaps
-//!
-//! * **The overlay's entrance and leave.** iced expresses neither a per-element
-//!   opacity nor a subtree scale, so the card appears at full strength, and the
-//!   frames are the shell's.
-//! * **A slider change with no press.** iced's slider reports a change from the
-//!   arrow keys and from Ctrl-wheel as well, with no release to pair it with. Such
-//!   a change pauses the transport and it takes a press-release on the bar to
-//!   resume.
-//! * **A disabled transport.** No control has a disabled state: with an empty
-//!   playlist `music::Player` returns early from every transport call, and the
-//!   card draws the i18n "No music" sentence.
-//! * **Eliding the track title and the playlist rows**: the text is clipped
-//!   instead, the gap every port of a text row carries.
-
 // No surface reads the player yet: the shell that owns the binding and mounts the
 // clock's subscription lands with the composition root. The allow goes away with
 // it.
@@ -46,14 +25,10 @@
 
 use std::sync::Arc;
 
-use iced::time::Duration;
 use iced::{Subscription, Task};
 
+use crate::graphics::widgets::display::audio_visualizer::{BarLevels, TICK};
 use crate::shared::Shared;
-
-/// The visualizer's frame rate: the analyser smooths on 60Hz and the visualizer
-/// reads it once per frame.
-pub const TICK: Duration = Duration::from_millis(16);
 
 /// The `MusicState` values the panel and the footer's visualizer draw.
 ///
@@ -135,7 +110,7 @@ pub struct MusicBinding {
     /// Whether the playlist popup is unfolded.
     playlist_open: bool,
     player: Option<music::Player>,
-    visualizer: AudioVisualizer,
+    bars: BarLevels,
     /// The playlist the projection was last built from, so the rows are not
     /// rebuilt on every tick. The `Arc` is replaced only when the folder is
     /// re-listed, making this a pointer comparison.
@@ -178,7 +153,7 @@ impl MusicBinding {
             panel_open: false,
             playlist_open: false,
             player,
-            visualizer: AudioVisualizer::default(),
+            bars: BarLevels::default(),
             playlist: None,
             volume: None,
             levels: Vec::new(),
@@ -258,11 +233,11 @@ impl MusicBinding {
                 self.apply(shared);
             }
             Message::Resized(bar_count) => {
-                self.visualizer.bar_count = bar_count;
+                self.bars.resize(bar_count);
                 if bar_count > 0
                     && let Some(player) = self.player.as_ref()
                 {
-                    player.set_fft_size(AudioVisualizer::fft_size_for_bars(bar_count));
+                    player.set_fft_size(BarLevels::fft_size_for_bars(bar_count));
                 }
                 self.apply(shared);
             }
@@ -439,9 +414,9 @@ impl MusicBinding {
             // reads them in place instead of the player handing out a copy sixty
             // times a second for a reader that copies again.
             let sample_rate = player.sample_rate();
-            let visualizer = &mut self.visualizer;
+            let bars = &mut self.bars;
             let levels = &mut self.levels;
-            player.with_spectrum(|bins| visualizer.sample(bins, sample_rate, levels));
+            player.with_spectrum(|bins| bars.sample(bins, sample_rate, levels));
             // The levels go out and the buffer comes back empty, ready for the
             // next frame.
             shared.music.levels = std::mem::take(&mut self.levels);
@@ -502,104 +477,6 @@ pub enum Message {
     Resized(usize),
 }
 
-/// The mapping of the analyser's bins onto bar heights.
-///
-/// Every bar is normalised against the loudest bar of the frame, which needs a
-/// pass over all of them first, and the decaying peak is state only a writer may
-/// keep — so this is neither a binding nor a constant.
-#[derive(Debug, Default)]
-struct AudioVisualizer {
-    bar_count: usize,
-    peak_level: f32,
-}
-
-impl AudioVisualizer {
-    const MIN_DB: f32 = -70.0;
-    const PEAK_DECAY: f32 = 0.97;
-    const MIN_PEAK_LEVEL: f32 = 0.05;
-    const BINS_PER_BAR: usize = 4;
-    const MIN_FFT_SIZE: usize = 256;
-    const MAX_FFT_SIZE: usize = 16384;
-    const MIN_FREQUENCY: f64 = 200.0;
-    const MAX_FREQUENCY: f64 = 4000.0;
-
-    /// The FFT size that keeps a roughly constant bins-per-bar ratio.
-    fn fft_size_for_bars(bar_count: usize) -> usize {
-        let bins = bar_count * Self::BINS_PER_BAR;
-        let mut size = Self::MIN_FFT_SIZE;
-        while size < bins * 2 {
-            size *= 2;
-        }
-
-        size.min(Self::MAX_FFT_SIZE)
-    }
-
-    /// One frame of bars: `bins` in dB turned into `bar_count` levels in `0..=1`.
-    ///
-    /// `out` is the caller's and is cleared first, so the same buffer can be
-    /// reused every frame rather than allocating sixty times a second.
-    fn sample(&mut self, bins: &[f32], sample_rate: f64, out: &mut Vec<f32>) {
-        out.clear();
-        if self.bar_count == 0 || bins.is_empty() || sample_rate <= 0.0 {
-            return;
-        }
-
-        let nyquist = sample_rate / 2.0;
-        let bin_count = bins.len();
-        let max_bin = ((bin_count as f64) * (Self::MAX_FREQUENCY / nyquist))
-            .round()
-            .max(1.0) as usize;
-        let min_bin = Self::min_bin(bin_count, nyquist, max_bin);
-        let min_log_bin = min_bin.max(1);
-
-        out.reserve(self.bar_count);
-        let mut frame_max = 0.0f32;
-        for bar in 0..self.bar_count {
-            let ratio = bar as f64 / self.bar_count as f64;
-            let position = min_log_bin as f64 * (max_bin as f64 / min_log_bin as f64).powf(ratio);
-            // The value interpolated between two bins, so a bar does not jump as
-            // the logarithmic spread moves across a bin edge.
-            let lower = (position.floor() as usize).min(max_bin);
-            let upper = (lower + 1).min(max_bin);
-            let fraction = (position - position.floor()) as f32;
-            let low = bins.get(lower).copied().unwrap_or(f32::NEG_INFINITY);
-            let high = bins.get(upper).copied().unwrap_or(f32::NEG_INFINITY);
-            let db = if low.is_finite() && high.is_finite() {
-                low + (high - low) * fraction
-            } else if high.is_finite() {
-                high
-            } else {
-                low
-            };
-            let value = if db <= Self::MIN_DB {
-                0.0
-            } else {
-                (db - Self::MIN_DB) / -Self::MIN_DB
-            };
-            if value > frame_max {
-                frame_max = value;
-            }
-            out.push(value);
-        }
-
-        self.peak_level = frame_max
-            .max(self.peak_level * Self::PEAK_DECAY)
-            .max(Self::MIN_PEAK_LEVEL);
-        let scale = 1.0 / self.peak_level;
-        for level in out.iter_mut() {
-            *level = (*level * scale).min(1.0);
-        }
-    }
-
-    fn min_bin(bin_count: usize, nyquist: f64, max_bin: usize) -> usize {
-        let bin = ((bin_count as f64) * (Self::MIN_FREQUENCY / nyquist))
-            .round()
-            .max(0.0) as usize;
-
-        bin.min(max_bin.saturating_sub(1))
-    }
-}
-
 /// Whether the 60Hz clock is worth running.
 ///
 /// A selection is asynchronous, so a track about to play is one the clock has to
@@ -649,7 +526,7 @@ mod tests {
             panel_open: false,
             playlist_open: false,
             player: None,
-            visualizer: AudioVisualizer::default(),
+            bars: BarLevels::default(),
             playlist: None,
             volume: None,
             levels: Vec::new(),
@@ -662,84 +539,6 @@ mod tests {
 
     fn shared() -> Shared {
         Shared::new(config::Config::default())
-    }
-
-    #[test]
-    fn the_fft_size_keeps_the_bins_per_bar_ratio() {
-        // 256 until twice the bins fit, capped at 16384.
-        assert_eq!(AudioVisualizer::fft_size_for_bars(32), 256);
-        assert_eq!(AudioVisualizer::fft_size_for_bars(64), 512);
-        assert_eq!(AudioVisualizer::fft_size_for_bars(140), 2048);
-        assert_eq!(AudioVisualizer::fft_size_for_bars(256), 2048);
-    }
-
-    #[test]
-    fn the_frequency_range_clamps_to_the_spectrum() {
-        // 48kHz, 1024 bins: 200Hz is bin 9 and 4000Hz is bin 171.
-        assert_eq!(AudioVisualizer::min_bin(1024, 24000.0, 171), 9);
-        // A range that starts above the top bin collapses to `max_bin - 1`, which
-        // is 0 here; `min_log_bin` in `sample` keeps the spread off bin 0 (0Hz).
-        assert_eq!(AudioVisualizer::min_bin(1024, 24000.0, 1), 0);
-    }
-
-    #[test]
-    fn a_quiet_frame_is_scaled_up_to_fill_the_range() {
-        // The frame's own peak is the divisor, so a very quiet signal still
-        // reaches the top of the range — that is the whole point of it.
-        let mut visualizer = AudioVisualizer {
-            bar_count: 32,
-            peak_level: 0.0,
-        };
-        let mut quiet = Vec::new();
-
-        visualizer.sample(&[-90.0; 1024], 48000.0, &mut quiet);
-
-        assert!(quiet.iter().all(|level| level.is_finite()));
-        assert!(quiet.iter().all(|level| (0.0..=1.0).contains(level)));
-    }
-
-    #[test]
-    fn silence_below_the_floor_draws_nothing() {
-        let mut visualizer = AudioVisualizer {
-            bar_count: 32,
-            peak_level: 0.0,
-        };
-        let mut levels = Vec::new();
-
-        // -100dB is below `MIN_DB` (-70), so every bar is 0 — and the peak then
-        // settles on `MIN_PEAK_LEVEL`, which is what keeps the noise floor from
-        // being divided by zero.
-        visualizer.sample(&[-100.0; 1024], 48000.0, &mut levels);
-
-        assert!(levels.iter().all(|level| *level == 0.0));
-        assert_eq!(visualizer.peak_level, AudioVisualizer::MIN_PEAK_LEVEL);
-    }
-
-    #[test]
-    fn no_bars_means_no_levels() {
-        let mut visualizer = AudioVisualizer::default();
-        let mut levels = Vec::new();
-
-        visualizer.sample(&[0.0; 1024], 48000.0, &mut levels);
-
-        assert!(levels.is_empty());
-    }
-
-    #[test]
-    fn a_frame_reuses_the_callers_buffer() {
-        // The visualizer runs sixty times a second and hands the same `Vec` round
-        // every time; a frame must replace its contents rather than append to
-        // them.
-        let mut visualizer = AudioVisualizer {
-            bar_count: 8,
-            peak_level: 0.0,
-        };
-        let mut levels = Vec::new();
-
-        visualizer.sample(&[-20.0; 1024], 48000.0, &mut levels);
-        assert_eq!(levels.len(), 8);
-        visualizer.sample(&[-20.0; 1024], 48000.0, &mut levels);
-        assert_eq!(levels.len(), 8, "a second frame appended to the first");
     }
 
     #[test]

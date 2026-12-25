@@ -22,6 +22,113 @@
 //!   [`iced::widget::Faded`], which fades the bar and its geometry as one picture.
 //! * The live bars are drawn from the levels they were handed.
 
+use std::time::Duration;
+
+/// The visualizer's frame rate: the analyser smooths on 60Hz and the visualizer
+/// reads it once per frame.
+pub(crate) const TICK: Duration = Duration::from_millis(16);
+
+/// The mapping of the analyser's bins onto bar heights.
+///
+/// Every bar is normalised against the loudest bar of the frame, which needs a
+/// pass over all of them first, and the decaying peak is state only a writer may
+/// keep.
+#[derive(Debug, Default)]
+pub(crate) struct BarLevels {
+    bar_count: usize,
+    peak_level: f32,
+}
+
+impl BarLevels {
+    const MIN_DB: f32 = -70.0;
+    const PEAK_DECAY: f32 = 0.97;
+    const MIN_PEAK_LEVEL: f32 = 0.05;
+    const BINS_PER_BAR: usize = 4;
+    const MIN_FFT_SIZE: usize = 256;
+    const MAX_FFT_SIZE: usize = 16384;
+    const MIN_FREQUENCY: f64 = 200.0;
+    const MAX_FREQUENCY: f64 = 4000.0;
+
+    /// The FFT size that keeps a roughly constant bins-per-bar ratio.
+    pub(crate) fn fft_size_for_bars(bar_count: usize) -> usize {
+        let bins = bar_count * Self::BINS_PER_BAR;
+        let mut size = Self::MIN_FFT_SIZE;
+        while size < bins * 2 {
+            size *= 2;
+        }
+
+        size.min(Self::MAX_FFT_SIZE)
+    }
+
+    /// Sets the number of bars the next frame maps to.
+    pub(crate) fn resize(&mut self, bar_count: usize) {
+        self.bar_count = bar_count;
+    }
+
+    /// One frame of bars: `bins` in dB turned into `bar_count` levels in `0..=1`.
+    ///
+    /// `out` is the caller's and is cleared first, so the same buffer can be
+    /// reused every frame rather than allocating sixty times a second.
+    pub(crate) fn sample(&mut self, bins: &[f32], sample_rate: f64, out: &mut Vec<f32>) {
+        out.clear();
+        if self.bar_count == 0 || bins.is_empty() || sample_rate <= 0.0 {
+            return;
+        }
+
+        let nyquist = sample_rate / 2.0;
+        let bin_count = bins.len();
+        let max_bin = ((bin_count as f64) * (Self::MAX_FREQUENCY / nyquist))
+            .round()
+            .max(1.0) as usize;
+        let min_bin = Self::min_bin(bin_count, nyquist, max_bin);
+        let min_log_bin = min_bin.max(1);
+
+        out.reserve(self.bar_count);
+        let mut frame_max = 0.0f32;
+        for bar in 0..self.bar_count {
+            let ratio = bar as f64 / self.bar_count as f64;
+            let position = min_log_bin as f64 * (max_bin as f64 / min_log_bin as f64).powf(ratio);
+            let lower = (position.floor() as usize).min(max_bin);
+            let upper = (lower + 1).min(max_bin);
+            let fraction = (position - position.floor()) as f32;
+            let low = bins.get(lower).copied().unwrap_or(f32::NEG_INFINITY);
+            let high = bins.get(upper).copied().unwrap_or(f32::NEG_INFINITY);
+            let db = if low.is_finite() && high.is_finite() {
+                low + (high - low) * fraction
+            } else if high.is_finite() {
+                high
+            } else {
+                low
+            };
+            let value = if db <= Self::MIN_DB {
+                0.0
+            } else {
+                (db - Self::MIN_DB) / -Self::MIN_DB
+            };
+            if value > frame_max {
+                frame_max = value;
+            }
+            out.push(value);
+        }
+
+        self.peak_level = frame_max
+            .max(self.peak_level * Self::PEAK_DECAY)
+            .max(Self::MIN_PEAK_LEVEL);
+        let scale = 1.0 / self.peak_level;
+        for level in out.iter_mut() {
+            *level = (*level * scale).min(1.0);
+        }
+    }
+
+    fn min_bin(bin_count: usize, nyquist: f64, max_bin: usize) -> usize {
+        let bin = ((bin_count as f64) * (Self::MIN_FREQUENCY / nyquist))
+            .round()
+            .max(0.0) as usize;
+
+        bin.min(max_bin.saturating_sub(1))
+    }
+}
+
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Tree, tree};
@@ -347,7 +454,7 @@ impl<'a> From<Bars<'a>> for Element<'a, Message> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AudioVisualizer, MAX_BAR_COUNT, MIN_BAR_COUNT};
+    use super::{AudioVisualizer, BarLevels, MAX_BAR_COUNT, MIN_BAR_COUNT};
     use crate::graphics::Tokens;
     use iced::{Element, Length};
 

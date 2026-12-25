@@ -21,6 +21,7 @@ use iced::{Element, Task};
 use uuid::Uuid;
 
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::display::player_skin;
 use crate::overlays::account_add::account_add_microsoft::{self, Link};
 use crate::overlays::account_add::account_add_offline;
 use crate::overlays::account_add::account_add_yggdrasil::{self, YggdrasilProfileItem};
@@ -35,9 +36,6 @@ use crate::shared::Shared;
 /// sooner the moment the code arrives, the user switches to the device code, or
 /// the overlay closes.
 const AUTH_CODE_TIMEOUT: Duration = Duration::from_secs(600);
-
-/// The Yggdrasil profile chooser cuts heads at 28px.
-const PROFILE_HEAD_SIZE: u32 = 28;
 
 /// The five characters the callback page uses for the launcher's font stack.
 const CALLBACK_FONT_FAMILY: &str = "'Nunito', 'Comfortaa', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif, 'Yu Gothic UI', 'Microsoft YaHei UI'";
@@ -937,7 +935,10 @@ impl AccountAddFlow {
                     name: profile.name.clone(),
                     added,
                     selected: false,
-                    avatar: accounts::yggdrasil_profile_head(profile, PROFILE_HEAD_SIZE),
+                    avatar: accounts::yggdrasil_profile_head(
+                        profile,
+                        player_skin::PROFILE_HEAD_SIZE,
+                    ),
                 }
             })
             .collect()

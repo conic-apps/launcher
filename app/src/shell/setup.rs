@@ -3,27 +3,30 @@ use super::*;
 use crate::screens::setup::account as setup_account;
 use iced::Task;
 
-impl App {
+impl Screens {
     /// Rebuilds the wizard's projection from the controller and the config.
-    pub(super) fn sync_setup_screen(&mut self) {
-        let data = self.screens.setup_binding.data(&self.shared);
-        self.screens.setup.set_data(data);
+    pub(crate) fn sync_setup_screen(&mut self, shared: &Shared) {
+        let data = self.setup_binding.data(shared);
+        self.setup.set_data(data);
     }
 
     /// Posts the reminder for a visit that ended without finishing or skipping.
-    pub(super) fn push_setup_reminder(&mut self) -> Task<Message> {
+    pub(crate) fn push_setup_reminder(&mut self, services: &mut Services) -> Task<Message> {
         let notice = crate::screens::setup::controller::abandoned_notice(
             crate::screens::setup::request_reopen,
         );
 
-        self.notifications.push(notice).map(Message::Notifications)
+        services
+            .notifications
+            .push(notice)
+            .map(Message::Notifications)
     }
 
     /// The wizard's press, as its binding names it.
     ///
     /// `None` for the ones the screen owns: the step machine, the two halves of
     /// the beat, and the add-account step, which is its own flow.
-    pub(super) fn route_setup(
+    pub(crate) fn route_setup(
         &self,
         message: screens::setup::Message,
         was_first_step: bool,
@@ -73,57 +76,52 @@ impl App {
         }
     }
 
-    pub(super) fn wizard_message(&mut self, inner: screens::setup::Message) -> Task<Message> {
-        let shown_before = self.screens.setup.shown();
-        let add_shown_before = self.screens.setup.is_add_account_shown();
+    pub(crate) fn wizard_message(
+        &mut self,
+        inner: screens::setup::Message,
+        cx: &mut ScreenContext<'_>,
+    ) -> Task<Message> {
+        let shown_before = self.setup.shown();
+        let add_shown_before = self.setup.is_add_account_shown();
         // `Next` moves the screen's requested step, so the last-step test has
         // to be read before that update: moving *onto* the last step is not the
         // same press as pressing forward on it. A second press while the last
         // step is still sliding in is ignored rather than finishing early.
-        let was_first_step = self.screens.setup.is_first_step()
-            && self.screens.setup.shown() == self.screens.setup.requested();
-        let was_last_step = self.screens.setup.is_last_step()
-            && self.screens.setup.shown() == self.screens.setup.requested();
+        let was_first_step =
+            self.setup.is_first_step() && self.setup.shown() == self.setup.requested();
+        let was_last_step =
+            self.setup.is_last_step() && self.setup.shown() == self.setup.requested();
         let task = self
-            .screens
             .update(
                 ScreenMessage::Setup(inner.clone()),
-                &mut self.shared,
-                &mut self.overlays.dropdown,
+                &mut *cx.shared,
+                &mut cx.overlays.dropdown,
             )
             .map(Message::Screens);
         let mut tasks = vec![task];
 
-        if add_shown_before
-            && !matches!(
-                self.screens.setup.requested(),
-                screens::setup::Step::AddAccount
-            )
-        {
+        if add_shown_before && !matches!(self.setup.requested(), screens::setup::Step::AddAccount) {
             let close = self
-                .screens
                 .setup_binding
-                .close_account(&self.shared)
+                .close_account(&*cx.shared)
                 .map(|inner| Message::Screens(ScreenMessage::Wizard(inner)));
             tasks.push(close);
         }
 
-        let shown_after = self.screens.setup.shown();
+        let shown_after = self.setup.shown();
         if shown_after != shown_before {
             match shown_after {
                 screens::setup::Step::JavaSettings => {
                     let task = self
-                        .screens
                         .setup_binding
-                        .step_shown(screens::setup::Step::JavaSettings, &mut self.shared)
+                        .step_shown(screens::setup::Step::JavaSettings, &mut *cx.shared)
                         .map(|inner| Message::Screens(ScreenMessage::Wizard(inner)));
                     tasks.push(task);
                 }
                 screens::setup::Step::AddAccount => {
                     let task = self
-                        .screens
                         .setup_binding
-                        .account_mounted(&self.shared)
+                        .account_mounted(&*cx.shared)
                         .map(|inner| Message::Screens(ScreenMessage::Wizard(inner)));
                     tasks.push(task);
                 }
@@ -133,21 +131,21 @@ impl App {
 
         if let Some(binding) = self.route_setup(inner, was_first_step, was_last_step) {
             let task = self
-                .screens
                 .setup_binding
-                .update(binding, &mut self.shared)
+                .update(binding, &mut *cx.shared)
                 .map(|inner| Message::Screens(ScreenMessage::Wizard(inner)));
             tasks.push(task);
         }
 
-        self.sync_setup_screen();
+        self.sync_setup_screen(cx.shared);
 
         Task::batch(tasks)
     }
 
-    pub(super) fn setup_binding_message(
+    pub(crate) fn setup_binding_message(
         &mut self,
         inner: crate::screens::setup::controller::Message,
+        cx: &mut ScreenContext<'_>,
     ) -> Task<Message> {
         use crate::screens::setup::controller::Message as Binding;
 
@@ -157,26 +155,25 @@ impl App {
         let created = matches!(&inner, Binding::Created { result: Ok(_), .. });
 
         let task = self
-            .screens
             .setup_binding
-            .update(inner, &mut self.shared)
+            .update(inner, &mut *cx.shared)
             .map(|inner| Message::Screens(ScreenMessage::Wizard(inner)));
         let mut tasks = vec![task];
 
         if config_changed {
-            tasks.push(self.config_changed());
+            tasks.push(Task::done(Message::ConfigChanged));
         }
         if account_added {
-            tasks.push(crate::services::accounts::added(&mut self.shared).map(Message::Accounts));
+            tasks.push(crate::services::accounts::added(&mut *cx.shared).map(Message::Accounts));
         }
         if abandoned {
-            tasks.push(self.push_setup_reminder());
+            tasks.push(self.push_setup_reminder(cx.services));
         }
         if created {
             tasks.push(self.reload_instances());
         }
 
-        self.sync_setup_screen();
+        self.sync_setup_screen(cx.shared);
 
         Task::batch(tasks)
     }

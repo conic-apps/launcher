@@ -161,6 +161,7 @@ pub fn view<'a, M: 'a>(layers: Layers<'a, M>) -> Element<'a, M> {
 /// absent, so an overlay appearing or leaving never shifts a sibling's widget
 /// tree and replays its entrance animation.
 fn layer_slot<'a, M: 'a>(layer: Option<Element<'a, M>>) -> Element<'a, M> {
+    // NOTE: iced pairs child state trees by position, so skipping a missing layer would shift every later layer's state tree and replay its animations.
     layer.unwrap_or_else(|| {
         iced::widget::Space::new()
             .width(Length::Fill)

@@ -64,9 +64,11 @@ const PANEL_FADE: Duration = Duration::from_millis(300);
 const ROW_ENTER: Duration = Duration::from_millis(240);
 const ROW_LEAVE: Duration = Duration::from_millis(200);
 const ROW_FADE_LEAVE: Duration = Duration::from_millis(160);
-const CLEAR_STAGGER: Duration = Duration::from_millis(40);
-const PREVIEW_LIFETIME: Duration = Duration::from_secs(5);
-const PREVIEW_LEAVE: Duration = Duration::from_millis(220);
+pub(crate) const CLEAR_STAGGER: Duration = Duration::from_millis(40);
+pub(crate) const PREVIEW_LIFETIME: Duration = Duration::from_secs(5);
+pub(crate) const PREVIEW_LEAVE: Duration = Duration::from_millis(220);
+/// The last row's own exit, after the stagger: the clear timer waits for it.
+pub(crate) const CLEAR_LEAVE: Duration = Duration::from_millis(220);
 
 /// `NotificationRow`'s `fall-timer`: how long the toast's toss runs.
 const FALL_DURATION: Duration = Duration::from_millis(450);

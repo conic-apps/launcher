@@ -2,15 +2,15 @@ use super::game::open_instance_folder;
 use super::*;
 use iced::Task;
 
-impl App {
+impl Overlays {
     /// The instance list's context menu.
     ///
     /// Every row is a press the game screen already names — the summary's pill,
     /// the drawer, the star, the folder, the repair and the delete dialog — so this
     /// is a translation, not new behaviour.
     /// Closes the menu over the 200ms its reveal takes to shrink back.
-    pub(super) fn close_instance_menu(&mut self) -> Task<Message> {
-        self.overlays.instance_menu.begin_close();
+    pub(crate) fn close_instance_menu(&mut self, _cx: &mut OverlayContext<'_>) -> Task<Message> {
+        self.instance_menu.begin_close();
 
         Task::perform(
             async {
@@ -20,42 +20,41 @@ impl App {
         )
     }
 
-    pub(super) fn instance_menu_message(
+    pub(crate) fn instance_menu_message(
         &mut self,
         message: iced_ui_instance_menu::Message,
+        cx: &mut OverlayContext<'_>,
     ) -> Task<Message> {
         use iced_ui_instance_menu::Message as Menu;
 
         // Every item acts on the card the menu was raised over: a right-click
         // does not select it, so the current instance is only the fallback.
-        let key = self.overlays.instance_menu.key.clone().or_else(|| {
-            self.screens
-                .game_binding
-                .list
-                .current_id()
-                .map(str::to_owned)
-        });
+        let key = self
+            .instance_menu
+            .key
+            .clone()
+            .or_else(|| cx.screens.game_binding.list.current_id().map(str::to_owned));
 
         match message {
-            Menu::Close => self.close_instance_menu(),
+            Menu::Close => self.close_instance_menu(cx),
             Menu::Primary => {
                 let task = match key {
-                    Some(key) => self.menu_primary(&key),
+                    Some(key) => self.menu_primary(&key, cx),
                     None => Task::none(),
                 };
 
-                Task::batch([self.close_instance_menu(), task])
+                Task::batch([self.close_instance_menu(cx), task])
             }
             // `Instance settings` is the one item that switches the selection: the
             // drawer edits the game screen's current instance.
             Menu::InstanceSettings => {
                 let task = match key {
                     Some(key) => {
-                        self.screens.game_binding.list.select(&key);
+                        cx.screens.game_binding.list.select(&key);
 
                         Task::batch([
-                            self.refresh_quick_join(),
-                            self.push_background_instance(),
+                            cx.screens.refresh_quick_join(),
+                            cx.screens.push_background_instance(),
                             crate::overlays::instance_settings::controller::InstanceSettings::open(
                                 &key,
                             )
@@ -67,27 +66,27 @@ impl App {
                     None => Task::none(),
                 };
 
-                Task::batch([self.close_instance_menu(), task])
+                Task::batch([self.close_instance_menu(cx), task])
             }
             Menu::ToggleStarred => {
                 let task = match key {
-                    Some(key) => self.toggle_starred(&key),
+                    Some(key) => self.toggle_starred(&key, cx),
                     None => Task::none(),
                 };
 
-                Task::batch([self.close_instance_menu(), task])
+                Task::batch([self.close_instance_menu(cx), task])
             }
             Menu::OpenFolder => {
                 if let Some(key) = &key {
                     open_instance_folder(key);
                 }
 
-                self.close_instance_menu()
+                self.close_instance_menu(cx)
             }
             Menu::RepairInstall => {
                 log::debug!(target: "app", "the menu asked to repair the install");
 
-                self.close_instance_menu()
+                self.close_instance_menu(cx)
             }
             Menu::DeleteInstance => {
                 let task = match key {
@@ -102,7 +101,7 @@ impl App {
                     None => Task::none(),
                 };
 
-                Task::batch([self.close_instance_menu(), task])
+                Task::batch([self.close_instance_menu(cx), task])
             }
         }
     }
@@ -110,8 +109,8 @@ impl App {
     /// The instance menu's first row, which follows the state the menu named:
     /// stop asks first, download and launch are the same flow, and cancel drops a
     /// running task.
-    pub(super) fn menu_primary(&mut self, key: &str) -> Task<Message> {
-        let Some(instance) = self
+    pub(crate) fn menu_primary(&mut self, key: &str, cx: &mut OverlayContext<'_>) -> Task<Message> {
+        let Some(instance) = cx
             .screens
             .game_binding
             .list
@@ -123,29 +122,28 @@ impl App {
             return Task::none();
         };
 
-        if self
+        if cx
             .shared
             .sessions
             .running
             .iter()
             .any(|s| s.id == instance.id)
         {
-            self.overlays
-                .dialogs
-                .raise_stop_game(&mut self.shared, &instance.id);
+            self.dialogs.raise_stop_game(&mut *cx.shared, &instance.id);
 
             return Task::none();
         }
 
-        if let Some(task) = self
+        if let Some(task) = cx
+            .services
             .centre
             .active_on(shared::task::TaskKind::GameInstall, &instance.id)
         {
-            return self.cancel_task(task.id);
+            return self.cancel_task(task.id, cx);
         }
 
         if !instance.installed {
-            return self.start_install(instance);
+            return self.start_install(instance, cx);
         }
 
         Task::done(Message::Screens(ScreenMessage::LaunchFlow(
@@ -155,8 +153,12 @@ impl App {
 
     /// `toggle-starred` on one instance: the "starred" group is the marker, so
     /// the write is the group list and the listing is re-read after it.
-    pub(super) fn toggle_starred(&mut self, key: &str) -> Task<Message> {
-        let Some(instance) = self
+    pub(crate) fn toggle_starred(
+        &mut self,
+        key: &str,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<Message> {
+        let Some(instance) = cx
             .screens
             .game_binding
             .list
@@ -177,7 +179,7 @@ impl App {
         }
         config.group = Some(groups);
         let id = instance.id;
-        let sort = self.screens.game_binding.list.sort();
+        let sort = cx.screens.game_binding.list.sort();
 
         Task::perform(
             async move {
@@ -192,8 +194,8 @@ impl App {
         )
     }
 
-    pub(super) fn instance_menu_settled(&mut self) -> Task<Message> {
-        self.overlays.instance_menu.settled();
+    pub(crate) fn instance_menu_settled(&mut self, _cx: &mut OverlayContext<'_>) -> Task<Message> {
+        self.instance_menu.settled();
 
         Task::none()
     }

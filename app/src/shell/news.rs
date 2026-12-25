@@ -1,20 +1,23 @@
 use super::*;
 use iced::Task;
 
-impl App {
+impl Overlays {
     /// A card in the flow was pressed: a changelog opens over the list, a news
     /// card opens its link in the browser.
-    pub(super) fn open_news_card(&mut self, id: &str) -> Task<Message> {
-        let Some(entry) = self.overlays.news.changelog(id).cloned() else {
-            return match self.overlays.news.news_item(id) {
+    pub(crate) fn open_news_card(
+        &mut self,
+        id: &str,
+        _cx: &mut OverlayContext<'_>,
+    ) -> Task<Message> {
+        let Some(entry) = self.news.changelog(id).cloned() else {
+            return match self.news.news_item(id) {
                 Some(item) => open_external_url(&item.read_more),
                 None => Task::none(),
             };
         };
 
-        self.overlays.news_detail_visible = true;
+        self.news_detail_visible = true;
         let open = self
-            .overlays
             .news_detail
             .update(crate::overlays::news::detail::Message::open(&entry))
             .map(|inner| Message::Overlays(OverlayMessage::NewsDetail(inner)));
@@ -30,15 +33,16 @@ impl App {
     }
 
     /// The news overlay's component messages, translated to its controller.
-    pub(super) fn news_overlay_message(
+    pub(crate) fn news_overlay_message(
         &mut self,
         news: crate::overlays::news::Message,
+        cx: &mut OverlayContext<'_>,
     ) -> Task<Message> {
         use crate::overlays::news::Message as NewsUi;
 
         match news {
             NewsUi::Close => {
-                self.overlays.news_detail_visible = false;
+                self.news_detail_visible = false;
 
                 Task::done(Message::Overlays(OverlayMessage::News(
                     crate::overlays::news::controller::Message::Closed,
@@ -58,14 +62,13 @@ impl App {
             NewsUi::ChipClicked { row, value } => Task::done(Message::Overlays(
                 OverlayMessage::News(crate::overlays::news::controller::chip_filter(&row, &value)),
             )),
-            NewsUi::CardClicked(id) => self.open_news_card(&id),
+            NewsUi::CardClicked(id) => self.open_news_card(&id, cx),
             NewsUi::CloseDetail | NewsUi::DetailHidden => {
-                self.overlays.news_detail_visible = false;
+                self.news_detail_visible = false;
 
                 Task::none()
             }
             NewsUi::DetailScrolled(viewport) => self
-                .overlays
                 .news_detail
                 .update(crate::overlays::news::detail::Message::Scrolled(viewport))
                 .map(|inner| Message::Overlays(OverlayMessage::NewsDetail(inner))),
@@ -73,7 +76,6 @@ impl App {
                 crate::overlays::news::detail::Message::Link(url),
             ))),
             NewsUi::DetailSection(index) => self
-                .overlays
                 .news_detail
                 .update(crate::overlays::news::detail::Message::SectionToggled(
                     index,
@@ -82,22 +84,22 @@ impl App {
         }
     }
 
-    pub(super) fn news_message(
+    pub(crate) fn news_message(
         &mut self,
         inner: crate::overlays::news::controller::Message,
+        cx: &mut OverlayContext<'_>,
     ) -> Task<Message> {
-        self.overlays
-            .news
-            .update(inner, &self.shared)
+        self.news
+            .update(inner, &*cx.shared)
             .map(|inner| Message::Overlays(OverlayMessage::News(inner)))
     }
 
-    pub(super) fn news_detail_message(
+    pub(crate) fn news_detail_message(
         &mut self,
         inner: crate::overlays::news::detail::Message,
+        _cx: &mut OverlayContext<'_>,
     ) -> Task<Message> {
-        self.overlays
-            .news_detail
+        self.news_detail
             .update(inner)
             .map(|inner| Message::Overlays(OverlayMessage::NewsDetail(inner)))
     }

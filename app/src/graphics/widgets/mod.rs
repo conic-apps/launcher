@@ -39,6 +39,7 @@ pub use controls::switch::Switch;
 pub use controls::tooltip::TooltipArea;
 pub use display::account_avatar::AccountAvatar;
 pub use display::app_icon::AppIcon;
+pub use display::audio_visualizer::AudioVisualizer;
 pub use display::empty_state::{EmptyState, loading_state};
 pub use display::header_bar::HeaderBar;
 pub use display::instance_card::{InstanceCard, tag_color};
