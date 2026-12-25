@@ -12,22 +12,12 @@ use super::shared::Shared;
 use super::window::title_bar::TitleBar;
 
 mod config_events;
-mod navigation;
 mod tasks;
 mod view;
 
 use crate::overlays::state::{Message as OverlayMessage, OverlayContext, Overlays};
-use crate::screens::{Message as ScreenMessage, ScreenContext};
+use crate::screens::{Message as ScreenMessage, Screen, ScreenContext};
 use crate::services::Services;
-
-/// The screens the shell navigates between.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Screen {
-    Setup,
-    #[default]
-    Game,
-    Launch,
-}
 
 pub struct App {
     shared: Shared,
@@ -121,7 +111,7 @@ impl App {
         let first_run = !app.shared.config.setup_completed;
         if first_run {
             app.shared.navigation.current = Screen::Setup;
-            app.shared.navigation.stage = crate::shared::TransitionStage::Starting;
+            app.shared.navigation.stage = crate::screens::TransitionStage::Starting;
             app.screens.sync_setup_screen(&app.shared);
         }
 
@@ -147,13 +137,13 @@ impl App {
             Task::batch([
                 Task::perform(
                     async {
-                        tokio::time::sleep(crate::shared::SETTLE).await;
+                        tokio::time::sleep(crate::screens::SETTLE).await;
                     },
                     |()| Message::Screens(ScreenMessage::SwapRunning),
                 ),
                 Task::perform(
                     async {
-                        tokio::time::sleep(crate::shared::SETTLE + crate::shared::SWAP).await;
+                        tokio::time::sleep(crate::screens::SETTLE + crate::screens::SWAP).await;
                     },
                     |()| Message::Screens(ScreenMessage::Settled),
                 ),
@@ -185,7 +175,12 @@ impl App {
         let command_palette_visible_before = self.overlays.command_palette.visible();
         let content_open_before = self.overlays.content_open;
         let task = self.route(message);
-        let navigation = self.reconcile_navigation(&navigation_before);
+        let navigation = self.screens.reconcile_navigation(
+            &mut self.shared,
+            &mut self.overlays,
+            &mut self.services,
+            &navigation_before,
+        );
         let settle = self
             .overlays
             .layers

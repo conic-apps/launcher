@@ -16,7 +16,10 @@
 
 pub mod game;
 pub mod launch;
+pub mod navigation;
 pub mod setup;
+
+pub use navigation::{Navigation, SETTLE, SWAP, Screen, TransitionStage};
 
 use iced::widget::Space;
 use iced::{Element, Length, Subscription, Task};
@@ -24,7 +27,6 @@ use iced::{Element, Length, Subscription, Task};
 use crate::graphics::widgets::Scrim;
 
 use super::shared::Shared;
-use super::shell::Screen;
 
 /// The parts a screen's message handlers can reach outside the screens.
 pub(crate) struct ScreenContext<'a> {
@@ -226,37 +228,6 @@ fn active(screen: Screen, current: Screen, leaving: Option<Screen>) -> bool {
     match screen {
         Screen::Launch => current == Screen::Launch,
         _ => current == screen || leaving == Some(screen),
-    }
-}
-
-use crate::shell::Message as ShellMessage;
-
-impl Screens {
-    /// `Navigation.navigate`.
-    pub(crate) fn navigate(
-        &mut self,
-        screen: Screen,
-        cx: &mut ScreenContext<'_>,
-    ) -> Task<ShellMessage> {
-        cx.shared.navigation.navigate(screen);
-
-        Task::none()
-    }
-
-    /// The start hold elapsed; the outgoing screen begins its exit.
-    pub(crate) fn swap_running(&mut self, cx: &mut ScreenContext<'_>) -> Task<ShellMessage> {
-        cx.shared.navigation.stage = crate::shared::TransitionStage::Running;
-
-        Task::none()
-    }
-
-    /// The swap's exit finished; the outgoing screen unmounts.
-    pub(crate) fn settled(&mut self, cx: &mut ScreenContext<'_>) -> Task<ShellMessage> {
-        cx.shared.navigation.leaving = None;
-        cx.shared.navigation.stage = crate::shared::TransitionStage::Idle;
-        self.leaving = None;
-
-        Task::none()
     }
 }
 

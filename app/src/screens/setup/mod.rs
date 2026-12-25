@@ -604,8 +604,8 @@ impl SetupScreen {
     /// `ScreenMotion.phase("setup") == "shown"`: the wizard is at rest, or held
     /// at its start values while the swap's first frame plays.
     fn motion_shown(&self, shared: &Shared) -> bool {
-        use crate::shared::TransitionStage;
-        use crate::shell::Screen;
+        use crate::screens::Screen;
+        use crate::screens::TransitionStage;
 
         if shared.navigation.current == Screen::Setup {
             shared.navigation.stage != TransitionStage::Starting

@@ -43,9 +43,9 @@ use crate::overlays::settings::{
 };
 
 use crate::overlays::dropdown_overlay::Dropdown;
+use crate::screens::Screen;
 use crate::services::config::ConfigBinding;
 use crate::shared::Shared;
-use crate::shell::Screen;
 
 /// The drawer's eight titles, in the sidebar's order.
 pub fn titles(lang: crate::i18n::Lang) -> [&'static str; 8] {

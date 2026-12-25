@@ -646,10 +646,10 @@ impl Default for LaunchBinding {
 
 use crate::overlays::state::Message as OverlayMessage;
 use crate::screens::Message as ScreenMessage;
+use crate::screens::Screen;
 use crate::screens::ScreenContext;
 use crate::screens::Screens;
 use crate::shell::Message as ShellMessage;
-use crate::shell::Screen;
 
 impl Screens {
     /// The launch flow's own messages and the shell's answers to them.

@@ -99,8 +99,8 @@ fn title_bar_message(cx: &mut WindowContext<'_>, inner: title_bar::Message) -> T
             if cx.overlays.settings.is_open() {
                 cx.overlays.settings.close();
             } else {
-                if cx.shared.navigation.current != crate::shell::Screen::Game {
-                    cx.shared.navigation.navigate(crate::shell::Screen::Game);
+                if cx.shared.navigation.current != crate::screens::Screen::Game {
+                    cx.shared.navigation.navigate(crate::screens::Screen::Game);
                 }
                 cx.overlays.settings.open_settings();
             }
@@ -108,7 +108,7 @@ fn title_bar_message(cx: &mut WindowContext<'_>, inner: title_bar::Message) -> T
             Task::none()
         }
         Bar::OpenHome => Task::done(ShellMessage::Screens(ScreenMessage::Navigate(
-            crate::shell::Screen::Game,
+            crate::screens::Screen::Game,
         ))),
         Bar::OpenCommandPalette => {
             Task::done(ShellMessage::Overlays(OverlayMessage::CommandPalette(

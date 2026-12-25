@@ -77,8 +77,9 @@ use iced::{Subscription, Task};
 use instance::{Instance, SortBy};
 
 use crate::i18n::Lang;
-use crate::shared::{Dialog, Dialogs, Navigation, Shared};
-use crate::shell::Screen;
+use crate::screens::Navigation;
+use crate::screens::Screen;
+use crate::shared::{Dialog, Dialogs, Shared};
 
 /// The search debounce: a keystroke restarts this deadline, and the search runs
 /// when it elapses.

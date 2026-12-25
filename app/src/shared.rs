@@ -22,12 +22,10 @@
 // with the last one.
 #![allow(dead_code)]
 
-use std::time::Duration;
-
 use crate::graphics::Tokens;
 
 use super::i18n::Lang;
-use super::shell::Screen;
+use crate::screens::navigation::Navigation;
 use crate::services::accounts::{Accounts, Sessions};
 use crate::services::music::Music;
 
@@ -126,60 +124,6 @@ impl Shared {
         super::i18n::set_active(lang);
     }
 }
-
-/// The navigation state.
-#[derive(Debug, Clone, Default)]
-pub struct Navigation {
-    pub current: Screen,
-    /// The screen being left while a swap plays; `None` at rest.
-    pub leaving: Option<Screen>,
-    /// Whether the in-flight move is a `back`, for the directional animations.
-    pub back: bool,
-    /// `transition-stage`: `"starting"` holds a screen at its start values for one
-    /// frame, `"running"` plays the swap, `"idle"` is at rest.
-    pub stage: TransitionStage,
-}
-
-impl Navigation {
-    /// `navigate`: leaving `launch` keeps `previous` alone, so back returns to
-    /// wherever the launch was started from.
-    pub fn navigate(&mut self, screen: Screen) {
-        if self.current == screen {
-            return;
-        }
-
-        self.leaving = Some(self.current);
-        self.back = false;
-        self.current = screen;
-        self.stage = TransitionStage::Starting;
-    }
-
-    /// `escape`: back to the game screen when no transient surface wants the key.
-    pub fn escape(&mut self) {
-        // Set after `navigate`, which clears it: the flag describes the move it
-        // just made.
-        self.navigate(Screen::Game);
-        self.back = self.leaving.is_some();
-    }
-}
-
-/// `Navigation.transition-stage`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum TransitionStage {
-    /// `"starting"`: the arriving screen is at its start values and has not moved.
-    Starting,
-    /// `"running"`: the swap is playing.
-    Running,
-    /// `"idle"`: at rest, and a screen that is only kept mounted may unmount.
-    #[default]
-    Idle,
-}
-
-/// The two beats after a navigation: a 16ms frame so the arriving screen is drawn
-/// once at its start, then the 250ms the exit is allowed.
-pub const SETTLE: Duration = Duration::from_millis(16);
-/// …and the second.
-pub const SWAP: Duration = Duration::from_millis(250);
 
 /// The one task surface the footer, the notification centre and the instance
 /// summary all read.
@@ -351,44 +295,7 @@ pub struct WindowState {
 
 #[cfg(test)]
 mod tests {
-    use super::{Dialog, Dialogs, Navigation, TaskItem, TaskState, TransitionStage};
-    use crate::shell::Screen;
-
-    #[test]
-    fn navigating_marks_a_starting_swap_and_remembers_the_one_being_left() {
-        let mut navigation = Navigation {
-            current: Screen::Setup,
-            ..Navigation::default()
-        };
-
-        navigation.navigate(Screen::Game);
-
-        assert_eq!(navigation.current, Screen::Game);
-        assert_eq!(navigation.leaving, Some(Screen::Setup));
-        assert_eq!(navigation.stage, TransitionStage::Starting);
-    }
-
-    #[test]
-    fn navigating_to_the_screen_already_shown_leaves_the_swap_alone() {
-        let mut navigation = Navigation::default();
-        navigation.navigate(Screen::Game);
-
-        assert_eq!(navigation.leaving, None);
-        assert_eq!(navigation.stage, TransitionStage::Idle);
-    }
-
-    #[test]
-    fn escape_returns_home_and_marks_the_move_as_a_back() {
-        let mut navigation = Navigation {
-            current: Screen::Launch,
-            ..Navigation::default()
-        };
-
-        navigation.escape();
-
-        assert_eq!(navigation.current, Screen::Game);
-        assert!(navigation.back);
-    }
+    use super::{Dialog, Dialogs, TaskItem, TaskState};
 
     #[test]
     fn one_dialog_is_up_at_a_time() {

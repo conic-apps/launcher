@@ -478,8 +478,8 @@ use crate::overlays::state::Message as OverlayMessage;
 use crate::overlays::state::OverlayContext;
 use crate::overlays::state::Overlays;
 use crate::screens::Message as ScreenMessage;
+use crate::screens::Screen;
 use crate::shell::Message as ShellMessage;
-use crate::shell::Screen;
 
 impl Overlays {
     /// Queues the installer for `instance` through the task centre.
