@@ -28,6 +28,7 @@
 pub mod controller;
 pub mod detail;
 pub mod news_body;
+pub mod session;
 
 pub use overlay::{Message, view};
 

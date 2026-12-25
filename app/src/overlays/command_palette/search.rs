@@ -9,8 +9,8 @@ use futures::{StreamExt, stream};
 use serde_json::Value;
 
 use crate::overlays::content::controller::{LOADER_SLUGS, decode_icon, fetch_icon_bytes};
+use crate::overlays::content::model::PendingImage;
 use crate::support::json;
-use crate::usecases::content::PendingImage;
 
 use super::controller::{ICON_TIMEOUT, RemoteResult, SEARCH_LIMIT, Source};
 

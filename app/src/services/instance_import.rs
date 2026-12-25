@@ -9,6 +9,9 @@
 //! where that becomes the card's target and the frontend's "select this
 //! instance" request, so no surface has to drive "create, then install".
 
+// The dialog flow that drives this module is not wired yet.
+#![allow(dead_code)]
+
 use std::sync::Arc;
 
 use config::Config;
@@ -17,7 +20,7 @@ use shared::{
     task::{TaskProgress, TaskStage, TaskTarget},
 };
 
-use crate::usecases::tasks::TaskHandle;
+use crate::services::tasks::center::TaskHandle;
 
 pub(crate) async fn import(
     plan: instance_import::ImportPlan,
@@ -36,11 +39,11 @@ pub(crate) async fn import(
                 on_created(id);
             }
             instance_import::Progress::Game(progress) => {
-                let (stage, progress) = crate::usecases::progress::install(&progress);
+                let (stage, progress) = crate::services::tasks::progress::install(&progress);
                 task.update(stage, progress);
             }
             instance_import::Progress::Download(snapshot) => {
-                let (stage, progress) = crate::usecases::progress::download(&snapshot);
+                let (stage, progress) = crate::services::tasks::progress::download(&snapshot);
                 task.update(stage, progress);
             }
             instance_import::Progress::Copy { done, total } => {
@@ -57,6 +60,6 @@ pub(crate) async fn import(
             }
         })
     };
-    let settings = crate::usecases::install::settings(&config);
+    let settings = crate::services::tasks::install_settings(&config);
     instance_import::import(plan, name, settings, sink).await
 }

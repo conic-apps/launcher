@@ -23,6 +23,7 @@ use crate::graphics::widgets::{AccountAvatar, Progress};
 use crate::graphics::{ContainerClass, Tokens};
 
 pub mod controller;
+pub mod flow;
 
 mod account_grid;
 mod cancel_button;

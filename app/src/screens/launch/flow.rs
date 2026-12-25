@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The launch use case: the checks, the account refresh and the launch itself.
+//! The launch flow: the checks, the account refresh and the launch itself.
 //! An uninstalled instance is refused here rather than installed — installing is
 //! the `GameInstall` task's job.
 //!

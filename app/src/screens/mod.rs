@@ -53,7 +53,7 @@ pub enum Message {
     /// The bug listing the game screen's reload produced.
     Instances(std::sync::Arc<Vec<instance::Instance>>),
     /// The quick-join read for one instance came back.
-    QuickJoin(std::sync::Arc<(String, crate::usecases::quick_join::QuickJoinView)>),
+    QuickJoin(std::sync::Arc<(String, crate::screens::game::quick_join_data::QuickJoinView)>),
     /// The screen swap's 16ms start hold elapsed.
     SwapRunning,
     /// The screen swap's 250ms elapsed.

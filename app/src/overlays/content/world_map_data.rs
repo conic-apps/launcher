@@ -18,7 +18,7 @@
 //! block fixed. Pinch has no iced source event.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use iced::Task;
@@ -26,6 +26,14 @@ use iced::widget::image::Handle;
 use tilemap::{RenderOptions, TileKey, TileRequest, TileSource, WorldId};
 
 use crate::overlays::content::world_map::{Message as ComponentMessage, Tile, WorldMap};
+
+/// The save source, shared process-wide so its world cache survives a switch
+/// between saves.
+static SAVES: OnceLock<Arc<dyn TileSource>> = OnceLock::new();
+
+fn save_source() -> Arc<dyn TileSource> {
+    Arc::clone(SAVES.get_or_init(|| Arc::new(content::worldmap::LocalSaveSource::default())))
+}
 
 /// How many tiles may be rendering at once: a render walks every block column in
 /// a tile, so a few dozen in flight saturate the disk and everything past that is
@@ -315,7 +323,7 @@ impl WorldMapBinding {
         self.target_scale = self.scale;
         self.moved(self.scale, self.offset_x, self.offset_y, size);
 
-        let source = crate::usecases::worldmap::source_for(&world);
+        let source = save_source();
 
         Task::done(Message::Opened { seq, source, world })
     }

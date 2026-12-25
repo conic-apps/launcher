@@ -27,10 +27,27 @@ use crate::overlays::multiplayer::{
     Component, MultiplayerDownloadProgress, MultiplayerExtension, MultiplayerExtensionMessage,
     MultiplayerManager, MultiplayerManagerMessage, MultiplayerPlayer,
 };
-use crate::usecases::generation::{Gate, Token};
-use crate::usecases::tasks::{CancelDecision, TaskCenter, TaskHandle};
+use crate::services::tasks::center::{CancelDecision, TaskCenter, TaskHandle};
+use crate::support::generation::{Gate, Token};
 use iced::Task;
 use shared::task::{TaskProgress, TaskStage};
+
+/// Whether the Conic Nexus library is present and valid, which decides the
+/// screen the dialog opens on.
+async fn library_ready() -> bool {
+    // The library logs a checksum mismatch itself; this covers the rest, so a
+    // dialog stuck on its download screen has a cause in the log.
+    match multiplayer::check_library().await {
+        Ok(()) => true,
+        Err(error) => {
+            log::debug!(
+                "the Conic Nexus library is not ready, so the dialog will offer to download it: \
+                 {error}"
+            );
+            false
+        }
+    }
+}
 
 /// How often the peer list is asked for: slowly once the local peer's NAT code is
 /// known, quickly until it is.
@@ -268,10 +285,7 @@ impl Multiplayer {
     /// The title bar's globe: the library decides whether the dialog opens on its
     /// own download screen or on the session.
     pub fn open(&mut self) -> iced::Task<Message> {
-        iced::Task::perform(
-            crate::usecases::multiplayer::library_ready(),
-            Message::Library,
-        )
+        iced::Task::perform(library_ready(), Message::Library)
     }
 
     /// Applies what the services reported.
@@ -421,7 +435,8 @@ impl Multiplayer {
 
                 iced::Task::perform(
                     async move {
-                        crate::usecases::multiplayer::create_room(&service, &player_name)
+                        service
+                            .create_room(Some(&player_name), None)
                             .await
                             .map_err(|error| error.to_string())
                     },
@@ -445,7 +460,8 @@ impl Multiplayer {
 
                 iced::Task::perform(
                     async move {
-                        crate::usecases::multiplayer::join_room(&service, &code, &player_name)
+                        service
+                            .join_room(&code, Some(&player_name))
                             .await
                             .map_err(|error| error.to_string())
                     },
@@ -499,7 +515,8 @@ impl Multiplayer {
 
         iced::Task::perform(
             async move {
-                crate::usecases::multiplayer::leave_room(&service)
+                service
+                    .leave_room()
                     .await
                     .map_err(|error| error.to_string())
             },

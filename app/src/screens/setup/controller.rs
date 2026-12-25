@@ -31,7 +31,7 @@
 //!   `NoticeAction` is a boxed `FnOnce + Send`, so the notice cannot capture the
 //!   app; the sender its press posts [`Message::Reopen`] through is the shell's,
 //!   as it is for every notice action in this frontend
-//!   (`usecases::tasks`' `TaskNoticeAction` is the other end of that seam).
+//!   (`services::notifications::task_action` is the other end of that seam).
 //! * **The navigation.** [`Setup::finish`], [`Setup::skip`] and [`Message::Reopen`]
 //!   write `Shared::navigation`, and [`Message::LeftWizard`] is the hook the shell
 //!   applies its screen swap on — the same work its own `Navigate` does.

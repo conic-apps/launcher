@@ -46,16 +46,33 @@
 // the allow goes away with the last of the controllers.
 #![allow(dead_code)]
 
+pub(crate) mod center;
+pub(crate) mod progress;
+
 use std::collections::HashMap;
+
+use config::Config;
+use install::InstallSettings;
 
 use shared::task::{
     TaskEvent, TaskId, TaskKind, TaskProgress, TaskSnapshot, TaskStage, TaskState as TaskPhase,
     TaskTarget,
 };
 
+use crate::services::tasks::center::CancelDecision;
 use crate::shared::{Dialog, Shared, TaskItem};
-use crate::usecases::tasks::CancelDecision;
 use iced::Task;
+
+/// Projects the launcher configuration into the installer's inputs.
+pub(crate) fn install_settings(config: &Config) -> InstallSettings {
+    InstallSettings {
+        download: config.download.clone(),
+        prefer_mojang_java: config.prefer_mojang_java,
+        disabled_java_runtimes: config.disabled_java_runtime.clone(),
+        change_game_language: config.accessibility.change_game_language,
+        language: config.language.clone(),
+    }
+}
 
 /// The projection's own memory: what each live task's card opens, and the stop
 /// the confirmation dialog is asking about.
@@ -483,7 +500,7 @@ impl Overlays {
 
         crate::screens::game::install::start(
             &cx.services.centre,
-            crate::usecases::install::settings(&cx.shared.config),
+            crate::services::tasks::install_settings(&cx.shared.config),
             instance,
         );
 
@@ -550,13 +567,13 @@ impl Overlays {
         cx: &mut OverlayContext<'_>,
     ) -> Task<ShellMessage> {
         match cx.services.centre.request_cancel(id) {
-            crate::usecases::tasks::CancelDecision::Immediate => {
+            crate::services::tasks::center::CancelDecision::Immediate => {
                 cx.services.centre.cancel_now(id);
             }
-            crate::usecases::tasks::CancelDecision::NeedsConfirm(_) => {
+            crate::services::tasks::center::CancelDecision::NeedsConfirm(_) => {
                 self.dialogs.raise_cancel_task(cx.shared, id);
             }
-            crate::usecases::tasks::CancelDecision::Unknown => {}
+            crate::services::tasks::center::CancelDecision::Unknown => {}
         }
 
         Task::none()
@@ -571,8 +588,8 @@ mod tests {
     };
 
     use super::{Tasks, close_preview, expire_preview, expire_previews};
+    use crate::services::tasks::center::CancelDecision;
     use crate::shared::{Dialog, Shared, TaskItem};
-    use crate::usecases::tasks::CancelDecision;
 
     /// A catalogue-less `Shared`, which answers every lookup with its English
     /// source.

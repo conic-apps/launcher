@@ -45,6 +45,7 @@
 #![allow(dead_code)]
 
 pub mod instances;
+pub mod view_state;
 
 use chrono::{Datelike, Local, TimeZone};
 
@@ -428,7 +429,7 @@ impl Screens {
 
         Task::perform(
             async move {
-                let view = crate::usecases::quick_join::load(&instance).await;
+                let view = crate::screens::game::quick_join_data::load(&instance).await;
                 (id, view)
             },
             |(id, view)| {
@@ -496,9 +497,9 @@ impl Screens {
             }
             GameMessage::SetGroup(key) => {
                 let group = if key == "loader" {
-                    crate::usecases::game::GroupMode::Loader
+                    crate::screens::game::controller::view_state::GroupMode::Loader
                 } else {
-                    crate::usecases::game::GroupMode::None
+                    crate::screens::game::controller::view_state::GroupMode::None
                 };
                 self.game_binding.list.set_group(group);
 
@@ -751,7 +752,7 @@ impl Screens {
 
     pub(crate) fn quick_join_loaded(
         &mut self,
-        read: std::sync::Arc<(String, crate::usecases::quick_join::QuickJoinView)>,
+        read: std::sync::Arc<(String, crate::screens::game::quick_join_data::QuickJoinView)>,
         cx: &mut ScreenContext<'_>,
     ) -> Task<ShellMessage> {
         let (id, view) = read.as_ref();

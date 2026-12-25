@@ -269,7 +269,7 @@ impl SettingsBinding {
 
         let general = GeneralConfig {
             language: config.language.as_deref().unwrap_or_default(),
-            update_self_updating: crate::usecases::update::is_self_updating(),
+            update_self_updating: crate::services::update::is_self_updating(),
             auto_update: config.auto_update,
             update_channel: config.update_channel.as_str(),
             launcher_location: &fields.launcher_location,

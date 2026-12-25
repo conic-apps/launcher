@@ -10,7 +10,7 @@
 //! `instance.toml` per instance, so `reload` runs it on the runtime and
 //! [`Listing::land`] applies the answer. Everything else here is pure: the
 //! filter, the groups, the row geometry, and the persisted view state
-//! (`usecases::game`), which is written on a sort, a grouping, a group toggle and
+//! (`controller::view_state`), which is written on a sort, a grouping, a group toggle and
 //! an instance switch — not on a search or a refresh, because a write is a few
 //! kilobytes of JSON.
 //!
@@ -42,10 +42,10 @@ use iced::time::{Duration, Instant};
 use instance::{Instance, ModLoaderType, SortBy};
 
 use super::last_played;
+use super::view_state::{self as game, GroupMode, InstanceViewState, SortMode};
 use crate::i18n::Lang;
 use crate::screens::game::RowData;
 use crate::screens::game::instances_list::accent;
-use crate::usecases::game::{self, GroupMode, InstanceViewState, SortMode};
 
 /// The room above the first group.
 const GAP_TOP: f32 = 132.0;
@@ -741,7 +741,7 @@ mod tests {
     use instance::{Instance, InstanceConfig, ModLoaderType, SortBy};
 
     use crate::i18n::Lang;
-    use crate::usecases::game::{GroupMode, SortMode};
+    use crate::screens::game::controller::view_state::{GroupMode, SortMode};
 
     fn instance(id: &str, loader: Option<ModLoaderType>) -> Instance {
         let mut config = InstanceConfig::default();

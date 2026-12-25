@@ -14,8 +14,8 @@
 //!   on drop, so it lives exactly as long as the flow.
 //! * **Cancelling aborts the flow and ignores late reports.** The run's task is
 //!   abortable and its handle is aborted on cancel, while the run's `Token` from
-//!   `usecases::generation` also drops any report that was already queued.
-//! * **The sink becomes a stream.** `usecases::launch::run` reports through a
+//!   `support::generation` also drops any report that was already queued.
+//! * **The sink becomes a stream.** `screens::launch::flow::run` reports through a
 //!   `shared::Sink<LaunchUpdate>`; giving it an `mpsc::unbounded` sender and
 //!   turning the receiver into `Task::stream` is how those updates arrive as
 //!   messages, each carrying the run's token.
@@ -39,9 +39,9 @@ use download::progress::DownloadPhase;
 use launch::LaunchProgress;
 use shared::Sink;
 
-use crate::usecases::generation::{Gate, Token};
-use crate::usecases::launch::{self as launch_usecase, LaunchUpdate};
-use crate::usecases::tasks::{TaskCenter, TaskReservation};
+use crate::screens::launch::flow::{self as launch_flow, LaunchUpdate};
+use crate::services::tasks::center::{TaskCenter, TaskReservation};
+use crate::support::generation::{Gate, Token};
 use iced::Task;
 
 use crate::screens::launch::{LaunchData, ProgressKind};
@@ -163,7 +163,7 @@ pub enum Event {
     /// A failure shown on the screen rather than in a dialog.
     Error(String),
     /// A refusal the root shows as one of the launch-error dialogs.
-    Dialog(launch_usecase::LaunchDialog),
+    Dialog(launch_flow::LaunchDialog),
     /// The run is over.
     Finished {
         /// Whether the launcher should close.
@@ -214,7 +214,7 @@ pub enum Message {
     /// A task event: a launch waiting for the centre asks for the lane again.
     TryStart,
     /// Show one of the four launch refusals.
-    Dialog(launch_usecase::LaunchDialog),
+    Dialog(launch_flow::LaunchDialog),
     /// The flow finished; the shell pauses music, quits, or returns to the game.
     Finished {
         /// Whether the launcher should close.
@@ -494,7 +494,7 @@ impl LaunchBinding {
                 let instance = instance::get_instance_by_id(&instance_id)
                     .await
                     .unwrap_or(instance);
-                launch_usecase::run(config, Some(instance), target, sink).await;
+                launch_flow::run(config, Some(instance), target, sink).await;
             },
             |()| Message::Cancel,
         )
@@ -764,10 +764,10 @@ impl Screens {
 }
 
 fn launch_error(
-    dialog: crate::usecases::launch::LaunchDialog,
+    dialog: crate::screens::launch::flow::LaunchDialog,
 ) -> crate::overlays::dialogs::launch_errors::LaunchError {
     use crate::overlays::dialogs::launch_errors::LaunchError;
-    use crate::usecases::launch::LaunchDialog;
+    use crate::screens::launch::flow::LaunchDialog;
 
     match dialog {
         LaunchDialog::NoAccount => LaunchError::NoAccount,
@@ -782,8 +782,8 @@ mod tests {
     use std::sync::Arc;
 
     use super::{LaunchBinding, LaunchView, Message, Phase, launch_view};
+    use crate::services::tasks::center::TaskCenter;
     use crate::shared::Shared;
-    use crate::usecases::tasks::TaskCenter;
     use download::progress::{DownloadPhase, DownloadSnapshot};
     use launch::LaunchProgress;
 
@@ -890,7 +890,7 @@ mod tests {
     #[test]
     fn a_refusal_and_a_finish_keep_their_details_for_the_shell() {
         use super::Event;
-        use crate::usecases::launch::{LaunchDialog, LaunchUpdate};
+        use crate::screens::launch::flow::{LaunchDialog, LaunchUpdate};
 
         assert!(matches!(
             Event::of(&LaunchUpdate::Dialog(LaunchDialog::NoSuitableJava)),

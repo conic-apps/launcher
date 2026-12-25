@@ -70,7 +70,7 @@ pub fn sink() -> NoticeSink {
 pub(crate) fn spawn_startup_notices(config: &config::Config) {
     let notices = sink();
 
-    if let Some(version) = crate::usecases::update::applied_version() {
+    if let Some(version) = crate::services::update::applied_version() {
         log::info!("the launcher was updated to {version}");
         let url = release_url(&version);
         notices(
@@ -80,12 +80,12 @@ pub(crate) fn spawn_startup_notices(config: &config::Config) {
         );
     }
 
-    if config.auto_update && crate::usecases::update::is_self_updating() {
+    if config.auto_update && crate::services::update::is_self_updating() {
         let channel = config.update_channel.clone();
         let notices = notices.clone();
 
         crate::support::runtime::spawn(async move {
-            let Some(version) = crate::usecases::update::run(channel).await else {
+            let Some(version) = crate::services::update::run(channel).await else {
                 return;
             };
 
@@ -104,7 +104,7 @@ pub(crate) fn spawn_startup_notices(config: &config::Config) {
         let language = crate::services::config::active_language_code(config.language.as_deref());
 
         crate::support::runtime::spawn(async move {
-            for version in crate::usecases::minecraft_update::check(reminder).await {
+            for version in crate::services::minecraft_update::check(reminder).await {
                 let language = language.clone();
                 let notice_version = version.clone();
                 notices(
@@ -167,7 +167,7 @@ fn target_sender() -> &'static futures::channel::mpsc::UnboundedSender<TaskTarge
 
 /// The click action a finished task's notice carries: it posts the target to
 /// the event loop, where navigation is the shell's.
-pub fn task_action() -> crate::usecases::tasks::TaskNoticeAction {
+pub fn task_action() -> crate::services::tasks::center::TaskNoticeAction {
     let _ = target_sender();
 
     std::sync::Arc::new(|target| {

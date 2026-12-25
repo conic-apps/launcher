@@ -73,13 +73,13 @@ use iced::widget::image::Handle;
 use serde_json::{Value, json};
 
 use crate::i18n::Lang;
-use crate::services::config::resolve_locale;
-use crate::shared::{Dialog, Shared};
-use crate::support::json;
-use crate::usecases::content::{
+use crate::overlays::content::model::{
     BuiltCard, CardTarget, CategoryOption, ContentSession, OpenDetail, PendingCard, PendingImage,
     PendingTag, Platform, RemoteKind, SearchForm, category_key, favorite_key,
 };
+use crate::services::config::resolve_locale;
+use crate::shared::{Dialog, Shared};
+use crate::support::json;
 
 /// `MODRINTH_PAGE_SIZE`: how many results one Modrinth page carries.
 pub(crate) const MODRINTH_PAGE_SIZE: usize = 100;
@@ -670,7 +670,7 @@ impl Content {
     /// progress projection and its two actions.
     pub(crate) fn open_detail_info(
         &self,
-    ) -> Option<(crate::usecases::content::OpenDetail, String)> {
+    ) -> Option<(crate::overlays::content::model::OpenDetail, String)> {
         Some((
             self.session.detail.clone()?,
             self.session.instance_id.clone(),
@@ -4748,14 +4748,14 @@ impl Overlays {
         };
         let centre = std::sync::Arc::clone(&cx.services.centre);
         let runner = std::sync::Arc::clone(&cx.services.centre);
-        let work: crate::usecases::tasks::TaskWork = Box::new(move |task| {
+        let work: crate::services::tasks::center::TaskWork = Box::new(move |task| {
             let completion = task.clone();
             let id = task.id();
             let instance = instance.clone();
             let detail = detail.clone();
             let handle = crate::support::runtime::spawn(async move {
                 let outcome =
-                    crate::usecases::content_install::install(&instance, &detail, task).await;
+                    crate::overlays::content::install::install(&instance, &detail, task).await;
                 match &outcome {
                     Ok(()) => completion.succeed(),
                     Err(error) => {
@@ -4805,10 +4805,10 @@ impl Overlays {
     pub(crate) fn reload_content_kind(
         &mut self,
         instance: &str,
-        kind: crate::usecases::content::RemoteKind,
+        kind: crate::overlays::content::model::RemoteKind,
     ) -> Task<ShellMessage> {
         use crate::overlays::content::controller::Grid;
-        use crate::usecases::content::RemoteKind;
+        use crate::overlays::content::model::RemoteKind;
 
         let grid = match kind {
             RemoteKind::Mods => Grid::LocalMods,

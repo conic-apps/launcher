@@ -2,10 +2,10 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Process, OS and text plumbing shared by the app's layers. `usecases/` and the
-//! frontend may both use it, and it uses neither.
+//! Process, OS, text and request plumbing shared by the app's layers.
 
 pub(crate) mod formatting;
+pub(crate) mod generation;
 pub(crate) mod html_to_markdown;
 
 pub(crate) mod json;

@@ -9,11 +9,9 @@ behind the logo Explorer draws for the executable. The layer chain is drawn in
 
 ## Layering
 
-- **`support/`** — process and OS plumbing with no UI counterpart: the runtime's reporting, logging,
-  the JSON and formatting helpers, and the HTML-to-Markdown reducer.
-- **`usecases/`** — the app's use cases: UI-neutral orchestration over the domain crates. A use case
-  reports progress through a `shared::Sink<T>` port and staleness through
-  `usecases::generation::{Gate, Token}`.
+- **`support/`** — UI-neutral plumbing with no UI counterpart: the runtime's reporting, logging,
+  the JSON and formatting helpers, the HTML-to-Markdown reducer and the request `Gate`/`Token`
+  guard. Orchestration lives with its surface and reports progress through `shared::Sink<T>`.
 - **`shell/`** — the shell: the composition root that owns the controllers, routes messages and
   lays the app-root layers out in z order. `screens/` holds the three screens and their controllers,
   `overlays/` the app-root layers and their controllers, `services/` the controllers shared across

@@ -277,7 +277,7 @@ impl Crash {
     /// failure to write is logged and returns; a failure to open is only warned
     /// about, because the file the message names is already there.
     pub fn open_report(&self) {
-        let source = crate::usecases::crash_report::Source {
+        let source = crate::overlays::crash::report::Source {
             instance_name: self.instance_name.clone(),
             summary: self.summary.clone(),
             exit: self.exit_code.clone(),
@@ -290,7 +290,7 @@ impl Crash {
         };
         let directory = storage::LOCATIONS.launcher.logs.clone();
 
-        let file = match crate::usecases::crash_report::write(&directory, &source) {
+        let file = match crate::overlays::crash::report::write(&directory, &source) {
             Ok(file) => file,
             Err(error) => {
                 log::error!(

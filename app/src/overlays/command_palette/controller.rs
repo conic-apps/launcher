@@ -69,7 +69,7 @@ use crate::overlays::command_palette::{CommandPaletteItem, CommandPaletteOverlay
 
 use super::search;
 use crate::overlays::content::controller::{cached_icon, resolve_icon, unknown_icon};
-use crate::usecases::content::PendingImage;
+use crate::overlays::content::model::PendingImage;
 
 use iced::keyboard::{Key, key};
 use iced::widget::image::Handle;

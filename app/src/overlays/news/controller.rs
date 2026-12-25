@@ -52,8 +52,8 @@ use iced::widget::image::Handle;
 use news::{ChangelogEntry, NewsItem};
 
 use crate::i18n::Lang;
+use crate::overlays::news::session::{NewsKind, NewsSession};
 use crate::shared::Shared;
-use crate::usecases::news::{NewsKind, NewsSession};
 
 /// How many images one rebuild may have in flight.
 const IMAGE_FETCH_CONCURRENCY: usize = 8;
@@ -574,7 +574,7 @@ async fn fetch_image(url: &str) -> Option<Handle> {
 /// The controller message for one filter-chip press in the news panel.
 pub fn chip_filter(row: &str, value: &str) -> Message {
     match row {
-        "type" => Message::SetKind(crate::usecases::news::NewsKind::from_key(value)),
+        "type" => Message::SetKind(crate::overlays::news::session::NewsKind::from_key(value)),
         "year" => Message::SetYear(value.parse().ok()),
         "month" => Message::SetMonth(value.parse().ok()),
         _ => Message::SetQuery(String::new()),

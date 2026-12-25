@@ -36,8 +36,8 @@
 use std::sync::Arc;
 
 use crate::i18n::Lang;
+use crate::services::tasks::center::{TaskCenter, TaskWork};
 use crate::support::formatting::bytes;
-use crate::usecases::tasks::{TaskCenter, TaskWork};
 use download::progress::{DownloadPhase, DownloadSnapshot};
 use install::{InstallProgress, ModLoaderProgress};
 use shared::task::{
@@ -330,7 +330,7 @@ pub(crate) fn start(
         let sink: ::install::InstallSink = {
             let task = task.clone();
             Arc::new(move |progress| {
-                let (stage, progress) = crate::usecases::progress::install(&progress);
+                let (stage, progress) = crate::services::tasks::progress::install(&progress);
                 task.update(stage, progress);
             })
         };

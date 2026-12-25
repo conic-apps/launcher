@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 use download::progress::{DownloadSnapshot, DownloadState};
 use shared::task::{TaskProgress, TaskStage};
 
-use crate::usecases::content::{OpenDetail, Platform, RemoteKind};
-use crate::usecases::tasks::TaskHandle;
+use crate::overlays::content::model::{OpenDetail, Platform, RemoteKind};
+use crate::services::tasks::center::TaskHandle;
 
 /// Copies files the user already has into an instance's `kind` folder, one at a
 /// time so the card's progress follows the files that have landed.
@@ -102,7 +102,7 @@ pub(crate) async fn install(
     let reporter = shared::ChangeReporter::new({
         let task = task.clone();
         let sink: shared::Sink<DownloadSnapshot> = std::sync::Arc::new(move |snapshot| {
-            let (stage, progress) = crate::usecases::progress::download(&snapshot);
+            let (stage, progress) = crate::services::tasks::progress::download(&snapshot);
             task.update(stage, progress);
         });
         sink

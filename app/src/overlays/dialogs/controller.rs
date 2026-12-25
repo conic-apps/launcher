@@ -17,7 +17,7 @@
 //! # What stays with another area
 //!
 //! * The task centre. `ConfirmCancelTask` confirmed reports [`Message::StopTask`]
-//!   and stops there: the centre is `usecases::tasks::TaskCenter`, whose one
+//!   and stops there: the centre is `services::tasks::center::TaskCenter`, whose one
 //!   instance the tasks area owns, so the shell routes that message to it. The
 //!   prompt's subject and pending id are this module's, as they were
 //!   `services/tasks.rs`'s.

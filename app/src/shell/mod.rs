@@ -88,7 +88,7 @@ impl App {
         let notice_sink: shared::notification::NoticeSink = crate::services::notifications::sink();
         let action = crate::services::notifications::task_action();
 
-        let centre = crate::usecases::tasks::TaskCenter::new(sink, notice_sink, action);
+        let centre = crate::services::tasks::center::TaskCenter::new(sink, notice_sink, action);
         let title_bar = TitleBar::new();
         let overlays = Overlays::new(&mut shared);
         let screens = Screens::new(&shared);

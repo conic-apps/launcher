@@ -9,8 +9,6 @@ Each layer calls the one below it and nothing else.
           |
    app/src/               the frontend: the shell, the screens, their controllers, the window chrome
           |
-   app/src/usecases/      UI-neutral orchestration — no file here mentions a widget
-          |
    crates/*               domain crates, one capability each, independent of the UI
 ```
 
@@ -26,6 +24,7 @@ Each layer calls the one below it and nothing else.
    overlays/<area>/controller.rs     its state and domain projection
    overlays/content/overlay.rs       the content manager's composed view
    services/<area>.rs                shell-scoped state and controllers
+   support/<part>.rs                 UI-neutral process, OS, text and request plumbing
    window/<part>.rs                  the window's own chrome
    native/                           what only the OS can answer
 ```
@@ -132,10 +131,10 @@ crash overlay and the game screen; a second `subscribe` would silently replace t
 
 - `crates/shared/src/task.rs` — the UI-neutral contract: ids, kinds (with their lane), states,
   stages, progress, targets, `TaskEvent` and the `TaskSink`/`TaskCancel` ports.
-- `app/src/usecases/tasks.rs` — `TaskCenter`: `submit`, the admission scan, the reservation for work
+- `app/src/services/tasks/center.rs` — `TaskCenter`: `submit`, the admission scan, the reservation for work
   it does not schedule, `update`/`retarget`, `succeed`/`fail` and `request_cancel`, which asks after
   ten seconds unless the task has not started at all.
-- `app/src/usecases/progress.rs` — the one mapping from `DownloadSnapshot` and `InstallProgress` to
+- `app/src/services/tasks/progress.rs` — the one mapping from `DownloadSnapshot` and `InstallProgress` to
   `TaskProgress`/`TaskStage`.
 - `app/src/services/tasks.rs` — the projection: it turns the centre's events into the rows and
   the toasts `Shared::tasks` holds, resolves each row's two sentences once, keeps the card's targets
@@ -157,7 +156,7 @@ an install is queued or running, and the purple **Stop** while the instance's ga
   its progress into the strip beside the button. It is also the repair path: instance settings drops
   the lock and submits the same task, which then only installs.
 - `app/src/screens/launch/controller.rs`'s `request` is the only way to start a launch. It opens the
-  screen at once and starts `usecases::launch::run` when `reserve_exclusive` hands it the lane; a
+  screen at once and starts `screens::launch::flow::run` when `reserve_exclusive` hands it the lane; a
   cancel from the screen or from leaving it stops a process the flow has already spawned, but only
   sessions whose pid was not running when the request was made, so leaving the screen never kills an
   older game of the same instance. iced cannot abort a `Task`, so the run's `Gate`/`Token` is what
@@ -168,7 +167,7 @@ an install is queued or running, and the purple **Stop** while the instance's ga
 - The startup wait ends on a start marker, on the process exiting without one
   (`Error::FailedBeforeStart`, reported as `Finished`: back to the instance list, no error screen,
   no quit, the crash notice carries the reason), or on its twenty-second timeout.
-- `usecases/launch.rs` refuses an uninstalled instance rather than installing it.
+- `screens/launch/flow.rs` refuses an uninstalled instance rather than installing it.
 - `GameState.current-task`/`task-id` and `current-running` are the projections the button reads,
   re-derived from the centre and the session registry after every event, so the UI never keeps a
   second copy of state.

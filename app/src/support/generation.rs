@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A monotonic guard for one logical run or request: the use case issues a
+//! A monotonic guard for one logical run or request: the controller issues a
 //! [`Token`] and invalidates it, the frontend checks it on the event loop before
 //! applying the result.
 
