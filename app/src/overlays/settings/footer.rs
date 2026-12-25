@@ -47,13 +47,13 @@ const COPYRIGHT: &str = "Copyright 2022-2026 ConicMC developers. All rights rese
 
 /// The disclaimer, split around its one link.
 fn disclaimer() -> &'static str {
-    crate::i18n::settings::settings_about::conic_launcher_is_not_an_official_minecraft_product_and_is_not_approved_or_associated_with_mojang_studios_minecraft_is_a_trademark_of_mojang_ab_any_use_of_the_minecraft_brand_in_this_project_complies_with_the_mojang_studios()
+    crate::i18n::settings::about::conic_launcher_is_not_an_official_minecraft_product_and_is_not_approved_or_associated_with_mojang_studios_minecraft_is_a_trademark_of_mojang_ab_any_use_of_the_minecraft_brand_in_this_project_complies_with_the_mojang_studios()
 }
 fn disclaimer_link() -> &'static str {
-    crate::i18n::settings::settings_about::brand_and_asset_guidelines()
+    crate::i18n::settings::about::brand_and_asset_guidelines()
 }
 fn disclaimer_end() -> &'static str {
-    crate::i18n::settings::settings_about::period()
+    crate::i18n::settings::about::period()
 }
 
 /// The link's target, which `AppConfig.open-url` receives.

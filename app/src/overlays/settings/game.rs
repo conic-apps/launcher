@@ -39,43 +39,43 @@ const LABEL_ALPHA: f32 = 0.9;
 
 /// `Basic settings`.
 fn group_basic() -> &'static str {
-    crate::i18n::settings::settings_game::basic_settings()
+    crate::i18n::settings::game::basic_settings()
 }
 
 /// `Game window size`, `Quit launcher after launching game`.
 fn window_size() -> &'static str {
-    crate::i18n::settings::settings_game::game_window_size()
+    crate::i18n::settings::game::game_window_size()
 }
 fn quit_after_launch() -> &'static str {
-    crate::i18n::settings::settings_game::quit_launcher_after_launching_game()
+    crate::i18n::settings::game::quit_launcher_after_launching_game()
 }
 
 /// `Fullscreen`.
 fn fullscreen() -> &'static str {
-    crate::i18n::settings::settings_game::fullscreen()
+    crate::i18n::settings::game::fullscreen()
 }
 
 /// `W` and `H`, the two size fields' placeholders.
 fn width_placeholder() -> &'static str {
-    crate::i18n::settings::settings_game::w()
+    crate::i18n::settings::game::w()
 }
 fn height_placeholder() -> &'static str {
-    crate::i18n::settings::settings_game::h()
+    crate::i18n::settings::game::h()
 }
 
 /// `Memory`, `Auto-allocate memory`,
 /// `Manual memory allocation` and its description.
 fn memory() -> &'static str {
-    crate::i18n::settings::settings_game::memory()
+    crate::i18n::settings::game::memory()
 }
 fn auto_memory() -> &'static str {
-    crate::i18n::settings::settings_game::auto_allocate_memory()
+    crate::i18n::settings::game::auto_allocate_memory()
 }
 fn manual_memory() -> &'static str {
-    crate::i18n::settings::settings_game::manual_memory_allocation()
+    crate::i18n::settings::game::manual_memory_allocation()
 }
 fn manual_memory_description() -> &'static str {
-    crate::i18n::settings::settings_game::manually_set_the_maximum_java_heap_size()
+    crate::i18n::settings::game::manually_set_the_maximum_java_heap_size()
 }
 
 /// `MB`, the unit label after the heap field.
@@ -83,64 +83,64 @@ const MEGABYTES: &str = "MB";
 
 /// `Advanced launch options`.
 fn advanced() -> &'static str {
-    crate::i18n::settings::settings_game::advanced_launch_options()
+    crate::i18n::settings::game::advanced_launch_options()
 }
 
 /// The advanced rows' titles and descriptions, in order.
 fn gc() -> &'static str {
-    crate::i18n::settings::settings_game::java_garbage_collector()
+    crate::i18n::settings::game::java_garbage_collector()
 }
 fn extra_jvm() -> &'static str {
-    crate::i18n::settings::settings_game::extra_jvm_arguments()
+    crate::i18n::settings::game::extra_jvm_arguments()
 }
 fn extra_jvm_description() -> &'static str {
-    crate::i18n::settings::settings_game::appended_after_default_jvm_arguments()
+    crate::i18n::settings::game::appended_after_default_jvm_arguments()
 }
 fn extra_mc() -> &'static str {
-    crate::i18n::settings::settings_game::extra_game_arguments()
+    crate::i18n::settings::game::extra_game_arguments()
 }
 fn extra_mc_description() -> &'static str {
-    crate::i18n::settings::settings_game::additional_arguments_for_the_game()
+    crate::i18n::settings::game::additional_arguments_for_the_game()
 }
 fn extra_class_paths() -> &'static str {
-    crate::i18n::settings::settings_game::extra_class_paths()
+    crate::i18n::settings::game::extra_class_paths()
 }
 fn extra_class_paths_description() -> &'static str {
-    crate::i18n::settings::settings_game::separated_by_semicolons_on_windows_colons_on_other_systems(
-    )
+    crate::i18n::settings::game::separated_by_semicolons_on_windows_colons_on_other_systems()
 }
 fn before_launch() -> &'static str {
-    crate::i18n::settings::settings_game::execute_before_launch()
+    crate::i18n::settings::game::execute_before_launch()
 }
 fn before_launch_description() -> &'static str {
-    crate::i18n::settings::settings_game::added_before_the_launch_command()
+    crate::i18n::settings::game::added_before_the_launch_command()
 }
 fn wrap_command() -> &'static str {
-    crate::i18n::settings::settings_game::wrap_command()
+    crate::i18n::settings::game::wrap_command()
 }
 fn wrap_command_description() -> &'static str {
-    crate::i18n::settings::settings_game::added_at_the_beginning_of_the_launch_command()
+    crate::i18n::settings::game::added_at_the_beginning_of_the_launch_command()
 }
 fn after_launch() -> &'static str {
-    crate::i18n::settings::settings_game::execute_after_launch()
+    crate::i18n::settings::game::execute_after_launch()
 }
 fn after_launch_description() -> &'static str {
-    crate::i18n::settings::settings_game::added_at_the_end_of_the_launch_script()
+    crate::i18n::settings::game::added_at_the_end_of_the_launch_script()
 }
 fn ignore_certs() -> &'static str {
-    crate::i18n::settings::settings_game::ignore_invalid_minecraft_certificates()
+    crate::i18n::settings::game::ignore_invalid_minecraft_certificates()
 }
 fn ignore_certs_description() -> &'static str {
-    crate::i18n::settings::settings_game::adds_dfml_ignoreinvalidminecraftcertificates_true_to_jvm_arguments()
+    crate::i18n::settings::game::adds_dfml_ignoreinvalidminecraftcertificates_true_to_jvm_arguments(
+    )
 }
 fn ignore_patches() -> &'static str {
-    crate::i18n::settings::settings_game::ignore_patch_discrepancies()
+    crate::i18n::settings::game::ignore_patch_discrepancies()
 }
 fn ignore_patches_description() -> &'static str {
-    crate::i18n::settings::settings_game::adds_dfml_ignorepatchdiscrepancies_true_to_jvm_arguments()
+    crate::i18n::settings::game::adds_dfml_ignorepatchdiscrepancies_true_to_jvm_arguments()
 }
 fn skip_file_check() -> &'static str {
-    crate::i18n::settings::settings_game::skip_game_file_check()
+    crate::i18n::settings::game::skip_game_file_check()
 }
 
 /// The four garbage collectors `AppConfig.gc` picks between; the labels are the
@@ -211,7 +211,7 @@ mod tables {
 pub struct SettingsGame<'a> {
     config: GameConfig<'a>,
     group_inset: f32,
-    /// `COLLECTORS`, materialised once; see the note in `settings_accessibility`.
+    /// `COLLECTORS`, materialised once; see the note in `accessibility`.
     collectors: &'static [String],
 }
 

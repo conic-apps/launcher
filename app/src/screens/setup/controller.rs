@@ -68,8 +68,8 @@ use iced::Task;
 use instance::{InstanceConfig, InstanceLaunchConfig};
 use shared::notification::{Notice, NoticeKind};
 
-use crate::overlays::settings::settings_game;
-use crate::overlays::settings::settings_jvm::{self, JavaRuntime};
+use crate::overlays::settings::game;
+use crate::overlays::settings::jvm::{self, JavaRuntime};
 use crate::screens::Screen;
 use crate::screens::setup::account as setup_account;
 use crate::screens::setup::setup_storage::PickStorage;
@@ -116,9 +116,9 @@ pub enum Message {
     /// A theme tile was chosen.
     Theme(&'static str),
     /// A launch-options row.
-    Game(settings_game::Message),
+    Game(game::Message),
     /// A Java-settings row.
-    Jvm(settings_jvm::Message),
+    Jvm(jvm::Message),
     /// The add-account step's own messages.
     Account(setup_account::Message),
     /// The account list needs re-reading after an account was added.
@@ -423,12 +423,12 @@ impl Setup {
     }
 
     /// `SettingsJvm`'s write-backs.
-    fn apply_jvm(&mut self, message: settings_jvm::Message, shared: &mut Shared) -> Task<Message> {
+    fn apply_jvm(&mut self, message: jvm::Message, shared: &mut Shared) -> Task<Message> {
         match message {
-            settings_jvm::Message::PreferMojangJava(prefer) => {
+            jvm::Message::PreferMojangJava(prefer) => {
                 shared.config.prefer_mojang_java = prefer;
             }
-            settings_jvm::Message::SetJavaEnabled { path, enabled } => {
+            jvm::Message::SetJavaEnabled { path, enabled } => {
                 let disabled = &mut shared.config.disabled_java_runtime;
                 if enabled {
                     disabled.retain(|candidate| candidate != &path);
@@ -441,7 +441,7 @@ impl Setup {
                     }
                 }
             }
-            settings_jvm::Message::RescanJava => return self.rescan_java(),
+            jvm::Message::RescanJava => return self.rescan_java(),
         }
 
         Task::done(Message::ConfigChanged)
@@ -822,8 +822,8 @@ fn copy_recursively(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// Applies one launch-options row to the config.
-fn apply_game(message: settings_game::Message, shared: &mut Shared) {
-    use settings_game::Message as Game;
+fn apply_game(message: game::Message, shared: &mut Shared) {
+    use game::Message as Game;
 
     let launch = &mut shared.config.launch;
     match message {

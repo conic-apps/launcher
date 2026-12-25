@@ -36,43 +36,43 @@ const DIM_STEP: i32 = 5;
 
 /// `Theme` and `Background image`.
 fn theme() -> &'static str {
-    crate::i18n::settings::settings_appearance::theme()
+    crate::i18n::settings::appearance::theme()
 }
 fn background_image() -> &'static str {
-    crate::i18n::settings::settings_appearance::background_image()
+    crate::i18n::settings::appearance::background_image()
 }
 
 fn follow_system() -> &'static str {
-    crate::i18n::settings::settings_appearance::follow_system_dark_mode()
+    crate::i18n::settings::appearance::follow_system_dark_mode()
 }
 fn follow_system_description() -> &'static str {
-    crate::i18n::settings::settings_appearance::uses_latte_when_the_system_is_set_to_light_mode_otherwise_uses_mocha()
+    crate::i18n::settings::appearance::uses_latte_when_the_system_is_set_to_light_mode_otherwise_uses_mocha()
 }
 
 /// `Custom background image`, and the remove button beside it.
 fn custom_background() -> &'static str {
-    crate::i18n::settings::settings_appearance::custom_background_image()
+    crate::i18n::settings::appearance::custom_background_image()
 }
 fn remove_image() -> &'static str {
-    crate::i18n::settings::settings_appearance::remove_image()
+    crate::i18n::settings::appearance::remove_image()
 }
 
 /// `Background dim`.
 fn background_dim() -> &'static str {
-    crate::i18n::settings::settings_appearance::background_dim()
+    crate::i18n::settings::appearance::background_dim()
 }
 
 /// `3D background camera movement` and its description.
 fn camera_movement() -> &'static str {
-    crate::i18n::settings::settings_appearance::n_3d_background_camera_movement()
+    crate::i18n::settings::appearance::n_3d_background_camera_movement()
 }
 fn camera_movement_description() -> &'static str {
-    crate::i18n::settings::settings_appearance::when_disabled_the_camera_stops_moving_forward_and_the_background_stops_updating_after_rendering_completely_eliminating_background_overhead()
+    crate::i18n::settings::appearance::when_disabled_the_camera_stops_moving_forward_and_the_background_stops_updating_after_rendering_completely_eliminating_background_overhead()
 }
 
 /// `Background image follows mouse`.
 fn parallax() -> &'static str {
-    crate::i18n::settings::settings_appearance::background_image_follows_mouse()
+    crate::i18n::settings::appearance::background_image_follows_mouse()
 }
 
 /// The `AppConfig` keys and the one `Background` flag this section reads.

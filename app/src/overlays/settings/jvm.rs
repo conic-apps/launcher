@@ -28,20 +28,20 @@ const LIST_SPACING: f32 = 1.0;
 
 /// `Auto-install Java runtime` and its description.
 fn auto_install() -> &'static str {
-    crate::i18n::settings::settings_jvm::auto_install_java_runtime()
+    crate::i18n::settings::jvm::auto_install_java_runtime()
 }
 fn auto_install_description() -> &'static str {
-    crate::i18n::settings::settings_jvm::when_enabled_the_launcher_will_automatically_download_the_appropriate_java_runtime_before_launching_when_disabled_only_system_installed_java_will_be_used()
+    crate::i18n::settings::jvm::when_enabled_the_launcher_will_automatically_download_the_appropriate_java_runtime_before_launching_when_disabled_only_system_installed_java_will_be_used()
 }
 
 /// `Allow launching the game with these system Java runtimes`.
 fn allow_system() -> &'static str {
-    crate::i18n::settings::settings_jvm::allow_launching_the_game_with_these_system_java_runtimes()
+    crate::i18n::settings::jvm::allow_launching_the_game_with_these_system_java_runtimes()
 }
 
 /// `Scanning for installed Java runtimes`.
 fn scanning() -> &'static str {
-    crate::i18n::settings::settings_jvm::scanning_for_installed_java_runtimes()
+    crate::i18n::settings::jvm::scanning_for_installed_java_runtimes()
 }
 
 /// `Scan failed` and `No installed Java runtimes detected` with its

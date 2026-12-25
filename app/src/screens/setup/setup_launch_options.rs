@@ -14,7 +14,7 @@ use iced::widget::{Space, column};
 use iced::{Element, Length};
 
 use crate::graphics::Tokens;
-use crate::overlays::settings::settings_game::{GameConfig, Message as GameMessage, SettingsGame};
+use crate::overlays::settings::game::{GameConfig, Message as GameMessage, SettingsGame};
 
 use super::wizard_text::{WizardMessage, WizardTitle};
 

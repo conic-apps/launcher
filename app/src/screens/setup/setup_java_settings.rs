@@ -18,9 +18,7 @@ use iced::widget::{Space, column};
 use iced::{Element, Length};
 
 use crate::graphics::Tokens;
-use crate::overlays::settings::settings_jvm::{
-    JavaRuntime, JvmConfig, Message as JvmMessage, SettingsJvm,
-};
+use crate::overlays::settings::jvm::{JavaRuntime, JvmConfig, Message as JvmMessage, SettingsJvm};
 
 use super::wizard_text::{WizardMessage, WizardTitle, WizardWarning};
 

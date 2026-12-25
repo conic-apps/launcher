@@ -29,34 +29,34 @@ const VOLUME_STEP: i32 = 5;
 
 /// `Background music` and `Volume`.
 fn background_music() -> &'static str {
-    crate::i18n::settings::settings_audio::background_music()
+    crate::i18n::settings::audio::background_music()
 }
 fn volume() -> &'static str {
-    crate::i18n::settings::settings_audio::volume()
+    crate::i18n::settings::audio::volume()
 }
 
 /// `Enable background music`.
 fn enable_music() -> &'static str {
-    crate::i18n::settings::settings_audio::enable_background_music()
+    crate::i18n::settings::audio::enable_background_music()
 }
 
 /// `Resume on start`, `Show background music animation`,
 /// `Pause on game launch` and `Open music folder` with its
 /// description.
 fn resume_on_start() -> &'static str {
-    crate::i18n::settings::settings_audio::resume_on_start()
+    crate::i18n::settings::audio::resume_on_start()
 }
 fn show_visualizer() -> &'static str {
-    crate::i18n::settings::settings_audio::show_background_music_animation()
+    crate::i18n::settings::audio::show_background_music_animation()
 }
 fn pause_on_launch() -> &'static str {
-    crate::i18n::settings::settings_audio::pause_on_game_launch()
+    crate::i18n::settings::audio::pause_on_game_launch()
 }
 fn open_music_folder() -> &'static str {
-    crate::i18n::settings::settings_audio::open_music_folder()
+    crate::i18n::settings::audio::open_music_folder()
 }
 fn open_music_folder_description() -> &'static str {
-    crate::i18n::settings::settings_audio::place_the_music_you_want_to_play_in_this_folder()
+    crate::i18n::settings::audio::place_the_music_you_want_to_play_in_this_folder()
 }
 
 /// The `music` root the folder row's `AppConfig.open-path` names.
@@ -64,10 +64,10 @@ pub const MUSIC_PATH: &str = "music";
 
 /// `Master volume` and `Master volume (window inactive)`.
 fn master_volume() -> &'static str {
-    crate::i18n::settings::settings_audio::master_volume()
+    crate::i18n::settings::audio::master_volume()
 }
 fn background_volume() -> &'static str {
-    crate::i18n::settings::settings_audio::master_volume_window_inactive()
+    crate::i18n::settings::audio::master_volume_window_inactive()
 }
 
 /// The `AppConfig` keys this section reads.

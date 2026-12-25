@@ -20,19 +20,19 @@ const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
 
 fn accessibility() -> &'static str {
-    crate::i18n::settings::settings_accessibility::accessibility()
+    crate::i18n::settings::accessibility::accessibility()
 }
 
 /// `Game update reminder`, `Auto-change game language` and its
 /// description.
 fn game_update_reminder() -> &'static str {
-    crate::i18n::settings::settings_accessibility::game_update_reminder()
+    crate::i18n::settings::accessibility::game_update_reminder()
 }
 fn auto_game_lang() -> &'static str {
-    crate::i18n::settings::settings_accessibility::auto_change_game_language()
+    crate::i18n::settings::accessibility::auto_change_game_language()
 }
 fn auto_game_lang_description() -> &'static str {
-    crate::i18n::settings::settings_accessibility::set_the_game_language_to_your_launcher_language_on_first_launch()
+    crate::i18n::settings::accessibility::set_the_game_language_to_your_launcher_language_on_first_launch()
 }
 
 /// The second group's title, left untranslated.
@@ -40,7 +40,7 @@ const A11Y_GROUP: &str = "无障碍";
 
 /// `High contrast mode`.
 fn high_contrast() -> &'static str {
-    crate::i18n::settings::settings_accessibility::high_contrast_mode()
+    crate::i18n::settings::accessibility::high_contrast_mode()
 }
 
 /// The `version-reminder` options, which are the values `AppConfig` stores.
@@ -79,10 +79,9 @@ mod tables {
                 let lang = Lang::ALL[index];
 
                 vec![
-                    crate::i18n::settings::settings_accessibility::off_in(lang).to_owned(),
-                    crate::i18n::settings::settings_accessibility::release_in(lang).to_owned(),
-                    crate::i18n::settings::settings_accessibility::release_and_snapshots_in(lang)
-                        .to_owned(),
+                    crate::i18n::settings::accessibility::off_in(lang).to_owned(),
+                    crate::i18n::settings::accessibility::release_in(lang).to_owned(),
+                    crate::i18n::settings::accessibility::release_and_snapshots_in(lang).to_owned(),
                 ]
             })
         });

@@ -36,28 +36,28 @@ pub const UNLIMITED_STEP: usize = SPEED_STEPS.len() - 1;
 
 /// `Download options` and `Proxy`.
 fn download_options() -> &'static str {
-    crate::i18n::settings::settings_download::download_options()
+    crate::i18n::settings::download::download_options()
 }
 fn proxy() -> &'static str {
-    crate::i18n::settings::settings_download::proxy()
+    crate::i18n::settings::download::proxy()
 }
 
 /// `Concurrent downloads` and `Max download speed`.
 fn concurrent_downloads() -> &'static str {
-    crate::i18n::settings::settings_download::concurrent_downloads()
+    crate::i18n::settings::download::concurrent_downloads()
 }
 fn max_speed() -> &'static str {
-    crate::i18n::settings::settings_download::max_download_speed()
+    crate::i18n::settings::download::max_download_speed()
 }
 
 /// `Unlimited`.
 fn unlimited() -> &'static str {
-    crate::i18n::settings::settings_download::unlimited()
+    crate::i18n::settings::download::unlimited()
 }
 
 /// `Use system proxy (requires app restart)`.
 fn use_system_proxy() -> &'static str {
-    crate::i18n::settings::settings_download::use_system_proxy_requires_app_restart()
+    crate::i18n::settings::download::use_system_proxy_requires_app_restart()
 }
 
 /// The rung a stored rate falls on, by geometric neighbour: a rate from before

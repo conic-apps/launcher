@@ -552,13 +552,12 @@ impl Overlays {
                 self.dropdown.close();
 
                 match owner.as_str() {
-                    crate::overlays::settings::settings_general::LANGUAGE_DROPDOWN => self
-                        .settings_message(
-                            crate::overlays::settings::controller::Message::General(
-                                crate::overlays::settings::settings_general::Message::Language(key),
-                            ),
-                            cx,
+                    crate::overlays::settings::general::LANGUAGE_DROPDOWN => self.settings_message(
+                        crate::overlays::settings::controller::Message::General(
+                            crate::overlays::settings::general::Message::Language(key),
                         ),
+                        cx,
+                    ),
                     "instance-sort" => {
                         let mut scx = ScreenContext {
                             shared: &mut *cx.shared,

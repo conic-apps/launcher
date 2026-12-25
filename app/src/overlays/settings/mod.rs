@@ -29,17 +29,17 @@
 //! shaping in iced, so a long translation is clipped, and the tooltip that would
 //! show it in full needs the row's hover state, which this crate does not track.
 
+pub mod about;
 pub mod controller;
-pub mod settings_about;
 
-pub mod settings_accessibility;
-pub mod settings_appearance;
-pub mod settings_audio;
-pub mod settings_download;
-pub mod settings_footer;
-pub mod settings_game;
-pub mod settings_general;
-pub mod settings_jvm;
+pub mod accessibility;
+pub mod appearance;
+pub mod audio;
+pub mod download;
+pub mod footer;
+pub mod game;
+pub mod general;
+pub mod jvm;
 pub mod theme_row;
 
 use std::time::Duration;
@@ -782,23 +782,23 @@ pub enum Message {
     /// never emits it.
     Closed,
     /// `SettingsGeneral`'s own messages.
-    General(settings_general::Message),
+    General(general::Message),
     /// `SettingsGame`'s own messages.
-    Game(settings_game::Message),
+    Game(game::Message),
     /// `SettingsJvm`'s own messages.
-    Jvm(settings_jvm::Message),
+    Jvm(jvm::Message),
     /// `SettingsAppearance`'s own messages.
-    Appearance(settings_appearance::Message),
+    Appearance(appearance::Message),
     /// `SettingsAudio`'s own messages.
-    Audio(settings_audio::Message),
+    Audio(audio::Message),
     /// `SettingsDownload`'s own messages.
-    Download(settings_download::Message),
+    Download(download::Message),
     /// `SettingsAccessibility`'s own messages.
-    Accessibility(settings_accessibility::Message),
+    Accessibility(accessibility::Message),
     /// `SettingsAbout`'s own messages.
-    About(settings_about::Message),
+    About(about::Message),
     /// `Footer`'s own message.
-    Footer(settings_footer::Message),
+    Footer(footer::Message),
 }
 
 #[cfg(test)]

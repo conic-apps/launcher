@@ -5,7 +5,7 @@
 //! The settings drawer and its eight sections
 
 /// SettingsAbout strings.
-pub mod settings_about {
+pub mod about {
     use super::super::{Lang, active, pick};
 
     pub fn period() -> &'static str {
@@ -350,7 +350,7 @@ pub mod settings_about {
 }
 
 /// SettingsAccessibility strings.
-pub mod settings_accessibility {
+pub mod accessibility {
     use super::super::{Lang, active, pick};
 
     pub fn accessibility() -> &'static str {
@@ -548,7 +548,7 @@ pub mod settings_accessibility {
 }
 
 /// SettingsAppearance strings.
-pub mod settings_appearance {
+pub mod appearance {
     use super::super::{Lang, active, pick};
 
     pub fn n_3d_background_camera_movement() -> &'static str {
@@ -795,7 +795,7 @@ pub mod settings_appearance {
 }
 
 /// SettingsAudio strings.
-pub mod settings_audio {
+pub mod audio {
     use super::super::{Lang, active, pick};
 
     pub fn background_music() -> &'static str {
@@ -1033,7 +1033,7 @@ pub mod settings_audio {
 }
 
 /// SettingsDownload strings.
-pub mod settings_download {
+pub mod download {
     use super::super::{Lang, active, pick};
 
     pub fn concurrent_downloads() -> &'static str {
@@ -1176,7 +1176,7 @@ pub mod settings_download {
 }
 
 /// SettingsGame strings.
-pub mod settings_game {
+pub mod game {
     use super::super::{Lang, active, pick};
 
     pub fn added_at_the_beginning_of_the_launch_command() -> &'static str {
@@ -1897,7 +1897,7 @@ pub mod settings_game {
 }
 
 /// SettingsGeneral strings.
-pub mod settings_general {
+pub mod general {
     use super::super::{Lang, active, pick};
 
     pub fn auto_update() -> &'static str {
@@ -2210,7 +2210,7 @@ pub mod settings_general {
 }
 
 /// SettingsJvm strings.
-pub mod settings_jvm {
+pub mod jvm {
     use super::super::{Lang, active, pick};
 
     pub fn allow_launching_the_game_with_these_system_java_runtimes() -> &'static str {
@@ -2316,7 +2316,7 @@ pub mod settings_jvm {
 }
 
 /// SettingsOverlay strings.
-pub mod settings_overlay {
+pub mod overlay {
     use super::super::{Lang, active, pick};
 
     pub fn about() -> &'static str {

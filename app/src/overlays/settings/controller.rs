@@ -31,15 +31,15 @@ use iced::{Element, Task};
 use crate::overlays::settings::Message as Drawer;
 use crate::overlays::settings::{
     SettingsOverlay,
-    settings_about::{self, SettingsAbout},
-    settings_accessibility::{self, AccessibilityConfig, SettingsAccessibility},
-    settings_appearance::{self, AppearanceConfig, SettingsAppearance},
-    settings_audio::{self, AudioConfig, SettingsAudio},
-    settings_download::{self, DownloadConfig, SettingsDownload},
-    settings_footer::{self, Footer},
-    settings_game::{self, GameConfig, SettingsGame},
-    settings_general::{self, GeneralConfig, SettingsGeneral},
-    settings_jvm::{self, JavaRuntime, JvmConfig, SettingsJvm},
+    about::{self, SettingsAbout},
+    accessibility::{self, AccessibilityConfig, SettingsAccessibility},
+    appearance::{self, AppearanceConfig, SettingsAppearance},
+    audio::{self, AudioConfig, SettingsAudio},
+    download::{self, DownloadConfig, SettingsDownload},
+    footer::{self, Footer},
+    game::{self, GameConfig, SettingsGame},
+    general::{self, GeneralConfig, SettingsGeneral},
+    jvm::{self, JavaRuntime, JvmConfig, SettingsJvm},
 };
 
 use crate::overlays::dropdown_overlay::Dropdown;
@@ -49,7 +49,7 @@ use crate::shared::Shared;
 
 /// The drawer's eight titles, in the sidebar's order.
 pub fn titles(lang: crate::i18n::Lang) -> [&'static str; 8] {
-    use crate::i18n::settings::settings_overlay as text;
+    use crate::i18n::settings::overlay as text;
 
     [
         text::general_in(lang),
@@ -341,7 +341,7 @@ impl SettingsBinding {
             .section(
                 section::GENERAL,
                 SettingsGeneral::new(general)
-                    .language_open(dropdown.is_open_for(settings_general::LANGUAGE_DROPDOWN))
+                    .language_open(dropdown.is_open_for(general::LANGUAGE_DROPDOWN))
                     .view(tokens)
                     .map(Drawer::General),
             )
@@ -501,23 +501,23 @@ impl SettingsBinding {
 
     fn general(
         &mut self,
-        message: settings_general::Message,
+        message: general::Message,
         shared: &mut Shared,
         dropdown: &mut Dropdown,
     ) -> Task<Message> {
         match message {
-            settings_general::Message::Language(language) => {
+            general::Message::Language(language) => {
                 shared.config.language = (!language.is_empty()).then_some(language);
             }
-            settings_general::Message::LanguageDropdown(action) => {
+            general::Message::LanguageDropdown(action) => {
                 use crate::graphics::widgets::DropdownAction;
 
                 match action {
                     DropdownAction::Open(anchor) => {
                         dropdown.open(
-                            settings_general::language_options().to_vec(),
+                            general::language_options().to_vec(),
                             shared.config.language.clone().unwrap_or_default(),
-                            settings_general::LANGUAGE_DROPDOWN,
+                            general::LANGUAGE_DROPDOWN,
                             (anchor.x, anchor.y, anchor.width),
                         );
                     }
@@ -528,27 +528,21 @@ impl SettingsBinding {
 
                 return Task::none();
             }
-            settings_general::Message::AutoUpdate(auto_update) => {
+            general::Message::AutoUpdate(auto_update) => {
                 shared.config.auto_update = auto_update;
             }
-            settings_general::Message::UpdateChannel(channel) => {
+            general::Message::UpdateChannel(channel) => {
                 shared.config.update_channel = config::UpdateChannel::from_slug(&channel);
             }
-            settings_general::Message::OpenSetupWizard => {
+            general::Message::OpenSetupWizard => {
                 shared.navigation.navigate(Screen::Setup);
                 return Task::none();
             }
-            settings_general::Message::PickDataLocation(root) => {
+            general::Message::PickDataLocation(root) => {
                 let current = match root {
-                    settings_general::DataRoot::Launcher => {
-                        storage::LOCATIONS.launcher.root.clone()
-                    }
-                    settings_general::DataRoot::Minecraft => {
-                        storage::LOCATIONS.minecraft.root.clone()
-                    }
-                    settings_general::DataRoot::Instances => {
-                        storage::LOCATIONS.instances.root.clone()
-                    }
+                    general::DataRoot::Launcher => storage::LOCATIONS.launcher.root.clone(),
+                    general::DataRoot::Minecraft => storage::LOCATIONS.minecraft.root.clone(),
+                    general::DataRoot::Instances => storage::LOCATIONS.instances.root.clone(),
                 };
                 let dialog = rfd::AsyncFileDialog::new()
                     .set_title("Select a folder")
@@ -565,8 +559,8 @@ impl SettingsBinding {
         self.changed(shared)
     }
 
-    fn game(&mut self, message: settings_game::Message, shared: &mut Shared) -> Task<Message> {
-        use settings_game::Message as Game;
+    fn game(&mut self, message: game::Message, shared: &mut Shared) -> Task<Message> {
+        use game::Message as Game;
 
         let launch = &mut shared.config.launch;
         match message {
@@ -616,12 +610,12 @@ impl SettingsBinding {
         self.changed(shared)
     }
 
-    fn jvm(&mut self, message: settings_jvm::Message, shared: &mut Shared) -> Task<Message> {
+    fn jvm(&mut self, message: jvm::Message, shared: &mut Shared) -> Task<Message> {
         match message {
-            settings_jvm::Message::PreferMojangJava(prefer) => {
+            jvm::Message::PreferMojangJava(prefer) => {
                 shared.config.prefer_mojang_java = prefer;
             }
-            settings_jvm::Message::SetJavaEnabled { path, enabled } => {
+            jvm::Message::SetJavaEnabled { path, enabled } => {
                 let disabled = &mut shared.config.disabled_java_runtime;
                 if enabled {
                     disabled.retain(|candidate| candidate != &path);
@@ -635,27 +629,23 @@ impl SettingsBinding {
                     }
                 }
             }
-            settings_jvm::Message::RescanJava => return self.rescan_java(shared),
+            jvm::Message::RescanJava => return self.rescan_java(shared),
         }
 
         self.changed(shared)
     }
 
-    fn appearance(
-        &mut self,
-        message: settings_appearance::Message,
-        shared: &mut Shared,
-    ) -> Task<Message> {
+    fn appearance(&mut self, message: appearance::Message, shared: &mut Shared) -> Task<Message> {
         match message {
-            settings_appearance::Message::ThemeFollowSystem(follow) => {
+            appearance::Message::ThemeFollowSystem(follow) => {
                 shared.config.appearance.theme_follow_system = follow;
                 shared.tokens.transitions_enabled = true;
             }
-            settings_appearance::Message::Theme(theme) => {
+            appearance::Message::Theme(theme) => {
                 shared.config.appearance.theme = theme.to_owned();
                 shared.tokens.transitions_enabled = true;
             }
-            settings_appearance::Message::PickBackgroundImage => {
+            appearance::Message::PickBackgroundImage => {
                 const IMAGE_EXTENSIONS: [&str; 9] = [
                     "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "svg", "ico",
                 ];
@@ -667,19 +657,19 @@ impl SettingsBinding {
                     Message::BackgroundImagePicked(picked.map(|handle| handle.path().to_path_buf()))
                 });
             }
-            settings_appearance::Message::RemoveBackgroundImage => {
+            appearance::Message::RemoveBackgroundImage => {
                 if let Err(error) = config::remove_background_image() {
                     log::warn!("failed to remove background image: {error}");
                 }
                 shared.config.appearance.background_image = None;
             }
-            settings_appearance::Message::BackgroundDarkness(darkness) => {
+            appearance::Message::BackgroundDarkness(darkness) => {
                 shared.config.appearance.background_darkness = percent(darkness);
             }
-            settings_appearance::Message::BackgroundCameraMove(moves) => {
+            appearance::Message::BackgroundCameraMove(moves) => {
                 shared.config.appearance.background_camera_move = moves;
             }
-            settings_appearance::Message::BackgroundParallax(parallax) => {
+            appearance::Message::BackgroundParallax(parallax) => {
                 shared.config.appearance.background_parallax = parallax;
             }
         }
@@ -687,31 +677,31 @@ impl SettingsBinding {
         self.changed(shared)
     }
 
-    fn audio(&mut self, message: settings_audio::Message, shared: &mut Shared) -> Task<Message> {
+    fn audio(&mut self, message: audio::Message, shared: &mut Shared) -> Task<Message> {
         match message {
-            settings_audio::Message::MusicEnabled(enabled) => {
+            audio::Message::MusicEnabled(enabled) => {
                 shared.config.music.enabled = enabled;
             }
-            settings_audio::Message::ResumeOnStartup(resume) => {
+            audio::Message::ResumeOnStartup(resume) => {
                 shared.config.music.resume_on_startup = resume;
             }
-            settings_audio::Message::ShowVisualizer(show) => {
+            audio::Message::ShowVisualizer(show) => {
                 shared.config.music.show_visualizer = show;
             }
-            settings_audio::Message::PauseOnLaunch(pause) => {
+            audio::Message::PauseOnLaunch(pause) => {
                 shared.config.music.pause_on_launch = pause;
             }
-            settings_audio::Message::OpenMusicFolder => {
+            audio::Message::OpenMusicFolder => {
                 let path = storage::LOCATIONS.launcher.music.clone();
                 if let Err(error) = open::that_detached(path) {
                     log::warn!("failed to open the music folder: {error}");
                 }
                 return Task::none();
             }
-            settings_audio::Message::MainVolume(volume) => {
+            audio::Message::MainVolume(volume) => {
                 shared.config.music.main_volumn = percent(volume);
             }
-            settings_audio::Message::BackgroundVolume(volume) => {
+            audio::Message::BackgroundVolume(volume) => {
                 shared.config.music.main_volumn_background = percent(volume);
             }
         }
@@ -719,24 +709,20 @@ impl SettingsBinding {
         self.changed(shared)
     }
 
-    fn download(
-        &mut self,
-        message: settings_download::Message,
-        shared: &mut Shared,
-    ) -> Task<Message> {
+    fn download(&mut self, message: download::Message, shared: &mut Shared) -> Task<Message> {
         match message {
-            settings_download::Message::ConcurrentDownloads(concurrent) => {
+            download::Message::ConcurrentDownloads(concurrent) => {
                 shared.config.download.concurrent_downloads = concurrent;
             }
-            settings_download::Message::MaxDownloadSpeed(step) => {
+            download::Message::MaxDownloadSpeed(step) => {
                 let rate = usize::try_from(step)
                     .ok()
-                    .and_then(|index| settings_download::SPEED_STEPS.get(index))
+                    .and_then(|index| download::SPEED_STEPS.get(index))
                     .copied()
                     .unwrap_or(0);
                 shared.config.download.max_download_speed = u64::try_from(rate).unwrap_or(0);
             }
-            settings_download::Message::UseSystemProxy(proxy) => {
+            download::Message::UseSystemProxy(proxy) => {
                 shared.config.download.use_system_proxy = proxy;
             }
         }
@@ -746,18 +732,18 @@ impl SettingsBinding {
 
     fn accessibility(
         &mut self,
-        message: settings_accessibility::Message,
+        message: accessibility::Message,
         shared: &mut Shared,
     ) -> Task<Message> {
         match message {
-            settings_accessibility::Message::VersionReminder(reminder) => {
+            accessibility::Message::VersionReminder(reminder) => {
                 shared.config.accessibility.version_reminder =
                     config::VersionReminder::from_slug(&reminder);
             }
-            settings_accessibility::Message::AutoGameLang(auto) => {
+            accessibility::Message::AutoGameLang(auto) => {
                 shared.config.accessibility.change_game_language = auto;
             }
-            settings_accessibility::Message::HighContrast(contrast) => {
+            accessibility::Message::HighContrast(contrast) => {
                 shared.config.accessibility.high_contrast_mode = contrast;
                 shared.tokens.transitions_enabled = true;
             }
@@ -837,7 +823,7 @@ impl SettingsBinding {
 
     fn data_location_picked(
         &mut self,
-        root: settings_general::DataRoot,
+        root: general::DataRoot,
         path: Option<PathBuf>,
         shared: &mut Shared,
     ) -> Task<Message> {
@@ -848,9 +834,9 @@ impl SettingsBinding {
         let mut overrides = storage::load_overrides();
         overrides.initialized = true;
         match root {
-            settings_general::DataRoot::Launcher => overrides.launcher = Some(path),
-            settings_general::DataRoot::Minecraft => overrides.minecraft = Some(path),
-            settings_general::DataRoot::Instances => overrides.instances = Some(path),
+            general::DataRoot::Launcher => overrides.launcher = Some(path),
+            general::DataRoot::Minecraft => overrides.minecraft = Some(path),
+            general::DataRoot::Instances => overrides.instances = Some(path),
         }
 
         if let Err(error) = storage::save_overrides(&overrides) {
@@ -896,11 +882,11 @@ impl SettingsBinding {
         }
     }
 
-    fn about(&mut self, message: settings_about::Message, shared: &mut Shared) -> Task<Message> {
+    fn about(&mut self, message: about::Message, shared: &mut Shared) -> Task<Message> {
         match message {
-            settings_about::Message::OpenUrl(url) => open_external(url),
-            settings_about::Message::OpenPath(key) => open_saved_path(key),
-            settings_about::Message::ShowLicenses => {
+            about::Message::OpenUrl(url) => open_external(url),
+            about::Message::OpenPath(key) => open_saved_path(key),
+            about::Message::ShowLicenses => {
                 shared.dialogs.open = Some(crate::shared::Dialog::Licenses);
             }
         }
@@ -908,9 +894,9 @@ impl SettingsBinding {
         Task::none()
     }
 
-    fn footer(&mut self, message: settings_footer::Message) -> Task<Message> {
+    fn footer(&mut self, message: footer::Message) -> Task<Message> {
         match message {
-            settings_footer::Message::OpenUrl(url) => open_external(url),
+            footer::Message::OpenUrl(url) => open_external(url),
         }
 
         Task::none()
@@ -1019,30 +1005,30 @@ pub enum Message {
     /// The drawer itself: the sidebar's selection and a click outside it.
     Drawer(crate::overlays::settings::Message),
     /// `SettingsGeneral`'s own messages.
-    General(settings_general::Message),
+    General(general::Message),
     /// `SettingsGame`'s own messages.
-    Game(settings_game::Message),
+    Game(game::Message),
     /// `SettingsJvm`'s own messages.
-    Jvm(settings_jvm::Message),
+    Jvm(jvm::Message),
     /// `SettingsAppearance`'s own messages.
-    Appearance(settings_appearance::Message),
+    Appearance(appearance::Message),
     /// `SettingsAudio`'s own messages.
-    Audio(settings_audio::Message),
+    Audio(audio::Message),
     /// `SettingsDownload`'s own messages.
-    Download(settings_download::Message),
+    Download(download::Message),
     /// `SettingsAccessibility`'s own messages.
-    Accessibility(settings_accessibility::Message),
+    Accessibility(accessibility::Message),
     /// `SettingsAbout`'s own messages.
-    About(settings_about::Message),
+    About(about::Message),
     /// `Footer`'s own message.
-    Footer(settings_footer::Message),
+    Footer(footer::Message),
     /// [`ConfigBinding`]'s save window.
     Config(crate::services::config::Message),
     /// `AppConfig.changed`: the shell re-resolves the services that read config.
     ConfigChanged,
     /// The data-root chooser answered.
     DataLocationPicked {
-        root: settings_general::DataRoot,
+        root: general::DataRoot,
         path: Option<PathBuf>,
     },
     /// The background-image chooser answered.
@@ -1152,8 +1138,7 @@ mod tests {
     use super::{Message, SettingsBinding, gc_from_name, gc_name, percent, titles};
     use crate::overlays::dropdown_overlay::Dropdown;
     use crate::overlays::settings::{
-        Message as Drawer, settings_accessibility, settings_audio, settings_download,
-        settings_game, settings_general, settings_jvm,
+        Message as Drawer, accessibility, audio, download, game, general, jvm,
     };
     use crate::shared::Shared;
     use iced::{Element, Task};
@@ -1210,7 +1195,7 @@ mod tests {
     fn picking_a_language_writes_the_config() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::General(settings_general::Message::Language("zh_cn".to_owned())),
+            Message::General(general::Message::Language("zh_cn".to_owned())),
             &mut shared,
         );
 
@@ -1223,7 +1208,7 @@ mod tests {
         let (mut shared, mut binding) = binding();
         shared.config.language = Some("ja_jp".to_owned());
         let _task = binding.update(
-            Message::General(settings_general::Message::Language(String::new())),
+            Message::General(general::Message::Language(String::new())),
             &mut shared,
         );
 
@@ -1234,10 +1219,7 @@ mod tests {
     #[test]
     fn a_volume_slider_writes_a_percent() {
         let (mut shared, mut binding) = binding();
-        let _task = binding.update(
-            Message::Audio(settings_audio::Message::MainVolume(140)),
-            &mut shared,
-        );
+        let _task = binding.update(Message::Audio(audio::Message::MainVolume(140)), &mut shared);
 
         assert_eq!(shared.config.music.main_volumn, 100);
     }
@@ -1247,7 +1229,7 @@ mod tests {
     fn a_width_that_is_not_a_number_keeps_the_previous_one() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Game(settings_game::Message::LaunchWidth("wide".to_owned())),
+            Message::Game(game::Message::LaunchWidth("wide".to_owned())),
             &mut shared,
         );
 
@@ -1259,7 +1241,7 @@ mod tests {
     fn a_typed_width_is_stored() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Game(settings_game::Message::LaunchWidth("1024".to_owned())),
+            Message::Game(game::Message::LaunchWidth("1024".to_owned())),
             &mut shared,
         );
 
@@ -1275,10 +1257,7 @@ mod tests {
         shared.config.launch.width = 1280;
         shared.config.launch.extra_jvm_args = "-Xss4M".to_owned();
         shared.config.launch.gc = config::launch::GC::Z;
-        let _task = binding.update(
-            Message::Game(settings_game::Message::ResetAdvanced),
-            &mut shared,
-        );
+        let _task = binding.update(Message::Game(game::Message::ResetAdvanced), &mut shared);
 
         assert_eq!(shared.config.launch.max_memory, 8192);
         assert_eq!(shared.config.launch.width, 1280);
@@ -1292,15 +1271,15 @@ mod tests {
     fn a_download_ladder_position_writes_the_rates_bytes() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Download(settings_download::Message::MaxDownloadSpeed(6)),
+            Message::Download(download::Message::MaxDownloadSpeed(6)),
             &mut shared,
         );
 
         assert_eq!(shared.config.download.max_download_speed, 8_388_608);
 
         let _task = binding.update(
-            Message::Download(settings_download::Message::MaxDownloadSpeed(
-                settings_download::UNLIMITED_STEP as i32,
+            Message::Download(download::Message::MaxDownloadSpeed(
+                download::UNLIMITED_STEP as i32,
             )),
             &mut shared,
         );
@@ -1328,7 +1307,7 @@ mod tests {
 
         for _ in 0..2 {
             let _task = binding.update(
-                Message::Jvm(settings_jvm::Message::SetJavaEnabled {
+                Message::Jvm(jvm::Message::SetJavaEnabled {
                     path: path.clone(),
                     enabled: false,
                 }),
@@ -1338,7 +1317,7 @@ mod tests {
         assert_eq!(shared.config.disabled_java_runtime, vec![path.clone()]);
 
         let _task = binding.update(
-            Message::Jvm(settings_jvm::Message::SetJavaEnabled {
+            Message::Jvm(jvm::Message::SetJavaEnabled {
                 path,
                 enabled: true,
             }),
@@ -1353,7 +1332,7 @@ mod tests {
     fn the_high_contrast_switch_writes_the_config() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Accessibility(settings_accessibility::Message::HighContrast(true)),
+            Message::Accessibility(accessibility::Message::HighContrast(true)),
             &mut shared,
         );
 

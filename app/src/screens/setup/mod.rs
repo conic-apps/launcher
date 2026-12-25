@@ -258,9 +258,9 @@ pub enum Message {
     /// The palette step chose a flavour.
     Theme(&'static str),
     /// A row of the Java step's settings.
-    Jvm(crate::overlays::settings::settings_jvm::Message),
+    Jvm(crate::overlays::settings::jvm::Message),
     /// A row of the launch-options step's settings.
-    Game(crate::overlays::settings::settings_game::Message),
+    Game(crate::overlays::settings::game::Message),
     /// The add-account step's own messages, mapped unchanged.
     AccountAdd(setup_account_add::Message),
     /// The import step asked for an instance on the latest release.
@@ -301,7 +301,7 @@ pub struct SetupScreen {
     launch_height: String,
     max_memory: String,
     /// The Java step's scanned runtimes.
-    java_runtimes: Vec<crate::overlays::settings::settings_jvm::JavaRuntime>,
+    java_runtimes: Vec<crate::overlays::settings::jvm::JavaRuntime>,
     java_scanning: bool,
     java_scan_error: String,
     /// The four theme previews, decoded once per screen.
@@ -898,7 +898,7 @@ impl SetupScreen {
                 .map(AppMessage::Setup),
             Step::LaunchOptions => {
                 let launch = &shared.config.launch;
-                let config = crate::overlays::settings::settings_game::GameConfig {
+                let config = crate::overlays::settings::game::GameConfig {
                     launch_width: &self.launch_width,
                     launch_height: &self.launch_height,
                     launch_fullscreen: launch.fullscreen,
@@ -1154,7 +1154,7 @@ pub struct WizardData {
     pub launch_height: String,
     pub max_memory: String,
     /// The Java step's scan state.
-    pub java_runtimes: Vec<crate::overlays::settings::settings_jvm::JavaRuntime>,
+    pub java_runtimes: Vec<crate::overlays::settings::jvm::JavaRuntime>,
     pub java_scanning: bool,
     pub java_scan_error: String,
 }

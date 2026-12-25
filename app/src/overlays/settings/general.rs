@@ -29,45 +29,45 @@ const SECTION_SPACING: f32 = 16.0;
 /// `Language`, `Auto update`, `Update channel` and
 /// `Open setup wizard`.
 fn language() -> &'static str {
-    crate::i18n::settings::settings_general::language()
+    crate::i18n::settings::general::language()
 }
 fn auto_update() -> &'static str {
-    crate::i18n::settings::settings_general::auto_update()
+    crate::i18n::settings::general::auto_update()
 }
 fn update_channel() -> &'static str {
-    crate::i18n::settings::settings_general::update_channel()
+    crate::i18n::settings::general::update_channel()
 }
 fn open_setup_wizard() -> &'static str {
-    crate::i18n::settings::settings_general::open_setup_wizard()
+    crate::i18n::settings::general::open_setup_wizard()
 }
 
 /// `Updates are provided by your package manager`.
 fn package_manager() -> &'static str {
-    crate::i18n::settings::settings_general::updates_are_provided_by_your_package_manager()
+    crate::i18n::settings::general::updates_are_provided_by_your_package_manager()
 }
 
 /// `Controls how frequently the launcher receives updates`.
 fn channel_description() -> &'static str {
-    crate::i18n::settings::settings_general::controls_how_frequently_the_launcher_receives_updates()
+    crate::i18n::settings::general::controls_how_frequently_the_launcher_receives_updates()
 }
 
 /// `Follow system`.
 fn follow_system() -> &'static str {
-    crate::i18n::settings::settings_general::follow_system()
+    crate::i18n::settings::general::follow_system()
 }
 
 /// `Data storage`, and the three roots under it.
 fn data_storage() -> &'static str {
-    crate::i18n::settings::settings_general::data_storage()
+    crate::i18n::settings::general::data_storage()
 }
 fn launcher_data() -> &'static str {
-    crate::i18n::settings::settings_general::launcher_data()
+    crate::i18n::settings::general::launcher_data()
 }
 fn minecraft_install() -> &'static str {
-    crate::i18n::settings::settings_general::minecraft_install()
+    crate::i18n::settings::general::minecraft_install()
 }
 fn instance_data() -> &'static str {
-    crate::i18n::settings::settings_general::instances_and_game_data()
+    crate::i18n::settings::general::instances_and_game_data()
 }
 
 /// The language keys and their own names, in the option order.
@@ -337,16 +337,16 @@ pub enum Message {
 
 /// `Stable` and `Beta`, the channel labels.
 fn stable() -> &'static str {
-    crate::i18n::settings::settings_general::stable()
+    crate::i18n::settings::general::stable()
 }
 fn beta() -> &'static str {
-    crate::i18n::settings::settings_general::beta()
+    crate::i18n::settings::general::beta()
 }
 fn stable_in(lang: crate::i18n::Lang) -> &'static str {
-    crate::i18n::settings::settings_general::stable_in(lang)
+    crate::i18n::settings::general::stable_in(lang)
 }
 fn beta_in(lang: crate::i18n::Lang) -> &'static str {
-    crate::i18n::settings::settings_general::beta_in(lang)
+    crate::i18n::settings::general::beta_in(lang)
 }
 
 #[cfg(test)]
