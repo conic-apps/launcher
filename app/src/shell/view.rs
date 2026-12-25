@@ -14,7 +14,7 @@ impl App {
             self.background.data(&self.shared),
         )
         .view()
-        .map(|()| Message::Escape);
+        .map(|()| Message::Overlays(OverlayMessage::Escape));
 
         let window_shadow = self.overlays.palette.visible();
         let screen_shadow = !window_shadow

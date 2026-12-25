@@ -117,7 +117,6 @@ pub enum Message {
     /// once the screens' controllers publish one.
     #[allow(dead_code)]
     Navigate(Screen),
-    Escape,
     /// The window chrome's own.
     TitleBar(title_bar::Message),
     /// A setting was written: `AppConfig.changed`'s handler re-resolves what the
@@ -150,8 +149,6 @@ pub enum Message {
     QuitRequested,
     /// A later launch was handed over; bring the window forward.
     FocusRequested,
-    /// `move-selection`: Up and Down walk the instance list.
-    MoveSelection(i32),
     /// The app-root overlays' own messages.
     Overlays(OverlayMessage),
     /// The screens' own messages.
@@ -410,7 +407,6 @@ impl App {
     fn route(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Navigate(screen) => self.navigate(screen),
-            Message::Escape => self.escape(),
             Message::TitleBar(inner) => self.title_bar_message(inner),
             Message::ConfigChanged => self.config_changed(),
             Message::Config(inner) => self.config_message(inner),
@@ -428,7 +424,6 @@ impl App {
             Message::Fullscreen(fullscreen) => self.fullscreen(fullscreen),
             Message::QuitRequested => self.quit_requested(),
             Message::FocusRequested => iced::window::latest().and_then(iced::window::gain_focus),
-            Message::MoveSelection(delta) => self.move_selection(delta),
             Message::Overlays(inner) => self.route_overlay(inner),
             Message::Screens(inner) => self.route_screen(inner),
         }
@@ -440,6 +435,7 @@ impl App {
             OverlayMessage::Overlay(overlays::Message::AppScrim) => self.app_scrim(),
             OverlayMessage::Overlay(overlays::Message::PaletteScrim) => self.palette_scrim(),
             OverlayMessage::Overlay(inner) => self.route_overlay_surface(inner),
+            OverlayMessage::Escape => self.escape(),
             OverlayMessage::Music(inner) => self.music_message(inner),
             OverlayMessage::Settings(inner) => self.settings_message(inner),
             OverlayMessage::Crash(inner) => self.crash_message(inner),
@@ -511,19 +507,17 @@ impl App {
     pub fn subscription(&self) -> iced::Subscription<Message> {
         iced::Subscription::batch([
             crate::services::accounts::subscription().map(Message::Accounts),
-            crate::overlays::command_palette::controller::subscription()
-                .map(|inner| Message::Overlays(OverlayMessage::Palette(inner))),
-            self.overlays
-                .music
-                .subscription()
-                .map(|inner| Message::Overlays(OverlayMessage::Music(inner))),
+            self.overlays.subscription().map(Message::Overlays),
+            self.screens
+                .subscription(&self.shared, self.overlays.palette.visible())
+                .map(Message::Screens),
+            crate::window::shortcuts::subscription(),
             self.background
                 .subscription(&self.shared)
                 .map(Message::Background),
             crate::services::tasks::subscription().map(Message::Tasks),
             crate::services::notifications::subscription().map(Message::Notifications),
             crate::services::notifications::target_subscription().map(Message::TaskNotice),
-            setup::reopen_subscription(),
             super::native::quit_requests().map(|()| Message::QuitRequested),
             super::native::focus_requests().map(|()| Message::FocusRequested),
             super::native::fullscreen_changes().map(Message::Fullscreen),
@@ -532,20 +526,6 @@ impl App {
             // The window's size drives the background, the overlays and the game
             // screen's right-aligned list.
             iced::window::resize_events().map(|(_window, size)| Message::Resized(size)),
-            // The window's key shortcuts: `⌘W`, Escape and Up/Down. While the
-            // palette owns the keyboard its own subscription answers Escape,
-            // Enter and the arrows.
-            iced::keyboard::listen()
-                .with(self.overlays.palette.visible())
-                .filter_map(|(palette_open, event)| match event {
-                    iced::keyboard::Event::KeyPressed { key, modifiers, .. } => {
-                        if palette_open && palette_key(key.as_ref()) {
-                            return None;
-                        }
-                        on_key(key, modifiers)
-                    }
-                    _ => None,
-                }),
             // The pointer drives the background's parallax, and only while the
             // setting asks for it: a listener that wakes on every motion for a
             // feature that is off is a cost with no picture.
@@ -554,62 +534,7 @@ impl App {
             } else {
                 iced::Subscription::none()
             },
-            // The Conic Nexus session's notices, its download's readings and its
-            // peer clock: three streams the dialog cannot own.
-            self.overlays
-                .multiplayer
-                .subscription()
-                .map(|inner| Message::Overlays(OverlayMessage::Multiplayer(inner))),
         ])
-    }
-}
-
-/// The keys the open palette owns, which the app-wide shortcuts must leave alone.
-fn palette_key(key: iced::keyboard::Key<&str>) -> bool {
-    use iced::keyboard::{Key, key::Named};
-
-    matches!(
-        key,
-        Key::Named(Named::Escape | Named::Enter | Named::ArrowUp | Named::ArrowDown)
-    )
-}
-
-/// The window's key shortcuts.
-///
-/// The command key is the command key on macOS and the control key everywhere
-/// else, which is what iced's [`Modifiers::command`](iced::keyboard::Modifiers::command)
-/// is too. `⌘Q` is bound here as well as on the platform's terminate hook: an
-/// unpackaged run has no application menu, so AppKit never sees the key.
-pub(super) fn on_key(
-    key: iced::keyboard::Key,
-    modifiers: iced::keyboard::Modifiers,
-) -> Option<Message> {
-    use iced::keyboard::Key;
-    use iced::keyboard::key::Named;
-
-    if modifiers.command() {
-        // `⌘/` belongs to the command palette's own subscription, which also
-        // sees it while its search field has focus.
-        if let Key::Character("w" | "W" | "q" | "Q") = key.as_ref() {
-            return Some(Message::QuitRequested);
-        }
-    }
-
-    match key.as_ref() {
-        Key::Named(Named::Escape) => Some(Message::Escape),
-        Key::Named(Named::Enter) => Some(Message::Overlays(OverlayMessage::DialogConfirm)),
-        Key::Character(c) if !modifiers.command() && !modifiers.control() && !modifiers.alt() => {
-            let mut chars = c.chars();
-            match (chars.next(), chars.next()) {
-                (Some(digit @ '1'..='9'), None) => Some(Message::Overlays(
-                    OverlayMessage::DialogShortcut((digit as u8 - b'0') as usize),
-                )),
-                _ => None,
-            }
-        }
-        Key::Named(Named::ArrowUp) => Some(Message::MoveSelection(-1)),
-        Key::Named(Named::ArrowDown) => Some(Message::MoveSelection(1)),
-        _ => None,
     }
 }
 

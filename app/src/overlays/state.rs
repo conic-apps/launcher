@@ -5,7 +5,7 @@
 //! The app-root overlays: the controllers and shell-side state behind every
 //! layer the shell mounts over the screens.
 
-use iced::Task;
+use iced::{Subscription, Task};
 
 use crate::services::music::MusicBinding;
 use crate::shared::Shared;
@@ -24,6 +24,8 @@ pub enum Message {
     Crash(crate::overlays::crash::controller::Message),
     /// The dialog layer's binding.
     Dialogs(crate::overlays::dialogs::controller::Message),
+    /// Escape: closes the topmost overlay layer, or leaves the current screen.
+    Escape,
     /// Enter, or the `1` shortcut: press the confirmation's affirmative action.
     DialogConfirm,
     /// A numbered shortcut, `1` through `9`, on the confirmation's buttons.
@@ -263,6 +265,60 @@ pub struct Overlays {
     pub(crate) content: crate::overlays::content::controller::Content,
     pub(crate) world_map: crate::overlays::content::world_map_data::WorldMapBinding,
     pub(crate) content_open: bool,
+}
+
+impl Overlays {
+    /// The overlay-owned subscriptions: the palette's keys, the dialogs' keys,
+    /// the music clock and the multiplayer session.
+    pub fn subscription(&self) -> Subscription<Message> {
+        Subscription::batch([
+            crate::overlays::command_palette::controller::subscription().map(Message::Palette),
+            self.music.subscription().map(Message::Music),
+            self.multiplayer.subscription().map(Message::Multiplayer),
+            iced::keyboard::listen()
+                .with(self.palette.visible())
+                .filter_map(|(palette_open, event)| overlay_key(palette_open, event)),
+        ])
+    }
+}
+
+/// The keys the open palette owns, which the overlay shortcuts must leave alone.
+fn palette_key(key: iced::keyboard::Key<&str>) -> bool {
+    use iced::keyboard::{Key, key::Named};
+
+    matches!(
+        key,
+        Key::Named(Named::Escape | Named::Enter | Named::ArrowUp | Named::ArrowDown)
+    )
+}
+
+/// The dialog and navigation keys the overlay layer owns.
+fn overlay_key(palette_open: bool, event: iced::keyboard::Event) -> Option<Message> {
+    use iced::keyboard::Key;
+    use iced::keyboard::key::Named;
+
+    let iced::keyboard::Event::KeyPressed { key, modifiers, .. } = event else {
+        return None;
+    };
+
+    if palette_open && palette_key(key.as_ref()) {
+        return None;
+    }
+
+    match key.as_ref() {
+        Key::Named(Named::Escape) => Some(Message::Escape),
+        Key::Named(Named::Enter) => Some(Message::DialogConfirm),
+        Key::Character(c) if !modifiers.command() && !modifiers.control() && !modifiers.alt() => {
+            let mut chars = c.chars();
+            match (chars.next(), chars.next()) {
+                (Some(digit @ '1'..='9'), None) => {
+                    Some(Message::DialogShortcut((digit as u8 - b'0') as usize))
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    }
 }
 
 impl Overlays {

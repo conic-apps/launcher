@@ -55,6 +55,7 @@ pub mod step_swap;
 #[allow(dead_code)] // a step composes it; no screen does yet
 pub mod wizard_text;
 
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use crate::graphics::Tokens;
@@ -64,7 +65,7 @@ use crate::graphics::widgets::{AppIcon, ScrollView};
 use iced::alignment::Vertical;
 use iced::animation::Easing;
 use iced::widget::{Animate, Position, Space, column, container, row, text};
-use iced::{Alignment, Border, Color, Element, Length, Padding, Task};
+use iced::{Alignment, Border, Color, Element, Length, Padding, Subscription, Task};
 
 use crate::screens::Message as AppMessage;
 use crate::shared::Shared;
@@ -72,6 +73,50 @@ use crate::shared::Shared;
 use pointer_fill::PointerFill;
 use setup_storage::{PickStorage, SetupStorage};
 use step_swap::StepSwap;
+
+static REOPEN_SENDER: OnceLock<futures::channel::mpsc::UnboundedSender<()>> = OnceLock::new();
+static REOPEN_RECEIVER: Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
+    Mutex::new(None);
+
+fn reopen_sender() -> &'static futures::channel::mpsc::UnboundedSender<()> {
+    REOPEN_SENDER.get_or_init(|| {
+        let (sender, receiver) = futures::channel::mpsc::unbounded();
+
+        if let Ok(mut slot) = REOPEN_RECEIVER.lock() {
+            *slot = Some(receiver);
+        }
+
+        sender
+    })
+}
+
+/// Posts the "return to setup" click, which the subscription picks up as a
+/// `Reopen` message.
+pub(crate) fn request_reopen() {
+    let _ = reopen_sender().unbounded_send(());
+}
+
+/// The "return to setup" notice's click: it posts once and the subscription
+/// reopens the wizard.
+pub fn reopen_subscription() -> Subscription<crate::screens::Message> {
+    Subscription::run(|| {
+        // Create the channel before taking its receiver: the builder runs at
+        // startup, before the first reminder exists, and a receiver created
+        // later would never be polled.
+        let _ = reopen_sender();
+        let receiver = REOPEN_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
+
+        futures::stream::unfold(receiver, |state| async move {
+            let mut receiver = state?;
+            futures::StreamExt::next(&mut receiver).await?;
+
+            Some((
+                crate::screens::Message::Wizard(crate::screens::setup::controller::Message::Reopen),
+                Some(receiver),
+            ))
+        })
+    })
+}
 
 /// The header band's `height`, with 8px of plain `base` under it.
 const HEADER_HEIGHT: f32 = 76.0;

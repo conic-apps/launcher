@@ -151,17 +151,6 @@ impl App {
         close_content
     }
 
-    /// `move-selection`: Up and Down walk the instance list.
-    pub(super) fn move_selection(&mut self, delta: i32) -> Task<Message> {
-        if self.shared.navigation.current != Screen::Game || self.overlays.palette.visible() {
-            return Task::none();
-        }
-
-        Task::done(Message::Screens(ScreenMessage::Game(
-            screens::game::Message::MoveSelection(delta),
-        )))
-    }
-
     /// A terminate request asks before quitting when a task is running.
     pub(super) fn quit_requested(&mut self) -> Task<Message> {
         if self.shared.tasks.running() {

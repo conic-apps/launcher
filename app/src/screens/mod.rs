@@ -19,7 +19,7 @@ pub mod launch;
 pub mod setup;
 
 use iced::widget::Space;
-use iced::{Element, Length, Task};
+use iced::{Element, Length, Subscription, Task};
 
 use crate::graphics::widgets::Scrim;
 
@@ -64,6 +64,19 @@ pub struct Screens {
 }
 
 impl Screens {
+    pub fn subscription(&self, shared: &Shared, palette_open: bool) -> Subscription<Message> {
+        let game_active = shared.navigation.current == Screen::Game;
+
+        Subscription::batch([
+            iced::keyboard::listen()
+                .with((game_active, palette_open))
+                .filter_map(|((game_active, palette_open), event)| {
+                    screen_key(game_active, palette_open, event)
+                }),
+            setup::reopen_subscription(),
+        ])
+    }
+
     pub fn new(shared: &Shared) -> Self {
         Self {
             game: game::GameScreen::new(shared),
@@ -139,6 +152,34 @@ impl Screens {
             Screen::Launch => self.launch.view(shared),
             Screen::Setup => self.setup.view(shared),
         }
+    }
+}
+
+/// The screen-owned keys: the game screen's up and down list navigation.
+fn screen_key(
+    game_active: bool,
+    palette_open: bool,
+    event: iced::keyboard::Event,
+) -> Option<Message> {
+    use iced::keyboard::Key;
+    use iced::keyboard::key::Named;
+
+    if !game_active || palette_open {
+        return None;
+    }
+
+    let iced::keyboard::Event::KeyPressed { key, modifiers, .. } = event else {
+        return None;
+    };
+
+    if modifiers.command() || modifiers.control() || modifiers.alt() {
+        return None;
+    }
+
+    match key.as_ref() {
+        Key::Named(Named::ArrowUp) => Some(Message::Game(game::Message::MoveSelection(-1))),
+        Key::Named(Named::ArrowDown) => Some(Message::Game(game::Message::MoveSelection(1))),
+        _ => None,
     }
 }
 

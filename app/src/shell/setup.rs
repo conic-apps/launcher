@@ -1,49 +1,7 @@
 use super::*;
-use std::sync::{Mutex, OnceLock};
 
 use crate::screens::setup::account as setup_account;
-use iced::Subscription;
 use iced::Task;
-
-static REOPEN_SENDER: OnceLock<futures::channel::mpsc::UnboundedSender<()>> = OnceLock::new();
-static REOPEN_RECEIVER: Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
-    Mutex::new(None);
-
-fn reopen_sender() -> &'static futures::channel::mpsc::UnboundedSender<()> {
-    REOPEN_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = REOPEN_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    })
-}
-
-/// The "return to setup" notice's click: it posts once and the shell reopens the
-/// wizard.
-pub(super) fn reopen_subscription() -> Subscription<Message> {
-    Subscription::run(|| {
-        // Create the channel before taking its receiver: the builder runs at
-        // startup, before the first reminder exists, and a receiver created
-        // later would never be polled.
-        let _ = reopen_sender();
-        let receiver = REOPEN_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
-
-        futures::stream::unfold(receiver, |state| async move {
-            let mut receiver = state?;
-            futures::StreamExt::next(&mut receiver).await?;
-
-            Some((
-                Message::Screens(ScreenMessage::Wizard(
-                    crate::screens::setup::controller::Message::Reopen,
-                )),
-                Some(receiver),
-            ))
-        })
-    })
-}
 
 impl App {
     /// Rebuilds the wizard's projection from the controller and the config.
@@ -54,9 +12,9 @@ impl App {
 
     /// Posts the reminder for a visit that ended without finishing or skipping.
     pub(super) fn push_setup_reminder(&mut self) -> Task<Message> {
-        let notice = crate::screens::setup::controller::abandoned_notice(|| {
-            let _ = reopen_sender().unbounded_send(());
-        });
+        let notice = crate::screens::setup::controller::abandoned_notice(
+            crate::screens::setup::request_reopen,
+        );
 
         self.notifications.push(notice).map(Message::Notifications)
     }
