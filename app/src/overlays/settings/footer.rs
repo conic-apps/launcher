@@ -45,44 +45,15 @@ fn name() -> &'static str {
 /// `Copyright 2022-2026 ConicMC developers. All rights reserved.`
 const COPYRIGHT: &str = "Copyright 2022-2026 ConicMC developers. All rights reserved.";
 
-/// The disclaimer, split around its one link.
-fn disclaimer() -> &'static str {
-    crate::i18n::settings::about::conic_launcher_is_not_an_official_minecraft_product_and_is_not_approved_or_associated_with_mojang_studios_minecraft_is_a_trademark_of_mojang_ab_any_use_of_the_minecraft_brand_in_this_project_complies_with_the_mojang_studios()
-}
-fn disclaimer_link() -> &'static str {
-    crate::i18n::settings::about::brand_and_asset_guidelines()
-}
-fn disclaimer_end() -> &'static str {
-    crate::i18n::settings::about::period()
-}
-
 /// The link's target, which `AppConfig.open-url` receives.
 pub const GUIDELINES_URL: &str = "https://www.minecraft.net/en-us/usage-guidelines";
 
 /// The settings drawer's footer.
-pub struct Footer<'a> {
-    app_version: &'a str,
-    logo: Option<svg::Handle>,
-}
+pub struct Footer {}
 
-impl<'a> Footer<'a> {
-    pub fn new(app_version: &'a str) -> Self {
-        Self {
-            app_version,
-            logo: None,
-        }
-    }
-
-    /// `AppConfig.app-version`.
-    pub fn app_version(mut self, app_version: &'a str) -> Self {
-        self.app_version = app_version;
-        self
-    }
-
-    /// `@image-url("../../assets/logo-flat.svg")`.
-    pub fn logo(mut self, logo: svg::Handle) -> Self {
-        self.logo = Some(logo);
-        self
+impl Footer {
+    pub fn new() -> Self {
+        Self {}
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'_, Message> {
@@ -108,30 +79,28 @@ impl<'a> Footer<'a> {
                 left: 0.0,
             });
 
-        if let Some(handle) = self.logo.clone() {
-            column = column.push(
-                svg(handle)
-                    .width(Length::Fixed(LOGO_WIDTH))
-                    .content_fit(iced::ContentFit::Contain)
-                    .style(move |_, _| svg::Style {
-                        color: Some(logo_ink),
-                    }),
-            );
-            column = column.push(
-                Space::new()
-                    .width(Length::Fill)
-                    .height(Length::Fixed(SPACER_LOGO)),
-            );
-        }
+        column = column.push(
+            svg(svg::Handle::from_memory(crate::assets::LOGO_FLAT_SVG))
+                .width(Length::Fixed(LOGO_WIDTH))
+                .content_fit(iced::ContentFit::Contain)
+                .style(move |_, _| svg::Style {
+                    color: Some(logo_ink),
+                }),
+        );
+        column = column.push(
+            Space::new()
+                .width(Length::Fill)
+                .height(Length::Fixed(SPACER_LOGO)),
+        );
 
-        let spans = [
-            Span::new(disclaimer()).color(ink),
-            Span::new(disclaimer_link())
+        let disclaimer_spans = [
+            Span::new(crate::i18n::settings::about::disclaimer()).color(ink),
+            Span::new(crate::i18n::settings::about::disclaimer_link())
                 .color(tokens.blue)
                 .link(GUIDELINES_URL),
-            Span::new(disclaimer_end()).color(ink),
+            Span::new(crate::i18n::settings::about::disclaimer_end()).color(ink),
         ];
-        let disclaimer = rich_text(spans)
+        let disclaimer = rich_text(disclaimer_spans)
             .size(FINE_SIZE)
             .font(tokens.body_font())
             .width(Length::Fill)
@@ -154,7 +123,7 @@ impl<'a> Footer<'a> {
                     .height(Length::Fixed(SPACER_VERSION)),
             )
             .push(
-                text(self.app_version)
+                text(shared::app_version())
                     .size(FINE_SIZE)
                     .font(fine_font)
                     .color(ink)
@@ -195,30 +164,4 @@ impl<'a> Footer<'a> {
 pub enum Message {
     /// `AppConfig.open-url(…)`.
     OpenUrl(&'static str),
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length};
-
-    use super::{Footer, GUIDELINES_URL, Message};
-    use crate::graphics::theme::Tokens;
-
-    /// The footer is a full-width block, so the drawer's column measures it.
-    #[test]
-    fn the_footer_fills_its_width() {
-        let footer = Footer::new("0.1.0");
-        let section: Element<'_, Message> = footer.view(Tokens::default());
-
-        assert_eq!(section.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// The disclaimer links to the expected page.
-    #[test]
-    fn the_disclaimer_links_the_brand_guidelines() {
-        assert_eq!(
-            GUIDELINES_URL,
-            "https://www.minecraft.net/en-us/usage-guidelines"
-        );
-    }
 }

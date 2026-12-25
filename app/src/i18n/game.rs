@@ -436,6 +436,75 @@ pub mod game_install_text {
         "Uruchamianie instalatora {0}: {1}",        // pl_pl
         "Running {0} installer: {1}",               // en_us
     ];
+
+    pub fn verifying_game_files() -> &'static str {
+        pick(&TABLE_VERIFYING_GAME_FILES, active())
+    }
+
+    pub fn verifying_game_files_in(lang: Lang) -> &'static str {
+        pick(&TABLE_VERIFYING_GAME_FILES, lang)
+    }
+
+    static TABLE_VERIFYING_GAME_FILES: [&str; Lang::COUNT] = [
+        "校验游戏文件",                     // zh_cn
+        "驗證遊戲檔案",                     // zh_tw
+        "ゲームファイルを検証中",           // ja_jp
+        "게임 파일 검증 중",                // ko_kr
+        "Spieldateien werden überprüft",    // de_de
+        "Vérification des fichiers du jeu", // fr_fr
+        "Verificando archivos del juego",   // es_es
+        "Verificando arquivos do jogo",     // pt_br
+        "Проверка файлов игры",             // ru_ru
+        "Oyun dosyaları doğrulanıyor",      // tr_tr
+        "Weryfikowanie plików gry",         // pl_pl
+        "Verifying game files",             // en_us
+    ];
+
+    pub fn downloading_game_files() -> &'static str {
+        pick(&TABLE_DOWNLOADING_GAME_FILES, active())
+    }
+
+    pub fn downloading_game_files_in(lang: Lang) -> &'static str {
+        pick(&TABLE_DOWNLOADING_GAME_FILES, lang)
+    }
+
+    static TABLE_DOWNLOADING_GAME_FILES: [&str; Lang::COUNT] = [
+        "下载游戏文件 {0} / {1}",                        // zh_cn
+        "下載遊戲檔案 {0} / {1}",                        // zh_tw
+        "ゲームファイルをダウンロード中 {0} / {1}",      // ja_jp
+        "게임 파일 다운로드 중 {0} / {1}",               // ko_kr
+        "Spieldateien werden heruntergeladen {0} / {1}", // de_de
+        "Téléchargement des fichiers du jeu {0} / {1}",  // fr_fr
+        "Descargando archivos del juego {0} / {1}",      // es_es
+        "Baixando arquivos do jogo {0} / {1}",           // pt_br
+        "Загрузка файлов игры {0} / {1}",                // ru_ru
+        "Oyun dosyaları indiriliyor {0} / {1}",          // tr_tr
+        "Pobieranie plików gry {0} / {1}",               // pl_pl
+        "Downloading game files {0} / {1}",              // en_us
+    ];
+
+    pub fn preparing() -> &'static str {
+        pick(&TABLE_PREPARING, active())
+    }
+
+    pub fn preparing_in(lang: Lang) -> &'static str {
+        pick(&TABLE_PREPARING, lang)
+    }
+
+    static TABLE_PREPARING: [&str; Lang::COUNT] = [
+        "正在准备",         // zh_cn
+        "正在準備",         // zh_tw
+        "準備中",           // ja_jp
+        "준비 중",          // ko_kr
+        "Wird vorbereitet", // de_de
+        "Préparation",      // fr_fr
+        "Preparando",       // es_es
+        "Preparando",       // pt_br
+        "Подготовка",       // ru_ru
+        "Hazırlanıyor",     // tr_tr
+        "Przygotowywanie",  // pl_pl
+        "Preparing",        // en_us
+    ];
 }
 
 /// GameTime strings.
@@ -772,6 +841,241 @@ pub mod instance_list_card {
         "Son oynanma: ",      // tr_tr
         "Ostatnio grano: ",   // pl_pl
         "Last played: ",      // en_us
+    ];
+}
+
+/// InstanceMenu strings.
+pub mod instance_menu {
+    use super::super::{Lang, active, pick};
+
+    pub fn launch() -> &'static str {
+        pick(&TABLE_LAUNCH, active())
+    }
+
+    pub fn launch_in(lang: Lang) -> &'static str {
+        pick(&TABLE_LAUNCH, lang)
+    }
+
+    static TABLE_LAUNCH: [&str; Lang::COUNT] = [
+        "启动",      // zh_cn
+        "啟動",      // zh_tw
+        "起動",      // ja_jp
+        "실행",      // ko_kr
+        "Starten",   // de_de
+        "Lancer",    // fr_fr
+        "Iniciar",   // es_es
+        "Iniciar",   // pt_br
+        "Запустить", // ru_ru
+        "Başlat",    // tr_tr
+        "Uruchom",   // pl_pl
+        "Launch",    // en_us
+    ];
+
+    pub fn stop() -> &'static str {
+        pick(&TABLE_STOP, active())
+    }
+
+    pub fn stop_in(lang: Lang) -> &'static str {
+        pick(&TABLE_STOP, lang)
+    }
+
+    static TABLE_STOP: [&str; Lang::COUNT] = [
+        "停止",       // zh_cn
+        "停止",       // zh_tw
+        "停止",       // ja_jp
+        "중지",       // ko_kr
+        "Beenden",    // de_de
+        "Arrêter",    // fr_fr
+        "Detener",    // es_es
+        "Parar",      // pt_br
+        "Остановить", // ru_ru
+        "Durdur",     // tr_tr
+        "Zatrzymaj",  // pl_pl
+        "Stop",       // en_us
+    ];
+
+    pub fn download() -> &'static str {
+        pick(&TABLE_DOWNLOAD, active())
+    }
+
+    pub fn download_in(lang: Lang) -> &'static str {
+        pick(&TABLE_DOWNLOAD, lang)
+    }
+
+    static TABLE_DOWNLOAD: [&str; Lang::COUNT] = [
+        "下载",          // zh_cn
+        "下載",          // zh_tw
+        "ダウンロード",  // ja_jp
+        "다운로드",      // ko_kr
+        "Herunterladen", // de_de
+        "Télécharger",   // fr_fr
+        "Descargar",     // es_es
+        "Baixar",        // pt_br
+        "Скачать",       // ru_ru
+        "İndir",         // tr_tr
+        "Pobierz",       // pl_pl
+        "Download",      // en_us
+    ];
+
+    pub fn cancel() -> &'static str {
+        pick(&TABLE_CANCEL, active())
+    }
+
+    pub fn cancel_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CANCEL, lang)
+    }
+
+    static TABLE_CANCEL: [&str; Lang::COUNT] = [
+        "取消",       // zh_cn
+        "取消",       // zh_tw
+        "キャンセル", // ja_jp
+        "취소",       // ko_kr
+        "Abbrechen",  // de_de
+        "Annuler",    // fr_fr
+        "Cancelar",   // es_es
+        "Cancelar",   // pt_br
+        "Отмена",     // ru_ru
+        "İptal",      // tr_tr
+        "Anuluj",     // pl_pl
+        "Cancel",     // en_us
+    ];
+
+    pub fn instance_settings() -> &'static str {
+        pick(&TABLE_INSTANCE_SETTINGS, active())
+    }
+
+    pub fn instance_settings_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INSTANCE_SETTINGS, lang)
+    }
+
+    static TABLE_INSTANCE_SETTINGS: [&str; Lang::COUNT] = [
+        "实例设置",                   // zh_cn
+        "實例設定",                   // zh_tw
+        "インスタンス設定",           // ja_jp
+        "인스턴스 설정",              // ko_kr
+        "Instanzeinstellungen",       // de_de
+        "Paramètres de l'instance",   // fr_fr
+        "Ajustes de la instancia",    // es_es
+        "Configurações da instância", // pt_br
+        "Настройки сборки",           // ru_ru
+        "Örnek ayarları",             // tr_tr
+        "Ustawienia instancji",       // pl_pl
+        "Instance settings",          // en_us
+    ];
+
+    pub fn add_to_favorites() -> &'static str {
+        pick(&TABLE_ADD_TO_FAVORITES, active())
+    }
+
+    pub fn add_to_favorites_in(lang: Lang) -> &'static str {
+        pick(&TABLE_ADD_TO_FAVORITES, lang)
+    }
+
+    static TABLE_ADD_TO_FAVORITES: [&str; Lang::COUNT] = [
+        "添加到收藏夹",            // zh_cn
+        "加入我的最愛",            // zh_tw
+        "お気に入りに追加",        // ja_jp
+        "즐겨찾기에 추가",         // ko_kr
+        "Zu Favoriten hinzufügen", // de_de
+        "Ajouter aux favoris",     // fr_fr
+        "Añadir a favoritos",      // es_es
+        "Adicionar aos favoritos", // pt_br
+        "Добавить в избранное",    // ru_ru
+        "Favorilere ekle",         // tr_tr
+        "Dodaj do ulubionych",     // pl_pl
+        "Add to favorites",        // en_us
+    ];
+
+    pub fn remove_from_favorites() -> &'static str {
+        pick(&TABLE_REMOVE_FROM_FAVORITES, active())
+    }
+
+    pub fn remove_from_favorites_in(lang: Lang) -> &'static str {
+        pick(&TABLE_REMOVE_FROM_FAVORITES, lang)
+    }
+
+    static TABLE_REMOVE_FROM_FAVORITES: [&str; Lang::COUNT] = [
+        "从收藏夹中移除",          // zh_cn
+        "從我的最愛移除",          // zh_tw
+        "お気に入りから削除",      // ja_jp
+        "즐겨찾기에서 제거",       // ko_kr
+        "Aus Favoriten entfernen", // de_de
+        "Retirer des favoris",     // fr_fr
+        "Quitar de favoritos",     // es_es
+        "Remover dos favoritos",   // pt_br
+        "Убрать из избранного",    // ru_ru
+        "Favorilerden kaldır",     // tr_tr
+        "Usuń z ulubionych",       // pl_pl
+        "Remove from favorites",   // en_us
+    ];
+
+    pub fn open_instance_folder() -> &'static str {
+        pick(&TABLE_OPEN_INSTANCE_FOLDER, active())
+    }
+
+    pub fn open_instance_folder_in(lang: Lang) -> &'static str {
+        pick(&TABLE_OPEN_INSTANCE_FOLDER, lang)
+    }
+
+    static TABLE_OPEN_INSTANCE_FOLDER: [&str; Lang::COUNT] = [
+        "打开实例文件夹",                   // zh_cn
+        "開啟實例資料夾",                   // zh_tw
+        "インスタンスのフォルダーを開く",   // ja_jp
+        "인스턴스 폴더 열기",               // ko_kr
+        "Instanzordner öffnen",             // de_de
+        "Ouvrir le dossier de l'instance",  // fr_fr
+        "Abrir la carpeta de la instancia", // es_es
+        "Abrir a pasta da instância",       // pt_br
+        "Открыть папку сборки",             // ru_ru
+        "Örnek klasörünü aç",               // tr_tr
+        "Otwórz folder instancji",          // pl_pl
+        "Open instance folder",             // en_us
+    ];
+
+    pub fn repair_install() -> &'static str {
+        pick(&TABLE_REPAIR_INSTALL, active())
+    }
+
+    pub fn repair_install_in(lang: Lang) -> &'static str {
+        pick(&TABLE_REPAIR_INSTALL, lang)
+    }
+
+    static TABLE_REPAIR_INSTALL: [&str; Lang::COUNT] = [
+        "修复安装",                // zh_cn
+        "修復安裝",                // zh_tw
+        "インストールを修復",      // ja_jp
+        "설치 복구",               // ko_kr
+        "Installation reparieren", // de_de
+        "Réparer l'installation",  // fr_fr
+        "Reparar la instalación",  // es_es
+        "Reparar a instalação",    // pt_br
+        "Восстановить установку",  // ru_ru
+        "Kurulumu onar",           // tr_tr
+        "Napraw instalację",       // pl_pl
+        "Repair install",          // en_us
+    ];
+
+    pub fn delete_instance() -> &'static str {
+        pick(&TABLE_DELETE_INSTANCE, active())
+    }
+
+    pub fn delete_instance_in(lang: Lang) -> &'static str {
+        pick(&TABLE_DELETE_INSTANCE, lang)
+    }
+
+    static TABLE_DELETE_INSTANCE: [&str; Lang::COUNT] = [
+        "删除实例",             // zh_cn
+        "刪除實例",             // zh_tw
+        "インスタンスを削除",   // ja_jp
+        "인스턴스 삭제",        // ko_kr
+        "Instanz löschen",      // de_de
+        "Supprimer l'instance", // fr_fr
+        "Eliminar instancia",   // es_es
+        "Excluir instância",    // pt_br
+        "Удалить сборку",       // ru_ru
+        "Örneği sil",           // tr_tr
+        "Usuń instancję",       // pl_pl
+        "Delete instance",      // en_us
     ];
 }
 
@@ -1562,5 +1866,220 @@ pub mod quick_join_panel {
         "Son oynanan dünyalar",     // tr_tr
         "Ostatnio grane światy",    // pl_pl
         "Recent worlds",            // en_us
+    ];
+}
+/// InstanceListDropdown strings.
+pub mod instance_list_dropdown {
+    use super::super::{Lang, active, pick};
+
+    pub fn sort() -> &'static str {
+        pick(&TABLE_SORT, active())
+    }
+
+    pub fn sort_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SORT, lang)
+    }
+
+    static TABLE_SORT: [&str; Lang::COUNT] = [
+        "排序",       // zh_cn
+        "排序",       // zh_tw
+        "並べ替え",   // ja_jp
+        "정렬",       // ko_kr
+        "Sortieren",  // de_de
+        "Trier",      // fr_fr
+        "Ordenar",    // es_es
+        "Ordenar",    // pt_br
+        "Сортировка", // ru_ru
+        "Sırala",     // tr_tr
+        "Sortuj",     // pl_pl
+        "Sort",       // en_us
+    ];
+
+    pub fn group() -> &'static str {
+        pick(&TABLE_GROUP, active())
+    }
+
+    pub fn group_in(lang: Lang) -> &'static str {
+        pick(&TABLE_GROUP, lang)
+    }
+
+    static TABLE_GROUP: [&str; Lang::COUNT] = [
+        "分组",       // zh_cn
+        "分組",       // zh_tw
+        "グループ",   // ja_jp
+        "그룹화",     // ko_kr
+        "Gruppieren", // de_de
+        "Grouper",    // fr_fr
+        "Agrupar",    // es_es
+        "Agrupar",    // pt_br
+        "Группа",     // ru_ru
+        "Grupla",     // tr_tr
+        "Grupuj",     // pl_pl
+        "Group",      // en_us
+    ];
+
+    pub fn name() -> &'static str {
+        pick(&TABLE_NAME, active())
+    }
+
+    pub fn name_in(lang: Lang) -> &'static str {
+        pick(&TABLE_NAME, lang)
+    }
+
+    static TABLE_NAME: [&str; Lang::COUNT] = [
+        "名称",     // zh_cn
+        "名稱",     // zh_tw
+        "名前",     // ja_jp
+        "이름",     // ko_kr
+        "Name",     // de_de
+        "Nom",      // fr_fr
+        "Nombre",   // es_es
+        "Nome",     // pt_br
+        "Название", // ru_ru
+        "Ad",       // tr_tr
+        "Nazwa",    // pl_pl
+        "Name",     // en_us
+    ];
+
+    pub fn version() -> &'static str {
+        pick(&TABLE_VERSION, active())
+    }
+
+    pub fn version_in(lang: Lang) -> &'static str {
+        pick(&TABLE_VERSION, lang)
+    }
+
+    static TABLE_VERSION: [&str; Lang::COUNT] = [
+        "版本",       // zh_cn
+        "版本",       // zh_tw
+        "バージョン", // ja_jp
+        "버전",       // ko_kr
+        "Version",    // de_de
+        "Version",    // fr_fr
+        "Versión",    // es_es
+        "Versão",     // pt_br
+        "Версия",     // ru_ru
+        "Sürüm",      // tr_tr
+        "Wersja",     // pl_pl
+        "Version",    // en_us
+    ];
+    pub fn play_time() -> &'static str {
+        pick(&TABLE_PLAY_TIME, active())
+    }
+
+    pub fn play_time_in(lang: Lang) -> &'static str {
+        pick(&TABLE_PLAY_TIME, lang)
+    }
+
+    static TABLE_PLAY_TIME: [&str; Lang::COUNT] = [
+        "游玩时间",        // zh_cn
+        "遊玩時間",        // zh_tw
+        "プレイ時間",      // ja_jp
+        "플레이 시간",     // ko_kr
+        "Spielzeit",       // de_de
+        "Temps de jeu",    // fr_fr
+        "Tiempo de juego", // es_es
+        "Tempo de jogo",   // pt_br
+        "Время игры",      // ru_ru
+        "Oynama süresi",   // tr_tr
+        "Czas gry",        // pl_pl
+        "Play time",       // en_us
+    ];
+
+    pub fn last_played() -> &'static str {
+        pick(&TABLE_LAST_PLAYED, active())
+    }
+
+    pub fn last_played_in(lang: Lang) -> &'static str {
+        pick(&TABLE_LAST_PLAYED, lang)
+    }
+
+    static TABLE_LAST_PLAYED: [&str; Lang::COUNT] = [
+        "最后运行",         // zh_cn
+        "上次遊玩",         // zh_tw
+        "最終プレイ",       // ja_jp
+        "마지막 플레이",    // ko_kr
+        "Zuletzt gespielt", // de_de
+        "Dernière partie",  // fr_fr
+        "Última partida",   // es_es
+        "Última partida",   // pt_br
+        "Последний запуск", // ru_ru
+        "Son oynanma",      // tr_tr
+        "Ostatnio grano",   // pl_pl
+        "Last played",      // en_us
+    ];
+
+    pub fn ungrouped() -> &'static str {
+        pick(&TABLE_UNGROUPED, active())
+    }
+
+    pub fn ungrouped_in(lang: Lang) -> &'static str {
+        pick(&TABLE_UNGROUPED, lang)
+    }
+
+    static TABLE_UNGROUPED: [&str; Lang::COUNT] = [
+        "未分组",       // zh_cn
+        "未分組",       // zh_tw
+        "グループなし", // ja_jp
+        "그룹 없음",    // ko_kr
+        "Ohne Gruppe",  // de_de
+        "Sans groupe",  // fr_fr
+        "Sin agrupar",  // es_es
+        "Sem grupo",    // pt_br
+        "Без группы",   // ru_ru
+        "Gruplanmamış", // tr_tr
+        "Bez grupy",    // pl_pl
+        "Ungrouped",    // en_us
+    ];
+
+    pub fn mod_loader() -> &'static str {
+        pick(&TABLE_MOD_ITEMLOADER, active())
+    }
+
+    pub fn mod_loader_in(lang: Lang) -> &'static str {
+        pick(&TABLE_MOD_ITEMLOADER, lang)
+    }
+
+    static TABLE_MOD_ITEMLOADER: [&str; Lang::COUNT] = [
+        "模组加载器",       // zh_cn
+        "模組載入器",       // zh_tw
+        "Modローダー",      // ja_jp
+        "모드 로더",        // ko_kr
+        "Mod-Loader",       // de_de
+        "Loader de mods",   // fr_fr
+        "Cargador de mods", // es_es
+        "Loader de mods",   // pt_br
+        "Загрузчик модов",  // ru_ru
+        "Mod yükleyici",    // tr_tr
+        "Loader modów",     // pl_pl
+        "Mod loader",       // en_us
+    ];
+}
+
+/// InstanceCard strings.
+pub mod instance_card {
+    use super::super::{Lang, active, pick};
+
+    pub fn play_time_label() -> &'static str {
+        pick(&TABLE_PLAY_TIME_LABEL, active())
+    }
+
+    pub fn play_time_label_in(lang: Lang) -> &'static str {
+        pick(&TABLE_PLAY_TIME_LABEL, lang)
+    }
+
+    static TABLE_PLAY_TIME_LABEL: [&str; Lang::COUNT] = [
+        "游戏时间：",        // zh_cn
+        "遊戲時間：",        // zh_tw
+        "プレイ時間：",      // ja_jp
+        "플레이 시간:",      // ko_kr
+        "Spielzeit: ",       // de_de
+        "Temps de jeu : ",   // fr_fr
+        "Tiempo de juego: ", // es_es
+        "Tempo de jogo: ",   // pt_br
+        "Время игры: ",      // ru_ru
+        "Oynama süresi: ",   // tr_tr
+        "Czas gry: ",        // pl_pl
+        "Play time: ",       // en_us
     ];
 }

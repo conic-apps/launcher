@@ -62,19 +62,16 @@ pub struct ContentResourcepacksPanel<'a> {
     tokens: Tokens,
     panel_width: f32,
     panel_height: f32,
-    title: String,
     sources: &'a [&'a str],
     source: &'a str,
     local_cards: &'a [ContentCard],
     local_loading: bool,
     local_grid_height: f32,
-    local_empty_description: String,
     remote_cards: &'a [ContentCard],
     remote_loading: bool,
     remote_failed: bool,
     remote_offline: bool,
     remote_grid_height: f32,
-    remote_empty_description: String,
     filters_loading: bool,
     filters_failed: bool,
     filter_panel: Option<Element<'a, Message>>,
@@ -90,19 +87,16 @@ impl<'a> ContentResourcepacksPanel<'a> {
             tokens,
             panel_width: 0.0,
             panel_height: 0.0,
-            title: String::new(),
             sources: &[],
             source: LOCAL,
             local_cards: &[],
             local_loading: false,
             local_grid_height: 0.0,
-            local_empty_description: String::new(),
             remote_cards: &[],
             remote_loading: false,
             remote_failed: false,
             remote_offline: false,
             remote_grid_height: 0.0,
-            remote_empty_description: String::new(),
             filters_loading: false,
             filters_failed: false,
             filter_panel: None,
@@ -121,12 +115,6 @@ impl<'a> ContentResourcepacksPanel<'a> {
     /// `panel-height`.
     pub fn panel_height(mut self, panel_height: f32) -> Self {
         self.panel_height = panel_height;
-        self
-    }
-
-    /// The header's title, `Mods`.
-    pub fn title(mut self, title: impl Into<String>) -> Self {
-        self.title = title.into();
         self
     }
 
@@ -160,12 +148,6 @@ impl<'a> ContentResourcepacksPanel<'a> {
         self
     }
 
-    /// `crate::i18n::content::content_resourcepacks_panel::consider_downloading_some_resource_packs_from_the_internet()`.
-    pub fn local_empty_description(mut self, description: impl Into<String>) -> Self {
-        self.local_empty_description = description.into();
-        self
-    }
-
     /// `ContentState.remote-cards`.
     pub fn remote_cards(mut self, cards: &'a [ContentCard]) -> Self {
         self.remote_cards = cards;
@@ -193,12 +175,6 @@ impl<'a> ContentResourcepacksPanel<'a> {
     /// `ContentState.remote-grid-height`.
     pub fn remote_grid_height(mut self, grid_height: f32) -> Self {
         self.remote_grid_height = grid_height;
-        self
-    }
-
-    /// `crate::i18n::content::content_resourcepacks_panel::try_adjusting_keywords_or_filters_and_search_again()`.
-    pub fn remote_empty_description(mut self, description: impl Into<String>) -> Self {
-        self.remote_empty_description = description.into();
         self
     }
 
@@ -246,12 +222,15 @@ impl<'a> ContentResourcepacksPanel<'a> {
         let (current_page, total_pages, pages) = (self.current_page, self.total_pages, self.pages);
         let pages = &pages;
 
-        let header = HeaderBar::new(tokens, self.title)
-            .icon(HEADER_ICON)
-            .sources(self.sources)
-            .active_source(self.source)
-            .on_source_selected(Message::SourceSelected)
-            .view();
+        let header = HeaderBar::new(
+            tokens,
+            crate::i18n::content::content_resourcepacks_panel::resource_packs(),
+        )
+        .icon(HEADER_ICON)
+        .sources(self.sources)
+        .active_source(self.source)
+        .on_source_selected(Message::SourceSelected)
+        .view();
 
         let mut sections: Vec<Element<'a, Message>> = vec![header];
 
@@ -283,7 +262,8 @@ impl<'a> ContentResourcepacksPanel<'a> {
                         if self.remote_failed {
                             String::new()
                         } else {
-                            self.remote_empty_description
+                            crate::i18n::content::content_resourcepacks_panel::try_adjusting_keywords_or_filters_and_search_again()
+                                .to_owned()
                         },
                     )
                     .show(true)
@@ -296,7 +276,11 @@ impl<'a> ContentResourcepacksPanel<'a> {
             sections.push(loading_state(tokens));
         } else if self.local_cards.is_empty() {
             sections.push(
-                EmptyState::new(tokens, false, self.local_empty_description)
+                EmptyState::new(
+                    tokens,
+                    false,
+                    crate::i18n::content::content_resourcepacks_panel::consider_downloading_some_resource_packs_from_the_internet(),
+                )
                     .show(true)
                     .block_height((panel_height - HEADER_HEIGHT).max(0.0))
                     .into(),
@@ -437,7 +421,6 @@ mod tests {
         let panel = ContentResourcepacksPanel::new(Tokens::default())
             .panel_width(640.0)
             .panel_height(480.0)
-            .title("Resource Packs")
             .source("local");
         let view: Element<'_, Message, Theme> = panel.view();
         let size = view.as_widget().size_hint();

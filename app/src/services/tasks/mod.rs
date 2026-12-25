@@ -206,7 +206,7 @@ impl Tasks {
     fn added(&mut self, shared: &mut Shared, centre_open: bool, snapshot: TaskSnapshot) {
         self.targets
             .insert(snapshot.id, snapshot.spec.target.clone());
-        let row = project(shared, &snapshot);
+        let row = project(&snapshot);
 
         shared.tasks.items.insert(0, row.clone());
         if !centre_open {
@@ -217,7 +217,7 @@ impl Tasks {
     fn updated(&mut self, shared: &mut Shared, snapshot: TaskSnapshot) {
         self.targets
             .insert(snapshot.id, snapshot.spec.target.clone());
-        let row = project(shared, &snapshot);
+        let row = project(&snapshot);
 
         match shared.tasks.items.iter_mut().find(|item| item.id == row.id) {
             Some(item) => *item = row.clone(),
@@ -294,14 +294,14 @@ fn close_confirmation(shared: &mut Shared) {
     }
 }
 
-fn project(shared: &Shared, snapshot: &TaskSnapshot) -> TaskItem {
+fn project(snapshot: &TaskSnapshot) -> TaskItem {
     let kind = snapshot.spec.kind;
     let (value, max, indeterminate) = progress_fields(snapshot.progress);
 
     TaskItem {
         id: shared_id(snapshot.id),
-        title: title_sentence(shared, kind, &snapshot.spec.subject),
-        detail: detail_sentence(shared, snapshot),
+        title: title_sentence(kind, &snapshot.spec.subject),
+        detail: detail_sentence(snapshot),
         icon: kind_icon(kind),
         value,
         max,
@@ -316,34 +316,29 @@ fn project(shared: &Shared, snapshot: &TaskSnapshot) -> TaskItem {
 
 /// `TaskText.title`: what the task is doing, with the subject the table
 /// interpolates.
-fn title_sentence(shared: &Shared, kind: TaskKind, subject: &str) -> String {
+fn title_sentence(kind: TaskKind, subject: &str) -> String {
     use crate::i18n::tasks::task_text as text;
 
-    let lang = shared.i18n;
     match kind {
-        TaskKind::ContentDownload => {
-            crate::i18n::fill(text::downloading_subject_in(lang), &[&subject])
-        }
+        TaskKind::ContentDownload => crate::i18n::fill(text::downloading_subject(), &[&subject]),
         TaskKind::ContentInstall | TaskKind::GameInstall => {
-            crate::i18n::fill(text::installing_subject_in(lang), &[&subject])
+            crate::i18n::fill(text::installing_subject(), &[&subject])
         }
-        TaskKind::InstanceImport => {
-            crate::i18n::fill(text::importing_subject_in(lang), &[&subject])
-        }
-        TaskKind::LibraryDownload => text::downloading_conic_nexus_in(lang).to_owned(),
+        TaskKind::InstanceImport => crate::i18n::fill(text::importing_subject(), &[&subject]),
+        TaskKind::LibraryDownload => text::downloading_conic_nexus().to_owned(),
     }
 }
 
 /// `TaskText.detail`: the stage the task is in, unless a stop or the queue is
 /// what it is waiting on.
-fn detail_sentence(shared: &Shared, snapshot: &TaskSnapshot) -> String {
+fn detail_sentence(snapshot: &TaskSnapshot) -> String {
     use crate::i18n::tasks::task_text as text;
 
     if snapshot.cancelling {
-        return text::stopping_in(shared.i18n).to_owned();
+        return text::stopping().to_owned();
     }
     if snapshot.state == TaskPhase::Queued {
-        return text::waiting_for_other_tasks_to_finish_in(shared.i18n).to_owned();
+        return text::waiting_for_other_tasks_to_finish().to_owned();
     }
 
     // The title already says "Downloading" or "Installing", so the stage line
@@ -355,7 +350,7 @@ fn detail_sentence(shared: &Shared, snapshot: &TaskSnapshot) -> String {
         return snapshot.spec.context.clone();
     }
 
-    let stage = stage_sentence(shared, snapshot.stage);
+    let stage = stage_sentence(snapshot.stage);
     if snapshot.spec.context.is_empty() {
         stage.to_owned()
     } else {
@@ -364,20 +359,19 @@ fn detail_sentence(shared: &Shared, snapshot: &TaskSnapshot) -> String {
 }
 
 /// `TaskText.stage`: the sentence the stage `TaskStage` names.
-fn stage_sentence(shared: &Shared, stage: TaskStage) -> &'static str {
+fn stage_sentence(stage: TaskStage) -> &'static str {
     use crate::i18n::tasks::task_text as text;
 
-    let lang = shared.i18n;
     match stage {
-        TaskStage::Preparing => text::preparing_in(lang),
-        TaskStage::Verifying => text::verifying_files_in(lang),
-        TaskStage::Downloading => text::downloading_in(lang),
-        TaskStage::InstallingGame => text::installing_game_in(lang),
-        TaskStage::InstallingJava => text::installing_java_in(lang),
-        TaskStage::InstallingLoader => text::installing_mod_loader_in(lang),
-        TaskStage::Extracting => text::extracting_files_in(lang),
-        TaskStage::Copying => text::copying_files_in(lang),
-        TaskStage::Finalizing => text::finishing_in(lang),
+        TaskStage::Preparing => text::preparing(),
+        TaskStage::Verifying => text::verifying_files(),
+        TaskStage::Downloading => text::downloading(),
+        TaskStage::InstallingGame => text::installing_game(),
+        TaskStage::InstallingJava => text::installing_java(),
+        TaskStage::InstallingLoader => text::installing_mod_loader(),
+        TaskStage::Extracting => text::extracting_files(),
+        TaskStage::Copying => text::copying_files(),
+        TaskStage::Finalizing => text::finishing(),
     }
 }
 
@@ -527,13 +521,7 @@ impl Overlays {
                 let panel = crate::overlays::content::controller::Panel::from_key(&kind)
                     .map(|panel| panel.key())
                     .unwrap_or(&kind);
-                let open = content.open_task_target(
-                    cx.shared,
-                    &instance_id,
-                    &kind,
-                    &platform,
-                    &project_id,
-                );
+                let open = content.open_task_target(&instance_id, &kind, &platform, &project_id);
                 self.content = content;
                 self.content_open = true;
 

@@ -222,7 +222,6 @@ impl Default for CardMedia {
 /// A news article: the wide banner across the top, then the copy.
 pub struct NewsBannerCard<Message> {
     card: NewsCard,
-    view_in_browser: Option<String>,
     on_clicked: Option<Message>,
 }
 
@@ -231,28 +230,14 @@ impl<Message> NewsBannerCard<Message> {
     pub fn new(card: NewsCard) -> Self {
         Self {
             card,
-            view_in_browser: None,
             on_clicked: None,
         }
-    }
-
-    /// `crate::i18n::news::news_banner_card::view_in_browser()`: the hint the card carries while the pointer is
-    /// over it. A `button` does not report its hover to a sibling, so a caller
-    /// that wants the hint mounts it.
-    pub fn view_in_browser(mut self, view_in_browser: impl Into<String>) -> Self {
-        self.view_in_browser = Some(view_in_browser.into());
-        self
     }
 
     /// `clicked`.
     pub fn on_clicked(mut self, message: Message) -> Self {
         self.on_clicked = Some(message);
         self
-    }
-
-    /// The hint this card was given, if any.
-    pub fn view_in_browser_text(&self) -> Option<&str> {
-        self.view_in_browser.as_deref()
     }
 
     pub fn view(self, tokens: Tokens) -> Element<'static, Message>
@@ -343,24 +328,19 @@ impl<Message> NewsBannerCard<Message> {
         let body = stack![column![media.view(tokens), copy].width(Length::Fill), chip,];
 
         let card = card_button(tokens, body.into(), self.card.height, self.on_clicked);
-        if let Some(hint) = self
-            .view_in_browser
-            .as_deref()
-            .filter(|hint| !hint.is_empty())
-        {
-            TooltipArea::new(tokens, hint.to_owned())
-                .show_on_press(false)
-                .view(card)
-        } else {
-            card
-        }
+
+        TooltipArea::new(
+            tokens,
+            crate::i18n::news::news_banner_card::view_in_browser().to_owned(),
+        )
+        .show_on_press(false)
+        .view(card)
     }
 }
 
 /// A changelog: the square artwork beside the copy.
 pub struct NewsRowCard<Message> {
     card: NewsCard,
-    kind_label: Option<String>,
     on_clicked: Option<Message>,
 }
 
@@ -369,16 +349,8 @@ impl<Message> NewsRowCard<Message> {
     pub fn new(card: NewsCard) -> Self {
         Self {
             card,
-            kind_label: None,
             on_clicked: None,
         }
-    }
-
-    /// `NewsText.kind-label(card.tag)`: "Release" or "Snapshot". Left unset, the
-    /// pill keeps the tag's own word.
-    pub fn kind_label(mut self, kind_label: impl Into<String>) -> Self {
-        self.kind_label = Some(kind_label.into());
-        self
     }
 
     /// `clicked`.
@@ -400,7 +372,11 @@ impl<Message> NewsRowCard<Message> {
         };
         let media = media.loading(self.card.image_loading);
 
-        let tag = self.kind_label.clone().unwrap_or(self.card.tag.clone());
+        let tag = match self.card.tag.as_str() {
+            "release" => crate::i18n::news::news_card::release().to_owned(),
+            "snapshot" => crate::i18n::news::news_card::snapshot().to_owned(),
+            other => other.to_owned(),
+        };
         let release = is_release(&self.card.tag);
         let pill = container(
             container(
@@ -502,8 +478,6 @@ impl<Message> NewsRowCard<Message> {
 /// Either shape, picked by `card.kind`.
 pub struct NewsCardView<Message> {
     card: NewsCard,
-    kind_label: Option<String>,
-    view_in_browser: Option<String>,
     on_clicked: Option<Message>,
 }
 
@@ -512,22 +486,8 @@ impl<Message> NewsCardView<Message> {
     pub fn new(card: NewsCard) -> Self {
         Self {
             card,
-            kind_label: None,
-            view_in_browser: None,
             on_clicked: None,
         }
-    }
-
-    /// `NewsText.kind-label`: the changelog pill's label.
-    pub fn kind_label(mut self, kind_label: impl Into<String>) -> Self {
-        self.kind_label = Some(kind_label.into());
-        self
-    }
-
-    /// `crate::i18n::news::news_banner_card::view_in_browser()`, carried by the banner shape only.
-    pub fn view_in_browser(mut self, view_in_browser: impl Into<String>) -> Self {
-        self.view_in_browser = Some(view_in_browser.into());
-        self
     }
 
     /// `clicked`.
@@ -542,9 +502,6 @@ impl<Message> NewsCardView<Message> {
     {
         if self.card.is_changelog() {
             let mut card = NewsRowCard::new(self.card.clone());
-            if let Some(kind_label) = self.kind_label.clone() {
-                card = card.kind_label(kind_label);
-            }
             if let Some(clicked) = self.on_clicked.clone() {
                 card = card.on_clicked(clicked);
             }
@@ -553,9 +510,6 @@ impl<Message> NewsCardView<Message> {
         }
 
         let mut card = NewsBannerCard::new(self.card.clone());
-        if let Some(view_in_browser) = self.view_in_browser.clone() {
-            card = card.view_in_browser(view_in_browser);
-        }
         if let Some(clicked) = self.on_clicked.clone() {
             card = card.on_clicked(clicked);
         }

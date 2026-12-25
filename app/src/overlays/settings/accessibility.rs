@@ -70,23 +70,18 @@ mod tables {
     }
 
     pub(super) fn reminder_names() -> &'static [String] {
-        use crate::i18n::Lang;
+        static TABLES: OnceLock<[OnceLock<Vec<String>>; crate::i18n::Lang::COUNT]> =
+            OnceLock::new();
 
-        static TABLES: OnceLock<[Vec<String>; Lang::COUNT]> = OnceLock::new();
+        let tables = TABLES.get_or_init(|| std::array::from_fn(|_| OnceLock::new()));
 
-        let tables = TABLES.get_or_init(|| {
-            std::array::from_fn(|index| {
-                let lang = Lang::ALL[index];
-
-                vec![
-                    crate::i18n::settings::accessibility::off_in(lang).to_owned(),
-                    crate::i18n::settings::accessibility::release_in(lang).to_owned(),
-                    crate::i18n::settings::accessibility::release_and_snapshots_in(lang).to_owned(),
-                ]
-            })
-        });
-
-        &tables[crate::i18n::active().index()]
+        tables[crate::i18n::active().index()].get_or_init(|| {
+            vec![
+                crate::i18n::settings::accessibility::off().to_owned(),
+                crate::i18n::settings::accessibility::release().to_owned(),
+                crate::i18n::settings::accessibility::release_and_snapshots().to_owned(),
+            ]
+        })
     }
 }
 

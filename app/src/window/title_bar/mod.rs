@@ -147,8 +147,6 @@ pub struct TitleBarData {
     /// Whether background music is on at all: off hides its button and closes the
     /// player.
     pub music_enabled: bool,
-    /// `command-palette-placeholder`.
-    pub command_palette_placeholder: String,
     /// `command-palette-hotkey`.
     pub command_palette_hotkey: String,
 }
@@ -279,7 +277,7 @@ impl TitleBar {
         content =
             content.push(iced::widget::Space::new().width(Length::Fixed(COMMAND_PALETTE_GAP)));
         content = content.push(
-            CommandPaletteButton::new(tokens, &self.data.command_palette_placeholder)
+            CommandPaletteButton::new(tokens, crate::i18n::title_bar::title_bar::action())
                 .hotkey(&self.data.command_palette_hotkey)
                 .active(self.data.command_palette_open)
                 .on_press(WindowMessage::TitleBar(Message::OpenCommandPalette))

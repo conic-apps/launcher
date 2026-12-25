@@ -268,7 +268,6 @@ pub struct InstanceListCard<'a> {
     loader: &'a str,
     accent: Color,
     last_played: &'a str,
-    last_played_label: &'a str,
     current: bool,
     background: Option<image::Handle>,
     on_clicked: Option<Message>,
@@ -284,7 +283,6 @@ impl<'a> InstanceListCard<'a> {
             loader: "",
             accent: Color::TRANSPARENT,
             last_played: "",
-            last_played_label: "",
             current: false,
             background: None,
             on_clicked: None,
@@ -308,12 +306,6 @@ impl<'a> InstanceListCard<'a> {
     /// `GameTime.last-played(…)`, formatted by the caller.
     pub fn last_played(mut self, last_played: &'a str) -> Self {
         self.last_played = last_played;
-        self
-    }
-
-    /// `Last played: `.
-    pub fn last_played_label(mut self, last_played_label: &'a str) -> Self {
-        self.last_played_label = last_played_label;
         self
     }
 
@@ -453,7 +445,7 @@ impl<'a> InstanceListCard<'a> {
             .align_y(Alignment::Center)
             .push(detail_text(
                 tokens,
-                self.last_played_label,
+                crate::i18n::game::instance_list_card::last_played(),
                 Weight::Light,
                 TIME_LABEL_ALPHA,
             ))
@@ -1551,8 +1543,6 @@ impl Default for InstanceListContent<'_> {
 pub struct InstancesList<'a> {
     content: InstanceListContent<'a>,
     show_placeholder: bool,
-    placeholder_title: &'a str,
-    placeholder_hint: &'a str,
     tool_bar: Option<InstancesListToolBar>,
 }
 
@@ -1562,8 +1552,6 @@ impl<'a> InstancesList<'a> {
         Self {
             content: InstanceListContent::new(),
             show_placeholder: false,
-            placeholder_title: "",
-            placeholder_hint: "",
             tool_bar: None,
         }
     }
@@ -1633,18 +1621,6 @@ impl<'a> InstancesList<'a> {
         self
     }
 
-    /// `crate::i18n::game::instances_list::no_matching_instances()`.
-    pub fn placeholder_title(mut self, placeholder_title: &'a str) -> Self {
-        self.placeholder_title = placeholder_title;
-        self
-    }
-
-    /// `crate::i18n::game::instances_list::consider_creating_a_new_instance()`.
-    pub fn placeholder_hint(mut self, placeholder_hint: &'a str) -> Self {
-        self.placeholder_hint = placeholder_hint;
-        self
-    }
-
     /// The `InstancesListToolBar`: the one its caller built, because the toolbar
     /// reads the game state.
     pub fn tool_bar(mut self, tool_bar: InstancesListToolBar) -> Self {
@@ -1687,7 +1663,7 @@ impl<'a> InstancesList<'a> {
     /// The empty state: a 64px `about` glyph, the title and the hint, centred on
     /// the list and kept 320px off its right edge.
     fn placeholder(&self, tokens: Tokens) -> Element<'a, Message> {
-        let line = |size: f32, label: &'a str| {
+        let line = |size: f32, label: &'static str| {
             text(label)
                 .size(Pixels(size))
                 .font(tokens.body_font())
@@ -1703,9 +1679,15 @@ impl<'a> InstancesList<'a> {
                     .height(Length::Fixed(PLACEHOLDER_ICON))
                     .align_x(iced::alignment::Horizontal::Center),
                 space().height(Length::Fixed(PLACEHOLDER_ICON_GAP)),
-                line(PLACEHOLDER_TITLE_SIZE, self.placeholder_title),
+                line(
+                    PLACEHOLDER_TITLE_SIZE,
+                    crate::i18n::game::instances_list::no_matching_instances(),
+                ),
                 space().height(Length::Fixed(PLACEHOLDER_TEXT_GAP)),
-                line(PLACEHOLDER_HINT_SIZE, self.placeholder_hint),
+                line(
+                    PLACEHOLDER_HINT_SIZE,
+                    crate::i18n::game::instances_list::consider_creating_a_new_instance(),
+                ),
             ]
             .width(Length::Fixed(PLACEHOLDER_WIDTH)),
         )

@@ -291,17 +291,15 @@ pub(crate) struct SaveDeletion {
     pub(crate) deleting: bool,
 }
 
-/// The text this projection resolves against: the catalogue, and the locale the
-/// translation mirror is asked for in.
+/// The text this projection resolves against: the locale the translation mirror
+/// is asked for in.
 struct Text<'a> {
-    catalog: Lang,
     locale: &'a str,
 }
 
 impl<'a> Text<'a> {
     fn of(shared: &'a Shared) -> Self {
         Self {
-            catalog: shared.i18n,
             locale: shared.locale,
         }
     }
@@ -546,7 +544,7 @@ impl Content {
     /// The session keeps the detail's id — a save's folder name — and the parsed
     /// summary is in the cache under the current instance, so the two are joined
     /// here rather than in the panel.
-    fn build_save(&self, text: crate::i18n::Lang) -> Option<SaveDetail> {
+    fn build_save(&self) -> Option<SaveDetail> {
         let folder = self.open_save.as_ref()?;
         let instance = &self.session.instance_id;
         let cached = self.cache.instances.get(instance)?.saves.as_ref()?;
@@ -590,7 +588,6 @@ impl Content {
             None => (0, 0, false),
         };
 
-        let _ = text;
         Some(SaveDetail {
             name: summary.name.clone().unwrap_or_else(|| folder.clone()),
             has_last_played: summary.last_played.is_some(),
@@ -953,12 +950,7 @@ impl Content {
 
     /// `GameState.open-content(kind)`: one of the local lists opens, which is a
     /// projection of what the cache already holds.
-    pub(crate) fn open(
-        &mut self,
-        shared: &mut Shared,
-        instance: &str,
-        kind: &str,
-    ) -> Task<Message> {
+    pub(crate) fn open(&mut self, instance: &str, kind: &str) -> Task<Message> {
         self.sync_instance(instance);
         self.session.kind = RemoteKind::from_key(kind);
         self.session.source = "local".into();
@@ -977,7 +969,6 @@ impl Content {
         self.search.query.clear();
         self.push_pages();
 
-        let text = Text::of(shared);
         if self.session.source == "local" {
             let grid = match kind {
                 "saves" => Some(Grid::Saves),
@@ -985,8 +976,8 @@ impl Content {
                 "mods" => Some(Grid::LocalMods),
                 _ => None,
             };
-            let listing = grid.map(|grid| self.show_local(&text, grid));
-            self.push_search(&text);
+            let listing = grid.map(|grid| self.show_local(grid));
+            self.push_search();
 
             listing.unwrap_or_else(Task::none)
         } else {
@@ -998,7 +989,6 @@ impl Content {
     /// Opens the project page a task's notification points at.
     pub(crate) fn open_task_target(
         &mut self,
-        shared: &mut Shared,
         instance: &str,
         kind: &str,
         platform: &str,
@@ -1020,8 +1010,7 @@ impl Content {
         self.search.query.clear();
         self.panel = Panel::from_key(kind.key());
         self.push_pages();
-        let text = Text::of(shared);
-        self.push_search(&text);
+        self.push_search();
 
         self.open_detail(project_id.to_owned())
     }
@@ -1145,14 +1134,11 @@ impl Content {
                     self.session.source = source;
                 }
 
-                let text = Text::of(shared);
                 if self.session.source == "local" {
                     match self.panel {
-                        Some(Panel::Saves) => self.show_local(&text, Grid::Saves),
-                        Some(Panel::Mods) => self.show_local(&text, Grid::LocalMods),
-                        Some(Panel::ResourcePacks) => {
-                            self.show_local(&text, Grid::LocalResourcePacks)
-                        }
+                        Some(Panel::Saves) => self.show_local(Grid::Saves),
+                        Some(Panel::Mods) => self.show_local(Grid::LocalMods),
+                        Some(Panel::ResourcePacks) => self.show_local(Grid::LocalResourcePacks),
                         _ => Task::none(),
                     }
                 } else {
@@ -1264,7 +1250,6 @@ impl Content {
                 Task::none()
             }
             Message::OpenSave(folder) => {
-                let text = Text::of(shared);
                 self.cancel_detail_close();
                 self.session.detail = None;
                 self.detail = None;
@@ -1274,7 +1259,7 @@ impl Content {
                 self.detail_body_images.clear();
                 self.detail_seq += 1;
                 self.open_save = Some(folder.clone());
-                self.save_detail = self.build_save(text.catalog);
+                self.save_detail = self.build_save();
                 let instance = self.session.instance_id.clone();
 
                 Task::perform(
@@ -1361,7 +1346,7 @@ impl Content {
                 self.remote_offline = false;
                 self.remote_failed = false;
                 let text = Text::of(shared);
-                let filters = self.ensure_filters(&text);
+                let filters = self.ensure_filters();
                 Task::batch([filters, self.run_search(&text, 1)])
             }
             Message::Resized { width, height } => {
@@ -1435,11 +1420,10 @@ impl Content {
                 };
 
                 self.cache.file_parsed(&instance, lists);
-                let text = Text::of(shared);
                 // The open save's chips and spawn come from the parse, so a panel
                 // that is already up is re-read rather than left on the old file.
-                self.refresh_save_detail(text.catalog);
-                self.repanel(&text, &instance, grid)
+                self.refresh_save_detail();
+                self.repanel(&instance, grid)
             }
             Message::Saves { instance, cards } => {
                 if instance != self.session.instance_id {
@@ -1450,8 +1434,7 @@ impl Content {
                         .targets
                         .insert(card.id.clone(), CardTarget::Save(card.id.clone()));
                 }
-                let text = Text::of(shared);
-                self.set_cards(&text, Grid::Saves, cards)
+                self.set_cards(Grid::Saves, cards)
             }
             Message::Versions { options } => {
                 let failed = options.is_none();
@@ -1460,8 +1443,7 @@ impl Content {
                 self.session.filters_failed |= failed;
                 // The selection can only be found once this list exists.
                 self.sync_version_page();
-                let text = Text::of(shared);
-                self.push_search(&text);
+                self.push_search();
                 Task::none()
             }
             Message::Categories { key, options } => {
@@ -1471,8 +1453,7 @@ impl Content {
                     .categories
                     .insert(key, options.unwrap_or_default());
                 self.session.filters_failed |= failed;
-                let text = Text::of(shared);
-                self.push_search(&text);
+                self.push_search();
                 Task::none()
             }
             Message::Searched {
@@ -1589,8 +1570,8 @@ impl Content {
             // A local source never belongs to the packs panel, which has no local
             // half.
             return match self.session.kind {
-                RemoteKind::Mods => self.show_local(text, Grid::LocalMods),
-                RemoteKind::ResourcePacks => self.show_local(text, Grid::LocalResourcePacks),
+                RemoteKind::Mods => self.show_local(Grid::LocalMods),
+                RemoteKind::ResourcePacks => self.show_local(Grid::LocalResourcePacks),
                 RemoteKind::Packs => Task::none(),
             };
         }
@@ -1602,17 +1583,17 @@ impl Content {
         // A source switch shows the other list's own page state, which for a list
         // that has not searched yet is a hidden bar.
         self.push_pages();
-        let filters = self.ensure_filters(text);
+        let filters = self.ensure_filters();
         Task::batch([filters, self.run_search(text, 1)])
     }
 
     /// Shows one local grid, starting its parse if the cache does not answer, and
     /// draws whatever the cache holds.
-    fn show_local(&mut self, text: &Text, grid: Grid) -> Task<Message> {
+    fn show_local(&mut self, grid: Grid) -> Task<Message> {
         self.show_grid(grid);
         let instance = self.session.instance_id.clone();
         let parse = self.start_parse(&instance, grid, true);
-        let projection = self.project_local(text, grid);
+        let projection = self.project_local(grid);
         match parse {
             Some(parse) => Task::batch([parse, projection]),
             None => projection,
@@ -1621,7 +1602,7 @@ impl Content {
 
     /// Draws one local kind from the cache; a kind that has not been parsed yet
     /// stays as it is, under its spinner.
-    fn project_local(&mut self, text: &Text, grid: Grid) -> Task<Message> {
+    fn project_local(&mut self, grid: Grid) -> Task<Message> {
         let instance = self.session.instance_id.clone();
         match grid {
             Grid::Saves => {
@@ -1649,14 +1630,14 @@ impl Content {
                     return Task::none();
                 };
                 let cards: Vec<PendingCard> = mods.iter().map(local_mod_card).collect();
-                self.report_local(text, Grid::LocalMods, cards)
+                self.report_local(Grid::LocalMods, cards)
             }
             Grid::LocalResourcePacks => {
                 let Some(packs) = self.cache.resourcepacks(&instance) else {
                     return Task::none();
                 };
                 let cards: Vec<PendingCard> = packs.iter().map(resourcepack_card).collect();
-                self.report_local(text, Grid::LocalResourcePacks, cards)
+                self.report_local(Grid::LocalResourcePacks, cards)
             }
             Grid::Remote => Task::none(),
         }
@@ -1664,18 +1645,18 @@ impl Content {
 
     /// What every local grid does with the cards it built: the row's file is the
     /// target of its actions, so it goes in before the cards are drawn.
-    fn report_local(&mut self, text: &Text, grid: Grid, cards: Vec<PendingCard>) -> Task<Message> {
+    fn report_local(&mut self, grid: Grid, cards: Vec<PendingCard>) -> Task<Message> {
         for card in &cards {
             self.session
                 .targets
                 .insert(card.id.clone(), CardTarget::Path(card.id.clone()));
         }
-        self.set_cards(text, grid, cards)
+        self.set_cards(grid, cards)
     }
 
     /// Replaces a grid's cards, laying them out for the width the panel has, and
     /// starts the fetches its icons still need.
-    fn set_cards(&mut self, text: &Text, grid: Grid, pending: Vec<PendingCard>) -> Task<Message> {
+    fn set_cards(&mut self, grid: Grid, pending: Vec<PendingCard>) -> Task<Message> {
         // Folded by url: a page can show the same default icon on several rows, and
         // one download of it serves all of them. A card that already carries a
         // decoded buffer has nothing to fetch, and neither has one whose url an
@@ -1699,7 +1680,7 @@ impl Content {
             .into_iter()
             .map(|card| {
                 let favorited = favorited(&self.session, &card.id);
-                finish_card(text.catalog, favorited, card)
+                finish_card(favorited, card)
             })
             .collect();
         let height = if cards.is_empty() {
@@ -1871,7 +1852,7 @@ impl Content {
 
     /// Re-reads the open save's details, which is what a parse landing while its
     /// panel is up has to do.
-    fn refresh_save_detail(&mut self, text: crate::i18n::Lang) {
+    fn refresh_save_detail(&mut self) {
         if self.open_save.is_none() {
             return;
         }
@@ -1880,7 +1861,7 @@ impl Content {
             .as_ref()
             .filter(|detail| Some(&detail.folder) == self.open_save.as_ref())
             .and_then(|detail| detail.icon.clone());
-        self.save_detail = self.build_save(text);
+        self.save_detail = self.build_save();
         if let Some(detail) = self.save_detail.as_mut()
             && detail.icon.is_none()
         {
@@ -2023,7 +2004,7 @@ impl Content {
 
     /// The Minecraft release list and the platform's categories, each asked for at
     /// most once per session.
-    fn ensure_filters(&mut self, text: &Text) -> Task<Message> {
+    fn ensure_filters(&mut self) -> Task<Message> {
         let key = category_key(self.session.kind, self.session.platform);
         // An empty answer is how a failure was filed for this list, so it is
         // dropped and asked for again rather than kept as "this list has no
@@ -2055,7 +2036,7 @@ impl Content {
         // The cache still has to be re-synced: every open lands the carousel on the
         // page holding the instance's own version, whatever page it was left on.
         self.sync_version_page();
-        self.push_search(text);
+        self.push_search();
         Task::batch(tasks)
     }
 
@@ -2077,13 +2058,12 @@ impl Content {
 
     /// Rebuilds the filter form: its rows, every chip's label, the carousel's page
     /// and offset.
-    fn push_search(&mut self, text: &Text) {
-        let catalog = text.catalog;
+    fn push_search(&mut self) {
         let form = &self.session.form;
         let kind = self.session.kind;
         let platform = self.session.platform;
 
-        self.search.placeholder = search_placeholder(catalog, kind).to_string();
+        self.search.placeholder = search_placeholder(kind).to_string();
         self.search.version_chips = self
             .session
             .version_options
@@ -2100,7 +2080,7 @@ impl Content {
         let mut rows: Vec<FilterRowView> = Vec::new();
         if kind.has_loaders() {
             rows.push(FilterRowView {
-                label: crate::i18n::content::content_text::loader_in(catalog),
+                label: crate::i18n::content::content_text::loader(),
                 chips: ["fabric", "forge", "neoforge", "quilt"]
                     .iter()
                     .map(|key| ChipView {
@@ -2121,7 +2101,7 @@ impl Content {
         } else {
             let index = rows.len();
             rows.push(FilterRowView {
-                label: crate::i18n::content::content_text::version_in(catalog),
+                label: crate::i18n::content::content_text::version(),
                 // Empty on purpose: the carousel draws the whole track, which is
                 // not a page's worth and so not what a row carries.
                 chips: Vec::new(),
@@ -2136,19 +2116,19 @@ impl Content {
             .iter()
             .map(|option| ChipView {
                 value: option.value.clone(),
-                label: chip_label(catalog, kind, platform, &option.label_key, &option.name),
+                label: chip_label(kind, platform, &option.label_key, &option.name),
                 selected: form.categories.iter().any(|chosen| chosen == &option.value),
                 accent: "",
             })
             .collect();
         categories.push(ChipView {
             value: "favorites".to_string(),
-            label: crate::i18n::content::content_text::favorites_in(catalog).to_string(),
+            label: crate::i18n::content::content_text::favorites().to_string(),
             selected: form.favorites_only,
             accent: "favorites",
         });
         rows.push(FilterRowView {
-            label: crate::i18n::content::content_text::category_in(catalog),
+            label: crate::i18n::content::content_text::category(),
             chips: categories,
             paginated: false,
             height: FILTER_CHIP_HEIGHT,
@@ -2259,7 +2239,7 @@ impl Content {
             form.favorites_only = false;
             toggle(&mut form.categories, value);
         }
-        self.push_search(text);
+        self.push_search();
         self.run_search(text, 1)
     }
 
@@ -2355,7 +2335,7 @@ impl Content {
                 // new source.
                 self.session.targets.clear();
                 self.session.pages.insert(list, (page, 0));
-                let cards = self.set_cards(text, Grid::Remote, Vec::new());
+                let cards = self.set_cards(Grid::Remote, Vec::new());
                 self.remote_loading = false;
                 // A list the network could not reach has nothing to draw and no
                 // page bar to draw it from, so the whole panel says so; anything
@@ -2437,7 +2417,6 @@ impl Content {
             })
             .collect();
         let drawn = self.set_cards(
-            text,
             Grid::Remote,
             cards.into_iter().map(|built| built.card).collect(),
         );
@@ -2573,14 +2552,14 @@ impl Content {
     /// Only the open one: a grid is laid out at the width of the panel showing it,
     /// and projecting into a closed one would take over the grid a window resize
     /// re-lays out.
-    fn repanel(&mut self, text: &Text, instance: &str, grid: Grid) -> Task<Message> {
+    fn repanel(&mut self, instance: &str, grid: Grid) -> Task<Message> {
         if instance != self.session.instance_id {
             return Task::none();
         }
         if self.panel.and_then(Panel::grid) != Some(grid) {
             return Task::none();
         }
-        self.project_local(text, grid)
+        self.project_local(grid)
     }
 
     /// Starts a parse of one local kind. `deduped` is [`Content::ensure`]'s case —
@@ -2837,12 +2816,8 @@ fn chinese_locale(locale: &str) -> bool {
 /// Turns a pending card into the one the grid draws: its icon from the buffer,
 /// from an earlier decode of the same url, or the bundled fallback; its tags
 /// resolved against the catalogue.
-fn finish_card(catalog: Lang, favorited: bool, card: PendingCard) -> ContentCard {
-    let tags: Vec<CardTag> = card
-        .tags
-        .into_iter()
-        .map(|tag| finish_tag(catalog, tag))
-        .collect();
+fn finish_card(favorited: bool, card: PendingCard) -> ContentCard {
+    let tags: Vec<CardTag> = card.tags.into_iter().map(finish_tag).collect();
     // Three sources, in order: the buffer this pass decoded, an earlier list's
     // decode of the same url, and — only once nothing is coming — the bundled
     // fallback. A card still waiting keeps an empty box instead, because the
@@ -2880,15 +2855,15 @@ fn finish_card(catalog: Lang, favorited: bool, card: PendingCard) -> ContentCard
 
 /// One tag as the card draws it. The words are resolved here because a `view`
 /// cannot resolve strings per frame.
-fn finish_tag(catalog: Lang, tag: PendingTag) -> CardTag {
+fn finish_tag(tag: PendingTag) -> CardTag {
     let (time_kind, hours, month, day, year) = tag.time.unwrap_or(("", 0, 0, 0, 0));
     let (label, text) = if tag.kind == "last-played" {
         (
-            crate::i18n::content::content_text::last_played_in(catalog).to_string(),
-            last_played(catalog, time_kind, hours, month, day, year),
+            crate::i18n::content::content_text::last_played().to_string(),
+            last_played(time_kind, hours, month, day, year),
         )
     } else if tag.kind.starts_with("game-mode-") || tag.kind == "command-enabled" {
-        (String::new(), save_tag(catalog, &tag.kind).to_string())
+        (String::new(), save_tag(&tag.kind).to_string())
     } else {
         (tag.label, tag.text)
     };
@@ -2906,38 +2881,32 @@ fn finish_tag(catalog: Lang, tag: PendingTag) -> CardTag {
 }
 
 /// `ContentText.save-tag`: a save card's game-mode and cheats chips.
-fn save_tag(catalog: Lang, kind: &str) -> &'static str {
+fn save_tag(kind: &str) -> &'static str {
     match kind {
-        "game-mode-survival" => crate::i18n::content::content_text::survival_in(catalog),
-        "game-mode-creative" => crate::i18n::content::content_text::creative_in(catalog),
-        "game-mode-adventure" => crate::i18n::content::content_text::adventure_in(catalog),
-        "game-mode-spectator" => crate::i18n::content::content_text::spectator_in(catalog),
-        "command-enabled" => crate::i18n::content::content_text::cheats_in(catalog),
+        "game-mode-survival" => crate::i18n::content::content_text::survival(),
+        "game-mode-creative" => crate::i18n::content::content_text::creative(),
+        "game-mode-adventure" => crate::i18n::content::content_text::adventure(),
+        "game-mode-spectator" => crate::i18n::content::content_text::spectator(),
+        "command-enabled" => crate::i18n::content::content_text::cheats(),
         _ => "",
     }
 }
 
 /// `GameTime.last-played`, over the parts [`relative_time`] produced.
-fn last_played(catalog: Lang, kind: &str, hours: i32, month: i32, day: i32, year: i32) -> String {
+fn last_played(kind: &str, hours: i32, month: i32, day: i32, year: i32) -> String {
     match kind {
-        "just-now" => crate::i18n::game::game_time::just_now_in(catalog).to_string(),
-        "hours-ago" if hours == 1 => {
-            crate::i18n::game::game_time::n_1_hour_ago_in(catalog).to_string()
+        "just-now" => crate::i18n::game::game_time::just_now().to_string(),
+        "hours-ago" if hours == 1 => crate::i18n::game::game_time::n_1_hour_ago().to_string(),
+        "hours-ago" => crate::i18n::fill(crate::i18n::game::game_time::hours_ago(), &[&hours]),
+        "yesterday" => crate::i18n::game::game_time::yesterday().to_string(),
+        "month-day" => {
+            crate::i18n::fill(crate::i18n::game::game_time::month_day(), &[&month, &day])
         }
-        "hours-ago" => crate::i18n::fill(
-            crate::i18n::game::game_time::hours_ago_in(catalog),
-            &[&hours],
-        ),
-        "yesterday" => crate::i18n::game::game_time::yesterday_in(catalog).to_string(),
-        "month-day" => crate::i18n::fill(
-            crate::i18n::game::game_time::month_day_in(catalog),
-            &[&month, &day],
-        ),
         "year-month-day" => crate::i18n::fill(
-            crate::i18n::game::game_time::month_day_year_in(catalog),
+            crate::i18n::game::game_time::month_day_year(),
             &[&month, &day, &year],
         ),
-        _ => crate::i18n::game::game_time::never_played_in(catalog).to_string(),
+        _ => crate::i18n::game::game_time::never_played().to_string(),
     }
 }
 
@@ -3175,33 +3144,25 @@ pub(crate) fn loader_name(key: &str) -> &str {
 }
 
 /// `ContentText.search-placeholder`.
-fn search_placeholder(catalog: Lang, kind: RemoteKind) -> &'static str {
+fn search_placeholder(kind: RemoteKind) -> &'static str {
     match kind {
-        RemoteKind::Mods => crate::i18n::content::content_text::search_mods_in(catalog),
-        RemoteKind::ResourcePacks => {
-            crate::i18n::content::content_text::search_resource_packs_in(catalog)
-        }
-        RemoteKind::Packs => crate::i18n::content::content_text::search_modpacks_in(catalog),
+        RemoteKind::Mods => crate::i18n::content::content_text::search_mods(),
+        RemoteKind::ResourcePacks => crate::i18n::content::content_text::search_resource_packs(),
+        RemoteKind::Packs => crate::i18n::content::content_text::search_modpacks(),
     }
 }
 
 /// `ContentText.chip-label`: a category the catalogue does not know — the lists
 /// answer with their own set, which grows — reads as the platform's own name for
 /// it rather than as its slug.
-fn chip_label(
-    catalog: Lang,
-    kind: RemoteKind,
-    platform: Platform,
-    key: &str,
-    fallback: &str,
-) -> String {
+fn chip_label(kind: RemoteKind, platform: Platform, key: &str, fallback: &str) -> String {
     if key == "favorites" {
-        return crate::i18n::content::content_text::favorites_in(catalog).to_string();
+        return crate::i18n::content::content_text::favorites().to_string();
     }
     if ["fabric", "forge", "neoforge", "quilt", "liteloader"].contains(&key) {
         return loader_name(key).to_string();
     }
-    match category(catalog, kind, platform, key) {
+    match category(kind, platform, key) {
         Some(label) => label.to_string(),
         None if fallback.is_empty() => key.to_string(),
         None => fallback.to_string(),
@@ -3215,7 +3176,7 @@ fn chip_label(
 /// the context travels with the row so a translator's `msgctxt` stays stable.
 // i18n-keys-begin: these are `ContentText.category` keys, not text a `view`
 // draws — `category()` looks each one up in the catalogue when it is shown.
-type CategoryText = fn(Lang) -> &'static str;
+type CategoryText = fn() -> &'static str;
 type Category = (&'static str, &'static str, &'static str, CategoryText);
 
 const CATEGORIES: &[Category] = &[
@@ -3223,535 +3184,535 @@ const CATEGORIES: &[Category] = &[
         "mods",
         "curseforge",
         "adventure-rpg",
-        crate::i18n::content::category_mods_curseforge::adventure_rpg_in,
+        crate::i18n::content::category_mods_curseforge::adventure_rpg,
     ),
     (
         "mods",
         "curseforge",
         "armor-weapons-tools",
-        crate::i18n::content::category_mods_curseforge::armor_tools_weapons_in,
+        crate::i18n::content::category_mods_curseforge::armor_tools_weapons,
     ),
     (
         "mods",
         "curseforge",
         "world-gen",
-        crate::i18n::content::category_mods_curseforge::world_generation_in,
+        crate::i18n::content::category_mods_curseforge::world_generation,
     ),
     (
         "mods",
         "curseforge",
         "technology",
-        crate::i18n::content::category_mods_curseforge::technology_in,
+        crate::i18n::content::category_mods_curseforge::technology,
     ),
     (
         "mods",
         "curseforge",
         "magic",
-        crate::i18n::content::category_mods_curseforge::magic_in,
+        crate::i18n::content::category_mods_curseforge::magic,
     ),
     (
         "mods",
         "curseforge",
         "storage",
-        crate::i18n::content::category_mods_curseforge::storage_in,
+        crate::i18n::content::category_mods_curseforge::storage,
     ),
     (
         "mods",
         "curseforge",
         "library-api",
-        crate::i18n::content::category_mods_curseforge::library_api_in,
+        crate::i18n::content::category_mods_curseforge::library_api,
     ),
     (
         "mods",
         "curseforge",
         "map-information",
-        crate::i18n::content::category_mods_curseforge::maps_info_in,
+        crate::i18n::content::category_mods_curseforge::maps_info,
     ),
     (
         "mods",
         "curseforge",
         "utility-qol",
-        crate::i18n::content::category_mods_curseforge::utility_qol_in,
+        crate::i18n::content::category_mods_curseforge::utility_qol,
     ),
     (
         "mods",
         "curseforge",
         "server-utility",
-        crate::i18n::content::category_mods_curseforge::server_utility_in,
+        crate::i18n::content::category_mods_curseforge::server_utility,
     ),
     (
         "mods",
         "curseforge",
         "mc-food",
-        crate::i18n::content::category_mods_curseforge::food_in,
+        crate::i18n::content::category_mods_curseforge::food,
     ),
     (
         "mods",
         "curseforge",
         "performance",
-        crate::i18n::content::category_mods_curseforge::performance_in,
+        crate::i18n::content::category_mods_curseforge::performance,
     ),
     (
         "mods",
         "curseforge",
         "bug-fixes",
-        crate::i18n::content::category_mods_curseforge::bug_fixes_in,
+        crate::i18n::content::category_mods_curseforge::bug_fixes,
     ),
     (
         "mods",
         "curseforge",
         "redstone",
-        crate::i18n::content::category_mods_curseforge::redstone_in,
+        crate::i18n::content::category_mods_curseforge::redstone,
     ),
     (
         "mods",
         "curseforge",
         "cosmetic",
-        crate::i18n::content::category_mods_curseforge::cosmetic_in,
+        crate::i18n::content::category_mods_curseforge::cosmetic,
     ),
     (
         "mods",
         "curseforge",
         "mc-miscellaneous",
-        crate::i18n::content::category_mods_curseforge::miscellaneous_in,
+        crate::i18n::content::category_mods_curseforge::miscellaneous,
     ),
     (
         "mods",
         "curseforge",
         "education",
-        crate::i18n::content::category_mods_curseforge::education_in,
+        crate::i18n::content::category_mods_curseforge::education,
     ),
     (
         "mods",
         "curseforge",
         "mc-addons",
-        crate::i18n::content::category_mods_curseforge::addons_in,
+        crate::i18n::content::category_mods_curseforge::addons,
     ),
     (
         "mods",
         "curseforge",
         "creativemode",
-        crate::i18n::content::category_mods_curseforge::creative_mode_in,
+        crate::i18n::content::category_mods_curseforge::creative_mode,
     ),
     (
         "mods",
         "curseforge",
         "horror",
-        crate::i18n::content::category_mods_curseforge::horror_in,
+        crate::i18n::content::category_mods_curseforge::horror,
     ),
     (
         "mods",
         "modrinth",
         "adventure",
-        crate::i18n::content::category_mods_modrinth::adventure_in,
+        crate::i18n::content::category_mods_modrinth::adventure,
     ),
     (
         "mods",
         "modrinth",
         "cursed",
-        crate::i18n::content::category_mods_modrinth::cursed_in,
+        crate::i18n::content::category_mods_modrinth::cursed,
     ),
     (
         "mods",
         "modrinth",
         "decoration",
-        crate::i18n::content::category_mods_modrinth::decoration_in,
+        crate::i18n::content::category_mods_modrinth::decoration,
     ),
     (
         "mods",
         "modrinth",
         "economy",
-        crate::i18n::content::category_mods_modrinth::economy_in,
+        crate::i18n::content::category_mods_modrinth::economy,
     ),
     (
         "mods",
         "modrinth",
         "equipment",
-        crate::i18n::content::category_mods_modrinth::equipment_in,
+        crate::i18n::content::category_mods_modrinth::equipment,
     ),
     (
         "mods",
         "modrinth",
         "food",
-        crate::i18n::content::category_mods_modrinth::food_in,
+        crate::i18n::content::category_mods_modrinth::food,
     ),
     (
         "mods",
         "modrinth",
         "game-mechanics",
-        crate::i18n::content::category_mods_modrinth::game_mechanics_in,
+        crate::i18n::content::category_mods_modrinth::game_mechanics,
     ),
     (
         "mods",
         "modrinth",
         "library",
-        crate::i18n::content::category_mods_modrinth::library_in,
+        crate::i18n::content::category_mods_modrinth::library,
     ),
     (
         "mods",
         "modrinth",
         "magic",
-        crate::i18n::content::category_mods_modrinth::magic_in,
+        crate::i18n::content::category_mods_modrinth::magic,
     ),
     (
         "mods",
         "modrinth",
         "management",
-        crate::i18n::content::category_mods_modrinth::management_in,
+        crate::i18n::content::category_mods_modrinth::management,
     ),
     (
         "mods",
         "modrinth",
         "minigame",
-        crate::i18n::content::category_mods_modrinth::minigame_in,
+        crate::i18n::content::category_mods_modrinth::minigame,
     ),
     (
         "mods",
         "modrinth",
         "mobs",
-        crate::i18n::content::category_mods_modrinth::mobs_in,
+        crate::i18n::content::category_mods_modrinth::mobs,
     ),
     (
         "mods",
         "modrinth",
         "optimization",
-        crate::i18n::content::category_mods_modrinth::optimization_in,
+        crate::i18n::content::category_mods_modrinth::optimization,
     ),
     (
         "mods",
         "modrinth",
         "social",
-        crate::i18n::content::category_mods_modrinth::social_in,
+        crate::i18n::content::category_mods_modrinth::social,
     ),
     (
         "mods",
         "modrinth",
         "storage",
-        crate::i18n::content::category_mods_modrinth::storage_in,
+        crate::i18n::content::category_mods_modrinth::storage,
     ),
     (
         "mods",
         "modrinth",
         "technology",
-        crate::i18n::content::category_mods_modrinth::technology_in,
+        crate::i18n::content::category_mods_modrinth::technology,
     ),
     (
         "mods",
         "modrinth",
         "transportation",
-        crate::i18n::content::category_mods_modrinth::transportation_in,
+        crate::i18n::content::category_mods_modrinth::transportation,
     ),
     (
         "mods",
         "modrinth",
         "utility",
-        crate::i18n::content::category_mods_modrinth::utility_in,
+        crate::i18n::content::category_mods_modrinth::utility,
     ),
     (
         "mods",
         "modrinth",
         "worldgen",
-        crate::i18n::content::category_mods_modrinth::world_generation_in,
+        crate::i18n::content::category_mods_modrinth::world_generation,
     ),
     (
         "resourcepacks",
         "curseforge",
         "miscellaneous",
-        crate::i18n::content::category_resourcepacks_curseforge::miscellaneous_in,
+        crate::i18n::content::category_resourcepacks_curseforge::miscellaneous,
     ),
     (
         "resourcepacks",
         "curseforge",
         "traditional",
-        crate::i18n::content::category_resourcepacks_curseforge::traditional_in,
+        crate::i18n::content::category_resourcepacks_curseforge::traditional,
     ),
     (
         "resourcepacks",
         "curseforge",
         "photo-realistic",
-        crate::i18n::content::category_resourcepacks_curseforge::photorealistic_in,
+        crate::i18n::content::category_resourcepacks_curseforge::photorealistic,
     ),
     (
         "resourcepacks",
         "curseforge",
         "animated",
-        crate::i18n::content::category_resourcepacks_curseforge::animated_in,
+        crate::i18n::content::category_resourcepacks_curseforge::animated,
     ),
     (
         "resourcepacks",
         "curseforge",
         "steampunk",
-        crate::i18n::content::category_resourcepacks_curseforge::steampunk_in,
+        crate::i18n::content::category_resourcepacks_curseforge::steampunk,
     ),
     (
         "resourcepacks",
         "curseforge",
         "modern",
-        crate::i18n::content::category_resourcepacks_curseforge::modern_in,
+        crate::i18n::content::category_resourcepacks_curseforge::modern,
     ),
     (
         "resourcepacks",
         "curseforge",
         "mod-support",
-        crate::i18n::content::category_resourcepacks_curseforge::mod_support_in,
+        crate::i18n::content::category_resourcepacks_curseforge::mod_support,
     ),
     (
         "resourcepacks",
         "curseforge",
         "font-packs",
-        crate::i18n::content::category_resourcepacks_curseforge::font_packs_in,
+        crate::i18n::content::category_resourcepacks_curseforge::font_packs,
     ),
     (
         "resourcepacks",
         "curseforge",
         "data-packs",
-        crate::i18n::content::category_resourcepacks_curseforge::data_packs_in,
+        crate::i18n::content::category_resourcepacks_curseforge::data_packs,
     ),
     (
         "resourcepacks",
         "curseforge",
         "medieval",
-        crate::i18n::content::category_resourcepacks_curseforge::medieval_in,
+        crate::i18n::content::category_resourcepacks_curseforge::medieval,
     ),
     (
         "resourcepacks",
         "modrinth",
         "combat",
-        crate::i18n::content::category_resourcepacks_modrinth::combat_in,
+        crate::i18n::content::category_resourcepacks_modrinth::combat,
     ),
     (
         "resourcepacks",
         "modrinth",
         "cursed",
-        crate::i18n::content::category_resourcepacks_modrinth::cursed_in,
+        crate::i18n::content::category_resourcepacks_modrinth::cursed,
     ),
     (
         "resourcepacks",
         "modrinth",
         "decoration",
-        crate::i18n::content::category_resourcepacks_modrinth::decoration_in,
+        crate::i18n::content::category_resourcepacks_modrinth::decoration,
     ),
     (
         "resourcepacks",
         "modrinth",
         "modded",
-        crate::i18n::content::category_resourcepacks_modrinth::modded_in,
+        crate::i18n::content::category_resourcepacks_modrinth::modded,
     ),
     (
         "resourcepacks",
         "modrinth",
         "realistic",
-        crate::i18n::content::category_resourcepacks_modrinth::realistic_in,
+        crate::i18n::content::category_resourcepacks_modrinth::realistic,
     ),
     (
         "resourcepacks",
         "modrinth",
         "simplistic",
-        crate::i18n::content::category_resourcepacks_modrinth::simplistic_in,
+        crate::i18n::content::category_resourcepacks_modrinth::simplistic,
     ),
     (
         "resourcepacks",
         "modrinth",
         "themed",
-        crate::i18n::content::category_resourcepacks_modrinth::themed_in,
+        crate::i18n::content::category_resourcepacks_modrinth::themed,
     ),
     (
         "resourcepacks",
         "modrinth",
         "tweaks",
-        crate::i18n::content::category_resourcepacks_modrinth::tweaks_in,
+        crate::i18n::content::category_resourcepacks_modrinth::tweaks,
     ),
     (
         "resourcepacks",
         "modrinth",
         "utility",
-        crate::i18n::content::category_resourcepacks_modrinth::utility_in,
+        crate::i18n::content::category_resourcepacks_modrinth::utility,
     ),
     (
         "resourcepacks",
         "modrinth",
         "vanilla-like",
-        crate::i18n::content::category_resourcepacks_modrinth::vanilla_like_in,
+        crate::i18n::content::category_resourcepacks_modrinth::vanilla_like,
     ),
     (
         "packs",
         "curseforge",
         "tech",
-        crate::i18n::content::category_packs_curseforge::technology_in,
+        crate::i18n::content::category_packs_curseforge::technology,
     ),
     (
         "packs",
         "curseforge",
         "magic",
-        crate::i18n::content::category_packs_curseforge::magic_in,
+        crate::i18n::content::category_packs_curseforge::magic,
     ),
     (
         "packs",
         "curseforge",
         "sci-fi",
-        crate::i18n::content::category_packs_curseforge::sci_fi_in,
+        crate::i18n::content::category_packs_curseforge::sci_fi,
     ),
     (
         "packs",
         "curseforge",
         "adventure-and-rpg",
-        crate::i18n::content::category_packs_curseforge::adventure_rpg_in,
+        crate::i18n::content::category_packs_curseforge::adventure_rpg,
     ),
     (
         "packs",
         "curseforge",
         "exploration",
-        crate::i18n::content::category_packs_curseforge::exploration_in,
+        crate::i18n::content::category_packs_curseforge::exploration,
     ),
     (
         "packs",
         "curseforge",
         "mini-game",
-        crate::i18n::content::category_packs_curseforge::minigame_in,
+        crate::i18n::content::category_packs_curseforge::minigame,
     ),
     (
         "packs",
         "curseforge",
         "quests",
-        crate::i18n::content::category_packs_curseforge::quests_in,
+        crate::i18n::content::category_packs_curseforge::quests,
     ),
     (
         "packs",
         "curseforge",
         "hardcore",
-        crate::i18n::content::category_packs_curseforge::hardcore_in,
+        crate::i18n::content::category_packs_curseforge::hardcore,
     ),
     (
         "packs",
         "curseforge",
         "map-based",
-        crate::i18n::content::category_packs_curseforge::map_based_in,
+        crate::i18n::content::category_packs_curseforge::map_based,
     ),
     (
         "packs",
         "curseforge",
         "small-light",
-        crate::i18n::content::category_packs_curseforge::lightweight_in,
+        crate::i18n::content::category_packs_curseforge::lightweight,
     ),
     (
         "packs",
         "curseforge",
         "extra-large",
-        crate::i18n::content::category_packs_curseforge::extra_large_in,
+        crate::i18n::content::category_packs_curseforge::extra_large,
     ),
     (
         "packs",
         "curseforge",
         "combat-pvp",
-        crate::i18n::content::category_packs_curseforge::combat_pvp_in,
+        crate::i18n::content::category_packs_curseforge::combat_pvp,
     ),
     (
         "packs",
         "curseforge",
         "multiplayer",
-        crate::i18n::content::category_packs_curseforge::multiplayer_in,
+        crate::i18n::content::category_packs_curseforge::multiplayer,
     ),
     (
         "packs",
         "curseforge",
         "ftb-official-pack",
-        crate::i18n::content::category_packs_curseforge::ftb_modpacks_in,
+        crate::i18n::content::category_packs_curseforge::ftb_modpacks,
     ),
     (
         "packs",
         "curseforge",
         "skyblock",
-        crate::i18n::content::category_packs_curseforge::skyblock_in,
+        crate::i18n::content::category_packs_curseforge::skyblock,
     ),
     (
         "packs",
         "curseforge",
         "vanilla",
-        crate::i18n::content::category_packs_curseforge::vanilla_plus_in,
+        crate::i18n::content::category_packs_curseforge::vanilla_plus,
     ),
     (
         "packs",
         "curseforge",
         "horror",
-        crate::i18n::content::category_packs_curseforge::horror_in,
+        crate::i18n::content::category_packs_curseforge::horror,
     ),
     (
         "packs",
         "curseforge",
         "expert",
-        crate::i18n::content::category_packs_curseforge::expert_in,
+        crate::i18n::content::category_packs_curseforge::expert,
     ),
     (
         "packs",
         "modrinth",
         "adventure",
-        crate::i18n::content::category_packs_modrinth::adventure_in,
+        crate::i18n::content::category_packs_modrinth::adventure,
     ),
     (
         "packs",
         "modrinth",
         "challenging",
-        crate::i18n::content::category_packs_modrinth::challenging_in,
+        crate::i18n::content::category_packs_modrinth::challenging,
     ),
     (
         "packs",
         "modrinth",
         "combat",
-        crate::i18n::content::category_packs_modrinth::combat_in,
+        crate::i18n::content::category_packs_modrinth::combat,
     ),
     (
         "packs",
         "modrinth",
         "kitchen-sink",
-        crate::i18n::content::category_packs_modrinth::kitchen_sink_in,
+        crate::i18n::content::category_packs_modrinth::kitchen_sink,
     ),
     (
         "packs",
         "modrinth",
         "lightweight",
-        crate::i18n::content::category_packs_modrinth::lightweight_in,
+        crate::i18n::content::category_packs_modrinth::lightweight,
     ),
     (
         "packs",
         "modrinth",
         "magic",
-        crate::i18n::content::category_packs_modrinth::magic_in,
+        crate::i18n::content::category_packs_modrinth::magic,
     ),
     (
         "packs",
         "modrinth",
         "multiplayer",
-        crate::i18n::content::category_packs_modrinth::multiplayer_in,
+        crate::i18n::content::category_packs_modrinth::multiplayer,
     ),
     (
         "packs",
         "modrinth",
         "optimization",
-        crate::i18n::content::category_packs_modrinth::optimization_in,
+        crate::i18n::content::category_packs_modrinth::optimization,
     ),
     (
         "packs",
         "modrinth",
         "quests",
-        crate::i18n::content::category_packs_modrinth::quests_in,
+        crate::i18n::content::category_packs_modrinth::quests,
     ),
     (
         "packs",
         "modrinth",
         "technology",
-        crate::i18n::content::category_packs_modrinth::technology_in,
+        crate::i18n::content::category_packs_modrinth::technology,
     ),
 ];
 // i18n-keys-end
 
 /// The translated category name for `key`, if the table has one.
-fn category(lang: Lang, kind: RemoteKind, platform: Platform, key: &str) -> Option<&'static str> {
+fn category(kind: RemoteKind, platform: Platform, key: &str) -> Option<&'static str> {
     CATEGORIES
         .iter()
         .find(|(category_kind, category_platform, slug, _)| {
             *category_kind == kind.key() && *category_platform == platform.key() && *slug == key
         })
-        .map(|(_, _, _, text)| text(lang))
+        .map(|(_, _, _, text)| text())
 }
 
 // --------------------------------------------------------------------- icons --
@@ -4885,11 +4846,8 @@ impl Overlays {
 mod tests {
     use super::*;
 
-    fn text(catalog: Lang) -> Text<'static> {
-        Text {
-            catalog,
-            locale: "en_US",
-        }
+    fn text() -> Text<'static> {
+        Text { locale: "en_US" }
     }
 
     #[test]
@@ -5045,23 +5003,14 @@ mod tests {
 
     #[test]
     fn a_chip_reads_the_catalogues_word_for_its_slug() {
-        let catalog = Lang::default();
-
         assert_eq!(
-            chip_label(
-                catalog,
-                RemoteKind::Mods,
-                Platform::CurseForge,
-                "technology",
-                ""
-            ),
+            chip_label(RemoteKind::Mods, Platform::CurseForge, "technology", ""),
             "Technology"
         );
         // The lists answer with their own set: a slug with no entry reads as the
         // platform's own name for it, and with neither, as the slug itself.
         assert_eq!(
             chip_label(
-                catalog,
                 RemoteKind::Mods,
                 Platform::CurseForge,
                 "brand-new",
@@ -5070,41 +5019,22 @@ mod tests {
             "Brand New"
         );
         assert_eq!(
-            chip_label(
-                catalog,
-                RemoteKind::Mods,
-                Platform::Modrinth,
-                "brand-new",
-                ""
-            ),
+            chip_label(RemoteKind::Mods, Platform::Modrinth, "brand-new", ""),
             "brand-new"
         );
         // Loaders and the favourites chip name themselves.
         assert_eq!(
-            chip_label(
-                catalog,
-                RemoteKind::Mods,
-                Platform::Modrinth,
-                "neoforge",
-                ""
-            ),
+            chip_label(RemoteKind::Mods, Platform::Modrinth, "neoforge", ""),
             "NeoForge"
         );
         assert_eq!(
-            chip_label(
-                catalog,
-                RemoteKind::Mods,
-                Platform::Modrinth,
-                "favorites",
-                ""
-            ),
+            chip_label(RemoteKind::Mods, Platform::Modrinth, "favorites", ""),
             "Favorites"
         );
     }
 
     #[test]
     fn a_save_card_resolves_its_own_words() {
-        let catalog = Lang::default();
         let level = LevelSummary {
             name: Some("A world".into()),
             game_type: Some(1),
@@ -5113,11 +5043,7 @@ mod tests {
         };
 
         let card = save_card("world", &level, None);
-        let tags: Vec<CardTag> = card
-            .tags
-            .into_iter()
-            .map(|tag| finish_tag(catalog, tag))
-            .collect();
+        let tags: Vec<CardTag> = card.tags.into_iter().map(finish_tag).collect();
 
         assert_eq!(tags[0].text, "Creative");
         assert_eq!(tags[1].text, "Cheats");
@@ -5143,8 +5069,6 @@ mod tests {
 
     #[test]
     fn the_carousel_steps_by_the_chips_before_its_page() {
-        let catalog = Lang::default();
-        let text = text(catalog);
         let mut content = Content::new();
         content.session.version_options = [
             "1.21.1", "1.21", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.19.2", "1.18.2",
@@ -5153,7 +5077,7 @@ mod tests {
         .map(|version| (*version).to_string())
         .collect();
 
-        content.push_search(&text);
+        content.push_search();
 
         assert_eq!(content.search().version_page_count, 2);
         assert_eq!(content.version_offset(), 0.0);
@@ -5173,13 +5097,12 @@ mod tests {
 
     #[test]
     fn a_filter_form_waits_for_both_answers_and_estimates_its_rows() {
-        let catalog = Lang::default();
         let mut content = Content::new();
         content.grid_width = 1000.0;
         content.session.kind = RemoteKind::Mods;
         content.session.platform = Platform::Modrinth;
 
-        content.push_search(&text(catalog));
+        content.push_search();
 
         assert!(content.search().loading);
         assert_eq!(content.search().version_row, None);

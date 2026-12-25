@@ -38,23 +38,11 @@ fn filter_binding(message: crate::overlays::content::filter_panel::Message) -> B
     }
 }
 
-/// `ContentText.detail-title(remote-kind)`.
-fn detail_header_title(catalog: crate::i18n::Lang, kind: &str) -> String {
-    match kind {
-        "mods" => crate::i18n::content::content_text::mod_info_in(catalog).to_owned(),
-        "resourcepacks" => {
-            crate::i18n::content::content_text::resource_pack_info_in(catalog).to_owned()
-        }
-        _ => crate::i18n::content::content_text::modpack_info_in(catalog).to_owned(),
-    }
-}
-
 /// The overlay, at `window_size`, drawing whichever of the four panels is open.
 pub fn view<'a>(
     content: &'a Content,
     tokens: Tokens,
     window_size: Size,
-    catalog: crate::i18n::Lang,
     world_map: &'a crate::overlays::content::world_map_data::WorldMapBinding,
 ) -> Element<'a, Message> {
     // `ContentRoot` is mounted inside the game screen, below the title bar's
@@ -85,12 +73,7 @@ pub fn view<'a>(
     let saves = saves_panel::ContentSavesPanel::new(tokens)
         .panel_width(panel_width)
         .panel_height(panel_height)
-        .title(crate::i18n::content::content_saves_panel::saves_in(catalog).to_owned())
         .loading(content.local_loading(Grid::Saves))
-        .empty_description(
-            crate::i18n::content::content_saves_panel::consider_launching_the_game_and_creating_some_saves_in(catalog)
-                .to_owned(),
-        )
         .cards(&content.saves.cards)
         .grid_height(content.saves.height)
         .view()
@@ -109,18 +92,9 @@ pub fn view<'a>(
     let mods = mods_panel::ContentModsPanel::new(tokens)
         .panel_width(panel_width)
         .panel_height(panel_height)
-        .title(crate::i18n::content::content_mods_panel::mods_in(catalog).to_owned())
         .sources(MODS_SOURCES)
         .source(content.source())
         .local_loading(content.local_loading(Grid::LocalMods))
-        .local_empty_description(
-            crate::i18n::content::content_mods_panel::consider_downloading_some_mods_from_the_internet_in(catalog)
-                .to_owned(),
-        )
-        .remote_empty_description(
-            crate::i18n::content::content_mods_panel::try_adjusting_keywords_or_filters_and_search_again_in(catalog)
-                .to_owned(),
-        )
         .filters_loading(search.loading)
         .filters_failed(search.failed)
         .filter_panel(filter_panel.view(tokens).map(mods_panel::Message::Filter))
@@ -157,21 +131,9 @@ pub fn view<'a>(
     let resourcepacks = resourcepacks_panel::ContentResourcepacksPanel::new(tokens)
         .panel_width(panel_width)
         .panel_height(panel_height)
-        .title(
-            crate::i18n::content::content_resourcepacks_panel::resource_packs_in(catalog)
-                .to_owned(),
-        )
         .sources(RESOURCE_PACKS_SOURCES)
         .source(content.source())
         .local_loading(content.local_loading(Grid::LocalResourcePacks))
-        .local_empty_description(
-            crate::i18n::content::content_resourcepacks_panel::consider_downloading_some_resource_packs_from_the_internet_in(catalog)
-                .to_owned(),
-        )
-        .remote_empty_description(
-            crate::i18n::content::content_resourcepacks_panel::try_adjusting_keywords_or_filters_and_search_again_in(catalog)
-                .to_owned(),
-        )
         .filters_loading(search.loading)
         .filters_failed(search.failed)
         .filter_panel(
@@ -212,13 +174,8 @@ pub fn view<'a>(
     let packs = packs_panel::ContentPacksPanel::new(tokens)
         .panel_width(panel_width)
         .panel_height(panel_height)
-        .title(crate::i18n::content::content_packs_panel::modpacks_in(catalog).to_owned())
         .sources(PACKS_SOURCES)
         .source(content.source())
-        .remote_empty_description(
-            crate::i18n::content::content_packs_panel::try_adjusting_keywords_or_filters_and_search_again_in(catalog)
-                .to_owned(),
-        )
         .filters_loading(search.loading)
         .filters_failed(search.failed)
         .filter_panel(filter_panel.view(tokens).map(packs_panel::Message::Filter))
@@ -257,23 +214,12 @@ pub fn view<'a>(
         let kind = content.kind();
         let mut detail = details_panel::DetailBody::new(tokens)
             .remote_kind(kind)
-            .header_title(detail_header_title(catalog, kind))
             .loading(content.detail_loading())
             .title(card.title.clone())
             .icon(card.icon.clone())
             .description(card.description.clone())
             .favorited(content.detail_favorited())
             .can_remove(kind != "packs")
-            .add_favorite_hint(
-                crate::i18n::game::detail_body::add_to_favorites_in(catalog).to_owned(),
-            )
-            .remove_favorite_hint(
-                crate::i18n::game::detail_body::remove_from_favorites_in(catalog).to_owned(),
-            )
-            .download_label(crate::i18n::game::detail_pill::download_in(catalog).to_owned())
-            .cancel_label(crate::i18n::game::detail_pill::cancel_in(catalog).to_owned())
-            .installed_label(crate::i18n::game::detail_pill::downloaded_in(catalog).to_owned())
-            .remove_label(crate::i18n::game::detail_pill::remove_in(catalog).to_owned())
             .checking_installed(content.detail_checking_installed())
             .operating(content.detail_operating())
             .progress(content.detail_progress())
@@ -301,9 +247,7 @@ pub fn view<'a>(
         if let Some((installed, version)) = content.detail_installed.as_ref() {
             detail = detail.installed(*installed);
             if !version.is_empty() {
-                detail = detail.installed_text(
-                    crate::i18n::game::detail_body::installed_in(catalog).replace("{}", version),
-                );
+                detail = detail.installed_version(version.clone());
             }
         }
 

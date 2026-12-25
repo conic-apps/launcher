@@ -9,7 +9,6 @@ use iced::widget::stack;
 use iced::{Element, Length, Size};
 
 use crate::graphics::theme::Tokens;
-use crate::i18n::Lang;
 use crate::overlays::news::controller::News;
 use crate::overlays::news::detail::NewsDetail;
 use crate::overlays::news::news_panel::NewsListPanel;
@@ -19,27 +18,6 @@ use crate::overlays::overlay_panel::OverlayPanel;
 /// The news panel's width: `OverlayPanel`'s `max(0px, root.width - 150px)`.
 fn panel_width(window_width: f32) -> f32 {
     (window_width - 150.0).max(0.0)
-}
-
-/// `NewsText.month-label`: the twelve abbreviations, over the chip's own number.
-fn month_label(value: &str) -> String {
-    let name = match value {
-        "1" => crate::i18n::news::news_text::jan(),
-        "2" => crate::i18n::news::news_text::feb(),
-        "3" => crate::i18n::news::news_text::mar(),
-        "4" => crate::i18n::news::news_text::apr(),
-        "5" => crate::i18n::news::news_text::may(),
-        "6" => crate::i18n::news::news_text::jun(),
-        "7" => crate::i18n::news::news_text::jul(),
-        "8" => crate::i18n::news::news_text::aug(),
-        "9" => crate::i18n::news::news_text::sep(),
-        "10" => crate::i18n::news::news_text::oct(),
-        "11" => crate::i18n::news::news_text::nov(),
-        "12" => crate::i18n::news::news_text::dec(),
-        other => other,
-    };
-
-    name.to_owned()
 }
 
 /// The news overlay's own edge. The panels report theirs through the messages
@@ -77,7 +55,6 @@ pub fn view<'a>(
     news: &'a News,
     detail: &'a NewsDetail,
     tokens: Tokens,
-    catalog: Lang,
     window_size: Size,
     detail_visible: bool,
 ) -> Element<'a, Message> {
@@ -94,32 +71,9 @@ pub fn view<'a>(
         // less the 52px label column and the 10px after it.
         .available_width(search_available)
         .query(news.query().to_owned())
-        .placeholder(crate::i18n::news::news_text::search_news_in(catalog).to_owned())
         .type_chips(&chips.type_chips)
         .year_chips(&chips.year_chips)
         .month_chips(&chips.month_chips)
-        .row_labels([
-            crate::i18n::news::news_text::type_label_in(catalog),
-            crate::i18n::news::news_text::year_in(catalog),
-            crate::i18n::news::news_text::month_in(catalog),
-        ])
-        // `NewsText`'s three label functions: an empty value is the "All"
-        // chip, a type chip names its feed, a month chip its abbreviation,
-        // and a year chip prints its own year.
-        .label_of(move |row, chip| {
-            if chip.value.is_empty() {
-                return crate::i18n::news::news_text::all_in(catalog).to_owned();
-            }
-
-            match row {
-                "type" if chip.value == "changelog" => {
-                    crate::i18n::news::news_text::java_changelog_in(catalog).to_owned()
-                }
-                "type" => crate::i18n::news::news_text::mojang_news_in(catalog).to_owned(),
-                "month" => month_label(&chip.value),
-                _ => chip.text.clone(),
-            }
-        })
         .on_chip_clicked(|row, value| Message::ChipClicked {
             row: row.to_owned(),
             value: value.to_owned(),
@@ -132,21 +86,7 @@ pub fn view<'a>(
     let list = NewsListPanel::new(tokens)
         .panel_width(panel_width)
         .panel_height(height)
-        .title(news.title(catalog).to_owned())
-        .kind_label_of(move |card| match card.tag.as_str() {
-            "release" => crate::i18n::news::news_text::release_in(catalog).to_owned(),
-            "snapshot" => crate::i18n::news::news_text::snapshot_in(catalog).to_owned(),
-            _ => String::new(),
-        })
-        .view_in_browser(
-            crate::i18n::news::news_banner_card::view_in_browser_in(catalog).to_owned(),
-        )
-        .empty_description(
-            crate::i18n::news::news_list_panel::try_adjusting_the_filters_or_search_again_in(
-                catalog,
-            )
-            .to_owned(),
-        )
+        .kind(news.kind())
         .search(search)
         .cards(news.cards())
         .loading(news.loading())
@@ -163,7 +103,7 @@ pub fn view<'a>(
         .view();
 
     let detail = detail
-        .view(tokens, catalog, panel_width, height)
+        .view(tokens, panel_width, height)
         .map(|inner| match inner {
             crate::overlays::news::detail::Message::Scrolled(viewport) => {
                 Message::DetailScrolled(viewport)
@@ -202,7 +142,6 @@ mod tests {
 
     use super::view;
     use crate::graphics::theme::Tokens;
-    use crate::i18n::Lang;
     use crate::overlays::news::controller::News;
     use crate::overlays::news::detail::NewsDetail;
 
@@ -214,7 +153,6 @@ mod tests {
             &news,
             &detail,
             Tokens::default(),
-            Lang::EnUs,
             Size::new(1280.0, 720.0),
             false,
         );

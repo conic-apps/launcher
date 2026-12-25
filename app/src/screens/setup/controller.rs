@@ -90,10 +90,10 @@ pub enum Channel {
 
 impl Channel {
     /// The name the button carries, and the name the instance is created under.
-    fn name(self, lang: crate::i18n::Lang) -> &'static str {
+    fn name(self) -> &'static str {
         match self {
-            Self::Release => crate::i18n::setup::setup_import_instances::latest_release_in(lang),
-            Self::Snapshot => crate::i18n::setup::setup_import_instances::latest_snapshot_in(lang),
+            Self::Release => crate::i18n::setup::setup_import_instances::latest_release(),
+            Self::Snapshot => crate::i18n::setup::setup_import_instances::latest_snapshot(),
         }
     }
 
@@ -283,7 +283,7 @@ impl Setup {
 
                 Task::none()
             }
-            Message::Create(channel) => self.create_latest(channel, shared),
+            Message::Create(channel) => self.create_latest(channel),
             Message::Created { channel, result } => {
                 let state = self.channel_mut(channel);
                 state.running = false;
@@ -474,10 +474,10 @@ impl Setup {
     /// is never reached twice for one channel; the flags are checked anyway, since
     /// a second run would race the first one's write into the same instance
     /// folder.
-    fn create_latest(&mut self, channel: Channel, shared: &Shared) -> Task<Message> {
+    fn create_latest(&mut self, channel: Channel) -> Task<Message> {
         // The name is resolved here rather than on the worker: the catalogue is
         // the event loop's.
-        let name = channel.name(shared.i18n).to_owned();
+        let name = channel.name().to_owned();
         let state = self.channel_mut(channel);
         if state.running || state.failed {
             return Task::none();

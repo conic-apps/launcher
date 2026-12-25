@@ -335,7 +335,6 @@ pub struct SettingsOverlay<'a> {
     tokens: Tokens,
     open: bool,
     active_index: usize,
-    titles: [&'a str; 8],
     sections: [Option<Element<'a, Message>>; 8],
     footer: Option<Element<'a, Message>>,
     /// The window's width, which decides how wide the drawer is.
@@ -343,13 +342,12 @@ pub struct SettingsOverlay<'a> {
 }
 
 impl<'a> SettingsOverlay<'a> {
-    /// The drawer with eight section titles and no bodies yet.
-    pub fn new(tokens: Tokens, titles: [&'a str; 8]) -> Self {
+    /// The drawer with no bodies yet.
+    pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
             open: false,
             active_index: 0,
-            titles,
             sections: std::array::from_fn(|_| None),
             footer: None,
             // A drawer built before the window is measured takes the minimum.
@@ -393,6 +391,16 @@ impl<'a> SettingsOverlay<'a> {
     pub fn view(self) -> Element<'a, Message> {
         let tokens = self.tokens;
         let open = self.open;
+        let titles = [
+            crate::i18n::settings::overlay::general(),
+            crate::i18n::settings::overlay::launch(),
+            crate::i18n::settings::overlay::java(),
+            crate::i18n::settings::overlay::appearance(),
+            crate::i18n::settings::overlay::audio(),
+            crate::i18n::settings::overlay::download(),
+            crate::i18n::settings::overlay::accessibility(),
+            crate::i18n::settings::overlay::about(),
+        ];
 
         let mut body = SettingsBody::new().spacing(BODY_SPACING).padding(Padding {
             top: BODY_PADDING_TOP,
@@ -401,7 +409,7 @@ impl<'a> SettingsOverlay<'a> {
             left: BODY_PADDING_LEFT,
         });
 
-        for (title, section) in self.titles.iter().zip(self.sections) {
+        for (title, section) in titles.iter().zip(self.sections) {
             let heading = SettingsSection::new(tokens, title);
             let heading = match section {
                 Some(body) => heading.body(body),
@@ -430,7 +438,7 @@ impl<'a> SettingsOverlay<'a> {
 
         for (index, icon) in SECTION_ICONS.iter().enumerate() {
             nav = nav.push(
-                NavItem::new(tokens, icon, self.titles.get(index).copied().unwrap_or(""))
+                NavItem::new(tokens, icon, titles.get(index).copied().unwrap_or(""))
                     .active(self.active_index == index)
                     .on_selected(index)
                     .view(),
@@ -811,22 +819,11 @@ mod tests {
     };
     use crate::graphics::theme::Tokens;
 
-    const TITLES: [&str; 8] = [
-        "General",
-        "Launch",
-        "Java",
-        "Appearance",
-        "Audio",
-        "Download",
-        "Accessibility",
-        "About",
-    ];
-
     /// A closed drawer keeps its full-window box for the leave animation but
     /// gates input and draws nothing once settled.
     #[test]
     fn a_closed_drawer_fills_the_window_without_drawing() {
-        let drawer = SettingsOverlay::new(Tokens::default(), TITLES);
+        let drawer = SettingsOverlay::new(Tokens::default());
         let view: Element<'_, Message> = drawer.view();
 
         assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
@@ -835,7 +832,7 @@ mod tests {
     /// An open drawer is the sidebar beside the body, so it fills the width.
     #[test]
     fn an_open_drawer_fills_its_width() {
-        let drawer = SettingsOverlay::new(Tokens::default(), TITLES).open(true);
+        let drawer = SettingsOverlay::new(Tokens::default()).open(true);
         let view: Element<'_, Message> = drawer.view();
 
         assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);

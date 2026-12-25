@@ -121,21 +121,19 @@ pub enum Message {
 /// The search field and the two selectors above the instance list.
 pub struct InstancesListToolBar {
     search_query: String,
-    search_placeholder: String,
     sort_dropdown: InstanceListDropdown,
     group_dropdown: InstanceListDropdown,
     intro_played: bool,
 }
 
 impl InstancesListToolBar {
-    /// The defaults: an empty query, no placeholder and
+    /// The defaults: an empty query and
     /// two empty dropdowns, at rest with no entrance left to play.
     pub fn new() -> Self {
         Self {
             search_query: String::new(),
-            search_placeholder: String::new(),
-            sort_dropdown: InstanceListDropdown::new(Vec::new()),
-            group_dropdown: InstanceListDropdown::new(Vec::new()),
+            sort_dropdown: InstanceListDropdown::new(super::instance_list_dropdown::Kind::Sort),
+            group_dropdown: InstanceListDropdown::new(super::instance_list_dropdown::Kind::Group),
             intro_played: true,
         }
     }
@@ -143,12 +141,6 @@ impl InstancesListToolBar {
     /// `GameState.search-query`.
     pub fn search_query(mut self, search_query: impl Into<String>) -> Self {
         self.search_query = search_query.into();
-        self
-    }
-
-    /// `crate::i18n::game::instances_list_tool_bar::search()`, drawn while the field is empty.
-    pub fn search_placeholder(mut self, search_placeholder: impl Into<String>) -> Self {
-        self.search_placeholder = search_placeholder.into();
         self
     }
 
@@ -200,19 +192,22 @@ impl InstancesListToolBar {
 
     /// The field and the search button, 40px tall.
     fn search_row(&self, tokens: Tokens) -> Element<'static, Message> {
-        let field = TextInput::new(&self.search_placeholder, &self.search_query)
-            // The field is padded on the left only, so the text may run to the
-            // button.
-            .padding(Padding {
-                top: TEXT_PADDING_Y,
-                right: 0.0,
-                bottom: TEXT_PADDING_Y,
-                left: TEXT_INSET,
-            })
-            .size(Pixels(TEXT_SIZE))
-            .font(tokens.body_font())
-            .style(move |_, _| field_style(tokens))
-            .on_input(Message::SearchChanged);
+        let field = TextInput::new(
+            crate::i18n::game::instances_list_tool_bar::search(),
+            &self.search_query,
+        )
+        // The field is padded on the left only, so the text may run to the
+        // button.
+        .padding(Padding {
+            top: TEXT_PADDING_Y,
+            right: 0.0,
+            bottom: TEXT_PADDING_Y,
+            left: TEXT_INSET,
+        })
+        .size(Pixels(TEXT_SIZE))
+        .font(tokens.body_font())
+        .style(move |_, _| field_style(tokens))
+        .on_input(Message::SearchChanged);
 
         let field = container(field)
             .width(Length::Fill)

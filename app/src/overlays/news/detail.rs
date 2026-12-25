@@ -58,7 +58,6 @@ use iced::widget::scrollable::Viewport;
 use iced::{Element, Task};
 use news::{ChangelogEntry, ChangelogKind};
 
-use crate::i18n::Lang;
 use crate::support::html_to_markdown;
 
 /// The changelog the detail panel is showing, and the two halves of it that
@@ -194,12 +193,10 @@ impl NewsDetail {
         }
     }
 
-    /// The panel, sized by the overlay. `catalog` resolves the two names the panel
-    /// prints in the reader's language: the tag's label and the date's format.
+    /// The panel, sized by the overlay.
     pub fn view<'a>(
         &'a self,
         tokens: Tokens,
-        catalog: Lang,
         panel_width: f32,
         panel_height: f32,
     ) -> Element<'a, Message> {
@@ -225,8 +222,7 @@ impl NewsDetail {
             .title(open.title.clone())
             .loading(open.loading)
             .tag(open.kind.key())
-            .tag_label(kind_label(catalog, open.kind))
-            .date(date(catalog, open.year, open.month, open.day))
+            .date(open.year, open.month, open.day)
             .body(body)
             .on_scroll(news_detail::Message::Scrolled);
 
@@ -236,23 +232,6 @@ impl NewsDetail {
 
         panel.view(tokens).map(into_message)
     }
-}
-
-/// The pill's word, resolved through the catalogue so a language change moves it.
-fn kind_label(catalog: Lang, kind: ChangelogKind) -> String {
-    match kind {
-        ChangelogKind::Release => crate::i18n::news::news_text::release_in(catalog).to_string(),
-        ChangelogKind::Snapshot => crate::i18n::news::news_text::snapshot_in(catalog).to_string(),
-    }
-}
-
-/// `GameTime.year-month-day`, which prints a value in every language's own order.
-fn date(catalog: Lang, year: u16, month: u8, day: u8) -> String {
-    let (month, day, year) = (i32::from(month), i32::from(day), i32::from(year));
-    crate::i18n::fill(
-        crate::i18n::game::game_time::month_day_year_in(catalog),
-        &[&month, &day, &year],
-    )
 }
 
 /// `open_external`: the browser, or whatever the platform has for an `https` URL.
@@ -336,7 +315,7 @@ impl Message {
 
 #[cfg(test)]
 mod tests {
-    use super::{Message, NewsDetail, date, kind_label};
+    use super::{Message, NewsDetail};
     use crate::i18n::Lang;
 
     // `Message::Scrolled` carries a `Viewport`, which iced only builds from a
@@ -452,22 +431,5 @@ mod tests {
                 .hero
                 .is_none()
         );
-    }
-
-    #[test]
-    fn the_tag_label_follows_the_kind() {
-        let catalog = Lang::default();
-        let release = kind_label(catalog, news::ChangelogKind::Release);
-        let snapshot = kind_label(catalog, news::ChangelogKind::Snapshot);
-
-        assert_ne!(release, snapshot);
-        assert!(!release.is_empty());
-    }
-
-    #[test]
-    fn the_date_is_formatted_with_the_catalogues_order() {
-        let catalog = Lang::default();
-
-        assert_eq!(date(catalog, 2026, 4, 14), "4/14/2026");
     }
 }

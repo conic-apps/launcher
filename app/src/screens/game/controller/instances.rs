@@ -43,7 +43,6 @@ use instance::{Instance, ModLoaderType, SortBy};
 
 use super::last_played;
 use super::view_state::{self as game, GroupMode, InstanceViewState, SortMode};
-use crate::i18n::Lang;
 use crate::screens::game::RowData;
 use crate::screens::game::instances_list::accent;
 
@@ -511,7 +510,7 @@ impl Listing {
     }
 
     /// The rows, their content height and the current instance's card.
-    pub fn rows(&self, tokens: Tokens, catalog: Lang) -> Rows {
+    pub fn rows(&self, tokens: Tokens) -> Rows {
         let filtered = self.filtered();
         let mut rows = Vec::new();
         let mut row_y = GAP_TOP;
@@ -522,7 +521,7 @@ impl Listing {
             rows.push(RowData::Group {
                 uid: format!("group:{}", group.key),
                 key: group.key.to_string(),
-                title: group.title(catalog).to_string(),
+                title: group.title().to_string(),
                 count: group.members.len() as i32,
                 accent: accent(tokens, group.key),
                 collapsed,
@@ -545,7 +544,7 @@ impl Listing {
                     name: instance.config.name.clone(),
                     loader: loader_name(instance),
                     accent: accent(tokens, loader_key(instance)),
-                    last_played: last_played(catalog, instance.last_played),
+                    last_played: last_played(instance.last_played),
                     current: is_current,
                     // See the module notes: the decode cache is not ported.
                     background: None,
@@ -671,10 +670,10 @@ impl<'a> Group<'a> {
 
     /// The group's title, translated: a loader's is its own name and does not
     /// change with the language.
-    fn title<'c>(&self, catalog: Lang) -> &'c str {
+    fn title(&self) -> &'static str {
         match self.title {
-            Title::Favorites => crate::i18n::game::instance_group_row::favorites_in(catalog),
-            Title::All => crate::i18n::game::instance_group_row::all_instances_in(catalog),
+            Title::Favorites => crate::i18n::game::instance_group_row::favorites(),
+            Title::All => crate::i18n::game::instance_group_row::all_instances(),
             Title::Literal(title) => title,
         }
     }
@@ -740,7 +739,6 @@ mod tests {
     use crate::graphics::Tokens;
     use instance::{Instance, InstanceConfig, ModLoaderType, SortBy};
 
-    use crate::i18n::Lang;
     use crate::screens::game::controller::view_state::{GroupMode, SortMode};
 
     fn instance(id: &str, loader: Option<ModLoaderType>) -> Instance {
@@ -771,7 +769,7 @@ mod tests {
             GroupMode::None,
         );
 
-        let rows = listing.rows(Tokens::default(), Lang::default());
+        let rows = listing.rows(Tokens::default());
 
         assert_eq!(rows.rows.len(), 3);
         assert_eq!(
@@ -801,8 +799,8 @@ mod tests {
         let mut closed = listing.clone();
         closed.toggle("forge");
 
-        let open = listing.rows(Tokens::default(), Lang::default());
-        let shut = closed.rows(Tokens::default(), Lang::default());
+        let open = listing.rows(Tokens::default());
+        let shut = closed.rows(Tokens::default());
         closed.finish_layout();
 
         assert_eq!(open.rows.len(), 2);
@@ -956,7 +954,7 @@ mod tests {
             let mut listing = listing.clone();
             listing.set_search(query);
             assert_eq!(
-                listing.rows(Tokens::default(), Lang::default()).rows.len(),
+                listing.rows(Tokens::default()).rows.len(),
                 2,
                 "'{query}' matches"
             );
@@ -965,7 +963,7 @@ mod tests {
         let mut listing = listing;
         listing.set_search("forge");
         assert_eq!(
-            listing.rows(Tokens::default(), Lang::default()).rows.len(),
+            listing.rows(Tokens::default()).rows.len(),
             0,
             "a filter that matches nothing lists no group"
         );

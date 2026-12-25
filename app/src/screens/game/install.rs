@@ -35,7 +35,6 @@
 
 use std::sync::Arc;
 
-use crate::i18n::Lang;
 use crate::services::tasks::center::{TaskCenter, TaskWork};
 use crate::support::formatting::bytes;
 use download::progress::{DownloadPhase, DownloadSnapshot};
@@ -78,26 +77,6 @@ impl InstallPhase {
     /// `queued`, which makes the strip's bar sweep while it waits.
     pub(crate) fn queued(self) -> bool {
         self == Self::Queued
-    }
-
-    /// The label the button shows. A live install wins over a running game: it
-    /// holds the exclusive lane, so the two cannot belong to the same instance,
-    /// and the task's cancel is what the player can act on.
-    pub(crate) fn button_label(
-        self,
-        catalog: Lang,
-        installed: bool,
-        running: bool,
-    ) -> &'static str {
-        if self.task_active() {
-            crate::i18n::game::instance_summary::cancel_in(catalog)
-        } else if running {
-            crate::i18n::game::instance_summary::stop_in(catalog)
-        } else if installed {
-            crate::i18n::game::instance_summary::launch_in(catalog)
-        } else {
-            crate::i18n::game::instance_summary::download_in(catalog)
-        }
     }
 }
 
@@ -161,31 +140,31 @@ impl InstallView {
     ///
     /// Two of the stages are the launch screen's own file check, so they keep the
     /// `LaunchView` context and one catalogue entry serves both screens.
-    pub(crate) fn description(&self, catalog: Lang) -> String {
+    pub(crate) fn description(&self) -> String {
         match self.kind {
             "prepare-download" => {
-                crate::i18n::game::game_install_text::preparing_download_in(catalog).to_string()
+                crate::i18n::game::game_install_text::preparing_download().to_string()
             }
             "verify-files" => {
-                crate::i18n::launch::launch_view::verifying_game_files_in(catalog).to_string()
+                crate::i18n::game::game_install_text::verifying_game_files().to_string()
             }
             "download-files" => crate::i18n::fill(
-                crate::i18n::launch::launch_view::downloading_game_files_in(catalog),
+                crate::i18n::game::game_install_text::downloading_game_files(),
                 &[&self.current, &self.total],
             ),
             "check-java" => {
-                crate::i18n::game::game_install_text::checking_java_runtime_in(catalog).to_string()
+                crate::i18n::game::game_install_text::checking_java_runtime().to_string()
             }
             "download-java" => crate::i18n::fill(
-                crate::i18n::game::game_install_text::downloading_java_in(catalog),
+                crate::i18n::game::game_install_text::downloading_java(),
                 &[&self.current, &self.total],
             ),
             "install-mod-loader" => crate::i18n::fill(
-                crate::i18n::game::game_install_text::installing_in(catalog),
+                crate::i18n::game::game_install_text::installing(),
                 &[&self.name],
             ),
             "download-installer" => crate::i18n::fill(
-                crate::i18n::game::game_install_text::downloading_installer_in(catalog),
+                crate::i18n::game::game_install_text::downloading_installer(),
                 &[&self.name],
             ),
             // The sentence is the plain one with the counts appended, which is why
@@ -193,29 +172,28 @@ impl InstallView {
             "download-installer-progress" => format!(
                 "{} {} / {}",
                 crate::i18n::fill(
-                    crate::i18n::game::game_install_text::downloading_installer_in(catalog),
+                    crate::i18n::game::game_install_text::downloading_installer(),
                     &[&self.name]
                 ),
                 self.current,
                 self.total
             ),
             "download-deps" => {
-                crate::i18n::game::game_install_text::downloading_dependencies_in(catalog)
-                    .to_string()
+                crate::i18n::game::game_install_text::downloading_dependencies().to_string()
             }
             "download-deps-progress" => format!(
                 "{} {} / {}",
-                crate::i18n::game::game_install_text::downloading_dependencies_in(catalog),
+                crate::i18n::game::game_install_text::downloading_dependencies(),
                 self.current,
                 self.total
             ),
             "run-installer" => crate::i18n::fill(
-                crate::i18n::game::game_install_text::running_installer_in(catalog),
+                crate::i18n::game::game_install_text::running_installer(),
                 &[&self.name, &self.message],
             ),
             // The fallthrough, so an unmapped stage reads "Preparing" rather than
             // blank.
-            _ => crate::i18n::launch::launch_view::preparing_in(catalog).to_string(),
+            _ => crate::i18n::game::game_install_text::preparing().to_string(),
         }
     }
 }
@@ -353,16 +331,11 @@ pub(crate) fn start(
 #[cfg(test)]
 mod tests {
     use super::{InstallPhase, InstallView, install_view, task_view};
-    use crate::i18n::Lang;
     use download::progress::{DownloadPhase, DownloadSnapshot};
     use install::{InstallProgress, ModLoaderProgress};
     use shared::task::{
         TaskKind, TaskProgress, TaskSnapshot, TaskSpec, TaskStage, TaskState, TaskTarget,
     };
-
-    fn catalog() -> Lang {
-        Lang::EnUs
-    }
 
     fn snapshot(phase: DownloadPhase, completed: u64, total: u64) -> DownloadSnapshot {
         DownloadSnapshot {
@@ -396,32 +369,6 @@ mod tests {
     }
 
     #[test]
-    fn the_button_label_follows_the_live_state_then_the_instance() {
-        let catalog = catalog();
-
-        assert_eq!(
-            InstallPhase::Running.button_label(catalog, true, false),
-            "Cancel"
-        );
-        assert_eq!(
-            InstallPhase::Queued.button_label(catalog, false, false),
-            "Cancel"
-        );
-        assert_eq!(
-            InstallPhase::Idle.button_label(catalog, false, true),
-            "Stop"
-        );
-        assert_eq!(
-            InstallPhase::Idle.button_label(catalog, true, false),
-            "Launch"
-        );
-        assert_eq!(
-            InstallPhase::Idle.button_label(catalog, false, false),
-            "Download"
-        );
-    }
-
-    #[test]
     fn verifying_collapses_to_the_plain_stage() {
         let view = install_view(
             &InstallProgress::InstallGame(snapshot(DownloadPhase::VerifyExistingFiles, 3, 3)),
@@ -447,7 +394,7 @@ mod tests {
         assert_eq!(view.value, 1024.0);
         assert_eq!(view.max, 2048.0);
         assert_eq!(
-            view.description(catalog()),
+            view.description(),
             "Downloading game files 1.00 KB / 2.00 KB"
         );
     }
@@ -466,7 +413,7 @@ mod tests {
         assert_eq!(view.name, "Forge");
         assert_eq!(view.kind, "download-installer-progress");
         assert!(
-            view.description(catalog())
+            view.description()
                 .starts_with("Downloading Forge installer")
         );
     }
@@ -483,10 +430,7 @@ mod tests {
         assert_eq!(view.kind, "run-installer");
         assert_eq!(view.message, "Extracting");
         assert!(view.loading);
-        assert_eq!(
-            view.description(catalog()),
-            "Running NeoForge installer: Extracting"
-        );
+        assert_eq!(view.description(), "Running NeoForge installer: Extracting");
     }
 
     #[test]
@@ -495,7 +439,7 @@ mod tests {
 
         assert_eq!(view.kind, "prepare-download");
         assert_eq!(view.name, "");
-        assert_eq!(view.description(catalog()), "Preparing download");
+        assert_eq!(view.description(), "Preparing download");
     }
 
     #[test]
@@ -554,6 +498,6 @@ mod tests {
             ..InstallView::default()
         };
 
-        assert_eq!(view.description(catalog()), "Preparing");
+        assert_eq!(view.description(), "Preparing");
     }
 }

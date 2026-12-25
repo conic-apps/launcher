@@ -487,7 +487,6 @@ pub struct InstanceSummary<'a> {
     running: bool,
     installed: bool,
     task_active: bool,
-    button_label: &'a str,
     intro_played: bool,
     install: InstallStrip<'a>,
 }
@@ -507,7 +506,6 @@ impl<'a> InstanceSummary<'a> {
             running: false,
             installed: false,
             task_active: false,
-            button_label: "",
             intro_played: false,
             install: InstallStrip::new(),
         }
@@ -571,13 +569,6 @@ impl<'a> InstanceSummary<'a> {
     /// instance.
     pub fn task_active(mut self, task_active: bool) -> Self {
         self.task_active = task_active;
-        self
-    }
-
-    /// The label of the face the button shows: `Launch`, `Download`,
-    /// `Cancel` or `Stop`, matching the state above.
-    pub fn button_label(mut self, button_label: &'a str) -> Self {
-        self.button_label = button_label;
         self
     }
 
@@ -1362,7 +1353,6 @@ mod tests {
             .last_played("2 hours ago")
             .playtime("12 hr")
             .installed(true)
-            .button_label("Launch")
             .install(InstallStrip::new().text("Preparing download"));
 
         let element: iced::Element<'_, super::Message, Theme, iced::Renderer> =

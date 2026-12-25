@@ -51,7 +51,6 @@ use chrono::{Datelike, Local, TimeZone};
 
 pub use instances::Listing;
 
-use crate::i18n::Lang;
 use crate::screens::game::install::{InstallPhase, task_view};
 use crate::screens::game::{GameData, InstallData, Message};
 use crate::shared::Shared;
@@ -103,7 +102,7 @@ impl Game {
     /// per listing and memoised here.
     pub fn data(&mut self, shared: &Shared, install: Option<&TaskSnapshot>) -> GameData {
         self.list.normalize_expanded();
-        let rows = self.list.rows(shared.tokens, shared.i18n);
+        let rows = self.list.rows(shared.tokens);
         self.list.finish_layout();
         self.list.apply_pending_group_scroll(&rows);
         let landed = self.list.landed();
@@ -159,8 +158,8 @@ impl Game {
                         .unwrap_or_default(),
                 )
             });
-        data.last_played = last_played(shared.i18n, instance.last_played);
-        data.playtime = (playtime > 0).then(|| play_time(shared.i18n, playtime));
+        data.last_played = last_played(instance.last_played);
+        data.playtime = (playtime > 0).then(|| play_time(playtime));
         data.starred = instance.is_starred();
         data.installed = instance.installed;
         data.running = shared
@@ -170,9 +169,6 @@ impl Game {
             .any(|session| session.id == instance.id);
         let phase = InstallPhase::of_state(install.map(|task| task.state));
         data.task_active = phase.task_active();
-        data.button_label = phase
-            .button_label(shared.i18n, data.installed, data.running)
-            .to_owned();
         if let Some(task) = install {
             let loader = instance
                 .config
@@ -183,7 +179,7 @@ impl Game {
                 .unwrap_or_default();
             let view = task_view(task, &loader);
             data.install = Some(InstallData {
-                text: view.description(shared.i18n),
+                text: view.description(),
                 queued: phase.queued(),
                 loading: view.loading,
                 value: view.value,
@@ -230,7 +226,6 @@ pub fn instance_menu(
 ) -> crate::overlays::instance_menu::InstanceMenuOverlay {
     use crate::overlays::instance_menu::InstanceMenuOverlay;
 
-    let catalog = shared.i18n;
     let data = &shared.game;
     let task = if data.task_active { "running" } else { "idle" };
 
@@ -258,79 +253,45 @@ pub fn instance_menu(
         .starred(starred)
         .anchor(anchor.0, anchor.1)
         .window(shared.window_size.width, shared.window_size.height)
-        .launch_label(crate::i18n::game::instance_summary::launch_in(catalog).to_owned())
-        .stop_label(crate::i18n::game::instance_summary::stop_in(catalog).to_owned())
-        .download_label(crate::i18n::game::instance_summary::download_in(catalog).to_owned())
-        .cancel_label(crate::i18n::game::instance_summary::cancel_in(catalog).to_owned())
-        .settings_label(
-            crate::i18n::instance_settings::instance_settings::instance_settings_in(catalog)
-                .to_owned(),
-        )
-        .add_favorite_label(
-            crate::i18n::game::instance_summary::add_to_favorites_in(catalog).to_owned(),
-        )
-        .remove_favorite_label(
-            crate::i18n::game::instance_summary::remove_from_favorites_in(catalog).to_owned(),
-        )
-        .open_folder_label(
-            crate::i18n::game::instance_summary::open_instance_folder_in(catalog).to_owned(),
-        )
-        .repair_label(
-            crate::i18n::instance_settings::instance_settings::repair_install_in(catalog)
-                .to_owned(),
-        )
-        .delete_label(
-            crate::i18n::instance_settings::instance_settings::delete_instance_in(catalog)
-                .to_owned(),
-        )
 }
 
 /// `GameTime.last-played`, over the parts [`relative_time`] produced.
-pub fn last_played(catalog: Lang, timestamp: Option<u64>) -> String {
+pub fn last_played(timestamp: Option<u64>) -> String {
     let (kind, hours, month, day, year) = relative_time(timestamp);
 
     match kind {
-        "just-now" => crate::i18n::game::game_time::just_now_in(catalog).to_string(),
-        "hours-ago" if hours == 1 => {
-            crate::i18n::game::game_time::n_1_hour_ago_in(catalog).to_string()
+        "just-now" => crate::i18n::game::game_time::just_now().to_string(),
+        "hours-ago" if hours == 1 => crate::i18n::game::game_time::n_1_hour_ago().to_string(),
+        "hours-ago" => crate::i18n::fill(crate::i18n::game::game_time::hours_ago(), &[&hours]),
+        "yesterday" => crate::i18n::game::game_time::yesterday().to_string(),
+        "month-day" => {
+            crate::i18n::fill(crate::i18n::game::game_time::month_day(), &[&month, &day])
         }
-        "hours-ago" => crate::i18n::fill(
-            crate::i18n::game::game_time::hours_ago_in(catalog),
-            &[&hours],
-        ),
-        "yesterday" => crate::i18n::game::game_time::yesterday_in(catalog).to_string(),
-        "month-day" => crate::i18n::fill(
-            crate::i18n::game::game_time::month_day_in(catalog),
-            &[&month, &day],
-        ),
         "year-month-day" => crate::i18n::fill(
-            crate::i18n::game::game_time::month_day_in(catalog),
+            crate::i18n::game::game_time::month_day(),
             &[&month, &day, &year],
         ),
-        _ => crate::i18n::game::game_time::never_played_in(catalog).to_string(),
+        _ => crate::i18n::game::game_time::never_played().to_string(),
     }
 }
 
 /// `GameTime.play-time`, which the summary draws as one value under its label:
 /// seconds under a minute, then minutes, then hours, to one decimal.
-fn play_time(catalog: Lang, seconds: u64) -> String {
+fn play_time(seconds: u64) -> String {
     if seconds < 60 {
-        return crate::i18n::fill(
-            crate::i18n::game::game_time::seconds_short_in(catalog),
-            &[&seconds],
-        );
+        return crate::i18n::fill(crate::i18n::game::game_time::seconds_short(), &[&seconds]);
     }
 
     let minutes = seconds as f64 / 60.0;
     if minutes < 60.0 {
         return crate::i18n::fill(
-            crate::i18n::game::game_time::minutes_in(catalog),
+            crate::i18n::game::game_time::minutes(),
             &[&decimal(minutes)],
         );
     }
 
     crate::i18n::fill(
-        crate::i18n::game::game_time::hours_in(catalog),
+        crate::i18n::game::game_time::hours(),
         &[&decimal(minutes / 60.0)],
     )
 }
@@ -566,7 +527,7 @@ impl Screens {
                 cx.overlays.content_open = true;
 
                 let mut content = std::mem::take(&mut cx.overlays.content);
-                let task = content.open(&mut *cx.shared, &instance, panel.key());
+                let task = content.open(&instance, panel.key());
                 cx.overlays.content = content;
 
                 Task::batch([
@@ -753,18 +714,14 @@ impl Screens {
     pub(crate) fn quick_join_loaded(
         &mut self,
         read: std::sync::Arc<(String, crate::screens::game::quick_join_data::QuickJoinView)>,
-        cx: &mut ScreenContext<'_>,
     ) -> Task<ShellMessage> {
         let (id, view) = read.as_ref();
         if self.game_binding.list.current_id() != Some(id.as_str()) {
             return Task::none();
         }
 
-        self.game_shell.quick_join = crate::screens::game::quick_join_data::QuickJoin::project(
-            view,
-            cx.shared.i18n,
-            chrono::Local::now(),
-        );
+        self.game_shell.quick_join =
+            crate::screens::game::quick_join_data::QuickJoin::project(view, chrono::Local::now());
         self.game_shell.quick_join_for = Some(id.clone());
 
         Task::none()
@@ -871,7 +828,6 @@ impl Screens {
 #[cfg(test)]
 mod tests {
     use super::{Game, decimal, last_played, play_time};
-    use crate::i18n::Lang;
     use crate::screens::game::Message;
     use crate::shared::Shared;
 
@@ -934,13 +890,11 @@ mod tests {
 
     #[test]
     fn a_playtime_under_a_minute_is_counted_in_seconds() {
-        let catalog = Lang::default();
-
-        assert_eq!(play_time(catalog, 0), "0 s");
-        assert_eq!(play_time(catalog, 59), "59 s");
-        assert_eq!(play_time(catalog, 60), "1 min");
-        assert_eq!(play_time(catalog, 90), "1.5 min");
-        assert_eq!(play_time(catalog, 7200), "2 hr");
+        assert_eq!(play_time(0), "0 s");
+        assert_eq!(play_time(59), "59 s");
+        assert_eq!(play_time(60), "1 min");
+        assert_eq!(play_time(90), "1.5 min");
+        assert_eq!(play_time(7200), "2 hr");
     }
 
     #[test]
@@ -952,6 +906,6 @@ mod tests {
 
     #[test]
     fn an_unplayed_instance_reads_as_never_played() {
-        assert_eq!(last_played(Lang::default(), None), "Never played");
+        assert_eq!(last_played(None), "Never played");
     }
 }

@@ -210,34 +210,34 @@ impl News {
 
     /// `News` / `Changelogs`: the header bar's title for the feed
     /// on screen.
-    pub fn title<'a>(&self, catalog: Lang) -> &'a str {
+    pub fn title(&self) -> &'static str {
         match self.session.kind() {
             // The news title has no explicit context, so it resolves in the panel's
             // own: `NewsText` carries the pair with an empty translation, which
             // would print English in every language.
-            NewsKind::News => crate::i18n::news::news_list_panel::news_in(catalog),
-            NewsKind::Changelog => crate::i18n::news::news_text::changelogs_in(catalog),
+            NewsKind::News => crate::i18n::news::news_list_panel::news(),
+            NewsKind::Changelog => crate::i18n::news::news_text::changelogs(),
         }
     }
 
     /// One of the flow's calls, or a beat it was waiting for. The list half only
     /// reads `Shared` — its catalogue — so a write here would be a sign the
     /// detail half's state had drifted into this one.
-    pub fn update(&mut self, message: Message, shared: &Shared) -> Task<Message> {
-        let task = self.apply(message, shared.i18n);
+    pub fn update(&mut self, message: Message) -> Task<Message> {
+        let task = self.apply(message);
         self.chips = self.build_chips();
 
         task
     }
 
-    fn apply(&mut self, message: Message, catalog: Lang) -> Task<Message> {
+    fn apply(&mut self, message: Message) -> Task<Message> {
         match message {
             // Opening the overlay is the whole of this: the fetch is claimed
             // once, and a reopened panel draws what it already has.
             Message::Opened => {
                 self.visible = true;
                 self.scrolled(0.0, 0.0);
-                Task::batch([self.relayout(catalog), self.load()])
+                Task::batch([self.relayout(), self.load()])
             }
             // Closing keeps whatever is in flight: a spinner that comes back on
             // the reopen is the honest thing to draw.
@@ -248,23 +248,23 @@ impl News {
             }
             Message::Resized(height) => {
                 self.viewport_height = height;
-                self.relayout(catalog)
+                self.relayout()
             }
             Message::Scrolled { offset, viewport } => {
                 self.scrolled(offset, viewport);
-                self.relayout(catalog)
+                self.relayout()
             }
             Message::SetKind(kind) => {
                 self.session.set_kind(kind);
-                self.relayout(catalog)
+                self.relayout()
             }
             Message::SetYear(year) => {
                 self.session.set_year(year);
-                self.relayout(catalog)
+                self.relayout()
             }
             Message::SetMonth(month) => {
                 self.session.set_month(month);
-                self.relayout(catalog)
+                self.relayout()
             }
             Message::InputQuery(query) => {
                 self.query = query;
@@ -273,21 +273,21 @@ impl News {
             Message::SetQuery(query) => {
                 self.query = query.clone();
                 self.session.set_query(query);
-                self.relayout(catalog)
+                self.relayout()
             }
             Message::Search => {
                 let query = self.query.clone();
                 self.session.set_query(query);
-                self.relayout(catalog)
+                self.relayout()
             }
             Message::FeedsArrived { news, changelogs } => {
                 self.session.finish_load(news, changelogs);
-                self.relayout(catalog)
+                self.relayout()
             }
             Message::ImageArrived { url, image } => {
                 self.in_flight.remove(&url);
                 self.images.insert(url, image);
-                self.relayout(catalog)
+                self.relayout()
             }
         }
     }
@@ -326,8 +326,8 @@ impl News {
     /// Rebuilds the flow from the session's current filter: the cards, their
     /// heights and `y`, and the range the viewport touches. The flow culls, so an
     /// off-screen card is neither drawn nor fetched.
-    fn relayout(&mut self, catalog: Lang) -> Task<Message> {
-        let mut built = self.build(catalog);
+    fn relayout(&mut self) -> Task<Message> {
+        let mut built = self.build();
         let heights: Vec<f32> = built.iter().map(|(card, _)| card.height).collect();
         let positions = positions(&heights);
         let range = visible_range(
@@ -358,17 +358,17 @@ impl News {
     }
 
     /// The active feed's filtered entries as `(card, image URL)`.
-    fn build(&self, catalog: Lang) -> Vec<(NewsCard, String)> {
+    fn build(&self) -> Vec<(NewsCard, String)> {
         match self.session.kind() {
             NewsKind::News => self
                 .session
                 .filtered_news()
-                .map(|item| (banner_card(item, catalog), item.image_url.clone()))
+                .map(|item| (banner_card(item), item.image_url.clone()))
                 .collect(),
             NewsKind::Changelog => self
                 .session
                 .filtered_changelogs()
-                .map(|entry| (changelog_card(entry, catalog), entry.image_url.clone()))
+                .map(|entry| (changelog_card(entry), entry.image_url.clone()))
                 .collect(),
         }
     }
@@ -453,7 +453,7 @@ pub enum Message {
 }
 
 /// One news entry as the flow's banner.
-fn banner_card(item: &NewsItem, catalog: Lang) -> NewsCard {
+fn banner_card(item: &NewsItem) -> NewsCard {
     NewsCard {
         y: 0.0,
         height: BANNER_HEIGHT,
@@ -463,7 +463,7 @@ fn banner_card(item: &NewsItem, catalog: Lang) -> NewsCard {
         title: item.title.clone(),
         subtitle: item.category.clone(),
         tag: String::new(),
-        date: format_date(catalog, item.year, item.month, item.day),
+        date: format_date(item.year, item.month, item.day),
         description: item.text.clone(),
         image: None,
         image_ratio: image_ratio(item.image_width, item.image_height),
@@ -474,7 +474,7 @@ fn banner_card(item: &NewsItem, catalog: Lang) -> NewsCard {
 
 /// One changelog entry as the flow's row. Its tag is the kind's machine key, so
 /// the view resolves the translated label.
-fn changelog_card(entry: &ChangelogEntry, catalog: Lang) -> NewsCard {
+fn changelog_card(entry: &ChangelogEntry) -> NewsCard {
     NewsCard {
         y: 0.0,
         height: CHANGELOG_HEIGHT,
@@ -484,7 +484,7 @@ fn changelog_card(entry: &ChangelogEntry, catalog: Lang) -> NewsCard {
         title: entry.title.clone(),
         subtitle: entry.version.clone(),
         tag: entry.kind.key().to_string(),
-        date: format_date(catalog, entry.year, entry.month, entry.day),
+        date: format_date(entry.year, entry.month, entry.day),
         description: entry.short_text.clone(),
         image: None,
         image_ratio: image_ratio(entry.image_width, entry.image_height),
@@ -495,9 +495,9 @@ fn changelog_card(entry: &ChangelogEntry, catalog: Lang) -> NewsCard {
 
 /// `GameTime.year-month-day`: the parts in the order the active catalogue writes
 /// them, which is why this is not a `chrono` format string.
-fn format_date(catalog: Lang, year: u16, month: u8, day: u8) -> String {
+fn format_date(year: u16, month: u8, day: u8) -> String {
     crate::i18n::fill(
-        crate::i18n::game::game_time::month_day_year_in(catalog),
+        crate::i18n::news::news_text::month_day_year(),
         &[&month, &day, &year],
     )
 }
@@ -672,10 +672,9 @@ impl Overlays {
     pub(crate) fn news_message(
         &mut self,
         inner: crate::overlays::news::controller::Message,
-        cx: &mut OverlayContext<'_>,
     ) -> Task<ShellMessage> {
         self.news
-            .update(inner, &*cx.shared)
+            .update(inner)
             .map(|inner| ShellMessage::Overlays(OverlayMessage::News(inner)))
     }
 
@@ -766,7 +765,7 @@ mod tests {
             ]),
             Ok(vec![changelog("c", "26.4-snapshot-2")]),
         );
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         news
     }
 
@@ -782,7 +781,7 @@ mod tests {
         assert!((banner.image_ratio - 2.2057).abs() < 0.001);
 
         news.session.set_kind(NewsKind::Changelog);
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         assert_eq!(news.cards().len(), 1);
         let row = &news.cards()[0];
         assert_eq!(row.kind, "changelog");
@@ -807,10 +806,11 @@ mod tests {
     fn the_panel_title_is_translated() {
         use crate::i18n::Lang;
 
-        let catalog = Lang::ZhCn;
+        crate::i18n::set_active(Lang::ZhCn);
         let news = News::default();
 
-        assert_eq!(news.title(catalog), "新闻");
+        assert_eq!(news.title(), "新闻");
+        crate::i18n::set_active(Lang::EnUs);
     }
 
     #[test]
@@ -861,7 +861,7 @@ mod tests {
         news.session.finish_load(Ok(items), Ok(Vec::new()));
 
         news.scrolled(0.0, MIN_VIEWPORT);
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         let visible = news.cards().iter().filter(|card| card.in_view).count();
         // A 600px window plus its own height of margin reaches four of the
         // 310px banners, not all twenty.
@@ -869,7 +869,7 @@ mod tests {
         assert!(news.cards().iter().skip(visible).all(|card| !card.in_view));
 
         news.scrolled(MIN_VIEWPORT, MIN_VIEWPORT);
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         assert!(news.cards()[0].in_view);
     }
 
@@ -881,7 +881,7 @@ mod tests {
             .collect();
         news.session.finish_load(Ok(items), Ok(Vec::new()));
 
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         news.in_flight.clear();
         let url = "https://example.invalid/n1.png".to_string();
 
@@ -902,23 +902,20 @@ mod tests {
         let url = first.image_url.clone();
         news.session.finish_load(Ok(vec![first]), Ok(Vec::new()));
 
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         assert!(news.in_flight.contains(&url));
 
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         assert_eq!(news.in_flight.len(), 1);
 
         let mut queue = ImageQueue::default();
         assert_eq!(news.image_for(&url, &mut queue), (None, true));
         assert!(queue.pending.is_empty());
 
-        let _ = news.apply(
-            Message::ImageArrived {
-                url: url.clone(),
-                image: None,
-            },
-            Lang::default(),
-        );
+        let _ = news.apply(Message::ImageArrived {
+            url: url.clone(),
+            image: None,
+        });
         assert!(!news.in_flight.contains(&url));
 
         let mut queue = ImageQueue::default();
@@ -934,7 +931,7 @@ mod tests {
         news.session.finish_load(Ok(vec![first]), Ok(Vec::new()));
         let handle = Handle::from_rgba(1, 1, vec![0, 0, 0, 255]);
         news.images.insert(url, Some(handle.clone()));
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
 
         let mut queue = ImageQueue::default();
         assert_eq!(
@@ -961,22 +958,22 @@ mod tests {
     fn the_filter_narrows_the_flow_and_the_kind_clears_the_year() {
         let mut news = loaded();
         news.session.set_year(Some(2025));
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         assert_eq!(news.cards().len(), 1);
         assert_eq!(news.cards()[0].id, "b");
 
         news.session.set_kind(NewsKind::Changelog);
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         // The changelog feed has 2026 only, and the year was cleared with the
         // kind, so its single entry shows.
         assert_eq!(news.cards().len(), 1);
         assert_eq!(news.cards()[0].id, "c");
 
         news.session.set_query("snapshot".to_string());
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         assert_eq!(news.cards().len(), 1);
         news.session.set_query("nothing matches this".to_string());
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         assert!(news.cards().is_empty());
         assert_eq!(news.list_height(), FLOW_PAD_TOP + FLOW_PAD_BOTTOM);
     }
@@ -986,7 +983,7 @@ mod tests {
         let mut news = News::default();
         news.session
             .finish_load(Ok(Vec::new()), Err("network is down".to_string()));
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         assert!(news.cards().is_empty());
         // A landed load is not retried, whatever it carried.
         assert!(!news.loading());
@@ -1003,7 +1000,7 @@ mod tests {
         );
         // No `Resized` yet: the cull still fills the first screen rather than
         // drawing nothing.
-        let _ = news.relayout(Lang::default());
+        let _ = news.relayout();
         assert_eq!(news.viewport_height, 0.0);
         assert!(news.cards().iter().any(|card| card.in_view));
     }

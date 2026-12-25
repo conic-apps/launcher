@@ -62,40 +62,79 @@ pub enum Message {
     Dropdown(DropdownEvent),
 }
 
+/// Which list the selector opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Sort,
+    Group,
+}
+
+impl Kind {
+    fn label(self) -> &'static str {
+        use crate::i18n::game::instance_list_dropdown as text;
+
+        match self {
+            Self::Sort => text::sort(),
+            Self::Group => text::group(),
+        }
+    }
+
+    fn options(self) -> Vec<DropdownOption> {
+        use crate::i18n::game::instance_list_dropdown as text;
+
+        let entries: &[(&str, &'static str)] = match self {
+            Self::Sort => &[
+                ("name", text::name()),
+                ("version", text::version()),
+                ("playtime", text::play_time()),
+                ("lastplay", text::last_played()),
+            ],
+            Self::Group => &[("none", text::ungrouped()), ("loader", text::mod_loader())],
+        };
+
+        entries
+            .iter()
+            .map(|(key, label)| DropdownOption {
+                key: (*key).to_string(),
+                label: (*label).to_string(),
+                icon: String::new(),
+            })
+            .collect()
+    }
+
+    fn selected(self, key: &str) -> &'static str {
+        use crate::i18n::game::instance_list_dropdown as text;
+
+        match self {
+            Self::Sort => match key {
+                "name" => text::name(),
+                "version" => text::version(),
+                "lastplay" => text::last_played(),
+                _ => text::play_time(),
+            },
+            Self::Group if key == "loader" => text::mod_loader(),
+            Self::Group => text::ungrouped(),
+        }
+    }
+}
+
 /// A sort or group selector.
 pub struct InstanceListDropdown {
-    label: String,
-    selected: String,
-    options: Vec<DropdownOption>,
+    kind: Kind,
     selected_key: String,
     dropdown_id: String,
     opened: bool,
 }
 
 impl InstanceListDropdown {
-    /// The defaults: an empty label and selection, no
-    /// options, no key and the `instance-list` id.
-    pub fn new(options: Vec<DropdownOption>) -> Self {
+    /// The defaults: no key and the `instance-list` id.
+    pub fn new(kind: Kind) -> Self {
         Self {
-            label: String::new(),
-            selected: String::new(),
-            options,
+            kind,
             selected_key: String::new(),
             dropdown_id: "instance-list".to_string(),
             opened: false,
         }
-    }
-
-    /// `label`: the chip's text, `Sort` or `Group`.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = label.into();
-        self
-    }
-
-    /// `selected`: the display text of the current choice.
-    pub fn selected(mut self, selected: impl Into<String>) -> Self {
-        self.selected = selected.into();
-        self
     }
 
     /// `selected-key`: the key the menu marks as current.
@@ -122,7 +161,7 @@ impl InstanceListDropdown {
     }
 
     pub fn view(&self, tokens: crate::graphics::Tokens) -> Element<'static, Message> {
-        let options = self.options.clone();
+        let options = self.kind.options();
         let current = self.selected_key.clone();
         let owner = self.dropdown_id.clone();
         let on_action = move |action: DropdownAction| {
@@ -152,7 +191,7 @@ impl InstanceListDropdown {
         let label = alpha(tokens.default_text_color, LABEL_ALPHA);
 
         let chip = container(
-            text(self.label.clone())
+            text(self.kind.label())
                 .size(Pixels(TEXT_SIZE))
                 .font(tokens.body_font())
                 .color(label),
@@ -172,7 +211,7 @@ impl InstanceListDropdown {
             .into();
 
         let selected = container(
-            text(self.selected.clone())
+            text(self.kind.selected(&self.selected_key))
                 .size(Pixels(TEXT_SIZE))
                 .font(tokens.body_font())
                 .color(label)

@@ -175,7 +175,6 @@ where
     has_background: bool,
     card_background: Option<image::Handle>,
     playtime: &'a str,
-    playtime_label: &'a str,
     version_always: bool,
     on_name_input: Option<Rc<dyn Fn(String) -> Message + 'a>>,
     on_name_edited: Option<Message>,
@@ -206,7 +205,6 @@ where
             has_background: false,
             card_background: None,
             playtime: "",
-            playtime_label: "",
             version_always: false,
             on_name_input: None,
             on_name_edited: None,
@@ -267,12 +265,6 @@ where
     /// `playtime`: empty draws no playtime row.
     pub fn playtime(mut self, playtime: &'a str) -> Self {
         self.playtime = playtime;
-        self
-    }
-
-    /// `playtime-label`.
-    pub fn playtime_label(mut self, playtime_label: &'a str) -> Self {
-        self.playtime_label = playtime_label;
         self
     }
 
@@ -500,7 +492,7 @@ where
                     .align_y(Alignment::Center)
                     .push(detail_text::<Message, Renderer>(
                         tokens,
-                        self.playtime_label,
+                        crate::i18n::game::instance_card::play_time_label(),
                         Weight::Light,
                         SECONDARY_ALPHA,
                     ))

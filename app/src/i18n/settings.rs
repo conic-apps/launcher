@@ -8,15 +8,15 @@
 pub mod about {
     use super::super::{Lang, active, pick};
 
-    pub fn period() -> &'static str {
-        pick(&TABLE_PERIOD, active())
+    pub fn disclaimer_end() -> &'static str {
+        pick(&TABLE_DISCLAIMER_END, active())
     }
 
-    pub fn period_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PERIOD, lang)
+    pub fn disclaimer_end_in(lang: Lang) -> &'static str {
+        pick(&TABLE_DISCLAIMER_END, lang)
     }
 
-    static TABLE_PERIOD: [&str; Lang::COUNT] = [
+    static TABLE_DISCLAIMER_END: [&str; Lang::COUNT] = [
         "。",                   // zh_cn
         "。",                   // zh_tw
         "に準拠しています。",   // ja_jp
@@ -31,15 +31,15 @@ pub mod about {
         ".",                    // en_us
     ];
 
-    pub fn brand_and_asset_guidelines() -> &'static str {
-        pick(&TABLE_BRAND_AND_ASSET_GUIDELINES, active())
+    pub fn disclaimer_link() -> &'static str {
+        pick(&TABLE_DISCLAIMER_LINK, active())
     }
 
-    pub fn brand_and_asset_guidelines_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BRAND_AND_ASSET_GUIDELINES, lang)
+    pub fn disclaimer_link_in(lang: Lang) -> &'static str {
+        pick(&TABLE_DISCLAIMER_LINK, lang)
     }
 
-    static TABLE_BRAND_AND_ASSET_GUIDELINES: [&str; Lang::COUNT] = [
+    static TABLE_DISCLAIMER_LINK: [&str; Lang::COUNT] = [
         "品牌与资产指南",                             // zh_cn
         "品牌與資產指南",                             // zh_tw
         "ブランドおよびアセットガイドライン",         // ja_jp
@@ -54,18 +54,15 @@ pub mod about {
         "Brand and Asset Guidelines",                 // en_us
     ];
 
-    pub fn conic_launcher_is_not_an_official_minecraft_product_and_is_not_approved_or_associated_with_mojang_studios_minecraft_is_a_trademark_of_mojang_ab_any_use_of_the_minecraft_brand_in_this_project_complies_with_the_mojang_studios()
-    -> &'static str {
-        pick(&TABLE_CONIC_LAUNCHER_IS_NOT_AN_OFFICIAL_MINECRAFT_PRODUCT_AND_IS_NOT_APPROVED_OR_ASSOCIATED_WITH_MOJANG_STUDIOS_MINECRAFT_IS_A_TRADEMARK_OF_MOJANG_AB_ANY_USE_OF_THE_MINECRAFT_BRAND_IN_THIS_PROJECT_COMPLIES_WITH_THE_MOJANG_STUDIOS, active())
+    pub fn disclaimer() -> &'static str {
+        pick(&TABLE_DISCLAIMER, active())
     }
 
-    pub fn conic_launcher_is_not_an_official_minecraft_product_and_is_not_approved_or_associated_with_mojang_studios_minecraft_is_a_trademark_of_mojang_ab_any_use_of_the_minecraft_brand_in_this_project_complies_with_the_mojang_studios_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_CONIC_LAUNCHER_IS_NOT_AN_OFFICIAL_MINECRAFT_PRODUCT_AND_IS_NOT_APPROVED_OR_ASSOCIATED_WITH_MOJANG_STUDIOS_MINECRAFT_IS_A_TRADEMARK_OF_MOJANG_AB_ANY_USE_OF_THE_MINECRAFT_BRAND_IN_THIS_PROJECT_COMPLIES_WITH_THE_MOJANG_STUDIOS, lang)
+    pub fn disclaimer_in(lang: Lang) -> &'static str {
+        pick(&TABLE_DISCLAIMER, lang)
     }
 
-    static TABLE_CONIC_LAUNCHER_IS_NOT_AN_OFFICIAL_MINECRAFT_PRODUCT_AND_IS_NOT_APPROVED_OR_ASSOCIATED_WITH_MOJANG_STUDIOS_MINECRAFT_IS_A_TRADEMARK_OF_MOJANG_AB_ANY_USE_OF_THE_MINECRAFT_BRAND_IN_THIS_PROJECT_COMPLIES_WITH_THE_MOJANG_STUDIOS: [&str; Lang::COUNT] = [
+    static TABLE_DISCLAIMER: [&str; Lang::COUNT] = [
         "Conic Launcher 不是官方的 Minecraft 产品，也未获得 Mojang Studios 的批准或关联。\"Minecraft\"是 Mojang AB 的商标，本项目对 Minecraft 品牌的任何使用均符合 Mojang Studios 的", // zh_cn
         "Conic Launcher 不是官方的 Minecraft 產品，也未獲得 Mojang Studios 的批准或關聯。「Minecraft」是 Mojang AB 的商標，本專案對 Minecraft 品牌的任何使用均符合 Mojang Studios 的", // zh_tw
         "Conic Launcher は非公式のMinecraft製品であり、Mojang Studios の承認を受けたものでも提携関係にあるものでもありません。「Minecraft」は Mojang AB の商標です。本プロジェクトにおけるMinecraftブランドのあらゆる使用は、Mojang Studios の", // ja_jp

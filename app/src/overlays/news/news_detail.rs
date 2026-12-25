@@ -81,8 +81,7 @@ pub struct NewsDetailPanel<'a> {
     hero: Option<image::Handle>,
     /// `detail-subtitle`, the changelog's `"release"` or `"snapshot"`.
     tag: String,
-    tag_label: String,
-    date: String,
+    date: Option<(u16, u8, u8)>,
     body: NewsBody<'a>,
     on_scroll: Option<Arc<dyn Fn(Viewport) -> Message + 'a>>,
 }
@@ -97,8 +96,7 @@ impl<'a> NewsDetailPanel<'a> {
             loading: false,
             hero: None,
             tag: String::new(),
-            tag_label: String::new(),
-            date: String::new(),
+            date: None,
             body: NewsBody::new(),
             on_scroll: None,
         }
@@ -140,16 +138,9 @@ impl<'a> NewsDetailPanel<'a> {
         self
     }
 
-    /// `NewsText.kind-label(detail-subtitle)`. Left unset, the pill shows the tag.
-    pub fn tag_label(mut self, tag_label: impl Into<String>) -> Self {
-        self.tag_label = tag_label.into();
-        self
-    }
-
-    /// The date, `GameTime.year-month-day(detail-month, detail-day, detail-year)`
-    /// formatted for the active language by the caller.
-    pub fn date(mut self, date: impl Into<String>) -> Self {
-        self.date = date.into();
+    /// The date, `GameTime.year-month-day(detail-month, detail-day, detail-year)`.
+    pub fn date(mut self, year: u16, month: u8, day: u8) -> Self {
+        self.date = Some((year, month, day));
         self
     }
 
@@ -249,7 +240,11 @@ impl<'a> NewsDetailPanel<'a> {
                 ..container::Style::default()
             });
 
-        let tag = self.tag_label.clone();
+        let tag = match self.tag.as_str() {
+            "release" => crate::i18n::news::news_detail::release().to_owned(),
+            "snapshot" => crate::i18n::news::news_detail::snapshot().to_owned(),
+            other => other.to_owned(),
+        };
         let release = self.tag == "release";
 
         let pill = container(
@@ -284,9 +279,19 @@ impl<'a> NewsDetailPanel<'a> {
         .height(Length::Fixed(TAG_HEIGHT))
         .width(Length::Shrink);
 
+        let date = match self.date {
+            Some((year, month, day)) => {
+                let (month, day, year) = (i32::from(month), i32::from(day), i32::from(year));
+                crate::i18n::fill(
+                    crate::i18n::news::news_detail::month_day_year(),
+                    &[&month, &day, &year],
+                )
+            }
+            None => String::new(),
+        };
         let meta = row![
             pill,
-            text(self.date.clone())
+            text(date)
                 .size(Pixels(DATE_SIZE))
                 .font(tokens.body_font())
                 .line_height(1.0)

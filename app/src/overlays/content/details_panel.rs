@@ -302,10 +302,6 @@ pub struct DetailPill<'a> {
     tokens: Tokens,
     kind: &'a str,
     removing: bool,
-    download_label: String,
-    cancel_label: String,
-    installed_label: String,
-    remove_label: String,
     on_press: Option<Message>,
 }
 
@@ -316,10 +312,6 @@ impl<'a> DetailPill<'a> {
             tokens,
             kind: DOWNLOAD,
             removing: false,
-            download_label: String::new(),
-            cancel_label: String::new(),
-            installed_label: crate::i18n::game::detail_pill::downloaded().to_owned(),
-            remove_label: crate::i18n::game::detail_pill::remove().to_owned(),
             on_press: None,
         }
     }
@@ -338,30 +330,6 @@ impl<'a> DetailPill<'a> {
         self
     }
 
-    /// The download face's `Download`.
-    pub fn download_label(mut self, label: impl Into<String>) -> Self {
-        self.download_label = label.into();
-        self
-    }
-
-    /// The cancel face's `Cancel`.
-    pub fn cancel_label(mut self, label: impl Into<String>) -> Self {
-        self.cancel_label = label.into();
-        self
-    }
-
-    /// The installed face's `Downloaded`.
-    pub fn installed_label(mut self, label: impl Into<String>) -> Self {
-        self.installed_label = label.into();
-        self
-    }
-
-    /// The removing face's `Remove`.
-    pub fn remove_label(mut self, label: impl Into<String>) -> Self {
-        self.remove_label = label.into();
-        self
-    }
-
     /// `clicked`.
     pub fn on_press(mut self, on_press: Message) -> Self {
         self.on_press = Some(on_press);
@@ -369,17 +337,33 @@ impl<'a> DetailPill<'a> {
     }
 
     /// The face on show, its glyph size and its label.
-    fn face(&self) -> (&'static str, f32, &str) {
+    fn face(&self) -> (&'static str, f32, &'static str) {
         if self.kind == CANCEL {
-            ("xmark", CANCEL_ICON, &self.cancel_label)
+            (
+                "xmark",
+                CANCEL_ICON,
+                crate::i18n::content::details_panel::cancel(),
+            )
         } else if self.kind == INSTALLED {
             if self.removing {
-                ("trash", FACE_ICON, &self.remove_label)
+                (
+                    "trash",
+                    FACE_ICON,
+                    crate::i18n::content::details_panel::remove(),
+                )
             } else {
-                ("checkmark-outline", INSTALLED_ICON, &self.installed_label)
+                (
+                    "checkmark-outline",
+                    INSTALLED_ICON,
+                    crate::i18n::content::details_panel::downloaded(),
+                )
             }
         } else {
-            ("download", FACE_ICON, &self.download_label)
+            (
+                "download",
+                FACE_ICON,
+                crate::i18n::content::details_panel::download(),
+            )
         }
     }
 
@@ -405,40 +389,50 @@ impl<'a> DetailPill<'a> {
         } else {
             PillKind::Download
         };
-        let face = |glyph: &'static str, size: f32, label: &str| -> Element<'static, Message> {
-            row![
-                AppIcon::new(tokens, glyph)
-                    .size(size)
-                    .color(tokens.text_inverse)
-                    .view(),
-                text(label.to_owned())
-                    .size(Pixels(FACE_LABEL))
-                    .font(tokens.body_font())
-                    .line_height(1.0)
-                    .color(tokens.text_inverse)
-                    .wrapping(Wrapping::None),
-            ]
-            .spacing(FACE_SPACING)
-            .align_y(Alignment::Center)
-            .width(Length::Shrink)
-            .into()
-        };
+        let face =
+            |glyph: &'static str, size: f32, label: &'static str| -> Element<'static, Message> {
+                row![
+                    AppIcon::new(tokens, glyph)
+                        .size(size)
+                        .color(tokens.text_inverse)
+                        .view(),
+                    text(label.to_owned())
+                        .size(Pixels(FACE_LABEL))
+                        .font(tokens.body_font())
+                        .line_height(1.0)
+                        .color(tokens.text_inverse)
+                        .wrapping(Wrapping::None),
+                ]
+                .spacing(FACE_SPACING)
+                .align_y(Alignment::Center)
+                .width(Length::Shrink)
+                .into()
+            };
 
-        let (faces, labels) = match kind {
-            PillKind::Download => (
-                vec![face("download", FACE_ICON, &self.download_label)],
-                (0, 0),
-            ),
-            PillKind::Cancel => (vec![face("xmark", CANCEL_ICON, &self.cancel_label)], (0, 0)),
-            PillKind::Installed => (
-                vec![
-                    face("checkmark-outline", INSTALLED_ICON, &self.installed_label),
-                    face("trash", FACE_ICON, &self.remove_label),
-                ],
-                (0, 1),
-            ),
+        let faces = match kind {
+            PillKind::Download => vec![face(
+                "download",
+                FACE_ICON,
+                crate::i18n::content::details_panel::download(),
+            )],
+            PillKind::Cancel => vec![face(
+                "xmark",
+                CANCEL_ICON,
+                crate::i18n::content::details_panel::cancel(),
+            )],
+            PillKind::Installed => vec![
+                face(
+                    "checkmark-outline",
+                    INSTALLED_ICON,
+                    crate::i18n::content::details_panel::downloaded(),
+                ),
+                face(
+                    "trash",
+                    FACE_ICON,
+                    crate::i18n::content::details_panel::remove(),
+                ),
+            ],
         };
-        let _ = labels;
 
         Element::new(PillWidget {
             tokens,
@@ -736,7 +730,6 @@ pub struct DetailBody<'a> {
     remote_kind: &'a str,
     loading: bool,
     title: String,
-    header_title: Option<String>,
     icon: Option<image::Handle>,
     source: String,
     source_label: String,
@@ -747,21 +740,15 @@ pub struct DetailBody<'a> {
     description: String,
     gallery: &'a [DetailShot],
     favorited: bool,
-    add_favorite_hint: String,
-    remove_favorite_hint: String,
     can_remove: bool,
     installed: bool,
-    installed_text: String,
+    installed_version: String,
     checking_installed: bool,
     operating: bool,
     progress: f32,
     progress_max: f32,
     progress_text: String,
     pill_hovered: bool,
-    download_label: String,
-    cancel_label: String,
-    installed_label: String,
-    remove_label: String,
     body: Option<Element<'a, Message>>,
 }
 
@@ -773,7 +760,6 @@ impl<'a> DetailBody<'a> {
             remote_kind: "mods",
             loading: false,
             title: String::new(),
-            header_title: None,
             icon: None,
             source: String::new(),
             source_label: String::new(),
@@ -784,21 +770,15 @@ impl<'a> DetailBody<'a> {
             description: String::new(),
             gallery: &[],
             favorited: false,
-            add_favorite_hint: String::new(),
-            remove_favorite_hint: String::new(),
             can_remove: true,
             installed: false,
-            installed_text: String::new(),
+            installed_version: String::new(),
             checking_installed: false,
             operating: false,
             progress: 0.0,
             progress_max: 0.0,
             progress_text: String::new(),
             pill_hovered: false,
-            download_label: String::new(),
-            cancel_label: String::new(),
-            installed_label: crate::i18n::game::detail_pill::downloaded().to_owned(),
-            remove_label: crate::i18n::game::detail_pill::remove().to_owned(),
             body: None,
         }
     }
@@ -818,12 +798,6 @@ impl<'a> DetailBody<'a> {
     /// `ContentState.detail-title`: the project's own name in the page body.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
-        self
-    }
-
-    /// `ContentText.detail-title(ContentState.remote-kind)`: the header bar's title.
-    pub fn header_title(mut self, title: impl Into<String>) -> Self {
-        self.header_title = Some(title.into());
         self
     }
 
@@ -888,19 +862,6 @@ impl<'a> DetailBody<'a> {
         self
     }
 
-    /// The heart's tooltip while the project is not a favorite:
-    /// `Add to favorites`.
-    pub fn add_favorite_hint(mut self, hint: impl Into<String>) -> Self {
-        self.add_favorite_hint = hint.into();
-        self
-    }
-
-    /// The heart's tooltip while it is: `Remove from favorites`.
-    pub fn remove_favorite_hint(mut self, hint: impl Into<String>) -> Self {
-        self.remove_favorite_hint = hint.into();
-        self
-    }
-
     /// `ContentState.detail-can-remove`: a pack has no installed state at all.
     pub fn can_remove(mut self, can_remove: bool) -> Self {
         self.can_remove = can_remove;
@@ -913,9 +874,9 @@ impl<'a> DetailBody<'a> {
         self
     }
 
-    /// The "Installed: {}" line, formatted by the caller. Empty draws no line.
-    pub fn installed_text(mut self, installed_text: impl Into<String>) -> Self {
-        self.installed_text = installed_text.into();
+    /// The installed version, drawn in the "Installed: {}" line. Empty draws no line.
+    pub fn installed_version(mut self, installed_version: impl Into<String>) -> Self {
+        self.installed_version = installed_version.into();
         self
     }
 
@@ -956,30 +917,6 @@ impl<'a> DetailBody<'a> {
         self
     }
 
-    /// The pill's `Download`.
-    pub fn download_label(mut self, label: impl Into<String>) -> Self {
-        self.download_label = label.into();
-        self
-    }
-
-    /// The pill's `Cancel`.
-    pub fn cancel_label(mut self, label: impl Into<String>) -> Self {
-        self.cancel_label = label.into();
-        self
-    }
-
-    /// The pill's `Downloaded`.
-    pub fn installed_label(mut self, label: impl Into<String>) -> Self {
-        self.installed_label = label.into();
-        self
-    }
-
-    /// The pill's `Remove`.
-    pub fn remove_label(mut self, label: impl Into<String>) -> Self {
-        self.remove_label = label.into();
-        self
-    }
-
     /// The README, already parsed, with its own callbacks mapped onto
     /// [`Message`] by the caller. `None` draws nothing.
     pub fn body(mut self, body: impl Into<Element<'a, Message>>) -> Self {
@@ -1006,18 +943,13 @@ impl<'a> DetailBody<'a> {
         let tokens = self.tokens;
         let action = self.action();
 
-        let header = HeaderBar::new(
-            tokens,
-            self.header_title
-                .clone()
-                .unwrap_or_else(|| self.title.clone()),
-        )
-        .icon(if self.remote_kind == PACKS {
-            HEADER_ICON_PACKS
-        } else {
-            HEADER_ICON
-        })
-        .view();
+        let header = HeaderBar::new(tokens, header_title(self.remote_kind).to_owned())
+            .icon(if self.remote_kind == PACKS {
+                HEADER_ICON_PACKS
+            } else {
+                HEADER_ICON
+            })
+            .view();
 
         let mut sections: Vec<Element<'a, Message>> = vec![header];
 
@@ -1214,10 +1146,6 @@ impl<'a> DetailBody<'a> {
                 DetailPill::new(tokens)
                     .kind(action)
                     .removing(self.pill_hovered)
-                    .download_label(self.download_label.clone())
-                    .cancel_label(self.cancel_label.clone())
-                    .installed_label(self.installed_label.clone())
-                    .remove_label(self.remove_label.clone())
                     .on_press(on_press)
                     .view(),
             );
@@ -1227,9 +1155,9 @@ impl<'a> DetailBody<'a> {
             tokens,
             self.favorited,
             if self.favorited {
-                &self.remove_favorite_hint
+                crate::i18n::content::details_panel::remove_from_favorites()
             } else {
-                &self.add_favorite_hint
+                crate::i18n::content::details_panel::add_to_favorites()
             },
         ));
 
@@ -1260,10 +1188,12 @@ impl<'a> DetailBody<'a> {
             );
         }
 
-        if !self.installed_text.is_empty() {
+        if !self.installed_version.is_empty() {
+            let installed_text = crate::i18n::content::details_panel::installed()
+                .replace("{}", &self.installed_version);
             items.push(
                 container(
-                    text(self.installed_text.clone())
+                    text(installed_text)
                         .size(Pixels(VERSION_SIZE))
                         .font(Font {
                             style: font::Style::Italic,
@@ -1283,6 +1213,15 @@ impl<'a> DetailBody<'a> {
             .height(Length::Fixed(ACTION_HEIGHT))
             .align_y(Alignment::Center)
             .into()
+    }
+}
+
+/// `ContentText.detail-title(remote-kind)`: the header bar's title.
+fn header_title(remote_kind: &str) -> &'static str {
+    match remote_kind {
+        "mods" => crate::i18n::content::details_panel::mod_info(),
+        "resourcepacks" => crate::i18n::content::details_panel::resource_pack_info(),
+        _ => crate::i18n::content::details_panel::modpack_info(),
     }
 }
 
@@ -1526,9 +1465,7 @@ mod tests {
 
     #[test]
     fn the_pill_is_forty_pixels_of_the_face_its_kind_names() {
-        let pill = DetailPill::new(Tokens::default())
-            .kind("cancel")
-            .cancel_label("Cancel");
+        let pill = DetailPill::new(Tokens::default()).kind("cancel");
         assert_eq!(pill.face().0, "xmark");
         let view: Element<'_, Message, Theme> = pill.view();
         assert_eq!(view.as_widget().size_hint().height, Length::Fixed(40.0));
@@ -1536,15 +1473,12 @@ mod tests {
 
     #[test]
     fn an_installed_pill_says_remove_only_while_the_pointer_is_on_it() {
-        let resting = DetailPill::new(Tokens::default())
-            .kind("installed")
-            .installed_label("Downloaded");
+        let resting = DetailPill::new(Tokens::default()).kind("installed");
         assert_eq!(resting.face().0, "checkmark-outline");
 
         let hovered = DetailPill::new(Tokens::default())
             .kind("installed")
-            .removing(true)
-            .remove_label("Remove");
+            .removing(true);
         assert_eq!(hovered.face().0, "trash");
     }
 

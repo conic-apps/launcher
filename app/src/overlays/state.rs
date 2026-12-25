@@ -296,7 +296,7 @@ impl Overlays {
             Message::DialogShortcut(index) => self.dialog_shortcut(index, cx),
             Message::DialogLeaveSettled(generation) => self.dialog_leave_settled(generation, cx),
             Message::InstanceSettings(inner) => self.instance_settings_message(inner, cx),
-            Message::News(inner) => self.news_message(inner, cx),
+            Message::News(inner) => self.news_message(inner),
             Message::NewsDetail(inner) => self.news_detail_message(inner, cx),
             Message::CreateInstance(inner) => self.create_instance_message(inner, cx),
             Message::Multiplayer(inner) => self.multiplayer_message(inner, cx),
@@ -484,10 +484,7 @@ impl Overlays {
             self.news_detail_visible = false;
             tasks.push(
                 self.news
-                    .update(
-                        crate::overlays::news::controller::Message::Closed,
-                        &*cx.shared,
-                    )
+                    .update(crate::overlays::news::controller::Message::Closed)
                     .map(|inner| ShellMessage::Overlays(Message::News(inner))),
             );
         }

@@ -44,7 +44,6 @@ pub struct ContentPacksPanel<'a> {
     tokens: Tokens,
     panel_width: f32,
     panel_height: f32,
-    title: String,
     sources: &'a [&'a str],
     source: &'a str,
     remote_cards: &'a [ContentCard],
@@ -52,7 +51,6 @@ pub struct ContentPacksPanel<'a> {
     remote_failed: bool,
     remote_offline: bool,
     remote_grid_height: f32,
-    remote_empty_description: String,
     filters_loading: bool,
     filters_failed: bool,
     filter_panel: Option<Element<'a, Message>>,
@@ -68,7 +66,6 @@ impl<'a> ContentPacksPanel<'a> {
             tokens,
             panel_width: 0.0,
             panel_height: 0.0,
-            title: String::new(),
             sources: &[],
             source: "",
             remote_cards: &[],
@@ -76,7 +73,6 @@ impl<'a> ContentPacksPanel<'a> {
             remote_failed: false,
             remote_offline: false,
             remote_grid_height: 0.0,
-            remote_empty_description: String::new(),
             filters_loading: false,
             filters_failed: false,
             filter_panel: None,
@@ -95,12 +91,6 @@ impl<'a> ContentPacksPanel<'a> {
     /// `panel-height`.
     pub fn panel_height(mut self, panel_height: f32) -> Self {
         self.panel_height = panel_height;
-        self
-    }
-
-    /// The header's title, `Modpacks`.
-    pub fn title(mut self, title: impl Into<String>) -> Self {
-        self.title = title.into();
         self
     }
 
@@ -146,12 +136,6 @@ impl<'a> ContentPacksPanel<'a> {
         self
     }
 
-    /// `crate::i18n::content::content_packs_panel::try_adjusting_keywords_or_filters_and_search_again()`.
-    pub fn remote_empty_description(mut self, description: impl Into<String>) -> Self {
-        self.remote_empty_description = description.into();
-        self
-    }
-
     /// `ContentSearch.filters-loading`.
     pub fn filters_loading(mut self, loading: bool) -> Self {
         self.filters_loading = loading;
@@ -194,12 +178,15 @@ impl<'a> ContentPacksPanel<'a> {
         let (current_page, total_pages, pages) = (self.current_page, self.total_pages, self.pages);
         let pages = &pages;
 
-        let header = HeaderBar::new(tokens, self.title)
-            .icon(HEADER_ICON)
-            .sources(self.sources)
-            .active_source(self.source)
-            .on_source_selected(Message::SourceSelected)
-            .view();
+        let header = HeaderBar::new(
+            tokens,
+            crate::i18n::content::content_packs_panel::modpacks(),
+        )
+        .icon(HEADER_ICON)
+        .sources(self.sources)
+        .active_source(self.source)
+        .on_source_selected(Message::SourceSelected)
+        .view();
 
         let mut sections: Vec<Element<'a, Message>> = vec![header];
 
@@ -230,7 +217,8 @@ impl<'a> ContentPacksPanel<'a> {
                     if self.remote_failed {
                         String::new()
                     } else {
-                        self.remote_empty_description
+                        crate::i18n::content::content_packs_panel::try_adjusting_keywords_or_filters_and_search_again()
+                            .to_owned()
                     },
                 )
                 .show(true)
@@ -367,7 +355,6 @@ mod tests {
         let panel = ContentPacksPanel::new(Tokens::default())
             .panel_width(640.0)
             .panel_height(480.0)
-            .title("Modpacks")
             .source("modrinth");
         let view: Element<'_, Message, Theme> = panel.view();
         let size = view.as_widget().size_hint();

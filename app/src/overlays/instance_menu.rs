@@ -68,38 +68,6 @@ const WINDOW_MARGIN: f32 = 8.0;
 /// `transparentize(0.1)` on a row's label.
 const LABEL_ALPHA: f32 = 0.9;
 
-fn launch() -> &'static str {
-    crate::i18n::command_palette::command_text::launch()
-}
-fn stop() -> &'static str {
-    crate::i18n::game::instance_summary::stop()
-}
-fn download() -> &'static str {
-    crate::i18n::game::detail_pill::download()
-}
-fn cancel() -> &'static str {
-    crate::i18n::account::account_add_microsoft::cancel()
-}
-
-fn instance_settings() -> &'static str {
-    crate::i18n::instance_settings::instance_settings::instance_settings()
-}
-fn add_to_favorites() -> &'static str {
-    crate::i18n::game::detail_body::add_to_favorites()
-}
-fn remove_from_favorites() -> &'static str {
-    crate::i18n::game::detail_body::remove_from_favorites()
-}
-fn open_folder() -> &'static str {
-    crate::i18n::game::instance_summary::open_instance_folder()
-}
-fn repair() -> &'static str {
-    crate::i18n::instance_settings::instance_settings::repair_install()
-}
-fn delete() -> &'static str {
-    crate::i18n::instance_settings::instance_settings::delete_instance()
-}
-
 /// What the instance is doing, which decides the primary row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrimaryKind {
@@ -136,21 +104,11 @@ pub struct InstanceMenuOverlay {
     anchor_y: f32,
     window_width: f32,
     window_height: f32,
-    launch_label: String,
-    stop_label: String,
-    download_label: String,
-    cancel_label: String,
-    settings_label: String,
-    add_favorite_label: String,
-    remove_favorite_label: String,
-    open_folder_label: String,
-    repair_label: String,
-    delete_label: String,
 }
 
 impl InstanceMenuOverlay {
     /// The defaults: idle, not running, not installed, not starred,
-    /// closed at the origin, with the source labels.
+    /// closed at the origin.
     pub fn new() -> Self {
         Self {
             target: String::new(),
@@ -163,16 +121,6 @@ impl InstanceMenuOverlay {
             anchor_y: 0.0,
             window_width: 0.0,
             window_height: 0.0,
-            launch_label: launch().to_owned(),
-            stop_label: stop().to_owned(),
-            download_label: download().to_owned(),
-            cancel_label: cancel().to_owned(),
-            settings_label: instance_settings().to_owned(),
-            add_favorite_label: add_to_favorites().to_owned(),
-            remove_favorite_label: remove_from_favorites().to_owned(),
-            open_folder_label: open_folder().to_owned(),
-            repair_label: repair().to_owned(),
-            delete_label: delete().to_owned(),
         }
     }
 
@@ -226,66 +174,6 @@ impl InstanceMenuOverlay {
         self
     }
 
-    /// `primary-text` for a installing or updating instance.
-    pub fn launch_label(mut self, label: impl Into<String>) -> Self {
-        self.launch_label = label.into();
-        self
-    }
-
-    /// `primary-text` while the game runs.
-    pub fn stop_label(mut self, label: impl Into<String>) -> Self {
-        self.stop_label = label.into();
-        self
-    }
-
-    /// `primary-text` for an instance that is not installed yet.
-    pub fn download_label(mut self, label: impl Into<String>) -> Self {
-        self.download_label = label.into();
-        self
-    }
-
-    /// `primary-text` while a task runs.
-    pub fn cancel_label(mut self, label: impl Into<String>) -> Self {
-        self.cancel_label = label.into();
-        self
-    }
-
-    /// The "Instance settings" row.
-    pub fn settings_label(mut self, label: impl Into<String>) -> Self {
-        self.settings_label = label.into();
-        self
-    }
-
-    /// The favourites row while the instance is starred.
-    pub fn remove_favorite_label(mut self, label: impl Into<String>) -> Self {
-        self.remove_favorite_label = label.into();
-        self
-    }
-
-    /// The favourites row while it is not.
-    pub fn add_favorite_label(mut self, label: impl Into<String>) -> Self {
-        self.add_favorite_label = label.into();
-        self
-    }
-
-    /// The "Open instance folder" row.
-    pub fn open_folder_label(mut self, label: impl Into<String>) -> Self {
-        self.open_folder_label = label.into();
-        self
-    }
-
-    /// The "Repair install" row.
-    pub fn repair_label(mut self, label: impl Into<String>) -> Self {
-        self.repair_label = label.into();
-        self
-    }
-
-    /// The red "Delete instance" row.
-    pub fn delete_label(mut self, label: impl Into<String>) -> Self {
-        self.delete_label = label.into();
-        self
-    }
-
     /// `primary-kind`.
     pub fn primary_kind(&self) -> PrimaryKind {
         if self.task != "idle" {
@@ -300,12 +188,12 @@ impl InstanceMenuOverlay {
     }
 
     /// `primary-text`.
-    pub fn primary_text(&self) -> &str {
+    pub fn primary_text(&self) -> &'static str {
         match self.primary_kind() {
-            PrimaryKind::Cancel => &self.cancel_label,
-            PrimaryKind::Stop => &self.stop_label,
-            PrimaryKind::Download => &self.download_label,
-            PrimaryKind::Launch => &self.launch_label,
+            PrimaryKind::Cancel => crate::i18n::game::instance_menu::cancel(),
+            PrimaryKind::Stop => crate::i18n::game::instance_menu::stop(),
+            PrimaryKind::Download => crate::i18n::game::instance_menu::download(),
+            PrimaryKind::Launch => crate::i18n::game::instance_menu::launch(),
         }
     }
 
@@ -366,9 +254,9 @@ impl InstanceMenuOverlay {
         };
 
         let favourite_label = if self.starred {
-            self.remove_favorite_label.as_str()
+            crate::i18n::game::instance_menu::remove_from_favorites()
         } else {
-            self.add_favorite_label.as_str()
+            crate::i18n::game::instance_menu::add_to_favorites()
         };
         let favourite_icon = if self.starred { "star" } else { "star-outline" };
 
@@ -382,54 +270,47 @@ impl InstanceMenuOverlay {
             })
             .into();
 
-        let primary_text = self.primary_text().to_owned();
-        let settings_label = self.settings_label.clone();
-        let favourite_label = favourite_label.to_owned();
-        let open_folder_label = self.open_folder_label.clone();
-        let repair_label = self.repair_label.clone();
-        let delete_label = self.delete_label.clone();
-
         let rows = column![
             menu_row(
                 tokens,
-                self.primary_kind().icon().to_owned(),
-                primary_text,
+                self.primary_kind().icon(),
+                self.primary_text(),
                 primary_ink,
                 Message::Primary,
             ),
             menu_row(
                 tokens,
-                "settings".to_owned(),
-                settings_label,
+                "settings",
+                crate::i18n::game::instance_menu::instance_settings(),
                 default_ink(tokens),
                 Message::InstanceSettings,
             ),
             menu_row(
                 tokens,
-                favourite_icon.to_owned(),
+                favourite_icon,
                 favourite_label,
                 default_ink(tokens),
                 Message::ToggleStarred,
             ),
             menu_row(
                 tokens,
-                "folder-outline".to_owned(),
-                open_folder_label,
+                "folder-outline",
+                crate::i18n::game::instance_menu::open_instance_folder(),
                 default_ink(tokens),
                 Message::OpenFolder,
             ),
             menu_row(
                 tokens,
-                "build".to_owned(),
-                repair_label,
+                "build",
+                crate::i18n::game::instance_menu::repair_install(),
                 default_ink(tokens),
                 Message::RepairInstall,
             ),
             separator,
             menu_row(
                 tokens,
-                "trash".to_owned(),
-                delete_label,
+                "trash",
+                crate::i18n::game::instance_menu::delete_instance(),
                 tokens.red,
                 Message::DeleteInstance,
             ),
@@ -526,8 +407,8 @@ fn default_ink(tokens: Tokens) -> Color {
 
 fn menu_row(
     tokens: Tokens,
-    icon: String,
-    label: String,
+    icon: &'static str,
+    label: &'static str,
     ink: Color,
     message: Message,
 ) -> Element<'static, Message> {

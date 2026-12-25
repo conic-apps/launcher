@@ -44,14 +44,13 @@ pub mod quick_join;
 pub mod quick_join_data;
 
 use crate::graphics::Tokens;
-use crate::graphics::widgets::DropdownOption;
 use iced::animation::Easing;
 use iced::widget::Animate;
 use iced::widget::{MouseArea, column, container, stack};
 use iced::{Color, Element, Length, Padding, Task};
 
 use super::game::footer::GameFooterBar;
-use super::game::instance_list_dropdown::{DropdownEvent, InstanceListDropdown};
+use super::game::instance_list_dropdown::{DropdownEvent, InstanceListDropdown, Kind};
 use super::game::instance_list_tool_bar::InstancesListToolBar;
 use super::game::instance_summary::{InstallStrip, InstanceSummary, Loader};
 use super::game::instances_list::{
@@ -93,15 +92,6 @@ fn apply_dropdown(
         DropdownEvent::Close => {
             dropdown.close();
         }
-    }
-}
-
-/// A toolbar selector option.
-fn option(key: &str, label: &str) -> DropdownOption {
-    DropdownOption {
-        key: key.to_string(),
-        label: label.to_string(),
-        icon: String::new(),
     }
 }
 
@@ -271,8 +261,6 @@ pub struct GameData {
     pub installed: bool,
     /// `task-active`.
     pub task_active: bool,
-    /// `button-label`.
-    pub button_label: String,
     /// The install strip, when a `GameInstall` task is active for the current
     /// instance.
     pub install: Option<InstallData>,
@@ -337,7 +325,6 @@ impl Default for GameData {
             running: false,
             installed: false,
             task_active: false,
-            button_label: String::new(),
             install: None,
             rows: Vec::new(),
             listing_ready: false,
@@ -425,7 +412,7 @@ impl GameScreen {
         let sort_open = dropdown.is_open_for("instance-sort");
         let group_open = dropdown.is_open_for("instance-group");
         let list: Element<'_, AppMessage> = iced::widget::Position::new(
-            self.instance_list(tokens, data, shared.i18n, sort_open, group_open),
+            self.instance_list(tokens, data, sort_open, group_open),
             0.0,
             0.0,
         )
@@ -522,7 +509,6 @@ impl GameScreen {
             .running(data.running)
             .installed(data.installed)
             .task_active(data.task_active)
-            .button_label(&data.button_label)
             .intro_played(data.listing_ready);
 
         if let Some((key, name, version)) = &data.loader {
@@ -605,12 +591,9 @@ impl GameScreen {
         &'d self,
         tokens: Tokens,
         data: &'d GameData,
-        i18n: crate::i18n::Lang,
         sort_open: bool,
         group_open: bool,
     ) -> Element<'d, AppMessage> {
-        use crate::i18n::game::instances_list_tool_bar as text;
-
         let rows: Vec<InstanceListRow<'_>> = data
             .rows
             .iter()
@@ -656,11 +639,7 @@ impl GameScreen {
                     let mut card = InstanceListCard::new(name)
                         .loader(loader)
                         .accent(*accent)
-                        .last_played(last_played)
-                        .last_played_label(crate::i18n::game::instance_list_card::last_played_in(
-                            i18n,
-                        ));
-                    // `last_played_label` is "Last played: ".
+                        .last_played(last_played);
                     card = card
                         .current(*current)
                         .on_clicked(instances_list::Message::CardClicked(key.clone()))
@@ -678,43 +657,16 @@ impl GameScreen {
             })
             .collect();
 
-        let sort_options = vec![
-            option("name", text::name_in(i18n)),
-            option("version", text::version_in(i18n)),
-            option("playtime", text::play_time_in(i18n)),
-            option("lastplay", text::last_played_in(i18n)),
-        ];
-        let group_options = vec![
-            option("none", text::ungrouped_in(i18n)),
-            option("loader", text::mod_loader_in(i18n)),
-        ];
-        let sort_label = match data.sort_mode.as_str() {
-            "name" => text::name_in(i18n),
-            "version" => text::version_in(i18n),
-            "lastplay" => text::last_played_in(i18n),
-            _ => text::play_time_in(i18n),
-        };
-        let group_label = if data.group_mode == "loader" {
-            text::mod_loader_in(i18n)
-        } else {
-            text::ungrouped_in(i18n)
-        };
-
         let tool_bar = InstancesListToolBar::new()
             .search_query(data.search_query.clone())
-            .search_placeholder(text::search_in(i18n))
             .sort_dropdown(
-                InstanceListDropdown::new(sort_options)
-                    .label(text::sort_in(i18n))
-                    .selected(sort_label)
+                InstanceListDropdown::new(Kind::Sort)
                     .selected_key(data.sort_mode.clone())
                     .dropdown_id("instance-sort")
                     .opened(sort_open),
             )
             .group_dropdown(
-                InstanceListDropdown::new(group_options)
-                    .label(text::group_in(i18n))
-                    .selected(group_label)
+                InstanceListDropdown::new(Kind::Group)
                     .selected_key(data.group_mode.clone())
                     .dropdown_id("instance-group")
                     .opened(group_open),
@@ -733,12 +685,6 @@ impl GameScreen {
             .toggle_lock_until(data.toggle_lock_until)
             .dropdown_open(sort_open || group_open)
             .show_placeholder(data.show_placeholder)
-            .placeholder_title(crate::i18n::game::instances_list::no_matching_instances_in(
-                i18n,
-            ))
-            .placeholder_hint(
-                crate::i18n::game::instances_list::consider_creating_a_new_instance_in(i18n),
-            )
             .rows(rows)
             .tool_bar(tool_bar)
             .view(tokens)

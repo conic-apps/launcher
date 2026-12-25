@@ -38,7 +38,6 @@ use instance::Instance;
 use storage::LOCATIONS;
 use version::{QuickJoinSupport, Version, resolve_version};
 
-use crate::i18n::Lang;
 use crate::screens::game::QuickJoinData;
 use crate::screens::game::quick_join::{Kind, Support};
 
@@ -228,7 +227,7 @@ impl QuickJoin {
 
     /// The panel the read produced. `now` dates the worlds' `LastPlayed`, which is
     /// formatted against it.
-    pub(crate) fn project(view: &QuickJoinView, catalog: Lang, now: DateTime<Local>) -> Self {
+    pub(crate) fn project(view: &QuickJoinView, now: DateTime<Local>) -> Self {
         Self {
             support: support(view.support),
             mode: mode_after(support(view.support), Kind::World, true),
@@ -236,7 +235,7 @@ impl QuickJoin {
             worlds: view
                 .worlds
                 .iter()
-                .map(|world| world_row(world, catalog, now))
+                .map(|world| world_row(world, now))
                 .collect(),
             servers: view.servers.iter().map(server_row).collect(),
         }
@@ -290,12 +289,12 @@ pub(crate) fn mode_after(support: Support, previous: Kind, instance_changed: boo
     }
 }
 
-fn world_row(world: &WorldItem, catalog: Lang, now: DateTime<Local>) -> QuickJoinData {
+fn world_row(world: &WorldItem, now: DateTime<Local>) -> QuickJoinData {
     QuickJoinData {
         name: world.name.clone(),
         description: world.version.clone().unwrap_or_default(),
         icon: icon_handle(world.icon.as_deref()),
-        last_played: last_played(catalog, world.last_played, now),
+        last_played: last_played(world.last_played, now),
     }
 }
 
@@ -327,24 +326,22 @@ fn icon_handle(url: Option<&str>) -> Option<iced::widget::image::Handle> {
 }
 
 /// `GameTime.last-played`, over the parts [`relative_time`] produced.
-fn last_played(catalog: Lang, timestamp: Option<u64>, now: DateTime<Local>) -> String {
+fn last_played(timestamp: Option<u64>, now: DateTime<Local>) -> String {
     match relative_time(timestamp, now) {
-        ("just-now", ..) => crate::i18n::game::game_time::just_now_in(catalog).to_string(),
-        ("hours-ago", 1, ..) => crate::i18n::game::game_time::n_1_hour_ago_in(catalog).to_string(),
-        ("hours-ago", hours, ..) => crate::i18n::fill(
-            crate::i18n::game::game_time::hours_ago_in(catalog),
-            &[&hours],
-        ),
-        ("yesterday", ..) => crate::i18n::game::game_time::yesterday_in(catalog).to_string(),
-        ("month-day", _, month, day, _) => crate::i18n::fill(
-            crate::i18n::game::game_time::month_day_in(catalog),
-            &[&month, &day],
-        ),
+        ("just-now", ..) => crate::i18n::game::game_time::just_now().to_string(),
+        ("hours-ago", 1, ..) => crate::i18n::game::game_time::n_1_hour_ago().to_string(),
+        ("hours-ago", hours, ..) => {
+            crate::i18n::fill(crate::i18n::game::game_time::hours_ago(), &[&hours])
+        }
+        ("yesterday", ..) => crate::i18n::game::game_time::yesterday().to_string(),
+        ("month-day", _, month, day, _) => {
+            crate::i18n::fill(crate::i18n::game::game_time::month_day(), &[&month, &day])
+        }
         ("year-month-day", _, month, day, year) => crate::i18n::fill(
-            crate::i18n::game::game_time::month_day_year_in(catalog),
+            crate::i18n::game::game_time::month_day_year(),
             &[&month, &day, &year],
         ),
-        _ => crate::i18n::game::game_time::never_played_in(catalog).to_string(),
+        _ => crate::i18n::game::game_time::never_played().to_string(),
     }
 }
 
@@ -390,14 +387,9 @@ fn relative_time(
 mod tests {
     use super::{QuickJoin, icon_handle, last_played, mode_after, relative_time};
     use super::{QuickJoinView, ServerItem, WorldItem};
-    use crate::i18n::Lang;
     use crate::screens::game::quick_join::{Kind, Support};
     use chrono::{Local, TimeZone};
     use version::QuickJoinSupport;
-
-    fn catalog() -> Lang {
-        Lang::EnUs
-    }
 
     fn now() -> chrono::DateTime<Local> {
         Local
@@ -445,7 +437,6 @@ mod tests {
                 vec![world("alpha", Some("1.20.1"), Some(yesterday))],
                 Vec::new(),
             ),
-            catalog(),
             now(),
         );
 
@@ -464,7 +455,6 @@ mod tests {
                 vec![world("beta", None, None)],
                 Vec::new(),
             ),
-            catalog(),
             now(),
         );
 
@@ -480,7 +470,6 @@ mod tests {
                 Vec::new(),
                 vec![server("Friends", "play.example.net:25565")],
             ),
-            catalog(),
             now(),
         );
 
@@ -494,17 +483,14 @@ mod tests {
     fn the_support_picks_the_tab_a_new_instance_opens_on() {
         let both = QuickJoin::project(
             &view(QuickJoinSupport::WorldsAndServers, Vec::new(), Vec::new()),
-            catalog(),
             now(),
         );
         let servers = QuickJoin::project(
             &view(QuickJoinSupport::ServersOnly, Vec::new(), Vec::new()),
-            catalog(),
             now(),
         );
         let unsupported = QuickJoin::project(
             &view(QuickJoinSupport::Unsupported, Vec::new(), Vec::new()),
-            catalog(),
             now(),
         );
 
@@ -548,7 +534,6 @@ mod tests {
                 vec![world("alpha", None, None)],
                 vec![server("Friends", "play.example.net")],
             ),
-            catalog(),
             now(),
         );
         panel.loading = true;
@@ -572,15 +557,14 @@ mod tests {
 
     #[test]
     fn the_last_played_wording_follows_the_timestamp() {
-        let catalog = catalog();
         let now = now();
         let hours = |count: i64| (now - chrono::Duration::hours(count)).timestamp_millis() as u64;
 
-        assert_eq!(last_played(catalog, None, now), "Never played");
-        assert_eq!(last_played(catalog, Some(hours(0)), now), "Just now");
-        assert_eq!(last_played(catalog, Some(hours(1)), now), "1 hour ago");
-        assert_eq!(last_played(catalog, Some(hours(3)), now), "3 hours ago");
-        assert_eq!(last_played(catalog, Some(hours(30)), now), "Yesterday");
+        assert_eq!(last_played(None, now), "Never played");
+        assert_eq!(last_played(Some(hours(0)), now), "Just now");
+        assert_eq!(last_played(Some(hours(1)), now), "1 hour ago");
+        assert_eq!(last_played(Some(hours(3)), now), "3 hours ago");
+        assert_eq!(last_played(Some(hours(30)), now), "Yesterday");
     }
 
     #[test]

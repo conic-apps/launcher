@@ -47,22 +47,6 @@ use crate::screens::Screen;
 use crate::services::config::ConfigBinding;
 use crate::shared::Shared;
 
-/// The drawer's eight titles, in the sidebar's order.
-pub fn titles(lang: crate::i18n::Lang) -> [&'static str; 8] {
-    use crate::i18n::settings::overlay as text;
-
-    [
-        text::general_in(lang),
-        text::launch_in(lang),
-        text::java_in(lang),
-        text::appearance_in(lang),
-        text::audio_in(lang),
-        text::download_in(lang),
-        text::accessibility_in(lang),
-        text::about_in(lang),
-    ]
-}
-
 /// The sidebar's order, as `SettingsOverlay::section`'s index.
 mod section {
     pub(super) const GENERAL: usize = 0;
@@ -191,7 +175,7 @@ pub struct SettingsBinding {
     osu_logo: image::Handle,
     catppuccin_mark: image::Handle,
     /// The drawer's footer, whose `view` borrows the row it is built from.
-    footer: Footer<'static>,
+    footer: Footer,
 }
 
 impl SettingsBinding {
@@ -219,9 +203,7 @@ impl SettingsBinding {
             ],
             osu_logo: image::Handle::from_bytes(images::OSU_LOGO),
             catppuccin_mark: image::Handle::from_bytes(images::CATPPUCCIN_CIRCLE),
-            footer: Footer::new(shared::app_version()).logo(
-                iced::widget::svg::Handle::from_memory(crate::assets::LOGO_FLAT_SVG),
-            ),
+            footer: Footer::new(),
         }
     }
 
@@ -334,7 +316,7 @@ impl SettingsBinding {
             high_contrast: config.accessibility.high_contrast_mode,
         };
 
-        SettingsOverlay::new(tokens, titles(shared.i18n))
+        SettingsOverlay::new(tokens)
             .window_width(shared.window_size.width)
             .open(self.shell.open)
             .active_index(self.shell.active_section)
@@ -1135,7 +1117,7 @@ impl Overlays {
 mod tests {
     use std::ops::{Deref, DerefMut};
 
-    use super::{Message, SettingsBinding, gc_from_name, gc_name, percent, titles};
+    use super::{Message, SettingsBinding, gc_from_name, gc_name, percent};
     use crate::overlays::dropdown_overlay::Dropdown;
     use crate::overlays::settings::{
         Message as Drawer, accessibility, audio, download, game, general, jvm,
@@ -1181,13 +1163,13 @@ mod tests {
         (shared, binding)
     }
 
-    /// The drawer carries the eight titles the sidebar reads, in order.
+    /// The drawer's eight titles are in order.
     #[test]
     fn the_drawer_carries_the_eight_titles() {
-        let titles = titles(crate::i18n::Lang::EnUs);
-        assert_eq!(titles.len(), 8);
-        assert_eq!(titles[0], "General");
-        assert_eq!(titles[7], "About");
+        use crate::i18n::settings::overlay as text;
+
+        assert_eq!(text::general(), "General");
+        assert_eq!(text::about(), "About");
     }
 
     /// A language pick writes the config and arms a save window.

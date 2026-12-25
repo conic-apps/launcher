@@ -93,7 +93,7 @@ impl Screens {
                 self.instances_selecting(instances, id, cx)
             }
             Message::Instances(instances) => self.instances_landed(instances, cx),
-            Message::QuickJoin(read) => self.quick_join_loaded(read, cx),
+            Message::QuickJoin(read) => self.quick_join_loaded(read),
             Message::SwapRunning => self.swap_running(cx),
             Message::Settled => self.settled(cx),
         }

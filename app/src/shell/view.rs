@@ -87,7 +87,6 @@ impl App {
                     &self.overlays.content,
                     tokens,
                     window_size,
-                    self.shared.i18n,
                     &self.overlays.world_map,
                 )
                 .map(Message::Overlays)
@@ -108,7 +107,6 @@ impl App {
                 &self.overlays.news,
                 &self.overlays.news_detail,
                 tokens,
-                self.shared.i18n,
                 window_size,
                 self.overlays.news_detail_visible,
             )
@@ -318,7 +316,6 @@ impl App {
             .then(|| {
                 crate::overlays::command_palette::controller::command_palette(
                     &self.overlays.command_palette,
-                    &self.shared,
                     self.overlays.command_palette_shell.hover,
                     window_size.width,
                 )

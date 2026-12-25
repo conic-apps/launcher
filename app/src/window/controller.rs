@@ -171,14 +171,9 @@ fn title_bar_message(cx: &mut WindowContext<'_>, inner: title_bar::Message) -> T
                 let height =
                     (cx.shared.window_size.height - crate::window::title_bar::HEIGHT).max(0.0);
                 let mut news = std::mem::take(&mut cx.overlays.news);
-                let opened = news.update(
-                    crate::overlays::news::controller::Message::Opened,
-                    &*cx.shared,
-                );
-                let resized = news.update(
-                    crate::overlays::news::controller::Message::Resized(height),
-                    &*cx.shared,
-                );
+                let opened = news.update(crate::overlays::news::controller::Message::Opened);
+                let resized =
+                    news.update(crate::overlays::news::controller::Message::Resized(height));
                 cx.overlays.news = news;
 
                 let reset = iced::widget::operation::scroll_to(
@@ -249,10 +244,7 @@ fn resized(cx: &mut WindowContext<'_>, size: Size) -> Task<ShellMessage> {
         let news = cx
             .overlays
             .news
-            .update(
-                crate::overlays::news::controller::Message::Resized(height),
-                &*cx.shared,
-            )
+            .update(crate::overlays::news::controller::Message::Resized(height))
             .map(|inner| ShellMessage::Overlays(OverlayMessage::News(inner)));
         tasks.push(news);
     }
@@ -288,8 +280,7 @@ pub fn title_bar_data(shared: &Shared, overlays: &Overlays, services: &Services)
             }
         },
         music_enabled: shared.config.music.enabled,
-        // The command palette placeholder and the hotkey, which is set per platform.
-        command_palette_placeholder: crate::i18n::app::app::action_in(shared.i18n).to_string(),
+        // The command palette hotkey, which is set per platform.
         command_palette_hotkey: if cfg!(target_os = "macos") {
             "⌘/".to_owned()
         } else {

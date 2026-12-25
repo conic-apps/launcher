@@ -38,11 +38,9 @@ pub struct ContentSavesPanel<'a> {
     tokens: Tokens,
     panel_width: f32,
     panel_height: f32,
-    title: String,
     cards: &'a [ContentCard],
     loading: bool,
     grid_height: f32,
-    empty_description: String,
 }
 
 impl<'a> ContentSavesPanel<'a> {
@@ -52,11 +50,9 @@ impl<'a> ContentSavesPanel<'a> {
             tokens,
             panel_width: 0.0,
             panel_height: 0.0,
-            title: String::new(),
             cards: &[],
             loading: false,
             grid_height: 0.0,
-            empty_description: String::new(),
         }
     }
 
@@ -69,12 +65,6 @@ impl<'a> ContentSavesPanel<'a> {
     /// `panel-height`.
     pub fn panel_height(mut self, panel_height: f32) -> Self {
         self.panel_height = panel_height;
-        self
-    }
-
-    /// The header's title, `Saves`.
-    pub fn title(mut self, title: impl Into<String>) -> Self {
-        self.title = title.into();
         self
     }
 
@@ -96,17 +86,11 @@ impl<'a> ContentSavesPanel<'a> {
         self
     }
 
-    /// `Consider launching the game and creating some saves`.
-    pub fn empty_description(mut self, description: impl Into<String>) -> Self {
-        self.empty_description = description.into();
-        self
-    }
-
     pub fn view(self) -> Element<'a, Message> {
         let tokens = self.tokens;
         let panel_height = self.panel_height;
 
-        let header = HeaderBar::new(tokens, self.title)
+        let header = HeaderBar::new(tokens, crate::i18n::content::content_saves_panel::saves())
             .icon(HEADER_ICON)
             .title_gap(TITLE_GAP)
             .view();
@@ -144,7 +128,11 @@ impl<'a> ContentSavesPanel<'a> {
 
         // Outside the scroller and over the whole panel: an empty list says so in
         // the middle of the window, not the middle of the header's remainder.
-        let empty: Element<'a, Message> = EmptyState::new(tokens, false, self.empty_description)
+        let empty: Element<'a, Message> = EmptyState::new(
+            tokens,
+            false,
+            crate::i18n::content::content_saves_panel::consider_launching_the_game_and_creating_some_saves(),
+        )
             .show(!self.loading && self.cards.is_empty())
             .block_height(panel_height)
             .into();
@@ -197,8 +185,7 @@ mod tests {
     fn the_panel_draws_at_the_size_it_was_given() {
         let panel = ContentSavesPanel::new(Tokens::default())
             .panel_width(640.0)
-            .panel_height(480.0)
-            .title("Saves");
+            .panel_height(480.0);
         let view: Element<'_, Message, Theme> = panel.view();
         let size = view.as_widget().size_hint();
         assert_eq!(size.width, Length::Fixed(640.0));

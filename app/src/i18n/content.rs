@@ -2898,3 +2898,235 @@ pub mod save_details_panel {
         "Version",    // en_us
     ];
 }
+/// DetailsPanel strings.
+pub mod details_panel {
+    use super::super::{Lang, active, pick};
+
+    pub fn mod_info() -> &'static str {
+        pick(&TABLE_MOD_ITEMINFO, active())
+    }
+
+    pub fn mod_info_in(lang: Lang) -> &'static str {
+        pick(&TABLE_MOD_ITEMINFO, lang)
+    }
+
+    static TABLE_MOD_ITEMINFO: [&str; Lang::COUNT] = [
+        "模组信息",                // zh_cn
+        "模組資訊",                // zh_tw
+        "Mod情報",                 // ja_jp
+        "모드 정보",               // ko_kr
+        "Mod-Informationen",       // de_de
+        "Informations sur le mod", // fr_fr
+        "Información del mod",     // es_es
+        "Informações do mod",      // pt_br
+        "О моде",                  // ru_ru
+        "Mod bilgisi",             // tr_tr
+        "Informacje o modzie",     // pl_pl
+        "Mod info",                // en_us
+    ];
+
+    pub fn resource_pack_info() -> &'static str {
+        pick(&TABLE_RESOURCE_PACK_INFO, active())
+    }
+
+    pub fn resource_pack_info_in(lang: Lang) -> &'static str {
+        pick(&TABLE_RESOURCE_PACK_INFO, lang)
+    }
+
+    static TABLE_RESOURCE_PACK_INFO: [&str; Lang::COUNT] = [
+        "资源包信息",                             // zh_cn
+        "資源包資訊",                             // zh_tw
+        "リソースパック情報",                     // ja_jp
+        "리소스 팩 정보",                         // ko_kr
+        "Ressourcenpaket-Informationen",          // de_de
+        "Informations sur le pack de ressources", // fr_fr
+        "Información del paquete de recursos",    // es_es
+        "Informações do pacote de recursos",      // pt_br
+        "О ресурспаке",                           // ru_ru
+        "Kaynak paketi bilgisi",                  // tr_tr
+        "Informacje o paczce zasobów",            // pl_pl
+        "Resource pack info",                     // en_us
+    ];
+
+    pub fn modpack_info() -> &'static str {
+        pick(&TABLE_MODPACK_INFO, active())
+    }
+
+    pub fn modpack_info_in(lang: Lang) -> &'static str {
+        pick(&TABLE_MODPACK_INFO, lang)
+    }
+
+    static TABLE_MODPACK_INFO: [&str; Lang::COUNT] = [
+        "整合包信息",                  // zh_cn
+        "整合包資訊",                  // zh_tw
+        "Modpack情報",                 // ja_jp
+        "모드팩 정보",                 // ko_kr
+        "Modpack-Informationen",       // de_de
+        "Informations sur le modpack", // fr_fr
+        "Información del modpack",     // es_es
+        "Informações do modpack",      // pt_br
+        "О модпаке",                   // ru_ru
+        "Mod paketi bilgisi",          // tr_tr
+        "Informacje o modpacku",       // pl_pl
+        "Modpack info",                // en_us
+    ];
+
+    pub fn download() -> &'static str {
+        pick(&TABLE_DOWNLOAD, active())
+    }
+
+    pub fn download_in(lang: Lang) -> &'static str {
+        pick(&TABLE_DOWNLOAD, lang)
+    }
+
+    static TABLE_DOWNLOAD: [&str; Lang::COUNT] = [
+        "下载",          // zh_cn
+        "下載",          // zh_tw
+        "ダウンロード",  // ja_jp
+        "다운로드",      // ko_kr
+        "Herunterladen", // de_de
+        "Télécharger",   // fr_fr
+        "Descargar",     // es_es
+        "Baixar",        // pt_br
+        "Скачать",       // ru_ru
+        "İndir",         // tr_tr
+        "Pobierz",       // pl_pl
+        "Download",      // en_us
+    ];
+
+    pub fn cancel() -> &'static str {
+        pick(&TABLE_CANCEL, active())
+    }
+
+    pub fn cancel_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CANCEL, lang)
+    }
+
+    static TABLE_CANCEL: [&str; Lang::COUNT] = [
+        "取消",       // zh_cn
+        "取消",       // zh_tw
+        "キャンセル", // ja_jp
+        "취소",       // ko_kr
+        "Abbrechen",  // de_de
+        "Annuler",    // fr_fr
+        "Cancelar",   // es_es
+        "Cancelar",   // pt_br
+        "Отмена",     // ru_ru
+        "İptal",      // tr_tr
+        "Anuluj",     // pl_pl
+        "Cancel",     // en_us
+    ];
+
+    pub fn downloaded() -> &'static str {
+        pick(&TABLE_DOWNLOADED, active())
+    }
+
+    pub fn downloaded_in(lang: Lang) -> &'static str {
+        pick(&TABLE_DOWNLOADED, lang)
+    }
+
+    static TABLE_DOWNLOADED: [&str; Lang::COUNT] = [
+        "已下载",           // zh_cn
+        "已下載",           // zh_tw
+        "ダウンロード済み", // ja_jp
+        "다운로드됨",       // ko_kr
+        "Heruntergeladen",  // de_de
+        "Téléchargé",       // fr_fr
+        "Descargado",       // es_es
+        "Baixado",          // pt_br
+        "Скачано",          // ru_ru
+        "İndirildi",        // tr_tr
+        "Pobrano",          // pl_pl
+        "Downloaded",       // en_us
+    ];
+
+    pub fn remove() -> &'static str {
+        pick(&TABLE_REMOVE, active())
+    }
+
+    pub fn remove_in(lang: Lang) -> &'static str {
+        pick(&TABLE_REMOVE, lang)
+    }
+
+    static TABLE_REMOVE: [&str; Lang::COUNT] = [
+        "删除",      // zh_cn
+        "刪除",      // zh_tw
+        "削除",      // ja_jp
+        "삭제",      // ko_kr
+        "Entfernen", // de_de
+        "Supprimer", // fr_fr
+        "Eliminar",  // es_es
+        "Remover",   // pt_br
+        "Удалить",   // ru_ru
+        "Kaldır",    // tr_tr
+        "Usuń",      // pl_pl
+        "Remove",    // en_us
+    ];
+    pub fn add_to_favorites() -> &'static str {
+        pick(&TABLE_ADD_TO_FAVORITES, active())
+    }
+
+    pub fn add_to_favorites_in(lang: Lang) -> &'static str {
+        pick(&TABLE_ADD_TO_FAVORITES, lang)
+    }
+
+    static TABLE_ADD_TO_FAVORITES: [&str; Lang::COUNT] = [
+        "添加到收藏夹",            // zh_cn
+        "加入我的最愛",            // zh_tw
+        "お気に入りに追加",        // ja_jp
+        "즐겨찾기에 추가",         // ko_kr
+        "Zu Favoriten hinzufügen", // de_de
+        "Ajouter aux favoris",     // fr_fr
+        "Añadir a favoritos",      // es_es
+        "Adicionar aos favoritos", // pt_br
+        "Добавить в избранное",    // ru_ru
+        "Favorilere ekle",         // tr_tr
+        "Dodaj do ulubionych",     // pl_pl
+        "Add to favorites",        // en_us
+    ];
+
+    pub fn remove_from_favorites() -> &'static str {
+        pick(&TABLE_REMOVE_FROM_FAVORITES, active())
+    }
+
+    pub fn remove_from_favorites_in(lang: Lang) -> &'static str {
+        pick(&TABLE_REMOVE_FROM_FAVORITES, lang)
+    }
+
+    static TABLE_REMOVE_FROM_FAVORITES: [&str; Lang::COUNT] = [
+        "从收藏夹中移除",          // zh_cn
+        "從我的最愛移除",          // zh_tw
+        "お気に入りから削除",      // ja_jp
+        "즐겨찾기에서 제거",       // ko_kr
+        "Aus Favoriten entfernen", // de_de
+        "Retirer des favoris",     // fr_fr
+        "Quitar de favoritos",     // es_es
+        "Remover dos favoritos",   // pt_br
+        "Убрать из избранного",    // ru_ru
+        "Favorilerden kaldır",     // tr_tr
+        "Usuń z ulubionych",       // pl_pl
+        "Remove from favorites",   // en_us
+    ];
+    pub fn installed() -> &'static str {
+        pick(&TABLE_INSTALLED, active())
+    }
+
+    pub fn installed_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INSTALLED, lang)
+    }
+
+    static TABLE_INSTALLED: [&str; Lang::COUNT] = [
+        "已安装：{}",           // zh_cn
+        "已安裝：{}",           // zh_tw
+        "インストール済み：{}", // ja_jp
+        "설치됨: {}",           // ko_kr
+        "Installiert: {}",      // de_de
+        "Installé : {}",        // fr_fr
+        "Instalado: {}",        // es_es
+        "Instalado: {}",        // pt_br
+        "Установлено: {}",      // ru_ru
+        "Kurulu: {}",           // tr_tr
+        "Zainstalowano: {}",    // pl_pl
+        "Installed: {}",        // en_us
+    ];
+}

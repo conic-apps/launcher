@@ -38,6 +38,7 @@ use crate::graphics::widgets::display::header_bar::HeaderBar;
 use super::NewsCard;
 use super::news_card::NewsCardView;
 use super::news_search_panel::NewsSearchPanel;
+use super::session::NewsKind;
 
 /// The flow's `x: 32px` and the same on the right.
 const FLOW_INSET: f32 = 32.0;
@@ -71,9 +72,6 @@ const FLOW_PAD_BOTTOM: f32 = 32.0;
 /// What a card's press reports: `NewsState.open-card(card.id)`.
 type OnCardClicked<'a, Message> = Box<dyn Fn(&NewsCard) -> Message + 'a>;
 
-/// The changelog pill's label for one card, resolved through `NewsText`.
-type KindLabelOf<'a> = Box<dyn Fn(&NewsCard) -> String + 'a>;
-
 /// What the scroller reports: `list-scrolled`.
 type OnScroll<'a, Message> = Box<dyn Fn(Viewport) -> Message + 'a>;
 
@@ -82,12 +80,9 @@ pub struct NewsListPanel<'a, Message> {
     tokens: Tokens,
     panel_width: f32,
     panel_height: f32,
-    title: String,
+    kind: NewsKind,
     search: Option<NewsSearchPanel<'a, Message>>,
     cards: &'a [NewsCard],
-    kind_label_of: Option<KindLabelOf<'a>>,
-    view_in_browser: Option<String>,
-    empty_description: Option<String>,
     loading: bool,
     on_card_clicked: Option<OnCardClicked<'a, Message>>,
     on_scroll: Option<OnScroll<'a, Message>>,
@@ -100,12 +95,9 @@ impl<'a, Message> NewsListPanel<'a, Message> {
             tokens,
             panel_width: 0.0,
             panel_height: 0.0,
-            title: String::new(),
+            kind: NewsKind::default(),
             search: None,
             cards: &[],
-            kind_label_of: None,
-            view_in_browser: None,
-            empty_description: None,
             loading: true,
             on_card_clicked: None,
             on_scroll: None,
@@ -124,9 +116,9 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         self
     }
 
-    /// The header bar's title, `News`.
-    pub fn title(mut self, title: impl Into<String>) -> Self {
-        self.title = title.into();
+    /// Which feed's title the header carries.
+    pub fn kind(mut self, kind: NewsKind) -> Self {
+        self.kind = kind;
         self
     }
 
@@ -142,28 +134,9 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         self
     }
 
-    /// `NewsText.kind-label(card.tag)`, per changelog card.
-    pub fn kind_label_of(mut self, label_of: impl Fn(&NewsCard) -> String + 'a) -> Self {
-        self.kind_label_of = Some(Box::new(label_of));
-        self
-    }
-
-    /// `crate::i18n::news::news_banner_card::view_in_browser()`, which only the banners carry.
-    pub fn view_in_browser(mut self, view_in_browser: impl Into<String>) -> Self {
-        self.view_in_browser = Some(view_in_browser.into());
-        self
-    }
-
     /// `NewsState.loading`.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
-        self
-    }
-
-    /// `crate::i18n::news::news_list_panel::try_adjusting_the_filters_or_search_again()`: the placeholder's
-    /// hint, drawn when the flow is empty and nothing is loading.
-    pub fn empty_description(mut self, empty_description: impl Into<String>) -> Self {
-        self.empty_description = Some(empty_description.into());
         self
     }
 
@@ -189,22 +162,16 @@ impl<'a, Message> NewsListPanel<'a, Message> {
             (self.panel_width, self.panel_height, self.loading);
         let on_scroll = self.on_scroll;
 
-        let header = HeaderBar::new(tokens, self.title.clone())
-            .icon("newspaper")
-            .view();
+        let title = match self.kind {
+            NewsKind::News => crate::i18n::news::news_list_panel::news(),
+            NewsKind::Changelog => crate::i18n::news::news_list_panel::changelogs(),
+        };
+        let header = HeaderBar::new(tokens, title).icon("newspaper").view();
 
         let mut flow: Vec<Element<'a, Message>> = Vec::with_capacity(self.cards.len());
 
         for card in self.cards.iter() {
             let mut view = NewsCardView::new(card.clone());
-
-            if let Some(kind_label_of) = &self.kind_label_of {
-                view = view.kind_label(kind_label_of(card));
-            }
-
-            if let Some(view_in_browser) = &self.view_in_browser {
-                view = view.view_in_browser(view_in_browser.clone());
-            }
 
             view = match &self.on_card_clicked {
                 Some(on_card_clicked) => view.on_clicked(on_card_clicked(card)),
@@ -239,7 +206,7 @@ impl<'a, Message> NewsListPanel<'a, Message> {
                 EmptyState::new(
                     tokens,
                     false,
-                    self.empty_description.clone().unwrap_or_default(),
+                    crate::i18n::news::news_list_panel::try_adjusting_the_filters_or_search_again(),
                 )
                 .show(true)
                 .block_height(EMPTY_BLOCK)

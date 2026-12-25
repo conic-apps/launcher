@@ -405,14 +405,14 @@ impl Row {
         }
     }
 
-    /// The ported row, with every key resolved against `lang`.
-    fn item(&self, lang: Lang) -> CommandPaletteItem {
+    /// The ported row, carrying the source text and the kinds that resolve it.
+    fn item(&self) -> CommandPaletteItem {
         let mut item = CommandPaletteItem::new(self.key.as_str())
-            .title(title(lang, self.title_kind, &self.title))
+            .title(self.title.clone())
             .title_kind(self.title_kind)
-            .author(author(lang, &self.author))
+            .author(self.author.clone())
             .loaders(self.loaders.clone())
-            .subtitle(subtitle(lang, self.subtitle_kind, &self.subtitle))
+            .subtitle(self.subtitle.clone())
             .subtitle_kind(self.subtitle_kind)
             .icon(self.icon)
             .icon_is_brand(self.icon_is_brand)
@@ -422,7 +422,7 @@ impl Row {
             .has_children(self.has_children)
             .row_height(self.row_height())
             .label_height(self.label_height())
-            .section_kind(section(lang, self.section_kind));
+            .section_kind(self.section_kind);
 
         if !self.icon_url.is_empty() {
             let image = self
@@ -1197,20 +1197,6 @@ fn instance_command_row(command: &InstanceCommand, id: &str) -> Row {
     }
 }
 
-/// A row's subtitle: the project type's name, or the data the row already holds.
-fn subtitle(lang: Lang, kind: &str, subtitle: &str) -> String {
-    use crate::i18n::command_palette::command_text as text;
-
-    match kind {
-        "modpack" => text::modpack_in(lang),
-        "resourcepack" => text::resource_pack_in(lang),
-        "shader" => text::shader_in(lang),
-        "mod" => text::mod_item_in(lang),
-        _ => return subtitle.to_owned(),
-    }
-    .to_owned()
-}
-
 /// The mod loader type, or "vanilla" when there is none, as the instance filter
 /// compares it.
 fn loader_name(instance: &Instance) -> String {
@@ -1509,155 +1495,27 @@ fn on_key(
     }
 }
 
-/// `CommandText.title`: a row's title, resolved from the kind it carries.
-fn title(lang: Lang, kind: &str, text: &str) -> String {
-    use crate::i18n::command_palette::command_text as strings;
-
-    let resolved = match kind {
-        "launch-instance" => strings::launch_instance_in(lang),
-        "create-instance" => strings::create_instance_in(lang),
-        "add-account" => strings::add_game_profile_in(lang),
-        "search-modrinth" => strings::search_on_modrinth_in(lang),
-        "search-curseforge" => strings::search_on_curseforge_in(lang),
-        "instance-launch" => strings::launch_in(lang),
-        "instance-settings" => strings::open_settings_in(lang),
-        "instance-saves" => strings::open_saves_list_in(lang),
-        "instance-mods" => strings::open_mods_list_in(lang),
-        "instance-resourcepacks" => strings::open_resource_packs_list_in(lang),
-        _ => return text.to_owned(),
-    };
-
-    resolved.to_owned()
-}
-
-/// `CommandText.author`, the `by <name>` suffix of a project's title line.
-fn author(lang: Lang, name: &str) -> String {
-    if name.is_empty() {
-        return String::new();
-    }
-
-    crate::i18n::fill(
-        crate::i18n::command_palette::command_text::by_in(lang),
-        &[&name],
-    )
-}
-
-/// `CommandText.section`: the heading above a section of results.
-fn section(lang: Lang, kind: &str) -> String {
-    use crate::i18n::command_palette::command_text as text;
-
-    match kind {
-        "instances" => text::instances_in(lang),
-        "results" => text::search_results_in(lang),
-        "commands" => text::commands_in(lang),
-        _ => return String::new(),
-    }
-    .to_owned()
-}
-
-/// `CommandText.action`: the footer's hint for the selected row.
-fn action(lang: Lang, kind: &str) -> String {
-    use crate::i18n::command_palette::command_text as text;
-
-    match kind {
-        "launch" => text::launch_in(lang),
-        "open" => text::open_in(lang),
-        _ => return String::new(),
-    }
-    .to_owned()
-}
-
-/// `CommandText.placeholder`, which depends on the mode and, online, on the site.
-fn placeholder(lang: Lang, mode: Mode, source: Source) -> String {
-    use crate::i18n::command_palette::command_text as text;
-
-    match mode {
-        Mode::LaunchInstance => text::select_an_instance_to_launch_in(lang),
-        Mode::InstanceActions => text::search_actions_in(lang),
-        Mode::SearchOnline => match source {
-            Source::CurseForge => text::search_on_curseforge_prompt_in(lang),
-            Source::Modrinth => text::search_on_modrinth_prompt_in(lang),
-        },
-        Mode::Root => text::search_commands_or_instances_in(lang),
-    }
-    .to_owned()
-}
-
-/// `CommandText.breadcrumb`: the footer's left-hand label, which names the mode —
-/// or, in an instance's sub-menu, the instance it will act on.
-fn breadcrumb(lang: Lang, mode: Mode, source: Source, target: &str) -> String {
-    use crate::i18n::command_palette::command_text as text;
-
-    match mode {
-        Mode::InstanceActions => target.to_owned(),
-        Mode::LaunchInstance => text::launch_instance_in(lang).to_owned(),
-        Mode::SearchOnline => match source {
-            Source::CurseForge => text::search_on_curseforge_in(lang).to_owned(),
-            Source::Modrinth => text::search_on_modrinth_in(lang).to_owned(),
-        },
-        Mode::Root => text::commands_in(lang).to_owned(),
-    }
-}
-
-/// `CommandText.empty`: the line the empty list draws.
-///
-/// `kind` is the overlay's own answer, so the chain that picks it is not repeated
-/// here.
-fn empty(lang: Lang, kind: EmptyKind, source: Source) -> String {
-    use crate::i18n::command_palette::command_text as text;
-
-    match kind {
-        EmptyKind::TypeToSearch => match source {
-            // Name the site: only Enter performs a search, so do not promise that
-            // a key does something here.
-            Source::CurseForge => text::type_keywords_to_search_on_curseforge_in(lang),
-            Source::Modrinth => text::type_keywords_to_search_on_modrinth_in(lang),
-        },
-        EmptyKind::Failed => text::search_failed_please_try_again_in(lang),
-        EmptyKind::NoMatches | EmptyKind::None => text::no_matching_results_in(lang),
-        EmptyKind::Searching => return String::new(),
-    }
-    .to_owned()
-}
-
-/// The overlay the layer draws, with every key resolved against the catalogue it
-/// is given.
+/// The overlay the layer draws.
 ///
 /// `hovered` is the row the pointer is over — the layer's own, since the pointer
 /// is not the selection — and `window_width` is what
 /// `width: max(600px, root.width - 500px)` needs, which a widget cannot measure.
 pub fn command_palette(
     state: &CommandPalette,
-    shared: &Shared,
     hovered: Option<usize>,
     window_width: f32,
 ) -> CommandPaletteOverlay {
-    let lang = shared.i18n;
     let hovered = hovered
         .and_then(|index| state.key_of(index))
         .unwrap_or_default();
 
-    let overlay = CommandPaletteOverlay::new()
+    CommandPaletteOverlay::new()
         .visible(state.visible())
         .mode(state.mode().name())
+        .source(state.source().name())
+        .target_name(state.target_name())
         .query(state.query())
-        .placeholder(placeholder(lang, state.mode(), state.source()))
-        .breadcrumb(breadcrumb(
-            lang,
-            state.mode(),
-            state.source(),
-            state.target_name(),
-        ))
-        .back_hint(crate::i18n::command_palette::command_text::back_in(lang))
-        .close_hint(crate::i18n::command_palette::command_text::close_in(lang))
-        .action(action(lang, state.selected_action_kind()))
-        .items(
-            state
-                .rows()
-                .iter()
-                .map(|row| row.item(lang))
-                .collect::<Vec<_>>(),
-        )
+        .items(state.rows().iter().map(Row::item).collect())
         .items_content_height(state.content_height())
         .selected_key(state.selected_key())
         .hovered_key(hovered)
@@ -1665,13 +1523,7 @@ pub fn command_palette(
         .online_searching(state.searching())
         .online_error(state.error())
         .query_empty(state.keyword().is_empty())
-        .window_width(window_width);
-
-    // The empty state's kind is the overlay's chain, so its text is resolved once
-    // the inputs above are in place.
-    let empty_text = empty(lang, overlay.empty_kind(), state.source());
-
-    overlay.empty_text(empty_text)
+        .window_width(window_width)
 }
 
 use crate::overlays::state::Message as OverlayMessage;
@@ -1884,7 +1736,7 @@ impl Overlays {
                     InstanceCommandKind::Content(panel) => {
                         self.content_open = true;
                         let mut content = std::mem::take(&mut self.content);
-                        let task = content.open(&mut *cx.shared, &id, panel);
+                        let task = content.open(&id, panel);
                         self.content = content;
 
                         Task::batch([
@@ -2618,59 +2470,56 @@ mod tests {
 
     #[test]
     fn the_strings_follow_the_mode_and_the_site() {
-        let lang = lang();
-
         assert_eq!(
-            placeholder(lang, Mode::Root, Source::Modrinth),
+            super::super::placeholder_text("root", "modrinth"),
             "Search commands or instances…"
         );
         assert_eq!(
-            placeholder(lang, Mode::SearchOnline, Source::CurseForge),
+            super::super::placeholder_text("search-online", "curseforge"),
             "Search on CurseForge…"
         );
         assert_eq!(
-            breadcrumb(lang, Mode::InstanceActions, Source::Modrinth, "World"),
+            super::super::breadcrumb_text("instance-actions", "modrinth", "World"),
             "World"
         );
         assert_eq!(
-            breadcrumb(lang, Mode::SearchOnline, Source::Modrinth, ""),
+            super::super::breadcrumb_text("search-online", "modrinth", ""),
             "Search on Modrinth"
         );
         assert_eq!(
-            empty(lang, EmptyKind::TypeToSearch, Source::Modrinth),
+            super::super::empty_text(EmptyKind::TypeToSearch, "modrinth"),
             "Type keywords to search on Modrinth"
         );
         assert_eq!(
-            empty(lang, EmptyKind::Failed, Source::Modrinth),
+            super::super::empty_text(EmptyKind::Failed, "modrinth"),
             "Search failed, please try again"
         );
         assert_eq!(
-            title(lang, "add-account", "Add game profile"),
+            super::super::title_text("add-account", "Add game profile"),
             "Add game profile"
         );
         // A data title is drawn as it came.
-        assert_eq!(title(lang, "", "World"), "World");
-        assert_eq!(author(lang, "jellysquid"), "by jellysquid");
-        assert_eq!(author(lang, ""), "");
-        assert_eq!(section(lang, "commands"), "Commands");
-        assert_eq!(section(lang, ""), "");
-        assert_eq!(action(lang, "launch"), "Launch");
-        assert_eq!(action(lang, ""), "");
+        assert_eq!(super::super::title_text("", "World"), "World");
+        assert_eq!(super::super::author_text("jellysquid"), "by jellysquid");
+        assert_eq!(super::super::author_text(""), "");
+        assert_eq!(super::super::section_text("commands"), "Commands");
+        assert_eq!(super::super::section_text(""), "");
+        assert_eq!(super::super::action_text("launch"), "Launch");
+        assert_eq!(super::super::action_text(""), "");
     }
 
     #[test]
     fn the_overlay_is_built_from_the_projection() {
-        let shared = shared();
         let mut command_palette = opened(vec![instance("abc", "World")]);
 
         // The overlay keeps its fields to itself, so what a test can check is that
         // every mode builds one and that it answers the empty state's chain from
         // the inputs above.
-        let overlay = super::command_palette(&command_palette, &shared, None, 840.0);
+        let overlay = super::command_palette(&command_palette, None, 840.0);
         assert_eq!(overlay.empty_kind(), EmptyKind::None);
 
         command_palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
-        let overlay = super::command_palette(&command_palette, &shared, None, 840.0);
+        let overlay = super::command_palette(&command_palette, None, 840.0);
         assert_eq!(overlay.empty_kind(), EmptyKind::TypeToSearch);
 
         // The pointer's row is drawn by key; off the rows there is none.
