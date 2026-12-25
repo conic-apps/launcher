@@ -2,8 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `controls/loading.slint`: a 48-unit circle drawn as a stroked arc with a
-//! round cap and a gap, turned once every 1.9s.
+//! A 48-unit circle drawn as a stroked arc with a round cap and a gap, turned
+//! once every 1.9s.
 //!
 //! The arc is rasterized into the renderer's vector atlas as a cached SVG image
 //! and only its rotation changes each frame; a `canvas::Canvas` would add a
@@ -28,8 +28,7 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 
-/// The SVG's 48-unit view box: what every length in `controls/loading.slint` is
-/// relative to.
+/// The SVG's 48-unit view box: what every length here is relative to.
 const VIEW_BOX: f32 = 48.0;
 
 /// The circle's radius in view box units; its centre is [`VIEW_BOX`] / 2.

@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/save-details-panel.slint`: what a save's `level.dat` says about the
+//! What a save's `level.dat` says about the
 //! world, and the map the world covers.
 //!
 //! The grid's cards used to expand into the map in place; this overlay is the one
@@ -12,12 +12,11 @@
 //!
 //! The parser's summary is the only source for the page, so it never disagrees
 //! with the card the click came from. The words are resolved by the caller, which
-//! is what lets a language change reach them — the `.slint` could read `@tr()`
-//! directly because it was itself rebuilt on a language change.
+//! is what lets a language change reach them.
 //!
-//! The pill row wraps with the same text estimate the `.slint` measured; the
-//! world's name and the folder pill stay single-line and clip where the slint
-//! elided. The map frame and icon box clip to their rounded bounds. The map
+//! The pill row wraps with the same text estimate; the world's name and the folder
+//! pill stay single-line and clip. The map frame and icon box clip to their
+//! rounded bounds. The map
 //! stays mounted while the overlay's leave animation runs, because the shell
 //! closes the live map binding only when the detail settles.
 
@@ -96,7 +95,7 @@ const UNSUPPORTED_GAP: f32 = 6.0;
 const UNSUPPORTED_TITLE: f32 = 16.0;
 const UNSUPPORTED_BODY: f32 = 12.0;
 
-/// `SaveChip` from `globals/content.slint`: one fact about the world.
+/// One fact about the world.
 #[derive(Debug, Clone, Default)]
 pub struct SaveChip {
     /// `kind`: `"game-mode"`, `"cheats"`, `"version"` or `"folder"`.
@@ -108,7 +107,7 @@ pub struct SaveChip {
     pub text: String,
 }
 
-/// `SaveDetail` from `globals/content.slint`: everything the panel prints.
+/// Everything the panel prints.
 #[derive(Debug, Clone, Default)]
 pub struct SaveDetail {
     /// `name`: the world's folder name as the parser read it.
@@ -161,8 +160,8 @@ pub struct SavePill<'a> {
 }
 
 impl<'a> SavePill<'a> {
-    /// A pill with the `.slint` defaults: no icon or caption, an unbounded value
-    /// and a press that does nothing.
+    /// A pill with no icon or caption, an unbounded value and a press that does
+    /// nothing.
     pub fn new(tokens: Tokens, text: &'a str) -> Self {
         Self {
             icon: "",
@@ -369,7 +368,7 @@ pub struct SaveDetailsPanel<'a> {
 }
 
 impl<'a> SaveDetailsPanel<'a> {
-    /// The `.slint` defaults: closed, and no window yet.
+    /// The defaults: closed, and no window yet.
     pub fn new(tokens: Tokens, detail: &'a SaveDetail) -> Self {
         Self {
             tokens,
@@ -392,8 +391,7 @@ impl<'a> SaveDetailsPanel<'a> {
         self
     }
 
-    /// The window the overlay is measured against; the `.slint` reads its own
-    /// width and height instead.
+    /// The window the overlay is measured against.
     pub fn window_size(mut self, window_size: iced::Size) -> Self {
         self.window_size = window_size;
         self
@@ -444,8 +442,8 @@ impl<'a> SaveDetailsPanel<'a> {
         }
     }
 
-    /// The chips split into rows of at most `per_row`, which is the wrap the
-    /// `.slint` gets from `FlexboxLayout` and a `view` does not.
+    /// The chips split into rows of at most `per_row`, a wrap a `view` does not
+    /// do.
     pub fn pill_rows(&self, per_row: usize) -> Vec<&'a [SaveChip]> {
         if per_row == 0 {
             return Vec::new();
@@ -573,8 +571,8 @@ impl<'a> SaveDetailsPanel<'a> {
         .into()
     }
 
-    /// The pill row: the `.slint` wraps it with a `FlexboxLayout`; the line
-    /// breaks are decided here from the same text estimate.
+    /// The pill row: the line breaks are decided here from the same text
+    /// estimate.
     fn pills(&self, tokens: Tokens, detail: &'a SaveDetail) -> Element<'a, Message> {
         let folder = detail.folder.clone();
         let panel_width = (self.window_size.width - 150.0).max(0.0);

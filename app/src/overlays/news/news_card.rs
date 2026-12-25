@@ -2,23 +2,20 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `news/news-card.slint`: one entry of the news flow.
+//! One entry of the news flow.
 //!
 //! The two feeds draw different shapes — a Mojang article is a wide banner with
 //! its picture above the copy, a Java changelog is a square row with the picture
 //! beside it — so [`NewsCardView`] picks between [`NewsBannerCard`] and
 //! [`NewsRowCard`] on `card.kind`.
 //!
-//! The `.slint` stayed a `Rectangle` because the flow positioned every card
-//! absolutely: Rust computed `y` and `height` so the scroller could cull. iced
-//! lays the flow out itself, so the geometry survives only as
+//! iced lays the flow out itself, so the geometry survives only as
 //! [`NewsCard::height`], which the two cards take as their own height.
 //!
 //! What has no iced counterpart, and where it went:
 //!
-//! * `overflow: elide` on every run of copy: iced clips text instead of shaping
-//!   an ellipsis; each run keeps the `.slint`'s fixed height so the card's box is
-//!   unchanged.
+//! * Eliding every run of copy: iced clips text instead of shaping an ellipsis;
+//!   each run keeps its fixed height so the card's box is unchanged.
 //! * `TooltipArea`'s hover, which the card owned through its own `TouchArea`: a
 //!   `button` reports no hover to a sibling, so the
 //!   `crate::i18n::news::news_banner_card::view_in_browser()` hint is
@@ -239,7 +236,7 @@ impl<Message> NewsBannerCard<Message> {
         }
     }
 
-    /// `@tr(crate::i18n::news::news_banner_card::view_in_browser())`: the hint the card carries while the pointer is
+    /// `crate::i18n::news::news_banner_card::view_in_browser()`: the hint the card carries while the pointer is
     /// over it. A `button` does not report its hover to a sibling, so a caller
     /// that wants the hint mounts it.
     pub fn view_in_browser(mut self, view_in_browser: impl Into<String>) -> Self {
@@ -308,8 +305,8 @@ impl<Message> NewsBannerCard<Message> {
         })
         .width(Length::Fill);
 
-        // The date chip sits over the banner's corner, which is where the
-        // `.slint` put it: declared after the media so it paints on top.
+        // The date chip sits over the banner's corner: declared after the media so
+        // it paints on top.
         let chip = container(
             container(
                 text(self.card.date.clone())
@@ -527,7 +524,7 @@ impl<Message> NewsCardView<Message> {
         self
     }
 
-    /// `@tr(crate::i18n::news::news_banner_card::view_in_browser())`, carried by the banner shape only.
+    /// `crate::i18n::news::news_banner_card::view_in_browser()`, carried by the banner shape only.
     pub fn view_in_browser(mut self, view_in_browser: impl Into<String>) -> Self {
         self.view_in_browser = Some(view_in_browser.into());
         self
@@ -809,7 +806,7 @@ fn is_release(tag: &str) -> bool {
     tag == "release"
 }
 
-/// `transparentize(factor)`: the alpha Slint would have subtracted.
+/// Replaces the colour's alpha with `factor`.
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a = factor;
     color

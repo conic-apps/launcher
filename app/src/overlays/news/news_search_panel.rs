@@ -2,14 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `news/news-search-panel.slint`: the news browser's search field and its three
+//! The news browser's search field and its three
 //! fixed filter rows (type, year, month).
 //!
-//! The `.slint` wraps each row with a `FlexboxLayout` and has Rust measure every
-//! chip's width. iced publishes no measured width, so [`NewsFilterRow`] breaks
-//! the chips onto lines with `graphics::layout::wrap` using the same text
-//! estimate the caller's row heights use; [`Chip`] owns the 120ms background
-//! transition and [`SearchButton`] swaps to the inverse glyph while pressed.
+//! iced publishes no measured width, so [`NewsFilterRow`] breaks the chips onto
+//! lines with `graphics::layout::wrap` using the same text estimate the caller's
+//! row heights use; [`Chip`] owns the 120ms background transition and
+//! [`SearchButton`] swaps to the inverse glyph while pressed.
 //!
 //! `NewsSearch.query` is the caller's: [`NewsSearchPanel`] takes the string and
 //! reports what was typed, and the field's focus is iced's own.
@@ -33,7 +32,7 @@ const SPACING: f32 = 16.0;
 /// `Theme.crust.with-alpha(0.92)`: the panel's own fill.
 const PANEL_ALPHA: f32 = 0.92;
 
-/// The 16px gap the `.slint` leaves below the panel's fill.
+/// The 16px gap below the panel's fill.
 const BELOW: f32 = 16.0;
 
 /// The search row: `height: 36px`, `spacing: 8px`, and an 8px radius on both
@@ -153,7 +152,7 @@ pub struct NewsFilterRow<'a, Message> {
 }
 
 impl<'a, Message> NewsFilterRow<'a, Message> {
-    /// An empty row 20px tall, as the `.slint` defaults to.
+    /// An empty row 20px tall.
     pub fn new(tokens: Tokens, row_key: &'a str, label: impl Into<Cow<'a, str>>) -> Self {
         Self {
             tokens,
@@ -185,8 +184,7 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
         self
     }
 
-    /// The width the chips wrap inside, which the `.slint` took from the flex
-    /// row's own layout. Zero keeps them on one line.
+    /// The width the chips wrap inside. Zero keeps them on one line.
     pub fn available_width(mut self, available_width: f32) -> Self {
         self.available_width = available_width;
         self
@@ -198,9 +196,9 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
         self
     }
 
-    /// How a chip of this row is labelled. The `.slint` resolves it from the row's
-    /// key — the "any" chip of `year` and `month`, a month name, a type name — so
-    /// the row takes the lookup rather than the chip. Left unset, a chip is
+    /// How a chip of this row is labelled, from the row's key — the "any" chip of
+    /// `year` and `month`, a month name, a type name — so the row takes the lookup
+    /// rather than the chip. Left unset, a chip is
     /// labelled by its own `text`.
     pub fn label_of(mut self, label_of: impl Fn(&NewsChip) -> String + 'a) -> Self {
         self.label_of = Some(Rc::new(label_of));
@@ -282,8 +280,7 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
             .align_y(alignment::Vertical::Center);
 
         let rows = crate::graphics::layout::wrap(chips, self.available_width, CHIP_SPACING);
-        // `row-height` was the `.slint`'s measurement of a row it could not ask; a
-        // column reports its own, so the wrapped rows set the height and the chip
+        // A column reports its own height, so the wrapped rows set it and the chip
         // row can never clip.
 
         row![label, rows]
@@ -509,7 +506,7 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
             .width(Length::Fill);
 
         // The fill carries the panel's own height; the 16px below it is the
-        // layout's, which the `.slint` drew as `Colors.transparent`.
+        // layout's.
         column![
             container(content)
                 .width(Length::Fill)
@@ -552,7 +549,7 @@ fn field_style(tokens: Tokens, status: text_input::Status) -> text_input::Style 
     }
 }
 
-/// `transparentize`: the alpha the `.slint` would have left.
+/// Replaces the colour's alpha with `alpha`.
 fn fade(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color

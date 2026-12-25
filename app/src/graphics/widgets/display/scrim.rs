@@ -2,12 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `display/scrim.slint`: the dimming layer the overlays draw over the window.
+//! The dimming layer the overlays draw over the window.
 //!
 //! The dim is a flat translucent black fill, not a blur, so iced draws it as one
-//! quad. The alpha carries the fade for the reason the `.slint` file gives: a
-//! colour alpha costs a blend of one primitive, while anything that dimmed a
-//! subtree would need the subtree in its own layer.
+//! quad. The alpha carries the fade: a colour alpha costs a blend of one
+//! primitive, while anything that dimmed a subtree would need the subtree in its
+//! own layer.
 //!
 //! One instance per band of the window, and only when no other band already
 //! holds the dim: a second open overlay replaces the dim instead of stacking a
@@ -107,7 +107,7 @@ impl Scrim {
 /// `animate level`: 150ms to take the dim, 200ms with a 100ms delay to give it
 /// back, both `ease-out-quad`.
 ///
-/// Slint reads the duration *and* the delay off the direction of the fade, and
+/// The duration *and* the delay follow the direction of the fade, and
 /// [`iced::animation::Animation`] carries one duration and one delay for both
 /// directions, so a transition keeps its own origin, start and timing instead.
 #[derive(Debug)]

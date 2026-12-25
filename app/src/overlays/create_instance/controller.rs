@@ -2,23 +2,22 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/dialogs/create_instance/`: the new-instance dialog, its three
+//! The new-instance dialog, its three
 //! screens and the form behind them.
 //!
-//! The `.slint` adapter kept this in one script: it fetched the Minecraft
-//! manifest and the four loader lists, held the form in `CreateInstanceState`,
-//! and wrote the instance on `create()`. Here the same state is one struct, and
-//! every asynchronous answer comes back as a message so a late reply is dropped
-//! rather than applied to a form the player already changed.
+//! The dialog fetches the Minecraft manifest and the four loader lists, holds the
+//! form in one struct, and writes the instance on creation. Every asynchronous
+//! answer comes back as a message so a late reply is dropped rather than applied
+//! to a form the player already changed.
 //!
-//! Three things the `.slint` got from its own machinery and the caller owes here:
+//! Three things the caller owes here:
 //!
-//! * **The step machine.** `changed step` and its two timers (80ms out, then 16ms
+//! * **The step machine.** The step's two timers (80ms out, then 16ms
 //!   to settle) are driven by [`Message::Leave`] and [`Message::Arrive`], which
 //!   the shell schedules; the screen mounted is `shown`, the screen asked for is
 //!   `step`, and a step asked for while leaving turns the zoom around.
-//! * **The version and loader icons.** The `.slint` resolves them with
-//!   `@image-url`; here they are loaded once out of `assets/images/`.
+//! * **The version and loader icons.** They are loaded once out of
+//!   `assets/images/`.
 //! * **The background picker.** `pick-background` opens the platform's panel,
 //!   writes the path back and decodes the picture.
 //!
@@ -48,7 +47,7 @@ use crate::overlays::create_instance::{
 use crate::overlays::dialogs::shell::Dialog as Shell;
 use crate::shared::Shared;
 
-/// The dialog's panel size, which `create-instance.slint` pins at 480×480.
+/// The dialog's panel size, 480×480.
 const DIALOG_WIDTH: f32 = 480.0;
 const DIALOG_HEIGHT: f32 = 480.0;
 
@@ -619,7 +618,7 @@ impl CreateInstance {
         self.generation = generation;
     }
 
-    /// The screen's zoom phase, as the `.slint` passes it down.
+    /// The screen's zoom phase.
     fn phase(&self) -> Phase {
         if self.leaving {
             Phase::Leave

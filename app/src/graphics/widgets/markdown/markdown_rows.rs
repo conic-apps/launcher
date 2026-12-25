@@ -2,38 +2,29 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/graphics/markdown/markdown-view.slint`: the rows of a document's display
-//! list, and the palette-slot resolver that coloured them.
+//! The rows of a document's display list, and the palette-slot resolver that
+//! colours them.
 //!
-//! The `.slint` half of the renderer only drew. A Rust engine in `app/src/ui/`
-//! measured every run, broke every line and handed these components positioned
-//! boxes to paint; iced's markdown widget measures, breaks and places a document
-//! itself, which is why [`crate::graphics::widgets::markdown::markdown_view`] draws one with iced's
-//! own widgets and never asks for a display list. The rows are ported anyway —
-//! they are the `.slint` file's declarations, and a caller rendering a list of its
-//! own has nothing else to paint it with.
+//! [`crate::graphics::widgets::markdown::markdown_view`] draws a document with
+//! iced's markdown widget and never asks for a display list; these rows are for a
+//! caller rendering a list of its own.
 //!
-//! What the port cannot carry, and where each part went:
+//! What a row cannot carry:
 //!
 //! * `x` and `y` — an item's place in the document. iced lays a widget out where
 //!   its container puts it; a row therefore draws at the origin of the cell it is
-//!   given, and the two coordinates are kept only so a caller mirroring the
-//!   engine's list does not lose them.
+//!   given, and the two coordinates are kept only so a caller mirroring a display
+//!   list does not lose them.
 //! * The absolute box of a *text* row. [`MdText`] lets its glyphs size it, the way
-//!   every iced text does, and keeps the parts that are not geometry: `wrap:
-//!   no-wrap` becomes [`Wrapping::None`], `overflow: clip` is the parent's clip,
-//!   and `vertical-alignment: center` centres the glyphs in whatever height the
-//!   cell has.
-//! * The `kind` field of an item (`"text"` or `"rect"`). A display list needs it
-//!   because one vector holds both; a widget tree does not, because the row's kind
-//!   is its Rust type — [`MdText`] or [`MdRect`].
-//! * `MdImage` and `MdSectionRow` are the view's own: they draw their content from
-//!   a bitmap and a section, so they live beside the renderer in
-//!   [`crate::graphics::widgets::markdown::markdown_view`].
+//!   every iced text does, and keeps the parts that are not geometry: `no-wrap`
+//!   becomes [`Wrapping::None`], `clip` is the parent's clip, and centred
+//!   vertical alignment centres the glyphs in whatever height the cell has.
+//! * The `kind` field of an item (`"text"` or `"rect"`): a widget tree does not
+//!   need it, because the row's kind is its Rust type — [`MdText`] or [`MdRect`].
 //!
-//! [`MdText`] and [`MdRect`] stay what the `.slint` wrappers were: a run of glyphs
-//! in one style, and a rounded box filled or outlined. [`MdLink`] is the transparent
-//! box that takes a link's press and reveals its rule.
+//! [`MdText`] and [`MdRect`] are a run of glyphs in one style, and a rounded box
+//! filled or outlined. [`MdLink`] is the transparent box that takes a link's press
+//! and reveals its rule.
 
 use iced::advanced::text::Wrapping;
 use iced::border::Radius;
@@ -46,7 +37,7 @@ use iced::{
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::markdown::markdown_types::MarkdownPalette;
 
-/// The `.slint` link rule's `height: 1px`.
+/// The link rule's `height: 1px`.
 const RULE_THICKNESS: f32 = 1.0;
 
 /// One item of the engine's display list, in paint order.
@@ -93,9 +84,8 @@ pub struct MdItem<'a> {
 
 /// The palette slot a run's `color` names.
 ///
-/// The `.slint` view resolved the name the engine had written into an item; the
-/// port keeps the same table, because a name is the one thing a display list can
-/// carry that a theme can still change the meaning of. A name that resolves to
+/// A name is the one thing a display list can carry that a theme can still change
+/// the meaning of. A name that resolves to
 /// nothing falls back to the text colour, so a missing slot shows the wrong tint
 /// rather than nothing.
 pub struct MarkdownColors;
@@ -130,8 +120,7 @@ impl MarkdownColors {
 
 /// A run of glyphs in one style.
 ///
-/// The `.slint` component's `text` was the engine's line, already broken; the iced
-/// one is given the same string and told not to break it either.
+/// The text is the line already broken, and is told not to break it again.
 pub struct MdText<'a> {
     item: MdItem<'a>,
     text_color: Color,
@@ -143,9 +132,9 @@ impl<'a> MdText<'a> {
     pub fn new(tokens: Tokens, item: MdItem<'a>) -> Self {
         Self {
             item,
-            // `text-color: black`, the `.slint` property's own default: the view
-            // that draws a document resolves `item.color` against its palette and
-            // passes the result here.
+            // `text-color: black` is the default: the view that draws a document
+            // resolves `item.color` against its palette and passes the result
+            // here.
             text_color: Color::BLACK,
             // `family: ""` stands for the window's default face and
             // `mono-family: "monospace"` for the code one; the theme registers
@@ -217,8 +206,8 @@ pub struct MdRect<'a> {
 }
 
 impl<'a> MdRect<'a> {
-    /// `fill` and `outline` default to transparent, as the `.slint` properties do:
-    /// a box that is neither filled nor outlined is a clip, not a paint.
+    /// `fill` and `outline` default to transparent: a box that is neither filled
+    /// nor outlined is a clip, not a paint.
     pub fn new(item: MdItem<'a>) -> Self {
         Self {
             item,
@@ -284,8 +273,8 @@ impl<'a, Message> MdLink<'a, Message> {
     pub fn new(box_item: MdItem<'a>) -> Self {
         Self {
             box_item,
-            // `link-color: black`, the `.slint` property's default; the view that
-            // draws a document passes its palette's `link` slot here.
+            // `link-color: black` is the default; the view that draws a document
+            // passes its palette's `link` slot here.
             link_color: Color::BLACK,
             // `hovered-id: ""`: nothing is hovered, so no rule is drawn.
             hovered_id: "",

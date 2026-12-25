@@ -2,21 +2,19 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/game/footer.slint`: the bottom bar — the three content entries on the
+//! The bottom bar — the three content entries on the
 //! left, new instance and install pack on the right, over the background music's
 //! visualiser.
 //!
 //! The three components are [`FooterButton`], [`ContentTile`] and
-//! [`GameFooterBar`]. What the `.slint` file reads from `GameState`,
-//! `AppConfig.show-visualizer` and `MusicState` arrives as properties; the strings
-//! `@tr()` builds are this module's constants, since the iced frontend has no
-//! message catalogue yet.
+//! [`GameFooterBar`]. The state they draw arrives as properties; the strings are
+//! this module's constants, since the iced frontend has no message catalogue yet.
 //!
 //! What the port carries, and what stands in:
 //!
 //! * The bar's own box is `height: 42px` with the tiles and the two buttons drawn
-//!   *above* it — a child of a Slint element is not clipped to it. A `view` cannot
-//!   paint outside the box it is given, so this block is 56px tall: the 14px the
+//!   *above* it. A `view` cannot paint outside the box it is given, so this block
+//!   is 56px tall: the 14px the
 //!   tiles rise above the bar, over the bar's own 42px at the bottom. The caller
 //!   stacks it on the window's bottom edge, where nothing else moves.
 //! * The intro: the bar slides up from 56px over 600ms, the tiles fade in over
@@ -141,7 +139,7 @@ fn label_packs() -> &'static str {
     crate::i18n::game::game_footer_bar::resource_packs()
 }
 
-/// `@tr("New instance")`.
+/// `New instance`.
 fn label_new_instance() -> &'static str {
     crate::i18n::game::game_footer_bar::new_instance()
 }
@@ -283,8 +281,7 @@ impl<'a> ContentTile<'a> {
         self
     }
 
-    /// `accent`: the glyph's colour. The `.slint` file gives it no default, so an
-    /// unset accent draws `Theme.default-text-color`.
+    /// `accent`: the glyph's colour, defaulting to the theme's text colour.
     pub fn accent(mut self, accent: Color) -> Self {
         self.accent = Some(accent);
         self
@@ -650,7 +647,7 @@ pub struct GameFooterBar<'a> {
 }
 
 impl<'a> GameFooterBar<'a> {
-    /// The `.slint` component's defaults: no instance, no visualiser and no
+    /// The defaults: no instance, no visualiser and no
     /// spectrum.
     pub fn new() -> Self {
         Self {

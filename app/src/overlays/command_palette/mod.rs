@@ -2,13 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/command-palette.slint`: the search palette that hangs out of the
+//! The search palette that hangs out of the
 //! title bar, with its results list and key hints.
 //!
-//! The `.slint` file reads `CommandPaletteState` for both its data and its
-//! selection, and handles keys in a `FocusScope`. The port takes the data as
-//! fields of [`CommandPaletteOverlay`], reports each interaction as its own
-//! [`Message`], and leaves keys to the caller: iced has no ancestor key capture,
+//! The overlay takes its data as fields of [`CommandPaletteOverlay`], reports
+//! each interaction as its own [`Message`], and leaves keys to the caller: iced
+//! has no ancestor key capture,
 //! so an overlay's keys come from a `keyboard` subscription and are dispatched
 //! into the same variants ([`Message::MoveSelection`], [`Message::Escape`],
 //! [`Message::BackToRoot`], [`Message::Submit`]).
@@ -185,10 +184,10 @@ const PANEL_SHADOW_BLUR: f32 = 50.0;
 /// `selection-background-color: Theme.default-text-color.with-alpha(0.3)`.
 const SELECTION_ALPHA: f32 = 0.3;
 
-/// `@tr("Search")`, the fallback placeholder when the caller resolves none.
+/// `Search`, the fallback placeholder when the caller resolves none.
 const SEARCH: &str = "Search";
 
-/// Slint's `Color.transparentize`.
+/// Scales the alpha by `1 - amount`.
 fn transparentize(color: Color, amount: f32) -> Color {
     Color {
         a: color.a * (1.0 - amount),
@@ -196,12 +195,11 @@ fn transparentize(color: Color, amount: f32) -> Color {
     }
 }
 
-/// One result: `PaletteItem` in `globals/command-palette.slint`.
+/// One result.
 ///
-/// `title-kind`, `subtitle-kind` and `section-kind` are kept beside the text
-/// they classify because the `.slint` resolves them through `CommandText`; the
-/// port renders what the caller already resolved and keeps the kinds for the
-/// caller's own use.
+/// `title-kind`, `subtitle-kind` and `section-kind` are kept beside the text they
+/// classify: the view renders what the caller already resolved and keeps the kinds
+/// for the caller's own use.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PaletteItem {
     key: String,
@@ -323,14 +321,14 @@ impl PaletteItem {
     }
 }
 
-/// A keyboard key cap: `KeyCap` in the `.slint` file.
+/// A keyboard key cap.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyCap {
     text: &'static str,
 }
 
 impl KeyCap {
-    /// A cap for `text`; the `.slint` file only ever gives it a literal.
+    /// A cap for `text`, which is always a literal.
     pub fn new(text: &'static str) -> Self {
         Self { text }
     }
@@ -341,9 +339,8 @@ impl KeyCap {
         self
     }
 
-    /// The cap does not measure its glyph — `width: key-text.width + 10px` has no
-    /// iced equivalent — so it pads the text instead, which keeps a one-glyph cap
-    /// close to the `.slint` width.
+    /// The cap does not measure its glyph, so it pads the text instead, which keeps
+    /// a one-glyph cap close to the design width.
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         container(
             text(self.text)
@@ -368,7 +365,7 @@ impl KeyCap {
     }
 }
 
-/// One row of the result list: `PaletteRow` in the `.slint` file.
+/// One row of the result list.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PaletteRow {
     item: PaletteItem,
@@ -378,7 +375,7 @@ pub struct PaletteRow {
 }
 
 impl PaletteRow {
-    /// A row with the `.slint` defaults: neither selected nor hovered.
+    /// A row that is neither selected nor hovered.
     pub fn new(item: PaletteItem) -> Self {
         Self {
             item,
@@ -777,8 +774,7 @@ impl From<TitleLine> for Element<'static, Message> {
     }
 }
 
-/// The state the palette draws while its list is empty, from the `.slint`'s
-/// `empty-kind` chain.
+/// The state the palette draws while its list is empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EmptyKind {
     /// Nothing to say: a sub-mode query that matched, or a mode with its own.
@@ -1247,7 +1243,7 @@ pub struct CommandPaletteOverlay {
 }
 
 impl CommandPaletteOverlay {
-    /// The `.slint` default: closed, at the root mode.
+    /// The default: closed, at the root mode.
     pub fn new() -> Self {
         Self::default()
     }
@@ -1363,7 +1359,7 @@ impl CommandPaletteOverlay {
         self
     }
 
-    /// The `.slint`'s `empty-kind` chain, in the order it tests.
+    /// The empty state, in the order it is tested.
     pub fn empty_kind(&self) -> EmptyKind {
         if self.mode == "instance-actions" && self.items.is_empty() {
             return EmptyKind::NoMatches;

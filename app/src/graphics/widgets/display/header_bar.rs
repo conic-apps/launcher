@@ -2,20 +2,18 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `graphics/display/header-bar.slint`: the title bar of a panel, with the
-//! source switcher on its right.
+//! The title bar of a panel, with the source switcher on its right.
 //!
 //! The bar is 52px of `mantle` and the caller's `title-gap` sits *below* it, so
 //! the root is taller than the bar and the bar is pinned to the top — a centred
 //! bar would split the gap above and below.
 //!
 //! The switcher's buttons are iced [`button()`]s rather than a widget of their
-//! own: the `.slint` `SourceButton` paints a different fill for hover, press and
-//! active, and those are what [`iced::widget::button::Status`] reports. The active
-//! button carries no message, so iced reports it `Disabled` and drops its pointer
-//! state — the `.slint` file disables that button's `TouchArea` for the same
-//! reason, so hovering the active source cannot shade it back to `surface-0/1`
-//! over its `surface-2`.
+//! own: a source button paints a different fill for hover, press and active, and
+//! those are what [`iced::widget::button::Status`] reports. The active button
+//! carries no message, so iced reports it `Disabled` and drops its pointer state,
+//! so hovering the active source cannot shade it back to `surface-0/1` over its
+//! `surface-2`.
 
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -279,9 +277,9 @@ impl<'a, Message> SourceButton<'a, Message> {
         let tokens = self.tokens;
         let active = self.active;
 
-        // The `.slint` `AppIcon` is a bare child of the button, so it sits at the
-        // button's own origin; an iced button with no padding places its content
-        // in the same corner.
+        // An icon is a bare child of the button, so it sits at the button's own
+        // origin; an iced button with no padding places its content in the same
+        // corner.
         let icon = AppIcon::new(tokens, self.icon())
             .size(self.icon_size())
             .color(self.tint());
@@ -410,9 +408,9 @@ mod tests {
         );
     }
 
-    /// An active button carries no message, so iced reports it `Disabled` — the
-    /// counterpart of the `.slint` file's disabled `TouchArea` — and its fill is
-    /// the active one. An inactive one is transparent until the pointer reaches it.
+    /// An active button carries no message, so iced reports it `Disabled` and its
+    /// fill is the active one. An inactive one is transparent until the pointer
+    /// reaches it.
     #[test]
     fn the_active_button_ignores_the_pointer() {
         let tokens = Tokens::default();

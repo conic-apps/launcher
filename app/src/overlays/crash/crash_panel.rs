@@ -2,24 +2,21 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/crash/crash-panel.slint`: the crash report — the instance card, the
+//! The crash report — the instance card, the
 //! runtime facts, the analysis and the log tail.
 //!
-//! `CrashState` is the caller's: every value the `.slint` file reads from it is a
-//! builder here, and the two pure functions the panel needs from `CrashText` live
-//! in this module, because it is their only caller. The strings they return are
-//! the table's own source strings.
+//! Every value the panel draws is a builder here, and the two pure functions the
+//! panel needs from `CrashText` live in this module, because it is their only
+//! caller. The strings they return are the table's own source strings.
 //!
 //! Three things the port does not carry, none of them the panel's own:
 //!
 //! * `panel-width`/`panel-height` are the shell's. `OverlayPanel` sizes its
 //!   container to the window less 150px and hands the children their box; this
 //!   panel fills whatever box it is given.
-//! * `CrashState.mono-family` names the embedded monospace face at runtime — a
-//!   Slint limitation the port does not share, because [`Tokens::mono_font`]
-//!   already resolves it.
-//! * `@tr()` resolution follows the language change in Slint; here the source
-//!   string is fixed until the i18n runtime lands.
+//! * The monospace face needs no runtime name: [`Tokens::mono_font`] already
+//!   resolves it.
+//! * The source string is fixed until the i18n runtime lands.
 //!
 //! The report scrolls as one panel: the log is a content-sized card inside the
 //! scroller, not a second scroller.
@@ -410,8 +407,7 @@ impl LogLine {
     }
 
     fn view<Message>(self, tokens: Tokens) -> Element<'static, Message> {
-        // An empty line still takes a row; Slint's `Text` needs a glyph to
-        // measure, and a space is what it was given.
+        // An empty line still takes a row.
         let content = if self.line.text.is_empty() {
             " ".to_owned()
         } else {
@@ -440,8 +436,7 @@ impl LogLine {
 /// `CrashText.summary`: the game's own description, translated when it names a
 /// cause the launcher knows.
 pub fn summary(source: &str) -> &str {
-    // The `.slint` translates this one cause; the port still hands the source
-    // back unchanged, so translating it is owed.
+    // Translating this one cause is owed; the source is handed back unchanged.
     source
 }
 

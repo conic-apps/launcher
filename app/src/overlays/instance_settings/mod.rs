@@ -2,24 +2,22 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/instance-settings.slint`: the instance settings overlay, the card
+//! The instance settings overlay, the card
 //! that renames the instance and the ten groups of rows under it.
 //!
-//! The `.slint` reads `InstanceSettingsState` and `AppConfig` directly; the port
-//! takes the same values as [`InstanceSettingsConfig`] and reports every edit as
-//! a [`Message`] carrying the new value, because a iced property is one-way.
-//! `changed()` is therefore not one callback but the save the caller performs on
-//! whichever field a message names, and `set-specific(…)` arrives as
+//! The overlay takes its values as [`InstanceSettingsConfig`] and reports every
+//! edit as a [`Message`] carrying the new value, because an iced property is
+//! one-way. The save is therefore the caller's to perform on whichever field a
+//! message names, and the specific-JVM toggle arrives as
 //! [`Message::SpecificToggled`].
 //!
 //! The controller layer wraps [`InstanceSettings`] in `OverlayPanel`, with the
-//! scrim's press as [`controller::Message::Closed`]. `panel-visible` is
-//! `InstanceSettingsState.visible`, which the caller owns, and the panel's size
-//! comes from the window it is measured against — the `.slint` read
-//! `root.width`/`root.height`, which a `view` cannot measure.
+//! scrim's press as [`controller::Message::Closed`]. Visibility is the caller's,
+//! and the panel's size comes from the window it is measured against, which a
+//! `view` cannot measure.
 //!
-//! What the `.slint` does and a `view` cannot is in `overlay_panel.rs`'s own
-//! module docs: the entrance, its four wave sheets and `disappeared`. The overlay
+//! What a `view` cannot do is in `overlay_panel.rs`'s own module docs: the
+//! entrance, its four wave sheets and the leave settle. The overlay
 //! holds no other animation.
 
 pub mod controller;
@@ -49,8 +47,8 @@ const TITLE_SIZE: f32 = 16.0;
 const INK_ALPHA: f32 = 0.9;
 const INLINE_LABEL_SIZE: f32 = 12.0;
 
-/// The spacers the `.slint` writes as rectangles: 16px under the title bar, 4px
-/// at the top of the body, 12px under the card and 16px at its foot.
+/// The spacers: 16px under the title bar, 4px at the top of the body, 12px under
+/// the card and 16px at its foot.
 const GAP_BELOW_TITLE: f32 = 16.0;
 const GAP_BODY_TOP: f32 = 4.0;
 const GAP_BELOW_CARD: f32 = 12.0;
@@ -220,13 +218,13 @@ fn reset_description() -> &'static str {
     crate::i18n::instance_settings::instance_settings::resetting_this_instance_will_lose_all_saves_resource_packs_and_other_game_data_only_instance_configuration_will_be_preserved()
 }
 
-/// `@tr("Images")`: the label `pick-background` passes to the native picker, so
+/// `Images`: the label `pick-background` passes to the native picker, so
 /// the caller hands its picker the same word.
 pub fn pick_background_label() -> &'static str {
     crate::i18n::instance_settings::instance_settings::images()
 }
 
-/// The `.slint`'s `options` and `display-name` of the garbage-collector select.
+/// The garbage-collector select's options.
 const GC_OPTIONS: [&str; 4] = ["G1", "Z", "Parallel", "Serial"];
 
 /// What the overlay reads out of `InstanceSettingsState`, plus the one
@@ -760,8 +758,8 @@ fn text_row<'a>(
         )
 }
 
-/// What the overlay's rows report. Every `changed()` the `.slint` raised is the
-/// caller's save, so each field that raises one names itself here.
+/// What the overlay's rows report. Each field that raises a save names itself
+/// here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
     /// The card's in-place field.
@@ -770,7 +768,7 @@ pub enum Message {
     NameEditStarted,
     /// `name-edited`: the field was committed, which is `changed()`.
     NameEdited,
-    /// `pick-background(@tr("Images"))`; see [`pick_background_label()`].
+    /// `pick-background("Images")`; see [`pick_background_label()`].
     PickBackground,
     RemoveBackground,
     BackgroundDarknessChanged(i32),

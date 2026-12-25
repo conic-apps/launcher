@@ -17,7 +17,7 @@ pkgdesc='A small, fast, and nimble Minecraft launcher'
 arch=('x86_64' 'aarch64')
 url='https://github.com/conic-apps/launcher'
 license=('GPL-3.0-only' 'LicenseRef-Conic-Additional-Terms')
-# The Slint/winit runtime. These are the libraries the binary actually opens:
+# The winit runtime. These are the libraries the binary actually opens:
 #   fontconfig     — `fontique`, for the interface's own text layout
 #   libxkbcommon   — winit's keymap handling
 #   libx11, libxcb — winit's X11 backend (x11-dl and the pure-Rust x11rb)
@@ -90,7 +90,7 @@ prepare() {
   cd "$_root"
 
   # Rust dependencies only. There is no `pnpm install` and no `.npmrc` to realign:
-  # the app is a Slint/Rust binary with no frontend build step at all.
+  # the app is a Rust binary with no frontend build step at all.
   cargo fetch --locked --target "$CARCH-unknown-linux-gnu"
 }
 

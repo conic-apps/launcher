@@ -2,15 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `graphics/settings/setting-reveal.slint`: a group of settings rows revealed
-//! by a switch elsewhere in the group.
+//! A group of settings rows revealed by a switch elsewhere in the group.
 //!
 //! Unlike `SettingCollapse` this owns no open/closed state and draws no header:
 //! the boolean comes from the caller, so a row above can drive the rows in the
 //! slot.
 //!
-//! Neither obvious iced spelling of the `.slint` trick works either. The rows
-//! cannot be left out of the tree — a `visible: false` element still occupies its
+//! Neither obvious iced spelling works. The rows cannot be left out of the tree
+//! — a `visible: false` element still occupies its
 //! layout cell, so the rows below never move up — so the rows are always laid
 //! out, and the reveal is the height they are drawn and measured at. iced cannot
 //! animate a height: a widget's height is fixed once the tree is laid out, and a
@@ -19,9 +18,9 @@
 //! of the animation asks for both a redraw and a layout: the redraw moves the
 //! clip, the layout moves the rows below.
 //!
-//! The `opacity` the `.slint` file animates alongside the height is the one part
-//! that is not reproduced. iced has no per-element opacity — a layer clips but
-//! does not fade, and the rows are the caller's elements, whose colours this
+//! The `opacity` that would animate alongside the height is the one part that is
+//! not reproduced. iced has no per-element opacity — a layer clips but does not
+//! fade, and the rows are the caller's elements, whose colours this
 //! widget cannot reach. The fade is therefore dropped rather than approximated;
 //! the rows appear as the clip opens.
 
@@ -36,7 +35,7 @@ use iced::{
     Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse, window,
 };
 
-/// The `.slint` file's `duration: 200ms`.
+/// The reveal's 200ms duration.
 const DURATION: Duration = Duration::from_millis(200);
 
 /// The shortest gap between two relayouts while the height animates.
@@ -58,7 +57,7 @@ pub struct SettingReveal<'a, Message> {
 }
 
 impl<'a, Message> SettingReveal<'a, Message> {
-    /// A group with no rows, shown — the `.slint` `shown` default.
+    /// A group with no rows, shown.
     ///
     /// Nothing paints here, so the constructor takes no [`Tokens`](crate::graphics::Tokens): the
     /// wrapper's background is transparent and its one animated property that

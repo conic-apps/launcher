@@ -45,7 +45,7 @@ pub const EVENT_POLL_INTERVAL: Duration = Duration::from_millis(100);
 pub const RECONCILE_EVERY: u32 = 5;
 
 /// Called from the poll thread, so whatever it closes over has to be
-/// `Send + Sync`; the app marshals the event onto the Slint event loop itself.
+/// `Send + Sync`; the app marshals the event onto its own event loop.
 pub type EventSink = shared::Sink<SessionEvent>;
 
 pub struct NexusService {

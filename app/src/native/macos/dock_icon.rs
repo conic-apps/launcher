@@ -4,8 +4,7 @@
 
 //! Sets the macOS Dock and app-switcher icon.
 //!
-//! Moved across unchanged: it is AppKit, not Slint — only its call site was the
-//! Slint window. Windows and Linux set theirs through the window's icon instead.
+//! Windows and Linux set theirs through the window's icon instead.
 
 /// Whether the running bundle names an icon of its own; false for an unpackaged
 /// run, which is the one case the embedded PNG is for.

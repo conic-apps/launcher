@@ -2,16 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/screens/game/install.rs` and `install_progress.rs`, as a projection: the
-//! install crate's stages become the strip beside the launch button, and the task
-//! centre's view of the instance becomes that button's three states.
+//! The install crate's stages become the strip beside the launch button, and the
+//! task centre's view of the instance becomes that button's three states.
 //!
-//! The `.slint` files split this in two: `install_progress.rs` turned an
-//! [`InstallProgress`] and the instance's loader name into eight `GameState`
-//! properties, and `instance-summary.slint`'s `GameInstallText.description`
-//! turned those into the strip's sentence in the catalogue's language. Here the
-//! two join: [`InstallView`] is the stage, [`InstallView::description`] is the
-//! sentence, and [`InstallPhase`] is the button.
+//! [`InstallView`] is the stage, [`InstallView::description`] is the strip's
+//! sentence in the catalogue's language, and [`InstallPhase`] is the button.
 //!
 //! What the controller still owes, recorded so the port does not rediscover it:
 //!
@@ -193,8 +188,8 @@ impl InstallView {
                 crate::i18n::game::game_install_text::downloading_installer_in(catalog),
                 &[&self.name],
             ),
-            // The `.slint` sentence is the plain one with the counts appended,
-            // which is why the two are one entry rather than two.
+            // The sentence is the plain one with the counts appended, which is why
+            // the two are one entry rather than two.
             "download-installer-progress" => format!(
                 "{} {} / {}",
                 crate::i18n::fill(
@@ -218,8 +213,8 @@ impl InstallView {
                 crate::i18n::game::game_install_text::running_installer_in(catalog),
                 &[&self.name, &self.message],
             ),
-            // The `.slint` file's fallthrough, kept so an unmapped stage reads
-            // "Preparing" rather than blank.
+            // The fallthrough, so an unmapped stage reads "Preparing" rather than
+            // blank.
             _ => crate::i18n::launch::launch_view::preparing_in(catalog).to_string(),
         }
     }

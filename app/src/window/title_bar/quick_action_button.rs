@@ -2,19 +2,16 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `window/title-bar/quick-action-button.slint`: the field that opens the
-//! command palette.
+//! The field that opens the command palette.
 //!
-//! The `.slint` component publishes `content-width` so the title bar can size the
-//! wrapper it sits in. iced measures while laying out and cannot hand a number
-//! back to a parent, so the widget shrinks to that width itself: a parent that
-//! pins a width gets the `.slint` component's own `width: 100%` behaviour, and a
-//! parent that does not gets the published width. `clip: true` is a layer, which
-//! clips the placeholder to the same rectangle.
+//! The field publishes a width so the title bar can size the wrapper it sits in.
+//! iced measures while laying out and cannot hand a number back to a parent, so
+//! the widget shrinks to that width itself: a parent that pins a width gets
+//! `width: 100%` behaviour instead, and a parent that does not gets the published
+//! width. A clipping layer clips the placeholder to the same rectangle.
 //!
 //! The hotkey chip is painted by the widget rather than wrapped in a container:
-//! its width comes from the text it holds. The glyph is the `.slint` component's
-//! own `AppIcon { name: "search" }` and stays fixed, as it is there.
+//! its width comes from the text it holds. The glyph is fixed at 20px.
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Quad};
@@ -99,8 +96,8 @@ where
                     tokens.default_text_color,
                     LABEL_TRANSPARENTIZE,
                 ))
-                // The `.slint` `Text` is never given a width: it lays out at its
-                // preferred width and the field is sized around it.
+                // The text is never given a width: it lays out at its preferred
+                // width and the field is sized around it.
                 .wrapping(Wrapping::None)
                 .into(),
             chip: None,

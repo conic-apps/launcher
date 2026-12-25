@@ -2,14 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/description-tooltip.slint`: the full text behind a pinned setting
+//! The full text behind a pinned setting
 //! description, on hover.
 //!
 //! Mounted at the app root because the settings collapse and scroll area would
 //! clip it. It is anchored to the description's window position, not the pointer,
 //! and grows upwards when there is no room below.
 //!
-//! What the `.slint` does that this port cannot:
+//! What iced cannot express here:
 //!
 //! * The 200ms `cubic-bezier(0.215, 0.61, 0.355, 1)` growth between one line and
 //!   the wrapped height, and the fade that comes with it. iced applies no
@@ -72,7 +72,7 @@ pub struct DescriptionTooltipOverlay {
 }
 
 impl DescriptionTooltipOverlay {
-    /// The `.slint` defaults: closed, anchored at the origin, a 2px frame,
+    /// The defaults: closed, anchored at the origin, a 2px frame,
     /// 10px/8px padding and an 18px description line.
     pub fn new() -> Self {
         Self {
@@ -96,8 +96,8 @@ impl DescriptionTooltipOverlay {
         self
     }
 
-    /// Whether the panel is up. The `.slint` phase machine, its timers and the
-    /// height reveal are the caller's.
+    /// Whether the panel is up. The phase machine, its timers and the height
+    /// reveal are the caller's.
     pub fn shown(mut self, shown: bool) -> Self {
         self.shown = shown;
         self
@@ -143,8 +143,8 @@ impl DescriptionTooltipOverlay {
         self
     }
 
-    /// `collapsed-height`: one description line plus the insets, which is where
-    /// the `.slint` starts the reveal from.
+    /// `collapsed-height`: one description line plus the insets, where the reveal
+    /// starts from.
     pub fn collapsed_height(&self) -> f32 {
         let inset = self.frame_width + self.padding_v;
         self.description_line_height + 2.0 * inset
@@ -207,8 +207,7 @@ impl DescriptionTooltipOverlay {
             self.anchor_y
         };
 
-        // The `.slint` places the panel at an absolute `x`/`y`; iced pads it in
-        // from the top-left corner of the window instead.
+        // The panel is padded in from the top-left corner of the window.
         container(panel)
             .width(Length::Fill)
             .height(Length::Fill)

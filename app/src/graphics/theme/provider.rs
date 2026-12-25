@@ -2,20 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/graphics/theme.slint`: `ThemeProvider`, the component that produced the
-//! design tokens and interpolated them when the theme changed.
+//! [`ThemeProvider`]: the design tokens' interpolation when the theme changes.
 //!
-//! Slint holds the tokens in a `Theme` global as animatable properties, and a
-//! global cannot animate — it has no element of its own — so `ThemeProvider` was
-//! instanced once at the app root: it read the active flavor, built each token
-//! from it, animated the colors and pushed every value into `Theme`, including the
-//! per-frame steps of an animation. iced has no global to push into: the tokens
-//! reach a `view` as a [`Tokens`] value, so what is left of the component is the
-//! interpolation. It is a value too — [`ThemeProvider`], holding a
-//! [`ThemeTransition`] between two token sets and handing out the interpolated
+//! The tokens reach a `view` as a [`Tokens`] value; a [`ThemeProvider`] holds a
+//! [`ThemeTransition`] between two token sets and hands out the interpolated
 //! one.
-//!
-//! The rules the `.slint` file states, kept:
 //!
 //! * Only a *user-made* change eases. Startup moves the theme twice before the
 //!   first frame — to the configured one, then to what the platform reports — and
@@ -23,18 +14,11 @@
 //!   tokens it is made with say `transitions-enabled`.
 //! * 47 colors animate, over `transitions-duration` with CSS `ease`. Everything
 //!   else — the two radii, `latte-lavender`, the font sizes and weights, and the
-//!   flags themselves — arrives with the target's value on the first frame, which
-//!   is what `Theme` did by leaving them out of its `animate` list.
-//! * A change that moves no color starts nothing. Arming the transition is such a
-//!   change: it touches no animated property, so the `.slint` bindings have
-//!   nothing to interpolate.
+//!   flags themselves — arrives with the target's value on the first frame.
+//! * A change that moves no color starts nothing: arming the transition touches
+//!   no animated property, so there is nothing to interpolate.
 //!
-//! Not ported, because the platform plumbing around the component owns it: the
-//! 100ms `startup-timer` and the `caption-dark-changed` callback, which tell the
-//! window adapter what the Windows caption buttons should draw, and the 48
-//! `changed` forwarders, which existed only because a component cannot bind a
-//! global. Resolving which flavor is active — the `Theme` global's `active` and
-//! `high-contrast` bindings, which read the configuration and the operating
+//! Resolving which flavor is active — from the configuration and the operating
 //! system's own scheme — is the composition root's, and arrives here as a
 //! [`Tokens`] built with [`crate::graphics::theme::Tokens::new`].
 

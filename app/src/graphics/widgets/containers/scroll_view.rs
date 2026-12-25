@@ -2,23 +2,21 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `containers/scroll-view.slint` and `containers/scroll-view-horizontal.slint`:
-//! the vertical and the horizontal scroll container, each with a slim scrollbar.
+//! The vertical and the horizontal scroll container, each with a slim scrollbar.
 //!
 //! iced's [`scrollable`](mod@iced::widget::scrollable) owns the scrolling
-//! engine — the `.slint` behaviour: a wheel notch advances an eased target,
-//! trackpad and momentum deltas move the offset directly, and the scrollbar's
-//! track, inset, minimum thumb, hover growth and press scale match the original.
-//! These components configure it with the `.slint` measurements and colours, add
-//! the background-click hook, the programmatic scroll, and the read-outs a call
-//! site computes against ([`content_y`] and [`content_height`] for the vertical
-//! one, [`content_x`] and [`content_width`] for the horizontal one).
+//! engine: a wheel notch advances an eased target, trackpad and momentum deltas
+//! move the offset directly, and the scrollbar's track, inset, minimum thumb,
+//! hover growth and press scale are the design system's. These components
+//! configure it with the design system's measurements and colours, add the
+//! background-click hook, the programmatic scroll, and the read-outs a call site
+//! computes against ([`content_y`] and [`content_height`] for the vertical one,
+//! [`content_x`] and [`content_width`] for the horizontal one).
 //!
-//! The content slot is one [`Element`], so the `VerticalLayout` / `HorizontalLayout`
-//! each `.slint` component puts around its `@children` is the caller's: a
-//! `column!` or `row!` that brings the spacing, the cross-axis alignment, and the
-//! `Fill` the `.slint` expresses as `width: parent.width` (vertical) or
-//! `height: parent.height` (horizontal).
+//! The content slot is one [`Element`], so the `VerticalLayout` /
+//! `HorizontalLayout` around the children is the caller's: a `column!` or `row!`
+//! that brings the spacing, the cross-axis alignment, and the `Fill` expressed as
+//! `width: parent.width` (vertical) or `height: parent.height` (horizontal).
 
 use iced::advanced::text;
 use iced::widget::MouseArea;
@@ -40,11 +38,11 @@ const SCROLLBAR_INSET_BOTTOM: f32 = 4.0;
 /// which overhangs it.
 const SCROLLBAR_THICKNESS: f32 = 6.0;
 
-/// The `.slint` gives the thumb 8px at rest and 10px while hovered or pressed.
+/// The thumb is 8px at rest and 10px while hovered or pressed.
 const THUMB_THICKNESS: f32 = 8.0;
 const THUMB_THICKNESS_HOT: f32 = 10.0;
 
-/// `thumb-height` / `thumb-width`: the `.slint`'s 32px minimum.
+/// The thumb's 32px minimum length.
 const THUMB_MIN_LENGTH: f32 = 32.0;
 
 /// The smoothing rate the original Lenis container uses.
@@ -94,10 +92,10 @@ where
         }
     }
 
-    /// The height the scroll area takes. The `.slint`'s `height: 100%` is the
-    /// default; a panel that must hug its content instead — the account summary,
-    /// whose `.slint` grows its box to `content.preferred-height` — passes
-    /// [`Length::Shrink`] and caps it with the container's `max_height`.
+    /// The height the scroll area takes. [`Length::Fill`] is the default; a panel
+    /// that must hug its content instead — the account summary, which grows its
+    /// box to its content's preferred height — passes [`Length::Shrink`] and caps
+    /// it with the container's `max_height`.
     pub fn height(mut self, height: Length) -> Self {
         self.height = height;
         self
@@ -149,9 +147,8 @@ where
     /// `background-clicked`: a press on the scroll area that no control inside it
     /// took.
     ///
-    /// The `.slint` component also clears the focus manager here; iced keeps focus
-    /// in the widget tree, so the call site that handles this message clears it
-    /// with `operation::focusable::unfocus()`.
+    /// iced keeps focus in the widget tree, so the call site that handles this
+    /// message clears it with `operation::focusable::unfocus()`.
     pub fn on_background_clicked(mut self, message: Message) -> Self {
         self.on_background_clicked = Some(message);
         self
@@ -196,8 +193,8 @@ where
                 .inset_end(self.scrollbar_bottom)
         };
 
-        // `width: 100%; height: 100%; clip: true`. No `spacing`: the `.slint`
-        // rail floats over the content rather than taking a column of its own.
+        // `width: 100%; height: 100%; clip: true`. No `spacing`: the rail floats
+        // over the content rather than taking a column of its own.
         let height = self.height;
 
         let scrollable = iced::widget::scrollable(self.content)
@@ -214,8 +211,7 @@ where
             None => scrollable,
         };
 
-        // A press reaches this only when the content did not capture it, the rule
-        // the `.slint` gets from a grabbed `TouchArea`.
+        // A press reaches this only when the content did not capture it.
         match self.on_background_clicked {
             Some(message) => MouseArea::new(scrollable).on_press(message).into(),
             None => scrollable.into(),
@@ -306,9 +302,8 @@ where
 
     /// A press on the scroll area that no control inside it took.
     ///
-    /// The `.slint` component handles this press only to clear the focus manager,
-    /// which a view cannot do in iced; the message is where a call site clears it,
-    /// with `operation::focusable::unfocus()`.
+    /// A view cannot clear focus itself; the message is where a call site clears
+    /// it, with `operation::focusable::unfocus()`.
     pub fn on_background_clicked(mut self, message: Message) -> Self {
         self.on_background_clicked = Some(message);
         self

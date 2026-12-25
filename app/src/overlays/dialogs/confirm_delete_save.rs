@@ -2,9 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `dialogs/confirm-delete-save.slint`: the confirmation for deleting a save.
+//! The confirmation for deleting a save.
 //!
-//! The Chinese source text is kept inside `@tr`, so an untranslated locale still
+//! The Chinese source text is the source string, so an untranslated locale still
 //! reads it.
 
 use iced::Element;
@@ -13,7 +13,7 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `@tr("ConfirmDeleteSave" => "存档文件夹将永久删除，这是最后的反悔机会")`.
+/// `存档文件夹将永久删除，这是最后的反悔机会`.
 fn detail() -> &'static str {
     crate::i18n::dialogs::confirm_delete_save::delete_save_warning()
 }
@@ -22,7 +22,7 @@ fn cancel() -> &'static str {
     crate::i18n::dialogs::confirm_delete_save::wait_a_moment()
 }
 
-/// `@tr("ConfirmDeleteSave" => "确认删除")`.
+/// `确认删除`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::confirm_delete_save::confirm_delete()
 }
@@ -37,7 +37,7 @@ pub struct ConfirmDeleteSave<'a> {
 }
 
 impl<'a> ConfirmDeleteSave<'a> {
-    /// The `.slint` defaults: closed, no name, no folder, and nothing in flight.
+    /// The defaults: closed, no name, no folder, and nothing in flight.
     pub fn new() -> Self {
         Self::default()
     }
@@ -99,8 +99,8 @@ pub enum Message {
     Confirm,
 }
 
-/// `@tr("ConfirmDeleteSave" => "是否确认删除存档「{}」？", root.save-name)`, the
-/// `「`/`」` being CJK quotation marks and not braces.
+/// The "是否确认删除存档「{}」？" title, the `「`/`」` being CJK quotation marks and
+/// not braces, with the save name interpolated.
 fn title(save_name: &str) -> String {
     crate::i18n::dialogs::confirm_delete_save::confirm_delete_save().replace("{}", save_name)
 }

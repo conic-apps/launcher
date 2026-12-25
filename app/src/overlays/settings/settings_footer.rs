@@ -2,13 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `settings/settings-footer.slint`: the app's name, version, copyright and the
+//! The app's name, version, copyright and the
 //! Mojang disclaimer, below the drawer's last section.
 //!
 //! The logo is `@image-url("../../assets/logo-flat.svg")` `colorize`d with
 //! `Theme.text`, so the caller passes an SVG handle and the footer tints it.
-//! The disclaimer is one rich-text paragraph with its single link inline,
-//! matching the `.slint` `StyledText`.
+//! The disclaimer is one rich-text paragraph with its single link inline.
 
 use iced::advanced::text::Wrapping;
 use iced::widget::text::Span;
@@ -214,7 +213,7 @@ mod tests {
         assert_eq!(section.as_widget().size_hint().width, Length::Fill);
     }
 
-    /// The disclaimer links where the `.slint` sends it.
+    /// The disclaimer links to the expected page.
     #[test]
     fn the_disclaimer_links_the_brand_guidelines() {
         assert_eq!(

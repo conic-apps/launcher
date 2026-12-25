@@ -2,12 +2,10 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/components/background/controller.rs`: which picture the window shows, and
+//! Which picture the window shows, and
 //! the cross-fade between two of them.
 //!
-//! The `.slint` side is a 1,453-line state machine around a 3D world renderer. The
-//! world is gone — the launcher draws a picture or the window colour — so what is
-//! left is the part that was never about the world:
+//! The launcher draws a picture or the window colour:
 //!
 //! **Resolution.** [`resolve`] asks three questions in order and takes the first
 //! yes: does the current instance carry a background and mark it *use as launcher
@@ -54,7 +52,7 @@ use iced::widget::image::Handle;
 
 use crate::shared::Shared;
 
-/// How long a cross-fade takes, from the `.slint` side.
+/// How long a cross-fade takes.
 pub const FADE_MS: f32 = 400.0;
 
 /// Two changes inside this window are one gesture.
@@ -177,7 +175,7 @@ impl Fade {
     }
 }
 
-/// The `.slint`'s `ease`: smoothstep, `t²(3-2t)`.
+/// CSS `ease`: smoothstep, `t²(3-2t)`.
 pub fn ease_in_out(progress: f32) -> f32 {
     let t = progress.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -1048,7 +1046,7 @@ mod tests {
     }
 
     #[test]
-    fn the_burst_window_is_the_slint_ones() {
+    fn the_burst_window_is_the_design_ones() {
         assert_eq!(BURST_MS, 500);
         assert_eq!(DEBOUNCE_MS, 200);
         assert_eq!(FADE_MS, 400.0);
@@ -1165,7 +1163,7 @@ mod tests {
 
     /// The whole fade, driven end to end: a picture is placed without a fade, a
     /// second one arrives over 400ms, and the slot it arrived in is the one shown
-    /// afterwards — which is the behaviour the `.slint` had.
+    /// afterwards.
     #[test]
     fn a_second_picture_cross_fades_over_four_hundred_milliseconds() {
         let dir = std::env::temp_dir().join("conic-background-fade");

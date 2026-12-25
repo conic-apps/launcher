@@ -2,14 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `controls/dropdown-select.slint`: the field the language picker uses, and
-//! the shared trigger the instance-list selectors also wrap.
+//! The field the language picker uses, and the shared trigger the instance-list
+//! selectors also wrap.
 //!
 //! The field itself is a custom widget because the list is not drawn beneath it:
-//! the app-root `overlays/dropdown-overlay.slint` owns the panel, its animation
-//! and its style. The field reports an open action with its window anchor, or a
-//! close action when the list it owns is already open, and its chevron turns over
-//! over 200ms `ease-in-out` with the same opacity dip as the `.slint`.
+//! the app-root dropdown overlay owns the panel, its animation and its style. The
+//! field reports an open action with its window anchor, or a close action when
+//! the list it owns is already open, and its chevron turns over 200ms
+//! `ease-in-out` with an opacity dip.
 
 use std::rc::Rc;
 
@@ -48,14 +48,14 @@ const CHEVRON_SIZE: f32 = 14.0;
 /// `Theme.default-text-color.transparentize(0.1)`, the label and the chevron.
 const LABEL: f32 = 0.9;
 
-/// `animate background { duration: 70ms }`, linear as Slint's default easing.
+/// The hover fill's 70ms ease, linear.
 const HOVER_DURATION: std::time::Duration = std::time::Duration::from_millis(70);
 
 /// `animate chevron-flip { duration: 200ms; easing: ease-in-out }`.
 const CHEVRON_DURATION: std::time::Duration = std::time::Duration::from_millis(200);
 
 /// An option of the dropdown: the key a selection reports, the label it shows
-/// and the icon the `.slint` overlay draws beside the label.
+/// and the icon the overlay draws beside the label.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DropdownOption {
     pub key: String,
@@ -96,9 +96,8 @@ pub struct DropdownSelect<'a, Message> {
 }
 
 impl<'a, Message> DropdownSelect<'a, Message> {
-    /// The `.slint` component's defaults: no placeholder, 240px wide, no value
-    /// and an `on_action` that receives [`DropdownAction::Open`] or
-    /// [`DropdownAction::Close`].
+    /// The defaults: no placeholder, 240px wide, no value, and an `on_action`
+    /// that receives [`DropdownAction::Open`] or [`DropdownAction::Close`].
     pub fn new(
         tokens: Tokens,
         options: &'a [DropdownOption],
@@ -215,7 +214,7 @@ impl<'a, Message, Renderer> DropdownTrigger<'a, Message, Renderer>
 where
     Renderer: iced::advanced::Renderer,
 {
-    /// A field with the `.slint` `value-box` chrome.
+    /// A field with the shared chrome.
     pub fn field(
         tokens: Tokens,
         width: Length,

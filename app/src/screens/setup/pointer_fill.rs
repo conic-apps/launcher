@@ -8,25 +8,25 @@
 //! The wizard draws seven of them — the language tiles, the import buttons, the
 //! footer buttons, the header's close button, the service buttons of the
 //! account-add selector, and that step's two copy boxes — and they differ only in
-//! their colours, sizes and durations. They are one widget here because the
-//! `.slint`'s `animate background` needs a `State` of its own in iced, and seven
-//! copies of that state machine is how the seven fades would drift apart.
+//! their colours, sizes and durations. They are one widget here because an
+//! animated background needs a `State` of its own, and seven copies of that state
+//! machine is how the seven fades would drift apart.
 //!
-//! The `.slint` eases the *background colour*, so the port animates one colour
-//! rather than a hover factor: it keeps the pair it is moving between and the
+//! The widget eases the *background colour*, not a hover factor: it keeps the pair
+//! it is moving between and the
 //! fraction of the way across, which is what `ThemeProvider`
 //! does for the whole palette. That also carries the changes no pointer makes —
 //! the language tile that becomes selected keeps its 200ms fade — through
 //! [`Durations::paint`].
 //!
-//! Two parts of the `.slint` are the caller's because they are its colours:
+//! Two parts are the caller's because they are its colours:
 //!
 //! * `opacity` has no iced counterpart, so [`PointerFill::opacity`] multiplies
 //!   into the fills this file draws and the caller applies the same factor to the
 //!   text or icon it puts inside.
 //! * The white "wash" the import and footer buttons layer *over* their fill is
-//!   [`PointerFill::wash`], drawn between the fill and the content — the same
-//!   order the `.slint` has it in, so the `error` variant repaints underneath it.
+//!   [`PointerFill::wash`], drawn between the fill and the content, so the `error`
+//!   variant repaints underneath it.
 
 use std::time::Duration;
 
@@ -62,7 +62,7 @@ pub(crate) struct PointerFill<'a, Message> {
 }
 
 /// The four durations a transition can take, named after the change that starts
-/// it — the `.slint` reads its own duration from the state it is moving to.
+/// it — the duration is read from the state it is moving to.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Durations {
     /// The pointer arrived, and the fill it moves to is one of `rest` / `hover`
@@ -78,8 +78,7 @@ pub(crate) struct Durations {
 }
 
 impl Durations {
-    /// A single duration for every transition, which is what the `.slint` files
-    /// with a plain `animate background { duration: 100ms }` mean.
+    /// A single duration for every transition.
     pub const fn uniform(duration: Duration) -> Self {
         Self {
             hover_in: duration,

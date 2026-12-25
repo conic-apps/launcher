@@ -2,16 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/components/filter-panel.slint`: the remote lists' search and filter
+//! The remote lists' search and filter
 //! header — a search field, its magnifier button, and one row of chips per
 //! filter. The version row is paginated by a 26px pager at each end and a track
 //! that is translated by the chips' own widths.
 //!
-//! Everything the `.slint` read from the `ContentSearch` and `ContentText`
-//! globals is a field here: the query, the placeholder, the rows with their
-//! labels already resolved, the carousel's page and the track's offset. The
-//! callbacks become [`Message`], and the focus the field's `TouchArea` handed
-//! over is iced's own.
+//! Everything is a field here: the query, the placeholder, the rows with their
+//! labels already resolved, the carousel's page and the track's offset. Edits
+//! become [`Message`], and the field's focus is iced's own.
 //!
 //! iced shapes text during layout and publishes no width back, so the row
 //! heights are estimated from the same text advance the panels pass to
@@ -93,14 +91,13 @@ const PAGER_BORDER: f32 = 1.0;
 const PAGER_GLYPH: f32 = 12.0;
 const DISABLED_ALPHA: f32 = 0.4;
 
-/// One chip of a filter row, `FilterChip` in `ui/globals/content.slint`.
+/// One chip of a filter row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FilterChip {
     /// The option itself, or a CurseForge category's numeric id as a string.
     pub value: String,
-    /// The words on the chip. The `.slint` resolved them through
-    /// `ContentText.chip-label` under a binding, so the caller resolves them
-    /// here and a language change is its own re-layout.
+    /// The words on the chip. The caller resolves them, so a language change is
+    /// its own re-layout.
     pub label: String,
     pub selected: bool,
     /// `""` (lavender) | `"fabric"` | `"forge"` | `"neoforge"` | `"quilt"`
@@ -127,7 +124,7 @@ impl FilterChip {
     }
 
     /// The fill of a selected chip: the accent's hue, or lavender for the ones
-    /// the `.slint` listed without a colour of their own.
+    /// without a colour of their own.
     fn fill(&self, tokens: Tokens) -> Color {
         match self.accent.as_str() {
             "fabric" | "favorites" => tokens.yellow,
@@ -140,7 +137,7 @@ impl FilterChip {
     }
 }
 
-/// One filter row, `FilterRow` in `ui/globals/content.slint`.
+/// One filter row.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FilterRow {
     /// `"loader"` | `"version"` | `"category"`, already resolved through
@@ -154,7 +151,7 @@ pub struct FilterRow {
 }
 
 impl FilterRow {
-    /// An empty row 20px tall, as the `.slint` defaults to.
+    /// An empty row 20px tall.
     pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),
@@ -577,7 +574,7 @@ impl<'a> FilterRowView<'a> {
         self
     }
 
-    /// The width the chips wrap inside, which the `.slint` took from its flex row.
+    /// The width the chips wrap inside.
     pub fn available_width(mut self, available_width: f32) -> Self {
         self.available_width = available_width;
         self
@@ -624,8 +621,8 @@ impl<'a> FilterRowView<'a> {
         } else {
             Vertical::Top
         })
-        // A wrapped row is taller than the `.slint`'s measured `height`, which is a
-        // floor rather than a cap.
+        // A wrapped row is taller than the measured `height`, which is a floor rather
+        // than a cap.
         .height(Length::Shrink)
         .width(Length::Fill)
         .into()
@@ -673,8 +670,7 @@ impl FilterPanel {
         self
     }
 
-    /// The width the chip rows wrap inside, which the `.slint` took from its own
-    /// layout. Zero keeps each row on one line.
+    /// The width the chip rows wrap inside. Zero keeps each row on one line.
     pub fn available_width(mut self, available_width: f32) -> Self {
         self.available_width = available_width;
         self
@@ -843,10 +839,9 @@ mod tests {
         ]
     }
 
-    /// The row's own `height` is what the `.slint` measured for a flex row that
-    /// could not report its own. The chips wrap here, so the column reports the
-    /// height and a wrapped row is taller than that measurement rather than cut
-    /// off at it.
+    /// The row's own `height`, which a flex row could not measure. The chips wrap
+    /// here, so the column reports the height and a wrapped row is taller than that
+    /// measurement rather than cut off at it.
     #[test]
     fn a_filter_row_is_as_tall_as_the_chips_it_wrapped() {
         let chips = chips();

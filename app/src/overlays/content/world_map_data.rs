@@ -2,13 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/content/world_map/`: the tile cache, the render queue and the
-//! debounce behind [`crate::overlays::content::world_map`].
+//! The tile cache, the render queue and the debounce behind
+//! [`crate::overlays::content::world_map`].
 //!
-//! The `.slint` side was three modules — `mod` held the state, `tiles` the queue
-//! and `wiring` the callbacks — and this is all three, because iced has no global
-//! to write and no `ModelRc` to refill: the cache is a map of finished images and
-//! the model is whatever the visible range says is on screen.
+//! The cache is a map of finished images and the model is whatever the visible
+//! range says is on screen.
 //!
 //! Newly rendered tiles are revealed a frame after they join the model, so the
 //! view fades them in over 100ms; a tile that already appeared keeps full

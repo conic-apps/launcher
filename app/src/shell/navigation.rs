@@ -66,9 +66,9 @@ impl App {
             tasks.push(close);
         }
 
-        // `app.slint`: the arriving screen is held one 16ms frame at its start
-        // values, then the outgoing screen plays its exit over the 250ms it is
-        // allowed before clearing `leaving-screen` unmounts it.
+        // The arriving screen is held one 16ms frame at its start values, then the
+        // outgoing screen plays its exit over the 250ms it is allowed before it is
+        // unmounted.
         tasks.push(Task::perform(
             async {
                 tokio::time::sleep(crate::shared::SETTLE).await;

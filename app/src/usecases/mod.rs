@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The app's use cases: UI-neutral orchestration over the domain crates. Nothing
-//! here mentions Slint, the `ui/` modules or `slint_backend`; a frontend owns the
-//! state and the ports and calls in.
+//! here mentions a widget or a frontend type; the frontend owns the state and the
+//! ports and calls in.
 
 pub(crate) mod content;
 pub(crate) mod content_install;

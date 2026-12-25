@@ -2,11 +2,10 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `settings/settings-accessibility.slint`: the game-update reminder, the
+//! The game-update reminder, the
 //! launcher-language hand-off and the high-contrast switch.
 //!
-//! The `.slint` reads `AppConfig` and toggles `Theme.transitions-enabled` before
-//! `AppConfig.changed()`; the port takes the values as [`AccessibilityConfig`]
+//! The view takes the values as [`AccessibilityConfig`]
 //! and reports what changed. Arming the palette transition is the caller's,
 //! because the tokens are read from the event loop that owns the theme.
 
@@ -24,7 +23,7 @@ fn accessibility() -> &'static str {
     crate::i18n::settings::settings_accessibility::accessibility()
 }
 
-/// `@tr("Game update reminder")`, `@tr("Auto-change game language")` and its
+/// `Game update reminder`, `Auto-change game language` and its
 /// description.
 fn game_update_reminder() -> &'static str {
     crate::i18n::settings::settings_accessibility::game_update_reminder()
@@ -36,10 +35,10 @@ fn auto_game_lang_description() -> &'static str {
     crate::i18n::settings::settings_accessibility::set_the_game_language_to_your_launcher_language_on_first_launch()
 }
 
-/// The second group's title, untranslated in the `.slint`.
+/// The second group's title, left untranslated.
 const A11Y_GROUP: &str = "无障碍";
 
-/// `@tr("High contrast mode")`.
+/// `High contrast mode`.
 fn high_contrast() -> &'static str {
     crate::i18n::settings::settings_accessibility::high_contrast_mode()
 }
@@ -56,7 +55,7 @@ pub struct AccessibilityConfig<'a> {
     pub high_contrast: bool,
 }
 
-/// The `.slint`'s option tables, materialised once: `Select` and the dropdowns
+/// The option tables, materialised once: `Select` and the dropdowns
 /// take slices, and a slice owned by a per-frame struct would tie every element to
 /// it.
 mod tables {

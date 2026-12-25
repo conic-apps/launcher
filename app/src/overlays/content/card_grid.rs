@@ -2,19 +2,16 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/components/card-grid.slint`: the card grid shared by all nine
+//! The card grid shared by all nine
 //! content lists.
 //!
-//! The `.slint` was the `for` and nothing else: Rust computed the column count
-//! from the panel width, placed every card with `x`/`y`/`width`/`height` and
-//! handed the grid `grid-height` (its rows × row height plus padding) so the
-//! scroller around it had something to measure. iced lays a `column` of `row`s
-//! out itself, so the placement is rebuilt here by grouping the cards by `y`,
-//! which is how the caller already spaced them, and `grid-height` is kept as the
-//! height the grid reports.
+//! iced lays a `column` of `row`s out itself, so the placement is done here by
+//! grouping the cards by `y`, which is how the caller already spaced them, and
+//! `grid-height` (the rows × row height plus padding) is kept as the height the
+//! grid reports.
 //!
-//! The hover the `.slint`'s card `TouchArea` read is the caller's; it names the
-//! card under the pointer with [`CardGrid::hovered`].
+//! The hover is the caller's; it names the card under the pointer with
+//! [`CardGrid::hovered`].
 
 use iced::widget::{column, container, row};
 use iced::{Element, Length, Padding};

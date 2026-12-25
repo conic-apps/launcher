@@ -2,13 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `multiplayer/download-description.slint`: the "download the Conic Nexus
+//! The "download the Conic Nexus
 //! extension" screen.
 //!
 //! Two measurements and two behaviours have no iced counterpart:
 //!
-//! * the Important note is placed by hand in the `.slint` because a wrapping
-//!   `Text` one layout level deeper measures a single line. iced measures a
+//! * The Important note needed hand placement where a wrapping `Text` one layout
+//!   level deeper measured a single line. iced measures a
 //!   wrapped `text` inside a padded `container` correctly, so the note is a
 //!   plain container here.
 //! * `width: (root.width - 12px) / 2` on the two buttons — `horizontal-stretch`
@@ -51,23 +51,23 @@ const ACTIONS_SPACING: f32 = 12.0;
 /// `transparentize(0.1)`, the alpha of every label.
 const LABEL_ALPHA: f32 = 0.9;
 
-/// `@tr("Download the Conic Nexus extension")`.
+/// `Download the Conic Nexus extension`.
 fn title() -> &'static str {
     crate::i18n::multiplayer::multiplayer::download_the_conic_nexus_extension()
 }
 
-/// `@tr("The Conic Nexus extension is built on EasyTier and implements the
-/// Scaffolding protocol, …")`.
+/// `The Conic Nexus extension is built on EasyTier and implements the
+/// Scaffolding protocol, …`.
 fn first() -> &'static str {
     crate::i18n::multiplayer::multiplayer::the_conic_nexus_extension_is_built_on_easytier_and_implements_the_scaffolding_protocol_so_it_can_play_together_with_many_other_launchers_hmcl_included()
 }
 
-/// `@tr("Conic Nexus only uses P2P connections. …")`.
+/// `Conic Nexus only uses P2P connections. …`.
 fn second() -> &'static str {
     crate::i18n::multiplayer::multiplayer::conic_nexus_only_uses_p2p_connections_once_the_room_is_up_its_members_connect_to_each_other_directly_no_third_party_server_relays_your_traffic_how_well_it_works_depends_on_the_network_conditions_of_everyone_taking_part()
 }
 
-/// `@tr("Please note that you must strictly obey all laws and regulations …")`.
+/// `Please note that you must strictly obey all laws and regulations …`.
 fn note() -> &'static str {
     crate::i18n::multiplayer::multiplayer::please_note_that_you_must_strictly_obey_all_laws_and_regulations_of_your_country_and_region_throughout_the_whole_multiplayer_session()
 }
@@ -95,7 +95,7 @@ pub struct MultiplayerDownloadDescription {
 }
 
 impl MultiplayerDownloadDescription {
-    /// The `.slint` component's defaults: no width given yet.
+    /// The defaults: no width given yet.
     pub fn new() -> Self {
         Self::default()
     }

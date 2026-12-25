@@ -2,72 +2,41 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/music_player/` and `globals/music.slint`: the background-music
-//! player, the analyser mapped onto the footer's bars, and the card and playlist
-//! `iced-ui`'s `MusicPlayerOverlay` draws from them.
+//! The background-music player, the analyser mapped onto the footer's bars, and
+//! the card and playlist the music-player overlay draws from them.
 //!
 //! `music::Player` stays the only copy of the transport and the playlist. What
 //! lands in [`Music`] is a projection of it, rebuilt by [`MusicBinding::apply`]
 //! whenever the player may have moved — which is why nothing here caches a
 //! `PlayerState`.
 //!
-//! # What the Slint controller did, and where each becomes
-//!
-//! * `setup`, which created the player, gave the device the configured volume,
-//!   restored the session and registered fourteen callbacks — the thirteen on
-//!   `MusicState` and the window's `toggle-music` — [`MusicBinding::new`] for the
-//!   first three, and a [`Message`] per callback for the rest, save `resume`,
-//!   which is what [`Message::EndDrag`] calls.
-//! * `CONTROLLER`, the thread-local holding the player because cpal's output
-//!   stream is not `Send` — the binding itself, which the shell owns on the
-//!   event-loop thread, where iced's `update` runs. `shutdown` existed because a
-//!   thread-local's destructor runs at process exit, after Windows has stopped
-//!   the audio thread; the shell dropping the binding before `main` returns
-//!   releases the stream while it can still be joined, so there is no
-//!   `shutdown` here.
-//! * `apply`, which read the player and wrote the `MusicState` global —
-//!   [`MusicBinding::apply`]. `current-name` was a `.slint` binding over the list
-//!   and the index; it is [`Music::current_name`].
-//! * `start_clock` and `tick_on_the_runtime`, the 60Hz loop that pushed the
-//!   player into the global, re-armed from the window's runtime —
-//!   [`MusicBinding::subscription`], which asks for a [`Message::Tick`] every
-//!   [`TICK`] while the projection says the clock is worth running.
-//! * `watch_focus`, which swapped the main volume for the background one and
-//!   ramped it over a second — [`MusicBinding::set_focus`].
-//! * `config_changed`, which re-read the three settings and paused and closed the
-//!   panel when the music was turned off — [`MusicBinding::config_changed`].
-//! * `apply_volume` and `volume_percent` — [`MusicBinding::apply_volume`] and
-//!   [`volume_percent`], with the same rule that an unchanged unsmoothed value is
-//!   not handed to the device again.
-//! * `AudioVisualizer`, the mapping of the analyser's bins onto bar heights —
-//!   [`AudioVisualizer`], unchanged: it cannot be a binding in either frontend,
-//!   because every bar is normalised against the loudest bar of its frame and the
-//!   decaying peak is state only a writer may keep.
-//! * `format_time` — [`format_time`].
-//! * The `.slint` component's `begin-drag` / `end-drag`, which paused the
-//!   transport for the length of a seek and put back what was there —
-//!   [`Message::SeekRatio`] and [`Message::EndDrag`], which are where an iced
-//!   slider reports the same two moments.
+//! The binding owns the player on the event-loop thread, where iced's `update`
+//! runs: cpal's output stream is not `Send`. The shell drops the binding before
+//! `main` returns, which releases the stream while it can still be joined.
+//! [`MusicBinding::subscription`] asks for a [`Message::Tick`] every [`TICK`]
+//! while the projection says the clock is worth running, and the seek pauses the
+//! transport for the length of a drag, putting back on [`Message::EndDrag`] what
+//! it stopped.
 //!
 //! What stays with the surface that owns it: the two phase machines (the 16ms
 //! `starting` frame, the 300ms spring entrance, the 180ms leave and the
-//! playlist's 200ms fold), which `MusicPlayerOverlay` names as its caller's, and
-//! the window geometry the playlist's height clamps against, which the shell
-//! passes to `MusicPlayerOverlay::from_music`.
+//! playlist's 200ms fold), which the overlay names as its caller's, and the window
+//! geometry the playlist's height clamps against, which the shell passes to the
+//! overlay.
 //!
 //! # Gaps
 //!
 //! * **The overlay's entrance and leave.** iced expresses neither a per-element
-//!   opacity nor a subtree scale, so the card appears at full strength; the
-//!   component records the same gap, and the frames are the shell's.
-//! * **A slider change with no press.** `begin-drag` paused only on a pointer
-//!   press, and iced's slider reports a change from the arrow keys and from
-//!   Ctrl-wheel as well, with no release to pair it with. Such a change pauses
-//!   the transport and it takes a press-release on the bar to resume.
-//! * **A disabled transport.** No `.slint` control had a disabled state: with an
-//!   empty playlist `music::Player` returns early from every transport call, and
-//!   the card draws `@tr("No music")`.
-//! * **`overflow: elide`** on the track title and the playlist rows is clipped
+//!   opacity nor a subtree scale, so the card appears at full strength, and the
+//!   frames are the shell's.
+//! * **A slider change with no press.** iced's slider reports a change from the
+//!   arrow keys and from Ctrl-wheel as well, with no release to pair it with. Such
+//!   a change pauses the transport and it takes a press-release on the bar to
+//!   resume.
+//! * **A disabled transport.** No control has a disabled state: with an empty
+//!   playlist `music::Player` returns early from every transport call, and the
+//!   card draws the i18n "No music" sentence.
+//! * **Eliding the track title and the playlist rows**: the text is clipped
 //!   instead, the gap every port of a text row carries.
 
 // No surface reads the player yet: the shell that owns the binding and mounts the
@@ -144,11 +113,9 @@ impl Default for Music {
 }
 
 impl Music {
-    /// `MusicState.current-name`: the selected track's name, which the `.slint`
-    /// resolved as a binding over the list and the index. It is derived here for
-    /// the same reason — a stored copy could disagree with the two it is built
-    /// from — and empty means nothing is selected, which the card draws as
-    /// `@tr("No music")`.
+    /// The selected track's name, derived from the list and the index — a stored
+    /// copy could disagree with the two it is built from. Empty means nothing is
+    /// selected, which the card draws as the i18n "No music" sentence.
     pub fn current_name(&self) -> &str {
         self.current_index
             .and_then(|index| self.tracks.get(index))

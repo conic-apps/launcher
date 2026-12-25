@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/game/instances-list.slint`: the grouped instance list the game
+//! The grouped instance list the game
 //! screen is built around.
 //!
 //! [`InstancesList`] composes the [`InstancesListToolBar`] pinned over the top
@@ -10,23 +10,22 @@
 //! list viewport. A row is an [`InstanceListCard`] or an [`InstanceGroupRow`]
 //! with the geometry Rust computed for it.
 //!
-//! The viewport owns what Slint's `InstancesList` owned:
+//! The viewport owns:
 //!
 //! * Rows are placed at the model's `row-y` and their own `flip` flag. A reorder
 //!   glides on the 400ms `ease-out-quint` FLIP, a collapse on the 300ms cubic
 //!   curve; the rail x follows the animated y. A collapsed group's cards stay in
 //!   the model at their open positions and fade to zero in place.
-//! * The entrance is the `.slint` ladder: the list jumps to the current row,
-//!   captures that top, then plays `intro-dx` 40px / opacity over 300ms
+//! * The entrance: the list jumps to the current row, captures that top, then
+//!   plays a 40px / opacity intro over 300ms
 //!   `ease-out-quart` at 165ms plus 30ms per row in the viewport; rows added
 //!   later play `appear-dx` 24px / opacity after the 50ms reveal delay.
 //! * The smooth scroll (`lerp: 0.16` per 60Hz frame, `wheel-step: 2`, trackpad
 //!   pixels applied directly), the collapse/expand locks (`settling`,
 //!   `toggle-locked`), the Alt-wheel selection step, selection centring and the
 //!   opened-group scroll all live in the same widget state.
-//! * The scrollbar is the `.slint` one: a 6px track inset from the top and
-//!   bottom, a thumb that widens from 8px to 10px and scales to 90% while
-//!   dragged, and the intro fade/slide.
+//! * The scrollbar: a 6px track inset from the top and bottom, a thumb that widens
+//!   from 8px to 10px and scales to 90% while dragged, and the intro fade/slide.
 //!
 //! The frame shapes, fills and interaction states stay with each row: the card's
 //! hover, press, current nudge/scale and background fade, and the group's hover
@@ -187,8 +186,7 @@ const PLACEHOLDER_WIDTH: f32 = 380.0;
 const PLACEHOLDER_TITLE_SIZE: f32 = 16.0;
 const PLACEHOLDER_HINT_SIZE: f32 = 14.0;
 
-/// The `.slint` root's 680px width and the 320px it hangs past the window's
-/// right edge.
+/// The list's 680px width and the 320px it hangs past the window's right edge.
 const ROOT_WIDTH: f32 = 680.0;
 const OVERHANG: f32 = 320.0;
 /// The visible slice of the list inside the window.
@@ -278,7 +276,7 @@ pub struct InstanceListCard<'a> {
 }
 
 impl<'a> InstanceListCard<'a> {
-    /// The `.slint` component's defaults: an empty name, loader and time, no
+    /// The defaults: an empty name, loader and time, no
     /// accent, not current and no picture.
     pub fn new(name: &'a str) -> Self {
         Self {
@@ -313,7 +311,7 @@ impl<'a> InstanceListCard<'a> {
         self
     }
 
-    /// `@tr("Last played: ")`.
+    /// `Last played: `.
     pub fn last_played_label(mut self, last_played_label: &'a str) -> Self {
         self.last_played_label = last_played_label;
         self
@@ -356,8 +354,8 @@ impl<'a> InstanceListCard<'a> {
 
     /// The content card's children: the picture, the name and the details. The
     /// card's own fill and the punched-out frame are painted by [`CardWidget`],
-    /// so a translucent content card lets the background through where the
-    /// `.slint` path punches the frame out.
+    /// so a translucent content card lets the background through where the frame is
+    /// punched out.
     fn content(&self, tokens: Tokens) -> Element<'a, Message> {
         let target = if self.background.is_some() { 1.0 } else { 0.0 };
         let picture: Element<'a, Message> = match &self.background {
@@ -807,7 +805,7 @@ pub struct InstanceGroupRow<'a> {
 }
 
 impl<'a> InstanceGroupRow<'a> {
-    /// The `.slint` component's defaults: an empty title and count, an expanded
+    /// The defaults: an empty title and count, an expanded
     /// group and no accent.
     pub fn new(title: &'a str) -> Self {
         Self {
@@ -1559,7 +1557,7 @@ pub struct InstancesList<'a> {
 }
 
 impl<'a> InstancesList<'a> {
-    /// The `.slint` component's defaults: no rows, no empty state and no toolbar.
+    /// The defaults: no rows, no empty state and no toolbar.
     pub fn new() -> Self {
         Self {
             content: InstanceListContent::new(),
@@ -1635,20 +1633,20 @@ impl<'a> InstancesList<'a> {
         self
     }
 
-    /// `@tr(crate::i18n::game::instances_list::no_matching_instances())`.
+    /// `crate::i18n::game::instances_list::no_matching_instances()`.
     pub fn placeholder_title(mut self, placeholder_title: &'a str) -> Self {
         self.placeholder_title = placeholder_title;
         self
     }
 
-    /// `@tr(crate::i18n::game::instances_list::consider_creating_a_new_instance())`.
+    /// `crate::i18n::game::instances_list::consider_creating_a_new_instance()`.
     pub fn placeholder_hint(mut self, placeholder_hint: &'a str) -> Self {
         self.placeholder_hint = placeholder_hint;
         self
     }
 
-    /// The `InstancesListToolBar` the `.slint` places itself. The port takes the
-    /// one its caller built, because the toolbar reads `GameState`.
+    /// The `InstancesListToolBar`: the one its caller built, because the toolbar
+    /// reads the game state.
     pub fn tool_bar(mut self, tool_bar: InstancesListToolBar) -> Self {
         self.tool_bar = Some(tool_bar);
         self
@@ -2510,8 +2508,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for ListWidget<'a> {
             }
         }
 
-        // A press no row took clears focus, as the `.slint`'s background
-        // `TouchArea` does.
+        // A press no row took clears focus.
         if let Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) = event
             && cursor.is_over(bounds)
             && !shell.is_event_captured()
@@ -2639,8 +2636,8 @@ impl ListWidget<'_> {
     }
 }
 
-/// A piece of the last-played line: `font-weight` and the `.slint`'s two alphas
-/// are all that differ between its two halves.
+/// A piece of the last-played line: `font-weight` and two alphas are all that
+/// differ between its two halves.
 fn detail_text<'a>(
     tokens: Tokens,
     label: &'a str,
@@ -2747,8 +2744,7 @@ mod tests {
         assert_eq!(rail_x(1000.0, 400.0), 0.0);
     }
 
-    /// A list that has not been given its height yet has nothing to pull against,
-    /// which is the `.slint`'s own guard.
+    /// A list that has not been given its height yet has nothing to pull against.
     #[test]
     fn a_list_with_no_height_leaves_its_rows_on_the_rail() {
         assert_eq!(rail_x(120.0, 0.0), 0.0);

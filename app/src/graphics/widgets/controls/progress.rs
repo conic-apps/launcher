@@ -2,8 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `controls/progress.slint`: a 1px track with a 3px bar over it, clipped to the
-//! component's 2px box.
+//! A 1px track with a 3px bar over it, clipped to a 2px box.
 //!
 //! `loading` sweeps a half-width bar from left to right; otherwise the bar's
 //! width is `value / max` and eases over 300ms. Neither behaviour fits
@@ -28,8 +27,7 @@ use crate::graphics::theme::Tokens;
 /// `height: 2px`, the box the track and the bar are clipped to.
 const HEIGHT: f32 = 2.0;
 
-/// The `.slint` component binds no width, so the bar takes the width it is laid
-/// out with, and is 2px tall.
+/// The bar takes the width it is laid out with, and is 2px tall.
 const SIZE: Size<Length> = Size::new(Length::Fill, Length::Fixed(HEIGHT));
 
 /// The track's `height: 1px`.
@@ -53,10 +51,10 @@ const SWEEP_PERIOD: f64 = 1.25;
 /// The determinate bar's `animate width { duration: 300ms; easing: ease }`.
 const WIDTH_DURATION: Duration = Duration::from_millis(300);
 
-/// CSS `ease`, which is what Slint's `easing: ease` means.
+/// CSS `ease`.
 const CSS_EASE: Easing = Easing::Custom(css_ease);
 
-/// The bar's `background: #f0f0f0`, a literal in the `.slint` component.
+/// The bar's `#f0f0f0`.
 const BAR_COLOR: Color = Color::from_rgb8(0xf0, 0xf0, 0xf0);
 
 /// A linear progress bar.
@@ -112,7 +110,7 @@ struct State {
     phase: f32,
     tick: Option<Instant>,
     /// The determinate bar's animated width in px. `None` while `loading`, where
-    /// the `.slint` `if` block has not created the bar at all.
+    /// the bar does not exist at all.
     bar: Option<Animation<f32>>,
     /// The last projected bar width, kept because `draw` has no `Instant`.
     bar_width: f32,
@@ -189,8 +187,8 @@ where
 
         match &mut state.bar {
             Some(bar) => bar.go_mut(width, *now),
-            // Slint does not animate the first evaluation of a binding, so a bar
-            // that `loading` has just brought back appears at its width.
+            // A bar that `loading` has just brought back appears at its width
+            // rather than animating from nothing.
             None => {
                 state.bar = Some(
                     Animation::new(width)

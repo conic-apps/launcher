@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `account-details/account-details-empty.slint`: what the overlay shows before
+//! What the overlay shows before
 //! any account exists — a 220px card whose only way out is the add-account
 //! dialog.
 //!
@@ -40,12 +40,12 @@ const LABEL_SIZE: f32 = 15.0;
 /// `button-width: 160px`.
 const BUTTON_WIDTH: f32 = 160.0;
 
-/// `@tr("AccountDetails" => "No account selected")`.
+/// `No account selected`.
 fn label() -> &'static str {
     crate::i18n::account::account_details::no_account_selected()
 }
 
-/// `@tr("AccountDetails" => "Add account")`.
+/// `Add account`.
 fn add_account() -> &'static str {
     crate::i18n::account::account_details::add_account()
 }
@@ -55,7 +55,7 @@ fn add_account() -> &'static str {
 pub struct AccountDetailsEmpty;
 
 impl AccountDetailsEmpty {
-    /// The `.slint` component takes no properties.
+    /// A fresh panel.
     pub fn new() -> Self {
         Self
     }

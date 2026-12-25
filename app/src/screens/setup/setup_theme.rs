@@ -2,17 +2,17 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/setup-theme.slint`: the appearance step — the theme group
+//! The appearance step — the theme group
 //! without a title, at full width.
 //!
-//! The `.slint` shows the follow-system row and then `ThemeRow`, the four
-//! flavour swatches. `ThemeRow` is the same overlay component the appearance
-//! settings draw, and it sits in the group as its last child so it rounds the
-//! two bottom corners.
+//! The step shows the follow-system row and then `ThemeRow`, the four flavour
+//! swatches. `ThemeRow` is the same overlay component the appearance settings
+//! draw, and it sits in the group as its last child so it rounds the two bottom
+//! corners.
 //!
-//! `Theme.active` — the flavour the swatches are checked against — is
-//! `Tokens.flavor` while follow-system is on and the configured value otherwise,
-//! which the caller resolves. A chosen tile arms
+//! The flavour the swatches are checked against is `Tokens.flavor` while
+//! follow-system is on and the configured value otherwise, which the caller
+//! resolves. A chosen tile arms
 //! [`Tokens::transitions_enabled`], the same way the follow-system switch does.
 
 use iced::widget::column;

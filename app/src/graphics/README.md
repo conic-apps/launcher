@@ -3,10 +3,6 @@
 The iced frontend's design system: the resolved theme, the widget styles every
 surface draws with, and the reusable widgets.
 
-It was a crate of its own while the frontend was two — the Slint `ui/` needed one
-because the `.slint` build could not share a module tree with the Rust around it.
-With one frontend it is a directory of the frontend.
-
 It may depend on iced; nothing in it may reach a domain crate — a `view` takes
 plain data and returns an `iced::Element`.
 
@@ -56,6 +52,32 @@ Rules that keep the design system coherent:
   with `shell.request_redraw()` while in flight. Hoisting it into the screen's
   state is not an option — 400 buttons would each need their own entry.
 - `widgets/controls/button.rs` is the reference for all of the above; copy its shape.
+
+## What iced cannot express
+
+The design system works around these in one place rather than at call sites:
+
+- **No per-widget opacity or subtree transform.** A layer clips, it does not blend.
+  A disabled control's colours carry the alpha themselves, a subtree fade goes
+  through the forked renderer's groups (`iced::widget::Faded`, `Animate`), and a
+  press/hover scale lives in `iced::widget::Scaled` or the widget's own `State`.
+- **No measuring.** A `view` cannot measure its window, a sibling or a text run.
+  Sizes a widget must state are passed in by the caller; wrapping rows are
+  estimated from the label (`layout.rs`) or laid out by iced itself.
+- **No ellipsis (`overflow: elide`).** Overlong text is clipped at its box.
+- **`Shadow` has one blur radius and no spread**, and it ramps linearly, so a
+  softer CSS-like falloff cannot be reproduced exactly.
+- **Sliders report no press.** A slider change pauses the transport and a
+  release resumes it; a change with no press needs a press-release to recover.
+- **Tooltips appear and disappear on the frame the pointer arrives or leaves.**
+  Their reveal cannot be animated, and a tooltip's text is fixed when the element
+  is built.
+- **A button's status is all a style closure sees** — no progress — so a fill
+  transition needs a widget that owns an `Animation` in its `State`.
+- **The markdown widget** hides a table row's cells (no header surface styling)
+  and drops raw HTML; `<details>` sections are split out before parsing.
+- **An `image` cannot be measured or blurred**; a rounded head is rounded by the
+  image's own border radius and its shadow is a separate element behind it.
 
 ## Facts about iced 0.14, not 0.13
 

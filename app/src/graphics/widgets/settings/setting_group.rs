@@ -2,30 +2,28 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `settings/setting-group.slint`: a titled group of settings rows.
+//! A titled group of settings rows.
 //!
 //! A group is an optional 16px title row — the title and its reset button — and
 //! the rows it was handed, stacked with a 1px seam. The hairline is drawn *over*
-//! the rows rather than around them: the `.slint` refuses to clip the wrapper
-//! (a value tooltip rises out of the first row) and refuses to round every row
-//! (that would notch each corner), so the rows round the group's two outer
-//! corners themselves and the border sits on top. That is why this is a widget
-//! of its own and not a styled `container`: iced draws a container's border
-//! under its content.
+//! the rows rather than around them: the wrapper cannot be clipped (a value
+//! tooltip rises out of the first row) and every row cannot be rounded (that
+//! would notch each corner), so the rows round the group's two outer corners
+//! themselves and the border sits on top. That is why this is a widget of its own
+//! and not a styled `container`: iced draws a container's border under its
+//! content.
 //!
 //! `Tokens::setting_group_border` already carries what the two dark flavors do
 //! with it — nothing, unless high contrast, and Mocha's high-contrast hairline
 //! points at Latte's `overlay2` — so the border is the token and nothing here
 //! second-guesses it.
 //!
-//! `opacity: group-disabled ? 0.6 : 1.0` has no iced counterpart: this file
-//! dims the parts it draws, and the rows are the caller's elements, so a
-//! disabled group's rows need `SettingItem::item_disabled` too. What the
-//! `.slint` gets from a cover `TouchArea` — no pointer events reach a disabled
-//! group's controls — is what this widget already owns: it simply does not hand
-//! its children the event. The wheel is not handed down either, which is what
-//! the cover's rejecting `scroll-event` does, so the scroller the group sits in
-//! still gets it.
+//! There is no per-widget opacity: this file dims the parts it draws, and the
+//! rows are the caller's elements, so a disabled group's rows need
+//! `SettingItem::item_disabled` too. No pointer events reach a disabled group's
+//! controls: this widget simply does not hand its children the event. The wheel
+//! is not handed down either, so the scroller the group sits in still gets
+//! it.
 
 use std::borrow::Cow;
 
@@ -428,15 +426,15 @@ where
         let state = tree.state.downcast_ref::<State>();
         let has_title = self.title_view.is_some();
         let reset = absolute(state.reset, origin);
-        // The button is two pixels taller than the row holding it, and the
-        // `.slint` hit-tests it there rather than inside the group's box.
+        // The button is two pixels taller than the row holding it, and it is
+        // hit-tested there rather than inside the group's box.
         let over_reset =
             self.resetable && has_title && !self.group_disabled && cursor.is_over(reset);
 
-        // A disabled group covers its rows in the `.slint`, so nothing under it
-        // sees the pointer — and the wheel is not handed down either, which is
-        // what leaves it to the scroller around the group. The cover does not
-        // stop time, so the rest of the stream still reaches the rows.
+        // Nothing under a disabled group sees the pointer — and the wheel is not
+        // handed down either, which is what leaves it to the scroller around the
+        // group. That does not stop time, so the rest of the stream still reaches
+        // the rows.
         if !self.group_disabled || !is_pointer(event) {
             let children: Vec<Layout<'_>> = layout.children().collect();
             let offset = usize::from(self.title_view.is_some());
@@ -637,8 +635,7 @@ where
         }
 
         // The hairline is an overlay: drawn after the rows so the 1px sits on
-        // top, which is what the `.slint`'s `group-border` is declared for. It
-        // is transparent on the dark flavors without high contrast.
+        // top. It is transparent on the dark flavors without high contrast.
         let border = self.border_color();
         let items = absolute(state.items, origin);
 
@@ -738,8 +735,8 @@ fn is_pointer(event: &Event) -> bool {
     matches!(event, Event::Mouse(_) | Event::Touch(_))
 }
 
-/// `opacity` multiplies the whole subtree in the `.slint`; with no per-widget
-/// opacity here, it multiplies into each colour instead.
+/// With no per-widget opacity, a subtree's opacity multiplies into each colour
+/// instead.
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color

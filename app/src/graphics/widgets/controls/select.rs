@@ -2,26 +2,25 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `controls/select.slint`: the segmented select.
+//! The segmented select.
 //!
 //! A row of options with 1px separators, the picked one filled with the lavender
-//! accent. The `.slint` component draws the row inside a 1px border, so the outer
-//! `container` uses that border as its padding: the 22px cells sit on the inner
-//! 22px and the border makes up the rest of the 24px height.
+//! accent. The row sits inside a 1px border, so the outer `container` uses that
+//! border as its padding: the 22px cells sit on the inner 22px and the border
+//! makes up the rest of the 24px height.
 //!
-//! Three things the `.slint` component gets from its `Rectangle` and iced does
-//! not. A separator needs a column of its own, because a `container` can only
-//! draw a border on all four sides, which widens the row by a pixel per
-//! separator. The rounded `clip` that trims the end options' fill to the border
-//! radius has no counterpart, so those two corners stay square. And
-//! `FocusManager.clear()` — Slint's way of dropping the focused field when a
-//! select is clicked — belongs to the caller here: iced's focus is moved by an
-//! operation on the widget tree, not by a widget.
+//! Three things iced does not have here. A separator needs a column of its own,
+//! because a `container` can only draw a border on all four sides, which widens
+//! the row by a pixel per separator. The rounded `clip` that trims the end
+//! options' fill to the border radius has no counterpart, so those two corners
+//! stay square. And clearing the focused field when a select is clicked belongs
+//! to the caller here: iced's focus is moved by an operation on the widget tree,
+//! not by a widget.
 //!
 //! `display-name` and `option-enabled` are taken as slices parallel to
-//! `options`, exactly as the `.slint` component takes them; a `display-name`
-//! that does not reach an option leaves that option showing its own key, and an
-//! `option-enabled` that does not reach it leaves it enabled.
+//! `options`; a `display-name` that does not reach an option leaves that option
+//! showing its own key, and an `option-enabled` that does not reach it leaves it
+//! enabled.
 
 use std::rc::Rc;
 
@@ -82,8 +81,7 @@ impl<'a, Message> Select<'a, Message> {
     }
 
     /// `option-enabled`, parallel to `options`; shorter means the options it
-    /// does not reach are enabled. Slint arrays have no `contains`, so the
-    /// `.slint` caller derives one flag per option and so does the port.
+    /// does not reach are enabled.
     pub fn option_enabled(mut self, option_enabled: &'a [bool]) -> Self {
         self.option_enabled = option_enabled;
         self

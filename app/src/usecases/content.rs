@@ -4,8 +4,7 @@
 
 //! UI-neutral data for the content browser: the cards a search or a local scan
 //! builds, the search bookkeeping and the open list's query. Turning a card into
-//! a Slint `ContentCard` is the adapter's job and stays in
-//! `ui/overlays/content`.
+//! a widget is the binding's job.
 
 use std::collections::{HashMap, HashSet};
 
@@ -102,8 +101,7 @@ impl Platform {
 }
 
 /// A card as the background work builds it: plain data, and an icon as a
-/// [`PendingImage`], so it can cross into an `upgrade_in_event_loop` closure that
-/// a Slint `ContentCard` cannot.
+/// [`PendingImage`], so it can cross threads.
 #[derive(Clone, Default)]
 pub(crate) struct PendingCard {
     pub(crate) id: String,
@@ -126,9 +124,8 @@ pub(crate) struct PendingCard {
     pub(crate) mod_disabled: bool,
 }
 
-/// An image on its way to the UI thread: a plain buffer, because Slint's `Image`
-/// is not `Send`. The decode happens on the background thread; building the
-/// `Image` from the buffer on the UI thread is a copy.
+/// An image on its way to the UI thread: a plain buffer. The decode happens on the
+/// background thread; building the UI handle from the buffer is a copy.
 #[derive(Clone)]
 pub(crate) struct PendingImage {
     /// The URL or path it came from, which is also its cache key.
@@ -138,14 +135,14 @@ pub(crate) struct PendingImage {
     pub(crate) rgba: Vec<u8>,
 }
 
-/// One tag, before it becomes a Slint struct.
+/// One tag.
 #[derive(Clone)]
 pub(crate) struct PendingTag {
     pub(crate) text: String,
     pub(crate) label: String,
     pub(crate) kind: String,
     /// A relative time's `(kind, hours, month, day, year)`, for the saves'
-    /// last-played tag — which is translated on the Slint side.
+    /// last-played tag — which the frontend translates.
     pub(crate) time: Option<(&'static str, i32, i32, i32, i32)>,
 }
 
@@ -236,9 +233,8 @@ pub(crate) fn favorite_key(platform: &str, kind: &str, id: &str) -> String {
 }
 
 /// The content browser's session state: what list is open, its query, the search
-/// cache and page numbers, the favourites and the open detail. Plain data, so a
-/// second frontend can own the same state; the Slint models and the measured
-/// layout live in the adapter.
+/// cache and page numbers, the favourites and the open detail. Plain data; the
+/// models and the measured layout live in the binding.
 pub(crate) struct ContentSession {
     /// The game screen's current instance. Re-read whenever a panel opens.
     pub(crate) instance_id: String,

@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `settings/setting-item.slint`: one row of a settings screen.
+//! One row of a settings screen.
 //!
 //! A row is a 40×28 icon box, a title row (the title, its tag chips, a reset
 //! button and the loading spinner), an optional description, and the caller's
@@ -10,12 +10,12 @@
 //! fills and reports `clicked`; the other rows are inert until the caller drives
 //! `hovered` / `pressed`.
 //!
-//! It is a widget of its own because the `.slint` row animates its fill between
-//! the three `setting-item-background` tokens, and because the row, the reset
-//! button and the trailing control all see the same pointer: a press on the
-//! reset reports `reset`, not `clicked`.
+//! It is a widget of its own because the row animates its fill between the three
+//! `setting-item-background` tokens, and because the row, the reset button and
+//! the trailing control all see the same pointer: a press on the reset reports
+//! `reset`, not `clicked`.
 //!
-//! Four things the `.slint` does and iced cannot, and what stands in for them:
+//! Four things iced cannot do here, and what stands in for them:
 //!
 //! * `opacity` — there is no per-widget opacity, so the 60% of `item-disabled`
 //!   multiplies into every colour this file paints or bakes into a text or icon.
@@ -24,15 +24,14 @@
 //! * `overflow: elide` and `max-lines` — a one-line pinned description is
 //!   measured and ended with `…` here, while multi-line descriptions and titles
 //!   are clipped to their box because iced shapes no ellipsis of its own.
-//! * The tooltip the `.slint` hangs on an elided title; it is gated on a
-//!   measurement only layout knows, and iced fixes a tooltip's text when the
-//!   element is built. The pinned description's tooltip is the row's own overlay
-//!   below, anchored to the description box and measured at its width.
+//! * A tooltip on an elided title is gated on a measurement only layout knows,
+//!   and iced fixes a tooltip's text when the element is built. The pinned
+//!   description's tooltip is the row's own overlay below, anchored to the
+//!   description box and measured at its width.
 //! * The 100ms fade of the loading spinner: `Loading` fixes its colour when it
 //!   is built, so the spinner appears and disappears at once.
 //!
-//! A click clears the focus manager in the `.slint`. iced has no window-wide
-//! focus to clear, so a screen that needs it runs
+//! iced has no window-wide focus to clear, so a screen that needs it runs
 //! `iced::widget::operation::focusable::unfocus()` when the row's message
 //! arrives.
 
@@ -126,8 +125,8 @@ const DESCRIPTION_LINE_HEIGHT: f32 = 18.0;
 /// text is clipped here so a second line never shows through the rest of it.
 const DESCRIPTION_LINE_PIXELS: f32 = DESCRIPTION_SIZE * DESCRIPTION_LINE_FACTOR;
 
-/// `description-tooltip.slint`'s reveal: 200ms `cubic-bezier(0.215, 0.61,
-/// 0.355, 1)`, a 16ms start frame and a 240ms leave before the panel unmounts.
+/// The description tooltip's reveal: 200ms `cubic-bezier(0.215, 0.61, 0.355, 1)`,
+/// a 16ms start frame and a 240ms leave before the panel unmounts.
 const TOOLTIP_REVEAL: Duration = Duration::from_millis(200);
 const TOOLTIP_START_HOLD: Duration = Duration::from_millis(16);
 const TOOLTIP_LEAVE: Duration = Duration::from_millis(240);
@@ -142,9 +141,9 @@ const TOOLTIP_RADIUS: f32 = 8.0;
 const TOOLTIP_EDGE_MARGIN: f32 = 8.0;
 const TOOLTIP_LABEL_ALPHA: f32 = 0.9;
 const TOOLTIP_SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 0x71 as f32 / 255.0);
-/// Slint's `drop-shadow-blur: 16px` is a CSS blur (Gaussian sigma 8px), while
-/// iced ramps its shadow linearly over the whole blur radius; 16px reads
-/// noticeably heavier next to the panel, so 12px matches the near falloff.
+/// A 16px blur reads noticeably heavier next to the panel, because iced ramps
+/// its shadow linearly over the whole blur radius while a CSS blur falls off with
+/// a Gaussian; 12px matches the near falloff.
 const TOOLTIP_SHADOW_BLUR: f32 = 12.0;
 
 /// `group-radius`: the group cannot round or clip its rows, so the two rows at
@@ -156,8 +155,7 @@ const LABEL_ALPHA: f32 = 0.9;
 /// `opacity: item-disabled ? 0.6 : 1.0`.
 const DISABLED_ALPHA: f32 = 0.6;
 
-/// The row's `animate background { duration: 50ms }`. Slint's default easing is
-/// linear, which is what [`Easing::Linear`] is.
+/// The row's 50ms fill transition, linear.
 const DURATION: Duration = Duration::from_millis(50);
 
 /// One row of a settings screen.
@@ -386,9 +384,8 @@ where
         self
     }
 
-    /// `@children`: the control the row's value lives in. iced has one slot
-    /// where the `.slint` has any number of elements, so several controls go in
-    /// as one `row!`.
+    /// The control the row's value lives in. iced has one slot where the design
+    /// allows any number of elements, so several controls go in as one `row!`.
     pub fn trailing(mut self, trailing: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
         self.trailing = Some(trailing.into());
         self
@@ -601,7 +598,7 @@ struct Slots {
 struct Parts {
     /// The 40×28 box the named icon is drawn in.
     icon: Rectangle,
-    /// The text column: the `.slint` elides inside it, so the port clips there.
+    /// The text column, clipped to this box.
     column: Rectangle,
     /// The pinned description's box: its hover target and the tooltip's anchor.
     description: Rectangle,
@@ -691,8 +688,8 @@ impl Tooltip {
         self.phase != TooltipPhase::Closed
     }
 
-    /// `changed wanted` plus the two timers and the height/opacity animation
-    /// from `description-tooltip.slint`.
+    /// The two timers and the height/opacity animation of the description
+    /// tooltip.
     fn update<Message>(&mut self, wanted: bool, event: &Event, shell: &mut Shell<'_, Message>) {
         let now = match event {
             Event::Window(window::Event::RedrawRequested(now)) => *now,
@@ -1128,9 +1125,9 @@ where
             && !self.item_disabled
             && cursor.is_over(parts.description);
 
-        // A disabled row is covered by a bare `TouchArea` in the `.slint`, so
-        // nothing under it sees the pointer either — but the cover does not stop
-        // time, so the rest of the stream still reaches the row's children.
+        // A disabled row lets nothing under it see the pointer either — but that
+        // does not stop time, so the rest of the stream still reaches the row's
+        // children.
         if !self.item_disabled || !is_pointer(event) {
             let children: Vec<Layout<'_>> = layout.children().collect();
 
@@ -1507,7 +1504,7 @@ where
 }
 
 /// The full text behind a clipped pinned description, anchored to the
-/// description's box the way the `.slint` `DescriptionTooltip` is.
+/// description's box.
 struct DescriptionOverlay<'a> {
     tokens: Tokens,
     text: String,
@@ -1968,8 +1965,8 @@ where
         .into()
 }
 
-/// `opacity` multiplies the whole subtree in the `.slint`; with no per-widget
-/// opacity here, it multiplies into each colour instead.
+/// With no per-widget opacity, a subtree's opacity multiplies into each colour
+/// instead.
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color

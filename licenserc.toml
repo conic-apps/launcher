@@ -7,13 +7,8 @@ SPDX-License-Identifier: GPL-3.0-only
 
 [files]
 root = "{{ config_dir }}"
-includes = ["**/*.rs", "**/*.slint", "**/*.py", "**/*.sh", "**/*.html", "**/*.wgsl", "**/*.ps1"]
+includes = ["**/*.rs", "**/*.py", "**/*.sh", "**/*.html", "**/*.wgsl", "**/*.ps1"]
 excludes = ["target/**", "framework/**"]
-
-[[rules]]
-extensions = ["slint"]
-style_out = "doubleslash"
-styles_in = ["doubleslash"]
 
 # WGSL has no built-in language entry, so without this rule `hawkeye` reports the
 # shaders as unsupported and exits 0 -- a missing header there goes unnoticed.

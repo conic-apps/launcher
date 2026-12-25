@@ -2,22 +2,19 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `display/empty-state.slint`: the "nothing here" placeholder and its failure
-//! variant.
+//! The "nothing here" placeholder and its failure variant.
 //!
-//! The placeholder springs in and fades out, so the widget owns the `.slint`
-//! component's phase machine: `closed`, `starting` (one frame at the rest
-//! values, because iced paints a freshly mounted element before any animation
-//! has run, exactly as Slint does), `shown` and `leaving`.
+//! The placeholder springs in and fades out, so the widget owns a phase machine:
+//! `closed`, `starting` (one frame at the rest values, because iced paints a
+//! freshly mounted element before any animation has run), `shown` and `leaving`.
 //!
 //! iced has no per-widget opacity: a widget's colours are fixed when it is
 //! built, and a layer only clips. The reveal therefore multiplies into each
 //! row's colour as the row is drawn, which is why the body is laid out here row
 //! by row rather than handed to a `column!`.
 //!
-//! The glyph arrives as an [`Element`]: `display/app-icon.slint` has no port
-//! yet. The colour it inherits, its 64px box and the row it is centred in are
-//! the component's.
+//! The glyph arrives as an [`Element`]; the colour it inherits, its 64px box and
+//! the row it is centred in are this widget's.
 
 use std::borrow::Cow;
 use std::time::Duration;
@@ -42,7 +39,7 @@ const LABEL: f32 = 0.9;
 /// `body`'s fixed width.
 const BODY_WIDTH: f32 = 380.0;
 
-/// The `.slint` `Text` row's fixed height, and the size of the title in it.
+/// The title row's fixed height, and the size of the title in it.
 const TITLE_HEIGHT: f32 = 16.0;
 const TITLE_SIZE: f32 = 16.0;
 
@@ -83,12 +80,12 @@ fn failed_title() -> &'static str {
     crate::i18n::common::empty_state::search_failed_please_try_again()
 }
 
-/// `@tr("No results match the current filter")`.
+/// `No results match the current filter`.
 fn empty_title() -> &'static str {
     crate::i18n::common::empty_state::no_results_match_the_current_filter()
 }
 
-/// `@tr("Click here to retry")`.
+/// `Click here to retry`.
 fn retry_label() -> &'static str {
     crate::i18n::common::empty_state::click_here_to_retry()
 }
@@ -187,7 +184,7 @@ where
     }
 }
 
-/// The `.slint` component's `phase` property.
+/// The phase of the reveal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Phase {
     Closed,
@@ -382,9 +379,9 @@ where
         let state = tree.state.downcast_mut::<State>();
 
         if let Event::Window(window::Event::RedrawRequested(now)) = event {
-            // `changed show`, straight off the `.slint` handler: a body that is
-            // closed starts one frame later, one that is fading is shown again
-            // at once, and a closed or already leaving body ignores the change.
+            // A body that is closed starts one frame later, one that is fading is
+            // shown again at once, and a closed or already leaving body ignores
+            // the change.
             if state.last_show != self.show {
                 state.last_show = self.show;
 
@@ -588,9 +585,9 @@ fn bezier(t: f32, p1: f32, p2: f32) -> f32 {
 /// `LoadingState`: the placeholder a list shows while its content is on the
 /// way — a 64px tile holding the spinner, centred in a 144px band.
 ///
-/// It is a sibling of [`EmptyState`] in `empty-state.slint` rather than a
-/// variant of it, because the two are shown by different conditions: this one
-/// while a fetch is in flight, that one once it has come back empty or failed.
+/// It is a sibling of [`EmptyState`] rather than a variant of it, because the two
+/// are shown by different conditions: this one while a fetch is in flight, that
+/// one once it has come back empty or failed.
 pub fn loading_state<'a, Message>(tokens: Tokens) -> Element<'a, Message>
 where
     Message: 'a,

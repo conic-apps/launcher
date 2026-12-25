@@ -141,7 +141,7 @@ and the executable only picks it up on a rebuild.
 
 ## What the `.exe` still needs
 
-`conic-launcher.exe` is one file and nothing of this project is installed beside it: Slint's Skia
+`conic-launcher.exe` is one file and nothing of this project is installed beside it: the renderer
 and `cpal`'s audio stack are statically linked, so the executable is the whole application. Its PE
 import table is 32 entries and 31 of them are Windows itself — `kernel32`, `user32`, `dwrite`,
 `opengl32`, and the `api-ms-win-*` API sets the Universal C Runtime resolves to.

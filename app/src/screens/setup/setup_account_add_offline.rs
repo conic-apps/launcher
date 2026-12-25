@@ -2,21 +2,21 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/setup-account-add-offline.slint`: "Create an offline profile",
+//! "Create an offline profile",
 //! the add-account step's third screen.
 //!
-//! The UUID is derived or validated in Rust — Slint has no regular expressions —
+//! The UUID is derived or validated in Rust, since iced has no regular expressions,
 //! so the field is only an ordinary text field here: [`Message::Username`] and
 //! [`Message::Uuid`] carry the edits, and recomputing the derived UUID is the
-//! screen's reaction to the same message, because a Slint `edited` fires on every
-//! change the write-back reports.
+//! screen's reaction to the same message.
 //!
-//! Two parts of the `.slint` do not survive:
+//! Two parts do not survive:
 //!
-//! * The `init` block empties the form when the screen is built, which is how the
-//!   step stops one service's input bleeding into the next. A `view` has no
-//!   `init`, so the screen resets the form when it mounts this service.
-//! * The UUID row's `opacity: advanced ? 1.0 : 0.4`, and the 200ms fade of it.
+//! * A form that emptied itself when the screen is built, which is how the step
+//!   stops one service's input bleeding into the next. A `view` has no such
+//!   moment, so the screen resets the form when it mounts this service.
+//! * The UUID row's 0.4 alpha while advanced options are off, and the 200ms fade
+//!   of it.
 //!   iced has no per-element opacity and [`Input`] fixes its colours when it is
 //!   built, so the two labels are dimmed by the factor and the field keeps its
 //!   strength; the fade snaps with it.

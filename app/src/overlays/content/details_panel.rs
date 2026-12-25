@@ -2,40 +2,38 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/details-panel.slint`: one project's detail page — the header, the
+//! One project's detail page — the header, the
 //! icon/title/metadata block, the action row and the README under it.
 //!
-//! Four declarations, in the order the `.slint` file has them: [`MetadataEntry`],
-//! [`DetailPill`], [`DetailBody`] and [`DetailPanel`], the last being an
-//! [`OverlayPanel`] around the body.
+//! Four declarations: [`MetadataEntry`], [`DetailPill`], [`DetailBody`] and
+//! [`DetailPanel`], the last being an [`OverlayPanel`] around the body.
 //!
-//! Everything the `.slint` read from `ContentState` arrives as a builder, since
-//! the panel is a view over state the content screen owns. The words it built
-//! with `@tr()` are fields too, so the caller hands in the finished strings.
+//! Everything arrives as a builder, since the panel is a view over state the
+//! content screen owns. The words are fields too, so the caller hands in the
+//! finished strings.
 //!
 //! # What a view cannot express
 //!
 //! * `DetailPill`'s installed face cross-fades to Remove while hovered through a
 //!   custom widget with its hover fill easing green→red; kind changes still swap
-//!   the face and width without the slint's 200ms width transition.
+//!   the face and width without the 200ms width transition.
 //! * The checking pill's `opacity: 0.6` on the whole box: the fill carries the
 //!   alpha instead, and the spinner inside it stays at full strength.
-//! * `detail-body`, `detail-body-always` and the four `MarkdownBody` inputs that
-//!   only existed so the `.slint` engine could cull off-screen runs: the parsed
-//!   document arrives as the element [`DetailBody::body`] takes, so the two
-//!   conditions are the caller's, and iced's markdown widget draws its whole
+//! * The body inputs that existed only so the engine could cull off-screen runs:
+//!   the parsed document arrives as the element [`DetailBody::body`] takes, so the
+//!   two conditions are the caller's, and iced's markdown widget draws its whole
 //!   document without being told where it sits in a scroll.
-//! * The gallery's `clip: true` over a horizontal scroller: iced clips a
-//!   container to its bounds, and the scroller scrolls its own children, which is
-//!   what the `.slint` used the clip for.
+//! * Clipping the gallery over a horizontal scroller: iced clips a container to
+//!   its bounds, and the scroller scrolls its own children, which is what the clip
+//!   was for.
 //! * `OverlayPanel`'s entrance — the phase machine, the timers and the bands —
 //!   stays with the caller, as its own module documents; [`DetailPanel`] hands it
 //!   the visibility and the close.
 //!
 //! The heart is drawn like the game view's action icons: a 32px box that fills on
 //! hover, with the tooltip named after the action a click would take. iced's
-//! tooltip owns the hover of the control it wraps, so the `.slint`'s
-//! `hovered: heart-touch.has-hover` needs no field here.
+//! tooltip owns the hover of the control it wraps, so the row needs no hover
+//! field here.
 
 use std::time::Duration;
 
@@ -193,7 +191,7 @@ pub struct MetadataEntry<'a> {
 }
 
 impl<'a> MetadataEntry<'a> {
-    /// The `.slint` defaults: no glyph, no text, no hairline, nothing to click.
+    /// The defaults: no glyph, no text, no hairline, nothing to click.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
@@ -295,7 +293,7 @@ pub struct DetailShot {
     /// `image`.
     pub image: image::Handle,
     /// `ratio`: width / height of the decoded bitmap, which the caller measures
-    /// because Slint could not read an image's natural size either.
+    /// because iced cannot read an image's natural size either.
     pub ratio: f32,
 }
 
@@ -312,7 +310,7 @@ pub struct DetailPill<'a> {
 }
 
 impl<'a> DetailPill<'a> {
-    /// A `download` pill: the `.slint` defaults, with no faces but the labels.
+    /// A `download` pill, with no faces but the labels.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
@@ -340,25 +338,25 @@ impl<'a> DetailPill<'a> {
         self
     }
 
-    /// The download face's `@tr("Download")`.
+    /// The download face's `Download`.
     pub fn download_label(mut self, label: impl Into<String>) -> Self {
         self.download_label = label.into();
         self
     }
 
-    /// The cancel face's `@tr("Cancel")`.
+    /// The cancel face's `Cancel`.
     pub fn cancel_label(mut self, label: impl Into<String>) -> Self {
         self.cancel_label = label.into();
         self
     }
 
-    /// The installed face's `@tr("Downloaded")`.
+    /// The installed face's `Downloaded`.
     pub fn installed_label(mut self, label: impl Into<String>) -> Self {
         self.installed_label = label.into();
         self
     }
 
-    /// The removing face's `@tr("Remove")`.
+    /// The removing face's `Remove`.
     pub fn remove_label(mut self, label: impl Into<String>) -> Self {
         self.remove_label = label.into();
         self
@@ -768,7 +766,7 @@ pub struct DetailBody<'a> {
 }
 
 impl<'a> DetailBody<'a> {
-    /// The `.slint` defaults: nothing loaded, a `mods` page, no gallery.
+    /// The defaults: nothing loaded, a `mods` page, no gallery.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
@@ -891,13 +889,13 @@ impl<'a> DetailBody<'a> {
     }
 
     /// The heart's tooltip while the project is not a favorite:
-    /// `@tr("Add to favorites")`.
+    /// `Add to favorites`.
     pub fn add_favorite_hint(mut self, hint: impl Into<String>) -> Self {
         self.add_favorite_hint = hint.into();
         self
     }
 
-    /// The heart's tooltip while it is: `@tr("Remove from favorites")`.
+    /// The heart's tooltip while it is: `Remove from favorites`.
     pub fn remove_favorite_hint(mut self, hint: impl Into<String>) -> Self {
         self.remove_favorite_hint = hint.into();
         self
@@ -915,8 +913,7 @@ impl<'a> DetailBody<'a> {
         self
     }
 
-    /// `@tr("Installed: {}", ContentState.detail-installed-version)`, formatted by
-    /// the caller. Empty draws no line.
+    /// The "Installed: {}" line, formatted by the caller. Empty draws no line.
     pub fn installed_text(mut self, installed_text: impl Into<String>) -> Self {
         self.installed_text = installed_text.into();
         self
@@ -959,33 +956,32 @@ impl<'a> DetailBody<'a> {
         self
     }
 
-    /// The pill's `@tr("Download")`.
+    /// The pill's `Download`.
     pub fn download_label(mut self, label: impl Into<String>) -> Self {
         self.download_label = label.into();
         self
     }
 
-    /// The pill's `@tr("Cancel")`.
+    /// The pill's `Cancel`.
     pub fn cancel_label(mut self, label: impl Into<String>) -> Self {
         self.cancel_label = label.into();
         self
     }
 
-    /// The pill's `@tr("Downloaded")`.
+    /// The pill's `Downloaded`.
     pub fn installed_label(mut self, label: impl Into<String>) -> Self {
         self.installed_label = label.into();
         self
     }
 
-    /// The pill's `@tr("Remove")`.
+    /// The pill's `Remove`.
     pub fn remove_label(mut self, label: impl Into<String>) -> Self {
         self.remove_label = label.into();
         self
     }
 
     /// The README, already parsed, with its own callbacks mapped onto
-    /// [`Message`] by the caller. `None` draws nothing, which is the `.slint`
-    /// `detail-body != "" || detail-body-always` decision moved to the caller.
+    /// [`Message`] by the caller. `None` draws nothing.
     pub fn body(mut self, body: impl Into<Element<'a, Message>>) -> Self {
         self.body = Some(body.into());
         self
@@ -1309,8 +1305,7 @@ impl<'a> DetailPanel<'a> {
         }
     }
 
-    /// `ContentState.open-detail != ""`: the `.slint` read `panel-visible` the
-    /// same way.
+    /// Whether a project is open.
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
         self
@@ -1466,13 +1461,12 @@ fn gallery<'a>(tokens: Tokens, shots: &'a [DetailShot]) -> Element<'a, Message> 
     .into()
 }
 
-/// The pill's fill, faded with the press `opacity: touch.pressed ? 0.9 : 1.0`
-/// the `.slint` put on the whole box.
+/// The pill's fill, faded while pressed.
 fn pill_style(fill: Color, label: Color, status: button::Status) -> button::Style {
     let fade = match status {
         button::Status::Pressed => PRESSED_ALPHA,
-        // The `.slint` pill is never disabled; one drawn without a message stays
-        // at full strength.
+        // The pill is never disabled; one drawn without a message stays at full
+        // strength.
         button::Status::Active | button::Status::Hovered | button::Status::Disabled => 1.0,
     };
 

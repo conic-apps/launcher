@@ -2,21 +2,19 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `globals/notifications.slint` and `ui/services/notifications.rs`: the
-//! notification centre — the notices a producer posts, the previews that carry
-//! them, and the deadline that takes a preview away while its card stays.
+//! The notification centre — the notices a producer posts, the previews that
+//! carry them, and the deadline that takes a preview away while its card stays.
 //!
-//! `tools/iced-globals.tsv` puts `NotificationState` with the notification
-//! overlay rather than in `Shared`, because the centre is the only surface that
-//! reads the list; the previews ride with it, since the toast layer reads the
-//! same two lists. The title bar reads nothing but [`Notifications::visible`],
-//! which is what its bell draws selected and toggles.
+//! These live with the notification overlay rather than in `Shared`, because the
+//! centre is the only surface that reads the list; the previews ride with it,
+//! since the toast layer reads the same two lists. The title bar reads nothing but
+//! [`Notifications::visible`], which is what its bell draws selected and toggles.
 //!
 //! # What is the caller's
 //!
-//! The timers, as the ported cards document: this module says which beat
-//! follows which as a [`Task`], and the card's own widget carries the toss
-//! until it lands. Every duration below is the `.slint`'s own.
+//! The timers, as the cards document: this module says which beat follows which
+//! as a [`Task`], and the card's own widget carries the toss until it lands.
+//! Every duration below is part of the design.
 //!
 //! # The `NoticeSink`
 //!
@@ -34,9 +32,6 @@
 //!   exists only to animate; the action runs at once.
 //! * The panel's own beats — `starting` for 16ms, the 220ms slide in and the
 //!   180ms out — are the layer's, next to the panel that draws them.
-//!
-//! This bin still links Slint until M7: `usecases` reaches `support`, and
-//! `support::native` names the Slint component.
 
 // No surface reads the centre yet: the shell that owns the notice sink and
 // schedules the beats below lands with the composition root. The allow goes away

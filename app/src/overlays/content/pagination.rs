@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/components/pagination.slint`: a remote list's page bar.
+//! A remote list's page bar.
 //!
 //! One `PageNumber` per page, an ellipsis where the range is folded, and a 30px
 //! arrow at each end that is disabled at the ends of the range. The bar is 82px
@@ -10,9 +10,9 @@
 //! [`Pagination::shown`] is down, because a hidden bar would still take its 82px
 //! in the scroller.
 //!
-//! `PageNumber` and `ArrowButton` are the `.slint` file's own rectangles, not
-//! `controls/button.slint`, so their fills come from a style closure here rather
-//! than from [`crate::graphics::widgets::Button`].
+//! The page buttons and the arrows are their own rectangles, not the design
+//! system's button, so their fills come from a style closure here rather than from
+//! [`crate::graphics::widgets::Button`].
 //!
 //! One gap: `ArrowButton`'s chevron is `chevron-forward` turned a half turn, and
 //! iced has no rotated glyph, so the port draws the set's `chevron-back`, whose
@@ -55,7 +55,7 @@ const ARROW: f32 = 12.0;
 const PREVIOUS_GLYPH: &str = "chevron-back";
 const NEXT_GLYPH: &str = "chevron-forward";
 
-/// One page button, `PageButton` from `globals/content.slint`.
+/// One page button.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageButton {
     /// `text`: the page number, or the ellipsis.
@@ -114,8 +114,7 @@ impl<'a> Pagination<'a> {
         self
     }
 
-    /// The first page the previous arrow asks for, and the last the next one
-    /// does — the two ends both the `.slint` and a test read.
+    /// The first page the previous arrow asks for, and the last the next one does.
     pub fn previous_page(&self) -> i32 {
         self.current_page - 1
     }

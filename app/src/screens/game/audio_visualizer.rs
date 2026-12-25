@@ -2,31 +2,25 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/game/audio-visualizer.slint`: the spectrum bars behind the footer
+//! The spectrum bars behind the footer
 //! bar, and the idle baseline that stands in when nothing is playing.
 //!
 //! The bars are drawn, not composed: each is a rounded box filled with a linear
 //! gradient that depends on its own level, its count is the laid-out width
 //! divided by `min-bar-width`, and both need the draw pass. The spectrum itself
 //! arrives as `levels`, one bar height per bar in `0..1` of the height — the
-//! conversion from the analyser's bins is the caller's, as it is in the `.slint`
-//! file, where `globals/music.slint` holds what Rust pushed.
+//! conversion from the analyser's bins is the caller's.
 //!
-//! What the `.slint` file has that a widget does not:
+//! What a widget needs beyond a plain element:
 //!
-//! * `resized(bar-count)` becomes [`Message::Resized`]. The `.slint` fires it on
-//!   `init` and on `changed bar-count`; here it is published on the first frame
-//!   and whenever a layout gave the block another bar count, since the analyser's
+//! * [`Message::Resized`] carries the bar count, published on the first frame and
+//!   whenever a layout gave the block another bar count, since the analyser's
 //!   resolution follows it.
-//! * The zero-sized frame pump (`if root.visible && root.live`) asked Slint for a
-//!   frame per tick, so Rust could push a new spectrum every frame. `update` asks
-//!   for the next frame for as long as `live` is set, which is the same request.
+//! * `update` asks for the next frame for as long as `live` is set, so a new
+//!   spectrum is drawn every tick.
 //! * `opacity: 0.3` on the footer's copy is carried by wrapping this block in
-//!   [`iced::widget::Faded`], which fades the bar and its geometry as
-//!   one picture.
-//! * `animation-tick()` is not in the port: the live bars are drawn from the
-//!   levels they were handed, which is what the `.slint` file drew too — the tick
-//!   only existed to schedule the frames.
+//!   [`iced::widget::Faded`], which fades the bar and its geometry as one picture.
+//! * The live bars are drawn from the levels they were handed.
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -40,7 +34,7 @@ use iced::{
 };
 
 use crate::graphics::Tokens;
-use crate::graphics::slint_mix;
+use crate::graphics::color_mix;
 
 /// The height `states [ block when !root.fill { height: 48px } ]` gives the block
 /// when it does not fill its parent.
@@ -84,7 +78,7 @@ pub struct AudioVisualizer<'a> {
 }
 
 impl<'a> AudioVisualizer<'a> {
-    /// The `.slint` component's defaults: a 48px block that draws its own
+    /// The defaults: a 48px block that draws its own
     /// background, the idle baseline, no bars and one bar per 8px.
     pub fn new() -> Self {
         Self {
@@ -143,7 +137,7 @@ impl<'a> AudioVisualizer<'a> {
         let count = (width / self.min_bar_width).floor();
 
         // A width that is not a number yet — the first layout of a filling block —
-        // takes the floor, as the `.slint` file's `init` does.
+        // takes the floor.
         if count.is_finite() {
             (count as usize).clamp(MIN_BAR_COUNT, MAX_BAR_COUNT)
         } else {
@@ -298,7 +292,7 @@ where
 
                 let gradient = Linear::new(Radians(0.0))
                     .add_stop(0.0, tokens.lavender)
-                    .add_stop(1.0, slint_mix(tokens.lavender, tokens.blue, *level));
+                    .add_stop(1.0, color_mix(tokens.lavender, tokens.blue, *level));
 
                 renderer.fill_quad(
                     renderer::Quad {
@@ -385,8 +379,7 @@ mod tests {
         assert_eq!(AudioVisualizer::bar_gap(8.0), 4.0);
     }
 
-    /// The `.slint` component is 48px tall unless `fill` makes it take the box it
-    /// is given.
+    /// The block is 48px tall unless `fill` makes it take the box it is given.
     #[test]
     fn a_block_that_does_not_fill_is_forty_eight_pixels_tall() {
         let element: Element<'_, super::Message> = AudioVisualizer::new().view(Tokens::default());

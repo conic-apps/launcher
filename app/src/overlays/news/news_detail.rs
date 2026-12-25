@@ -2,14 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `news/news-detail.slint`: the changelog detail panel — header and hero, then
+//! The changelog detail panel — header and hero, then
 //! the whole body.
 //!
-//! The `.slint` reads `NewsState` directly: the title, the tag, the date, the
-//! hero image and the parsed body are all its properties. They are builders here,
-//! so the panel draws what it is given.
+//! The title, the tag, the date, the hero image and the parsed body are all
+//! builders, so the panel draws what it is given.
 //!
-//! Two things the `.slint` measured are the caller's in iced:
+//! Two measurements are the caller's in iced:
 //!
 //! * `panel-width` and `panel-height`, which `OverlayPanel` reads from the window.
 //!   They are kept as builders so the panel can size itself the same way.
@@ -89,7 +88,7 @@ pub struct NewsDetailPanel<'a> {
 }
 
 impl<'a> NewsDetailPanel<'a> {
-    /// The `.slint` defaults: an empty panel with an empty body.
+    /// The defaults: an empty panel with an empty body.
     pub fn new() -> Self {
         Self {
             panel_width: 0.0,
@@ -161,8 +160,7 @@ impl<'a> NewsDetailPanel<'a> {
         self
     }
 
-    /// The scroller's viewport, which the `.slint` read as `scroller.content-y`
-    /// and `scroller.height` to place the body's culling window.
+    /// The scroller's viewport, which places the body's culling window.
     pub fn on_scroll(mut self, on_scroll: impl Fn(Viewport) -> Message + 'a) -> Self {
         self.on_scroll = Some(Arc::from(on_scroll));
         self
@@ -359,8 +357,7 @@ pub enum Message {
     OpenUrl(String),
     /// A `<details>` row in the body was clicked.
     SectionToggled(usize),
-    /// `scroller.moved`: the body's offset, which the `.slint` read as
-    /// `scroller.content-y` to place its culling window. The panel reports it so
+    /// The body's offset, which places its culling window. The panel reports it so
     /// a caller can cull; nothing inside the panel needs it.
     ///
     /// `Viewport` is not `Clone`, so this variant is why the enum is not either;

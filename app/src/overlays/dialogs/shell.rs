@@ -2,33 +2,32 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `shell/dialog.slint`: the modal shell every overlay draws its body in — a
+//! The modal shell every overlay draws its body in — a
 //! full-window dim with a centred, bordered panel.
 //!
-//! The dim is [`Scrim`], which already plays the `.slint` 200ms/100ms fade. The
+//! The dim is [`Scrim`], which already plays the 200ms/100ms fade. The
 //! panel is one `container`, so it carries the background, the hairline, the
 //! `dialog-border-radius` and the 50px drop shadow.
 //!
-//! Four parts of the `.slint` shell are the caller's here, because a `view` has
-//! no timers and no window:
+//! Four parts of the shell are the caller's here, because a `view` has no timers
+//! and no window:
 //!
-//! * The `phase` track machine. `dialog-visible` is the shell's own
-//!   [`Dialog::dialog_visible`]: the caller builds the dialog with it set and
-//!   drops the element when the overlay closes, which is what the `.slint`
-//!   `closed` phase does. The panel is therefore only drawn while visible; the
-//!   scrim stays on show so its leave still plays.
+//! * The phase machine. Visibility is the shell's own [`Dialog::dialog_visible`]:
+//!   the caller builds the dialog with it set and drops the element when the
+//!   overlay closes. The panel is therefore only drawn while visible; the scrim
+//!   stays on show so its leave still plays.
 //! * `content-alpha` and `content-scale`, the panel's 300ms spring entrance and
 //!   180ms ease-out leave. iced has no per-element opacity, and scaling a
 //!   subtree means the panel is its own render layer; the entrance is a gap.
 //! * The eased `panel-height`, so a dialog that resizes between two contents
-//!   snaps where the `.slint` eases over 300ms.
+//!   snaps where it would ease over 300ms.
 //! * The clamp to `window - 20px`. A `view` cannot measure the window, so a
 //!   panel asks for its own size and the outer `10px` padding keeps the margin
 //!   only while the window is wide enough.
 //!
 //! A press on the scrim reports `dismissed` when [`Dialog::dismissible`] is set.
-//! The rest of what the `.slint` does there — clearing the focused field, and
-//! starting a window drag when the press is not a dismissal — is the caller's:
+//! The rest — clearing the focused field, and starting a window drag when the
+//! press is not a dismissal — is the caller's:
 //! iced focus is moved by an operation, and the drag belongs to the window chrome.
 
 use std::time::Duration;
@@ -81,7 +80,7 @@ pub struct Dialog<'a, Message> {
 }
 
 impl<'a, Message> Dialog<'a, Message> {
-    /// The `.slint` defaults: hidden, a panel fitted to the window, the body's
+    /// The defaults: hidden, a panel fitted to the window, the body's
     /// height, and a press on the dim not closing it.
     pub fn new(tokens: Tokens, content: impl Into<Element<'a, Message>>) -> Self {
         Self {

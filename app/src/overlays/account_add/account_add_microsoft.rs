@@ -62,8 +62,8 @@ pub enum Message {
     UseDeviceCode,
 }
 
-/// The direction the `.slint` derives for a swap to `view`: the later states
-/// slide in from the left, and the first one slides back from the right.
+/// The direction of a swap to `view`: the later states slide in from the left,
+/// and the first one slides back from the right.
 pub fn direction_for(view: &str) -> Direction {
     match view {
         "processing" | "error" | "device-code" => Direction::Left,
@@ -438,8 +438,8 @@ mod tests {
     use super::{countdown_text, direction_for};
     use crate::graphics::widgets::containers::slide_transition::Direction;
 
-    /// Slint's `/` on integers is floating-point, so the minutes are floored
-    /// rather than truncated differently from the remainder.
+    /// The minutes are floored rather than truncated, so they agree with a
+    /// floating-point division's remainder.
     #[test]
     fn the_countdown_reads_in_seconds_below_a_minute_and_in_both_above() {
         assert_eq!(countdown_text(0), "0 sec");

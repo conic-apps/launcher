@@ -6,9 +6,9 @@
 //! logout) into the shell's close flow, so the "a task is running" confirm still
 //! runs.
 //!
-//! The Slint side handed this a closure that closed its window. Here the closure
-//! sends into the shell's quit channel, because a quit is a message the update
-//! loop has to see — exiting from the callback would skip the confirmation.
+//! The close closure sends into the shell's quit channel, because a quit is a
+//! message the update loop has to see — exiting from the callback would skip the
+//! confirmation.
 
 use core::ffi::{CStr, c_char, c_void};
 use core::ptr::NonNull;

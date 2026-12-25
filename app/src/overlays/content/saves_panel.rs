@@ -2,16 +2,15 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/saves-panel.slint`: the saves list — one header and a 64px-icon grid
+//! The saves list — one header and a 64px-icon grid
 //! of the worlds on disk.
 //!
 //! The placeholder sits outside the scroller and over the whole panel, so an
 //! empty list is centred against the window rather than against the content it
-//! does not have; the `.slint` said so with `block-height: panel-height`.
+//! does not have.
 //!
-//! What the `.slint` reported to Rust is the caller's here, as in
-//! [`super::mods_panel`]: `grid-resized` became iced's own layout, and
-//! `panel-open`'s `scroll-to(0px)` needs the scroller's [`iced::widget::Id`],
+//! What the caller owns here, as in [`super::mods_panel`]: the grid is iced's own
+//! layout, and resetting the scroll needs the scroller's [`iced::widget::Id`],
 //! which the shell owns.
 
 use iced::widget::{Space, column, container, stack};
@@ -47,7 +46,7 @@ pub struct ContentSavesPanel<'a> {
 }
 
 impl<'a> ContentSavesPanel<'a> {
-    /// The `.slint` defaults: no worlds, nothing loading.
+    /// The defaults: no worlds, nothing loading.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
@@ -73,7 +72,7 @@ impl<'a> ContentSavesPanel<'a> {
         self
     }
 
-    /// The header's title, `@tr("Saves")`.
+    /// The header's title, `Saves`.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
         self
@@ -97,7 +96,7 @@ impl<'a> ContentSavesPanel<'a> {
         self
     }
 
-    /// `@tr("Consider launching the game and creating some saves")`.
+    /// `Consider launching the game and creating some saves`.
     pub fn empty_description(mut self, description: impl Into<String>) -> Self {
         self.empty_description = description.into();
         self

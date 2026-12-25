@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `dialogs/confirm-delete-account.slint`: the confirmation for dropping the
+//! The confirmation for dropping the
 //! locally stored credentials. The account itself is untouched.
 
 use iced::Element;
@@ -11,19 +11,19 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `@tr("ConfirmDeleteAccount" => "The locally stored credentials will be
-/// removed. The account itself is not affected")`. The iced frontend has no
+/// `The locally stored credentials will be
+/// removed. The account itself is not affected`. The iced frontend has no
 /// message catalogue yet, so the source string stands in for the translation.
 fn detail() -> &'static str {
     crate::i18n::dialogs::confirm_delete_account::the_locally_stored_credentials_will_be_removed_the_account_itself_is_not_affected()
 }
 
-/// `@tr("ConfirmDeleteAccount" => "Wait a moment…")`.
+/// `Wait a moment…`.
 fn cancel() -> &'static str {
     crate::i18n::dialogs::confirm_delete_account::wait_a_moment()
 }
 
-/// `@tr("ConfirmDeleteAccount" => "Confirm delete")`.
+/// `Confirm delete`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::confirm_delete_account::confirm_delete()
 }
@@ -37,7 +37,7 @@ pub struct ConfirmDeleteAccount<'a> {
 }
 
 impl<'a> ConfirmDeleteAccount<'a> {
-    /// The `.slint` defaults: closed, no name, and nothing in flight.
+    /// The defaults: closed, no name, and nothing in flight.
     pub fn new() -> Self {
         Self::default()
     }
@@ -48,8 +48,7 @@ impl<'a> ConfirmDeleteAccount<'a> {
         self
     }
 
-    /// `DeleteAccountState.name`: the account being dropped, interpolated into
-    /// the title as Slint interpolates it.
+    /// The account being dropped, interpolated into the title.
     pub fn name(mut self, name: &'a str) -> Self {
         self.name = name;
         self
@@ -85,9 +84,9 @@ pub enum Message {
     Confirm,
 }
 
-/// `@tr("ConfirmDeleteAccount" => "Delete the account「{}」?", …)`, the `「`/`」`
-/// being CJK quotation marks, with the name interpolated into the source string
-/// for the reason [`detail()`] gives.
+/// The "Delete the account「{}」?" title, the `「`/`」` being CJK quotation marks,
+/// with the name interpolated into the source string for the reason [`detail()`]
+/// gives.
 fn title(name: &str) -> String {
     crate::i18n::dialogs::confirm_delete_account::delete_the_account().replace("{}", name)
 }

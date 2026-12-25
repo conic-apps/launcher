@@ -2,15 +2,15 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `app.slint`'s overlay layers: the surfaces the app root mounts over every
-//! screen, in the order the `.slint` declares them.
+//! The overlay layers: the surfaces the app root mounts over every screen, in the
+//! order they declare.
 //!
 //! The order is the z-order, and it is load-bearing. The title bar sits above the
 //! notification, news and music layers so it stays reachable, but below the
 //! command palette and the dialogs, whose dims cover it; the generic tooltip is
 //! above everything, including the dialogs. A `stack!` draws in the order it is
-//! given, so the list below is the `.slint`'s declaration order, and the two
-//! scrims are placed where their `z` puts them.
+//! given, so the list below is the layer order, and the two scrims are placed
+//! where their z-order puts them.
 //!
 //! What a `view` cannot express, and what stands in:
 //!
@@ -19,8 +19,8 @@
 //! * `Animation` on the quit flow (`quit-alpha`, `quit-scale` over 250ms, then a
 //!   `Timer` that closes 500ms later): the shell's, and recorded in
 //!   `screens/mod.rs`'s screen-swap note.
-//! * **The floating list and the tooltips.** The `.slint` drew its dropdown and
-//!   tooltips as app-root overlays because the language has no popup. The
+//! * **The floating list and the tooltips.** The dropdown and the tooltips are
+//!   app-root overlays so no clipping container cuts them off. The
 //!   dropdown is mounted here from the shell's dropdown controller and is the one
 //!   the language picker and the instance-list selectors open, so its panel and
 //!   its 200ms reveal stay above the drawer and the list. The generic and
@@ -133,7 +133,7 @@ pub struct Layers<'a, M> {
     pub tooltip: Option<Element<'a, M>>,
 }
 
-/// Assembles the layers in `app.slint`'s order.
+/// Assembles the layers in order.
 pub fn view<'a, M: 'a>(layers: Layers<'a, M>) -> Element<'a, M> {
     let stack = stack![]
         .width(Length::Fill)
@@ -176,8 +176,8 @@ fn layer_slot<'a, M: 'a>(layer: Option<Element<'a, M>>) -> Element<'a, M> {
     })
 }
 
-/// A layer that `app.slint` mounts at `y: title-bar-height`, filling what is left
-/// of the window. iced has no `y` on a child, so the band is a padding instead.
+/// A layer mounted below the title bar, filling what is left of the window. iced
+/// has no `y` on a child, so the band is a padding instead.
 fn below_bar<'a, M: 'a>(element: Element<'a, M>) -> Element<'a, M> {
     iced::widget::container(element)
         .width(Length::Fill)
@@ -189,7 +189,7 @@ fn below_bar<'a, M: 'a>(element: Element<'a, M>) -> Element<'a, M> {
         .into()
 }
 
-// The surfaces themselves, one module per `ui/overlays/` file. They read no
+// The surfaces themselves, one module each. They read no
 // application state and hold none: a caller passes the data in and receives the
 // surface's own messages back.
 pub mod account_add;

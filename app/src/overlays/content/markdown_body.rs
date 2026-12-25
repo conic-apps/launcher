@@ -2,16 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/components/markdown-body.slint`: the README body of a project's
+//! The README body of a project's
 //! detail panel.
 //!
-//! The `.slint` box only pads and paints: a Rust engine in `app/src/ui/` measured
-//! the runs and the `MarkdownView` drew them.
-//! iced's markdown widget does both, so this is the box around it — a `surface-0`
-//! panel with an 8px radius and 16px of padding.
+//! iced's markdown widget measures and draws the document, so this is the box
+//! around it — a `surface-0` panel with an 8px radius and 16px of padding.
 //!
-//! What the `.slint` took from `ContentState` and the scroller is the caller's
-//! here, and two of those inputs have no iced counterpart:
+//! What the scroller carries is the caller's here, and two of those inputs have no
+//! iced counterpart:
 //!
 //! * `scroll-y`, `top-in-scroll` and `viewport-height` only existed so the engine
 //!   could cull off-screen runs and so a wheel scroll could clear a stale hovered
@@ -30,14 +28,14 @@ use iced::{Background, Border, Element, Length, Padding};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{MarkdownDocument, MarkdownMessage, MarkdownPalette, MarkdownView};
 
-/// The box's `inset: 16px`, applied here because the `.slint` applied it.
+/// The box's `inset: 16px`.
 const INSET: f32 = 16.0;
 
 /// `border-radius: 8px`.
 const RADIUS: f32 = 8.0;
 
-/// The `.slint` box's `surface-0`, padding and radius. The document is the
-/// caller's: parsing is the expensive part and a theme change must be a repaint.
+/// The box's `surface-0`, padding and radius. The document is the caller's:
+/// parsing is the expensive part and a theme change must be a repaint.
 pub struct MarkdownBody<'a> {
     document: &'a MarkdownDocument,
     sections_open: Option<&'a [bool]>,
@@ -84,8 +82,7 @@ impl<'a> MarkdownBody<'a> {
         self
     }
 
-    /// `palette`. The `.slint` bound every slot from `Theme`; this is the same
-    /// binding resolved up front, and a caller may override it.
+    /// `palette`, bound from the theme up front; a caller may override it.
     pub fn palette(mut self, palette: MarkdownPalette) -> Self {
         self.palette = palette;
         self

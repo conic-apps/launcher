@@ -99,7 +99,7 @@ impl App {
         }
     }
 
-    /// `app.slint`'s title-bar properties, from what the shell knows.
+    /// The title-bar properties, from what the shell knows.
     pub(super) fn title_bar_data(&self) -> title_bar::TitleBarData {
         let account = self.shared.accounts.current.as_ref();
 
@@ -127,8 +127,7 @@ impl App {
                 }
             },
             music_enabled: self.shared.config.music.enabled,
-            // `app.slint`: `search-placeholder: @tr("Action")`, and the hotkey
-            // `main` set per platform.
+            // The search placeholder and the hotkey, which is set per platform.
             search_placeholder: crate::i18n::app::app::action_in(self.shared.i18n).to_string(),
             search_hotkey: if cfg!(target_os = "macos") {
                 "⌘/".to_owned()

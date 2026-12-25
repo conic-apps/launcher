@@ -28,8 +28,8 @@ pub enum NoticeKind {
 }
 
 /// A command the frontend runs when the user activates the notice. It may be
-/// dropped unrun; a UI action captures a weak component handle itself because
-/// this crate cannot name Slint types.
+/// dropped unrun; a UI action captures a weak handle to its own state itself
+/// because this crate cannot name frontend types.
 pub type NoticeAction = Box<dyn FnOnce() + Send + 'static>;
 
 /// The output port a frontend implements to receive [`Notice`]s.

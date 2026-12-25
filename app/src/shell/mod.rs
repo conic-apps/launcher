@@ -51,8 +51,7 @@ use instance_menu::InstanceMenu;
 use layers::Layers;
 pub use layers::OverlaySlot;
 
-/// The screens `globals/navigation.slint` names, and the only values
-/// `Navigation.current-screen` ever holds.
+/// The screens the shell navigates between.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Screen {
     Setup,
@@ -105,9 +104,8 @@ pub struct App {
     /// The Conic Nexus dialog.
     multiplayer: crate::overlays::multiplayer::controller::Multiplayer,
     background: crate::services::background::Background,
-    /// The task centre: the one registry of downloads and installs. The shell
-    /// owns it, as `main` did on the Slint side, and the launch binding is what
-    /// will take its exclusive lane.
+    /// The task centre: the one registry of downloads and installs. The launch
+    /// binding takes its exclusive lane.
     #[allow(dead_code)]
     centre: std::sync::Arc<crate::usecases::tasks::TaskCenter>,
     /// What the centre reports, projected into `Shared::tasks`.
@@ -162,9 +160,9 @@ pub enum Message {
     #[allow(dead_code)]
     Navigate(Screen),
     Escape,
-    /// The window chrome's own, which `window/title-bar.slint` raised.
+    /// The window chrome's own.
     TitleBar(title_bar::Message),
-    /// An app-root layer's, which `app.slint` raised.
+    /// An app-root layer's.
     Overlay(overlays::Message),
     /// A setting was written: `AppConfig.changed`'s handler re-resolves what the
     /// config decides and arms the write-back. The settings drawer's own binding
@@ -626,7 +624,7 @@ impl App {
             // The window's size drives the background, the overlays and the game
             // screen's right-aligned list.
             iced::window::resize_events().map(|(_window, size)| Message::Resized(size)),
-            // `app.slint`'s `FocusScope`: `⌘W`, Escape and Up/Down. While the
+            // The window's key shortcuts: `⌘W`, Escape and Up/Down. While the
             // palette owns the keyboard its own subscription answers Escape,
             // Enter and the arrows.
             iced::keyboard::listen()
@@ -665,9 +663,9 @@ fn palette_key(key: iced::keyboard::Key<&str>) -> bool {
     )
 }
 
-/// The window's key shortcuts, which `app.slint`'s `FocusScope` binds.
+/// The window's key shortcuts.
 ///
-/// Slint's `Control` is the command key on macOS and the control key everywhere
+/// The command key is the command key on macOS and the control key everywhere
 /// else, which is what iced's [`Modifiers::command`](iced::keyboard::Modifiers::command)
 /// is too. `⌘Q` is bound here as well as on the platform's terminate hook: an
 /// unpackaged run has no application menu, so AppKit never sees the key.

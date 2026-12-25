@@ -2,11 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `settings/settings-general.slint`: language, updates and the three data
+//! Language, updates and the three data
 //! roots.
 //!
-//! The `.slint` reads `AppConfig` and `Navigation` directly; the port takes the
-//! same values as [`GeneralConfig`] and reports what it changed as its own
+//! The view takes the values as [`GeneralConfig`] and reports what it changed as
+//! its own
 //! [`Message`]. `AppConfig.changed()` is the caller's: every save goes through
 //! one place.
 
@@ -26,8 +26,8 @@ pub const LANGUAGE_DROPDOWN: &str = "settings-language";
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
 
-/// `@tr("Language")`, `@tr("Auto update")`, `@tr("Update channel")` and
-/// `@tr("Open setup wizard")`.
+/// `Language`, `Auto update`, `Update channel` and
+/// `Open setup wizard`.
 fn language() -> &'static str {
     crate::i18n::settings::settings_general::language()
 }
@@ -41,22 +41,22 @@ fn open_setup_wizard() -> &'static str {
     crate::i18n::settings::settings_general::open_setup_wizard()
 }
 
-/// `@tr("Updates are provided by your package manager")`.
+/// `Updates are provided by your package manager`.
 fn package_manager() -> &'static str {
     crate::i18n::settings::settings_general::updates_are_provided_by_your_package_manager()
 }
 
-/// `@tr("Controls how frequently the launcher receives updates")`.
+/// `Controls how frequently the launcher receives updates`.
 fn channel_description() -> &'static str {
     crate::i18n::settings::settings_general::controls_how_frequently_the_launcher_receives_updates()
 }
 
-/// `@tr("Follow system")`.
+/// `Follow system`.
 fn follow_system() -> &'static str {
     crate::i18n::settings::settings_general::follow_system()
 }
 
-/// `@tr("Data storage")`, and the three roots under it.
+/// `Data storage`, and the three roots under it.
 fn data_storage() -> &'static str {
     crate::i18n::settings::settings_general::data_storage()
 }
@@ -70,7 +70,7 @@ fn instance_data() -> &'static str {
     crate::i18n::settings::settings_general::instances_and_game_data()
 }
 
-/// The language keys and their own names, in the `.slint` `options` order.
+/// The language keys and their own names, in the option order.
 const LANGUAGE_KEYS: [(&str, &str); 12] = [
     ("en_us", "English"),
     ("zh_cn", "简体中文"),
@@ -103,7 +103,7 @@ pub struct GeneralConfig<'a> {
     pub instances_location: &'a str,
 }
 
-/// The `.slint`'s option tables, materialised once.
+/// The option tables, materialised once.
 mod tables {
     use std::sync::OnceLock;
 
@@ -316,8 +316,8 @@ impl DataRoot {
     }
 }
 
-/// `SettingsGeneral`'s callbacks, plus the two the `.slint` read off
-/// `Navigation` and `AppConfig`.
+/// `SettingsGeneral`'s callbacks, plus the two read off `Navigation` and
+/// `AppConfig`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
     /// `DropdownSelect.selected`: the new `AppConfig.language`, reported by the
@@ -335,7 +335,7 @@ pub enum Message {
     PickDataLocation(DataRoot),
 }
 
-/// `@tr("Stable")` and `@tr("Beta")`, the channel labels.
+/// `Stable` and `Beta`, the channel labels.
 fn stable() -> &'static str {
     crate::i18n::settings::settings_general::stable()
 }

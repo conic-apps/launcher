@@ -2,13 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/game/instance-list-dropdown.slint`: the sort and group selectors of
+//! The sort and group selectors of
 //! the instance list's toolbar.
 //!
-//! The head is the `.slint` component's: a surface-1 label chip, the selected
-//! option's label and a 14px chevron, in one surface-0 box with a 4px radius.
-//! The list is the app-root `overlays/dropdown-overlay.slint` panel: pressing
-//! the head reports an anchor, a current key, the options and the owner id so
+//! The head is a surface-1 label chip, the selected option's label and a 14px
+//! chevron, in one surface-0 box with a 4px radius. The list is the app-root
+//! dropdown-overlay panel: pressing the head reports an anchor, a current key, the
+//! options and the owner id so
 //! the shell can fill the app-root dropdown and route the chosen key back.
 //!
 //! `overflow: elide` on the selected label is still a one-line clip: iced shapes
@@ -73,7 +73,7 @@ pub struct InstanceListDropdown {
 }
 
 impl InstanceListDropdown {
-    /// The `.slint` component's defaults: an empty label and selection, no
+    /// The defaults: an empty label and selection, no
     /// options, no key and the `instance-list` id.
     pub fn new(options: Vec<DropdownOption>) -> Self {
         Self {
@@ -86,7 +86,7 @@ impl InstanceListDropdown {
         }
     }
 
-    /// `label`: the chip's text, `@tr("Sort")` or `@tr("Group")`.
+    /// `label`: the chip's text, `Sort` or `Group`.
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = label.into();
         self
@@ -116,8 +116,7 @@ impl InstanceListDropdown {
         self
     }
 
-    /// The id this dropdown was given; the `.slint` property is what the
-    /// `Dropdown` global keyed on.
+    /// The id this dropdown was given.
     pub fn id(&self) -> &str {
         &self.dropdown_id
     }

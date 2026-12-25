@@ -2,17 +2,15 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/setup-account-add-select.slint`: the auth-service selector —
+//! The auth-service selector —
 //! "Microsoft | External | Offline" — and the button it is made of.
 //!
-//! A selected button ignores the pointer: the `.slint` checks `active` before
-//! `pressed` and `has-hover`, so hovering the selected service changes nothing.
-//! [`ServiceButton`] passes the same three fills, and the icon and label take
-//! their alpha from `active` rather than from the pointer.
+//! A selected button ignores the pointer, so hovering the selected service changes
+//! nothing. [`ServiceButton`] passes the same three fills, and the icon and label
+//! take their alpha from `active` rather than from the pointer.
 //!
 //! `select-enabled` is frozen while a Microsoft login runs, so its progress
-//! cannot be lost by switching away. The `.slint` freezes it with a covering
-//! `TouchArea` and 60% `opacity`; iced has no per-element opacity, so the 0.6
+//! cannot be lost by switching away; iced has no per-element opacity, so the 0.6
 //! multiplies into the fills and into the colours this file paints — which is
 //! exact here, since every colour in this file is one of them — and the buttons
 //! are built disabled, which is the pointer half of the cover.

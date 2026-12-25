@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/dialogs/multiplayer/`: the Conic Nexus multiplayer dialog.
+//! The Conic Nexus multiplayer dialog.
 //!
 //! The dialog's two halves follow two shapes. A component the caller holds — the
 //! dialog and the manager — is built once and asked for its `view(&self,

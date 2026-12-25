@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `account-details/account-details-danger.slint`: the overlay's last card, and
+//! The overlay's last card, and
 //! the only destructive action it offers.
 //!
 //! The card is a `SettingGroup` around a single navigable row, so its danger
@@ -15,18 +15,18 @@ use iced::Element;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{SettingGroup, SettingItem};
 
-/// `@tr("AccountDetails" => "Delete account")`.
+/// `Delete account`.
 fn group() -> &'static str {
     crate::i18n::account::account_details::delete_account()
 }
 
-/// `@tr("AccountDetails" => "Delete from Conic Launcher")`.
+/// `Delete from Conic Launcher`.
 fn title() -> &'static str {
     crate::i18n::account::account_details::delete_from_conic_launcher()
 }
 
-/// `@tr("AccountDetails" => "Removes the locally stored credentials. The account
-/// itself is not affected")`.
+/// `Removes the locally stored credentials. The account
+/// itself is not affected`.
 const DESCRIPTION: &str =
     "Removes the locally stored credentials. The account itself is not affected";
 
@@ -35,7 +35,7 @@ const DESCRIPTION: &str =
 pub struct AccountDetailsDanger;
 
 impl AccountDetailsDanger {
-    /// The `.slint` component takes no properties.
+    /// A fresh panel.
     pub fn new() -> Self {
         Self
     }

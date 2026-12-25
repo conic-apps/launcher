@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `controls/switch.slint`: the toggle every settings row ends with.
+//! The toggle every settings row ends with.
 //!
 //! A widget of its own rather than a styled [`iced::widget::toggler()`]: the track
 //! animates its fill between three colours (the hover veil is a colour of its
@@ -60,15 +60,14 @@ const RESTING_SCALE: f32 = 1.0;
 const DURATION: Duration = Duration::from_millis(300);
 const EASING: Easing = Easing::Custom(ease);
 
-/// `#ffffff14`: white at 8%, laid over the track while it is hovered. The
-/// `.slint` file writes the literal rather than a `Theme` token.
+/// `#ffffff14`: white at 8%, laid over the track while it is hovered.
 const HOVER_VEIL: Color = Color {
     r: 1.0,
     g: 1.0,
     b: 1.0,
     a: 20.0 / 255.0,
 };
-/// `#ffffff`, the thumb of a checked switch, as a literal in the `.slint` file.
+/// `#ffffff`, the thumb of a checked switch.
 const THUMB_CHECKED: Color = Color::WHITE;
 
 /// A toggle switch.
@@ -87,8 +86,7 @@ impl<Message> Switch<Message> {
         }
     }
 
-    /// `checked`. The `.slint` property is `in-out` and the switch flips it
-    /// itself; the port reports `toggled` and takes the value back, the way
+    /// `checked`. The switch reports `toggled` and takes the value back, the way
     /// [`iced::widget::toggler()`] does, so the caller stays the one that holds
     /// the setting.
     pub fn checked(mut self, checked: bool) -> Self {
@@ -96,8 +94,7 @@ impl<Message> Switch<Message> {
         self
     }
 
-    /// The message `toggled` reports. The `.slint` component also clears the
-    /// focused text field here, which is the screen's `FocusManager` to own.
+    /// The message `toggled` reports.
     pub fn on_toggle(mut self, message: Message) -> Self {
         self.on_toggle = Some(message);
         self
@@ -355,9 +352,9 @@ where
             height: THUMB_SIZE,
         };
 
-        // `transform-origin` is the thumb's own centre, so the press and hover
-        // scales grow it in place. The `.slint` file keeps them as a scale
-        // rather than a width/height pair so the two sizes cannot drift apart.
+        // The scale is about the thumb's own centre, so the press and hover
+        // scales grow it in place, and keeping them as a scale rather than a
+        // width/height pair means the two sizes cannot drift apart.
         let center = thumb.center();
         let transformation = Transformation::translate(center.x, center.y)
             * Transformation::scale(state.painted.scale)
@@ -402,7 +399,7 @@ fn track_bounds(bounds: Rectangle) -> Rectangle {
     }
 }
 
-/// One property the `.slint` file `animate`s between colours.
+/// One property that animates between colours.
 #[derive(Debug)]
 struct Fade {
     from: Color,
@@ -421,9 +418,9 @@ impl Fade {
     }
 
     /// Starts a fade towards `color` unless it is already the destination.
-    /// Slint restarts the 300ms from the colour on screen, so the interrupted
-    /// value becomes the new start rather than the animation being resumed: a
-    /// fresh [`Animation`] is what lets it run from `0` again.
+    /// The 300ms restarts from the colour on screen, so the interrupted value
+    /// becomes the new start rather than the animation being resumed: a fresh
+    /// [`Animation`] is what lets it run from `0` again.
     fn go(&mut self, color: Color, now: Instant) {
         if color == self.to {
             return;
@@ -446,9 +443,8 @@ impl Fade {
     }
 }
 
-/// The colour `t` of the way from `from` to `to`, weighed by the alphas the way
-/// Slint's `Color` interpolation is, so the translucent hover veil mixes with
-/// the opaque track instead of swallowing it.
+/// The colour `t` of the way from `from` to `to`, weighed by the alphas, so the
+/// translucent hover veil mixes with the opaque track instead of swallowing it.
 fn mix(from: Color, to: Color, t: f32) -> Color {
     let normal_weight = 2.0 * t - 1.0;
     let alpha_distance = to.a - from.a;
@@ -559,8 +555,8 @@ mod tests {
         assert!(halfway.r > track.r && halfway.r < 1.0);
     }
 
-    /// `cubic-bezier(0, 0.6, 0.32, 0.99)` is the `.slint` file's own curve: it
-    /// leaves the origin fast and settles late, unlike `ease`.
+    /// `cubic-bezier(0, 0.6, 0.32, 0.99)` leaves the origin fast and settles late,
+    /// unlike `ease`.
     #[test]
     fn the_slide_eases_out() {
         assert!(ease(0.0).abs() < 1e-4);

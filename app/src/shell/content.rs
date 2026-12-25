@@ -3,8 +3,7 @@ use iced::Task;
 
 impl App {
     /// Reports the content panel's own size to its controller. The panels sit
-    /// below the title bar and 150px inside the window, which is the size
-    /// `grid-resized` carried on the Slint side.
+    /// below the title bar and 150px inside the window.
     pub(super) fn resize_content(&mut self, size: iced::Size) -> Task<Message> {
         let width = (size.width - 150.0).max(0.0);
         let height = (size.height - crate::window::title_bar::HEIGHT).max(0.0);
@@ -50,8 +49,7 @@ impl App {
         task.map(Message::Content)
     }
 
-    /// Resets a content panel's scroller when the panel opens, as the
-    /// `.slint`'s `panel-open` handler did.
+    /// Resets a content panel's scroller when the panel opens.
     pub(super) fn reset_content_scroll(key: &str) -> Task<Message> {
         iced::widget::operation::scroll_to(
             crate::overlays::content::panel_scroll_id(key),

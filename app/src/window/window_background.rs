@@ -2,13 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `window/window-background.slint`: the window colour, the user's two background
-//! slots and the dim over them.
+//! The window colour, the user's two background slots and the dim over them.
 //!
-//! The `.slint` composited a hyperbola sky and a 3D world under the two slots; both
-//! are gone, by request, and what is left is the picture the user chose. The rest
-//! of the component is unchanged, because the sky and the world were never what
-//! made it work:
+//! What the two slots hold is the picture the user chose:
 //!
 //! * The two slots cross-fade, and Rust eases their alphas from one clock so the
 //!   picture never jumps. [`BackgroundData`] carries the alphas, the pictures and
@@ -38,8 +34,7 @@ use iced::{ContentFit, Element, Length};
 /// window without showing an edge.
 pub const BACKGROUND_SCALE: f32 = 1.12;
 
-/// `globals/background.slint`, as a value: the two pictures, the alphas Rust eases
-/// for them, and the dim over them.
+/// The two pictures, the alphas Rust eases for them, and the dim over them.
 #[derive(Debug, Clone, Default)]
 pub struct BackgroundData {
     /// `custom-a`: the picture in the slot a transition leaves.
@@ -74,12 +69,12 @@ impl<'a> WindowBackground<'a> {
         }
     }
 
-    /// The composited layer: the two slots in the `.slint`'s order, then the dim,
-    /// all inside the 1.12 wrapper the parallax moves.
+    /// The composited layer: the two slots in order, then the dim, all inside the
+    /// 1.12 wrapper the parallax moves.
     pub fn view(self) -> Element<'a, ()> {
         // `stack!` shrinks unless told otherwise, and a shrinking stack clamps its
         // layers to the base layer's intrinsic size: a `Fill` picture would have
-        // none. The `.slint` layer covers the window.
+        // none. Each layer covers the window.
         let mut layers = stack![].width(Length::Fill).height(Length::Fill);
 
         if let Some(picture) = self.data.custom_a.clone() {
@@ -126,10 +121,9 @@ impl<'a> WindowBackground<'a> {
                 }),
         );
 
-        // The wrapper is the window grown by 12% and moved by the offset: the
-        // `.slint` sized it `width * 1.08` and put it at `-4% + parallax`; the
-        // extra spill covers the edge overlays' push. Here the scale is
-        // [`Scaled`]'s and the shift moves it inside that spill.
+        // The wrapper is the window grown by 12% and moved by the offset: the extra
+        // spill covers the edge overlays' push. The scale is [`Scaled`]'s and the
+        // shift moves it inside that spill.
         let (parallax_x, parallax_y) = self.data.parallax;
 
         Scaled::new(
@@ -162,8 +156,8 @@ mod tests {
         assert_eq!(view.as_widget().size_hint().width, Length::Fill);
     }
 
-    /// The dim is a layer of its own even with no picture, which is what the
-    /// `.slint`'s last `Rectangle` was: `dim-alpha` is 0 with no background set.
+    /// The dim is a layer of its own even with no picture: `dim-alpha` is 0 with no
+    /// background set.
     #[test]
     fn the_dim_layer_is_always_there() {
         let data = BackgroundData {

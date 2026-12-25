@@ -2,19 +2,19 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `news/news-body.slint`: a changelog's body in the shared markdown engine.
+//! A changelog's body in the shared markdown engine.
 //!
-//! The `.slint` component is the engine's box: a `surface-0` card, 8px rounded,
-//! with the document inset 16px inside it. The engine itself is
-//! [`MarkdownView`], so this is the frame and the geometry it forwards.
+//! The frame around the engine: a `surface-0` card, 8px rounded, with the document
+//! inset 16px inside it. The engine itself is [`MarkdownView`], so this is the
+//! frame and the geometry it forwards.
 //!
 //! What the port cannot hold, and who owns it now:
 //!
 //! * `height: view.shown-height + 2 * inset` — iced measures the document at the
 //!   width it is given, so the box is as tall as its content.
-//! * `viewport-y`, `viewport-height` and `cull` — the culling window the `.slint`
-//!   used to skip off-screen runs. iced lays out and draws the document it is
-//!   given; a caller fronting a very long one vets it before handing it over.
+//! * The culling window that skipped off-screen runs. iced lays out and draws the
+//!   document it is given; a caller fronting a very long one vets it before
+//!   handing it over.
 //! * `hovered-link <=> NewsState.body-hovered`, and the `changed scroll-y` that
 //!   cleared it — hover is the engine's own here. The scroll offset is still a
 //!   builder, so a caller that keys anything else off it can pass it down.
@@ -46,7 +46,7 @@ pub struct NewsBody<'a> {
 }
 
 impl<'a> NewsBody<'a> {
-    /// The `.slint` defaults: no document, no open sections, no scroll.
+    /// The defaults: no document, no open sections, no scroll.
     pub fn new() -> Self {
         Self {
             document: None,
@@ -103,9 +103,8 @@ impl<'a> NewsBody<'a> {
         self
     }
 
-    /// How far the document's top sits above the viewport's, in the `.slint`'s
-    /// sign. The culling window it fed is the caller's now, but a caller that
-    /// culls needs the same number.
+    /// How far the document's top sits above the viewport's. The culling window it
+    /// fed is the caller's now, but a caller that culls needs the same number.
     pub fn viewport_y(&self) -> f32 {
         self.scroll_y - self.top_in_scroll
     }

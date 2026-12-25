@@ -2,9 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/screens/game/controller.rs`'s instance list: which instances are listed,
-//! the order and grouping they are listed in, and the rows — with the geometry
-//! the `.slint` placed them at — that the list draws.
+//! The instance list: which instances are listed, the order and grouping they are
+//! listed in, and the rows — with the geometry they are placed at — that the list
+//! draws.
 //!
 //! The list is the domain's: [`instance::list_instances`] reads one
 //! `instance.toml` per instance, so `reload` runs it on the runtime and
@@ -14,10 +14,9 @@
 //! an instance switch — not on a search or a refresh, because a write is a few
 //! kilobytes of JSON.
 //!
-//! The row geometry is the `.slint`'s own: rows are placed at the `row-y` they
-//! are given rather than stacked end to end, `132px` above the first group and
-//! `100px` below the last card, so the list's content height is what the caller
-//! scrolls over.
+//! Rows are placed at the `row-y` they are given rather than stacked end to end,
+//! `132px` above the first group and `100px` below the last card, so the list's
+//! content height is what the caller scrolls over.
 //!
 //! What is not here:
 //!
@@ -48,7 +47,7 @@ use crate::screens::game::RowData;
 use crate::screens::game::instances_list::accent;
 use crate::usecases::game::{self, GroupMode, InstanceViewState, SortMode};
 
-/// The `.slint`'s `GAP_TOP`: the room above the first group.
+/// The room above the first group.
 const GAP_TOP: f32 = 132.0;
 /// …and its `GAP_BOTTOM`, the room under the last card.
 const GAP_BOTTOM: f32 = 100.0;
@@ -57,8 +56,7 @@ const GROUP_HEIGHT: f32 = 42.0;
 /// An instance card's height.
 const CARD_HEIGHT: f32 = 58.0;
 
-/// The loader groups, in the order the `.slint` lists them: the key a group is
-/// named by and the title it draws.
+/// The loader groups: the key a group is named by and the title it draws.
 const LOADERS: [(&str, &str); 5] = [
     ("quilt", "Quilt"),
     ("fabric", "Fabric"),
@@ -330,8 +328,8 @@ impl Listing {
         let expanded = self.expanded(key);
         let now = Instant::now();
 
-        // Slint's list component holds the locks for the whole animation: the
-        // collapse curve is 300ms and the scroll is released a little later.
+        // The list holds the locks for the whole animation: the collapse curve is
+        // 300ms and the scroll is released a little later.
         self.settle_until = Some(now + Duration::from_millis(700));
         self.toggle_lock_until = Some(now + Duration::from_millis(350));
         // Collapsing closes the gap on the 300ms curve; opening is a FLIP.

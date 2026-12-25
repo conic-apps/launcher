@@ -2,12 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `multiplayer/download-progress.slint`: the Conic Nexus library download
+//! The Conic Nexus library download
 //! screen.
 //!
-//! The `.slint` starts the download from `init`. A `view` runs no callbacks, so
-//! starting it belongs to the caller: it starts the download as it mounts this
-//! screen.
+//! A `view` runs no callbacks, so starting the download belongs to the caller: it
+//! starts as it mounts this screen.
 //!
 //! `horizontal-stretch: 1` on the stop button becomes a fixed width — iced's
 //! [`Button`] takes a `button-width` — so the screen needs the width it is given.
@@ -37,7 +36,7 @@ const LABEL_ALPHA: f32 = 0.9;
 /// `Theme.red.with-alpha(0.6)`, the stop button's border.
 const STOP_BORDER_ALPHA: f32 = 0.6;
 
-/// `@tr("Stop download")`.
+/// `Stop download`.
 fn stop() -> &'static str {
     crate::i18n::multiplayer::multiplayer::stop_download()
 }
@@ -63,7 +62,7 @@ pub struct MultiplayerDownloadProgress {
 }
 
 impl MultiplayerDownloadProgress {
-    /// The `.slint` component's defaults: the preparing phase, a loading bar at
+    /// The defaults: the preparing phase, a loading bar at
     /// zero, no byte counter.
     pub fn new() -> Self {
         Self {

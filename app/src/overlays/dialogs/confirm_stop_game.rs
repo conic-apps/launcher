@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `dialogs/confirm-stop-game.slint`: the warning before the launch button's Stop
+//! The warning before the launch button's Stop
 //! kills a live game. The launch screen's own cancel does not ask — there the
 //! player is taking back a launch they just started, not stopping a game they have
 //! been playing.
@@ -13,23 +13,23 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `@tr("ConfirmStopGame" => "This may corrupt your game data. Only use it when
-/// Minecraft is stuck.")`.
+/// `This may corrupt your game data. Only use it when
+/// Minecraft is stuck.`.
 fn detail() -> &'static str {
     crate::i18n::dialogs::confirm_stop_game::this_may_corrupt_your_game_data_only_use_it_when_minecraft_is_stuck()
 }
 
-/// `@tr("ConfirmStopGame" => "Keep playing")`.
+/// `Keep playing`.
 fn cancel() -> &'static str {
     crate::i18n::dialogs::confirm_stop_game::keep_playing()
 }
 
-/// `@tr("ConfirmStopGame" => "Stop game")`.
+/// `Stop game`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::confirm_stop_game::stop_game()
 }
 
-/// `@tr("ConfirmStopGame" => "Stop the running game?")`.
+/// `Stop the running game?`.
 fn title() -> &'static str {
     crate::i18n::dialogs::confirm_stop_game::stop_the_running_game()
 }
@@ -41,7 +41,7 @@ pub struct ConfirmStopGame {
 }
 
 impl ConfirmStopGame {
-    /// The `.slint` default: closed.
+    /// The default: closed.
     pub fn new() -> Self {
         Self::default()
     }

@@ -2,13 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/wizard-text.slint`: the paragraphs every wizard step opens
+//! The paragraphs every wizard step opens
 //! with — a lavender 22px title, the 13px message, and the yellow warning box.
 //!
-//! `WizardMessage` inherits `Text` in the `.slint` so a step can put it straight
-//! into its own column: Slint measures a word-wrapping `Text` correctly only
-//! while the layout chain above it is short, and the wizard's `ScrollView`
-//! measures its content height. iced's `Text` is measured by whatever lays it
+//! `WizardMessage` is a `Text` a step can put straight into its own column: iced's
+//! `Text` is measured by whatever lays it
 //! out, so the inheritance becomes a `view` that returns the `Text` itself
 //! rather than a wrapper — a step composes it as an element, and the width it is
 //! given is the width it wraps at.
@@ -45,8 +43,8 @@ const MESSAGE_ALPHA: f32 = 0.9;
 const WARNING_RADIUS: f32 = 4.0;
 /// `with-alpha(0.1)`, the yellow behind the text.
 const WARNING_BACKGROUND_ALPHA: f32 = 0.1;
-/// The `.slint`'s `x: 9px` and `y: 5px`, and the box being `preferred-height +
-/// 10px`: the border is drawn inside the box and does not inset the children, so
+/// The `x: 9px` and `y: 5px`, and the box being `preferred-height + 10px`: the
+/// border is drawn inside the box and does not inset the children, so
 /// the padding is one pixel larger on every side than the text needs.
 const WARNING_PADDING_X: f32 = 9.0;
 const WARNING_PADDING_Y: f32 = 5.0;
@@ -93,7 +91,7 @@ impl<'a> WizardTitle<'a> {
 /// The 13px, 1.5-line-height paragraph the steps share.
 pub struct WizardMessage<'a> {
     message: &'a str,
-    /// The `.slint`'s `width` when a caller asks for less than the column.
+    /// The width when a caller asks for less than the column.
     width: Length,
 }
 
@@ -111,7 +109,7 @@ impl<'a> WizardMessage<'a> {
         self
     }
 
-    /// `width`: full by default, as the `.slint` gives a wrapping paragraph.
+    /// `width`: full by default, as a wrapping paragraph is given.
     pub fn width(mut self, width: impl Into<Length>) -> Self {
         self.width = width.into();
         self
@@ -181,7 +179,7 @@ impl<'a> WizardWarning<'a> {
     }
 }
 
-/// `with-alpha` / `transparentize`, as the alpha the `.slint` would leave.
+/// Sets the alpha of `color`.
 fn fade(mut color: Color, alpha: f32) -> Color {
     color.a *= alpha;
     color

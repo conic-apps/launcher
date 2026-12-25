@@ -2,27 +2,24 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `controls/input.slint`: the text and number field.
+//! The text and number field.
 //!
 //! The field is iced's `text_input`, styled from [`Tokens`]: its style carries
 //! the background, the border and the focus/error colors, the value, the
 //! placeholder and the selection. iced has no fixed height for it — the height
 //! is the line height plus the padding — so the vertical padding is derived from
-//! the component's 30px instead of being written down as the `.slint` component
-//! writes it.
+//! the field's 30px.
 //!
-//! `number-only` fields get the component's stacked step buttons: two `button`s
-//! over the field's right edge, which is why the field and the buttons sit in a
-//! `stack` and not in a `row` — the field has to keep its own border underneath
-//! them. Their chevrons are iced's icon font, the closest glyph this crate can
-//! reach without the icon component.
+//! `number-only` fields get the stacked step buttons: two `button`s over the
+//! field's right edge, which is why the field and the buttons sit in a `stack`
+//! and not in a `row` — the field has to keep its own border underneath them.
+//! Their chevrons are iced's icon font, the closest glyph this crate can reach
+//! without the icon component.
 //!
-//! `input-type: number` has no `text_input` counterpart, so the port filters
-//! instead: an edit that would leave a non-digit is answered with the value the
-//! field already had and the field snaps back.
+//! Number fields filter instead of refusing input: an edit that would leave a
+//! non-digit is answered with the value the field already had and the field snaps
+//! back.
 //!
-//! The `.slint` component commits on `edited` and leaves the debounce of the
-//! disk write to Rust, which is what makes it behave as committing on blur.
 //! iced reports no blur, so every change goes out through `on_input` and the
 //! caller owns the debounce; `on_edited` is iced's `on_submit`, i.e. Enter.
 
@@ -64,8 +61,7 @@ const STEPPER_RADIUS: f32 = 5.0;
 const CHEVRON_SIZE: f32 = 9.0;
 
 /// The padding that makes iced's `text_input` [`HEIGHT`] tall with the text
-/// vertically centered, as the `.slint` component's `y: 2px` and
-/// `height: parent.height - 4px` leave it.
+/// vertically centered.
 const PADDING_Y: f32 = (HEIGHT - TEXT_SIZE * LINE_HEIGHT) / 2.0;
 
 /// `Theme.default-text-color.transparentize(0.1)`, the field's text.
@@ -80,9 +76,8 @@ const SELECTION: f32 = 0.3;
 /// `Theme.default-text-color.transparentize(0.25)`, the step buttons' chevrons.
 const CHEVRON: f32 = 0.75;
 
-/// `opacity: root.input-enabled ? 1.0 : 0.6`. There is no per-widget opacity, so
-/// the disabled control's colors carry the alpha the `.slint` opacity would have
-/// applied.
+/// The alpha a disabled field paints its colors at, since there is no
+/// per-widget opacity.
 const DISABLED: f32 = 0.6;
 
 /// A text or number field.
@@ -100,8 +95,8 @@ pub struct Input<'a, Message> {
 }
 
 impl<'a, Message> Input<'a, Message> {
-    /// The `.slint` component's defaults: no placeholder, 400px wide, no step
-    /// buttons, enabled, no error and an empty value.
+    /// The defaults: no placeholder, 400px wide, no step buttons, enabled, no
+    /// error and an empty value.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
@@ -123,10 +118,9 @@ impl<'a, Message> Input<'a, Message> {
         self
     }
 
-    /// `input-width`. The `.slint` component spans the pair of
-    /// `min-width`/`preferred-width` with no stretch, because an explicit
-    /// `width` there cannot grow — iced has no such pair, so a field that has to
-    /// stretch next to a fit-content button asks for [`Length::Fill`].
+    /// `input-width`. iced has no `min-width`/`preferred-width` pair, so a field
+    /// that has to stretch next to a fit-content button asks for
+    /// [`Length::Fill`].
     pub fn input_width(mut self, width: impl Into<Length>) -> Self {
         self.input_width = width.into();
         self
@@ -413,7 +407,7 @@ mod tests {
     use crate::graphics::Tokens;
 
     /// iced reports no height for a `text_input`: it is the line height plus the
-    /// padding, so the padding is what keeps the field the `.slint` height.
+    /// padding, so the padding is what keeps the field the design height.
     #[test]
     fn the_padding_feeds_the_fields_height() {
         let height = TEXT_SIZE * LINE_HEIGHT + PADDING_Y * 2.0;

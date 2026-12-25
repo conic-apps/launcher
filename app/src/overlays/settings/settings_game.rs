@@ -2,11 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `settings/settings-game.slint`: window size, memory and the advanced launch
+//! Window size, memory and the advanced launch
 //! options.
 //!
-//! The `.slint` reads `AppConfig` directly; the port takes the same values as
-//! [`GameConfig`] and reports each change as its own [`Message`]. The two
+//! The view takes the values as [`GameConfig`] and reports each change as its own
+//! [`Message`]. The two
 //! `edited` callbacks that call `AppConfig.changed()` are the caller's save, as
 //! is writing the value back.
 //!
@@ -37,12 +37,12 @@ const ADVANCED_FIELD_WIDTH: f32 = 260.0;
 const SIDE_LABEL_SIZE: f32 = 12.0;
 const LABEL_ALPHA: f32 = 0.9;
 
-/// `@tr("Basic settings")`.
+/// `Basic settings`.
 fn group_basic() -> &'static str {
     crate::i18n::settings::settings_game::basic_settings()
 }
 
-/// `@tr("Game window size")`, `@tr("Quit launcher after launching game")`.
+/// `Game window size`, `Quit launcher after launching game`.
 fn window_size() -> &'static str {
     crate::i18n::settings::settings_game::game_window_size()
 }
@@ -50,12 +50,12 @@ fn quit_after_launch() -> &'static str {
     crate::i18n::settings::settings_game::quit_launcher_after_launching_game()
 }
 
-/// `@tr("Fullscreen")`.
+/// `Fullscreen`.
 fn fullscreen() -> &'static str {
     crate::i18n::settings::settings_game::fullscreen()
 }
 
-/// `@tr("W")` and `@tr("H")`, the two size fields' placeholders.
+/// `W` and `H`, the two size fields' placeholders.
 fn width_placeholder() -> &'static str {
     crate::i18n::settings::settings_game::w()
 }
@@ -63,8 +63,8 @@ fn height_placeholder() -> &'static str {
     crate::i18n::settings::settings_game::h()
 }
 
-/// `@tr("Memory")`, `@tr("Auto-allocate memory")`,
-/// `@tr("Manual memory allocation")` and its description.
+/// `Memory`, `Auto-allocate memory`,
+/// `Manual memory allocation` and its description.
 fn memory() -> &'static str {
     crate::i18n::settings::settings_game::memory()
 }
@@ -81,12 +81,12 @@ fn manual_memory_description() -> &'static str {
 /// `MB`, the unit label after the heap field.
 const MEGABYTES: &str = "MB";
 
-/// `@tr("Advanced launch options")`.
+/// `Advanced launch options`.
 fn advanced() -> &'static str {
     crate::i18n::settings::settings_game::advanced_launch_options()
 }
 
-/// The advanced rows' titles and descriptions, in the `.slint` order.
+/// The advanced rows' titles and descriptions, in order.
 fn gc() -> &'static str {
     crate::i18n::settings::settings_game::java_garbage_collector()
 }
@@ -169,8 +169,8 @@ pub struct GameConfig<'a> {
 }
 
 impl Default for GameConfig<'_> {
-    /// `LaunchConfig::default`, which is what the `.slint` compares against: the
-    /// memory booleans on, 854x480, and `G1` as the collector — a section that
+    /// `LaunchConfig::default`: the memory booleans on, 854x480, and `G1` as the
+    /// collector — a section that
     /// matches it offers no reset.
     fn default() -> Self {
         Self {
@@ -469,8 +469,8 @@ fn fade(mut color: iced::Color, alpha: f32) -> iced::Color {
     color
 }
 
-/// `SettingsGame`'s callbacks: every `changed()` the `.slint` fires is the
-/// caller's, and each field reports the value it is moving to.
+/// `SettingsGame`'s callbacks: every save is the caller's, and each field reports
+/// the value it is moving to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
     LaunchWidth(String),

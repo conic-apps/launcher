@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The design tokens, ported from `ui/graphics/theme.slint`.
+//! The design tokens.
 //!
 //! [`Tokens`] is one resolved theme: the 26 Catppuccin colors of the active
 //! flavor plus every semantic token derived from them. It is `Copy` and cheap to

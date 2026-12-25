@@ -2,21 +2,18 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/setup-account-add.slint`: the wizard's add-account step — the
+//! The wizard's add-account step — the
 //! "Sign in" heading, the auth-service selector, and the three service screens
 //! that swap below them.
 //!
-//! The `.slint` file is deliberately a copy of
-//! `ui/overlays/dialogs/account-add/account-add.slint`: the wizard's step and the
-//! modal are free to diverge in styling, so each owns its body, and only the
-//! `AccountAddState` global they both drive keeps them in step. The port keeps the
-//! copy — this module is not the dialog's — and what it shares with the dialog is
-//! [`StepSwap`], the out-in beat, which is a value rather than a global.
+//! The wizard's step and the modal are free to diverge in styling, so each owns
+//! its body, and only the state they both drive keeps them in step. This module is
+//! not the dialog's, and what it shares with the dialog is [`StepSwap`], the
+//! out-in beat, which is a value.
 //!
-//! The outgoing service decides the direction: the `.slint` reads `shown` before
-//! it changes, which is why [`direction_for`] takes both ends. `switch-disabled`
-//! freezes the selector while a Microsoft login runs; the `.slint` derives it from
-//! the login's own view, so it arrives here as a property.
+//! The outgoing service decides the direction, which is why [`direction_for`] takes
+//! both ends. `switch-disabled` freezes the selector while a Microsoft login runs;
+//! it arrives here as a property.
 
 use iced::advanced::text::Wrapping;
 use iced::widget::{column, row, text};

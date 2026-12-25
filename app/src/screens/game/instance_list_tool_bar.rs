@@ -2,13 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/game/instances-list-tool-bar.slint`: the search field and the two
+//! The search field and the two
 //! selectors above the instance list.
 //!
-//! The panel is the surface-0 box the `.slint` draws with its two left corners
-//! rounded, holding a 40px search row and the 25px dropdown row 12px below it.
-//! Its two dropdowns are the caller's: the `.slint` builds them from
-//! `GameState`, which a `view` may not read.
+//! The panel is a surface-0 box with its two left corners rounded, holding a 40px
+//! search row and the 25px dropdown row 12px below it. Its two dropdowns are the
+//! caller's, since a `view` may not read the game state.
 //!
 //! What the port carries, and what stands in:
 //!
@@ -18,8 +17,8 @@
 //!   card underneath does not. iced's `button` is `Disabled` — and so draws the
 //!   wrong fill with no hover or press — when it has no message, so the press
 //!   is [`Message::SearchPressed`] and a screen ignores it.
-//! * The field's placeholder is drawn by the `.slint` only while the field is
-//!   empty *and* unfocused; iced's `text_input` draws its own whenever the value
+//! * The placeholder is drawn only while the field is empty *and* unfocused;
+//!   iced's `text_input` draws its own whenever the value
 //!   is empty, so it stays up while an empty field is being edited.
 //! * `shield`'s `scroll-event => { accept }` keeps the list from scrolling under
 //!   the panel. iced captures a wheel through a `MouseArea`'s scroll handler,
@@ -78,7 +77,7 @@ const TEXT_SIZE: f32 = 14.0;
 const LINE_HEIGHT: f32 = 1.3;
 
 /// The padding that makes iced's `text_input` [`SEARCH_ROW`] tall, centred in
-/// the row the `.slint` gives it.
+/// the row.
 const TEXT_PADDING_Y: f32 = (SEARCH_ROW - TEXT_SIZE * LINE_HEIGHT) / 2.0;
 
 /// `padding-left: 16px` on the field's inner `HorizontalLayout`, which is where
@@ -105,11 +104,10 @@ const SEARCH_HOVER_ALPHA: f32 = 0.8;
 pub enum Message {
     /// `GameState.search-changed(self.text)`.
     SearchChanged(String),
-    /// A press on the search button: the `.slint`'s `search-touch` has no
-    /// handler, and this message exists so iced keeps its hover and press fills.
+    /// A press on the search button: it has no handler, and this message exists so
+    /// iced keeps its hover and press fills.
     SearchPressed,
-    /// A press on the panel's own space, where the `.slint` clears the focus
-    /// manager.
+    /// A press on the panel's own space, where focus is cleared.
     BackgroundPressed,
     /// The shield's `scroll-event => { accept }`, so the list does not scroll
     /// under the panel. Nothing acts on it.
@@ -130,7 +128,7 @@ pub struct InstancesListToolBar {
 }
 
 impl InstancesListToolBar {
-    /// The `.slint` component's defaults: an empty query, no placeholder and
+    /// The defaults: an empty query, no placeholder and
     /// two empty dropdowns, at rest with no entrance left to play.
     pub fn new() -> Self {
         Self {
@@ -148,19 +146,19 @@ impl InstancesListToolBar {
         self
     }
 
-    /// `@tr(crate::i18n::game::instances_list_tool_bar::search())`, drawn while the field is empty.
+    /// `crate::i18n::game::instances_list_tool_bar::search()`, drawn while the field is empty.
     pub fn search_placeholder(mut self, search_placeholder: impl Into<String>) -> Self {
         self.search_placeholder = search_placeholder.into();
         self
     }
 
-    /// The `InstanceListDropdown` the `.slint` fills with `sort-options`.
+    /// The sort dropdown.
     pub fn sort_dropdown(mut self, sort_dropdown: InstanceListDropdown) -> Self {
         self.sort_dropdown = sort_dropdown;
         self
     }
 
-    /// The `InstanceListDropdown` the `.slint` fills with `group-options`.
+    /// The group dropdown.
     pub fn group_dropdown(mut self, group_dropdown: InstanceListDropdown) -> Self {
         self.group_dropdown = group_dropdown;
         self
@@ -203,8 +201,8 @@ impl InstancesListToolBar {
     /// The field and the search button, 40px tall.
     fn search_row(&self, tokens: Tokens) -> Element<'static, Message> {
         let field = TextInput::new(&self.search_placeholder, &self.search_query)
-            // The `.slint`'s inner `HorizontalLayout` pads the field on the left
-            // only, so the text may run to the button.
+            // The field is padded on the left only, so the text may run to the
+            // button.
             .padding(Padding {
                 top: TEXT_PADDING_Y,
                 right: 0.0,
@@ -301,8 +299,7 @@ fn search_button(tokens: Tokens, status: button::Status) -> button::Style {
     }
 }
 
-/// The `.slint`'s `TextInput` sits in the field's own box, so iced's field
-/// paints nothing and keeps only the text and the selection.
+/// iced's field paints nothing and keeps only the text and the selection.
 fn field_style(tokens: Tokens) -> text_input::Style {
     text_input::Style {
         background: Background::Color(Color::TRANSPARENT),

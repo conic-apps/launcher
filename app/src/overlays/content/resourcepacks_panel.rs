@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/resourcepacks-panel.slint`: the resource packs list — a local list of files on disk and
+//! The resource packs list — a local list of files on disk and
 //! the two remote catalogs, behind one header's source switcher.
 //!
 //! One scroller holds the header, then whichever block the panel's state selects:
@@ -11,22 +11,19 @@
 //! filter form's spinner — and both start below the 52px header, so the source
 //! switcher stays usable while nothing else does.
 //!
-//! What the `.slint` ran through globals is the caller's here:
+//! What the caller owns here:
 //!
-//! * `grid-resized(width, height)` told Rust how wide the grid is, so it could
-//!   compute the column count. iced lays the rows out itself, so the panels read
+//! * The grid width: iced lays the rows out itself, so the panels read
 //!   `grid-height` from the caller and report nothing back.
-//! * `panel-open`'s `scroll-to(0px)` needs the scroller's `Id`, which the shell
-//!   owns: it scrolls the [`crate::graphics::widgets::ScrollView`] the panel gave
-//!   the shared id to.
+//! * Resetting the scroll needs the scroller's `Id`, which the shell owns: it
+//!   scrolls the [`crate::graphics::widgets::ScrollView`] the panel gave the shared
+//!   id to.
 //! * The filter form arrives as an [`Element`] the caller built; without one the
-//!   panel draws no form, as the `.slint` did for the local source.
-//! * The header's three sources are `.slint` literals there; a `view` cannot
-//!   borrow its own `String`s for a widget that wants them for `'a`, so the
-//!   caller passes the same list in.
+//!   panel draws no form, as for the local source.
+//! * The header's three sources: a `view` cannot borrow its own `String`s for a
+//!   widget that wants them for `'a`, so the caller passes the list in.
 //! * `PanelFailure`'s and `PanelLoading`'s phase machines are already the
-//!   caller's (see their modules); this panel asks them for the states the
-//!   `.slint`'s conditions spell out.
+//!   caller's (see their modules); this panel asks them for the states.
 
 use iced::widget::{Space, column, container, stack};
 use iced::{Element, Length};
@@ -57,8 +54,7 @@ const GRID_ICON_SIZE: f32 = 72.0;
 /// The header's glyph: `icon: "extension-puzzle-outline"`.
 const HEADER_ICON: &str = "palette";
 
-/// `block-height: remote-not-found.content-height + 80px`, the placeholder's own
-/// 200px body plus the room the `.slint` left under it.
+/// The placeholder's own 200px body plus the room left under it.
 const REMOTE_NOT_FOUND_BLOCK: f32 = 200.0;
 
 /// The resource packs panel.
@@ -88,7 +84,7 @@ pub struct ContentResourcepacksPanel<'a> {
 }
 
 impl<'a> ContentResourcepacksPanel<'a> {
-    /// The `.slint` defaults: the local source, nothing loaded, no pages.
+    /// The defaults: the local source, nothing loaded, no pages.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
@@ -128,7 +124,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
         self
     }
 
-    /// The header's title, `@tr("Mods")`.
+    /// The header's title, `Mods`.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
         self
@@ -164,7 +160,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
         self
     }
 
-    /// `@tr(crate::i18n::content::content_resourcepacks_panel::consider_downloading_some_resource_packs_from_the_internet())`.
+    /// `crate::i18n::content::content_resourcepacks_panel::consider_downloading_some_resource_packs_from_the_internet()`.
     pub fn local_empty_description(mut self, description: impl Into<String>) -> Self {
         self.local_empty_description = description.into();
         self
@@ -200,7 +196,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
         self
     }
 
-    /// `@tr(crate::i18n::content::content_resourcepacks_panel::try_adjusting_keywords_or_filters_and_search_again())`.
+    /// `crate::i18n::content::content_resourcepacks_panel::try_adjusting_keywords_or_filters_and_search_again()`.
     pub fn remote_empty_description(mut self, description: impl Into<String>) -> Self {
         self.remote_empty_description = description.into();
         self

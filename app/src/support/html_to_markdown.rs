@@ -11,41 +11,29 @@
 //! two: the tags the markdown renderer can express become markdown, everything
 //! else is stripped to the text it wraps, and the entities are decoded.
 //!
-//! # What this stands in for
+//! # What is dropped
 //!
-//! `ui/components/markdown/parse/html.rs` was 974 lines of tag soup into the
-//! Slint engine's own document model, reached with `comrak` and
-//! `SourceFormat::Html`: headings, paragraphs, quotes, nested lists, tables with
-//! their head and cells, `<details>`/`<summary>` as a control, images, `sup`/`sub`
-//! and alignment, all handed to a renderer that laid the text out itself. That
-//! engine went with `ui/components/markdown/`, which `MIGRATION.md` calls
-//! *replaced* rather than ported, so the body now reaches iced's renderer as
-//! markdown — and the HTML semantics the engine restored have to be re-expressed
-//! in it, which is all this file does.
-//!
-//! # What the reduction does not keep
-//!
-//! Each item below is something the Slint engine drew and this one cannot, listed
-//! rather than dropped silently. A changelog is written as headings, paragraphs,
-//! lists and links, which is why the list is short — but it is the loss.
+//! Each item below is something the HTML carries and iced's renderer cannot draw,
+//! listed rather than dropped silently. A changelog is written as headings,
+//! paragraphs, lists and links, which is why the list is short — but it is the
+//! loss.
 //!
 //! * **Tables.** `tr`/`td`/`th` keep their text and lose their boxes: a row reads
 //!   as one line of cells and no header row is marked. A markdown table is an
 //!   extension `MarkdownDocument` does not enable.
 //! * **`<details>`/`<summary>`.** Stripped to the text they wrap, so a summary and
-//!   its content read as consecutive prose. The engine made them a toggle;
-//!   `MarkdownDocument` would keep one (it splits on the tag before parsing), but
-//!   this reduction runs first and the news body never carries one — `body.rs`:
-//!   "A changelog has no `<details>` and no images".
+//!   its content read as consecutive prose. `MarkdownDocument` would keep one (it
+//!   splits on the tag before parsing), but this reduction runs first and the news
+//!   body never carries one — `body.rs`: "A changelog has no `<details>` and no
+//!   images".
 //! * **Inline images.** `<img>` is dropped rather than written as `![alt](src)`:
-//!   drawing it needs a fetched handle the news body has none of, and the `.slint`
-//!   body skipped image items for the same reason.
+//!   drawing it needs a fetched handle the news body has none of.
 //! * **Deep list nesting.** A list nested two levels deep keeps its indent; an
 //!   item's own second paragraph, a code block inside it, or a third level's
 //!   structure collapses into the item's one line.
-//! * **Inline colour and font styles.** `style` and `<font>` are dropped. The
-//!   Slint `Inline` carried no colour either, so nothing the ported view could
-//!   draw is lost — recorded because comrak's HTML path would have carried it.
+//! * **Inline colour and font styles.** `style` and `<font>` are dropped: iced's
+//!   markdown view carries no colour on an inline run either. Recorded because
+//!   comrak's HTML path would have carried it.
 //! * **Custom and presentational attributes.** Everything but `a`'s `href` and
 //!   `ol`'s `start` is dropped, `title`, `id`, `class` and `align` included.
 //! * **`sup`/`sub`.** Their text flows as ordinary text: CommonMark has no marker
@@ -423,8 +411,7 @@ fn attr<'a>(attrs: &'a str, key: &str) -> Option<&'a str> {
     }
 }
 
-/// The named entities a changelog carries — the table
-/// `ui/components/markdown/parse/html.rs` decodes with.
+/// The named entities a changelog carries.
 const ENTITIES: [(&str, &str); 53] = [
     ("amp", "&"),
     ("lt", "<"),

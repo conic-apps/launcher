@@ -2,42 +2,41 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/dialogs/create-instance/`: the new-instance dialog, its
+//! The new-instance dialog, its
 //! settings step, and the swap between the three screens. The two choosers and
 //! the list they share sit beside this module.
 //!
-//! `SettingsStep` is a component of its own for the reason the `.slint` gives:
-//! the step swap mounts it fresh, so the zoom starts from the right place.
+//! `SettingsStep` is a component of its own because the step swap mounts it
+//! fresh, so the zoom starts from the right place.
 //!
-//! `CreateInstance` hosts the 480×480 panel. `ui/overlays/shell/dialog.slint` is
-//! the shell's, so this port is the dialog's *content*: the title row, the
-//! 40px-tall scroll frame and the mounted screen. The panel, its dimming and
-//! its dismissal belong to whatever hosts it.
+//! `CreateInstance` hosts the 480×480 panel. The dialog shell is the shell's, so
+//! this is the dialog's *content*: the title row, the 40px-tall scroll frame and
+//! the mounted screen. The panel, its dimming and its dismissal belong to
+//! whatever hosts it.
 //!
-//! Six things the `.slint` gets from its own machinery, and what stands in:
+//! Six things iced cannot express, and what stands in:
 //!
-//! * `changed step` and the two timers (80ms leave, then mount, then 16ms to
-//!   `shown`) — iced has no `changed` handlers, and a `view` cannot run a timer.
+//! * The step's two timers (80ms leave, then mount, then 16ms to `shown`) — iced
+//!   has no change handlers, and a `view` cannot run a timer.
 //!   The caller runs the machine: it sets [`CreateInstance::shown`] once the
 //!   leave has played, and hands each screen its `phase` and `direction` as it
-//!   builds it. The `.slint` binds those two in its own markup, which a ported
-//!   `view` cannot do — the element a child returns borrows the child, so a
+//!   builds it. A ported `view` cannot bind those two in markup — the element a
+//!   child returns borrows the child, so a
 //!   parent cannot rewrite it. The values are the dialog's, and
 //!   [`CreateInstance::frame_height`], [`CreateInstance::content_width`] and the
 //!   two screen heights are the measurements the markup sizes the screens from.
-//! * `changed open` resetting the form — the caller resets its own state.
-//! * `changed has-focus` ending the name edit — iced reports no blur, so the
+//! * Resetting the form on open — the caller resets its own state.
+//! * Ending the name edit on blur — iced reports no blur, so the
 //!   field ends the edit on submit and the caller ends it on anything else,
 //!   running [`SettingsStep::focus_name`] as the edit starts.
-//! * `width: 100%` on the create button — iced's [`Button`] takes a fixed
+//! * A full-width create button — iced's [`Button`] takes a fixed
 //!   `button-width`, so the step needs the width it is being given
 //!   ([`SettingsStep::content_width`]).
-//! * `transform-scale` on the edit glyph, and `overflow: elide` on the name — no
+//! * A scale on the edit glyph, and eliding the name — no
 //!   per-element scale, and no ellipsis: the name is clipped, and one long
 //!   enough to fill the row pushes the glyph past the row's clip.
-//! * `background-image.width > 0` — the `.slint` uses a failed load as its test
-//!   because it loads the file itself; iced takes the picture as an
-//!   `Option<Handle>`, which is empty for both cases.
+//! * A failed background load as the test — the picture is an `Option<Handle>`,
+//!   which is empty for both cases.
 
 pub mod controller;
 pub mod minecraft_choose;
@@ -64,7 +63,7 @@ use iced::{
     alignment,
 };
 
-use crate::graphics::slint_mix;
+use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::zoom_transition::{Direction, Phase, ZoomTransition};
 use crate::graphics::widgets::display::instance_card::tag_color;
@@ -103,7 +102,7 @@ const BAR_ALPHA: f32 = 0.8;
 /// `x: 116px`: the picture starts there, which is [`BAR_WIDTH`] plus this gap.
 const IMAGE_INSET: f32 = 100.0;
 
-/// `Theme.dialog-background.slint_mix(Theme.surface-0, 0.4)`, the gradient's opaque
+/// `Theme.dialog-background.color_mix(Theme.surface-0, 0.4)`, the gradient's opaque
 /// end.
 const GRADIENT_MIX: f32 = 0.4;
 
@@ -133,13 +132,11 @@ const LABEL_ALPHA: f32 = 0.9;
 /// key.
 const VERSION_KEY_ALPHA: f32 = 0.72;
 
-/// `default-text-color.with-alpha(0.3)`, the field's selection. iced's
-/// `text_input::Style` carries one selection colour, so the selection's
-/// *foreground* — `default-text-color` in the `.slint` — is iced's own.
+/// The field's selection alpha. iced's `text_input::Style` carries one selection
+/// colour, so the selection's *foreground* is iced's own.
 const SELECTION_ALPHA: f32 = 0.3;
 
-/// `default-text-color.transparentize(0.2)`, the placeholder the `.slint` draws
-/// over the field itself.
+/// The placeholder's alpha.
 const PLACEHOLDER_ALPHA: f32 = 0.8;
 
 /// `CreateInstance.title-height`.
@@ -160,8 +157,8 @@ const CONTENT_INSET: f32 = 32.0;
 const DIALOG_WIDTH: f32 = 480.0;
 const DIALOG_HEIGHT: f32 = 480.0;
 
-/// `@tr("Set background image")`, `@tr("Use instance background as launcher
-/// background")`, `@tr("Remove image")`.
+/// `Set background image`, `Use instance background as launcher
+/// background`, `Remove image`.
 fn pick_label() -> &'static str {
     crate::i18n::create_instance::create_instance::set_background_image()
 }
@@ -172,8 +169,8 @@ fn remove_label() -> &'static str {
     crate::i18n::create_instance::create_instance::remove_image()
 }
 
-/// `@tr("Version settings")`, `"Minecraft"`, `@tr("Mod loader")` and
-/// `@tr("Loader version")`.
+/// `Version settings`, `"Minecraft"`, `Mod loader` and
+/// `Loader version`.
 fn version_group_title() -> &'static str {
     crate::i18n::create_instance::create_instance::version_settings()
 }
@@ -187,8 +184,8 @@ fn loader_version_label() -> &'static str {
     crate::i18n::create_instance::create_instance::loader_version()
 }
 
-/// `@tr("Selected {}")`, `@tr("Click to select a mod loader version")` and
-/// `@tr("Select a Minecraft version first")`.
+/// `Selected {}`, `Click to select a mod loader version` and
+/// `Select a Minecraft version first`.
 fn selected_label() -> &'static str {
     crate::i18n::create_instance::create_instance::selected()
 }
@@ -199,7 +196,7 @@ fn select_minecraft_first() -> &'static str {
     crate::i18n::create_instance::create_instance::select_a_minecraft_version_first()
 }
 
-/// `@tr("Create instance")` and `@tr("Creating...")`.
+/// `Create instance` and `Creating...`.
 fn create_label() -> &'static str {
     crate::i18n::create_instance::create_instance::create_instance()
 }
@@ -236,11 +233,11 @@ pub enum Step {
 #[derive(Debug, Clone, PartialEq)]
 pub enum SettingsStepMessage {
     /// `name-editing`, set to `true` by the edit glyph and to `false` by the
-    /// field's submit — the stand-in for the blur the `.slint` ends the edit on.
+    /// field's submit — the stand-in for a blur.
     NameEditing(bool),
     /// `custom-name` changed.
     CustomName(String),
-    /// `pick-background(@tr("Images"))`: the caller opens its picker and writes
+    /// `pick-background("Images")`: the caller opens its picker and writes
     /// `background-path` back.
     PickBackground,
     /// `background-path = ""`.
@@ -310,7 +307,7 @@ fn loader_display_name() -> &'static [String] {
 }
 
 impl<'a> SettingsStep<'a> {
-    /// The `.slint` component's defaults: an empty form, at rest.
+    /// The defaults: an empty form, at rest.
     pub fn new() -> Self {
         Self {
             phase: Phase::default(),
@@ -371,9 +368,7 @@ impl<'a> SettingsStep<'a> {
         self
     }
 
-    /// `CreateInstanceState.background-image`: the picture the card fades out
-    /// from x 116px. Slint cannot read a runtime path, so its Rust side loads
-    /// the file; the iced side does the same and hands the handle over.
+    /// The picture the card fades out from x 116px.
     pub fn background_image(mut self, background_image: image::Handle) -> Self {
         self.background_image = Some(background_image);
         self
@@ -411,9 +406,7 @@ impl<'a> SettingsStep<'a> {
         self
     }
 
-    /// `CreateInstanceState.loader-option-enabled()`: one flag per option, in
-    /// the select's order. Slint arrays have no `contains`, so the `.slint`
-    /// derives one flag per option and so does the caller here.
+    /// One flag per option, in the select's order.
     pub fn loader_option_enabled(mut self, loader_option_enabled: &'a [bool]) -> Self {
         self.loader_option_enabled = loader_option_enabled;
         self
@@ -427,8 +420,8 @@ impl<'a> SettingsStep<'a> {
         self
     }
 
-    /// The field's focus, which the `.slint` gets from `init => self.focus()`.
-    /// Run it when a [`SettingsStepMessage::NameEditing`] of `true` arrives.
+    /// The field's focus. Run it when a [`SettingsStepMessage::NameEditing`] of
+    /// `true` arrives.
     pub fn focus_name(&self) -> Task<SettingsStepMessage> {
         widget::operation::focus(self.name_id.clone())
     }
@@ -457,9 +450,8 @@ impl<'a> SettingsStep<'a> {
             .into()
     }
 
-    /// `card`: the name, the loader tag and the picked picture. Slint has no
-    /// masks, so its file lays the card colour over the image and fades right;
-    /// iced's gradient stop does the same over the picture.
+    /// The card: the name, the loader tag and the picked picture. iced's gradient
+    /// stop lays the card colour over the image and fades right.
     fn card(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         let bar = widget::container(widget::space())
             .width(Length::Fixed(BAR_WIDTH))
@@ -485,7 +477,7 @@ impl<'a> SettingsStep<'a> {
                         Linear::new(Radians(std::f32::consts::FRAC_PI_2))
                             .add_stop(
                                 0.0,
-                                slint_mix(tokens.dialog_background, tokens.surface_0, GRADIENT_MIX),
+                                color_mix(tokens.dialog_background, tokens.surface_0, GRADIENT_MIX),
                             )
                             .add_stop(1.0, Color::TRANSPARENT),
                     ))),
@@ -549,9 +541,8 @@ impl<'a> SettingsStep<'a> {
         .into()
     }
 
-    /// The name, or the field that edits it. Slint's `TextInput` has no
-    /// placeholder, so its file draws the default name over the field; iced's
-    /// field has one, which is the same picture.
+    /// The name, or the field that edits it, whose placeholder is the default
+    /// name.
     fn name_row(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         if self.name_editing {
             let field = text_input(self.default_name, self.custom_name)
@@ -692,7 +683,7 @@ impl<'a> SettingsStep<'a> {
             );
         }
 
-        // The switch is inert, as in the `.slint`: the choice is not persisted.
+        // The switch is inert: the choice is not persisted.
         let use_as_launcher = SettingItem::new(tokens, use_label())
             .group_last(true)
             .item_disabled(self.background_path.is_empty())
@@ -738,8 +729,7 @@ impl<'a> SettingsStep<'a> {
             .into()
     }
 
-    /// The loader version's description, from the three sentences the `.slint`
-    /// nests.
+    /// The loader version's description, from three nested sentences.
     fn loader_version_description(&self) -> String {
         if self.minecraft_version.is_empty() {
             return select_minecraft_first().to_owned();
@@ -808,7 +798,7 @@ pub struct CreateInstance<'a> {
 }
 
 impl<'a> CreateInstance<'a> {
-    /// The `.slint` component's defaults: 480×480, nothing mounted.
+    /// The defaults: 480×480, nothing mounted.
     pub fn new() -> Self {
         Self {
             step: Step::default(),
@@ -848,7 +838,7 @@ impl<'a> CreateInstance<'a> {
     }
 
     /// The `settings` screen, with the phase, direction and
-    /// [`CreateInstance::content_width`] the `.slint`'s markup would give it.
+    /// [`CreateInstance::content_width`] it is sized from.
     pub fn settings(mut self, settings: SettingsStep<'a>) -> Self {
         self.settings = Some(settings);
         self
@@ -881,8 +871,8 @@ impl<'a> CreateInstance<'a> {
         (self.dialog_height - CONTENT_INSET).max(0.0)
     }
 
-    /// `flick.height`: the scroll frame the mounted screen fills, which the
-    /// `.slint` derives each screen's `screen-height` from.
+    /// The scroll frame the mounted screen fills, which each screen's height is
+    /// derived from.
     pub fn frame_height(&self) -> f32 {
         (self.content_height() - 2.0 * FRAME_INSET).max(0.0)
     }
@@ -926,8 +916,7 @@ impl<'a> CreateInstance<'a> {
             Step::None => {}
         }
 
-        // The dialog's scroll area; its scrollbar is hidden, as the `.slint`'s
-        // `Flickable` has none.
+        // The dialog's scroll area; its scrollbar is hidden.
         let frame: Element<'a, CreateInstanceMessage> = ScrollView::new(tokens, column)
             .scrollbar_disabled(true)
             .view();
@@ -976,7 +965,7 @@ impl Default for CreateInstance<'_> {
     }
 }
 
-/// `@tr("Selected {}", value)`.
+/// The "Selected {}" sentence.
 fn selected(value: &str) -> String {
     selected_label().replace("{}", value)
 }

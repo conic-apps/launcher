@@ -31,7 +31,7 @@ The build **refuses to run on an uncommitted working tree**. The version is deri
 half-finished tree would produce a package claiming to be a release while containing something else,
 and nothing downstream would notice.
 
-There is no Node.js or pnpm step: the app is a Slint/Rust binary, and
+There is no Node.js or pnpm step: the app is a Rust binary, and
 `cargo build --release --locked` is the whole build. The `.deb`, `.rpm` and `.AppImage` that
 `packaging/linux/package.sh` produces are not used here — Arch takes a native package.
 

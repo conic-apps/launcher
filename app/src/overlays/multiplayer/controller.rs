@@ -2,14 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/dialogs/multiplayer/`: the Conic Nexus dialog — its four screens,
+//! The Conic Nexus dialog — its four screens,
 //! the session it drives and the peers it polls.
 //!
-//! The `.slint` side was five modules: `wiring` registered the callbacks, `events`
-//! turned the poll thread's notices into the global, `library` ran the extension's
-//! download through the task centre, `presenter` turned a download snapshot into
-//! the progress bar's numbers, and `mod` held the controller. All five are this
-//! module, because iced has no globals to write: the state is a field and the
+//! One module holds what five did: the events turn the poll thread's notices into
+//! state, the extension's download runs through the task centre, and a download
+//! snapshot becomes the progress bar's numbers. The state is a field and the
 //! service travels with it.
 //!
 //! The crate reports through sinks that may be called on a worker thread, so both
@@ -792,8 +790,8 @@ fn state_name(value: &Value) -> &'static str {
     }
 }
 
-/// `MultiplayerState.local-nat-label`: the library's own NAT names, which the
-/// `.slint` left untranslated because they are the mesh's vocabulary.
+/// The library's own NAT names, which are left untranslated because they are the
+/// mesh's vocabulary.
 fn nat_label(code: i32) -> &'static str {
     match code {
         0 => "Unknown",

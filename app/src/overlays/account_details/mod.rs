@@ -2,10 +2,10 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/account-details.slint`: one account's details, as a panel over the
+//! One account's details, as a panel over the
 //! screen.
 //!
-//! The cards live in `account_details/`, one module per `.slint` file.
+//! The cards live in `account_details/`, one module each.
 //!
 //! `AccountDetailsState` is not a type of its own: every field of it is a
 //! property of the card that draws it, and its callbacks are each card's own
@@ -14,10 +14,9 @@
 //! The overlay itself — the title band, the head, the launch graph and the
 //! three cards.
 //!
-//! `AccountDetailsState` is not a type of its own: every field of it is a
-//! property of the card that draws it, and its callbacks are each card's own
-//! message. What the `.slint` reaches for globally, [`AccountDetails`] takes as
-//! a field, so the overlay reads no application state.
+//! Every value is a property of the card that draws it, and its callbacks are
+//! each card's own message. [`AccountDetails`] takes what it needs as fields, so
+//! the overlay reads no application state.
 //!
 //! `OverlayPanel`'s phase machine stays with the caller: it keeps the element
 //! mounted through the entrance and the leave.
@@ -33,7 +32,7 @@ pub mod controller;
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels, Size};
 
-use crate::graphics::slint_mix;
+use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
@@ -67,7 +66,7 @@ const CARDS_SPACING: f32 = 16.0;
 /// The trailing 16px spacer.
 const TRAILING: f32 = 16.0;
 
-/// `@tr("AccountDetails" => "Account details")`.
+/// `Account details`.
 fn title() -> &'static str {
     crate::i18n::account::account_details::account_details()
 }
@@ -88,7 +87,7 @@ pub struct AccountDetails<'a> {
 }
 
 impl<'a> AccountDetails<'a> {
-    /// The `.slint` defaults: no panel, no account.
+    /// The defaults: no panel, no account.
     pub fn new() -> Self {
         Self {
             panel_width: 0.0,
@@ -168,7 +167,7 @@ impl<'a> AccountDetails<'a> {
         .height(Length::Fixed(BAND_HEIGHT))
         .align_y(Alignment::Center)
         .style(move |_| container::Style {
-            background: Some(Background::Color(slint_mix(
+            background: Some(Background::Color(color_mix(
                 tokens.mantle,
                 tokens.lavender,
                 BAND_TINT,

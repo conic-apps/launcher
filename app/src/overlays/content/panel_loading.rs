@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/components/panel-loading.slint`: the cover a remote panel draws over
+//! The cover a remote panel draws over
 //! itself while its filter form is being built.
 //!
 //! One spinner for the whole panel, because the rows cannot be shown one request
@@ -43,14 +43,14 @@ pub struct PanelLoading {
 }
 
 impl PanelLoading {
-    /// The `.slint` default: closed.
+    /// The default: closed.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// `show`, and with it whether the element is drawn at all: the `.slint`
-    /// keeps it mounted from `starting` to `closed`, so a caller that wants both
-    /// edges keeps handing `true` until its leave finishes.
+    /// `show`, and with it whether the element is drawn at all: the element stays
+    /// mounted from `starting` to `closed`, so a caller that wants both edges keeps
+    /// handing `true` until its leave finishes.
     pub fn show(mut self, show: bool) -> Self {
         self.show = show;
         self
@@ -78,8 +78,7 @@ impl PanelLoading {
             ..container::Style::default()
         });
 
-        // The `.slint`'s `TouchArea` swallows presses so nothing under the cover
-        // can be typed into; iced's `mouse_area` takes them the same way.
+        // The cover swallows presses so nothing under it can be typed into.
         let dim = opaque(mouse_area(
             container(Element::<Message>::from(iced::widget::Space::new()))
                 .width(Length::Fill)

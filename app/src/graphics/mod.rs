@@ -26,13 +26,12 @@ pub mod widgets;
 pub use styles::{ButtonClass, ButtonOverrides, ContainerClass};
 pub use theme::{Flavor, Tokens};
 
-/// `Color.mix(other, factor)`, Slint's channel mix.
+/// A sass-style channel mix of two colors.
 ///
-/// `factor` weighs the receiver: `a.mix(b, 0.9)` is 90% `a` and 10% `b`, so a
-/// ported call site keeps the `.slint`'s own number. The sass-style alpha
-/// weighing is Slint's too (`i-slint-core`'s `Color::mix`), so a translucent
-/// veil mixed over an opaque track lightens it instead of replacing it.
-pub fn slint_mix(from: iced::Color, other: iced::Color, factor: f32) -> iced::Color {
+/// `factor` weighs the receiver: `color_mix(a, b, 0.9)` is 90% `a` and 10% `b`.
+/// The alpha is weighed the same way, so a translucent veil mixed over an opaque
+/// track lightens it instead of replacing it.
+pub fn color_mix(from: iced::Color, other: iced::Color, factor: f32) -> iced::Color {
     let factor = factor.clamp(0.0, 1.0);
 
     let normal_weight = 2.0 * factor - 1.0;

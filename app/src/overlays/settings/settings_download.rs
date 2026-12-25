@@ -2,19 +2,17 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `settings/settings-download.slint`: concurrent downloads, the speed ladder
+//! Concurrent downloads, the speed ladder
 //! and the system proxy.
 //!
 //! The speed cap is one control, not two: the last rung of [`SPEED_STEPS`] is
 //! `0`, so "unlimited" is a position on the ladder rather than a separate
 //! switch. [`speed_index`] maps a stored rate back onto a rung and
 //! [`speed_label`] renders it in the largest unit that keeps it whole; both are
-//! `pure function`s in the `.slint` and plain functions here, so the caller can
-//! use them to read the same rate back.
+//! plain functions, so the caller can use them to read the same rate back.
 //!
-//! The `.slint` mirrors `AppConfig.max-download-speed` into a private `speed-step`
-//! property because `changed` cannot take a qualified name. The port keeps the
-//! same pair as fields, recomputed whenever a new config arrives.
+//! The speed is kept as a pair of fields, recomputed whenever a new config
+//! arrives.
 
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
@@ -36,7 +34,7 @@ pub const SPEED_STEPS: [i32; 9] = [
 /// The rung that lifts the cap.
 pub const UNLIMITED_STEP: usize = SPEED_STEPS.len() - 1;
 
-/// `@tr("Download options")` and `@tr("Proxy")`.
+/// `Download options` and `Proxy`.
 fn download_options() -> &'static str {
     crate::i18n::settings::settings_download::download_options()
 }
@@ -44,7 +42,7 @@ fn proxy() -> &'static str {
     crate::i18n::settings::settings_download::proxy()
 }
 
-/// `@tr("Concurrent downloads")` and `@tr("Max download speed")`.
+/// `Concurrent downloads` and `Max download speed`.
 fn concurrent_downloads() -> &'static str {
     crate::i18n::settings::settings_download::concurrent_downloads()
 }
@@ -52,12 +50,12 @@ fn max_speed() -> &'static str {
     crate::i18n::settings::settings_download::max_download_speed()
 }
 
-/// `@tr("Unlimited")`.
+/// `Unlimited`.
 fn unlimited() -> &'static str {
     crate::i18n::settings::settings_download::unlimited()
 }
 
-/// `@tr("Use system proxy (requires app restart)")`.
+/// `Use system proxy (requires app restart)`.
 fn use_system_proxy() -> &'static str {
     crate::i18n::settings::settings_download::use_system_proxy_requires_app_restart()
 }

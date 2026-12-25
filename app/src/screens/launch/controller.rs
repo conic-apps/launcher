@@ -2,13 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The launch screen's presenter: `app/src/ui/screens/launch/presenter.rs`, whose
-//! mapping is pure and therefore ports whole — the launch crate's
+//! The launch screen's presenter: a pure mapping — the launch crate's
 //! [`LaunchProgress`] becomes a write to the screen's data, and the tests come
 //! with it.
 //!
-//! The rest of `ui/screens/launch/` (732 lines across five files) is the
-//! controller. Its invariants:
+//! The controller's invariants:
 //!
 //! * **A launch is not a task.** It waits for `TaskCenter` to go idle and then
 //!   takes the exclusive lane with `reserve_exclusive()`, which is what the queue
@@ -33,7 +31,7 @@
 //!   route. The refreshed account is projected into `LaunchData` directly.
 //!
 //! [`ProgressKind::from_name`](crate::screens::launch::ProgressKind::from_name)
-//! maps an unknown stage to `Preparing`, matching the `.slint`'s fallback.
+//! maps an unknown stage to `Preparing`.
 
 use std::sync::Arc;
 
@@ -53,7 +51,7 @@ use crate::shared::Shared;
 /// One write to the progress screen, computed off the UI thread.
 #[derive(Debug, Default, PartialEq)]
 pub struct LaunchView {
-    /// The stage the screen names, which is the `.slint`'s `progress-kind`.
+    /// The stage the screen names.
     pub kind: &'static str,
     /// `progress-current`: the bytes already fetched, formatted.
     pub current: String,
@@ -77,8 +75,7 @@ impl LaunchView {
         }
     }
 
-    /// Writes this view into the screen's data, which is what the `.slint`'s
-    /// `apply-view` did to the global.
+    /// Writes this view into the screen's data.
     pub fn apply(&self, data: &mut LaunchData) {
         data.progress_kind = ProgressKind::from_name(self.kind);
         data.progress_current.clone_from(&self.current);
@@ -321,7 +318,7 @@ impl LaunchBinding {
     /// Asks for a launch of `instance_id`, reading the instance on the runtime.
     ///
     /// Idempotent: a second ask while one launch is waiting or running is dropped
-    /// and logged, which is what the Slint adapter did.
+    /// and logged.
     pub fn request(&mut self, instance_id: String) -> Task<Message> {
         self.request_with_target(instance_id, None)
     }
@@ -452,8 +449,8 @@ impl LaunchBinding {
         self.try_start(shared, centre)
     }
 
-    /// Starts the flow if the centre is idle, which is what the Slint adapter did
-    /// on every task event: the centre going idle is the only thing that releases
+    /// Starts the flow if the centre is idle, on every task event: the centre going
+    /// idle is the only thing that releases
     /// a launch. The instance stays pending until the exclusive lane is taken.
     fn try_start(&mut self, shared: &mut Shared, centre: &Arc<TaskCenter>) -> Task<Message> {
         if self.phase != Phase::Waiting || self.pending.is_none() {

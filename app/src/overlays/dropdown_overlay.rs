@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/dropdown-overlay.slint`: the list a dropdown field opens, mounted
+//! The list a dropdown field opens, mounted
 //! at the app root so no clipping container cuts it off.
 //!
 //! The panel keeps its final size while its viewport grows from the anchor over
@@ -51,7 +51,7 @@ const SHADOW: Color = Color::from_rgba8(0x45, 0x00, 0x61, 0x1d as f32 / 255.0);
 /// The current entry's `#ffffff17` and the hovered row's `#ffffff1f` white
 /// veils. They are composited over the panel's `base` in sRGB rather than passed
 /// as translucent fills: the renderer blends in linear RGB, which makes a 9%
-/// white veil look several times brighter than Slint's.
+/// white veil look several times brighter than intended.
 const CURRENT_VEIL: f32 = 23.0 / 255.0;
 const HOVER_VEIL: f32 = 31.0 / 255.0;
 
@@ -76,7 +76,7 @@ pub struct DropdownOverlay {
 }
 
 impl DropdownOverlay {
-    /// The `.slint` defaults: closed, anchored at the origin and growing
+    /// The defaults: closed, anchored at the origin and growing
     /// downwards.
     pub fn new() -> Self {
         Self {
@@ -123,7 +123,7 @@ impl DropdownOverlay {
         self
     }
 
-    /// `natural-height`: the `.slint` derives it from the entry count.
+    /// `natural-height`, derived from the entry count.
     pub fn natural_height(mut self, natural_height: f32) -> Self {
         self.natural_height = natural_height;
         self
@@ -197,7 +197,7 @@ impl DropdownOverlay {
             });
 
         // Swallows the wheel over the panel so the scroller beneath it does not
-        // move, like the `.slint` `panel-touch` returning `accept`.
+        // move.
         let panel = MouseArea::new(panel)
             .on_press(Message::Consumed)
             .on_scroll(|_| Message::Consumed);
@@ -245,8 +245,8 @@ impl Default for DropdownOverlay {
     }
 }
 
-/// One row: hover/current fill with the `.slint` 30ms background ease, and the
-/// press that reports the key.
+/// One row: hover/current fill with a 30ms background ease, and the press that
+/// reports the key.
 struct DropdownRow {
     tokens: Tokens,
     selected: bool,

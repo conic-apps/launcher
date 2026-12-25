@@ -2,15 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/screens/game/quick_join.rs`, as a projection: the current instance's
+//! As a projection: the current instance's
 //! targets become the two row lists the panel draws, and the support decides
 //! which tab is on show.
 //!
-//! The `.slint` adapter kept a per-instance cache with a one-minute TTL so a
-//! keystroke did not re-read `saves/` and `servers.dat`, and decoded the icons
-//! beside it. Neither belongs here: `usecases::quick_join::load` is the read, and
-//! who calls it and when is the game screen's to decide. What ports whole is the
-//! mapping — [`QuickJoin::project`] is pure, and the tests come with it.
+//! `usecases::quick_join::load` is the read, and who calls it and when is the game
+//! screen's to decide. The mapping — [`QuickJoin::project`] — is pure, and the
+//! tests come with it.
 //!
 //! What the controller still owes, recorded so the port does not rediscover it:
 //!
@@ -20,13 +18,10 @@
 //!   instance that is no longer current is dropped, not applied.
 //! * **The icon decode is in the projection.** A world's and a server's icon are
 //!   `data:image/png;base64,` payloads already in memory, so [`icon_handle`]
-//!   decodes without a thread hop. The `.slint` file's `TileCache` existed
-//!   because the image had to be registered with the compositor; an
-//!   `image::Handle` carries its bytes.
-//! * **The tab is the screen's.** The `.slint` `quick-join-mode` survived an
-//!   apply of the same instance and reset on a new one; [`mode_after`] keeps that
-//!   rule as a value the caller feeds the previous `GameData.quick_join_kind`
-//!   into.
+//!   decodes without a thread hop; an `image::Handle` carries its bytes.
+//! * **The tab is the screen's.** The tab survives an apply of the same instance
+//!   and resets on a new one; [`mode_after`] keeps that rule as a value the caller
+//!   feeds the previous `GameData.quick_join_kind` into.
 //! * The cache invalidation points (`invalidate` after a launch returns,
 //!   `forget_all` after the listing is re-read) are the screen's reload hook.
 
@@ -120,7 +115,7 @@ fn support(support: QuickJoinSupport) -> Support {
 /// A server-only version has nothing to toggle to and an unsupported one shows no
 /// toggle at all, so both are fixed. A version with both keeps the tab the player
 /// picked, but only for the instance they picked it on: `instance_changed` resets
-/// to worlds, as the `.slint` file's `current-id` comparison did.
+/// to worlds.
 pub(crate) fn mode_after(support: Support, previous: Kind, instance_changed: bool) -> Kind {
     match support {
         Support::Servers => Kind::Server,
@@ -196,9 +191,9 @@ fn last_played(catalog: Lang, timestamp: Option<u64>, now: DateTime<Local>) -> S
 /// A world's `LastPlayed` as the parts `GameTime.last-played` formats. The game
 /// stores it in milliseconds.
 ///
-/// `overlays/content/controller.rs` has the same projection for a save card; the two are
-/// deliberately separate copies while `ui/screens/game/`'s third one is still
-/// there to be replaced — one shared helper is a later cleanup, not a prerequisite.
+/// `overlays/content/controller.rs` has the same projection for a save card; the
+/// two are deliberately separate copies, and one shared helper is a later cleanup,
+/// not a prerequisite.
 fn relative_time(
     timestamp: Option<u64>,
     now: DateTime<Local>,

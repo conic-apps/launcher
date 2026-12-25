@@ -4,21 +4,20 @@
 
 //! The reveal a floating list grows out of its anchor on.
 //!
-//! `overlays/dropdown-overlay.slint` and `overlays/instance-menu.slint` both
-//! animate a clipping viewport's height from 0 to the panel's natural height over
-//! 200ms `ease` while the panel inside stays at its final size, downward from the
-//! anchor or upward from the bottom edge when the list had to flip. A `view`
-//! cannot clip a subtree to a growing rectangle, so the travel lives in this
-//! widget: the content is laid out at its final size and drawn through a layer
-//! clipped to the band that has been revealed so far.
+//! The dropdown overlay and the instance menu both grow a clipping viewport's
+//! height from 0 to the panel's natural height over 200ms `ease` while the panel
+//! inside stays at its final size, downward from the anchor or upward from the
+//! bottom edge when the list had to flip. A `view` cannot clip a subtree to a
+//! growing rectangle, so the travel lives in this widget: the content is laid out
+//! at its final size and drawn through a layer clipped to the band that has been
+//! revealed so far.
 //!
-//! The `.slint` also faded the panel in over the same 200ms, and so does this:
-//! the band is drawn in a [`renderer::Group`] at the reveal's progress, which
-//! the patched renderer flattens into a texture and fades as one picture (see
-//! `framework/PATCHES.md`). The panel's shadow is cast here rather than by the
-//! panel: inside the clipped layer it would be cut away at the band's edge, so
-//! the `.slint` casts it from a separate box that follows the revealed band, and
-//! so does this — faded by the same progress.
+//! The panel fades in as it grows: the band is drawn in a [`renderer::Group`] at
+//! the reveal's progress, which the patched renderer flattens into a texture and
+//! fades as one picture (see `framework/PATCHES.md`). The panel's shadow is cast
+//! here rather than by the panel: inside the clipped layer it would be cut away
+//! at the band's edge, so the shadow is cast from a separate box that follows the
+//! revealed band, faded by the same progress.
 
 use std::time::Duration;
 
@@ -33,10 +32,10 @@ use iced::{
     mouse, window,
 };
 
-/// `animate revealed, panel-opacity { duration: 200ms; easing: ease; }`.
+/// The reveal and the fade last 200ms on CSS `ease`.
 const REVEAL: Duration = Duration::from_millis(200);
 
-/// Slint's `ease`: `cubic-bezier(0.25, 0.1, 0.25, 1.0)`.
+/// CSS `ease`: `cubic-bezier(0.25, 0.1, 0.25, 1.0)`.
 fn ease(x: f32) -> f32 {
     cubic_bezier(0.25, 0.1, 0.25, 1.0, x)
 }
@@ -217,8 +216,8 @@ where
             }
         }
 
-        // A collapsed band takes no press: the `.slint`'s rows sit in the clipped
-        // viewport, so nothing outside the revealed band can be hit.
+        // A collapsed band takes no press: the rows sit in the clipped viewport,
+        // so nothing outside the revealed band can be hit.
         let state = tree.state.downcast_ref::<State>();
         if state.value <= 0.0 && !self.shown {
             return;

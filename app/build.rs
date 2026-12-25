@@ -19,8 +19,7 @@ fn main() {
         .expect("failed to embed the Windows icon resource");
 }
 
-// The icon table, `ui/build.rs`'s geometry reading with `usvg`: the same crate the
-// old Slint build used, so the two frontends could not disagree about an icon.
+// The icon table: reads the icon SVGs with `usvg`.
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;

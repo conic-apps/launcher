@@ -2,8 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `graphics/settings/setting-collapse.slint`: a settings group whose rows fold
-//! away behind its header.
+//! A settings group whose rows fold away behind its header.
 //!
 //! Four things move, and each one is a separate track in the widget's state:
 //!
@@ -12,24 +11,22 @@
 //!   like one;
 //! * the chevron's 180° turn, 200ms with `ease-in-out`;
 //! * the content's height, 200ms with `cubic-bezier(0.215, 0.61, 0.355, 1)`;
-//! * the header's own fill, 50ms and linear — Slint's `animate` defaults to
-//!   `linear` when it names no easing.
+//! * the header's own fill, 50ms and linear.
 //!
-//! The content's opacity animates with the same curve as its height in the
-//! `.slint` file through a renderer group, which also gives the revealed content
-//! the group's 8px bottom corners while its height is clipped mid-row.
+//! The content's opacity animates with the same curve as its height through a
+//! renderer group, which also gives the revealed content the group's 8px bottom
+//! corners while its height is clipped mid-row.
 //!
-//! The header is not the `.slint` `SettingItem`: that file is ported on its own.
-//! What sits here is the part of it the group draws — the title, the optional
-//! description, the reset button and the 8px group corners — with the same
-//! metrics, because a setting row is what this component's header *is*. When the
-//! `SettingItem` port lands, this header can be swapped for it.
+//! The header is not a `SettingItem`. What sits here is the part of one the group
+//! draws — the title, the optional description, the reset button and the 8px
+//! group corners — with the same metrics, because a setting row is what this
+//! component's header *is*.
 //!
-//! Two smaller things the row does are the caller's here, as they are in every
-//! port of it: `FocusManager.clear()` on a click, because iced moves focus by an
-//! operation on the widget tree rather than from a widget, and the title's
-//! `overflow: elide`, which iced's text does not have — a long title is clipped
-//! at the header edge instead of ending in an ellipsis.
+//! Two smaller things the row does are the caller's here: clearing the focused
+//! field on a click, because iced moves focus by an operation on the widget tree
+//! rather than from a widget, and eliding the title, which iced's text does not
+//! have — a long title is clipped at the header edge instead of ending in an
+//! ellipsis.
 
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -120,8 +117,7 @@ const RESET_SIZE: f32 = 20.0;
 const RESET_RADIUS: f32 = 3.0;
 const RESET_ICON: f32 = 16.0;
 
-/// `background: reset-touch.has-hover ? #ffffff1c : transparent` — a literal in
-/// the `.slint` file.
+/// The reset button's hover fill, `#ffffff1c`.
 const RESET_HOVER: Color = Color {
     r: 1.0,
     g: 1.0,
@@ -384,7 +380,7 @@ where
 
 #[derive(Debug)]
 struct State {
-    /// The `.slint` file's private `opened`.
+    /// Whether the rows are open.
     opened: bool,
     background: Fade,
     /// `border-bottom-*-radius`: `8px` while the group is closed, `0px` once it
@@ -575,8 +571,7 @@ where
         let content = content_bounds(bounds, header.bounds());
         let disabled_over_content = self.collapse_disabled && cursor.is_over(content);
 
-        // The `.slint` file covers a disabled group's rows with a bare
-        // `TouchArea`: the rows keep their paint and lose their pointer.
+        // A disabled group's rows keep their paint and lose their pointer.
         if !disabled_over_content {
             for ((row, child), child_layout) in self
                 .rows
@@ -911,7 +906,7 @@ fn content_bounds(bounds: Rectangle, header: Rectangle) -> Rectangle {
     }
 }
 
-/// One value the `.slint` file `animate`s between colours.
+/// One value that animates between colours.
 #[derive(Debug)]
 struct Fade {
     from: Color,

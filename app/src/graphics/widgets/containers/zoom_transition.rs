@@ -2,8 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `containers/zoom-transition.slint`: the zoom the create-instance dialog and
-//! the multiplayer manager play while swapping one screen for another.
+//! The zoom the create-instance dialog and the multiplayer manager play while
+//! swapping one screen for another.
 //!
 //! ```text
 //!   phase   direction   scale     duration   easing
@@ -15,19 +15,18 @@
 //! ```
 //!
 //! The duration and the curve are read when the zoom starts, with the phase the
-//! element is entering. The scale is taken about the element's own centre, which
-//! is Slint's default `transform-origin`, and it composes exactly as
-//! [`Scaled`](iced::widget::Scaled) composes a control's: a translation to the centre, a
-//! scale, and the translation back.
+//! element is entering. The scale is taken about the element's own centre, and it
+//! composes exactly as [`Scaled`](iced::widget::Scaled) composes a control's: a
+//! translation to the centre, a scale, and the translation back.
 //!
 //! iced scales what it paints, not the layout, so the pointer still reaches the
 //! content at its unscaled position — a 1.03 that a leave half reaches is three
-//! percent of displacement, where Slint maps input through the transform.
+//! percent of displacement.
 //!
-//! The `.slint` fades `opacity` to 0 over the same time as well. iced has no
+//! The fade of `opacity` to 0 over the same time is not carried. iced has no
 //! per-widget opacity — a layer clips, it does not blend — and a screen draws
-//! colours of its own, so the fade is the one part of the component the port
-//! cannot carry: it belongs to the surface that knows what is behind the screen.
+//! colours of its own, so the fade belongs to the surface that knows what is
+//! behind the screen.
 
 use std::time::Duration;
 
@@ -39,7 +38,7 @@ use iced::animation::Easing;
 use iced::time::Instant;
 use iced::{Element, Event, Length, Rectangle, Size, Theme, Transformation, Vector, mouse, window};
 
-/// The `.slint`'s resting `zoom`, and the scale both halves of a zoom-in end on.
+/// The resting scale, and the scale both halves of a zoom-in end on.
 const RESTING: f32 = 1.0;
 
 /// `zoom-in`'s waiting scale: an incoming screen starts slightly larger, an
@@ -61,8 +60,8 @@ const LEAVE_EASING: Easing = Easing::Custom(leave_curve);
 /// `cubic-bezier(0, 0.65, 0.26, 1)`, the enter half's curve.
 const ENTER_EASING: Easing = Easing::Custom(enter_curve);
 
-/// The `.slint`'s `phase`: which half of the zoom an element is in, so a screen
-/// plays one by handing the value down.
+/// Which half of the zoom an element is in, so a screen plays one by handing the
+/// value down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Phase {
     /// `"enter"`: waiting at the start of the enter half.
@@ -74,7 +73,7 @@ pub enum Phase {
     Leave,
 }
 
-/// The `.slint`'s `direction`: whether the screen zooms in as it arrives or out.
+/// Whether the screen zooms in as it arrives or out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Direction {
     /// `"in"`: the incoming screen starts larger and settles.
@@ -120,15 +119,14 @@ where
         self
     }
 
-    /// `key`: identifies the mounted screen. A new key resets the zoom state,
-    /// as a fresh `.slint` branch does when a dialog swaps screens.
+    /// `key`: identifies the mounted screen. A new key resets the zoom state.
     pub fn key(mut self, key: u64) -> Self {
         self.key = key;
         self
     }
 }
 
-/// The `.slint`'s private `zoom`, derived from `phase` and `direction`.
+/// The scale derived from `phase` and `direction`.
 fn zoom(phase: Phase, direction: Direction) -> f32 {
     match (phase, direction) {
         (Phase::Enter, Direction::In) => LARGER,
@@ -139,7 +137,7 @@ fn zoom(phase: Phase, direction: Direction) -> f32 {
     }
 }
 
-/// The `.slint`'s `duration: root.phase == "leave" ? 80ms : 250ms`.
+/// An 80ms leave, 250ms otherwise.
 fn duration(phase: Phase) -> Duration {
     if phase == Phase::Leave {
         LEAVE_DURATION
@@ -148,7 +146,7 @@ fn duration(phase: Phase) -> Duration {
     }
 }
 
-/// The `.slint`'s `easing`, read off the phase the zoom is entering.
+/// The easing of the phase the zoom is entering.
 fn easing(phase: Phase) -> Easing {
     if phase == Phase::Leave {
         LEAVE_EASING
@@ -157,11 +155,11 @@ fn easing(phase: Phase) -> Easing {
     }
 }
 
-/// One animated scale: what the `.slint`'s `animate zoom` does.
+/// One animated scale.
 ///
-/// Slint reads a duration and a curve off the phase that starts the zoom, and
+/// A duration and a curve are read off the phase that starts the zoom, and
 /// [`iced::animation::Animation`] carries one of each, so the origin, the start
-/// and the timing live here instead.
+/// and the timing live here.
 #[derive(Debug)]
 struct Tween {
     origin: f32,
@@ -319,7 +317,7 @@ where
             let target = zoom(self.phase, self.direction);
 
             // Only a moving target animates: a phase the scale already satisfies
-            // leaves it where it is, exactly as Slint's animated binding does.
+            // leaves it where it is.
             if state.zoom.target != target {
                 state
                     .zoom

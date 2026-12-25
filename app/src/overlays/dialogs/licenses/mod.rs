@@ -29,7 +29,7 @@ const HEIGHT: f32 = 480.0;
 const PADDING: f32 = 8.0;
 const SPACING: f32 = 8.0;
 
-/// `@tr("License not declared")`.
+/// `License not declared`.
 fn no_license() -> &'static str {
     crate::i18n::dialogs::licenses_dialog::license_not_declared()
 }
@@ -99,7 +99,7 @@ pub struct LicensesDialog {
 }
 
 impl LicensesDialog {
-    /// The `.slint` default: closed, both lists empty.
+    /// The default: closed, both lists empty.
     pub fn new() -> Self {
         Self {
             visible: false,

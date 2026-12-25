@@ -3,8 +3,8 @@ use iced::Element;
 use iced::widget::column;
 
 impl App {
-    /// `app.slint`: the title bar over the screen stack, both inside the window's
-    /// own background.
+    /// The title bar over the screen stack, both inside the window's own
+    /// background.
     pub fn view(&self) -> Element<'_, Message> {
         // The layer the binding resolved: its sky, its world, its customs and the
         // configured dim. An empty `BackgroundData` draws the window colour and
@@ -38,10 +38,9 @@ impl App {
                 .clip(true)
                 .into();
 
-        // The prompts, in the layer order `dialog-root.slint` declares. The binding
-        // fills every slot its prompt is ported for; a closed one draws nothing.
-        // `dialog-root.slint`'s order: the create dialog is its first layer, so the
-        // prompts the binding composes draw over it.
+        // The prompts, in layer order: the create dialog is the first layer, so the
+        // prompts the binding composes draw over it. The binding fills every slot
+        // its prompt is ported for; a closed one draws nothing.
         let dialogs: Element<'_, Message> = iced::widget::stack![
             self.create_instance
                 .view(self.shared.tokens)
@@ -58,8 +57,7 @@ impl App {
         // Windows paints its own caption; every theme change has to reach it.
         crate::native::sync_theme(tokens);
 
-        // The content manager's overlay sits over the screens and under the bar,
-        // which is where the `.slint` mounted it.
+        // The content manager's overlay sits over the screens and under the bar.
         let content = self
             .layers
             .active(OverlaySlot::Content, self.content_open)
@@ -100,8 +98,8 @@ impl App {
             .map(|layer| {
                 let layer = layer.map(Message::InstanceSettings);
 
-                // The drawer is mounted by `game-screen.slint`, which sits below the
-                // title bar's 44px: its own top edge is under the bar.
+                // The drawer sits below the title bar's 44px: its own top edge is
+                // under the bar.
                 iced::widget::container(layer)
                     .width(iced::Length::Fill)
                     .height(iced::Length::Fill)
@@ -300,8 +298,7 @@ impl App {
             .active(OverlaySlot::Multiplayer, self.multiplayer.visible())
         {
             // `MultiplayerExtension` is the dialog's *body*: `Dialog` is what mounts
-            // it over the scrim, centres it and closes on a press outside, exactly as
-            // `multiplayer-extension.slint` wraps it.
+            // it over the scrim, centres it and closes on a press outside.
             let dialog_width = extension.dialog_width();
             let body = extension.view(self.shared.tokens).map(|inner| {
                 Message::Multiplayer(
@@ -327,9 +324,9 @@ impl App {
         // `stack!` is `Length::Shrink` by construction, and a shrinking stack lays
         // its layers out inside the base layer's intrinsic size: a `Fill` background
         // resolves to nothing and every later layer is clamped to nothing. The
-        // `.slint` root is a rectangle over the whole window, so the stack states
-        // that size itself. The third slot stays present so opening the multiplayer
-        // dialog does not change the tree above the screens and replay their entrance.
+        // stack states that size itself. The third slot stays present so opening
+        // the multiplayer dialog does not change the tree above the screens and
+        // replay their entrance.
         iced::widget::stack![layers, dialog]
             .width(iced::Length::Fill)
             .height(iced::Length::Fill)

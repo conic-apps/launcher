@@ -16,7 +16,7 @@
 
 ## 이것이 무엇인가
 
-Conic Launcher는 Rust로 구현되고 UI를 [Slint](https://slint.dev)로 구성한, 작고 빠르고 가벼운 데스크톱
+Conic Launcher는 Rust로 구현되고 UI를 [iced](https://iced.rs)로 구성한, 작고 빠르고 가벼운 데스크톱
 Minecraft 런처입니다. 설치 용량이 작고 실행이 빠르며 리소스 사용량이 적어 탄소 배출 감소에도 도움이 됩니다.
 
 > 이 프로젝트는 현재 초기 Alpha 단계로, 기능과 UI가 빠르게 개선되고 있습니다. 직접 사용해 보시고 문제를 알려 주세요.

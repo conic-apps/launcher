@@ -2,14 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/game/instance-summary.slint`: the current-instance panel — the
+//! The current-instance panel — the
 //! title, the metadata row under it, and the launch button with its install
 //! strip and action icons.
 //!
 //! The three components are [`MetaItem`], [`InstallStrip`] and
-//! [`InstanceSummary`]. The data the `.slint` file reads from `GameState` and
-//! `GameIntro` arrives as properties, because the panel is a view over state the
-//! game screen owns; the strings `@tr()` builds are this module's constants.
+//! [`InstanceSummary`]. Their data arrives as properties, because the panel is a
+//! view over state the game screen owns; the strings are this module's
+//! constants.
 //!
 //! What the port carries:
 //!
@@ -44,7 +44,7 @@ use std::borrow::Cow;
 use std::time::Duration;
 
 use crate::graphics::Tokens;
-use crate::graphics::slint_mix;
+use crate::graphics::color_mix;
 use crate::graphics::widgets::{AppIcon, Progress, TooltipArea};
 
 use crate::graphics::motion::EASE as CSS_EASE;
@@ -85,7 +85,7 @@ const META_VALUE_SIZE: f32 = 13.0;
 /// `Theme.surface-1.with-alpha(0.4)`: the version items' fill.
 const META_FILLED_ALPHA: f32 = 0.4;
 
-/// `Theme.surface-1.slint_mix(tint, 0.7).with-alpha(0.5)`: the loader item's tint over
+/// `Theme.surface-1.color_mix(tint, 0.7).with-alpha(0.5)`: the loader item's tint over
 /// the neutral fill.
 const META_TINT_MIX: f32 = 0.7;
 const META_TINT_ALPHA: f32 = 0.5;
@@ -128,8 +128,7 @@ const PLAYED_SPACING: f32 = 16.0;
 const ROW3_HEIGHT: f32 = 36.0;
 const ROW3_WIDTH: f32 = 360.0;
 
-/// The launch button's own: `icon-size`, the face's `spacing`, its `side-padding`
-/// and the label's `font-size` are `display/pill-face.slint`'s.
+/// The launch button's own icon size, spacing, side padding and label size.
 const PILL_ICON: f32 = 18.0;
 const PILL_ICON_SMALL: f32 = 16.0;
 const PILL_SPACING: f32 = 4.0;
@@ -175,36 +174,36 @@ const ICON_MINECRAFT: &str = "minecraft";
 const ICON_TIME: &str = "time";
 const ICON_PLAY_TIME: &str = "speedometer";
 
-/// `@tr("no instance selected!")`.
+/// `no instance selected!`.
 fn no_instance() -> &'static str {
     crate::i18n::game::instance_summary::no_instance_selected()
 }
 
-/// `@tr("Minecraft version")`.
+/// `Minecraft version`.
 fn hint_minecraft() -> &'static str {
     crate::i18n::game::instance_summary::minecraft_version()
 }
-/// `@tr("version")`, which the loader item's hint is built from.
+/// `version`, which the loader item's hint is built from.
 fn hint_version() -> &'static str {
     crate::i18n::game::instance_summary::version()
 }
-/// `@tr("Last played date")`.
+/// `Last played date`.
 fn hint_last_played() -> &'static str {
     crate::i18n::game::instance_summary::last_played_date()
 }
-/// `@tr("Play time")`.
+/// `Play time`.
 fn hint_play_time() -> &'static str {
     crate::i18n::game::instance_summary::play_time()
 }
-/// `@tr("Open instance folder")`.
+/// `Open instance folder`.
 fn hint_open_folder() -> &'static str {
     crate::i18n::game::instance_summary::open_instance_folder()
 }
-/// `@tr("Instance settings")`.
+/// `Instance settings`.
 fn hint_settings() -> &'static str {
     crate::i18n::game::instance_summary::instance_settings()
 }
-/// `@tr("Add to favorites")` and `@tr("Remove from favorites")`.
+/// `Add to favorites` and `Remove from favorites`.
 fn hint_star() -> &'static str {
     crate::i18n::game::instance_summary::add_to_favorites()
 }
@@ -212,13 +211,11 @@ fn hint_unstar() -> &'static str {
     crate::i18n::game::instance_summary::remove_from_favorites()
 }
 
-/// This panel's messages. Each is one of the `GameState` calls the `.slint` file
-/// makes from its `TouchArea`s.
+/// This panel's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
     /// The launch pill. Which of `launch`, `start-download`, `cancel-task` and the
-    /// stop confirmation it means follows the state the caller set, the way the
-    /// `.slint` file reads it back from `GameState`.
+    /// stop confirmation it means follows the state the caller set.
     Press,
     /// `GameState.open-instance-folder`.
     OpenFolder,
@@ -309,7 +306,7 @@ impl<'a> MetaItem<'a> {
 
         let background = if self.tinted {
             with_alpha(
-                slint_mix(tokens.surface_1, tint, META_TINT_MIX),
+                color_mix(tokens.surface_1, tint, META_TINT_MIX),
                 META_TINT_ALPHA,
             )
         } else if self.filled {
@@ -496,7 +493,7 @@ pub struct InstanceSummary<'a> {
 }
 
 impl<'a> InstanceSummary<'a> {
-    /// The `.slint` component's defaults: no instance, no loader, no playtime, an
+    /// The defaults: no instance, no loader, no playtime, an
     /// idle instance that is not installed and a closed install strip.
     pub fn new() -> Self {
         Self {
@@ -577,8 +574,8 @@ impl<'a> InstanceSummary<'a> {
         self
     }
 
-    /// The label of the face the button shows: `@tr("Launch")`, `@tr("Download")`,
-    /// `@tr("Cancel")` or `@tr("Stop")`, matching the state above.
+    /// The label of the face the button shows: `Launch`, `Download`,
+    /// `Cancel` or `Stop`, matching the state above.
     pub fn button_label(mut self, button_label: &'a str) -> Self {
         self.button_label = button_label;
         self
@@ -592,7 +589,7 @@ impl<'a> InstanceSummary<'a> {
     }
 
     /// The strip beside the button. Its `shown` follows
-    /// [`InstanceSummary::task_active`], as the `.slint` file's does.
+    /// [`InstanceSummary::task_active`].
     pub fn install(mut self, install: InstallStrip<'a>) -> Self {
         self.install = install;
         self
@@ -1223,10 +1220,9 @@ enum LaunchKind {
     Stop,
 }
 
-/// `GameLoader.accent`, keyed by the lower-case loader key Rust already computes:
-/// the four loaders the summary tints for, `Theme.green` for vanilla, and
-/// `Theme.lavender` for one it does not name. `GameLoader` itself belongs to
-/// `app/src/globals/game.rs`, with the rest of `globals/game.slint`.
+/// The loader accent, keyed by the lower-case loader key: the four loaders the
+/// summary tints for, `green` for vanilla, and `lavender` for one it does not
+/// name.
 fn loader_accent(tokens: Tokens, key: &str) -> Color {
     match key {
         "quilt" => tokens.mauve,
@@ -1373,7 +1369,7 @@ mod tests {
             summary.view(Tokens::default());
         let size = element.as_widget().size_hint();
 
-        // `width: layout.preferred-width`: content-sized, like the `.slint` root.
+        // `width: layout.preferred-width`: content-sized.
         assert_eq!(size.width, Length::Shrink);
         assert_eq!(size.height, Length::Shrink);
     }

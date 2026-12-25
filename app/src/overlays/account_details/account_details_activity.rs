@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `account-details/account-details-activity.slint`: the account's last launches,
+//! The account's last launches,
 //! each with the instance and when it ran.
 //!
 //! The box is hand-written rather than a `SettingGroup` so its fill can carry the
@@ -13,14 +13,14 @@
 //! * `overflow: elide` has no iced counterpart — the instance names are clipped
 //!   at the box's edge instead of ending in an ellipsis.
 //! * `GameTime.last-played` is not ported yet, so `last_played` carries the same
-//!   sentences for the port; see `GameTime`'s row in `tools/iced-globals.tsv`.
+//!   sentences.
 
 use std::borrow::Cow;
 
 use iced::widget::{column, container, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels};
 
-use crate::graphics::slint_mix;
+use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
@@ -54,17 +54,17 @@ const TIME_ALPHA: f32 = 0.45;
 const EMPTY_ALPHA: f32 = 0.509;
 const EMPTY_SIZE: f32 = 12.0;
 
-/// `@tr("AccountDetails" => "Recent activity")`.
+/// `Recent activity`.
 fn heading() -> &'static str {
     crate::i18n::account::account_details::recent_activity()
 }
 
-/// `@tr("AccountDetails" => "launched")`.
+/// `launched`.
 fn verb() -> &'static str {
     crate::i18n::account::account_details::launched()
 }
 
-/// `@tr("AccountDetails" => "No launches recorded yet")`.
+/// `No launches recorded yet`.
 fn empty() -> &'static str {
     crate::i18n::account::account_details::no_launches_recorded_yet()
 }
@@ -95,7 +95,7 @@ pub struct AccountDetailsActivity<'a> {
 }
 
 impl<'a> AccountDetailsActivity<'a> {
-    /// The `.slint` defaults: no name, no rows, and an empty list.
+    /// The defaults: no name, no rows, and an empty list.
     pub fn new() -> Self {
         Self {
             name: Cow::Borrowed(""),
@@ -179,7 +179,7 @@ impl<'a> AccountDetailsActivity<'a> {
         let boxed = container(rows.padding(BOX_PADDING))
             .width(Length::Fill)
             .style(move |_| container::Style {
-                background: Some(Background::Color(slint_mix(
+                background: Some(Background::Color(color_mix(
                     tokens.setting_item_background,
                     tokens.lavender,
                     BOX_TINT,
@@ -216,8 +216,7 @@ impl Default for AccountDetailsActivity<'_> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {}
 
-/// `GameTime.last-played(kind, hours, month, day, year)`, whose sentences are
-/// the `.slint` global's own `@tr` strings.
+/// The last-played sentence for `(kind, hours, month, day, year)`.
 fn last_played(kind: &str, hours: i32, month: i32, day: i32, year: i32) -> String {
     match kind {
         "just-now" => crate::i18n::game::game_time::just_now().to_owned(),
@@ -272,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn the_relative_time_sentences_are_the_slints() {
+    fn the_relative_time_sentences() {
         assert_eq!(last_played("just-now", 0, 0, 0, 0), "Just now");
         assert_eq!(last_played("hours-ago", 1, 0, 0, 0), "1 hour ago");
         assert_eq!(last_played("hours-ago", 4, 0, 0, 0), "4 hours ago");

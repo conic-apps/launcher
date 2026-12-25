@@ -258,8 +258,8 @@ fn as_imp(implementation: *const c_void) -> ffi::IMP {
     Some(unsafe { std::mem::transmute::<*const c_void, unsafe extern "C" fn()>(implementation) })
 }
 
-/// Removes AppKit's double-click zoom so the custom title bar can handle it
-/// before Slint sees the press. Dragging is untouched.
+/// Removes AppKit's double-click zoom so the custom title bar can handle the
+/// press itself. Dragging is untouched.
 fn install_titlebar_guard() {
     // SAFETY: runtime calls on the main thread before the window exists.
     unsafe {

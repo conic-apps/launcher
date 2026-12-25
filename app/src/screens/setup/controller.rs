@@ -2,44 +2,18 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `app/src/ui/screens/setup/mod.rs`: the first-run wizard's controller — the
-//! platform answer its Java step asks for, the folder chooser behind its storage
-//! rows, the two "create the latest instance" flows on its last step, and the two
-//! ways out.
+//! The first-run wizard's controller — the platform answer its Java step asks
+//! for, the folder chooser behind its storage rows, the two "create the latest
+//! instance" flows on its last step, and the two ways out.
 //!
-//! The step machine is [`crate::screens::setup`]'s: which step is
-//! *mounted* lags the one that was *asked for* by the 80ms beat in
-//! [`super::step_swap`], and a press that changes a step is
-//! the screen's. What is here is what the `.slint` kept in Rust beside it.
+//! The step machine is [`crate::screens::setup`]'s: which step is *mounted* lags
+//! the one that was *asked for* by the 80ms beat in [`super::step_swap`], and a
+//! press that changes a step is the screen's.
 //!
-//! # Where each piece went
-//!
-//! | `ui/screens/setup/mod.rs` | here |
-//! | -------------------------- | ---- |
-//! | the `SETTLED` thread-local | `Setup::settled` |
-//! | `setup`'s platform answer | [`jvm_auto_install_supported`], through [`Setup::data`] |
-//! | `setup`'s `storage-configured` | [`Setup::data`], off the bootstrap file |
-//! | `on_create_latest_release` / `-snapshot` | [`Message::Create`] |
-//! | `on_pick_storage` | [`Message::PickStorage`] |
-//! | `on_finish` / `on_skip` | [`Message::Finish`] / [`Message::Skip`] |
-//! | `pick_storage` | [`Setup::pick_storage`] |
-//! | `finish` | [`Setup::finish`] |
-//! | `skip` | [`Setup::skip`] |
-//! | `screen_changed` | [`Setup::screen_changed`] |
-//! | `settle` / `notify` | `Setup::settle` / [`abandoned_notice`] |
-//! | `collect_overrides` | [`StoragePicks::overrides`] |
-//! | `move_contents`, `copy_recursively` | the same names, unchanged |
-//! | `create_latest`, `create_instance` | the same names, unchanged |
-//!
-//! Three writes the `.slint` made from inside its own steps come with them, since
-//! a ported `view` has no `changed` handler to make them in:
-//!
-//! | `.slint` | here |
-//! | -------- | ---- |
-//! | `setup-language.slint`'s `AppConfig.language = code; changed()` | [`Message::Language`] |
-//! | `setup-theme.slint`'s `theme-follow-system` switch | [`Message::FollowSystem`] |
-//! | `setup-java-settings.slint`'s `init` | [`Setup::step_shown`] |
-//! | the storage rows' `AppConfig.*-location` | [`StoragePicks`] |
+//! Three writes the steps make come through this module, since a ported `view` has
+//! no change handler to make them in: the language ([`Message::Language`]), the
+//! follow-system switch ([`Message::FollowSystem`]) and the Java step's initial
+//! scan ([`Setup::step_shown`]); the storage rows' picks are [`StoragePicks`].
 //!
 //! # What the shell owes
 //!
@@ -61,8 +35,8 @@
 //! * **The navigation.** [`Setup::finish`], [`Setup::skip`] and [`Message::Reopen`]
 //!   write `Shared::navigation`, and [`Message::LeftWizard`] is the hook the shell
 //!   applies its screen swap on — the same work its own `Navigate` does.
-//! * **The instance list.** The Slint's last step asked `GameState.refresh` so the
-//!   new instance was there when the game screen was next drawn. The iced game
+//! * **The instance list.** The last step asks for a refresh so the new instance is
+//!   there when the game screen is next drawn. The game
 //!   screen reads the store when it is entered, which is where the wizard ends, so
 //!   there is nothing to ask: [`Message::Created`] only fills the button's label.
 //! * **The first run.** `main.rs` opened on the wizard when
@@ -72,20 +46,17 @@
 //! # Gaps
 //!
 //! * The folder chooser is a standalone panel rather than a sheet over the
-//!   window. `ui/services/picker.rs` tied each dialog to the Slint window, and the
-//!   async entry points are what keep the event loop out of `rfd`'s nested modal
+//!   window; the async entry points are what keep the event loop out of `rfd`'s
+//!   nested modal
 //!   loop, which is kept. Attaching it needs the platform handle, which iced only
 //!   lends inside `iced::window::run`; the panel is centered on the screen instead
 //!   of on the window until then.
 //! * [`Setup::finish`] and [`Setup::skip`] write `config.toml` and the bootstrap
 //!   file at their real paths, so no test sends them: what they are built from —
 //!   [`StoragePicks::overrides`], [`move_contents`] — is what is tested.
-//! * `skip` raised the reminder itself in the Slint, and does here too
-//!   ([`Message::Abandoned`] chained after the save), which is why [`Setup::settle`]
-//!   runs first: the visit had its say, and leaving it is not a second report.
-//!
-//! This bin still links Slint until M7: `usecases` reaches `support`, and
-//! `support::native` names the Slint component.
+//! * `skip` raises the reminder itself ([`Message::Abandoned`] chained after the
+//!   save), which is why [`Setup::settle`] runs first: the visit had its say, and
+//!   leaving it is not a second report.
 
 // The shell that routes these messages is the composition root, which has not
 // wired the controllers yet; the allow goes away with the last area.
@@ -105,8 +76,8 @@ use crate::screens::setup::{ImportState, Step, WizardData};
 use crate::shared::Shared;
 use crate::shell::Screen;
 
-/// The chooser's title. The `.slint` passed it untranslated, and a native panel
-/// is the platform's own chrome rather than the interface.
+/// The chooser's title, left untranslated: a native panel is the platform's own
+/// chrome rather than the interface.
 const PICK_PROMPT: &str = "Select a folder";
 
 /// Which end of the Mojang manifest a wizard-created instance is built on —
@@ -119,8 +90,6 @@ pub enum Channel {
 
 impl Channel {
     /// The name the button carries, and the name the instance is created under.
-    /// The `.slint` kept it as the translated `latest-release-name` /
-    /// `latest-snapshot-name`, which is the same `@tr` string.
     fn name(self, lang: crate::i18n::Lang) -> &'static str {
         match self {
             Self::Release => crate::i18n::setup::setup_import_instances::latest_release_in(lang),
@@ -364,8 +333,8 @@ impl Setup {
     pub fn screen_changed(&mut self, from: Screen, to: Screen) -> Option<Message> {
         if to == Screen::Setup {
             self.settled = false;
-            // The `.slint` step is recreated per visit, so its `init` runs once
-            // each time; this is the same moment one level up.
+            // The step runs its initial work once per visit; this is that moment one
+            // level up.
             self.java_checked = false;
             self.account.reset();
             // Stored picks are only committed on `finish`; an abandoned visit's
@@ -699,7 +668,7 @@ struct Creating {
     version: String,
 }
 
-/// The three storage rows, in the order `setup-storage.slint` draws them.
+/// The three storage rows, in the order they are drawn.
 #[derive(Debug, Clone)]
 struct StoragePicks {
     launcher: PathBuf,

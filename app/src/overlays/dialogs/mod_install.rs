@@ -2,15 +2,15 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `dialogs/mod-install.slint`: the confirmation before dropped jars are copied
+//! The confirmation before dropped jars are copied
 //! into the selected instance.
 //!
 //! The rows are what was read out of the files, so the user sees which mods the
 //! drop carries before anything is written.
 //!
 //! The panel is 460px once the list has more than three rows and 360px below
-//! that; like the import dialog it hands that height to [`Dialog`], where the
-//! `.slint`'s eased resize has no counterpart.
+//! that; like the import dialog it hands that height to [`Dialog`], where an eased
+//! resize has no counterpart.
 
 use iced::advanced::text::{LineHeight, Wrapping};
 use iced::widget::{column, container, row, text};

@@ -2,25 +2,22 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/setup-account-add-yggdrasil.slint`: "Sign in with Yggdrasil",
+//! "Sign in with Yggdrasil",
 //! the add-account step's second screen, in its four states — the form, the
 //! wait, the error and the profile chooser — swapped without an animation.
 //!
 //! The form is a direct child of the screen's column rather than a form row: one
-//! level deeper, the `.slint` measured a wrapping `Text` as a single line for its
-//! three and clipped the buttons away. iced measures a `Text` where it is laid
-//! out, so the nesting is free here, and it stays as the `.slint` has it.
+//! level deeper, a wrapping `Text` was once measured as a single line and clipped
+//! the buttons away. iced measures a `Text` where it is laid out, so the nesting
+//! is free here.
 //!
 //! The 500ms debounce that looks an API root's name up after typing stops has no
 //! home in a `view`: [`Message::ApiRoot`] reports every keystroke, and the
-//! adapter restarts its timer on each one, which is what `server-lookup.restart()`
-//! does in the `.slint`.
+//! adapter restarts its timer on each one.
 //!
-//! `YggdrasilProfileItem`'s `id` is the row's index here: the `.slint` toggles a
-//! profile by index too, and the `avatar` is the head Rust cut out of the skin,
-//! so a row without one draws the `AccountAvatar`'s placeholder — the `.slint`
-//! draws nothing at all there, which the chooser only ever sees for a profile
-//! whose skin has not answered yet.
+//! A profile row's `id` is its index, and its `avatar` is the head cut out of the
+//! skin, so a row without one draws the `AccountAvatar`'s placeholder — which the
+//! chooser only ever sees for a profile whose skin has not answered yet.
 //!
 //! The chooser rows take `opacity: added ? 0.4 : 1.0`; iced has no per-element
 //! opacity, so the factor multiplies into the row's fills and into the name —
@@ -432,9 +429,8 @@ fn profile_row<'a>(tokens: Tokens, index: usize, profile: &'a Profile) -> Elemen
     let alpha = if profile.added { ADDED_ALPHA } else { 1.0 };
 
     // `if profile.avatar.width > 0: Image`, rounded in the pixels by
-    // `AvatarMask.rounded` — iced's `border_radius` rounds the raster the same
-    // way. The `.slint` leaves the row's `y` off, so the box and the head sit at
-    // the top of the 44px row while the name centres in it.
+    // `border_radius` rounds the raster. The row's `y` is off, so the box and the
+    // head sit at the top of the 44px row while the name centres in it.
     let head: Element<'a, Message> = match &profile.avatar {
         Some(handle) => image::Image::new(handle.clone())
             .width(Length::Fixed(HEAD_SIZE))

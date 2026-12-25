@@ -3,8 +3,8 @@
 First of all, read ARCHITECTURE.md to get an overview of the project and follow it.
 
 The app is native iced (0.14) + Rust. Before updating any widget code, read
-`app/src/MIGRATION.md` — it carries the design rules the ports follow and the ledger of
-what iced cannot express — and check the API against the crate source in
+`app/src/graphics/README.md` — it carries the design rules and what iced cannot
+express — and check the API against the crate source in
 `~/.cargo/registry/src/index.crates.io-*/iced_*/src`, because most material online is
 for 0.13 and wrong.
 
@@ -84,8 +84,8 @@ cargo test
   the design system; `app/src/` holds the shell, screens, overlays, their controllers and the shell-scoped services.
 - **Never** set `Interaction::Pointer` on a plain area that is not a control.
 - A `view` may not measure its window, hold a `Timer`, abort a `Task`, or dim a subtree:
-  `app/src/MIGRATION.md` lists what stands in for each, and a port that needs one of them hands
-  the state to its caller instead of guessing.
+  `app/src/graphics/README.md` lists what stands in for each, and a widget that needs one of
+  them hands the state to its caller instead of guessing.
 - A widget's `view` returns an element that borrows its *data*, never the widget:
   `Element<'a, Message>` when the struct is `Struct<'a>`, `Element<'static, Message>` when it owns
   nothing borrowed. `Element<'_, _>` from `&self` cannot be composed by a caller that builds the

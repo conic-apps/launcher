@@ -2,44 +2,35 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/services/app_config.rs`: the persisted config, the theme and the catalogue
-//! it resolves to, and the debounced write-back.
+//! The persisted config, the theme and the catalogue it resolves to, and the
+//! debounced write-back.
 //!
-//! The `.slint` translated between `config.toml` and the `AppConfig` global in
-//! both directions — `apply_config` wrote every property, and `collect_config`
-//! read them back, each as a string it had to parse and a previous value it kept
-//! when a field would not parse. Here `Shared::config` *is* the shared state,
-//! typed: the settings drawer writes a field and every surface reads it, so what
-//! is left of that translation is only what `changed` did beyond copying —
+//! `Shared::config` *is* the shared state, typed: the settings drawer writes a
+//! field and every surface reads it, so what is left of a change is only what it
+//! does beyond copying —
 //!
-//! * the `Theme` global followed `appearance.theme`,
-//!   `appearance.theme-follow-system` and `accessibility.high-contrast` by
-//!   binding, so the tokens are recomputed here;
-//! * a language change selected another catalogue and re-applied the font
+//! * the tokens follow `appearance.theme`, `appearance.theme-follow-system` and
+//!   `accessibility.high-contrast`, so they are recomputed here;
+//! * a language change selects another catalogue and re-applies the font
 //!   fallbacks;
-//! * the background controller and the music player were told to re-read what
-//!   they resolve from the config;
-//! * and the file was written 400ms after the last edit.
+//! * the background controller and the music player are told to re-read what they
+//!   resolve from the config;
+//! * and the file is written 400ms after the last edit.
 //!
-//! The storage roots `apply_config` also carried are not config: they live in
-//! `storage::LOCATIONS`, which the drawer reads directly. The app version it wrote
-//! for the drawer's footer is `shared::app_version()`, which the updater sets.
-//! The rest of the `.slint` file is OS integration rather than a binding —
+//! The storage roots are not config: they live in `storage::LOCATIONS`, which the
+//! drawer reads directly. The app version for the drawer's footer is
+//! `shared::app_version()`, which the updater sets. The OS integration —
 //! `open_external`, `reveal_in_dir`, `copy_to_clipboard`, the Minecraft wiki url
-//! and `relaunch` — each owed by the surface that raises it, with `relaunch`
-//! shared through `support::process`.
+//! and `relaunch` — is owed by the surface that raises it, with `relaunch` shared
+//! through `support::process`.
 //!
 //! What this module cannot do, recorded rather than dropped:
 //!
-//! * **The catalogue.** Slint selected a bundled translation on the spot, and
-//!   every `@tr()` binding re-evaluated. The i18n runtime (`MIGRATION.md`,
-//!   decision 2) owns that load and takes the catalogue from `Shared::locale`, so
-//!   until it lands a language change moves that name and nothing else.
-//! * **The font fallbacks.** `apply_font_fallbacks` appended the symbol families
-//!   behind fontique's Han chain, which is Slint's own shaping collection
-//!   (`support::native`, in the other binary). iced shapes through `cosmic-text`,
-//!   whose fallback is the system's own: there is no collection here to patch.
-//! * **The two controllers.** `changed` nudged the background controller and the
+//! * **The catalogue.** The i18n runtime loads a catalogue from `Shared::locale`,
+//!   so until it lands a language change moves that name and nothing else.
+//! * **The font fallbacks.** iced shapes through `cosmic-text`, whose fallback is
+//!   the system's own: there is no shaping collection here to patch.
+//! * **The two controllers.** `changed` nudges the background controller and the
 //!   music player. Both read `Shared::config` where they are ported, so that
 //!   re-read is part of their port — and of the shell calling it — rather than of
 //!   this module.
@@ -56,8 +47,8 @@ use iced::Task;
 use crate::graphics::{Flavor, Tokens};
 use crate::shared::Shared;
 
-/// The `.slint`'s `save_timer`: a text field reports `changed` per keystroke, so
-/// the write waits this long after the last one.
+/// A text field reports a change per keystroke, so the write waits this long after
+/// the last one.
 const SAVE_DELAY: Duration = Duration::from_millis(400);
 
 /// The tokens the configured appearance resolves to.
@@ -75,8 +66,7 @@ pub(crate) fn tokens_for(config: &config::Config) -> Tokens {
 /// `AppConfig.changed`, as the state of the save window it arms.
 pub struct ConfigBinding {
     /// The window the last edit armed. iced cannot cancel a `Task`, so a window a
-    /// later edit overtook is dropped when it elapses, which is what restarting
-    /// Slint's single-shot `Timer` came to.
+    /// later edit overtook is dropped when it elapses.
     revision: u64,
     /// `CONIC_LOCALE` fixes the catalogue, so a language change neither selects
     /// nor reloads one.
@@ -160,7 +150,7 @@ pub enum Message {
     Save(u64),
 }
 
-/// Writes the config to disk now, for the paths the `.slint` saved without the
+/// Writes the config to disk now, for the paths that are saved without the
 /// debounce: the wizard finishing or being skipped, the Java toggles, the
 /// background picture.
 ///

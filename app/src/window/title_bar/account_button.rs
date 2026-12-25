@@ -2,19 +2,17 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `window/title-bar/account-button.slint`: the title bar's account chip.
+//! The title bar's account chip.
 //!
 //! The chip eases its background over 120ms, which is why it is a widget of its
 //! own: a style closure is handed a state and nothing else, so a `container`
 //! could not carry the transition. The ease runs from the colour on screen to the
-//! colour the pointer now asks for, which is what the `.slint` component's
-//! `animate background` does; the interpolation is Slint's alpha-weighted `mix`,
-//! because a plain channel blend out of `transparent` would darken the wash
-//! instead of raising it.
+//! colour the pointer now asks for; the interpolation is alpha-weighted, because
+//! a plain channel blend out of `transparent` would darken the wash instead of
+//! raising it.
 //!
 //! `overflow: elide` does not exist in iced, so a name longer than `name-width`
-//! is cut at the edge instead of ending in an ellipsis — the gap `MIGRATION.md`
-//! already tracks.
+//! is cut at the edge instead of ending in an ellipsis.
 
 use std::time::Duration;
 
@@ -86,7 +84,7 @@ pub enum AccountStatus {
     NeedsLogin,
 }
 
-/// `@tr("Not logged in")`.
+/// `Not logged in`.
 fn not_logged_in() -> &'static str {
     crate::i18n::title_bar::title_bar_account_button::not_logged_in()
 }
@@ -394,8 +392,7 @@ impl<Message: 'static> Widget<Message, Theme, Renderer> for TitleBarAccountButto
                 let target = self.fill(state.pressed, hovered);
 
                 match state.heading {
-                    // A freshly mounted chip shows its fill at once; Slint does
-                    // not animate a binding's first evaluation either.
+                    // A freshly mounted chip shows its fill at once.
                     None => {
                         state.progress = Animation::new(1.0).duration(DURATION).easing(EASE);
                         state.from = target;
@@ -557,8 +554,8 @@ fn transparentize(mut color: Color, factor: f32) -> Color {
     color
 }
 
-/// Slint interpolates a [`Color`] with Sass's `mix`, which weighs the channels by
-/// the two alphas. Blending them plainly would drag a fade out of `transparent`
+/// Interpolates a [`Color`] the way Sass's `mix` does, weighing the channels by the
+/// two alphas. Blending them plainly would drag a fade out of `transparent`
 /// towards black instead of merely raising its alpha.
 fn mix(from: Color, to: Color, t: f32) -> Color {
     let t = t.clamp(0.0, 1.0);
@@ -598,8 +595,8 @@ mod tests {
         TitleBarAccountButton::new(Tokens::new(Flavor::Frappe, false), "Conic", None)
     }
 
-    /// The four fills are the `.slint` component's, in its own order of
-    /// precedence: press, then selected, then hover, then no paint at all.
+    /// The four fills, in order of precedence: press, then selected, then hover,
+    /// then no paint at all.
     #[test]
     fn the_fill_ranks_press_over_selected_over_hover() {
         let tokens = Tokens::new(Flavor::Frappe, false);
@@ -621,8 +618,8 @@ mod tests {
         assert_eq!(frappe().fill(false, false), Color::TRANSPARENT);
     }
 
-    /// The alphas the `.slint` component asks for: 30% for the selected tint, 70%
-    /// for the hover wash, 90% for the name.
+    /// The alphas the design asks for: 30% for the selected tint, 70% for the hover
+    /// wash, 90% for the name.
     #[test]
     fn the_alphas_are_the_transparentized_ones() {
         let tokens = Tokens::default();

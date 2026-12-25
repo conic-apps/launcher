@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/content/`: the content browser — the four lists the overlay
+//! The content browser — the four lists the overlay
 //! draws, the filter form over the remote ones, the page bar under them, and the
 //! local parses that feed the three lists the instance already has.
 //!
@@ -12,61 +12,44 @@
 //! overlay that draws it is composed elsewhere and reads it through
 //! [`Content::grid`], [`Content::search`] and [`Content::pages`].
 //!
-//! # What the `.slint` did, and where each part becomes
+//! # How it is put together
 //!
-//! * `ContentState.open-panel`, `source`, `remote-kind`, `remote-loading`,
-//!   `-failed`, `-offline`, `filters-loading`, `-failed` and the four
-//!   `*-grid-height` properties — fields of [`Content`], read back by the
-//!   overlay.
-//! * `ContentSearch.query`, `filters`, `version-chips`, `version-page`,
-//!   `-page-count`, `-offset`, `pages`, `current-page`, `total-pages` — the
-//!   [`SearchView`] and [`PageCell`]s, rebuilt whenever a filter changes. The
-//!   labels are resolved here rather than in the view, because a string a
-//!   `.slint` binding re-evaluated is a projection a `view` cannot do.
-//! * `GameState.open-content(kind)` and `open-packs()` — [`Content::open`] and
-//!   [`Content::open_packs`]. The instance they act on is the game screen's, so
-//!   the shell hands it in; the `.slint` read `GameState.current-id` instead.
-//! * `ContentState.set-source`, `close`, `close-detail`, `toggle-favorite`,
-//!   `open-path`, `request-delete-save`, and `ContentSearch.search`,
-//!   `chip-clicked`, `go-to-page`, `version-page-prev`, `-next`, `retry`,
-//!   `grid-resized` — the [`Message`]s [`Content::update`] answers.
-//! * `ContentState.select-card`, `open-detail`, `download`, `remove`,
-//!   `body-resized`, `body-section-toggled`, `open-url`, and `SaveDetailState` —
-//!   the detail state this controller projects for `overlays/content/detail.rs`,
-//!   `details_panel.rs` and `save_details_panel.rs`.
-//! * `chip-measured` — see the gaps; iced measures text during layout and reports
-//!   nothing back, so the rows are estimated instead.
-//! * The grid itself: `grid-resized(width, height)` reported the panel's size and
-//!   Rust placed every card. `CardGrid` groups rows by `y`, so the placement is
-//!   still computed — from the size [`Content::update`]'s `Resized` carries, which
-//!   the overlay takes from `OverlayPanel::panel_width`/`panel_height`.
+//! [`Content`] holds the four lists' state (the open panel, the source, the remote
+//! kind and its loading or failure flags, the filter form's loading or failure,
+//! and the grid heights), the [`SearchView`] and [`PageCell`]s rebuilt whenever a
+//! filter changes, and the detail state this controller projects for
+//! `overlays/content/detail.rs`, `details_panel.rs` and `save_details_panel.rs`.
+//! The labels are resolved here rather than in the view, because a `view` cannot
+//! resolve a string per frame.
+//!
+//! [`Content::open`] and [`Content::open_packs`] take the instance they act on
+//! from the shell, which is the game screen's. The grid's placement is computed
+//! from the size [`Content::update`]'s `Resized` carries, which the overlay takes
+//! from `OverlayPanel::panel_width`/`panel_height`; `CardGrid` groups rows by
+//! `y`.
 //!
 //! # The local lists, and the cache they are read through
 //!
-//! `ui/overlays/content/cache.rs` parsed the instance's three lists once and kept
-//! them, so opening a panel was a walk over memory and a write anywhere in the app
-//! invalidated one kind rather than each panel reloading what it showed. That
-//! cache is [`LocalCache`] here: the same 60s floor, the same "the newest parse
-//! wins" sequence, the same rule that a landing parse redraws the open panel of
-//! its kind. `ensure`/`refresh`/`clear` were the three calls the game screen made
-//! into it — they stay `pub(crate)` because that screen re-reads the instance too,
-//! and the shell is what hands them together.
+//! [`LocalCache`] parses the instance's three lists once and keeps them, so
+//! opening a panel is a walk over memory and a write anywhere in the app
+//! invalidates one kind rather than each panel reloading what it showed: a 60s
+//! floor, a "the newest parse wins" sequence, and a landing parse that redraws the
+//! open panel of its kind. `ensure`/`refresh`/`clear` are the three calls the game
+//! screen makes into it — they stay `pub(crate)` because that screen re-reads the
+//! instance too, and the shell is what hands them together.
 //!
 //! # Gaps
 //!
-//! Nothing below is dropped silently; each is a piece of `ui/overlays/content/`
-//! this module does not carry yet.
+//! Nothing below is dropped silently; each is a piece the module does not carry
+//! yet.
 //!
-//! * **`body.rs`'s version rows** — the page's body, its stats, its source and its
+//! * **The version rows** — the page's body, its stats, its source and its
 //!   gallery are `overlays/content/detail.rs`; the version rows under them are
 //!   not, because the release request they come from is filed with the list
 //!   rather than with the project.
-//! * **`chip-measured`** — the `.slint` chips reported their width, and the version
-//!   track's offset was a sum over those widths. iced publishes no measured width,
-//!   so the track steps in [`estimate_chip_width`]'s per character. The filter rows
-//!   do wrap: `graphics::layout` decides their line breaks from the
-//!   same estimate, which is what the `.slint`'s `FlexboxLayout` did with the
-//!   reported widths.
+//! * **Chip widths** — iced publishes no measured width, so the version track steps
+//!   in [`estimate_chip_width`]'s per character. The filter rows do wrap:
+//!   `graphics::layout` decides their line breaks from the same estimate.
 //! * **`quick_join::invalidate`/`ensure`** after a save is deleted — those two
 //!   calls re-read the game screen's quick-join rows, which is that screen's
 //!   binding; this module only re-reads the saves list.
@@ -194,8 +177,7 @@ impl Grid {
     }
 }
 
-/// `ContentState.open-panel`, as one value: the `.slint` compared four strings
-/// that were mutually exclusive in practice.
+/// The open panel, as one value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Panel {
     Saves,
@@ -267,7 +249,7 @@ pub(crate) struct FilterRowView {
     pub(crate) height: f32,
 }
 
-/// One cell of the page bar, `PageButton` in `ui/globals/content.slint`.
+/// One cell of the page bar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PageCell {
     pub(crate) text: String,
@@ -869,9 +851,8 @@ impl Content {
     /// `ContentState.open-panel`, or `None` while the content screen has no list.
     /// The filter form, from the search header's own projection.
     ///
-    /// Only a platform list has one: `mods-panel.slint` mounts `FilterPanel` under
-    /// `if ContentState.source != "local"`, so a local list gets its rows and
-    /// nothing else.
+    /// Only a platform list has one, so a local list gets its rows and nothing
+    /// else.
     pub(crate) fn filter_panel(&self) -> crate::overlays::content::filter_panel::FilterPanel {
         use crate::overlays::content::filter_panel::{FilterChip, FilterRow, VersionCarousel};
 
@@ -2897,8 +2878,8 @@ fn finish_card(catalog: Lang, favorited: bool, card: PendingCard) -> ContentCard
     }
 }
 
-/// One tag as the card draws it. The words are resolved here because a string a
-/// `.slint` binding re-evaluated is a projection, not a `view`.
+/// One tag as the card draws it. The words are resolved here because a `view`
+/// cannot resolve strings per frame.
 fn finish_tag(catalog: Lang, tag: PendingTag) -> CardTag {
     let (time_kind, hours, month, day, year) = tag.time.unwrap_or(("", 0, 0, 0, 0));
     let (label, text) = if tag.kind == "last-played" {
@@ -2985,9 +2966,8 @@ fn last_played_text(timestamp: u64) -> Option<String> {
 /// A save's last-played stamp as the parts `GameTime.last-played` formats. The
 /// launch script stores the timestamp in milliseconds.
 ///
-/// The game screen has the same projection (`ui/screens/game/mod.rs`'s
-/// `relative_time`); this is the content browser's half of it, and the one place
-/// to look when that screen's binding lands its own.
+/// The game screen has the same projection; this is the content browser's half of
+/// it.
 fn relative_time(timestamp: Option<u64>) -> (&'static str, i32, i32, i32, i32) {
     let Some(date) =
         timestamp.and_then(|timestamp| Local.timestamp_millis_opt(timestamp as i64).single())
@@ -3232,8 +3212,7 @@ fn chip_label(
 /// `(kind, platform, slug, context, english)`.
 ///
 /// The table is data rather than a chain of `if`s because a lookup is what it is;
-/// the context travels with the row so a translator's `msgctxt` stays the one the
-/// `.slint` extractor wrote.
+/// the context travels with the row so a translator's `msgctxt` stays stable.
 // i18n-keys-begin: these are `ContentText.category` keys, not text a `view`
 // draws — `category()` looks each one up in the catalogue when it is shown.
 type CategoryText = fn(Lang) -> &'static str;
@@ -4535,9 +4514,8 @@ fn curseforge_loader_type(loader: &str) -> Option<i64> {
 /// Opens the file manager with `path` selected. Launching the file is not a
 /// substitute, so this is not `open`'s job.
 ///
-/// `ui/services/app_config.rs`'s `reveal_in_dir` goes with `ui/`; these are its
-/// three platform arms until a shared OS-integration module exists. Linux falls
-/// back to the parent directory on desktops without
+/// The three platform arms, until a shared OS-integration module exists. Linux
+/// falls back to the parent directory on desktops without
 /// `org.freedesktop.FileManager1`.
 fn reveal_in_dir(path: &str) -> std::io::Result<()> {
     #[cfg(target_os = "macos")]

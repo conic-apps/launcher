@@ -45,9 +45,8 @@ DMG = pathlib.Path(__file__).resolve().parent / "dmg"
 SOURCE = DMG / "background.svg"
 OUTPUT = DMG / "background.png"
 
-# The font the launcher embeds, which is also `Theme.font-family`
-# (`ui/graphics/theme.slint`). It is one variable font, so the heading's two weights
-# are two instances of this file rather than two files.
+# The font the launcher embeds. It is one variable font, so the heading's two
+# weights are two instances of this file rather than two files.
 FONT = ROOT / "app" / "src" / "assets" / "fonts" / "ComfortaaNunito.ttf"
 
 # Device pixels per point. 2, so that the one-point grid rules and the

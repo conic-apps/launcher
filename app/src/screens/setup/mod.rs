@@ -2,21 +2,19 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup-screen.slint`: the first-run wizard — a mauve header, a step
+//! The first-run wizard — a mauve header, a step
 //! card, and a bottom button bar.
 //!
-//! The `.slint` keeps its wizard state in six private properties and two `Timer`s
-//! out of `SetupWizardState`'s reach, because which step is *mounted* lags the one
-//! that was *asked for* by an 80ms beat. That machine is
-//! `StepSwap`, shared with the add-account
-//! step, and this screen is what turns the beat it reports into a
-//! `Task`.
+//! The wizard state lives in private fields and two timers, because which step is
+//! *mounted* lags the one that was *asked for* by an 80ms beat. That machine is
+//! `StepSwap`, shared with the add-account step, and this screen is what turns the
+//! beat it reports into a `Task`.
 //!
 //! What a `view` cannot express, and what stands in:
 //!
 //! * The header, body and footer transitions use [`Animate`]: the header slides
 //!   from -118px, the body fades and scales from 90% to 100%, and the footer
-//!   drops 100px, all on the `.slint`'s two timings and curve.
+//!   drops 100px, on two timings and one curve.
 //! * `ScreenMotion.phase("setup")`'s enter and leave halves come from the shell's
 //!   transition stage, so the screen's animation stays sequenced with the screen
 //!   it replaces.
@@ -142,7 +140,7 @@ fn footer_button_border() -> Border {
         radius: iced::border::Radius::new(8.0),
     }
 }
-/// The wash the `.slint` draws *over* the fill rather than mixing into it.
+/// The wash drawn *over* the fill rather than mixing into it.
 const WASH_HOVER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0x2f as f32 / 255.0);
 const WASH_PRESSED: Color = Color::from_rgba(1.0, 1.0, 1.0, 0x6f as f32 / 255.0);
 /// A footer button's label and the icon's 4px gap.
@@ -172,7 +170,7 @@ pub enum Step {
 }
 
 impl Step {
-    /// The name the `.slint` keeps in its `[string] phases` list.
+    /// The step's name.
     pub const fn name(self) -> &'static str {
         match self {
             Self::Language => "language",
@@ -368,8 +366,8 @@ impl SetupScreen {
         moved
     }
 
-    /// `init => { root.shown = root.phases[0] }` and the `phases` list the
-    /// `.slint` rebuilds whenever `storage-configured` changes.
+    /// The initial step, and the list rebuilt whenever the storage configuration
+    /// changes.
     fn rebuild_steps(&self) -> Vec<Step> {
         let mut steps = vec![Step::Language];
 
@@ -388,7 +386,7 @@ impl SetupScreen {
         steps
     }
 
-    /// The step the state asks for, clamped to the list the `.slint` builds.
+    /// The step the state asks for, clamped to the list.
     fn step_at(&self, index: usize) -> Option<Step> {
         self.steps.get(index).copied()
     }
@@ -736,8 +734,7 @@ impl SetupScreen {
             .into()
     }
 
-    /// The `.slint`'s seven `if root.shown == …` arms, wrapped in the slide each
-    /// one plays.
+    /// The seven steps, each wrapped in the slide it plays.
     fn step_body<'v>(&'v self, shared: &'v Shared) -> Element<'v, AppMessage> {
         // The slide plays on the mounted step, not the requested one: an element
         // created and finished in the same frame has nothing to animate from.
@@ -1131,8 +1128,8 @@ const fn step_key(step: Step) -> u64 {
     }
 }
 
-/// `screens/setup-screen.slint`'s private `FooterButton`: a 40px bar of `blue`
-/// or `mauve` with a wash over it, an optional `chevron-back`, and the
+/// The footer button: a 40px bar of `blue` or `mauve` with a wash over it, an
+/// optional back chevron, and the
 /// `text-inverse` label.
 struct FooterButton<'a> {
     tokens: Tokens,

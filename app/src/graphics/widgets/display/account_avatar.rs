@@ -2,22 +2,17 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `graphics/display/account-avatar.slint`: the player head a profile shows.
+//! The player head a profile shows.
 //!
 //! `skin` is the square head Rust cut out of the profile's skin (or the bundled
 //! default); the placeholder disc with the per-account-type ring is what is left
 //! when it is absent.
 //!
-//! The `.slint` file rounds the head in the pixels rather than clipping it,
-//! because the account view casts a shadow blurred from the head's own alpha and
-//! a clipped corner would leave a square shadow. iced's `image` widget takes the
-//! radius itself and rounds the raster the same way, so the reason the corner is
-//! cut in the pixels rather than by a clip is carried by `border_radius` here.
-//!
-//! One thing the `.slint` file does that this does not: the `AvatarMask` global
-//! hands out a *new image* rounded and shadowed (`drop-shadow`), which is the
-//! caller's job in iced — an image is drawn by the widget, so a blurred alpha
-//! copy is a second element behind this one, not a property of it.
+//! The head is rounded by the image's `border_radius`: the corner is cut in the
+//! pixels rather than by a clip, so a blurred alpha copy cast behind it keeps its
+//! rounded outline. Casting that shadow is the caller's job — an image is drawn
+//! by the widget, so a blurred alpha copy is a second element behind this one,
+//! not a property of it.
 
 use iced::widget::{container, image};
 use iced::{Background, Border, Color, ContentFit, Element, Length, Shadow};
@@ -28,7 +23,7 @@ use crate::graphics::theme::Tokens;
 const SIZE: f32 = 56.0;
 
 /// `corner-radius: 10000px`: past half the head, which is the inscribed circle
-/// (`AvatarMask` clamps the radius to half the shorter side).
+/// (iced clamps the radius to half the shorter side).
 const CORNER_RADIUS: f32 = 10_000.0;
 
 /// `ring-width: 2px`.
@@ -196,8 +191,7 @@ impl AccountAvatar {
     }
 }
 
-/// `Color.with-alpha` sets the alpha channel rather than multiplying it, which is
-/// what the `.slint` file asks for everywhere it uses it.
+/// Sets the alpha channel rather than multiplying it.
 fn with_alpha(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color

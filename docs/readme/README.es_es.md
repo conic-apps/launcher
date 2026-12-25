@@ -17,7 +17,7 @@
 ## Qué es esto
 
 Conic Launcher es un lanzador de Minecraft de escritorio pequeño, rápido y ágil, implementado en Rust,
-con una interfaz construida sobre [Slint](https://slint.dev). Instalación ligera, arranque rápido y
+con una interfaz construida sobre [iced](https://iced.rs). Instalación ligera, arranque rápido y
 bajo consumo de recursos; incluso ayuda a reducir las emisiones de CO₂.
 
 > El proyecto está en una fase Alpha temprana; las funciones y la interfaz evolucionan rápidamente.

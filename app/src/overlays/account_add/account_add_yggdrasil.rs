@@ -108,7 +108,7 @@ pub struct AccountAddYggdrasil<'a> {
 }
 
 impl<'a> AccountAddYggdrasil<'a> {
-    /// The `.slint` component's defaults: the API-root page, empty.
+    /// The defaults: the API-root page, empty.
     pub fn new() -> Self {
         Self {
             view: "api-root",

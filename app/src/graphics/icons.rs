@@ -6,10 +6,8 @@
 //! images the renderer rasterizes into its texture atlas and caches by size and
 //! tint.
 //!
-//! The data is the same geometry `ui/build.rs` generates for Slint, so the two
-//! frontends cannot drift. The repeated `AppIcon`/`draw_glyph` drawing is done
-//! through the same synthetic SVG markup, so every caller gets identical fill,
-//! stroke and tint behaviour.
+//! The repeated `AppIcon`/`draw_glyph` drawing goes through one synthetic SVG
+//! markup, so every caller gets identical fill, stroke and tint behaviour.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -63,10 +61,9 @@ pub fn svg_handle(name: &str) -> Option<Handle> {
     glyph(name).map(|glyph| glyph.svg.clone())
 }
 
-/// An SVG handle for the icon `name` scaled vertically about its centre, as
-/// `transform-scale-y` does in Slint. The resting flips are cached; the
-/// intermediate animation values are transient because they only live for a
-/// couple of frames.
+/// An SVG handle for the icon `name` scaled vertically about its centre. The
+/// two resting flips are cached; the intermediate animation values are transient
+/// because they only live for a couple of frames.
 pub fn scaled_handle(name: &str, scale_y: f32) -> Option<Handle> {
     let glyph = glyph(name)?;
 

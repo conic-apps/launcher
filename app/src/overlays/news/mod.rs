@@ -2,15 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/news/`: the news overlay — a filtered card flow over the Mojang
+//! The news overlay — a filtered card flow over the Mojang
 //! news and Java changelog feeds, and the changelog detail that covers it.
 //!
-//! The `.slint` tree binds every panel to `NewsState` and `NewsSearch`, globals
-//! that Rust fills and the view writes back to. Neither is a type in iced, so
-//! each panel takes the values it draws as builders and reports its own
-//! `Message` type; the owning screen keeps the state and the card geometry.
+//! Each panel takes the values it draws as builders and reports its own `Message`
+//! type; the owning screen keeps the state and the card geometry.
 //!
-//! What the `.slint` does that a `view` cannot, and where it went:
+//! What a `view` cannot express, and where it went:
 //!
 //! * **Absolute card placement and culling.** Rust computed each card's `y` and
 //!   `height` and the flow drew only the in-view ones. iced lays a column out
@@ -41,7 +39,7 @@ pub mod overlay;
 
 use iced::widget::image;
 
-/// One card of the news flow, from `ui/globals/news.slint`'s `NewsCard`.
+/// One card of the news flow.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewsCard {
     /// Where the card sits inside the flow, and how tall it is. Rust computed
@@ -59,9 +57,8 @@ pub struct NewsCard {
     pub subtitle: String,
     /// The changelog's `"release"` or `"snapshot"`.
     pub tag: String,
-    /// The date, already formatted for the active language by the caller: the
-    /// `.slint` reads `GameTime.year-month-day`, a Rust formatter that orders the
-    /// parts the way the locale writes them.
+    /// The date, already formatted for the active language by the caller, which
+    /// orders the parts the way the locale writes them.
     pub date: String,
     pub description: String,
     /// The card's artwork. `None` draws the card's surface alone.
@@ -96,7 +93,7 @@ impl Default for NewsCard {
 }
 
 impl NewsCard {
-    /// The `.slint` struct's defaults: an empty news card outside the window.
+    /// An empty news card outside the window.
     pub fn new(kind: impl Into<String>, id: impl Into<String>, title: impl Into<String>) -> Self {
         Self {
             y: 0.0,
@@ -115,7 +112,7 @@ impl NewsCard {
     }
 }
 
-/// One filter chip, from `ui/globals/news.slint`'s `NewsChip`.
+/// One filter chip.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewsChip {
     pub value: String,

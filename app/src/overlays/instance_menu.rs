@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/instance-menu.slint`: the instance list's right-click menu, opened
+//! The instance list's right-click menu, opened
 //! where the card was right-clicked.
 //!
 //! Mounted at the app root, because the list's viewport clips its rows and the
@@ -12,7 +12,7 @@
 //! caller's: this reports [`Message::InstanceSettings`] and the caller selects
 //! the instance and opens the overlay.
 //!
-//! What the `.slint` does that this port cannot:
+//! What iced cannot express here:
 //!
 //! * The 200ms reveal — a clipped viewport growing from the anchor with the panel
 //!   kept at its final size behind it, faded by `panel-opacity` — is
@@ -149,7 +149,7 @@ pub struct InstanceMenuOverlay {
 }
 
 impl InstanceMenuOverlay {
-    /// The `.slint` defaults: idle, not running, not installed, not starred,
+    /// The defaults: idle, not running, not installed, not starred,
     /// closed at the origin, with the source labels.
     pub fn new() -> Self {
         Self {
@@ -458,8 +458,8 @@ impl InstanceMenuOverlay {
         // size behind it and the band is pinned to the bottom edge when the panel
         // grew upwards.
         let panel: Element<'static, Message> = panel.into();
-        // The shadow follows the revealed band, as `instance-menu.slint` casts it
-        // from its own box rather than from inside the clipped viewport.
+        // The shadow follows the revealed band, cast from its own box rather than
+        // from inside the clipped viewport.
         let revealed: Element<'static, Message> = opaque(
             Reveal::new(panel, self.visible)
                 .flip_y(self.flip_y())

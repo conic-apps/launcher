@@ -2,8 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `controls/checkbox.slint`: the tick box of the add-account dialog's profile
-//! list.
+//! The tick box of the add-account dialog's profile list.
 //!
 //! A widget of its own rather than a styled [`iced::widget::checkbox()`]: the box
 //! is an 18x18 square with a 1.5px hairline and a 4px corner, filled with the
@@ -30,8 +29,7 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 
-/// The box the `.slint` component hard-codes, and the area whose hover it
-/// reports.
+/// The box and the area whose hover it reports.
 const SIZE: f32 = 18.0;
 
 const RADIUS: f32 = 4.0;
@@ -45,21 +43,21 @@ const DURATION: Duration = Duration::from_millis(150);
 /// `opacity: root.checkbox-enabled ? 1.0 : 0.5`.
 const DISABLED: f32 = 0.5;
 
-/// The `.slint` file spells the tick as a 5x9 rectangle holding two 2px bars —
-/// one down its right edge, one along its bottom — turned 45° about its centre.
+/// The tick is a 5x9 rectangle holding two 2px bars — one down its right edge,
+/// one along its bottom — turned 45° about its centre.
 const TICK_WIDTH: f32 = 5.0;
 const TICK_HEIGHT: f32 = 9.0;
 const TICK_BAR: f32 = 2.0;
 
-/// `y: (parent.height - self.height) / 2 - 1px`. `x` is left unset in the
-/// `.slint` file, which centres the tick horizontally.
+/// `y: (parent.height - self.height) / 2 - 1px`. `x` is unset, which centres the
+/// tick horizontally.
 const TICK_X: f32 = (SIZE - TICK_WIDTH) / 2.0;
 const TICK_Y: f32 = (SIZE - TICK_HEIGHT) / 2.0 - 1.0;
 
-/// The bars are `background: #fff` in the `.slint` file.
+/// The bars are white.
 const TICK_COLOR: Color = Color::WHITE;
 
-/// CSS `ease`, which is what Slint's `easing: ease` means.
+/// CSS `ease`.
 const EASE: Easing = Easing::Custom(css_ease);
 
 /// A tick box.
@@ -94,8 +92,7 @@ impl<Message> Checkbox<Message> {
     }
 
     /// The message `toggled` reports. The box never changes `checked` itself:
-    /// the `.slint` property is an input, and its caller drives the selection
-    /// from the whole row.
+    /// its caller drives the selection from the whole row.
     pub fn on_toggle(mut self, message: Message) -> Self {
         self.on_toggle = Some(message);
         self
@@ -334,7 +331,7 @@ where
     }
 }
 
-/// One property the `.slint` file `animate`s between colours.
+/// One property that animates between colours.
 #[derive(Debug)]
 struct Fade {
     from: Color,
@@ -353,9 +350,9 @@ impl Fade {
     }
 
     /// Starts a fade towards `color` unless it is already the destination.
-    /// Slint restarts the 150ms from the colour on screen, so the interrupted
-    /// value becomes the new start rather than the animation being resumed: a
-    /// fresh [`Animation`] is what lets it run from `0` again.
+    /// The 150ms restarts from the colour on screen, so the interrupted value
+    /// becomes the new start rather than the animation being resumed: a fresh
+    /// [`Animation`] is what lets it run from `0` again.
     fn go(&mut self, color: Color, now: Instant) {
         if color == self.to {
             return;
@@ -383,9 +380,9 @@ fn alpha(mut color: Color, alpha: f32) -> Color {
     color
 }
 
-/// The colour `t` of the way from `from` to `to`, weighed by the alphas the way
-/// Slint's `Color` interpolation is: fading to `transparent` keeps the hue and
-/// ramps the alpha instead of darkening through black.
+/// The colour `t` of the way from `from` to `to`, weighed by the alphas: fading
+/// to `transparent` keeps the hue and ramps the alpha instead of darkening
+/// through black.
 fn mix(from: Color, to: Color, t: f32) -> Color {
     let normal_weight = 2.0 * t - 1.0;
     let alpha_distance = to.a - from.a;
@@ -454,8 +451,8 @@ mod tests {
             .checkbox_enabled(enabled)
     }
 
-    /// The `.slint` component hard-codes 18x18 — both the box and the area its
-    /// `TouchArea` covers — with a 4px corner under a 1.5px hairline.
+    /// The box and its hover area are 18x18, with a 4px corner under a 1.5px
+    /// hairline.
     #[test]
     fn the_box_keeps_its_measured_geometry() {
         assert_eq!(SIZE, 18.0);
@@ -496,8 +493,8 @@ mod tests {
         assert!(!fade.is_animating(start + DURATION));
     }
 
-    /// Slint interpolates colours the way Sass's `mix` does, so the fill fades
-    /// out as lavender thinning to nothing rather than darkening through black.
+    /// The fill fades out as lavender thinning to nothing rather than darkening
+    /// through black.
     #[test]
     fn fading_out_keeps_the_hue_instead_of_darkening() {
         let lavender = Tokens::default().latte_lavender;
@@ -509,10 +506,10 @@ mod tests {
         assert_eq!(halfway.a, 0.5);
     }
 
-    /// The tick sits 6.5px from the left because the `.slint` file leaves its
-    /// `x` unset, which centres it, and one pixel above the middle.
+    /// The tick sits 6.5px from the left — `x` is unset, which centres it — and
+    /// one pixel above the middle.
     #[test]
-    fn the_tick_sits_where_the_slint_geometry_puts_it() {
+    fn the_tick_sits_where_the_geometry_puts_it() {
         assert_eq!(TICK_X, 6.5);
         assert_eq!(TICK_Y, 3.5);
     }

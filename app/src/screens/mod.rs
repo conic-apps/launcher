@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/screens.slint`: the dispatcher that maps the navigation's screen
+//! The dispatcher that maps the navigation's screen
 //! name to a component, and the only thing the shell knows about the screens.
 //!
 //! Each screen owns its state and its messages. The shell hands a screen
@@ -64,9 +64,8 @@ impl Screens {
         // The three slots keep their child trees across every swap, so an
         // outgoing screen's animation is the one that was already running and
         // the arriving screen does not restart when the swap settles. Declaration
-        // order is the draw order: Setup below Game below Launch, which is the
-        // order the `.slint` uses. Launch has no exit and is only mounted while
-        // current, as in the `.slint`.
+        // order is the draw order: Setup below Game below Launch. Launch has no exit
+        // and is only mounted while current.
         let current = shared.navigation.current;
         let leaving = self.leaving;
         let slot = |screen: Screen| -> Element<'_, Message> {

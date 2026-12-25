@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A row that wraps, which iced does not have and Slint's `FlexboxLayout` did.
+//! A row that wraps, which iced does not have.
 //!
 //! Two surfaces needed one — the news panel's three chip rows and the content
 //! manager's filters — and both had the same workaround to invent, so it lives
@@ -10,9 +10,8 @@
 //! of each label's width, because iced measures no text.
 //!
 //! The estimate is a fraction of the font size per glyph: 0.62 for a Latin
-//! character, the whole size for a CJK one. It is close enough to the `.slint`'s
-//! own wrapping that the same chips land on the same lines, and it is wrong in the
-//! same way for both callers rather than differently in each.
+//! character, the whole size for a CJK one. It is wrong the same way for both
+//! callers rather than differently in each.
 
 use iced::Element;
 use iced::widget::Row;

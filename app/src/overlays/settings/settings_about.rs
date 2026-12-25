@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `settings/settings-about.slint`: the feedback rows, the credits and the
+//! The feedback rows, the credits and the
 //! licences entry.
 //!
 //! Each row's `clicked` handler calls `AppConfig.open-url` or
@@ -10,9 +10,9 @@
 //! leaves opening it to the caller. The last row sets `Dialogs.licenses-visible`,
 //! which is the caller's dialog state.
 //!
-//! The two brand marks are `@image-url` bitmaps. iced decodes those at runtime,
-//! so the caller hands them in as [`image::Handle`]s; a missing handle draws the
-//! row without its icon (`MIGRATION.md`, capability gaps).
+//! The two brand marks are bitmaps. iced decodes those at runtime, so the caller
+//! hands them in as [`image::Handle`]s; a missing handle draws the row without its
+//! icon.
 
 use iced::advanced::image;
 use iced::widget::{Column, container};
@@ -25,7 +25,7 @@ use crate::graphics::widgets::{SettingGroup, SettingItem};
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
 
-/// `@tr("Feedback")` and `@tr("Credits")`.
+/// `Feedback` and `Credits`.
 fn feedback_line() -> &'static str {
     crate::i18n::settings::settings_about::feedback()
 }
@@ -33,7 +33,7 @@ fn credits() -> &'static str {
     crate::i18n::settings::settings_about::credits()
 }
 
-/// `@tr("Submit feedback")` and its description.
+/// `Submit feedback` and its description.
 fn submit_feedback() -> &'static str {
     crate::i18n::settings::settings_about::submit_feedback()
 }
@@ -41,7 +41,7 @@ fn submit_feedback_description() -> &'static str {
     crate::i18n::settings::settings_about::open_a_github_issue_remember_to_upload_launcher_logs_when_reporting_bugs()
 }
 
-/// `@tr("View source code")` and its description.
+/// `View source code` and its description.
 fn view_source() -> &'static str {
     crate::i18n::settings::settings_about::view_source_code()
 }
@@ -49,7 +49,7 @@ fn view_source_description() -> &'static str {
     crate::i18n::settings::settings_about::view_the_launcher_source_code_on_github()
 }
 
-/// `@tr("View launcher logs")` and its description.
+/// `View launcher logs` and its description.
 fn view_logs() -> &'static str {
     crate::i18n::settings::settings_about::view_launcher_logs()
 }
@@ -60,7 +60,7 @@ fn view_logs_description() -> &'static str {
 /// `osu!`, untranslated.
 const OSU: &str = "osu!";
 
-/// `@tr("The UI interaction style of Conic Launcher is inspired by osu!")`.
+/// `The UI interaction style of Conic Launcher is inspired by osu!`.
 fn osu_description() -> &'static str {
     crate::i18n::settings::settings_about::the_ui_interaction_style_of_conic_launcher_is_inspired_by_osu()
 }
@@ -68,12 +68,12 @@ fn osu_description() -> &'static str {
 /// `Catppuccin`, untranslated.
 const CATPPUCCIN: &str = "Catppuccin";
 
-/// `@tr("The four built-in color schemes of Conic Launcher come from Catppuccin")`.
+/// `The four built-in color schemes of Conic Launcher come from Catppuccin`.
 fn catppuccin_description() -> &'static str {
     crate::i18n::settings::settings_about::the_four_built_in_color_schemes_of_conic_launcher_come_from_catppuccin()
 }
 
-/// `@tr("Open source projects")`.
+/// `Open source projects`.
 fn open_source() -> &'static str {
     crate::i18n::dialogs::licenses_dialog::open_source_projects()
 }
@@ -226,9 +226,9 @@ mod tests {
         assert_eq!(section.as_widget().size_hint().width, Length::Fill);
     }
 
-    /// The rows open the same targets the `.slint` does.
+    /// The rows open the expected targets.
     #[test]
-    fn the_rows_carry_the_slint_targets() {
+    fn the_rows_carry_the_targets() {
         assert_eq!(
             ISSUES_URL,
             "https://github.com/conic-apps/launcher/issues/new/choose"

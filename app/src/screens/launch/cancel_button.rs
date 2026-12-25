@@ -2,8 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The launch screen's cancel button, which fills and scales like the `.slint`
-//! `back-button` rather than the generic design-system button.
+//! The launch screen's cancel button, which fills and scales on its own rather
+//! than through the generic design-system button.
 
 use std::borrow::Cow;
 use std::time::Duration;

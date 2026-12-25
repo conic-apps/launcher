@@ -192,8 +192,8 @@ def verify_outlines(merged_path):
     return ok
 
 
-# A font Slint cannot parse is worse than a missing one: its loader accepts any
-# blob (an unparsable `register_font_from_memory` reports no error), so a WOFF2
+# A font the renderer cannot parse is worse than a missing one: the loader accepts
+# any blob (an unparsable `register_font_from_memory` reports no error), so a WOFF2
 # payload under a `.ttf` name silently drops the family and every text run falls
 # back to the system font while the app keeps running. Nothing below this point
 # can catch that -- `TTFont` decompresses WOFF2 on load and FreeType renders it,
@@ -208,7 +208,7 @@ def check_sfnt_container(path):
     name = os.path.basename(path)
     if head in WOFF_MAGICS:
         print(f"  FAIL {name} is {head.decode()} data, not an sfnt font;")
-        print("       Slint has no WOFF2 decoder and falls back to the system font")
+        print("       there is no WOFF2 decoder and the family falls back to the system font")
         return False
     if head not in SFNT_MAGICS:
         print(f"  FAIL {name} is not an sfnt font (first bytes: {head!r})")

@@ -2,54 +2,30 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/services/accounts.rs` and `ui/services/sessions.rs`: the account list, the
-//! one record the launcher is signed in with, the head and the name every surface
-//! draws for it, and the launch sessions the app is subscribed to.
+//! The account list, the one record the launcher is signed in with, the head and
+//! the name every surface draws for it, and the launch sessions the app is
+//! subscribed to.
 //!
 //! The store (`account::store()`) stays the only copy of an account. What lands in
 //! [`Accounts`] is a projection of it, rebuilt by [`load`] whenever the store may
 //! have changed — which is why nothing here caches an `Account`.
 //!
-//! What the Slint controllers did, and where each becomes:
+//! An event arrives as a [`Message`] the shell routes, and the running list the
+//! surface reads is a field [`Sessions`] maintains. A snapshot of the sessions
+//! that were already up is replayed into the stream, so a field read before the
+//! first event is already right.
 //!
-//! * `accounts::all()` / `accounts::current()` — read by [`load`], which fills
-//!   [`Accounts`] instead of returning them to a caller.
-//! * `accounts::set_current`, which wrote the selection and called
-//!   `GameState.refresh` — [`select`]. There is no refresh call to make: a `view`
-//!   reads `Shared` every frame, so writing the projection is the whole signal.
-//! * `accounts::refresh_date` and `accounts::default_auth_server` — [`refresh_date`]
-//!   and [`default_auth_server`], unchanged.
-//! * `accounts::fetch_server_name`, which handed the Yggdrasil API's answer to a
-//!   closure and compared the panel's key before writing it — the task [`load`]
-//!   returns, whose reply `update` writes to whichever projected account still
-//!   has that id.
-//! * `account_details::delete`'s store removal — [`delete`], with the same rule that
-//!   a Yggdrasil account is dropped by its own module, which tells the server
-//!   first, and the other two by the store.
-//! * `finish_add`, after the add-account dialog stored an account — [`added`].
-//! * `account_avatar::account_head`, the head cropped from the skin or from the
-//!   UUID's default — [`account_head`], with one crop per size a surface draws.
-//! * `sessions::setup`'s one subscriber and `sessions::observe`'s registry —
-//!   [`subscription`] and [`Sessions`]. The registry is gone because there is
-//!   nothing to fan out to: an event arrives as a [`Message`] the shell routes, and
-//!   the running list it maintains is a field the surfaces that used to observe
-//!   read. `sessions::setup` logged how many sessions were already up and threw the
-//!   snapshot away; here the snapshot is replayed into the stream, so a field read
-//!   before the first event is already right.
-//!
-//! What stays with the surface that owns it, and is not here: `AccountSummaryState`
-//! and `AccountDetailsState` (the two account overlays' own data), which account
-//! the details overlay is *looking at* (`account_details`'s `VIEWED`, which is a
+//! What stays with the surface that owns it, and is not here: the two account
+//! overlays' own data, which account the details overlay is *looking at* (a
 //! transient choice and not the launcher's selection), the delete confirmation's
-//! `deleting` flag, and the add dialog's login task — including the device-code
-//! polling, which is that dialog's, so nothing in this module polls.
+//! flag, and the add dialog's login task — including the device-code polling,
+//! which is that dialog's, so nothing in this module polls.
 //!
-//! Two things iced does differently, and what stands in: `AvatarMask`'s
-//! `round_image` and `drop_shadow` are not ported, because iced's `image` widget
-//! takes the corner radius itself and has no way to blur a subtree's alpha (the
-//! `iced-ui` avatar notes the same gap). And the pixels are handed over straight
-//! rather than premultiplied: `SharedPixelBuffer` was read as premultiplied, while
-//! iced's image pipeline blends with `SrcAlpha`/`OneMinusSrcAlpha`.
+//! Two things iced does differently, and what stands in: an avatar's blurred
+//! shadow is not drawn, because iced's `image` widget takes the corner radius
+//! itself and has no way to blur a subtree's alpha. And the pixels are handed over
+//! straight rather than premultiplied: iced's image pipeline blends with
+//! `SrcAlpha`/`OneMinusSrcAlpha`.
 
 // The surfaces that read this are ported but the shell does not route to them yet;
 // the allow goes away with the last of the controllers.
@@ -165,8 +141,8 @@ pub struct CurrentAccount {
 
 /// The current account's head, cropped once per size it is drawn at.
 ///
-/// The Slint game screen memoised the same crops by `<id>@<size>`; here the sizes
-/// the account surfaces ask for are part of the projection, so a `view` never
+/// The sizes the account surfaces ask for are part of the projection, so a `view`
+/// never
 /// decodes a skin.
 #[derive(Clone, Default)]
 pub struct Heads {
@@ -697,8 +673,7 @@ fn project(stored: &[Account], current: Option<&Account>) -> Accounts {
 /// The Yggdrasil API's own name for the account's server, as a task.
 ///
 /// Nothing is fetched for any other kind of account, and a server that does not
-/// answer leaves [`default_auth_server`]'s value in place — which is what the
-/// `.slint`'s `fetch_server_name` did with a failed request. [`load`] asks this
+/// answer leaves [`default_auth_server`]'s value in place. [`load`] asks this
 /// for every projected Yggdrasil account, current or not; see `update` for who
 /// the answer lands with.
 pub fn fetch_server_name(account: &Account) -> iced::Task<Message> {
@@ -883,7 +858,7 @@ fn decode(bytes: &[u8]) -> Option<image::RgbaImage> {
 /// avatar's ring sits in, with the hat layer composited over it.
 ///
 /// The corners are left square — iced's `image` widget rounds the raster with its
-/// own border radius, which is what the Slint `AvatarMask` global did in pixels.
+/// own border radius.
 fn head(skin: &image::RgbaImage, size: u32) -> Vec<u8> {
     let size = size.max(1);
     // An HD skin crops the same face: the texture is scaled from its 64px width.

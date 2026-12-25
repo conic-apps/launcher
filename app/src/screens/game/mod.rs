@@ -2,14 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/game-screen.slint`: the current instance's summary on the left, the
+//! The current instance's summary on the left, the
 //! grouped instance list on the right, and the footer bar beneath.
 //!
 //! The left column is the summary and, under it, the quick-join panel; the right
 //! one is the instance list, 680px wide with its rightmost 320px hanging past the
 //! window. The list is anchored to the parent's right edge by the layout pass
 //! itself, so it follows a resize in the same frame; the footer overlays the
-//! bottom of the screen, as it does in Slint.
+//! bottom of the screen.
 //!
 //! What the port carries, and what stands in:
 //!
@@ -21,8 +21,8 @@
 //!   staggered rows when the listing lands.
 //! * `FocusManager.clear()` on a press on empty space: iced moves focus with
 //!   `operation::focusable::unfocus()`.
-//! * The z-order the `.slint` gets from declaration order — the dim, then the
-//!   instance settings, then the content panels. `stack!` draws in that order, and
+//! * The z-order: the dim, then the instance settings, then the content panels.
+//!   `stack!` draws in that order, and
 //!   the two overlay roots are still the app root's layers, so the screen draws
 //!   the dim alone.
 
@@ -428,8 +428,8 @@ impl GameScreen {
         let tokens = shared.tokens;
         let data = &shared.game;
 
-        // The `.slint` root places the two as siblings: the column at the left edge
-        // and the list `parent.width - 360px` in, running past the window. The
+        // The two are siblings: the column at the left edge and the list 360px in
+        // from the right edge, running past the window. The
         // right anchor is resolved against the parent's laid-out width, so it
         // follows a window resize in the same frame instead of waiting for a
         // stored window-size update.
@@ -460,8 +460,8 @@ impl GameScreen {
             .height(Length::Fill)
             .into();
 
-        // The footer overlays the bottom of the screen, as it does in Slint; its
-        // shield captures presses and the wheel on empty bar space so they do not
+        // The footer overlays the bottom of the screen; its shield captures presses
+        // and the wheel on empty bar space so they do not
         // reach the list underneath.
         let footer: Element<'_, AppMessage> = MouseArea::new(self.footer(tokens, data))
             .on_press(AppMessage::Game(Message::Ignored))
@@ -682,7 +682,7 @@ impl GameScreen {
                         .last_played_label(crate::i18n::game::instance_list_card::last_played_in(
                             i18n,
                         ));
-                    // `last_played_label` is @tr("Last played: ").
+                    // `last_played_label` is "Last played: ".
                     card = card
                         .current(*current)
                         .on_clicked(instances_list::Message::CardClicked(key.clone()))

@@ -2,39 +2,33 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/setup-account-add-microsoft.slint`: "Sign in with Microsoft",
+//! "Sign in with Microsoft",
 //! the add-account step's first screen, in its four states — the browser flow, the
 //! device code, the wait and the error.
 //!
-//! The two paragraphs that carry a link are `StyledText` in the `.slint`, the only
-//! element that can hold a link inside a wrapping paragraph. iced's `rich_text`
-//! is the same thing: spans, a link per span, and `on_link_click`, which underlines
-//! the link while the pointer is on it. The link colour is `Theme.blue` on the
-//! span, which is what the `.slint`'s `link-color` is.
+//! The two paragraphs that carry a link use iced's `rich_text`: spans, a link per
+//! span, and `on_link_click`, which underlines the link while the pointer is on
+//! it. The link colour is the theme's blue.
 //!
 //! Three things do not survive, and what stands in for them:
 //!
-//! * `letter-spacing: 4px` on the device code. iced's `Text` has no letter
-//!   spacing, so the code is drawn with the spacing the font gives it.
-//! * The code box's `width: zero-glyph.preferred-width * 20`: the `.slint` measures
-//!   a "0" to give the box a fixed twenty-character width and centres the code in
-//!   it. Nothing can measure text while a `view` is being built, so the box fits
-//!   the code it holds.
-//! * The "Copied!" hints. The `.slint` flips one on a click and clears it when the
-//!   pointer leaves the box; iced gives the hover to the widget and not to the
-//!   screen, so the click sets the flag and the leaving does not clear it. The
-//!   adapter is where the clear belongs: it sees the pointer leave as the next
-//!   event elsewhere.
+//! * Spacing out the device code. iced's `Text` has no letter spacing, so the code
+//!   is drawn with the spacing the font gives it.
+//! * The code box's fixed twenty-character width: nothing can measure text while a
+//!   `view` is being built, so the box fits the code it holds.
+//! * The "Copied!" hints. iced gives the hover to the widget and not to the screen,
+//!   so the click sets the flag and the leaving does not clear it. The adapter is
+//!   where the clear belongs: it sees the pointer leave as the next event
+//!   elsewhere.
 //!
-//! The five properties that stage the swap — `shown`, `leaving`, `arrive-phase`,
-//! `direction` and the two `Timer`s — are [`StepSwap`], which the screen owns;
-//! [`SetupAccountAddMicrosoft::swap`] is what it hands in, and
-//! [`direction_for`] is the rule the `.slint` states for later states sliding in
-//! from the right and the first one sliding back from the left.
+//! The swap's state and its two timers are [`StepSwap`], which the screen owns;
+//! [`SetupAccountAddMicrosoft::swap`] is what it hands in, and [`direction_for`]
+//! is the rule for later states sliding in from the right and the first one
+//! sliding back from the left.
 //!
-//! Two of the `.slint`'s jobs are the adapter's, not a view's: it binds a loopback
-//! listener while the browser flow is on show (`prepare-auth-code-flow`, released
-//! again when the view leaves), and the device code counts down a second at a time.
+//! Two jobs are the adapter's, not a view's: it binds a loopback listener while
+//! the browser flow is on show, released again when the view leaves, and the
+//! device code counts down a second at a time.
 //! Both key on the mounted view, which [`StepSwap::shown`] reports.
 
 use iced::advanced::text::Wrapping;
@@ -94,7 +88,7 @@ pub enum Link {
     UseDeviceCode,
 }
 
-/// This screen's messages: what the `.slint` asks `AccountAddState` to do.
+/// This screen's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
     /// A link of one of the two paragraphs was clicked.
@@ -107,8 +101,8 @@ pub enum Message {
     Countdown,
 }
 
-/// The direction the `.slint` derives for a swap to `view`: the later states
-/// slide in from the right, and the first one slides back from the left.
+/// The direction of a swap to `view`: the later states slide in from the right,
+/// and the first one slides back from the left.
 pub fn direction_for(view: &str) -> Direction {
     match view {
         "processing" | "error" | "device-code" => Direction::Left,

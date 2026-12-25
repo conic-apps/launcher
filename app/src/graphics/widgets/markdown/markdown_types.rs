@@ -2,12 +2,9 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/graphics/markdown/markdown-types.slint`: the data a `MarkdownView` draws.
-//!
-//! The `.slint` file is a data crate: it declares the palette and the disclosure
-//! icon, and the layout engine that fills a document in is Rust on the other side.
-//! Both types survive the port unchanged; the display list the view painted does
-//! not, because iced's markdown widget lays the document out itself.
+//! The data a `MarkdownView` draws: the palette and the disclosure icon. iced's
+//! markdown widget lays the document out itself, so a display list is not part
+//! of it.
 
 use iced::Color;
 
@@ -20,8 +17,7 @@ use crate::graphics::theme::Tokens;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MarkdownPalette {
     pub text: Color,
-    /// Heading text. `markdown-body.slint` points this at the body color, which is
-    /// GitHub's own choice.
+    /// Heading text. It matches the body color, which is GitHub's own choice.
     pub heading: Color,
     /// The text of a link, and the rule a hovered one gets.
     pub link: Color,
@@ -54,9 +50,9 @@ pub struct MarkdownPalette {
 }
 
 impl MarkdownPalette {
-    /// What `markdown-body.slint` binds: the launcher's own colors, rather than
-    /// the GitHub defaults below. The `details-*` slots are the settings row's
-    /// surface, so an expanded section reads as a control.
+    /// What the launcher binds: its own colors, rather than the GitHub defaults
+    /// below. The `details-*` slots are the settings row's surface, so an expanded
+    /// section reads as a control.
     pub fn from_tokens(tokens: &Tokens) -> Self {
         Self {
             text: tokens.text,
@@ -85,8 +81,8 @@ impl MarkdownPalette {
 }
 
 impl Default for MarkdownPalette {
-    /// The `.slint` field defaults: GitHub's light `.markdown-body`, which is what
-    /// a view with no caller-supplied palette falls back to.
+    /// GitHub's light `.markdown-body`, which is what a view with no
+    /// caller-supplied palette falls back to.
     fn default() -> Self {
         Self {
             text: Color::BLACK,

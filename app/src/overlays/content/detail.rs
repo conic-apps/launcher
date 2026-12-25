@@ -2,17 +2,15 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/content/body.rs` and the two `load_*_detail` functions in
-//! `detail.rs`: what a remote project's detail page fetches, and the two shapes a
-//! body arrives in.
+//! What a remote project's detail page fetches, and the two shapes a body arrives
+//! in.
 //!
 //! A Modrinth project's README is Markdown and its gallery is a list of URLs; a
 //! CurseForge mod's description is HTML and it has no gallery at all. Both
 //! converge on [`LoadedDetail`], because the panel below them draws one page.
 //!
 //! The HTML half goes through `support/html_to_markdown::reduce` — the same
-//! reducer the news detail uses — rather than a second tag-soup front end: the
-//! `.slint` had one parser for the two and this is that parser, once.
+//! reducer the news detail uses — rather than a second tag-soup front end.
 
 use iced::widget::image::Handle;
 use serde_json::Value;
@@ -193,7 +191,7 @@ async fn curseforge_detail(id: &str) -> Result<Fetched, String> {
         .unwrap_or_default();
 
     // A description carrying a `<script>` or `<style>` block is refused outright
-    // rather than sanitised, which is what the `.slint` did.
+    // rather than sanitised.
     let unsafe_html = {
         let lower = html.to_lowercase();
         lower.contains("<script") || lower.contains("<style")
@@ -317,8 +315,7 @@ mod tests {
     }
 
     /// `<p></p>` reduces to an empty paragraph, which is not an empty string: the
-    /// panel draws it as an empty box, which is what the `.slint` did with a
-    /// description that had nothing in it.
+    /// panel draws it as an empty box.
     #[test]
     fn a_tag_that_reduces_to_nothing_is_still_a_body() {
         assert!(reduce_body("<p></p>", true).is_some());

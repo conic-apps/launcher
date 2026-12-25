@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/setup-java-settings.slint`: the Java step — the settings
+//! The Java step — the settings
 //! Java section with the wizard's full-width layout and a 16px gap.
 //!
 //! The section itself is the settings drawer's own

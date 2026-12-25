@@ -14,7 +14,7 @@ use iced::{
     Alignment, Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Size, Vector,
 };
 
-use crate::graphics::slint_mix;
+use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Reveal, ScrollView};
 use crate::overlays::account_add::account_add_microsoft::{self, AccountAddMicrosoft};
@@ -195,7 +195,7 @@ impl<'a> AccountAddOverlay<'a> {
         .width(Length::Fixed(PANEL_WIDTH))
         .max_height(cap)
         .style(move |_| container::Style {
-            background: Some(Background::Color(slint_mix(
+            background: Some(Background::Color(color_mix(
                 tokens.base,
                 tokens.lavender,
                 PANEL_TINT,

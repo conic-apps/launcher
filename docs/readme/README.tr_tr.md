@@ -16,7 +16,7 @@
 
 ## Bu nedir
 
-Conic Launcher, Rust ile geliştirilmiş ve arayüzü [Slint](https://slint.dev) ile oluşturulmuş, küçük,
+Conic Launcher, Rust ile geliştirilmiş ve arayüzü [iced](https://iced.rs) ile oluşturulmuş, küçük,
 hızlı ve çevik bir masaüstü Minecraft başlatıcısıdır. Küçük kurulum boyutu, hızlı başlangıç, düşük
 kaynak kullanımı — karbon emisyonlarını azaltmaya bile yardımcı olur.
 

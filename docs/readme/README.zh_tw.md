@@ -17,7 +17,7 @@
 ## 這是什麼
 
 Conic Launcher 是一款小快靈的桌面版 Minecraft 啟動器，由 Rust 實現，介面基於
-[Slint](https://slint.dev)
+[iced](https://iced.rs)
 建構。體積小、啟動快、資源佔用低，甚至有助於減少碳排放。
 
 > 專案目前處於早期 Alpha 階段，功能與介面仍在快速迭代，歡迎試用並回饋問題。

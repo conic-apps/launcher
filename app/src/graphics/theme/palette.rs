@@ -4,12 +4,11 @@
 
 //! The 26 Catppuccin colors, one `Palette` per flavor.
 //!
-//! Extracted from `ui/graphics/theme.slint`, which is the source these were
-//! taken from, so the order and the names are that struct's.
+//! The names and the order are Catppuccin's own.
 
 use iced::Color;
 
-/// A Catppuccin flavor: the 26 named colors `CatppuccinPalette` declares.
+/// A Catppuccin flavor: the 26 named colors.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Palette {
     pub rosewater: Color,

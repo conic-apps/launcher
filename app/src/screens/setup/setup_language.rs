@@ -2,23 +2,21 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/setup-language.slint`: the wizard's first step, which has no
+//! The wizard's first step, which has no
 //! intro of its own — a title, three paragraphs, and the tiles of every
 //! catalogue the launcher ships.
 //!
-//! The tiles are laid out the way the `.slint` computes them: as many 100px
-//! tracks as the card's width holds, stretched to fill it, eight pixels apart,
-//! with the first row sixteen pixels down. That is a measure-then-lay-out
-//! decision, which iced spells `responsive` and the
-//! `.slint` spells in its own properties; both end up running the same
-//! arithmetic on the width the card gives the step.
+//! The tiles are laid out as many 100px tracks as the card's width holds,
+//! stretched to fill it, eight pixels apart, with the first row sixteen pixels
+//! down. That is a measure-then-lay-out decision, which iced spells `responsive`.
+//! The arithmetic runs on the width the card gives the step.
 //!
 //! A tile eases its fill over a duration it picks from the state it is moving
 //! *to* — 200ms into a selected or pressed fill, no time at all into a hover,
 //! 100ms back out — so the four durations go to
 //! `PointerFill` one at a time. Selecting a
-//! tile is [`Message::Selected`]: the `.slint` writes `AppConfig.language` and
-//! saves, which is the screen's to do, not this view's.
+//! tile is [`Message::Selected`]: writing `AppConfig.language` and saving is the
+//! screen's to do, not this view's.
 
 use std::time::Duration;
 
@@ -39,8 +37,7 @@ const TILE_FONT_SIZE: f32 = 12.0;
 /// `default-text-color.transparentize(0.1)`.
 const TILE_LABEL_ALPHA: f32 = 0.9;
 
-/// The grid's `16px` top margin, its `8px` gaps, and the `100px` track the
-/// `.slint` fits as many of as it can.
+/// The grid's `16px` top margin, its `8px` gaps, and the `100px` track.
 const GRID_TOP: f32 = 16.0;
 const GRID_GAP: f32 = 8.0;
 const MIN_TRACK_WIDTH: f32 = 100.0;
@@ -57,7 +54,7 @@ const CODES: [&str; 12] = [
 ];
 
 /// The name a language is listed under. The trailing semicolon on the Brazilian
-/// catalogue is the `.slint`'s, kept so the two frontends read the same.
+/// catalogue is kept.
 fn language_label(code: &str) -> &'static str {
     match code {
         "en_us" => "English",

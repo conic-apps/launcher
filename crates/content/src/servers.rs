@@ -119,7 +119,8 @@ fn hidden(fields: &HashMap<String, Value>) -> bool {
     }
 }
 
-/// The game stores the icon as bare base64 PNG data; Slint needs the URL form.
+/// The game stores the icon as bare base64 PNG data; the interface draws it in
+/// the URL form.
 fn icon_data_url(icon: String) -> String {
     if icon.starts_with("data:") {
         return icon;

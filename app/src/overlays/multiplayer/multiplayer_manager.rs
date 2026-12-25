@@ -2,30 +2,28 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `multiplayer/multiplayer-manager.slint`: the manager body — title row, screen
+//! The manager body — title row, screen
 //! swap and bottom button bar — and the eleven components it is made of.
 //!
-//! The `.slint` runs four machines the port cannot put in a `view`, so the caller
-//! runs them and hands the results back:
+//! Four machines cannot live in a `view`, so the caller runs them and hands the
+//! results back:
 //!
-//! * `init => MultiplayerState.start()` — subscribing to the session is the
-//!   caller's, run as it mounts the manager.
-//! * the out-in screen swap (`leave-timer` 80ms, `enter-timer` 16ms), so
-//!   [`MultiplayerManager::shown`] is the mounted screen and
-//!   [`MultiplayerManager::phase`] the half it is playing, with
-//!   [`screen_direction`] the direction the swap takes.
-//! * the same beat for the "Copied!" bubble in [`HostReadyScreen`], which takes
+//! * Starting the session — subscribing is the caller's, run as it mounts the
+//!   manager.
+//! * The out-in screen swap (80ms out, 16ms in), so [`MultiplayerManager::shown`]
+//!   is the mounted screen and [`MultiplayerManager::phase`] the half it is
+//!   playing, with [`screen_direction`] the direction the swap takes.
+//! * The same beat for the "Copied!" bubble in [`HostReadyScreen`], which takes
 //!   its own [`HostReadyScreen::copy_phase`].
-//! * `scan-timer` (the one-second countdown, and its reset to 60 when a scan
-//!   starts) and `copy-timer` (1.5s to clear `code-copied`) — both are
-//!   subscriptions in iced.
+//! * The one-second scan countdown, and its reset to 60 when a scan starts, and
+//!   the 1.5s that clears `code-copied` — both are subscriptions in iced.
 //!
-//! Two smaller notes: `WaitAction`'s `transform-scale` (101% hovered, 98%
-//! pressed, 150ms `ease`) has no counterpart, because the row is an iced
-//! `button` whose fills come from a style closure that cannot scale; and the two
-//! hand-placed notes (their height is `preferred-height + 18px` because a
-//! wrapping `Text` one layout level deeper measured a single line in Slint) are
-//! plain padded containers, since iced measures a wrapped `text` correctly.
+//! Two smaller notes: `WaitAction`'s scale (101% hovered, 98% pressed, 150ms
+//! `ease`) has no counterpart, because the row is an iced `button` whose fills
+//! come from a style closure that cannot scale; and the two hand-placed notes
+//! (their height is `preferred-height + 18px` because a wrapping `Text` one layout
+//! level deeper measured a single line) are plain padded containers, since iced
+//! measures a wrapped `text` correctly.
 
 use iced::widget::button;
 use iced::widget::{self, container, text};
@@ -162,22 +160,22 @@ const EXCEPTION_PADDING: Padding = Padding {
 const EXCEPTION_SPACING: f32 = 8.0;
 const EXCEPTION_SIZE: f32 = 14.0;
 
-/// `@tr("Conic Nexus cross-LAN multiplayer")`.
+/// `Conic Nexus cross-LAN multiplayer`.
 fn title() -> &'static str {
     crate::i18n::multiplayer::multiplayer::conic_nexus_cross_lan_multiplayer()
 }
 
-/// `@tr("Host")`.
+/// `Host`.
 fn host_tag() -> &'static str {
     crate::i18n::multiplayer::multiplayer::host()
 }
 
-/// `@tr("How well multiplayer works depends on your network environment …")`.
+/// `How well multiplayer works depends on your network environment …`.
 fn network_note() -> &'static str {
     crate::i18n::multiplayer::multiplayer::how_well_multiplayer_works_depends_on_your_network_environment_and_the_other_participants_if_it_fails_try_improving_your_nat_type_or_connect_to_a_network_with_ipv6_to_make_it_more_likely_to_succeed()
 }
 
-/// `@tr("Create a group")` and `@tr("Create a group and get an invite code")`.
+/// `Create a group` and `Create a group and get an invite code`.
 fn create_group() -> &'static str {
     crate::i18n::multiplayer::multiplayer::create_a_group()
 }
@@ -185,8 +183,8 @@ fn create_group_detail() -> &'static str {
     crate::i18n::multiplayer::multiplayer::create_a_group_and_get_an_invite_code()
 }
 
-/// `@tr("Join a group")` and `@tr("Join with an invite code and enter the
-/// world")`.
+/// `Join a group` and `Join with an invite code and enter the
+/// world`.
 fn join_group() -> &'static str {
     crate::i18n::multiplayer::multiplayer::join_a_group()
 }
@@ -194,27 +192,27 @@ fn join_group_detail() -> &'static str {
     crate::i18n::multiplayer::multiplayer::join_with_an_invite_code_and_enter_the_world()
 }
 
-/// `@tr("Start the game, open a single-player save and press ESC, …")`.
+/// `Start the game, open a single-player save and press ESC, …`.
 fn lan_first() -> &'static str {
     crate::i18n::multiplayer::multiplayer::start_the_game_open_a_single_player_save_and_press_esc_then_choose_open_to_lan()
 }
 
-/// `@tr("The room code appears once a Minecraft world has been found.")`.
+/// `The room code appears once a Minecraft world has been found.`.
 fn lan_second() -> &'static str {
     crate::i18n::multiplayer::multiplayer::the_room_code_appears_once_a_minecraft_world_has_been_found()
 }
 
-/// `@tr("Scanning for LAN worlds...")`.
+/// `Scanning for LAN worlds...`.
 fn scanning() -> &'static str {
     crate::i18n::multiplayer::multiplayer::scanning_for_lan_worlds()
 }
 
-/// `@tr("Send the invite code below to your friends …")`.
+/// `Send the invite code below to your friends …`.
 fn invite_note() -> &'static str {
     crate::i18n::multiplayer::multiplayer::send_the_invite_code_below_to_your_friends_and_remind_them_to_enter_it_in_the_launcher_to_join_the_group()
 }
 
-/// `@tr("Invite code (click to copy)")` and `@tr("Copied!")`.
+/// `Invite code (click to copy)` and `Copied!`.
 fn invite_code() -> &'static str {
     crate::i18n::multiplayer::multiplayer::invite_code_click_to_copy()
 }
@@ -222,18 +220,18 @@ fn copied() -> &'static str {
     crate::i18n::multiplayer::multiplayer::copied()
 }
 
-/// `@tr("Close connection")`.
+/// `Close connection`.
 fn close_connection() -> &'static str {
     crate::i18n::multiplayer::multiplayer::close_connection()
 }
 
-/// `@tr("Waiting for other players to join...")`.
+/// `Waiting for other players to join...`.
 fn waiting_for_players() -> &'static str {
     crate::i18n::multiplayer::multiplayer::waiting_for_other_players_to_join()
 }
 
-/// `@tr("Enter the invite code your friend sent you to connect")` and
-/// `@tr("Invite code format: U/BBBB-AAAA-KKKK-AAAA")`.
+/// `Enter the invite code your friend sent you to connect` and
+/// `Invite code format: U/BBBB-AAAA-KKKK-AAAA`.
 fn enter_code() -> &'static str {
     crate::i18n::multiplayer::multiplayer::enter_the_invite_code_your_friend_sent_you_to_connect()
 }
@@ -241,7 +239,7 @@ fn code_placeholder() -> &'static str {
     crate::i18n::multiplayer::multiplayer::invite_code_format_u_bbbb_aaaa_kkkk_aaaa()
 }
 
-/// `@tr("Join")` and `@tr("Back")`.
+/// `Join` and `Back`.
 fn join() -> &'static str {
     crate::i18n::multiplayer::multiplayer::join()
 }
@@ -249,22 +247,22 @@ fn back() -> &'static str {
     crate::i18n::multiplayer::multiplayer::back()
 }
 
-/// `@tr("Trying to join the group...")`.
+/// `Trying to join the group...`.
 fn joining() -> &'static str {
     crate::i18n::multiplayer::multiplayer::trying_to_join_the_group()
 }
 
-/// `@tr("Leave group")`.
+/// `Leave group`.
 fn leave_group() -> &'static str {
     crate::i18n::multiplayer::multiplayer::leave_group()
 }
 
-/// `@tr("Something went wrong with the connection. Please start over.")`.
+/// `Something went wrong with the connection. Please start over.`.
 fn fault_plain() -> &'static str {
     crate::i18n::multiplayer::multiplayer::something_went_wrong_with_the_connection_please_start_over()
 }
 
-/// `@tr("Start over")`.
+/// `Start over`.
 fn start_over() -> &'static str {
     crate::i18n::multiplayer::multiplayer::start_over()
 }
@@ -316,7 +314,7 @@ pub fn screen_direction(screen: Screen) -> SlideDirection {
     }
 }
 
-/// One member of the room, `MultiplayerPlayer` from `globals/multiplayer.slint`.
+/// One member of the room.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MultiplayerPlayer {
     pub machine_id: String,
@@ -514,8 +512,8 @@ impl WaitAction {
             .padding(ACTION_PADDING)
             .style(move |_theme, status| {
                 // `surface-2` pressed, `surface-2` at 85% hovered, `surface-0`
-                // at rest; the `transform-scale` the `.slint` animates alongside
-                // has no counterpart in a style closure.
+                // at rest; the scale that would animate alongside has no counterpart
+                // in a style closure.
                 let background = match status {
                     button::Status::Hovered => fade(tokens.surface_2, ACTION_HOVER_ALPHA),
                     button::Status::Pressed => tokens.surface_2,
@@ -675,7 +673,7 @@ impl ScanProgress {
     }
 }
 
-/// `@tr("Cancel")`.
+/// `Cancel`.
 fn cancel() -> &'static str {
     crate::i18n::multiplayer::multiplayer::cancel()
 }
@@ -757,8 +755,7 @@ impl HostScanScreen {
     }
 
     pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
-        // The two instructions share one note; Slint places the second by the
-        // first's measured height, which a column does for free here.
+        // The two instructions share one note, which a column places for free.
         let instructions = container(
             widget::column![
                 text(lan_first())
@@ -862,8 +859,7 @@ impl HostReadyScreen {
     pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         let (actions_width, guests_width) = self.split();
 
-        // The code swaps out and "Copied!" in, both zoomed the way the `.slint`
-        // zooms them.
+        // The code swaps out and "Copied!" in, both zoomed.
         let line: Element<'static, MultiplayerManagerMessage> = if self.code_copied {
             container(
                 text(copied())
@@ -1036,8 +1032,7 @@ impl GuestCodeInputScreen {
         self
     }
 
-    /// `MultiplayerState.code-input-valid`: computed in Rust, since Slint has no
-    /// regular expressions and iced has none either.
+    /// `code-input-valid`, computed in Rust since iced has no regular expressions.
     pub fn code_input_valid(mut self, code_input_valid: bool) -> Self {
         self.code_input_valid = code_input_valid;
         self
@@ -1266,7 +1261,7 @@ pub struct MultiplayerManager {
 }
 
 impl MultiplayerManager {
-    /// The `.slint` component's defaults: the waiting screen, at rest.
+    /// The defaults: the waiting screen, at rest.
     pub fn new() -> Self {
         Self {
             shown: Screen::default(),
@@ -1479,8 +1474,7 @@ impl Default for MultiplayerManager {
     }
 }
 
-/// `@tr("Your network environment: {}"), split so the label can be its own
-/// string as the `.slint` keeps it.
+/// The network-environment label, split so it can be its own string.
 /// The blue note: 15% of `tone` behind it, a `tone` border and the text in
 /// `tone`.
 fn note_box(
@@ -1511,7 +1505,7 @@ fn note_box(
     .into()
 }
 
-/// `@tr("Connection problem ({}): {}", code, message)`.
+/// The "Connection problem ({}): {}" sentence.
 fn fault_line(code: i32, message: &str) -> String {
     crate::i18n::fill(
         crate::i18n::multiplayer::multiplayer::connection_problem(),

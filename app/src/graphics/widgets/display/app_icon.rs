@@ -2,8 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `graphics/display/app-icon.slint`: one glyph from the icon set, drawn as a
-//! cached vector image.
+//! One glyph from the icon set, drawn as a cached vector image.
 
 use iced::widget::{Space, svg};
 use iced::{Color, ContentFit, Element, Length, Size, Theme};
@@ -37,7 +36,7 @@ impl<'a, Message> AppIcon<'a, Message> {
         }
     }
 
-    /// Icon edge in pixels. The `.slint` component's default is 20px.
+    /// Icon edge in pixels. Defaults to 20px.
     pub fn size(mut self, size: f32) -> Self {
         self.size = size;
         self

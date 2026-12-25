@@ -2,14 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `settings/theme-row.slint`: the four Catppuccin theme tiles.
+//! The four Catppuccin theme tiles.
 //!
 //! Neither the blue outline nor the label is inside the 90 × 60 tile: the
-//! outline is drawn 4px outside it and the label sits below. Slint relies on the
-//! tile having no `clip` for both to show, which is why the radius is on the
-//! image box — the one element that has to be rounded and cropped. The port
-//! draws the outline as a 4px border around a 98 × 68 box, which is the same
-//! ring, and lets the label sit under it.
+//! outline is drawn 4px outside it and the label sits below, which is why the
+//! radius is on the image box — the one element that has to be rounded and
+//! cropped. The outline is a 4px border around a 98 × 68 box, the same ring, and
+//! the label sits under it.
 //!
 //! `dim = swatch-disabled ? 0.6 : 1.0` has no subtree form in iced, so each
 //! element the tile draws carries it its own way: the preview through
@@ -62,7 +61,7 @@ const ROW_SPACING: f32 = 24.0 - 2.0 * OUTLINE;
 /// `group-radius`, on the two bottom corners when the row ends its group.
 const GROUP_RADIUS: f32 = 8.0;
 
-/// The four tiles, in the `.slint` order: the config value first, the label
+/// The four tiles, in order: the config value first, the label
 /// second. `Frappe` is stored without its accent and drawn with it.
 pub const THEMES: [(&str, &str); 4] = [
     ("Latte", "Latte"),
@@ -287,7 +286,7 @@ mod tests {
         assert_eq!(section.as_widget().size_hint().width, Length::Fill);
     }
 
-    /// The four tiles are stored under the `.slint` names, `Frappe` without its
+    /// The four tiles are stored under the config names, `Frappe` without its
     /// accent.
     #[test]
     fn the_tiles_are_the_four_catppuccin_flavours() {

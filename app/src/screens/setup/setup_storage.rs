@@ -2,16 +2,15 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/setup-storage.slint`: the storage step.
+//! The storage step.
 //!
 //! Three navigable rows, one per root the bootstrap file chooses. Picking a
 //! folder only updates the row: Rust applies the choice at `finish`, since a
 //! launcher-data change moves `config.toml` and needs a restart. So the rows
 //! report [`Message::Pick`] and nothing here changes.
 //!
-//! The `.slint` opens the OS picker from `SetupWizardState.pick-storage`; that
-//! callback belongs to the wizard's Rust side, which is why this step only names
-//! the root that was asked for.
+//! Opening the OS picker belongs to the wizard's Rust side, which is why this step
+//! only names the root that was asked for.
 
 use iced::widget::column;
 use iced::{Element, Length};

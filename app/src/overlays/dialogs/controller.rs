@@ -2,32 +2,15 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/dialogs/` and the confirmations' controllers: which prompt is up,
-//! what each one names, and what its two buttons do.
+//! The confirmations' controllers: which prompt is up, what each one names, and
+//! what its two buttons do.
 //!
-//! `globals/dialogs.slint` was one visibility flag per prompt plus a global of
-//! form data for every prompt that shows any. [`Shared::dialogs`] is the flags —
-//! one [`Dialog`], because the layer draws one prompt at a time — and this module
-//! is the form data, the two buttons and the work behind them. The widgets are
-//! `iced_ui::components::overlays::dialogs`; what is left here is what the
-//! `.slint` kept in Rust.
+//! [`Shared::dialogs`] is the flags — one [`Dialog`], because the layer draws one
+//! prompt at a time — and this module is the form data, the two buttons and the
+//! work behind them. The widgets are `iced_ui::components::overlays::dialogs`.
 //!
-//! # Where each confirmation's controller went
-//!
-//! | `.slint` | here |
-//! | -------- | ---- |
-//! | `main.rs`'s `on_close_requested`, `ConfirmQuitApp` | [`DialogState::close_requested`] and [`Message::Quit`] |
-//! | `services/tasks.rs`'s pending cancel | [`DialogState::raise_cancel_task`] and [`Message::StopTask`] |
-//! | `screens/game/wiring.rs`'s `stop-game` | [`DialogState::raise_stop_game`] and [`Message::StopGame`] |
-//! | `overlays/instance_settings/dialogs.rs`'s delete | [`DialogState::open_delete_instance`] |
-//! | `overlays/content/wiring.rs`'s save delete | [`DialogState::open_delete_save`] |
-//! | `overlays/account_details/delete.rs` | [`DialogState::open_delete_account`] |
-//! | `overlays/settings/mod.rs`'s storage change | [`raise`], then [`Message::RestartRequired`] |
-//! | `services/licenses.rs` and the About section | [`Licenses`] and [`Message::Licenses`] |
-//! | `screens/launch/ports.rs`'s four refusals | [`DialogState::raise_launch_error`] |
-//!
-//! The prompts raise themselves through [`raise`] — the `.slint`'s
-//! `Dialogs.create-instance-visible = true` — and the ones that name something
+//! The prompts raise themselves through [`raise`] — and the ones that name
+//! something
 //! fill their struct first, because the panel shows an instance, a save, an
 //! account or a task that the surface that asked already had.
 //!
@@ -60,23 +43,17 @@
 //!   `Dialog`.
 //! * `ConfirmWarning` is the body five of these prompts are built from, with no
 //!   flag of its own; `Dialog::ConfirmWarning` therefore raises nothing.
-//! * `Dialogs.stop-game-id` was a string beside the flag; here the id is in
-//!   [`DialogState::raise_stop_game`]'s field, so a prompt cannot name one
-//!   instance and stop another.
+//! * The stop-game id is in [`DialogState::raise_stop_game`]'s field, so a prompt
+//!   cannot name one instance and stop another.
 //! * `Dialog` carries both `ConfirmDeleteInstance` and a `DeleteInstance`, and
-//!   `DeleteSave`/`DeleteAccount` for `…State.visible`, a property none of the
-//!   globals ever had. The flags the `.slint` raised are the three
-//!   `confirm-delete-…-visible` ones, so the layer reads `ConfirmDeleteInstance`,
-//!   `DeleteSave` and `DeleteAccount` — the last because `crate::services::accounts`
-//!   already closes on it when a removal lands.
+//!   `DeleteSave`/`DeleteAccount`. The layer reads `ConfirmDeleteInstance`,
+//!   `DeleteSave` and `DeleteAccount` — the last because
+//!   `crate::services::accounts` already closes on it when a removal lands.
 //! * `decode_background` also lives in the instance settings overlay, which
 //!   draws the same card's picture; the two decodes move together when that
 //!   overlay lands.
-//! * `play_time` is `format_play_time` and `GameTime.play-time` in one function:
-//!   the game screen owns both halves, and this goes with its port.
-//!
-//! This bin still links Slint until M7: `usecases` reaches `support`, and
-//! `support::native` names the Slint component.
+//! * `play_time` is `format_play_time` and the play-time sentence in one
+//!   function: the game screen owns both halves, and this goes with its port.
 
 // The shell that routes these messages is the composition root, which has not
 // wired the controllers yet; the allow goes away with the last area.
@@ -121,7 +98,7 @@ fn delete_instance_warning() -> &'static str {
 }
 
 /// How much of the card background's left is faded to transparent, which the
-/// decoded pixels carry because neither `.slint` nor iced can mask a picture.
+/// decoded pixels carry because iced cannot mask a picture.
 const BACKGROUND_LEFT_FADE: f32 = 0.5;
 
 /// The prompts' presses and the work they started.
@@ -626,9 +603,9 @@ impl DialogState {
                 if self.delete_account.deleting {
                     return Task::none();
                 }
-                // The store is the only copy of an account, and the `.slint`
-                // re-read the one it was looking at for the same reason: a record
-                // removed elsewhere leaves the prompt asking about nothing.
+                // The store is the only copy of an account, so the one it was
+                // looking at is re-read: a record removed elsewhere leaves the
+                // prompt asking about nothing.
                 let Some(account) = account::store()
                     .list()
                     .into_iter()
@@ -646,9 +623,7 @@ impl DialogState {
     fn stop_game(&mut self, message: StopGameMessage, shared: &mut Shared) -> Task<Message> {
         match message {
             StopGameMessage::Cancel => self.close(shared),
-            // The `.slint` read `Dialogs.stop-game-id` in its `stop-game` handler,
-            // which is where it closed the prompt; reading it before closing is
-            // the same order.
+            // The id is read before closing the prompt, which is where it closed.
             StopGameMessage::Confirm => {
                 let id = std::mem::take(&mut self.stop_game);
                 let closed = self.close(shared);
@@ -791,8 +766,8 @@ impl Row {
     }
 }
 
-/// An instance's background, decoded and faded at its left edge, because neither
-/// `.slint` nor iced can put a gradient over a picture.
+/// An instance's background, decoded and faded at its left edge, because iced
+/// cannot put a gradient over a picture.
 pub(crate) fn decode_background(path: &std::path::Path) -> Option<Handle> {
     let bytes = std::fs::read(path).ok()?;
     let mut rgba = image::load_from_memory(&bytes).ok()?.to_rgba8();

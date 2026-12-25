@@ -4,10 +4,10 @@
 
 //! The launch screen's two-column account summary.
 //!
-//! Slint's `GridLayout` measures both label cells and gives the first column the
-//! widest label's width, so the second column starts at the same x in both rows
-//! and the whole grid is as wide as its contents. An iced `row` cannot stretch a
-//! cell to a sibling row's width, so the measurement lives here instead.
+//! Both label cells are measured and the first column takes the widest label's
+//! width, so the second column starts at the same x in both rows and the whole grid
+//! is as wide as its contents. An iced `row` cannot stretch a cell to a sibling
+//! row's width, so the measurement lives here instead.
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::widget::{Operation, Tree};

@@ -13,7 +13,7 @@ use std::time::Duration;
 use iced::widget::{row, text};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Pixels};
 
-use crate::graphics::slint_mix;
+use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 use crate::overlays::pressable_fill::PressableFill;
@@ -52,8 +52,8 @@ pub fn action_button<'a, Message: Clone + 'a>(
     let (rest, hover, press, text_color) = match kind {
         Action::Primary => (
             fade(tokens.latte_lavender, alpha),
-            fade(slint_mix(tokens.latte_lavender, Color::WHITE, 0.86), alpha),
-            fade(slint_mix(tokens.latte_lavender, Color::BLACK, 0.88), alpha),
+            fade(color_mix(tokens.latte_lavender, Color::WHITE, 0.86), alpha),
+            fade(color_mix(tokens.latte_lavender, Color::BLACK, 0.88), alpha),
             fade(Color::BLACK, alpha),
         ),
         Action::Secondary => (
@@ -64,8 +64,8 @@ pub fn action_button<'a, Message: Clone + 'a>(
         ),
         Action::Danger => (
             fade(tokens.red, alpha),
-            fade(slint_mix(tokens.red, Color::WHITE, 0.86), alpha),
-            fade(slint_mix(tokens.red, Color::BLACK, 0.88), alpha),
+            fade(color_mix(tokens.red, Color::WHITE, 0.86), alpha),
+            fade(color_mix(tokens.red, Color::BLACK, 0.88), alpha),
             fade(tokens.text_inverse, alpha),
         ),
     };

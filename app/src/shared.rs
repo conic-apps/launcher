@@ -4,28 +4,18 @@
 
 //! What every screen may read and the few things they may write.
 //!
-//! Slint's 55 globals were reachable from any component. Here a screen's `view`
-//! gets `&Shared` and its `update` gets `&mut self` plus `&mut Shared`, so a
-//! screen cannot reach another screen's state — the compiler refuses it. Every
-//! global that a screen legitimately needs must therefore appear in this struct,
-//! which is what keeps the surface honest as the screens land.
-//!
-//! `tools/iced-globals.tsv` is the ledger this struct answers to: it names, for
-//! every `.slint` global, whether it becomes state here, a field of a screen or
-//! overlay, a function, a constant, or another widget's own state. The rows that
-//! say `shell` are the fields below; the rest stay with the surface that owns
-//! them.
+//! A screen's `view` gets `&Shared` and its `update` gets `&mut self` plus
+//! `&mut Shared`, so a screen cannot reach another screen's state — the compiler
+//! refuses it. Every value a screen legitimately needs must therefore appear in
+//! this struct, which is what keeps the surface honest.
 //!
 //! # Feature controllers
 //!
-//! The Slint frontend bound each domain to the `.slint` globals through one
-//! `setup(&ui, shared)` per area — twenty of them in `main.rs`. Each controller now
-//! lives beside the screen, overlay or service it drives under `screens/`,
-//! `overlays/` or `services/`, given `&mut Shared` and the surface it fills. A
-//! `.slint` controller wrote into a global and the view read it back; a port
-//! writes into a field here or into a surface's own state, and the `view` renders
-//! from it — so a value that used to be reachable from anywhere is now only
-//! reachable from what is given a `&mut Shared`.
+//! Each controller lives beside the screen, overlay or service it drives under
+//! `screens/`, `overlays/` or `services/`, given `&mut Shared` and the surface it
+//! fills. A controller writes into a field here or into a surface's own state,
+//! and the `view` renders from it — so a value that used to be reachable from
+//! anywhere is now only reachable from what is given a `&mut Shared`.
 
 // The controllers that fill and read this state are still being ported area by
 // area; until each area lands, its fields here have no caller. The allow goes away
@@ -43,15 +33,13 @@ use crate::services::music::Music;
 
 /// State more than one screen reads.
 ///
-/// The fields below `navigation` are the feature controllers' to fill: the
-/// modules that port the `.slint` controllers write them, and the surfaces that
-/// read them are already ported.
+/// The fields below `navigation` are the feature controllers' to fill.
 pub struct Shared {
     /// The window's size in logical units.
     ///
-    /// A `.slint` element reads its own `width`/`height`; an iced widget is handed
-    /// limits instead, and one that must state a size — a scrollable whose parent
-    /// only offers `Fill` resolves to nothing — takes it from here.
+    /// An iced widget is handed limits rather than its own `width`/`height`, and
+    /// one that must state a size — a scrollable whose parent only offers `Fill`
+    /// resolves to nothing — takes it from here.
     pub window_size: iced::Size,
     /// `AppConfig`: the persisted settings, which the settings drawer writes field
     /// by field and every surface reads.
@@ -60,7 +48,7 @@ pub struct Shared {
     /// runtime loads (`"zh_TW"`), which is not always the configured key —
     /// `CONIC_LOCALE` and the system locale can make the two differ.
     pub locale: &'static str,
-    /// The resolved theme. `Theme` in the `.slint` tree, minus the global.
+    /// The resolved theme.
     pub tokens: Tokens,
     /// The language the interface is drawn in. The strings themselves live in
     /// `crate::i18n`, one module per interface area.
@@ -83,8 +71,7 @@ pub struct Shared {
     /// `GameState.has-account`, `current-account-name`, `-kind` and `-avatar`, and
     /// what the account summary's cards draw: the store's list, projected.
     pub accounts: Accounts,
-    /// The live launch sessions, which `sessions.slint`'s observers and the game
-    /// screen read.
+    /// The live launch sessions, which the game screen reads.
     pub sessions: Sessions,
     /// `MusicState`: the background player's playlist, transport and bar levels.
     pub music: Music,
@@ -140,7 +127,7 @@ impl Shared {
     }
 }
 
-/// `globals/navigation.slint`, as a value.
+/// The navigation state.
 #[derive(Debug, Clone, Default)]
 pub struct Navigation {
     pub current: Screen,
@@ -167,8 +154,7 @@ impl Navigation {
         self.stage = TransitionStage::Starting;
     }
 
-    /// `escape`: back to the game screen, which is the `.slint`'s one binding for
-    /// the key when no transient surface wants it.
+    /// `escape`: back to the game screen when no transient surface wants the key.
     pub fn escape(&mut self) {
         // Set after `navigate`, which clears it: the flag describes the move it
         // just made.
@@ -189,14 +175,14 @@ pub enum TransitionStage {
     Idle,
 }
 
-/// The two beats the `.slint` runs after a navigation: a 16ms frame so the
-/// arriving screen is drawn once at its start, then the 250ms the exit is allowed.
+/// The two beats after a navigation: a 16ms frame so the arriving screen is drawn
+/// once at its start, then the 250ms the exit is allowed.
 pub const SETTLE: Duration = Duration::from_millis(16);
 /// …and the second.
 pub const SWAP: Duration = Duration::from_millis(250);
 
-/// `globals/tasks.slint`, as a value: the one task surface the footer, the
-/// notification centre and the instance summary all read.
+/// The one task surface the footer, the notification centre and the instance
+/// summary all read.
 #[derive(Debug, Clone, Default)]
 pub struct TaskState {
     /// `active`: whether a task is running at all.
@@ -219,9 +205,9 @@ impl TaskState {
 
 /// One `TaskItem`.
 ///
-/// The `.slint` struct's `kind`, `subject`, `context` and `stage` are not here:
-/// the card draws a sentence, so the projection resolves them into `title` and
-/// `detail` once rather than leaving every reader to do it.
+/// The card draws a sentence, so the projection resolves the kind, the subject,
+/// the context and the stage into `title` and `detail` once rather than leaving
+/// every reader to do it.
 #[derive(Debug, Clone, Default)]
 pub struct TaskItem {
     /// `id`, which is what a cancel reports.
@@ -251,9 +237,8 @@ pub struct TaskItem {
     pub failed: bool,
 }
 
-/// `globals/dialogs.slint`'s visibility flags, as one value: the `.slint` had
-/// eight `…-visible` booleans that are mutually exclusive in practice, and a
-/// dialog that is up is not a set of booleans but one choice.
+/// The visible dialog, as one value: a dialog that is up is not a set of booleans
+/// but one choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Dialogs {
     /// Which dialog is up, if any.
@@ -281,7 +266,7 @@ impl Dialogs {
     }
 }
 
-/// The dialogs the `.slint` raised, one value each.
+/// The dialogs the shell can raise, one value each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dialog {
     /// `Dialogs.confirm-quit-app-visible`.
@@ -316,8 +301,7 @@ pub enum Dialog {
     ModInstall,
 }
 
-/// `globals/tooltip.slint` and `globals/description-tooltip`: the generic pointer
-/// tooltip and the one that follows a truncated description.
+/// The generic pointer tooltip and the one that follows a truncated description.
 #[derive(Debug, Clone, Default)]
 pub struct Tooltips {
     /// `TooltipState`: the text and where the pointer put it, or `None` when the
@@ -350,7 +334,7 @@ pub struct DescriptionTooltip {
     pub panel_hovered: bool,
 }
 
-/// `globals/window-drag.slint` and the window controls' state.
+/// The window drag and the window controls' state.
 #[derive(Debug, Clone, Default)]
 pub struct WindowState {
     /// `WindowDrag.active`: a press on the chrome is dragging the window.

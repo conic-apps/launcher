@@ -2,14 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/components/world-map.slint`: the live map of a save.
+//! The live map of a save.
 //!
-//! Slint has no canvas, so the `.slint` was a `for` over `WorldMapState.tiles`:
-//! one `Image` per tile, placed by the transform — `scale` pixels per block, and
-//! `offset-x`/`offset-y` the screen position of block (0, 0). The caches, the
-//! render queue and the fetch debounce were Rust all along, so the port keeps the
-//! same shape: [`WorldMap`] draws the tiles it is handed at the transform it is
-//! handed.
+//! [`WorldMap`] draws one `Image` per tile at the transform it is handed — `scale`
+//! pixels per block, and the offset of block (0, 0). The caches, the render queue
+//! and the fetch debounce live in [`super::world_map_data`].
 //!
 //! A drag pans by the pointer delta, a precise (trackpad) scroll pans the view,
 //! and a wheel notch zooms about the pointer through an eased glide owned by
@@ -53,7 +50,7 @@ const COORDS_RADIUS: f32 = 6.0;
 const COORDS_BORDER: f32 = 1.0;
 const COORDS_FILL_ALPHA: f32 = 0.7;
 
-/// One tile of the map, `WorldMapTile` in `ui/globals/worldmap.slint`.
+/// One tile of the map.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tile {
     /// The tile's column and row, in tiles.
@@ -95,8 +92,7 @@ pub struct WorldMap {
     pub scale: f32,
     pub offset_x: f32,
     pub offset_y: f32,
-    /// The size the caller laid the map out at, which the `.slint` read back off
-    /// itself.
+    /// The size the caller laid the map out at.
     pub width: f32,
     pub height: f32,
     /// The block the pointer is over, when the caller tracks it.
@@ -270,8 +266,8 @@ impl WorldMap {
                 ..container::Style::default()
             });
 
-        // The three gestures the `.slint`'s `TouchArea` reported: where the
-        // pointer is, when a drag starts and stops, and how far the wheel turned.
+        // The three gestures reported: where the pointer is, when a drag starts and
+        // stops, and how far the wheel turned.
         mouse_area(frame)
             .on_move(Message::Hover)
             .on_exit(Message::Left)
@@ -449,9 +445,8 @@ impl WorldMap {
 
 /// `WorldMap`'s callbacks.
 ///
-/// The `.slint` had none — every gesture went through the `WorldMapState` global
-/// from a `TouchArea` of its own — so a map reports the three a caller needs to
-/// drive its transform and takes the transform back as a field.
+/// A map reports the three gestures a caller needs to drive its transform and
+/// takes the transform back as a field.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Message {
     /// The pointer moved, in the map's own coordinates.

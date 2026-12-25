@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/tooltip.slint`: the generic pointer tooltip, mounted at the app root
+//! The generic pointer tooltip, mounted at the app root
 //! so no clipping container cuts it off.
 //!
 //! It follows the pointer and flips sides when the window runs out of room; the
@@ -10,10 +10,10 @@
 //! no global and cannot measure the window.
 //!
 //! [`crate::graphics::widgets::TooltipArea`] is the trigger and draws the panel through
-//! iced's own `tooltip` at a control's edge. This is the window-level panel the
-//! `.slint` mounts at the root, for a caller that drives the pointer itself.
+//! iced's own `tooltip` at a control's edge. This is the window-level panel for a
+//! caller that drives the pointer itself.
 //!
-//! What the `.slint` does that this port cannot:
+//! What iced cannot express here:
 //!
 //! * The `closed`/`starting`/`shown`/`leaving` phase machine with its 16ms start
 //!   frame and 160ms leave timer. A `view` owns no timer, so the caller keeps the
@@ -65,7 +65,7 @@ pub struct TooltipOverlay {
 }
 
 impl TooltipOverlay {
-    /// The `.slint` defaults: closed, no text, the pointer at the origin, a
+    /// The defaults: closed, no text, the pointer at the origin, a
     /// 14px/20px offset from it and an 8px edge margin.
     pub fn new() -> Self {
         Self {
@@ -91,8 +91,8 @@ impl TooltipOverlay {
         self
     }
 
-    /// Whether the panel is up: the `shown` end of the `.slint` phase machine,
-    /// with the fade and the timers it takes the caller.
+    /// Whether the panel is up: the `shown` end of the phase machine, with the fade
+    /// and the timers it takes the caller.
     pub fn shown(mut self, shown: bool) -> Self {
         self.shown = shown;
         self
@@ -202,8 +202,7 @@ impl TooltipOverlay {
             ..container::Style::default()
         });
 
-        // The `.slint` places the panel at an absolute `x`/`y`; iced pads the
-        // panel in from the top-left corner instead, which is the same box for
+        // The panel is padded in from the top-left corner, which is the same box for
         // the non-negative offsets the clamp leaves.
         container(panel)
             .width(Length::Fill)

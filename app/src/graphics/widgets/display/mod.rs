@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Display components, ported from `ui/graphics/display/`.
+//! Display components.
 
 pub mod account_avatar;
 pub mod app_icon;

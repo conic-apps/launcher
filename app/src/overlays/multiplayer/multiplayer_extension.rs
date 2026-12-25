@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `multiplayer/multiplayer-extension.slint`: the multiplayer dialog — the
+//! The multiplayer dialog — the
 //! mounted component, swapped with a left slide, inside a panel that changes
 //! width per component.
 //!
@@ -13,13 +13,12 @@
 //! [`MultiplayerConnect::phase`].
 //!
 //! `MultiplayerExtension` hosts the panel. Two of its bindings belong to the
-//! dialog shell (`ui/overlays/shell/dialog.slint`, the shell wave):
-//! `dialog-visible` and `dismissed`. The third, `dialog-height:
-//! body.preferred-height + 32px`, cannot be a property of a `view` either —
+//! dialog shell: visibility and dismissal. The third — a height of
+//! `body.preferred-height + 32px` — cannot be a property of a `view` either —
 //! iced measures after the fact — so the panel's height is the host's, and
 //! [`MultiplayerExtension::dialog_width`] is what this module can state.
 //!
-//! `@tr()` strings do not appear here; the screens carry their own.
+//! The translated strings do not appear here; the screens carry their own.
 
 use iced::widget::{self, container};
 use iced::{Element, Length, Padding};
@@ -83,7 +82,7 @@ pub struct MultiplayerConnect {
 }
 
 impl MultiplayerConnect {
-    /// The `.slint` component's defaults: nothing mounted, at rest.
+    /// The defaults: nothing mounted, at rest.
     pub fn new() -> Self {
         Self {
             shown: Component::default(),
@@ -103,8 +102,8 @@ impl MultiplayerConnect {
         self
     }
 
-    /// `phase`: which half of the slide the mounted component is playing. The
-    /// `.slint` always slides left here.
+    /// `phase`: which half of the slide the mounted component is playing. It
+    /// always slides left here.
     pub fn phase(mut self, phase: SlidePhase) -> Self {
         self.phase = phase;
         self
@@ -184,7 +183,7 @@ pub struct MultiplayerExtension {
 }
 
 impl MultiplayerExtension {
-    /// The `.slint` component's defaults: the description screen's 580px panel.
+    /// The defaults: the description screen's 580px panel.
     pub fn new() -> Self {
         Self {
             component: Component::default(),

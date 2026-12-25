@@ -2,22 +2,20 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `controls/slider-bar.slint`: a 3.5px track, a lavender fill and a 12px thumb
-//! that scales on hover and while dragging.
+//! A 3.5px track, a lavender fill and a 12px thumb that scales on hover and while
+//! dragging.
 //!
 //! A widget of its own rather than a styled
-//! [`iced::widget::slider`](fn@iced::widget::slider), because
-//! four of the `.slint` component's behaviours have no place in a
-//! [`slider::Style`](iced::widget::slider::Style): the thumb's 200ms
-//! `transform-scale`, the glide that slides the thumb from the step it was on to
-//! the one a move picked, the `value-label` the tooltip shows, and a thumb
-//! centred on the value — iced's handle is inset by its own radius, so it never
-//! reaches either end.
+//! [`iced::widget::slider`](fn@iced::widget::slider), because four behaviours
+//! have no place in a [`slider::Style`](iced::widget::slider::Style): the thumb's
+//! 200ms scale, the glide that slides the thumb from the step it was on to the
+//! one a move picked, the `value-label` the tooltip shows, and a thumb centred on
+//! the value — iced's handle is inset by its own radius, so it never reaches
+//! either end.
 //!
-//! What the port does keep from iced's slider are its rules for the pointer: a
-//! press inside the bounds jumps the value and starts the drag, and the moves
-//! that follow land on the value a pointer at that x picks out. That mapping is
-//! the `.slint` file's own `value-at`, snapped to the step the same way.
+//! The pointer rules are iced's slider's: a press inside the bounds jumps the
+//! value and starts the drag, and the moves that follow land on the value a
+//! pointer at that x picks out, snapped to the step.
 
 use std::borrow::Cow;
 use std::time::Duration;
@@ -49,7 +47,7 @@ const RAIL_HEIGHT: f32 = 3.5;
 /// The track's and the fill's `border-radius: 10px`.
 const RAIL_RADIUS: f32 = 10.0;
 
-/// `background: #00000045`, a literal in the `.slint` track.
+/// The track's `#00000045`.
 const TRACK: Color = Color {
     r: 0.0,
     g: 0.0,
@@ -78,7 +76,7 @@ const RESTING_SCALE: f32 = 1.0;
 /// easing: ease }`.
 const SCALE_DURATION: Duration = Duration::from_millis(200);
 
-/// CSS `ease`, which is what Slint's `easing: ease` means.
+/// CSS `ease`.
 const CSS_EASE: Easing = Easing::Custom(css_ease);
 
 /// `lerp: 0.45`: the share of the remaining distance the glide covers in one
@@ -121,8 +119,7 @@ pub struct SliderBar<'a, Message> {
 }
 
 impl<'a, Message> SliderBar<'a, Message> {
-    /// A slider reporting every value the drag picks through `on_change`, which
-    /// is what the `.slint` `value` property, being `in-out`, writes back.
+    /// A slider reporting every value the drag picks through `on_change`.
     pub fn new(tokens: Tokens, on_change: impl Fn(i32) -> Message + 'a) -> Self {
         Self {
             tokens,
@@ -234,8 +231,7 @@ impl<'a, Message> SliderBar<'a, Message> {
         }
     }
 
-    /// Ends a drag. The value the pointer reached still reports `edited`, the
-    /// way a `cancel` does in the `.slint` area.
+    /// Ends a drag. The value the pointer reached still reports `edited`.
     fn end_drag(&mut self, state: &mut State, shell: &mut Shell<'_, Message>) {
         state.dragging = false;
         state.finger = None;
@@ -246,8 +242,7 @@ impl<'a, Message> SliderBar<'a, Message> {
         }
     }
 
-    /// The tooltip's label: `value-label`, or the percentage rounded the way the
-    /// `.slint` interpolation rounds it.
+    /// The tooltip's label: `value-label`, or the rounded percentage.
     fn label(&self) -> Cow<'a, str> {
         if self.value_label.is_empty() {
             Cow::Owned(format!("{}%", (self.percent() * 100.0).round() as i32))
@@ -347,8 +342,8 @@ where
         let bounds = layout.bounds();
         let state = tree.state.downcast_mut::<State>();
 
-        // `slider-enabled` disables the `.slint` area, which cancels a drag in
-        // flight rather than dropping the value it had reached.
+        // A disabled slider cancels a drag in flight rather than dropping the
+        // value it had reached.
         if !self.slider_enabled && state.dragging {
             self.end_drag(state, shell);
         }
@@ -377,8 +372,8 @@ where
         }
 
         match event {
-            // The `on-track` test the `.slint` press makes is the whole 20px
-            // band, so a press anywhere in the bounds starts the drag.
+            // The press test is the whole 20px band, so a press anywhere in the
+            // bounds starts the drag.
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
                 if hovered && let Some(point) = cursor.position_over(bounds) {
                     state.dragging = true;
@@ -505,8 +500,8 @@ where
         let fill = if shown > 0.0 { thumb_x - bounds.x } else { 0.0 };
         let opacity = if self.slider_enabled { 1.0 } else { DISABLED };
 
-        // Slint's default `y` centres an element in its parent: the rail sits in
-        // the middle of the 20px band and the thumb is centred on it.
+        // The rail sits in the middle of the 20px band and the thumb is centred
+        // on it.
         let rail_y = bounds.y + (bounds.height - RAIL_HEIGHT) / 2.0;
 
         renderer.fill_quad(

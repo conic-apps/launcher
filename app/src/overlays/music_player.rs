@@ -2,14 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/music-player.slint`: the background-music card in the window's
+//! The background-music card in the window's
 //! top-right corner and the playlist popup beneath it.
 //!
-//! The `.slint` file reads `MusicState` directly and calls into it from every
-//! control; the port takes those values as fields of [`MusicPlayerOverlay`] and
-//! reports each control as its own [`Message`]. The transport rules the `.slint`
-//! keeps inside `begin-drag` / `end-drag` (pause on press, restore on release)
-//! are the caller's: it is the side that knows whether the music was playing.
+//! The overlay takes those values as fields of [`MusicPlayerOverlay`] and reports
+//! each control as its own [`Message`]. The transport rules around a seek (pause
+//! on press, restore on release) are the caller's: it is the side that knows
+//! whether the music was playing.
 //!
 //! # What is the caller's
 //!
@@ -137,7 +136,7 @@ const PLAYLIST_ITEM_PADDING: f32 = 8.0;
 const PLAYLIST_ITEM_SIZE: f32 = 12.0;
 const PLAYLIST_ITEM_RADIUS: f32 = 8.0;
 
-/// `@tr("No music")` and `@tr("Nothing here")`.
+/// `No music` and `Nothing here`.
 fn no_music() -> &'static str {
     crate::i18n::music::music_player_overlay::no_music()
 }
@@ -145,7 +144,7 @@ fn nothing_here() -> &'static str {
     crate::i18n::music::music_player_overlay::nothing_here()
 }
 
-/// `@tr()` on the four accessible labels and the two play labels.
+/// The four accessible labels and the two play labels, translated.
 fn shuffle() -> &'static str {
     crate::i18n::music::music_player_overlay::shuffle()
 }
@@ -171,19 +170,19 @@ fn pause() -> &'static str {
     crate::i18n::music::music_player_overlay::pause()
 }
 
-/// One player control: `PlayerButton` in the `.slint` file.
+/// One player control.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerButton {
     icon: &'static str,
     size: f32,
     on: bool,
     primary: bool,
-    /// Slint has no tooltip on an icon button, so this is the accessible label.
+    /// The accessible label, since an icon button carries no visible text.
     label: String,
 }
 
 impl PlayerButton {
-    /// The `.slint` defaults: a 34px button that is neither `on` nor `primary`.
+    /// The defaults: a 34px button that is neither `on` nor `primary`.
     pub fn new(icon: &'static str) -> Self {
         Self {
             icon,
@@ -224,8 +223,8 @@ impl PlayerButton {
         self
     }
 
-    /// `label`, the accessible label the `.slint` file carries. iced reports it
-    /// only through the widget it builds, so it is read here rather than stored.
+    /// `label`, the accessible label. iced reports it only through the widget it
+    /// builds, so it is read here rather than stored.
     pub fn accessible_label(&self) -> &str {
         &self.label
     }
@@ -290,7 +289,7 @@ fn button_style(tokens: Tokens, status: button::Status) -> button::Style {
     }
 }
 
-/// One row of the playlist: `PlaylistItem` in the `.slint` file.
+/// One row of the playlist.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlaylistItem {
     name: String,
@@ -298,7 +297,7 @@ pub struct PlaylistItem {
 }
 
 impl PlaylistItem {
-    /// The `.slint` defaults: an unplayed track.
+    /// The defaults: an unplayed track.
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
@@ -372,7 +371,7 @@ fn playlist_item_style(tokens: Tokens, status: button::Status) -> button::Style 
     }
 }
 
-/// Slint's `Color.transparentize`.
+/// Scales the alpha by `1 - amount`.
 fn transparentize(color: Color, amount: f32) -> Color {
     Color {
         a: color.a * (1.0 - amount),
@@ -444,7 +443,7 @@ impl Default for MusicPlayerOverlay {
 }
 
 impl MusicPlayerOverlay {
-    /// The `.slint` default: closed, nothing playing.
+    /// The default: closed, nothing playing.
     pub fn new() -> Self {
         Self::default()
     }
@@ -527,8 +526,8 @@ impl MusicPlayerOverlay {
         self
     }
 
-    /// The panel is drawn only while `open`: the `.slint` `visible` tracks a
-    /// phase machine whose `closed` state is not the same frame the flag drops.
+    /// The panel is drawn only while `open`: the visibility tracks a phase machine
+    /// whose `closed` state is not the same frame the flag drops.
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let open = self.open;
 

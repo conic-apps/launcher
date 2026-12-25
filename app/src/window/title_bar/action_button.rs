@@ -2,19 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `window/title-bar/title-bar-action-button.slint`: an icon button in the title
-//! bar.
+//! An icon button in the title bar.
 //!
-//! `icon-commands` takes raw path data in the `.slint` component and every call
-//! site fills it with `Icons.stroke-commands("<name>")`, so this port takes the
-//! icon's name and resolves it through the same table.
+//! The button takes the icon's name and resolves it through the icon table.
 //!
-//! One detail does not survive as written: the `.slint` component eases its
-//! background over 120ms. iced hands a style closure a [`button::Status`] and
-//! nothing else — no progress — so the four fills are exact and the transition
+//! The background eases over 120ms. iced hands a style closure a [`button::Status`]
+//! and nothing else — no progress — so the four fills are exact and the transition
 //! between them snaps. Closing that needs the widget-owned animation
-//! `widgets/controls/button.rs` already demonstrates; it is listed as a gap in
-//! `iced-ui/MIGRATION.md` rather than hidden here.
+//! `widgets/controls/button.rs` already demonstrates.
 
 use iced::widget::button;
 use iced::{Background, Border, Color, Element, Length, Shadow};
@@ -22,7 +17,7 @@ use iced::{Background, Border, Color, Element, Length, Shadow};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
-/// The tile the `.slint` component declares.
+/// The tile's size.
 const TILE: f32 = 28.0;
 const RADIUS: f32 = 6.0;
 /// The glyph inside it.
@@ -53,8 +48,7 @@ where
         }
     }
 
-    /// `icon-stroke-width`, in view-box units: the `.slint` default of 0 draws
-    /// only the fill pass.
+    /// The stroke width in view-box units: 0 draws only the fill pass.
     pub fn stroke_width(mut self, stroke_width: f32) -> Self {
         self.stroke_width = stroke_width;
         self
@@ -159,8 +153,8 @@ mod tests {
     use super::{ICON, TILE, TitleBarActionButton};
     use crate::graphics::Tokens;
 
-    /// The glyph is the `.slint`'s 18px inside the 28px tile: a glyph stretched to
-    /// the tile reads as a different icon.
+    /// The glyph is 18px inside the 28px tile: a glyph stretched to the tile reads
+    /// as a different icon.
     #[test]
     fn the_glyph_is_eighteen_pixels_inside_a_twenty_eight_pixel_tile() {
         let view: iced::Element<'_, ()> =

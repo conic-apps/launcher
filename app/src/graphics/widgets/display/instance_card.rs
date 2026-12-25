@@ -2,14 +2,12 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `display/instance-card.slint`: the instance card. The instance settings and
-//! the delete-confirmation dialog draw the same block, so it is one component
-//! rather than two near-copies.
+//! The instance card. The instance settings and the delete-confirmation dialog
+//! draw the same block, so it is one component rather than two near-copies.
 //!
 //! The card is the lavender frame and the content card inset into it. Both are
-//! a `container` carrying a `Border` radius: the `.slint` file's two `Path`
-//! outlines are lines and arcs only, so a radius is them exactly, and only the
-//! frame's punch-out is lost with the path.
+//! a `container` carrying a `Border` radius, which draws the frame's lines and
+//! arcs; only the frame's punch-out has no counterpart.
 //!
 //! What a `view` cannot express, and what stands in:
 //!
@@ -19,30 +17,24 @@
 //!   body tinted by the frame's lavender where the punch-out keeps it clear. A
 //!   `canvas::Fill` with `fill::Rule::EvenOdd` would draw the same ring, at the
 //!   cost of the two containers.
-//! * `clip: true` clips the content card's children to its rounded box in
-//!   Slint. iced's `container::clip` narrows the viewport to the bounds
-//!   rectangle, so a corner clips square; the background picture carries the
-//!   corner radii itself, which is the only place the difference showed.
-//! * `overflow: elide` on the title: the text is measured 30px short of the
-//!   row, as the `.slint` file does it, but a name long enough to elide is
-//!   clipped by the content card rather than ended in an ellipsis.
-//! * The title row's `TouchArea` is the row's own widget state, which is what
-//!   animates the edit glyph's `transform-scale`; the `.slint` file's action of
+//! * iced's `container::clip` narrows the viewport to the bounds rectangle, so a
+//!   corner clips square; the background picture carries the corner radii itself,
+//!   which is the only place the difference showed.
+//! * An elided title: the text is measured 30px short of the row, but a name long
+//!   enough to elide is clipped by the content card rather than ended in an
+//!   ellipsis.
+//! * The title row owns the widget state that animates the edit glyph's scale;
 //!   clearing the focus manager is left to the screen, because iced has no
 //!   window-wide focus to clear.
-//! * `init => self.focus()` and `changed has-focus` on the name field: a `view`
-//!   cannot focus a widget, and iced reports no blur. [`InstanceCard::name_input_id`]
-//!   names the field so a screen can run `operation::focus` with the id when it
-//!   sets `name_editing`.
-//! * `name-edited` fires on every change in Slint, once `name` has been written.
-//!   iced reports the change itself, so the write-back carries it:
-//!   [`InstanceCard::on_name_input`] is where a screen does what `name-edited`
-//!   did. [`InstanceCard::on_name_edited`] is the extra report iced can give and
-//!   Slint's edit has no use for — Enter in the field, the one point a screen can
-//!   end an edit from without a blur.
-//! * `if root.has-background && root.card-background.width > 0` guards the
-//!   picture: an `image::Handle` cannot be measured from a `view`, so the card
-//!   draws it whenever it was handed one and `has_background` is set.
+//! * A `view` cannot focus a widget, and iced reports no blur.
+//!   [`InstanceCard::name_input_id`] names the field so a screen can run
+//!   `operation::focus` with the id when it sets `name_editing`.
+//! * iced reports every change to the field itself, so the write-back carries
+//!   it: [`InstanceCard::on_name_input`] is where a screen does the work.
+//!   [`InstanceCard::on_name_edited`] is the extra report iced can give — Enter
+//!   in the field, the one point a screen can end an edit from without a blur.
+//! * An `image::Handle` cannot be measured from a `view`, so the card draws the
+//!   picture whenever it was handed one and `has_background` is set.
 
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -148,13 +140,12 @@ const SELECTION_ALPHA: f32 = 0.3;
 const HOVER_SCALE: f32 = 1.02;
 const PRESSED_SCALE: f32 = 0.97;
 
-/// `animate transform-scale { duration: 100ms }`. Slint animates a property
-/// with no `easing` on its default curve, which is linear.
+/// The 100ms linear scale transition.
 const SCALE_DURATION: Duration = Duration::from_millis(100);
 
-/// The fill of the loader tag. The `.slint` file's `tag-color`: the name,
-/// lowercased, picks the fill, and an instance with no loader — or one this list
-/// does not name — is vanilla and draws the green one.
+/// The fill of the loader tag: the name, lowercased, picks the fill, and an
+/// instance with no loader — or one this list does not name — is vanilla and
+/// draws the green one.
 pub fn tag_color(tokens: Tokens, loader: &str) -> Color {
     match loader.to_lowercase().as_str() {
         "quilt" => tokens.mauve,
@@ -201,8 +192,8 @@ where
         + iced::advanced::image::Renderer<Handle = image::Handle>
         + 'a,
 {
-    /// The `.slint` component's defaults: an empty, uneditable name, no loader,
-    /// no version, no picture and no playtime.
+    /// The defaults: an empty, uneditable name, no loader, no version, no picture
+    /// and no playtime.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
@@ -292,15 +283,14 @@ where
     }
 
     /// The `name` property's write-back. Every keystroke reports the whole new
-    /// value, which is also where the `.slint` file's `name-edited` fires: iced
-    /// reports the change itself rather than a notification after it.
+    /// value.
     pub fn on_name_input(mut self, on_name_input: impl Fn(String) -> Message + 'a) -> Self {
         self.on_name_input = Some(Rc::new(on_name_input));
         self
     }
 
     /// The field was submitted with Enter, where a screen can end the edit it
-    /// started. Slint ends one on blur instead, which iced does not report.
+    /// started; iced does not report a blur.
     pub fn on_name_edited(mut self, message: Message) -> Self {
         self.on_name_edited = Some(message);
         self
@@ -394,8 +384,8 @@ where
 
         let handle = self.card_background.clone()?;
 
-        // The picture's two right corners are the content card's, which Slint's
-        // rounded clip holds and a rectangular one does not.
+        // The picture's two right corners are the content card's, which a rounded
+        // clip holds and a rectangular one does not.
         let radius = Radius {
             top_right: CONTENT_RADIUS,
             bottom_right: CONTENT_RADIUS,
@@ -544,9 +534,9 @@ where
 
 /// The card's title row: the title, and the edit glyph the row animates.
 ///
-/// It is a widget of its own because the `.slint` row hangs both the click and
-/// the glyph's `transform-scale` (102% hovered, 97% pressed, 100ms) off one
-/// `TouchArea`: the pointer's state has to be read at draw time, which a
+/// It is a widget of its own because the row hangs both the click and the glyph's
+/// scale (102% hovered, 97% pressed, 100ms) off one area: the pointer's state has
+/// to be read at draw time, which a
 /// composed `mouse_area` cannot give.
 struct NameRow<'a, Message, Renderer>
 where
@@ -871,7 +861,7 @@ fn filled(background: Color, radius: f32) -> container::Style {
 }
 
 /// The field is bare over the content card and only marks the caret and the
-/// selection, so the `.slint` component's own colours are the whole style.
+/// selection, so its own colours are the whole style.
 fn name_field_style(tokens: Tokens) -> text_input::Style {
     let text = with_alpha(tokens.default_text_color, LABEL_ALPHA);
 
@@ -931,8 +921,8 @@ mod tests {
         assert_eq!(HEIGHT - FRAME_EDGE - FRAME_EDGE, 58.0);
     }
 
-    /// The `.slint` `tag-color` falls through to the vanilla case, which is the
-    /// one the empty loader of a vanilla instance takes.
+    /// The tag colour falls through to the vanilla case, which is the one the
+    /// empty loader of a vanilla instance takes.
     #[test]
     fn the_vanilla_tag_is_green() {
         let tokens = Tokens::new(Flavor::Latte, true);

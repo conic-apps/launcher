@@ -2,10 +2,10 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `dialogs/confirm-quit-app.slint`: the close-button prompt raised while on the
+//! The close-button prompt raised while on the
 //! launch screen, where closing would abandon an install, launch or download.
 //!
-//! The Chinese source text is kept inside `@tr`, so an untranslated locale still
+//! The Chinese source text is the source string, so an untranslated locale still
 //! reads it.
 
 use iced::Element;
@@ -14,22 +14,22 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `@tr("ConfirmQuitApp" => "正在进行的任务将被中止，你确定要退出吗？")`.
+/// `正在进行的任务将被中止，你确定要退出吗？`.
 fn title() -> &'static str {
     crate::i18n::dialogs::confirm_quit_app::confirm_quit()
 }
 
-/// `@tr("ConfirmQuitApp" => "最后的反悔机会")`.
+/// `最后的反悔机会`.
 fn detail() -> &'static str {
     crate::i18n::dialogs::confirm_quit_app::last_chance()
 }
 
-/// `@tr("ConfirmQuitApp" => "稍等一下...")`.
+/// `稍等一下...`.
 fn cancel() -> &'static str {
     crate::i18n::dialogs::confirm_quit_app::wait_a_moment()
 }
 
-/// `@tr("ConfirmQuitApp" => "让我出去！")`.
+/// `让我出去！`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::confirm_quit_app::let_me_out()
 }
@@ -41,7 +41,7 @@ pub struct ConfirmQuitApp {
 }
 
 impl ConfirmQuitApp {
-    /// The `.slint` default: closed.
+    /// The default: closed.
     pub fn new() -> Self {
         Self::default()
     }

@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `dialogs/restart-required.slint`: the prompt raised after a storage location
+//! The prompt raised after a storage location
 //! change, since the roots resolve only at startup.
 //!
 //! Confirm spawns the next run and quits this one — the app root's work, not this
@@ -15,22 +15,22 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `@tr("Restart required")`.
+/// `Restart required`.
 fn title() -> &'static str {
     crate::i18n::dialogs::restart_required::restart_required()
 }
 
-/// `@tr("The launcher must restart before the new storage location is used.")`.
+/// `The launcher must restart before the new storage location is used.`.
 fn detail() -> &'static str {
     crate::i18n::dialogs::restart_required::the_launcher_must_restart_before_the_new_storage_location_is_used()
 }
 
-/// `@tr("Later")`.
+/// `Later`.
 fn cancel() -> &'static str {
     crate::i18n::dialogs::restart_required::later()
 }
 
-/// `@tr("Restart now")`.
+/// `Restart now`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::restart_required::restart_now()
 }
@@ -42,7 +42,7 @@ pub struct RestartRequired {
 }
 
 impl RestartRequired {
-    /// The `.slint` default: closed.
+    /// The default: closed.
     pub fn new() -> Self {
         Self::default()
     }

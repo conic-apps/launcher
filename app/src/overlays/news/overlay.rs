@@ -46,8 +46,8 @@ fn month_label(value: &str) -> String {
 /// the caller gives them.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// `disappeared`: the detail has finished leaving, so its body can be
-    /// dropped. The `.slint` sent this itself; a `view` sees no time pass.
+    /// The detail has finished leaving, so its body can be dropped; a `view` sees
+    /// no time pass.
     DetailHidden,
     /// The list's close button, which the caller maps to `NewsState.close`.
     Close,

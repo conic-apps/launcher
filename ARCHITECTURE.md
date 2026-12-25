@@ -14,23 +14,23 @@ Each layer calls the one below it and nothing else.
    crates/*               domain crates, one capability each, independent of the UI
 ```
 
-`app/src/` is where a `.slint` file's port lives, and it is split the way the `.slint` tree was:
+`app/src/` is split like this:
 
 ```text
-   app/src/                          came from                      role
-   --------------------------------  -----------------------------  ----------------------------------
-   screens/<screen>.rs               screens/<screen>.slint         the navigation destinations
-   screens/<screen>/*.rs             screens/<screen>/*.slint       their parts
-   screens/<screen>/controller.rs    the screen's Rust wiring       its state and domain projection
-   overlays.rs                       app.slint                      the app-root layers, in z order
-   overlays/<area>/controller.rs     the overlay's Rust wiring      its state and domain projection
-   overlays/content/overlay.rs       app-level content composition  the content manager's composed view
-   services/<area>.rs                app/src/ui/<area> (shared)     shell-scoped state and controllers
-   window/<part>.rs                  window/<part>.slint            the window's own chrome
-   native/                           app/src/support/native/        what only the OS can answer
+   app/src/                          role
+   --------------------------------  ----------------------------------
+   screens/<screen>.rs               the navigation destinations
+   screens/<screen>/*.rs             their parts
+   screens/<screen>/controller.rs    its state and domain projection
+   overlays.rs                       the app-root layers, in z order
+   overlays/<area>/controller.rs     its state and domain projection
+   overlays/content/overlay.rs       the content manager's composed view
+   services/<area>.rs                shell-scoped state and controllers
+   window/<part>.rs                  the window's own chrome
+   native/                           what only the OS can answer
 ```
 
-The design system is a module of its own, `app/src/graphics/`, which is what `ui/graphics/` was: it holds no
+The design system is a module of its own, `app/src/graphics/`: it holds no
 application state, so it can be checked on its own and does not depend on `app`. The assets
 (`app/src/assets/`) and the static translation tables (`app/src/i18n/`, one module per interface
 area) sit inside the frontend: `assets/mod.rs` exports the embedded bytes, and `i18n/mod.rs` exports
@@ -38,8 +38,7 @@ area) sit inside the frontend: `assets/mod.rs` exports the embedded bytes, and `
 
 A widget reports what happened and its feature controller decides what it means: a screen's
 `Message` is its own, the controller that owns the state behind it takes its own, and the shell joins
-the two. That is the direction the `.slint` side had reversed — a global could be written from
-anywhere, and here only what is given a `&mut Shared` can write anything at all.
+the two. Only what is given a `&mut Shared` can write anything at all.
 
 ## Crate map
 
@@ -98,8 +97,7 @@ to reset a debug install.
 - **`app/src/graphics/`** — the design system: the tokens, the styles and the
   widgets, with no application state. `app/build.rs` turns `app/src/assets/icons/` into a geometry table
   with `usvg`, so an icon is a file drop rather than a transcription. [`app/src/graphics/README.md`](./app/src/graphics/README.md)
-  describes the layout and [`app/src/MIGRATION.md`](./app/src/MIGRATION.md) records what came from
-  where and what iced cannot express.
+  describes the layout and what iced cannot express.
 - **`app/src/assets/`** — the icon set, the images, the fonts and the default skins. `assets/mod.rs`
   exports the bytes the binary embeds; the icon SVGs are read by `app/build.rs`, not shipped as
   files.
@@ -153,7 +151,7 @@ crash overlay and the game screen; a second `subscribe` would silently replace t
 Installing is not a step inside a launch. The game screen's button is the whole story — a
 **Download** when the instance has no `.install.lock`, a **Launch** when it does, **Cancel** while
 an install is queued or running, and the purple **Stop** while the instance's game process is alive
-(behind `confirm-stop-game.slint`, because a stop loses unsaved progress):
+(behind the stop-game confirmation, because a stop loses unsaved progress):
 
 - `app/src/screens/game/install.rs` turns an instance id into a `GameInstall` task and mirrors
   its progress into the strip beside the button. It is also the repair path: instance settings drops

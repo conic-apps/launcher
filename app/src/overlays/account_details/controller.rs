@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/account_details/`: the account page's data, and the four
+//! The account page's data, and the four
 //! asynchronous answers it waits for.
 //!
 //! The page draws one account — the store's current one — so the head band and
@@ -11,11 +11,8 @@
 //! cut out of their textures, the one-year launch graph, the recent-launch list
 //! and the Yggdrasil server name that lands after the frame.
 //!
-//! Three of the `.slint`'s globals are deliberately absent. `skin-model`,
-//! `has-skin`, `can-save-skin`, `can-set-skin` and `can-clear-skin` were written
-//! by `skins.rs` and drawn by no `.slint` file, and `skin-action` was never
-//! reported; the model composition they fed is recorded in
-//! `app/src/MIGRATION.md` rather than ported into a surface nobody sees.
+//! The skin model fields are deliberately absent: nothing draws them and the
+//! skin action is never reported.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -38,7 +35,7 @@ use crate::shared::Shared;
 /// which the picker draws at 40×68.
 const UNIT: u32 = 4;
 
-/// The `.slint` global's own state, as this module keeps it.
+/// The overlay's own state.
 ///
 /// Everything owned, because the page is rebuilt from it every frame and an
 /// element cannot outlive the vectors it borrows.
@@ -160,8 +157,8 @@ impl AccountDetailsPage {
         crate::overlays::overlay_panel::OverlayPanel::new(shared.tokens, body)
             .window_size(window)
             .panel_visible(visible)
-            // `Theme.base.slint_mix(Theme.lavender, 0.9)`, the body's weaker ratio.
-            .panel_background(crate::graphics::slint_mix(
+            // `Theme.base.color_mix(Theme.lavender, 0.9)`, the body's weaker ratio.
+            .panel_background(crate::graphics::color_mix(
                 shared.tokens.base,
                 shared.tokens.lavender,
                 0.9,
@@ -304,8 +301,8 @@ impl AccountDetailsPage {
     fn apply_statistics(&mut self, entries: &[StatisticsEntry], names: &HashMap<String, String>) {
         let today = Local::now().date_naive();
         let year = today.year();
-        // The same day a year ago, a day back when the year has no such day — the
-        // `.slint` matched JavaScript's `setFullYear` overflow.
+        // The same day a year ago, a day back when the year has no such day,
+        // matching JavaScript's `setFullYear` overflow.
         let start = NaiveDate::from_ymd_opt(year - 1, today.month(), today.day())
             .or_else(|| NaiveDate::from_ymd_opt(year - 1, today.month(), today.day() - 1))
             .unwrap_or(today - Duration::days(365));
@@ -605,8 +602,7 @@ mod tests {
         assert_eq!(labels[0].column, 0);
         assert_eq!(labels[1].column, 4);
         // `.rem_euclid(12) + 1` over a `year * 12 + month` key answers the month
-        // after the column's, which is the `.slint`'s own arithmetic and is kept
-        // verbatim — see the gap ledger.
+        // after the column's; kept verbatim.
         assert_eq!(labels[0].month, 2);
         assert_eq!(labels[1].month, 3);
     }

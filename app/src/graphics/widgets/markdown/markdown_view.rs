@@ -2,13 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/graphics/markdown/markdown-view.slint`: draws a parsed markdown document.
+//! Draws a parsed markdown document.
 //!
-//! The `.slint` half of the renderer only drew: a Rust engine in `app/src/ui/`
-//! measured every run, broke every line and handed the view positioned boxes.
-//! iced ships that half too — `iced::widget::markdown` parses a document into an
-//! item tree and lays it out — so what is left to port is what the engine owned:
-//! the palette, and GitHub's `.markdown-body` type sizes and margins.
+//! `iced::widget::markdown` parses a document into an item tree and lays it out,
+//! so this module owns the palette and GitHub's `.markdown-body` type sizes and
+//! margins.
 //!
 //! What the widget cannot parse or draw is rebuilt here and noted where it
 //! happens: `<details>` sections (raw HTML, which iced's parser drops) are split
@@ -16,14 +14,14 @@
 //!
 //! * A table's header surface, its header text color and its border color: the
 //!   widget hides a row's cells, so a cell cannot be restyled from outside it.
-//! * The `.slint` view's animations — the 50ms summary-row fill, the 200ms reveal
-//!   and the chevron's 200ms turn. iced animates from a widget's own `State`, and
-//!   the summary row is a `button`.
+//! * Animations — the 50ms summary-row fill, the 200ms reveal and the chevron's
+//!   200ms turn. iced animates from a widget's own `State`, and the summary row is
+//!   a `button`.
 //! * Culling, `shown-height` and `resized`: iced lays a document out at whatever
 //!   width it is given and the caller's `scrollable` measures it.
 //!
-//! A click is the returned [`Element`]'s own [`MarkdownMessage`], so the `.slint`
-//! view's `link-clicked` and `section-toggled` are wired by mapping it:
+//! A click is the returned [`Element`]'s own [`MarkdownMessage`], so links and
+//! sections are wired by mapping it:
 //!
 //! ```ignore
 //! MarkdownView::new(tokens, &document)
@@ -164,8 +162,8 @@ impl<'a> MarkdownView<'a> {
             // sections the reader opened.
             sections_open: None,
             tokens,
-            // `markdown-body.slint` binds every slot from `Theme`; a view that did
-            // not would draw the stylesheet's grey defaults in a dark window.
+            // Every slot is bound from the theme; a view that did not would draw
+            // the stylesheet's grey defaults in a dark window.
             palette: MarkdownPalette::from_tokens(&tokens),
             family: tokens.body_font(),
             mono_family: tokens.mono_font(),
@@ -186,8 +184,8 @@ impl<'a> MarkdownView<'a> {
         self
     }
 
-    /// `family`: the body face. The `.slint` property defaults to the window's
-    /// default family, which is the theme's embedded one here.
+    /// `family`: the body face. Defaults to the window's default family, which is
+    /// the theme's embedded one here.
     pub fn family(mut self, family: Font) -> Self {
         self.family = family;
         self
@@ -346,8 +344,7 @@ impl<'a> MarkdownView<'a> {
                 inline_code_font: self.mono_family,
                 code_block_font: self.mono_family,
                 // A hovered link's 1px rule, per line, in this color: iced's rich
-                // text draws it, so the `.slint` view's `hovered-link` bookkeeping
-                // is not needed.
+                // text draws it.
                 link_color: self.palette.link,
             },
         }
@@ -363,8 +360,7 @@ pub enum MarkdownMessage {
     SectionToggled(usize),
 }
 
-/// The `.slint` view had no default handler either: a click is the caller's
-/// message, so a link's message is its URL.
+/// A click is the caller's message, so a link's message is its URL.
 fn link(url: markdown::Uri) -> MarkdownMessage {
     MarkdownMessage::Link(url)
 }
@@ -738,8 +734,8 @@ fn enclosing_link(alt: &markdown::Text, style: markdown::Style) -> Option<markdo
 }
 
 /// The per-item rendering [`MarkdownView`] asks for. iced's own viewer takes its
-/// colors from the iced theme; this one takes them from the palette the `.slint`
-/// view was given, and its geometry from the values above.
+/// colors from the iced theme; this one takes them from the palette the view was
+/// given, and its geometry from the values above.
 struct PaletteViewer<'a> {
     tokens: Tokens,
     palette: MarkdownPalette,
@@ -1062,9 +1058,9 @@ where
     }
 }
 
-/// The disclosure marker: the engine's filled chevron, a quarter turn clockwise
-/// while its section is open. Drawn rather than typed because the body face has no
-/// disclosure glyph, which is why the `.slint` view drew a path too.
+/// The disclosure marker: a filled chevron, a quarter turn clockwise while its
+/// section is open. Drawn rather than typed because the body face has no
+/// disclosure glyph.
 struct Chevron {
     color: Color,
     open: bool,
@@ -1084,7 +1080,7 @@ where
         bounds: Rectangle,
         _cursor: mouse::Cursor,
     ) -> Vec<canvas::Geometry<Renderer>> {
-        // The `.slint` fallback path, as fractions of the marker's box.
+        // The chevron's path, as fractions of the marker's box.
         const PATH: [(f32, f32); 6] = [
             (0.36, 0.22),
             (0.66, 0.5),

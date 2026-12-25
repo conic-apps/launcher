@@ -8,8 +8,8 @@
 //! Four places in the account-add family draw one — the selector's service
 //! buttons, the device-code box, the login-link box and the Yggdrasil profile
 //! rows — and they differ only in their colours, sizes and duration. They are
-//! one widget here because a `.slint` `animate background` needs a `State` of its
-//! own in iced, and four copies of that state machine is how the four fades would
+//! one widget here because an animated background needs a `State` of its own, and
+//! four copies of that state machine is how the four fades would
 //! drift apart.
 //!
 //! This is the wizard's `PointerFill` (`app/src/screens/setup/pointer_fill.rs`)
@@ -426,8 +426,8 @@ where
         let bounds = layout.bounds();
         let paint = tree.state.downcast_ref::<State>().current;
 
-        // A fill and a border of their own rather than nothing: the `.slint`
-        // rectangle keeps its 1px hairline while its background is transparent.
+        // A fill and a border of their own rather than nothing: the rectangle keeps
+        // its 1px hairline while its background is transparent.
         if paint != Paint::CLEAR || self.border.width > 0.0 {
             renderer.fill_quad(
                 renderer::Quad {

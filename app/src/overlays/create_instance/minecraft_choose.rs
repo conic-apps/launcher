@@ -40,7 +40,7 @@ const RELEASE_OPACITY: f32 = 0.8;
 const LOADING_SCRIM: Color = Color::from_rgba(0.0, 0.0, 0.0, 75.0 / 255.0);
 const LOADING_SIZE: f32 = 32.0;
 
-/// `@tr("Releases")`, `@tr("Snapshots")`, `@tr("Old versions")`.
+/// `Releases`, `Snapshots`, `Old versions`.
 fn category_names() -> [&'static str; 3] {
     [
         crate::i18n::create_instance::minecraft_choose::releases(),
@@ -377,7 +377,7 @@ fn wiki_link<'a>(tokens: Tokens, version: String) -> Element<'a, MinecraftChoose
 }
 
 /// `GameTime.year-month-day(month, day, year)`, i.e.
-/// `@tr("GameTime" => "{}/{}/{}")`.
+/// `{}/{}/{}`.
 fn year_month_day(month: i32, day: i32, year: i32) -> String {
     format!("{month}/{day}/{year}")
 }

@@ -4,9 +4,9 @@
 
 //! The travel a full-window panel overlay enters on.
 //!
-//! `shell/overlay-panel.slint` parks its container two window heights below the
-//! frame and animates `y` up to 0 over 800ms `ease-out-quint` (500ms
-//! `ease-in-quad` on the way out). iced cannot offset a container — only a
+//! A full-window panel overlay starts two window heights below the frame and
+//! travels up to 0 over 800ms `ease-out-quint` (500ms `ease-in-quad` on the way
+//! out). iced cannot offset a container — only a
 //! renderer transformation moves what is already laid out — so the travel lives
 //! in this widget: the content is laid out where it belongs and drawn through a
 //! translation that closes as the entrance plays.
@@ -26,7 +26,7 @@ use iced::animation::{Animation, Easing};
 use iced::time::Instant;
 use iced::{Element, Event, Length, Rectangle, Size, Theme, Transformation, Vector, mouse, window};
 
-/// The `.slint`'s `appear`: 800ms `ease-out-quint`.
+/// The entrance: 800ms `ease-out-quint`.
 const APPEAR: Duration = Duration::from_millis(800);
 
 /// `ease-out-quint`: `1 - (1 - t)^5`.
@@ -39,8 +39,8 @@ fn ease_in_quad(x: f32) -> f32 {
     x * x
 }
 
-/// The `.slint`'s `parked`: two window heights below the frame, which is where
-/// the container waits before it arrives.
+/// How many window heights below the frame the container waits before it
+/// arrives.
 const PARKED: f32 = 2.0;
 
 /// Draws `content` sliding up from `travel` heights below its resting place.
@@ -289,7 +289,7 @@ where
 }
 
 /// `ease-in-quad`, exposed for the tests and for a caller that leaves on the same
-/// curve the `.slint` did.
+/// curve.
 pub fn leaving_easing(x: f32) -> f32 {
     ease_in_quad(x)
 }

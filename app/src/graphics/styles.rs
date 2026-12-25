@@ -12,9 +12,9 @@
 //! Two things iced cannot express are handled here rather than at call sites:
 //!
 //! * There is no per-widget opacity, so a disabled control's colors carry the
-//!   alpha Slint's `opacity` would have applied.
-//! * There is no per-widget transform, so the press/hover scale of
-//!   `Rectangles`'s `transform-scale` lives in [`iced::widget::Scaled`].
+//!   alpha themselves.
+//! * There is no per-widget transform, so a press/hover scale lives in
+//!   [`iced::widget::Scaled`].
 
 use iced::widget::button;
 use iced::widget::{
@@ -24,8 +24,8 @@ use iced::{Background, Border, Color, Shadow};
 
 use crate::graphics::theme::Tokens;
 
-/// `Slint`'s `Rectangle.opacity` has no iced counterpart; a disabled control
-/// paints its colors at this alpha instead.
+/// The alpha a disabled control paints its colors at, since iced has no
+/// per-widget opacity.
 const DISABLED: f32 = 0.5;
 
 /// `transparentize(0.15)`.
@@ -41,8 +41,7 @@ pub enum ButtonClass {
     Default,
 }
 
-/// `controls/button.slint`'s per-instance overrides. `None` keeps the default,
-/// which is how the `.slint` component's `transparent` sentinel behaves.
+/// A button's per-instance color overrides. `None` keeps the default.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ButtonOverrides {
     pub background: Option<Color>,
@@ -54,7 +53,7 @@ pub struct ButtonOverrides {
 }
 
 impl Tokens {
-    /// `controls/button.slint`.
+    /// The small button's style.
     pub fn button(
         &self,
         class: ButtonClass,
@@ -148,7 +147,7 @@ impl Tokens {
         }
     }
 
-    /// `controls/input.slint`.
+    /// The text field's style.
     pub fn text_input(&self, status: text_input::Status) -> text_input::Style {
         let focused = matches!(status, text_input::Status::Focused { .. });
 
@@ -170,7 +169,7 @@ impl Tokens {
         }
     }
 
-    /// `controls/checkbox.slint`.
+    /// The check box's style.
     pub fn checkbox(&self, status: checkbox::Status) -> checkbox::Style {
         let hovered = matches!(
             status,
@@ -193,7 +192,7 @@ impl Tokens {
         }
     }
 
-    /// `controls/switch.slint`.
+    /// The toggle's style.
     pub fn toggler(&self, active: bool, status: toggler::Status) -> toggler::Style {
         let hovered = matches!(status, toggler::Status::Hovered { .. });
 
@@ -222,8 +221,8 @@ impl Tokens {
         }
     }
 
-    /// `controls/slider-bar.slint`: the rail is the unfilled track, the bar the
-    /// filled one, and the handle is round.
+    /// The slider's style: the rail is the unfilled track, the bar the filled
+    /// one, and the handle is round.
     pub fn slider(&self, status: slider::Status) -> slider::Style {
         let hovered_or_dragged = !matches!(status, slider::Status::Active);
         let radius = 10.0;
@@ -254,7 +253,7 @@ impl Tokens {
         }
     }
 
-    /// `controls/progress.slint`.
+    /// The progress bar's style.
     pub fn progress_bar(&self, accent: Option<Color>) -> progress_bar::Style {
         progress_bar::Style {
             background: Background::Color(self.controllers_background),
@@ -267,7 +266,7 @@ impl Tokens {
         }
     }
 
-    /// `controls/dropdown-select.slint` and `controls/select.slint`.
+    /// The dropdown and select fields' style.
     pub fn pick_list(&self, status: pick_list::Status) -> pick_list::Style {
         let opened = matches!(status, pick_list::Status::Opened { .. });
 
@@ -288,7 +287,7 @@ impl Tokens {
         }
     }
 
-    /// `containers/scroll-view.slint`: a transparent viewport with a slim,
+    /// The scroll view's style: a transparent viewport with a slim,
     /// pill-rounded thumb that brightens while hovered or dragged.
     pub fn scrollable(&self, status: scrollable::Status) -> scrollable::Style {
         let (vertical_hot, horizontal_hot) = match status {

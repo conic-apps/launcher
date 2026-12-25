@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/packs-panel.slint`: the modpack list — two remote catalogs behind one
+//! The modpack list — two remote catalogs behind one
 //! header's source switcher, and no local list at all.
 //!
 //! The same blocks as [`super::mods_panel`] minus the local ones: the filter form
@@ -62,7 +62,7 @@ pub struct ContentPacksPanel<'a> {
 }
 
 impl<'a> ContentPacksPanel<'a> {
-    /// The `.slint` defaults: no results, nothing loading, no pages.
+    /// The defaults: no results, nothing loading, no pages.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
@@ -98,7 +98,7 @@ impl<'a> ContentPacksPanel<'a> {
         self
     }
 
-    /// The header's title, `@tr("Modpacks")`.
+    /// The header's title, `Modpacks`.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
         self
@@ -146,7 +146,7 @@ impl<'a> ContentPacksPanel<'a> {
         self
     }
 
-    /// `@tr(crate::i18n::content::content_packs_panel::try_adjusting_keywords_or_filters_and_search_again())`.
+    /// `crate::i18n::content::content_packs_panel::try_adjusting_keywords_or_filters_and_search_again()`.
     pub fn remote_empty_description(mut self, description: impl Into<String>) -> Self {
         self.remote_empty_description = description.into();
         self

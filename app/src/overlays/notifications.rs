@@ -2,13 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/notifications.slint`: the floating previews in the window's
+//! The floating previews in the window's
 //! top-right corner and the notification centre they belong to.
 //!
-//! The `.slint` file owns two state globals — `TaskState` and
-//! `NotificationState` — and calls into them from every card. The port takes the
-//! two lists as fields and reports each call as its own [`Message`], so nothing
-//! here reads application state.
+//! The two lists are fields and each call is reported as its own [`Message`], so
+//! nothing here reads application state.
 //!
 //! # What is the caller's
 //!
@@ -24,7 +22,7 @@
 //! `NotificationRow`'s toss owns its 450ms parabola and slot collapse, and
 //! reports [`Message::NotificationFallDone`] when it lands. The caller keeps a
 //! card mounted while its leave plays and drops it when the animation ends. The
-//! progress sweep, hover fills and stack layout match the `.slint`; the
+//! progress sweep, the hover fills and the stack layout are the design's; the
 //! remaining differences are:
 //!
 //! * The queued task's card dims its ink rather than the whole card; iced has no
@@ -93,8 +91,8 @@ fn fall_slot_easing(x: f32) -> f32 {
     cubic_bezier(0.33, 1.0, 0.68, 1.0, x)
 }
 
-/// The `.slint`'s `fall-dx`, `fall-dy`, `fall-rotation` and `fall-alpha` at a
-/// time fraction.
+/// The toss's horizontal and vertical travel, rotation and alpha at a time
+/// fraction.
 fn fall_pose(progress: f32) -> (f32, f32, f32, f32) {
     let t = progress.clamp(0.0, 1.0) * FALL_SECONDS;
     let dx = t * FALL_DX;
@@ -105,7 +103,7 @@ fn fall_pose(progress: f32) -> (f32, f32, f32, f32) {
     (dx, dy, rotation, alpha)
 }
 
-/// The `.slint`'s animated row height while the card tosses.
+/// The animated row height while the card tosses.
 fn fall_slot(elapsed: Duration) -> f32 {
     let after_delay = elapsed.saturating_sub(FALL_SLOT_DELAY);
     let progress = (after_delay.as_secs_f32() / FALL_SLOT_COLLAPSE.as_secs_f32()).clamp(0.0, 1.0);
@@ -247,7 +245,7 @@ fn active_tasks() -> &'static str {
 const TASK_DISMISS_ICON: &str = "xmark";
 const NOTICE_DISMISS_ICON: &str = "checkmark-outline";
 
-/// Slint's `Color.transparentize`.
+/// Scales the alpha by `1 - amount`.
 fn transparentize(color: Color, amount: f32) -> Color {
     Color {
         a: color.a * (1.0 - amount),
@@ -265,7 +263,7 @@ fn dismiss_radius() -> Radius {
     }
 }
 
-/// The dismiss column, easing between the Slint's three 120ms fills.
+/// The dismiss column, easing between three 120ms fills.
 fn dismiss_button(
     tokens: Tokens,
     icon: &'static str,
@@ -452,8 +450,8 @@ impl<'a, Message: 'a> From<MinHeight<'a, Message>> for Element<'a, Message> {
     }
 }
 
-/// Draws a dismissed toast along the `.slint`'s 450ms toss, fading it as it
-/// goes and collapsing the slot it leaves behind.
+/// Draws a dismissed toast along a 450ms toss, fading it as it goes and
+/// collapsing the slot it leaves behind.
 struct Toss<'a, Message> {
     content: Element<'a, Message>,
     falling: bool,
@@ -732,8 +730,7 @@ impl<'a, Message: Clone + 'a> From<Toss<'a, Message>> for Element<'a, Message> {
     }
 }
 
-/// One running task: `TaskItem` in `globals/tasks.slint`, with the two
-/// `TaskText` lookups resolved by the caller.
+/// One running task, with its two sentences resolved by the caller.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TaskItem {
     id: u64,
@@ -832,8 +829,7 @@ impl TaskItem {
     }
 }
 
-/// One notice: `NotificationItem` in `globals/notifications.slint`, with the two
-/// `NotificationText` lookups resolved by the caller.
+/// One notice, with its two sentences resolved by the caller.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct NotificationItem {
     id: u64,
@@ -906,8 +902,7 @@ impl NotificationItem {
     }
 }
 
-/// The 4px progress strip at the bottom of a task card: `TaskBar` in the
-/// `.slint` file.
+/// The 4px progress strip at the bottom of a task card.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TaskBar {
     value: f32,
@@ -916,7 +911,7 @@ pub struct TaskBar {
 }
 
 impl TaskBar {
-    /// The `.slint` defaults: empty and not loading.
+    /// The defaults: empty and not loading.
     pub fn new() -> Self {
         Self {
             value: 0.0,
@@ -1152,7 +1147,7 @@ impl Default for TaskBar {
     }
 }
 
-/// One running task: `TaskRow` in the `.slint` file.
+/// One running task.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TaskRow<'a> {
     item: &'a TaskItem,
@@ -1313,7 +1308,7 @@ impl<'a> TaskRow<'a> {
     }
 }
 
-/// One floating preview of a running task: `TaskToast` in the `.slint` file.
+/// One floating preview of a running task.
 ///
 /// The card is [`TaskRow`]'s with a shadow; the entrance, the deadline and the
 /// body fade are the caller's, as the module documentation says.
@@ -1362,10 +1357,10 @@ impl<'a> TaskToast<'a> {
     }
 }
 
-/// One notification card: `NotificationRow` in the `.slint` file.
+/// One notification card.
 ///
-/// The `.slint` component carries properties that steer its own animations;
-/// they are kept as builders. `slide-distance`, `slide-on-exit`, `clearing` and
+/// The card carries properties that steer its own animations; they are kept as
+/// builders. `slide-distance`, `slide-on-exit`, `clearing` and
 /// `clear-index` shape the slide and stagger the row wraps, `fall-on-dismiss`
 /// turns its checkmark into the toss, `floating` draws this card's shadow and
 /// `fade-on-body-click` names the 160ms body fade left to the caller.
@@ -1655,8 +1650,8 @@ impl<'a> NotificationRow<'a> {
     }
 }
 
-/// One floating preview: `NotificationToast` in the `.slint` file, a
-/// [`NotificationRow`] with the toast's own configuration.
+/// One floating preview: a [`NotificationRow`] with the toast's own
+/// configuration.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NotificationToast<'a> {
     item: &'a NotificationItem,
@@ -1696,8 +1691,8 @@ impl<'a> NotificationToast<'a> {
     }
 }
 
-/// The floating previews in the window's top-right corner: `NotificationToasts`
-/// in the `.slint` file. Expiry leaves the centre untouched.
+/// The floating previews in the window's top-right corner. Expiry leaves the
+/// centre untouched.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct NotificationToasts {
     tasks: Vec<TaskItem>,
@@ -1705,7 +1700,7 @@ pub struct NotificationToasts {
 }
 
 impl NotificationToasts {
-    /// The `.slint` default: no previews.
+    /// The default: no previews.
     pub fn new() -> Self {
         Self::default()
     }
@@ -1779,8 +1774,8 @@ impl NotificationToasts {
     }
 }
 
-/// The notification centre: `NotificationOverlay` in the `.slint` file, a
-/// right-side panel like the news surface, over the shared scrim.
+/// The notification centre: a right-side panel like the news surface, over the
+/// shared scrim.
 ///
 /// The panel's 600ms `ease-out-quint` slide, its 300ms fade and the
 /// `clear-index * 40ms` stagger of Clear all are the caller's; so is keeping the
@@ -1794,7 +1789,7 @@ pub struct NotificationOverlay {
 }
 
 impl NotificationOverlay {
-    /// The `.slint` default: closed.
+    /// The default: closed.
     pub fn new() -> Self {
         Self::default()
     }
@@ -2198,7 +2193,7 @@ mod tests {
     }
 
     #[test]
-    fn the_toss_follows_the_slint_parabola() {
+    fn the_toss_follows_the_parabola() {
         let (dx, dy, rotation, alpha) = fall_pose(1.0);
         assert!((dx + 279.0).abs() < 0.01);
         assert!((dy - 436.5).abs() < 0.01);

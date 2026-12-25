@@ -2,19 +2,17 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/settings/mod.rs`: the settings drawer's assembly, and the eight
-//! sections writing back to `Shared::config`.
+//! The settings drawer's assembly, and the eight sections writing back to
+//! `Shared::config`.
 //!
-//! The `.slint` translated the drawer in both directions: `apply_config` wrote
-//! every `AppConfig` property when the drawer opened, `collect_config` read them
-//! back on `changed`. Here [`SettingsBinding::view`] projects `Shared::config`
+//! [`SettingsBinding::view`] projects `Shared::config`
 //! into the eight `*_config` structs the ported sections take — once per frame,
 //! since each section's `view` borrows the config and not itself — and
 //! [`SettingsBinding::update`] writes the section a press came from back into the
 //! config, then asks [`ConfigBinding::changed`] for the save it owes.
 //!
-//! Beyond the fields, the binding answers the actions the `.slint` wired to
-//! `AppConfig`: the two pickers (data root and background image), the Java scan
+//! Beyond the fields, the binding answers the settings' actions: the two pickers
+//! (data root and background image), the Java scan
 //! and its enable/disable switches, the music folder, the links and licences,
 //! and the scroll-spy/scroll-to pair for the drawer's body. The drawer's
 //! entrance belongs to the shell, which draws the scrim and owns the layer the
@@ -253,7 +251,7 @@ impl SettingsBinding {
     }
 
     /// The drawer opened: re-measure the body, restore the scroll position it was
-    /// left at and start the Java scan the `.slint`'s `init` ran.
+    /// left at and start the Java scan.
     pub fn opened(&mut self, shared: &Shared) -> Task<Message> {
         self.section_tops = None;
         self.scroll = None;
@@ -314,8 +312,7 @@ impl SettingsBinding {
             background_camera_move: config.appearance.background_camera_move,
             background_parallax: config.appearance.background_parallax,
             // The 3D world is gone, so there is never a camera to move: the row
-            // stays where the `.slint` had it and greys out, which is what the
-            // original did on a machine with no OpenGL.
+            // stays where it is and greys out.
             software_only: true,
         };
         let audio = AudioConfig {
@@ -1057,7 +1054,7 @@ pub enum Message {
 }
 
 /// `"854"` to `854`; a field the user cleared or filled with something that is
-/// not a number keeps the previous value, as the `.slint` did.
+/// not a number keeps the previous value.
 fn parse_usize(text: &str) -> Option<usize> {
     text.trim().parse().ok()
 }

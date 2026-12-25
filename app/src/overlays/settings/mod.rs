@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/settings.slint`: the settings drawer.
+//! The settings drawer.
 //!
 //! The section list, the scrolling body and the entrance never change shape, so
 //! the drawer is one component: [`SettingsOverlay`]. Its eight section bodies are
@@ -10,8 +10,8 @@
 //! [`Message`] carries their messages back — and the eight titles are the same
 //! strings the sidebar's nav items read.
 //!
-//! Three things the `.slint` derives from its own layout have no iced
-//! counterpart and are handed to the caller:
+//! Three things derived from the layout have no iced counterpart and are handed
+//! to the caller:
 //!
 //! * **The scroll-spy.** `active-index` reads each section's measured `y`
 //!   against the viewport's `content-y`. iced only measures while laying out, so
@@ -110,7 +110,7 @@ const BODY_PADDING_BOTTOM: f32 = 24.0;
 const BODY_PADDING_LEFT: f32 = 16.0;
 const BODY_SPACING: f32 = 24.0;
 
-/// The sidebar's icons, in the `.slint` order: general, launch, java,
+/// The sidebar's icons, in order: general, launch, java,
 /// appearance, audio, download, accessibility, about.
 pub const SECTION_ICONS: [&str; 8] = [
     "house",
@@ -281,7 +281,7 @@ impl<'a> SettingsSection<'a> {
         self
     }
 
-    /// The `@children`, which the `.slint` writes inline.
+    /// The drawer's body.
     pub fn body(mut self, body: impl Into<Element<'a, Message>>) -> Self {
         self.body = Some(body.into());
         self
@@ -777,8 +777,7 @@ pub enum Message {
         content_height: f32,
         viewport_height: f32,
     },
-    /// `closed`: a click landed on the game screen outside the drawer. The
-    /// `.slint` raises it from its own full-size `outside-touch`; here the shell
+    /// `closed`: a click landed on the game screen outside the drawer. The shell
     /// that composites the drawer over the screen raises it, and the drawer
     /// never emits it.
     Closed,
@@ -852,9 +851,9 @@ mod tests {
         assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
     }
 
-    /// The nav rows carry the eight icons of the `.slint`, in its order.
+    /// The nav rows carry the eight icons, in order.
     #[test]
-    fn the_nav_rows_use_the_slint_icons() {
+    fn the_nav_rows_use_the_design_icons() {
         assert_eq!(SECTION_ICONS.len(), 8);
         assert_eq!(SECTION_ICONS[0], "house");
         assert_eq!(SECTION_ICONS[7], "about");

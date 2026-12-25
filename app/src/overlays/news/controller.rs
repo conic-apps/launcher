@@ -2,27 +2,22 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/news/`: the news overlay's list half — the two feeds, the flow
+//! The news overlay's list half — the two feeds, the flow
 //! of cards over them, its geometry and its images.
 //!
-//! The feeds and the filter over them are [`NewsSession`], the same domain the
-//! Slint adapter dereferenced to; what this module adds is the projection the
-//! `.slint` globals carried: `NewsState.cards`, `NewsState.list-height` and
-//! `NewsState.loading`, read back through [`News::cards`], [`News::list_height`]
-//! and [`News::loading`].
+//! The feeds and the filter over them are [`NewsSession`]; what this module adds
+//! is the projection behind them — `cards`, `list_height` and `loading`, read back
+//! through [`News::cards`], [`News::list_height`] and [`News::loading`].
 //!
-//! # What the `.slint` did, and where each part becomes
+//! # How it works
 //!
-//! * `load-feeds` — [`Message::Opened`], which claims the one fetch through
-//!   `NewsSession::begin_load` and reports the two results as
-//!   [`Message::FeedsArrived`]. The `.slint` also reset the flow's scroll on
-//!   open; iced's `scrollable` owns its offset, so the caller keeps the
-//!   `scrollable::Id` and that one edge stays with it.
-//! * `rebuild` — [`News::relayout`], which walks the active feed's filtered
-//!   entries, gives every card its `y`, `height` and `in_view`, and memos the
-//!   images. The slint adapter positioned the cards absolutely because a Slint
-//!   layout cannot be asked which part of a long list a viewport is over;
-//!   [`NewsCard::in_view`] survives as the culling flag, and
+//! * [`Message::Opened`] claims the one fetch through `NewsSession::begin_load`
+//!   and reports the two results as [`Message::FeedsArrived`]. iced's `scrollable`
+//!   owns its offset, so the caller keeps the `scrollable::Id` and resets the
+//!   flow's scroll itself.
+//! * [`News::relayout`] walks the active feed's filtered entries, gives every
+//!   card its `y`, `height` and `in_view`, and memos the images.
+//!   [`NewsCard::in_view`] is the culling flag, and
 //!   `news_panel::NewsListPanel` filters on it before it stacks anything.
 //! * `list-resized` / `list-scrolled` — [`Message::Resized`] and
 //!   [`Message::Scrolled`], the second carrying the scroller's offset and height.
@@ -143,8 +138,8 @@ impl News {
 
     /// `NewsSearch.type-chips`, `year-chips`, `month-chips`, in that order.
     ///
-    /// The geometry the `.slint` measured from the chips' preferred widths is not
-    /// here: iced publishes no measured width, so the rows size themselves.
+    /// The chips' measured geometry is not here: iced publishes no measured width,
+    /// so the rows size themselves.
     pub fn chips(&self) -> &NewsChips {
         &self.chips
     }
@@ -213,13 +208,13 @@ impl News {
         self.session.kind()
     }
 
-    /// `@tr("News")` / `@tr("Changelogs")`: the header bar's title for the feed
+    /// `News` / `Changelogs`: the header bar's title for the feed
     /// on screen.
     pub fn title<'a>(&self, catalog: Lang) -> &'a str {
         match self.session.kind() {
-            // The `.slint`'s `@tr("News")` has no explicit context, so it resolves
-            // in the panel's own: `NewsText` carries the pair with an empty
-            // translation, which would print English in every language.
+            // The news title has no explicit context, so it resolves in the panel's
+            // own: `NewsText` carries the pair with an empty translation, which
+            // would print English in every language.
             NewsKind::News => crate::i18n::news::news_list_panel::news_in(catalog),
             NewsKind::Changelog => crate::i18n::news::news_text::changelogs_in(catalog),
         }
@@ -316,8 +311,8 @@ impl News {
         log::info!("Fetching the Mojang news feed and the Java changelog index");
         Task::perform(
             async {
-                // Sequential, as the Slint adapter fetched them: the two hosts
-                // are different, and a failure in one must not cancel the other.
+                // Sequential: the two hosts are different, and a failure in one
+                // must not cancel the other.
                 let news = news::fetch_news().await.map_err(|error| error.to_string());
                 let changelogs = news::fetch_changelogs()
                     .await

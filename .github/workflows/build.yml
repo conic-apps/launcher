@@ -75,16 +75,15 @@ jobs:
         with:
           submodules: recursive
 
-      # The Slint/winit stack. None of these are declared anywhere in the
+      # The winit stack. None of these are declared anywhere in the
       # build, so a missing one only shows up as a link error deep in a release
       # build:
       #   pkg-config          — all three build scripts below go through it
       #   libfontconfig1-dev  — `fontique` -> `yeslogic-fontconfig-sys`
       #   libasound2-dev      — `alsa-sys`, via `cpal` in the music player
-      #   libudev-dev         — `libudev-sys`, via `i-slint-backend-linuxkms`
-      # Vulkan, xkbcommon and the X11 libraries are opened by wgpu, winit and
-      # Skia at runtime rather than linked, so they are runtime dependencies of
-      # the package and not build dependencies of the crate.
+      # Vulkan, xkbcommon and the X11 libraries are opened by wgpu and winit at
+      # runtime rather than linked, so they are runtime dependencies of the
+      # package and not build dependencies of the crate.
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -355,12 +354,10 @@ jobs:
         with:
           cache-on-failure: true
 
-      # No dependency install step, unlike the Linux job: the Slint/winit stack
-      # needs `pkg-config`, `libfontconfig1-dev`, `libasound2-dev` and
-      # `libudev-dev`, none of which exist here. What a Windows build does need is
-      # already in the image — Visual Studio's C++ toolset and the Windows SDK for
-      # `cc`, and prebuilt Skia binaries from `skia-bindings`' `binary-cache`,
-      # which has `aarch64-pc-windows-msvc` releases.
+      # No dependency install step, unlike the Linux job: the winit stack needs
+      # `pkg-config`, `libfontconfig1-dev` and `libasound2-dev`, none of which
+      # exist here. What a Windows build does need is already in the image —
+      # Visual Studio's C++ toolset and the Windows SDK for `cc`.
       #
       # WiX is the one thing not in the image, and it is installed as a .NET tool
       # (v6, `dotnet tool install`) rather than taken from the image, for three

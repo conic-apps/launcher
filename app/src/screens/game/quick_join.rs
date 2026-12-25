@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/game/quick-join.slint`: the worlds and servers the current instance
+//! The worlds and servers the current instance
 //! can start into, one list at a time behind two tabs.
 //!
 //! The capability comes from the version, which Rust resolves, so the panel only
@@ -18,8 +18,8 @@
 //!   `ease-out-quad`; its disabled 55% is a renderer group over the whole row.
 //! * `overflow: elide` on the name and the description: a line too long is
 //!   clipped rather than ended in an ellipsis.
-//! * `item.icon` with `image-fit: cover` clips square in iced, where the `.slint`
-//!   file's rounded `clip: true` keeps the box's 6px corners.
+//! * `item.icon` with `image-fit: cover` clips square in iced rather than keeping
+//!   the box's 6px corners.
 
 use crate::graphics::Tokens;
 use crate::graphics::widgets::{AppIcon, Loading, ScrollView};
@@ -107,7 +107,7 @@ const ICON_SERVER: &str = "server";
 const ICON_SAVE: &str = "save";
 const ICON_WARNING: &str = "warning";
 
-/// `@tr("Recent worlds")` and `@tr("Recent servers")`. The iced frontend has no
+/// `Recent worlds` and `Recent servers`. The iced frontend has no
 /// message catalogue yet, so the source strings stand in for the translations.
 fn tab_worlds() -> &'static str {
     crate::i18n::game::quick_join_panel::recent_worlds()
@@ -116,7 +116,7 @@ fn tab_servers() -> &'static str {
     crate::i18n::game::quick_join_panel::recent_servers()
 }
 
-/// `@tr("No worlds yet")` and `@tr("No servers yet")`.
+/// `No worlds yet` and `No servers yet`.
 fn no_worlds() -> &'static str {
     crate::i18n::game::quick_join_panel::no_worlds_yet()
 }
@@ -124,13 +124,12 @@ fn no_servers() -> &'static str {
     crate::i18n::game::quick_join_panel::no_servers_yet()
 }
 
-/// `@tr("Quick join is not available for this version")`.
+/// `Quick join is not available for this version`.
 fn unavailable() -> &'static str {
     crate::i18n::game::quick_join_panel::quick_join_is_not_available_for_this_version()
 }
 
-/// This panel's messages. Both are `GameState` writes the `.slint` file makes
-/// from its own areas.
+/// This panel's messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
     /// `GameState.quick-join-mode`: the list on show.
@@ -140,8 +139,7 @@ pub enum Message {
     Join { kind: Kind, index: usize },
 }
 
-/// What a row is, and which of the two tabs is on show: `"world"` or `"server"`
-/// in the `.slint` file.
+/// What a row is, and which of the two tabs is on show: `"world"` or `"server"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     World,
@@ -159,7 +157,7 @@ pub enum Support {
     Unsupported,
 }
 
-/// One world or server the panel lists — `QuickJoinItem` in `globals/game.slint`.
+/// One world or server the panel lists.
 #[derive(Debug, Clone)]
 pub struct QuickJoinItem<'a> {
     /// `kind`, which picks the glyph, the play time and what a click launches.
@@ -567,7 +565,7 @@ pub struct QuickJoinPanel<'a> {
 }
 
 impl<'a> QuickJoinPanel<'a> {
-    /// The `.slint` component's defaults: both lists behind the worlds tab,
+    /// The defaults: both lists behind the worlds tab,
     /// nothing loaded and an instance that cannot launch yet.
     pub fn new() -> Self {
         Self {

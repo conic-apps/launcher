@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `dialogs/launch-errors.slint`: the four dialogs the launch screen raises when
+//! The four dialogs the launch screen raises when
 //! it cannot start a game.
 //!
 //! Each is built on the same [`PopupDialog`] shell as the confirmations: a
@@ -16,7 +16,7 @@ use iced::Element;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{DialogButton, DialogButtonKind, PopupDialog};
 
-/// The `.slint` strings, kept as written for an untranslated locale.
+/// The strings, kept as written for an untranslated locale.
 fn no_account() -> &'static str {
     crate::i18n::launch::launch_dialogs::to_launch_the_game_you_must_have_added_at_least_one_account(
     )
@@ -78,7 +78,7 @@ pub struct LaunchErrorDialogs {
 }
 
 impl LaunchErrorDialogs {
-    /// The `.slint` default for any of the four: closed.
+    /// A fresh dialog, closed.
     pub fn new(error: LaunchError) -> Self {
         Self {
             error,

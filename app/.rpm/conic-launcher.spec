@@ -55,7 +55,7 @@ Source0:        %{name}-%{version}.tar.gz
 #   x11rb           (pure Rust, libxcb)        libxcb
 #   winit           (xkbcommon-dl)             libxkbcommon, libxkbcommon-x11
 #   winit           (wayland-backend)          libwayland-client, libwayland-egl
-#   i-slint-renderer-skia / glutin            libGL, libEGL
+#   glutin (the GL backend)                   libGL, libEGL
 #
 # The sonames are required rather than the distribution's package names, which is
 # both what `find-requires` emits and the only spelling that survives a rename:

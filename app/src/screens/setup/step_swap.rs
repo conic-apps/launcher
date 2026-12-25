@@ -6,13 +6,11 @@
 //! one 80ms leave behind the one the state asks for, and the slide the swap
 //! plays.
 //!
-//! Both `.slint` flows — the wizard's step card and the add-account step — keep
-//! five private properties for it (`shown`, `direction`, `leaving`, `leave-armed`,
-//! `enter-armed`, `arrive-phase`) and two `Timer`s. The state is the same in both,
-//! so it is one type here; what differs is only how a caller derives the
-//! direction, which is why [`StepSwap::go`] takes it.
+//! Both flows — the wizard's step card and the add-account step — keep the same
+//! state and two timers, so it is one type here; what differs is only how a caller
+//! derives the direction, which is why [`StepSwap::go`] takes it.
 //!
-//! A `.slint` `Timer` has no counterpart in a `view`: iced runs a delay as a
+//! A timer has no counterpart in a `view`: iced runs a delay as a
 //! [`Task`](iced::Task) the caller schedules. So neither method starts a timer —
 //! each says whether a half of the beat is now running and how long it lasts, and
 //! the screen turns that into `Task::perform(sleep(..), ..)` and calls back in

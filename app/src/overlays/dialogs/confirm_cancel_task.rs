@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `dialogs/confirm-cancel-task.slint`: the prompt raised before a task that has
+//! The prompt raised before a task that has
 //! run for more than ten seconds is stopped. Shorter tasks are stopped at once by
 //! the task service, which is where that threshold lives.
 
@@ -12,12 +12,12 @@ use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
 
-/// `@tr("ConfirmCancelTask" => "Keep waiting")`.
+/// `Keep waiting`.
 fn cancel() -> &'static str {
     crate::i18n::dialogs::confirm_cancel_task::keep_waiting()
 }
 
-/// `@tr("ConfirmCancelTask" => "Stop task")`.
+/// `Stop task`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::confirm_cancel_task::stop_task()
 }
@@ -29,7 +29,7 @@ pub struct ConfirmCancelTask {
 }
 
 impl ConfirmCancelTask {
-    /// The `.slint` defaults: closed.
+    /// The defaults: closed.
     pub fn new() -> Self {
         Self::default()
     }
@@ -61,7 +61,7 @@ pub enum Message {
     Confirm,
 }
 
-/// `@tr("ConfirmCancelTask" => "Stop the task?")`.
+/// `Stop the task?`.
 fn title() -> &'static str {
     crate::i18n::dialogs::confirm_cancel_task::stop_the_task()
 }

@@ -2,17 +2,15 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/components/card.slint`: one card of a content grid, shared by all
+//! One card of a content grid, shared by all
 //! nine lists.
 //!
 //! Three overlapping boxes — the icon, the info block pulled 8px back over it,
 //! and the action column on the trailing edge — plus the tag pills at the foot
 //! of the info block.
 //!
-//! The `.slint` placed the card by hand (`x`, `y`, `width`, `height` from
-//! [`ContentCard`]) because Rust computes the columns from the panel width. iced
-//! has no absolute positioning: a grid stacks rows, so the four geometry fields
-//! are kept and read as the card's size, and their position belongs to the
+//! iced has no absolute positioning: a grid stacks rows, so the four geometry
+//! fields are kept and read as the card's size, and their position belongs to the
 //! caller's layout.
 //!
 //! The pointer lives in [`CardWidget`], which owns the 200ms ease-out-quad
@@ -21,9 +19,9 @@
 //! position to the two action glyphs or to `select`, and a disabled mod is
 //! dimmed through a renderer group rather than its colours.
 //!
-//! The `@tr()` lookups the `TagChip` did (`ContentText.save-tag`, the
-//! "last played:" label and `GameTime.last-played`) are the caller's: it hands
-//! the finished words in [`CardTag::label`] and [`CardTag::text`].
+//! The translated words (`save-tag`, the "last played:" label and the last-played
+//! sentence) are the caller's: it hands the finished words in [`CardTag::label`]
+//! and [`CardTag::text`].
 
 use std::time::Duration;
 
@@ -42,7 +40,7 @@ use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Loading;
 
-/// The `.slint`'s `icon-size: 72px` default, and the saves' 64px.
+/// The default icon size, 72px, and the saves' 64px.
 const DEFAULT_ICON_SIZE: f32 = 72.0;
 
 /// `border-radius: 8px` on the card, its info block and the icon's left corners.
@@ -96,8 +94,7 @@ const SPINNER: f32 = 24.0;
 const SPINNER_STROKE: f32 = 4.0;
 const SPINNER_GAP: f32 = 8.0;
 
-/// The `.slint`'s `subtitle-style`, a plain string there because the two variants
-/// are the only values Rust ever assigned it.
+/// The subtitle style, one of two variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SubtitleStyle {
     /// `"authors"`: content lists, whose subtitle names a project's authors.
@@ -107,9 +104,9 @@ pub enum SubtitleStyle {
     Folder,
 }
 
-/// One pill of a card's tag row, `CardTag` in `ui/globals/content.slint`.
+/// One pill of a card's tag row.
 ///
-/// `kind` carries the `.slint` string verbatim (`"loader-forge"`, `"version"`,
+/// `kind` carries the kind string verbatim (`"loader-forge"`, `"version"`,
 /// `"game-mode-survival"`, `"last-played"`, …) because it picks both the pill's
 /// colour and whether it is a pill at all.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -118,7 +115,7 @@ pub struct CardTag {
     pub text: String,
     /// A dimmed prefix drawn with no gap, such as the saves' "last played:".
     pub label: String,
-    /// The `.slint` `kind` string.
+    /// The kind string.
     pub kind: String,
     /// When `kind` is `"last-played"`, the parts the caller formats from.
     pub time_kind: String,
@@ -138,7 +135,7 @@ impl CardTag {
         }
     }
 
-    /// The `.slint`'s `resolved`: `label + text`, the label the caller translated.
+    /// `label + text`, the label the caller translated.
     fn resolved(&self) -> String {
         format!("{}{}", self.label, self.text)
     }
@@ -179,8 +176,7 @@ impl CardTag {
     }
 }
 
-/// `ContentCard` in `ui/globals/content.slint`: one card's data, placed by the
-/// caller's grid.
+/// One card's data, placed by the caller's grid.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ContentCard {
     pub x: f32,
@@ -238,7 +234,7 @@ pub struct Card {
 }
 
 impl Card {
-    /// The `.slint` defaults: a 72px icon, interactive, the authors' subtitle.
+    /// The defaults: a 72px icon, interactive, the authors' subtitle.
     pub fn new(card: ContentCard) -> Self {
         Self {
             card,
@@ -268,7 +264,7 @@ impl Card {
         self
     }
 
-    /// `hover-area.has-hover`, which the `.slint` read from its own `TouchArea`.
+    /// Whether the pointer is over the card.
     pub fn hovered(mut self, hovered: bool) -> Self {
         self.hovered = hovered;
         self
@@ -899,7 +895,7 @@ fn mix_color(from: Color, to: Color, value: f32) -> Color {
     }
 }
 
-/// The `.slint`'s `TagChip`: a 13px pill centred in a 16px line, or bare text.
+/// A tag chip: a 13px pill centred in a 16px line, or bare text.
 fn tag_chip(tag: &CardTag, tokens: Tokens) -> Element<'static, Message> {
     let pill = tag.is_pill();
     let words = tag.resolved();
@@ -1113,7 +1109,7 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_subtitle_and_a_favorite_column_keep_the_slint_shape() {
+    fn a_folder_subtitle_and_a_favorite_column_keep_the_shape() {
         let mut card = ContentCard::new("World", 300.0, 64.0);
         card.has_subtitle = true;
         card.subtitle = "saves/World".into();

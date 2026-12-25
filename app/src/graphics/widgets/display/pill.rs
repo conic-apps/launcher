@@ -2,18 +2,17 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `display/pill-face.slint`: one face of a cross-faded pill button.
+//! One face of a cross-faded pill button.
 //!
 //! The face lays out its own row instead of leaning on `row!` because
 //! `side-padding` insets the row on each side and the pill sizes itself from
 //! what is left of it: a longer translation widens the pill rather than having
-//! its label elided. In iced that width is the row's measured width, so a
-//! parent that shrink-wraps the face gets `pill-width` without the `.slint`
-//! component having to publish it.
+//! its label elided. The width is the row's measured width, so a parent that
+//! shrink-wraps the face gets the pill's width without the face having to
+//! publish it.
 //!
-//! The glyph arrives as an [`Element`]: `display/app-icon.slint` has no port
-//! yet, and the icon's artwork belongs to it. Everything the face decides about
-//! the glyph — its box, and the colour it inherits — stays here.
+//! The glyph arrives as an [`Element`]; everything the face decides about it —
+//! its box, and the colour it inherits — stays here.
 
 use std::borrow::Cow;
 

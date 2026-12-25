@@ -2,14 +2,14 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `overlays/account-summary.slint`: the panel the title bar's account chip opens
+//! The panel the title bar's account chip opens
 //! — the current account, the other stored ones and the way into the add-account
 //! dialog.
 //!
 //! `AccountSummaryState` is not a type of its own: every field of it is a property
 //! here, and its callbacks are [`Message`]'s variants.
 //!
-//! What the `.slint` owns and iced cannot, and what stands in for it:
+//! What iced cannot express here, and what stands in for it:
 //!
 //! * The phase machine (`closed`/`starting`/`shown`/`leaving`) with its two
 //!   `Timer`s, and the panel's 190ms grow plus its 140ms collapse over
@@ -20,8 +20,7 @@
 //! * `natural-height`'s `min(content, window - top - gap - 12)`: a `view` cannot
 //!   measure its content, so the panel is capped at that height and shrink-wraps
 //!   whatever it is given; the scroll area clips the rest and the bar appears once
-//!   the content outgrows the cap, where the `.slint` gates it on
-//!   `panel-height < natural-height`.
+//!   the content outgrows the cap.
 //! * `drop-shadow-blur: 12px`: iced's `Shadow` has no blur radius to give a
 //!   container, so the panel is drawn without its shadow.
 //! * The 120ms card fill and the 100ms row fills. The resting and hovered colours
@@ -29,9 +28,8 @@
 //! * `scroll-event => { accept }` on the scrim. A press reaches it and closes the
 //!   panel; the wheel is not taken, so it still reaches the screen behind.
 //! * The `accessible-label`s. A hand-written widget reports nothing unless it
-//!   implements iced's accessibility, which is the open decision recorded in
-//!   `iced-ui/MIGRATION.md`; the strings a caller would hand to a screen reader
-//!   are `summary_text::kind`'s and the account's own name.
+//!   implements iced's accessibility; the strings a caller would hand to a screen
+//!   reader are `summary_text::kind`'s and the account's own name.
 
 use std::time::Duration;
 
@@ -40,7 +38,7 @@ use iced::{
     Alignment, Background, Border, Color, Element, Length, Padding, Pixels, Shadow, Size, Vector,
 };
 
-use crate::graphics::slint_mix;
+use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Reveal;
 use crate::graphics::widgets::{AccountAvatar, AppIcon, ScrollView};
@@ -100,7 +98,7 @@ const DETAIL_ICON_ALPHA: f32 = 0.45;
 const DETAIL_SIZE: f32 = 11.0;
 const DETAIL_ALPHA: f32 = 0.75;
 
-/// `@tr("AccountSummary" => "Other accounts")` and its 10.5px line.
+/// `Other accounts` and its 10.5px line.
 fn other_accounts() -> &'static str {
     crate::i18n::account::account_summary::other_accounts()
 }
@@ -111,7 +109,7 @@ fn add_account() -> &'static str {
     crate::i18n::account::account_summary::add_account()
 }
 
-/// The sentences the card and the rows share, in the overlay's `@tr` context.
+/// The sentences the card and the rows share.
 pub mod summary_text {
     use super::year_month_day;
 
@@ -159,7 +157,7 @@ pub struct SummaryDetail {
 }
 
 impl SummaryDetail {
-    /// The `.slint`'s two properties.
+    /// A detail row.
     pub fn new(icon: impl Into<String>, value: impl Into<String>) -> Self {
         Self {
             icon: icon.into(),
@@ -197,7 +195,7 @@ pub struct CurrentAccountCard {
 }
 
 impl CurrentAccountCard {
-    /// The `.slint` defaults: no name, no head, an offline login.
+    /// The defaults: no name, no head, an offline login.
     pub fn new() -> Self {
         Self {
             name: String::new(),
@@ -281,9 +279,9 @@ impl CurrentAccountCard {
         .padding(Padding::from(CARD_INSET));
 
         PressableFill::new(body)
-            .rest(slint_mix(tokens.mantle, tokens.lavender, 0.9))
-            .hover(slint_mix(tokens.mantle, tokens.lavender, 0.82))
-            .press(slint_mix(tokens.mantle, tokens.lavender, 0.78))
+            .rest(color_mix(tokens.mantle, tokens.lavender, 0.9))
+            .hover(color_mix(tokens.mantle, tokens.lavender, 0.82))
+            .press(color_mix(tokens.mantle, tokens.lavender, 0.78))
             .border(Border {
                 color: Color::TRANSPARENT,
                 width: 0.0,
@@ -311,7 +309,7 @@ pub struct SummaryAccountRow {
 }
 
 impl SummaryAccountRow {
-    /// The `.slint`'s `account` property.
+    /// A row for `account`.
     pub fn new(account: SummaryAccount) -> Self {
         Self {
             account,
@@ -390,7 +388,7 @@ pub struct AccountSummary {
 }
 
 impl AccountSummary {
-    /// The `.slint` defaults: no top inset, closed, no account.
+    /// The defaults: no top inset, closed, no account.
     pub fn new() -> Self {
         Self {
             top: 0.0,
@@ -500,7 +498,7 @@ impl AccountSummary {
         .width(Length::Fixed(PANEL_WIDTH))
         .max_height(cap)
         .style(move |_| container::Style {
-            background: Some(Background::Color(slint_mix(
+            background: Some(Background::Color(color_mix(
                 tokens.base,
                 tokens.lavender,
                 PANEL_TINT,
@@ -737,7 +735,7 @@ mod tests {
     }
 
     #[test]
-    fn the_two_sentences_are_the_slints() {
+    fn the_two_sentences() {
         assert_eq!(summary_text::kind("Microsoft", ""), "Microsoft");
         assert_eq!(
             summary_text::kind("Yggdrasil", "example.org"),

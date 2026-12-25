@@ -2,19 +2,17 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/launch-screen.slint`: the launch in progress — avatar, instance name
+//! The launch in progress — avatar, instance name
 //! and version, the progress panel, the account summary and a cancel button, in
 //! a centred column.
 //!
 //! The entrance is two beats: the avatar appears at the centre of the screen with
 //! a fade and an `EaseOutBack` scale, then after 470ms rises into the column's
 //! 52px slot while the other blocks fade in and rise or sink from their 24px
-//! offsets. The `.slint` flew the avatar in from the title bar when the launch
-//! came from the game screen; that leg is gone.
+//! offsets.
 //!
-//! `LaunchState.description()` is a function on a global, so the port carries it
-//! as [`LaunchData::description`]: the same wording, with the substitutions the
-//! `.slint` builds. The account grid measures its labels, the progress panel
+//! [`LaunchData::description`] carries the wording, with the substitutions. The
+//! account grid measures its labels, the progress panel
 //! eases its height between 58px and 50px, and the cancel button owns its
 //! entrance, its 200ms hover/press transition and its hit target.
 
@@ -46,7 +44,7 @@ use crate::shell::Message as AppMessage;
 const AVATAR_SLOT: f32 = 52.0;
 /// The avatar's `size` once beat one is over.
 const HERO_SIZE: f32 = 48.0;
-/// The scale beat one starts from: Slint grew the avatar from 8px to 48px.
+/// The scale beat one starts from: the avatar grows from 8px to 48px.
 const HERO_START_SCALE: f32 = 8.0 / HERO_SIZE;
 /// Beat one's duration, chosen for `EaseOutBack` to read as a pop rather than a
 /// snap.
@@ -140,7 +138,7 @@ pub enum ProgressKind {
 }
 
 impl ProgressKind {
-    /// The name the `.slint` compares against.
+    /// The stage's name.
     #[allow(dead_code)]
     pub const fn name(self) -> &'static str {
         match self {
@@ -158,7 +156,7 @@ impl ProgressKind {
     }
 
     /// The inverse of [`ProgressKind::name`]; an unknown stage falls back to
-    /// `Preparing`, as the `.slint`'s `description()` does.
+    /// `Preparing`.
     pub fn from_name(name: &str) -> Self {
         match name {
             "waiting-tasks" => Self::WaitingTasks,

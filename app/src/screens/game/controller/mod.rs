@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/screens/game/`: the current instance's summary and the instance list, as
+//! The current instance's summary and the instance list, as
 //! the game screen reads them.
 //!
 //! The screen draws two things — the summary card on the left and the grouped
@@ -12,8 +12,8 @@
 //! the message the app routes.
 //!
 //! [`Listing`] owns the list half; this module owns the summary and the two
-//! projections the screen cannot make itself, because they are `@tr` lookups:
-//! `GameTime.last-played` and the playtime pair.
+//! projections the screen cannot make itself, because they are translated
+//! lookups: the last-played sentence and the playtime pair.
 //!
 //! What is not here, and where each goes:
 //!
@@ -204,8 +204,8 @@ impl Game {
 
 /// The instance list's context menu, as the layer mounts it.
 ///
-/// Every label is `@tr` in `instance-menu.slint`; the anchor is where the card was
-/// right-clicked, which the screen reports and the shell keeps.
+/// Every label is translated; the anchor is where the card was right-clicked,
+/// which the screen reports and the shell keeps.
 pub fn instance_menu(
     shared: &Shared,
     instance: Option<&instance::Instance>,

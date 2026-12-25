@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `account-details/account-details-summary.slint`: the account's head band —
+//! The account's head band —
 //! the avatar, the name and the auth details — edge to edge under the title bar
 //! so the two read as one.
 //!
@@ -14,7 +14,7 @@ use std::borrow::Cow;
 use iced::widget::{column, container, image, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels};
 
-use crate::graphics::slint_mix;
+use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
 
@@ -62,7 +62,7 @@ pub struct DetailItem<'a> {
 }
 
 impl<'a> DetailItem<'a> {
-    /// The `.slint` defaults: `flexible: false`.
+    /// The defaults: `flexible: false`.
     pub fn new(icon: &'a str, label: impl Into<Cow<'a, str>>) -> Self {
         Self {
             icon,
@@ -123,7 +123,7 @@ pub struct AccountDetailsSummary<'a> {
 }
 
 impl<'a> AccountDetailsSummary<'a> {
-    /// The `.slint` defaults: an offline account with nothing filled in.
+    /// The defaults: an offline account with nothing filled in.
     pub fn new() -> Self {
         Self {
             name: Cow::Borrowed(""),
@@ -255,7 +255,7 @@ impl<'a> AccountDetailsSummary<'a> {
         .width(Length::Fill)
         .height(Length::Fixed(BAND_HEIGHT))
         .style(move |_| container::Style {
-            background: Some(Background::Color(slint_mix(
+            background: Some(Background::Color(color_mix(
                 tokens.mantle,
                 tokens.lavender,
                 BAND_TINT,
@@ -340,7 +340,7 @@ mod tests {
     }
 
     #[test]
-    fn the_three_sentences_are_the_slints() {
+    fn the_three_sentences() {
         assert_eq!(auth_icon("Microsoft"), "logo-microsoft");
         assert_eq!(auth_icon("Yggdrasil"), "server");
         assert_eq!(auth_icon("Offline"), "cloud-offline-outline");

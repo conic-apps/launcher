@@ -2,45 +2,35 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/crash/` and `globals/crash.slint`: the crash overlay — the report
-//! a game that died abnormally leaves behind, the notice it posts, and the
-//! combined report the panel's one button writes.
+//! The crash overlay — the report a game that died abnormally leaves behind, the
+//! notice it posts, and the combined report the panel's one button writes.
 //!
-//! The Slint controller read the launch crate's session events, logged the crash,
-//! posted a `GameCrashed` notice whose click raised the overlay, and wrote one
-//! report with everything a helper needs. Nothing of that is a widget, so all of
-//! it is here; [`CrashBinding`] owns one [`Crash`] projection of a
+//! The launch crate's session events are read here, the crash is logged, a
+//! `GameCrashed` notice whose click raises the overlay is posted, and one report
+//! with everything a helper needs is written. Nothing of that is a widget, so all
+//! of it is here; [`CrashBinding`] owns one [`Crash`] projection of a
 //! [`CrashReport`], rebuilt when the overlay is raised.
 //!
-//! # What the Slint controller did, and where each becomes
-//!
-//! * `setup`'s `on_close` and `on_open_report` — [`Message::Close`] and
-//!   [`Message::OpenReport`], the two things the layer reports.
-//! * `show`, which wrote twenty `CrashState` properties — `Crash::show`, the
-//!   same writes against the projection. `exit-code` is kept apart from the
-//!   panel's `exit-code-number`/`exit-kind` because the `.slint` kept it apart:
-//!   the panel builds its own sentence through `CrashText.exit-line`, and the
-//!   combined report carries the raw line.
-//! * `setup`'s `sessions::observe` — [`CrashBinding::crashed`]. The one
-//!   subscriber to `launch::running` is `crate::services::accounts`'s subscription, so
-//!   the shell hands each event to both areas, which is what the Slint
-//!   `observe` registry fanned out to. The log line stays with the crash: it is
+//! * [`Message::Close`] and [`Message::OpenReport`] are the two things the layer
+//!   reports.
+//! * `Crash::show` writes the projection. The raw exit code is kept apart from
+//!   the panel's sentence, because the combined report carries the raw line.
+//! * [`CrashBinding::crashed`] handles a session event. The one subscriber to
+//!   `launch::running` is `crate::services::accounts`'s subscription, so the shell
+//!   hands each event to both areas. The log line stays with the crash: it is
 //!   logged when the crash is posted, not when the report is opened.
-//! * `reason_items`, `detail_lines`, `expand_tabs` and `log_line_kind` —
-//!   [`Crash::reason_items`], [`Crash::detail_lines`], [`expand_tabs`] and
-//!   [`log_line_kind`]. `CrashText`'s own pure functions (`summary`,
+//! * [`Crash::reason_items`], [`Crash::detail_lines`], [`expand_tabs`] and
+//!   [`log_line_kind`] do the parsing. The panel's own pure functions (`summary`,
 //!   `reason-line`, `exit-line`, `exit-kind`, `line-color`, `line-italic`) are
 //!   `crash_panel`'s, since the panel is their only caller.
-//! * `format_reasons`, the untranslated `RULE: fields` list the report carries —
-//!   [`format_reasons`].
-//! * `open_report`, which wrote the combined report into the launcher's log
-//!   directory and opened it — [`Crash::open_report`], the same two steps with
-//!   the same two failures logged.
+//! * [`format_reasons`] builds the untranslated `RULE: fields` list the report
+//!   carries.
+//! * [`Crash::open_report`] writes the combined report into the launcher's log
+//!   directory and opens it.
 //!
 //! # What is the caller's
 //!
-//! * The notice. `notifications::send(ui, notice)` posted it into the Slint
-//!   global; here the centre is `crate::services::notifications::Notifications`, so
+//! * The notice. The centre is `crate::services::notifications::Notifications`, so
 //!   [`CrashBinding::crashed`] returns the notice and the shell pushes it.
 //! * The click. `NoticeAction` is a `Box<dyn FnOnce() + Send>`, which cannot
 //!   produce a message, so the closure it builds only leaves the report in
@@ -90,8 +80,7 @@ use launch::crash::{CrashReport, Reason};
 use launch::running::SessionEvent;
 use shared::notification::{Notice, NoticeKind};
 
-/// Tabs become spaces: Slint skips a control character's glyph but keeps the
-/// advance of the missing glyph it was shaped as, which is no tab stop.
+/// Tabs become spaces: a tab stop four columns wide.
 const TAB_WIDTH: usize = 4;
 
 /// `CrashText.reason`: the manual-debug rule repeats the summary the report
@@ -102,9 +91,8 @@ const DEBUG_CRASH: &str = "DEBUG_CRASH";
 /// written from.
 ///
 /// A field that is not here is one neither the panel nor the report reads.
-/// `mono-family` is not one: Slint needed it named at runtime, and iced's
-/// [`Tokens::mono_font`](crate::graphics::Tokens::mono_font) already resolves the
-/// embedded face.
+/// `mono-family` is not one: [`Tokens::mono_font`](crate::graphics::Tokens::mono_font)
+/// already resolves the embedded face.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Crash {
     /// `visible`: up until the layer is dismissed.
@@ -174,8 +162,7 @@ impl Crash {
     /// `show`: writes the report into the projection and raises the overlay.
     ///
     /// The two memory fields are formatted here rather than in the panel because
-    /// the `.slint` formatted them in Rust: Slint cannot print a fixed number of
-    /// decimals.
+    /// they are formatted with a fixed number of decimals.
     pub fn show(&mut self, report: &CrashReport) {
         self.instance_name.clone_from(&report.instance_name);
         self.loader.clone_from(&report.loader);

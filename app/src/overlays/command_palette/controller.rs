@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/command_palette/mod.rs`: four modes over one list. The root mode
+//! Four modes over one list. The root mode
 //! offers the five fixed commands and, when the query matches none, the instance
 //! list; `launch-instance` offers the instances alone; `instance-actions` the five
 //! operations of one instance; `search-online` whatever Modrinth or CurseForge
@@ -10,15 +10,15 @@
 //! language change re-resolves them: [`palette`] resolves against the catalogue
 //! in `Shared::i18n` every time the layer builds the overlay.
 //!
-//! [`CommandPalette`] is the projection, owned by the shell; the methods named
-//! after the `.slint` controller's are its acts. What each one becomes:
+//! [`CommandPalette`] is the projection, owned by the shell; its methods are its
+//! acts:
 //!
 //! * `open` / `open_with` — the instance list is read on the runtime and the
 //!   projection is reset when it lands, so opening does not wait on a read of
 //!   every `instance.toml`: [`CommandPalette::open`] and [`Message::Instances`].
 //! * `toggle`, `close`, `enter_mode`, `enter_instance_actions`, `back_to_root` —
 //!   the same methods. The mode is one value and the way back is the root, which
-//!   is as deep as the `.slint` went; there is no stack to keep.
+//!   is one level deep; there is no stack to keep.
 //! * `rebuild` / `publish` — the rows, their heights and offsets and the
 //!   selection, rebuilt whenever the query, the mode or the results change and
 //!   *not* when only icons land: [`CommandPalette::publish`].
@@ -43,8 +43,8 @@
 //!
 //! # What is the caller's
 //!
-//! * **The scroll into view.** [`reveal`] is the `.slint`'s `reveal-selected`
-//!   arithmetic and [`CommandPalette::selected_span`] is the row it acts on; the
+//! * **The scroll into view.** [`reveal`] is that arithmetic and
+//!   [`CommandPalette::selected_span`] is the row it acts on; the
 //!   shell owns the list's offset and the task. [`CommandPalette::items_seq`]
 //!   and `selected_seq` are the two beats it fires on.
 //! * **The keys.** [`subscription`] maps them; the shell mounts it and leaves the
@@ -60,10 +60,8 @@
 //!
 //! # Gaps
 //!
-//! * **The app-wide Escape.** `ui/services/escape.rs` closed every transient
-//!   surface — the palette included — through its own path. That controller is not
-//!   ported, so the palette closes itself on its own Escape; the other surfaces'
-//!   closes are still owed by the shell's escape.
+//! * **The app-wide Escape.** The palette closes itself on its own Escape; the
+//!   other surfaces' closes are still owed by the shell's escape.
 
 use std::time::Duration;
 
@@ -82,8 +80,8 @@ use crate::i18n::Lang;
 use crate::shared::{Dialog, Dialogs, Navigation, Shared};
 use crate::shell::Screen;
 
-/// The `.slint`'s `debounce`: a keystroke restarts this deadline, and the search
-/// runs when it elapses.
+/// The search debounce: a keystroke restarts this deadline, and the search runs
+/// when it elapses.
 pub const SEARCH_DELAY: Duration = Duration::from_millis(250);
 
 /// The page size one search asks for, which is `search.rs`'s to pass on.
@@ -110,7 +108,7 @@ pub const ROW_HEIGHT_TAGGED: f32 = 46.0;
 /// `reveal-selected`'s 8px of slack past either edge.
 const REVEAL_SLACK: f32 = 8.0;
 
-/// The `@tr` context every string in this file resolves under.
+/// The i18n context every string in this file resolves under.
 const CONTEXT: &str = "CommandText";
 
 /// The palette's four modes, `CommandPaletteState.mode`.
@@ -139,7 +137,7 @@ impl Mode {
     }
 
     /// The mode `kind` names, which is what an [`Action::EnterMode`] carries.
-    /// Anything else is the root, as the `.slint`'s `set-mode` had it.
+    /// Anything else is the root.
     pub const fn from_name(kind: &str) -> Self {
         match kind.as_bytes() {
             b"launch-instance" => Self::LaunchInstance,
@@ -167,7 +165,7 @@ impl Source {
         }
     }
 
-    /// The site `name` names, defaulting to Modrinth as the `.slint` did.
+    /// The site `name` names, defaulting to Modrinth.
     pub const fn from_name(name: &str) -> Self {
         match name.as_bytes() {
             b"curseforge" => Self::CurseForge,
@@ -346,9 +344,8 @@ fn instance_commands() -> [InstanceCommand; 5] {
 
 /// A row as the projection keeps it, before [`Row::item`] resolves its text.
 ///
-/// The `.slint` had the same split in `PendingItem`; a title is a *kind* plus the
-/// source string, because a string resolved at push time would not follow a
-/// language change.
+/// A title is a *kind* plus the source string, because a string resolved at push
+/// time would not follow a language change.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct Row {
     /// What a press reports and what the selection is compared against:
@@ -504,8 +501,8 @@ pub struct Viewport {
     pub height: f32,
 }
 
-/// The `.slint`'s `reveal-selected`: the offset that brings `span` into
-/// `viewport`, or `None` when it is already there.
+/// The offset that brings `span` into `viewport`, or `None` when it is already
+/// there.
 ///
 /// The arrived-at edge keeps [`REVEAL_SLACK`] of air, so an arrow key that moved
 /// the selection onto a row just past the edge does not leave it flush against
@@ -569,8 +566,7 @@ pub struct CommandPalette {
     /// is dropped.
     token: u64,
     /// The live debounce deadline: a beat carrying an older count is one a later
-    /// keystroke overtook, which is what restarting Slint's single-shot `Timer`
-    /// came to.
+    /// keystroke overtook.
     beat: u64,
 }
 
@@ -755,8 +751,7 @@ impl CommandPalette {
         }
     }
 
-    /// Opens a sub-mode of the root: the way in and the way back are one level,
-    /// as they were in the `.slint`.
+    /// Opens a sub-mode of the root: the way in and the way back are one level.
     pub fn enter_mode(&mut self, mode: Mode, source: Source) {
         self.target = None;
         self.set_mode(mode, source);
@@ -1233,7 +1228,7 @@ fn loader_name(instance: &Instance) -> String {
 pub enum Message {
     /// `Ctrl`/`⌘` + `/`, the app-wide binding whose handler is the palette's.
     Toggle,
-    /// The title bar's search field, which `app.slint`'s `open-search` opens.
+    /// The title bar's search field opens the palette.
     Open,
     /// The scrim, or a command that finishes its work.
     Close,
@@ -1465,13 +1460,12 @@ pub fn update(
 ///
 /// `iced::keyboard`'s only subscription is `listen`, which reports the events no
 /// widget captured — and the ported search field captures Escape and Backspace
-/// while it has focus, which is exactly why the `.slint` handled these in
-/// `capture-key-pressed` rather than `key-pressed`. `event::listen_with` is the
-/// same listener with the captured events kept, so the keys below arrive whether
-/// the field has focus or not.
+/// while it has focus. `event::listen_with` is the same listener with the
+/// captured events kept, so the keys below arrive whether the field has focus or
+/// not.
 ///
-/// Enter is not here: the field's own submit is the `.slint`'s `accepted`, and
-/// catching it twice would launch twice.
+/// Enter is not here: the field's own submit handles it, and catching it twice
+/// would launch twice.
 pub fn subscription() -> Subscription<Message> {
     iced::event::listen_with(on_key)
 }
@@ -1486,7 +1480,7 @@ fn on_key(
         return None;
     };
 
-    // Slint's `Control` is the command key on macOS and control everywhere else,
+    // The command key is the command key on macOS and control everywhere else,
     // which is iced's `command`.
     if modifiers.command() && key.as_ref() == Key::Character("/") {
         return Some(Message::Toggle);
@@ -1600,8 +1594,8 @@ fn breadcrumb(lang: Lang, mode: Mode, source: Source, target: &str) -> String {
 
 /// `CommandText.empty`: the line the empty list draws.
 ///
-/// `kind` is the ported overlay's own answer, so the chain that picks it — the
-/// `.slint`'s `empty-kind` property — is not repeated here.
+/// `kind` is the overlay's own answer, so the chain that picks it is not repeated
+/// here.
 fn empty(lang: Lang, kind: EmptyKind, source: Source) -> String {
     use crate::i18n::command_palette::command_text as text;
 
@@ -1735,7 +1729,7 @@ mod tests {
         }
 
         assert_eq!(Source::from_name("curseforge"), Source::CurseForge);
-        // Anything else is the default, as the `.slint`'s `set-mode` had it.
+        // Anything else is the default.
         assert_eq!(Source::from_name(""), Source::Modrinth);
         assert_eq!(Mode::from_name("nonsense"), Mode::Root);
     }
@@ -2210,8 +2204,8 @@ mod tests {
 
         assert_eq!(palette.items_seq(), typed);
         assert!(palette.rows()[0].icon_image.is_some());
-        // A URL is what the row is drawn broken on, which is the `.slint`'s
-        // `has-icon-image`: whether or not the bitmap arrived.
+        // A URL is what the row is drawn broken on, whether or not the bitmap
+        // arrived.
         assert!(!palette.rows()[0].icon_url.is_empty());
     }
 
@@ -2330,8 +2324,7 @@ mod tests {
         let overlay = super::palette(&palette, &shared, None, 840.0);
         assert_eq!(overlay.empty_kind(), EmptyKind::TypeToSearch);
 
-        // The pointer's row is drawn by key, and off the rows it is `.slint`'s
-        // `hover(-1)`.
+        // The pointer's row is drawn by key; off the rows there is none.
         assert_eq!(palette.key_of(0), None);
         assert_eq!(palette.key_of(99), None);
     }

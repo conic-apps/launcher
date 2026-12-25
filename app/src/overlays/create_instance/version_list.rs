@@ -5,9 +5,8 @@
 //! The version list both choosers draw: a scrolled column whose rows are all
 //! `row-height` tall, each drawn as its own rounded card.
 //!
-//! Both `.slint` files build only the visible slice plus two rows of slack —
-//! building every row makes Slint's renderer give up past roughly 150 rows in a
-//! frame — and keep the scroll content `row-height * count` tall with the rows
+//! The list builds only the visible slice plus two rows of slack, and keeps the
+//! scroll content `row-height * count` tall with the rows
 //! they do not build. The port does the same, with two spacers standing in for
 //! the rows outside the slice.
 //!
@@ -21,8 +20,7 @@ use iced::{Element, Length};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::scroll_view::{ScrollView, content_y};
 
-/// The slack both `.slint` files keep above and below the visible slice, in
-/// rows.
+/// The slack kept above and below the visible slice, in rows.
 const SLACK_ROWS: f32 = 2.0;
 
 /// The scroll ids the controller uses to jump back to the top when a filter

@@ -2,18 +2,16 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `settings/settings-jvm.slint`: the auto-install switch and the detected Java
+//! The auto-install switch and the detected Java
 //! runtimes.
 //!
-//! The `.slint` reads `AppConfig` and scans the disk from its `init`; the port
-//! takes the scan's result as [`JvmConfig`] and reports
+//! The view takes the scan's result as [`JvmConfig`] and reports
 //! [`Message::RescanJava`], which the caller issues when the drawer opens — the
-//! `.slint`'s own comment says the scan belongs to an opening, not to the app
-//! start.
+//! scan belongs to an opening, not to the app start.
 //!
-//! `JavaRuntimeList`'s three branches are exclusive in the `.slint` (an error, no
-//! runtime at all, or the list), and which row ends the collapse depends on the
-//! branch, so the port keeps the same `group_last` flag on the last row it draws.
+//! `JavaRuntimeList`'s three branches are exclusive (an error, no runtime at all,
+//! or the list), and which row ends the collapse depends on the branch, so the
+//! last row it draws carries the `group_last` flag.
 
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
@@ -28,7 +26,7 @@ pub const GROUP_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
 const LIST_SPACING: f32 = 1.0;
 
-/// `@tr("Auto-install Java runtime")` and its description.
+/// `Auto-install Java runtime` and its description.
 fn auto_install() -> &'static str {
     crate::i18n::settings::settings_jvm::auto_install_java_runtime()
 }
@@ -36,17 +34,17 @@ fn auto_install_description() -> &'static str {
     crate::i18n::settings::settings_jvm::when_enabled_the_launcher_will_automatically_download_the_appropriate_java_runtime_before_launching_when_disabled_only_system_installed_java_will_be_used()
 }
 
-/// `@tr("Allow launching the game with these system Java runtimes")`.
+/// `Allow launching the game with these system Java runtimes`.
 fn allow_system() -> &'static str {
     crate::i18n::settings::settings_jvm::allow_launching_the_game_with_these_system_java_runtimes()
 }
 
-/// `@tr("Scanning for installed Java runtimes")`.
+/// `Scanning for installed Java runtimes`.
 fn scanning() -> &'static str {
     crate::i18n::settings::settings_jvm::scanning_for_installed_java_runtimes()
 }
 
-/// `@tr("Scan failed")` and `@tr("No installed Java runtimes detected")` with its
+/// `Scan failed` and `No installed Java runtimes detected` with its
 /// description.
 fn scan_failed() -> &'static str {
     crate::i18n::game::java_runtime_list::scan_failed()

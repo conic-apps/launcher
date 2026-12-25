@@ -2,17 +2,16 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `news/news-panel.slint`: the news list — a header bar, the search panel and a
+//! The news list — a header bar, the search panel and a
 //! vertical flow of cards.
 //!
-//! The `.slint` stacked the cards absolutely and drew only the ones inside the
-//! scroll window, so a long changelog neither drew nor fetched every image at
-//! once. iced lays a column out itself, so [`NewsListPanel`] stacks the cards it
-//! is given and the caller decides which of them exist: filtering on
-//! `NewsCard::in_view` before building the flow is the same culling, one layer up.
+//! iced lays a column out itself, so [`NewsListPanel`] stacks the cards it is given
+//! and the caller decides which of them exist: filtering on `NewsCard::in_view`
+//! before building the flow culls one layer up, so a long changelog neither draws
+//! nor fetches every image at once.
 //!
-//! The `.slint` reported four measurements back to Rust, and each has a different
-//! home now:
+//! Four measurements were once reported back to Rust; each has a different home
+//! now:
 //!
 //! * `list-resized` and `list-scrolled` fed the card geometry and the cull. iced
 //!   measures text itself, so `on_scroll` is the only one left, and the caller
@@ -95,7 +94,7 @@ pub struct NewsListPanel<'a, Message> {
 }
 
 impl<'a, Message> NewsListPanel<'a, Message> {
-    /// The `.slint` defaults: no cards, loading, and nothing measured yet.
+    /// The defaults: no cards, loading, and nothing measured yet.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
@@ -125,7 +124,7 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         self
     }
 
-    /// The header bar's title, `@tr("News")`.
+    /// The header bar's title, `News`.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
         self
@@ -149,7 +148,7 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         self
     }
 
-    /// `@tr(crate::i18n::news::news_banner_card::view_in_browser())`, which only the banners carry.
+    /// `crate::i18n::news::news_banner_card::view_in_browser()`, which only the banners carry.
     pub fn view_in_browser(mut self, view_in_browser: impl Into<String>) -> Self {
         self.view_in_browser = Some(view_in_browser.into());
         self
@@ -161,7 +160,7 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         self
     }
 
-    /// `@tr(crate::i18n::news::news_list_panel::try_adjusting_the_filters_or_search_again())`: the placeholder's
+    /// `crate::i18n::news::news_list_panel::try_adjusting_the_filters_or_search_again()`: the placeholder's
     /// hint, drawn when the flow is empty and nothing is loading.
     pub fn empty_description(mut self, empty_description: impl Into<String>) -> Self {
         self.empty_description = Some(empty_description.into());

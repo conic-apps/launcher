@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `window/title-bar.slint`: the 44px bar over every screen.
+//! The 44px bar over every screen.
 //!
 //! Its contents are the design system's three buttons — settings and home on the
 //! left, the search field beside them, the account chip and the action group on
@@ -17,10 +17,10 @@
 //!   which is `Message::ToggleMaximize`.
 //! * The touch areas' hover and press washes on the platform controls: the Linux
 //!   buttons carry their own, and Windows' are the system's non-client area.
-//! * `x`/`y` placement: the `.slint` parks the account chip at
-//!   `right-actions-start - 8 - width` so the action group keeps its place against
-//!   the window controls. A `view` cannot measure a sibling, so the chip takes the
-//!   slot before the group and the group takes the slot before the inset.
+//! * The account chip's placement: it sits 8px before the action group so the
+//!   group keeps its place against the window controls. A `view` cannot measure a
+//!   sibling, so the chip takes the slot before the group and the group takes the
+//!   slot before the inset.
 
 mod account_button;
 mod action_button;
@@ -67,7 +67,7 @@ pub enum OsFamily {
     /// The native frame and traffic lights; the bar draws contents only.
     #[default]
     Macos,
-    /// Frameless with the three buttons `window-control.slint` draws.
+    /// Frameless with the three buttons the bar draws itself.
     Linux,
     /// Frameless with the system's own caption buttons.
     Windows,
@@ -86,7 +86,7 @@ impl OsFamily {
     }
 }
 
-/// The bar's messages, which are the `.slint`'s callbacks one for one.
+/// The bar's messages.
 #[allow(dead_code)] // the two control-state variants come from the Windows caption
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -461,8 +461,7 @@ impl Default for TitleBar {
     }
 }
 
-/// The title bar is intentionally opaque here, unlike the Slint version's
-/// translucent strip over the window background.
+/// The title bar is intentionally opaque over the window background.
 fn solid(mut color: Color) -> Color {
     color.a = 1.0;
     color

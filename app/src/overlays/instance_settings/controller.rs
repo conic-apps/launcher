@@ -2,18 +2,17 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `ui/overlays/instance_settings/form.rs` and `dialogs.rs`: the per-instance
-//! settings overlay, from the read that opens it to the write of every edit.
+//! The per-instance settings overlay, from the read that opens it to the write of
+//! every edit.
 //!
-//! The `.slint` kept the instance being edited in a thread-local and its editable
-//! values in the `InstanceSettingsState` global: numbers were strings because the
-//! inputs edit text, and every `changed()` collected the global back into an
-//! `InstanceConfig` and wrote `instance.toml` 400ms later. The port keeps the same
-//! two pieces, both here rather than in `Shared`, because an overlay's draft is
-//! not state another surface may read:
+//! The instance being edited and its editable values are kept here, both rather
+//! than in `Shared`, because an overlay's draft is not state another surface may
+//! read. Numbers are strings because the inputs edit text, and every edit is
+//! collected back into an `InstanceConfig` and written to `instance.toml` 400ms
+//! later:
 //!
-//! * [`Form`] is that global. It is text where the overlay edits text, and
-//!   [`Form::collect`] is the `collect()` that wrote it back into the config the
+//! * [`Form`] is the draft. It is text where the overlay edits text, and
+//!   [`Form::collect`] writes it back into the config the
 //!   overlay opened with, so the fields the overlay does not show — the icon, the
 //!   runtime, the group, `java_path`, `server`, `is_demo`, `launcher_name` — are
 //!   carried rather than lost.
@@ -26,17 +25,17 @@
 //! folder, the task centre's install and the delete dialog are the shell's, which
 //! is why the row reports the request instead of carrying it out.
 //!
-//! Recorded rather than dropped — the parts of the Slint area this module does
-//! not cover:
+//! Recorded rather than dropped — the parts of this overlay the module does not
+//! cover:
 //!
-//! * **The install producer.** `ui/screens/game/install.rs` turns an instance id
-//!   into a `TaskKind::GameInstall` through `ui/services/tasks.rs`, mirroring the
+//! * **The install producer.** `screens/game/install.rs` turns an instance id into
+//!   a `TaskKind::GameInstall` through `services/tasks.rs`, mirroring the
 //!   installer's progress into the launch button. That producer has no iced port
 //!   yet, so "Repair install" ends at [`Request::Repair`]: its two steps —
 //!   `instance::remove_install_lock`, then submitting the install — are still the
 //!   shell's to wire.
-//! * **The picture picker.** `ui/services/picker.rs` opened the dialog off the
-//!   Slint window and copied the file in with `instance::add_background_image`.
+//! * **The picture picker.** The platform dialog copies the file in with
+//!   `instance::add_background_image`.
 //!   [`Request::PickBackground`] reports the row and its filter name; once the
 //!   picture has landed, [`InstanceSettings::open`] re-reads the instance and the
 //!   new picture shows.
@@ -44,8 +43,7 @@
 //!   again on the runtime before it raises the dialog;
 //!   [`crate::overlays::dialogs::controller`] holds that port, so the row only reports
 //!   [`Request::Delete`].
-//! * **The reset row.** `Instance settings`'s "Reset instance" is navigable and
-//!   inert in the `.slint` — no handler — and still is.
+//! * **The reset row.** "Reset instance" is navigable and inert.
 //! * **`launch-fullscreen`.** The two window-size inputs are disabled by
 //!   `AppConfig.launch.fullscreen`, not the instance's, so the view needs both.
 
@@ -77,8 +75,7 @@ pub enum Request {
     /// is copied in, re-read the instance so the card draws it.
     PickBackground {
         instance_id: String,
-        /// The picker's filter name, which the `.slint` passed on as
-        /// [`overlay::pick_background_label`].
+        /// The picker's filter name.
         label: &'static str,
     },
     /// "View game logs": the instance's `logs` folder, or its root when the game

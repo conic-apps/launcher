@@ -2,12 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `controls/tooltip-area.slint`: the trigger for the generic pointer tooltip.
+//! The trigger for the generic pointer tooltip.
 //!
 //! Wrap any control in this and give it a label; the panel is drawn by iced's
-//! `tooltip` overlay at the window level, the way the `.slint` panel is mounted
-//! at the application root, because the containers between a control and the
-//! window all clip.
+//! `tooltip` overlay at the window level, because the containers between a
+//! control and the window all clip.
 //!
 //! Two ways to drive it, because "hover" is not one signal:
 //!
@@ -26,11 +25,10 @@
 //! out: iced's `tooltip` has only its `delay` to go by, so a press drops the
 //! delay to zero while the pointer is down.
 //!
-//! The panel itself — its padding, radius, fill, shadow and label — is
-//! `overlays/tooltip.slint`'s, since iced renders the panel from the element this
-//! trigger hands it. The reveal is not: the `.slint` panel eases in over 160ms and
-//! out over 120ms, and iced's tooltip appears and disappears on the frame the
-//! pointer arrives or leaves.
+//! The panel itself — its padding, radius, fill, shadow and label — is built
+//! here, since iced renders the panel from the element this trigger hands it.
+//! Its entrance and exit are not animated: iced's tooltip appears and disappears
+//! on the frame the pointer arrives or leaves.
 
 use std::borrow::Cow;
 use std::time::Duration;
@@ -87,7 +85,7 @@ pub struct TooltipArea<'a> {
 }
 
 impl<'a> TooltipArea<'a> {
-    /// A trigger for `text`, with the `.slint` component's defaults.
+    /// A trigger for `text`, with the default options.
     pub fn new(tokens: Tokens, text: impl Into<Cow<'a, str>>) -> Self {
         Self {
             tokens,
@@ -135,14 +133,14 @@ impl<'a> TooltipArea<'a> {
         self
     }
 
-    /// Where the panel sits. The `.slint` panel follows the pointer.
+    /// Where the panel sits. The panel follows the pointer.
     pub fn position(mut self, position: tooltip::Position) -> Self {
         self.position = position;
         self
     }
 
-    /// The widest the panel may get. Unset is what the `.slint` panel does: it
-    /// shrink-wraps its label, however wide that turns out.
+    /// The widest the panel may get. Unset makes it shrink-wrap its label,
+    /// however wide that turns out.
     pub fn max_width(mut self, max_width: f32) -> Self {
         self.max_width = Some(max_width);
         self
@@ -173,8 +171,8 @@ impl<'a> TooltipArea<'a> {
             .size(PANEL_FONT_SIZE)
             .font(self.tokens.body_font())
             .color(self.tokens.default_text_color)
-            // The `.slint` label does not wrap; it wraps here only to honour a
-            // `max_width` the caller asked for.
+            // The label wraps only to honour a `max_width` the caller asked
+            // for.
             .wrapping(match self.max_width {
                 Some(_) => Wrapping::Word,
                 None => Wrapping::None,
@@ -195,10 +193,10 @@ impl<'a> TooltipArea<'a> {
                 self.hover_delay
             })
             .gap(GAP)
-            // The panel's padding is the `.slint` one; iced's uniform `padding`
+            // The panel's padding is the container's; iced's uniform `padding`
             // would be a second one around it.
             .padding(0.0)
-            // The `.slint` panel flips sides and stops at the window edge.
+            // The panel flips sides and stops at the window edge.
             .snap_within_viewport(true)
             .style(move |_theme| container::Style {
                 text_color: Some(tokens.default_text_color),

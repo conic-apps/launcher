@@ -4,13 +4,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 # Merge the Nunito digit glyphs into the variable Comfortaa font and save the
-# result as "Comfortaa Nunito", the TTF the Slint frontend embeds.
+# result as "Comfortaa Nunito", the TTF the app embeds.
 #
-# Slint has no CSS `unicode-range` fallback, so a digits-only Nunito subset
-# (`U+0030`-`U+0039`) cannot be selected per character over Comfortaa for
-# everything else. This script instead bakes the Nunito digit outlines into
-# Comfortaa itself: a single family whose '0'..'9' glyphs are Nunito's while
-# every other glyph stays Comfortaa's.
+# The app embeds one family rather than layering a digits-only Nunito subset
+# (`U+0030`-`U+0039`) over Comfortaa at runtime. This script bakes the Nunito digit
+# outlines into Comfortaa itself: a single family whose '0'..'9' glyphs are
+# Nunito's while every other glyph stays Comfortaa's.
 #
 # The digit outlines get their own gvar deltas along the 'wght' axis so they
 # interpolate like the original variable fonts. Nunito advances for the digits
@@ -361,12 +360,12 @@ def main():
     merged = build_merged()
     # The sources are WOFF2 and `TTFont` keeps their `flavor`, which `save()`
     # reuses: without clearing it the merge lands as WOFF2 inside a `.ttf` name,
-    # which Slint cannot parse.
+    # which the font loader cannot parse.
     merged.flavor = None
     merged.save(MERGE_OUT)
 
     if not check_sfnt_container(MERGE_OUT):
-        print(f"error: {MERGE_OUT} is not a font Slint can load", file=sys.stderr)
+        print(f"error: {MERGE_OUT} is not a font the app can load", file=sys.stderr)
         sys.exit(1)
 
     print(f"wrote {MERGE_OUT}")

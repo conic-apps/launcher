@@ -2,24 +2,23 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/setup-import-instances.slint`: the last step — the import
+//! The last step — the import
 //! button, and the two "create a blank instance" buttons under it.
 //!
 //! `ImportButton` is 240×36 with a white wash over its fill, painted red once an
-//! attempt has failed and held at 70% while one is running. The wash is a
-//! separate `Rectangle` in the `.slint` so the error variant can repaint the fill
-//! underneath it; [`PointerFill`] keeps that order.
+//! attempt has failed and held at 70% while one is running. The wash is a separate
+//! layer so the error variant can repaint the fill underneath it; [`PointerFill`]
+//! keeps that order.
 //!
-//! The `.slint` gives the "Import instances" button no click handler — the
-//! comment calls it a known dead button — so it is drawn here without a message,
-//! with its wash and its pointer state, exactly as dead as it was.
+//! The "Import instances" button has no click handler — it is a known dead button —
+//! so it is drawn without a message, with its wash and its pointer state.
 //!
 //! `SetupWizardState`'s four flags arrive as properties: `creating-release` and
 //! `release-error` (and their snapshot twins) are Rust's to set while it fetches
 //! the Mojang manifest and writes the `instance.toml`, and `created-release`
 //! doubles as the button's label once it has. The two names a new instance is
-//! created under are `@tr` strings in the global; they are the adapter's, so the
-//! labels here are the source strings.
+//! created under are translated strings; they are the adapter's, so the labels
+//! here are the source strings.
 
 use std::time::Duration;
 
@@ -46,8 +45,7 @@ const INACTIVE_OPACITY: f32 = 0.7;
 /// `animate background { duration: 100ms }`.
 const DURATION: Duration = Duration::from_millis(100);
 
-/// The transparent `Rectangle`s the `.slint` uses as margins, and the gap between
-/// the two create buttons.
+/// The margins, and the gap between the two create buttons.
 const GAP: f32 = 12.0;
 const BUTTON_GAP: f32 = 16.0;
 

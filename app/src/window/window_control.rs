@@ -2,8 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `window/window-control.slint`: one of the platform's own window controls,
-//! and the buttons Linux draws itself because it has none.
+//! One of the platform's own window controls, and the buttons Linux draws itself
+//! because it has none.
 //!
 //! `SystemWindowControl` is non-client area on Windows: the system hit tests and
 //! clicks it and reports the pointer through `hovered`/`pressed`, so the component
@@ -11,10 +11,9 @@
 //! need the passage of time, which a style closure is never handed, so the widget
 //! owns them.
 //!
-//! Slint stacks two rectangles whose `opacity` carries the fill ramp and draws the
-//! two glyphs with an opacity each; iced has no per-element opacity, so the ramp
-//! multiplies into each fill's alpha and both are drawn as quads, while the glyphs
-//! go through `image::Image`'s own per-draw opacity.
+//! iced has no per-element opacity, so the fill ramp multiplies into each fill's
+//! alpha and both are drawn as quads, while the glyphs go through
+//! `image::Image`'s own per-draw opacity.
 //!
 //! `LinuxWindowControlButton` receives SVG path data and draws it with a `Path`
 //! element. iced's `canvas` needs a path that has already been built and the
@@ -92,8 +91,7 @@ pub struct SystemWindowControl {
 }
 
 impl SystemWindowControl {
-    /// The `.slint` component reads no theme token — its colours are the
-    /// caption's — so it takes none.
+    /// The colours are the caption's, not a theme's, so it takes no tokens.
     pub fn new(control: WindowControl) -> Self {
         Self {
             control,
@@ -189,8 +187,7 @@ impl<Message> Widget<Message, Theme, Renderer> for SystemWindowControl {
         if let Event::Window(window::Event::RedrawRequested(now)) = event {
             match state.last {
                 // A control that is already hovered when it first draws shows the
-                // fill at once; Slint does not animate a binding's first
-                // evaluation either.
+                // fill at once.
                 None => {
                     state.hover = Animation::new(target.0 as u8 as f32)
                         .duration(HOVER_DURATION)
@@ -394,9 +391,8 @@ fn draw_image(renderer: &mut Renderer, handle: &image::Handle, bounds: Rectangle
     );
 }
 
-/// The `.slint` `Path` as an SVG document: the commands go in verbatim, and the
-/// stroke width is converted from the element pixels Slint measures it in to the
-/// view box units the document scales by.
+/// An SVG document carrying the path commands verbatim: the stroke width is
+/// converted from element pixels to the view box units the document scales by.
 fn glyph(commands: &str) -> svg::Handle {
     svg::Handle::from_memory(glyph_document(commands).into_bytes())
 }
@@ -443,8 +439,7 @@ fn bezier(t: f32, p1: f32, p2: f32) -> f32 {
     3.0 * inverse * inverse * t * p1 + 3.0 * inverse * t * t * p2 + t * t * t
 }
 
-/// `Color.with-alpha(opacity)` scales the colour's own alpha by the element's
-/// opacity, which is what a Slint `Rectangle` with `opacity` paints.
+/// Scales the colour's own alpha by the element's opacity.
 fn with_alpha(mut color: Color, opacity: f32) -> Color {
     color.a *= opacity.clamp(0.0, 1.0);
     color
@@ -523,7 +518,7 @@ mod tests {
     }
 
     /// The document keeps the path data and converts the stroke to the 1px the
-    /// `.slint` `Path` asks for at a 14px glyph.
+    /// glyph asks for at 14px.
     #[test]
     fn the_glyph_document_carries_the_commands_and_the_stroke() {
         let document = glyph_document("M128 256H384");

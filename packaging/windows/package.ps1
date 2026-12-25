@@ -264,7 +264,7 @@ $MsiName = "${Crate}_${Version}_${Arch}_en-US.msi"
 if (Wants 'exe') {
     Step 'Copying the executable'
     Copy-Item $Bin (Join-Path $Out $ExeName) -Force
-    # One file, with nothing of ours beside it: Slint's Skia and `cpal`'s audio
+    # One file, with nothing of ours beside it: the renderer and `cpal`'s audio
     # stack are statically linked, so this is the whole app. That is also why there
     # is no zip around it.
     #

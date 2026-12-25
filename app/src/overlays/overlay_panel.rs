@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `shell/overlay-panel.slint`: the full-window panel overlays slide in with —
+//! The full-window panel overlays slide in with —
 //! a container 150px narrower than the window, centred, and the four sheared
 //! bands that lead it in.
 //!
@@ -11,7 +11,7 @@
 //! widget stays mounted while it leaves, clips its own travel, and gates input
 //! once it has settled closed; the caller only reports `panel-visible`.
 //!
-//! The bands and the container share the `.slint` timings: 800ms
+//! The bands and the container share the same timings: 800ms
 //! `ease-out-quint`/`ease-out-sine` in, 500ms `ease-in-quad`/`ease-in-sine`
 //! out. The four bands live behind the container and disappear once it covers
 //! them.
@@ -27,7 +27,7 @@ use iced::{
     Theme, Vector, Window, window,
 };
 
-use crate::graphics::slint_mix;
+use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use iced::widget::Animate;
 
@@ -50,7 +50,7 @@ const WAVES: [(f32, f32, f32); 4] = [
     (-0.035, -0.22, 0.26),
 ];
 
-/// The `.slint` `appear` / `disappear` defaults, shared with the container.
+/// The entrance and leave defaults, shared with the container.
 const APPEAR: Duration = Duration::from_millis(800);
 const DISAPPEAR: Duration = Duration::from_millis(500);
 
@@ -155,7 +155,7 @@ pub struct OverlayWaves {
 }
 
 impl OverlayWaves {
-    /// The `.slint` defaults: parked, arriving, and as wide as nothing.
+    /// The defaults: parked, arriving, and as wide as nothing.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
@@ -226,7 +226,7 @@ impl OverlayWaves {
         WAVES
             .iter()
             .map(|&(tilt, rest, accent)| {
-                let sheet = WaveSheet::new(slint_mix(
+                let sheet = WaveSheet::new(color_mix(
                     self.tokens.base,
                     self.tokens.lavender,
                     1.0 - accent,
@@ -368,7 +368,7 @@ pub struct OverlayPanel<'a, Message> {
 }
 
 impl<'a, Message> OverlayPanel<'a, Message> {
-    /// The `.slint` defaults: closed, a `base` container, and no window yet.
+    /// The defaults: closed, a `base` container, and no window yet.
     pub fn new(tokens: Tokens, content: impl Into<Element<'a, Message>>) -> Self {
         Self {
             content: content.into(),
@@ -392,9 +392,7 @@ impl<'a, Message> OverlayPanel<'a, Message> {
         self
     }
 
-    /// The window the panel is measured against. `panel-width` and
-    /// `panel-height` are read from it; the `.slint` reads `root.width` and
-    /// `root.height` instead, and a `view` cannot measure its window.
+    /// The window the panel is measured against; a `view` cannot measure its own.
     pub fn window_size(mut self, window_size: Size) -> Self {
         self.window_size = window_size;
         self

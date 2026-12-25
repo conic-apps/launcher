@@ -119,7 +119,7 @@ pub struct LaunchInfo {
 }
 
 /// A crash, reduced to what a screen can render: plain data that crosses a thread
-/// and reaches Slint.
+/// and reaches the interface.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CrashReport {
     pub instance_id: String,

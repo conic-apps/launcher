@@ -4,8 +4,7 @@
 
 #![allow(dead_code)] // the news overlay that mounts it is the other half
 
-//! The changelog detail panel: `app/src/ui/overlays/news/{mod,body}.rs`'s detail
-//! half, joined to the ported [`NewsDetailPanel`].
+//! The changelog detail panel, joined to the [`NewsDetailPanel`].
 //!
 //! # What it does not cover
 //!
@@ -26,15 +25,15 @@
 //!
 //! # Gaps
 //!
-//! * **Culling.** `body.rs` laid the document out into runs and the `.slint` drew
-//!   only those inside a window it placed from `scroller.content-y` and
-//!   `scroller.height`. Those two now arrive ([`Message::Scrolled`]) and are
+//! * **Culling.** The document was once laid out into runs and only those inside
+//!   a window from the scroller's offset and height were drawn. Those two now
+//!   arrive ([`Message::Scrolled`]) and are
 //!   handed to [`NewsBody`], whose `viewport_y()` is the window's top — but
 //!   `MarkdownView` draws the whole document it is given, so nothing consumes the
 //!   window yet and a very long changelog is measured whole. The wire is here;
 //!   the cull is the markdown view's.
-//! * **`detail-hidden`.** In the `.slint` the exit animation told Rust when the
-//!   body could be dropped, which is [`NewsDetail::hidden`]. The animation is the
+//! * **Dropping the body on exit.** The exit animation tells Rust when the body
+//!   can be dropped, which is [`NewsDetail::hidden`]. The animation is the
 //!   overlay's, so the call is `news.rs`'s to make; nothing here times it.
 //! * **Hovered links.** `body-hovered` was cleared when the body scrolled under
 //!   the pointer. Hover is the engine's own in iced and needs no state here.
@@ -77,7 +76,7 @@ pub struct NewsDetail {
     sections_open: Vec<bool>,
     /// The scroller's offset in the shared `ScrollView` sign — negative down.
     scroll_y: f32,
-    /// The scroller's height, `scroller.height` in the `.slint`.
+    /// The scroller's height.
     viewport_height: f32,
 }
 
@@ -239,8 +238,7 @@ impl NewsDetail {
     }
 }
 
-/// `NewsText.kind-label`: the pill's word, which the `.slint` resolved through the
-/// catalogue so a language change moved it.
+/// The pill's word, resolved through the catalogue so a language change moves it.
 fn kind_label(catalog: Lang, kind: ChangelogKind) -> String {
     match kind {
         ChangelogKind::Release => crate::i18n::news::news_text::release_in(catalog).to_string(),

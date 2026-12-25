@@ -2,12 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `settings/settings-audio.slint`: the background-music switches and the two
+//! The background-music switches and the two
 //! volume sliders.
 //!
-//! The `.slint` binds `AppConfig` directly and calls `AppConfig.changed()` from
-//! every toggle and slider edit; the port takes the values as [`AudioConfig`] and
-//! reports each change. The save is the caller's.
+//! The view takes the values as [`AudioConfig`] and reports each change from
+//! every toggle and slider edit. The save is the caller's.
 //!
 //! The four music rows sit in a [`SettingReveal`], so they take no space while
 //! the music is off — that is why the first row's `group-last` follows the same
@@ -28,7 +27,7 @@ const VOLUME_MIN: i32 = 0;
 const VOLUME_MAX: i32 = 100;
 const VOLUME_STEP: i32 = 5;
 
-/// `@tr("Background music")` and `@tr("Volume")`.
+/// `Background music` and `Volume`.
 fn background_music() -> &'static str {
     crate::i18n::settings::settings_audio::background_music()
 }
@@ -36,13 +35,13 @@ fn volume() -> &'static str {
     crate::i18n::settings::settings_audio::volume()
 }
 
-/// `@tr("Enable background music")`.
+/// `Enable background music`.
 fn enable_music() -> &'static str {
     crate::i18n::settings::settings_audio::enable_background_music()
 }
 
-/// `@tr("Resume on start")`, `@tr("Show background music animation")`,
-/// `@tr("Pause on game launch")` and `@tr("Open music folder")` with its
+/// `Resume on start`, `Show background music animation`,
+/// `Pause on game launch` and `Open music folder` with its
 /// description.
 fn resume_on_start() -> &'static str {
     crate::i18n::settings::settings_audio::resume_on_start()
@@ -63,7 +62,7 @@ fn open_music_folder_description() -> &'static str {
 /// The `music` root the folder row's `AppConfig.open-path` names.
 pub const MUSIC_PATH: &str = "music";
 
-/// `@tr("Master volume")` and `@tr("Master volume (window inactive)")`.
+/// `Master volume` and `Master volume (window inactive)`.
 fn master_volume() -> &'static str {
     crate::i18n::settings::settings_audio::master_volume()
 }
@@ -247,7 +246,7 @@ mod tests {
         assert_eq!(section.as_widget().size_hint().width, Length::Fill);
     }
 
-    /// The folder row opens the same root the `.slint` names.
+    /// The folder row opens the music root.
     #[test]
     fn the_music_folder_is_the_config_root() {
         assert_eq!(MUSIC_PATH, "music");

@@ -2,13 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `controls/button.slint`: the small button every dialog and row uses.
+//! The small button every dialog and row uses.
 //!
 //! It is a widget of its own rather than a styled `iced::widget::button`
-//! because the Slint one animates two things iced's button cannot: the fill
-//! (150ms ease) and `transform-scale` (102% hovered, 97% pressed). Both need the
-//! pointer's state at draw time, which only a widget that owns its own widget
-//! state has — a style closure is handed a `button::Status` and nothing else.
+//! because it animates two things iced's button cannot: the fill (150ms ease)
+//! and the scale (102% hovered, 97% pressed). Both need the pointer's state at
+//! draw time, which only a widget that owns its own widget state has — a style
+//! closure is handed a `button::Status` and nothing else.
 //!
 //! The label is a child `text` widget, so shaping, wrapping and the fonts come
 //! from iced rather than from this file.
@@ -22,7 +22,7 @@ use iced::advanced::{Clipboard, Shell, Widget};
 use iced::alignment;
 use iced::animation::Animation;
 
-/// CSS `ease`, which is what Slint's `easing: ease` means.
+/// CSS `ease`.
 use crate::graphics::motion::EASE as CSS_EASE;
 use iced::border::Radius;
 use iced::{
@@ -32,16 +32,16 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 
-/// The height `controls/button.slint` gives every button.
+/// The height of every button.
 const HEIGHT: f32 = 30.0;
 
 /// The horizontal padding that is added to the label's width.
 const PADDING: f32 = 32.0;
 
-/// The label size the `.slint` component hard-codes.
+/// The label size.
 const LABEL_SIZE: f32 = 11.0;
 
-/// The `.slint` component's `animate … { duration: 150ms }`.
+/// The fill's and the scale's 150ms transition.
 const DURATION: std::time::Duration = std::time::Duration::from_millis(150);
 
 const HOVERED_SCALE: f32 = 1.02;

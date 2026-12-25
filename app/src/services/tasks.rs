@@ -2,69 +2,30 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `globals/tasks.slint` and `ui/services/tasks.rs`: the task centre's
-//! projection — the tasks the notification centre lists, the previews that carry
-//! a newly started one into the corner, the stop the confirmation asks about, and
-//! what a press on a card opens.
+//! The task centre's projection — the tasks the notification centre lists, the
+//! previews that carry a newly started one into the corner, the stop the
+//! confirmation asks about, and what a press on a card opens.
 //!
 //! `TaskCenter` stays the only copy of the registry. What lands in
 //! [`Shared::tasks`] is a projection of its events, rebuilt by [`Tasks::apply`]
 //! whenever the centre reports one — so nothing here caches a task, and a `view`
-//! that reads `Shared` every frame needs no refresh call.
-//!
-//! What the Slint controller did, and where each becomes:
-//!
-//! * `apply_event` — [`Tasks::apply`]: the two lists, the flag behind
-//!   `TaskState.active`, and the previews the open centre suppresses. Newest
-//!   first, as the `.slint` inserted at the front of its models. `task-count` is
-//!   not stored: the centre draws its badge from `items.len()`.
-//! * `setup`'s replay of a centre that already held tasks — [`Tasks::replay`].
-//! * `item`, `progress_fields` and `kind_icon` — the projection's own
-//!   [`project`], which resolves `TaskText.title` and `TaskText.detail` once
-//!   instead of leaving every reader to join a kind, a subject and a stage.
-//! * `request_cancel`, `confirm_cancel` and `dismiss_cancel`, with
-//!   `pending-cancel-subject` — [`Tasks::cancel_requested`],
-//!   [`Tasks::confirm_cancel`], [`Tasks::dismiss_cancel`] and
-//!   [`Tasks::pending_cancel_subject`]. The confirmation policy is the centre's,
-//!   so the answer to a stop request is handed in, and what a confirm stops is
-//!   returned, because the calls stay with the root.
-//! * `activate`, `activate_target` and `task_action` — [`Tasks::activate`]
-//!   resolves what a press opens from the memory [`Tasks`] holds. Closing the
-//!   centre, opening the content panel, selecting an instance, navigating and
-//!   invoking the multiplayer library are each another binding's, so the root
-//!   performs them.
-//! * `close_toast`, `expire-toast` and `expire-all-toasts` — [`close_preview`],
-//!   [`expire_preview`] and [`expire_previews`].
-//! * `active_content_download` — [`Tasks::active_content_download`], the query
-//!   the detail panel makes when it opens.
-//! * `apply_content_progress` — nothing here. The `.slint` mirrored a content
-//!   task's numbers into `ContentState` because its panel read properties once;
-//!   the iced panel asks [`Tasks::active_content_download`] every frame, so the
-//!   numbers, the `bytes` line and the Cancel face are the content binding's
-//!   (see Gaps).
-//! * `TaskService`, `service`, `service_if_ready` and the thread-local that held
-//!   it — gone. The service was a handle for surfaces that could not reach
-//!   `main`; the root owns the `Arc<TaskCenter>` and calls `submit`, `active_on`,
-//!   `attach_cancel`, `cancel_now` and `reserve_exclusive` on it directly.
-//! * `observe` and `notify` — the two registrations were surfaces', not this
-//!   module's: the launch screen retries a waiting launch on every task event,
-//!   because the centre going idle is what releases it, and the game screen
-//!   re-projects its install button from `active_on`. Both are screen state, so
-//!   neither belongs here (see Gaps).
+//! that reads `Shared` every frame needs no refresh call. Newest first; the task
+//! count is not stored, because the centre draws its badge from `items.len()`.
+//! The confirmation policy is the centre's, so the answer to a stop request is
+//! handed in, and what a confirm stops is returned, because the calls stay with
+//! the root.
 //!
 //! # What is the caller's
 //!
-//! * The beats. A preview's five seconds and its 220ms exit are the toast's own,
-//!   as `TaskToast`'s timers were; this module only marks a preview as leaving
-//!   and drops it.
+//! * The beats. A preview's five seconds and its 220ms exit are the toast's own;
+//!   this module only marks a preview as leaving and drops it.
 //! * The sink. `TaskSink` is called from whichever thread runs the work, so the
 //!   root needs a channel it drains into [`Tasks::apply`], the arrangement the
 //!   notification centre documents for its own producers.
 //! * The notice action. `TaskNoticeAction` turns a finished task's target into the
 //!   click its `TaskFinished` notice carries, which needs the shell's own message.
-//! * Whether the centre is up. `NotificationState.visible` was a global reading
-//!   by any surface; its iced home is the notification centre's own state, so the
-//!   flag is handed to [`Tasks::apply`] instead of read from `Shared`.
+//! * Whether the centre is up: the flag is handed to [`Tasks::apply`] instead of
+//!   read from `Shared`.
 //!
 //! # Gaps
 //!
@@ -72,18 +33,14 @@
 //!   outcome, and a failure arrives as a `TaskFailed` notice carrying the detail,
 //!   so no row is ever drawn red.
 //! * A language change reaches a task already on screen only when it next
-//!   reports, because the shared model keeps the two resolved sentences rather
-//!   than the `.slint`'s `kind` and `stage` keys.
+//!   reports, because the shared model keeps the two resolved sentences.
 //! * The detail panel's mirror of a content task's progress has no producer until
 //!   the content binding lands. Nothing is lost — [`Tasks::active_content_download`]
 //!   is the query the panel needs — but until then a panel opened from the centre
 //!   draws no progress of its own.
 //! * The two observers have no home yet. The launch screen's retry and the game
 //!   screen's install-button projection are screen state, so they run where the
-//!   root drains an event into [`Tasks::apply`], once those screens land.
-//!
-//! This bin still links Slint until M7: `usecases` reaches `support`, and
-//! `support::native` names the Slint component.
+//!   root drains an event into [`Tasks::apply`].
 
 // The surfaces that read this are ported but the shell does not route to them yet;
 // the allow goes away with the last of the controllers.
@@ -126,8 +83,7 @@ impl Tasks {
     /// One event off the centre, projected into [`Shared::tasks`].
     ///
     /// `centre_open` is the notification centre's visibility: a new task is not
-    /// previewed while the centre that lists it is already up, which is what the
-    /// `.slint` read `NotificationState.visible` for.
+    /// previewed while the centre that lists it is already up.
     pub fn apply(&mut self, shared: &mut Shared, centre_open: bool, event: TaskEvent) {
         match event {
             TaskEvent::Added(snapshot) => self.added(shared, centre_open, snapshot),
@@ -258,8 +214,7 @@ impl Tasks {
             .iter_mut()
             .find(|preview| preview.id == row.id)
         {
-            // A preview on its way out does not come back: the `.slint` kept the
-            // toast's phase for this, and the flag is that phase here.
+            // A preview on its way out does not come back: the flag is that phase.
             let closing = preview.closing;
             *preview = row;
             preview.closing = closing;

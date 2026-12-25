@@ -2,16 +2,16 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/setup-add-account.slint`: two states — the add-account body
+//! Two states — the add-account body
 //! while there is no account, or the new profile's card once there is.
 //!
 //! `GameState` is reloaded by Rust once sign-in writes the config, which is why
 //! the card's four properties arrive from outside rather than being filled in
 //! here.
 //!
-//! The card is `card-rows.preferred-height + 48px` tall in the `.slint`, which is
-//! its 24px inset above and below the rows; iced lays a container's padding out
-//! the same way, so the card asks for [`CARD_PADDING`] and lets the height follow.
+//! The card is the rows' height plus a 24px inset above and below; iced lays a
+//! container's padding out the same way, so the card asks for [`CARD_PADDING`] and
+//! lets the height follow.
 //! Its fill is raw `surface-0` rather than a token: the setting-item background is
 //! remapped to mantle in Latte, and the card is not meant to move with it.
 

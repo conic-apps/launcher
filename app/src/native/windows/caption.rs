@@ -6,8 +6,7 @@
 //!
 //! Windows draws the title bar itself, and DWM keeps it in the system's colours
 //! unless the app says otherwise: a white caption over a dark interface, which is
-//! the one place the two disagree. `windows/caption.rs` in the Slint tree did the
-//! same through the `HWND`; the values here are the same three attributes.
+//! the one place the two disagree. The three attributes below are what DWM takes.
 //!
 //! The palette arrives before the window does — the config is read first, then the
 //! theme resolves — so [`attach`] remembers the window and [`sync`] repaints it

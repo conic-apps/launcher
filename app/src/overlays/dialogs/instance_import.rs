@@ -2,15 +2,15 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `dialogs/instance-import.slint`: the confirmation before an instance is
+//! The confirmation before an instance is
 //! imported.
 //!
 //! The panel opens as soon as the source is read, so the name can be set while
 //! the file list resolves; a list that failed to resolve is shown instead, and
 //! confirming then means "import anyway".
 //!
-//! The `.slint` sizes the panel to the three states — 400px failed, 500px with
-//! files, 340px otherwise — and the port passes that height to [`Dialog`], which
+//! The panel is sized to the three states — 400px failed, 500px with files, 340px
+//! otherwise — and that height is passed to [`Dialog`], which
 //! is where the eased resize is a gap.
 //!
 //! The API's own `error-message` is bounded to four lines with `overflow: elide`.
@@ -64,8 +64,7 @@ const BUTTON_RADIUS: f32 = 4.0;
 const CHECKING_SPACING: f32 = 8.0;
 const CHECKING_SPINNER: f32 = 16.0;
 
-/// `transparentize`d labels: the `.slint` writes `transparentize(t)`, which is
-/// this alpha.
+/// The alpha of a `transparentize`d label.
 const LABEL: f32 = 0.9;
 const MUTED: f32 = 0.65;
 const FAINT: f32 = 0.75;
@@ -303,7 +302,7 @@ impl<'a> InstanceImportDialog<'a> {
         self
     }
 
-    /// `dialog-height`, per the `.slint`'s three states.
+    /// `dialog-height`, per the three states.
     fn height(&self) -> f32 {
         if self.failed {
             HEIGHT_FAILED

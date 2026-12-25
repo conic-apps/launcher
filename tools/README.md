@@ -26,8 +26,8 @@ Two traps the generators keep out of a human's hands are written up in the platf
 
 ## The merged font
 
-Slint has no CSS `unicode-range` fallback, so a digits-only face cannot be layered under the text
-face at runtime — Comfortaa and Nunito's digits are welded into one variable font instead:
+The app embeds one merged face rather than layering a digits-only face under the text face at
+runtime — Comfortaa and Nunito's digits are welded into one variable font instead:
 
 ```bash
 python3 tools/merge-digit-font.py            # writes app/src/assets/fonts/ComfortaaNunito.ttf

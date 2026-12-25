@@ -6,19 +6,7 @@
 //! terminate request that has to run the close confirmation rather than exit,
 //! the macOS traffic lights and the Windows caption.
 //!
-//! The Slint frontend's `support/native` was 2,832 lines, and what a port can
-//! carry decides what happened to each part:
-//!
-//! | Part | Lines | Here |
-//! | ---- | ----- | ---- |
-//! | `macos/dock_icon.rs` | 98 | **moved**: AppKit, not Slint |
-//! | `macos/terminate.rs` | 163 | moved, with its callback sending into the shell's quit channel |
-//! | `macos/traffic_lights.rs` | 858 | **moved**: the metric route, its fullscreen observer and the frame-writing fallback |
-//! | `windows/caption.rs` | 858 | **partly moved**: DWM is told the palette's caption, border and dark mode once the native window is handed over; the rest of that file drew the controls' hit areas, which iced's own decoration policy handles |
-//! | `windows/cjk_font.rs` | 122 | **not needed**: it patched Slint's fontique because that build loaded only the bundled faces. iced's text stack calls `load_system_fonts` and falls back per script, and the wizard's 简体中文 / 繁體中文 / 日本語 / 한국어 render from it |
-//! | `fonts.rs` | 78 | replaced with the above |
-//!
-//! iced exposes the native window after creating it through `window::run`;
+//! The native window is handed over after iced creates it through `window::run`;
 //! [`attach_window`] runs that callback on the event loop thread and hands the
 //! platform the handle. AppKit's traffic-light route is installed before the
 //! first window exists, because it subclasses `NSThemeFrame`, and the Windows

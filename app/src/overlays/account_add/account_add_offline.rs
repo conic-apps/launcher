@@ -27,7 +27,7 @@ pub struct AccountAddOffline<'a> {
 }
 
 impl<'a> AccountAddOffline<'a> {
-    /// The `.slint` component's defaults: an empty form and nothing to submit.
+    /// The defaults: an empty form and nothing to submit.
     pub fn new() -> Self {
         Self {
             username: "",

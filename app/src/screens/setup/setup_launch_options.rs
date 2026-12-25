@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `screens/setup/setup-launch-options.slint`: the launch options step, which is
+//! The launch options step, which is
 //! the settings launch section under the wizard's title and gap.
 //!
 //! The section itself is the settings drawer's own

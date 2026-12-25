@@ -2,12 +2,11 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `settings/settings-appearance.slint`: the theme tiles, the background image
+//! The theme tiles, the background image
 //! and the two background switches.
 //!
-//! The `.slint` binds `AppConfig` and `Background` directly and arms
-//! `Theme.transitions-enabled` before every theme change; the port takes the
-//! values as [`AppearanceConfig`], and the theme a tile is outlined for is
+//! The view takes the values as [`AppearanceConfig`], and the theme a tile is
+//! outlined for is
 //! resolved by the caller (with "follow system" on it is Latte or Mocha,
 //! whichever the system is). Arming the palette transition is the caller's too,
 //! because it owns the tokens.
@@ -35,7 +34,7 @@ const DIM_MIN: i32 = 0;
 const DIM_MAX: i32 = 100;
 const DIM_STEP: i32 = 5;
 
-/// `@tr("Theme")` and `@tr("Background image")`.
+/// `Theme` and `Background image`.
 fn theme() -> &'static str {
     crate::i18n::settings::settings_appearance::theme()
 }
@@ -50,7 +49,7 @@ fn follow_system_description() -> &'static str {
     crate::i18n::settings::settings_appearance::uses_latte_when_the_system_is_set_to_light_mode_otherwise_uses_mocha()
 }
 
-/// `@tr("Custom background image")`, and the remove button beside it.
+/// `Custom background image`, and the remove button beside it.
 fn custom_background() -> &'static str {
     crate::i18n::settings::settings_appearance::custom_background_image()
 }
@@ -58,12 +57,12 @@ fn remove_image() -> &'static str {
     crate::i18n::settings::settings_appearance::remove_image()
 }
 
-/// `@tr("Background dim")`.
+/// `Background dim`.
 fn background_dim() -> &'static str {
     crate::i18n::settings::settings_appearance::background_dim()
 }
 
-/// `@tr("3D background camera movement")` and its description.
+/// `3D background camera movement` and its description.
 fn camera_movement() -> &'static str {
     crate::i18n::settings::settings_appearance::n_3d_background_camera_movement()
 }
@@ -71,7 +70,7 @@ fn camera_movement_description() -> &'static str {
     crate::i18n::settings::settings_appearance::when_disabled_the_camera_stops_moving_forward_and_the_background_stops_updating_after_rendering_completely_eliminating_background_overhead()
 }
 
-/// `@tr("Background image follows mouse")`.
+/// `Background image follows mouse`.
 fn parallax() -> &'static str {
     crate::i18n::settings::settings_appearance::background_image_follows_mouse()
 }

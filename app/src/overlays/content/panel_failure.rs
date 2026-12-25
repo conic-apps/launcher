@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `content/components/panel-failure.slint`: the connection face a remote panel
+//! The connection face a remote panel
 //! draws over itself when no answer arrived.
 //!
 //! Neither the list nor its page bar says anything worth reading then, so the
@@ -45,12 +45,12 @@ const HINT_SIZE: f32 = 12.0;
 /// `transparentize(0.1)` on the hint.
 const HINT_ALPHA: f32 = 0.9;
 
-/// `@tr("Connection failed")`.
+/// `Connection failed`.
 fn headline() -> &'static str {
     crate::i18n::content::panel_failure::connection_failed()
 }
 
-/// `@tr("Check your connection, then click here to retry")`.
+/// `Check your connection, then click here to retry`.
 fn hint() -> &'static str {
     crate::i18n::content::panel_failure::check_your_connection_then_click_here_to_retry()
 }
@@ -64,7 +64,7 @@ pub struct PanelFailure {
 }
 
 impl PanelFailure {
-    /// The `.slint` default: closed, over a 52px header.
+    /// The default: closed, over a 52px header.
     pub fn new() -> Self {
         Self {
             show: false,

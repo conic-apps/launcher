@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The news browser's session: the two feeds the `news` crate fetched and the
-//! filter over them (feed kind, year, month, search string). The
-//! `ui/overlays/news` adapter owns the models and the geometry and drives this.
+//! filter over them (feed kind, year, month, search string). The news overlay
+//! owns the models and the geometry and drives this.
 
 use news::{ChangelogEntry, NewsItem};
 

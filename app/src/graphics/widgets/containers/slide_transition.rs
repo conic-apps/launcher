@@ -2,8 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `containers/slide-transition.slint`: the slide the account dialogs and the
-//! multiplayer manager play while swapping one screen for another.
+//! The slide the account dialogs and the multiplayer manager play while swapping
+//! one screen for another.
 //!
 //! ```text
 //!   phase   direction   offset   duration   easing
@@ -15,21 +15,19 @@
 //! ```
 //!
 //! The duration and the curve are read when the movement starts, with the phase
-//! the element is entering — the `.slint` says so, and it is why a leave half is
-//! five times faster than the enter half that answers it.
+//! the element is entering, which is why a leave half is five times faster than
+//! the enter half that answers it.
 //!
-//! Slint has no translation transform, so the `.slint` animates the content's
-//! `x`; the port does the same rather than moving the content at draw time,
-//! because a laid-out offset takes hit-testing with it. The root stays unclipped
-//! for the reason the `.slint` gives: the sliding screen overruns its own box and
-//! the dialog clips it, 8px further out on each side, where clipping at the
-//! transition would cut the slide and any control that grows past a screen's
-//! edge.
+//! The content's `x` is what moves, rather than drawing it at an offset, because
+//! a laid-out offset takes hit-testing with it. The root stays unclipped: the
+//! sliding screen overruns its own box and the dialog clips it, 8px further out
+//! on each side, where clipping at the transition would cut the slide and any
+//! control that grows past a screen's edge.
 //!
-//! The `.slint` fades `opacity` to 0 over the same time as well. iced has no
+//! The fade of `opacity` to 0 over the same time is not carried. iced has no
 //! per-widget opacity — a layer clips, it does not blend — and a screen draws
-//! colours of its own, so the fade is the one part of the component the port
-//! cannot carry: it belongs to the surface that knows what is behind the screen.
+//! colours of its own, so the fade belongs to the surface that knows what is
+//! behind the screen.
 
 use std::time::Duration;
 
@@ -41,8 +39,7 @@ use iced::animation::Easing;
 use iced::time::Instant;
 use iced::{Element, Event, Length, Point, Rectangle, Size, Theme, Vector, mouse, window};
 
-/// The `.slint`'s `80px`: how far off its resting place each half of the slide
-/// puts the content.
+/// How far off its resting place each half of the slide puts the content.
 const OFFSET: f32 = 80.0;
 
 /// The leave half's `80ms`.
@@ -57,8 +54,8 @@ const LEAVE_EASING: Easing = Easing::Custom(leave_curve);
 /// `cubic-bezier(0, 0.65, 0.26, 1)`, the enter half's curve.
 const ENTER_EASING: Easing = Easing::Custom(enter_curve);
 
-/// The `.slint`'s `phase`: which half of the slide an element is in, so a screen
-/// plays one by handing the value down.
+/// Which half of the slide an element is in, so a screen plays one by handing the
+/// value down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Phase {
     /// `"enter"`: waiting at the start of the enter half.
@@ -70,7 +67,7 @@ pub enum Phase {
     Leave,
 }
 
-/// The `.slint`'s `direction`: which way the two screens swap.
+/// Which way the two screens swap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Direction {
     /// `"left"`: the outgoing screen travels left, the incoming one waits on the
@@ -128,7 +125,7 @@ where
     }
 }
 
-/// The `.slint`'s private `offset`, derived from `phase` and `direction`.
+/// The offset derived from `phase` and `direction`.
 fn offset(phase: Phase, direction: Direction) -> f32 {
     match (phase, direction) {
         (Phase::Enter, Direction::Left) => OFFSET,
@@ -139,7 +136,7 @@ fn offset(phase: Phase, direction: Direction) -> f32 {
     }
 }
 
-/// The `.slint`'s `duration: root.phase == "leave" ? 80ms : 250ms`.
+/// An 80ms leave, 250ms otherwise.
 fn duration(phase: Phase) -> Duration {
     if phase == Phase::Leave {
         LEAVE_DURATION
@@ -148,7 +145,7 @@ fn duration(phase: Phase) -> Duration {
     }
 }
 
-/// The `.slint`'s `easing`, read off the phase the movement is entering.
+/// The easing of the phase the movement is entering.
 fn easing(phase: Phase) -> Easing {
     if phase == Phase::Leave {
         LEAVE_EASING
@@ -157,11 +154,11 @@ fn easing(phase: Phase) -> Easing {
     }
 }
 
-/// One animated length: what the `.slint`'s `animate offset` does.
+/// One animated length.
 ///
-/// Slint reads a duration and a curve off the phase that starts the movement, and
+/// A duration and a curve are read off the phase that starts the movement, and
 /// [`iced::animation::Animation`] carries one of each, so the origin, the start
-/// and the timing live here instead.
+/// and the timing live here.
 #[derive(Debug)]
 struct Tween {
     origin: f32,
@@ -328,7 +325,7 @@ where
 
             // Only a moving target animates: a phase the offset already satisfies
             // — "shown" either way, or a direction change while resting — leaves
-            // it where it is, exactly as Slint's animated binding does.
+            // it where it is.
             let retargeted = state.offset.target != target;
             if retargeted {
                 state

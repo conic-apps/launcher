@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `dialogs/confirm-delete-instance.slint`: the instance settings' "delete
+//! The instance settings' "delete
 //! instance" confirmation. The body is the warning, the instance's name, and the
 //! hold-to-confirm deletion pair.
 
@@ -16,12 +16,12 @@ use super::confirm_dialog::ConfirmDialog;
 
 const NAME_SIZE: f32 = 13.0;
 
-/// `@tr("ConfirmDeleteInstance" => "取消")`.
+/// `取消`.
 fn cancel() -> &'static str {
     crate::i18n::dialogs::confirm_delete_instance::cancel()
 }
 
-/// `@tr("ConfirmDeleteInstance" => "确认删除")`.
+/// `确认删除`.
 fn confirm() -> &'static str {
     crate::i18n::dialogs::confirm_delete_instance::confirm_delete()
 }
@@ -36,7 +36,7 @@ pub struct ConfirmDeleteBody<'a, Message> {
 }
 
 impl<'a, Message> ConfirmDeleteBody<'a, Message> {
-    /// The `.slint` defaults: nothing named and nothing in flight.
+    /// The defaults: nothing named and nothing in flight.
     pub fn new() -> Self {
         Self {
             warning: "",
@@ -105,7 +105,7 @@ pub struct ConfirmDeleteInstance<'a, Message> {
 }
 
 impl<'a, Message: Clone + 'a> ConfirmDeleteInstance<'a, Message> {
-    /// The `.slint` defaults: closed, and an empty body.
+    /// The defaults: closed, and an empty body.
     pub fn new() -> Self {
         Self {
             visible: false,

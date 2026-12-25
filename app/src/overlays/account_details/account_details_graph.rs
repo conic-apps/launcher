@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `account-details/account-details-graph.slint`: the launch graph — a year of
+//! The launch graph — a year of
 //! days, GitHub-style, with the month captions above the grid and the less/more
 //! legend below it.
 //!
@@ -12,11 +12,10 @@
 //! each day because a year starts on an arbitrary weekday; nothing here does date
 //! arithmetic.
 //!
-//! The `.slint` measures its content against the scroll viewport
-//! (`width: max(graph-scroll.width, column-count * 13px)`) so a graph that fits
+//! The content is measured against the scroll viewport so a graph that fits
 //! leaves no scrollable blank. A `view` cannot measure its viewport, so the canvas
 //! is exactly `column_count * 13px` wide: a graph that fits is drawn left-aligned
-//! with no scrollbar, which is the same picture the `.slint` ends up with.
+//! with no scrollbar.
 
 use std::borrow::Cow;
 
@@ -27,7 +26,7 @@ use iced::{
     Renderer, Size, Theme,
 };
 
-use crate::graphics::slint_mix;
+use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::ScrollViewHorizontal;
 
@@ -62,7 +61,7 @@ const LEGEND_SIZE: f32 = 12.0;
 const LEGEND_ALPHA: f32 = 0.65;
 const LEGEND_SWATCH: f32 = 10.0;
 
-/// `@tr("AccountDetails" => "Less")` and `@tr("AccountDetails" => "More")`.
+/// `Less` and `More`.
 fn less() -> &'static str {
     crate::i18n::account::account_details::less()
 }
@@ -111,7 +110,7 @@ pub struct AccountDetailsGraph<'a> {
 }
 
 impl<'a> AccountDetailsGraph<'a> {
-    /// The `.slint` defaults: no days, no captions, no columns, no launches.
+    /// The defaults: no days, no captions, no columns, no launches.
     pub fn new() -> Self {
         Self {
             days: Cow::Borrowed(&[]),
@@ -230,7 +229,7 @@ impl<'a> AccountDetailsGraph<'a> {
         )
         .width(Length::Fill)
         .style(move |_| container::Style {
-            background: Some(Background::Color(slint_mix(
+            background: Some(Background::Color(color_mix(
                 tokens.base,
                 tokens.lavender,
                 CARD_TINT,
@@ -305,15 +304,15 @@ fn level_color(tokens: Tokens, level: i32) -> Color {
     }
 }
 
-/// `@tr("AccountDetails" => "Launched this account {} times in the past year",
-/// total-launches)`.
+/// The "Launched this account {} times in the past year" sentence, with the count
+/// interpolated.
 fn launched_sentence(total_launches: i32) -> String {
     crate::i18n::account::account_details::launched_this_account_times_in_the_past_year()
         .replace("{}", &total_launches.to_string())
 }
 
-/// `@tr("AccountDetails" => "{}月", month)`: the caption is Chinese in the source
-/// text, so the月份 numbering is not a translated pattern.
+/// The "{}月" caption: the text is Chinese in the source, so the月份 numbering is
+/// not a translated pattern.
 fn month_label(month: i32) -> String {
     crate::i18n::account::account_details::month_suffix().replace("{}", &month.to_string())
 }
