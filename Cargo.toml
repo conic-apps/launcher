@@ -38,7 +38,6 @@ music = { path = "./crates/music", version = "0.0.0" }
 news = { path = "./crates/news", version = "0.0.0" }
 tilemap = { path = "./crates/tilemap", version = "0.0.0" }
 update = { path = "./crates/update", version = "0.0.0" }
-single-instance = { path = "./crates/single-instance", version = "0.0.0" }
 
 # ----- non-local crates -----
 # Skia draws the interface, so femtovg is not compiled at all: of the two,

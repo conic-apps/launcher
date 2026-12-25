@@ -36,7 +36,6 @@ multiplayer.workspace = true
 music.workspace = true
 news.workspace = true
 update.workspace = true
-single-instance.workspace = true
 base64.workspace = true
 url.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "webp", "jpeg", "gif"] }

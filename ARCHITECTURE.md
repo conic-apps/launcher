@@ -60,7 +60,6 @@ the two. Only what is given a `&mut Shared` can write anything at all.
 | `news`            | Mojang launcher-content client: the news feed and the Java changelogs                                                        |
 | `platform`        | OS detection                                                                                                                 |
 | `shared`          | Common types/utilities (the shared `HTTP_CLIENT`, the `Sink` ports, the notification `Notice` request and the task contract) |
-| `single-instance` | One instance per machine                                                                                                     |
 | `tilemap`         | World-map tile source port (`TileSource`) and its plain data                                                                 |
 | `statistics`      | Playtime statistics                                                                                                          |
 | `version`         | Minecraft version metadata                                                                                                   |

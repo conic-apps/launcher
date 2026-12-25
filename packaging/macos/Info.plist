@@ -7,8 +7,8 @@
   Hand-written rather than generated, because every key here is a decision:
 
     * `CFBundleIdentifier` — the app's reverse-DNS identifier
-      `app.conicmc.launcher`, matching `single_instance::APP_ID` and the Linux
-      application id. macOS derives several things from it (the TCC permission
+      `app.conicmc.launcher`, matching `APP_ID` in `app/src/main.rs` and the
+      Linux application id. macOS derives several things from it (the TCC permission
       prompts, the notification centre identity, whether two copies are "the
       same app"), so it has to be the constant in the Rust code and not a second
       literal that can drift from it.

@@ -728,7 +728,6 @@ dependencies = [
  "serde",
  "serde_json",
  "shared",
- "single-instance",
  "statistics",
  "storage",
  "tilemap",
@@ -2153,6 +2152,7 @@ version = "0.14.1"
 dependencies = [
  "iced_debug",
  "iced_program",
+ "libc",
  "log",
  "rustc-hash 2.1.4",
  "thiserror 2.0.21",
@@ -2160,7 +2160,9 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "window_clipboard",
+ "windows-sys 0.60.2",
  "winit",
+ "zbus",
 ]
 
 [[package]]
@@ -4971,16 +4973,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7a9c6883ca9c3c7c90e888de77b7a5c849c779d25d74a1269b0218b14e8b136c"
 dependencies = [
  "log",
-]
-
-[[package]]
-name = "single-instance"
-version = "0.0.0"
-dependencies = [
- "libc",
- "log",
- "windows-sys 0.60.2",
- "zbus",
 ]
 
 [[package]]

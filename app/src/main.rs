@@ -31,6 +31,9 @@ use std::borrow::Cow;
 
 use shell::App;
 
+/// Reverse-DNS identity shared with the bundle identifier and the desktop entry.
+const APP_ID: &str = "app.conicmc.launcher";
+
 fn main() -> iced::Result {
     storage::LOCATIONS.init();
     support::logs::init();
@@ -104,7 +107,7 @@ fn main() -> iced::Result {
 
             #[cfg(all(unix, not(target_os = "macos")))]
             {
-                specific.application_id = "app.conicmc.launcher".to_owned();
+                specific.application_id = APP_ID.to_owned();
             }
 
             specific
@@ -131,12 +134,12 @@ fn main() -> iced::Result {
 
 /// Claims the single-instance role. A relaunch retries briefly because the
 /// parent it replaces is still releasing the claim.
-fn acquire_single_instance() -> Option<single_instance::SingleInstance> {
+fn acquire_single_instance() -> Option<iced::single_instance::SingleInstance> {
     let relaunch = std::env::var_os("CONIC_RELAUNCH").is_some();
     let attempts = if relaunch { 50 } else { 1 };
 
     for attempt in 0..attempts {
-        match single_instance::try_acquire() {
+        match iced::single_instance::try_acquire(APP_ID) {
             Ok(instance) => return Some(instance),
             Err(_) if attempt + 1 < attempts => {
                 std::thread::sleep(std::time::Duration::from_millis(100));
@@ -149,7 +152,7 @@ fn acquire_single_instance() -> Option<single_instance::SingleInstance> {
 }
 
 /// Hands later launches to the running window, which is brought forward.
-fn watch_application_launches(single_instance: single_instance::SingleInstance) {
+fn watch_application_launches(single_instance: iced::single_instance::SingleInstance) {
     let spawn = std::thread::Builder::new()
         .name("conic-single-instance".into())
         .spawn(move || {
