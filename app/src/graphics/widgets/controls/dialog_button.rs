@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The full-width action button of a [`PopupDialog`](super::super::containers::popup_dialog::PopupDialog).
+//! The full-width action button of a popup dialog.
 //!
 //! It follows osu's `DialogButton` roles — an affirmative button, a cancel
 //! button and a dangerous button that must be held — while keeping the

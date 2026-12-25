@@ -14,7 +14,6 @@ pub mod display;
 pub mod markdown;
 pub mod settings;
 
-pub use containers::popup_dialog::PopupDialog;
 pub use containers::reveal::Reveal;
 pub use containers::scroll_view::{ScrollView, ScrollViewHorizontal};
 pub use containers::slide_in::SlideIn;

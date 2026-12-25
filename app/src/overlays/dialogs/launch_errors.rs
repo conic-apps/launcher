@@ -14,7 +14,8 @@
 use iced::Element;
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::{DialogButton, DialogButtonKind, PopupDialog};
+use crate::graphics::widgets::{DialogButton, DialogButtonKind};
+use crate::overlays::dialogs::popup_dialog::PopupDialog;
 
 /// The strings, kept as written for an untranslated locale.
 fn no_account() -> &'static str {

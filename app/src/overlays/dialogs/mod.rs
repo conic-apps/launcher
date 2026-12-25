@@ -5,11 +5,10 @@
 //! The dialogs the shell raises over the window.
 //!
 //! Confirmations are built from [`confirm_dialog::ConfirmDialog`] on the shared
-//! [`PopupDialog`](crate::graphics::widgets::PopupDialog) design-system widget:
-//! osu's `PopupDialog` / `ConfirmDialog` / `DangerousActionDialog` /
-//! `DeletionDialog` split, with the launcher's tokens and motion. The older
-//! [`shell::Dialog`] remains the shell for the forms, lists and messages that are
-//! not confirmations.
+//! [`PopupDialog`](popup_dialog::PopupDialog) widget: osu's `PopupDialog` /
+//! `ConfirmDialog` / `DangerousActionDialog` / `DeletionDialog` split, with the
+//! launcher's tokens and motion. The older [`shell::Dialog`] remains the shell for
+//! the forms, lists and messages that are not confirmations.
 
 pub mod controller;
 pub mod shell;
@@ -25,6 +24,7 @@ pub mod confirm_quit_app;
 pub mod confirm_stop_game;
 pub mod instance_import;
 pub mod mod_install;
+pub mod popup_dialog;
 pub mod restart_required;
 
 #[cfg(test)]

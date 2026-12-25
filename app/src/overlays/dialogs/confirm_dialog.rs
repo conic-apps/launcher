@@ -20,7 +20,8 @@ use std::borrow::Cow;
 use iced::Element;
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::{DialogButton, DialogButtonKind, PopupDialog};
+use crate::graphics::widgets::{DialogButton, DialogButtonKind};
+use crate::overlays::dialogs::popup_dialog::PopupDialog;
 
 /// Which confirmation preset a [`ConfirmDialog`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

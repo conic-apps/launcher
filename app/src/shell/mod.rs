@@ -347,10 +347,7 @@ impl App {
 
             return Task::perform(
                 async move {
-                    tokio::time::sleep(
-                        crate::graphics::widgets::containers::popup_dialog::EXIT_DURATION,
-                    )
-                    .await;
+                    tokio::time::sleep(crate::overlays::dialogs::popup_dialog::EXIT_DURATION).await;
                 },
                 move |()| Message::Overlays(OverlayMessage::DialogLeaveSettled(generation)),
             );
