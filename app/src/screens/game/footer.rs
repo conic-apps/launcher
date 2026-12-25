@@ -86,20 +86,6 @@ const ICON_PACKS: &str = "sparkles";
 const ICON_PACKAGE: &str = "package";
 const ICON_ADD: &str = "add";
 
-fn label_saves() -> &'static str {
-    crate::i18n::content::content_saves_panel::saves()
-}
-fn label_mods() -> &'static str {
-    crate::i18n::content::content_mods_panel::mods()
-}
-fn label_packs() -> &'static str {
-    crate::i18n::game::game_footer_bar::resource_packs()
-}
-
-fn label_new_instance() -> &'static str {
-    crate::i18n::game::game_footer_bar::new_instance()
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContentKind {
     Saves,
@@ -663,7 +649,7 @@ impl<'a> GameFooterBar<'a> {
         let saves = ContentTile::new()
             .icon(ICON_SAVE)
             .accent(tokens.green)
-            .label(label_saves())
+            .label(crate::i18n::game::game_footer_bar::saves())
             .disabled(!self.has_current)
             .on_press(Message::OpenContent(ContentKind::Saves));
 
@@ -671,14 +657,14 @@ impl<'a> GameFooterBar<'a> {
         let mods = ContentTile::new()
             .icon(ICON_MODS)
             .accent(tokens.blue)
-            .label(label_mods())
+            .label(crate::i18n::game::game_footer_bar::mods())
             .disabled(!self.has_current || !self.has_loader)
             .on_press(Message::OpenContent(ContentKind::Mods));
 
-        let packs = ContentTile::new()
+        let resourcepacks = ContentTile::new()
             .icon(ICON_PACKS)
             .accent(tokens.mauve)
-            .label(label_packs())
+            .label(crate::i18n::game::game_footer_bar::resource_packs())
             .disabled(!self.has_current)
             .on_press(Message::OpenContent(ContentKind::ResourcePacks));
 
@@ -694,7 +680,7 @@ impl<'a> GameFooterBar<'a> {
             row![
                 tile(saves.view(tokens), 60),
                 tile(mods.view(tokens), 100),
-                tile(packs.view(tokens), 140),
+                tile(resourcepacks.view(tokens), 140),
             ]
             .spacing(TILES_SPACING),
         )
@@ -714,7 +700,7 @@ impl<'a> GameFooterBar<'a> {
         let new_instance = FooterButton::new()
             .icon(ICON_ADD)
             .show_label(true)
-            .label(label_new_instance())
+            .label(crate::i18n::game::game_footer_bar::new_instance())
             .on_press(Message::NewInstance);
 
         let packs = FooterButton::new()

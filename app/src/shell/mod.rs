@@ -165,7 +165,9 @@ impl App {
         let notifications_visible_before = self.services.notifications.visible();
         let command_palette_visible_before = self.overlays.command_palette.visible();
         let content_open_before = self.overlays.content_open;
+
         let task = self.route(message);
+
         let navigation = self.screens.reconcile_navigation(
             &mut self.shared,
             &mut self.overlays,
