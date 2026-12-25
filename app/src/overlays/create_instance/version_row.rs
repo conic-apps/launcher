@@ -484,12 +484,26 @@ where
 
     fn mouse_interaction(
         &self,
-        _tree: &Tree,
+        tree: &Tree,
         layout: Layout<'_>,
         cursor: mouse::Cursor,
-        _viewport: &Rectangle,
-        _renderer: &Renderer,
+        viewport: &Rectangle,
+        renderer: &Renderer,
     ) -> mouse::Interaction {
+        let children: Vec<Layout<'_>> = layout.children().collect();
+        for (slot, (widget, child)) in self.widgets().into_iter().zip(children.iter()).enumerate() {
+            if !cursor.is_over(child.bounds()) {
+                continue;
+            }
+
+            let interaction =
+                widget.mouse_interaction(&tree.children[slot], *child, cursor, viewport, renderer);
+
+            if interaction != mouse::Interaction::default() {
+                return interaction;
+            }
+        }
+
         if self.on_press.is_some() && self.hovered(layout, cursor) {
             mouse::Interaction::None
         } else {
