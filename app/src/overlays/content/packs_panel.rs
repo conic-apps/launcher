@@ -8,13 +8,13 @@ use iced::widget::{Space, column, container, stack};
 use iced::{Element, Length};
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::containers::scroll_view::ScrollView;
+use crate::graphics::widgets::containers::scroll_view::{ScrollView, content_height, content_y};
 use crate::graphics::widgets::display::empty_state::{EmptyState, loading_state};
 use crate::graphics::widgets::display::header_bar::{ContentSource, HeaderBar};
+use crate::graphics::widgets::{BackToTop, ScrollBackState};
 use crate::overlays::content::card::ContentCard;
 use crate::overlays::content::card_grid::{CardGrid, Message as CardMessage};
 use crate::overlays::content::controller::Panel;
-use crate::overlays::content::pagination::{Message as PageMessage, PageButton, Pagination};
 use crate::overlays::content::panel_failure::{Message as FailureMessage, PanelFailure};
 use crate::overlays::content::panel_loading::PanelLoading;
 
@@ -35,19 +35,18 @@ pub struct ContentPacksPanel<'a> {
     source: ContentSource,
     remote_cards: &'a [ContentCard],
     remote_loading: bool,
+    remote_loading_more: bool,
     remote_failed: bool,
     remote_offline: bool,
     remote_grid_height: f32,
     filters_loading: bool,
     filters_failed: bool,
     filter_panel: Option<Element<'a, Message>>,
-    pages: Vec<PageButton>,
-    current_page: i32,
-    total_pages: i32,
+    scroll_back: ScrollBackState,
 }
 
 impl<'a> ContentPacksPanel<'a> {
-    /// The defaults: no results, nothing loading, no pages.
+    /// The defaults: no results, nothing loading.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
@@ -57,15 +56,14 @@ impl<'a> ContentPacksPanel<'a> {
             source: ContentSource::Modrinth,
             remote_cards: &[],
             remote_loading: false,
+            remote_loading_more: false,
             remote_failed: false,
             remote_offline: false,
             remote_grid_height: 0.0,
             filters_loading: false,
             filters_failed: false,
             filter_panel: None,
-            pages: Vec::new(),
-            current_page: 1,
-            total_pages: 0,
+            scroll_back: ScrollBackState::default(),
         }
     }
 
@@ -96,6 +94,11 @@ impl<'a> ContentPacksPanel<'a> {
 
     pub fn remote_loading(mut self, loading: bool) -> Self {
         self.remote_loading = loading;
+        self
+    }
+
+    pub fn remote_loading_more(mut self, loading: bool) -> Self {
+        self.remote_loading_more = loading;
         self
     }
 
@@ -130,26 +133,14 @@ impl<'a> ContentPacksPanel<'a> {
         self
     }
 
-    pub fn pages(mut self, pages: Vec<PageButton>) -> Self {
-        self.pages = pages;
-        self
-    }
-
-    pub fn current_page(mut self, current_page: i32) -> Self {
-        self.current_page = current_page;
-        self
-    }
-
-    pub fn total_pages(mut self, total_pages: i32) -> Self {
-        self.total_pages = total_pages;
+    pub fn scroll_back(mut self, scroll_back: ScrollBackState) -> Self {
+        self.scroll_back = scroll_back;
         self
     }
 
     pub fn view(self) -> Element<'a, Message> {
         let tokens = self.tokens;
         let panel_height = self.panel_height;
-        let (current_page, total_pages, pages) = (self.current_page, self.total_pages, self.pages);
-        let pages = &pages;
 
         let header = HeaderBar::new(
             tokens,
@@ -176,6 +167,9 @@ impl<'a> ContentPacksPanel<'a> {
             && !self.filters_failed
         {
             sections.push(grid(tokens, self.remote_cards, self.remote_grid_height));
+            if self.remote_loading_more {
+                sections.push(loading_state(tokens));
+            }
         }
 
         if !self.remote_loading
@@ -201,26 +195,16 @@ impl<'a> ContentPacksPanel<'a> {
             );
         }
 
-        sections.push(page_bar(
-            tokens,
-            pages,
-            current_page,
-            total_pages,
-            self.source == ContentSource::Modrinth && total_pages > 1,
-        ));
-        sections.push(page_bar(
-            tokens,
-            pages,
-            current_page,
-            total_pages,
-            self.source == ContentSource::CurseForge && total_pages > 1,
-        ));
-
         let content = column(sections).spacing(0.0).width(Length::Fill);
 
         let list: Element<'a, Message> = container(
             ScrollView::new(tokens, content)
                 .id(crate::overlays::content::panel_scroll_id(Panel::Packs))
+                .on_scroll(|viewport| Message::Scrolled {
+                    offset: (-content_y(&viewport)).max(0.0),
+                    viewport: viewport.bounds().height,
+                    content: content_height(&viewport),
+                })
                 .view(),
         )
         .width(Length::Fill)
@@ -230,6 +214,11 @@ impl<'a> ContentPacksPanel<'a> {
         let panel = container(list)
             .width(Length::Fixed(self.panel_width))
             .height(Length::Fixed(panel_height));
+
+        let back_to_top: Element<'a, Message> = BackToTop::new(tokens)
+            .state(self.scroll_back)
+            .on_press(Message::ScrollToTop)
+            .view();
 
         let failure = PanelFailure::new()
             .show(self.remote_offline || self.filters_failed)
@@ -242,7 +231,7 @@ impl<'a> ContentPacksPanel<'a> {
         let loading: Element<'a, Message> =
             PanelLoading::new().show(self.filters_loading).view(tokens);
 
-        stack![panel, failure, loading]
+        stack![panel, back_to_top, failure, loading]
             .width(Length::Fixed(self.panel_width))
             .height(Length::Fixed(panel_height))
             .into()
@@ -259,25 +248,6 @@ fn grid<'a>(tokens: Tokens, cards: &[ContentCard], grid_height: f32) -> Element<
         .map(grid_message)
 }
 
-/// One source's page bar.
-fn page_bar(
-    tokens: Tokens,
-    pages: &[PageButton],
-    current_page: i32,
-    total_pages: i32,
-    shown: bool,
-) -> Element<'static, Message> {
-    Pagination::new()
-        .pages(pages)
-        .current_page(current_page)
-        .total_pages(total_pages)
-        .shown(shown)
-        .view(tokens)
-        .map(|message| match message {
-            PageMessage::PageChange(page) => Message::PageChange(page),
-        })
-}
-
 /// A card's own five callbacks, as the panel's messages.
 fn grid_message(message: CardMessage) -> Message {
     match message {
@@ -290,7 +260,7 @@ fn grid_message(message: CardMessage) -> Message {
 }
 
 /// The panel's callbacks.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Message {
     /// The filter form's own presses, which the panel passes on untouched.
     Filter(crate::overlays::content::filter_panel::Message),
@@ -302,7 +272,12 @@ pub enum Message {
     ToggleFavorite(String),
     Search,
     Retry,
-    PageChange(i32),
+    Scrolled {
+        offset: f32,
+        viewport: f32,
+        content: f32,
+    },
+    ScrollToTop,
 }
 
 #[cfg(test)]
@@ -331,8 +306,7 @@ mod tests {
             .panel_width(800.0)
             .panel_height(600.0)
             .source(ContentSource::CurseForge)
-            .filters_failed(true)
-            .total_pages(4);
+            .filters_failed(true);
         let view: Element<'_, Message, Theme> = panel.view();
         assert_eq!(view.as_widget().size_hint().height, Length::Fixed(600.0));
     }

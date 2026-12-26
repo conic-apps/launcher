@@ -8,9 +8,10 @@ use iced::widget::{Space, column, container, stack};
 use iced::{Element, Length};
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::containers::scroll_view::ScrollView;
+use crate::graphics::widgets::containers::scroll_view::{ScrollView, content_height, content_y};
 use crate::graphics::widgets::display::empty_state::{EmptyState, loading_state};
 use crate::graphics::widgets::display::header_bar::HeaderBar;
+use crate::graphics::widgets::{BackToTop, ScrollBackState};
 use crate::overlays::content::card::ContentCard;
 use crate::overlays::content::card::SubtitleStyle;
 use crate::overlays::content::card_grid::{CardGrid, Message as CardMessage};
@@ -30,6 +31,7 @@ pub struct ContentSavesPanel<'a> {
     cards: &'a [ContentCard],
     loading: bool,
     grid_height: f32,
+    scroll_back: ScrollBackState,
 }
 
 impl<'a> ContentSavesPanel<'a> {
@@ -42,6 +44,7 @@ impl<'a> ContentSavesPanel<'a> {
             cards: &[],
             loading: false,
             grid_height: 0.0,
+            scroll_back: ScrollBackState::default(),
         }
     }
 
@@ -67,6 +70,11 @@ impl<'a> ContentSavesPanel<'a> {
 
     pub fn grid_height(mut self, grid_height: f32) -> Self {
         self.grid_height = grid_height;
+        self
+    }
+
+    pub fn scroll_back(mut self, scroll_back: ScrollBackState) -> Self {
+        self.scroll_back = scroll_back;
         self
     }
 
@@ -103,6 +111,11 @@ impl<'a> ContentSavesPanel<'a> {
         let list: Element<'a, Message> = container(
             ScrollView::new(tokens, content)
                 .id(crate::overlays::content::panel_scroll_id(Panel::Saves))
+                .on_scroll(|viewport| Message::Scrolled {
+                    offset: (-content_y(&viewport)).max(0.0),
+                    viewport: viewport.bounds().height,
+                    content: content_height(&viewport),
+                })
                 .view(),
         )
         .width(Length::Fill)
@@ -112,6 +125,11 @@ impl<'a> ContentSavesPanel<'a> {
         let panel = container(list)
             .width(Length::Fixed(self.panel_width))
             .height(Length::Fixed(panel_height));
+
+        let back_to_top: Element<'a, Message> = BackToTop::new(tokens)
+            .state(self.scroll_back)
+            .on_press(Message::ScrollToTop)
+            .view();
 
         // Outside the scroller and over the whole panel: an empty list says so in
         // the middle of the window, not the middle of the header's remainder.
@@ -124,7 +142,7 @@ impl<'a> ContentSavesPanel<'a> {
             .block_height(panel_height)
             .into();
 
-        stack![panel, empty]
+        stack![panel, back_to_top, empty]
             .width(Length::Fixed(self.panel_width))
             .height(Length::Fixed(panel_height))
             .into()
@@ -143,7 +161,7 @@ fn grid_message(message: CardMessage) -> Message {
 }
 
 /// The panel's callbacks.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Message {
     OpenSave(String),
     OpenPath(String),
@@ -151,6 +169,12 @@ pub enum Message {
     ToggleFavorite(String),
     /// A link in the save details was clicked.
     OpenLink(String),
+    Scrolled {
+        offset: f32,
+        viewport: f32,
+        content: f32,
+    },
+    ScrollToTop,
 }
 
 #[cfg(test)]

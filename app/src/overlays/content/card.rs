@@ -8,16 +8,21 @@ use std::time::Duration;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
+use iced::advanced::text::{
+    Alignment, LineHeight, Paragraph as _, Renderer as _, Shaping, Text as TextLayout, Wrapping,
+    paragraph,
+};
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
 use iced::animation::{Animation, Easing};
-use iced::widget::{Space, column, container, image, rich_text, row, span, text};
+use iced::widget::{Space, container, image, row, text};
 use iced::{
-    Background, Border, Color, ContentFit, Element, Event, Length, Padding, Pixels, Shadow, Size,
-    Theme, Transformation, mouse, window,
+    Background, Border, Color, ContentFit, Element, Event, Font, Length, Padding, Pixels, Point,
+    Rectangle, Shadow, Size, Theme, Transformation, mouse, window,
 };
 
 use crate::graphics::icons;
+use crate::graphics::layout::elide_one_line;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Loading;
 use crate::localization::content::content_text;
@@ -33,6 +38,7 @@ const ICON_BORDER: f32 = 2.0;
 const INFO_OVERLAP: f32 = 8.0;
 
 const INFO_PADDING: f32 = 12.0;
+const INFO_TOP: f32 = 8.0;
 const INFO_INSET: f32 = 16.0;
 const NAME_LINE: f32 = 14.0;
 const SUBTITLE_LINE_AUTHORS: f32 = 15.0;
@@ -219,13 +225,13 @@ impl Card {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let inner = build_info(tokens, &self.card, self.subtitle_style);
+        let tags = build_tags(tokens, &self.card);
 
         let icon_image: Element<'static, Message> = match &self.card.icon {
             Some(handle) => image(handle.clone())
                 .width(Length::Fill)
                 .height(Length::Fill)
-                .content_fit(ContentFit::Fill)
+                .content_fit(ContentFit::Cover)
                 .into(),
             None => Space::new().into(),
         };
@@ -243,7 +249,7 @@ impl Card {
             interactive: self.interactive,
             icon_image,
             spinner,
-            info: inner,
+            tags,
         };
 
         if self.card.mod_disabled {
@@ -262,7 +268,71 @@ struct CardWidget {
     interactive: bool,
     icon_image: Element<'static, Message>,
     spinner: Element<'static, Message>,
-    info: Element<'static, Message>,
+    tags: Element<'static, Message>,
+}
+
+struct LineState {
+    source: String,
+    shown: String,
+    width_bits: u32,
+    size_bits: u32,
+    weight: iced::font::Weight,
+    paragraph: paragraph::Plain<<iced::Renderer as iced::advanced::text::Renderer>::Paragraph>,
+}
+
+impl Default for LineState {
+    fn default() -> Self {
+        Self {
+            source: String::new(),
+            shown: String::new(),
+            width_bits: f32::NAN.to_bits(),
+            size_bits: 0,
+            weight: iced::font::Weight::Normal,
+            paragraph: paragraph::Plain::default(),
+        }
+    }
+}
+
+impl std::fmt::Debug for LineState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LineState")
+            .field("source", &self.source)
+            .field("shown", &self.shown)
+            .finish()
+    }
+}
+
+impl LineState {
+    fn update(&mut self, source: &str, font: Font, size: f32, width: f32, line_height: f32) {
+        let width_bits = width.to_bits();
+        let size_bits = size.to_bits();
+        if self.source == source
+            && self.width_bits == width_bits
+            && self.size_bits == size_bits
+            && self.weight == font.weight
+        {
+            return;
+        }
+
+        self.source.clear();
+        self.source.push_str(source);
+        self.shown = elide_one_line::<iced::Renderer>(source, font, size, 1.0, width);
+        self.width_bits = width_bits;
+        self.size_bits = size_bits;
+        self.weight = font.weight;
+
+        let _ = self.paragraph.update(TextLayout {
+            content: self.shown.as_str(),
+            bounds: Size::new(width.max(0.0), line_height),
+            size: Pixels(size),
+            line_height: LineHeight::Relative(1.0),
+            font,
+            align_x: Alignment::Left,
+            align_y: iced::alignment::Vertical::Center,
+            shaping: Shaping::Advanced,
+            wrapping: Wrapping::None,
+        });
+    }
 }
 
 #[derive(Debug)]
@@ -279,6 +349,9 @@ struct CardState {
     layout_width: f32,
     layout_height: f32,
     info_width: f32,
+    title: LineState,
+    subtitle: LineState,
+    description: LineState,
 }
 
 impl CardState {
@@ -301,6 +374,9 @@ impl CardState {
             layout_width: 0.0,
             layout_height: 0.0,
             info_width: 0.0,
+            title: LineState::default(),
+            subtitle: LineState::default(),
+            description: LineState::default(),
         }
     }
 }
@@ -334,7 +410,7 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
         let inset = INFO_INSET * hover;
         let info_x = self.icon_size - INFO_OVERLAP;
         let info_width = (width - self.icon_size - inset).max(0.0);
-        let info_height = height;
+        let text_width = (info_width - 2.0 * INFO_PADDING).max(0.0);
 
         let image_bounds = Size::new(
             (self.icon_size - 2.0 * ICON_BORDER).max(0.0),
@@ -364,30 +440,72 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
                 2.0 + (image_bounds.height - SPINNER) / 2.0,
             ));
 
-        let info_limits = layout::Limits::new(
-            Size::new(info_width, info_height),
-            Size::new(info_width, info_height),
-        );
-        let info_node = self
-            .info
+        // 700 falls out of Comfortaa Nunito into the fallback family; 600 stays on it.
+        let title_font = Font {
+            weight: iced::font::Weight::Semibold,
+            ..self.tokens.body_font()
+        };
+        let body_font = self.tokens.body_font();
+        let (subtitle_size, subtitle_line, _) = subtitle_metrics(self.subtitle_style);
+
+        let mut tags_y = INFO_TOP + NAME_LINE;
+        if self.card.has_subtitle {
+            tags_y += subtitle_line;
+        }
+        if !self.card.description.is_empty() {
+            tags_y += DESCRIPTION_LINE;
+        }
+
+        let tags_limits = layout::Limits::new(Size::ZERO, Size::new(text_width, TAG_LINE));
+        let tags_node = self
+            .tags
             .as_widget_mut()
-            .layout(&mut tree.children[2], renderer, &info_limits)
-            .move_to(iced::Point::new(info_x, 0.0));
+            .layout(&mut tree.children[2], renderer, &tags_limits)
+            .move_to(Point::new(info_x + INFO_PADDING, tags_y));
 
         let state = tree.state.downcast_mut::<CardState>();
         state.layout_width = width;
         state.layout_height = height;
         state.info_width = info_width;
 
+        let title_source = if self.card.mod_disabled {
+            std::borrow::Cow::Owned(format!("{}{}", content_text::disabled(), self.card.title))
+        } else {
+            std::borrow::Cow::Borrowed(self.card.title.as_str())
+        };
+        state
+            .title
+            .update(&title_source, title_font, NAME_SIZE, text_width, NAME_LINE);
+
+        if self.card.has_subtitle {
+            state.subtitle.update(
+                &self.card.subtitle,
+                body_font,
+                subtitle_size,
+                text_width,
+                subtitle_line,
+            );
+        }
+
+        if !self.card.description.is_empty() {
+            state.description.update(
+                &self.card.description,
+                body_font,
+                DESCRIPTION_SIZE,
+                text_width,
+                DESCRIPTION_LINE,
+            );
+        }
+
         let _ = limits;
-        layout::Node::with_children(size, vec![image_node, spinner_node, info_node])
+        layout::Node::with_children(size, vec![image_node, spinner_node, tags_node])
     }
 
     fn children(&self) -> Vec<Tree> {
         vec![
             Tree::new(self.icon_image.as_widget()),
             Tree::new(self.spinner.as_widget()),
-            Tree::new(self.info.as_widget()),
+            Tree::new(self.tags.as_widget()),
         ]
     }
 
@@ -395,7 +513,7 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
         tree.diff_children(&[
             self.icon_image.as_widget(),
             self.spinner.as_widget(),
-            self.info.as_widget(),
+            self.tags.as_widget(),
         ]);
     }
 
@@ -429,7 +547,7 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
             if let (Some(child_layout), Some(child_tree)) =
                 (layouts.next(), tree.children.get_mut(2))
             {
-                self.info
+                self.tags
                     .as_widget_mut()
                     .operate(child_tree, child_layout, renderer, operation);
             }
@@ -570,7 +688,7 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
             if let (Some(child_layout), Some(child_tree)) =
                 (layouts.next(), tree.children.get_mut(2))
             {
-                self.info.as_widget_mut().update(
+                self.tags.as_widget_mut().update(
                     child_tree,
                     event,
                     child_layout,
@@ -718,7 +836,7 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
         let mut children = layout.children();
         let image_layout = children.next();
         let spinner_layout = children.next();
-        let info_layout = children.next();
+        let tags_layout = children.next();
 
         if let Some(image_layout) = image_layout {
             let folder_dim = if self.subtitle_style == SubtitleStyle::Folder {
@@ -791,16 +909,85 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
             Background::Color(info_ink),
         );
 
-        if let Some(info_layout) = info_layout {
-            self.info.as_widget().draw(
-                &tree.children[2],
-                renderer,
-                theme,
-                style,
-                info_layout,
-                cursor,
-                viewport,
-            );
+        let text_x = info_x + INFO_PADDING;
+        let text_width = (info_width - 2.0 * INFO_PADDING).max(0.0);
+        let content_clip =
+            Rectangle::new(Point::new(text_x, bounds.y), Size::new(text_width, height));
+
+        if text_width > 0.0
+            && let Some(clip) = viewport.intersection(&content_clip)
+        {
+            renderer.with_layer(clip, |renderer| {
+                let mut line_y = bounds.y + INFO_TOP;
+
+                let title_box =
+                    Rectangle::new(Point::new(text_x, line_y), Size::new(text_width, NAME_LINE));
+                let title_ink = fade(tokens.default_text_color, NAME_ALPHA);
+                draw_line(renderer, title_box, &state.title, title_ink, clip);
+                if self.card.mod_disabled {
+                    let strike_width = state.title.paragraph.min_width().min(text_width);
+                    if strike_width > 0.0 {
+                        let strike_y = (title_box.y + title_box.height / 2.0).round();
+                        renderer.fill_quad(
+                            renderer::Quad {
+                                bounds: Rectangle::new(
+                                    Point::new(text_x, strike_y),
+                                    Size::new(strike_width, 1.0),
+                                ),
+                                border: Border::default(),
+                                shadow: Shadow::default(),
+                                snap: true,
+                            },
+                            Background::Color(title_ink),
+                        );
+                    }
+                }
+                line_y += NAME_LINE;
+
+                if self.card.has_subtitle {
+                    let (_, subtitle_line, subtitle_alpha) = subtitle_metrics(self.subtitle_style);
+                    let subtitle_box = Rectangle::new(
+                        Point::new(text_x, line_y),
+                        Size::new(text_width, subtitle_line),
+                    );
+                    draw_line(
+                        renderer,
+                        subtitle_box,
+                        &state.subtitle,
+                        fade(tokens.default_text_color, subtitle_alpha),
+                        clip,
+                    );
+                    line_y += subtitle_line;
+                }
+
+                if !self.card.description.is_empty() {
+                    let description_box = Rectangle::new(
+                        Point::new(text_x, line_y),
+                        Size::new(text_width, DESCRIPTION_LINE),
+                    );
+                    draw_line(
+                        renderer,
+                        description_box,
+                        &state.description,
+                        fade(tokens.default_text_color, DESCRIPTION_ALPHA),
+                        clip,
+                    );
+                }
+
+                if !self.card.tags.is_empty()
+                    && let Some(tags_layout) = tags_layout
+                {
+                    self.tags.as_widget().draw(
+                        &tree.children[2],
+                        renderer,
+                        theme,
+                        style,
+                        tags_layout,
+                        cursor,
+                        &clip,
+                    );
+                }
+            });
         }
     }
 
@@ -910,118 +1097,46 @@ fn tag_chip(tag: &CardTag, tokens: Tokens) -> Element<'static, Message> {
         .into()
 }
 
-/// The info block's text column.
-fn build_info(
-    tokens: Tokens,
-    card: &ContentCard,
-    subtitle_style: SubtitleStyle,
-) -> Element<'static, Message> {
-    let mut lines: Vec<Element<'static, Message>> = Vec::new();
+fn subtitle_metrics(subtitle_style: SubtitleStyle) -> (f32, f32, f32) {
+    match subtitle_style {
+        SubtitleStyle::Authors => (SUBTITLE_SIZE, SUBTITLE_LINE_AUTHORS, SUBTITLE_ALPHA),
+        SubtitleStyle::Folder => (
+            SUBTITLE_FOLDER_SIZE,
+            SUBTITLE_LINE_FOLDER,
+            SUBTITLE_FOLDER_ALPHA,
+        ),
+    }
+}
 
-    let name = if card.mod_disabled {
-        format!("{}{}", content_text::disabled(), card.title)
-    } else {
-        card.title.clone()
-    };
-    let ink = fade(tokens.default_text_color, NAME_ALPHA);
-    let font = iced::Font {
-        weight: tokens.font_weight_bold,
-        ..tokens.body_font()
-    };
+fn draw_line(
+    renderer: &mut iced::Renderer,
+    bounds: Rectangle,
+    line: &LineState,
+    color: Color,
+    clip: Rectangle,
+) {
+    let paragraph = line.paragraph.raw();
+    let anchor = bounds.anchor(
+        paragraph.min_bounds(),
+        paragraph.align_x(),
+        paragraph.align_y(),
+    );
+    renderer.fill_paragraph(paragraph, anchor, color, clip);
+}
 
-    let title: Element<'static, Message> = if card.mod_disabled {
-        rich_text::<(), Message, _, _>(vec![
-            span(name)
-                .size(Pixels(NAME_SIZE))
-                .font(font)
-                .color(ink)
-                .strikethrough(true),
-        ])
-        .size(Pixels(NAME_SIZE))
-        .font(font)
-        .color(ink)
-        .width(Length::Fill)
-        .height(Length::Fixed(NAME_LINE))
-        .align_y(iced::alignment::Vertical::Center)
-        .wrapping(iced::widget::text::Wrapping::None)
-        .into()
-    } else {
-        text(name)
-            .size(Pixels(NAME_SIZE))
-            .font(font)
-            .line_height(1.0)
-            .color(ink)
-            .width(Length::Fill)
-            .height(Length::Fixed(NAME_LINE))
-            .align_y(iced::alignment::Vertical::Center)
-            .wrapping(iced::widget::text::Wrapping::None)
-            .into()
-    };
-    lines.push(title);
-
-    if card.has_subtitle {
-        let (size, line, alpha) = match subtitle_style {
-            SubtitleStyle::Authors => (SUBTITLE_SIZE, SUBTITLE_LINE_AUTHORS, SUBTITLE_ALPHA),
-            SubtitleStyle::Folder => (
-                SUBTITLE_FOLDER_SIZE,
-                SUBTITLE_LINE_FOLDER,
-                SUBTITLE_FOLDER_ALPHA,
-            ),
-        };
-        lines.push(
-            text(card.subtitle.clone())
-                .size(Pixels(size))
-                .font(tokens.body_font())
-                .line_height(1.0)
-                .color(fade(tokens.default_text_color, alpha))
-                .width(Length::Fill)
-                .height(Length::Fixed(line))
-                .align_y(iced::alignment::Vertical::Center)
-                .wrapping(iced::widget::text::Wrapping::None)
-                .into(),
-        );
+/// The card's tag row, or an empty placeholder when it has no tags.
+fn build_tags(tokens: Tokens, card: &ContentCard) -> Element<'static, Message> {
+    if card.tags.is_empty() {
+        return Space::new().into();
     }
 
-    if !card.description.is_empty() {
-        lines.push(
-            text(card.description.clone())
-                .size(Pixels(DESCRIPTION_SIZE))
-                .font(tokens.body_font())
-                .line_height(1.0)
-                .color(fade(tokens.default_text_color, DESCRIPTION_ALPHA))
-                .width(Length::Fill)
-                .height(Length::Fixed(DESCRIPTION_LINE))
-                .align_y(iced::alignment::Vertical::Center)
-                .wrapping(iced::widget::text::Wrapping::None)
-                .into(),
-        );
+    let mut tags = row![]
+        .height(Length::Fixed(TAG_LINE))
+        .align_y(iced::alignment::Vertical::Center);
+    for tag in &card.tags {
+        tags = tags.push(tag_chip(tag, tokens));
     }
-
-    if !card.tags.is_empty() {
-        let mut tags = row![]
-            .height(Length::Fixed(TAG_LINE))
-            .align_y(iced::alignment::Vertical::Center);
-        for tag in &card.tags {
-            tags = tags.push(tag_chip(tag, tokens));
-        }
-        lines.push(tags.into());
-    }
-
-    let block = column(lines)
-        .spacing(0.0)
-        .width(Length::Fill)
-        .height(Length::Fill);
-
-    container(block)
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .padding(Padding {
-            top: 8.0,
-            right: INFO_PADDING,
-            bottom: 8.0,
-            left: INFO_PADDING,
-        })
-        .into()
+    tags.into()
 }
 
 /// `Card`'s five callbacks.

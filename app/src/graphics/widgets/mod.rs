@@ -19,6 +19,7 @@ pub use containers::scroll_view::{ScrollView, ScrollViewHorizontal};
 pub use containers::slide_in::SlideIn;
 pub use containers::slide_transition::SlideTransition;
 pub use containers::zoom_transition::ZoomTransition;
+pub use controls::back_to_top::{BackToTop, ScrollBackState};
 pub use controls::button::Button;
 pub use controls::checkbox::Checkbox;
 pub use controls::chip::Chip;

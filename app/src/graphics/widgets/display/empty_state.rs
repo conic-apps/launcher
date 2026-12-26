@@ -365,7 +365,7 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        _layout: Layout<'_>,
+        layout: Layout<'_>,
         cursor: mouse::Cursor,
         _renderer: &Renderer,
         _clipboard: &mut dyn iced::advanced::Clipboard,
@@ -417,7 +417,9 @@ where
             }
         }
 
-        let over_body = self.retryable(state) && cursor.is_over(state.body);
+        let origin = layout.bounds().position();
+        let body = offset_rect(state.body, origin);
+        let over_body = self.retryable(state) && cursor.is_over(body);
 
         match event {
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if over_body => {
@@ -472,7 +474,9 @@ where
             text_color: alpha(self.tokens.default_text_color, LABEL * reveal),
         };
 
-        let body = state.body;
+        let origin = layout.bounds().position();
+        let body = offset_rect(state.body, origin);
+        let icon = offset_rect(state.icon, origin);
         let center = body.center();
         let scale = SPRING_REST + (1.0 - SPRING_REST) * state.progress;
 
@@ -485,7 +489,7 @@ where
         renderer.with_transformation(transformation, |renderer| {
             crate::graphics::icons::draw_glyph(
                 renderer,
-                state.icon,
+                icon,
                 if self.failed {
                     "cloud-offline-outline"
                 } else {
@@ -535,6 +539,13 @@ where
     fn from(state: EmptyState<'a, Message, Renderer>) -> Self {
         Self::new(state)
     }
+}
+
+fn offset_rect(rect: Rectangle, origin: Point) -> Rectangle {
+    Rectangle::new(
+        Point::new(rect.x + origin.x, rect.y + origin.y),
+        rect.size(),
+    )
 }
 
 fn alpha(mut color: Color, alpha: f32) -> Color {
@@ -594,6 +605,8 @@ where
     )
     .width(Length::Fixed(64.0))
     .height(Length::Fixed(64.0))
+    .align_x(iced::alignment::Horizontal::Center)
+    .align_y(iced::alignment::Vertical::Center)
     .style(move |_| iced::widget::container::Style {
         background: Some(iced::Background::Color(tokens.mantle)),
         border: iced::Border {
@@ -604,17 +617,10 @@ where
         ..iced::widget::container::Style::default()
     });
 
-    // 40px top and bottom padding centres the tile in the 144px band.
-    iced::widget::container(
-        iced::widget::column![tile].align_x(iced::alignment::Horizontal::Center),
-    )
-    .width(Length::Fill)
-    .height(Length::Fixed(144.0))
-    .padding(iced::Padding {
-        top: 40.0,
-        right: 0.0,
-        bottom: 40.0,
-        left: 0.0,
-    })
-    .into()
+    iced::widget::container(tile)
+        .width(Length::Fill)
+        .height(Length::Fixed(144.0))
+        .align_x(iced::alignment::Horizontal::Center)
+        .align_y(iced::alignment::Vertical::Center)
+        .into()
 }

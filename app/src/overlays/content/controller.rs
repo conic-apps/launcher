@@ -75,6 +75,10 @@ const DECODED_IMAGE_LIMIT: usize = 500;
 
 const CACHE_TTL: Duration = Duration::from_secs(60);
 
+/// Distance from the bottom of the scroller (in logical pixels) at which the
+/// next page of remote search results begins loading automatically.
+const LOAD_MORE_THRESHOLD: f32 = 500.0;
+
 /// The four grids, each laid out and drawn apart from the others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Grid {
@@ -184,14 +188,6 @@ pub(crate) struct FilterRowView {
     pub(crate) height: f32,
 }
 
-/// One cell of the page bar.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct PageCell {
-    pub(crate) text: String,
-    /// The page, or `-1` for an ellipsis.
-    pub(crate) page: i32,
-}
-
 /// The search header, as the filter panel draws it.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SearchView {
@@ -278,7 +274,12 @@ pub(crate) enum Message {
     Input(String),
     Search,
     ChipClicked(String),
-    GoToPage(i32),
+    Scrolled {
+        offset: f32,
+        viewport: f32,
+        content: f32,
+    },
+    ScrollToTop,
     VersionPagePrev,
     VersionPageNext,
     Retry,
@@ -409,8 +410,10 @@ pub(crate) struct Content {
     pub(crate) remote: GridView,
     cache: LocalCache,
     pub(crate) remote_loading: bool,
+    pub(crate) remote_loading_more: bool,
     pub(crate) remote_failed: bool,
     pub(crate) remote_offline: bool,
+    scroll_back: crate::graphics::widgets::ScrollBackState,
     /// The save whose detail is open, projected for the panel to borrow.
     pub(crate) save_detail: Option<SaveDetail>,
     /// The remote project whose detail page is open, fetched. `detail_seq` drops a
@@ -438,7 +441,6 @@ pub(crate) struct Content {
     panel_height: f32,
     /// Which grid is on screen, so a resize knows what to lay out again.
     open_grid: Option<Grid>,
-    pages: Vec<PageCell>,
     deletion: SaveDeletion,
 }
 
@@ -723,8 +725,10 @@ impl Content {
             remote: GridView::default(),
             cache: LocalCache::default(),
             remote_loading: false,
+            remote_loading_more: false,
             remote_failed: false,
             remote_offline: false,
+            scroll_back: crate::graphics::widgets::ScrollBackState::default(),
             save_detail: None,
             open_save: None,
             detail_closing: None,
@@ -745,7 +749,6 @@ impl Content {
             grid_width: 0.0,
             panel_height: 0.0,
             open_grid: None,
-            pages: Vec::new(),
             deletion: SaveDeletion::default(),
         }
     }
@@ -805,6 +808,14 @@ impl Content {
         self.remote_loading
     }
 
+    pub(crate) fn remote_loading_more(&self) -> bool {
+        self.remote_loading_more
+    }
+
+    pub(crate) fn scroll_back(&self) -> crate::graphics::widgets::ScrollBackState {
+        self.scroll_back
+    }
+
     pub(crate) fn remote_failed(&self) -> bool {
         self.remote_failed
     }
@@ -832,12 +843,8 @@ impl Content {
         &self.search
     }
 
-    pub(crate) fn pages(&self) -> &[PageCell] {
-        &self.pages
-    }
-
-    /// The open list's `(current page, total pages)`; `(1, 0)` for a list that has
-    /// not searched yet, which hides its page bar.
+    /// The open list's `(loaded page, total pages)`; `(1, 0)` for a list that has
+    /// not searched yet.
     pub(crate) fn page(&self) -> (usize, usize) {
         pages_of(&self.session.pages, self.session.kind, self.session.source)
     }
@@ -859,8 +866,9 @@ impl Content {
             self.session.source = source;
         }
         self.panel = Some(panel);
+        self.scroll_back.reset();
+        self.remote_loading_more = false;
         self.search.query.clear();
-        self.push_pages();
 
         if self.session.source == ContentSource::Local {
             let listing = panel.grid().map(|grid| self.show_local(grid));
@@ -892,7 +900,8 @@ impl Content {
         self.session.targets.clear();
         self.search.query.clear();
         self.panel = Some(Panel::from_remote(kind));
-        self.push_pages();
+        self.scroll_back.reset();
+        self.remote_loading_more = false;
         self.push_search();
 
         self.open_detail(project_id.to_owned())
@@ -935,7 +944,8 @@ impl Content {
         // The panel is up while its seeding is still being read, covered by the
         // filter form's spinner until the first request is on its way.
         self.panel = Some(Panel::Packs);
-        self.push_pages();
+        self.scroll_back.reset();
+        self.remote_loading_more = false;
 
         read_runtime(self.session.source_generation, instance)
     }
@@ -987,10 +997,11 @@ impl Content {
                 self.session.kind = panel.remote_kind();
                 self.session.source_generation += 1;
                 self.session.source = ContentSource::Local;
+                self.scroll_back.reset();
+                self.remote_loading_more = false;
                 self.session.form = SearchForm::default();
                 self.session.targets.clear();
                 self.search.query.clear();
-                self.push_pages();
 
                 if let Ok(source) = std::env::var("CONIC_CONTENT_SOURCE")
                     && let Some(source) = ContentSource::from_key(&source)
@@ -1169,16 +1180,30 @@ impl Content {
                 let text = Text::of(shared);
                 self.toggle_chip(&text, &value)
             }
-            Message::GoToPage(page) => {
-                // With no result yet the count is 0, so every page is out of range
-                // and nothing is requested.
-                let (_, total_pages) = self.page();
-                let page = page.max(1) as usize;
-                if page > total_pages {
-                    return Task::none();
+            Message::Scrolled {
+                offset,
+                viewport,
+                content,
+            } => {
+                self.scroll_back.update(offset, viewport, content);
+                if self.can_load_more() && offset + viewport >= content - LOAD_MORE_THRESHOLD {
+                    let text = Text::of(shared);
+                    return self.load_next_page(&text);
                 }
-                let text = Text::of(shared);
-                self.run_search(&text, page)
+                Task::none()
+            }
+            Message::ScrollToTop => {
+                let Some(panel) = self.panel else {
+                    return Task::none();
+                };
+                let target = self.scroll_back.toggle();
+                iced::widget::operation::scroll_to_animated(
+                    crate::overlays::content::panel_scroll_id(panel),
+                    iced::widget::scrollable::AbsoluteOffset {
+                        x: None,
+                        y: Some(target),
+                    },
+                )
             }
             Message::VersionPagePrev => {
                 self.version_page = self.version_page.saturating_sub(1);
@@ -1418,9 +1443,10 @@ impl Content {
         }
         self.remote_failed = false;
         self.remote_offline = false;
+        self.remote_loading_more = false;
+        self.scroll_back.reset();
 
         if local {
-            self.push_pages();
             // A local source never belongs to the packs panel, which has no local
             // half.
             return match self.session.kind {
@@ -1434,9 +1460,6 @@ impl Content {
         // it is re-laid out now — a local list in particular was loaded while
         // another source was open, at whatever width the panel had then.
         self.show_grid(Grid::Remote);
-        // A source switch shows the other list's own page state, which for a list
-        // that has not searched yet is a hidden bar.
-        self.push_pages();
         let filters = self.ensure_filters();
         Task::batch([filters, self.run_search(text, 1)])
     }
@@ -1530,6 +1553,56 @@ impl Content {
             }
         }
 
+        let (cards, height) = self.build_grid_cards(grid, pending);
+        let fallback_height = (self.panel_height - TITLE_BAR_HEIGHT).max(0.0);
+
+        self.open_grid = Some(grid);
+        let view = self.grid_mut(grid);
+        view.cards = cards;
+        view.height = height.unwrap_or(fallback_height);
+
+        load_icons(grid, icons)
+    }
+
+    /// Appends new remote cards to the existing grid and re-lays out the whole
+    /// list, starting icon fetches at the newly appended indices.
+    fn append_remote_cards(&mut self, pending: Vec<PendingCard>) -> Task<Message> {
+        if pending.is_empty() {
+            return Task::none();
+        }
+        let start_index = self.remote.cards.len();
+        let mut icons: Vec<(String, Vec<(usize, String)>)> = Vec::new();
+        for (offset, card) in pending.iter().enumerate() {
+            let Some(url) = card.icon_url.as_deref().filter(|url| !url.is_empty()) else {
+                continue;
+            };
+            if card.icon.is_some() || cached_icon(url).is_some() {
+                continue;
+            }
+            let index = start_index + offset;
+            let id = card.id.clone();
+            match icons.iter_mut().find(|(existing, _)| existing == url) {
+                Some((_, rows)) => rows.push((index, id)),
+                None => icons.push((url.to_string(), vec![(index, id)])),
+            }
+        }
+
+        let (mut new_cards, _) = self.build_grid_cards(Grid::Remote, pending);
+        self.remote.cards.append(&mut new_cards);
+        self.remote.height = layout(
+            &mut self.remote.cards,
+            self.grid_width,
+            Grid::Remote.card_height(),
+        );
+
+        load_icons(Grid::Remote, icons)
+    }
+
+    fn build_grid_cards(
+        &self,
+        grid: Grid,
+        pending: Vec<PendingCard>,
+    ) -> (Vec<ContentCard>, Option<f32>) {
         let mut cards: Vec<ContentCard> = pending
             .into_iter()
             .map(|card| {
@@ -1538,19 +1611,11 @@ impl Content {
             })
             .collect();
         let height = if cards.is_empty() {
-            // Nothing to place: give the placeholder the room the grid would have
-            // taken, so it sits where the cards would have been.
-            (self.panel_height - TITLE_BAR_HEIGHT).max(0.0)
+            None
         } else {
-            layout(&mut cards, self.grid_width, grid.card_height())
+            Some(layout(&mut cards, self.grid_width, grid.card_height()))
         };
-
-        self.open_grid = Some(grid);
-        let view = self.grid_mut(grid);
-        view.cards = cards;
-        view.height = height;
-
-        load_icons(grid, icons)
+        (cards, height)
     }
 
     fn grid_mut(&mut self, grid: Grid) -> &mut GridView {
@@ -2089,6 +2154,32 @@ impl Content {
         self.run_search(text, 1)
     }
 
+    /// Whether the active remote list can load another page on scroll.
+    fn can_load_more(&self) -> bool {
+        if self.session.source == ContentSource::Local
+            || self.remote_loading
+            || self.remote_loading_more
+            || self.remote_failed
+            || self.remote_offline
+            || self.search.loading
+            || self.search.failed
+            || self.remote.cards.is_empty()
+        {
+            return false;
+        }
+        let (loaded, total) = self.page();
+        loaded < total
+    }
+
+    /// Fetches the next page of the active remote list for infinite scroll.
+    fn load_next_page(&mut self, text: &Text) -> Task<Message> {
+        let (loaded, total) = self.page();
+        if loaded >= total {
+            return Task::none();
+        }
+        self.run_search(text, loaded + 1)
+    }
+
     /// One page of one list: from the cache when it has been seen, and from the
     /// platform when it has not.
     fn run_search(&mut self, text: &Text, page: usize) -> Task<Message> {
@@ -2097,19 +2188,17 @@ impl Content {
         self.session.form.page = page;
         let list = list_key(self.session.kind, self.session.source);
         let request = request_key_of(&self.session, page);
-        // The page the user picked is the page the bar shows *now*, before the
-        // answer arrives; only the total comes from the result.
-        self.session
-            .pages
-            .entry(list.clone())
-            .or_insert((page, 0))
-            .0 = page;
         let entry = self.session.lists.entry(list.clone()).or_default();
         entry.token += 1;
         let token = entry.token;
 
-        self.remote_failed = false;
-        self.remote_offline = false;
+        if page == 1 {
+            self.session.pages.entry(list.clone()).or_insert((1, 0)).0 = 1;
+            self.remote_failed = false;
+            self.remote_offline = false;
+            self.remote_loading_more = false;
+            self.scroll_back.reset();
+        }
 
         // The cache is read *before* the loading flag is raised, so a page that has
         // been seen is drawn without the spinner a fresh request shows.
@@ -2120,7 +2209,13 @@ impl Content {
             .and_then(|entry| entry.cache.get(&request))
             .cloned();
         if let Some((cards, total)) = cached {
-            return self.show_results(text, &list, self.session.platform, page, cards, total);
+            if page == 1 {
+                let reset = self.reset_open_scroll();
+                let show =
+                    self.show_results(text, &list, self.session.platform, page, cards, total);
+                return Task::batch([reset, show]);
+            }
+            return self.append_results(text, &list, self.session.platform, page, cards, total);
         }
 
         // The request is composed from a snapshot: the task runs on another thread
@@ -2129,11 +2224,21 @@ impl Content {
         let kind = self.session.kind;
         let form = self.session.form.clone();
         let generation = self.session.source_generation;
-        self.remote_loading = true;
-        self.push_pages();
+        if page == 1 {
+            self.remote_loading = true;
+            self.remote_loading_more = false;
+        } else {
+            self.remote_loading_more = true;
+        }
+
+        let reset = if page == 1 {
+            self.reset_open_scroll()
+        } else {
+            Task::none()
+        };
 
         let reply_list = list.clone();
-        Task::perform(
+        let fetch = Task::perform(
             async move { search(platform, kind, form).await },
             move |result| Message::Searched {
                 list: reply_list.clone(),
@@ -2141,6 +2246,20 @@ impl Content {
                 generation,
                 token,
                 result,
+            },
+        );
+        Task::batch([reset, fetch])
+    }
+
+    fn reset_open_scroll(&self) -> Task<Message> {
+        let Some(panel) = self.panel else {
+            return Task::none();
+        };
+        iced::widget::operation::scroll_to(
+            crate::overlays::content::panel_scroll_id(panel),
+            iced::widget::scrollable::AbsoluteOffset {
+                x: None,
+                y: Some(0.0),
             },
         )
     }
@@ -2156,10 +2275,8 @@ impl Content {
         token: u64,
         result: Result<(Vec<BuiltCard>, usize), RequestFailure>,
     ) -> Task<Message> {
-        // An answer for a request the user has paged (or switched) away from is
-        // dropped, and dropped *before* it is cached. The list check covers the
-        // source switch as well: its token belongs to a list that is no longer the
-        // one on screen.
+        // An answer for a request the user has switched away from is dropped
+        // before caching.
         let newest = self
             .session
             .lists
@@ -2174,20 +2291,22 @@ impl Content {
             Ok(result) => result,
             Err(failure) => {
                 log::error!("content search failed: {}", failure.message);
-                // A failed request draws the failure placeholder and discards the
-                // new source.
+                if page > 1 {
+                    self.remote_loading_more = false;
+                    // Stop auto-triggering additional pages on scroll until a
+                    // new search resets the page counter.
+                    let loaded = page.saturating_sub(1);
+                    self.session.pages.insert(list, (loaded, loaded));
+                    return Task::none();
+                }
                 self.session.targets.clear();
                 self.session.pages.insert(list, (page, 0));
                 let cards = self.set_cards(Grid::Remote, Vec::new());
                 self.remote_loading = false;
-                // A list the network could not reach has nothing to draw and no
-                // page bar to draw it from, so the whole panel says so; anything
-                // else is the grid's own failure block.
                 match failure.kind {
                     FailureKind::Network => self.remote_offline = true,
                     FailureKind::Other => self.remote_failed = true,
                 }
-                self.push_pages();
                 return cards;
             }
         };
@@ -2200,7 +2319,11 @@ impl Content {
             .or_default()
             .cache
             .insert(request, (cards.clone(), total));
-        self.show_results(text, &list, platform, page, cards, total)
+        if page == 1 {
+            self.show_results(text, &list, platform, page, cards, total)
+        } else {
+            self.append_results(text, &list, platform, page, cards, total)
+        }
     }
 
     /// Whether `list` is the remote list on screen. A local source has no remote
@@ -2210,7 +2333,7 @@ impl Content {
             && list_key(self.session.kind, self.session.source) == list
     }
 
-    /// Draws a page of results — from the cache or straight off the wire.
+    /// Draws the first page of results — from the cache or straight off the wire.
     fn show_results(
         &mut self,
         text: &Text,
@@ -2223,20 +2346,7 @@ impl Content {
         if !self.list_is_open(list) {
             return Task::none();
         }
-        // The favourites chip narrows what is drawn, against the favourites as they
-        // are now; the page itself, and the hit count its page numbers come from,
-        // are untouched.
-        let cards: Vec<BuiltCard> = if self.session.form.favorites_only {
-            cards
-                .into_iter()
-                .filter(|built| match &built.target {
-                    CardTarget::Remote { platform, id } => self.session.is_favorited(*platform, id),
-                    _ => true,
-                })
-                .collect()
-        } else {
-            cards
-        };
+        let cards = self.filter_favorites(cards);
         let total_pages = total.div_ceil(page_size(platform)).max(1);
         self.session.targets.clear();
         for built in &cards {
@@ -2250,6 +2360,7 @@ impl Content {
             .pages
             .insert(list.to_string(), (page, total_pages));
         self.remote_loading = false;
+        self.remote_loading_more = false;
         self.remote_failed = false;
         self.remote_offline = false;
         let ids: Vec<String> = cards
@@ -2263,11 +2374,60 @@ impl Content {
             Grid::Remote,
             cards.into_iter().map(|built| built.card).collect(),
         );
-        self.push_pages();
-        // A page whose translations are already cached gets them in the same frame;
-        // the rest arrive later and are substituted then.
         self.apply_translations();
         Task::batch([drawn, self.ensure_translations(text, platform, ids)])
+    }
+
+    /// Appends a subsequent page (`page > 1`) of results to the existing grid.
+    fn append_results(
+        &mut self,
+        text: &Text,
+        list: &str,
+        platform: Platform,
+        page: usize,
+        cards: Vec<BuiltCard>,
+        total: usize,
+    ) -> Task<Message> {
+        if !self.list_is_open(list) {
+            return Task::none();
+        }
+        let cards = self.filter_favorites(cards);
+        let total_pages = total.div_ceil(page_size(platform)).max(1);
+        let mut new_cards = Vec::with_capacity(cards.len());
+        let mut new_ids = Vec::with_capacity(cards.len());
+        for built in cards {
+            if let CardTarget::Remote { id, .. } = &built.target {
+                if self.session.targets.contains_key(id) {
+                    continue;
+                }
+                self.session
+                    .targets
+                    .insert(id.clone(), built.target.clone());
+                new_ids.push(id.clone());
+            }
+            new_cards.push(built.card);
+        }
+        self.session
+            .pages
+            .insert(list.to_string(), (page, total_pages));
+        self.remote_loading_more = false;
+        let drawn = self.append_remote_cards(new_cards);
+        self.apply_translations();
+        Task::batch([drawn, self.ensure_translations(text, platform, new_ids)])
+    }
+
+    fn filter_favorites(&self, cards: Vec<BuiltCard>) -> Vec<BuiltCard> {
+        if self.session.form.favorites_only {
+            cards
+                .into_iter()
+                .filter(|built| match &built.target {
+                    CardTarget::Remote { platform, id } => self.session.is_favorited(*platform, id),
+                    _ => true,
+                })
+                .collect()
+        } else {
+            cards
+        }
     }
 
     /// Fetches the translated descriptions of the projects now on screen, for the
@@ -2360,12 +2520,6 @@ impl Content {
             }
             card.description.clone_from(translated);
         }
-    }
-
-    /// Writes this list's page bar: the numbered cells the bar draws.
-    fn push_pages(&mut self) {
-        let (page, total_pages) = self.page();
-        self.pages = pagination_pages(total_pages, page);
     }
 
     /// Files one folded icon fetch into the rows that asked for it, if those rows
@@ -2568,38 +2722,6 @@ fn loader_accent(loader: LoaderKind) -> FilterAccent {
 
 fn estimate_chip_width(label: &str) -> f32 {
     crate::graphics::layout::estimated_text_width(label, 12.0) + 2.0 * CHIP_PADDING_X
-}
-
-/// The page bar: numbered cells with an ellipsis on either side of a long run, and
-/// no ellipsis at all up to 15 pages.
-fn pagination_pages(total: usize, current: usize) -> Vec<PageCell> {
-    let number = |page: usize| PageCell {
-        text: page.to_string(),
-        page: page as i32,
-    };
-    let ellipsis = || PageCell {
-        text: "…".to_string(),
-        page: -1,
-    };
-    let mut pages = Vec::new();
-    if total <= 15 {
-        (1..=total).for_each(|page| pages.push(number(page)));
-    } else if current <= 7 {
-        (1..=13).for_each(|page| pages.push(number(page)));
-        pages.push(ellipsis());
-        pages.push(number(total));
-    } else if current >= total - 6 {
-        pages.push(number(1));
-        pages.push(ellipsis());
-        (total - 12..=total).for_each(|page| pages.push(number(page)));
-    } else {
-        pages.push(number(1));
-        pages.push(ellipsis());
-        (current - 5..=current + 5).for_each(|page| pages.push(number(page)));
-        pages.push(ellipsis());
-        pages.push(number(total));
-    }
-    pages
 }
 
 /// The key one list's page state is filed under. It is the *source*
@@ -4763,28 +4885,6 @@ mod tests {
     }
 
     #[test]
-    fn the_page_bar_folds_a_long_run_at_both_ends() {
-        let short = pagination_pages(3, 1);
-        assert_eq!(short.len(), 3);
-        assert!(short.iter().all(|page| page.page > 0));
-
-        let first = pagination_pages(40, 2);
-        assert_eq!(first.last().map(|page| page.text.as_str()), Some("40"));
-        assert_eq!(first[13].page, -1);
-
-        let last = pagination_pages(40, 38);
-        assert_eq!(last.first().map(|page| page.text.as_str()), Some("1"));
-        assert_eq!(last[1].page, -1);
-        assert_eq!(last.last().map(|page| page.text.as_str()), Some("40"));
-
-        let middle = pagination_pages(40, 20);
-        assert_eq!(middle[0].page, 1);
-        assert_eq!(middle[middle.len() - 1].page, 40);
-        assert_eq!(middle.iter().filter(|page| page.page == -1).count(), 2);
-        assert!(middle.iter().any(|page| page.page == 20));
-    }
-
-    #[test]
     fn a_list_only_ever_reads_its_own_pages() {
         let mut pages = HashMap::new();
         pages.insert(
@@ -5018,7 +5118,7 @@ mod tests {
         let content = Content::new();
 
         assert_eq!(content.page(), (1, 0));
-        assert!(content.pages().is_empty());
+        assert!(!content.remote_loading_more());
         assert_eq!(content.panel(), None);
     }
 
@@ -5057,5 +5157,65 @@ mod tests {
     fn a_categories_answer_that_carries_no_list_is_a_failure() {
         assert!(parse_categories(RemoteKind::Mods, Platform::Modrinth, &json!({})).is_none());
         assert!(parse_categories(RemoteKind::Mods, Platform::CurseForge, &json!({})).is_none());
+    }
+
+    #[test]
+    fn infinite_scroll_appends_deduplicated_pages_and_stops_at_total() {
+        let mut content = Content::new();
+        content.panel = Some(Panel::Mods);
+        content.session.kind = RemoteKind::Mods;
+        content.session.platform = Platform::Modrinth;
+        content.session.source = ContentSource::Modrinth;
+        content.grid_width = 800.0;
+        content.panel_height = 600.0;
+
+        let text = Text { locale: "en_us" };
+        let list = list_key(RemoteKind::Mods, ContentSource::Modrinth);
+        let built = |id: &str| BuiltCard {
+            card: PendingCard {
+                id: id.to_string(),
+                title: id.to_string(),
+                ..PendingCard::default()
+            },
+            target: CardTarget::Remote {
+                platform: Platform::Modrinth,
+                id: id.to_string(),
+            },
+        };
+
+        let _ = content.show_results(
+            &text,
+            &list,
+            Platform::Modrinth,
+            1,
+            vec![built("a"), built("b")],
+            MODRINTH_PAGE_SIZE + 1,
+        );
+        assert_eq!(content.remote.cards.len(), 2);
+        assert!(content.can_load_more());
+
+        let _ = content.append_results(
+            &text,
+            &list,
+            Platform::Modrinth,
+            2,
+            vec![built("b"), built("c")],
+            MODRINTH_PAGE_SIZE + 1,
+        );
+        assert_eq!(content.remote.cards.len(), 3);
+        assert_eq!(content.remote.cards[2].id, "c");
+        assert!(!content.can_load_more());
+    }
+
+    #[test]
+    fn back_to_top_appears_only_past_threshold() {
+        let mut content = Content::new();
+        assert!(!content.scroll_back().shown());
+
+        content.scroll_back.update(100.0, 600.0, 2000.0);
+        assert!(!content.scroll_back().shown());
+
+        content.scroll_back.update(240.0, 600.0, 2000.0);
+        assert!(content.scroll_back().shown());
     }
 }

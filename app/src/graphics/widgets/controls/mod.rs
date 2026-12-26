@@ -4,6 +4,7 @@
 
 //! Control components.
 
+pub mod back_to_top;
 pub mod button;
 pub mod checkbox;
 pub mod chip;

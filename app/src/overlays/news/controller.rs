@@ -47,6 +47,7 @@ pub struct News {
     session: NewsSession,
     /// The active feed's filtered entries as cards, geometry included.
     cards: Vec<NewsCard>,
+    scroll_back: crate::graphics::widgets::ScrollBackState,
     scroll_offset: f32,
     viewport_height: f32,
     /// The flow's own height, padding included.
@@ -152,6 +153,14 @@ impl News {
         !self.session.is_loaded()
     }
 
+    pub fn scroll_back(&self) -> crate::graphics::widgets::ScrollBackState {
+        self.scroll_back
+    }
+
+    pub fn toggle_scroll_back(&mut self) -> f32 {
+        self.scroll_back.toggle()
+    }
+
     /// Which of the two feeds the panel is showing, for its title and its
     /// changelog pills.
     pub fn kind(&self) -> NewsKind {
@@ -182,6 +191,7 @@ impl News {
             // once, and a reopened panel draws what it already has.
             Message::Opened => {
                 self.visible = true;
+                self.scroll_back.reset();
                 self.scrolled(0.0, 0.0);
                 Task::batch([self.relayout(), self.load()])
             }
@@ -196,19 +206,28 @@ impl News {
                 self.viewport_height = height;
                 self.relayout()
             }
-            Message::Scrolled { offset, viewport } => {
+            Message::Scrolled {
+                raw_offset,
+                offset,
+                viewport,
+                content,
+            } => {
+                self.scroll_back.update(raw_offset, viewport, content);
                 self.scrolled(offset, viewport);
                 self.relayout()
             }
             Message::SetKind(kind) => {
+                self.scroll_back.reset();
                 self.session.set_kind(kind);
                 self.relayout()
             }
             Message::SetYear(year) => {
+                self.scroll_back.reset();
                 self.session.set_year(year);
                 self.relayout()
             }
             Message::SetMonth(month) => {
+                self.scroll_back.reset();
                 self.session.set_month(month);
                 self.relayout()
             }
@@ -217,11 +236,13 @@ impl News {
                 Task::none()
             }
             Message::SetQuery(query) => {
+                self.scroll_back.reset();
                 self.query = query.clone();
                 self.session.set_query(query);
                 self.relayout()
             }
             Message::Search => {
+                self.scroll_back.reset();
                 let query = self.query.clone();
                 self.session.set_query(query);
                 self.relayout()
@@ -369,8 +390,10 @@ pub enum Message {
     /// The flow's visible height, which the culling pass uses.
     Resized(f32),
     Scrolled {
+        raw_offset: f32,
         offset: f32,
         viewport: f32,
+        content: f32,
     },
     /// A press on the feed's type chip.
     SetKind(NewsKind),
@@ -589,10 +612,28 @@ impl Overlays {
             NewsUi::Search => Task::done(ShellMessage::Overlays(OverlayMessage::News(
                 crate::overlays::news::controller::Message::Search,
             ))),
-            NewsUi::ListScrolled { offset, viewport } => {
-                Task::done(ShellMessage::Overlays(OverlayMessage::News(
-                    crate::overlays::news::controller::Message::Scrolled { offset, viewport },
-                )))
+            NewsUi::ListScrolled {
+                raw_offset,
+                offset,
+                viewport,
+                content,
+            } => Task::done(ShellMessage::Overlays(OverlayMessage::News(
+                crate::overlays::news::controller::Message::Scrolled {
+                    raw_offset,
+                    offset,
+                    viewport,
+                    content,
+                },
+            ))),
+            NewsUi::ScrollToTop => {
+                let target = self.news.toggle_scroll_back();
+                iced::widget::operation::scroll_to_animated(
+                    iced::widget::Id::new(crate::overlays::news::news_panel::SCROLL_ID),
+                    iced::widget::scrollable::AbsoluteOffset {
+                        x: None,
+                        y: Some(target),
+                    },
+                )
             }
             NewsUi::ChipClicked { row, value } => Task::done(ShellMessage::Overlays(
                 OverlayMessage::News(crate::overlays::news::controller::chip_filter(row, &value)),

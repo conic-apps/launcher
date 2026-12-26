@@ -9,9 +9,11 @@
 //! the font size per glyph: 0.62 for an ASCII character and the whole size for a
 //! non-ASCII one.
 
-use iced::Element;
+use iced::advanced::text::{
+    Alignment, LineHeight, Paragraph as _, Shaping, Text as TextLayout, Wrapping,
+};
 use iced::widget::Row;
-use iced::{Length, alignment};
+use iced::{Element, Font, Length, Pixels, Size, alignment};
 
 /// A label's width at `size` points, which stands in for a measurement.
 pub fn estimated_text_width(label: &str, size: f32) -> f32 {
@@ -76,6 +78,69 @@ fn row<'a, Message: 'a>(items: Vec<Element<'a, Message>>, spacing: f32) -> Eleme
         .into()
 }
 
+/// Fits `text` on one line inside `width`, ending the result with `…` when it
+/// does not. The ellipsis itself has to fit; a width narrower than one glyph
+/// draws nothing rather than overflowing.
+pub fn elide_one_line<Renderer>(
+    text: &str,
+    font: Font,
+    size: f32,
+    line_height: f32,
+    width: f32,
+) -> String
+where
+    Renderer: iced::advanced::text::Renderer<Font = Font>,
+{
+    elide_with(text, width, |candidate| {
+        let paragraph =
+            <Renderer::Paragraph as iced::advanced::text::Paragraph>::with_text(TextLayout {
+                content: candidate,
+                bounds: Size::new(1_000_000.0, 1_000_000.0),
+                size: Pixels(size),
+                line_height: LineHeight::Relative(line_height),
+                font,
+                align_x: Alignment::Left,
+                align_y: alignment::Vertical::Top,
+                shaping: Shaping::Advanced,
+                wrapping: Wrapping::None,
+            });
+        paragraph.min_width()
+    })
+}
+
+/// Fits `text` inside `width` using `measure`, appending `…` when truncated.
+pub fn elide_with(text: &str, width: f32, mut measure: impl FnMut(&str) -> f32) -> String {
+    if width <= 0.0 {
+        return String::new();
+    }
+    if measure(text) <= width {
+        return text.to_owned();
+    }
+
+    let ellipsis = "…";
+    if measure(ellipsis) > width {
+        return String::new();
+    }
+
+    let chars: Vec<char> = text.chars().collect();
+    let (mut low, mut high) = (0usize, chars.len());
+    while low < high {
+        let middle = (low + high).div_ceil(2);
+        let mut candidate: String = chars[..middle].iter().collect();
+        candidate.push_str(ellipsis);
+
+        if measure(&candidate) <= width {
+            low = middle;
+        } else {
+            high = middle - 1;
+        }
+    }
+
+    let mut fitted: String = chars[..low].iter().collect();
+    fitted.push_str(ellipsis);
+    fitted
+}
+
 #[cfg(test)]
 mod tests {
     use super::{estimated_text_width, wrap};
@@ -96,5 +161,17 @@ mod tests {
         let element = wrap(Vec::<(f32, iced::Element<'_, ()>)>::new(), 0.0, 6.0);
 
         assert_eq!(element.as_widget().size_hint().width, iced::Length::Fill);
+    }
+
+    #[test]
+    fn elide_with_truncates_with_ellipsis_when_wider_than_available() {
+        let measure = |candidate: &str| candidate.chars().count() as f32 * 8.0;
+
+        assert_eq!(super::elide_with("short", 80.0, measure), "short");
+        assert_eq!(
+            super::elide_with("very long mod title", 64.0, measure),
+            "very lo…"
+        );
+        assert_eq!(super::elide_with("text", 4.0, measure), "");
     }
 }

@@ -15,7 +15,6 @@ use iced::widget::{space, stack};
 use iced::{Element, Length, Size};
 
 use crate::overlays::content::controller::{Content, Grid, Message as Binding, Panel};
-use crate::overlays::content::pagination::PageButton;
 use crate::overlays::state::Message;
 
 const MODS_SOURCES: &[ContentSource] = &[
@@ -60,16 +59,6 @@ pub fn view<'a>(
     let panel_width = probe.panel_width();
 
     let search = content.search();
-    let pages: Vec<PageButton> = content
-        .pages()
-        .iter()
-        .map(|page| PageButton {
-            text: page.text.clone(),
-            page: page.page,
-        })
-        .collect();
-    let (current_page, total_pages) = content.page();
-    let (current_page, total_pages) = (current_page as i32, total_pages as i32);
 
     let filter_panel = content
         .filter_panel()
@@ -82,6 +71,7 @@ pub fn view<'a>(
         .loading(content.local_loading(Grid::Saves))
         .cards(&content.saves.cards)
         .grid_height(content.saves.height)
+        .scroll_back(content.scroll_back())
         .view()
         .map(|message| {
             Message::Content(match message {
@@ -92,6 +82,16 @@ pub fn view<'a>(
                 }
                 saves_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
                 saves_panel::Message::OpenLink(url) => Binding::OpenUrl(url),
+                saves_panel::Message::Scrolled {
+                    offset,
+                    viewport,
+                    content,
+                } => Binding::Scrolled {
+                    offset,
+                    viewport,
+                    content,
+                },
+                saves_panel::Message::ScrollToTop => Binding::ScrollToTop,
             })
         });
 
@@ -104,16 +104,15 @@ pub fn view<'a>(
         .filters_loading(search.loading)
         .filters_failed(search.failed)
         .filter_panel(filter_panel.view(tokens).map(mods_panel::Message::Filter))
-        .pages(pages.clone())
-        .current_page(current_page)
-        .total_pages(total_pages)
         .local_cards(&content.local_mods.cards)
         .local_grid_height(content.local_mods.height)
         .remote_cards(&content.remote.cards)
         .remote_loading(content.remote_loading())
+        .remote_loading_more(content.remote_loading_more())
         .remote_failed(content.remote_failed())
         .remote_offline(content.remote_offline())
         .remote_grid_height(content.remote.height)
+        .scroll_back(content.scroll_back())
         .view()
         .map(|message| {
             if let mods_panel::Message::Filter(inner) = message {
@@ -130,7 +129,16 @@ pub fn view<'a>(
                 mods_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
                 mods_panel::Message::Search => Binding::Search,
                 mods_panel::Message::Retry => Binding::Retry,
-                mods_panel::Message::PageChange(page) => Binding::GoToPage(page),
+                mods_panel::Message::Scrolled {
+                    offset,
+                    viewport,
+                    content,
+                } => Binding::Scrolled {
+                    offset,
+                    viewport,
+                    content,
+                },
+                mods_panel::Message::ScrollToTop => Binding::ScrollToTop,
             })
         });
 
@@ -147,16 +155,15 @@ pub fn view<'a>(
                 .view(tokens)
                 .map(resourcepacks_panel::Message::Filter),
         )
-        .pages(pages.clone())
-        .current_page(current_page)
-        .total_pages(total_pages)
         .local_cards(&content.local_resourcepacks.cards)
         .local_grid_height(content.local_resourcepacks.height)
         .remote_cards(&content.remote.cards)
         .remote_loading(content.remote_loading())
+        .remote_loading_more(content.remote_loading_more())
         .remote_failed(content.remote_failed())
         .remote_offline(content.remote_offline())
         .remote_grid_height(content.remote.height)
+        .scroll_back(content.scroll_back())
         .view()
         .map(|message| {
             if let resourcepacks_panel::Message::Filter(inner) = message {
@@ -173,7 +180,16 @@ pub fn view<'a>(
                 resourcepacks_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
                 resourcepacks_panel::Message::Search => Binding::Search,
                 resourcepacks_panel::Message::Retry => Binding::Retry,
-                resourcepacks_panel::Message::PageChange(page) => Binding::GoToPage(page),
+                resourcepacks_panel::Message::Scrolled {
+                    offset,
+                    viewport,
+                    content,
+                } => Binding::Scrolled {
+                    offset,
+                    viewport,
+                    content,
+                },
+                resourcepacks_panel::Message::ScrollToTop => Binding::ScrollToTop,
             })
         });
 
@@ -185,14 +201,13 @@ pub fn view<'a>(
         .filters_loading(search.loading)
         .filters_failed(search.failed)
         .filter_panel(filter_panel.view(tokens).map(packs_panel::Message::Filter))
-        .pages(pages.clone())
-        .current_page(current_page)
-        .total_pages(total_pages)
         .remote_cards(&content.remote.cards)
         .remote_loading(content.remote_loading())
+        .remote_loading_more(content.remote_loading_more())
         .remote_failed(content.remote_failed())
         .remote_offline(content.remote_offline())
         .remote_grid_height(content.remote.height)
+        .scroll_back(content.scroll_back())
         .view()
         .map(|message| {
             if let packs_panel::Message::Filter(inner) = message {
@@ -209,7 +224,16 @@ pub fn view<'a>(
                 packs_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
                 packs_panel::Message::Search => Binding::Search,
                 packs_panel::Message::Retry => Binding::Retry,
-                packs_panel::Message::PageChange(page) => Binding::GoToPage(page),
+                packs_panel::Message::Scrolled {
+                    offset,
+                    viewport,
+                    content,
+                } => Binding::Scrolled {
+                    offset,
+                    viewport,
+                    content,
+                },
+                packs_panel::Message::ScrollToTop => Binding::ScrollToTop,
             })
         });
 
@@ -320,7 +344,6 @@ pub fn view<'a>(
     };
 
     let close = Message::Content(Binding::Close);
-    let close_detail = Message::Content(Binding::CloseDetail);
     let mut overlays: Vec<Element<'a, Message>> = Vec::with_capacity(6);
 
     for (panel, visible) in [
@@ -338,23 +361,8 @@ pub fn view<'a>(
         );
     }
 
-    overlays.push(
-        OverlayPanel::new(tokens, detail_panel)
-            .window_size(panel_size)
-            .panel_background(tokens.base)
-            .panel_visible(remote_visible)
-            .on_closed(close_detail.clone())
-            .view(),
-    );
-
-    overlays.push(
-        OverlayPanel::new(tokens, save_detail_panel)
-            .window_size(panel_size)
-            .panel_background(tokens.base)
-            .panel_visible(save_visible)
-            .on_closed(close_detail)
-            .view(),
-    );
+    overlays.push(detail_panel);
+    overlays.push(save_detail_panel);
 
     let root: Element<'a, Message> = stack(overlays)
         .width(Length::Fill)

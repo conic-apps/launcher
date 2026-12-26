@@ -20,6 +20,7 @@ use crate::graphics::widgets::containers::scroll_view::ScrollView;
 use crate::graphics::widgets::controls::loading::Loading;
 use crate::graphics::widgets::display::empty_state::EmptyState;
 use crate::graphics::widgets::display::header_bar::HeaderBar;
+use crate::graphics::widgets::{BackToTop, ScrollBackState};
 
 use super::NewsCard;
 use super::news_card::NewsCardView;
@@ -62,8 +63,10 @@ pub struct NewsListPanel<'a, Message> {
     search: Option<NewsSearchPanel<'a, Message>>,
     cards: &'a [NewsCard],
     loading: bool,
+    scroll_back: ScrollBackState,
     on_card_clicked: Option<OnCardClicked<'a, Message>>,
     on_scroll: Option<OnScroll<'a, Message>>,
+    on_scroll_to_top: Option<Message>,
 }
 
 impl<'a, Message> NewsListPanel<'a, Message> {
@@ -77,8 +80,10 @@ impl<'a, Message> NewsListPanel<'a, Message> {
             search: None,
             cards: &[],
             loading: true,
+            scroll_back: ScrollBackState::default(),
             on_card_clicked: None,
             on_scroll: None,
+            on_scroll_to_top: None,
         }
     }
 
@@ -124,14 +129,29 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         self
     }
 
+    pub fn scroll_back(mut self, scroll_back: ScrollBackState) -> Self {
+        self.scroll_back = scroll_back;
+        self
+    }
+
+    pub fn on_scroll_to_top(mut self, message: Message) -> Self {
+        self.on_scroll_to_top = Some(message);
+        self
+    }
+
     pub fn view(self) -> Element<'a, Message>
     where
         Message: Clone + 'static,
     {
         let tokens = self.tokens;
-        let (panel_width, panel_height, loading) =
-            (self.panel_width, self.panel_height, self.loading);
+        let (panel_width, panel_height, loading, scroll_back) = (
+            self.panel_width,
+            self.panel_height,
+            self.loading,
+            self.scroll_back,
+        );
         let on_scroll = self.on_scroll;
+        let on_scroll_to_top = self.on_scroll_to_top;
 
         let title = match self.kind {
             NewsKind::News => crate::localization::news::news_list_panel::news(),
@@ -245,7 +265,12 @@ impl<'a, Message> NewsListPanel<'a, Message> {
             .gate(true)
             .into();
 
-        let list: Element<'a, Message> = stack![list, cover]
+        let mut back_to_top = BackToTop::new(tokens).state(scroll_back);
+        if let Some(message) = on_scroll_to_top {
+            back_to_top = back_to_top.on_press(message);
+        }
+
+        let list: Element<'a, Message> = stack![list, back_to_top.view(), cover]
             .width(Length::Fill)
             .height(Length::Fill)
             .into();

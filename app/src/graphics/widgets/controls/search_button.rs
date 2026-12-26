@@ -96,7 +96,7 @@ where
         renderer: &iced::Renderer,
         _limits: &layout::Limits,
     ) -> layout::Node {
-        let limits = layout::Limits::new(Size::new(SIZE, SIZE), Size::new(SIZE, SIZE));
+        let limits = layout::Limits::new(Size::ZERO, Size::new(SIZE, SIZE));
         let normal = self
             .normal
             .as_widget_mut()

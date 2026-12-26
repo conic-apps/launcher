@@ -36,9 +36,12 @@ pub enum Message {
     Query(String),
     Search,
     ListScrolled {
+        raw_offset: f32,
         offset: f32,
         viewport: f32,
+        content: f32,
     },
+    ScrollToTop,
     /// A filter chip was pressed.
     ChipClicked {
         row: FilterRow,
@@ -89,14 +92,18 @@ pub fn view<'a>(
         .search(search)
         .cards(news.cards())
         .loading(news.loading())
+        .scroll_back(news.scroll_back())
+        .on_scroll_to_top(Message::ScrollToTop)
         .on_card_clicked(|card| Message::CardClicked(card.id.clone()))
         .on_scroll(move |viewport| {
-            let offset = (-crate::graphics::widgets::containers::scroll_view::content_y(&viewport)
-                - flow_offset)
-                .max(0.0);
+            use crate::graphics::widgets::containers::scroll_view::{content_height, content_y};
+            let raw_offset = (-content_y(&viewport)).max(0.0);
+            let offset = (raw_offset - flow_offset).max(0.0);
             Message::ListScrolled {
+                raw_offset,
                 offset,
                 viewport: viewport.bounds().height,
+                content: content_height(&viewport),
             }
         })
         .view();
