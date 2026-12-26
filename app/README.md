@@ -1,31 +1,30 @@
 # app
 
-The application crate, `conic-launcher` — the binary every package ships. `main.rs` is its
-composition root: it declares the module tree, loads the config, installs the platform hooks and
-starts the iced runtime. `assets/` holds the images, fonts and icon set the binary reads and embeds,
-and `build.rs` turns the icon SVGs into the icon table and embeds `app.rc`, the Windows icon resource
-behind the logo Explorer draws for the executable. The layer chain is drawn in
-[ARCHITECTURE.md](../ARCHITECTURE.md#architecture-map); this file says what each layer holds.
+The `conic-launcher` binary crate shipped by every package. `src/main.rs` loads config, installs
+platform hooks, and starts the iced runtime. `build.rs` compiles `src/assets/icons/*.svg` into an
+icon geometry table (via `usvg`) and, on Windows, embeds `app.rc`.
 
-## Layering
+See [ARCHITECTURE.md](../ARCHITECTURE.md) for the overall layer diagram and crate map.
 
-- **`support/`** — UI-neutral plumbing with no UI counterpart: the runtime's reporting, logging,
-  the JSON and formatting helpers, the HTML-to-Markdown reducer and the request `Gate`/`Token`
-  guard. Orchestration lives with its surface and reports progress through `shared::Sink<T>`.
-- **`shell/`** — the shell: the composition root that owns the controllers, routes messages and
-  lays the app-root layers out in z order. `screens/` holds the three screens and their controllers,
-  `overlays/` the app-root layers and their controllers, `services/` the controllers shared across
-  surfaces (accounts, tasks, notifications, background, config, music), `window/` the chrome, and
-  `native/` what only the OS can answer. `shared.rs` is the state those controllers write and the
-  screens read.
-- **`graphics/`** — the design system: tokens, styles and widgets with no application state.
-- **`localization/`** — the interface's text: one static-Rust module per interface area, each holding a
-  table per sentence across all twelve bundled languages. `Lang` and the `_in(lang)` accessors carry
-  the language; the no-argument accessors read the active one for components that cannot take it.
-- **`assets/`** — the icon SVGs, images, fonts and default skins, with `assets/mod.rs` exporting the
-  bytes the binary embeds. The icon set is read by `build.rs` at build time.
+## Module layout (`src/`)
 
-The Markdown renderer is iced's `markdown` feature, which `Cargo.toml` enables: the content panels
-and the news body hand it a document and it draws the whole flow. The HTML a changelog arrives as is
-reduced to markdown first, because the widget drops raw HTML blocks — see
-`support/html_to_markdown.rs` and the gaps it lists.
+| Path | Contents |
+| ---- | -------- |
+| `shell/` | `App`, top-level `Message` routing, subscriptions, config events, and root view |
+| `screens/` | The three screens (`Setup`, `Game`, `Launch`), their views, and controllers |
+| `overlays/` | App-root overlays in z-order (settings, content, news, dialogs, tooltips, etc.) |
+| `services/` | Cross-surface controllers (accounts, background, config, tasks, music, notifications, updates) |
+| `window/` | Window controller, shortcuts, background, and custom title bar |
+| `native/` | OS-specific hooks (macOS, Windows) |
+| `support/` | UI-neutral helpers: runtime, logging, JSON, formatting, HTML→Markdown, `Gate`/`Token` |
+| `graphics/` | Stateless design system: tokens, styles, icons, motion, widgets ([README](./src/graphics/README.md)) |
+| `localization/` | Static Rust translation tables across 12 languages (`Lang`, `_in(lang)` and active-lang accessors) |
+| `assets/` | Embedded fonts, images, skins, `licenses.json`, and icon SVGs read by `build.rs` |
+| `shared.rs` | Cross-surface `Shared` state |
+
+## Markdown and HTML rendering
+
+Content panels and news articles render Markdown through iced's `markdown` feature. Incoming HTML
+changelogs are reduced to Markdown first via `src/support/html_to_markdown.rs`, which documents the
+HTML constructs it drops (tables, `<details>`/`<summary>`, inline images, deep list nesting, inline
+styles, `sup`/`sub`).

@@ -1,111 +1,95 @@
 # Conic Launcher — Agent Guide
 
-First of all, read ARCHITECTURE.md to get an overview of the project and follow it.
+Read [ARCHITECTURE.md](./ARCHITECTURE.md) first for the project layout and data flow.
 
-The app is native iced (0.14) + Rust. Before updating any widget code, read
-`app/src/graphics/README.md` — it carries the design rules and what iced cannot
-express — and check the API against the crate source in
-`~/.cargo/registry/src/index.crates.io-*/iced_*/src`, because most material online is
-for 0.13 and wrong.
+The app is native **iced 0.14** + Rust, using a forked iced submodule at `framework/`. Before changing
+widget code, read [app/src/graphics/README.md](./app/src/graphics/README.md) and check APIs against
+`framework/` (most material online targets iced 0.13 and is outdated).
 
 ## Contributions
 
-Anything contribution-facing — an issue, a pull request, or a reply to a maintainer — must follow
-[AI_POLICY.md](./AI_POLICY.md). That policy forbids AI-written prose to maintainers, so do not write
-issue or pull request bodies, comments, or replies on the user's behalf: say the policy rejects it
-and stop there, leaving the user to write it in their own words. The facts you may hand over are the
-technical ones they would otherwise have to dig out — the files and lines involved, the observed
-behaviour, the reproduction steps — never a draft of the text.
+Anything contribution-facing (issues, PRs, maintainer replies) must follow
+[AI_POLICY.md](./AI_POLICY.md), which forbids AI-written prose to maintainers. Do not draft issue/PR
+bodies, comments, or replies on the user's behalf: state that the policy forbids it and stop. You
+may provide raw technical facts (files, line numbers, observed behavior, reproduction steps), never
+draft prose.
 
 ## Quick start
 
 ```bash
-cargo run                   # debug build, run it
-cargo run --release         # release build
-cargo build --release       # what the packages ship
+cargo run            # debug build and run
+cargo run --release  # release build and run
+cargo build --release
 ```
 
-## Tools
+- [tools/README.md](./tools/README.md) — scripts for committed icon sets, merged font, license
+  credits, and updater signing (none run during `cargo build`).
+- [packaging/README.md](./packaging/README.md) — per-platform payloads and packaging scripts.
 
-[`tools/README.md`](./tools/README.md) covers the scripts that regenerate the committed icon sets,
-the merged font and the credits list: what each writes, what it needs installed, and the traps in
-the formats they touch. None of them runs during `cargo build`, and no gate verifies their output.
-[`packaging/README.md`](./packaging/README.md) covers the per-platform payload alongside the script
-in each directory that assembles the artifacts from it.
-
-## Verification (Matching `check-rust.yml`)
+## Verification (matching `check-rust.yml`)
 
 ```bash
 cargo fmt --all -- --check
 cargo check
-cargo clippy --all-targets --release -- -D warnings   # warnings fail CI
+cargo clippy --all-targets --release -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
-cargo shear   # unused dependencies; `cargo binstall cargo-shear`
+cargo shear   # unused deps; install with `cargo binstall cargo-shear`
 cargo test
 ```
 
 ## Rust conventions
 
-- Workspace edition 2024, `rust-version = "1.95"`, resolver 3.
+- Edition 2024, `rust-version = "1.95"`, resolver 3.
 - `#![deny(clippy::unwrap_used)]` applies to `app/src/main.rs` only.
-- External deps are declared in the root `Cargo.toml` `[workspace.dependencies]` and pulled in with
-  `workspace = true`; the local crates are declared there too and are not published. Platform-gated
-  deps (winit, zbus, objc2, windows) are declared in the crate that needs them.
-- Release profile: `panic = "abort"`, `lto`, `codegen-units = 1`, `opt-level = "z"`, `strip`. A
-  release build is slow on purpose.
-- File header convention: `// Conic Launcher` / copyright /
-  `// SPDX-License-Identifier: GPL-3.0-only`.
+- Declare shared external deps and local crates in root `Cargo.toml` `[workspace.dependencies]` and
+  consume them with `workspace = true`. Keep platform-gated deps (`winit`, `zbus`, `objc2`,
+  `windows`) in the crate that needs them.
+- Release profile uses `panic = "abort"`, `lto`, `codegen-units = 1`, `opt-level = "z"`, and
+  `strip` (builds are intentionally slow).
+- File header:
+
+  ```rust
+  // Conic Launcher
+  // Copyright 2022-2026 ConicMC developers. All rights reserved.
+  // SPDX-License-Identifier: GPL-3.0-only
+  ```
 
 ## Comments
 
-- A comment carries _why_, never _what_: the important intent, the constraint, the rejected
-  alternative, the consequence worth warning about, but do not use a childish or over-explaining
-  tone. If you cannot say it without restating the code, the code is what needs fixing — a clearer
-  name or a smaller function beats a comment every time, and the best comment is the one you found a
-  way not to write.
-- Documenttation comments should only include the usage of the function, module or crate. Don't
-  state implement details.
-- An inaccurate or misleading comment is worse than none: it is read as truth and outlives the code
-  it described. When a comment and its code disagree, the code is right — fix or delete the comment.
-- Keep a comment next to the code it describes, about that code, and make the link to it obvious. Do
-  not reach across the system from a local comment, and do not restate the obvious.
-- Retain only the information necessary for development. Never narrate change history (the commit
-  and the PR own that), leave commented-out code, sign a comment, or comment an item only because it
-  exists.
-- Document a public crate API; do not give every private helper a header — a short function with a
-  good name says more. A `// TODO` may mark known work, but it is not an excuse to leave code
-  broken.
-- The file header (copyright / SPDX) is the one comment that is not about the code.
+- Explain _why_ (intent, constraints, rejected alternatives, subtle consequences), not _what_. If a
+  comment just restates the code, rename or simplify the code instead.
+- Doc comments describe usage of the function, module, or crate — not implementation details.
+- Fix or delete comments that disagree with the code.
+- Keep comments local and concise. Do not narrate change history, leave commented-out code, sign
+  comments, or add headers to trivial private helpers.
+- `// TODO` may mark known work, not justify broken code.
+- The copyright/SPDX file header is the only non-code comment.
 
 ## UI conventions
 
-- iced: a widget is a struct with builder methods and `view(&self, tokens) -> Element`, a
-  `Message` enum for what it reports, and no application state. `app/src/graphics/components/` holds
-  the design system; `app/src/` holds the shell, screens, overlays, their controllers and the shell-scoped services.
-- **Never** set `Interaction::Pointer` on a plain area that is not a control.
-- A `view` may not measure its window, hold a `Timer`, abort a `Task`, or dim a subtree:
-  `app/src/graphics/README.md` lists what stands in for each, and a widget that needs one of
-  them hands the state to its caller instead of guessing.
-- A widget's `view` returns an element that borrows its *data*, never the widget:
-  `Element<'a, Message>` when the struct is `Struct<'a>`, `Element<'static, Message>` when it owns
-  nothing borrowed. `Element<'_, _>` from `&self` cannot be composed by a caller that builds the
-  widget per frame.
-- Translations live in static Rust tables under `app/src/localization/`, one module per interface area. Each
-  sentence has a no-argument accessor for the active language and an `_in(Lang)` accessor for a
-  caller with an explicit one; a component takes its text as a `&str` property — never hardcode
-  user-visible text.
-- Feature controllers live beside the screen or overlay under `app/src/screens/` and
-  `app/src/overlays/`; controllers shared across surfaces live in `app/src/services/`. They project a
-  domain into `Shared` or into the surface that owns the value, never hold `&mut App`, and transient
-  UI state — focus, scroll, hover — never enters `Shared`.
-- Window attributes and platform hooks are set where the window is created
-  (`app/src/main.rs`) and in `app/src/native/`; nothing else sets them.
-- the design system in `app/src/graphics/` is the pinned iced release's: raising the iced version is a UI change
-  that needs a visual pass, and the API is large enough that a version bump touches every widget.
+- Widgets live in `app/src/graphics/widgets/` and hold no application state. Screens, overlays,
+  controllers, shell wiring, and services live directly under `app/src/`.
+- **Never** set `Interaction::Pointer` on non-control areas (or buttons — the iced fork keeps the
+  arrow cursor on buttons).
+- A `view` cannot measure layout, hold a timer, abort a `Task`, or dim an arbitrary subtree without
+  renderer groups. See [app/src/graphics/README.md](./app/src/graphics/README.md) for the approved
+  alternatives.
+- Return `Element<'a, Message>` when a widget struct borrows `'a` data, or
+  `Element<'static, Message>` when it owns everything — not `Element<'_, _>` tied to `&self`, which
+  callers building widgets per frame cannot compose.
+- Keep all user-visible text in `app/src/localization/` (one module per area, all twelve bundled
+  languages). Each string exposes a no-arg accessor for the active language and an `_in(Lang)`
+  variant; pass `&str` into widgets rather than hardcoding text.
+- Feature controllers live alongside their screen/overlay under `app/src/screens/` and
+  `app/src/overlays/`; cross-surface controllers live in `app/src/services/`. They project domain
+  state into `Shared` or their owning surface, never hold `&mut App`, and never put transient UI
+  state (focus, scroll, hover) in `Shared`.
+- Set window attributes and platform hooks only in `app/src/main.rs` and `app/src/native/`.
+- Upgrading the `framework/` iced fork is a major UI change requiring a visual pass.
 
 ## License
 
-GPL-3.0-only with GPLv3 §7 additional terms: modified distributions must rename the software, keep
-copyright notices, and not hold the authors jointly liable. The terms themselves are not expressible
-as an SPDX identifier, so they travel as the `LICENSE` text the packages install; `cargo-rpm` reads
-`License:` from `package.license` and has no override for it.
+GPL-3.0-only with GPLv3 §7 additional terms (modified distributions must rename the software, keep
+copyright notices, and not hold the authors jointly liable). Because SPDX cannot express those extra
+terms, packages install the full `LICENSE` text. `app/Cargo.toml` spells `license` out as a plain
+string because `cargo-rpm` cannot parse `license.workspace = true`.

@@ -1,67 +1,65 @@
 # Packaging
 
-One directory per platform, holding the payload that platform's formats install *and* the script
-that assembles them. The `README.md` in each documents its contents and what is easy to break there:
+Each subdirectory holds one platform's payload and packaging script:
 
-- [`linux/`](./linux/README.md) — the desktop entry and hicolor icon set, the only copy the deb,
-  rpm, AppImage and Arch package install.
-- [`macos/`](./macos/README.md) — the `.icns`, the `Info.plist` template, the disk image's window
-  background, and the two scripts that lay the `.dmg` out.
-- [`windows/`](./windows/README.md) — the `.wxs` and the `.ico`.
-- [`arch/`](./arch/README.md) — the `PKGBUILD`, which `makepkg` builds from this checkout. It
-  holds no payload: it installs the `linux/` one, and it has no `.SRCINFO`, because that file exists
-  for the AUR only.
+- [linux/](./linux/README.md) — desktop entry, hicolor icons, and `update-policy` (shared by deb,
+  rpm, AppImage, and Arch)
+- [macos/](./macos/README.md) — `.icns`, `Info.plist` template, DMG backdrop, and layout scripts
+- [windows/](./windows/README.md) — `.wxs` MSI recipe and `.ico`
+- [arch/](./arch/README.md) — `PKGBUILD` (builds this checkout; reuses `linux/` payload)
 
-Each script writes its artifacts to `<target-dir>/package/` and runs from the repository root:
+## Commands
+
+Run from the repository root. Outputs land in `<target-dir>/package/` (except `makepkg`, which
+writes `.pkg.tar.zst` to `packaging/arch/`):
 
 ```bash
-packaging/linux/package.sh              # deb + rpm + AppImage
-packaging/linux/package.sh deb rpm      # a subset
+packaging/linux/package.sh              # deb + rpm + AppImage (Linux only)
+packaging/linux/package.sh deb rpm      # subset
 
-packaging/macos/package.sh              # .app + .dmg, native arch
-packaging/macos/package.sh --universal  # both arches in one binary, local only; CI
-                                        # builds each natively instead (see macos/)
+packaging/macos/package.sh              # .app + .dmg (native arch)
+packaging/macos/package.sh --universal  # universal binary (local only; CI builds natively)
 
-pwsh packaging/windows/package.ps1      # .exe + .msi, native arch
-pwsh packaging/windows/package.ps1 msi  # a subset
+pwsh packaging/windows/package.ps1      # .exe + .msi (native arch)
+pwsh packaging/windows/package.ps1 msi  # subset
 ```
 
-| Format        | Recipe                                                                                                             |
-| ------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `.msi`/`.exe` | `packaging/windows/package.ps1`, see [windows/](./windows/README.md)                                               |
-| `.deb`        | `[package.metadata.deb]` in `app/Cargo.toml`                                                                       |
-| `.rpm`        | `[package.metadata.rpm]` + the spec at `app/.rpm/conic-launcher.spec`                                              |
-| `.AppImage`   | the AppDir `packaging/linux/package.sh` assembles, then `appimagetool`                                             |
-| `.app`/`.dmg` | the bundle `packaging/macos/package.sh` assembles, then `hdiutil`, with the window layout from `macos/ds-store.py` |
-| Arch          | [`arch/PKGBUILD`](./arch/PKGBUILD) — `makepkg -si`, which builds this checkout rather than a release archive |
+| Format | Recipe |
+| ------ | ------ |
+| `.exe` / `.msi` | `packaging/windows/package.ps1` + `conic-launcher.wxs` |
+| `.deb` | `[package.metadata.deb]` in `app/Cargo.toml` |
+| `.rpm` | `[package.metadata.rpm]` + `app/.rpm/conic-launcher.spec` |
+| `.AppImage` | AppDir built by `packaging/linux/package.sh` + `appimagetool` |
+| `.app` / `.dmg` | Bundle built by `packaging/macos/package.sh` + `hdiutil` + `macos/ds-store.py` |
+| Arch | `packaging/arch/PKGBUILD` (`makepkg -si`) |
 
-`makepkg` is the one assembler that does not write to `<target-dir>/package/`: it leaves the
-`.pkg.tar.zst` beside its `PKGBUILD`, in `packaging/arch/`.
+`packaging/linux/package.sh` requires Linux (`dpkg-deb`, `rpmbuild`, `dpkg-shlibdeps`,
+`appimagetool`).
 
-One rule spans every format: **each spells the version differently.** `0.1.0-alpha.2` ships as
-`0.1.0~alpha.2-1` in the deb (cargo-deb maps `-` to `~`; a Debian version may carry only one `-`),
-as `Version: 0.1.0` / `Release: 0.alpha.2` in the rpm (cargo-rpm splits on the first `-`, which is
-what makes the pre-release sort below the final), as `0.1.0` + a build of `0.1.0-alpha.2` in the
-macOS bundle (`CFBundleShortVersionString` must be dotted integers), and verbatim in the AppImage
-and the `.dmg`. The Arch package spells it as `0.1.0alpha.2` instead, because `pkgver` may not
-contain a hyphen — its recipe derives that from `app/Cargo.toml` rather than keeping a copy.
-Never hardcode a filename.
+## Version spelling by format
 
-`packaging/linux/package.sh` needs Linux: `dpkg-deb`, `rpmbuild`, `dpkg-shlibdeps` and
-`appimagetool` have no counterpart elsewhere, and it says so rather than failing three steps in.
+Never hardcode artifact filenames — each format encodes pre-release versions differently. For
+example, `0.1.0-alpha.2` becomes:
+
+| Format | Version | Notes |
+| ------ | ------- | ----- |
+| `.deb` | `0.1.0~alpha.2-1` | `cargo-deb` maps `-` to `~` (Debian allows only one `-`) |
+| `.rpm` | `Version: 0.1.0`, `Release: 0.alpha.2` | `cargo-rpm` splits on the first `-` |
+| macOS `.app` | `0.1.0` / `0.1.0-alpha.2` | `CFBundleShortVersionString` must be dotted integers |
+| Windows `.msi` | `0.1.0` (filename keeps suffix) | Full version is encoded in filename and derived `ProductCode` |
+| AppImage / `.dmg` | `0.1.0-alpha.2` | Verbatim |
+| Arch | `0.1.0alpha.2` | `pkgver` forbids hyphens; derived from `app/Cargo.toml` |
 
 ## Linux build dependencies
 
-Not declared anywhere in the build, so a missing one is a link error in the middle of a release
-build:
+Install these manually (missing packages fail at link time):
 
-```
+```text
 pkg-config  libfontconfig1-dev  libasound2-dev  libudev-dev
 ```
 
-fontconfig via `fontique` and ALSA via `cpal`. Vulkan, xkbcommon, X11 and Wayland are opened by
-wgpu and winit at runtime rather than linked: runtime
-dependencies of the package, not build dependencies of the crate, and invisible to every dependency
-scanner — see [`linux/`](./linux/README.md) for how the deb and rpm name them by hand. At runtime the app also
-shells out to `xdg-open` and `dbus-send`; file and folder pickers go through the XDG desktop portal
-(`rfd`), whose file chooser `xdg-desktop-portal` implements.
+- `fontconfig` (via `fontique`) and `ALSA` (via `cpal`) are linked at build time.
+- Vulkan, xkbcommon, X11, and Wayland are opened at runtime (`dlopen`) and listed manually in deb/rpm
+  metadata — see [linux/README.md](./linux/README.md).
+- At runtime the app also shells out to `xdg-open` and `dbus-send`, and uses `xdg-desktop-portal`
+  (via `rfd`) for file/folder pickers.
