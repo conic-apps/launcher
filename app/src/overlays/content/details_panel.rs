@@ -1106,7 +1106,9 @@ impl<'a> DetailBody<'a> {
 fn header_title(remote_kind: RemoteKind) -> &'static str {
     match remote_kind {
         RemoteKind::Mods => crate::localization::content::details_panel::mod_info(),
-        RemoteKind::ResourcePacks => crate::localization::content::details_panel::resource_pack_info(),
+        RemoteKind::ResourcePacks => {
+            crate::localization::content::details_panel::resource_pack_info()
+        }
         RemoteKind::Packs => crate::localization::content::details_panel::modpack_info(),
     }
 }

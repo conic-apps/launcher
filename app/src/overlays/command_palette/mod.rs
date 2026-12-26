@@ -1730,7 +1730,10 @@ pub(crate) fn author_text(name: &str) -> String {
         return String::new();
     }
 
-    crate::localization::fill(crate::localization::command_palette::command_text::by(), &[&name])
+    crate::localization::fill(
+        crate::localization::command_palette::command_text::by(),
+        &[&name],
+    )
 }
 
 pub(crate) fn section_text(kind: SectionKind) -> String {

@@ -238,14 +238,17 @@ pub fn instance_menu(
 pub fn last_played(timestamp: Option<u64>) -> String {
     match relative_time(timestamp) {
         RelativeTime::JustNow => crate::localization::game::game_time::just_now().to_string(),
-        RelativeTime::HoursAgo(1) => crate::localization::game::game_time::n_1_hour_ago().to_string(),
+        RelativeTime::HoursAgo(1) => {
+            crate::localization::game::game_time::n_1_hour_ago().to_string()
+        }
         RelativeTime::HoursAgo(hours) => {
             crate::localization::fill(crate::localization::game::game_time::hours_ago(), &[&hours])
         }
         RelativeTime::Yesterday => crate::localization::game::game_time::yesterday().to_string(),
-        RelativeTime::MonthDay { month, day } => {
-            crate::localization::fill(crate::localization::game::game_time::month_day(), &[&month, &day])
-        }
+        RelativeTime::MonthDay { month, day } => crate::localization::fill(
+            crate::localization::game::game_time::month_day(),
+            &[&month, &day],
+        ),
         RelativeTime::YearMonthDay { month, day, year } => crate::localization::fill(
             crate::localization::game::game_time::month_day(),
             &[&month, &day, &year],
@@ -256,7 +259,10 @@ pub fn last_played(timestamp: Option<u64>) -> String {
 
 fn play_time(seconds: u64) -> String {
     if seconds < 60 {
-        return crate::localization::fill(crate::localization::game::game_time::seconds_short(), &[&seconds]);
+        return crate::localization::fill(
+            crate::localization::game::game_time::seconds_short(),
+            &[&seconds],
+        );
     }
 
     let minutes = seconds as f64 / 60.0;

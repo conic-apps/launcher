@@ -342,7 +342,9 @@ impl<Message> NewsRowCard<Message> {
         let media = media.loading(self.card.image_loading);
 
         let tag = match self.card.tag {
-            Some(ChangelogKind::Release) => crate::localization::news::news_card::release().to_owned(),
+            Some(ChangelogKind::Release) => {
+                crate::localization::news::news_card::release().to_owned()
+            }
             Some(ChangelogKind::Snapshot) | None => {
                 crate::localization::news::news_card::snapshot().to_owned()
             }

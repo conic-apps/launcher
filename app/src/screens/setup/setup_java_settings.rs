@@ -92,7 +92,8 @@ impl<'a> SetupJavaSettings<'a> {
         .map(Message::Jvm);
 
         column![
-            WizardTitle::new(crate::localization::setup::setup_java_settings::java_settings()).view(tokens),
+            WizardTitle::new(crate::localization::setup::setup_java_settings::java_settings())
+                .view(tokens),
             note,
             Space::new().height(Length::Fixed(GAP)),
             section,

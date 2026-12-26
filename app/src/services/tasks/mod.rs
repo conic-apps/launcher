@@ -290,11 +290,15 @@ fn title_sentence(kind: TaskKind, subject: &str) -> String {
     use crate::localization::tasks::task_text as text;
 
     match kind {
-        TaskKind::ContentDownload => crate::localization::fill(text::downloading_subject(), &[&subject]),
+        TaskKind::ContentDownload => {
+            crate::localization::fill(text::downloading_subject(), &[&subject])
+        }
         TaskKind::ContentInstall | TaskKind::GameInstall => {
             crate::localization::fill(text::installing_subject(), &[&subject])
         }
-        TaskKind::InstanceImport => crate::localization::fill(text::importing_subject(), &[&subject]),
+        TaskKind::InstanceImport => {
+            crate::localization::fill(text::importing_subject(), &[&subject])
+        }
         TaskKind::LibraryDownload => text::downloading_conic_nexus().to_owned(),
     }
 }

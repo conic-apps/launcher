@@ -170,10 +170,12 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
         let label = fade(tokens.default_text_color, LABEL_ALPHA);
 
         let server = column![
-            text(crate::localization::account::account_add_yggdrasil::auth_server_address_api_root())
-                .size(ROW_LABEL_SIZE)
-                .font(tokens.body_font())
-                .color(label),
+            text(
+                crate::localization::account::account_add_yggdrasil::auth_server_address_api_root()
+            )
+            .size(ROW_LABEL_SIZE)
+            .font(tokens.body_font())
+            .color(label),
             if self.server_name.is_empty() {
                 Element::from(Space::new())
             } else {
@@ -306,9 +308,12 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
                     .width(Length::Fill)
                     .align_x(alignment::Horizontal::Center)
                     .wrapping(Wrapping::Word),
-                Button::new(tokens, crate::localization::account::account_add_yggdrasil::back())
-                    .width(Some(BACK_BUTTON_WIDTH))
-                    .on_press(Message::Back),
+                Button::new(
+                    tokens,
+                    crate::localization::account::account_add_yggdrasil::back()
+                )
+                .width(Some(BACK_BUTTON_WIDTH))
+                .on_press(Message::Back),
             ]
             .spacing(16)
             .padding(Padding {

@@ -95,7 +95,8 @@ fn progress_text(progress: Option<LoginProgress>) -> &'static str {
             crate::localization::account::account_add_microsoft::verifying_xsts()
         }
         Some(LoginProgress::MinecraftAuthenticate) => {
-            crate::localization::account::account_add_microsoft::getting_the_minecraft_access_token()
+            crate::localization::account::account_add_microsoft::getting_the_minecraft_access_token(
+            )
         }
         Some(LoginProgress::GetProfile) => {
             crate::localization::account::account_add_microsoft::getting_the_game_profile()
@@ -111,7 +112,8 @@ fn progress_text(progress: Option<LoginProgress>) -> &'static str {
 /// plus seconds above.
 fn countdown_text(seconds: i32) -> String {
     if seconds < 60 {
-        crate::localization::account::account_add_microsoft::seconds().replace("{}", &seconds.to_string())
+        crate::localization::account::account_add_microsoft::seconds()
+            .replace("{}", &seconds.to_string())
     } else {
         crate::localization::fill(
             crate::localization::account::account_add_microsoft::minutes_seconds(),

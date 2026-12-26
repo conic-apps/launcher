@@ -233,7 +233,9 @@ fn loader_display_name() -> &'static [String] {
         ModLoader::OPTIONS
             .iter()
             .map(|loader| match loader {
-                ModLoader::None => crate::localization::create_instance::create_instance::none().to_owned(),
+                ModLoader::None => {
+                    crate::localization::create_instance::create_instance::none().to_owned()
+                }
                 _ => loader.name().to_owned(),
             })
             .collect()

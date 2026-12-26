@@ -74,10 +74,13 @@ impl<'a> ContentSavesPanel<'a> {
         let tokens = self.tokens;
         let panel_height = self.panel_height;
 
-        let header = HeaderBar::new(tokens, crate::localization::content::content_saves_panel::saves())
-            .icon(HEADER_ICON)
-            .title_gap(TITLE_GAP)
-            .view();
+        let header = HeaderBar::new(
+            tokens,
+            crate::localization::content::content_saves_panel::saves(),
+        )
+        .icon(HEADER_ICON)
+        .title_gap(TITLE_GAP)
+        .view();
 
         let mut sections: Vec<Element<'a, Message>> = vec![header];
 

@@ -70,13 +70,16 @@ impl<'a> SetupStorage<'a> {
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let rows: Vec<Element<'_, Message>> = vec![
-            SettingItem::new(tokens, crate::localization::setup::setup_storage::launcher_data())
-                .description(self.launcher_location)
-                .navigable(true)
-                .description_lines(1)
-                .group_first(true)
-                .on_press(Message::Pick(PickStorage::Launcher))
-                .into(),
+            SettingItem::new(
+                tokens,
+                crate::localization::setup::setup_storage::launcher_data(),
+            )
+            .description(self.launcher_location)
+            .navigable(true)
+            .description_lines(1)
+            .group_first(true)
+            .on_press(Message::Pick(PickStorage::Launcher))
+            .into(),
             SettingItem::new(
                 tokens,
                 crate::localization::setup::setup_storage::minecraft_install(),

@@ -29,9 +29,9 @@ const GAP_TOP: f32 = 132.0;
 /// …and its `GAP_BOTTOM`, the room under the last card.
 const GAP_BOTTOM: f32 = 100.0;
 /// A group header's height.
-const GROUP_HEIGHT: f32 = 42.0;
+const GROUP_HEIGHT: f32 = 40.0;
 /// An instance card's height.
-const CARD_HEIGHT: f32 = 58.0;
+const CARD_HEIGHT: f32 = 56.0;
 
 /// The loader groups, in display order.
 const LOADERS: [ModLoaderKind; 5] = [

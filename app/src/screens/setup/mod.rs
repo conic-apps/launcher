@@ -381,9 +381,15 @@ impl SetupScreen {
         match self.step_at(self.wanted + 1) {
             Some(Step::Palette) => crate::localization::setup::setup_view::next_color_scheme(),
             Some(Step::AddAccount) => crate::localization::setup::setup_view::next_add_account(),
-            Some(Step::JavaSettings) => crate::localization::setup::setup_view::next_java_settings(),
-            Some(Step::LaunchOptions) => crate::localization::setup::setup_view::next_launch_options(),
-            Some(Step::ImportInstances) => crate::localization::setup::setup_view::next_import_instances(),
+            Some(Step::JavaSettings) => {
+                crate::localization::setup::setup_view::next_java_settings()
+            }
+            Some(Step::LaunchOptions) => {
+                crate::localization::setup::setup_view::next_launch_options()
+            }
+            Some(Step::ImportInstances) => {
+                crate::localization::setup::setup_view::next_import_instances()
+            }
             _ => crate::localization::music::music_player_overlay::next(),
         }
     }

@@ -179,7 +179,8 @@ impl<'a> SetupImportInstances<'a> {
             self.release_error,
             self.creating_release,
             self.created_release,
-            crate::localization::setup::setup_import_instances::create_instance_with_latest_release(),
+            crate::localization::setup::setup_import_instances::create_instance_with_latest_release(
+            ),
         ))
         .error(self.release_error)
         .inactive(self.creating_release || self.release_error)

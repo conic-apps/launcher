@@ -174,12 +174,15 @@ impl<'a> ContentModsPanel<'a> {
         let (current_page, total_pages, pages) = (self.current_page, self.total_pages, self.pages);
         let pages = &pages;
 
-        let header = HeaderBar::new(tokens, crate::localization::content::content_mods_panel::mods())
-            .icon(HEADER_ICON)
-            .sources(self.sources)
-            .active_source(self.source)
-            .on_source_selected(Message::SourceSelected)
-            .view();
+        let header = HeaderBar::new(
+            tokens,
+            crate::localization::content::content_mods_panel::mods(),
+        )
+        .icon(HEADER_ICON)
+        .sources(self.sources)
+        .active_source(self.source)
+        .on_source_selected(Message::SourceSelected)
+        .view();
 
         let mut sections: Vec<Element<'a, Message>> = vec![header];
 

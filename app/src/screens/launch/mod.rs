@@ -130,9 +130,9 @@ impl LaunchData {
     /// The line over the progress bar, or the error in its place.
     pub fn description(&self) -> Cow<'_, str> {
         match self.progress_kind {
-            ProgressKind::WaitingTasks => {
-                Cow::Borrowed(crate::localization::launch::launch_view::waiting_for_other_tasks_to_finish())
-            }
+            ProgressKind::WaitingTasks => Cow::Borrowed(
+                crate::localization::launch::launch_view::waiting_for_other_tasks_to_finish(),
+            ),
             ProgressKind::RefreshAccount => {
                 Cow::Borrowed(crate::localization::launch::launch_view::refreshing_account())
             }
@@ -149,16 +149,19 @@ impl LaunchData {
             ProgressKind::GenerateScript => {
                 Cow::Borrowed(crate::localization::launch::launch_view::generating_launch_script())
             }
-            ProgressKind::WaitForLaunch => {
-                Cow::Borrowed(crate::localization::launch::launch_view::waiting_for_game_process_to_start())
-            }
+            ProgressKind::WaitForLaunch => Cow::Borrowed(
+                crate::localization::launch::launch_view::waiting_for_game_process_to_start(),
+            ),
             ProgressKind::GameStarted => {
                 Cow::Borrowed(crate::localization::launch::launch_view::game_started())
             }
             ProgressKind::Error => Cow::Owned(
-                crate::localization::launch::launch_view::error().replace("{}", &self.error_message),
+                crate::localization::launch::launch_view::error()
+                    .replace("{}", &self.error_message),
             ),
-            ProgressKind::Preparing => Cow::Borrowed(crate::localization::launch::launch_view::preparing()),
+            ProgressKind::Preparing => {
+                Cow::Borrowed(crate::localization::launch::launch_view::preparing())
+            }
         }
     }
 }

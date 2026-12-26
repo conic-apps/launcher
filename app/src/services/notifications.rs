@@ -539,7 +539,8 @@ fn title(kind: NoticeKind, literal: Option<&str>) -> String {
     match literal.filter(|title| !title.is_empty()) {
         Some(title) => title.to_owned(),
         None if kind == NoticeKind::GameCrashed => {
-            crate::localization::notifications::notification_text::game_did_not_exit_normally().to_owned()
+            crate::localization::notifications::notification_text::game_did_not_exit_normally()
+                .to_owned()
         }
         None => String::new(),
     }

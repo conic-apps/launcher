@@ -219,7 +219,9 @@ impl<'a> NewsDetailPanel<'a> {
         let tag_kind = self.tag.unwrap_or(ChangelogKind::Snapshot);
         let tag = match tag_kind {
             ChangelogKind::Release => crate::localization::news::news_detail::release().to_owned(),
-            ChangelogKind::Snapshot => crate::localization::news::news_detail::snapshot().to_owned(),
+            ChangelogKind::Snapshot => {
+                crate::localization::news::news_detail::snapshot().to_owned()
+            }
         };
         let release = tag_kind == ChangelogKind::Release;
 
