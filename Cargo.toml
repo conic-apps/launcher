@@ -2,6 +2,7 @@
 members = [
     "app/",
     "crates/*",
+    "tools/update-sign",
 ]
 # `framework/` is iced, forked and checked out as a submodule. It carries its
 # own workspace, so it stays out of this one.

@@ -1,12 +1,28 @@
 # tools
 
 Scripts that maintain what the build consumes: the icon sets, the embedded font and the credits
-list. None of them runs during `cargo build`, and every file they write is **committed** — a clone
-builds and packages the launcher without any of this tooling. Nothing verifies that output either,
-so a regenerated file is a change to review like any other.
+list, plus the release-time updater signer. None of them runs during `cargo build`, and every file
+the scripts write is **committed** — a clone builds and packages the launcher without any of this
+tooling. Nothing verifies that output either, so a regenerated file is a change to review like any
+other.
 
 Assembling the release artifacts is not this directory's job: each platform directory under
 [`../packaging/`](../packaging/) holds its payload and the script that packages it.
+
+## Updater signing
+
+`update-sign/` is a Rust binary in the workspace, built on the release machine by the packaging
+scripts:
+
+```bash
+cargo run --release --locked -p update-sign -- <bundle>...
+cargo run --release --locked -p update-sign -- generate
+```
+
+The secret key comes from `CONIC_UPDATE_SIGNING_KEY` (base64 of the minisign secret key box,
+optionally encrypted with `CONIC_UPDATE_SIGNING_KEY_PASSWORD`), so it never reaches a command line
+or the repository. It writes `<bundle>.sig` next to each bundle and never ships with the launcher;
+the app verifies with `minisign-verify`.
 
 ## Icons
 

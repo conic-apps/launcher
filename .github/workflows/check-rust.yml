@@ -7,6 +7,7 @@ on:
       - ".github/workflows/check-rust.yml"
       - "crates/**"
       - "app/**"
+      - "tools/update-sign/**"
       - "Cargo.toml"
       - "Cargo.lock"
   pull_request:
@@ -15,6 +16,7 @@ on:
       - ".github/workflows/check-rust.yml"
       - "crates/**"
       - "app/**"
+      - "tools/update-sign/**"
       - "Cargo.toml"
       - "Cargo.lock"
 
