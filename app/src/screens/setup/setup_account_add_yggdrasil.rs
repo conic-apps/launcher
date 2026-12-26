@@ -170,7 +170,7 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
         let label = fade(tokens.default_text_color, LABEL_ALPHA);
 
         let server = column![
-            text(crate::i18n::account::account_add_yggdrasil::auth_server_address_api_root())
+            text(crate::localization::account::account_add_yggdrasil::auth_server_address_api_root())
                 .size(ROW_LABEL_SIZE)
                 .font(tokens.body_font())
                 .color(label),
@@ -178,7 +178,7 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
                 Element::from(Space::new())
             } else {
                 text(
-                    crate::i18n::account::account_add_yggdrasil::auth_service()
+                    crate::localization::account::account_add_yggdrasil::auth_service()
                         .replace("{}", self.server_name),
                 )
                 .size(HINT_SIZE)
@@ -207,7 +207,7 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
             row![
                 field_label(
                     tokens,
-                    crate::i18n::account::account_add_yggdrasil::username()
+                    crate::localization::account::account_add_yggdrasil::username()
                 ),
                 Space::new().width(Length::Fill),
                 Input::new(tokens)
@@ -221,7 +221,7 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
             row![
                 field_label(
                     tokens,
-                    crate::i18n::account::account_add_yggdrasil::password()
+                    crate::localization::account::account_add_yggdrasil::password()
                 ),
                 Space::new().width(Length::Fill),
                 Input::new(tokens)
@@ -242,7 +242,7 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
         .width(Length::Fill);
 
         column![
-            text(crate::i18n::account::account_add_yggdrasil::sign_in_to_a_minecraft_account_through_a_third_party_yggdrasil_auth_server_for_skin_sites_self_hosted_auth_servers_and_other_unofficial_account_systems())
+            text(crate::localization::account::account_add_yggdrasil::sign_in_to_a_minecraft_account_through_a_third_party_yggdrasil_auth_server_for_skin_sites_self_hosted_auth_servers_and_other_unofficial_account_systems())
                 .size(DESCRIPTION_SIZE)
                 .font(tokens.body_font())
                 .color(label)
@@ -250,7 +250,7 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
                 .line_height(LineHeight::Relative(DESCRIPTION_LINE_FACTOR))
                 .width(Length::Fill),
             form,
-            row![Button::new(tokens, crate::i18n::account::account_add_yggdrasil::verify_and_add_profile())
+            row![Button::new(tokens, crate::localization::account::account_add_yggdrasil::verify_and_add_profile())
                 .fill_width()
                 .background(tokens.latte_lavender)
                 .text_color(Color::BLACK)
@@ -279,7 +279,7 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
         container(
             column![
                 container(spinner).center_x(Length::Fill),
-                text(crate::i18n::account::account_add_yggdrasil::checking_credentials())
+                text(crate::localization::account::account_add_yggdrasil::checking_credentials())
                     .size(DESCRIPTION_SIZE)
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, LABEL_ALPHA))
@@ -306,7 +306,7 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
                     .width(Length::Fill)
                     .align_x(alignment::Horizontal::Center)
                     .wrapping(Wrapping::Word),
-                Button::new(tokens, crate::i18n::account::account_add_yggdrasil::back())
+                Button::new(tokens, crate::localization::account::account_add_yggdrasil::back())
                     .width(Some(BACK_BUTTON_WIDTH))
                     .on_press(Message::Back),
             ]
@@ -348,7 +348,7 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
             .height(Length::Fixed(list_height(self.profiles.len())));
 
         column![
-            text(crate::i18n::account::account_add_yggdrasil::this_account_has_more_than_one_profile_choose_the_ones_to_add())
+            text(crate::localization::account::account_add_yggdrasil::this_account_has_more_than_one_profile_choose_the_ones_to_add())
             .size(DESCRIPTION_SIZE)
             .font(tokens.body_font())
             .color(fade(tokens.default_text_color, LABEL_ALPHA))
@@ -358,11 +358,11 @@ impl<'a> SetupAccountAddYggdrasil<'a> {
             Space::new().height(Length::Fixed(8.0)),
             wrapper,
             row![
-                Button::new(tokens, crate::i18n::account::account_add_yggdrasil::back())
+                Button::new(tokens, crate::localization::account::account_add_yggdrasil::back())
                     .fill_width()
                     .on_press(Message::Back),
                 Space::new().width(Length::Fixed(BUTTON_GAP)),
-                Button::new(tokens, crate::i18n::account::account_add_yggdrasil::add_profiles())
+                Button::new(tokens, crate::localization::account::account_add_yggdrasil::add_profiles())
                     .fill_width()
                     .background(tokens.latte_lavender)
                     .text_color(Color::BLACK)
@@ -407,7 +407,7 @@ fn profile_row<'a>(tokens: Tokens, index: usize, profile: &'a Profile) -> Elemen
         format!(
             "{}{}",
             profile.name,
-            crate::i18n::account::account_add_yggdrasil::added()
+            crate::localization::account::account_add_yggdrasil::added()
         )
     } else {
         profile.name.clone()

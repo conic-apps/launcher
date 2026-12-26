@@ -52,8 +52,8 @@ impl Channel {
     /// The name the button carries, and the name the instance is created under.
     fn name(self) -> &'static str {
         match self {
-            Self::Release => crate::i18n::setup::setup_import_instances::latest_release(),
-            Self::Snapshot => crate::i18n::setup::setup_import_instances::latest_snapshot(),
+            Self::Release => crate::localization::setup::setup_import_instances::latest_release(),
+            Self::Snapshot => crate::localization::setup::setup_import_instances::latest_snapshot(),
         }
     }
 

@@ -14,7 +14,7 @@ use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{SettingGroup, SettingItem};
-use crate::i18n::settings::about as i18n;
+use crate::localization::settings::about;
 
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
@@ -66,29 +66,29 @@ impl SettingsAbout {
         let feedback = SettingGroup::new(
             tokens,
             [
-                SettingItem::new(tokens, i18n::submit_feedback())
-                    .description(i18n::open_a_github_issue_remember_to_upload_launcher_logs_when_reporting_bugs())
+                SettingItem::new(tokens, about::submit_feedback())
+                    .description(about::open_a_github_issue_remember_to_upload_launcher_logs_when_reporting_bugs())
                     .icon("flag")
                     .group_first(true)
                     .navigable(true)
                     .on_press(Message::OpenUrl(ISSUES_URL)),
-                SettingItem::new(tokens, i18n::view_source_code())
-                    .description(i18n::view_the_launcher_source_code_on_github())
+                SettingItem::new(tokens, about::view_source_code())
+                    .description(about::view_the_launcher_source_code_on_github())
                     .icon("github")
                     .navigable(true)
                     .on_press(Message::OpenUrl(SOURCE_URL)),
-                SettingItem::new(tokens, i18n::view_launcher_logs())
-                    .description(i18n::open_the_launcher_log_folder_please_upload_logs_when_reporting_issues())
+                SettingItem::new(tokens, about::view_launcher_logs())
+                    .description(about::open_the_launcher_log_folder_please_upload_logs_when_reporting_issues())
                     .icon("document-text")
                     .group_last(true)
                     .navigable(true)
                     .on_press(Message::OpenLogs),
             ],
         );
-        let feedback = feedback.title(i18n::feedback());
+        let feedback = feedback.title(about::feedback());
 
         let osu = SettingItem::new(tokens, "osu!")
-            .description(i18n::the_ui_interaction_style_of_conic_launcher_is_inspired_by_osu())
+            .description(about::the_ui_interaction_style_of_conic_launcher_is_inspired_by_osu())
             .group_first(true)
             .navigable(true)
             .on_press(Message::OpenUrl(OSU_URL));
@@ -99,7 +99,7 @@ impl SettingsAbout {
 
         let catppuccin = SettingItem::new(tokens, "Catppuccin")
             .description(
-                i18n::the_four_built_in_color_schemes_of_conic_launcher_come_from_catppuccin(),
+                about::the_four_built_in_color_schemes_of_conic_launcher_come_from_catppuccin(),
             )
             .navigable(true)
             .on_press(Message::OpenUrl(CATPPUCCIN_URL));
@@ -113,14 +113,14 @@ impl SettingsAbout {
             [
                 osu,
                 catppuccin,
-                SettingItem::new(tokens, i18n::open_source_projects())
+                SettingItem::new(tokens, about::open_source_projects())
                     .icon("code-slash-outline")
                     .group_last(true)
                     .navigable(true)
                     .on_press(Message::ShowLicenses),
             ],
         )
-        .title(i18n::credits());
+        .title(about::credits());
 
         let rows = Column::new()
             .width(Length::Fill)

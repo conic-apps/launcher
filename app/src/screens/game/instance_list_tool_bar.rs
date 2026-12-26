@@ -147,7 +147,7 @@ impl InstancesListToolBar {
 
     fn search_row(&self, tokens: Tokens) -> Element<'static, Message> {
         let field = TextInput::new(
-            crate::i18n::game::instances_list_tool_bar::search(),
+            crate::localization::game::instances_list_tool_bar::search(),
             &self.search_query,
         )
         // The field is padded on the left only, so the text may run to the

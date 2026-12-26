@@ -20,7 +20,7 @@ use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Reveal;
 use crate::graphics::widgets::{AccountAvatar, AccountKind, AppIcon, ScrollView};
-use crate::i18n::account::account_summary as i18n;
+use crate::localization::account::account_summary;
 use crate::overlays::pressable_fill::PressableFill;
 use iced::widget::Animate;
 
@@ -84,14 +84,14 @@ pub mod summary_text {
     pub fn kind(kind: AccountKind, server: &str) -> String {
         match kind {
             AccountKind::Microsoft => {
-                crate::i18n::account::account_summary::microsoft_account().to_owned()
+                crate::localization::account::account_summary::microsoft_account().to_owned()
             }
             AccountKind::Yggdrasil if !server.is_empty() => server.to_owned(),
             AccountKind::Yggdrasil => {
-                crate::i18n::account::account_summary::yggdrasil_account().to_owned()
+                crate::localization::account::account_summary::yggdrasil_account().to_owned()
             }
             AccountKind::Offline => {
-                crate::i18n::account::account_summary::offline_account().to_owned()
+                crate::localization::account::account_summary::offline_account().to_owned()
             }
         }
     }
@@ -99,10 +99,10 @@ pub mod summary_text {
     /// The last token refresh sentence.
     pub fn refreshed(kind: RefreshKind, year: i32, month: i32, day: i32) -> String {
         if kind == RefreshKind::YearMonthDay {
-            crate::i18n::account::account_summary::refreshed()
+            crate::localization::account::account_summary::refreshed()
                 .replace("{}", &year_month_day(month, day, year))
         } else {
-            crate::i18n::account::account_summary::never_refreshed().to_owned()
+            crate::localization::account::account_summary::never_refreshed().to_owned()
         }
     }
 }
@@ -412,7 +412,7 @@ impl AccountSummary {
 
         if !self.others.is_empty() {
             let mut rows = column![
-                text(i18n::other_accounts())
+                text(account_summary::other_accounts())
                     .size(Pixels(SECTION_SIZE))
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, SECTION_ALPHA))
@@ -575,7 +575,7 @@ fn add_account_row(tokens: Tokens) -> Element<'static, Message> {
         AppIcon::new(tokens, "user-add")
             .size(ADD_ICON)
             .color(fade(tokens.default_text_color, 0.85)),
-        text(i18n::add_account())
+        text(account_summary::add_account())
             .size(Pixels(ROW_NAME_SIZE))
             .font(tokens.body_font())
             .color(fade(tokens.default_text_color, 0.9))

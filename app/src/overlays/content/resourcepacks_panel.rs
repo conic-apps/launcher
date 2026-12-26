@@ -176,7 +176,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
 
         let header = HeaderBar::new(
             tokens,
-            crate::i18n::content::content_resourcepacks_panel::resource_packs(),
+            crate::localization::content::content_resourcepacks_panel::resource_packs(),
         )
         .icon(HEADER_ICON)
         .sources(self.sources)
@@ -214,7 +214,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
                         if self.remote_failed {
                             String::new()
                         } else {
-                            crate::i18n::content::content_resourcepacks_panel::try_adjusting_keywords_or_filters_and_search_again()
+                            crate::localization::content::content_resourcepacks_panel::try_adjusting_keywords_or_filters_and_search_again()
                                 .to_owned()
                         },
                     )
@@ -231,7 +231,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
                 EmptyState::new(
                     tokens,
                     false,
-                    crate::i18n::content::content_resourcepacks_panel::consider_downloading_some_resource_packs_from_the_internet(),
+                    crate::localization::content::content_resourcepacks_panel::consider_downloading_some_resource_packs_from_the_internet(),
                 )
                     .show(true)
                     .block_height((panel_height - HEADER_HEIGHT).max(0.0))

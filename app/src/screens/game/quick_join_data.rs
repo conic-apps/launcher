@@ -309,20 +309,20 @@ fn icon_handle(url: Option<&str>) -> Option<iced::widget::image::Handle> {
 /// The localized last-played line.
 fn last_played(timestamp: Option<u64>, now: DateTime<Local>) -> String {
     match relative_time(timestamp, now) {
-        RelativeTime::JustNow => crate::i18n::game::game_time::just_now().to_string(),
-        RelativeTime::HoursAgo(1) => crate::i18n::game::game_time::n_1_hour_ago().to_string(),
+        RelativeTime::JustNow => crate::localization::game::game_time::just_now().to_string(),
+        RelativeTime::HoursAgo(1) => crate::localization::game::game_time::n_1_hour_ago().to_string(),
         RelativeTime::HoursAgo(hours) => {
-            crate::i18n::fill(crate::i18n::game::game_time::hours_ago(), &[&hours])
+            crate::localization::fill(crate::localization::game::game_time::hours_ago(), &[&hours])
         }
-        RelativeTime::Yesterday => crate::i18n::game::game_time::yesterday().to_string(),
+        RelativeTime::Yesterday => crate::localization::game::game_time::yesterday().to_string(),
         RelativeTime::MonthDay { month, day } => {
-            crate::i18n::fill(crate::i18n::game::game_time::month_day(), &[&month, &day])
+            crate::localization::fill(crate::localization::game::game_time::month_day(), &[&month, &day])
         }
-        RelativeTime::YearMonthDay { month, day, year } => crate::i18n::fill(
-            crate::i18n::game::game_time::month_day_year(),
+        RelativeTime::YearMonthDay { month, day, year } => crate::localization::fill(
+            crate::localization::game::game_time::month_day_year(),
             &[&month, &day, &year],
         ),
-        RelativeTime::Never => crate::i18n::game::game_time::never_played().to_string(),
+        RelativeTime::Never => crate::localization::game::game_time::never_played().to_string(),
     }
 }
 

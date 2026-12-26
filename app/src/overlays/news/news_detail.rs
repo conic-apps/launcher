@@ -218,8 +218,8 @@ impl<'a> NewsDetailPanel<'a> {
 
         let tag_kind = self.tag.unwrap_or(ChangelogKind::Snapshot);
         let tag = match tag_kind {
-            ChangelogKind::Release => crate::i18n::news::news_detail::release().to_owned(),
-            ChangelogKind::Snapshot => crate::i18n::news::news_detail::snapshot().to_owned(),
+            ChangelogKind::Release => crate::localization::news::news_detail::release().to_owned(),
+            ChangelogKind::Snapshot => crate::localization::news::news_detail::snapshot().to_owned(),
         };
         let release = tag_kind == ChangelogKind::Release;
 
@@ -258,8 +258,8 @@ impl<'a> NewsDetailPanel<'a> {
         let date = match self.date {
             Some((year, month, day)) => {
                 let (month, day, year) = (i32::from(month), i32::from(day), i32::from(year));
-                crate::i18n::fill(
-                    crate::i18n::news::news_detail::month_day_year(),
+                crate::localization::fill(
+                    crate::localization::news::news_detail::month_day_year(),
                     &[&month, &day, &year],
                 )
             }

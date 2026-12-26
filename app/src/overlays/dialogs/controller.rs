@@ -18,7 +18,7 @@
 
 #![allow(dead_code)]
 
-use crate::i18n::dialogs::confirm_delete_instance as i18n;
+use crate::localization::dialogs::confirm_delete_instance;
 use crate::overlays::dialogs::confirm_cancel_task::{
     ConfirmCancelTask, Message as CancelTaskMessage,
 };
@@ -151,7 +151,7 @@ impl DialogState {
         match dialog {
             Dialog::ConfirmDeleteInstance | Dialog::DeleteInstance => {
                 let delete_body = ConfirmDeleteBody::new()
-                    .warning(i18n::confirm_delete_instance())
+                    .warning(confirm_delete_instance::confirm_delete_instance())
                     .name(&self.delete_instance.name)
                     .deleting(self.delete_instance.deleting)
                     .on_cancel(DeleteInstanceMessage::Cancel)

@@ -11,7 +11,7 @@ use iced::Element;
 use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
-use crate::i18n::dialogs::confirm_stop_game as i18n;
+use crate::localization::dialogs::confirm_stop_game;
 
 /// A "stop the game?" confirmation.
 #[derive(Default)]
@@ -33,10 +33,10 @@ impl ConfirmStopGame {
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         ConfirmDialog::dangerous()
             .visible(self.visible)
-            .header(i18n::stop_the_running_game())
-            .body(i18n::this_may_corrupt_your_game_data_only_use_it_when_minecraft_is_stuck())
-            .cancel_text(i18n::keep_playing())
-            .confirm_text(i18n::stop_game())
+            .header(confirm_stop_game::stop_the_running_game())
+            .body(confirm_stop_game::this_may_corrupt_your_game_data_only_use_it_when_minecraft_is_stuck())
+            .cancel_text(confirm_stop_game::keep_playing())
+            .confirm_text(confirm_stop_game::stop_game())
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm)
             .view(tokens)

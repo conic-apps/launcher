@@ -81,11 +81,11 @@ impl Footer {
         );
 
         let disclaimer_spans = [
-            Span::new(crate::i18n::settings::about::disclaimer()).color(ink),
-            Span::new(crate::i18n::settings::about::disclaimer_link())
+            Span::new(crate::localization::settings::about::disclaimer()).color(ink),
+            Span::new(crate::localization::settings::about::disclaimer_link())
                 .color(tokens.blue)
                 .link(GUIDELINES_URL),
-            Span::new(crate::i18n::settings::about::disclaimer_end()).color(ink),
+            Span::new(crate::localization::settings::about::disclaimer_end()).color(ink),
         ];
         let disclaimer = rich_text(disclaimer_spans)
             .size(FINE_SIZE)

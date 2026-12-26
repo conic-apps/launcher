@@ -120,7 +120,7 @@ impl<'a> SetupAccountAdd<'a> {
         // A stretching title pins the selector to the right; it still wraps, so a
         // long translation cannot push the selector out.
         let heading = row![
-            text(crate::i18n::account::account_add::sign_in())
+            text(crate::localization::account::account_add::sign_in())
                 .size(HEADING_SIZE)
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, HEADING_ALPHA))

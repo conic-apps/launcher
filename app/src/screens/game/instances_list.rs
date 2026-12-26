@@ -358,7 +358,7 @@ impl<'a> InstanceListCard<'a> {
             .align_y(Alignment::Center)
             .push(detail_text(
                 tokens,
-                crate::i18n::game::instance_list_card::last_played(),
+                crate::localization::game::instance_list_card::last_played(),
                 Weight::Light,
                 TIME_LABEL_ALPHA,
             ))
@@ -1569,12 +1569,12 @@ impl<'a> InstancesList<'a> {
                 space().height(Length::Fixed(PLACEHOLDER_ICON_GAP)),
                 line(
                     PLACEHOLDER_TITLE_SIZE,
-                    crate::i18n::game::instances_list::no_matching_instances(),
+                    crate::localization::game::instances_list::no_matching_instances(),
                 ),
                 space().height(Length::Fixed(PLACEHOLDER_TEXT_GAP)),
                 line(
                     PLACEHOLDER_HINT_SIZE,
-                    crate::i18n::game::instances_list::consider_creating_a_new_instance(),
+                    crate::localization::game::instances_list::consider_creating_a_new_instance(),
                 ),
             ]
             .width(Length::Fixed(PLACEHOLDER_WIDTH)),

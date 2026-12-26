@@ -73,7 +73,7 @@ it are easy to get wrong from memory:
 The strings are the tagline from `README.md`, whose twelve translations already exist under
 `docs/readme/README.<locale>.md` (the line under the badges), so a new language is a line in both
 places rather than a new translation. Nothing in the build fails when a catalogue is added and its
-`Comment` is not: keeping this file in step with `app/src/i18n/` is a reviewer's job.
+`Comment` is not: keeping this file in step with `app/src/localization/` is a reviewer's job.
 
 Validate changes with `desktop-file-validate` (the `desktop-file-utils` package);
 `packaging/arch/PKGBUILD` runs it in its `check()` and CI runs it too.

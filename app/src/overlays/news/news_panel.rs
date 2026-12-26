@@ -134,8 +134,8 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         let on_scroll = self.on_scroll;
 
         let title = match self.kind {
-            NewsKind::News => crate::i18n::news::news_list_panel::news(),
-            NewsKind::Changelog => crate::i18n::news::news_list_panel::changelogs(),
+            NewsKind::News => crate::localization::news::news_list_panel::news(),
+            NewsKind::Changelog => crate::localization::news::news_list_panel::changelogs(),
         };
         let header = HeaderBar::new(tokens, title).icon("newspaper").view();
 
@@ -177,7 +177,7 @@ impl<'a, Message> NewsListPanel<'a, Message> {
                 EmptyState::new(
                     tokens,
                     false,
-                    crate::i18n::news::news_list_panel::try_adjusting_the_filters_or_search_again(),
+                    crate::localization::news::news_list_panel::try_adjusting_the_filters_or_search_again(),
                 )
                 .show(true)
                 .block_height(EMPTY_BLOCK)

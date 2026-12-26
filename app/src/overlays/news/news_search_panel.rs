@@ -244,23 +244,23 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
 /// The three rows' labels.
 fn row_label(row_key: FilterRow) -> &'static str {
     match row_key {
-        FilterRow::Type => crate::i18n::news::news_search_panel::type_label(),
-        FilterRow::Year => crate::i18n::news::news_search_panel::year(),
-        FilterRow::Month => crate::i18n::news::news_search_panel::month(),
+        FilterRow::Type => crate::localization::news::news_search_panel::type_label(),
+        FilterRow::Year => crate::localization::news::news_search_panel::year(),
+        FilterRow::Month => crate::localization::news::news_search_panel::month(),
     }
 }
 
 /// One chip's label, from its row, value and own text.
 fn chip_label(row_key: FilterRow, chip: &NewsChip) -> String {
     if chip.value.is_empty() {
-        return crate::i18n::news::news_search_panel::all().to_owned();
+        return crate::localization::news::news_search_panel::all().to_owned();
     }
 
     match row_key {
         FilterRow::Type if chip.value == "changelog" => {
-            crate::i18n::news::news_search_panel::java_changelog().to_owned()
+            crate::localization::news::news_search_panel::java_changelog().to_owned()
         }
-        FilterRow::Type => crate::i18n::news::news_search_panel::mojang_news().to_owned(),
+        FilterRow::Type => crate::localization::news::news_search_panel::mojang_news().to_owned(),
         FilterRow::Month => month_label(&chip.value),
         FilterRow::Year => chip.text.clone(),
     }
@@ -268,18 +268,18 @@ fn chip_label(row_key: FilterRow, chip: &NewsChip) -> String {
 
 fn month_label(value: &str) -> String {
     let name = match value {
-        "1" => crate::i18n::news::news_search_panel::jan(),
-        "2" => crate::i18n::news::news_search_panel::feb(),
-        "3" => crate::i18n::news::news_search_panel::mar(),
-        "4" => crate::i18n::news::news_search_panel::apr(),
-        "5" => crate::i18n::news::news_search_panel::may(),
-        "6" => crate::i18n::news::news_search_panel::jun(),
-        "7" => crate::i18n::news::news_search_panel::jul(),
-        "8" => crate::i18n::news::news_search_panel::aug(),
-        "9" => crate::i18n::news::news_search_panel::sep(),
-        "10" => crate::i18n::news::news_search_panel::oct(),
-        "11" => crate::i18n::news::news_search_panel::nov(),
-        "12" => crate::i18n::news::news_search_panel::dec(),
+        "1" => crate::localization::news::news_search_panel::jan(),
+        "2" => crate::localization::news::news_search_panel::feb(),
+        "3" => crate::localization::news::news_search_panel::mar(),
+        "4" => crate::localization::news::news_search_panel::apr(),
+        "5" => crate::localization::news::news_search_panel::may(),
+        "6" => crate::localization::news::news_search_panel::jun(),
+        "7" => crate::localization::news::news_search_panel::jul(),
+        "8" => crate::localization::news::news_search_panel::aug(),
+        "9" => crate::localization::news::news_search_panel::sep(),
+        "10" => crate::localization::news::news_search_panel::oct(),
+        "11" => crate::localization::news::news_search_panel::nov(),
+        "12" => crate::localization::news::news_search_panel::dec(),
         other => other,
     };
 
@@ -397,7 +397,7 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
         const FIELD_LINE: f32 = 1.3;
         const FIELD_PADDING_Y: f32 = (SEARCH_HEIGHT - FIELD_SIZE * FIELD_LINE) / 2.0;
         let mut field = text_input(
-            crate::i18n::news::news_search_panel::search_news(),
+            crate::localization::news::news_search_panel::search_news(),
             self.query.as_ref(),
         )
         .size(Pixels(FIELD_SIZE))

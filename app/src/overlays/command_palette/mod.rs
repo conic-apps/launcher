@@ -1593,7 +1593,7 @@ impl CommandPaletteOverlay {
                 row![
                     KeyCap::new("⌫").view(tokens),
                     hint_text(
-                        crate::i18n::command_palette::command_text::back().to_owned(),
+                        crate::localization::command_palette::command_text::back().to_owned(),
                         tokens.subtext_0,
                     ),
                 ]
@@ -1605,7 +1605,7 @@ impl CommandPaletteOverlay {
                 row![
                     KeyCap::new("esc").view(tokens),
                     hint_text(
-                        crate::i18n::command_palette::command_text::close().to_owned(),
+                        crate::localization::command_palette::command_text::close().to_owned(),
                         tokens.subtext_0,
                     ),
                 ]
@@ -1705,7 +1705,7 @@ pub fn binding_message(message: Message) -> Option<controller::Message> {
 }
 
 pub(crate) fn title_text(kind: TitleKind, text: &str) -> String {
-    use crate::i18n::command_palette::command_text as strings;
+    use crate::localization::command_palette::command_text as strings;
     use TitleKind::*;
 
     let resolved = match kind {
@@ -1730,11 +1730,11 @@ pub(crate) fn author_text(name: &str) -> String {
         return String::new();
     }
 
-    crate::i18n::fill(crate::i18n::command_palette::command_text::by(), &[&name])
+    crate::localization::fill(crate::localization::command_palette::command_text::by(), &[&name])
 }
 
 pub(crate) fn section_text(kind: SectionKind) -> String {
-    use crate::i18n::command_palette::command_text as text;
+    use crate::localization::command_palette::command_text as text;
 
     match kind {
         SectionKind::Instances => text::instances(),
@@ -1746,7 +1746,7 @@ pub(crate) fn section_text(kind: SectionKind) -> String {
 }
 
 pub(crate) fn action_text(kind: ActionKind) -> String {
-    use crate::i18n::command_palette::command_text as text;
+    use crate::localization::command_palette::command_text as text;
 
     match kind {
         ActionKind::Launch => text::launch(),
@@ -1757,7 +1757,7 @@ pub(crate) fn action_text(kind: ActionKind) -> String {
 }
 
 pub(crate) fn subtitle_text(kind: SubtitleKind, subtitle: &str) -> String {
-    use crate::i18n::command_palette::command_text as text;
+    use crate::localization::command_palette::command_text as text;
 
     match kind {
         SubtitleKind::Modpack => text::modpack(),
@@ -1770,7 +1770,7 @@ pub(crate) fn subtitle_text(kind: SubtitleKind, subtitle: &str) -> String {
 }
 
 pub(crate) fn placeholder_text(mode: Mode, source: Source) -> String {
-    use crate::i18n::command_palette::command_text as text;
+    use crate::localization::command_palette::command_text as text;
 
     match mode {
         Mode::LaunchInstance => text::select_an_instance_to_launch(),
@@ -1785,7 +1785,7 @@ pub(crate) fn placeholder_text(mode: Mode, source: Source) -> String {
 }
 
 pub(crate) fn breadcrumb_text(mode: Mode, source: Source, target: &str) -> String {
-    use crate::i18n::command_palette::command_text as text;
+    use crate::localization::command_palette::command_text as text;
 
     match mode {
         Mode::InstanceActions => target.to_owned(),
@@ -1799,7 +1799,7 @@ pub(crate) fn breadcrumb_text(mode: Mode, source: Source, target: &str) -> Strin
 }
 
 pub(crate) fn empty_text(kind: EmptyKind, source: Source) -> String {
-    use crate::i18n::command_palette::command_text as text;
+    use crate::localization::command_palette::command_text as text;
 
     match kind {
         EmptyKind::TypeToSearch => match source {

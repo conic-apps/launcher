@@ -233,7 +233,7 @@ fn loader_display_name() -> &'static [String] {
         ModLoader::OPTIONS
             .iter()
             .map(|loader| match loader {
-                ModLoader::None => crate::i18n::create_instance::create_instance::none().to_owned(),
+                ModLoader::None => crate::localization::create_instance::create_instance::none().to_owned(),
                 _ => loader.name().to_owned(),
             })
             .collect()
@@ -586,7 +586,7 @@ impl<'a> SettingsStep<'a> {
     fn background_group(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         let mut pick = SettingItem::new(
             tokens,
-            crate::i18n::create_instance::create_instance::set_background_image(),
+            crate::localization::create_instance::create_instance::set_background_image(),
         )
         .icon("image")
         .navigable(self.background_path.is_empty())
@@ -598,7 +598,7 @@ impl<'a> SettingsStep<'a> {
             pick = pick.trailing(
                 Button::new(
                     tokens,
-                    crate::i18n::create_instance::create_instance::remove_image(),
+                    crate::localization::create_instance::create_instance::remove_image(),
                 )
                 .text_color(tokens.red)
                 .on_press(SettingsStepMessage::RemoveBackground),
@@ -607,7 +607,7 @@ impl<'a> SettingsStep<'a> {
 
         // The switch is inert: the choice is not persisted.
         let use_as_launcher = SettingItem::new(tokens, 
-    crate::i18n::create_instance::create_instance::use_instance_background_as_launcher_background()
+    crate::localization::create_instance::create_instance::use_instance_background_as_launcher_background()
 )
             .group_last(true)
             .item_disabled(self.background_path.is_empty())
@@ -631,7 +631,7 @@ impl<'a> SettingsStep<'a> {
 
         let loader = SettingItem::new(
             tokens,
-            crate::i18n::create_instance::create_instance::mod_loader(),
+            crate::localization::create_instance::create_instance::mod_loader(),
         )
         .loading(self.mod_loader_loading)
         .trailing(
@@ -646,7 +646,7 @@ impl<'a> SettingsStep<'a> {
         // Selecting a loader clears the version, which the message reports.
         let loader_version = SettingItem::new(
             tokens,
-            crate::i18n::create_instance::create_instance::loader_version(),
+            crate::localization::create_instance::create_instance::loader_version(),
         )
         .icon("extension-puzzle-outline")
         .description(self.loader_version_description())
@@ -656,7 +656,7 @@ impl<'a> SettingsStep<'a> {
         .on_press(SettingsStepMessage::Step(Step::ModLoaderChoose));
 
         SettingGroup::new(tokens, [minecraft, loader, loader_version])
-            .title(crate::i18n::create_instance::create_instance::version_settings())
+            .title(crate::localization::create_instance::create_instance::version_settings())
             .into()
     }
 
@@ -664,13 +664,13 @@ impl<'a> SettingsStep<'a> {
     fn loader_version_description(&self) -> String {
         if self.minecraft_version.is_empty() {
             return 
-    crate::i18n::create_instance::create_instance::select_a_minecraft_version_first()
+    crate::localization::create_instance::create_instance::select_a_minecraft_version_first()
 .to_owned();
         }
 
         if self.mod_loader_version.is_empty() {
             return 
-    crate::i18n::create_instance::create_instance::click_to_select_a_mod_loader_version()
+    crate::localization::create_instance::create_instance::click_to_select_a_mod_loader_version()
 .to_owned();
         }
 
@@ -683,9 +683,9 @@ impl<'a> SettingsStep<'a> {
 
     fn create_button(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         let label = if self.creating {
-            crate::i18n::create_instance::create_instance::creating()
+            crate::localization::create_instance::create_instance::creating()
         } else {
-            crate::i18n::create_instance::create_instance::create_instance()
+            crate::localization::create_instance::create_instance::create_instance()
         };
 
         // Needs a version, and a loader version when modded.
@@ -857,12 +857,12 @@ impl<'a> CreateInstance<'a> {
     fn title(&self, tokens: Tokens) -> Element<'a, CreateInstanceMessage> {
         let label = match self.step {
             Step::MinecraftChoose => {
-                crate::i18n::create_instance::create_instance::select_minecraft_version()
+                crate::localization::create_instance::create_instance::select_minecraft_version()
             }
             Step::ModLoaderChoose => {
-                crate::i18n::create_instance::create_instance::select_mod_loader()
+                crate::localization::create_instance::create_instance::select_mod_loader()
             }
-            _ => crate::i18n::create_instance::create_instance::create_new_instance(),
+            _ => crate::localization::create_instance::create_instance::create_new_instance(),
         };
 
         widget::container(
@@ -894,7 +894,7 @@ impl Default for CreateInstance<'_> {
 }
 
 fn selected(value: &str) -> String {
-    crate::i18n::create_instance::create_instance::selected().replace("{}", value)
+    crate::localization::create_instance::create_instance::selected().replace("{}", value)
 }
 
 /// No per-widget opacity in iced: each colour carries the alpha instead.

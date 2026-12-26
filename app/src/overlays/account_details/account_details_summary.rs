@@ -255,12 +255,15 @@ fn auth_icon(kind: AccountKind) -> &'static str {
 fn auth_text(kind: AccountKind, auth_server: &str) -> String {
     match kind {
         AccountKind::Microsoft => {
-            crate::i18n::account::account_details::microsoft_auth_service().to_owned()
+            crate::localization::account::account_details::microsoft_auth_service().to_owned()
         }
-        AccountKind::Yggdrasil => crate::i18n::account::account_details::third_party_yggdrasil()
-            .replace("{}", auth_server),
+        AccountKind::Yggdrasil => {
+            crate::localization::account::account_details::third_party_yggdrasil()
+                .replace("{}", auth_server)
+        }
         AccountKind::Offline => {
-            crate::i18n::account::account_details::no_auth_service_offline_account().to_owned()
+            crate::localization::account::account_details::no_auth_service_offline_account()
+                .to_owned()
         }
     }
 }
@@ -269,7 +272,7 @@ fn refresh_text(kind: RefreshKind, year: i32, month: i32, day: i32) -> String {
     if kind == RefreshKind::YearMonthDay {
         format!("{month}/{day}/{year}")
     } else {
-        crate::i18n::account::account_details::never().to_owned()
+        crate::localization::account::account_details::never().to_owned()
     }
 }
 

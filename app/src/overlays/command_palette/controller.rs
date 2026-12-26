@@ -20,7 +20,7 @@ use iced::widget::image::Handle;
 use iced::{Subscription, Task};
 use instance::{Instance, SortBy};
 
-use crate::i18n::Lang;
+use crate::localization::Lang;
 use crate::screens::Navigation;
 use crate::screens::Screen;
 use crate::shared::{Dialog, Dialogs, Shared};
@@ -1132,8 +1132,8 @@ impl std::fmt::Debug for Message {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Toggle => f.write_str("Toggle"),
-            Self::Open => f.write_str(crate::i18n::command_palette::command_text::open()),
-            Self::Close => f.write_str(crate::i18n::command_palette::command_text::close()),
+            Self::Open => f.write_str(crate::localization::command_palette::command_text::open()),
+            Self::Close => f.write_str(crate::localization::command_palette::command_text::close()),
             Self::QueryChanged(query) => f.debug_tuple("QueryChanged").field(query).finish(),
             Self::ClearQuery => f.write_str("ClearQuery"),
             Self::BackToRoot => f.write_str("BackToRoot"),
@@ -1158,7 +1158,7 @@ impl std::fmt::Debug for Message {
                 .finish(),
             Self::Submit => f.write_str("Submit"),
             Self::Instances(instances) => f
-                .debug_tuple(crate::i18n::command_palette::command_text::instances())
+                .debug_tuple(crate::localization::command_palette::command_text::instances())
                 .field(&instances.len())
                 .finish(),
         }

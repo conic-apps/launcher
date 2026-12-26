@@ -13,7 +13,7 @@ use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{Loading, SettingCollapse, SettingGroup, SettingItem, Switch};
-use crate::i18n::settings::jvm as i18n;
+use crate::localization::settings::jvm;
 
 pub const GROUP_INSET: f32 = 8.0;
 
@@ -82,8 +82,8 @@ impl<'a> SettingsJvm<'a> {
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let auto_install = SettingGroup::new(
             tokens,
-            [SettingItem::new(tokens, i18n::auto_install())
-                .description(i18n::auto_install_description())
+            [SettingItem::new(tokens, jvm::auto_install())
+                .description(jvm::auto_install_description())
                 .group_first(true)
                 .group_last(true)
                 .trailing(
@@ -94,7 +94,7 @@ impl<'a> SettingsJvm<'a> {
         );
 
         let list: Element<'_, Message> = if self.config.scanning {
-            SettingItem::new(tokens, i18n::scanning())
+            SettingItem::new(tokens, jvm::scanning())
                 .group_last(true)
                 .trailing(
                     Loading::new(tokens)
@@ -107,7 +107,7 @@ impl<'a> SettingsJvm<'a> {
             JavaRuntimeList::new(tokens, self.runtimes, self.config.scan_error).view()
         };
 
-        let runtimes = SettingCollapse::new(tokens, i18n::allow_system_java_runtimes()).push(list);
+        let runtimes = SettingCollapse::new(tokens, jvm::allow_system_java_runtimes()).push(list);
 
         let rows = Column::new()
             .width(Length::Fill)
@@ -158,7 +158,7 @@ impl<'a> JavaRuntimeList<'a> {
         if !self.scan_error.is_empty() {
             return column
                 .push(
-                    SettingItem::new(tokens, i18n::scan_failed())
+                    SettingItem::new(tokens, jvm::scan_failed())
                         .description(self.scan_error)
                         .group_last(self.group_last),
                 )
@@ -168,8 +168,8 @@ impl<'a> JavaRuntimeList<'a> {
         if self.runtimes.is_empty() {
             return column
                 .push(
-                    SettingItem::new(tokens, i18n::no_runtimes())
-                        .description(i18n::no_runtimes_description())
+                    SettingItem::new(tokens, jvm::no_runtimes())
+                        .description(jvm::no_runtimes_description())
                         .group_last(self.group_last),
                 )
                 .into();

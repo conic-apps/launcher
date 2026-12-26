@@ -131,34 +131,34 @@ impl LaunchData {
     pub fn description(&self) -> Cow<'_, str> {
         match self.progress_kind {
             ProgressKind::WaitingTasks => {
-                Cow::Borrowed(crate::i18n::launch::launch_view::waiting_for_other_tasks_to_finish())
+                Cow::Borrowed(crate::localization::launch::launch_view::waiting_for_other_tasks_to_finish())
             }
             ProgressKind::RefreshAccount => {
-                Cow::Borrowed(crate::i18n::launch::launch_view::refreshing_account())
+                Cow::Borrowed(crate::localization::launch::launch_view::refreshing_account())
             }
             ProgressKind::VerifyFiles => {
-                Cow::Borrowed(crate::i18n::launch::launch_view::verifying_game_files())
+                Cow::Borrowed(crate::localization::launch::launch_view::verifying_game_files())
             }
-            ProgressKind::DownloadFiles => Cow::Owned(crate::i18n::fill(
-                crate::i18n::launch::launch_view::downloading_game_files(),
+            ProgressKind::DownloadFiles => Cow::Owned(crate::localization::fill(
+                crate::localization::launch::launch_view::downloading_game_files(),
                 &[&self.progress_current, &self.progress_total],
             )),
             ProgressKind::PreparingLaunch => {
-                Cow::Borrowed(crate::i18n::launch::launch_view::preparing_to_launch())
+                Cow::Borrowed(crate::localization::launch::launch_view::preparing_to_launch())
             }
             ProgressKind::GenerateScript => {
-                Cow::Borrowed(crate::i18n::launch::launch_view::generating_launch_script())
+                Cow::Borrowed(crate::localization::launch::launch_view::generating_launch_script())
             }
             ProgressKind::WaitForLaunch => {
-                Cow::Borrowed(crate::i18n::launch::launch_view::waiting_for_game_process_to_start())
+                Cow::Borrowed(crate::localization::launch::launch_view::waiting_for_game_process_to_start())
             }
             ProgressKind::GameStarted => {
-                Cow::Borrowed(crate::i18n::launch::launch_view::game_started())
+                Cow::Borrowed(crate::localization::launch::launch_view::game_started())
             }
             ProgressKind::Error => Cow::Owned(
-                crate::i18n::launch::launch_view::error().replace("{}", &self.error_message),
+                crate::localization::launch::launch_view::error().replace("{}", &self.error_message),
             ),
-            ProgressKind::Preparing => Cow::Borrowed(crate::i18n::launch::launch_view::preparing()),
+            ProgressKind::Preparing => Cow::Borrowed(crate::localization::launch::launch_view::preparing()),
         }
     }
 }
@@ -355,9 +355,9 @@ impl LaunchScreen {
     fn account<'d>(&'d self, tokens: Tokens, data: &'d LaunchData) -> Element<'d, AppMessage> {
         let grid: Element<'d, AppMessage> = AccountGrid::new(
             tokens,
-            crate::i18n::launch::launch_view::auth_service().to_owned(),
+            crate::localization::launch::launch_view::auth_service().to_owned(),
             account_kind_label(data.account_kind).to_owned(),
-            crate::i18n::launch::launch_view::profile_name().to_owned(),
+            crate::localization::launch::launch_view::profile_name().to_owned(),
             data.profile_name.clone(),
         )
         .into();
@@ -368,7 +368,7 @@ impl LaunchScreen {
     fn cancel<'d>(&'d self, tokens: Tokens) -> Element<'d, AppMessage> {
         let button: Element<'d, Message> = CancelButton::new(
             tokens,
-            crate::i18n::launch::launch_view::cancel_launch(),
+            crate::localization::launch::launch_view::cancel_launch(),
             Message::Cancel,
         )
         .into();

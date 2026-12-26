@@ -80,28 +80,28 @@ pub fn direction_for(view: MicrosoftView) -> Direction {
 fn progress_text(progress: Option<LoginProgress>) -> &'static str {
     match progress {
         Some(LoginProgress::Prepare) => {
-            crate::i18n::account::account_add_microsoft::preparing_to_log_in()
+            crate::localization::account::account_add_microsoft::preparing_to_log_in()
         }
         Some(LoginProgress::RequestDeviceCode) => {
-            crate::i18n::account::account_add_microsoft::requesting_a_device_code()
+            crate::localization::account::account_add_microsoft::requesting_a_device_code()
         }
         Some(LoginProgress::RedeemAccessToken) => {
-            crate::i18n::account::account_add_microsoft::getting_the_access_token()
+            crate::localization::account::account_add_microsoft::getting_the_access_token()
         }
         Some(LoginProgress::XboxAuthenticate) => {
-            crate::i18n::account::account_add_microsoft::signing_in_to_xbox()
+            crate::localization::account::account_add_microsoft::signing_in_to_xbox()
         }
         Some(LoginProgress::XstsAuthenticate) => {
-            crate::i18n::account::account_add_microsoft::verifying_xsts()
+            crate::localization::account::account_add_microsoft::verifying_xsts()
         }
         Some(LoginProgress::MinecraftAuthenticate) => {
-            crate::i18n::account::account_add_microsoft::getting_the_minecraft_access_token()
+            crate::localization::account::account_add_microsoft::getting_the_minecraft_access_token()
         }
         Some(LoginProgress::GetProfile) => {
-            crate::i18n::account::account_add_microsoft::getting_the_game_profile()
+            crate::localization::account::account_add_microsoft::getting_the_game_profile()
         }
         Some(LoginProgress::SaveAccount) => {
-            crate::i18n::account::account_add_microsoft::saving_the_account()
+            crate::localization::account::account_add_microsoft::saving_the_account()
         }
         None => "",
     }
@@ -111,10 +111,10 @@ fn progress_text(progress: Option<LoginProgress>) -> &'static str {
 /// plus seconds above.
 fn countdown_text(seconds: i32) -> String {
     if seconds < 60 {
-        crate::i18n::account::account_add_microsoft::seconds().replace("{}", &seconds.to_string())
+        crate::localization::account::account_add_microsoft::seconds().replace("{}", &seconds.to_string())
     } else {
-        crate::i18n::fill(
-            crate::i18n::account::account_add_microsoft::minutes_seconds(),
+        crate::localization::fill(
+            crate::localization::account::account_add_microsoft::minutes_seconds(),
             &[&(seconds / 60), &(seconds % 60)],
         )
     }
@@ -220,7 +220,7 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
 
         let body: Element<'a, Message> = match shown {
             MicrosoftView::Error => text(
-                crate::i18n::account::account_add_microsoft::login_failed()
+                crate::localization::account::account_add_microsoft::login_failed()
                     .replace("{}", self.error),
             )
             .size(PARAGRAPH_SIZE)
@@ -281,7 +281,7 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
 
     fn device_code(&self, tokens: Tokens) -> Element<'a, Message> {
         let paragraph = rich_text(vec![
-            span(crate::i18n::account::account_add_microsoft::open_a_web_page_on_any_device()),
+            span(crate::localization::account::account_add_microsoft::open_a_web_page_on_any_device()),
             span(self.verification_uri)
                 .color(tokens.blue)
                 .link(Link::OpenVerification),
@@ -289,11 +289,11 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
                 ", enter the device code below and sign in. It expires in {}. ",
                 countdown_text(self.expires_in)
             )),
-            span(crate::i18n::account::account_add_microsoft::click_here())
+            span(crate::localization::account::account_add_microsoft::click_here())
                 .color(tokens.blue)
                 .link(Link::UseAuthCode),
             span(
-                crate::i18n::account::account_add_microsoft::to_sign_in_with_your_browser_instead(),
+                crate::localization::account::account_add_microsoft::to_sign_in_with_your_browser_instead(),
             ),
         ])
         .size(PARAGRAPH_SIZE)
@@ -327,9 +327,9 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
             .on_press(Message::CopyCode);
 
         let hint = if self.copied_code {
-            crate::i18n::account::account_add_microsoft::copied()
+            crate::localization::account::account_add_microsoft::copied()
         } else {
-            crate::i18n::account::account_add_microsoft::click_to_copy()
+            crate::localization::account::account_add_microsoft::click_to_copy()
         };
 
         let box_with_tooltip = TooltipArea::new(tokens, hint)
@@ -353,15 +353,15 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
 
     fn auth_code(&self, tokens: Tokens) -> Element<'a, Message> {
         let paragraph = rich_text(vec![
-            span(crate::i18n::account::account_add_microsoft::clicking_log_in_opens_your_browser_to_sign_in_you_can_also()),
-            span(crate::i18n::account::account_add_microsoft::click_to_copy_the_link_below())
+            span(crate::localization::account::account_add_microsoft::clicking_log_in_opens_your_browser_to_sign_in_you_can_also()),
+            span(crate::localization::account::account_add_microsoft::click_to_copy_the_link_below())
             .color(tokens.blue)
             .link(Link::Copy),
-            span(crate::i18n::account::account_add_microsoft::to_finish_signing_in_on_another_device()),
-            span(crate::i18n::account::account_add_microsoft::use_a_device_code())
+            span(crate::localization::account::account_add_microsoft::to_finish_signing_in_on_another_device()),
+            span(crate::localization::account::account_add_microsoft::use_a_device_code())
             .color(tokens.blue)
             .link(Link::UseDeviceCode),
-            span(crate::i18n::account::account_add_microsoft::instead()),
+            span(crate::localization::account::account_add_microsoft::instead()),
         ])
         .size(PARAGRAPH_SIZE)
         .font(tokens.body_font())
@@ -395,15 +395,15 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
         .on_press(Message::Link(Link::Copy));
 
         let hint = if self.copied {
-            crate::i18n::account::account_add_microsoft::copied()
+            crate::localization::account::account_add_microsoft::copied()
         } else {
-            crate::i18n::account::account_add_microsoft::click_to_copy()
+            crate::localization::account::account_add_microsoft::click_to_copy()
         };
 
         column![
             paragraph,
             row![
-                text(crate::i18n::account::account_add_microsoft::login_link())
+                text(crate::localization::account::account_add_microsoft::login_link())
                     .size(LINK_LABEL_SIZE)
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA)),
@@ -422,7 +422,7 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
             row![
                 Button::new(
                     tokens,
-                    crate::i18n::account::account_add_microsoft::log_in()
+                    crate::localization::account::account_add_microsoft::log_in()
                 )
                 .fill_width()
                 .background(tokens.blue)

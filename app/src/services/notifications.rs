@@ -539,7 +539,7 @@ fn title(kind: NoticeKind, literal: Option<&str>) -> String {
     match literal.filter(|title| !title.is_empty()) {
         Some(title) => title.to_owned(),
         None if kind == NoticeKind::GameCrashed => {
-            crate::i18n::notifications::notification_text::game_did_not_exit_normally().to_owned()
+            crate::localization::notifications::notification_text::game_did_not_exit_normally().to_owned()
         }
         None => String::new(),
     }
@@ -554,30 +554,30 @@ fn body(kind: NoticeKind, literal: Option<&str>, args: &[String]) -> String {
     let arg = |index: usize| args.get(index).map(String::as_str).unwrap_or("");
 
     match kind {
-        NoticeKind::GameCrashed => crate::i18n::notifications::notification_text::seems_to_have_crashed_click_here_to_view_the_crash_report().replace("{}", arg(0)
+        NoticeKind::GameCrashed => crate::localization::notifications::notification_text::seems_to_have_crashed_click_here_to_view_the_crash_report().replace("{}", arg(0)
         ),
         NoticeKind::UpdateReady => {
-            crate::i18n::notifications::notification_text::an_update_is_ready_to_install_click_here_to_restart_the_launcher().to_owned()
+            crate::localization::notifications::notification_text::an_update_is_ready_to_install_click_here_to_restart_the_launcher().to_owned()
         }
-        NoticeKind::UpdateApplied => crate::i18n::notifications::notification_text::conic_launcher_has_been_updated_to_version_click_here_to_view_the_release_notes().replace("{}", arg(0)
+        NoticeKind::UpdateApplied => crate::localization::notifications::notification_text::conic_launcher_has_been_updated_to_version_click_here_to_view_the_release_notes().replace("{}", arg(0)
         ),
         NoticeKind::TaskFailed => arg(0).to_owned(),
         NoticeKind::TaskFinished => match crate::services::tasks::kind_from_key(arg(1)) {
             Some(TaskKind::ContentDownload | TaskKind::LibraryDownload) => {
-                crate::i18n::notifications::notification_text::downloaded_click_here_to_view().replace("{}", arg(0))
+                crate::localization::notifications::notification_text::downloaded_click_here_to_view().replace("{}", arg(0))
             }
             Some(TaskKind::InstanceImport | TaskKind::GameInstall) => {
-                crate::i18n::notifications::notification_text::installed_click_here_to_view().replace("{}", arg(0))
+                crate::localization::notifications::notification_text::installed_click_here_to_view().replace("{}", arg(0))
             }
             // A dropped file has no project page behind it, so only the copy the
             // other kinds add would be a dead link.
             Some(TaskKind::ContentInstall) => {
-                crate::i18n::notifications::notification_text::installed().replace("{}", arg(0))
+                crate::localization::notifications::notification_text::installed().replace("{}", arg(0))
             }
-            None => crate::i18n::notifications::notification_text::the_task_finished().to_owned(),
+            None => crate::localization::notifications::notification_text::the_task_finished().to_owned(),
         },
-        NoticeKind::SetupSkipped => crate::i18n::notifications::notification_text::click_here_to_return_to_first_run_setup().to_owned(),
-        NoticeKind::MinecraftReleased => crate::i18n::notifications::notification_text::minecraft_has_been_released_click_here_for_details().replace("{}", arg(0)
+        NoticeKind::SetupSkipped => crate::localization::notifications::notification_text::click_here_to_return_to_first_run_setup().to_owned(),
+        NoticeKind::MinecraftReleased => crate::localization::notifications::notification_text::minecraft_has_been_released_click_here_for_details().replace("{}", arg(0)
         ),
         NoticeKind::Custom => String::new(),
     }

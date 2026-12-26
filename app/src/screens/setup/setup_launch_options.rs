@@ -39,9 +39,9 @@ impl<'a> SetupLaunchOptions<'a> {
             .map(Message::Game);
 
         column![
-            WizardTitle::new(crate::i18n::setup::setup_launch_options::game_launch_options()).view(tokens),
+            WizardTitle::new(crate::localization::setup::setup_launch_options::game_launch_options()).view(tokens),
             WizardMessage::new(
-                crate::i18n::setup::setup_launch_options::here_are_some_basic_launch_options_you_can_change_more_options_later_in_settings_and_instance_specific_settings()
+                crate::localization::setup::setup_launch_options::here_are_some_basic_launch_options_you_can_change_more_options_later_in_settings_and_instance_specific_settings()
             )
             .view(tokens),
             Space::new().height(Length::Fixed(GAP)),

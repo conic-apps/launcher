@@ -73,8 +73,8 @@ impl ConfigBinding {
             if locale != shared.locale {
                 log::debug!(target: "app", "selected locale '{locale}'");
                 shared.locale = locale;
-                shared.i18n = crate::i18n::Lang::parse(locale).unwrap_or_default();
-                crate::i18n::set_active(shared.i18n);
+                shared.i18n = crate::localization::Lang::parse(locale).unwrap_or_default();
+                crate::localization::set_active(shared.i18n);
             }
         }
 

@@ -273,7 +273,7 @@ impl Message {
 #[cfg(test)]
 mod tests {
     use super::{Message, NewsDetail};
-    use crate::i18n::Lang;
+    use crate::localization::Lang;
 
     // `Message::Scrolled` carries a `Viewport`, which iced only builds from a
     // running scroller: no constructor is public, so the offset round-trip is

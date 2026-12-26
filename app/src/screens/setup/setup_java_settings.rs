@@ -72,10 +72,10 @@ impl<'a> SetupJavaSettings<'a> {
 
     pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
         let note: Element<'a, Message> = if self.auto_install_supported {
-            WizardMessage::new(crate::i18n::setup::setup_java_settings::conic_launcher_can_greatly_simplify_java_environment_configuration_enable_auto_install_java_runtime_to_avoid_manual_installation())
+            WizardMessage::new(crate::localization::setup::setup_java_settings::conic_launcher_can_greatly_simplify_java_environment_configuration_enable_auto_install_java_runtime_to_avoid_manual_installation())
             .view(tokens)
         } else {
-            WizardWarning::new(crate::i18n::setup::setup_java_settings::note_auto_installation_of_java_may_not_be_available_on_the_current_platform_it_is_recommended_to_install_java_manually_and_disable_auto_install_java_runtime())
+            WizardWarning::new(crate::localization::setup::setup_java_settings::note_auto_installation_of_java_may_not_be_available_on_the_current_platform_it_is_recommended_to_install_java_manually_and_disable_auto_install_java_runtime())
             .view(tokens)
         };
 
@@ -92,7 +92,7 @@ impl<'a> SetupJavaSettings<'a> {
         .map(Message::Jvm);
 
         column![
-            WizardTitle::new(crate::i18n::setup::setup_java_settings::java_settings()).view(tokens),
+            WizardTitle::new(crate::localization::setup::setup_java_settings::java_settings()).view(tokens),
             note,
             Space::new().height(Length::Fixed(GAP)),
             section,

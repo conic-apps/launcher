@@ -95,7 +95,7 @@ impl<'a> SetupAccountAddOffline<'a> {
         let mut username_field = column![
             Input::new(tokens)
                 .input_width(Length::Fixed(INPUT_WIDTH))
-                .placeholder(crate::i18n::account::account_add_offline::username())
+                .placeholder(crate::localization::account::account_add_offline::username())
                 .value(self.username)
                 .on_input(Message::Username)
                 .view()
@@ -107,7 +107,7 @@ impl<'a> SetupAccountAddOffline<'a> {
         ) {
             username_field = username_field.push(
                 text(
-                    crate::i18n::account::account_add_offline::username_has_unsupported_characters(
+                    crate::localization::account::account_add_offline::username_has_unsupported_characters(
                     ),
                 )
                 .size(HINT_SIZE)
@@ -119,14 +119,14 @@ impl<'a> SetupAccountAddOffline<'a> {
 
         let form = column![
             row![
-                row_label(tokens, crate::i18n::account::account_add_offline::username()),
+                row_label(tokens, crate::localization::account::account_add_offline::username()),
                 Space::new().width(Length::Fill),
                 username_field,
             ]
             .align_y(iced::alignment::Vertical::Center)
             .width(Length::Fill),
             row![
-                row_label(tokens, crate::i18n::account::account_add_offline::enable_advanced_settings()),
+                row_label(tokens, crate::localization::account::account_add_offline::enable_advanced_settings()),
                 Space::new().width(Length::Fill),
                 Switch::new(tokens)
                     .checked(self.advanced)
@@ -137,14 +137,14 @@ impl<'a> SetupAccountAddOffline<'a> {
             Animate::new(
                 row![
                     column![
-                        text(crate::i18n::account::account_add_offline::uuid())
+                        text(crate::localization::account::account_add_offline::uuid())
                             .size(ROW_LABEL_SIZE)
                             .font(tokens.body_font())
                             .color(label),
                         text(if self.uuid_invalid {
-                            crate::i18n::account::account_add_offline::the_uuid_you_entered_is_not_valid()
+                            crate::localization::account::account_add_offline::the_uuid_you_entered_is_not_valid()
                         } else {
-                            crate::i18n::account::account_add_offline::the_unique_identifier_of_a_minecraft_player()
+                            crate::localization::account::account_add_offline::the_unique_identifier_of_a_minecraft_player()
                         })
                         .size(HINT_SIZE)
                         .font(tokens.body_font())
@@ -159,7 +159,7 @@ impl<'a> SetupAccountAddOffline<'a> {
                     Space::new().width(Length::Fill),
                     Input::new(tokens)
                         .input_width(Length::Fixed(INPUT_WIDTH))
-                        .placeholder(crate::i18n::account::account_add_offline::uuid())
+                        .placeholder(crate::localization::account::account_add_offline::uuid())
                         .input_enabled(self.advanced)
                         .error(self.uuid_invalid)
                         .value(self.uuid)
@@ -182,7 +182,7 @@ impl<'a> SetupAccountAddOffline<'a> {
         .width(Length::Fill);
 
         column![
-            text(crate::i18n::account::account_add_offline::log_in_without_any_auth_service_skins_are_usually_invisible_in_multiplayer_and_servers_with_online_mode_enabled_will_not_let_you_join())
+            text(crate::localization::account::account_add_offline::log_in_without_any_auth_service_skins_are_usually_invisible_in_multiplayer_and_servers_with_online_mode_enabled_will_not_let_you_join())
                 .size(DESCRIPTION_SIZE)
                 .font(tokens.body_font())
                 .color(label)
@@ -190,7 +190,7 @@ impl<'a> SetupAccountAddOffline<'a> {
                 .line_height(LineHeight::Relative(DESCRIPTION_LINE_FACTOR))
                 .width(Length::Fill),
             form,
-            row![Button::new(tokens, crate::i18n::account::account_add_offline::create_offline_profile())
+            row![Button::new(tokens, crate::localization::account::account_add_offline::create_offline_profile())
                 .fill_width()
                 .background(tokens.latte_lavender)
                 .text_color(Color::BLACK)

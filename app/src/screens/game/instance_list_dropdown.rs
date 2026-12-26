@@ -58,7 +58,7 @@ pub enum Kind {
 
 impl Kind {
     fn label(self) -> &'static str {
-        use crate::i18n::game::instance_list_dropdown as text;
+        use crate::localization::game::instance_list_dropdown as text;
 
         match self {
             Self::Sort => text::sort(),
@@ -95,7 +95,7 @@ impl Kind {
 }
 
 fn sort_label(mode: SortMode) -> &'static str {
-    use crate::i18n::game::instance_list_dropdown as text;
+    use crate::localization::game::instance_list_dropdown as text;
 
     match mode {
         SortMode::Name => text::name(),
@@ -106,7 +106,7 @@ fn sort_label(mode: SortMode) -> &'static str {
 }
 
 fn group_label(mode: GroupMode) -> &'static str {
-    use crate::i18n::game::instance_list_dropdown as text;
+    use crate::localization::game::instance_list_dropdown as text;
 
     match mode {
         GroupMode::Loader => text::mod_loader(),

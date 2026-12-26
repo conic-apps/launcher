@@ -153,7 +153,7 @@ impl<'a> ContentPacksPanel<'a> {
 
         let header = HeaderBar::new(
             tokens,
-            crate::i18n::content::content_packs_panel::modpacks(),
+            crate::localization::content::content_packs_panel::modpacks(),
         )
         .icon(HEADER_ICON)
         .sources(self.sources)
@@ -190,7 +190,7 @@ impl<'a> ContentPacksPanel<'a> {
                     if self.remote_failed {
                         String::new()
                     } else {
-                        crate::i18n::content::content_packs_panel::try_adjusting_keywords_or_filters_and_search_again()
+                        crate::localization::content::content_packs_panel::try_adjusting_keywords_or_filters_and_search_again()
                             .to_owned()
                     },
                 )

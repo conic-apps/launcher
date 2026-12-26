@@ -12,7 +12,7 @@ use iced::{Element, Length, Padding, Pixels};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Button, Progress};
-use crate::i18n::multiplayer::multiplayer as i18n;
+use crate::localization::multiplayer::multiplayer;
 
 const ICON_SIZE: f32 = 50.0;
 const ROW_SPACING: f32 = 16.0;
@@ -147,7 +147,7 @@ impl MultiplayerDownloadProgress {
         .align_y(iced::alignment::Vertical::Center);
 
         let actions = widget::container(
-            Button::new(tokens, i18n::stop_download())
+            Button::new(tokens, multiplayer::stop_download())
                 .width(Some(self.content_width))
                 .text_color(tokens.red)
                 .border_color(fade(tokens.red, STOP_BORDER_ALPHA))

@@ -19,8 +19,8 @@ use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::scroll_view::ScrollView;
 use crate::graphics::widgets::display::instance_card::InstanceCard;
 use crate::graphics::widgets::{HeaderBar, ModLoaderKind};
-use crate::i18n::crash::crash_text;
-use crate::i18n::crash::crash_view;
+use crate::localization::crash::crash_text;
+use crate::localization::crash::crash_view;
 
 const HEADER_ICON: &str = "warning";
 
@@ -411,7 +411,7 @@ pub fn summary(source: &str) -> &str {
 /// can both be translated.
 pub fn exit_line(code: &str, kind: ExitType) -> String {
     if code.is_empty() {
-        crate::i18n::crash::crash_text::exit().replace("{}", exit_kind(kind))
+        crate::localization::crash::crash_text::exit().replace("{}", exit_kind(kind))
     } else {
         format!("Exit code: {code} ({})", exit_kind(kind))
     }
@@ -419,11 +419,11 @@ pub fn exit_line(code: &str, kind: ExitType) -> String {
 
 fn exit_kind(kind: ExitType) -> &'static str {
     match kind {
-        ExitType::JvmError => crate::i18n::crash::crash_text::jvm_error(),
-        ExitType::ApplicationError => crate::i18n::crash::crash_text::application_error(),
-        ExitType::Sigkill => crate::i18n::crash::crash_text::killed_by_the_system(),
-        ExitType::Interrupted => crate::i18n::crash::crash_text::interrupted(),
-        ExitType::Normal => crate::i18n::crash::crash_text::normal_exit(),
+        ExitType::JvmError => crate::localization::crash::crash_text::jvm_error(),
+        ExitType::ApplicationError => crate::localization::crash::crash_text::application_error(),
+        ExitType::Sigkill => crate::localization::crash::crash_text::killed_by_the_system(),
+        ExitType::Interrupted => crate::localization::crash::crash_text::interrupted(),
+        ExitType::Normal => crate::localization::crash::crash_text::normal_exit(),
     }
 }
 
@@ -439,89 +439,121 @@ pub fn reason_line(rule: &str, fields: &str) -> String {
 /// A crash-analysis rule, named the way a reader can act on it.
 pub fn reason(rule: &str) -> &str {
     match rule {
-        "OPENJ9" => crate::i18n::crash::crash_text::openj9_is_not_supported(),
-        "NEED_JDK11" => crate::i18n::crash::crash_text::java_11_is_required(),
-        "TOO_OLD_JAVA" => crate::i18n::crash::crash_text::java_is_too_old(),
-        "JVM_32BIT" => crate::i18n::crash::crash_text::n_32_bit_java_memory_limit(),
-        "GL_OPERATION_FAILURE" => crate::i18n::crash::crash_text::opengl_operation_failed(),
-        "OPENGL_NOT_SUPPORTED" => crate::i18n::crash::crash_text::opengl_is_not_supported(),
-        "GRAPHICS_DRIVER" => crate::i18n::crash::crash_text::graphics_driver_problem(),
+        "OPENJ9" => crate::localization::crash::crash_text::openj9_is_not_supported(),
+        "NEED_JDK11" => crate::localization::crash::crash_text::java_11_is_required(),
+        "TOO_OLD_JAVA" => crate::localization::crash::crash_text::java_is_too_old(),
+        "JVM_32BIT" => crate::localization::crash::crash_text::n_32_bit_java_memory_limit(),
+        "GL_OPERATION_FAILURE" => crate::localization::crash::crash_text::opengl_operation_failed(),
+        "OPENGL_NOT_SUPPORTED" => crate::localization::crash::crash_text::opengl_is_not_supported(),
+        "GRAPHICS_DRIVER" => crate::localization::crash::crash_text::graphics_driver_problem(),
         "MACOS_FAILED_TO_FIND_SERVICE_PORT_FOR_DISPLAY" => {
-            crate::i18n::crash::crash_text::opengl_window_failed_to_start()
+            crate::localization::crash::crash_text::opengl_window_failed_to_start()
         }
-        "OUT_OF_MEMORY" => crate::i18n::crash::crash_text::out_of_memory(),
-        "MEMORY_EXCEEDED" => crate::i18n::crash::crash_text::memory_exhausted(),
-        "RESOLUTION_TOO_HIGH" => crate::i18n::crash::crash_text::texture_pack_resolution_too_high(),
-        "JDK_9" => crate::i18n::crash::crash_text::java_version_is_too_new(),
-        "MAC_JDK_8U261" => crate::i18n::crash::crash_text::macos_java_incompatibility(),
-        "FILE_CHANGED" => crate::i18n::crash::crash_text::game_files_changed(),
-        "NO_SUCH_METHOD_ERROR" => crate::i18n::crash::crash_text::missing_method_in_a_mod(),
-        "NO_CLASS_DEF_FOUND_ERROR" => crate::i18n::crash::crash_text::missing_class_in_a_mod(),
-        "ILLEGAL_ACCESS_ERROR" => crate::i18n::crash::crash_text::illegal_access_in_a_mod(),
-        "DUPLICATED_MOD" => crate::i18n::crash::crash_text::duplicate_mods(),
-        "MOD_RESOLUTION" => crate::i18n::crash::crash_text::mod_dependency_problem(),
-        "FORGEMOD_RESOLUTION" => crate::i18n::crash::crash_text::forge_mod_dependency_problem(),
-        "FORGE_FOUND_DUPLICATE_MODS" => crate::i18n::crash::crash_text::duplicate_forge_mods(),
-        "MOD_RESOLUTION_CONFLICT" => crate::i18n::crash::crash_text::conflicting_mods(),
-        "MOD_RESOLUTION_MISSING" => crate::i18n::crash::crash_text::missing_mod_dependency(),
+        "OUT_OF_MEMORY" => crate::localization::crash::crash_text::out_of_memory(),
+        "MEMORY_EXCEEDED" => crate::localization::crash::crash_text::memory_exhausted(),
+        "RESOLUTION_TOO_HIGH" => {
+            crate::localization::crash::crash_text::texture_pack_resolution_too_high()
+        }
+        "JDK_9" => crate::localization::crash::crash_text::java_version_is_too_new(),
+        "MAC_JDK_8U261" => crate::localization::crash::crash_text::macos_java_incompatibility(),
+        "FILE_CHANGED" => crate::localization::crash::crash_text::game_files_changed(),
+        "NO_SUCH_METHOD_ERROR" => crate::localization::crash::crash_text::missing_method_in_a_mod(),
+        "NO_CLASS_DEF_FOUND_ERROR" => {
+            crate::localization::crash::crash_text::missing_class_in_a_mod()
+        }
+        "ILLEGAL_ACCESS_ERROR" => crate::localization::crash::crash_text::illegal_access_in_a_mod(),
+        "DUPLICATED_MOD" => crate::localization::crash::crash_text::duplicate_mods(),
+        "MOD_RESOLUTION" => crate::localization::crash::crash_text::mod_dependency_problem(),
+        "FORGEMOD_RESOLUTION" => {
+            crate::localization::crash::crash_text::forge_mod_dependency_problem()
+        }
+        "FORGE_FOUND_DUPLICATE_MODS" => {
+            crate::localization::crash::crash_text::duplicate_forge_mods()
+        }
+        "MOD_RESOLUTION_CONFLICT" => crate::localization::crash::crash_text::conflicting_mods(),
+        "MOD_RESOLUTION_MISSING" => {
+            crate::localization::crash::crash_text::missing_mod_dependency()
+        }
         "MOD_RESOLUTION_MISSING_MINECRAFT" => {
-            crate::i18n::crash::crash_text::mod_needs_another_minecraft_version()
+            crate::localization::crash::crash_text::mod_needs_another_minecraft_version()
         }
         "MOD_RESOLUTION_COLLECTION" => {
-            crate::i18n::crash::crash_text::mod_collection_cannot_be_resolved()
+            crate::localization::crash::crash_text::mod_collection_cannot_be_resolved()
         }
-        "FILE_ALREADY_EXISTS" => crate::i18n::crash::crash_text::file_already_exists(),
-        "LOADING_CRASHED_FORGE" => crate::i18n::crash::crash_text::forge_mod_failed_to_load(),
-        "BOOTSTRAP_FAILED" => crate::i18n::crash::crash_text::mod_failed_to_start(),
-        "LOADING_CRASHED_FABRIC" => crate::i18n::crash::crash_text::fabric_mod_failed_to_load(),
+        "FILE_ALREADY_EXISTS" => crate::localization::crash::crash_text::file_already_exists(),
+        "LOADING_CRASHED_FORGE" => {
+            crate::localization::crash::crash_text::forge_mod_failed_to_load()
+        }
+        "BOOTSTRAP_FAILED" => crate::localization::crash::crash_text::mod_failed_to_start(),
+        "LOADING_CRASHED_FABRIC" => {
+            crate::localization::crash::crash_text::fabric_mod_failed_to_load()
+        }
         "FABRIC_VERSION_0_12" => {
-            crate::i18n::crash::crash_text::fabric_loader_0_12_incompatibility()
+            crate::localization::crash::crash_text::fabric_loader_0_12_incompatibility()
         }
-        "MODLAUNCHER_8" => crate::i18n::crash::crash_text::forge_and_java_incompatibility(),
-        "DEBUG_CRASH" => crate::i18n::crash::crash_text::manually_triggered_debug_crash(),
-        "CONFIG" => crate::i18n::crash::crash_text::mod_config_could_not_be_read(),
-        "FABRIC_WARNINGS" => crate::i18n::crash::crash_text::fabric_mod_warnings(),
-        "ENTITY" => crate::i18n::crash::crash_text::entity_caused_the_crash(),
-        "BLOCK" => crate::i18n::crash::crash_text::block_caused_the_crash(),
-        "UNSATISFIED_LINK_ERROR" => crate::i18n::crash::crash_text::missing_native_library(),
+        "MODLAUNCHER_8" => crate::localization::crash::crash_text::forge_and_java_incompatibility(),
+        "DEBUG_CRASH" => crate::localization::crash::crash_text::manually_triggered_debug_crash(),
+        "CONFIG" => crate::localization::crash::crash_text::mod_config_could_not_be_read(),
+        "FABRIC_WARNINGS" => crate::localization::crash::crash_text::fabric_mod_warnings(),
+        "ENTITY" => crate::localization::crash::crash_text::entity_caused_the_crash(),
+        "BLOCK" => crate::localization::crash::crash_text::block_caused_the_crash(),
+        "UNSATISFIED_LINK_ERROR" => {
+            crate::localization::crash::crash_text::missing_native_library()
+        }
         "OPTIFINE_IS_NOT_COMPATIBLE_WITH_FORGE" => {
-            crate::i18n::crash::crash_text::optifine_is_incompatible_with_forge()
+            crate::localization::crash::crash_text::optifine_is_incompatible_with_forge()
         }
-        "MOD_FILES_ARE_DECOMPRESSED" => crate::i18n::crash::crash_text::mod_jar_was_extracted(),
+        "MOD_FILES_ARE_DECOMPRESSED" => {
+            crate::localization::crash::crash_text::mod_jar_was_extracted()
+        }
         "OPTIFINE_CAUSES_THE_WORLD_TO_FAIL_TO_LOAD" => {
-            crate::i18n::crash::crash_text::optifine_prevents_world_loading()
+            crate::localization::crash::crash_text::optifine_prevents_world_loading()
         }
         "TOO_MANY_MODS_LEAD_TO_EXCEEDING_THE_ID_LIMIT" => {
-            crate::i18n::crash::crash_text::too_many_mods_id_limit()
+            crate::localization::crash::crash_text::too_many_mods_id_limit()
         }
-        "MODMIXIN_FAILURE" => crate::i18n::crash::crash_text::mixin_injection_failed(),
-        "MIXIN_APPLY_MOD_FAILED" => crate::i18n::crash::crash_text::mixin_could_not_be_applied(),
-        "FORGE_ERROR" => crate::i18n::crash::crash_text::forge_reported_an_error(),
-        "MOD_RESOLUTION0" => crate::i18n::crash::crash_text::mod_loading_problem(),
-        "FORGE_REPEAT_INSTALLATION" => crate::i18n::crash::crash_text::forge_installed_twice(),
+        "MODMIXIN_FAILURE" => crate::localization::crash::crash_text::mixin_injection_failed(),
+        "MIXIN_APPLY_MOD_FAILED" => {
+            crate::localization::crash::crash_text::mixin_could_not_be_applied()
+        }
+        "FORGE_ERROR" => crate::localization::crash::crash_text::forge_reported_an_error(),
+        "MOD_RESOLUTION0" => crate::localization::crash::crash_text::mod_loading_problem(),
+        "FORGE_REPEAT_INSTALLATION" => {
+            crate::localization::crash::crash_text::forge_installed_twice()
+        }
         "OPTIFINE_REPEAT_INSTALLATION" => {
-            crate::i18n::crash::crash_text::optifine_installed_twice()
+            crate::localization::crash::crash_text::optifine_installed_twice()
         }
-        "JAVA_VERSION_IS_TOO_HIGH" => crate::i18n::crash::crash_text::java_is_too_new(),
-        "INSTALL_MIXINBOOTSTRAP" => crate::i18n::crash::crash_text::mixinbootstrap_is_missing(),
-        "MOD_NAME" => crate::i18n::crash::crash_text::invalid_mod_filename(),
+        "JAVA_VERSION_IS_TOO_HIGH" => crate::localization::crash::crash_text::java_is_too_new(),
+        "INSTALL_MIXINBOOTSTRAP" => {
+            crate::localization::crash::crash_text::mixinbootstrap_is_missing()
+        }
+        "MOD_NAME" => crate::localization::crash::crash_text::invalid_mod_filename(),
         "INCOMPLETE_FORGE_INSTALLATION" => {
-            crate::i18n::crash::crash_text::incomplete_forge_installation()
+            crate::localization::crash::crash_text::incomplete_forge_installation()
         }
-        "NIGHT_CONFIG_FIXES" => crate::i18n::crash::crash_text::night_config_error(),
-        "SHADERS_MOD" => crate::i18n::crash::crash_text::shaders_mod_conflicts_with_optifine(),
+        "NIGHT_CONFIG_FIXES" => crate::localization::crash::crash_text::night_config_error(),
+        "SHADERS_MOD" => {
+            crate::localization::crash::crash_text::shaders_mod_conflicts_with_optifine()
+        }
         "MOD_FOREST_OPTIFINE" => {
-            crate::i18n::crash::crash_text::forest_mod_conflicts_with_optifine()
+            crate::localization::crash::crash_text::forest_mod_conflicts_with_optifine()
         }
         "PERFORMANT_FOREST_OPTIFINE" => {
-            crate::i18n::crash::crash_text::performant_conflicts_with_optifine()
+            crate::localization::crash::crash_text::performant_conflicts_with_optifine()
         }
         "TWILIGHT_FOREST_OPTIFINE" => {
-            crate::i18n::crash::crash_text::twilight_forest_conflicts_with_optifine()
+            crate::localization::crash::crash_text::twilight_forest_conflicts_with_optifine()
         }
-        "JADE_FOREST_OPTIFINE" => crate::i18n::crash::crash_text::jade_conflicts_with_optifine(),
-        "NEOFORGE_FOREST_OPTIFINE" => crate::i18n::crash::crash_text::neoforge_rejects_optifine(),
-        "RTSS_FOREST_SODIUM" => crate::i18n::crash::crash_text::rtss_conflicts_with_sodium(),
+        "JADE_FOREST_OPTIFINE" => {
+            crate::localization::crash::crash_text::jade_conflicts_with_optifine()
+        }
+        "NEOFORGE_FOREST_OPTIFINE" => {
+            crate::localization::crash::crash_text::neoforge_rejects_optifine()
+        }
+        "RTSS_FOREST_SODIUM" => {
+            crate::localization::crash::crash_text::rtss_conflicts_with_sodium()
+        }
         other => other,
     }
 }

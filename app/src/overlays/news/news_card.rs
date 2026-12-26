@@ -301,7 +301,7 @@ impl<Message> NewsBannerCard<Message> {
 
         TooltipArea::new(
             tokens,
-            crate::i18n::news::news_banner_card::view_in_browser().to_owned(),
+            crate::localization::news::news_banner_card::view_in_browser().to_owned(),
         )
         .show_on_press(false)
         .view(card)
@@ -342,9 +342,9 @@ impl<Message> NewsRowCard<Message> {
         let media = media.loading(self.card.image_loading);
 
         let tag = match self.card.tag {
-            Some(ChangelogKind::Release) => crate::i18n::news::news_card::release().to_owned(),
+            Some(ChangelogKind::Release) => crate::localization::news::news_card::release().to_owned(),
             Some(ChangelogKind::Snapshot) | None => {
-                crate::i18n::news::news_card::snapshot().to_owned()
+                crate::localization::news::news_card::snapshot().to_owned()
             }
         };
         let release = self.card.tag == Some(ChangelogKind::Release);

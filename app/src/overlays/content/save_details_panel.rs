@@ -356,7 +356,7 @@ impl<'a> SaveDetailsPanel<'a> {
     }
 
     fn pill_text(chip: &'a SaveChip) -> &'a str {
-        use crate::i18n::content::content_text as text;
+        use crate::localization::content::content_text as text;
         match chip.kind {
             SaveChipKind::GameMode(GameMode::Survival) => text::survival(),
             SaveChipKind::GameMode(GameMode::Creative) => text::creative(),
@@ -369,7 +369,7 @@ impl<'a> SaveDetailsPanel<'a> {
 
     fn pill_label(chip: &SaveChip) -> &'static str {
         if matches!(chip.kind, SaveChipKind::Version) {
-            crate::i18n::content::save_details_panel::version()
+            crate::localization::content::save_details_panel::version()
         } else {
             ""
         }
@@ -402,7 +402,7 @@ impl<'a> SaveDetailsPanel<'a> {
         body = body.push(
             HeaderBar::new(
                 tokens,
-                crate::i18n::content::save_details_panel::save_info(),
+                crate::localization::content::save_details_panel::save_info(),
             )
             .icon("save-outline")
             .view(),
@@ -476,7 +476,7 @@ impl<'a> SaveDetailsPanel<'a> {
         if detail.has_last_played {
             lines = lines.push(
                 row![
-                    text(crate::i18n::content::save_details_panel::last_played_at())
+                    text(crate::localization::content::save_details_panel::last_played_at())
                         .size(LAST_PLAYED_SIZE)
                         .font(tokens.body_font())
                         .color(tokens.subtext_1)
@@ -586,7 +586,7 @@ impl<'a> SaveDetailsPanel<'a> {
         } else {
             column![
                 container(
-                    text(crate::i18n::content::save_details_panel::map_preview_not_supported())
+                    text(crate::localization::content::save_details_panel::map_preview_not_supported())
                         .size(UNSUPPORTED_TITLE)
                         .font(tokens.body_font())
                         .color(with_alpha(tokens.default_text_color, TEXT_ALPHA)),
@@ -595,7 +595,7 @@ impl<'a> SaveDetailsPanel<'a> {
                 .center_x(Length::Fill),
                 Space::new().height(Length::Fixed(UNSUPPORTED_GAP)),
                 container(
-                    text(crate::i18n::content::save_details_panel::this_world_s_format_is_not_supported_by_the_map_preview())
+                    text(crate::localization::content::save_details_panel::this_world_s_format_is_not_supported_by_the_map_preview())
                     .size(UNSUPPORTED_BODY)
                     .font(tokens.body_font())
                     .color(tokens.subtext_0),

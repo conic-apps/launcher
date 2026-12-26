@@ -22,7 +22,7 @@ use iced::{
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Loading, ScrollViewHorizontal};
-use crate::i18n::account::account_details as i18n;
+use crate::localization::account::account_details;
 
 const TILE_SIZE: Size = Size::new(44.0, 72.0);
 const TILE_RADIUS: f32 = 8.0;
@@ -100,7 +100,7 @@ impl<'a> AccountDetailsCapes<'a> {
 
         if self.capes.is_empty() {
             tiles = tiles.push(
-                text(i18n::no_capes_available())
+                text(account_details::no_capes_available())
                     .size(Pixels(EMPTY_SIZE))
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, EMPTY_ALPHA)),
@@ -147,7 +147,7 @@ impl<'a> AccountDetailsCapes<'a> {
             });
 
         column![
-            text(i18n::select_cape())
+            text(account_details::select_cape())
                 .size(Pixels(HEADING_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, HEADING_ALPHA)),

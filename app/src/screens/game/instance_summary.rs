@@ -18,7 +18,7 @@ use crate::graphics::color_mix;
 use crate::graphics::widgets::{AppIcon, ModLoaderKind, Progress, TooltipArea, tag_color};
 
 use crate::graphics::motion::EASE as CSS_EASE;
-use crate::i18n::game::instance_summary as i18n;
+use crate::localization::game::instance_summary;
 use iced::advanced::Widget;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -498,14 +498,18 @@ impl<'a> InstanceSummary<'a> {
             .filled(true)
             .icon(ICON_MINECRAFT)
             .value(self.minecraft)
-            .hint(i18n::minecraft_version());
+            .hint(instance_summary::minecraft_version());
 
         let mut versions = row![minecraft.view(tokens)]
             .spacing(VERSIONS_SPACING)
             .align_y(Alignment::Center);
 
         if let Some(loader) = &self.loader {
-            let hint = Cow::Owned(format!("{} {}", loader.kind.name(), i18n::version()));
+            let hint = Cow::Owned(format!(
+                "{} {}",
+                loader.kind.name(),
+                instance_summary::version()
+            ));
             let item = MetaItem::new()
                 .tinted(true)
                 .tint(loader_accent(tokens, loader.kind))
@@ -524,7 +528,7 @@ impl<'a> InstanceSummary<'a> {
         let last_played = MetaItem::new()
             .icon(ICON_TIME)
             .value(self.last_played)
-            .hint(i18n::last_played_date());
+            .hint(instance_summary::last_played_date());
 
         let mut played = row![last_played.view(tokens)]
             .spacing(PLAYED_SPACING)
@@ -534,7 +538,7 @@ impl<'a> InstanceSummary<'a> {
             let item = MetaItem::new()
                 .icon(ICON_PLAY_TIME)
                 .value(playtime)
-                .hint(i18n::play_time());
+                .hint(instance_summary::play_time());
 
             played = played.push(item.view(tokens));
         }
@@ -587,9 +591,9 @@ impl<'a> InstanceSummary<'a> {
 
         let idle_icon = if self.installed { "play" } else { "download" };
         let idle_label = if self.installed {
-            crate::i18n::game::instance_summary::launch()
+            crate::localization::game::instance_summary::launch()
         } else {
-            crate::i18n::game::instance_summary::download()
+            crate::localization::game::instance_summary::download()
         };
 
         let faces = [
@@ -597,12 +601,12 @@ impl<'a> InstanceSummary<'a> {
             face(
                 "xmark",
                 PILL_ICON_SMALL,
-                crate::i18n::game::instance_summary::cancel(),
+                crate::localization::game::instance_summary::cancel(),
             ),
             face(
                 "xmark",
                 PILL_ICON_SMALL,
-                crate::i18n::game::instance_summary::stop(),
+                crate::localization::game::instance_summary::stop(),
             ),
         ];
 
@@ -632,23 +636,23 @@ impl<'a> InstanceSummary<'a> {
 
         // The icon names the state, so the hint names the action that changes it.
         let star_hint = if self.starred {
-            i18n::remove_from_favorites()
+            instance_summary::remove_from_favorites()
         } else {
-            i18n::add_to_favorites()
+            instance_summary::add_to_favorites()
         };
 
         let actions: Element<'a, Message> = row![
             self.action(
                 tokens,
                 ICON_FOLDER,
-                i18n::open_instance_folder(),
+                instance_summary::open_instance_folder(),
                 Message::OpenFolder
             ),
             self.action(tokens, star, star_hint, Message::ToggleStarred),
             self.action(
                 tokens,
                 ICON_SETTINGS,
-                i18n::instance_settings(),
+                instance_summary::instance_settings(),
                 Message::OpenSettings
             ),
         ]
@@ -698,7 +702,7 @@ impl<'a> InstanceSummary<'a> {
         let title = text(if self.has_current {
             self.name
         } else {
-            i18n::no_instance_selected()
+            instance_summary::no_instance_selected()
         })
         .size(TITLE_SIZE)
         .font(tokens.body_font())

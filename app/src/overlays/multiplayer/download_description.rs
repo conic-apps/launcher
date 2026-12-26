@@ -12,7 +12,7 @@ use iced::{Background, Border, Element, Length, Padding, Pixels};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Button;
-use crate::i18n::multiplayer::multiplayer as i18n;
+use crate::localization::multiplayer::multiplayer;
 
 const GAP: f32 = 8.0;
 
@@ -36,7 +36,7 @@ const ACTIONS_SPACING: f32 = 12.0;
 const LABEL_ALPHA: f32 = 0.9;
 
 fn title() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::download_the_conic_nexus_extension()
+    crate::localization::multiplayer::multiplayer::download_the_conic_nexus_extension()
 }
 
 /// The download screen's callbacks.
@@ -79,10 +79,10 @@ impl MultiplayerDownloadDescription {
             .align_x(iced::alignment::Horizontal::Center);
 
         let actions = widget::row![
-            Button::new(tokens, i18n::cancel())
+            Button::new(tokens, multiplayer::cancel())
                 .width(Some(self.action_width()))
                 .on_press(MultiplayerDownloadDescriptionMessage::Close),
-            Button::new(tokens, i18n::start_download())
+            Button::new(tokens, multiplayer::start_download())
                 .width(Some(self.action_width()))
                 .text_color(tokens.text_inverse)
                 .background(tokens.blue)
@@ -93,9 +93,9 @@ impl MultiplayerDownloadDescription {
         widget::column![
             title,
             widget::space().height(Length::Fixed(GAP)),
-            paragraph(tokens, i18n::the_conic_nexus_extension_is_built_on_easytier_and_implements_the_scaffolding_protocol_so_it_can_play_together_with_many_other_launchers_hmcl_included().to_owned()),
+            paragraph(tokens, multiplayer::the_conic_nexus_extension_is_built_on_easytier_and_implements_the_scaffolding_protocol_so_it_can_play_together_with_many_other_launchers_hmcl_included().to_owned()),
             widget::space().height(Length::Fixed(GAP)),
-            paragraph(tokens, i18n::conic_nexus_only_uses_p2p_connections_once_the_room_is_up_its_members_connect_to_each_other_directly_no_third_party_server_relays_your_traffic_how_well_it_works_depends_on_the_network_conditions_of_everyone_taking_part().to_owned()),
+            paragraph(tokens, multiplayer::conic_nexus_only_uses_p2p_connections_once_the_room_is_up_its_members_connect_to_each_other_directly_no_third_party_server_relays_your_traffic_how_well_it_works_depends_on_the_network_conditions_of_everyone_taking_part().to_owned()),
             widget::space().height(Length::Fixed(GAP)),
             self.note(tokens),
             widget::space().height(Length::Fixed(GAP)),
@@ -107,7 +107,7 @@ impl MultiplayerDownloadDescription {
 
     fn note(&self, tokens: Tokens) -> Element<'static, MultiplayerDownloadDescriptionMessage> {
         container(
-            text(i18n::please_note_that_you_must_strictly_obey_all_laws_and_regulations_of_your_country_and_region_throughout_the_whole_multiplayer_session())
+            text(multiplayer::please_note_that_you_must_strictly_obey_all_laws_and_regulations_of_your_country_and_region_throughout_the_whole_multiplayer_session())
                 .size(Pixels(BODY_SIZE))
                 .line_height(BODY_LINE_FACTOR)
                 .font(tokens.body_font())

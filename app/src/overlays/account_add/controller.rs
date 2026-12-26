@@ -391,7 +391,7 @@ impl AccountAddFlow {
                     ),
                     AuthCodeOutcome::Declined(reason) => {
                         log::info!("the browser refused the sign-in: {reason}");
-                        self.microsoft.error = crate::i18n::account::account_add_microsoft::the_sign_in_was_cancelled_or_timed_out().to_owned();
+                        self.microsoft.error = crate::localization::account::account_add_microsoft::the_sign_in_was_cancelled_or_timed_out().to_owned();
                         self.microsoft.view = MicrosoftView::Error;
 
                         Task::none()
@@ -400,7 +400,7 @@ impl AccountAddFlow {
                         log::info!(
                             "no browser came back to the sign-in callback in {AUTH_CODE_TIMEOUT:?}"
                         );
-                        self.microsoft.error = crate::i18n::account::account_add_microsoft::the_sign_in_was_cancelled_or_timed_out().to_owned();
+                        self.microsoft.error = crate::localization::account::account_add_microsoft::the_sign_in_was_cancelled_or_timed_out().to_owned();
                         self.microsoft.view = MicrosoftView::Error;
 
                         Task::none()
@@ -450,7 +450,7 @@ impl AccountAddFlow {
                         if self.microsoft.device_flow {
                             self.microsoft.view = MicrosoftView::DeviceCode;
                         } else {
-                            self.microsoft.error = crate::i18n::account::account_add_microsoft::the_sign_in_was_cancelled_or_timed_out().to_owned();
+                            self.microsoft.error = crate::localization::account::account_add_microsoft::the_sign_in_was_cancelled_or_timed_out().to_owned();
                             self.microsoft.view = MicrosoftView::Error;
                         }
 
@@ -897,7 +897,7 @@ impl AccountAddFlow {
             .or_else(|| credentials.profiles.first().cloned());
         let Some(profile) = profile else {
             self.yggdrasil.error =
-                crate::i18n::account::account_add_yggdrasil::this_account_has_no_game_profile()
+                crate::localization::account::account_add_yggdrasil::this_account_has_no_game_profile()
                     .to_owned();
             self.yggdrasil.view = YggdrasilView::Error;
 
@@ -1124,7 +1124,7 @@ pub(crate) fn classify_yggdrasil_error(error: &account::Error) -> YggdrasilFailu
 }
 
 pub(crate) fn yggdrasil_failure_message(failure: &YggdrasilFailure) -> String {
-    use crate::i18n::account::account_add_yggdrasil as text;
+    use crate::localization::account::account_add_yggdrasil as text;
     use YggdrasilFailure::*;
 
     match failure {
@@ -1219,7 +1219,7 @@ pub(crate) fn callback_palette(tokens: Tokens) -> authcode::Palette {
 
 /// The callback page's sentences, in the launcher's language.
 pub(crate) fn callback_messages(shared: &Shared) -> authcode::Messages {
-    use crate::i18n::account::account_add_microsoft as text;
+    use crate::localization::account::account_add_microsoft as text;
 
     authcode::Messages {
         waiting_title: text::waiting_for_the_sign_in().to_owned(),

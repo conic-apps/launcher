@@ -13,7 +13,7 @@ use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{Select, SettingGroup, SettingItem, Switch};
-use crate::i18n::settings::accessibility as i18n;
+use crate::localization::settings::accessibility;
 
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
@@ -49,16 +49,16 @@ mod tables {
     }
 
     pub(super) fn reminder_names() -> &'static [String] {
-        static TABLES: OnceLock<[OnceLock<Vec<String>>; crate::i18n::Lang::COUNT]> =
+        static TABLES: OnceLock<[OnceLock<Vec<String>>; crate::localization::Lang::COUNT]> =
             OnceLock::new();
 
         let tables = TABLES.get_or_init(|| std::array::from_fn(|_| OnceLock::new()));
 
-        tables[crate::i18n::active().index()].get_or_init(|| {
+        tables[crate::localization::active().index()].get_or_init(|| {
             vec![
-                crate::i18n::settings::accessibility::off().to_owned(),
-                crate::i18n::settings::accessibility::release().to_owned(),
-                crate::i18n::settings::accessibility::release_and_snapshots().to_owned(),
+                crate::localization::settings::accessibility::off().to_owned(),
+                crate::localization::settings::accessibility::release().to_owned(),
+                crate::localization::settings::accessibility::release_and_snapshots().to_owned(),
             ]
         })
     }
@@ -88,7 +88,7 @@ impl SettingsAccessibility {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let reminder = SettingItem::new(tokens, i18n::game_update_reminder())
+        let reminder = SettingItem::new(tokens, accessibility::game_update_reminder())
             .group_first(true)
             .trailing(
                 Select::new(tokens, self.reminders)
@@ -100,8 +100,10 @@ impl SettingsAccessibility {
                     .view(),
             );
 
-        let auto_game_lang = SettingItem::new(tokens, i18n::auto_change_game_language())
-            .description(i18n::set_the_game_language_to_your_launcher_language_on_first_launch())
+        let auto_game_lang = SettingItem::new(tokens, accessibility::auto_change_game_language())
+            .description(
+                accessibility::set_the_game_language_to_your_launcher_language_on_first_launch(),
+            )
             .group_last(true)
             .trailing(
                 Switch::new(tokens)
@@ -109,22 +111,24 @@ impl SettingsAccessibility {
                     .on_toggle(Message::AutoGameLang(!self.config.auto_game_lang)),
             );
 
-        let language =
-            SettingGroup::new(tokens, [reminder, auto_game_lang]).title(i18n::accessibility());
+        let language = SettingGroup::new(tokens, [reminder, auto_game_lang])
+            .title(accessibility::accessibility());
 
         let contrast = SettingGroup::new(
             tokens,
-            [SettingItem::new(tokens, i18n::high_contrast_mode())
-                .icon("contrast")
-                .group_first(true)
-                .group_last(true)
-                .trailing(
-                    Switch::new(tokens)
-                        .checked(self.config.high_contrast)
-                        .on_toggle(Message::HighContrast(!self.config.high_contrast)),
-                )],
+            [
+                SettingItem::new(tokens, accessibility::high_contrast_mode())
+                    .icon("contrast")
+                    .group_first(true)
+                    .group_last(true)
+                    .trailing(
+                        Switch::new(tokens)
+                            .checked(self.config.high_contrast)
+                            .on_toggle(Message::HighContrast(!self.config.high_contrast)),
+                    ),
+            ],
         )
-        .title(i18n::accessibility());
+        .title(accessibility::accessibility());
 
         let rows = Column::new()
             .width(Length::Fill)

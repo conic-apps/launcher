@@ -79,7 +79,7 @@ pub enum AccountStatus {
 
 /// The stand-in name when no account is logged in.
 fn not_logged_in() -> &'static str {
-    crate::i18n::title_bar::title_bar_account_button::not_logged_in()
+    crate::localization::title_bar::title_bar_account_button::not_logged_in()
 }
 
 /// The current account: its name, then its head.

@@ -174,7 +174,7 @@ impl<'a> ContentModsPanel<'a> {
         let (current_page, total_pages, pages) = (self.current_page, self.total_pages, self.pages);
         let pages = &pages;
 
-        let header = HeaderBar::new(tokens, crate::i18n::content::content_mods_panel::mods())
+        let header = HeaderBar::new(tokens, crate::localization::content::content_mods_panel::mods())
             .icon(HEADER_ICON)
             .sources(self.sources)
             .active_source(self.source)
@@ -211,7 +211,7 @@ impl<'a> ContentModsPanel<'a> {
                         if self.remote_failed {
                             String::new()
                         } else {
-                            crate::i18n::content::content_mods_panel::try_adjusting_keywords_or_filters_and_search_again()
+                            crate::localization::content::content_mods_panel::try_adjusting_keywords_or_filters_and_search_again()
                                 .to_owned()
                         },
                     )
@@ -228,7 +228,7 @@ impl<'a> ContentModsPanel<'a> {
                 EmptyState::new(
                     tokens,
                     false,
-                    crate::i18n::content::content_mods_panel::consider_downloading_some_mods_from_the_internet(),
+                    crate::localization::content::content_mods_panel::consider_downloading_some_mods_from_the_internet(),
                 )
                     .show(true)
                     .block_height((panel_height - HEADER_HEIGHT).max(0.0))

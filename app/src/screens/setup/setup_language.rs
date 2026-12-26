@@ -209,14 +209,14 @@ impl<'a> SetupLanguage<'a> {
         .into();
 
         column![
-            WizardTitle::new(crate::i18n::setup::setup_language::welcome()).view(tokens),
-            WizardMessage::new(crate::i18n::setup::setup_language::welcome_to_the_first_run_setup_wizard()).view(tokens),
+            WizardTitle::new(crate::localization::setup::setup_language::welcome()).view(tokens),
+            WizardMessage::new(crate::localization::setup::setup_language::welcome_to_the_first_run_setup_wizard()).view(tokens),
             WizardMessage::new(
-                crate::i18n::setup::setup_language::conic_launcher_is_highly_customizable_but_the_complex_settings_might_be_overwhelming()
+                crate::localization::setup::setup_language::conic_launcher_is_highly_customizable_but_the_complex_settings_might_be_overwhelming()
             )
             .view(tokens),
             WizardMessage::new(
-                crate::i18n::setup::setup_language::this_wizard_will_quickly_walk_you_through_some_important_settings_so_you_can_start_playing_right_away()
+                crate::localization::setup::setup_language::this_wizard_will_quickly_walk_you_through_some_important_settings_so_you_can_start_playing_right_away()
             )
             .view(tokens),
             grid,

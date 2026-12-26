@@ -14,7 +14,7 @@ use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{SettingGroup, SettingItem, SliderBar, Switch};
-use crate::i18n::settings::download as i18n;
+use crate::localization::settings::download;
 
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
@@ -112,14 +112,14 @@ impl<'a> SettingsDownload<'a> {
     /// The rung as the row and the slider's own label both read it.
     pub fn speed_readout(&self) -> String {
         if self.speed_step == UNLIMITED_STEP {
-            i18n::unlimited().to_owned()
+            download::unlimited().to_owned()
         } else {
             speed_label(SPEED_STEPS[self.speed_step])
         }
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let concurrent = SettingItem::new(tokens, i18n::concurrent_downloads())
+        let concurrent = SettingItem::new(tokens, download::concurrent_downloads())
             .group_first(true)
             .trailing(
                 Switch::new(tokens)
@@ -130,7 +130,7 @@ impl<'a> SettingsDownload<'a> {
             );
 
         let readout = self.speed_readout();
-        let speed = SettingItem::new(tokens, i18n::max_download_speed())
+        let speed = SettingItem::new(tokens, download::max_download_speed())
             .description(readout.clone())
             .group_last(true)
             .trailing(
@@ -143,12 +143,12 @@ impl<'a> SettingsDownload<'a> {
             );
 
         let options =
-            SettingGroup::new(tokens, [concurrent, speed]).title(i18n::download_options());
+            SettingGroup::new(tokens, [concurrent, speed]).title(download::download_options());
 
         let proxy = SettingGroup::new(
             tokens,
             [
-                SettingItem::new(tokens, i18n::use_system_proxy_requires_app_restart())
+                SettingItem::new(tokens, download::use_system_proxy_requires_app_restart())
                     .group_first(true)
                     .group_last(true)
                     .trailing(
@@ -158,7 +158,7 @@ impl<'a> SettingsDownload<'a> {
                     ),
             ],
         )
-        .title(i18n::proxy());
+        .title(download::proxy());
 
         let rows = Column::new()
             .width(Length::Fill)

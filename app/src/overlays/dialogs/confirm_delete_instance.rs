@@ -12,7 +12,7 @@ use iced::{Element, Length, Pixels, alignment};
 use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
-use crate::i18n::dialogs::confirm_delete_instance as i18n;
+use crate::localization::dialogs::confirm_delete_instance;
 
 const NAME_SIZE: f32 = 13.0;
 
@@ -119,8 +119,8 @@ impl<'a, Message: Clone + 'a> ConfirmDeleteInstance<'a, Message> {
             .visible(self.visible)
             .header(body.warning)
             .content(body.content(tokens))
-            .cancel_text(i18n::cancel())
-            .confirm_text(i18n::confirm_delete())
+            .cancel_text(confirm_delete_instance::cancel())
+            .confirm_text(confirm_delete_instance::confirm_delete())
             .confirm_enabled(!body.deleting)
             .on_cancel_maybe(body.on_cancel.clone())
             .on_confirm_maybe(body.on_confirm.clone())

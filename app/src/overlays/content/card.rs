@@ -20,7 +20,7 @@ use iced::{
 use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Loading;
-use crate::i18n::content::content_text as i18n;
+use crate::localization::content::content_text;
 use crate::overlays::content::model::{
     ActionKind, CardTagKind, GameMode, LoaderKind, RelativeTimeKind,
 };
@@ -919,7 +919,7 @@ fn build_info(
     let mut lines: Vec<Element<'static, Message>> = Vec::new();
 
     let name = if card.mod_disabled {
-        format!("{}{}", i18n::disabled(), card.title)
+        format!("{}{}", content_text::disabled(), card.title)
     } else {
         card.title.clone()
     };

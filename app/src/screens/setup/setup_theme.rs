@@ -63,10 +63,10 @@ impl SetupTheme {
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         let follow_system = SettingItem::new(
             tokens,
-            crate::i18n::setup::setup_theme::follow_system_dark_mode(),
+            crate::localization::setup::setup_theme::follow_system_dark_mode(),
         )
         .description(
-            crate::i18n::setup::setup_theme::uses_latte_when_the_system_is_set_to_light_mode_otherwise_uses_mocha(),
+            crate::localization::setup::setup_theme::uses_latte_when_the_system_is_set_to_light_mode_otherwise_uses_mocha(),
         )
         .icon("moon")
         .icon_outline(true)
@@ -97,8 +97,8 @@ impl SetupTheme {
             .width(Length::Fill);
 
         column![
-            WizardTitle::new(crate::i18n::setup::setup_theme::choose_a_color_scheme()).view(tokens),
-            WizardMessage::new(crate::i18n::setup::setup_theme::conic_launcher_supports_multiple_color_schemes_pick_one_that_suits_your_style())
+            WizardTitle::new(crate::localization::setup::setup_theme::choose_a_color_scheme()).view(tokens),
+            WizardMessage::new(crate::localization::setup::setup_theme::conic_launcher_supports_multiple_color_schemes_pick_one_that_suits_your_style())
             .view(tokens),
             inner,
         ]

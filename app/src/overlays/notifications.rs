@@ -178,13 +178,13 @@ const PANEL_SHADOW_BLUR: f32 = 10.0;
 const QUEUED_ALPHA: f32 = 0.75;
 
 fn title() -> &'static str {
-    crate::i18n::notifications::notification_overlay::notifications()
+    crate::localization::notifications::notification_overlay::notifications()
 }
 fn clear_all() -> &'static str {
-    crate::i18n::notifications::notification_overlay::clear_all()
+    crate::localization::notifications::notification_overlay::clear_all()
 }
 fn active_tasks() -> &'static str {
-    crate::i18n::notifications::notification_overlay::active_tasks()
+    crate::localization::notifications::notification_overlay::active_tasks()
 }
 
 /// The two dismiss glyphs.

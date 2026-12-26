@@ -237,38 +237,38 @@ pub fn instance_menu(
 
 pub fn last_played(timestamp: Option<u64>) -> String {
     match relative_time(timestamp) {
-        RelativeTime::JustNow => crate::i18n::game::game_time::just_now().to_string(),
-        RelativeTime::HoursAgo(1) => crate::i18n::game::game_time::n_1_hour_ago().to_string(),
+        RelativeTime::JustNow => crate::localization::game::game_time::just_now().to_string(),
+        RelativeTime::HoursAgo(1) => crate::localization::game::game_time::n_1_hour_ago().to_string(),
         RelativeTime::HoursAgo(hours) => {
-            crate::i18n::fill(crate::i18n::game::game_time::hours_ago(), &[&hours])
+            crate::localization::fill(crate::localization::game::game_time::hours_ago(), &[&hours])
         }
-        RelativeTime::Yesterday => crate::i18n::game::game_time::yesterday().to_string(),
+        RelativeTime::Yesterday => crate::localization::game::game_time::yesterday().to_string(),
         RelativeTime::MonthDay { month, day } => {
-            crate::i18n::fill(crate::i18n::game::game_time::month_day(), &[&month, &day])
+            crate::localization::fill(crate::localization::game::game_time::month_day(), &[&month, &day])
         }
-        RelativeTime::YearMonthDay { month, day, year } => crate::i18n::fill(
-            crate::i18n::game::game_time::month_day(),
+        RelativeTime::YearMonthDay { month, day, year } => crate::localization::fill(
+            crate::localization::game::game_time::month_day(),
             &[&month, &day, &year],
         ),
-        RelativeTime::Never => crate::i18n::game::game_time::never_played().to_string(),
+        RelativeTime::Never => crate::localization::game::game_time::never_played().to_string(),
     }
 }
 
 fn play_time(seconds: u64) -> String {
     if seconds < 60 {
-        return crate::i18n::fill(crate::i18n::game::game_time::seconds_short(), &[&seconds]);
+        return crate::localization::fill(crate::localization::game::game_time::seconds_short(), &[&seconds]);
     }
 
     let minutes = seconds as f64 / 60.0;
     if minutes < 60.0 {
-        return crate::i18n::fill(
-            crate::i18n::game::game_time::minutes(),
+        return crate::localization::fill(
+            crate::localization::game::game_time::minutes(),
             &[&decimal(minutes)],
         );
     }
 
-    crate::i18n::fill(
-        crate::i18n::game::game_time::hours(),
+    crate::localization::fill(
+        crate::localization::game::game_time::hours(),
         &[&decimal(minutes / 60.0)],
     )
 }

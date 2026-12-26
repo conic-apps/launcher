@@ -244,13 +244,13 @@ impl<'a> AccountAddOverlay<'a> {
     }
 
     fn options(&self, tokens: Tokens) -> Element<'a, Message> {
-        let required = crate::i18n::account::account_add::microsoft_account_required();
+        let required = crate::localization::account::account_add::microsoft_account_required();
 
         column![
             option_row(
                 tokens,
                 "logo-microsoft",
-                crate::i18n::account::account_add::sign_in_with_microsoft(),
+                crate::localization::account::account_add::sign_in_with_microsoft(),
                 true,
                 Message::Select(Service::Microsoft),
                 "",
@@ -258,7 +258,7 @@ impl<'a> AccountAddOverlay<'a> {
             option_row(
                 tokens,
                 "extension-puzzle-outline",
-                crate::i18n::account::account_add::sign_in_with_yggdrasil(),
+                crate::localization::account::account_add::sign_in_with_yggdrasil(),
                 self.has_microsoft,
                 Message::Select(Service::Yggdrasil),
                 if self.has_microsoft { "" } else { required },
@@ -266,7 +266,7 @@ impl<'a> AccountAddOverlay<'a> {
             option_row(
                 tokens,
                 "cloud-offline-outline",
-                crate::i18n::account::account_add_offline::create_offline_profile(),
+                crate::localization::account::account_add_offline::create_offline_profile(),
                 self.has_microsoft,
                 Message::Select(Service::Offline),
                 if self.has_microsoft { "" } else { required },

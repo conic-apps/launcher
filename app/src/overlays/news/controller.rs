@@ -19,7 +19,7 @@ use iced::Task;
 use iced::widget::image::Handle;
 use news::{ChangelogEntry, NewsItem};
 
-use crate::i18n::Lang;
+use crate::localization::Lang;
 use crate::overlays::news::session::{NewsKind, NewsSession};
 use crate::shared::Shared;
 
@@ -161,8 +161,8 @@ impl News {
     /// The header bar's title for the active feed.
     pub fn title(&self) -> &'static str {
         match self.session.kind() {
-            NewsKind::News => crate::i18n::news::news_list_panel::news(),
-            NewsKind::Changelog => crate::i18n::news::news_text::changelogs(),
+            NewsKind::News => crate::localization::news::news_list_panel::news(),
+            NewsKind::Changelog => crate::localization::news::news_text::changelogs(),
         }
     }
 
@@ -440,8 +440,8 @@ fn changelog_card(entry: &ChangelogEntry) -> NewsCard {
 }
 
 fn format_date(year: u16, month: u8, day: u8) -> String {
-    crate::i18n::fill(
-        crate::i18n::news::news_text::month_day_year(),
+    crate::localization::fill(
+        crate::localization::news::news_text::month_day_year(),
         &[&month, &day, &year],
     )
 }
@@ -751,13 +751,13 @@ mod tests {
 
     #[test]
     fn the_panel_title_is_translated() {
-        use crate::i18n::Lang;
+        use crate::localization::Lang;
 
-        crate::i18n::set_active(Lang::ZhCn);
+        crate::localization::set_active(Lang::ZhCn);
         let news = News::default();
 
         assert_eq!(news.title(), "新闻");
-        crate::i18n::set_active(Lang::EnUs);
+        crate::localization::set_active(Lang::EnUs);
     }
 
     #[test]

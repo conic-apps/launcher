@@ -148,7 +148,7 @@ impl CreateInstance {
     pub fn new() -> Self {
         Self {
             category: VersionCategory::Releases,
-            default_name: crate::i18n::create_instance::create_instance::unnamed_instance()
+            default_name: crate::localization::create_instance::create_instance::unnamed_instance()
                 .to_owned(),
             loader_options: [true, false, false, false, false],
             mod_loader_type: ModLoader::None,
@@ -256,7 +256,7 @@ impl CreateInstance {
     /// one.
     fn refresh_default_name(&mut self) {
         let base = if self.minecraft_version.is_empty() {
-            crate::i18n::create_instance::create_instance::unnamed_instance().to_owned()
+            crate::localization::create_instance::create_instance::unnamed_instance().to_owned()
         } else {
             self.minecraft_version.clone()
         };
@@ -411,7 +411,7 @@ impl CreateInstance {
 
                         let file = rfd::AsyncFileDialog::new()
                             .add_filter(
-                                crate::i18n::create_instance::create_instance::images(),
+                                crate::localization::create_instance::create_instance::images(),
                                 &IMAGE_EXTENSIONS,
                             )
                             .pick_file()

@@ -49,7 +49,7 @@ impl<'a> AccountAddOffline<'a> {
         let mut field = column![
             Input::new(tokens)
                 .input_width(Length::Fill)
-                .placeholder(crate::i18n::account::account_add_offline::username())
+                .placeholder(crate::localization::account::account_add_offline::username())
                 .value(self.username)
                 .on_input(Message::Username)
                 .on_edited(Message::Submit)
@@ -60,7 +60,7 @@ impl<'a> AccountAddOffline<'a> {
         if username_has_unsupported_characters(self.username) {
             field = field.push(
                 text(
-                    crate::i18n::account::account_add_offline::username_has_unsupported_characters(
+                    crate::localization::account::account_add_offline::username_has_unsupported_characters(
                     ),
                 )
                 .size(Pixels(11.0))
@@ -74,7 +74,7 @@ impl<'a> AccountAddOffline<'a> {
             field,
             action_button(
                 tokens,
-                crate::i18n::account::account_add_offline::create_offline_profile(),
+                crate::localization::account::account_add_offline::create_offline_profile(),
                 Action::Primary,
                 Some("user-add"),
                 self.can_submit,

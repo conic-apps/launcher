@@ -156,10 +156,10 @@ impl InstanceMenuOverlay {
 
     pub fn primary_text(&self) -> &'static str {
         match self.primary_kind() {
-            PrimaryKind::Cancel => crate::i18n::game::instance_menu::cancel(),
-            PrimaryKind::Stop => crate::i18n::game::instance_menu::stop(),
-            PrimaryKind::Download => crate::i18n::game::instance_menu::download(),
-            PrimaryKind::Launch => crate::i18n::game::instance_menu::launch(),
+            PrimaryKind::Cancel => crate::localization::game::instance_menu::cancel(),
+            PrimaryKind::Stop => crate::localization::game::instance_menu::stop(),
+            PrimaryKind::Download => crate::localization::game::instance_menu::download(),
+            PrimaryKind::Launch => crate::localization::game::instance_menu::launch(),
         }
     }
 
@@ -213,9 +213,9 @@ impl InstanceMenuOverlay {
         };
 
         let favourite_label = if self.starred {
-            crate::i18n::game::instance_menu::remove_from_favorites()
+            crate::localization::game::instance_menu::remove_from_favorites()
         } else {
-            crate::i18n::game::instance_menu::add_to_favorites()
+            crate::localization::game::instance_menu::add_to_favorites()
         };
         let favourite_icon = if self.starred { "star" } else { "star-outline" };
 
@@ -240,7 +240,7 @@ impl InstanceMenuOverlay {
             menu_row(
                 tokens,
                 "settings",
-                crate::i18n::game::instance_menu::instance_settings(),
+                crate::localization::game::instance_menu::instance_settings(),
                 default_ink(tokens),
                 Message::InstanceSettings,
             ),
@@ -254,14 +254,14 @@ impl InstanceMenuOverlay {
             menu_row(
                 tokens,
                 "folder-outline",
-                crate::i18n::game::instance_menu::open_instance_folder(),
+                crate::localization::game::instance_menu::open_instance_folder(),
                 default_ink(tokens),
                 Message::OpenFolder,
             ),
             menu_row(
                 tokens,
                 "build",
-                crate::i18n::game::instance_menu::repair_install(),
+                crate::localization::game::instance_menu::repair_install(),
                 default_ink(tokens),
                 Message::RepairInstall,
             ),
@@ -269,7 +269,7 @@ impl InstanceMenuOverlay {
             menu_row(
                 tokens,
                 "trash",
-                crate::i18n::game::instance_menu::delete_instance(),
+                crate::localization::game::instance_menu::delete_instance(),
                 tokens.red,
                 Message::DeleteInstance,
             ),

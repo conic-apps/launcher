@@ -13,7 +13,7 @@ use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{SettingGroup, SettingItem, SettingReveal, SliderBar, Switch};
-use crate::i18n::settings::audio as i18n;
+use crate::localization::settings::audio;
 
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
@@ -50,7 +50,7 @@ impl SettingsAudio {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let music = SettingItem::new(tokens, i18n::enable_background_music())
+        let music = SettingItem::new(tokens, audio::enable_background_music())
             .group_first(true)
             .group_last(!self.config.music_enabled)
             .trailing(
@@ -62,41 +62,41 @@ impl SettingsAudio {
         let options = SettingReveal::new()
             .shown(self.config.music_enabled)
             .push(
-                SettingItem::new(tokens, i18n::resume_on_start()).trailing(
+                SettingItem::new(tokens, audio::resume_on_start()).trailing(
                     Switch::new(tokens)
                         .checked(self.config.resume_on_startup)
                         .on_toggle(Message::ResumeOnStartup(!self.config.resume_on_startup)),
                 ),
             )
             .push(
-                SettingItem::new(tokens, i18n::show_background_music_animation()).trailing(
+                SettingItem::new(tokens, audio::show_background_music_animation()).trailing(
                     Switch::new(tokens)
                         .checked(self.config.show_visualizer)
                         .on_toggle(Message::ShowVisualizer(!self.config.show_visualizer)),
                 ),
             )
             .push(
-                SettingItem::new(tokens, i18n::pause_on_game_launch()).trailing(
+                SettingItem::new(tokens, audio::pause_on_game_launch()).trailing(
                     Switch::new(tokens)
                         .checked(self.config.pause_on_launch)
                         .on_toggle(Message::PauseOnLaunch(!self.config.pause_on_launch)),
                 ),
             )
             .push(
-                SettingItem::new(tokens, i18n::open_music_folder())
-                    .description(i18n::place_the_music_you_want_to_play_in_this_folder())
+                SettingItem::new(tokens, audio::open_music_folder())
+                    .description(audio::place_the_music_you_want_to_play_in_this_folder())
                     .group_last(true)
                     .navigable(true)
                     .on_press(Message::OpenMusicFolder),
             );
 
         let music_group = SettingGroup::new(tokens, [Element::from(music), Element::from(options)])
-            .title(i18n::background_music());
+            .title(audio::background_music());
 
         let volumes = SettingGroup::new(
             tokens,
             [
-                SettingItem::new(tokens, i18n::master_volume())
+                SettingItem::new(tokens, audio::master_volume())
                     .description(format!("{}%", self.config.main_volume))
                     .group_first(true)
                     .trailing(
@@ -106,7 +106,7 @@ impl SettingsAudio {
                             .step(VOLUME_STEP)
                             .value(self.config.main_volume),
                     ),
-                SettingItem::new(tokens, i18n::master_volume_window_inactive())
+                SettingItem::new(tokens, audio::master_volume_window_inactive())
                     .description(format!("{}%", self.config.background_volume))
                     .group_last(true)
                     .trailing(
@@ -118,7 +118,7 @@ impl SettingsAudio {
                     ),
             ],
         )
-        .title(i18n::volume());
+        .title(audio::volume());
 
         let rows = Column::new()
             .width(Length::Fill)

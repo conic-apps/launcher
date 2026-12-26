@@ -28,7 +28,7 @@ const PADDING: f32 = 8.0;
 const SPACING: f32 = 8.0;
 
 fn no_license() -> &'static str {
-    crate::i18n::dialogs::licenses_dialog::license_not_declared()
+    crate::localization::dialogs::licenses_dialog::license_not_declared()
 }
 
 /// One row of either list.

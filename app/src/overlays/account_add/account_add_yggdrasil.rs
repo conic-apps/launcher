@@ -193,7 +193,7 @@ impl<'a> AccountAddYggdrasil<'a> {
             Input::new(tokens)
                 .input_width(INPUT_WIDTH)
                 .placeholder(
-                    crate::i18n::account::account_add_yggdrasil::auth_server_address_api_root()
+                    crate::localization::account::account_add_yggdrasil::auth_server_address_api_root()
                 )
                 .value(self.api_root)
                 .on_input(Message::ApiRoot)
@@ -217,7 +217,7 @@ impl<'a> AccountAddYggdrasil<'a> {
 
         content = content.push(action_button(
             tokens,
-            crate::i18n::account::account_add_yggdrasil::continue_action(),
+            crate::localization::account::account_add_yggdrasil::continue_action(),
             Action::Primary,
             None,
             can_submit,
@@ -240,7 +240,7 @@ impl<'a> AccountAddYggdrasil<'a> {
             .push(
                 Input::new(tokens)
                     .input_width(INPUT_WIDTH)
-                    .placeholder(crate::i18n::account::account_add_yggdrasil::username())
+                    .placeholder(crate::localization::account::account_add_yggdrasil::username())
                     .value(self.username)
                     .on_input(Message::Username)
                     .view(),
@@ -248,7 +248,7 @@ impl<'a> AccountAddYggdrasil<'a> {
             .push(
                 Input::new(tokens)
                     .input_width(INPUT_WIDTH)
-                    .placeholder(crate::i18n::account::account_add_yggdrasil::password())
+                    .placeholder(crate::localization::account::account_add_yggdrasil::password())
                     .value(self.password)
                     .secure(true)
                     .on_input(Message::Password)
@@ -259,7 +259,7 @@ impl<'a> AccountAddYggdrasil<'a> {
                 let insecure = is_insecure(self.api_root);
                 let action = action_button(
                     tokens,
-                    crate::i18n::account::account_add_yggdrasil::verify_and_add_profile(),
+                    crate::localization::account::account_add_yggdrasil::verify_and_add_profile(),
                     if insecure {
                         Action::Danger
                     } else {
@@ -272,7 +272,7 @@ impl<'a> AccountAddYggdrasil<'a> {
 
                 if insecure {
                     column![
-                        text(crate::i18n::account::account_add_yggdrasil::insecure_credentials_warning())
+                        text(crate::localization::account::account_add_yggdrasil::insecure_credentials_warning())
                             .size(DESCRIPTION_SIZE)
                             .font(tokens.body_font())
                             .color(tokens.red)
@@ -294,7 +294,7 @@ impl<'a> AccountAddYggdrasil<'a> {
     fn checking(&self, tokens: Tokens) -> Element<'a, Message> {
         self.busy(
             tokens,
-            crate::i18n::account::account_add_yggdrasil::connecting_to_server(),
+            crate::localization::account::account_add_yggdrasil::connecting_to_server(),
             150.0,
         )
     }
@@ -302,7 +302,7 @@ impl<'a> AccountAddYggdrasil<'a> {
     fn processing(&self, tokens: Tokens) -> Element<'a, Message> {
         self.busy(
             tokens,
-            crate::i18n::account::account_add_yggdrasil::checking_credentials(),
+            crate::localization::account::account_add_yggdrasil::checking_credentials(),
             PROCESSING_HEIGHT,
         )
     }
@@ -397,7 +397,7 @@ impl<'a> AccountAddYggdrasil<'a> {
             .height(Length::Fixed(list_height(self.profiles.len())));
 
         column![
-            text(crate::i18n::account::account_add_yggdrasil::this_account_has_more_than_one_profile_choose_the_ones_to_add())
+            text(crate::localization::account::account_add_yggdrasil::this_account_has_more_than_one_profile_choose_the_ones_to_add())
             .size(DESCRIPTION_SIZE)
             .font(tokens.body_font())
             .color(fade(tokens.default_text_color, BODY_ALPHA))
@@ -409,7 +409,7 @@ impl<'a> AccountAddYggdrasil<'a> {
             column![
                 action_button(
                     tokens,
-                    crate::i18n::account::account_add_yggdrasil::add_profiles(),
+                    crate::localization::account::account_add_yggdrasil::add_profiles(),
                     Action::Primary,
                     None,
                     self.has_selection,
@@ -457,7 +457,7 @@ fn profile_row<'a>(
         format!(
             "{}{}",
             profile.name,
-            crate::i18n::account::account_add_yggdrasil::added()
+            crate::localization::account::account_add_yggdrasil::added()
         )
     } else {
         profile.name.clone()
@@ -516,7 +516,7 @@ fn profile_row<'a>(
 }
 
 fn server_label<'a>(tokens: Tokens, name: &'a str, homepage: &'a str) -> Element<'a, Message> {
-    let template = crate::i18n::account::account_add_yggdrasil::signing_in_to();
+    let template = crate::localization::account::account_add_yggdrasil::signing_in_to();
     let (prefix, suffix) = template.split_once("{}").unwrap_or((template, ""));
     let color = fade(tokens.default_text_color, 0.86);
 

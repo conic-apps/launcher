@@ -10,7 +10,7 @@ use iced::Element;
 use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
-use crate::i18n::dialogs::confirm_delete_account as i18n;
+use crate::localization::dialogs::confirm_delete_account;
 
 /// A "delete the account?" confirmation.
 #[derive(Default)]
@@ -47,9 +47,9 @@ impl<'a> ConfirmDeleteAccount<'a> {
         ConfirmDialog::confirm()
             .visible(self.visible)
             .header(title(self.name))
-            .body(i18n::the_locally_stored_credentials_will_be_removed_the_account_itself_is_not_affected())
-            .cancel_text(i18n::wait_a_moment())
-            .confirm_text(i18n::confirm_delete())
+            .body(confirm_delete_account::the_locally_stored_credentials_will_be_removed_the_account_itself_is_not_affected())
+            .cancel_text(confirm_delete_account::wait_a_moment())
+            .confirm_text(confirm_delete_account::confirm_delete())
             .confirm_enabled(!self.deleting)
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm)
@@ -66,5 +66,5 @@ pub enum Message {
 }
 
 fn title(name: &str) -> String {
-    crate::i18n::dialogs::confirm_delete_account::delete_the_account().replace("{}", name)
+    crate::localization::dialogs::confirm_delete_account::delete_the_account().replace("{}", name)
 }

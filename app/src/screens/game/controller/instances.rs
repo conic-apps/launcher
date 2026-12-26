@@ -633,8 +633,8 @@ impl<'a> Group<'a> {
     /// the language.
     fn title(&self) -> &'static str {
         match self.key {
-            GroupKey::Starred => crate::i18n::game::instance_group_row::favorites(),
-            GroupKey::All => crate::i18n::game::instance_group_row::all_instances(),
+            GroupKey::Starred => crate::localization::game::instance_group_row::favorites(),
+            GroupKey::All => crate::localization::game::instance_group_row::all_instances(),
             GroupKey::Loader(loader) => loader.name(),
         }
     }

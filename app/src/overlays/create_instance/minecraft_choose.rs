@@ -242,7 +242,7 @@ impl<'a> MinecraftChoose<'a> {
         let search = search_box::view(
             tokens,
             self.search_query,
-            crate::i18n::create_instance::create_instance::search_versions(),
+            crate::localization::create_instance::create_instance::search_versions(),
             MinecraftChooseMessage::SearchChanged,
         );
         let filter = self.category_filter(tokens);
@@ -259,9 +259,9 @@ impl<'a> MinecraftChoose<'a> {
             .align_y(alignment::Vertical::Center);
 
         for (category, name) in VersionCategory::ALL.into_iter().zip([
-            crate::i18n::create_instance::minecraft_choose::releases(),
-            crate::i18n::create_instance::minecraft_choose::snapshots(),
-            crate::i18n::create_instance::minecraft_choose::old_versions(),
+            crate::localization::create_instance::minecraft_choose::releases(),
+            crate::localization::create_instance::minecraft_choose::snapshots(),
+            crate::localization::create_instance::minecraft_choose::old_versions(),
         ]) {
             let selected = self.version_category == category;
             let color = if selected {
@@ -347,8 +347,8 @@ impl<'a> MinecraftChoose<'a> {
         .spacing(LEFT_SPACING)
         .align_y(alignment::Vertical::Center);
 
-        let date = text(crate::i18n::fill(
-            crate::i18n::create_instance::minecraft_choose::published_on(),
+        let date = text(crate::localization::fill(
+            crate::localization::create_instance::minecraft_choose::published_on(),
             &[&year_month_day(version.month, version.day, version.year)],
         ))
         .size(Pixels(META_SIZE))
@@ -385,7 +385,7 @@ impl Default for MinecraftChoose<'_> {
 fn wiki_link<'a>(tokens: Tokens, version: String) -> Element<'a, MinecraftChooseMessage> {
     Link::new(
         tokens,
-        crate::i18n::create_instance::minecraft_choose::view_on_wiki(),
+        crate::localization::create_instance::minecraft_choose::view_on_wiki(),
     )
     .size(META_SIZE)
     .font(Font {

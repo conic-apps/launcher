@@ -16,7 +16,7 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixel
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
-use crate::i18n::account::account_details as i18n;
+use crate::localization::account::account_details;
 
 const HEADING_SIZE: f32 = 13.5;
 const HEADING_ALPHA: f32 = 0.9;
@@ -108,7 +108,7 @@ impl<'a> AccountDetailsActivity<'a> {
 
         if self.activities_empty {
             rows = rows.push(
-                text(i18n::no_launches_recorded_yet())
+                text(account_details::no_launches_recorded_yet())
                     .size(Pixels(EMPTY_SIZE))
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, EMPTY_ALPHA)),
@@ -126,7 +126,7 @@ impl<'a> AccountDetailsActivity<'a> {
                         .font(tokens.body_font())
                         .color(tokens.lavender)
                         .wrapping(iced::widget::text::Wrapping::None),
-                    text(i18n::launched())
+                    text(account_details::launched())
                         .size(Pixels(NAME_SIZE))
                         .font(tokens.body_font())
                         .color(fade(tokens.default_text_color, VERB_ALPHA))
@@ -174,7 +174,7 @@ impl<'a> AccountDetailsActivity<'a> {
             });
 
         column![
-            text(i18n::recent_activity())
+            text(account_details::recent_activity())
                 .size(Pixels(HEADING_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, HEADING_ALPHA)),
@@ -200,18 +200,18 @@ pub enum Message {}
 /// The last-played sentence for `(kind, hours, month, day, year)`.
 fn last_played(kind: ActivityKind, hours: i32, month: i32, day: i32, year: i32) -> String {
     match kind {
-        ActivityKind::JustNow => crate::i18n::game::game_time::just_now().to_owned(),
+        ActivityKind::JustNow => crate::localization::game::game_time::just_now().to_owned(),
         ActivityKind::HoursAgo => {
             if hours == 1 {
-                crate::i18n::game::game_time::n_1_hour_ago().to_owned()
+                crate::localization::game::game_time::n_1_hour_ago().to_owned()
             } else {
                 format!("{hours} hours ago")
             }
         }
-        ActivityKind::Yesterday => crate::i18n::game::game_time::yesterday().to_owned(),
+        ActivityKind::Yesterday => crate::localization::game::game_time::yesterday().to_owned(),
         ActivityKind::MonthDay => format!("{month}/{day}"),
         ActivityKind::YearMonthDay => format!("{month}/{day}/{year}"),
-        ActivityKind::Never => crate::i18n::game::game_time::never_played().to_owned(),
+        ActivityKind::Never => crate::localization::game::game_time::never_played().to_owned(),
     }
 }
 

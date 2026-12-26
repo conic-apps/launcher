@@ -263,27 +263,27 @@ impl DetailPill {
             DetailsActionKind::Cancel => (
                 "xmark",
                 CANCEL_ICON,
-                crate::i18n::content::details_panel::cancel(),
+                crate::localization::content::details_panel::cancel(),
             ),
             DetailsActionKind::Installed => {
                 if self.removing {
                     (
                         "trash",
                         FACE_ICON,
-                        crate::i18n::content::details_panel::remove(),
+                        crate::localization::content::details_panel::remove(),
                     )
                 } else {
                     (
                         "checkmark-outline",
                         INSTALLED_ICON,
-                        crate::i18n::content::details_panel::downloaded(),
+                        crate::localization::content::details_panel::downloaded(),
                     )
                 }
             }
             DetailsActionKind::Download | DetailsActionKind::Checking => (
                 "download",
                 FACE_ICON,
-                crate::i18n::content::details_panel::download(),
+                crate::localization::content::details_panel::download(),
             ),
         }
     }
@@ -330,23 +330,23 @@ impl DetailPill {
             DetailsActionKind::Download | DetailsActionKind::Checking => vec![face(
                 "download",
                 FACE_ICON,
-                crate::i18n::content::details_panel::download(),
+                crate::localization::content::details_panel::download(),
             )],
             DetailsActionKind::Cancel => vec![face(
                 "xmark",
                 CANCEL_ICON,
-                crate::i18n::content::details_panel::cancel(),
+                crate::localization::content::details_panel::cancel(),
             )],
             DetailsActionKind::Installed => vec![
                 face(
                     "checkmark-outline",
                     INSTALLED_ICON,
-                    crate::i18n::content::details_panel::downloaded(),
+                    crate::localization::content::details_panel::downloaded(),
                 ),
                 face(
                     "trash",
                     FACE_ICON,
-                    crate::i18n::content::details_panel::remove(),
+                    crate::localization::content::details_panel::remove(),
                 ),
             ],
         };
@@ -1042,9 +1042,9 @@ impl<'a> DetailBody<'a> {
             tokens,
             self.favorited,
             if self.favorited {
-                crate::i18n::content::details_panel::remove_from_favorites()
+                crate::localization::content::details_panel::remove_from_favorites()
             } else {
-                crate::i18n::content::details_panel::add_to_favorites()
+                crate::localization::content::details_panel::add_to_favorites()
             },
         ));
 
@@ -1076,7 +1076,7 @@ impl<'a> DetailBody<'a> {
         }
 
         if !self.installed_version.is_empty() {
-            let installed_text = crate::i18n::content::details_panel::installed()
+            let installed_text = crate::localization::content::details_panel::installed()
                 .replace("{}", &self.installed_version);
             items.push(
                 container(
@@ -1105,9 +1105,9 @@ impl<'a> DetailBody<'a> {
 
 fn header_title(remote_kind: RemoteKind) -> &'static str {
     match remote_kind {
-        RemoteKind::Mods => crate::i18n::content::details_panel::mod_info(),
-        RemoteKind::ResourcePacks => crate::i18n::content::details_panel::resource_pack_info(),
-        RemoteKind::Packs => crate::i18n::content::details_panel::modpack_info(),
+        RemoteKind::Mods => crate::localization::content::details_panel::mod_info(),
+        RemoteKind::ResourcePacks => crate::localization::content::details_panel::resource_pack_info(),
+        RemoteKind::Packs => crate::localization::content::details_panel::modpack_info(),
     }
 }
 

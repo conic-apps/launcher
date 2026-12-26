@@ -133,50 +133,50 @@ impl InstallView {
     pub(crate) fn description(&self) -> String {
         match self.kind {
             InstallKind::PrepareDownload => {
-                crate::i18n::game::game_install_text::preparing_download().to_string()
+                crate::localization::game::game_install_text::preparing_download().to_string()
             }
             InstallKind::VerifyFiles => {
-                crate::i18n::game::game_install_text::verifying_game_files().to_string()
+                crate::localization::game::game_install_text::verifying_game_files().to_string()
             }
-            InstallKind::DownloadFiles => crate::i18n::fill(
-                crate::i18n::game::game_install_text::downloading_game_files(),
+            InstallKind::DownloadFiles => crate::localization::fill(
+                crate::localization::game::game_install_text::downloading_game_files(),
                 &[&self.current, &self.total],
             ),
             InstallKind::CheckJava => {
-                crate::i18n::game::game_install_text::checking_java_runtime().to_string()
+                crate::localization::game::game_install_text::checking_java_runtime().to_string()
             }
-            InstallKind::DownloadJava => crate::i18n::fill(
-                crate::i18n::game::game_install_text::downloading_java(),
+            InstallKind::DownloadJava => crate::localization::fill(
+                crate::localization::game::game_install_text::downloading_java(),
                 &[&self.current, &self.total],
             ),
-            InstallKind::InstallModLoader => crate::i18n::fill(
-                crate::i18n::game::game_install_text::installing(),
+            InstallKind::InstallModLoader => crate::localization::fill(
+                crate::localization::game::game_install_text::installing(),
                 &[&self.name],
             ),
-            InstallKind::DownloadInstaller => crate::i18n::fill(
-                crate::i18n::game::game_install_text::downloading_installer(),
+            InstallKind::DownloadInstaller => crate::localization::fill(
+                crate::localization::game::game_install_text::downloading_installer(),
                 &[&self.name],
             ),
             InstallKind::DownloadInstallerProgress => format!(
                 "{} {} / {}",
-                crate::i18n::fill(
-                    crate::i18n::game::game_install_text::downloading_installer(),
+                crate::localization::fill(
+                    crate::localization::game::game_install_text::downloading_installer(),
                     &[&self.name]
                 ),
                 self.current,
                 self.total
             ),
             InstallKind::DownloadDeps => {
-                crate::i18n::game::game_install_text::downloading_dependencies().to_string()
+                crate::localization::game::game_install_text::downloading_dependencies().to_string()
             }
             InstallKind::DownloadDepsProgress => format!(
                 "{} {} / {}",
-                crate::i18n::game::game_install_text::downloading_dependencies(),
+                crate::localization::game::game_install_text::downloading_dependencies(),
                 self.current,
                 self.total
             ),
-            InstallKind::RunInstaller => crate::i18n::fill(
-                crate::i18n::game::game_install_text::running_installer(),
+            InstallKind::RunInstaller => crate::localization::fill(
+                crate::localization::game::game_install_text::running_installer(),
                 &[&self.name, &self.message],
             ),
         }

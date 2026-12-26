@@ -11,7 +11,7 @@ use iced::Element;
 use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
-use crate::i18n::dialogs::confirm_cancel_task as i18n;
+use crate::localization::dialogs::confirm_cancel_task;
 
 /// A "stop the task?" confirmation.
 #[derive(Default)]
@@ -34,8 +34,8 @@ impl ConfirmCancelTask {
         ConfirmDialog::confirm()
             .visible(self.visible)
             .header(title())
-            .cancel_text(i18n::keep_waiting())
-            .confirm_text(i18n::stop_task())
+            .cancel_text(confirm_cancel_task::keep_waiting())
+            .confirm_text(confirm_cancel_task::stop_task())
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm)
             .view(tokens)
@@ -51,5 +51,5 @@ pub enum Message {
 }
 
 fn title() -> &'static str {
-    crate::i18n::dialogs::confirm_cancel_task::stop_the_task()
+    crate::localization::dialogs::confirm_cancel_task::stop_the_task()
 }

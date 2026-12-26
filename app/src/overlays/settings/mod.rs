@@ -358,14 +358,14 @@ impl<'a> SettingsOverlay<'a> {
         let tokens = self.tokens;
         let open = self.open;
         let titles = [
-            crate::i18n::settings::overlay::general(),
-            crate::i18n::settings::overlay::launch(),
-            crate::i18n::settings::overlay::java(),
-            crate::i18n::settings::overlay::appearance(),
-            crate::i18n::settings::overlay::audio(),
-            crate::i18n::settings::overlay::download(),
-            crate::i18n::settings::overlay::accessibility(),
-            crate::i18n::settings::overlay::about(),
+            crate::localization::settings::overlay::general(),
+            crate::localization::settings::overlay::launch(),
+            crate::localization::settings::overlay::java(),
+            crate::localization::settings::overlay::appearance(),
+            crate::localization::settings::overlay::audio(),
+            crate::localization::settings::overlay::download(),
+            crate::localization::settings::overlay::accessibility(),
+            crate::localization::settings::overlay::about(),
         ];
 
         let mut body = SettingsBody::new().spacing(BODY_SPACING).padding(Padding {

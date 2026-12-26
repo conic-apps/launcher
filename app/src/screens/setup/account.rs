@@ -983,7 +983,7 @@ impl SetupAccountFlow {
             .or_else(|| credentials.profiles.first().cloned());
         let Some(profile) = profile else {
             self.yggdrasil.error =
-                crate::i18n::account::account_add_yggdrasil::this_account_has_no_game_profile()
+                crate::localization::account::account_add_yggdrasil::this_account_has_no_game_profile()
                     .to_owned();
             self.yggdrasil.view = YggdrasilView::Error;
 

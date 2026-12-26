@@ -19,7 +19,7 @@
 
 use crate::graphics::Tokens;
 
-use super::i18n::Lang;
+use super::localization::Lang;
 use crate::screens::navigation::Navigation;
 use crate::services::accounts::{Accounts, Sessions};
 use crate::services::music::Music;
@@ -41,7 +41,7 @@ pub struct Shared {
     /// The resolved theme.
     pub tokens: Tokens,
     /// The language the interface is drawn in. The strings themselves live in
-    /// `crate::i18n`, one module per interface area.
+    /// `crate::localization`, one module per interface area.
     pub i18n: Lang,
     /// The current screen and the one being left, which the transitions animate
     /// between.
@@ -78,7 +78,7 @@ impl Shared {
         // The components that cannot be handed a language read the active one, so
         // it is set here, once, before any element is built.
         let i18n = Lang::parse(locale).unwrap_or_default();
-        super::i18n::set_active(i18n);
+        super::localization::set_active(i18n);
 
         Self {
             window_size: iced::Size::new(840.0, 532.0),
@@ -105,10 +105,10 @@ impl Shared {
     /// `language` is the configured code; empty follows the system, and a code
     /// with no catalogue reads English.
     pub fn set_language(&mut self, language: &str) {
-        let lang = super::i18n::resolve(language);
+        let lang = super::localization::resolve(language);
         self.locale = lang.locale();
         self.i18n = lang;
-        super::i18n::set_active(lang);
+        super::localization::set_active(lang);
     }
 }
 

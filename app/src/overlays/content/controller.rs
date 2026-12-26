@@ -24,7 +24,7 @@ use iced::Task;
 use iced::widget::image::Handle;
 use serde_json::{Value, json};
 
-use crate::i18n::Lang;
+use crate::localization::Lang;
 use crate::overlays::content::model::{
     ActionKind, BuiltCard, CardTagKind, CardTarget, CategoryOption, ContentSession, GameMode,
     LoaderKind, OpenDetail, PendingCard, PendingImage, PendingTag, Platform, RelativeTimeKind,
@@ -1927,7 +1927,7 @@ impl Content {
         let mut rows: Vec<FilterRowView> = Vec::new();
         if kind.has_loaders() {
             rows.push(FilterRowView {
-                label: crate::i18n::content::content_text::loader(),
+                label: crate::localization::content::content_text::loader(),
                 chips: [
                     LoaderKind::Fabric,
                     LoaderKind::Forge,
@@ -1953,7 +1953,7 @@ impl Content {
         } else {
             let index = rows.len();
             rows.push(FilterRowView {
-                label: crate::i18n::content::content_text::version(),
+                label: crate::localization::content::content_text::version(),
                 // Empty on purpose: the carousel draws the whole track, which is
                 // not a page's worth and so not what a row carries.
                 chips: Vec::new(),
@@ -1975,12 +1975,12 @@ impl Content {
             .collect();
         categories.push(ChipView {
             value: "favorites".to_string(),
-            label: crate::i18n::content::content_text::favorites().to_string(),
+            label: crate::localization::content::content_text::favorites().to_string(),
             selected: form.favorites_only,
             accent: FilterAccent::Favorites,
         });
         rows.push(FilterRowView {
-            label: crate::i18n::content::content_text::category(),
+            label: crate::localization::content::content_text::category(),
             chips: categories,
             paginated: false,
             height: FILTER_CHIP_HEIGHT,
@@ -2724,7 +2724,7 @@ fn finish_tag(tag: PendingTag) -> CardTag {
         tag.time.unwrap_or((RelativeTimeKind::Never, 0, 0, 0, 0));
     let (label, text) = match tag.kind {
         CardTagKind::LastPlayed => (
-            crate::i18n::content::content_text::last_played().to_string(),
+            crate::localization::content::content_text::last_played().to_string(),
             last_played(time_kind, hours, month, day, year),
         ),
         CardTagKind::GameMode(_) | CardTagKind::CommandEnabled => {
@@ -2747,37 +2747,44 @@ fn finish_tag(tag: PendingTag) -> CardTag {
 
 fn save_tag(kind: CardTagKind) -> &'static str {
     match kind {
-        CardTagKind::GameMode(GameMode::Survival) => crate::i18n::content::content_text::survival(),
-        CardTagKind::GameMode(GameMode::Creative) => crate::i18n::content::content_text::creative(),
+        CardTagKind::GameMode(GameMode::Survival) => {
+            crate::localization::content::content_text::survival()
+        }
+        CardTagKind::GameMode(GameMode::Creative) => {
+            crate::localization::content::content_text::creative()
+        }
         CardTagKind::GameMode(GameMode::Adventure) => {
-            crate::i18n::content::content_text::adventure()
+            crate::localization::content::content_text::adventure()
         }
         CardTagKind::GameMode(GameMode::Spectator) => {
-            crate::i18n::content::content_text::spectator()
+            crate::localization::content::content_text::spectator()
         }
-        CardTagKind::CommandEnabled => crate::i18n::content::content_text::cheats(),
+        CardTagKind::CommandEnabled => crate::localization::content::content_text::cheats(),
         _ => "",
     }
 }
 
 fn last_played(kind: RelativeTimeKind, hours: i32, month: i32, day: i32, year: i32) -> String {
     match kind {
-        RelativeTimeKind::JustNow => crate::i18n::game::game_time::just_now().to_string(),
+        RelativeTimeKind::JustNow => crate::localization::game::game_time::just_now().to_string(),
         RelativeTimeKind::HoursAgo if hours == 1 => {
-            crate::i18n::game::game_time::n_1_hour_ago().to_string()
+            crate::localization::game::game_time::n_1_hour_ago().to_string()
         }
         RelativeTimeKind::HoursAgo => {
-            crate::i18n::fill(crate::i18n::game::game_time::hours_ago(), &[&hours])
+            crate::localization::fill(crate::localization::game::game_time::hours_ago(), &[&hours])
         }
-        RelativeTimeKind::Yesterday => crate::i18n::game::game_time::yesterday().to_string(),
-        RelativeTimeKind::MonthDay => {
-            crate::i18n::fill(crate::i18n::game::game_time::month_day(), &[&month, &day])
+        RelativeTimeKind::Yesterday => {
+            crate::localization::game::game_time::yesterday().to_string()
         }
-        RelativeTimeKind::YearMonthDay => crate::i18n::fill(
-            crate::i18n::game::game_time::month_day_year(),
+        RelativeTimeKind::MonthDay => crate::localization::fill(
+            crate::localization::game::game_time::month_day(),
+            &[&month, &day],
+        ),
+        RelativeTimeKind::YearMonthDay => crate::localization::fill(
+            crate::localization::game::game_time::month_day_year(),
             &[&month, &day, &year],
         ),
-        RelativeTimeKind::Never => crate::i18n::game::game_time::never_played().to_string(),
+        RelativeTimeKind::Never => crate::localization::game::game_time::never_played().to_string(),
     }
 }
 
@@ -2906,7 +2913,7 @@ fn local_mod_card(mod_info: &ResolvedMod) -> PendingCard {
     PendingCard {
         id: mod_info.path.to_string_lossy().to_string(),
         title: mod_info.name.clone(),
-        subtitle: crate::i18n::command_palette::command_text::by().replace(
+        subtitle: crate::localization::command_palette::command_text::by().replace(
             "{}",
             &mod_info
                 .authors
@@ -2998,15 +3005,17 @@ pub(crate) fn loader_name(key: &str) -> &str {
 
 fn search_placeholder(kind: RemoteKind) -> &'static str {
     match kind {
-        RemoteKind::Mods => crate::i18n::content::content_text::search_mods(),
-        RemoteKind::ResourcePacks => crate::i18n::content::content_text::search_resource_packs(),
-        RemoteKind::Packs => crate::i18n::content::content_text::search_modpacks(),
+        RemoteKind::Mods => crate::localization::content::content_text::search_mods(),
+        RemoteKind::ResourcePacks => {
+            crate::localization::content::content_text::search_resource_packs()
+        }
+        RemoteKind::Packs => crate::localization::content::content_text::search_modpacks(),
     }
 }
 
 fn chip_label(kind: RemoteKind, platform: Platform, key: &str, fallback: &str) -> String {
     if key == "favorites" {
-        return crate::i18n::content::content_text::favorites().to_string();
+        return crate::localization::content::content_text::favorites().to_string();
     }
     if let Some(loader) = LoaderKind::from_key(key) {
         return loader.name().to_string();
@@ -3032,523 +3041,523 @@ const CATEGORIES: &[Category] = &[
         "mods",
         "curseforge",
         "adventure-rpg",
-        crate::i18n::content::category_mods_curseforge::adventure_rpg,
+        crate::localization::content::category_mods_curseforge::adventure_rpg,
     ),
     (
         "mods",
         "curseforge",
         "armor-weapons-tools",
-        crate::i18n::content::category_mods_curseforge::armor_tools_weapons,
+        crate::localization::content::category_mods_curseforge::armor_tools_weapons,
     ),
     (
         "mods",
         "curseforge",
         "world-gen",
-        crate::i18n::content::category_mods_curseforge::world_generation,
+        crate::localization::content::category_mods_curseforge::world_generation,
     ),
     (
         "mods",
         "curseforge",
         "technology",
-        crate::i18n::content::category_mods_curseforge::technology,
+        crate::localization::content::category_mods_curseforge::technology,
     ),
     (
         "mods",
         "curseforge",
         "magic",
-        crate::i18n::content::category_mods_curseforge::magic,
+        crate::localization::content::category_mods_curseforge::magic,
     ),
     (
         "mods",
         "curseforge",
         "storage",
-        crate::i18n::content::category_mods_curseforge::storage,
+        crate::localization::content::category_mods_curseforge::storage,
     ),
     (
         "mods",
         "curseforge",
         "library-api",
-        crate::i18n::content::category_mods_curseforge::library_api,
+        crate::localization::content::category_mods_curseforge::library_api,
     ),
     (
         "mods",
         "curseforge",
         "map-information",
-        crate::i18n::content::category_mods_curseforge::maps_info,
+        crate::localization::content::category_mods_curseforge::maps_info,
     ),
     (
         "mods",
         "curseforge",
         "utility-qol",
-        crate::i18n::content::category_mods_curseforge::utility_qol,
+        crate::localization::content::category_mods_curseforge::utility_qol,
     ),
     (
         "mods",
         "curseforge",
         "server-utility",
-        crate::i18n::content::category_mods_curseforge::server_utility,
+        crate::localization::content::category_mods_curseforge::server_utility,
     ),
     (
         "mods",
         "curseforge",
         "mc-food",
-        crate::i18n::content::category_mods_curseforge::food,
+        crate::localization::content::category_mods_curseforge::food,
     ),
     (
         "mods",
         "curseforge",
         "performance",
-        crate::i18n::content::category_mods_curseforge::performance,
+        crate::localization::content::category_mods_curseforge::performance,
     ),
     (
         "mods",
         "curseforge",
         "bug-fixes",
-        crate::i18n::content::category_mods_curseforge::bug_fixes,
+        crate::localization::content::category_mods_curseforge::bug_fixes,
     ),
     (
         "mods",
         "curseforge",
         "redstone",
-        crate::i18n::content::category_mods_curseforge::redstone,
+        crate::localization::content::category_mods_curseforge::redstone,
     ),
     (
         "mods",
         "curseforge",
         "cosmetic",
-        crate::i18n::content::category_mods_curseforge::cosmetic,
+        crate::localization::content::category_mods_curseforge::cosmetic,
     ),
     (
         "mods",
         "curseforge",
         "mc-miscellaneous",
-        crate::i18n::content::category_mods_curseforge::miscellaneous,
+        crate::localization::content::category_mods_curseforge::miscellaneous,
     ),
     (
         "mods",
         "curseforge",
         "education",
-        crate::i18n::content::category_mods_curseforge::education,
+        crate::localization::content::category_mods_curseforge::education,
     ),
     (
         "mods",
         "curseforge",
         "mc-addons",
-        crate::i18n::content::category_mods_curseforge::addons,
+        crate::localization::content::category_mods_curseforge::addons,
     ),
     (
         "mods",
         "curseforge",
         "creativemode",
-        crate::i18n::content::category_mods_curseforge::creative_mode,
+        crate::localization::content::category_mods_curseforge::creative_mode,
     ),
     (
         "mods",
         "curseforge",
         "horror",
-        crate::i18n::content::category_mods_curseforge::horror,
+        crate::localization::content::category_mods_curseforge::horror,
     ),
     (
         "mods",
         "modrinth",
         "adventure",
-        crate::i18n::content::category_mods_modrinth::adventure,
+        crate::localization::content::category_mods_modrinth::adventure,
     ),
     (
         "mods",
         "modrinth",
         "cursed",
-        crate::i18n::content::category_mods_modrinth::cursed,
+        crate::localization::content::category_mods_modrinth::cursed,
     ),
     (
         "mods",
         "modrinth",
         "decoration",
-        crate::i18n::content::category_mods_modrinth::decoration,
+        crate::localization::content::category_mods_modrinth::decoration,
     ),
     (
         "mods",
         "modrinth",
         "economy",
-        crate::i18n::content::category_mods_modrinth::economy,
+        crate::localization::content::category_mods_modrinth::economy,
     ),
     (
         "mods",
         "modrinth",
         "equipment",
-        crate::i18n::content::category_mods_modrinth::equipment,
+        crate::localization::content::category_mods_modrinth::equipment,
     ),
     (
         "mods",
         "modrinth",
         "food",
-        crate::i18n::content::category_mods_modrinth::food,
+        crate::localization::content::category_mods_modrinth::food,
     ),
     (
         "mods",
         "modrinth",
         "game-mechanics",
-        crate::i18n::content::category_mods_modrinth::game_mechanics,
+        crate::localization::content::category_mods_modrinth::game_mechanics,
     ),
     (
         "mods",
         "modrinth",
         "library",
-        crate::i18n::content::category_mods_modrinth::library,
+        crate::localization::content::category_mods_modrinth::library,
     ),
     (
         "mods",
         "modrinth",
         "magic",
-        crate::i18n::content::category_mods_modrinth::magic,
+        crate::localization::content::category_mods_modrinth::magic,
     ),
     (
         "mods",
         "modrinth",
         "management",
-        crate::i18n::content::category_mods_modrinth::management,
+        crate::localization::content::category_mods_modrinth::management,
     ),
     (
         "mods",
         "modrinth",
         "minigame",
-        crate::i18n::content::category_mods_modrinth::minigame,
+        crate::localization::content::category_mods_modrinth::minigame,
     ),
     (
         "mods",
         "modrinth",
         "mobs",
-        crate::i18n::content::category_mods_modrinth::mobs,
+        crate::localization::content::category_mods_modrinth::mobs,
     ),
     (
         "mods",
         "modrinth",
         "optimization",
-        crate::i18n::content::category_mods_modrinth::optimization,
+        crate::localization::content::category_mods_modrinth::optimization,
     ),
     (
         "mods",
         "modrinth",
         "social",
-        crate::i18n::content::category_mods_modrinth::social,
+        crate::localization::content::category_mods_modrinth::social,
     ),
     (
         "mods",
         "modrinth",
         "storage",
-        crate::i18n::content::category_mods_modrinth::storage,
+        crate::localization::content::category_mods_modrinth::storage,
     ),
     (
         "mods",
         "modrinth",
         "technology",
-        crate::i18n::content::category_mods_modrinth::technology,
+        crate::localization::content::category_mods_modrinth::technology,
     ),
     (
         "mods",
         "modrinth",
         "transportation",
-        crate::i18n::content::category_mods_modrinth::transportation,
+        crate::localization::content::category_mods_modrinth::transportation,
     ),
     (
         "mods",
         "modrinth",
         "utility",
-        crate::i18n::content::category_mods_modrinth::utility,
+        crate::localization::content::category_mods_modrinth::utility,
     ),
     (
         "mods",
         "modrinth",
         "worldgen",
-        crate::i18n::content::category_mods_modrinth::world_generation,
+        crate::localization::content::category_mods_modrinth::world_generation,
     ),
     (
         "resourcepacks",
         "curseforge",
         "miscellaneous",
-        crate::i18n::content::category_resourcepacks_curseforge::miscellaneous,
+        crate::localization::content::category_resourcepacks_curseforge::miscellaneous,
     ),
     (
         "resourcepacks",
         "curseforge",
         "traditional",
-        crate::i18n::content::category_resourcepacks_curseforge::traditional,
+        crate::localization::content::category_resourcepacks_curseforge::traditional,
     ),
     (
         "resourcepacks",
         "curseforge",
         "photo-realistic",
-        crate::i18n::content::category_resourcepacks_curseforge::photorealistic,
+        crate::localization::content::category_resourcepacks_curseforge::photorealistic,
     ),
     (
         "resourcepacks",
         "curseforge",
         "animated",
-        crate::i18n::content::category_resourcepacks_curseforge::animated,
+        crate::localization::content::category_resourcepacks_curseforge::animated,
     ),
     (
         "resourcepacks",
         "curseforge",
         "steampunk",
-        crate::i18n::content::category_resourcepacks_curseforge::steampunk,
+        crate::localization::content::category_resourcepacks_curseforge::steampunk,
     ),
     (
         "resourcepacks",
         "curseforge",
         "modern",
-        crate::i18n::content::category_resourcepacks_curseforge::modern,
+        crate::localization::content::category_resourcepacks_curseforge::modern,
     ),
     (
         "resourcepacks",
         "curseforge",
         "mod-support",
-        crate::i18n::content::category_resourcepacks_curseforge::mod_support,
+        crate::localization::content::category_resourcepacks_curseforge::mod_support,
     ),
     (
         "resourcepacks",
         "curseforge",
         "font-packs",
-        crate::i18n::content::category_resourcepacks_curseforge::font_packs,
+        crate::localization::content::category_resourcepacks_curseforge::font_packs,
     ),
     (
         "resourcepacks",
         "curseforge",
         "data-packs",
-        crate::i18n::content::category_resourcepacks_curseforge::data_packs,
+        crate::localization::content::category_resourcepacks_curseforge::data_packs,
     ),
     (
         "resourcepacks",
         "curseforge",
         "medieval",
-        crate::i18n::content::category_resourcepacks_curseforge::medieval,
+        crate::localization::content::category_resourcepacks_curseforge::medieval,
     ),
     (
         "resourcepacks",
         "modrinth",
         "combat",
-        crate::i18n::content::category_resourcepacks_modrinth::combat,
+        crate::localization::content::category_resourcepacks_modrinth::combat,
     ),
     (
         "resourcepacks",
         "modrinth",
         "cursed",
-        crate::i18n::content::category_resourcepacks_modrinth::cursed,
+        crate::localization::content::category_resourcepacks_modrinth::cursed,
     ),
     (
         "resourcepacks",
         "modrinth",
         "decoration",
-        crate::i18n::content::category_resourcepacks_modrinth::decoration,
+        crate::localization::content::category_resourcepacks_modrinth::decoration,
     ),
     (
         "resourcepacks",
         "modrinth",
         "modded",
-        crate::i18n::content::category_resourcepacks_modrinth::modded,
+        crate::localization::content::category_resourcepacks_modrinth::modded,
     ),
     (
         "resourcepacks",
         "modrinth",
         "realistic",
-        crate::i18n::content::category_resourcepacks_modrinth::realistic,
+        crate::localization::content::category_resourcepacks_modrinth::realistic,
     ),
     (
         "resourcepacks",
         "modrinth",
         "simplistic",
-        crate::i18n::content::category_resourcepacks_modrinth::simplistic,
+        crate::localization::content::category_resourcepacks_modrinth::simplistic,
     ),
     (
         "resourcepacks",
         "modrinth",
         "themed",
-        crate::i18n::content::category_resourcepacks_modrinth::themed,
+        crate::localization::content::category_resourcepacks_modrinth::themed,
     ),
     (
         "resourcepacks",
         "modrinth",
         "tweaks",
-        crate::i18n::content::category_resourcepacks_modrinth::tweaks,
+        crate::localization::content::category_resourcepacks_modrinth::tweaks,
     ),
     (
         "resourcepacks",
         "modrinth",
         "utility",
-        crate::i18n::content::category_resourcepacks_modrinth::utility,
+        crate::localization::content::category_resourcepacks_modrinth::utility,
     ),
     (
         "resourcepacks",
         "modrinth",
         "vanilla-like",
-        crate::i18n::content::category_resourcepacks_modrinth::vanilla_like,
+        crate::localization::content::category_resourcepacks_modrinth::vanilla_like,
     ),
     (
         "packs",
         "curseforge",
         "tech",
-        crate::i18n::content::category_packs_curseforge::technology,
+        crate::localization::content::category_packs_curseforge::technology,
     ),
     (
         "packs",
         "curseforge",
         "magic",
-        crate::i18n::content::category_packs_curseforge::magic,
+        crate::localization::content::category_packs_curseforge::magic,
     ),
     (
         "packs",
         "curseforge",
         "sci-fi",
-        crate::i18n::content::category_packs_curseforge::sci_fi,
+        crate::localization::content::category_packs_curseforge::sci_fi,
     ),
     (
         "packs",
         "curseforge",
         "adventure-and-rpg",
-        crate::i18n::content::category_packs_curseforge::adventure_rpg,
+        crate::localization::content::category_packs_curseforge::adventure_rpg,
     ),
     (
         "packs",
         "curseforge",
         "exploration",
-        crate::i18n::content::category_packs_curseforge::exploration,
+        crate::localization::content::category_packs_curseforge::exploration,
     ),
     (
         "packs",
         "curseforge",
         "mini-game",
-        crate::i18n::content::category_packs_curseforge::minigame,
+        crate::localization::content::category_packs_curseforge::minigame,
     ),
     (
         "packs",
         "curseforge",
         "quests",
-        crate::i18n::content::category_packs_curseforge::quests,
+        crate::localization::content::category_packs_curseforge::quests,
     ),
     (
         "packs",
         "curseforge",
         "hardcore",
-        crate::i18n::content::category_packs_curseforge::hardcore,
+        crate::localization::content::category_packs_curseforge::hardcore,
     ),
     (
         "packs",
         "curseforge",
         "map-based",
-        crate::i18n::content::category_packs_curseforge::map_based,
+        crate::localization::content::category_packs_curseforge::map_based,
     ),
     (
         "packs",
         "curseforge",
         "small-light",
-        crate::i18n::content::category_packs_curseforge::lightweight,
+        crate::localization::content::category_packs_curseforge::lightweight,
     ),
     (
         "packs",
         "curseforge",
         "extra-large",
-        crate::i18n::content::category_packs_curseforge::extra_large,
+        crate::localization::content::category_packs_curseforge::extra_large,
     ),
     (
         "packs",
         "curseforge",
         "combat-pvp",
-        crate::i18n::content::category_packs_curseforge::combat_pvp,
+        crate::localization::content::category_packs_curseforge::combat_pvp,
     ),
     (
         "packs",
         "curseforge",
         "multiplayer",
-        crate::i18n::content::category_packs_curseforge::multiplayer,
+        crate::localization::content::category_packs_curseforge::multiplayer,
     ),
     (
         "packs",
         "curseforge",
         "ftb-official-pack",
-        crate::i18n::content::category_packs_curseforge::ftb_modpacks,
+        crate::localization::content::category_packs_curseforge::ftb_modpacks,
     ),
     (
         "packs",
         "curseforge",
         "skyblock",
-        crate::i18n::content::category_packs_curseforge::skyblock,
+        crate::localization::content::category_packs_curseforge::skyblock,
     ),
     (
         "packs",
         "curseforge",
         "vanilla",
-        crate::i18n::content::category_packs_curseforge::vanilla_plus,
+        crate::localization::content::category_packs_curseforge::vanilla_plus,
     ),
     (
         "packs",
         "curseforge",
         "horror",
-        crate::i18n::content::category_packs_curseforge::horror,
+        crate::localization::content::category_packs_curseforge::horror,
     ),
     (
         "packs",
         "curseforge",
         "expert",
-        crate::i18n::content::category_packs_curseforge::expert,
+        crate::localization::content::category_packs_curseforge::expert,
     ),
     (
         "packs",
         "modrinth",
         "adventure",
-        crate::i18n::content::category_packs_modrinth::adventure,
+        crate::localization::content::category_packs_modrinth::adventure,
     ),
     (
         "packs",
         "modrinth",
         "challenging",
-        crate::i18n::content::category_packs_modrinth::challenging,
+        crate::localization::content::category_packs_modrinth::challenging,
     ),
     (
         "packs",
         "modrinth",
         "combat",
-        crate::i18n::content::category_packs_modrinth::combat,
+        crate::localization::content::category_packs_modrinth::combat,
     ),
     (
         "packs",
         "modrinth",
         "kitchen-sink",
-        crate::i18n::content::category_packs_modrinth::kitchen_sink,
+        crate::localization::content::category_packs_modrinth::kitchen_sink,
     ),
     (
         "packs",
         "modrinth",
         "lightweight",
-        crate::i18n::content::category_packs_modrinth::lightweight,
+        crate::localization::content::category_packs_modrinth::lightweight,
     ),
     (
         "packs",
         "modrinth",
         "magic",
-        crate::i18n::content::category_packs_modrinth::magic,
+        crate::localization::content::category_packs_modrinth::magic,
     ),
     (
         "packs",
         "modrinth",
         "multiplayer",
-        crate::i18n::content::category_packs_modrinth::multiplayer,
+        crate::localization::content::category_packs_modrinth::multiplayer,
     ),
     (
         "packs",
         "modrinth",
         "optimization",
-        crate::i18n::content::category_packs_modrinth::optimization,
+        crate::localization::content::category_packs_modrinth::optimization,
     ),
     (
         "packs",
         "modrinth",
         "quests",
-        crate::i18n::content::category_packs_modrinth::quests,
+        crate::localization::content::category_packs_modrinth::quests,
     ),
     (
         "packs",
         "modrinth",
         "technology",
-        crate::i18n::content::category_packs_modrinth::technology,
+        crate::localization::content::category_packs_modrinth::technology,
     ),
 ];
 

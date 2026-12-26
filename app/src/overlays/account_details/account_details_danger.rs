@@ -12,11 +12,11 @@ use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{SettingGroup, SettingItem};
 
 fn group() -> &'static str {
-    crate::i18n::account::account_details::delete_account()
+    crate::localization::account::account_details::delete_account()
 }
 
 fn title() -> &'static str {
-    crate::i18n::account::account_details::delete_from_conic_launcher()
+    crate::localization::account::account_details::delete_from_conic_launcher()
 }
 
 const DESCRIPTION: &str =

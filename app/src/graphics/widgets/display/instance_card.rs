@@ -453,7 +453,7 @@ where
                     .align_y(Alignment::Center)
                     .push(detail_text::<Message, Renderer>(
                         tokens,
-                        crate::i18n::game::instance_card::play_time_label(),
+                        crate::localization::game::instance_card::play_time_label(),
                         Weight::Light,
                         SECONDARY_ALPHA,
                     ))

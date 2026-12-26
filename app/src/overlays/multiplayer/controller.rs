@@ -93,12 +93,12 @@ struct Download {
 impl Download {
     fn phase_text(&self) -> &'static str {
         match self.phase {
-            DownloadStage::Finished => crate::i18n::multiplayer::multiplayer::done(),
+            DownloadStage::Finished => crate::localization::multiplayer::multiplayer::done(),
             DownloadStage::Downloading => {
-                crate::i18n::multiplayer::multiplayer::downloading_the_conic_nexus_extension()
+                crate::localization::multiplayer::multiplayer::downloading_the_conic_nexus_extension()
             }
             DownloadStage::Prepare => {
-                crate::i18n::multiplayer::multiplayer::preparing_to_download_the_conic_nexus_extension()
+                crate::localization::multiplayer::multiplayer::preparing_to_download_the_conic_nexus_extension()
             }
         }
     }

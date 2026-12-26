@@ -90,7 +90,7 @@ cargo test
   `Element<'a, Message>` when the struct is `Struct<'a>`, `Element<'static, Message>` when it owns
   nothing borrowed. `Element<'_, _>` from `&self` cannot be composed by a caller that builds the
   widget per frame.
-- Translations live in static Rust tables under `app/src/i18n/`, one module per interface area. Each
+- Translations live in static Rust tables under `app/src/localization/`, one module per interface area. Each
   sentence has a no-argument accessor for the active language and an `_in(Lang)` accessor for a
   caller with an explicit one; a component takes its text as a `&str` property — never hardcode
   user-visible text.

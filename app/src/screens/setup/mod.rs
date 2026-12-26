@@ -371,20 +371,20 @@ impl SetupScreen {
     /// optional storage step shifts every index behind it.
     pub fn next_label(&self) -> &'static str {
         if self.wanted == 0 {
-            return crate::i18n::setup::setup_view::let_s_get_started();
+            return crate::localization::setup::setup_view::let_s_get_started();
         }
 
         if self.wanted + 1 >= self.steps.len() {
-            return crate::i18n::setup::setup_view::finish();
+            return crate::localization::setup::setup_view::finish();
         }
 
         match self.step_at(self.wanted + 1) {
-            Some(Step::Palette) => crate::i18n::setup::setup_view::next_color_scheme(),
-            Some(Step::AddAccount) => crate::i18n::setup::setup_view::next_add_account(),
-            Some(Step::JavaSettings) => crate::i18n::setup::setup_view::next_java_settings(),
-            Some(Step::LaunchOptions) => crate::i18n::setup::setup_view::next_launch_options(),
-            Some(Step::ImportInstances) => crate::i18n::setup::setup_view::next_import_instances(),
-            _ => crate::i18n::music::music_player_overlay::next(),
+            Some(Step::Palette) => crate::localization::setup::setup_view::next_color_scheme(),
+            Some(Step::AddAccount) => crate::localization::setup::setup_view::next_add_account(),
+            Some(Step::JavaSettings) => crate::localization::setup::setup_view::next_java_settings(),
+            Some(Step::LaunchOptions) => crate::localization::setup::setup_view::next_launch_options(),
+            Some(Step::ImportInstances) => crate::localization::setup::setup_view::next_import_instances(),
+            _ => crate::localization::music::music_player_overlay::next(),
         }
     }
 
@@ -542,7 +542,7 @@ impl SetupScreen {
         let muted = with_alpha(tokens.default_text_color, HEADER_TEXT_ALPHA);
 
         let title = container(
-            text(crate::i18n::setup::setup_view::first_run_setup())
+            text(crate::localization::setup::setup_view::first_run_setup())
                 .size(TITLE_SIZE)
                 .font(tokens.body_font())
                 .color(muted)
@@ -554,7 +554,7 @@ impl SetupScreen {
         let titles = column![
             title,
             text(
-                crate::i18n::setup::setup_view::customize_conic_launcher_to_suit_your_preferences()
+                crate::localization::setup::setup_view::customize_conic_launcher_to_suit_your_preferences()
             )
             .size(SUBTITLE_SIZE)
             .font(tokens.body_font())
@@ -862,7 +862,7 @@ impl SetupScreen {
 
     /// The 48px bar the two buttons ride in.
     fn footer(&self, tokens: Tokens) -> Element<'_, AppMessage> {
-        let back = FooterButton::new(tokens, crate::i18n::setup::setup_view::back())
+        let back = FooterButton::new(tokens, crate::localization::setup::setup_view::back())
             .icon("chevron-back")
             .fill(tokens.blue)
             .width(Some(FOOTER_BUTTON_WIDTH))

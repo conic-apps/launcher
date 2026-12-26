@@ -97,15 +97,15 @@ impl<'a> SetupAddAccount<'a> {
         // Matches the ring colours `AccountAvatar` uses.
         let kind = match self.kind {
             AccountKind::Microsoft => (
-                crate::i18n::setup::setup_add_account::microsoft_official_account(),
+                crate::localization::setup::setup_add_account::microsoft_official_account(),
                 tokens.green,
             ),
             AccountKind::Yggdrasil => (
-                crate::i18n::setup::setup_add_account::yggdrasil_external_login(),
+                crate::localization::setup::setup_add_account::yggdrasil_external_login(),
                 tokens.yellow,
             ),
             AccountKind::Offline => (
-                crate::i18n::setup::setup_add_account::no_auth_service_offline_account(),
+                crate::localization::setup::setup_add_account::no_auth_service_offline_account(),
                 tokens.red,
             ),
         };
@@ -144,8 +144,8 @@ impl<'a> SetupAddAccount<'a> {
         });
 
         column![
-            WizardTitle::new(crate::i18n::setup::setup_add_account::account_added()).view(tokens),
-            WizardMessage::new(crate::i18n::setup::setup_add_account::the_following_profile_has_been_set_as_default_the_launcher_will_use_this_profile_to_log_in_to_the_game_when_no_profile_is_assigned_to_an_instance())
+            WizardTitle::new(crate::localization::setup::setup_add_account::account_added()).view(tokens),
+            WizardMessage::new(crate::localization::setup::setup_add_account::the_following_profile_has_been_set_as_default_the_launcher_will_use_this_profile_to_log_in_to_the_game_when_no_profile_is_assigned_to_an_instance())
             .view(tokens),
             container(card).center_x(Length::Fill),
             Space::new().height(Length::Fixed(CARD_GAP)),

@@ -15,7 +15,7 @@ use crate::graphics::widgets::controls::dropdown::{
     DropdownAction, DropdownOption, DropdownSelect,
 };
 use crate::graphics::widgets::{Select, SettingCollapse, SettingGroup, SettingItem};
-use crate::i18n::settings::general as i18n;
+use crate::localization::settings::general;
 
 /// The dropdown id of the language picker.
 pub const LANGUAGE_DROPDOWN: &str = "settings-language";
@@ -100,12 +100,12 @@ mod tables {
     }
 
     pub(super) fn channel_names() -> &'static [String] {
-        static TABLES: OnceLock<[OnceLock<Vec<String>>; crate::i18n::Lang::COUNT]> =
+        static TABLES: OnceLock<[OnceLock<Vec<String>>; crate::localization::Lang::COUNT]> =
             OnceLock::new();
 
         let tables = TABLES.get_or_init(|| std::array::from_fn(|_| OnceLock::new()));
 
-        tables[crate::i18n::active().index()].get_or_init(|| {
+        tables[crate::localization::active().index()].get_or_init(|| {
             CHANNELS
                 .iter()
                 .map(|channel| match channel {
@@ -162,22 +162,22 @@ impl<'a> SettingsGeneral<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let language = SettingItem::new(tokens, i18n::language())
+        let language = SettingItem::new(tokens, general::language())
             .icon("language")
             .group_first(true)
             .trailing(
                 DropdownSelect::new(tokens, self.languages, Message::LanguageDropdown)
-                    .placeholder(i18n::follow_system())
+                    .placeholder(general::follow_system())
                     .value(self.config.language)
                     .opened(self.language_open)
                     .view(),
             );
 
-        let auto_update = SettingItem::new(tokens, i18n::auto_update())
+        let auto_update = SettingItem::new(tokens, general::auto_update())
             .description(if self.config.update_self_updating {
                 ""
             } else {
-                i18n::updates_are_provided_by_your_package_manager()
+                general::updates_are_provided_by_your_package_manager()
             })
             .item_disabled(!self.config.update_self_updating)
             .trailing(
@@ -186,8 +186,8 @@ impl<'a> SettingsGeneral<'a> {
                     .on_toggle(Message::AutoUpdate(!self.config.auto_update)),
             );
 
-        let channel = SettingItem::new(tokens, i18n::update_channel())
-            .description(i18n::controls_how_frequently_the_launcher_receives_updates())
+        let channel = SettingItem::new(tokens, general::update_channel())
+            .description(general::controls_how_frequently_the_launcher_receives_updates())
             .item_disabled(!self.config.auto_update || !self.config.update_self_updating)
             .trailing(
                 Select::new(tokens, self.channels)
@@ -199,7 +199,7 @@ impl<'a> SettingsGeneral<'a> {
                     .view(),
             );
 
-        let wizard = SettingItem::new(tokens, i18n::open_setup_wizard())
+        let wizard = SettingItem::new(tokens, general::open_setup_wizard())
             .group_last(true)
             .navigable(true)
             .on_press(Message::OpenSetupWizard);
@@ -208,23 +208,23 @@ impl<'a> SettingsGeneral<'a> {
 
         // These roots live outside `config.toml`, so changing one writes the
         // bootstrap file and asks for a restart.
-        let storage = SettingCollapse::new(tokens, i18n::data_storage())
+        let storage = SettingCollapse::new(tokens, general::data_storage())
             .push(
-                SettingItem::new(tokens, i18n::launcher_data())
+                SettingItem::new(tokens, general::launcher_data())
                     .description(self.config.launcher_location)
                     .description_lines(1)
                     .navigable(true)
                     .on_press(Message::PickDataLocation(DataRoot::Launcher)),
             )
             .push(
-                SettingItem::new(tokens, i18n::minecraft_install())
+                SettingItem::new(tokens, general::minecraft_install())
                     .description(self.config.minecraft_location)
                     .description_lines(1)
                     .navigable(true)
                     .on_press(Message::PickDataLocation(DataRoot::Minecraft)),
             )
             .push(
-                SettingItem::new(tokens, i18n::instances_and_game_data())
+                SettingItem::new(tokens, general::instances_and_game_data())
                     .description(self.config.instances_location)
                     .description_lines(1)
                     .group_last(true)
@@ -285,10 +285,10 @@ pub enum Message {
 }
 
 fn stable() -> &'static str {
-    crate::i18n::settings::general::stable()
+    crate::localization::settings::general::stable()
 }
 fn beta() -> &'static str {
-    crate::i18n::settings::general::beta()
+    crate::localization::settings::general::beta()
 }
 
 #[cfg(test)]

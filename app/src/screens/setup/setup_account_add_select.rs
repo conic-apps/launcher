@@ -182,17 +182,17 @@ impl SetupAccountAddSelect {
 
         row![
             button(
-                crate::i18n::account::account_add_select::microsoft(),
+                crate::localization::account::account_add_select::microsoft(),
                 "logo-microsoft",
                 Service::Microsoft,
             ),
             button(
-                crate::i18n::account::account_add_select::external(),
+                crate::localization::account::account_add_select::external(),
                 "extension-puzzle-outline",
                 Service::Yggdrasil,
             ),
             button(
-                crate::i18n::account::account_add_select::offline(),
+                crate::localization::account::account_add_select::offline(),
                 "cloud-offline-outline",
                 Service::Offline,
             ),

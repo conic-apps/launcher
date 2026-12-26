@@ -10,7 +10,7 @@ use iced::{Alignment, Background, Border, Element, Length, Padding, Pixels};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Button, SettingGroup};
-use crate::i18n::account::account_details as i18n;
+use crate::localization::account::account_details;
 
 const CARD_HEIGHT: f32 = 220.0;
 const CARD_RADIUS: f32 = 8.0;
@@ -47,11 +47,11 @@ impl AccountDetailsEmpty {
             AppIcon::new(tokens, ICON)
                 .size(ICON_SIZE)
                 .color(fade(tokens.default_text_color, ICON_ALPHA)),
-            text(i18n::no_account_selected())
+            text(account_details::no_account_selected())
                 .size(Pixels(LABEL_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, LABEL_ALPHA)),
-            Button::new(tokens, i18n::add_account())
+            Button::new(tokens, account_details::add_account())
                 .width(BUTTON_WIDTH)
                 .on_press(Message::AddAccount),
         ]

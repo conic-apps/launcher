@@ -81,7 +81,7 @@ Rust unit tests live beside the code they cover, under `app/src/` and in several
 
 There are two translation surfaces, and they are updated differently:
 
-- **In-app strings** live in `app/src/i18n/`, one static Rust module per interface area. Every
+- **In-app strings** live in `app/src/localization/`, one static Rust module per interface area. Every
   sentence is a `[&'static str; Lang::COUNT]` table with one column per language, exposed through a
   named accessor. Adding a string to the UI means adding its table in the right area module and
   filling all twelve languages there.

@@ -16,7 +16,7 @@
 
 mod assets;
 mod graphics;
-mod i18n;
+mod localization;
 mod native;
 mod overlays;
 mod screens;

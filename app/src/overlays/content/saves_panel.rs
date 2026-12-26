@@ -74,7 +74,7 @@ impl<'a> ContentSavesPanel<'a> {
         let tokens = self.tokens;
         let panel_height = self.panel_height;
 
-        let header = HeaderBar::new(tokens, crate::i18n::content::content_saves_panel::saves())
+        let header = HeaderBar::new(tokens, crate::localization::content::content_saves_panel::saves())
             .icon(HEADER_ICON)
             .title_gap(TITLE_GAP)
             .view();
@@ -115,7 +115,7 @@ impl<'a> ContentSavesPanel<'a> {
         let empty: Element<'a, Message> = EmptyState::new(
             tokens,
             false,
-            crate::i18n::content::content_saves_panel::consider_launching_the_game_and_creating_some_saves(),
+            crate::localization::content::content_saves_panel::consider_launching_the_game_and_creating_some_saves(),
         )
             .show(!self.loading && self.cards.is_empty())
             .block_height(panel_height)

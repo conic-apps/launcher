@@ -12,7 +12,7 @@ use iced::{Element, Length, Padding, Pixels};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{Input, Select, SettingCollapse, SettingGroup, SettingItem, Switch};
-use crate::i18n::settings::game as i18n;
+use crate::localization::settings::game;
 use crate::services::config::{gc_from_str, gc_to_str};
 use instance::GC;
 
@@ -133,7 +133,7 @@ impl<'a> SettingsGame<'a> {
         let size_row = row![
             Input::new(tokens)
                 .input_width(FIELD_WIDTH)
-                .placeholder(i18n::w())
+                .placeholder(game::w())
                 .number_only(true)
                 .input_enabled(!self.config.launch_fullscreen)
                 .value(self.config.launch_width)
@@ -142,14 +142,14 @@ impl<'a> SettingsGame<'a> {
             iced::widget::Space::new().width(Length::Fixed(SPACER_16)),
             Input::new(tokens)
                 .input_width(FIELD_WIDTH)
-                .placeholder(i18n::h())
+                .placeholder(game::h())
                 .number_only(true)
                 .input_enabled(!self.config.launch_fullscreen)
                 .value(self.config.launch_height)
                 .on_input(Message::LaunchHeight)
                 .view(),
             iced::widget::Space::new().width(Length::Fixed(SPACER_8)),
-            side_label(tokens, format!("{}: ", i18n::fullscreen())),
+            side_label(tokens, format!("{}: ", game::fullscreen())),
             Switch::new(tokens)
                 .checked(self.config.launch_fullscreen)
                 .on_toggle(Message::LaunchFullscreen(!self.config.launch_fullscreen)),
@@ -159,10 +159,10 @@ impl<'a> SettingsGame<'a> {
         let basics = SettingGroup::new(
             tokens,
             [
-                SettingItem::new(tokens, i18n::game_window_size())
+                SettingItem::new(tokens, game::game_window_size())
                     .group_first(true)
                     .trailing(size_row),
-                SettingItem::new(tokens, i18n::quit_launcher_after_launching_game())
+                SettingItem::new(tokens, game::quit_launcher_after_launching_game())
                     .group_last(true)
                     .trailing(
                         Switch::new(tokens)
@@ -171,7 +171,7 @@ impl<'a> SettingsGame<'a> {
                     ),
             ],
         )
-        .title(i18n::basic_settings());
+        .title(game::basic_settings());
 
         let heap_row = row![
             Input::new(tokens)
@@ -189,27 +189,27 @@ impl<'a> SettingsGame<'a> {
         let memory = SettingGroup::new(
             tokens,
             [
-                SettingItem::new(tokens, i18n::auto_allocate_memory())
+                SettingItem::new(tokens, game::auto_allocate_memory())
                     .group_first(true)
                     .trailing(
                         Switch::new(tokens)
                             .checked(self.config.auto_memory)
                             .on_toggle(Message::AutoMemory(!self.config.auto_memory)),
                     ),
-                SettingItem::new(tokens, i18n::manual_memory_allocation())
-                    .description(i18n::manually_set_the_maximum_java_heap_size())
+                SettingItem::new(tokens, game::manual_memory_allocation())
+                    .description(game::manually_set_the_maximum_java_heap_size())
                     .group_last(true)
                     .item_disabled(self.config.auto_memory)
                     .trailing(heap_row),
             ],
         )
-        .title(i18n::memory());
+        .title(game::memory());
 
-        let advanced = SettingCollapse::new(tokens, i18n::advanced_launch_options())
+        let advanced = SettingCollapse::new(tokens, game::advanced_launch_options())
             .resetable(self.advanced_changed())
             .on_reset(|| Message::ResetAdvanced)
             .push(
-                SettingItem::new(tokens, i18n::java_garbage_collector()).trailing(
+                SettingItem::new(tokens, game::java_garbage_collector()).trailing(
                     Select::new(tokens, self.collectors)
                         .display_name(self.collectors)
                         .value(gc_to_str(&self.config.gc))
@@ -219,50 +219,50 @@ impl<'a> SettingsGame<'a> {
             )
             .push(advanced_text_row(
                 tokens,
-                i18n::extra_jvm_arguments(),
-                i18n::appended_after_default_jvm_arguments(),
+                game::extra_jvm_arguments(),
+                game::appended_after_default_jvm_arguments(),
                 self.config.extra_jvm_args,
                 Message::ExtraJvmArgs,
             ))
             .push(advanced_text_row(
                 tokens,
-                i18n::extra_game_arguments(),
-                i18n::additional_arguments_for_the_game(),
+                game::extra_game_arguments(),
+                game::additional_arguments_for_the_game(),
                 self.config.extra_mc_args,
                 Message::ExtraMcArgs,
             ))
             .push(advanced_text_row(
                 tokens,
-                i18n::extra_class_paths(),
-                i18n::separated_by_semicolons_on_windows_colons_on_other_systems(),
+                game::extra_class_paths(),
+                game::separated_by_semicolons_on_windows_colons_on_other_systems(),
                 self.config.extra_class_paths,
                 Message::ExtraClassPaths,
             ))
             .push(advanced_text_row(
                 tokens,
-                i18n::execute_before_launch(),
-                i18n::added_before_the_launch_command(),
+                game::execute_before_launch(),
+                game::added_before_the_launch_command(),
                 self.config.before_launch,
                 Message::BeforeLaunch,
             ))
             .push(advanced_text_row(
                 tokens,
-                i18n::wrap_command(),
-                i18n::added_at_the_beginning_of_the_launch_command(),
+                game::wrap_command(),
+                game::added_at_the_beginning_of_the_launch_command(),
                 self.config.wrap_command,
                 Message::WrapCommand,
             ))
             .push(advanced_text_row(
                 tokens,
-                i18n::execute_after_launch(),
-                i18n::added_at_the_end_of_the_launch_script(),
+                game::execute_after_launch(),
+                game::added_at_the_end_of_the_launch_script(),
                 self.config.after_launch,
                 Message::AfterLaunch,
             ))
             .push(
-                SettingItem::new(tokens, i18n::ignore_invalid_minecraft_certificates())
+                SettingItem::new(tokens, game::ignore_invalid_minecraft_certificates())
                     .description(
-                        i18n::adds_dfml_ignoreinvalidminecraftcertificates_true_to_jvm_arguments(),
+                        game::adds_dfml_ignoreinvalidminecraftcertificates_true_to_jvm_arguments(),
                     )
                     .trailing(
                         Switch::new(tokens)
@@ -273,8 +273,8 @@ impl<'a> SettingsGame<'a> {
                     ),
             )
             .push(
-                SettingItem::new(tokens, i18n::ignore_patch_discrepancies())
-                    .description(i18n::adds_dfml_ignorepatchdiscrepancies_true_to_jvm_arguments())
+                SettingItem::new(tokens, game::ignore_patch_discrepancies())
+                    .description(game::adds_dfml_ignorepatchdiscrepancies_true_to_jvm_arguments())
                     .trailing(
                         Switch::new(tokens)
                             .checked(self.config.ignore_patch_discrepancies)
@@ -284,7 +284,7 @@ impl<'a> SettingsGame<'a> {
                     ),
             )
             .push(
-                SettingItem::new(tokens, i18n::skip_game_file_check())
+                SettingItem::new(tokens, game::skip_game_file_check())
                     .group_last(true)
                     .trailing(
                         Switch::new(tokens)

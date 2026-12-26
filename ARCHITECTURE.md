@@ -31,8 +31,8 @@ Each layer calls the one below it and nothing else.
 
 The design system is a module of its own, `app/src/graphics/`: it holds no
 application state, so it can be checked on its own and does not depend on `app`. The assets
-(`app/src/assets/`) and the static translation tables (`app/src/i18n/`, one module per interface
-area) sit inside the frontend: `assets/mod.rs` exports the embedded bytes, and `i18n/mod.rs` exports
+(`app/src/assets/`) and the static translation tables (`app/src/localization/`, one module per interface
+area) sit inside the frontend: `assets/mod.rs` exports the embedded bytes, and `localization/mod.rs` exports
 `Lang` and the lookups. `build.rs` reads the icon SVGs from `app/src/assets/` at build time.
 
 A widget reports what happened and its feature controller decides what it means: a screen's
@@ -99,8 +99,8 @@ to reset a debug install.
 - **`app/src/assets/`** — the icon set, the images, the fonts and the default skins. `assets/mod.rs`
   exports the bytes the binary embeds; the icon SVGs are read by `app/build.rs`, not shipped as
   files.
-- **`app/src/i18n/`** — the twelve languages as static Rust tables, one module per interface area;
-  `i18n/mod.rs` holds `Lang`, the active-language lookup and placeholder filling.
+- **`app/src/localization/`** — the twelve languages as static Rust tables, one module per interface area;
+  `localization/mod.rs` holds `Lang`, the active-language lookup and placeholder filling.
 - **`crates/*/`** — Rust domain crates, one per capability, independent of the UI. The interface
   talks to them directly; there is no IPC layer.
 - **`packaging/`** — see [`packaging/README.md`](./packaging/README.md).

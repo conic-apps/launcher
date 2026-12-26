@@ -649,7 +649,7 @@ impl<'a> GameFooterBar<'a> {
         let saves = ContentTile::new()
             .icon(ICON_SAVE)
             .accent(tokens.green)
-            .label(crate::i18n::game::game_footer_bar::saves())
+            .label(crate::localization::game::game_footer_bar::saves())
             .disabled(!self.has_current)
             .on_press(Message::OpenContent(ContentKind::Saves));
 
@@ -657,14 +657,14 @@ impl<'a> GameFooterBar<'a> {
         let mods = ContentTile::new()
             .icon(ICON_MODS)
             .accent(tokens.blue)
-            .label(crate::i18n::game::game_footer_bar::mods())
+            .label(crate::localization::game::game_footer_bar::mods())
             .disabled(!self.has_current || !self.has_loader)
             .on_press(Message::OpenContent(ContentKind::Mods));
 
         let resourcepacks = ContentTile::new()
             .icon(ICON_PACKS)
             .accent(tokens.mauve)
-            .label(crate::i18n::game::game_footer_bar::resource_packs())
+            .label(crate::localization::game::game_footer_bar::resource_packs())
             .disabled(!self.has_current)
             .on_press(Message::OpenContent(ContentKind::ResourcePacks));
 
@@ -700,7 +700,7 @@ impl<'a> GameFooterBar<'a> {
         let new_instance = FooterButton::new()
             .icon(ICON_ADD)
             .show_label(true)
-            .label(crate::i18n::game::game_footer_bar::new_instance())
+            .label(crate::localization::game::game_footer_bar::new_instance())
             .on_press(Message::NewInstance);
 
         let packs = FooterButton::new()

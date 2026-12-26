@@ -1088,7 +1088,7 @@ mod tests {
     /// The drawer's eight titles are in order.
     #[test]
     fn the_drawer_carries_the_eight_titles() {
-        use crate::i18n::settings::overlay as text;
+        use crate::localization::settings::overlay as text;
 
         assert_eq!(text::general(), "General");
         assert_eq!(text::about(), "About");

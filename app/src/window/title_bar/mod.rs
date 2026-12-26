@@ -247,7 +247,7 @@ impl TitleBar {
         content =
             content.push(iced::widget::Space::new().width(Length::Fixed(COMMAND_PALETTE_GAP)));
         content = content.push(
-            CommandPaletteButton::new(tokens, crate::i18n::title_bar::title_bar::action())
+            CommandPaletteButton::new(tokens, crate::localization::title_bar::title_bar::action())
                 .hotkey(&self.data.command_palette_hotkey)
                 .active(self.data.command_palette_open)
                 .on_press(WindowMessage::TitleBar(Message::OpenCommandPalette))
@@ -259,13 +259,13 @@ impl TitleBar {
         let status_hint = match self.data.account_status {
             AccountStatus::Idle => "",
             AccountStatus::Refreshing => {
-                crate::i18n::title_bar::title_bar_account_button::connecting()
+                crate::localization::title_bar::title_bar_account_button::connecting()
             }
             AccountStatus::Failed => {
-                crate::i18n::title_bar::title_bar_account_button::attempting_to_reconnect()
+                crate::localization::title_bar::title_bar_account_button::attempting_to_reconnect()
             }
             AccountStatus::NeedsLogin => {
-                crate::i18n::title_bar::title_bar_account_button::login_expired()
+                crate::localization::title_bar::title_bar_account_button::login_expired()
             }
         };
         let chip = TitleBarAccountButton::new(
@@ -316,13 +316,13 @@ impl TitleBar {
             TitleBarActionButton::new(tokens, "settings")
                 .stroke_width(STROKED_ICON_WIDTH)
                 .selected(self.data.settings_open)
-                .label(crate::i18n::title_bar::title_bar::settings())
+                .label(crate::localization::title_bar::title_bar::settings())
                 .on_press(WindowMessage::TitleBar(Message::OpenSettings))
                 .view(),
             iced::widget::Space::new().width(Length::Fixed(LEFT_ACTION_GAP)),
             TitleBarActionButton::new(tokens, "house")
                 .stroke_width(STROKED_ICON_WIDTH)
-                .label(crate::i18n::title_bar::title_bar::home())
+                .label(crate::localization::title_bar::title_bar::home())
                 .on_press(WindowMessage::TitleBar(Message::OpenHome))
                 .view(),
         ]
@@ -343,7 +343,7 @@ impl TitleBar {
             TitleBarActionButton::new(tokens, "globe")
                 .stroke_width(STROKED_ICON_WIDTH)
                 .selected(self.data.multiplayer_open)
-                .label(crate::i18n::title_bar::title_bar::multiplayer())
+                .label(crate::localization::title_bar::title_bar::multiplayer())
                 .on_press(WindowMessage::TitleBar(Message::OpenMultiplayer))
                 .view(),
         );
@@ -351,7 +351,7 @@ impl TitleBar {
             TitleBarActionButton::new(tokens, "newspaper")
                 .stroke_width(STROKED_ICON_WIDTH)
                 .selected(self.data.news_open)
-                .label(crate::i18n::title_bar::title_bar::news())
+                .label(crate::localization::title_bar::title_bar::news())
                 .on_press(WindowMessage::TitleBar(Message::OpenNews))
                 .view(),
         );
@@ -360,7 +360,7 @@ impl TitleBar {
             actions = actions.push(
                 TitleBarActionButton::new(tokens, "musical-notes")
                     .stroke_width(STROKED_ICON_WIDTH)
-                    .label(crate::i18n::title_bar::title_bar::music())
+                    .label(crate::localization::title_bar::title_bar::music())
                     .on_press(WindowMessage::TitleBar(Message::ToggleMusic))
                     .view(),
             );
@@ -370,7 +370,7 @@ impl TitleBar {
             TitleBarActionButton::new(tokens, "bell")
                 .stroke_width(STROKED_ICON_WIDTH)
                 .selected(self.data.notifications_open)
-                .label(crate::i18n::title_bar::title_bar::notifications())
+                .label(crate::localization::title_bar::title_bar::notifications())
                 .on_press(WindowMessage::TitleBar(Message::OpenNotifications))
                 .view(),
         );

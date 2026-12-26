@@ -76,15 +76,15 @@ const SHOW_EASING: Easing = Easing::Custom(spring);
 const LEAVE_EASING: Easing = Easing::Custom(leave);
 
 fn failed_title() -> &'static str {
-    crate::i18n::common::empty_state::search_failed_please_try_again()
+    crate::localization::common::empty_state::search_failed_please_try_again()
 }
 
 fn empty_title() -> &'static str {
-    crate::i18n::common::empty_state::no_results_match_the_current_filter()
+    crate::localization::common::empty_state::no_results_match_the_current_filter()
 }
 
 fn retry_label() -> &'static str {
-    crate::i18n::common::empty_state::click_here_to_retry()
+    crate::localization::common::empty_state::click_here_to_retry()
 }
 
 /// The "nothing here" placeholder, and the failure variant with its retry.

@@ -19,7 +19,7 @@ use crate::graphics::widgets::{
     AppIcon, Button, Input, InstanceCard, ModLoaderKind, ScrollView, Select, SettingCollapse,
     SettingGroup, SettingItem, SliderBar, Switch,
 };
-use crate::i18n::instance_settings::instance_settings as i18n;
+use crate::localization::instance_settings::instance_settings;
 use crate::services::config::{gc_from_str, gc_to_str};
 use instance::GC;
 
@@ -164,7 +164,11 @@ impl<'a> InstanceSettings<'a> {
                 .align_y(iced::Alignment::Center)
                 .spacing(TITLE_BAR_GAP)
                 .push(AppIcon::new(tokens, "settings").size(TITLE_ICON).view())
-                .push(text(i18n::instance_settings()).size(TITLE_SIZE).color(ink)),
+                .push(
+                    text(instance_settings::instance_settings())
+                        .size(TITLE_SIZE)
+                        .color(ink),
+                ),
         )
         .width(Length::Fill)
         .height(Length::Fixed(TITLE_BAR_HEIGHT))
@@ -238,7 +242,7 @@ impl<'a> InstanceSettings<'a> {
     fn background_group(&self, tokens: Tokens) -> Element<'a, Message> {
         let config = &self.config;
 
-        let mut pick = SettingItem::new(tokens, i18n::set_background_image())
+        let mut pick = SettingItem::new(tokens, instance_settings::set_background_image())
             .icon("image")
             .group_first(true)
             // The chevron replaces the row's contents, so the button shows
@@ -248,13 +252,13 @@ impl<'a> InstanceSettings<'a> {
 
         if config.has_background {
             pick = pick.trailing(
-                Button::new(tokens, i18n::remove_image())
+                Button::new(tokens, instance_settings::remove_image())
                     .text_color(tokens.red)
                     .on_press(Message::RemoveBackground),
             );
         }
 
-        let dim = SettingItem::new(tokens, i18n::background_dim())
+        let dim = SettingItem::new(tokens, instance_settings::background_dim())
             .description(format!("{}%", config.background_darkness))
             .item_disabled(!config.has_background)
             .trailing(
@@ -268,7 +272,7 @@ impl<'a> InstanceSettings<'a> {
 
         let as_background = SettingItem::new(
             tokens,
-            i18n::use_instance_background_as_launcher_background(),
+            instance_settings::use_instance_background_as_launcher_background(),
         )
         .group_last(true)
         .item_disabled(!config.has_background)
@@ -290,8 +294,8 @@ impl<'a> InstanceSettings<'a> {
             .group_first(true)
             .group_last(true)
             .icon("minecraft")
-            .description(i18n::selected().replace(
-                crate::i18n::notifications::notification_text::value(),
+            .description(instance_settings::selected().replace(
+                crate::localization::notifications::notification_text::value(),
                 self.config.minecraft_version,
             ))
             .navigable(true);
@@ -302,15 +306,18 @@ impl<'a> InstanceSettings<'a> {
     fn specific_group(&self, tokens: Tokens) -> Element<'a, Message> {
         let enable = self.config.enable_specific;
 
-        let row = SettingItem::new(tokens, i18n::enable_instance_specific_settings())
-            .group_first(true)
-            .group_last(true)
-            .icon("settings")
-            .trailing(
-                Switch::new(tokens)
-                    .checked(enable)
-                    .on_toggle(Message::SpecificToggled(!enable)),
-            );
+        let row = SettingItem::new(
+            tokens,
+            instance_settings::enable_instance_specific_settings(),
+        )
+        .group_first(true)
+        .group_last(true)
+        .icon("settings")
+        .trailing(
+            Switch::new(tokens)
+                .checked(enable)
+                .on_toggle(Message::SpecificToggled(!enable)),
+        );
 
         SettingGroup::new(tokens, [row]).into()
     }
@@ -326,7 +333,7 @@ impl<'a> InstanceSettings<'a> {
             .push(
                 Input::new(tokens)
                     .input_width(SMALL_INPUT)
-                    .placeholder(i18n::w())
+                    .placeholder(instance_settings::w())
                     .number_only(true)
                     // Disabled by the launcher's fullscreen setting, not the
                     // instance's.
@@ -339,7 +346,7 @@ impl<'a> InstanceSettings<'a> {
             .push(
                 Input::new(tokens)
                     .input_width(SMALL_INPUT)
-                    .placeholder(i18n::h())
+                    .placeholder(instance_settings::h())
                     .number_only(true)
                     .input_enabled(!config.launch_fullscreen)
                     .value(config.height)
@@ -348,7 +355,7 @@ impl<'a> InstanceSettings<'a> {
             )
             .push(Space::new().width(Length::Fixed(NARROW_GAP)))
             .push(
-                text(format!("{}:", i18n::fullscreen()))
+                text(format!("{}:", instance_settings::fullscreen()))
                     .size(INLINE_LABEL_SIZE)
                     .font(tokens.body_font())
                     .color(ink),
@@ -359,18 +366,22 @@ impl<'a> InstanceSettings<'a> {
                     .on_toggle(Message::FullscreenToggled(!config.fullscreen)),
             );
 
-        let window = SettingItem::new(tokens, i18n::window_size())
+        let window = SettingItem::new(tokens, instance_settings::window_size())
             .group_first(true)
-            .description(i18n::initial_game_window_size())
+            .description(instance_settings::initial_game_window_size())
             .trailing(sizes);
 
-        let quit = SettingItem::new(tokens, i18n::quit_launcher_after_launching_game()).trailing(
+        let quit = SettingItem::new(
+            tokens,
+            instance_settings::quit_launcher_after_launching_game(),
+        )
+        .trailing(
             Switch::new(tokens)
                 .checked(config.quit_after_launch)
                 .on_toggle(Message::QuitAfterLaunchToggled(!config.quit_after_launch)),
         );
 
-        let skip = SettingItem::new(tokens, i18n::skip_game_file_check())
+        let skip = SettingItem::new(tokens, instance_settings::skip_game_file_check())
             .group_last(true)
             .trailing(
                 Switch::new(tokens)
@@ -379,7 +390,7 @@ impl<'a> InstanceSettings<'a> {
             );
 
         SettingGroup::new(tokens, [window, quit, skip])
-            .title(i18n::launch_options())
+            .title(instance_settings::launch_options())
             .group_disabled(!config.specific_enabled())
             .into()
     }
@@ -390,7 +401,7 @@ impl<'a> InstanceSettings<'a> {
         let mut ink = tokens.default_text_color;
         ink.a = INK_ALPHA;
 
-        let auto = SettingItem::new(tokens, i18n::auto_allocate_memory())
+        let auto = SettingItem::new(tokens, instance_settings::auto_allocate_memory())
             .group_first(true)
             .trailing(
                 Switch::new(tokens)
@@ -398,9 +409,9 @@ impl<'a> InstanceSettings<'a> {
                     .on_toggle(Message::AutoMemoryToggled(!config.auto_memory)),
             );
 
-        let manual = SettingItem::new(tokens, i18n::manual_memory_allocation())
+        let manual = SettingItem::new(tokens, instance_settings::manual_memory_allocation())
             .group_last(true)
-            .description(i18n::manually_set_the_maximum_java_heap_size())
+            .description(instance_settings::manually_set_the_maximum_java_heap_size())
             .item_disabled(config.auto_memory)
             .trailing(
                 Row::new()
@@ -424,7 +435,7 @@ impl<'a> InstanceSettings<'a> {
             );
 
         SettingGroup::new(tokens, [auto, manual])
-            .title(i18n::memory())
+            .title(instance_settings::memory())
             .group_disabled(!config.specific_enabled())
             .into()
     }
@@ -433,64 +444,64 @@ impl<'a> InstanceSettings<'a> {
     fn advanced_group(&self, tokens: Tokens) -> Element<'a, Message> {
         let config = &self.config;
 
-        let gc = SettingItem::new(tokens, i18n::java_garbage_collector()).trailing(
+        let gc = SettingItem::new(tokens, instance_settings::java_garbage_collector()).trailing(
             Select::new(tokens, gc_options())
                 .value(config.gc.as_ref().map(gc_to_str).unwrap_or(""))
                 .on_selected(|name| Message::GcSelected(gc_from_str(&name)))
                 .view(),
         );
 
-        let mut collapse = SettingCollapse::new(tokens, i18n::advanced_launch_options())
+        let mut collapse = SettingCollapse::new(tokens, instance_settings::advanced_launch_options())
             .collapse_disabled(!config.specific_enabled())
             .resetable(config.advanced_changed())
             .on_reset(|| Message::AdvancedReset)
             .push(gc)
             .push(text_row(
                 tokens,
-                i18n::extra_jvm_arguments(),
-                i18n::appended_after_default_jvm_arguments(),
+                instance_settings::extra_jvm_arguments(),
+                instance_settings::appended_after_default_jvm_arguments(),
                 config.extra_jvm_args,
                 Message::ExtraJvmArgsChanged,
             ))
             .push(text_row(
                 tokens,
-                i18n::extra_game_arguments(),
-                i18n::additional_arguments_for_the_game(),
+                instance_settings::extra_game_arguments(),
+                instance_settings::additional_arguments_for_the_game(),
                 config.extra_mc_args,
                 Message::ExtraMcArgsChanged,
             ))
             .push(text_row(
                 tokens,
-                i18n::extra_class_paths(),
-                i18n::separated_by_semicolons_on_windows_colons_on_other_systems(),
+                instance_settings::extra_class_paths(),
+                instance_settings::separated_by_semicolons_on_windows_colons_on_other_systems(),
                 config.extra_class_paths,
                 Message::ExtraClassPathsChanged,
             ))
             .push(text_row(
                 tokens,
-                i18n::execute_before_launch(),
-                i18n::added_before_the_launch_command(),
+                instance_settings::execute_before_launch(),
+                instance_settings::added_before_the_launch_command(),
                 config.before_launch,
                 Message::BeforeLaunchChanged,
             ))
             .push(text_row(
                 tokens,
-                i18n::wrap_command(),
-                i18n::added_at_the_beginning_of_the_launch_command(),
+                instance_settings::wrap_command(),
+                instance_settings::added_at_the_beginning_of_the_launch_command(),
                 config.wrap_command,
                 Message::WrapCommandChanged,
             ))
             .push(text_row(
                 tokens,
-                i18n::execute_after_launch(),
-                i18n::added_at_the_end_of_the_launch_script(),
+                instance_settings::execute_after_launch(),
+                instance_settings::added_at_the_end_of_the_launch_script(),
                 config.after_launch,
                 Message::AfterLaunchChanged,
             ))
             .push(
-                SettingItem::new(tokens, i18n::ignore_invalid_minecraft_certificates())
+                SettingItem::new(tokens, instance_settings::ignore_invalid_minecraft_certificates())
                     .description(
-                        i18n::adds_dfml_ignoreinvalidminecraftcertificates_true_to_jvm_arguments(),
+                        instance_settings::adds_dfml_ignoreinvalidminecraftcertificates_true_to_jvm_arguments(),
                     )
                     .trailing(
                         Switch::new(tokens)
@@ -501,9 +512,9 @@ impl<'a> InstanceSettings<'a> {
                     ),
             )
             .push(
-                SettingItem::new(tokens, i18n::ignore_patch_discrepancies())
+                SettingItem::new(tokens, instance_settings::ignore_patch_discrepancies())
                     .group_last(true)
-                    .description(i18n::adds_dfml_ignorepatchdiscrepancies_true_to_jvm_arguments())
+                    .description(instance_settings::adds_dfml_ignorepatchdiscrepancies_true_to_jvm_arguments())
                     .trailing(
                         Switch::new(tokens)
                             .checked(config.ignore_patch_discrepancies)
@@ -520,40 +531,40 @@ impl<'a> InstanceSettings<'a> {
 
     /// The two maintenance rows.
     fn maintenance_group(&self, tokens: Tokens) -> Element<'a, Message> {
-        let logs = SettingItem::new(tokens, i18n::view_game_logs())
+        let logs = SettingItem::new(tokens, instance_settings::view_game_logs())
             .group_first(true)
-            .description(i18n::opens_the_instance_s_logs_folder())
+            .description(instance_settings::opens_the_instance_s_logs_folder())
             .icon("folder-outline")
             .navigable(true)
             .on_press(Message::OpenGameLogFolder);
 
-        let repair = SettingItem::new(tokens, i18n::repair_install())
+        let repair = SettingItem::new(tokens, instance_settings::repair_install())
             .group_last(true)
             .description(
-                i18n::verifies_and_re_downloads_the_game_files_it_does_not_start_the_game(),
+                instance_settings::verifies_and_re_downloads_the_game_files_it_does_not_start_the_game(),
             )
             .icon("build")
             .navigable(true)
             .on_press(Message::RepairInstall);
 
         SettingGroup::new(tokens, [logs, repair])
-            .title(i18n::maintenance())
+            .title(instance_settings::maintenance())
             .into()
     }
 
     /// The danger group: deleting the instance, and a reset row that is
     /// navigable and inert — no handler is bound to it.
     fn danger_group(&self, tokens: Tokens) -> Element<'a, Message> {
-        let delete = SettingItem::new(tokens, i18n::delete_instance())
+        let delete = SettingItem::new(tokens, instance_settings::delete_instance())
             .group_first(true)
-            .description(i18n::deleting_this_instance_will_permanently_lose_all_saves_resource_packs_and_other_game_data())
+            .description(instance_settings::deleting_this_instance_will_permanently_lose_all_saves_resource_packs_and_other_game_data())
             .icon("trash")
             .navigable(true)
             .on_press(Message::OpenDelete);
 
-        let reset = SettingItem::new(tokens, i18n::reset_instance())
+        let reset = SettingItem::new(tokens, instance_settings::reset_instance())
             .group_last(true)
-            .description(i18n::resetting_this_instance_will_lose_all_saves_resource_packs_and_other_game_data_only_instance_configuration_will_be_preserved())
+            .description(instance_settings::resetting_this_instance_will_lose_all_saves_resource_packs_and_other_game_data_only_instance_configuration_will_be_preserved())
             .icon("refresh")
             .navigable(true);
 

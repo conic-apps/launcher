@@ -179,7 +179,7 @@ impl<'a> SetupImportInstances<'a> {
             self.release_error,
             self.creating_release,
             self.created_release,
-            crate::i18n::setup::setup_import_instances::create_instance_with_latest_release(),
+            crate::localization::setup::setup_import_instances::create_instance_with_latest_release(),
         ))
         .error(self.release_error)
         .inactive(self.creating_release || self.release_error)
@@ -190,7 +190,7 @@ impl<'a> SetupImportInstances<'a> {
             self.snapshot_error,
             self.creating_snapshot,
             self.created_snapshot,
-            crate::i18n::setup::setup_import_instances::create_instance_with_latest_snapshot(),
+            crate::localization::setup::setup_import_instances::create_instance_with_latest_snapshot(),
         ))
         .error(self.snapshot_error)
         .inactive(self.creating_snapshot || self.snapshot_error)
@@ -198,16 +198,16 @@ impl<'a> SetupImportInstances<'a> {
         .view(tokens);
 
         column![
-            WizardTitle::new(crate::i18n::setup::setup_import_instances::import_instances()).view(tokens),
+            WizardTitle::new(crate::localization::setup::setup_import_instances::import_instances()).view(tokens),
             WizardMessage::new(
-                crate::i18n::setup::setup_import_instances::import_previously_played_instances_from_other_launchers_to_get_started_quickly()
+                crate::localization::setup::setup_import_instances::import_previously_played_instances_from_other_launchers_to_get_started_quickly()
             )
             .view(tokens),
             margin(),
-            centred(ImportButton::new(crate::i18n::setup::setup_import_instances::import_instances()).view(tokens)),
+            centred(ImportButton::new(crate::localization::setup::setup_import_instances::import_instances()).view(tokens)),
             margin(),
             WizardMessage::new(
-                crate::i18n::setup::setup_import_instances::if_you_re_new_to_minecraft_you_can_also_create_a_blank_instance_with_the_latest_version_right_away()
+                crate::localization::setup::setup_import_instances::if_you_re_new_to_minecraft_you_can_also_create_a_blank_instance_with_the_latest_version_right_away()
             )
             .view(tokens),
             margin(),
@@ -229,9 +229,9 @@ impl Default for SetupImportInstances<'_> {
 /// created, or its own name.
 fn create_label<'a>(error: bool, creating: bool, created: &'a str, idle: &'a str) -> &'a str {
     if error {
-        crate::i18n::setup::setup_import_instances::an_error_occurred()
+        crate::localization::setup::setup_import_instances::an_error_occurred()
     } else if creating {
-        crate::i18n::setup::setup_import_instances::creating()
+        crate::localization::setup::setup_import_instances::creating()
     } else if created.is_empty() {
         idle
     } else {

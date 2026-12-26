@@ -126,36 +126,36 @@ const PLAYLIST_ITEM_RADIUS: f32 = 8.0;
 
 /// The empty-state labels, translated.
 fn no_music() -> &'static str {
-    crate::i18n::music::music_player_overlay::no_music()
+    crate::localization::music::music_player_overlay::no_music()
 }
 fn nothing_here() -> &'static str {
-    crate::i18n::music::music_player_overlay::nothing_here()
+    crate::localization::music::music_player_overlay::nothing_here()
 }
 
 /// The accessible and transport labels, translated.
 fn shuffle() -> &'static str {
-    crate::i18n::music::music_player_overlay::shuffle()
+    crate::localization::music::music_player_overlay::shuffle()
 }
 fn repeat() -> &'static str {
-    crate::i18n::music::music_player_overlay::repeat()
+    crate::localization::music::music_player_overlay::repeat()
 }
 fn previous() -> &'static str {
-    crate::i18n::music::music_player_overlay::previous()
+    crate::localization::music::music_player_overlay::previous()
 }
 fn next() -> &'static str {
-    crate::i18n::music::music_player_overlay::next()
+    crate::localization::music::music_player_overlay::next()
 }
 fn open_folder() -> &'static str {
-    crate::i18n::music::music_player_overlay::open_music_folder()
+    crate::localization::music::music_player_overlay::open_music_folder()
 }
 fn playlist() -> &'static str {
-    crate::i18n::music::music_player_overlay::playlist()
+    crate::localization::music::music_player_overlay::playlist()
 }
 fn play() -> &'static str {
-    crate::i18n::music::music_player_overlay::play()
+    crate::localization::music::music_player_overlay::play()
 }
 fn pause() -> &'static str {
-    crate::i18n::music::music_player_overlay::pause()
+    crate::localization::music::music_player_overlay::pause()
 }
 
 /// One player control.

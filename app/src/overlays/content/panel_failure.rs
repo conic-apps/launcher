@@ -12,7 +12,7 @@ use iced::{Background, Border, Color, Element, Length, Padding, Pixels, alignmen
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
-use crate::i18n::content::panel_failure as i18n;
+use crate::localization::content::panel_failure;
 
 const COVER: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);
 
@@ -73,14 +73,14 @@ impl PanelFailure {
                 .width(Length::Fill)
                 .align_x(alignment::Horizontal::Center)
                 .align_y(alignment::Vertical::Top),
-            text(i18n::connection_failed())
+            text(panel_failure::connection_failed())
                 .size(Pixels(HEADLINE_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())
                 .color(tokens.red)
                 .width(Length::Fill)
                 .align_x(alignment::Horizontal::Center),
-            text(i18n::check_your_connection_then_click_here_to_retry())
+            text(panel_failure::check_your_connection_then_click_here_to_retry())
                 .size(Pixels(HINT_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, HINT_ALPHA))

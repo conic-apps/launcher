@@ -19,7 +19,7 @@ behind the logo Explorer draws for the executable. The layer chain is drawn in
   `native/` what only the OS can answer. `shared.rs` is the state those controllers write and the
   screens read.
 - **`graphics/`** — the design system: tokens, styles and widgets with no application state.
-- **`i18n/`** — the interface's text: one static-Rust module per interface area, each holding a
+- **`localization/`** — the interface's text: one static-Rust module per interface area, each holding a
   table per sentence across all twelve bundled languages. `Lang` and the `_in(lang)` accessors carry
   the language; the no-argument accessors read the active one for components that cannot take it.
 - **`assets/`** — the icon SVGs, images, fonts and default skins, with `assets/mod.rs` exporting the

@@ -21,7 +21,7 @@ use iced::{
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::ScrollViewHorizontal;
-use crate::i18n::account::account_details as i18n;
+use crate::localization::account::account_details;
 
 const CELL: f32 = 11.0;
 const PITCH: f32 = 13.0;
@@ -160,13 +160,13 @@ impl<'a> AccountDetailsGraph<'a> {
                 .color(fade(tokens.default_text_color, LEGEND_ALPHA))
                 .wrapping(iced::widget::text::Wrapping::None)
                 .width(Length::Fill),
-            text(i18n::less())
+            text(account_details::less())
                 .size(Pixels(CAPTION_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, CAPTION_ALPHA))
                 .wrapping(iced::widget::text::Wrapping::None),
             swatches,
-            text(i18n::more())
+            text(account_details::more())
                 .size(Pixels(CAPTION_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, CAPTION_ALPHA))
@@ -223,10 +223,14 @@ fn weekday_column(tokens: Tokens) -> Element<'static, Message> {
     ];
 
     for row in 0..7 {
-        let label = [(1, i18n::mon()), (3, i18n::wed()), (5, i18n::fri())]
-            .iter()
-            .find(|(labelled, _)| *labelled == row)
-            .map(|(_, label)| *label);
+        let label = [
+            (1, account_details::mon()),
+            (3, account_details::wed()),
+            (5, account_details::fri()),
+        ]
+        .iter()
+        .find(|(labelled, _)| *labelled == row)
+        .map(|(_, label)| *label);
 
         gutter = gutter.push(match label {
             Some(label) => container(
@@ -269,13 +273,13 @@ fn level_color(tokens: Tokens, level: i32) -> Color {
 /// The "Launched this account {} times in the past year" sentence, with the count
 /// interpolated.
 fn launched_sentence(total_launches: i32) -> String {
-    crate::i18n::account::account_details::launched_this_account_times_in_the_past_year()
+    crate::localization::account::account_details::launched_this_account_times_in_the_past_year()
         .replace("{}", &total_launches.to_string())
 }
 
 /// The month caption sentence.
 fn month_label(month: i32) -> String {
-    crate::i18n::account::account_details::month_suffix().replace("{}", &month.to_string())
+    crate::localization::account::account_details::month_suffix().replace("{}", &month.to_string())
 }
 
 /// The cells and their month captions, placed by column and row.
@@ -374,7 +378,7 @@ mod tests {
         // The unit is the catalogue's: Chinese carries 月, English the number alone.
         assert_eq!(
             month_label(2),
-            crate::i18n::account::account_details::month_suffix().replace("{}", "2")
+            crate::localization::account::account_details::month_suffix().replace("{}", "2")
         );
         assert!(month_label(2).starts_with('2'));
     }

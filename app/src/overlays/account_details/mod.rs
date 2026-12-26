@@ -23,7 +23,7 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixel
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
-use crate::i18n::account::account_details as i18n;
+use crate::localization::account::account_details;
 
 pub use account_details_activity::{AccountActivity, AccountDetailsActivity, ActivityKind};
 pub use account_details_capes::{AccountDetailsCapes, CapeItem};
@@ -125,7 +125,7 @@ impl<'a> AccountDetails<'a> {
         let band = container(
             row![
                 AppIcon::new(tokens, "person-circle-outline").size(BAND_ICON),
-                text(i18n::account_details())
+                text(account_details::account_details())
                     .size(Pixels(BAND_TEXT))
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, BAND_ALPHA)),

@@ -27,7 +27,7 @@ use iced::{
     Rectangle, Shadow, Size, Theme, alignment, mouse, window,
 };
 
-use crate::i18n::game::quick_join_panel as i18n;
+use crate::localization::game::quick_join_panel;
 use iced::widget::Faded;
 
 const PANEL_PADDING: f32 = 14.0;
@@ -577,12 +577,12 @@ impl<'a> QuickJoinPanel<'a> {
     /// Two tabs, not a title and a switch: the list below is one of the two recent
     /// lists, and the underline is what says which one.
     fn header(&self, tokens: Tokens) -> Element<'a, Message> {
-        let worlds: Element<'a, Message> = text(i18n::recent_worlds())
+        let worlds: Element<'a, Message> = text(quick_join_panel::recent_worlds())
             .size(TAB_SIZE)
             .font(tokens.body_font())
             .wrapping(Wrapping::None)
             .into();
-        let servers: Element<'a, Message> = text(i18n::recent_servers())
+        let servers: Element<'a, Message> = text(quick_join_panel::recent_servers())
             .size(TAB_SIZE)
             .font(tokens.body_font())
             .wrapping(Wrapping::None)
@@ -622,7 +622,7 @@ impl<'a> QuickJoinPanel<'a> {
                 .color(tokens.overlay_1)
                 .view();
 
-            let message = text(i18n::quick_join_is_not_available_for_this_version())
+            let message = text(quick_join_panel::quick_join_is_not_available_for_this_version())
                 .size(PLACEHOLDER_SIZE)
                 .width(Length::Fixed(WARNING_TEXT_WIDTH))
                 .font(tokens.body_font())
@@ -642,9 +642,9 @@ impl<'a> QuickJoinPanel<'a> {
             .into()
         } else if items.is_empty() {
             let message = if self.mode == Kind::Server {
-                i18n::no_servers_yet()
+                quick_join_panel::no_servers_yet()
             } else {
-                i18n::no_worlds_yet()
+                quick_join_panel::no_worlds_yet()
             };
 
             container(

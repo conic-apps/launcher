@@ -287,14 +287,14 @@ fn project(snapshot: &TaskSnapshot) -> TaskItem {
 
 /// What the task is doing, with the subject interpolated.
 fn title_sentence(kind: TaskKind, subject: &str) -> String {
-    use crate::i18n::tasks::task_text as text;
+    use crate::localization::tasks::task_text as text;
 
     match kind {
-        TaskKind::ContentDownload => crate::i18n::fill(text::downloading_subject(), &[&subject]),
+        TaskKind::ContentDownload => crate::localization::fill(text::downloading_subject(), &[&subject]),
         TaskKind::ContentInstall | TaskKind::GameInstall => {
-            crate::i18n::fill(text::installing_subject(), &[&subject])
+            crate::localization::fill(text::installing_subject(), &[&subject])
         }
-        TaskKind::InstanceImport => crate::i18n::fill(text::importing_subject(), &[&subject]),
+        TaskKind::InstanceImport => crate::localization::fill(text::importing_subject(), &[&subject]),
         TaskKind::LibraryDownload => text::downloading_conic_nexus().to_owned(),
     }
 }
@@ -302,7 +302,7 @@ fn title_sentence(kind: TaskKind, subject: &str) -> String {
 /// The stage the task is in, unless a stop or the queue is what it is waiting
 /// on.
 fn detail_sentence(snapshot: &TaskSnapshot) -> String {
-    use crate::i18n::tasks::task_text as text;
+    use crate::localization::tasks::task_text as text;
 
     if snapshot.cancelling {
         return text::stopping().to_owned();
@@ -330,7 +330,7 @@ fn detail_sentence(snapshot: &TaskSnapshot) -> String {
 
 /// The sentence the stage names.
 fn stage_sentence(stage: TaskStage) -> &'static str {
-    use crate::i18n::tasks::task_text as text;
+    use crate::localization::tasks::task_text as text;
 
     match stage {
         TaskStage::Preparing => text::preparing(),

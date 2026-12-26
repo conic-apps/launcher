@@ -172,7 +172,7 @@ impl<'a> ModLoaderChoose<'a> {
         let search = search_box::view(
             tokens,
             self.search_query,
-            crate::i18n::create_instance::create_instance::search_versions(),
+            crate::localization::create_instance::create_instance::search_versions(),
             ModLoaderChooseMessage::SearchChanged,
         );
 

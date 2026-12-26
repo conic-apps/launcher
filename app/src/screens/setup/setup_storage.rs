@@ -70,7 +70,7 @@ impl<'a> SetupStorage<'a> {
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let rows: Vec<Element<'_, Message>> = vec![
-            SettingItem::new(tokens, crate::i18n::setup::setup_storage::launcher_data())
+            SettingItem::new(tokens, crate::localization::setup::setup_storage::launcher_data())
                 .description(self.launcher_location)
                 .navigable(true)
                 .description_lines(1)
@@ -79,7 +79,7 @@ impl<'a> SetupStorage<'a> {
                 .into(),
             SettingItem::new(
                 tokens,
-                crate::i18n::setup::setup_storage::minecraft_install(),
+                crate::localization::setup::setup_storage::minecraft_install(),
             )
             .description(self.minecraft_location)
             .navigable(true)
@@ -88,7 +88,7 @@ impl<'a> SetupStorage<'a> {
             .into(),
             SettingItem::new(
                 tokens,
-                crate::i18n::setup::setup_storage::instances_and_game_data(),
+                crate::localization::setup::setup_storage::instances_and_game_data(),
             )
             .description(self.instances_location)
             .navigable(true)
@@ -99,8 +99,8 @@ impl<'a> SetupStorage<'a> {
         ];
 
         column![
-            WizardTitle::new(crate::i18n::setup::setup_storage::data_storage()).view(tokens),
-            WizardMessage::new(crate::i18n::setup::setup_storage::choose_where_conic_launcher_keeps_its_data_you_can_change_this_later_in_settings())
+            WizardTitle::new(crate::localization::setup::setup_storage::data_storage()).view(tokens),
+            WizardMessage::new(crate::localization::setup::setup_storage::choose_where_conic_launcher_keeps_its_data_you_can_change_this_later_in_settings())
             .view(tokens),
             SettingGroup::new(tokens, rows),
         ]
