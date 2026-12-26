@@ -21,6 +21,7 @@ use iced::{
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::ScrollViewHorizontal;
+use crate::i18n::account::account_details as i18n;
 
 const CELL: f32 = 11.0;
 const PITCH: f32 = 13.0;
@@ -45,22 +46,6 @@ const SPACER_HEIGHT: f32 = 12.0;
 const LEGEND_SIZE: f32 = 12.0;
 const LEGEND_ALPHA: f32 = 0.65;
 const LEGEND_SWATCH: f32 = 10.0;
-
-fn less() -> &'static str {
-    crate::i18n::account::account_details::less()
-}
-fn more() -> &'static str {
-    crate::i18n::account::account_details::more()
-}
-
-/// Only rows 1, 3 and 5 are labelled, like GitHub's graph.
-fn weekdays() -> [(usize, &'static str); 3] {
-    [
-        (1, crate::i18n::account::account_details::mon()),
-        (3, crate::i18n::account::account_details::wed()),
-        (5, crate::i18n::account::account_details::fri()),
-    ]
-}
 
 /// One day of the contribution graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,13 +160,13 @@ impl<'a> AccountDetailsGraph<'a> {
                 .color(fade(tokens.default_text_color, LEGEND_ALPHA))
                 .wrapping(iced::widget::text::Wrapping::None)
                 .width(Length::Fill),
-            text(less())
+            text(i18n::less())
                 .size(Pixels(CAPTION_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, CAPTION_ALPHA))
                 .wrapping(iced::widget::text::Wrapping::None),
             swatches,
-            text(more())
+            text(i18n::more())
                 .size(Pixels(CAPTION_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, CAPTION_ALPHA))
@@ -238,7 +223,7 @@ fn weekday_column(tokens: Tokens) -> Element<'static, Message> {
     ];
 
     for row in 0..7 {
-        let label = weekdays()
+        let label = [(1, i18n::mon()), (3, i18n::wed()), (5, i18n::fri())]
             .iter()
             .find(|(labelled, _)| *labelled == row)
             .map(|(_, label)| *label);

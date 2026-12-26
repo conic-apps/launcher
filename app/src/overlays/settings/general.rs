@@ -15,50 +15,13 @@ use crate::graphics::widgets::controls::dropdown::{
     DropdownAction, DropdownOption, DropdownSelect,
 };
 use crate::graphics::widgets::{Select, SettingCollapse, SettingGroup, SettingItem};
+use crate::i18n::settings::general as i18n;
 
 /// The dropdown id of the language picker.
 pub const LANGUAGE_DROPDOWN: &str = "settings-language";
 
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
-
-fn language() -> &'static str {
-    crate::i18n::settings::general::language()
-}
-fn auto_update() -> &'static str {
-    crate::i18n::settings::general::auto_update()
-}
-fn update_channel() -> &'static str {
-    crate::i18n::settings::general::update_channel()
-}
-fn open_setup_wizard() -> &'static str {
-    crate::i18n::settings::general::open_setup_wizard()
-}
-
-fn package_manager() -> &'static str {
-    crate::i18n::settings::general::updates_are_provided_by_your_package_manager()
-}
-
-fn channel_description() -> &'static str {
-    crate::i18n::settings::general::controls_how_frequently_the_launcher_receives_updates()
-}
-
-fn follow_system() -> &'static str {
-    crate::i18n::settings::general::follow_system()
-}
-
-fn data_storage() -> &'static str {
-    crate::i18n::settings::general::data_storage()
-}
-fn launcher_data() -> &'static str {
-    crate::i18n::settings::general::launcher_data()
-}
-fn minecraft_install() -> &'static str {
-    crate::i18n::settings::general::minecraft_install()
-}
-fn instance_data() -> &'static str {
-    crate::i18n::settings::general::instances_and_game_data()
-}
 
 /// The language keys and their own names, in the option order.
 const LANGUAGE_KEYS: [(&str, &str); 12] = [
@@ -199,22 +162,22 @@ impl<'a> SettingsGeneral<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let language = SettingItem::new(tokens, language())
+        let language = SettingItem::new(tokens, i18n::language())
             .icon("language")
             .group_first(true)
             .trailing(
                 DropdownSelect::new(tokens, self.languages, Message::LanguageDropdown)
-                    .placeholder(follow_system())
+                    .placeholder(i18n::follow_system())
                     .value(self.config.language)
                     .opened(self.language_open)
                     .view(),
             );
 
-        let auto_update = SettingItem::new(tokens, auto_update())
+        let auto_update = SettingItem::new(tokens, i18n::auto_update())
             .description(if self.config.update_self_updating {
                 ""
             } else {
-                package_manager()
+                i18n::updates_are_provided_by_your_package_manager()
             })
             .item_disabled(!self.config.update_self_updating)
             .trailing(
@@ -223,8 +186,8 @@ impl<'a> SettingsGeneral<'a> {
                     .on_toggle(Message::AutoUpdate(!self.config.auto_update)),
             );
 
-        let channel = SettingItem::new(tokens, update_channel())
-            .description(channel_description())
+        let channel = SettingItem::new(tokens, i18n::update_channel())
+            .description(i18n::controls_how_frequently_the_launcher_receives_updates())
             .item_disabled(!self.config.auto_update || !self.config.update_self_updating)
             .trailing(
                 Select::new(tokens, self.channels)
@@ -236,7 +199,7 @@ impl<'a> SettingsGeneral<'a> {
                     .view(),
             );
 
-        let wizard = SettingItem::new(tokens, open_setup_wizard())
+        let wizard = SettingItem::new(tokens, i18n::open_setup_wizard())
             .group_last(true)
             .navigable(true)
             .on_press(Message::OpenSetupWizard);
@@ -245,23 +208,23 @@ impl<'a> SettingsGeneral<'a> {
 
         // These roots live outside `config.toml`, so changing one writes the
         // bootstrap file and asks for a restart.
-        let storage = SettingCollapse::new(tokens, data_storage())
+        let storage = SettingCollapse::new(tokens, i18n::data_storage())
             .push(
-                SettingItem::new(tokens, launcher_data())
+                SettingItem::new(tokens, i18n::launcher_data())
                     .description(self.config.launcher_location)
                     .description_lines(1)
                     .navigable(true)
                     .on_press(Message::PickDataLocation(DataRoot::Launcher)),
             )
             .push(
-                SettingItem::new(tokens, minecraft_install())
+                SettingItem::new(tokens, i18n::minecraft_install())
                     .description(self.config.minecraft_location)
                     .description_lines(1)
                     .navigable(true)
                     .on_press(Message::PickDataLocation(DataRoot::Minecraft)),
             )
             .push(
-                SettingItem::new(tokens, instance_data())
+                SettingItem::new(tokens, i18n::instances_and_game_data())
                     .description(self.config.instances_location)
                     .description_lines(1)
                     .group_last(true)

@@ -10,22 +10,7 @@ use iced::Element;
 use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
-
-fn title() -> &'static str {
-    crate::i18n::dialogs::confirm_quit_app::confirm_quit()
-}
-
-fn detail() -> &'static str {
-    crate::i18n::dialogs::confirm_quit_app::last_chance()
-}
-
-fn cancel() -> &'static str {
-    crate::i18n::dialogs::confirm_quit_app::wait_a_moment()
-}
-
-fn confirm() -> &'static str {
-    crate::i18n::dialogs::confirm_quit_app::let_me_out()
-}
+use crate::i18n::dialogs::confirm_quit_app as i18n;
 
 /// A "quit the app?" confirmation.
 #[derive(Default)]
@@ -47,10 +32,10 @@ impl ConfirmQuitApp {
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         ConfirmDialog::dangerous()
             .visible(self.visible)
-            .header(title())
-            .body(detail())
-            .cancel_text(cancel())
-            .confirm_text(confirm())
+            .header(i18n::confirm_quit())
+            .body(i18n::last_chance())
+            .cancel_text(i18n::wait_a_moment())
+            .confirm_text(i18n::let_me_out())
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm)
             .view(tokens)

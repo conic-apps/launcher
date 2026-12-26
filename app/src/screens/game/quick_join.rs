@@ -27,6 +27,7 @@ use iced::{
     Rectangle, Shadow, Size, Theme, alignment, mouse, window,
 };
 
+use crate::i18n::game::quick_join_panel as i18n;
 use iced::widget::Faded;
 
 const PANEL_PADDING: f32 = 14.0;
@@ -79,24 +80,6 @@ const PLACEHOLDER_SIZE: f32 = 12.0;
 const ICON_SERVER: &str = "server";
 const ICON_SAVE: &str = "save";
 const ICON_WARNING: &str = "warning";
-
-fn tab_worlds() -> &'static str {
-    crate::i18n::game::quick_join_panel::recent_worlds()
-}
-fn tab_servers() -> &'static str {
-    crate::i18n::game::quick_join_panel::recent_servers()
-}
-
-fn no_worlds() -> &'static str {
-    crate::i18n::game::quick_join_panel::no_worlds_yet()
-}
-fn no_servers() -> &'static str {
-    crate::i18n::game::quick_join_panel::no_servers_yet()
-}
-
-fn unavailable() -> &'static str {
-    crate::i18n::game::quick_join_panel::quick_join_is_not_available_for_this_version()
-}
 
 /// This panel's messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -594,12 +577,12 @@ impl<'a> QuickJoinPanel<'a> {
     /// Two tabs, not a title and a switch: the list below is one of the two recent
     /// lists, and the underline is what says which one.
     fn header(&self, tokens: Tokens) -> Element<'a, Message> {
-        let worlds: Element<'a, Message> = text(tab_worlds())
+        let worlds: Element<'a, Message> = text(i18n::recent_worlds())
             .size(TAB_SIZE)
             .font(tokens.body_font())
             .wrapping(Wrapping::None)
             .into();
-        let servers: Element<'a, Message> = text(tab_servers())
+        let servers: Element<'a, Message> = text(i18n::recent_servers())
             .size(TAB_SIZE)
             .font(tokens.body_font())
             .wrapping(Wrapping::None)
@@ -639,7 +622,7 @@ impl<'a> QuickJoinPanel<'a> {
                 .color(tokens.overlay_1)
                 .view();
 
-            let message = text(unavailable())
+            let message = text(i18n::quick_join_is_not_available_for_this_version())
                 .size(PLACEHOLDER_SIZE)
                 .width(Length::Fixed(WARNING_TEXT_WIDTH))
                 .font(tokens.body_font())
@@ -659,9 +642,9 @@ impl<'a> QuickJoinPanel<'a> {
             .into()
         } else if items.is_empty() {
             let message = if self.mode == Kind::Server {
-                no_servers()
+                i18n::no_servers_yet()
             } else {
-                no_worlds()
+                i18n::no_worlds_yet()
             };
 
             container(

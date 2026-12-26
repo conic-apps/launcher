@@ -13,30 +13,10 @@ use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{Select, SettingGroup, SettingItem, Switch};
+use crate::i18n::settings::accessibility as i18n;
 
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
-
-fn accessibility() -> &'static str {
-    crate::i18n::settings::accessibility::accessibility()
-}
-
-fn game_update_reminder() -> &'static str {
-    crate::i18n::settings::accessibility::game_update_reminder()
-}
-fn auto_game_lang() -> &'static str {
-    crate::i18n::settings::accessibility::auto_change_game_language()
-}
-fn auto_game_lang_description() -> &'static str {
-    crate::i18n::settings::accessibility::set_the_game_language_to_your_launcher_language_on_first_launch()
-}
-
-/// The second group's title, left untranslated.
-const A11Y_GROUP: &str = "无障碍";
-
-fn high_contrast() -> &'static str {
-    crate::i18n::settings::accessibility::high_contrast_mode()
-}
 
 /// The reminder options the picker offers.
 const REMINDERS: [config::VersionReminder; 3] = [
@@ -108,7 +88,7 @@ impl SettingsAccessibility {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        let reminder = SettingItem::new(tokens, game_update_reminder())
+        let reminder = SettingItem::new(tokens, i18n::game_update_reminder())
             .group_first(true)
             .trailing(
                 Select::new(tokens, self.reminders)
@@ -120,8 +100,8 @@ impl SettingsAccessibility {
                     .view(),
             );
 
-        let auto_game_lang = SettingItem::new(tokens, auto_game_lang())
-            .description(auto_game_lang_description())
+        let auto_game_lang = SettingItem::new(tokens, i18n::auto_change_game_language())
+            .description(i18n::set_the_game_language_to_your_launcher_language_on_first_launch())
             .group_last(true)
             .trailing(
                 Switch::new(tokens)
@@ -129,11 +109,12 @@ impl SettingsAccessibility {
                     .on_toggle(Message::AutoGameLang(!self.config.auto_game_lang)),
             );
 
-        let language = SettingGroup::new(tokens, [reminder, auto_game_lang]).title(accessibility());
+        let language =
+            SettingGroup::new(tokens, [reminder, auto_game_lang]).title(i18n::accessibility());
 
         let contrast = SettingGroup::new(
             tokens,
-            [SettingItem::new(tokens, high_contrast())
+            [SettingItem::new(tokens, i18n::high_contrast_mode())
                 .icon("contrast")
                 .group_first(true)
                 .group_last(true)
@@ -143,7 +124,7 @@ impl SettingsAccessibility {
                         .on_toggle(Message::HighContrast(!self.config.high_contrast)),
                 )],
         )
-        .title(A11Y_GROUP);
+        .title(i18n::accessibility());
 
         let rows = Column::new()
             .width(Length::Fill)

@@ -12,6 +12,7 @@ use iced::{Element, Length, Padding, Pixels};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{Input, Select, SettingCollapse, SettingGroup, SettingItem, Switch};
+use crate::i18n::settings::game as i18n;
 use crate::services::config::{gc_from_str, gc_to_str};
 use instance::GC;
 
@@ -27,103 +28,6 @@ const ADVANCED_FIELD_WIDTH: f32 = 260.0;
 
 const SIDE_LABEL_SIZE: f32 = 12.0;
 const LABEL_ALPHA: f32 = 0.9;
-
-fn group_basic() -> &'static str {
-    crate::i18n::settings::game::basic_settings()
-}
-
-fn window_size() -> &'static str {
-    crate::i18n::settings::game::game_window_size()
-}
-fn quit_after_launch() -> &'static str {
-    crate::i18n::settings::game::quit_launcher_after_launching_game()
-}
-
-fn fullscreen() -> &'static str {
-    crate::i18n::settings::game::fullscreen()
-}
-
-fn width_placeholder() -> &'static str {
-    crate::i18n::settings::game::w()
-}
-fn height_placeholder() -> &'static str {
-    crate::i18n::settings::game::h()
-}
-
-fn memory() -> &'static str {
-    crate::i18n::settings::game::memory()
-}
-fn auto_memory() -> &'static str {
-    crate::i18n::settings::game::auto_allocate_memory()
-}
-fn manual_memory() -> &'static str {
-    crate::i18n::settings::game::manual_memory_allocation()
-}
-fn manual_memory_description() -> &'static str {
-    crate::i18n::settings::game::manually_set_the_maximum_java_heap_size()
-}
-
-const MEGABYTES: &str = "MB";
-
-fn advanced() -> &'static str {
-    crate::i18n::settings::game::advanced_launch_options()
-}
-
-fn gc() -> &'static str {
-    crate::i18n::settings::game::java_garbage_collector()
-}
-fn extra_jvm() -> &'static str {
-    crate::i18n::settings::game::extra_jvm_arguments()
-}
-fn extra_jvm_description() -> &'static str {
-    crate::i18n::settings::game::appended_after_default_jvm_arguments()
-}
-fn extra_mc() -> &'static str {
-    crate::i18n::settings::game::extra_game_arguments()
-}
-fn extra_mc_description() -> &'static str {
-    crate::i18n::settings::game::additional_arguments_for_the_game()
-}
-fn extra_class_paths() -> &'static str {
-    crate::i18n::settings::game::extra_class_paths()
-}
-fn extra_class_paths_description() -> &'static str {
-    crate::i18n::settings::game::separated_by_semicolons_on_windows_colons_on_other_systems()
-}
-fn before_launch() -> &'static str {
-    crate::i18n::settings::game::execute_before_launch()
-}
-fn before_launch_description() -> &'static str {
-    crate::i18n::settings::game::added_before_the_launch_command()
-}
-fn wrap_command() -> &'static str {
-    crate::i18n::settings::game::wrap_command()
-}
-fn wrap_command_description() -> &'static str {
-    crate::i18n::settings::game::added_at_the_beginning_of_the_launch_command()
-}
-fn after_launch() -> &'static str {
-    crate::i18n::settings::game::execute_after_launch()
-}
-fn after_launch_description() -> &'static str {
-    crate::i18n::settings::game::added_at_the_end_of_the_launch_script()
-}
-fn ignore_certs() -> &'static str {
-    crate::i18n::settings::game::ignore_invalid_minecraft_certificates()
-}
-fn ignore_certs_description() -> &'static str {
-    crate::i18n::settings::game::adds_dfml_ignoreinvalidminecraftcertificates_true_to_jvm_arguments(
-    )
-}
-fn ignore_patches() -> &'static str {
-    crate::i18n::settings::game::ignore_patch_discrepancies()
-}
-fn ignore_patches_description() -> &'static str {
-    crate::i18n::settings::game::adds_dfml_ignorepatchdiscrepancies_true_to_jvm_arguments()
-}
-fn skip_file_check() -> &'static str {
-    crate::i18n::settings::game::skip_game_file_check()
-}
 
 /// The four garbage collectors, whose labels are the keys themselves.
 const COLLECTORS: [&str; 4] = ["G1", "Z", "Parallel", "Serial"];
@@ -229,7 +133,7 @@ impl<'a> SettingsGame<'a> {
         let size_row = row![
             Input::new(tokens)
                 .input_width(FIELD_WIDTH)
-                .placeholder(width_placeholder())
+                .placeholder(i18n::w())
                 .number_only(true)
                 .input_enabled(!self.config.launch_fullscreen)
                 .value(self.config.launch_width)
@@ -238,14 +142,14 @@ impl<'a> SettingsGame<'a> {
             iced::widget::Space::new().width(Length::Fixed(SPACER_16)),
             Input::new(tokens)
                 .input_width(FIELD_WIDTH)
-                .placeholder(height_placeholder())
+                .placeholder(i18n::h())
                 .number_only(true)
                 .input_enabled(!self.config.launch_fullscreen)
                 .value(self.config.launch_height)
                 .on_input(Message::LaunchHeight)
                 .view(),
             iced::widget::Space::new().width(Length::Fixed(SPACER_8)),
-            side_label(tokens, format!("{}: ", fullscreen())),
+            side_label(tokens, format!("{}: ", i18n::fullscreen())),
             Switch::new(tokens)
                 .checked(self.config.launch_fullscreen)
                 .on_toggle(Message::LaunchFullscreen(!self.config.launch_fullscreen)),
@@ -255,10 +159,10 @@ impl<'a> SettingsGame<'a> {
         let basics = SettingGroup::new(
             tokens,
             [
-                SettingItem::new(tokens, window_size())
+                SettingItem::new(tokens, i18n::game_window_size())
                     .group_first(true)
                     .trailing(size_row),
-                SettingItem::new(tokens, quit_after_launch())
+                SettingItem::new(tokens, i18n::quit_launcher_after_launching_game())
                     .group_last(true)
                     .trailing(
                         Switch::new(tokens)
@@ -267,7 +171,7 @@ impl<'a> SettingsGame<'a> {
                     ),
             ],
         )
-        .title(group_basic());
+        .title(i18n::basic_settings());
 
         let heap_row = row![
             Input::new(tokens)
@@ -278,34 +182,34 @@ impl<'a> SettingsGame<'a> {
                 .on_input(Message::MaxMemory)
                 .view(),
             iced::widget::Space::new().width(Length::Fixed(SPACER_8)),
-            side_label(tokens, MEGABYTES),
+            side_label(tokens, "MB"),
         ]
         .align_y(iced::Alignment::Center);
 
         let memory = SettingGroup::new(
             tokens,
             [
-                SettingItem::new(tokens, auto_memory())
+                SettingItem::new(tokens, i18n::auto_allocate_memory())
                     .group_first(true)
                     .trailing(
                         Switch::new(tokens)
                             .checked(self.config.auto_memory)
                             .on_toggle(Message::AutoMemory(!self.config.auto_memory)),
                     ),
-                SettingItem::new(tokens, manual_memory())
-                    .description(manual_memory_description())
+                SettingItem::new(tokens, i18n::manual_memory_allocation())
+                    .description(i18n::manually_set_the_maximum_java_heap_size())
                     .group_last(true)
                     .item_disabled(self.config.auto_memory)
                     .trailing(heap_row),
             ],
         )
-        .title(memory());
+        .title(i18n::memory());
 
-        let advanced = SettingCollapse::new(tokens, advanced())
+        let advanced = SettingCollapse::new(tokens, i18n::advanced_launch_options())
             .resetable(self.advanced_changed())
             .on_reset(|| Message::ResetAdvanced)
             .push(
-                SettingItem::new(tokens, gc()).trailing(
+                SettingItem::new(tokens, i18n::java_garbage_collector()).trailing(
                     Select::new(tokens, self.collectors)
                         .display_name(self.collectors)
                         .value(gc_to_str(&self.config.gc))
@@ -315,49 +219,51 @@ impl<'a> SettingsGame<'a> {
             )
             .push(advanced_text_row(
                 tokens,
-                extra_jvm(),
-                extra_jvm_description(),
+                i18n::extra_jvm_arguments(),
+                i18n::appended_after_default_jvm_arguments(),
                 self.config.extra_jvm_args,
                 Message::ExtraJvmArgs,
             ))
             .push(advanced_text_row(
                 tokens,
-                extra_mc(),
-                extra_mc_description(),
+                i18n::extra_game_arguments(),
+                i18n::additional_arguments_for_the_game(),
                 self.config.extra_mc_args,
                 Message::ExtraMcArgs,
             ))
             .push(advanced_text_row(
                 tokens,
-                extra_class_paths(),
-                extra_class_paths_description(),
+                i18n::extra_class_paths(),
+                i18n::separated_by_semicolons_on_windows_colons_on_other_systems(),
                 self.config.extra_class_paths,
                 Message::ExtraClassPaths,
             ))
             .push(advanced_text_row(
                 tokens,
-                before_launch(),
-                before_launch_description(),
+                i18n::execute_before_launch(),
+                i18n::added_before_the_launch_command(),
                 self.config.before_launch,
                 Message::BeforeLaunch,
             ))
             .push(advanced_text_row(
                 tokens,
-                wrap_command(),
-                wrap_command_description(),
+                i18n::wrap_command(),
+                i18n::added_at_the_beginning_of_the_launch_command(),
                 self.config.wrap_command,
                 Message::WrapCommand,
             ))
             .push(advanced_text_row(
                 tokens,
-                after_launch(),
-                after_launch_description(),
+                i18n::execute_after_launch(),
+                i18n::added_at_the_end_of_the_launch_script(),
                 self.config.after_launch,
                 Message::AfterLaunch,
             ))
             .push(
-                SettingItem::new(tokens, ignore_certs())
-                    .description(ignore_certs_description())
+                SettingItem::new(tokens, i18n::ignore_invalid_minecraft_certificates())
+                    .description(
+                        i18n::adds_dfml_ignoreinvalidminecraftcertificates_true_to_jvm_arguments(),
+                    )
                     .trailing(
                         Switch::new(tokens)
                             .checked(self.config.ignore_invalid_certs)
@@ -367,8 +273,8 @@ impl<'a> SettingsGame<'a> {
                     ),
             )
             .push(
-                SettingItem::new(tokens, ignore_patches())
-                    .description(ignore_patches_description())
+                SettingItem::new(tokens, i18n::ignore_patch_discrepancies())
+                    .description(i18n::adds_dfml_ignorepatchdiscrepancies_true_to_jvm_arguments())
                     .trailing(
                         Switch::new(tokens)
                             .checked(self.config.ignore_patch_discrepancies)
@@ -378,7 +284,7 @@ impl<'a> SettingsGame<'a> {
                     ),
             )
             .push(
-                SettingItem::new(tokens, skip_file_check())
+                SettingItem::new(tokens, i18n::skip_game_file_check())
                     .group_last(true)
                     .trailing(
                         Switch::new(tokens)

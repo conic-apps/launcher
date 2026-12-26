@@ -20,6 +20,7 @@ use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Reveal;
 use crate::graphics::widgets::{AccountAvatar, AccountKind, AppIcon, ScrollView};
+use crate::i18n::account::account_summary as i18n;
 use crate::overlays::pressable_fill::PressableFill;
 use iced::widget::Animate;
 
@@ -69,15 +70,8 @@ const DETAIL_ICON_ALPHA: f32 = 0.45;
 const DETAIL_SIZE: f32 = 11.0;
 const DETAIL_ALPHA: f32 = 0.75;
 
-fn other_accounts() -> &'static str {
-    crate::i18n::account::account_summary::other_accounts()
-}
 const SECTION_SIZE: f32 = 10.5;
 const SECTION_ALPHA: f32 = 0.5;
-
-fn add_account() -> &'static str {
-    crate::i18n::account::account_summary::add_account()
-}
 
 /// The sentences the card and the rows share.
 pub mod summary_text {
@@ -418,7 +412,7 @@ impl AccountSummary {
 
         if !self.others.is_empty() {
             let mut rows = column![
-                text(other_accounts())
+                text(i18n::other_accounts())
                     .size(Pixels(SECTION_SIZE))
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, SECTION_ALPHA))
@@ -581,7 +575,7 @@ fn add_account_row(tokens: Tokens) -> Element<'static, Message> {
         AppIcon::new(tokens, "user-add")
             .size(ADD_ICON)
             .color(fade(tokens.default_text_color, 0.85)),
-        text(add_account())
+        text(i18n::add_account())
             .size(Pixels(ROW_NAME_SIZE))
             .font(tokens.body_font())
             .color(fade(tokens.default_text_color, 0.9))

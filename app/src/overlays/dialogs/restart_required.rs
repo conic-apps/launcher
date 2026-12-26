@@ -11,22 +11,7 @@ use iced::Element;
 use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
-
-fn title() -> &'static str {
-    crate::i18n::dialogs::restart_required::restart_required()
-}
-
-fn detail() -> &'static str {
-    crate::i18n::dialogs::restart_required::the_launcher_must_restart_before_the_new_storage_location_is_used()
-}
-
-fn cancel() -> &'static str {
-    crate::i18n::dialogs::restart_required::later()
-}
-
-fn confirm() -> &'static str {
-    crate::i18n::dialogs::restart_required::restart_now()
-}
+use crate::i18n::dialogs::restart_required as i18n;
 
 /// A "restart the launcher?" prompt.
 #[derive(Default)]
@@ -48,10 +33,10 @@ impl RestartRequired {
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         ConfirmDialog::confirm()
             .visible(self.visible)
-            .header(title())
-            .body(detail())
-            .cancel_text(cancel())
-            .confirm_text(confirm())
+            .header(i18n::restart_required())
+            .body(i18n::the_launcher_must_restart_before_the_new_storage_location_is_used())
+            .cancel_text(i18n::later())
+            .confirm_text(i18n::restart_now())
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm)
             .view(tokens)

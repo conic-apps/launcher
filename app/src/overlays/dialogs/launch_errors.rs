@@ -10,27 +10,8 @@ use iced::Element;
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{DialogButton, DialogButtonKind};
+use crate::i18n::launch::launch_dialogs as i18n;
 use crate::overlays::dialogs::popup_dialog::PopupDialog;
-
-fn no_account() -> &'static str {
-    crate::i18n::launch::launch_dialogs::to_launch_the_game_you_must_have_added_at_least_one_account(
-    )
-}
-fn no_microsoft_account() -> &'static str {
-    crate::i18n::launch::launch_dialogs::to_launch_the_game_you_must_have_added_at_least_one_microsoft_account()
-}
-fn refresh_failed() -> &'static str {
-    crate::i18n::launch::launch_dialogs::failed_to_refresh_the_account_check_your_network_connection_and_try_again_or_log_in_to_the_account_again()
-}
-fn no_java() -> &'static str {
-    crate::i18n::launch::launch_dialogs::could_not_find_a_suitable_java_runtime()
-}
-fn no_java_hint() -> &'static str {
-    crate::i18n::launch::launch_dialogs::you_can_set_one_manually_in_the_instance_settings()
-}
-fn cancel_launch() -> &'static str {
-    crate::i18n::launch::launch_dialogs::cancel_launch()
-}
 
 /// Which of the four launch errors a panel is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -45,17 +26,17 @@ impl LaunchError {
     /// The headline the panel draws.
     fn header(self) -> &'static str {
         match self {
-            Self::NoAccount => no_account(),
-            Self::NoMicrosoftAccount => no_microsoft_account(),
-            Self::AccountRefreshFailed => refresh_failed(),
-            Self::NoSuitableJava => no_java(),
+            Self::NoAccount => i18n::to_launch_the_game_you_must_have_added_at_least_one_account(),
+            Self::NoMicrosoftAccount => i18n::to_launch_the_game_you_must_have_added_at_least_one_microsoft_account(),
+            Self::AccountRefreshFailed => i18n::failed_to_refresh_the_account_check_your_network_connection_and_try_again_or_log_in_to_the_account_again(),
+            Self::NoSuitableJava => i18n::could_not_find_a_suitable_java_runtime(),
         }
     }
 
     /// The explanatory line under the headline, when the error has one.
     fn body(self) -> &'static str {
         match self {
-            Self::NoSuitableJava => no_java_hint(),
+            Self::NoSuitableJava => i18n::you_can_set_one_manually_in_the_instance_settings(),
             _ => "",
         }
     }
@@ -94,7 +75,7 @@ impl LaunchErrorDialogs {
             .header(self.error.header())
             .body(self.error.body())
             .button(
-                DialogButton::new(tokens, cancel_launch())
+                DialogButton::new(tokens, i18n::cancel_launch())
                     .kind(DialogButtonKind::Cancel)
                     .on_press(Message::CancelLaunch),
             )

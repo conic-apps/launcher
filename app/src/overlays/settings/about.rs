@@ -14,55 +14,10 @@ use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{SettingGroup, SettingItem};
+use crate::i18n::settings::about as i18n;
 
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
-
-fn feedback_line() -> &'static str {
-    crate::i18n::settings::about::feedback()
-}
-fn credits() -> &'static str {
-    crate::i18n::settings::about::credits()
-}
-
-fn submit_feedback() -> &'static str {
-    crate::i18n::settings::about::submit_feedback()
-}
-fn submit_feedback_description() -> &'static str {
-    crate::i18n::settings::about::open_a_github_issue_remember_to_upload_launcher_logs_when_reporting_bugs()
-}
-
-fn view_source() -> &'static str {
-    crate::i18n::settings::about::view_source_code()
-}
-fn view_source_description() -> &'static str {
-    crate::i18n::settings::about::view_the_launcher_source_code_on_github()
-}
-
-fn view_logs() -> &'static str {
-    crate::i18n::settings::about::view_launcher_logs()
-}
-fn view_logs_description() -> &'static str {
-    crate::i18n::settings::about::open_the_launcher_log_folder_please_upload_logs_when_reporting_issues()
-}
-
-/// Untranslated.
-const OSU: &str = "osu!";
-
-fn osu_description() -> &'static str {
-    crate::i18n::settings::about::the_ui_interaction_style_of_conic_launcher_is_inspired_by_osu()
-}
-
-/// Untranslated.
-const CATPPUCCIN: &str = "Catppuccin";
-
-fn catppuccin_description() -> &'static str {
-    crate::i18n::settings::about::the_four_built_in_color_schemes_of_conic_launcher_come_from_catppuccin()
-}
-
-fn open_source() -> &'static str {
-    crate::i18n::dialogs::licenses_dialog::open_source_projects()
-}
 
 /// The target of the feedback row.
 pub const ISSUES_URL: &str = "https://github.com/conic-apps/launcher/issues/new/choose";
@@ -111,29 +66,29 @@ impl SettingsAbout {
         let feedback = SettingGroup::new(
             tokens,
             [
-                SettingItem::new(tokens, submit_feedback())
-                    .description(submit_feedback_description())
+                SettingItem::new(tokens, i18n::submit_feedback())
+                    .description(i18n::open_a_github_issue_remember_to_upload_launcher_logs_when_reporting_bugs())
                     .icon("flag")
                     .group_first(true)
                     .navigable(true)
                     .on_press(Message::OpenUrl(ISSUES_URL)),
-                SettingItem::new(tokens, view_source())
-                    .description(view_source_description())
+                SettingItem::new(tokens, i18n::view_source_code())
+                    .description(i18n::view_the_launcher_source_code_on_github())
                     .icon("github")
                     .navigable(true)
                     .on_press(Message::OpenUrl(SOURCE_URL)),
-                SettingItem::new(tokens, view_logs())
-                    .description(view_logs_description())
+                SettingItem::new(tokens, i18n::view_launcher_logs())
+                    .description(i18n::open_the_launcher_log_folder_please_upload_logs_when_reporting_issues())
                     .icon("document-text")
                     .group_last(true)
                     .navigable(true)
                     .on_press(Message::OpenLogs),
             ],
         );
-        let feedback = feedback.title(feedback_line());
+        let feedback = feedback.title(i18n::feedback());
 
-        let osu = SettingItem::new(tokens, OSU)
-            .description(osu_description())
+        let osu = SettingItem::new(tokens, "osu!")
+            .description(i18n::the_ui_interaction_style_of_conic_launcher_is_inspired_by_osu())
             .group_first(true)
             .navigable(true)
             .on_press(Message::OpenUrl(OSU_URL));
@@ -142,8 +97,10 @@ impl SettingsAbout {
             None => osu,
         };
 
-        let catppuccin = SettingItem::new(tokens, CATPPUCCIN)
-            .description(catppuccin_description())
+        let catppuccin = SettingItem::new(tokens, "Catppuccin")
+            .description(
+                i18n::the_four_built_in_color_schemes_of_conic_launcher_come_from_catppuccin(),
+            )
             .navigable(true)
             .on_press(Message::OpenUrl(CATPPUCCIN_URL));
         let catppuccin = match self.catppuccin_mark.clone() {
@@ -156,14 +113,14 @@ impl SettingsAbout {
             [
                 osu,
                 catppuccin,
-                SettingItem::new(tokens, open_source())
+                SettingItem::new(tokens, i18n::open_source_projects())
                     .icon("code-slash-outline")
                     .group_last(true)
                     .navigable(true)
                     .on_press(Message::ShowLicenses),
             ],
         )
-        .title(credits());
+        .title(i18n::credits());
 
         let rows = Column::new()
             .width(Length::Fill)

@@ -86,56 +86,6 @@ const CONTENT_INSET: f32 = 32.0;
 const DIALOG_WIDTH: f32 = 480.0;
 const DIALOG_HEIGHT: f32 = 480.0;
 
-fn pick_label() -> &'static str {
-    crate::i18n::create_instance::create_instance::set_background_image()
-}
-fn use_label() -> &'static str {
-    crate::i18n::create_instance::create_instance::use_instance_background_as_launcher_background()
-}
-fn remove_label() -> &'static str {
-    crate::i18n::create_instance::create_instance::remove_image()
-}
-
-fn version_group_title() -> &'static str {
-    crate::i18n::create_instance::create_instance::version_settings()
-}
-fn minecraft_label() -> &'static str {
-    crate::i18n::notifications::notification_text::minecraft()
-}
-fn loader_label() -> &'static str {
-    crate::i18n::create_instance::create_instance::mod_loader()
-}
-fn loader_version_label() -> &'static str {
-    crate::i18n::create_instance::create_instance::loader_version()
-}
-
-fn selected_label() -> &'static str {
-    crate::i18n::create_instance::create_instance::selected()
-}
-fn select_loader_version() -> &'static str {
-    crate::i18n::create_instance::create_instance::click_to_select_a_mod_loader_version()
-}
-fn select_minecraft_first() -> &'static str {
-    crate::i18n::create_instance::create_instance::select_a_minecraft_version_first()
-}
-
-fn create_label() -> &'static str {
-    crate::i18n::create_instance::create_instance::create_instance()
-}
-fn creating_label() -> &'static str {
-    crate::i18n::create_instance::create_instance::creating()
-}
-
-fn title_minecraft() -> &'static str {
-    crate::i18n::create_instance::create_instance::select_minecraft_version()
-}
-fn title_loader() -> &'static str {
-    crate::i18n::create_instance::create_instance::select_mod_loader()
-}
-fn title_create() -> &'static str {
-    crate::i18n::create_instance::create_instance::create_new_instance()
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Step {
     /// Nothing mounted, which is what a closed dialog leaves behind.
@@ -634,23 +584,31 @@ impl<'a> SettingsStep<'a> {
     }
 
     fn background_group(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
-        let mut pick = SettingItem::new(tokens, pick_label())
-            .icon("image")
-            .navigable(self.background_path.is_empty())
-            .group_first(true)
-            .on_press(SettingsStepMessage::PickBackground);
+        let mut pick = SettingItem::new(
+            tokens,
+            crate::i18n::create_instance::create_instance::set_background_image(),
+        )
+        .icon("image")
+        .navigable(self.background_path.is_empty())
+        .group_first(true)
+        .on_press(SettingsStepMessage::PickBackground);
 
         // Once a file is picked, a "Remove image" button replaces the chevron.
         if !self.background_path.is_empty() {
             pick = pick.trailing(
-                Button::new(tokens, remove_label())
-                    .text_color(tokens.red)
-                    .on_press(SettingsStepMessage::RemoveBackground),
+                Button::new(
+                    tokens,
+                    crate::i18n::create_instance::create_instance::remove_image(),
+                )
+                .text_color(tokens.red)
+                .on_press(SettingsStepMessage::RemoveBackground),
             );
         }
 
         // The switch is inert: the choice is not persisted.
-        let use_as_launcher = SettingItem::new(tokens, use_label())
+        let use_as_launcher = SettingItem::new(tokens, 
+    crate::i18n::create_instance::create_instance::use_instance_background_as_launcher_background()
+)
             .group_last(true)
             .item_disabled(self.background_path.is_empty())
             .trailing(Switch::new(tokens));
@@ -659,7 +617,8 @@ impl<'a> SettingsStep<'a> {
     }
 
     fn version_group(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
-        let minecraft = SettingItem::new(tokens, minecraft_label())
+        // TODO: Rename setting item title to "Minecraft Version" / "Minecraft 版本"
+        let minecraft = SettingItem::new(tokens, "Minecraft")
             .icon("minecraft")
             .description(if self.minecraft_version.is_empty() {
                 String::new()
@@ -670,43 +629,49 @@ impl<'a> SettingsStep<'a> {
             .group_first(true)
             .on_press(SettingsStepMessage::Step(Step::MinecraftChoose));
 
-        let loader = SettingItem::new(tokens, loader_label())
-            .loading(self.mod_loader_loading)
-            .trailing(
-                Select::new(tokens, self.options)
-                    .display_name(self.display_name)
-                    .option_enabled(self.loader_option_enabled)
-                    .value(self.mod_loader_type.name())
-                    .on_selected(|name| {
-                        SettingsStepMessage::ModLoaderType(ModLoader::from_name(&name))
-                    })
-                    .view(),
-            );
+        let loader = SettingItem::new(
+            tokens,
+            crate::i18n::create_instance::create_instance::mod_loader(),
+        )
+        .loading(self.mod_loader_loading)
+        .trailing(
+            Select::new(tokens, self.options)
+                .display_name(self.display_name)
+                .option_enabled(self.loader_option_enabled)
+                .value(self.mod_loader_type.name())
+                .on_selected(|name| SettingsStepMessage::ModLoaderType(ModLoader::from_name(&name)))
+                .view(),
+        );
 
         // Selecting a loader clears the version, which the message reports.
-        let loader_version = SettingItem::new(tokens, loader_version_label())
-            .icon("extension-puzzle-outline")
-            .description(self.loader_version_description())
-            .navigable(true)
-            .item_disabled(
-                self.minecraft_version.is_empty() || self.mod_loader_type == ModLoader::None,
-            )
-            .group_last(true)
-            .on_press(SettingsStepMessage::Step(Step::ModLoaderChoose));
+        let loader_version = SettingItem::new(
+            tokens,
+            crate::i18n::create_instance::create_instance::loader_version(),
+        )
+        .icon("extension-puzzle-outline")
+        .description(self.loader_version_description())
+        .navigable(true)
+        .item_disabled(self.minecraft_version.is_empty() || self.mod_loader_type == ModLoader::None)
+        .group_last(true)
+        .on_press(SettingsStepMessage::Step(Step::ModLoaderChoose));
 
         SettingGroup::new(tokens, [minecraft, loader, loader_version])
-            .title(version_group_title())
+            .title(crate::i18n::create_instance::create_instance::version_settings())
             .into()
     }
 
     /// The loader version's description, from three nested sentences.
     fn loader_version_description(&self) -> String {
         if self.minecraft_version.is_empty() {
-            return select_minecraft_first().to_owned();
+            return 
+    crate::i18n::create_instance::create_instance::select_a_minecraft_version_first()
+.to_owned();
         }
 
         if self.mod_loader_version.is_empty() {
-            return select_loader_version().to_owned();
+            return 
+    crate::i18n::create_instance::create_instance::click_to_select_a_mod_loader_version()
+.to_owned();
         }
 
         selected(&format!(
@@ -718,9 +683,9 @@ impl<'a> SettingsStep<'a> {
 
     fn create_button(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
         let label = if self.creating {
-            creating_label()
+            crate::i18n::create_instance::create_instance::creating()
         } else {
-            create_label()
+            crate::i18n::create_instance::create_instance::create_instance()
         };
 
         // Needs a version, and a loader version when modded.
@@ -891,9 +856,13 @@ impl<'a> CreateInstance<'a> {
     /// The title follows [`CreateInstance::step`], not the mounted screen.
     fn title(&self, tokens: Tokens) -> Element<'a, CreateInstanceMessage> {
         let label = match self.step {
-            Step::MinecraftChoose => title_minecraft(),
-            Step::ModLoaderChoose => title_loader(),
-            _ => title_create(),
+            Step::MinecraftChoose => {
+                crate::i18n::create_instance::create_instance::select_minecraft_version()
+            }
+            Step::ModLoaderChoose => {
+                crate::i18n::create_instance::create_instance::select_mod_loader()
+            }
+            _ => crate::i18n::create_instance::create_instance::create_new_instance(),
         };
 
         widget::container(
@@ -925,7 +894,7 @@ impl Default for CreateInstance<'_> {
 }
 
 fn selected(value: &str) -> String {
-    selected_label().replace("{}", value)
+    crate::i18n::create_instance::create_instance::selected().replace("{}", value)
 }
 
 /// No per-widget opacity in iced: each colour carries the alpha instead.

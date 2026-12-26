@@ -10,18 +10,7 @@ use iced::Element;
 use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
-
-fn detail() -> &'static str {
-    crate::i18n::dialogs::confirm_delete_account::the_locally_stored_credentials_will_be_removed_the_account_itself_is_not_affected()
-}
-
-fn cancel() -> &'static str {
-    crate::i18n::dialogs::confirm_delete_account::wait_a_moment()
-}
-
-fn confirm() -> &'static str {
-    crate::i18n::dialogs::confirm_delete_account::confirm_delete()
-}
+use crate::i18n::dialogs::confirm_delete_account as i18n;
 
 /// A "delete the account?" confirmation.
 #[derive(Default)]
@@ -58,9 +47,9 @@ impl<'a> ConfirmDeleteAccount<'a> {
         ConfirmDialog::confirm()
             .visible(self.visible)
             .header(title(self.name))
-            .body(detail())
-            .cancel_text(cancel())
-            .confirm_text(confirm())
+            .body(i18n::the_locally_stored_credentials_will_be_removed_the_account_itself_is_not_affected())
+            .cancel_text(i18n::wait_a_moment())
+            .confirm_text(i18n::confirm_delete())
             .confirm_enabled(!self.deleting)
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm)

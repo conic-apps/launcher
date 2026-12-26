@@ -20,6 +20,7 @@ use crate::graphics::widgets::containers::slide_transition::{
 };
 use crate::graphics::widgets::containers::zoom_transition::{Direction, Phase, ZoomTransition};
 use crate::graphics::widgets::{AppIcon, Button, Input, Progress};
+use crate::i18n::multiplayer::multiplayer as i18n;
 
 const HEADER_TOP: f32 = 4.0;
 const HEADER_BOTTOM: f32 = 20.0;
@@ -116,98 +117,6 @@ const EXCEPTION_PADDING: Padding = Padding {
 };
 const EXCEPTION_SPACING: f32 = 8.0;
 const EXCEPTION_SIZE: f32 = 14.0;
-
-fn title() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::conic_nexus_cross_lan_multiplayer()
-}
-
-fn host_tag() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::host()
-}
-
-fn network_note() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::how_well_multiplayer_works_depends_on_your_network_environment_and_the_other_participants_if_it_fails_try_improving_your_nat_type_or_connect_to_a_network_with_ipv6_to_make_it_more_likely_to_succeed()
-}
-
-/// `Create a group` and `Create a group and get an invite code`.
-fn create_group() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::create_a_group()
-}
-fn create_group_detail() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::create_a_group_and_get_an_invite_code()
-}
-
-/// `Join a group` and `Join with an invite code and enter the
-/// world`.
-fn join_group() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::join_a_group()
-}
-fn join_group_detail() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::join_with_an_invite_code_and_enter_the_world()
-}
-
-fn lan_first() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::start_the_game_open_a_single_player_save_and_press_esc_then_choose_open_to_lan()
-}
-
-fn lan_second() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::the_room_code_appears_once_a_minecraft_world_has_been_found()
-}
-
-fn scanning() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::scanning_for_lan_worlds()
-}
-
-fn invite_note() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::send_the_invite_code_below_to_your_friends_and_remind_them_to_enter_it_in_the_launcher_to_join_the_group()
-}
-
-/// `Invite code (click to copy)` and `Copied!`.
-fn invite_code() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::invite_code_click_to_copy()
-}
-fn copied() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::copied()
-}
-
-fn close_connection() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::close_connection()
-}
-
-fn waiting_for_players() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::waiting_for_other_players_to_join()
-}
-
-fn enter_code() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::enter_the_invite_code_your_friend_sent_you_to_connect()
-}
-fn code_placeholder() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::invite_code_format_u_bbbb_aaaa_kkkk_aaaa()
-}
-
-/// `Join` and `Back`.
-fn join() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::join()
-}
-fn back() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::back()
-}
-
-fn joining() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::trying_to_join_the_group()
-}
-
-fn leave_group() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::leave_group()
-}
-
-fn fault_plain() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::something_went_wrong_with_the_connection_please_start_over()
-}
-
-fn start_over() -> &'static str {
-    crate::i18n::multiplayer::multiplayer::start_over()
-}
 
 /// The Conic Nexus session's state, parsed at the library boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -368,7 +277,7 @@ impl PlayerRow {
 
         if self.player.kind == PlayerKind::Host {
             let tag = container(
-                text(host_tag())
+                text(i18n::host())
                     .size(Pixels(TAG_SIZE))
                     .line_height(1.0)
                     .font(tokens.body_font())
@@ -682,20 +591,20 @@ impl WaitingScreen {
         let width = self.action_width();
 
         widget::column![
-            InfoNote::new(network_note()).view(tokens),
+            InfoNote::new(i18n::how_well_multiplayer_works_depends_on_your_network_environment_and_the_other_participants_if_it_fails_try_improving_your_nat_type_or_connect_to_a_network_with_ipv6_to_make_it_more_likely_to_succeed()).view(tokens),
             widget::space().height(Length::Fixed(NOTE_GAP)),
             widget::row![
                 WaitAction::new()
                     .icon("add-circle")
-                    .label(create_group())
-                    .description(create_group_detail())
+                    .label(i18n::create_a_group())
+                    .description(i18n::create_a_group_and_get_an_invite_code())
                     .width(width)
                     .on_press(MultiplayerManagerMessage::CreateRoom)
                     .view(tokens),
                 WaitAction::new()
                     .icon("enter")
-                    .label(join_group())
-                    .description(join_group_detail())
+                    .label(i18n::join_a_group())
+                    .description(i18n::join_with_an_invite_code_and_enter_the_world())
                     .width(width)
                     .on_press(MultiplayerManagerMessage::OpenCodeInput)
                     .view(tokens),
@@ -733,14 +642,14 @@ impl HostScanScreen {
         // The two instructions share one note, which a column places for free.
         let instructions = container(
             widget::column![
-                text(lan_first())
+                text(i18n::start_the_game_open_a_single_player_save_and_press_esc_then_choose_open_to_lan())
                     .size(Pixels(NOTE_SIZE))
                     .line_height(NOTE_LINE_FACTOR)
                     .font(tokens.body_font())
                     .color(tokens.blue)
                     .width(Length::Fill)
                     .align_y(alignment::Vertical::Top),
-                text(lan_second())
+                text(i18n::the_room_code_appears_once_a_minecraft_world_has_been_found())
                     .size(Pixels(NOTE_SIZE))
                     .line_height(NOTE_LINE_FACTOR)
                     .font(tokens.body_font())
@@ -765,7 +674,7 @@ impl HostScanScreen {
         widget::column![
             instructions,
             widget::space().height(Length::Fixed(NOTE_GAP)),
-            ScanProgress::new(scanning())
+            ScanProgress::new(i18n::scanning_for_lan_worlds())
                 .show_countdown(self.show_countdown)
                 .remaining(self.scan_remaining)
                 .view(tokens),
@@ -830,7 +739,7 @@ impl HostReadyScreen {
         // The code swaps out and "Copied!" in, both zoomed.
         let line: Element<'static, MultiplayerManagerMessage> = if self.code_copied {
             container(
-                text(copied())
+                text(i18n::copied())
                     .size(Pixels(CODE_VALUE_SIZE))
                     .line_height(1.0)
                     .font(tokens.body_font())
@@ -865,7 +774,7 @@ impl HostReadyScreen {
             .into();
 
         let code_block = widget::column![
-            text(invite_code())
+            text(i18n::invite_code_click_to_copy())
                 .size(Pixels(CODE_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())
@@ -887,7 +796,7 @@ impl HostReadyScreen {
         let actions = container(
             widget::column![
                 code_block,
-                Button::new(tokens, close_connection())
+                Button::new(tokens, i18n::close_connection())
                     .width(Some((actions_width - 2.0 * ACTIONS_PADDING).max(0.0)))
                     .on_press(MultiplayerManagerMessage::LeaveRoom),
             ]
@@ -918,7 +827,7 @@ impl HostReadyScreen {
         if self.players.is_empty() {
             guests_list = guests_list.push(
                 widget::column![
-                    text(waiting_for_players())
+                    text(i18n::waiting_for_other_players_to_join())
                         .size(Pixels(EMPTY_SIZE))
                         .line_height(1.0)
                         .font(tokens.body_font())
@@ -954,7 +863,7 @@ impl HostReadyScreen {
             });
 
         widget::column![
-            InfoNote::new(invite_note()).view(tokens),
+            InfoNote::new(i18n::send_the_invite_code_below_to_your_friends_and_remind_them_to_enter_it_in_the_launcher_to_join_the_group()).view(tokens),
             widget::container(
                 widget::row![
                     container(actions).width(Length::Fixed(actions_width)),
@@ -1008,7 +917,7 @@ impl GuestCodeInputScreen {
     pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         let card = container(
             widget::column![
-                text(enter_code())
+                text(i18n::enter_the_invite_code_your_friend_sent_you_to_connect())
                     .size(Pixels(NOTE_SIZE))
                     .line_height(NOTE_LINE_FACTOR)
                     .font(tokens.body_font())
@@ -1018,12 +927,12 @@ impl GuestCodeInputScreen {
                 widget::space().height(Length::Fixed(CODE_CARD_GAP)),
                 widget::row![
                     Input::new(tokens)
-                        .placeholder(code_placeholder())
+                        .placeholder(i18n::invite_code_format_u_bbbb_aaaa_kkkk_aaaa())
                         .value(self.code_input.clone())
                         .input_width(Length::Fill)
                         .on_input(MultiplayerManagerMessage::CodeInput)
                         .view(),
-                    Button::new(tokens, join())
+                    Button::new(tokens, i18n::join())
                         .enabled(self.code_input_valid)
                         .on_press(MultiplayerManagerMessage::JoinRoom),
                 ]
@@ -1046,7 +955,7 @@ impl GuestCodeInputScreen {
         widget::column![
             card,
             widget::space().height(Length::Fixed(CODE_CARD_GAP)),
-            Button::new(tokens, back())
+            Button::new(tokens, i18n::back())
                 .width(Some(self.content_width))
                 .on_press(MultiplayerManagerMessage::CloseCodeInput),
         ]
@@ -1065,7 +974,7 @@ impl GuestJoiningScreen {
     }
 
     pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
-        ScanProgress::new(joining()).view(tokens)
+        ScanProgress::new(i18n::trying_to_join_the_group()).view(tokens)
     }
 }
 
@@ -1107,7 +1016,7 @@ impl GuestReadyScreen {
         let card = container(
             widget::column![
                 list,
-                Button::new(tokens, leave_group())
+                Button::new(tokens, i18n::leave_group())
                     .width(Some(inner))
                     .on_press(MultiplayerManagerMessage::LeaveRoom),
             ]
@@ -1166,7 +1075,7 @@ impl ExceptionScreen {
         let line = if self.has_fault {
             fault_line(self.fault_code, &self.fault_message)
         } else {
-            fault_plain().to_owned()
+            i18n::something_went_wrong_with_the_connection_please_start_over().to_owned()
         };
 
         container(
@@ -1177,7 +1086,8 @@ impl ExceptionScreen {
                     .font(tokens.body_font())
                     .color(tokens.red)
                     .width(Length::Fill),
-                Button::new(tokens, start_over()).on_press(MultiplayerManagerMessage::LeaveRoom),
+                Button::new(tokens, i18n::start_over())
+                    .on_press(MultiplayerManagerMessage::LeaveRoom),
             ]
             .spacing(EXCEPTION_SPACING)
             .align_y(alignment::Vertical::Center),
@@ -1367,7 +1277,7 @@ impl MultiplayerManager {
 
     pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         let mut header = widget::row![
-            text(title())
+            text(i18n::conic_nexus_cross_lan_multiplayer())
                 .size(Pixels(TITLE_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())

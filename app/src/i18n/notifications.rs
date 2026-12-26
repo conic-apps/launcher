@@ -354,29 +354,6 @@ pub mod notification_text {
         "Game did not exit normally",                  // en_us
     ];
 
-    pub fn minecraft() -> &'static str {
-        pick(&TABLE_MINECRAFT, active())
-    }
-
-    pub fn minecraft_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MINECRAFT, lang)
-    }
-
-    static TABLE_MINECRAFT: [&str; Lang::COUNT] = [
-        "Minecraft", // zh_cn
-        "Minecraft", // zh_tw
-        "Minecraft", // ja_jp
-        "Minecraft", // ko_kr
-        "Minecraft", // de_de
-        "Minecraft", // fr_fr
-        "Minecraft", // es_es
-        "Minecraft", // pt_br
-        "Minecraft", // ru_ru
-        "Minecraft", // tr_tr
-        "Minecraft", // pl_pl
-        "Minecraft", // en_us
-    ];
-
     pub fn minecraft_has_been_released_click_here_for_details() -> &'static str {
         pick(
             &TABLE_MINECRAFT_HAS_BEEN_RELEASED_CLICK_HERE_FOR_DETAILS,

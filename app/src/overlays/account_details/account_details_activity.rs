@@ -16,6 +16,7 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixel
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
+use crate::i18n::account::account_details as i18n;
 
 const HEADING_SIZE: f32 = 13.5;
 const HEADING_ALPHA: f32 = 0.9;
@@ -40,18 +41,6 @@ const TIME_SIZE: f32 = 11.0;
 const TIME_ALPHA: f32 = 0.45;
 const EMPTY_ALPHA: f32 = 0.509;
 const EMPTY_SIZE: f32 = 12.0;
-
-fn heading() -> &'static str {
-    crate::i18n::account::account_details::recent_activity()
-}
-
-fn verb() -> &'static str {
-    crate::i18n::account::account_details::launched()
-}
-
-fn empty() -> &'static str {
-    crate::i18n::account::account_details::no_launches_recorded_yet()
-}
 
 /// How a launch's relative time is expressed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -119,7 +108,7 @@ impl<'a> AccountDetailsActivity<'a> {
 
         if self.activities_empty {
             rows = rows.push(
-                text(empty())
+                text(i18n::no_launches_recorded_yet())
                     .size(Pixels(EMPTY_SIZE))
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, EMPTY_ALPHA)),
@@ -137,7 +126,7 @@ impl<'a> AccountDetailsActivity<'a> {
                         .font(tokens.body_font())
                         .color(tokens.lavender)
                         .wrapping(iced::widget::text::Wrapping::None),
-                    text(verb())
+                    text(i18n::launched())
                         .size(Pixels(NAME_SIZE))
                         .font(tokens.body_font())
                         .color(fade(tokens.default_text_color, VERB_ALPHA))
@@ -185,7 +174,7 @@ impl<'a> AccountDetailsActivity<'a> {
             });
 
         column![
-            text(heading())
+            text(i18n::recent_activity())
                 .size(Pixels(HEADING_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, HEADING_ALPHA)),

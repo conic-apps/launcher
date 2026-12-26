@@ -344,6 +344,29 @@ pub mod about {
         "Wyświetla kod źródłowy launchera na GitHubie",          // pl_pl
         "View the launcher source code on GitHub",               // en_us
     ];
+
+    pub fn open_source_projects() -> &'static str {
+        pick(&TABLE_OPEN_SOURCE_PROJECTS, active())
+    }
+
+    pub fn open_source_projects_in(lang: Lang) -> &'static str {
+        pick(&TABLE_OPEN_SOURCE_PROJECTS, lang)
+    }
+
+    static TABLE_OPEN_SOURCE_PROJECTS: [&str; Lang::COUNT] = [
+        "开源项目",                          // zh_cn
+        "開源專案",                          // zh_tw
+        "オープンソースプロジェクト",        // ja_jp
+        "오픈 소스 프로젝트",                // ko_kr
+        "Open-Source-Projekte",              // de_de
+        "Projets open source",               // fr_fr
+        "Proyectos de código abierto",       // es_es
+        "Projetos de código aberto",         // pt_br
+        "Проекты с открытым исходным кодом", // ru_ru
+        "Açık kaynak projeler",              // tr_tr
+        "Projekty open source",              // pl_pl
+        "Open source projects",              // en_us
+    ];
 }
 
 /// SettingsAccessibility strings.
@@ -2210,21 +2233,15 @@ pub mod general {
 pub mod jvm {
     use super::super::{Lang, active, pick};
 
-    pub fn allow_launching_the_game_with_these_system_java_runtimes() -> &'static str {
-        pick(
-            &TABLE_ALLOW_LAUNCHING_THE_GAME_WITH_THESE_SYSTEM_JAVA_RUNTIMES,
-            active(),
-        )
+    pub fn allow_system_java_runtimes() -> &'static str {
+        pick(&TABLE_ALLOW_SYSTEM_JAVA_RUNTIMES, active())
     }
 
-    pub fn allow_launching_the_game_with_these_system_java_runtimes_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_ALLOW_LAUNCHING_THE_GAME_WITH_THESE_SYSTEM_JAVA_RUNTIMES,
-            lang,
-        )
+    pub fn allow_system_java_runtimes_in(lang: Lang) -> &'static str {
+        pick(&TABLE_ALLOW_SYSTEM_JAVA_RUNTIMES, lang)
     }
 
-    static TABLE_ALLOW_LAUNCHING_THE_GAME_WITH_THESE_SYSTEM_JAVA_RUNTIMES: [&str; Lang::COUNT] = [
+    static TABLE_ALLOW_SYSTEM_JAVA_RUNTIMES: [&str; Lang::COUNT] = [
         "允许使用系统中的这些 Java 环境启动游戏", // zh_cn
         "允許使用系統中的這些 Java 環境啟動遊戲", // zh_tw
         "システム上のこれらの Java ランタイムでのゲーム起動を許可する", // ja_jp
@@ -2239,15 +2256,15 @@ pub mod jvm {
         "Allow launching the game with these system Java runtimes", // en_us
     ];
 
-    pub fn auto_install_java_runtime() -> &'static str {
-        pick(&TABLE_AUTO_INSTALL_JAVA_RUNTIME, active())
+    pub fn auto_install() -> &'static str {
+        pick(&TABLE_AUTO_INSTALL, active())
     }
 
-    pub fn auto_install_java_runtime_in(lang: Lang) -> &'static str {
-        pick(&TABLE_AUTO_INSTALL_JAVA_RUNTIME, lang)
+    pub fn auto_install_in(lang: Lang) -> &'static str {
+        pick(&TABLE_AUTO_INSTALL, lang)
     }
 
-    static TABLE_AUTO_INSTALL_JAVA_RUNTIME: [&str; Lang::COUNT] = [
+    static TABLE_AUTO_INSTALL: [&str; Lang::COUNT] = [
         "自动安装 Java 运行环境",                         // zh_cn
         "自動安裝 Java 執行環境",                         // zh_tw
         "Javaランタイムを自動インストール",               // ja_jp
@@ -2262,15 +2279,15 @@ pub mod jvm {
         "Auto-install Java runtime",                      // en_us
     ];
 
-    pub fn scanning_for_installed_java_runtimes() -> &'static str {
-        pick(&TABLE_SCANNING_FOR_INSTALLED_JAVA_RUNTIMES, active())
+    pub fn scanning() -> &'static str {
+        pick(&TABLE_SCANNING, active())
     }
 
-    pub fn scanning_for_installed_java_runtimes_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SCANNING_FOR_INSTALLED_JAVA_RUNTIMES, lang)
+    pub fn scanning_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SCANNING, lang)
     }
 
-    static TABLE_SCANNING_FOR_INSTALLED_JAVA_RUNTIMES: [&str; Lang::COUNT] = [
+    static TABLE_SCANNING: [&str; Lang::COUNT] = [
         "正在扫描已安装的 Java 运行环境",                           // zh_cn
         "正在掃描已安裝的 Java 執行環境",                           // zh_tw
         "インストール済みのJavaランタイムをスキャン中",             // ja_jp
@@ -2285,18 +2302,15 @@ pub mod jvm {
         "Scanning for installed Java runtimes",                     // en_us
     ];
 
-    pub fn when_enabled_the_launcher_will_automatically_download_the_appropriate_java_runtime_before_launching_when_disabled_only_system_installed_java_will_be_used()
-    -> &'static str {
-        pick(&TABLE_WHEN_ENABLED_THE_LAUNCHER_WILL_AUTOMATICALLY_DOWNLOAD_THE_APPROPRIATE_JAVA_RUNTIME_BEFORE_LAUNCHING_WHEN_DISABLED_ONLY_SYSTEM_INSTALLED_JAVA_WILL_BE_USED, active())
+    pub fn auto_install_description() -> &'static str {
+        pick(&TABLE_AUTO_INSTALL_DESCRIPTION, active())
     }
 
-    pub fn when_enabled_the_launcher_will_automatically_download_the_appropriate_java_runtime_before_launching_when_disabled_only_system_installed_java_will_be_used_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_WHEN_ENABLED_THE_LAUNCHER_WILL_AUTOMATICALLY_DOWNLOAD_THE_APPROPRIATE_JAVA_RUNTIME_BEFORE_LAUNCHING_WHEN_DISABLED_ONLY_SYSTEM_INSTALLED_JAVA_WILL_BE_USED, lang)
+    pub fn auto_install_description_in(lang: Lang) -> &'static str {
+        pick(&TABLE_AUTO_INSTALL_DESCRIPTION, lang)
     }
 
-    static TABLE_WHEN_ENABLED_THE_LAUNCHER_WILL_AUTOMATICALLY_DOWNLOAD_THE_APPROPRIATE_JAVA_RUNTIME_BEFORE_LAUNCHING_WHEN_DISABLED_ONLY_SYSTEM_INSTALLED_JAVA_WILL_BE_USED: [&str; Lang::COUNT] = [
+    static TABLE_AUTO_INSTALL_DESCRIPTION: [&str; Lang::COUNT] = [
         "开启后，启动器将在启动前会根据版本信息自动下载合适的 Java 运行环境。关闭后将仅尝试使用系统中已安装的 Java 启动游戏", // zh_cn
         "開啟後，啟動器會在啟動前根據版本資訊自動下載合適的 Java 執行環境。關閉後僅會使用系統中已安裝的 Java 啟動遊戲", // zh_tw
         "有効にすると、起動前に適切なJavaランタイムを自動的にダウンロードします。無効にした場合は、システムにインストールされたJavaのみを使用します", // ja_jp
@@ -2309,6 +2323,75 @@ pub mod jvm {
         "Etkinleştirildiğinde, başlatıcı oyundan önce uygun Java çalışma ortamını otomatik olarak indirir. Devre dışı bırakıldığında yalnızca sisteme kurulmuş Java kullanılır", // tr_tr
         "Po włączeniu launcher automatycznie pobierze odpowiednie środowisko Java przed uruchomieniem. Po wyłączeniu używane będzie wyłącznie Java zainstalowana w systemie", // pl_pl
         "When enabled, the launcher will automatically download the appropriate Java runtime before launching. When disabled, only system-installed Java will be used", // en_us
+    ];
+
+    pub fn no_runtimes_description() -> &'static str {
+        pick(&TABLE_NO_RUNTIMES_DESCRIPTION, active())
+    }
+
+    pub fn no_runtimes_description_in(lang: Lang) -> &'static str {
+        pick(&TABLE_NO_RUNTIMES_DESCRIPTION, lang)
+    }
+
+    static TABLE_NO_RUNTIMES_DESCRIPTION: [&str; Lang::COUNT] = [
+        "开启「优先使用 Mojang 提供的 Java 运行环境」后，Conic Launcher 会自动从 Mojang 服务器下载所需的 Java 运行环境", // zh_cn
+        "開啟「優先使用 Mojang 提供的 Java 執行環境」後，Conic Launcher 會自動從 Mojang 伺服器下載所需的 Java 執行環境", // zh_tw
+        "「Mojang提供のJavaランタイムを優先」を有効にすると、Conic Launcher が必要なJavaをMojangのサーバーから自動的にダウンロードします", // ja_jp
+        "\"Mojang 제공 Java 런타임 우선 사용\"을 활성화하면 Conic Launcher가 Mojang 서버에서 필요한 Java를 자동으로 다운로드합니다", // ko_kr
+        "Nach dem Aktivieren von „Bevorzugt von Mojang bereitgestellte Java-Laufzeitumgebung“ lädt Conic Launcher das benötigte Java automatisch von den Mojang-Servern herunter", // de_de
+        "Après avoir activé « Préférer le runtime Java fourni par Mojang », Conic Launcher téléchargera automatiquement le Java requis depuis les serveurs de Mojang", // fr_fr
+        "Tras activar «Instalar automáticamente el runtime de Java», Conic Launcher descargará automáticamente el Java necesario de los servidores de Mojang", // es_es
+        "Após ativar \"Runtime do Java fornecido pela Mojang\", o Conic Launcher baixará automaticamente o Java necessário dos servidores da Mojang", // pt_br
+        "После включения «Предпочитать среду Java от Mojang» Conic Launcher автоматически загрузит необходимую Java с серверов Mojang", // ru_ru
+        "\"Mojang tarafından sağlanan Java çalışma ortamını tercih et\" seçeneği etkinleştirildikten sonra Conic Launcher, gerekli Java'yı Mojang sunucularından otomatik olarak indirecektir", // tr_tr
+        "Po włączeniu opcji „Automatyczna instalacja środowiska Java” Conic Launcher automatycznie pobierze wymaganą wersję Java z serwerów Mojang", // pl_pl
+        "After enabling \"Prefer Mojang-provided Java runtime\", Conic Launcher will automatically download the required Java from Mojang servers", // en_us
+    ];
+
+    pub fn no_runtimes() -> &'static str {
+        pick(&TABLE_NO_RUNTIMES, active())
+    }
+
+    pub fn no_runtimes_in(lang: Lang) -> &'static str {
+        pick(&TABLE_NO_RUNTIMES, lang)
+    }
+
+    static TABLE_NO_RUNTIMES: [&str; Lang::COUNT] = [
+        "未检测到已安装的 Java 运行环境",                         // zh_cn
+        "未偵測到已安裝的 Java 執行環境",                         // zh_tw
+        "インストール済みのJavaランタイムが検出されませんでした", // ja_jp
+        "설치된 Java 런타임을 감지하지 못했습니다",               // ko_kr
+        "Keine installierten Java-Laufzeitumgebungen gefunden",   // de_de
+        "Aucun runtime Java installé détecté",                    // fr_fr
+        "No se han detectado runtimes de Java instalados",        // es_es
+        "Nenhum runtime do Java instalado detectado",             // pt_br
+        "Установленные среды Java не обнаружены",                 // ru_ru
+        "Kurulu Java çalışma ortamı bulunamadı",                  // tr_tr
+        "Nie wykryto zainstalowanych środowisk Java",             // pl_pl
+        "No installed Java runtimes detected",                    // en_us
+    ];
+
+    pub fn scan_failed() -> &'static str {
+        pick(&TABLE_SCAN_FAILED, active())
+    }
+
+    pub fn scan_failed_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SCAN_FAILED, lang)
+    }
+
+    static TABLE_SCAN_FAILED: [&str; Lang::COUNT] = [
+        "扫描失败",                    // zh_cn
+        "掃描失敗",                    // zh_tw
+        "スキャンに失敗しました",      // ja_jp
+        "확인 실패",                   // ko_kr
+        "Suche fehlgeschlagen",        // de_de
+        "Échec de la recherche",       // fr_fr
+        "Error al buscar",             // es_es
+        "Falha na verificação",        // pt_br
+        "Не удалось выполнить поиск",  // ru_ru
+        "Tarama başarısız oldu",       // tr_tr
+        "Skanowanie nie powiodło się", // pl_pl
+        "Scan failed",                 // en_us
     ];
 }
 

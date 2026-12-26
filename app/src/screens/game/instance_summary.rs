@@ -18,6 +18,7 @@ use crate::graphics::color_mix;
 use crate::graphics::widgets::{AppIcon, ModLoaderKind, Progress, TooltipArea, tag_color};
 
 use crate::graphics::motion::EASE as CSS_EASE;
+use crate::i18n::game::instance_summary as i18n;
 use iced::advanced::Widget;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -112,37 +113,6 @@ const ICON_SETTINGS: &str = "settings";
 const ICON_MINECRAFT: &str = "minecraft";
 const ICON_TIME: &str = "time";
 const ICON_PLAY_TIME: &str = "speedometer";
-
-fn no_instance() -> &'static str {
-    crate::i18n::game::instance_summary::no_instance_selected()
-}
-
-fn hint_minecraft() -> &'static str {
-    crate::i18n::game::instance_summary::minecraft_version()
-}
-/// `version`, which the loader item's hint is built from.
-fn hint_version() -> &'static str {
-    crate::i18n::game::instance_summary::version()
-}
-fn hint_last_played() -> &'static str {
-    crate::i18n::game::instance_summary::last_played_date()
-}
-fn hint_play_time() -> &'static str {
-    crate::i18n::game::instance_summary::play_time()
-}
-fn hint_open_folder() -> &'static str {
-    crate::i18n::game::instance_summary::open_instance_folder()
-}
-fn hint_settings() -> &'static str {
-    crate::i18n::game::instance_summary::instance_settings()
-}
-/// `Add to favorites` and `Remove from favorites`.
-fn hint_star() -> &'static str {
-    crate::i18n::game::instance_summary::add_to_favorites()
-}
-fn hint_unstar() -> &'static str {
-    crate::i18n::game::instance_summary::remove_from_favorites()
-}
 
 /// This panel's messages.
 #[derive(Debug, Clone)]
@@ -528,14 +498,14 @@ impl<'a> InstanceSummary<'a> {
             .filled(true)
             .icon(ICON_MINECRAFT)
             .value(self.minecraft)
-            .hint(hint_minecraft());
+            .hint(i18n::minecraft_version());
 
         let mut versions = row![minecraft.view(tokens)]
             .spacing(VERSIONS_SPACING)
             .align_y(Alignment::Center);
 
         if let Some(loader) = &self.loader {
-            let hint = Cow::Owned(format!("{} {}", loader.kind.name(), hint_version()));
+            let hint = Cow::Owned(format!("{} {}", loader.kind.name(), i18n::version()));
             let item = MetaItem::new()
                 .tinted(true)
                 .tint(loader_accent(tokens, loader.kind))
@@ -554,7 +524,7 @@ impl<'a> InstanceSummary<'a> {
         let last_played = MetaItem::new()
             .icon(ICON_TIME)
             .value(self.last_played)
-            .hint(hint_last_played());
+            .hint(i18n::last_played_date());
 
         let mut played = row![last_played.view(tokens)]
             .spacing(PLAYED_SPACING)
@@ -564,7 +534,7 @@ impl<'a> InstanceSummary<'a> {
             let item = MetaItem::new()
                 .icon(ICON_PLAY_TIME)
                 .value(playtime)
-                .hint(hint_play_time());
+                .hint(i18n::play_time());
 
             played = played.push(item.view(tokens));
         }
@@ -662,18 +632,23 @@ impl<'a> InstanceSummary<'a> {
 
         // The icon names the state, so the hint names the action that changes it.
         let star_hint = if self.starred {
-            hint_unstar()
+            i18n::remove_from_favorites()
         } else {
-            hint_star()
+            i18n::add_to_favorites()
         };
 
         let actions: Element<'a, Message> = row![
-            self.action(tokens, ICON_FOLDER, hint_open_folder(), Message::OpenFolder),
+            self.action(
+                tokens,
+                ICON_FOLDER,
+                i18n::open_instance_folder(),
+                Message::OpenFolder
+            ),
             self.action(tokens, star, star_hint, Message::ToggleStarred),
             self.action(
                 tokens,
                 ICON_SETTINGS,
-                hint_settings(),
+                i18n::instance_settings(),
                 Message::OpenSettings
             ),
         ]
@@ -723,7 +698,7 @@ impl<'a> InstanceSummary<'a> {
         let title = text(if self.has_current {
             self.name
         } else {
-            no_instance()
+            i18n::no_instance_selected()
         })
         .size(TITLE_SIZE)
         .font(tokens.body_font())

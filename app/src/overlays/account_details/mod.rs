@@ -23,6 +23,7 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixel
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
+use crate::i18n::account::account_details as i18n;
 
 pub use account_details_activity::{AccountActivity, AccountDetailsActivity, ActivityKind};
 pub use account_details_capes::{AccountDetailsCapes, CapeItem};
@@ -49,10 +50,6 @@ const CARDS_SPACING: f32 = 16.0;
 
 /// The trailing 16px spacer.
 const TRAILING: f32 = 16.0;
-
-fn title() -> &'static str {
-    crate::i18n::account::account_details::account_details()
-}
 
 /// The account details overlay: the head and the launch graph on one edge-to-edge
 /// band, then the activity, cape and danger cards.
@@ -128,7 +125,7 @@ impl<'a> AccountDetails<'a> {
         let band = container(
             row![
                 AppIcon::new(tokens, "person-circle-outline").size(BAND_ICON),
-                text(title())
+                text(i18n::account_details())
                     .size(Pixels(BAND_TEXT))
                     .font(tokens.body_font())
                     .color(fade(tokens.default_text_color, BAND_ALPHA)),

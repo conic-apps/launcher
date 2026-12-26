@@ -13,36 +13,12 @@ use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{Loading, SettingCollapse, SettingGroup, SettingItem, Switch};
+use crate::i18n::settings::jvm as i18n;
 
 pub const GROUP_INSET: f32 = 8.0;
 
 const SECTION_SPACING: f32 = 16.0;
 const LIST_SPACING: f32 = 1.0;
-
-fn auto_install() -> &'static str {
-    crate::i18n::settings::jvm::auto_install_java_runtime()
-}
-fn auto_install_description() -> &'static str {
-    crate::i18n::settings::jvm::when_enabled_the_launcher_will_automatically_download_the_appropriate_java_runtime_before_launching_when_disabled_only_system_installed_java_will_be_used()
-}
-
-fn allow_system() -> &'static str {
-    crate::i18n::settings::jvm::allow_launching_the_game_with_these_system_java_runtimes()
-}
-
-fn scanning() -> &'static str {
-    crate::i18n::settings::jvm::scanning_for_installed_java_runtimes()
-}
-
-fn scan_failed() -> &'static str {
-    crate::i18n::game::java_runtime_list::scan_failed()
-}
-fn no_runtimes() -> &'static str {
-    crate::i18n::game::java_runtime_list::no_installed_java_runtimes_detected()
-}
-fn no_runtimes_description() -> &'static str {
-    crate::i18n::game::java_runtime_list::after_enabling_prefer_mojang_provided_java_runtime_conic_launcher_will_automatically_download_the_required_java_from_mojang_servers()
-}
 
 const JAVA_PREFIX: &str = "Java ";
 
@@ -106,8 +82,8 @@ impl<'a> SettingsJvm<'a> {
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let auto_install = SettingGroup::new(
             tokens,
-            [SettingItem::new(tokens, auto_install())
-                .description(auto_install_description())
+            [SettingItem::new(tokens, i18n::auto_install())
+                .description(i18n::auto_install_description())
                 .group_first(true)
                 .group_last(true)
                 .trailing(
@@ -118,7 +94,7 @@ impl<'a> SettingsJvm<'a> {
         );
 
         let list: Element<'_, Message> = if self.config.scanning {
-            SettingItem::new(tokens, scanning())
+            SettingItem::new(tokens, i18n::scanning())
                 .group_last(true)
                 .trailing(
                     Loading::new(tokens)
@@ -131,7 +107,7 @@ impl<'a> SettingsJvm<'a> {
             JavaRuntimeList::new(tokens, self.runtimes, self.config.scan_error).view()
         };
 
-        let runtimes = SettingCollapse::new(tokens, allow_system()).push(list);
+        let runtimes = SettingCollapse::new(tokens, i18n::allow_system_java_runtimes()).push(list);
 
         let rows = Column::new()
             .width(Length::Fill)
@@ -182,7 +158,7 @@ impl<'a> JavaRuntimeList<'a> {
         if !self.scan_error.is_empty() {
             return column
                 .push(
-                    SettingItem::new(tokens, scan_failed())
+                    SettingItem::new(tokens, i18n::scan_failed())
                         .description(self.scan_error)
                         .group_last(self.group_last),
                 )
@@ -192,8 +168,8 @@ impl<'a> JavaRuntimeList<'a> {
         if self.runtimes.is_empty() {
             return column
                 .push(
-                    SettingItem::new(tokens, no_runtimes())
-                        .description(no_runtimes_description())
+                    SettingItem::new(tokens, i18n::no_runtimes())
+                        .description(i18n::no_runtimes_description())
                         .group_last(self.group_last),
                 )
                 .into();

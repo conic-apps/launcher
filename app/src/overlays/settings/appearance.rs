@@ -19,6 +19,7 @@ use crate::graphics::widgets::{
 };
 
 use super::theme_row::{self, ThemeRow};
+use crate::i18n::settings::appearance as i18n;
 
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
@@ -26,42 +27,6 @@ const SECTION_SPACING: f32 = 16.0;
 const DIM_MIN: i32 = 0;
 const DIM_MAX: i32 = 100;
 const DIM_STEP: i32 = 5;
-
-fn theme() -> &'static str {
-    crate::i18n::settings::appearance::theme()
-}
-fn background_image() -> &'static str {
-    crate::i18n::settings::appearance::background_image()
-}
-
-fn follow_system() -> &'static str {
-    crate::i18n::settings::appearance::follow_system_dark_mode()
-}
-fn follow_system_description() -> &'static str {
-    crate::i18n::settings::appearance::uses_latte_when_the_system_is_set_to_light_mode_otherwise_uses_mocha()
-}
-
-fn custom_background() -> &'static str {
-    crate::i18n::settings::appearance::custom_background_image()
-}
-fn remove_image() -> &'static str {
-    crate::i18n::settings::appearance::remove_image()
-}
-
-fn background_dim() -> &'static str {
-    crate::i18n::settings::appearance::background_dim()
-}
-
-fn camera_movement() -> &'static str {
-    crate::i18n::settings::appearance::n_3d_background_camera_movement()
-}
-fn camera_movement_description() -> &'static str {
-    crate::i18n::settings::appearance::when_disabled_the_camera_stops_moving_forward_and_the_background_stops_updating_after_rendering_completely_eliminating_background_overhead()
-}
-
-fn parallax() -> &'static str {
-    crate::i18n::settings::appearance::background_image_follows_mouse()
-}
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AppearanceConfig<'a> {
@@ -104,8 +69,10 @@ impl<'a> SettingsAppearance<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let follow_system = SettingItem::new(tokens, follow_system())
-            .description(follow_system_description())
+        let follow_system = SettingItem::new(tokens, i18n::follow_system_dark_mode())
+            .description(
+                i18n::uses_latte_when_the_system_is_set_to_light_mode_otherwise_uses_mocha(),
+            )
             .icon("moon")
             .icon_outline(true)
             .group_first(true)
@@ -123,10 +90,11 @@ impl<'a> SettingsAppearance<'a> {
             .previews(self.previews.clone());
 
         let tile_view: Element<'_, Message> = tiles.view(tokens).map(Message::from);
-        let theme = SettingGroup::new(tokens, [follow_system.into(), tile_view]).title(theme());
+        let theme =
+            SettingGroup::new(tokens, [follow_system.into(), tile_view]).title(i18n::theme());
 
         let custom: SettingItem<'_, Message, iced::Renderer> =
-            SettingItem::new(tokens, custom_background())
+            SettingItem::new(tokens, i18n::custom_background_image())
                 .icon("image")
                 .group_first(true)
                 .navigable(self.config.background_image.is_empty())
@@ -135,7 +103,7 @@ impl<'a> SettingsAppearance<'a> {
             custom
         } else {
             custom.trailing(
-                Button::new(tokens, remove_image())
+                Button::new(tokens, i18n::remove_image())
                     .text_color(tokens.red)
                     .on_press(Message::RemoveBackgroundImage),
             )
@@ -144,7 +112,7 @@ impl<'a> SettingsAppearance<'a> {
         let dim = SettingReveal::new()
             .shown(!self.config.background_image.is_empty())
             .push(
-                SettingItem::new(tokens, background_dim())
+                SettingItem::new(tokens, i18n::background_dim())
                     .description(format!("{}%", self.config.background_darkness))
                     .trailing(
                         SliderBar::new(tokens, Message::BackgroundDarkness)
@@ -156,8 +124,8 @@ impl<'a> SettingsAppearance<'a> {
             );
 
         let camera: SettingItem<'_, Message, iced::Renderer> =
-            SettingItem::new(tokens, camera_movement())
-                .description(camera_movement_description())
+            SettingItem::new(tokens, i18n::n_3d_background_camera_movement())
+                .description(i18n::when_disabled_the_camera_stops_moving_forward_and_the_background_stops_updating_after_rendering_completely_eliminating_background_overhead())
                 .item_disabled(self.config.software_only)
                 .trailing(
                     Switch::new(tokens)
@@ -168,7 +136,7 @@ impl<'a> SettingsAppearance<'a> {
                 );
 
         let parallax: SettingItem<'_, Message, iced::Renderer> =
-            SettingItem::new(tokens, parallax())
+            SettingItem::new(tokens, i18n::background_image_follows_mouse())
                 .group_last(true)
                 .trailing(
                     Switch::new(tokens)
@@ -180,7 +148,7 @@ impl<'a> SettingsAppearance<'a> {
 
         let background_rows: Vec<Element<'_, Message>> =
             vec![custom.into(), dim.into(), camera.into(), parallax.into()];
-        let background = SettingGroup::new(tokens, background_rows).title(background_image());
+        let background = SettingGroup::new(tokens, background_rows).title(i18n::background_image());
 
         let rows = Column::new()
             .width(Length::Fill)

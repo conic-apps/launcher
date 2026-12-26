@@ -39,15 +39,6 @@ const RELEASE_OPACITY: f32 = 0.8;
 const LOADING_SCRIM: Color = Color::from_rgba(0.0, 0.0, 0.0, 75.0 / 255.0);
 const LOADING_SIZE: f32 = 32.0;
 
-/// The category names, in [`VersionCategory::ALL`] order.
-fn category_names() -> [&'static str; 3] {
-    [
-        crate::i18n::create_instance::minecraft_choose::releases(),
-        crate::i18n::create_instance::minecraft_choose::snapshots(),
-        crate::i18n::create_instance::minecraft_choose::old_versions(),
-    ]
-}
-
 /// The category filter of the version chooser.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum VersionCategory {
@@ -267,7 +258,11 @@ impl<'a> MinecraftChoose<'a> {
             .spacing(FILTER_SPACING)
             .align_y(alignment::Vertical::Center);
 
-        for (category, name) in VersionCategory::ALL.into_iter().zip(category_names()) {
+        for (category, name) in VersionCategory::ALL.into_iter().zip([
+            crate::i18n::create_instance::minecraft_choose::releases(),
+            crate::i18n::create_instance::minecraft_choose::snapshots(),
+            crate::i18n::create_instance::minecraft_choose::old_versions(),
+        ]) {
             let selected = self.version_category == category;
             let color = if selected {
                 tokens.lavender
@@ -336,9 +331,8 @@ impl<'a> MinecraftChoose<'a> {
         tokens: Tokens,
         version: &MinecraftVersionItem,
     ) -> Element<'a, MinecraftChooseMessage> {
-        let component = crate::i18n::notifications::notification_text::minecraft();
         let identity = row![
-            text(component)
+            text("Minecraft")
                 .size(Pixels(TYPE_SIZE))
                 .font(tokens.body_font())
                 .color(with_alpha(tokens.default_text_color, TYPE_ALPHA)),

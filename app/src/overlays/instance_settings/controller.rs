@@ -604,7 +604,7 @@ impl InstanceSettings {
                 };
                 return Message::request(Request::PickBackground {
                     instance_id,
-                    label: overlay::pick_background_label(),
+                    label: crate::i18n::instance_settings::instance_settings::images(),
                 });
             }
             overlay::Message::RemoveBackground => return self.remove_background(),

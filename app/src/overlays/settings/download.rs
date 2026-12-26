@@ -14,6 +14,7 @@ use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{SettingGroup, SettingItem, SliderBar, Switch};
+use crate::i18n::settings::download as i18n;
 
 const SECTION_INSET: f32 = 8.0;
 const SECTION_SPACING: f32 = 16.0;
@@ -27,28 +28,6 @@ pub const SPEED_STEPS: [i32; 9] = [
 
 /// The rung that lifts the cap.
 pub const UNLIMITED_STEP: usize = SPEED_STEPS.len() - 1;
-
-fn download_options() -> &'static str {
-    crate::i18n::settings::download::download_options()
-}
-fn proxy() -> &'static str {
-    crate::i18n::settings::download::proxy()
-}
-
-fn concurrent_downloads() -> &'static str {
-    crate::i18n::settings::download::concurrent_downloads()
-}
-fn max_speed() -> &'static str {
-    crate::i18n::settings::download::max_download_speed()
-}
-
-fn unlimited() -> &'static str {
-    crate::i18n::settings::download::unlimited()
-}
-
-fn use_system_proxy() -> &'static str {
-    crate::i18n::settings::download::use_system_proxy_requires_app_restart()
-}
 
 /// The rung a stored rate falls on, by geometric neighbour: a rate off the
 /// ladder lands on its nearest rung instead of at an end. A rate at or above the
@@ -133,14 +112,14 @@ impl<'a> SettingsDownload<'a> {
     /// The rung as the row and the slider's own label both read it.
     pub fn speed_readout(&self) -> String {
         if self.speed_step == UNLIMITED_STEP {
-            unlimited().to_owned()
+            i18n::unlimited().to_owned()
         } else {
             speed_label(SPEED_STEPS[self.speed_step])
         }
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let concurrent = SettingItem::new(tokens, concurrent_downloads())
+        let concurrent = SettingItem::new(tokens, i18n::concurrent_downloads())
             .group_first(true)
             .trailing(
                 Switch::new(tokens)
@@ -151,7 +130,7 @@ impl<'a> SettingsDownload<'a> {
             );
 
         let readout = self.speed_readout();
-        let speed = SettingItem::new(tokens, max_speed())
+        let speed = SettingItem::new(tokens, i18n::max_download_speed())
             .description(readout.clone())
             .group_last(true)
             .trailing(
@@ -163,20 +142,23 @@ impl<'a> SettingsDownload<'a> {
                     .value_label(readout),
             );
 
-        let options = SettingGroup::new(tokens, [concurrent, speed]).title(download_options());
+        let options =
+            SettingGroup::new(tokens, [concurrent, speed]).title(i18n::download_options());
 
         let proxy = SettingGroup::new(
             tokens,
-            [SettingItem::new(tokens, use_system_proxy())
-                .group_first(true)
-                .group_last(true)
-                .trailing(
-                    Switch::new(tokens)
-                        .checked(self.config.use_system_proxy)
-                        .on_toggle(Message::UseSystemProxy(!self.config.use_system_proxy)),
-                )],
+            [
+                SettingItem::new(tokens, i18n::use_system_proxy_requires_app_restart())
+                    .group_first(true)
+                    .group_last(true)
+                    .trailing(
+                        Switch::new(tokens)
+                            .checked(self.config.use_system_proxy)
+                            .on_toggle(Message::UseSystemProxy(!self.config.use_system_proxy)),
+                    ),
+            ],
         )
-        .title(proxy());
+        .title(i18n::proxy());
 
         let rows = Column::new()
             .width(Length::Fill)

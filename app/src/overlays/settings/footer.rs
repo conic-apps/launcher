@@ -30,10 +30,6 @@ const LABEL_ALPHA: f32 = 0.9;
 
 const DISCLAIMER_INSET: f32 = 96.0;
 
-fn name() -> &'static str {
-    crate::i18n::app::app::conic_launcher()
-}
-
 const COPYRIGHT: &str = "Copyright 2022-2026 ConicMC developers. All rights reserved.";
 
 /// The disclaimer link's target.
@@ -101,7 +97,7 @@ impl Footer {
 
         column = column
             .push(
-                text(name())
+                text("Conic Launcher")
                     .size(NAME_SIZE)
                     .font(name_font)
                     .color(ink)

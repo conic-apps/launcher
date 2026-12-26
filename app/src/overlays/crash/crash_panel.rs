@@ -19,24 +19,10 @@ use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::scroll_view::ScrollView;
 use crate::graphics::widgets::display::instance_card::InstanceCard;
 use crate::graphics::widgets::{HeaderBar, ModLoaderKind};
+use crate::i18n::crash::crash_text;
+use crate::i18n::crash::crash_view;
 
 const HEADER_ICON: &str = "warning";
-fn header_title() -> &'static str {
-    crate::i18n::crash::crash_view::crash_report()
-}
-
-fn launcher_version() -> &'static str {
-    crate::i18n::crash::crash_text::launcher_version()
-}
-fn heap() -> &'static str {
-    crate::i18n::crash::crash_text::heap_ram()
-}
-fn java_version() -> &'static str {
-    crate::i18n::crash::crash_text::java_version()
-}
-fn keywords() -> &'static str {
-    crate::i18n::crash::crash_view::suspicious_keywords()
-}
 
 const BODY_PADDING: f32 = 32.0;
 const BODY_SPACING: f32 = 14.0;
@@ -214,11 +200,15 @@ impl CrashPanel {
 
         body = body.push(
             row![
-                MetaColumn::new(launcher_version(), self.launcher_version.clone()).view(tokens),
+                MetaColumn::new(
+                    crash_text::launcher_version(),
+                    self.launcher_version.clone()
+                )
+                .view(tokens),
                 MetaSeparator::new().view::<Message>(tokens),
-                MetaColumn::new(heap(), memory).view(tokens),
+                MetaColumn::new(crash_text::heap_ram(), memory).view(tokens),
                 MetaSeparator::new().view::<Message>(tokens),
-                MetaColumn::new(java_version(), self.java_version.clone()).view(tokens),
+                MetaColumn::new(crash_text::java_version(), self.java_version.clone()).view(tokens),
             ]
             .spacing(0)
             .align_y(Alignment::Center)
@@ -261,11 +251,15 @@ impl CrashPanel {
 
         if !self.keywords.is_empty() {
             body = body.push(
-                text(format!("{} {}", keywords(), self.keywords))
-                    .size(KEYWORDS_SIZE)
-                    .font(tokens.body_font())
-                    .wrapping(iced::widget::text::Wrapping::Word)
-                    .color(tokens.default_text_color),
+                text(format!(
+                    "{} {}",
+                    crash_view::suspicious_keywords(),
+                    self.keywords
+                ))
+                .size(KEYWORDS_SIZE)
+                .font(tokens.body_font())
+                .wrapping(iced::widget::text::Wrapping::Word)
+                .color(tokens.default_text_color),
             );
         }
 
@@ -274,7 +268,7 @@ impl CrashPanel {
         let content = container(body).padding(BODY_PADDING).width(Length::Fill);
 
         let scrolling = column![
-            HeaderBar::new(tokens, header_title())
+            HeaderBar::new(tokens, crash_view::crash_report())
                 .icon(HEADER_ICON)
                 .view(),
             content,

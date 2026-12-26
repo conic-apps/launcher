@@ -12,6 +12,7 @@ use iced::{Background, Border, Color, Element, Length, Padding, Pixels, alignmen
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
+use crate::i18n::content::panel_failure as i18n;
 
 const COVER: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);
 
@@ -27,14 +28,6 @@ const HEADLINE_SIZE: f32 = 16.0;
 const HINT_SIZE: f32 = 12.0;
 
 const HINT_ALPHA: f32 = 0.9;
-
-fn headline() -> &'static str {
-    crate::i18n::content::panel_failure::connection_failed()
-}
-
-fn hint() -> &'static str {
-    crate::i18n::content::panel_failure::check_your_connection_then_click_here_to_retry()
-}
 
 /// The panel's "nothing came back" cover.
 #[derive(Debug, Clone, PartialEq)]
@@ -80,14 +73,14 @@ impl PanelFailure {
                 .width(Length::Fill)
                 .align_x(alignment::Horizontal::Center)
                 .align_y(alignment::Vertical::Top),
-            text(headline())
+            text(i18n::connection_failed())
                 .size(Pixels(HEADLINE_SIZE))
                 .line_height(1.0)
                 .font(tokens.body_font())
                 .color(tokens.red)
                 .width(Length::Fill)
                 .align_x(alignment::Horizontal::Center),
-            text(hint())
+            text(i18n::check_your_connection_then_click_here_to_retry())
                 .size(Pixels(HINT_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, HINT_ALPHA))

@@ -20,6 +20,7 @@ use iced::{
 use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Loading;
+use crate::i18n::content::content_text as i18n;
 use crate::overlays::content::model::{
     ActionKind, CardTagKind, GameMode, LoaderKind, RelativeTimeKind,
 };
@@ -44,9 +45,6 @@ const CARD_ALPHA: f32 = 0.4;
 const NAME_SIZE: f32 = 14.0;
 const SUBTITLE_SIZE: f32 = 11.0;
 
-fn disabled_prefix() -> &'static str {
-    crate::i18n::content::content_text::disabled()
-}
 const SUBTITLE_FOLDER_SIZE: f32 = 10.0;
 const DESCRIPTION_SIZE: f32 = 10.0;
 const NAME_ALPHA: f32 = 0.9;
@@ -921,7 +919,7 @@ fn build_info(
     let mut lines: Vec<Element<'static, Message>> = Vec::new();
 
     let name = if card.mod_disabled {
-        format!("{}{}", disabled_prefix(), card.title)
+        format!("{}{}", i18n::disabled(), card.title)
     } else {
         card.title.clone()
     };

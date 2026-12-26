@@ -18,6 +18,7 @@
 
 #![allow(dead_code)]
 
+use crate::i18n::dialogs::confirm_delete_instance as i18n;
 use crate::overlays::dialogs::confirm_cancel_task::{
     ConfirmCancelTask, Message as CancelTaskMessage,
 };
@@ -50,11 +51,6 @@ use uuid::Uuid;
 use crate::screens::Screen;
 use crate::services::accounts;
 use crate::shared::{Dialog, Shared};
-
-/// The paragraph above the instance card.
-fn delete_instance_warning() -> &'static str {
-    crate::i18n::dialogs::confirm_delete_instance::confirm_delete_instance()
-}
 
 /// How much of the card background's left is faded to transparent, which the
 /// decoded pixels carry because iced cannot mask a picture.
@@ -155,7 +151,7 @@ impl DialogState {
         match dialog {
             Dialog::ConfirmDeleteInstance | Dialog::DeleteInstance => {
                 let delete_body = ConfirmDeleteBody::new()
-                    .warning(delete_instance_warning())
+                    .warning(i18n::confirm_delete_instance())
                     .name(&self.delete_instance.name)
                     .deleting(self.delete_instance.deleting)
                     .on_cancel(DeleteInstanceMessage::Cancel)

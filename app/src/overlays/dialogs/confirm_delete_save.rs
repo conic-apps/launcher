@@ -9,18 +9,7 @@ use iced::Element;
 use crate::graphics::theme::Tokens;
 
 use super::confirm_dialog::ConfirmDialog;
-
-fn detail() -> &'static str {
-    crate::i18n::dialogs::confirm_delete_save::delete_save_warning()
-}
-
-fn cancel() -> &'static str {
-    crate::i18n::dialogs::confirm_delete_save::wait_a_moment()
-}
-
-fn confirm() -> &'static str {
-    crate::i18n::dialogs::confirm_delete_save::confirm_delete()
-}
+use crate::i18n::dialogs::confirm_delete_save as i18n;
 
 /// A "delete the save?" confirmation.
 #[derive(Default)]
@@ -73,9 +62,9 @@ impl<'a> ConfirmDeleteSave<'a> {
         ConfirmDialog::deletion()
             .visible(self.visible)
             .header(title(self.save_name()))
-            .body(detail())
-            .cancel_text(cancel())
-            .confirm_text(confirm())
+            .body(i18n::delete_save_warning())
+            .cancel_text(i18n::wait_a_moment())
+            .confirm_text(i18n::confirm_delete())
             .confirm_enabled(!self.deleting)
             .on_cancel(Message::Cancel)
             .on_confirm(Message::Confirm)

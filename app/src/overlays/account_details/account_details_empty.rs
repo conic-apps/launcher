@@ -10,6 +10,7 @@ use iced::{Alignment, Background, Border, Element, Length, Padding, Pixels};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Button, SettingGroup};
+use crate::i18n::account::account_details as i18n;
 
 const CARD_HEIGHT: f32 = 220.0;
 const CARD_RADIUS: f32 = 8.0;
@@ -30,14 +31,6 @@ const LABEL_ALPHA: f32 = 0.8;
 const LABEL_SIZE: f32 = 15.0;
 const BUTTON_WIDTH: f32 = 160.0;
 
-fn label() -> &'static str {
-    crate::i18n::account::account_details::no_account_selected()
-}
-
-fn add_account() -> &'static str {
-    crate::i18n::account::account_details::add_account()
-}
-
 /// The overlay's "no account" card.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AccountDetailsEmpty;
@@ -54,11 +47,11 @@ impl AccountDetailsEmpty {
             AppIcon::new(tokens, ICON)
                 .size(ICON_SIZE)
                 .color(fade(tokens.default_text_color, ICON_ALPHA)),
-            text(label())
+            text(i18n::no_account_selected())
                 .size(Pixels(LABEL_SIZE))
                 .font(tokens.body_font())
                 .color(fade(tokens.default_text_color, LABEL_ALPHA)),
-            Button::new(tokens, add_account())
+            Button::new(tokens, i18n::add_account())
                 .width(BUTTON_WIDTH)
                 .on_press(Message::AddAccount),
         ]
