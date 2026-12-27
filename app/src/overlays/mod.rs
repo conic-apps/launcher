@@ -7,13 +7,12 @@
 //!
 //! The order is load-bearing. The title bar sits above the notification, news and
 //! music layers so it stays reachable, but below the command palette and the
-//! dialogs, whose dims cover it; the generic tooltip is above everything. A
-//! `stack!` draws in the order it is given, so the list in [`view`] is the layer
-//! order, and the scrims are placed where their z-order puts them.
+//! dialogs; the generic tooltip is above everything. A `stack!` draws in the
+//! order it is given, so the list in [`view`] is the layer order.
 //!
 //! iced stacks by order rather than by a `z` number, so a layer that needs to move
-//! has to move in [`view`]. The screen-only scrim is mounted in `screens/mod.rs`
-//! over the screen slots and below this stack. The dropdown and the tooltips are
+//! has to move in [`view`]. The shared scrim is mounted in `screens/mod.rs` over
+//! the screen slots and below this stack. The dropdown and the tooltips are
 //! app-root overlays so no clipping container cuts them off.
 
 // The binary crate has no exported surface, so re-exports and audit hooks read
@@ -23,8 +22,6 @@
 
 use iced::widget::stack;
 use iced::{Element, Length, Padding};
-
-use crate::graphics::widgets::Scrim;
 
 /// The overlay layer's messages: one per surface that reports anything.
 ///
@@ -36,8 +33,6 @@ use crate::graphics::widgets::Scrim;
 pub enum Message {
     /// A press on the app-root scrim.
     AppScrim,
-    /// A press on the command palette's scrim.
-    CommandPaletteScrim,
     /// The settings drawer's own.
     Settings(crate::overlays::settings::Message),
     /// The per-instance settings drawer was closed from outside it.
@@ -77,8 +72,6 @@ pub struct Layers<'a, M> {
     pub instance_settings: Option<Element<'a, M>>,
     /// The content manager.
     pub content: Option<Element<'a, M>>,
-    /// Whether the whole-window scrim is up.
-    pub window_shadow: bool,
     /// The settings drawer.
     pub settings: Option<Element<'a, M>>,
     /// The floating dropdown list.
@@ -133,7 +126,6 @@ pub fn view<'a, M: 'a>(layers: Layers<'a, M>) -> Element<'a, M> {
         .push(below_bar(layers.toasts))
         .push(below_bar(layer_slot(layers.crash)))
         .push(layers.title_bar)
-        .push(Element::from(Scrim::new().wanted(layers.window_shadow)))
         .push(layer_slot(layers.command_palette))
         .push(layers.dialogs)
         .push(layer_slot(layers.tooltip));

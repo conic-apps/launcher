@@ -283,9 +283,6 @@ impl Overlays {
     ) -> Task<AppMessage> {
         match message {
             Message::Overlay(crate::overlays::Message::AppScrim) => self.app_scrim(cx),
-            Message::Overlay(crate::overlays::Message::CommandPaletteScrim) => {
-                self.command_palette_scrim(cx)
-            }
             Message::Overlay(inner) => self.route_surface(inner, cx),
             Message::Escape => self.escape(cx),
             Message::Music(inner) => self.music_message(inner, cx),
@@ -479,6 +476,7 @@ impl Overlays {
         let mut tasks = Vec::new();
         self.settings.close();
         self.account_panels.details_open = false;
+        self.command_palette.close();
 
         if self.news.visible() {
             self.news_detail_visible = false;
@@ -496,16 +494,6 @@ impl Overlays {
         }
 
         Task::batch(tasks)
-    }
-
-    /// A press on the command palette scrim closes the command palette.
-    pub(crate) fn command_palette_scrim(
-        &mut self,
-        _cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        self.command_palette.close();
-
-        Task::none()
     }
 }
 

@@ -16,18 +16,17 @@ impl App {
         .view()
         .map(|()| Message::Overlays(OverlayMessage::Escape));
 
-        let window_shadow = self.overlays.command_palette.visible();
-        let screen_shadow = !window_shadow
-            && (self.overlays.settings.is_open()
-                || self.overlays.news.visible()
-                || self.overlays.music.panel_open()
-                || self.overlays.account_panels.details_open
-                || self.overlays.account_panels.summary_open
-                || self.overlays.account_panels.add_open
-                || self.services.notifications.visible()
-                || self.overlays.crash.is_visible()
-                || self.overlays.content_open
-                || self.overlays.instance_settings.panel_visible());
+        let screen_shadow = self.overlays.command_palette.visible()
+            || self.overlays.settings.is_open()
+            || self.overlays.news.visible()
+            || self.overlays.music.panel_open()
+            || self.overlays.account_panels.details_open
+            || self.overlays.account_panels.summary_open
+            || self.overlays.account_panels.add_open
+            || self.services.notifications.visible()
+            || self.overlays.crash.is_visible()
+            || self.overlays.content_open
+            || self.overlays.instance_settings.panel_visible();
 
         // The screen stack reserves the bar's 44px row and the bar is mounted as a
         // layer of its own, which is what lets the command palette and the dialogs cover
@@ -356,7 +355,6 @@ impl App {
         let layers: Element<'_, Message> = overlays::view(overlays::Layers {
             instance_settings,
             content,
-            window_shadow,
             settings,
             dropdown,
             instance_menu,
