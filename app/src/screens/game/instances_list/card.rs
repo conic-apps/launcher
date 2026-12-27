@@ -159,7 +159,7 @@ impl<'a> InstanceListCard<'a> {
             text(self.loader.name())
                 .size(Pixels(TAG_SIZE))
                 .font(Font {
-                    weight: Weight::Semibold,
+                    weight: Weight::Bold,
                     ..tokens.body_font()
                 })
                 .color(tokens.text_inverse),

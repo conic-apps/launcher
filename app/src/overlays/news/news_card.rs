@@ -355,7 +355,7 @@ impl<Message> NewsRowCard<Message> {
                 text(tag)
                     .size(Pixels(TAG_SIZE))
                     .font(font::Font {
-                        weight: font::Weight::Medium,
+                        weight: font::Weight::Bold,
                         ..tokens.body_font()
                     })
                     .line_height(1.0)

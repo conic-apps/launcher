@@ -103,7 +103,7 @@ impl<'a> InstanceGroupRow<'a> {
             text(self.count.to_string())
                 .size(Pixels(TAG_SIZE))
                 .font(Font {
-                    weight: Weight::Medium,
+                    weight: Weight::Bold,
                     ..tokens.body_font()
                 })
                 .color(tokens.text_inverse),

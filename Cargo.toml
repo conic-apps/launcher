@@ -56,6 +56,7 @@ update = { path = "./crates/update", version = "0.0.0" }
 # patched in from crates.io.
 iced = { path = "framework", default-features = false, features = [
     "wgpu",
+    "web-colors",
     "image-without-codecs",
     "svg",
     "canvas",

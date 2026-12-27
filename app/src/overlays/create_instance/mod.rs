@@ -532,7 +532,7 @@ impl<'a> SettingsStep<'a> {
             widget::text(loader)
                 .size(Pixels(DETAILS_SIZE))
                 .font(Font {
-                    weight: Weight::Medium,
+                    weight: Weight::Bold,
                     ..tokens.body_font()
                 })
                 .color(tokens.text_inverse)

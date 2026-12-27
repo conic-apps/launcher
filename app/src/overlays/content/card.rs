@@ -1090,7 +1090,7 @@ fn tag_chip(tag: &CardTag, tokens: Tokens) -> Element<'static, Message> {
         .size(Pixels(if pill { 9.0 } else { 10.0 }))
         .font(iced::Font {
             weight: if pill {
-                iced::font::Weight::Medium
+                iced::font::Weight::Bold
             } else {
                 tokens.font_weight_normal
             },

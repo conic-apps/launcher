@@ -280,7 +280,10 @@ impl PlayerRow {
                 text(multiplayer::host())
                     .size(Pixels(TAG_SIZE))
                     .line_height(1.0)
-                    .font(tokens.body_font())
+                    .font(iced::Font {
+                        weight: iced::font::Weight::Bold,
+                        ..tokens.body_font()
+                    })
                     .color(tokens.blue)
                     .align_y(alignment::Vertical::Center),
             )
