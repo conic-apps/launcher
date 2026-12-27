@@ -22,17 +22,20 @@ use std::time::Duration;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::text::Wrapping;
 use iced::advanced::widget::{Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget, overlay};
 use iced::animation::{Animation, Easing};
 use iced::border::Radius;
 use iced::time::Instant;
+use iced::widget::tooltip;
 use iced::{
-    Background, Border, Color, Element, Event, Length, Pixels, Point, Rectangle, Shadow, Size,
-    Theme, Vector, mouse, touch, window,
+    Border, Color, Element, Event, Length, Point, Rectangle, Shadow, Size, Theme, Vector, mouse,
+    touch, window,
 };
 
+use super::tooltip::{
+    TooltipAnimator, TooltipPanelOverlay, TooltipTrigger, window_cursor_from_event,
+};
 use crate::graphics::theme::Tokens;
 
 /// The default width.
@@ -87,18 +90,8 @@ const GLIDE_EPSILON: f32 = 0.0005;
 const FRAME_MIN: f32 = 0.004;
 const FRAME_MAX: f32 = 0.05;
 
-/// The tooltip's delay, offsets, edge room, padding and shadow.
+/// How long the pointer must rest on the slider before the value tooltip appears.
 const TOOLTIP_DELAY: Duration = Duration::from_millis(400);
-const TOOLTIP_OFFSET_X: f32 = 14.0;
-const TOOLTIP_OFFSET_Y: f32 = 20.0;
-const TOOLTIP_EDGE_MARGIN: f32 = 8.0;
-const TOOLTIP_PADDING_H: f32 = 10.0;
-const TOOLTIP_PADDING_V: f32 = 7.0;
-const TOOLTIP_RADIUS: f32 = 8.0;
-const TOOLTIP_FONT_SIZE: f32 = 12.0;
-const TOOLTIP_PANEL_ALPHA: f32 = 0.8;
-const TOOLTIP_SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 0x59 as f32 / 255.0);
-const TOOLTIP_SHADOW_BLUR: f32 = 12.0;
 
 /// A range slider.
 pub struct SliderBar<'a, Message> {
@@ -267,13 +260,8 @@ struct State {
     /// The last scale it projected, kept because `draw` has no `Instant` to
     /// interpolate with.
     scale_at: f32,
-    /// Whether the pointer is over the slider, and when it arrived.
-    hovering: bool,
-    hovered_at: Option<Instant>,
-    /// The pointer in the slider's layout coordinates, for the tooltip anchor.
-    cursor: Option<Point>,
-    /// Whether the tooltip is currently drawn.
-    tooltip_shown: bool,
+    /// Value tooltip animation and follow state.
+    tooltip: TooltipAnimator,
 }
 
 impl State {
@@ -289,10 +277,7 @@ impl State {
                 .easing(CSS_EASE),
             scale_target: RESTING_SCALE,
             scale_at: RESTING_SCALE,
-            hovering: false,
-            hovered_at: None,
-            cursor: None,
-            tooltip_shown: false,
+            tooltip: TooltipAnimator::new(),
         }
     }
 }
@@ -343,27 +328,6 @@ where
         }
 
         let hovered = self.slider_enabled && cursor.is_over(bounds);
-        if let Some(point) = cursor.land().position() {
-            state.cursor = Some(point);
-        }
-
-        if !self.slider_enabled {
-            state.hovering = false;
-            state.hovered_at = None;
-            state.tooltip_shown = false;
-        } else if hovered != state.hovering {
-            state.hovering = hovered;
-            if hovered {
-                state.hovered_at = Some(Instant::now());
-                state.tooltip_shown = false;
-            } else {
-                state.hovered_at = None;
-                if !state.dragging {
-                    state.tooltip_shown = false;
-                }
-            }
-            shell.request_redraw();
-        }
 
         match event {
             // The press test is the whole 20px band, so a press anywhere in the
@@ -371,8 +335,6 @@ where
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
                 if hovered && let Some(point) = cursor.position_over(bounds) {
                     state.dragging = true;
-                    state.tooltip_shown = true;
-                    state.cursor = Some(point);
                     shell.request_redraw();
                     shell.capture_event();
                     self.pick(state, point, bounds, shell);
@@ -384,20 +346,13 @@ where
                 if state.dragging
                     && let Some(point) = cursor.land().position()
                 {
-                    state.cursor = Some(point);
                     self.pick(state, point, bounds, shell);
                     shell.capture_event();
-                }
-                if state.tooltip_shown {
-                    shell.request_redraw();
                 }
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
                 if state.dragging {
                     self.end_drag(state, shell);
-                    if !hovered {
-                        state.tooltip_shown = false;
-                    }
                     shell.request_redraw();
                 }
             }
@@ -435,22 +390,31 @@ where
         // advanced on the frames the aim asks for.
         aim(state, hovered, shell);
 
-        if !state.tooltip_shown
-            && state.hovering
-            && !state.dragging
-            && let Some(hovered_at) = state.hovered_at
-        {
-            let now = Instant::now();
-            if now.duration_since(hovered_at) >= TOOLTIP_DELAY {
-                state.tooltip_shown = true;
-                shell.request_redraw();
-            } else {
-                shell.request_redraw_at(hovered_at + TOOLTIP_DELAY);
-            }
+        let now = match event {
+            Event::Window(window::Event::RedrawRequested(now)) => *now,
+            _ => Instant::now(),
+        };
+
+        if !self.slider_enabled {
+            state.tooltip.hide_immediately(shell);
+        } else {
+            let label = self.label();
+            state.tooltip.update_trigger(
+                TooltipTrigger {
+                    hovered,
+                    immediate: state.dragging,
+                    hover_delay: TOOLTIP_DELAY,
+                    text: label.as_ref(),
+                    cursor_pos: window_cursor_from_event(event),
+                    now,
+                },
+                shell,
+            );
         }
 
         if let Event::Window(window::Event::RedrawRequested(now)) = event {
             self.advance(state, *now, shell);
+            state.tooltip.advance(*now, shell);
         }
     }
 
@@ -531,129 +495,27 @@ where
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        _layout: Layout<'b>,
+        layout: Layout<'b>,
         _renderer: &Renderer,
         _viewport: &Rectangle,
         translation: Vector,
     ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
         let state = tree.state.downcast_ref::<State>();
-        if !self.slider_enabled || !state.tooltip_shown {
+        if !self.slider_enabled || !state.tooltip.is_visible() {
             return None;
         }
-        let cursor = state.cursor? + translation;
-        let label: Element<'b, Message, Theme, Renderer> = iced::widget::text(self.label())
-            .size(Pixels(TOOLTIP_FONT_SIZE))
-            .font(self.tokens.body_font())
-            .color(self.tokens.default_text_color)
-            .wrapping(Wrapping::None)
-            .into();
-        let label_tree = Tree::new(&label);
+        let bounds = layout.bounds();
+        let translated_bounds = Rectangle::new(bounds.position() + translation, bounds.size());
 
-        Some(overlay::Element::new(Box::new(SliderTooltip {
-            tokens: self.tokens,
-            label,
-            label_tree,
-            cursor,
-            panel: Rectangle::default(),
-        })))
-    }
-}
-
-/// The value tooltip, anchored to the pointer.
-struct SliderTooltip<'a, Message, Renderer> {
-    tokens: Tokens,
-    label: Element<'a, Message, Theme, Renderer>,
-    label_tree: Tree,
-    cursor: Point,
-    panel: Rectangle,
-}
-
-impl<Message, Renderer> overlay::Overlay<Message, Theme, Renderer>
-    for SliderTooltip<'_, Message, Renderer>
-where
-    Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font>,
-{
-    fn layout(&mut self, renderer: &Renderer, bounds: Size) -> layout::Node {
-        let label = self.label.as_widget_mut().layout(
-            &mut self.label_tree,
-            renderer,
-            &layout::Limits::new(Size::ZERO, Size::INFINITE),
-        );
-        let label_size = label.size();
-        let panel_width = label_size.width + 2.0 * TOOLTIP_PADDING_H;
-        let panel_height = label_size.height + 2.0 * TOOLTIP_PADDING_V;
-
-        let flip_x =
-            self.cursor.x + TOOLTIP_OFFSET_X + panel_width > bounds.width - TOOLTIP_EDGE_MARGIN;
-        let flip_y =
-            self.cursor.y + TOOLTIP_OFFSET_Y + panel_height > bounds.height - TOOLTIP_EDGE_MARGIN;
-
-        let max_x = (bounds.width - panel_width - TOOLTIP_EDGE_MARGIN).max(TOOLTIP_EDGE_MARGIN);
-        let max_y = (bounds.height - panel_height - TOOLTIP_EDGE_MARGIN).max(TOOLTIP_EDGE_MARGIN);
-
-        let x = if flip_x {
-            self.cursor.x - TOOLTIP_OFFSET_X - panel_width
-        } else {
-            self.cursor.x + TOOLTIP_OFFSET_X
-        }
-        .clamp(TOOLTIP_EDGE_MARGIN, max_x);
-        let y = if flip_y {
-            self.cursor.y - TOOLTIP_OFFSET_Y - panel_height
-        } else {
-            self.cursor.y + TOOLTIP_OFFSET_Y
-        }
-        .clamp(TOOLTIP_EDGE_MARGIN, max_y);
-
-        let panel = Rectangle::new(Point::new(x, y), Size::new(panel_width, panel_height));
-        self.panel = panel;
-
-        let label = label.move_to(Point::new(
-            panel.x + TOOLTIP_PADDING_H,
-            panel.y + TOOLTIP_PADDING_V,
-        ));
-
-        layout::Node::with_children(bounds, vec![label])
-    }
-
-    fn draw(
-        &self,
-        renderer: &mut Renderer,
-        theme: &Theme,
-        style: &renderer::Style,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-    ) {
-        let mut background = self.tokens.surface_2;
-        background.a = TOOLTIP_PANEL_ALPHA;
-        renderer.fill_quad(
-            renderer::Quad {
-                bounds: self.panel,
-                border: Border {
-                    color: Color::TRANSPARENT,
-                    width: 0.0,
-                    radius: TOOLTIP_RADIUS.into(),
-                },
-                shadow: Shadow {
-                    color: TOOLTIP_SHADOW,
-                    offset: Vector::ZERO,
-                    blur_radius: TOOLTIP_SHADOW_BLUR,
-                },
-                snap: true,
-            },
-            Background::Color(background),
-        );
-
-        if let Some(child) = layout.children().next() {
-            self.label.as_widget().draw(
-                &self.label_tree,
-                renderer,
-                theme,
-                style,
-                child,
-                cursor,
-                &self.panel,
-            );
-        }
+        Some(overlay::Element::new(Box::new(TooltipPanelOverlay::new(
+            self.tokens,
+            self.label().into_owned(),
+            state.tooltip.alpha(),
+            state.tooltip.position(),
+            translated_bounds,
+            tooltip::Position::FollowCursor,
+            None,
+        ))))
     }
 }
 
