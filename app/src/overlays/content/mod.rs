@@ -22,6 +22,8 @@ pub mod panel_loading;
 pub mod resourcepacks_panel;
 pub mod save_details_panel;
 pub mod saves_panel;
+pub mod version_picker;
+pub mod versions;
 pub mod world_map;
 pub mod world_map_data;
 

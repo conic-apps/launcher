@@ -14,6 +14,10 @@ use crate::graphics::widgets::display::header_bar::ContentSource;
 use crate::overlays::content::card::{CardTag, ContentCard};
 use crate::overlays::content::filter_panel::FilterAccent;
 use crate::overlays::content::save_details_panel::{SaveChip, SaveChipKind, SaveDetail};
+use crate::overlays::content::version_picker::{
+    ChannelFilter, Message as PickerMessage, PickerMode, VERSION_LIST_ID, VersionPicker,
+};
+use crate::overlays::content::versions::{RemoteVersion, RuntimeConstraint};
 use chrono::{Datelike, Local, TimeZone};
 use content::mods::{ModLoader, ResolvedMod};
 use content::resourcepack::Resourcepack;
@@ -253,6 +257,12 @@ pub(crate) enum Message {
         version: String,
         files: Vec<content::remote::InstalledFile>,
     },
+    /// The remote project's version catalogue arrived.
+    DetailVersionsLoaded {
+        seq: u64,
+        runtime: RuntimeConstraint,
+        result: Result<Vec<RemoteVersion>, String>,
+    },
     /// One image from the open project page's README arrived.
     DetailBodyImage {
         seq: u64,
@@ -291,6 +301,15 @@ pub(crate) enum Message {
     OpenPath(String),
     OpenUrl(String),
     Download,
+    SwitchVersion,
+    Upgrade,
+    ToggleDisabled,
+    OpenInstalledFolder,
+    VersionPicker(PickerMessage),
+    VersionPickerSettled(u64),
+    ConfirmIncompatible,
+    CancelIncompatible,
+    IncompatibleConfirmSettled(u64),
     Remove,
     /// The cancel face of the action pill: stop the open project's download.
     RequestCancel,
@@ -397,6 +416,78 @@ pub(crate) struct RequestFailure {
     pub(crate) message: String,
 }
 
+/// Local-only mod metadata displayed in the detail overlay when a jar has no
+/// Modrinth or CurseForge identity.
+#[derive(Clone)]
+pub(crate) struct LocalModDetail {
+    pub(crate) path: std::path::PathBuf,
+    pub(crate) name: String,
+    pub(crate) description: String,
+    pub(crate) version: String,
+    pub(crate) icon: Option<Handle>,
+    pub(crate) disabled: bool,
+}
+
+impl LocalModDetail {
+    pub(crate) fn file_name(&self) -> String {
+        self.path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+}
+
+/// Transient state of the version selection modal.
+struct VersionPickerState {
+    open: bool,
+    closing: Option<u64>,
+    generation: u64,
+    mode: PickerMode,
+    search: String,
+    channel: ChannelFilter,
+    compatible_only: bool,
+    scroll_y: f32,
+    viewport_height: f32,
+}
+
+impl Default for VersionPickerState {
+    fn default() -> Self {
+        Self {
+            open: false,
+            closing: None,
+            generation: 0,
+            mode: PickerMode::Download,
+            search: String::new(),
+            channel: ChannelFilter::All,
+            compatible_only: true,
+            scroll_y: 0.0,
+            viewport_height: 360.0,
+        }
+    }
+}
+
+impl VersionPickerState {
+    fn mounted(&self) -> bool {
+        self.open || self.closing.is_some()
+    }
+}
+
+/// Non-hold confirmation dialog state when the user picks an incompatible
+/// version in the version picker.
+#[derive(Default)]
+struct IncompatibleConfirmState {
+    open: bool,
+    closing: Option<u64>,
+    generation: u64,
+    pending: Option<RemoteVersion>,
+}
+
+impl IncompatibleConfirmState {
+    fn mounted(&self) -> bool {
+        self.open || self.closing.is_some()
+    }
+}
+
 /// The content browser's state and the projection the overlay draws.
 pub(crate) struct Content {
     /// The UI-neutral session: which list is open, its query, the search caches,
@@ -419,7 +510,15 @@ pub(crate) struct Content {
     /// The remote project whose detail page is open, fetched. `detail_seq` drops a
     /// reply that lands after the reader moved on.
     pub(crate) detail: Option<crate::overlays::content::detail::LoadedDetail>,
+    /// A local-only mod whose detail page is open without a remote counterpart.
+    detail_local_mod: Option<LocalModDetail>,
     pub(crate) detail_installed: Option<(bool, String)>,
+    detail_versions: Vec<RemoteVersion>,
+    detail_versions_loading: bool,
+    detail_versions_error: Option<String>,
+    detail_runtime: RuntimeConstraint,
+    picker: VersionPickerState,
+    incompatible_confirm: IncompatibleConfirmState,
     detail_loading: bool,
     /// `<details>` sections.
     pub(crate) detail_sections: Vec<bool>,
@@ -516,12 +615,191 @@ impl Content {
         })
     }
 
-    /// Whether the remote project detail panel should be shown.
+    /// Whether the remote project (or local mod) detail panel should be shown.
     pub(crate) fn remote_detail_visible(&self) -> bool {
         self.detail_closing.is_none()
             && self.open_save.is_none()
-            && (self.session.detail.is_some() || self.save_detail.is_none())
-            && (self.session.detail.is_some() || self.detail.is_some())
+            && (self.session.detail.is_some()
+                || self.detail_local_mod.is_some()
+                || self.save_detail.is_none())
+            && (self.session.detail.is_some()
+                || self.detail.is_some()
+                || self.detail_local_mod.is_some())
+    }
+
+    pub(crate) fn local_mod_detail(&self) -> Option<&LocalModDetail> {
+        self.detail_local_mod.as_ref()
+    }
+
+    pub(crate) fn detail_installed_version(&self) -> String {
+        if let Some((_, version)) = self.detail_installed.as_ref()
+            && !version.is_empty()
+        {
+            return version.clone();
+        }
+        if let Some(detail) = self.session.detail.as_ref()
+            && let Some(matched) = crate::overlays::content::versions::match_installed_version(
+                &self.detail_versions,
+                &detail.installed_files,
+            )
+        {
+            return matched.short_version().to_owned();
+        }
+        String::new()
+    }
+
+    pub(crate) fn detail_installed_file_name(&self) -> String {
+        if let Some(local) = self.detail_local_mod.as_ref() {
+            return local.file_name();
+        }
+        self.session
+            .detail
+            .as_ref()
+            .and_then(|detail| detail.installed_files.first())
+            .and_then(|file| file.path.file_name())
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn detail_mod_disabled(&self) -> bool {
+        if let Some(local) = self.detail_local_mod.as_ref() {
+            return local.disabled;
+        }
+        self.session
+            .detail
+            .as_ref()
+            .filter(|detail| !detail.installed_files.is_empty())
+            .is_some_and(|detail| detail.installed_files.iter().all(|file| file.disabled))
+    }
+
+    pub(crate) fn detail_upgrade_target(&self) -> Option<&RemoteVersion> {
+        let detail = self.session.detail.as_ref()?;
+        if detail.kind == RemoteKind::Packs {
+            return None;
+        }
+        crate::overlays::content::versions::find_upgrade(
+            &self.detail_versions,
+            &detail.installed_files,
+        )
+    }
+
+    pub(crate) fn detail_upgrade_version(&self) -> Option<String> {
+        self.detail_upgrade_target()
+            .map(|version| version.short_version().to_owned())
+    }
+
+    pub(crate) fn detail_platform(&self) -> Platform {
+        self.session
+            .detail
+            .as_ref()
+            .map_or(self.session.platform, |detail| detail.platform)
+    }
+
+    pub(crate) fn version_picker_open(&self) -> bool {
+        self.picker.open
+    }
+
+    pub(crate) fn incompatible_confirm_open(&self) -> bool {
+        self.incompatible_confirm.open
+    }
+
+    /// Renders the non-hold confirmation prompt when an incompatible version
+    /// is chosen from the version picker.
+    pub(crate) fn incompatible_confirm_view(
+        &self,
+        tokens: crate::graphics::Tokens,
+    ) -> Option<iced::Element<'_, Message>> {
+        if !self.incompatible_confirm.mounted() {
+            return None;
+        }
+        let version = self.incompatible_confirm.pending.as_ref()?;
+        let version_name = version.display_title();
+        let runtime_summary = self.runtime_summary();
+        let body = if runtime_summary.is_empty() {
+            crate::localization::fill(
+                crate::localization::content::version_picker::incompatible_confirm_body_plain(),
+                &[&version_name],
+            )
+        } else {
+            crate::localization::fill(
+                crate::localization::content::version_picker::incompatible_confirm_body(),
+                &[&version_name, &runtime_summary],
+            )
+        };
+
+        Some(
+            crate::overlays::dialogs::confirm_dialog::ConfirmDialog::confirm()
+                .visible(self.incompatible_confirm.open)
+                .header(crate::localization::content::version_picker::incompatible_confirm_title())
+                .body(body)
+                .cancel_text(crate::localization::content::version_picker::cancel())
+                .confirm_text(
+                    crate::localization::content::version_picker::incompatible_confirm_continue(),
+                )
+                .on_cancel(Message::CancelIncompatible)
+                .on_confirm(Message::ConfirmIncompatible)
+                .view(tokens),
+        )
+    }
+
+    fn runtime_summary(&self) -> String {
+        let mut parts: Vec<String> = Vec::new();
+        if let Some(loader) = self.detail_runtime.loader.as_deref() {
+            let label = LoaderKind::from_key(loader)
+                .map(LoaderKind::name)
+                .unwrap_or(loader);
+            parts.push(label.to_owned());
+        }
+        if let Some(mc) = self.detail_runtime.minecraft.as_deref() {
+            parts.push(mc.to_owned());
+        }
+        parts.join(" · ")
+    }
+
+    /// Renders the version selection modal while open or playing its exit.
+    pub(crate) fn version_picker_view(
+        &self,
+        tokens: crate::graphics::Tokens,
+        window_size: iced::Size,
+    ) -> Option<iced::Element<'_, Message>> {
+        if !self.picker.mounted() {
+            return None;
+        }
+        let detail = self.session.detail.as_ref()?;
+        let icon = self
+            .detail
+            .as_ref()
+            .and_then(|loaded| loaded.icon.clone())
+            .or_else(|| self.open_card().and_then(|card| card.icon));
+        let installed_id = crate::overlays::content::versions::match_installed_version(
+            &self.detail_versions,
+            &detail.installed_files,
+        )
+        .map(|v| v.id.as_str());
+        let recommended_id =
+            crate::overlays::content::versions::recommended_version(&self.detail_versions)
+                .map(|v| v.id.as_str());
+
+        Some(
+            VersionPicker::new(tokens, &self.detail_runtime)
+                .visible(self.picker.open)
+                .window_size(window_size)
+                .mode(self.picker.mode)
+                .kind(detail.kind)
+                .project_icon(icon)
+                .versions(&self.detail_versions)
+                .loading(self.detail_versions_loading)
+                .error(self.detail_versions_error.as_deref())
+                .search_query(&self.picker.search)
+                .channel_filter(self.picker.channel)
+                .compatible_only(self.picker.compatible_only)
+                .installed_version_id(installed_id)
+                .recommended_id(recommended_id)
+                .content_y(self.picker.scroll_y)
+                .viewport_height(self.picker.viewport_height)
+                .view()
+                .map(Message::VersionPicker),
+        )
     }
 
     /// Whether the save detail panel should be shown.
@@ -626,6 +904,7 @@ impl Content {
             || self.session.detail.is_some()
             || self.save_detail.is_some()
             || self.detail.is_some()
+            || self.detail_local_mod.is_some()
     }
 
     fn cancel_detail_close(&mut self) {
@@ -639,7 +918,14 @@ impl Content {
         self.save_detail = None;
         self.open_save = None;
         self.detail = None;
+        self.detail_local_mod = None;
         self.detail_installed = None;
+        self.detail_versions.clear();
+        self.detail_versions_loading = false;
+        self.detail_versions_error = None;
+        self.detail_runtime = RuntimeConstraint::default();
+        self.picker = VersionPickerState::default();
+        self.incompatible_confirm = IncompatibleConfirmState::default();
         self.detail_loading = false;
         self.detail_sections.clear();
         self.detail_body_images.clear();
@@ -653,6 +939,14 @@ impl Content {
     }
 
     fn begin_close_detail(&mut self) -> Task<Message> {
+        if self.incompatible_confirm.open {
+            self.incompatible_confirm.open = false;
+            self.incompatible_confirm.closing = None;
+        }
+        if self.picker.open {
+            self.picker.open = false;
+            self.picker.closing = None;
+        }
         if self.detail_closing.is_some() || !self.has_detail() {
             return Task::none();
         }
@@ -734,7 +1028,14 @@ impl Content {
             detail_closing: None,
             detail_generation: 0,
             detail: None,
+            detail_local_mod: None,
             detail_installed: None,
+            detail_versions: Vec::new(),
+            detail_versions_loading: false,
+            detail_versions_error: None,
+            detail_runtime: RuntimeConstraint::default(),
+            picker: VersionPickerState::default(),
+            incompatible_confirm: IncompatibleConfirmState::default(),
             detail_loading: false,
             detail_sections: Vec::new(),
             detail_body_images: HashMap::new(),
@@ -1037,15 +1338,25 @@ impl Content {
 
                 Task::none()
             }
-            Message::OpenDetail(id) => {
-                let Some(CardTarget::Remote { platform, id }) =
-                    self.session.targets.get(&id).cloned()
-                else {
-                    return Task::none();
-                };
-                self.session.platform = platform;
-                self.open_detail(id)
-            }
+            Message::OpenDetail(id) => match self.session.targets.get(&id).cloned() {
+                Some(CardTarget::Remote { platform, id }) => {
+                    self.session.platform = platform;
+                    self.open_detail(id)
+                }
+                Some(CardTarget::LocalMod {
+                    remote: Some((platform, project_id)),
+                    ..
+                }) => {
+                    self.session.kind = RemoteKind::Mods;
+                    self.session.platform = platform;
+                    self.open_detail(project_id)
+                }
+                Some(CardTarget::LocalMod { path, remote: None }) => {
+                    self.open_local_mod_detail(&path);
+                    Task::none()
+                }
+                _ => Task::none(),
+            },
             Message::DetailInstalled {
                 seq,
                 installed,
@@ -1056,6 +1367,30 @@ impl Content {
                     self.detail_installed = Some((installed, version));
                     if let Some(detail) = self.session.detail.as_mut() {
                         detail.installed_files = files;
+                    }
+                }
+
+                Task::none()
+            }
+            Message::DetailVersionsLoaded {
+                seq,
+                runtime,
+                result,
+            } => {
+                if seq != self.detail_seq {
+                    return Task::none();
+                }
+                self.detail_versions_loading = false;
+                self.detail_runtime = runtime;
+                match result {
+                    Ok(versions) => {
+                        self.detail_versions = versions;
+                        self.detail_versions_error = None;
+                    }
+                    Err(error) => {
+                        log::error!("failed to load project versions: {error}");
+                        self.detail_versions.clear();
+                        self.detail_versions_error = Some(error);
                     }
                 }
 
@@ -1262,7 +1597,31 @@ impl Content {
                 open_url(&url);
                 Task::none()
             }
-            Message::Download | Message::Remove | Message::RequestCancel => Task::none(),
+            Message::Download => self.open_version_picker(PickerMode::Download),
+            Message::SwitchVersion => self.open_version_picker(PickerMode::Switch),
+            Message::VersionPicker(picker_msg) => self.handle_picker_message(picker_msg),
+            Message::VersionPickerSettled(generation) => {
+                if self.picker.closing == Some(generation) {
+                    self.picker.closing = None;
+                }
+                Task::none()
+            }
+            Message::IncompatibleConfirmSettled(generation) => {
+                if self.incompatible_confirm.closing == Some(generation) {
+                    self.incompatible_confirm.closing = None;
+                    self.incompatible_confirm.pending = None;
+                }
+                Task::none()
+            }
+            Message::ConfirmIncompatible | Message::CancelIncompatible => Task::none(),
+            Message::OpenInstalledFolder => {
+                self.open_installed_folder();
+                Task::none()
+            }
+            Message::Upgrade
+            | Message::ToggleDisabled
+            | Message::Remove
+            | Message::RequestCancel => Task::none(),
             Message::DeleteLocal(id) => self.delete_local(&id),
             Message::ToggleDetailSection(index) => {
                 if let Some(open) = self.detail_sections.get_mut(index) {
@@ -1507,7 +1866,21 @@ impl Content {
                     return Task::none();
                 };
                 let cards: Vec<PendingCard> = mods.iter().map(local_mod_card).collect();
-                self.report_local(Grid::LocalMods, cards)
+                let targets: Vec<(String, CardTarget)> = mods
+                    .iter()
+                    .map(|mod_info| {
+                        let path = mod_info.path.to_string_lossy().to_string();
+                        let remote = mod_info
+                            .source
+                            .zip(mod_info.source_id.as_ref())
+                            .map(|(source, id)| (Platform::from_api(source), id.clone()));
+                        (path.clone(), CardTarget::LocalMod { path, remote })
+                    })
+                    .collect();
+                for (id, target) in targets {
+                    self.session.targets.insert(id, target);
+                }
+                self.set_cards(Grid::LocalMods, cards)
             }
             Grid::LocalResourcePacks => {
                 let Some(packs) = self.cache.resourcepacks(&instance) else {
@@ -1666,8 +2039,15 @@ impl Content {
 
     /// Favourites, updated optimistically and rolled back if the write fails.
     fn toggle_favorite(&mut self, id: &str) {
-        let Some(CardTarget::Remote { platform, id }) = self.session.targets.get(id).cloned()
-        else {
+        let Some((platform, id)) = (match self.session.targets.get(id) {
+            Some(CardTarget::Remote { platform, id }) => Some((*platform, id.clone())),
+            _ => self
+                .session
+                .detail
+                .as_ref()
+                .filter(|detail| detail.id == id)
+                .map(|detail| (detail.platform, detail.id.clone())),
+        }) else {
             return;
         };
         let kind = self.session.kind.key();
@@ -1702,6 +2082,7 @@ impl Content {
         self.cancel_detail_close();
         self.save_detail = None;
         self.open_save = None;
+        self.detail_local_mod = None;
         self.session.detail = Some(OpenDetail {
             platform: self.session.platform,
             kind: self.session.kind,
@@ -1710,6 +2091,11 @@ impl Content {
         });
         self.detail = None;
         self.detail_installed = None;
+        self.detail_versions.clear();
+        self.detail_versions_loading = false;
+        self.detail_versions_error = None;
+        self.picker = VersionPickerState::default();
+        self.incompatible_confirm = IncompatibleConfirmState::default();
         self.detail_loading = true;
         self.detail_sections.clear();
         self.detail_body_images.clear();
@@ -1730,6 +2116,8 @@ impl Content {
                 result: Box::new(result),
             },
         );
+
+        let versions = self.fetch_detail_versions();
 
         // The disk is asked separately: a project page is worth drawing before its
         // installed state is known, and a modpack has no folder to ask about.
@@ -1759,8 +2147,281 @@ impl Content {
         });
 
         match installed {
-            Some(installed) => Task::batch([page, installed]),
-            None => page,
+            Some(installed) => Task::batch([page, versions, installed]),
+            None => Task::batch([page, versions]),
+        }
+    }
+
+    fn open_local_mod_detail(&mut self, path: &str) {
+        let Some(mods) = self.cache.mods(&self.session.instance_id) else {
+            return;
+        };
+        let Some(mod_info) = mods
+            .iter()
+            .find(|item| item.path.to_string_lossy() == path)
+            .cloned()
+        else {
+            return;
+        };
+        let icon = self
+            .local_mods
+            .cards
+            .iter()
+            .find(|card| card.id == path)
+            .and_then(|card| card.icon.clone());
+
+        self.cancel_detail_close();
+        self.save_detail = None;
+        self.open_save = None;
+        self.session.detail = None;
+        self.detail = None;
+        self.detail_installed = None;
+        self.detail_versions.clear();
+        self.detail_versions_loading = false;
+        self.detail_versions_error = None;
+        self.picker = VersionPickerState::default();
+        self.incompatible_confirm = IncompatibleConfirmState::default();
+        self.detail_loading = false;
+        self.detail_sections.clear();
+        self.detail_body_images.clear();
+        self.detail_operating = false;
+        self.detail_task_id = -1;
+        self.detail_progress = 0.0;
+        self.detail_progress_max = 0.0;
+        self.detail_progress_text.clear();
+        self.detail_seq += 1;
+
+        self.detail_local_mod = Some(LocalModDetail {
+            path: mod_info.path,
+            name: mod_info.name,
+            description: mod_info.description.unwrap_or_default(),
+            version: mod_info.version.unwrap_or_default(),
+            icon,
+            disabled: mod_info.disabled,
+        });
+    }
+
+    fn fetch_detail_versions(&mut self) -> Task<Message> {
+        let Some(detail) = self.session.detail.clone() else {
+            return Task::none();
+        };
+        let instance_id = self.session.instance_id.clone();
+        let seq = self.detail_seq;
+        self.detail_versions_loading = true;
+        self.detail_versions_error = None;
+
+        Task::perform(
+            async move {
+                let runtime = match instance::get_instance_by_id(&instance_id).await {
+                    Some(inst) => RuntimeConstraint {
+                        instance_name: inst.config.name,
+                        minecraft: (!inst.config.runtime.minecraft.is_empty())
+                            .then_some(inst.config.runtime.minecraft),
+                        loader: inst
+                            .config
+                            .runtime
+                            .mod_loader_type
+                            .map(|loader| loader.to_string().to_lowercase()),
+                    },
+                    None => RuntimeConstraint::default(),
+                };
+                let result = crate::overlays::content::versions::fetch_versions(
+                    detail.platform,
+                    detail.kind,
+                    &detail.id,
+                    &runtime,
+                )
+                .await;
+                (runtime, result)
+            },
+            move |(runtime, result)| Message::DetailVersionsLoaded {
+                seq,
+                runtime,
+                result,
+            },
+        )
+    }
+
+    fn open_version_picker(&mut self, mode: PickerMode) -> Task<Message> {
+        if self.session.detail.is_none() || self.detail_operating {
+            return Task::none();
+        }
+        self.picker.open = true;
+        self.picker.closing = None;
+        self.picker.generation = self.picker.generation.wrapping_add(1);
+        self.picker.mode = mode;
+        self.picker.search.clear();
+        self.picker.channel = ChannelFilter::All;
+        self.picker.compatible_only = true;
+        self.picker.scroll_y = 0.0;
+
+        let reset_scroll = iced::widget::operation::scroll_to(
+            iced::widget::Id::new(VERSION_LIST_ID),
+            iced::widget::scrollable::AbsoluteOffset {
+                x: None,
+                y: Some(0.0),
+            },
+        );
+
+        if self.detail_versions.is_empty() && !self.detail_versions_loading {
+            Task::batch([reset_scroll, self.fetch_detail_versions()])
+        } else {
+            reset_scroll
+        }
+    }
+
+    fn close_version_picker(&mut self) -> Task<Message> {
+        if !self.picker.open {
+            return Task::none();
+        }
+        self.picker.open = false;
+        self.picker.generation = self.picker.generation.wrapping_add(1);
+        let generation = self.picker.generation;
+        self.picker.closing = Some(generation);
+        let duration = crate::overlays::content::version_picker::EXIT_DURATION;
+        Task::perform(
+            async move {
+                tokio::time::sleep(duration).await;
+                generation
+            },
+            Message::VersionPickerSettled,
+        )
+    }
+
+    fn handle_picker_message(&mut self, msg: PickerMessage) -> Task<Message> {
+        match msg {
+            PickerMessage::Close => self.close_version_picker(),
+            PickerMessage::SearchChanged(query) => {
+                self.picker.search = query;
+                self.picker.scroll_y = 0.0;
+                iced::widget::operation::scroll_to(
+                    iced::widget::Id::new(VERSION_LIST_ID),
+                    iced::widget::scrollable::AbsoluteOffset {
+                        x: None,
+                        y: Some(0.0),
+                    },
+                )
+            }
+            PickerMessage::ChannelChanged(channel) => {
+                self.picker.channel = channel;
+                self.picker.scroll_y = 0.0;
+                iced::widget::operation::scroll_to(
+                    iced::widget::Id::new(VERSION_LIST_ID),
+                    iced::widget::scrollable::AbsoluteOffset {
+                        x: None,
+                        y: Some(0.0),
+                    },
+                )
+            }
+            PickerMessage::CompatibleOnlyToggled(only) => {
+                self.picker.compatible_only = only;
+                self.picker.scroll_y = 0.0;
+                iced::widget::operation::scroll_to(
+                    iced::widget::Id::new(VERSION_LIST_ID),
+                    iced::widget::scrollable::AbsoluteOffset {
+                        x: None,
+                        y: Some(0.0),
+                    },
+                )
+            }
+            PickerMessage::ClearFilters => {
+                self.picker.search.clear();
+                self.picker.channel = ChannelFilter::All;
+                self.picker.compatible_only = false;
+                self.picker.scroll_y = 0.0;
+                iced::widget::operation::scroll_to(
+                    iced::widget::Id::new(VERSION_LIST_ID),
+                    iced::widget::scrollable::AbsoluteOffset {
+                        x: None,
+                        y: Some(0.0),
+                    },
+                )
+            }
+            PickerMessage::Retry => self.fetch_detail_versions(),
+            PickerMessage::PickVersion(_) => Task::none(),
+            PickerMessage::Scrolled {
+                content_y,
+                viewport_height,
+            } => {
+                self.picker.scroll_y = content_y;
+                self.picker.viewport_height = viewport_height;
+                Task::none()
+            }
+        }
+    }
+
+    pub(crate) fn version_by_id(&self, id: &str) -> Option<RemoteVersion> {
+        self.detail_versions.iter().find(|v| v.id == id).cloned()
+    }
+
+    pub(crate) fn version_needs_incompatible_warning(&self, version: &RemoteVersion) -> bool {
+        let Some(detail) = self.session.detail.as_ref() else {
+            return false;
+        };
+        !version.compatible && self.detail_runtime.has_filter(detail.kind)
+    }
+
+    pub(crate) fn open_incompatible_confirm(&mut self, version: RemoteVersion) {
+        self.incompatible_confirm.open = true;
+        self.incompatible_confirm.closing = None;
+        self.incompatible_confirm.generation = self.incompatible_confirm.generation.wrapping_add(1);
+        self.incompatible_confirm.pending = Some(version);
+    }
+
+    pub(crate) fn close_incompatible_confirm(&mut self) -> Task<Message> {
+        if !self.incompatible_confirm.open {
+            return Task::none();
+        }
+        self.incompatible_confirm.open = false;
+        self.incompatible_confirm.generation = self.incompatible_confirm.generation.wrapping_add(1);
+        let generation = self.incompatible_confirm.generation;
+        self.incompatible_confirm.closing = Some(generation);
+        let duration = crate::overlays::dialogs::popup_dialog::EXIT_DURATION;
+        Task::perform(
+            async move {
+                tokio::time::sleep(duration).await;
+                generation
+            },
+            Message::IncompatibleConfirmSettled,
+        )
+    }
+
+    pub(crate) fn take_pending_incompatible_version(&mut self) -> Option<RemoteVersion> {
+        self.incompatible_confirm.pending.clone()
+    }
+
+    pub(crate) fn open_installed_folder(&self) {
+        let path = if let Some(local) = self.detail_local_mod.as_ref() {
+            Some(local.path.to_string_lossy().into_owned())
+        } else {
+            self.session
+                .detail
+                .as_ref()
+                .and_then(|detail| detail.installed_files.first())
+                .map(|file| file.path.to_string_lossy().into_owned())
+        };
+        if let Some(path) = path
+            && let Err(error) = reveal_in_dir(&path)
+        {
+            log::warn!("failed to reveal {path}: {error}");
+        }
+    }
+
+    pub(crate) fn apply_local_mod_disabled(
+        &mut self,
+        paths: Vec<std::path::PathBuf>,
+        disabled: bool,
+    ) {
+        if let Some(local) = self.detail_local_mod.as_mut() {
+            if let Some(new_path) = paths.into_iter().next() {
+                local.path = new_path;
+            }
+            local.disabled = disabled;
+        } else if let Some(detail) = self.session.detail.as_mut() {
+            for (file, new_path) in detail.installed_files.iter_mut().zip(paths) {
+                file.path = new_path;
+                file.disabled = disabled;
+            }
         }
     }
 
@@ -1872,7 +2533,9 @@ impl Content {
 
     fn open_path(&mut self, id: &str) {
         let path = match self.session.targets.get(id) {
-            Some(CardTarget::Path(path)) => Some(path.clone()),
+            Some(CardTarget::Path(path)) | Some(CardTarget::LocalMod { path, .. }) => {
+                Some(path.clone())
+            }
             // A save's target is its folder name, not a path: the instance the
             // grid was read for is what turns it into one.
             Some(CardTarget::Save(folder)) => {
@@ -4586,7 +5249,14 @@ impl Overlays {
             }
             _ => None,
         };
-        let download = matches!(&inner, ContentMessage::Download);
+        let upgrade = matches!(&inner, ContentMessage::Upgrade);
+        let toggle_disabled = matches!(&inner, ContentMessage::ToggleDisabled);
+        let picked_version = match &inner {
+            ContentMessage::VersionPicker(PickerMessage::PickVersion(id)) => Some(id.clone()),
+            _ => None,
+        };
+        let confirm_incompatible = matches!(&inner, ContentMessage::ConfirmIncompatible);
+        let cancel_incompatible = matches!(&inner, ContentMessage::CancelIncompatible);
         let remove = matches!(&inner, ContentMessage::Remove);
         let request_cancel = matches!(&inner, ContentMessage::RequestCancel);
 
@@ -4606,8 +5276,50 @@ impl Overlays {
             self.world_map.close();
         }
 
-        if download {
-            return self.start_content_download(cx);
+        if let Some(version_id) = picked_version {
+            let Some(version) = self.content.version_by_id(&version_id) else {
+                return Task::none();
+            };
+            if self.content.version_needs_incompatible_warning(&version) {
+                self.content.open_incompatible_confirm(version);
+                return Task::none();
+            }
+            let close = self
+                .content
+                .close_version_picker()
+                .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
+            let download = self.start_content_version_download(version, cx);
+            return Task::batch([close, download]);
+        }
+        if confirm_incompatible {
+            let Some(version) = self.content.take_pending_incompatible_version() else {
+                return Task::none();
+            };
+            let close_confirm = self
+                .content
+                .close_incompatible_confirm()
+                .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
+            let close_picker = self
+                .content
+                .close_version_picker()
+                .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
+            let download = self.start_content_version_download(version, cx);
+            return Task::batch([close_confirm, close_picker, download]);
+        }
+        if cancel_incompatible {
+            return self
+                .content
+                .close_incompatible_confirm()
+                .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
+        }
+        if upgrade {
+            let Some(version) = self.content.detail_upgrade_target().cloned() else {
+                return Task::none();
+            };
+            return self.start_content_version_download(version, cx);
+        }
+        if toggle_disabled {
+            return self.toggle_mod_disabled(cx);
         }
         if remove {
             return self.remove_content(cx);
@@ -4648,14 +5360,28 @@ impl Overlays {
         task
     }
 
-    /// Queues the open project for download through the task centre.
-    fn start_content_download(&mut self, cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
+    /// Queues a specific user-selected version for download (or version switch /
+    /// upgrade) through the task centre.
+    fn start_content_version_download(
+        &mut self,
+        version: RemoteVersion,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
         let Some((detail, instance)) = self.content.open_detail_info() else {
             return Task::none();
         };
         if self.content.detail_operating() {
             return Task::none();
         }
+        let replace_files: Vec<std::path::PathBuf> = if detail.kind == RemoteKind::Packs {
+            Vec::new()
+        } else {
+            detail
+                .installed_files
+                .iter()
+                .map(|file| file.path.clone())
+                .collect()
+        };
         let title = self.content.open_detail_title();
         let context = cx
             .screens
@@ -4686,9 +5412,17 @@ impl Overlays {
             let id = task.id();
             let instance = instance.clone();
             let detail = detail.clone();
+            let version = version.clone();
+            let replace_files = replace_files.clone();
             let handle = crate::support::runtime::spawn(async move {
-                let outcome =
-                    crate::overlays::content::install::install(&instance, &detail, task).await;
+                let outcome = crate::overlays::content::install::install_version(
+                    &instance,
+                    &detail,
+                    &version,
+                    replace_files,
+                    task,
+                )
+                .await;
                 match &outcome {
                     Ok(()) => completion.succeed(),
                     Err(error) => {
@@ -4706,8 +5440,59 @@ impl Overlays {
         Task::none()
     }
 
+    /// Toggles the open installed mod between enabled (`.jar`) and disabled
+    /// (`.jar.disabled`), then refreshes the local mods grid.
+    fn toggle_mod_disabled(&mut self, _cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
+        let instance = self.content.current_instance().to_owned();
+        let next_disabled = !self.content.detail_mod_disabled();
+        let files: Vec<std::path::PathBuf> = if let Some(local) = self.content.local_mod_detail() {
+            vec![local.path.clone()]
+        } else if let Some((detail, _)) = self.content.open_detail_info() {
+            if detail.kind != RemoteKind::Mods || detail.installed_files.is_empty() {
+                return Task::none();
+            }
+            detail
+                .installed_files
+                .iter()
+                .map(|file| file.path.clone())
+                .collect()
+        } else {
+            return Task::none();
+        };
+
+        match ::content::remote::set_mods_disabled(&instance, &files, next_disabled) {
+            Ok(updated) => {
+                self.content
+                    .apply_local_mod_disabled(updated, next_disabled);
+                self.reload_content_kind(&instance, RemoteKind::Mods)
+            }
+            Err(error) => {
+                log::error!("failed to toggle mod disabled state: {error}");
+                Task::none()
+            }
+        }
+    }
+
     /// Removes the open project's installed files and re-reads its list.
     fn remove_content(&mut self, _cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
+        if let Some(local) = self.content.local_mod_detail().cloned() {
+            let instance = self.content.current_instance().to_owned();
+            let files = vec![local.path.to_string_lossy().to_string()];
+            return match ::content::remote::remove_content_files(&instance, files) {
+                Ok(()) => {
+                    let close = self
+                        .content
+                        .begin_close_detail()
+                        .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
+                    Task::batch([close, self.reload_content_kind(&instance, RemoteKind::Mods)])
+                }
+                Err(error) => {
+                    log::error!("failed to remove local mod: {error}");
+                    Task::none()
+                }
+            };
+        }
+
         let Some((detail, instance)) = self.content.open_detail_info() else {
             return Task::none();
         };

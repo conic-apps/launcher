@@ -23,6 +23,7 @@ use crate::support::html_to_markdown;
 pub struct Fetched {
     pub title: String,
     pub icon: Option<Handle>,
+    pub project_url: String,
     pub source_url: String,
     /// The source as it is printed: `owner/repo` for a GitHub link, the URL
     /// otherwise.
@@ -53,6 +54,7 @@ impl Fetched {
         LoadedDetail {
             title: self.title,
             icon: self.icon,
+            project_url: self.project_url,
             source_url: self.source_url,
             source_label: self.source_label,
             source_is_github: self.source_is_github,
@@ -71,6 +73,7 @@ impl Fetched {
 pub struct LoadedDetail {
     pub title: String,
     pub icon: Option<Handle>,
+    pub project_url: String,
     pub source_url: String,
     pub source_label: String,
     pub source_is_github: bool,
@@ -123,10 +126,22 @@ async fn modrinth_detail(id: &str) -> Result<Fetched, String> {
     };
 
     let body = string_field(&project, "body");
+    let project_type = project
+        .get("project_type")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("mod");
+    let slug = project
+        .get("slug")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .unwrap_or(id);
+    let project_url = format!("https://modrinth.com/{project_type}/{slug}");
 
     Ok(Fetched {
         title: string_field(&project, "title"),
         icon,
+        project_url,
         source_label: github.clone().unwrap_or_else(|| source_url.clone()),
         source_is_github: github.is_some(),
         source_url,
@@ -179,10 +194,16 @@ async fn curseforge_detail(id: &str) -> Result<Fetched, String> {
     };
 
     let thumbs_up = info.get("thumbsUpCount").and_then(Value::as_i64);
+    let project_url = info
+        .pointer("/links/websiteUrl")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
 
     Ok(Fetched {
         title: string_field(&info, "name"),
         icon,
+        project_url,
         source_label: source_url.clone(),
         source_is_github: github_repo(&source_url).is_some(),
         source_url,
@@ -225,10 +246,48 @@ fn string_field(value: &Value, key: &str) -> String {
         .to_owned()
 }
 
-/// The count as the panel prints it: the number, or nothing at all when the server
-/// reported none.
+/// Formats a download or follower count in compact, readable form:
+/// comma-grouped below 10,000, and abbreviated (`K` / `M` / `B`) above.
 fn number_label(value: Option<i64>) -> String {
-    value.map(|value| value.to_string()).unwrap_or_default()
+    let Some(value) = value else {
+        return String::new();
+    };
+    if value < 0 {
+        return value.to_string();
+    }
+    let count = value as u64;
+    if count >= 1_000_000_000 {
+        format_compact(count as f64 / 1_000_000_000.0, 'B')
+    } else if count >= 1_000_000 {
+        format_compact(count as f64 / 1_000_000.0, 'M')
+    } else if count >= 10_000 {
+        format_compact(count as f64 / 1_000.0, 'K')
+    } else {
+        with_commas(count)
+    }
+}
+
+fn format_compact(value: f64, suffix: char) -> String {
+    if value >= 100.0 {
+        format!("{value:.0}{suffix}")
+    } else {
+        let formatted = format!("{value:.1}");
+        let trimmed = formatted.strip_suffix(".0").unwrap_or(&formatted);
+        format!("{trimmed}{suffix}")
+    }
+}
+
+fn with_commas(value: u64) -> String {
+    let digits = value.to_string();
+    let len = digits.len();
+    let mut out = String::with_capacity(len + len / 3);
+    for (index, ch) in digits.chars().enumerate() {
+        if index > 0 && (len - index).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
 }
 
 /// `owner/repo` for a GitHub URL, since that is what the source line shows.
@@ -281,7 +340,12 @@ mod tests {
     #[test]
     fn a_missing_count_prints_nothing() {
         assert_eq!(number_label(None), "");
-        assert_eq!(number_label(Some(1234)), "1234");
+        assert_eq!(number_label(Some(842)), "842");
+        assert_eq!(number_label(Some(1234)), "1,234");
+        assert_eq!(number_label(Some(12_345)), "12.3K");
+        assert_eq!(number_label(Some(100_000)), "100K");
+        assert_eq!(number_label(Some(1_500_000)), "1.5M");
+        assert_eq!(number_label(Some(12_000_000)), "12M");
     }
 
     #[test]

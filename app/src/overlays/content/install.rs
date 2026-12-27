@@ -12,6 +12,7 @@ use download::progress::{DownloadSnapshot, DownloadState};
 use shared::task::{TaskProgress, TaskStage};
 
 use crate::overlays::content::model::{LoaderKind, OpenDetail, Platform, RemoteKind};
+use crate::overlays::content::versions::RemoteVersion;
 use crate::services::tasks::center::TaskHandle;
 
 /// Copies files the user already has into an instance's `kind` folder, one at a
@@ -52,7 +53,134 @@ pub(crate) async fn install_local(
     Ok(())
 }
 
+/// Downloads a specific user-chosen [`RemoteVersion`] into the instance (or
+/// launcher modpacks directory).
+///
+/// When `replace_files` is non-empty (version switch or upgrade), the previous
+/// files are removed only after the new file has finished downloading so an
+/// aborted or failed transfer never leaves the user without their existing
+/// installation.
+pub(crate) async fn install_version(
+    instance_id: &str,
+    detail: &OpenDetail,
+    version: &RemoteVersion,
+    replace_files: Vec<PathBuf>,
+    task: TaskHandle,
+) -> Result<(), String> {
+    task.update(TaskStage::Preparing, TaskProgress::Indeterminate);
+
+    let target_dir = if detail.kind == RemoteKind::Packs {
+        storage::LOCATIONS.launcher.root.join("modpacks")
+    } else {
+        storage::LOCATIONS
+            .instances
+            .get_instance_root(instance_id)
+            .join(detail.kind.folder())
+    };
+
+    let url = resolve_download_url(detail.platform, &detail.id, version).await?;
+    let target_file = target_dir.join(&version.file_name);
+    let task_type = match detail.platform {
+        Platform::Modrinth => download::DownloadTaskType::ModrinthMod,
+        Platform::CurseForge => download::DownloadTaskType::CurseforgeMod,
+    };
+    let download_task = make_task(
+        &url,
+        &target_file,
+        version.file_size,
+        version.checksum.clone(),
+        task_type,
+    );
+
+    std::fs::create_dir_all(&target_dir).map_err(|error| error.to_string())?;
+    let progress = DownloadState::default();
+    let reporter = shared::ChangeReporter::new({
+        let task = task.clone();
+        let sink: shared::Sink<DownloadSnapshot> = std::sync::Arc::new(move |snapshot| {
+            let (stage, progress) = crate::services::tasks::progress::download(&snapshot);
+            task.update(stage, progress);
+        });
+        sink
+    });
+    download::progress::watch(
+        &progress,
+        |snapshot| reporter.report(snapshot),
+        download::download(&download_task, &progress),
+    )
+    .await
+    .map_err(|error| error.to_string())?;
+
+    task.update(TaskStage::Finalizing, TaskProgress::Indeterminate);
+
+    if !replace_files.is_empty() {
+        let new_canonical = target_file
+            .canonicalize()
+            .unwrap_or_else(|_| target_file.clone());
+        let stale: Vec<String> = replace_files
+            .into_iter()
+            .filter(|old| {
+                let old_canonical = old.canonicalize().unwrap_or_else(|_| old.clone());
+                old_canonical != new_canonical
+            })
+            .map(|old| old.to_string_lossy().to_string())
+            .collect();
+        if !stale.is_empty()
+            && let Err(error) = content::remote::remove_content_files(instance_id, stale)
+        {
+            log::warn!("failed to remove replaced content files: {error}");
+        }
+    }
+
+    if let Some(kind) = detail.kind.content_kind() {
+        let scope = content::remote::ContentScope::new(instance_id, kind);
+        content::remote::record_installed(
+            &scope,
+            detail.platform.api(),
+            &detail.id,
+            Some(version.id.as_str()),
+            Some(version.short_version()),
+            &download_task.file,
+        )
+        .await;
+    }
+
+    Ok(())
+}
+
+async fn resolve_download_url(
+    platform: Platform,
+    project_id: &str,
+    version: &RemoteVersion,
+) -> Result<String, String> {
+    if let Some(url) = version.download_url.as_deref()
+        && !url.is_empty()
+    {
+        return Ok(url.to_owned());
+    }
+    match platform {
+        Platform::Modrinth => Err("no download url".to_owned()),
+        Platform::CurseForge => {
+            let mod_id: i64 = project_id
+                .parse()
+                .map_err(|_| "not a CurseForge mod id".to_owned())?;
+            let file_id: i64 = version
+                .id
+                .parse()
+                .map_err(|_| "not a CurseForge file id".to_owned())?;
+            curseforge::get_mod_file_download_url(mod_id, file_id)
+                .await
+                .map_err(|error| error.to_string())?
+                .get("data")
+                .and_then(Value::as_str)
+                .filter(|url| !url.is_empty())
+                .map(str::to_owned)
+                .ok_or_else(|| "no download url".to_owned())
+        }
+    }
+}
+
 /// Resolves the project's best file for the instance's runtime and downloads it.
+#[allow(dead_code)]
 pub(crate) async fn install(
     instance_id: &str,
     detail: &OpenDetail,
@@ -124,6 +252,7 @@ pub(crate) async fn install(
             detail.platform.api(),
             &detail.id,
             version_id.as_deref(),
+            None,
             &download_task.file,
         )
         .await;

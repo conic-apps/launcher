@@ -816,6 +816,13 @@ impl Overlays {
     }
 
     pub(crate) fn dialog_confirm(&mut self, cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
+        if self.content.incompatible_confirm_open() {
+            return self.content_message(
+                crate::overlays::content::controller::Message::ConfirmIncompatible,
+                cx,
+            );
+        }
+
         self.dialogs
             .confirm_current(&mut *cx.shared)
             .map(|inner| ShellMessage::Overlays(OverlayMessage::Dialogs(inner)))
@@ -826,6 +833,20 @@ impl Overlays {
         index: usize,
         cx: &mut OverlayContext<'_>,
     ) -> Task<ShellMessage> {
+        if self.content.incompatible_confirm_open() {
+            return match index {
+                1 => self.content_message(
+                    crate::overlays::content::controller::Message::ConfirmIncompatible,
+                    cx,
+                ),
+                2 => self.content_message(
+                    crate::overlays::content::controller::Message::CancelIncompatible,
+                    cx,
+                ),
+                _ => Task::none(),
+            };
+        }
+
         self.dialogs
             .shortcut(index, &mut *cx.shared)
             .map(|inner| ShellMessage::Overlays(OverlayMessage::Dialogs(inner)))

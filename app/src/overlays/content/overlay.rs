@@ -240,13 +240,41 @@ pub fn view<'a>(
     let remote_visible = content.remote_detail_visible();
     let save_visible = content.save_detail_visible();
 
-    let detail_panel: Element<'a, Message> = if let Some(card) = content.open_card() {
+    let detail_panel: Element<'a, Message> = if let Some(local) = content.local_mod_detail() {
+        let body = details_panel::DetailBody::new(tokens)
+            .remote_kind(crate::overlays::content::model::RemoteKind::Mods)
+            .local_only(true)
+            .title(local.name.clone())
+            .icon(local.icon.clone())
+            .description(local.description.clone())
+            .installed(true)
+            .installed_version(local.version.clone())
+            .installed_file_name(local.file_name())
+            .mod_disabled(local.disabled)
+            .view();
+
+        details_panel::DetailPanel::new(tokens, body)
+            .open(remote_visible)
+            .window_size(panel_size)
+            .view()
+            .map(|message| {
+                Message::Content(match message {
+                    details_panel::Message::Close => Binding::CloseDetail,
+                    details_panel::Message::Remove => Binding::Remove,
+                    details_panel::Message::ToggleDisabled => Binding::ToggleDisabled,
+                    details_panel::Message::OpenInstalledFolder => Binding::OpenInstalledFolder,
+                    _ => Binding::CloseDetail,
+                })
+            })
+    } else if let Some(card) = content.open_card() {
         let kind = content.kind();
         let mut detail = details_panel::DetailBody::new(tokens)
+            .platform(content.detail_platform())
             .remote_kind(kind)
             .loading(content.detail_loading())
             .title(card.title.clone())
             .icon(card.icon.clone())
+            .project_url(card.link.clone())
             .description(card.description.clone())
             .favorited(content.detail_favorited())
             .can_remove(kind != crate::overlays::content::model::RemoteKind::Packs)
@@ -254,7 +282,10 @@ pub fn view<'a>(
             .operating(content.detail_operating())
             .progress(content.detail_progress())
             .progress_max(content.detail_progress_max())
-            .progress_text(content.detail_progress_text().to_owned());
+            .progress_text(content.detail_progress_text().to_owned())
+            .installed_file_name(content.detail_installed_file_name())
+            .mod_disabled(content.detail_mod_disabled())
+            .upgrade_version(content.detail_upgrade_version());
 
         let document = content
             .detail
@@ -272,12 +303,16 @@ pub fn view<'a>(
                 .followers(loaded.followers.clone())
                 .has_followers(loaded.has_followers)
                 .gallery(&loaded.gallery);
+            if !loaded.project_url.is_empty() {
+                detail = detail.project_url(loaded.project_url.clone());
+            }
         }
 
-        if let Some((installed, version)) = content.detail_installed.as_ref() {
+        if let Some((installed, _)) = content.detail_installed.as_ref() {
             detail = detail.installed(*installed);
+            let version = content.detail_installed_version();
             if !version.is_empty() {
-                detail = detail.installed_version(version.clone());
+                detail = detail.installed_version(version);
             }
         }
 
@@ -318,6 +353,10 @@ pub fn view<'a>(
                     }
                     details_panel::Message::ToggleFavorite => Binding::ToggleFavorite(id.clone()),
                     details_panel::Message::Download => Binding::Download,
+                    details_panel::Message::SwitchVersion => Binding::SwitchVersion,
+                    details_panel::Message::Upgrade => Binding::Upgrade,
+                    details_panel::Message::ToggleDisabled => Binding::ToggleDisabled,
+                    details_panel::Message::OpenInstalledFolder => Binding::OpenInstalledFolder,
                     details_panel::Message::Remove => Binding::Remove,
                     details_panel::Message::RequestCancel => Binding::RequestCancel,
                 })

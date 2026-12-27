@@ -525,6 +525,22 @@ impl Overlays {
                 .map(|inner| ShellMessage::Overlays(Message::Dialogs(inner)));
         }
 
+        if self.content.incompatible_confirm_open() {
+            return self.content_message(
+                crate::overlays::content::controller::Message::CancelIncompatible,
+                cx,
+            );
+        }
+
+        if self.content.version_picker_open() {
+            return self.content_message(
+                crate::overlays::content::controller::Message::VersionPicker(
+                    crate::overlays::content::version_picker::Message::Close,
+                ),
+                cx,
+            );
+        }
+
         if self.dropdown.is_open() {
             self.dropdown.close();
 

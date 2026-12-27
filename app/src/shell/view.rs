@@ -53,13 +53,39 @@ impl App {
                 .clip(true)
                 .into();
 
-        // The prompts, in layer order: the create dialog sits below the other
-        // dialogs; a closed one draws nothing.
+        // The prompts, in layer order: the create dialog and version picker sit
+        // below confirmation dialogs; a closed one draws nothing.
+        let version_picker: Element<'_, Message> = self
+            .overlays
+            .content
+            .version_picker_view(self.shared.tokens, self.shared.window_size)
+            .map(|element| element.map(|inner| Message::Overlays(OverlayMessage::Content(inner))))
+            .unwrap_or_else(|| {
+                iced::widget::Space::new()
+                    .width(iced::Length::Fill)
+                    .height(iced::Length::Fill)
+                    .into()
+            });
+
+        let incompatible_confirm: Element<'_, Message> = self
+            .overlays
+            .content
+            .incompatible_confirm_view(self.shared.tokens)
+            .map(|element| element.map(|inner| Message::Overlays(OverlayMessage::Content(inner))))
+            .unwrap_or_else(|| {
+                iced::widget::Space::new()
+                    .width(iced::Length::Fill)
+                    .height(iced::Length::Fill)
+                    .into()
+            });
+
         let dialogs: Element<'_, Message> = iced::widget::stack![
             self.overlays
                 .create_instance
                 .view(self.shared.tokens)
                 .map(|inner| Message::Overlays(OverlayMessage::CreateInstance(inner))),
+            version_picker,
+            incompatible_confirm,
             self.overlays
                 .dialogs
                 .view(&self.shared)

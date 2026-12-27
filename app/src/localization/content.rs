@@ -3129,4 +3129,952 @@ pub mod details_panel {
         "Zainstalowano: {}",    // pl_pl
         "Installed: {}",        // en_us
     ];
+
+    pub fn upgrade() -> &'static str {
+        pick(&TABLE_UPGRADE, active())
+    }
+
+    pub fn upgrade_in(lang: Lang) -> &'static str {
+        pick(&TABLE_UPGRADE, lang)
+    }
+
+    static TABLE_UPGRADE: [&str; Lang::COUNT] = [
+        "升级",          // zh_cn
+        "升級",          // zh_tw
+        "アップデート",  // ja_jp
+        "업데이트",      // ko_kr
+        "Aktualisieren", // de_de
+        "Mettre à jour", // fr_fr
+        "Actualizar",    // es_es
+        "Atualizar",     // pt_br
+        "Обновить",      // ru_ru
+        "Güncelle",      // tr_tr
+        "Zaktualizuj",   // pl_pl
+        "Upgrade",       // en_us
+    ];
+
+    pub fn upgrade_to() -> &'static str {
+        pick(&TABLE_UPGRADE_TO, active())
+    }
+
+    pub fn upgrade_to_in(lang: Lang) -> &'static str {
+        pick(&TABLE_UPGRADE_TO, lang)
+    }
+
+    static TABLE_UPGRADE_TO: [&str; Lang::COUNT] = [
+        "升级至 {}",             // zh_cn
+        "升級至 {}",             // zh_tw
+        "{} にアップデート",     // ja_jp
+        "{}(으)로 업데이트",     // ko_kr
+        "Auf {} aktualisieren",  // de_de
+        "Mettre à jour vers {}", // fr_fr
+        "Actualizar a {}",       // es_es
+        "Atualizar para {}",     // pt_br
+        "Обновить до {}",        // ru_ru
+        "{} sürümüne güncelle",  // tr_tr
+        "Zaktualizuj do {}",     // pl_pl
+        "Upgrade to {}",         // en_us
+    ];
+
+    pub fn switch_version() -> &'static str {
+        pick(&TABLE_SWITCH_VERSION, active())
+    }
+
+    pub fn switch_version_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SWITCH_VERSION, lang)
+    }
+
+    static TABLE_SWITCH_VERSION: [&str; Lang::COUNT] = [
+        "切换版本",           // zh_cn
+        "切換版本",           // zh_tw
+        "バージョン切替",     // ja_jp
+        "버전 전환",          // ko_kr
+        "Version wechseln",   // de_de
+        "Changer de version", // fr_fr
+        "Cambiar versión",    // es_es
+        "Trocar versão",      // pt_br
+        "Сменить версию",     // ru_ru
+        "Sürüm değiştir",     // tr_tr
+        "Zmień wersję",       // pl_pl
+        "Switch version",     // en_us
+    ];
+
+    pub fn disable() -> &'static str {
+        pick(&TABLE_DISABLE, active())
+    }
+
+    pub fn disable_in(lang: Lang) -> &'static str {
+        pick(&TABLE_DISABLE, lang)
+    }
+
+    static TABLE_DISABLE: [&str; Lang::COUNT] = [
+        "禁用",         // zh_cn
+        "停用",         // zh_tw
+        "無効化",       // ja_jp
+        "비활성화",     // ko_kr
+        "Deaktivieren", // de_de
+        "Désactiver",   // fr_fr
+        "Desactivar",   // es_es
+        "Desativar",    // pt_br
+        "Отключить",    // ru_ru
+        "Devre dışı",   // tr_tr
+        "Wyłącz",       // pl_pl
+        "Disable",      // en_us
+    ];
+
+    pub fn enable() -> &'static str {
+        pick(&TABLE_ENABLE, active())
+    }
+
+    pub fn enable_in(lang: Lang) -> &'static str {
+        pick(&TABLE_ENABLE, lang)
+    }
+
+    static TABLE_ENABLE: [&str; Lang::COUNT] = [
+        "启用",        // zh_cn
+        "啟用",        // zh_tw
+        "有効化",      // ja_jp
+        "활성화",      // ko_kr
+        "Aktivieren",  // de_de
+        "Activer",     // fr_fr
+        "Activar",     // es_es
+        "Ativar",      // pt_br
+        "Включить",    // ru_ru
+        "Etkinleştir", // tr_tr
+        "Włącz",       // pl_pl
+        "Enable",      // en_us
+    ];
+
+    pub fn disabled_status() -> &'static str {
+        pick(&TABLE_DISABLED_STATUS, active())
+    }
+
+    pub fn disabled_status_in(lang: Lang) -> &'static str {
+        pick(&TABLE_DISABLED_STATUS, lang)
+    }
+
+    static TABLE_DISABLED_STATUS: [&str; Lang::COUNT] = [
+        "已禁用",      // zh_cn
+        "已停用",      // zh_tw
+        "無効",        // ja_jp
+        "비활성화됨",  // ko_kr
+        "Deaktiviert", // de_de
+        "Désactivé",   // fr_fr
+        "Desactivado", // es_es
+        "Desativado",  // pt_br
+        "Отключен",    // ru_ru
+        "Devre dışı",  // tr_tr
+        "Wyłączony",   // pl_pl
+        "Disabled",    // en_us
+    ];
+
+    pub fn installed_status() -> &'static str {
+        pick(&TABLE_INSTALLED_STATUS, active())
+    }
+
+    pub fn installed_status_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INSTALLED_STATUS, lang)
+    }
+
+    static TABLE_INSTALLED_STATUS: [&str; Lang::COUNT] = [
+        "已安装",           // zh_cn
+        "已安裝",           // zh_tw
+        "インストール済み", // ja_jp
+        "설치됨",           // ko_kr
+        "Installiert",      // de_de
+        "Installé",         // fr_fr
+        "Instalado",        // es_es
+        "Instalado",        // pt_br
+        "Установлено",      // ru_ru
+        "Kurulu",           // tr_tr
+        "Zainstalowano",    // pl_pl
+        "Installed",        // en_us
+    ];
+
+    pub fn update_available() -> &'static str {
+        pick(&TABLE_UPDATE_AVAILABLE, active())
+    }
+
+    pub fn update_available_in(lang: Lang) -> &'static str {
+        pick(&TABLE_UPDATE_AVAILABLE, lang)
+    }
+
+    static TABLE_UPDATE_AVAILABLE: [&str; Lang::COUNT] = [
+        "有可用更新",               // zh_cn
+        "有可用更新",               // zh_tw
+        "アップデートあり",         // ja_jp
+        "업데이트 가능",            // ko_kr
+        "Update verfügbar",         // de_de
+        "Mise à jour disponible",   // fr_fr
+        "Actualización disponible", // es_es
+        "Atualização disponível",   // pt_br
+        "Доступно обновление",      // ru_ru
+        "Güncelleme mevcut",        // tr_tr
+        "Dostępna aktualizacja",    // pl_pl
+        "Update available",         // en_us
+    ];
+
+    pub fn open_folder() -> &'static str {
+        pick(&TABLE_OPEN_FOLDER, active())
+    }
+
+    pub fn open_folder_in(lang: Lang) -> &'static str {
+        pick(&TABLE_OPEN_FOLDER, lang)
+    }
+
+    static TABLE_OPEN_FOLDER: [&str; Lang::COUNT] = [
+        "打开所在文件夹",    // zh_cn
+        "開啟所在資料夾",    // zh_tw
+        "フォルダを開く",    // ja_jp
+        "폴더 열기",         // ko_kr
+        "Ordner öffnen",     // de_de
+        "Ouvrir le dossier", // fr_fr
+        "Abrir carpeta",     // es_es
+        "Abrir pasta",       // pt_br
+        "Открыть папку",     // ru_ru
+        "Klasörü aç",        // tr_tr
+        "Otwórz folder",     // pl_pl
+        "Open folder",       // en_us
+    ];
+
+    pub fn local_mod_hint() -> &'static str {
+        pick(&TABLE_LOCAL_MOD_HINT, active())
+    }
+
+    pub fn local_mod_hint_in(lang: Lang) -> &'static str {
+        pick(&TABLE_LOCAL_MOD_HINT, lang)
+    }
+
+    static TABLE_LOCAL_MOD_HINT: [&str; Lang::COUNT] = [
+        "本地模组文件（未关联到 Modrinth 或 CurseForge）", // zh_cn
+        "本地模組檔案（未關聯至 Modrinth 或 CurseForge）", // zh_tw
+        "ローカルModファイル（Modrinth・CurseForge未連携）", // ja_jp
+        "로컬 모드 파일 (Modrinth 또는 CurseForge와 연결되지 않음)", // ko_kr
+        "Lokale Mod-Datei (nicht mit Modrinth oder CurseForge verknüpft)", // de_de
+        "Fichier de mod local (non lié à Modrinth ou CurseForge)", // fr_fr
+        "Archivo de mod local (sin vínculo con Modrinth o CurseForge)", // es_es
+        "Arquivo de mod local (não vinculado ao Modrinth ou CurseForge)", // pt_br
+        "Локальный файл мода (не связан с Modrinth или CurseForge)", // ru_ru
+        "Yerel mod dosyası (Modrinth veya CurseForge ile eşleşmedi)", // tr_tr
+        "Lokalny plik moda (niepowiązany z Modrinth ani CurseForge)", // pl_pl
+        "Local mod file (not linked to Modrinth or CurseForge)", // en_us
+    ];
+
+    pub fn open_on_modrinth() -> &'static str {
+        pick(&TABLE_OPEN_ON_MODRINTH, active())
+    }
+
+    pub fn open_on_modrinth_in(lang: Lang) -> &'static str {
+        pick(&TABLE_OPEN_ON_MODRINTH, lang)
+    }
+
+    static TABLE_OPEN_ON_MODRINTH: [&str; Lang::COUNT] = [
+        "在 Modrinth 中打开",  // zh_cn
+        "在 Modrinth 中開啟",  // zh_tw
+        "Modrinthで開く",      // ja_jp
+        "Modrinth에서 열기",   // ko_kr
+        "Auf Modrinth öffnen", // de_de
+        "Ouvrir sur Modrinth", // fr_fr
+        "Abrir en Modrinth",   // es_es
+        "Abrir no Modrinth",   // pt_br
+        "Открыть на Modrinth", // ru_ru
+        "Modrinth'te aç",      // tr_tr
+        "Otwórz na Modrinth",  // pl_pl
+        "Open on Modrinth",    // en_us
+    ];
+
+    pub fn open_on_curseforge() -> &'static str {
+        pick(&TABLE_OPEN_ON_CURSEFORGE, active())
+    }
+
+    pub fn open_on_curseforge_in(lang: Lang) -> &'static str {
+        pick(&TABLE_OPEN_ON_CURSEFORGE, lang)
+    }
+
+    static TABLE_OPEN_ON_CURSEFORGE: [&str; Lang::COUNT] = [
+        "在 CurseForge 中打开",  // zh_cn
+        "在 CurseForge 中開啟",  // zh_tw
+        "CurseForgeで開く",      // ja_jp
+        "CurseForge에서 열기",   // ko_kr
+        "Auf CurseForge öffnen", // de_de
+        "Ouvrir sur CurseForge", // fr_fr
+        "Abrir en CurseForge",   // es_es
+        "Abrir no CurseForge",   // pt_br
+        "Открыть на CurseForge", // ru_ru
+        "CurseForge'da aç",      // tr_tr
+        "Otwórz na CurseForge",  // pl_pl
+        "Open on CurseForge",    // en_us
+    ];
+}
+
+/// VersionPicker modal strings.
+pub mod version_picker {
+    use super::super::{Lang, active, pick};
+
+    pub fn select_version() -> &'static str {
+        pick(&TABLE_SELECT_VERSION, active())
+    }
+
+    pub fn select_version_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SELECT_VERSION, lang)
+    }
+
+    static TABLE_SELECT_VERSION: [&str; Lang::COUNT] = [
+        "选择版本",            // zh_cn
+        "選擇版本",            // zh_tw
+        "バージョンを選択",    // ja_jp
+        "버전 선택",           // ko_kr
+        "Version auswählen",   // de_de
+        "Choisir une version", // fr_fr
+        "Seleccionar versión", // es_es
+        "Selecionar versão",   // pt_br
+        "Выбор версии",        // ru_ru
+        "Sürüm seç",           // tr_tr
+        "Wybierz wersję",      // pl_pl
+        "Select version",      // en_us
+    ];
+
+    pub fn switch_version() -> &'static str {
+        pick(&TABLE_SWITCH_VERSION, active())
+    }
+
+    pub fn switch_version_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SWITCH_VERSION, lang)
+    }
+
+    static TABLE_SWITCH_VERSION: [&str; Lang::COUNT] = [
+        "切换版本",           // zh_cn
+        "切換版本",           // zh_tw
+        "バージョンを切替",   // ja_jp
+        "버전 전환",          // ko_kr
+        "Version wechseln",   // de_de
+        "Changer de version", // fr_fr
+        "Cambiar versión",    // es_es
+        "Trocar versão",      // pt_br
+        "Сменить версию",     // ru_ru
+        "Sürüm değiştir",     // tr_tr
+        "Zmień wersję",       // pl_pl
+        "Switch version",     // en_us
+    ];
+
+    pub fn search_versions() -> &'static str {
+        pick(&TABLE_SEARCH_VERSIONS, active())
+    }
+
+    pub fn search_versions_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SEARCH_VERSIONS, lang)
+    }
+
+    static TABLE_SEARCH_VERSIONS: [&str; Lang::COUNT] = [
+        "搜索版本号、文件名或游戏版本...",                // zh_cn
+        "搜尋版本號、檔案名稱或遊戲版本...",              // zh_tw
+        "バージョン、ファイル名、MCバージョンを検索...",  // ja_jp
+        "버전, 파일 이름 또는 게임 버전 검색...",         // ko_kr
+        "Version, Datei oder Spielversion suchen...",     // de_de
+        "Rechercher une version, un fichier...",          // fr_fr
+        "Buscar versión, archivo o versión de juego...",  // es_es
+        "Pesquisar versão, arquivo ou versão do jogo...", // pt_br
+        "Поиск версии, файла или версии игры...",         // ru_ru
+        "Sürüm, dosya veya oyun sürümü ara...",           // tr_tr
+        "Szukaj wersji, pliku lub wersji gry...",         // pl_pl
+        "Search version, file, or game version...",       // en_us
+    ];
+
+    pub fn channel_all() -> &'static str {
+        pick(&TABLE_CHANNEL_ALL, active())
+    }
+
+    pub fn channel_all_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CHANNEL_ALL, lang)
+    }
+
+    static TABLE_CHANNEL_ALL: [&str; Lang::COUNT] = [
+        "全部",      // zh_cn
+        "全部",      // zh_tw
+        "すべて",    // ja_jp
+        "전체",      // ko_kr
+        "Alle",      // de_de
+        "Toutes",    // fr_fr
+        "Todas",     // es_es
+        "Todas",     // pt_br
+        "Все",       // ru_ru
+        "Tümü",      // tr_tr
+        "Wszystkie", // pl_pl
+        "All",       // en_us
+    ];
+
+    pub fn channel_release() -> &'static str {
+        pick(&TABLE_CHANNEL_RELEASE, active())
+    }
+
+    pub fn channel_release_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CHANNEL_RELEASE, lang)
+    }
+
+    static TABLE_CHANNEL_RELEASE: [&str; Lang::COUNT] = [
+        "正式版",   // zh_cn
+        "正式版",   // zh_tw
+        "リリース", // ja_jp
+        "정식",     // ko_kr
+        "Release",  // de_de
+        "Release",  // fr_fr
+        "Estable",  // es_es
+        "Estável",  // pt_br
+        "Релиз",    // ru_ru
+        "Kararlı",  // tr_tr
+        "Stabilna", // pl_pl
+        "Release",  // en_us
+    ];
+
+    pub fn channel_beta() -> &'static str {
+        pick(&TABLE_CHANNEL_BETA, active())
+    }
+
+    pub fn channel_beta_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CHANNEL_BETA, lang)
+    }
+
+    static TABLE_CHANNEL_BETA: [&str; Lang::COUNT] = [
+        "测试版", // zh_cn
+        "測試版", // zh_tw
+        "ベータ", // ja_jp
+        "베타",   // ko_kr
+        "Beta",   // de_de
+        "Bêta",   // fr_fr
+        "Beta",   // es_es
+        "Beta",   // pt_br
+        "Бета",   // ru_ru
+        "Beta",   // tr_tr
+        "Beta",   // pl_pl
+        "Beta",   // en_us
+    ];
+
+    pub fn channel_alpha() -> &'static str {
+        pick(&TABLE_CHANNEL_ALPHA, active())
+    }
+
+    pub fn channel_alpha_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CHANNEL_ALPHA, lang)
+    }
+
+    static TABLE_CHANNEL_ALPHA: [&str; Lang::COUNT] = [
+        "内测版",   // zh_cn
+        "內測版",   // zh_tw
+        "アルファ", // ja_jp
+        "알파",     // ko_kr
+        "Alpha",    // de_de
+        "Alpha",    // fr_fr
+        "Alfa",     // es_es
+        "Alfa",     // pt_br
+        "Альфа",    // ru_ru
+        "Alfa",     // tr_tr
+        "Alfa",     // pl_pl
+        "Alpha",    // en_us
+    ];
+
+    pub fn compatible_only() -> &'static str {
+        pick(&TABLE_COMPATIBLE_ONLY, active())
+    }
+
+    pub fn compatible_only_in(lang: Lang) -> &'static str {
+        pick(&TABLE_COMPATIBLE_ONLY, lang)
+    }
+
+    static TABLE_COMPATIBLE_ONLY: [&str; Lang::COUNT] = [
+        "仅显示兼容版本",         // zh_cn
+        "僅顯示相容版本",         // zh_tw
+        "互換バージョンのみ",     // ja_jp
+        "호환 버전만 표시",       // ko_kr
+        "Nur kompatible",         // de_de
+        "Compatibles uniquement", // fr_fr
+        "Solo compatibles",       // es_es
+        "Apenas compatíveis",     // pt_br
+        "Только совместимые",     // ru_ru
+        "Yalnızca uyumlular",     // tr_tr
+        "Tylko zgodne",           // pl_pl
+        "Compatible only",        // en_us
+    ];
+
+    pub fn versions_count() -> &'static str {
+        pick(&TABLE_VERSIONS_COUNT, active())
+    }
+
+    pub fn versions_count_in(lang: Lang) -> &'static str {
+        pick(&TABLE_VERSIONS_COUNT, lang)
+    }
+
+    static TABLE_VERSIONS_COUNT: [&str; Lang::COUNT] = [
+        "{} 个版本",    // zh_cn
+        "{} 個版本",    // zh_tw
+        "{} 件",        // ja_jp
+        "{}개 버전",    // ko_kr
+        "{} Versionen", // de_de
+        "{} versions",  // fr_fr
+        "{} versiones", // es_es
+        "{} versões",   // pt_br
+        "{} версий",    // ru_ru
+        "{} sürüm",     // tr_tr
+        "Wersje: {}",   // pl_pl
+        "{} versions",  // en_us
+    ];
+
+    pub fn loading_versions() -> &'static str {
+        pick(&TABLE_LOADING_VERSIONS, active())
+    }
+
+    pub fn loading_versions_in(lang: Lang) -> &'static str {
+        pick(&TABLE_LOADING_VERSIONS, lang)
+    }
+
+    static TABLE_LOADING_VERSIONS: [&str; Lang::COUNT] = [
+        "正在加载版本列表...",           // zh_cn
+        "正在載入版本列表...",           // zh_tw
+        "バージョン一覧を読み込み中...", // ja_jp
+        "버전 목록을 불러오는 중...",    // ko_kr
+        "Versionen werden geladen...",   // de_de
+        "Chargement des versions...",    // fr_fr
+        "Cargando versiones...",         // es_es
+        "Carregando versões...",         // pt_br
+        "Загрузка списка версий...",     // ru_ru
+        "Sürümler yükleniyor...",        // tr_tr
+        "Wczytywanie wersji...",         // pl_pl
+        "Loading versions...",           // en_us
+    ];
+
+    pub fn failed_to_load() -> &'static str {
+        pick(&TABLE_FAILED_TO_LOAD, active())
+    }
+
+    pub fn failed_to_load_in(lang: Lang) -> &'static str {
+        pick(&TABLE_FAILED_TO_LOAD, lang)
+    }
+
+    static TABLE_FAILED_TO_LOAD: [&str; Lang::COUNT] = [
+        "无法加载版本列表",                       // zh_cn
+        "無法載入版本列表",                       // zh_tw
+        "バージョンの読み込みに失敗しました",     // ja_jp
+        "버전 목록을 불러오지 못했습니다",        // ko_kr
+        "Versionen konnten nicht geladen werden", // de_de
+        "Échec du chargement des versions",       // fr_fr
+        "No se pudieron cargar las versiones",    // es_es
+        "Falha ao carregar versões",              // pt_br
+        "Не удалось загрузить версии",            // ru_ru
+        "Sürümler yüklenemedi",                   // tr_tr
+        "Nie udało się wczytać wersji",           // pl_pl
+        "Failed to load versions",                // en_us
+    ];
+
+    pub fn retry() -> &'static str {
+        pick(&TABLE_RETRY, active())
+    }
+
+    pub fn retry_in(lang: Lang) -> &'static str {
+        pick(&TABLE_RETRY, lang)
+    }
+
+    static TABLE_RETRY: [&str; Lang::COUNT] = [
+        "重试",             // zh_cn
+        "重試",             // zh_tw
+        "再試行",           // ja_jp
+        "다시 시도",        // ko_kr
+        "Erneut versuchen", // de_de
+        "Réessayer",        // fr_fr
+        "Reintentar",       // es_es
+        "Tentar novamente", // pt_br
+        "Повторить",        // ru_ru
+        "Yeniden dene",     // tr_tr
+        "Ponów",            // pl_pl
+        "Retry",            // en_us
+    ];
+
+    pub fn no_compatible_versions() -> &'static str {
+        pick(&TABLE_NO_COMPATIBLE_VERSIONS, active())
+    }
+
+    pub fn no_compatible_versions_in(lang: Lang) -> &'static str {
+        pick(&TABLE_NO_COMPATIBLE_VERSIONS, lang)
+    }
+
+    static TABLE_NO_COMPATIBLE_VERSIONS: [&str; Lang::COUNT] = [
+        "没有与当前实例兼容的版本",                               // zh_cn
+        "沒有與目前實例相容的版本",                               // zh_tw
+        "現在のインスタンスと互換性のあるバージョンがありません", // ja_jp
+        "현재 인스턴스와 호환되는 버전이 없습니다",               // ko_kr
+        "Keine kompatiblen Versionen für diese Instanz",          // de_de
+        "Aucune version compatible avec cette instance",          // fr_fr
+        "No hay versiones compatibles con esta instancia",        // es_es
+        "Nenhuma versão compatível com esta instância",           // pt_br
+        "Нет версий, совместимых с этим экземпляром",             // ru_ru
+        "Bu örnek için uyumlu sürüm bulunamadı",                  // tr_tr
+        "Brak wersji zgodnych z tą instancją",                    // pl_pl
+        "No versions compatible with the current instance",       // en_us
+    ];
+
+    pub fn no_matching_versions() -> &'static str {
+        pick(&TABLE_NO_MATCHING_VERSIONS, active())
+    }
+
+    pub fn no_matching_versions_in(lang: Lang) -> &'static str {
+        pick(&TABLE_NO_MATCHING_VERSIONS, lang)
+    }
+
+    static TABLE_NO_MATCHING_VERSIONS: [&str; Lang::COUNT] = [
+        "未找到匹配的版本",                   // zh_cn
+        "未找到符合的版本",                   // zh_tw
+        "一致するバージョンが見つかりません", // ja_jp
+        "일치하는 버전을 찾을 수 없습니다",   // ko_kr
+        "Keine passenden Versionen gefunden", // de_de
+        "Aucune version correspondante",      // fr_fr
+        "No se encontraron versiones",        // es_es
+        "Nenhuma versão encontrada",          // pt_br
+        "Подходящие версии не найдены",       // ru_ru
+        "Eşleşen sürüm bulunamadı",           // tr_tr
+        "Nie znaleziono pasujących wersji",   // pl_pl
+        "No matching versions found",         // en_us
+    ];
+
+    pub fn show_all_versions() -> &'static str {
+        pick(&TABLE_SHOW_ALL_VERSIONS, active())
+    }
+
+    pub fn show_all_versions_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SHOW_ALL_VERSIONS, lang)
+    }
+
+    static TABLE_SHOW_ALL_VERSIONS: [&str; Lang::COUNT] = [
+        "显示全部版本",                 // zh_cn
+        "顯示全部版本",                 // zh_tw
+        "すべてのバージョンを表示",     // ja_jp
+        "모든 버전 표시",               // ko_kr
+        "Alle Versionen anzeigen",      // de_de
+        "Afficher toutes les versions", // fr_fr
+        "Mostrar todas las versiones",  // es_es
+        "Mostrar todas as versões",     // pt_br
+        "Показать все версии",          // ru_ru
+        "Tüm sürümleri göster",         // tr_tr
+        "Pokaż wszystkie wersje",       // pl_pl
+        "Show all versions",            // en_us
+    ];
+
+    pub fn clear_search() -> &'static str {
+        pick(&TABLE_CLEAR_SEARCH, active())
+    }
+
+    pub fn clear_search_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CLEAR_SEARCH, lang)
+    }
+
+    static TABLE_CLEAR_SEARCH: [&str; Lang::COUNT] = [
+        "清除筛选",            // zh_cn
+        "清除篩選",            // zh_tw
+        "フィルターをクリア",  // ja_jp
+        "필터 초기화",         // ko_kr
+        "Filter zurücksetzen", // de_de
+        "Effacer les filtres", // fr_fr
+        "Limpiar filtros",     // es_es
+        "Limpar filtros",      // pt_br
+        "Сбросить фильтры",    // ru_ru
+        "Filtreleri temizle",  // tr_tr
+        "Wyczyść filtry",      // pl_pl
+        "Clear filters",       // en_us
+    ];
+
+    pub fn current_badge() -> &'static str {
+        pick(&TABLE_CURRENT_BADGE, active())
+    }
+
+    pub fn current_badge_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CURRENT_BADGE, lang)
+    }
+
+    static TABLE_CURRENT_BADGE: [&str; Lang::COUNT] = [
+        "当前",    // zh_cn
+        "目前",    // zh_tw
+        "現在",    // ja_jp
+        "현재",    // ko_kr
+        "Aktuell", // de_de
+        "Actuel",  // fr_fr
+        "Actual",  // es_es
+        "Atual",   // pt_br
+        "Текущая", // ru_ru
+        "Mevcut",  // tr_tr
+        "Obecna",  // pl_pl
+        "Current", // en_us
+    ];
+
+    pub fn recommended_badge() -> &'static str {
+        pick(&TABLE_RECOMMENDED_BADGE, active())
+    }
+
+    pub fn recommended_badge_in(lang: Lang) -> &'static str {
+        pick(&TABLE_RECOMMENDED_BADGE, lang)
+    }
+
+    static TABLE_RECOMMENDED_BADGE: [&str; Lang::COUNT] = [
+        "推荐",          // zh_cn
+        "推薦",          // zh_tw
+        "推奨",          // ja_jp
+        "추천",          // ko_kr
+        "Empfohlen",     // de_de
+        "Recommandé",    // fr_fr
+        "Recomendado",   // es_es
+        "Recomendado",   // pt_br
+        "Рекомендуемая", // ru_ru
+        "Önerilen",      // tr_tr
+        "Zalecana",      // pl_pl
+        "Recommended",   // en_us
+    ];
+
+    pub fn incompatible_badge() -> &'static str {
+        pick(&TABLE_INCOMPATIBLE_BADGE, active())
+    }
+
+    pub fn incompatible_badge_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INCOMPATIBLE_BADGE, lang)
+    }
+
+    static TABLE_INCOMPATIBLE_BADGE: [&str; Lang::COUNT] = [
+        "不兼容",       // zh_cn
+        "不相容",       // zh_tw
+        "非互換",       // ja_jp
+        "호환 안 됨",   // ko_kr
+        "Inkompatibel", // de_de
+        "Incompatible", // fr_fr
+        "Incompatible", // es_es
+        "Incompatível", // pt_br
+        "Несовместима", // ru_ru
+        "Uyumsuz",      // tr_tr
+        "Niezgodna",    // pl_pl
+        "Incompatible", // en_us
+    ];
+
+    pub fn incompatible_warning() -> &'static str {
+        pick(&TABLE_INCOMPATIBLE_WARNING, active())
+    }
+
+    pub fn incompatible_warning_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INCOMPATIBLE_WARNING, lang)
+    }
+
+    static TABLE_INCOMPATIBLE_WARNING: [&str; Lang::COUNT] = [
+        "此版本可能与当前实例不兼容",                                   // zh_cn
+        "此版本可能與目前實例不相容",                                   // zh_tw
+        "このバージョンは現在のインスタンスと非互換の可能性があります", // ja_jp
+        "이 버전은 현재 인스턴스와 호환되지 않을 수 있습니다",          // ko_kr
+        "Möglicherweise nicht mit der aktuellen Instanz kompatibel",    // de_de
+        "Peut ne pas être compatible avec l'instance actuelle",         // fr_fr
+        "Puede no ser compatible con la instancia actual",              // es_es
+        "Pode não ser compatível com a instância atual",                // pt_br
+        "Может быть несовместима с текущим экземпляром",                // ru_ru
+        "Bu sürüm mevcut örnekle uyumlu olmayabilir",                   // tr_tr
+        "Może nie być zgodna z bieżącą instancją",                      // pl_pl
+        "May not be compatible with the current instance",              // en_us
+    ];
+
+    pub fn already_installed_hint() -> &'static str {
+        pick(&TABLE_ALREADY_INSTALLED_HINT, active())
+    }
+
+    pub fn already_installed_hint_in(lang: Lang) -> &'static str {
+        pick(&TABLE_ALREADY_INSTALLED_HINT, lang)
+    }
+
+    static TABLE_ALREADY_INSTALLED_HINT: [&str; Lang::COUNT] = [
+        "此版本当前已安装",                      // zh_cn
+        "此版本目前已安裝",                      // zh_tw
+        "このバージョンはインストール済みです",  // ja_jp
+        "이 버전은 이미 설치되어 있습니다",      // ko_kr
+        "Diese Version ist bereits installiert", // de_de
+        "Cette version est déjà installée",      // fr_fr
+        "Esta versión ya está instalada",        // es_es
+        "Esta versão já está instalada",         // pt_br
+        "Эта версия уже установлена",            // ru_ru
+        "Bu sürüm zaten kurulu",                 // tr_tr
+        "Ta wersja jest już zainstalowana",      // pl_pl
+        "This version is currently installed",   // en_us
+    ];
+
+    pub fn select_a_version_hint() -> &'static str {
+        pick(&TABLE_SELECT_A_VERSION_HINT, active())
+    }
+
+    pub fn select_a_version_hint_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SELECT_A_VERSION_HINT, lang)
+    }
+
+    static TABLE_SELECT_A_VERSION_HINT: [&str; Lang::COUNT] = [
+        "请选择要下载的版本",               // zh_cn
+        "請選擇要下載的版本",               // zh_tw
+        "バージョンを選択してください",     // ja_jp
+        "버전을 선택하세요",                // ko_kr
+        "Bitte eine Version auswählen",     // de_de
+        "Sélectionnez une version",         // fr_fr
+        "Selecciona una versión",           // es_es
+        "Selecione uma versão",             // pt_br
+        "Выберите версию для продолжения",  // ru_ru
+        "Devam etmek için bir sürüm seçin", // tr_tr
+        "Wybierz wersję, aby kontynuować",  // pl_pl
+        "Select a version to continue",     // en_us
+    ];
+
+    pub fn switch_action() -> &'static str {
+        pick(&TABLE_SWITCH_ACTION, active())
+    }
+
+    pub fn switch_action_in(lang: Lang) -> &'static str {
+        pick(&TABLE_SWITCH_ACTION, lang)
+    }
+
+    static TABLE_SWITCH_ACTION: [&str; Lang::COUNT] = [
+        "切换至此版本",           // zh_cn
+        "切換至此版本",           // zh_tw
+        "このバージョンに切替",   // ja_jp
+        "이 버전으로 전환",       // ko_kr
+        "Zu Version wechseln",    // de_de
+        "Basculer",               // fr_fr
+        "Cambiar a esta versión", // es_es
+        "Trocar versão",          // pt_br
+        "Переключиться",          // ru_ru
+        "Bu sürüme geç",          // tr_tr
+        "Przełącz wersję",        // pl_pl
+        "Switch version",         // en_us
+    ];
+
+    pub fn download_action() -> &'static str {
+        pick(&TABLE_DOWNLOAD_ACTION, active())
+    }
+
+    pub fn download_action_in(lang: Lang) -> &'static str {
+        pick(&TABLE_DOWNLOAD_ACTION, lang)
+    }
+
+    static TABLE_DOWNLOAD_ACTION: [&str; Lang::COUNT] = [
+        "下载",          // zh_cn
+        "下載",          // zh_tw
+        "ダウンロード",  // ja_jp
+        "다운로드",      // ko_kr
+        "Herunterladen", // de_de
+        "Télécharger",   // fr_fr
+        "Descargar",     // es_es
+        "Baixar",        // pt_br
+        "Скачать",       // ru_ru
+        "İndir",         // tr_tr
+        "Pobierz",       // pl_pl
+        "Download",      // en_us
+    ];
+
+    pub fn cancel() -> &'static str {
+        pick(&TABLE_CANCEL, active())
+    }
+
+    pub fn cancel_in(lang: Lang) -> &'static str {
+        pick(&TABLE_CANCEL, lang)
+    }
+
+    static TABLE_CANCEL: [&str; Lang::COUNT] = [
+        "取消",       // zh_cn
+        "取消",       // zh_tw
+        "キャンセル", // ja_jp
+        "취소",       // ko_kr
+        "Abbrechen",  // de_de
+        "Annuler",    // fr_fr
+        "Cancelar",   // es_es
+        "Cancelar",   // pt_br
+        "Отмена",     // ru_ru
+        "İptal",      // tr_tr
+        "Anuluj",     // pl_pl
+        "Cancel",     // en_us
+    ];
+
+    pub fn incompatible_confirm_title() -> &'static str {
+        pick(&TABLE_INCOMPATIBLE_CONFIRM_TITLE, active())
+    }
+
+    pub fn incompatible_confirm_title_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INCOMPATIBLE_CONFIRM_TITLE, lang)
+    }
+
+    static TABLE_INCOMPATIBLE_CONFIRM_TITLE: [&str; Lang::COUNT] = [
+        "版本可能不兼容",       // zh_cn
+        "版本可能不相容",       // zh_tw
+        "非互換のバージョン",   // ja_jp
+        "호환되지 않는 버전",   // ko_kr
+        "Inkompatible Version", // de_de
+        "Version incompatible", // fr_fr
+        "Versión incompatible", // es_es
+        "Versão incompatível",  // pt_br
+        "Несовместимая версия", // ru_ru
+        "Uyumsuz sürüm",        // tr_tr
+        "Niezgodna wersja",     // pl_pl
+        "Incompatible version", // en_us
+    ];
+
+    pub fn incompatible_confirm_body() -> &'static str {
+        pick(&TABLE_INCOMPATIBLE_CONFIRM_BODY, active())
+    }
+
+    pub fn incompatible_confirm_body_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INCOMPATIBLE_CONFIRM_BODY, lang)
+    }
+
+    static TABLE_INCOMPATIBLE_CONFIRM_BODY: [&str; Lang::COUNT] = [
+        "「{}」可能与当前实例（{}）不兼容，确定要继续下载吗？", // zh_cn
+        "「{}」可能與目前實例（{}）不相容，確定要繼續下載嗎？", // zh_tw
+        "「{}」は現在のインスタンス（{}）と互換性がない可能性があります。このまま続行しますか？", // ja_jp
+        "\"{}\"은(는) 현재 인스턴스({})와 호환되지 않을 수 있습니다. 계속하시겠습니까?", // ko_kr
+        "„{}“ ist möglicherweise nicht mit der aktuellen Instanz ({}) kompatibel. Trotzdem fortfahren?", // de_de
+        "« {} » peut ne pas être compatible avec l'instance actuelle ({}). Continuer quand même ?", // fr_fr
+        "«{}» puede no ser compatible con la instancia actual ({}). ¿Continuar de todos modos?", // es_es
+        "\"{}\" pode não ser compatível com a instância atual ({}). Continuar mesmo assim?", // pt_br
+        "«{}» может быть несовместима с текущим экземпляром ({}). Всё равно продолжить?", // ru_ru
+        "\"{}\" mevcut örnekle ({}) uyumlu olmayabilir. Yine de devam edilsin mi?",       // tr_tr
+        "„{}” może nie być zgodna z bieżącą instancją ({}). Kontynuować mimo to?",        // pl_pl
+        "\"{}\" may not be compatible with the current instance ({}). Continue anyway?",  // en_us
+    ];
+
+    pub fn incompatible_confirm_body_plain() -> &'static str {
+        pick(&TABLE_INCOMPATIBLE_CONFIRM_BODY_PLAIN, active())
+    }
+
+    pub fn incompatible_confirm_body_plain_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INCOMPATIBLE_CONFIRM_BODY_PLAIN, lang)
+    }
+
+    static TABLE_INCOMPATIBLE_CONFIRM_BODY_PLAIN: [&str; Lang::COUNT] = [
+        "「{}」可能与当前实例不兼容，确定要继续下载吗？", // zh_cn
+        "「{}」可能與目前實例不相容，確定要繼續下載嗎？", // zh_tw
+        "「{}」は現在のインスタンスと互換性がない可能性があります。このまま続行しますか？", // ja_jp
+        "\"{}\"은(는) 현재 인스턴스와 호환되지 않을 수 있습니다. 계속하시겠습니까?", // ko_kr
+        "„{}“ ist möglicherweise nicht mit der aktuellen Instanz kompatibel. Trotzdem fortfahren?", // de_de
+        "« {} » peut ne pas être compatible avec l'instance actuelle. Continuer quand même ?", // fr_fr
+        "«{}» puede no ser compatible con la instancia actual. ¿Continuar de todos modos?", // es_es
+        "\"{}\" pode não ser compatível com a instância atual. Continuar mesmo assim?",     // pt_br
+        "«{}» может быть несовместима с текущим экземпляром. Всё равно продолжить?",        // ru_ru
+        "\"{}\" mevcut örnekle uyumlu olmayabilir. Yine de devam edilsin mi?",              // tr_tr
+        "„{}” może nie być zgodna z bieżącą instancją. Kontynuować mimo to?",               // pl_pl
+        "\"{}\" may not be compatible with the current instance. Continue anyway?",         // en_us
+    ];
+
+    pub fn incompatible_confirm_continue() -> &'static str {
+        pick(&TABLE_INCOMPATIBLE_CONFIRM_CONTINUE, active())
+    }
+
+    pub fn incompatible_confirm_continue_in(lang: Lang) -> &'static str {
+        pick(&TABLE_INCOMPATIBLE_CONFIRM_CONTINUE, lang)
+    }
+
+    static TABLE_INCOMPATIBLE_CONFIRM_CONTINUE: [&str; Lang::COUNT] = [
+        "仍要继续",                 // zh_cn
+        "仍要繼續",                 // zh_tw
+        "このまま続行",             // ja_jp
+        "계속 진행",                // ko_kr
+        "Trotzdem fortfahren",      // de_de
+        "Continuer quand même",     // fr_fr
+        "Continuar de todos modos", // es_es
+        "Continuar mesmo assim",    // pt_br
+        "Всё равно продолжить",     // ru_ru
+        "Yine de devam et",         // tr_tr
+        "Kontynuuj mimo to",        // pl_pl
+        "Continue anyway",          // en_us
+    ];
 }

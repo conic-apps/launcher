@@ -219,6 +219,13 @@ impl Platform {
         }
     }
 
+    pub(crate) fn from_api(platform: RemotePlatform) -> Self {
+        match platform {
+            RemotePlatform::Modrinth => Self::Modrinth,
+            RemotePlatform::CurseForge => Self::CurseForge,
+        }
+    }
+
     pub(crate) fn from_key(key: &str) -> Self {
         match key {
             "curseforge" => Self::CurseForge,
@@ -292,8 +299,12 @@ pub(crate) enum CardTarget {
         platform: Platform,
         id: String,
     },
-    /// A local file — a mod jar or a resource pack — whose folder the card
-    /// opens.
+    /// A local mod jar, with its resolved remote project when known.
+    LocalMod {
+        path: String,
+        remote: Option<(Platform, String)>,
+    },
+    /// A local file — a resource pack — whose folder the card opens.
     Path(String),
     /// A save folder.
     Save(String),

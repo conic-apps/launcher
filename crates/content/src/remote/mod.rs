@@ -63,6 +63,7 @@ struct RemoteCacheEntry {
 struct PlatformIdentity {
     project_id: String,
     version_id: Option<String>,
+    version_number: Option<String>,
 }
 
 /// The platform ids a file is known on. A missing field means either that the
@@ -75,9 +76,13 @@ struct IdentityEntry {
     #[serde(default)]
     modrinth_version: Option<String>,
     #[serde(default)]
+    modrinth_version_number: Option<String>,
+    #[serde(default)]
     curseforge: Option<String>,
     #[serde(default)]
     curseforge_file: Option<String>,
+    #[serde(default)]
+    curseforge_version_number: Option<String>,
 }
 
 impl IdentityEntry {
@@ -88,11 +93,17 @@ impl IdentityEntry {
                 if update.version_id.is_some() {
                     self.modrinth_version = update.version_id.clone();
                 }
+                if update.version_number.is_some() {
+                    self.modrinth_version_number = update.version_number.clone();
+                }
             }
             RemotePlatform::CurseForge => {
                 self.curseforge = Some(update.project_id.clone());
                 if update.version_id.is_some() {
                     self.curseforge_file = update.version_id.clone();
+                }
+                if update.version_number.is_some() {
+                    self.curseforge_version_number = update.version_number.clone();
                 }
             }
         }
@@ -108,6 +119,13 @@ impl IdentityEntry {
                 .curseforge
                 .as_deref()
                 .map(|project| (project, self.curseforge_file.as_deref())),
+        }
+    }
+
+    fn version_number(&self, platform: RemotePlatform) -> Option<&str> {
+        match platform {
+            RemotePlatform::Modrinth => self.modrinth_version_number.as_deref(),
+            RemotePlatform::CurseForge => self.curseforge_version_number.as_deref(),
         }
     }
 }
@@ -219,17 +237,29 @@ async fn merge_and_save_identity(modrinth: IdentityUpdates, curseforge: Identity
     for (hash, update) in modrinth {
         if let Some(update) = update {
             let entry = cache.entry(hash).or_default();
-            let before = (entry.modrinth.clone(), entry.modrinth_version.clone());
+            let before = (
+                entry.modrinth.clone(),
+                entry.modrinth_version.clone(),
+                entry.modrinth_version_number.clone(),
+            );
             entry.remember(RemotePlatform::Modrinth, &update);
-            changed |= entry.modrinth != before.0 || entry.modrinth_version != before.1;
+            changed |= entry.modrinth != before.0
+                || entry.modrinth_version != before.1
+                || entry.modrinth_version_number != before.2;
         }
     }
     for (hash, update) in curseforge {
         if let Some(update) = update {
             let entry = cache.entry(hash).or_default();
-            let before = (entry.curseforge.clone(), entry.curseforge_file.clone());
+            let before = (
+                entry.curseforge.clone(),
+                entry.curseforge_file.clone(),
+                entry.curseforge_version_number.clone(),
+            );
             entry.remember(RemotePlatform::CurseForge, &update);
-            changed |= entry.curseforge != before.0 || entry.curseforge_file != before.1;
+            changed |= entry.curseforge != before.0
+                || entry.curseforge_file != before.1
+                || entry.curseforge_version_number != before.2;
         }
     }
     if changed {
@@ -402,6 +432,7 @@ fn platform_identity(info: &RemoteContentInfo) -> PlatformIdentity {
     PlatformIdentity {
         project_id: info.project_id.clone(),
         version_id: info.version_id.clone(),
+        version_number: info.version_number.clone(),
     }
 }
 
@@ -714,6 +745,7 @@ pub struct InstalledFile {
     pub path: PathBuf,
     pub version: Option<String>,
     pub version_id: Option<String>,
+    pub disabled: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -792,11 +824,15 @@ pub async fn check_installed(
             RemotePlatform::CurseForge => curseforge_cache
                 .get(&scanned.sha512)
                 .and_then(|entry| entry.info.version_number.clone()),
-        };
+        }
+        .or_else(|| identity.version_number(platform).map(str::to_string));
+        let disabled =
+            scope.kind == ContentKind::Mods && crate::mods::is_disabled_file(&scanned.path);
         files.push(InstalledFile {
             path: scanned.path,
             version,
             version_id: version_id.map(str::to_string),
+            disabled,
         });
     }
 
@@ -815,6 +851,7 @@ pub async fn record_installed(
     platform: RemotePlatform,
     project_id: &str,
     version_id: Option<&str>,
+    version_number: Option<&str>,
     path: &Path,
 ) {
     let path_buf = path.to_path_buf();
@@ -834,6 +871,7 @@ pub async fn record_installed(
     let update = PlatformIdentity {
         project_id: project_id.to_string(),
         version_id: version_id.map(str::to_string),
+        version_number: version_number.map(str::to_string),
     };
     let mut modrinth = IdentityUpdates::new();
     let mut curseforge = IdentityUpdates::new();
@@ -872,6 +910,66 @@ pub fn remove_content_files(instance_id: &str, files: Vec<String>) -> Result<()>
     Ok(())
 }
 
+/// Computes the renamed path for enabling or disabling a mod archive.
+///
+/// Returns `None` when the file is already in the requested state or has no
+/// valid file name.
+pub fn toggled_mod_path(path: &Path, disable: bool) -> Option<PathBuf> {
+    let name = path.file_name()?.to_str()?;
+    let next_name = if disable {
+        if crate::mods::is_disabled_file(path) {
+            return None;
+        }
+        format!("{name}.disabled")
+    } else {
+        name.strip_suffix(".disabled")
+            .or_else(|| name.strip_suffix(".disable"))?
+            .to_string()
+    };
+    Some(path.with_file_name(next_name))
+}
+
+/// Enables or disables the given mod files under an instance by adding or
+/// stripping the `.disabled` suffix.
+///
+/// Only files under the instance root are renamed; paths outside it are
+/// skipped with a warning. Returns the resulting paths on disk.
+pub fn set_mods_disabled(
+    instance_id: &str,
+    files: &[PathBuf],
+    disable: bool,
+) -> Result<Vec<PathBuf>> {
+    let instance_root = storage::LOCATIONS.instances.get_instance_root(instance_id);
+    let instance_root_canonical = instance_root.canonicalize().unwrap_or(instance_root);
+    let mut updated = Vec::with_capacity(files.len());
+    for file in files {
+        let canonical = file.canonicalize().unwrap_or_else(|_| file.clone());
+        if !canonical.starts_with(&instance_root_canonical) {
+            warn!(
+                "Refusing to rename file outside instance root: {:?}",
+                canonical
+            );
+            updated.push(file.clone());
+            continue;
+        }
+        let Some(target) = toggled_mod_path(&canonical, disable) else {
+            updated.push(canonical);
+            continue;
+        };
+        if target.exists() {
+            warn!(
+                "Target path {:?} already exists while toggling mod state",
+                target
+            );
+            updated.push(canonical);
+            continue;
+        }
+        std::fs::rename(&canonical, &target)?;
+        updated.push(target);
+    }
+    Ok(updated)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -884,6 +982,7 @@ mod tests {
             &PlatformIdentity {
                 project_id: "modrinth-project".into(),
                 version_id: Some("modrinth-version".into()),
+                version_number: Some("1.2.3".into()),
             },
         );
         identity.remember(
@@ -891,6 +990,7 @@ mod tests {
             &PlatformIdentity {
                 project_id: "123".into(),
                 version_id: Some("456".into()),
+                version_number: Some("2.0.0".into()),
             },
         );
         assert_eq!(
@@ -898,8 +998,16 @@ mod tests {
             Some(("modrinth-project", Some("modrinth-version")))
         );
         assert_eq!(
+            identity.version_number(RemotePlatform::Modrinth),
+            Some("1.2.3")
+        );
+        assert_eq!(
             identity.project_and_version(RemotePlatform::CurseForge),
             Some(("123", Some("456")))
+        );
+        assert_eq!(
+            identity.version_number(RemotePlatform::CurseForge),
+            Some("2.0.0")
         );
     }
 
@@ -911,6 +1019,7 @@ mod tests {
             &PlatformIdentity {
                 project_id: "project".into(),
                 version_id: Some("version".into()),
+                version_number: Some("1.0.0".into()),
             },
         );
         identity.remember(
@@ -918,11 +1027,40 @@ mod tests {
             &PlatformIdentity {
                 project_id: "project".into(),
                 version_id: None,
+                version_number: None,
             },
         );
         assert_eq!(
             identity.project_and_version(RemotePlatform::Modrinth),
             Some(("project", Some("version")))
         );
+        assert_eq!(
+            identity.version_number(RemotePlatform::Modrinth),
+            Some("1.0.0")
+        );
+    }
+
+    #[test]
+    fn toggling_mod_path_adds_and_removes_disabled_suffix() {
+        let enabled = Path::new("/mods/sodium-0.6.jar");
+        let disabled = Path::new("/mods/sodium-0.6.jar.disabled");
+        let legacy_disabled = Path::new("/mods/sodium-0.6.jar.disable");
+
+        assert_eq!(
+            toggled_mod_path(enabled, true),
+            Some(disabled.to_path_buf())
+        );
+        assert_eq!(toggled_mod_path(disabled, true), None);
+        assert_eq!(toggled_mod_path(legacy_disabled, true), None);
+
+        assert_eq!(
+            toggled_mod_path(disabled, false),
+            Some(enabled.to_path_buf())
+        );
+        assert_eq!(
+            toggled_mod_path(legacy_disabled, false),
+            Some(enabled.to_path_buf())
+        );
+        assert_eq!(toggled_mod_path(enabled, false), None);
     }
 }
