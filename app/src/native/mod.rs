@@ -35,12 +35,15 @@ pub enum CaptionEvent {
 /// The one channel a native terminate request is reported through, for the same
 /// reason the task centre has one: the request arrives on a foreign callback and
 /// the shell has to see it as a message.
+#[cfg(target_os = "macos")]
 static QUIT_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<()>> =
     std::sync::OnceLock::new();
+#[cfg(target_os = "macos")]
 static QUIT_RECEIVER: std::sync::Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
     std::sync::Mutex::new(None);
 
 /// Reports a terminate request to the shell.
+#[cfg(target_os = "macos")]
 fn send_quit() {
     let sender = QUIT_SENDER.get_or_init(|| {
         let (sender, receiver) = futures::channel::mpsc::unbounded();
@@ -91,16 +94,24 @@ pub fn focus_requests() -> iced::Subscription<()> {
 
 /// Every terminate request, as one stream.
 pub fn quit_requests() -> iced::Subscription<()> {
-    iced::Subscription::run(|| {
-        let receiver = QUIT_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
+    #[cfg(target_os = "macos")]
+    {
+        iced::Subscription::run(|| {
+            let receiver = QUIT_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
 
-        futures::stream::unfold(receiver, |state| async move {
-            let mut receiver = state?;
-            futures::StreamExt::next(&mut receiver).await?;
+            futures::stream::unfold(receiver, |state| async move {
+                let mut receiver = state?;
+                futures::StreamExt::next(&mut receiver).await?;
 
-            Some(((), Some(receiver)))
+                Some(((), Some(receiver)))
+            })
         })
-    })
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        iced::Subscription::none()
+    }
 }
 
 #[cfg(target_os = "macos")]

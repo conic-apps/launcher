@@ -41,11 +41,6 @@ tilemap = { path = "./crates/tilemap", version = "0.0.0" }
 update = { path = "./crates/update", version = "0.0.0" }
 
 # ----- non-local crates -----
-# Skia draws the interface, so femtovg is not compiled at all: of the two,
-# the winit backend picks whichever comes first in its own list, and shipping
-# both would leave the choice to that list rather than to this file. Skia brings
-# its own software rasteriser, which is the fallback a machine without a GPU
-# takes.
 # The frontend (`app/src/graphics/`, `app/src/`). `image-without-codecs` rather
 # than `image`: the workspace already depends on `image` with the four formats
 # the launcher decodes, and iced's `image` feature would pull that crate's
@@ -54,6 +49,9 @@ update = { path = "./crates/update", version = "0.0.0" }
 # `framework/PATCHES.md`) and pinned by the submodule's gitlink. Taking the
 # facade by path brings the whole toolkit from the fork, so no crate of it is
 # patched in from crates.io.
+# `x11` and `wayland` are required on Linux when `default-features = false`
+# because `winit` otherwise fails to compile with no platform backend; both are
+# no-ops on macOS and Windows.
 iced = { path = "framework", default-features = false, features = [
     "wgpu",
     "web-colors",
@@ -62,6 +60,8 @@ iced = { path = "framework", default-features = false, features = [
     "canvas",
     "advanced",
     "tokio",
+    "x11",
+    "wayland",
     # `iced::widget::markdown`: the content views render modpack and changelog
     # markdown with it.
     "markdown",
