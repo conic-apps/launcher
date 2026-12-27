@@ -2,18 +2,22 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Tile cache, render queue and gesture handling behind the save world map.
+//! Tile cache and render queue behind the save world map.
+//!
+//! The view transform (scale, offset, gestures, smooth zoom, tile fades) lives
+//! in [`crate::overlays::content::world_map::WorldMap`]; this module owns the
+//! tile cache, LRU eviction, debounce timer, and background render queue.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use iced::Task;
 use iced::widget::image::Handle;
 use tilemap::{RenderOptions, TileKey, TileRequest, TileSource, WorldId};
 
 use crate::overlays::content::world_map::{
-    CursorPosition, Message as ComponentMessage, Tile, WorldMap,
+    CursorPosition, Message as ComponentMessage, Tile, TileRange, WorldMap,
 };
 
 /// The save source, shared process-wide so its world cache survives a switch
@@ -24,37 +28,33 @@ fn save_source() -> Arc<dyn TileSource> {
     Arc::clone(SAVES.get_or_init(|| Arc::new(content::worldmap::LocalSaveSource::default())))
 }
 
+/// How many tiles may render concurrently.
 const MAX_CONCURRENT: usize = 24;
 
+/// A drag or zoom glide changes the visible range many times a second; wait
+/// briefly before spending render slots on ranges the user is panning past.
+const LOAD_DEBOUNCE: Duration = Duration::from_millis(50);
+
+/// Maximum cached 64×64 RGBA tiles before oldest-touched off-screen tiles are
+/// evicted.
 const MAX_CACHED_TILES: usize = 2048;
 
+/// How far outside the visible range a queued render is kept.
 const QUEUE_MARGIN: i32 = 8;
 
 const TILE_SIZE: u32 = 64;
 
-const MIN_SCALE: f32 = 0.15;
-const MAX_SCALE: f32 = 64.0;
-const INITIAL_VIEW_BLOCKS: f32 = 512.0;
-
-/// What the map reports.
+/// Messages handled by [`WorldMapBinding`].
 #[derive(Clone)]
 pub enum Message {
-    /// A save's map was opened, with the world it names.
-    Opened {
-        seq: u64,
-        source: Arc<dyn TileSource>,
-        world: WorldId,
-    },
-    /// One tile came back from its render.
+    /// Debounce elapsed for `debounce_gen`; spend free slots on the queue.
+    Pump(u64),
+    /// One tile came back from its background render.
     Rendered {
         key: (i32, i32),
         seq: u64,
         image: Result<(u32, u32, Vec<u8>), String>,
     },
-    /// One step of the wheel zoom glide.
-    Tick,
-    /// The frame after a tile first appeared: the next frame starts its fade.
-    Reveal((i32, i32)),
 }
 
 /// A queued render: which tile, and where in the world its centre is.
@@ -65,7 +65,7 @@ struct Job {
     center_z: i32,
 }
 
-/// The visible tile range, inclusive on all four sides.
+/// An inclusive tile range: `x0..=x1` by `z0..=z1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Range {
     x0: i32,
@@ -75,106 +75,60 @@ struct Range {
 }
 
 impl Range {
+    fn from_tile_range(range: TileRange) -> Self {
+        Self {
+            x0: range.x0.min(range.x1),
+            x1: range.x0.max(range.x1),
+            z0: range.z0.min(range.z1),
+            z1: range.z0.max(range.z1),
+        }
+    }
+
     fn holds(&self, key: (i32, i32)) -> bool {
         key.0 >= self.x0 && key.0 <= self.x1 && key.1 >= self.z0 && key.1 <= self.z1
     }
 
     fn tiles(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
-        (self.x0..=self.x1).flat_map(move |x| (self.z0..=self.z1).map(move |z| (x, z)))
+        (self.z0..=self.z1).flat_map(move |tz| (self.x0..=self.x1).map(move |tx| (tx, tz)))
     }
 
-    fn centre(&self, tile_size: i32) -> (i32, i32) {
-        let size = tile_size / 2;
+    /// The middle of the range in world blocks, which the queue orders by.
+    fn centre(&self, tile_size: i32) -> (f64, f64) {
+        let size = f64::from(tile_size);
         (
-            (self.x0 + self.x1) / 2 * tile_size + size,
-            (self.z0 + self.z1) / 2 * tile_size + size,
+            (f64::from(self.x0) + f64::from(self.x1)) / 2.0 * size + size / 2.0,
+            (f64::from(self.z0) + f64::from(self.z1)) / 2.0 * size + size / 2.0,
         )
     }
 }
 
-/// One save's map: the world it draws, what it has drawn and what it still wants.
+/// Tile cache and render queue for the currently open save map.
+#[derive(Default)]
 pub struct WorldMapBinding {
-    /// The world on screen, with the counter that drops a render belonging to a
-    /// world the reader has since switched away from.
-    world: Option<(WorldId, u64)>,
+    /// Active world, if a save map is open.
+    world: Option<WorldId>,
+    /// Monotonically bumped on every open/close so late renders are dropped.
+    seq: u64,
     source: Option<Arc<dyn TileSource>>,
     options: RenderOptions,
-    /// The save's own centre, which a tile request is measured from.
+    /// Opening centre reported to [`WorldMap`].
     center: (i32, i32),
-    /// The range last asked for, so a move that changes nothing costs nothing.
+    /// Last requested range, so repeated identical ranges are ignored.
     range: Option<Range>,
-    /// Every tile rendered for this world, by position.
+    /// Cached tiles for the open world.
     cache: HashMap<(i32, i32), Handle>,
-    /// Tiles that have been rendered at least once in this world; a returning
-    /// tile does not fade again.
-    appeared: HashSet<(i32, i32)>,
-    /// Newly appeared tiles whose first frame is still at opacity zero.
-    pending_fade: HashSet<(i32, i32)>,
-    /// When each cached tile was last inside the range, as a counter off `tick`.
+    /// Last visit tick per cached tile, for LRU eviction.
     touched: HashMap<(i32, i32), u32>,
     tick: u32,
     queue: Vec<Job>,
     in_flight: HashSet<(i32, i32)>,
-    /// The tiles on screen, in the order they joined: a row holds its tile.
+    /// Tiles that failed to render so unreadable regions are not retried.
+    failed: HashSet<(i32, i32)>,
+    /// Cached tiles currently inside `range`, in stable insertion order.
     visible: Vec<(i32, i32)>,
-    /// The transform the caller last reported.
-    scale: f32,
-    offset_x: f32,
-    offset_y: f32,
-    size: (f32, f32),
-    loading: bool,
+    /// Generation token for the pending render debounce.
+    debounce_gen: u64,
     error: String,
-    /// Where the pointer last was, in the map's own coordinates, and whether a
-    /// press is holding a drag: a map reports the pointer and the press, and the
-    /// delta between two moves is the drag.
-    hover: Option<(f32, f32)>,
-    dragging: bool,
-    /// The zoom glide: its target, the screen anchor and the world point under
-    /// it, and the clock of its last step.
-    target_scale: f32,
-    anchor_x: f32,
-    anchor_y: f32,
-    anchor_world_x: f32,
-    anchor_world_z: f32,
-    last_tick: Instant,
-    zooming: bool,
-    tick_pending: bool,
-}
-
-impl Default for WorldMapBinding {
-    fn default() -> Self {
-        Self {
-            world: None,
-            source: None,
-            options: RenderOptions::default(),
-            center: (0, 0),
-            range: None,
-            cache: HashMap::new(),
-            appeared: HashSet::new(),
-            pending_fade: HashSet::new(),
-            touched: HashMap::new(),
-            tick: 0,
-            queue: Vec::new(),
-            in_flight: HashSet::new(),
-            visible: Vec::new(),
-            scale: 1.0,
-            offset_x: 0.0,
-            offset_y: 0.0,
-            size: (0.0, 0.0),
-            loading: false,
-            error: String::new(),
-            hover: None,
-            dragging: false,
-            target_scale: 1.0,
-            anchor_x: 0.0,
-            anchor_y: 0.0,
-            anchor_world_x: 0.0,
-            anchor_world_z: 0.0,
-            last_tick: Instant::now(),
-            zooming: false,
-            tick_pending: false,
-        }
-    }
 }
 
 impl WorldMapBinding {
@@ -182,156 +136,101 @@ impl WorldMapBinding {
         Self::default()
     }
 
-    /// The map closed: the tiles go with it, because a reopened save re-reads.
+    /// Drops the open world and all cached tiles.
     pub fn close(&mut self) {
+        self.seq = self.seq.wrapping_add(1);
+        self.debounce_gen = self.debounce_gen.wrapping_add(1);
         self.world = None;
         self.source = None;
         self.range = None;
         self.cache.clear();
-        self.appeared.clear();
-        self.pending_fade.clear();
         self.touched.clear();
         self.visible.clear();
         self.queue.clear();
         self.in_flight.clear();
-        self.loading = false;
+        self.failed.clear();
         self.error.clear();
-        self.hover = None;
-        self.dragging = false;
-        self.zooming = false;
-        self.tick_pending = false;
-        self.target_scale = self.scale;
     }
 
-    /// The map a caller mounts, or `None` when no save's map is open.
-    pub fn view(&self, folder: &str, instance_id: &str) -> Option<WorldMap> {
+    /// Builds the [`WorldMap`] widget for the currently open save, or `None`
+    /// when no map is open.
+    pub fn view(&self) -> Option<WorldMap> {
         self.world.as_ref()?;
 
-        let cursor = self.hover.map(|(x, y)| {
-            let block = self.scale.max(f32::EPSILON);
-            (
-                ((x - self.offset_x) / block).floor() as i32,
-                ((y - self.offset_y) / block).floor() as i32,
-            )
-        });
+        let tiles = self.tiles();
+        // Matches Slint: only show the loading spinner while zero tiles have
+        // appeared on screen and no error is active.
+        let loading = tiles.is_empty() && self.error.is_empty();
 
         Some(
-            WorldMap::new(folder.to_owned(), instance_id.to_owned())
+            WorldMap::new(self.seq)
                 .center(self.center.0, self.center.1)
-                .render_options(
-                    TILE_SIZE as i32,
-                    self.options.water,
-                    self.options.shading,
-                    self.options.altitude_shading,
-                )
-                .size(self.size.0, self.size.1)
-                .transform(self.scale, self.offset_x, self.offset_y)
+                .tile_size(TILE_SIZE as i32)
                 .cursor_coordinates(CursorPosition::BottomCenter)
-                .cursor(cursor)
-                .tiles(self.tiles())
-                .status(self.loading, self.error.clone()),
+                .tiles(tiles)
+                .status(loading, self.error.clone()),
         )
     }
 
-    /// The tiles on screen, in the order they joined the range.
     fn tiles(&self) -> Vec<Tile> {
         self.visible
             .iter()
-            .map(|key| Tile {
-                tx: key.0,
-                tz: key.1,
-                image: self.cache.get(key).cloned(),
-                // A nonzero stamp means the tile is waiting for its first fade
-                // frame; the view fades it once the stamp clears.
-                appear_ms: if self.pending_fade.contains(key) {
-                    1.0
-                } else {
-                    0.0
-                },
+            .filter_map(|key| {
+                let image = self.cache.get(key)?.clone();
+                Some(Tile {
+                    tx: key.0,
+                    tz: key.1,
+                    image,
+                })
             })
             .collect()
     }
 
-    /// Opens `folder` of `instance_id`: a new world drops everything the last one
-    /// had cached, because a tile is keyed by position and a different world at
-    /// the same position is a different picture.
-    pub fn open(
-        &mut self,
-        instance_id: &str,
-        folder: &str,
-        spawn: Option<(i32, i32)>,
-        size: (f32, f32),
-    ) -> Task<Message> {
-        self.cache.clear();
-        self.appeared.clear();
-        self.pending_fade.clear();
-        self.touched.clear();
-        self.visible.clear();
-        self.queue.clear();
-        self.in_flight.clear();
-        self.range = None;
-        self.size = size;
-        self.scale = 1.0;
-        self.offset_x = 0.0;
-        self.offset_y = 0.0;
-        self.center = spawn.unwrap_or((0, 0));
-        self.hover = None;
-        self.dragging = false;
-        self.zooming = false;
-        self.tick_pending = false;
-        self.target_scale = 1.0;
-        self.error.clear();
-        self.loading = true;
-
+    /// Opens `folder` of `instance_id`, clearing caches from any previous world.
+    pub fn open(&mut self, instance_id: &str, folder: &str, spawn: Option<(i32, i32)>) {
         let world = WorldId::Save {
             instance_id: instance_id.to_owned(),
             folder: folder.to_owned(),
             dimension: "minecraft:overworld".to_owned(),
         };
-        let seq = self.world.as_ref().map_or(0, |(_, seq)| *seq) + 1;
-        self.world = Some((world.clone(), seq));
 
-        if size.0 > 0.0 && size.1 > 0.0 {
-            self.scale = (size.0.min(size.1) / INITIAL_VIEW_BLOCKS).clamp(MIN_SCALE, MAX_SCALE);
-            self.offset_x = size.0 / 2.0 - self.center.0 as f32 * self.scale;
-            self.offset_y = size.1 / 2.0 - self.center.1 as f32 * self.scale;
+        self.seq = self.seq.wrapping_add(1);
+        self.debounce_gen = self.debounce_gen.wrapping_add(1);
+        self.world = Some(world);
+        self.source = Some(save_source());
+        self.center = spawn.unwrap_or((0, 0));
+        self.range = None;
+        self.cache.clear();
+        self.touched.clear();
+        self.visible.clear();
+        self.queue.clear();
+        self.in_flight.clear();
+        self.failed.clear();
+        self.error.clear();
+    }
+
+    /// Handles a message emitted by [`WorldMap`].
+    pub fn gesture(&mut self, message: ComponentMessage) -> Task<Message> {
+        match message {
+            ComponentMessage::RequestTiles(range) => self.request_tiles(range),
         }
-        self.target_scale = self.scale;
-        self.moved(self.scale, self.offset_x, self.offset_y, size);
-
-        let source = save_source();
-
-        Task::done(Message::Opened { seq, source, world })
     }
 
-    /// The panel changed size: the visible range is re-read around the current
-    /// transform, so tiles arriving for the new box are queued without recentring.
-    pub fn resize(&mut self, size: (f32, f32)) {
-        self.moved(self.scale, self.offset_x, self.offset_y, size);
-    }
-
-    /// The transform moved: the visible range follows it, and the queue with it.
+    /// Refills `visible` from the cache immediately and queues uncached tiles.
     ///
-    /// A caller that moves this every frame of a drag should debounce first: the
-    /// range that matters is the one the drag ends on, and every intermediate one
-    /// would otherwise queue renders for ground nobody is looking at. The debounce
-    /// is the caller's clock because the gesture, when it exists, will be too.
-    pub fn moved(&mut self, scale: f32, offset_x: f32, offset_y: f32, size: (f32, f32)) {
-        self.scale = scale;
-        self.offset_x = offset_x;
-        self.offset_y = offset_y;
-        self.size = size;
-
-        let Some(range) = self.visible_range() else {
-            return;
-        };
-        if self.range == Some(range) {
-            return;
+    /// The initial request after opening starts rendering right away; later pan
+    /// or zoom requests are debounced by [`LOAD_DEBOUNCE`].
+    pub fn request_tiles(&mut self, range: TileRange) -> Task<Message> {
+        if self.world.is_none() {
+            return Task::none();
         }
+        let range = Range::from_tile_range(range);
+        if self.range == Some(range) {
+            return Task::none();
+        }
+        let first_range = self.range.is_none();
         self.range = Some(range);
 
-        // Everything in the range is the newest thing in the cache, which is what
-        // the eviction order reads.
         self.tick = self.tick.wrapping_add(1);
         let tick = self.tick;
         for key in range.tiles() {
@@ -340,20 +239,20 @@ impl WorldMapBinding {
             }
         }
 
-        // A tile that left the range leaves the model, which frees its row.
+        let on_screen: HashSet<(i32, i32)> = self.visible.iter().copied().collect();
         self.visible.retain(|key| range.holds(*key));
 
-        // A cached tile on screen joins the model at once, so a pan back over
-        // ground it has already drawn does not wait for a render.
         let mut fresh: Vec<(i32, i32)> = range
             .tiles()
-            .filter(|key| self.cache.contains_key(key) && !self.visible.contains(key))
+            .filter(|key| {
+                self.cache.contains_key(key)
+                    && !self.visible.contains(key)
+                    && !on_screen.contains(key)
+            })
             .collect();
         fresh.sort_unstable();
         self.visible.extend(fresh);
 
-        // A job more than `QUEUE_MARGIN` outside the range is not going to be
-        // drawn: leaving it there spends the slots on ground already panned past.
         let wanted = Range {
             x0: range.x0 - QUEUE_MARGIN,
             x1: range.x1 + QUEUE_MARGIN,
@@ -362,7 +261,6 @@ impl WorldMapBinding {
         };
         self.queue.retain(|job| wanted.holds(job.key));
 
-        // Built after the trim, so a just-dropped job stops blocking its tile.
         let busy: HashSet<(i32, i32)> = self
             .queue
             .iter()
@@ -372,7 +270,7 @@ impl WorldMapBinding {
 
         let tile_size = TILE_SIZE as i32;
         for key in range.tiles() {
-            if self.cache.contains_key(&key) || busy.contains(&key) {
+            if self.cache.contains_key(&key) || busy.contains(&key) || self.failed.contains(&key) {
                 continue;
             }
             self.queue.push(Job {
@@ -381,164 +279,42 @@ impl WorldMapBinding {
                 center_z: key.1 * tile_size + tile_size / 2,
             });
         }
-    }
 
-    /// The tile range on screen, which is what the renderer is asked to fill.
-    fn visible_range(&self) -> Option<Range> {
-        let edge = TILE_SIZE as f32 * self.scale;
-        if edge <= 0.0 || self.size.0 <= 0.0 || self.size.1 <= 0.0 {
-            return None;
-        }
-
-        Some(Range {
-            x0: (-self.offset_x / edge).floor() as i32,
-            x1: ((self.size.0 - self.offset_x) / edge).floor() as i32,
-            z0: (-self.offset_y / edge).floor() as i32,
-            z1: ((self.size.1 - self.offset_y) / edge).floor() as i32,
-        })
-    }
-
-    /// One gesture off the map: a pointer move, a press, a release, the wheel.
-    ///
-    /// The transform is the binding's because the component reports no coordinates
-    /// with a press and holds no state between frames: the last
-    /// [`ComponentMessage::Hover`] is what a drag is measured from.
-    pub fn gesture(&mut self, message: ComponentMessage) -> Task<Message> {
-        match message {
-            ComponentMessage::Hover(point) => {
-                let previous = self.hover.replace((point.x, point.y));
-
-                if let (true, Some((last_x, last_y))) = (self.dragging, previous) {
-                    let (dx, dy) = (point.x - last_x, point.y - last_y);
-                    self.moved(
-                        self.scale,
-                        self.offset_x + dx,
-                        self.offset_y + dy,
-                        self.size,
-                    );
-                }
-            }
-            ComponentMessage::Pressed => {
-                self.dragging = true;
-                self.stop_zoom();
-            }
-            ComponentMessage::Released => self.dragging = false,
-            ComponentMessage::Left => {
-                self.hover = None;
-                self.dragging = false;
-            }
-            ComponentMessage::Scrolled(delta) => {
-                return self.start_zoom(delta);
-            }
-            ComponentMessage::Panned { dx, dy } => {
-                self.stop_zoom();
-                self.moved(
-                    self.scale,
-                    self.offset_x + dx,
-                    self.offset_y + dy,
-                    self.size,
-                );
-            }
-        }
-
-        self.pump()
-    }
-
-    fn stop_zoom(&mut self) {
-        self.zooming = false;
-        self.target_scale = self.scale;
-    }
-
-    fn start_zoom(&mut self, delta: f32) -> Task<Message> {
-        if self.size.0 <= 0.0 || self.size.1 <= 0.0 {
-            return Task::none();
-        }
-        let factor = (-delta * 0.0016).exp().clamp(0.2, 5.0);
-        let next = (self.target_scale * factor).clamp(MIN_SCALE, MAX_SCALE);
-        if (next - self.target_scale).abs() <= f32::EPSILON {
-            return self.pump();
-        }
-
-        let (ax, ay) = self.hover.unwrap_or((self.size.0 / 2.0, self.size.1 / 2.0));
-        let block = self.scale.max(f32::EPSILON);
-        self.anchor_world_x = (ax - self.offset_x) / block;
-        self.anchor_world_z = (ay - self.offset_y) / block;
-        self.anchor_x = ax;
-        self.anchor_y = ay;
-        self.target_scale = next;
-        self.last_tick = Instant::now();
-        self.zooming = true;
-
-        self.schedule_tick()
-    }
-
-    /// One glide timer at a time: another wheel notch retargets the running one
-    /// instead of starting a second chain of ticks.
-    fn schedule_tick(&mut self) -> Task<Message> {
-        if !self.zooming || self.tick_pending {
-            return Task::none();
-        }
-        self.tick_pending = true;
-
-        Task::perform(
-            async {
-                tokio::time::sleep(Duration::from_millis(8)).await;
-            },
-            |()| Message::Tick,
-        )
-    }
-
-    fn zoom_tick(&mut self, elapsed: f32) {
-        if !self.zooming {
-            return;
-        }
-        if (self.target_scale - self.scale).abs() < 0.0005 {
-            self.scale = self.target_scale;
-            self.zooming = false;
+        self.debounce_gen = self.debounce_gen.wrapping_add(1);
+        if first_range {
+            self.pump()
         } else {
-            let factor = 1.0 - (1.0 - 0.25f32).powf(elapsed.clamp(0.004, 0.05) * 60.0);
-            self.scale += (self.target_scale - self.scale) * factor;
+            let generation = self.debounce_gen;
+            Task::perform(
+                async move {
+                    tokio::time::sleep(LOAD_DEBOUNCE).await;
+                    generation
+                },
+                Message::Pump,
+            )
         }
-        self.offset_x = self.anchor_x - self.anchor_world_x * self.scale;
-        self.offset_y = self.anchor_y - self.anchor_world_z * self.scale;
-        self.moved(self.scale, self.offset_x, self.offset_y, self.size);
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Opened { seq, source, world } => {
-                self.world = Some((world, seq));
-                self.source = Some(source);
-
-                self.pump()
-            }
-            Message::Tick => {
-                self.tick_pending = false;
-                let now = Instant::now();
-                let elapsed = (now - self.last_tick).as_secs_f32();
-                self.last_tick = now;
-                self.zoom_tick(elapsed);
-                let tasks = self.pump();
-                let next = self.schedule_tick();
-                Task::batch([tasks, next])
-            }
-            Message::Rendered { key, seq, image } => {
-                self.in_flight.remove(&key);
-                if self.world.as_ref().map(|(_, own)| *own) != Some(seq) {
-                    // A different world is open; this render is stale.
+            Message::Pump(generation) => {
+                if generation != self.debounce_gen {
                     return Task::none();
                 }
+                self.pump()
+            }
+            Message::Rendered { key, seq, image } => {
+                if self.seq != seq {
+                    // A different world is open; drop the stale render.
+                    return Task::none();
+                }
+                self.in_flight.remove(&key);
 
-                let mut reveal = None;
                 match image {
                     Ok((width, height, pixels)) => {
                         self.cache
                             .insert(key, Handle::from_rgba(width, height, pixels));
                         self.touched.insert(key, self.tick);
-                        if self.appeared.insert(key) {
-                            self.pending_fade.insert(key);
-                            reveal = Some(key);
-                        }
                         if self.range.is_some_and(|range| range.holds(key))
                             && !self.visible.contains(&key)
                         {
@@ -548,41 +324,35 @@ impl WorldMapBinding {
                         self.error.clear();
                     }
                     Err(error) => {
-                        log::warn!(target: "content", "world map: tile {:?}: {error}", key);
-                        self.error = error;
+                        self.failed.insert(key);
+                        let failed = self.failed.len();
+                        log::debug!(
+                            target: "content",
+                            "world map: tile {},{} failed to render ({error}); {failed} tile(s) have failed in this map",
+                            key.0,
+                            key.1
+                        );
+                        // Only surface an error when nothing has loaded at all.
+                        if self.cache.is_empty() {
+                            self.error = error;
+                        }
                     }
                 }
 
-                self.loading = !self.queue.is_empty() || !self.in_flight.is_empty();
-
-                let pump = self.pump();
-                if let Some(key) = reveal {
-                    let next = Task::perform(
-                        async {
-                            tokio::time::sleep(Duration::from_millis(16)).await;
-                        },
-                        move |()| Message::Reveal(key),
-                    );
-                    Task::batch([pump, next])
-                } else {
-                    pump
-                }
-            }
-            Message::Reveal(key) => {
-                self.pending_fade.remove(&key);
-                Task::none()
+                self.pump()
             }
         }
     }
 
-    /// Spends the free slots on the queue, nearest tile to the middle first.
+    /// Spends free concurrency slots on queued tiles nearest the viewport centre.
     fn pump(&mut self) -> Task<Message> {
-        let (Some((world, seq)), Some(source)) = (self.world.clone(), self.source.clone()) else {
+        let (Some(world), Some(source)) = (self.world.clone(), self.source.clone()) else {
             return Task::none();
         };
         let Some(range) = self.range else {
             return Task::none();
         };
+        let seq = self.seq;
         let centre = range.centre(TILE_SIZE as i32);
         let options = self.options;
         let mut tasks = Vec::new();
@@ -608,8 +378,6 @@ impl WorldMapBinding {
                         size: TILE_SIZE,
                         options,
                     };
-                    // The render walks a tile's block columns, so it goes on the
-                    // blocking pool rather than the async one.
                     let rendered =
                         tokio::task::spawn_blocking(move || source.render(&request)).await;
 
@@ -629,8 +397,6 @@ impl WorldMapBinding {
             ));
         }
 
-        self.loading = !self.queue.is_empty() || !self.in_flight.is_empty();
-
         if tasks.is_empty() {
             Task::none()
         } else {
@@ -638,203 +404,165 @@ impl WorldMapBinding {
         }
     }
 
-    /// Lets go of the tiles least recently in range, once the cache is over its
-    /// bound.
+    /// Evicts oldest-touched off-screen tiles once the cache exceeds its cap.
     fn prune(&mut self) {
         if self.cache.len() <= MAX_CACHED_TILES {
             return;
         }
 
-        let mut order: Vec<((i32, i32), u32)> = self
-            .touched
-            .iter()
-            .map(|(key, tick)| (*key, *tick))
+        let visible: HashSet<(i32, i32)> = self.visible.iter().copied().collect();
+        let excess = self.cache.len() - MAX_CACHED_TILES;
+        let mut doomed: Vec<(u32, (i32, i32))> = self
+            .cache
+            .keys()
+            .copied()
+            .filter(|key| !visible.contains(key))
+            .map(|key| (self.touched.get(&key).copied().unwrap_or(0), key))
             .collect();
-        order.sort_unstable_by_key(|(_, tick)| *tick);
+        doomed.sort_unstable();
 
-        let excess = self.cache.len().saturating_sub(MAX_CACHED_TILES);
-        for (key, _) in order.into_iter().take(excess) {
+        for (_, key) in doomed.into_iter().take(excess) {
             self.cache.remove(&key);
             self.touched.remove(&key);
-            self.pending_fade.remove(&key);
         }
     }
 }
 
-/// The queued tile closest to `centre`, which is the one worth spending a slot on:
-/// `None` for an empty queue.
-fn nearest_job(queue: &[Job], centre: (i32, i32), tile_size: i32) -> Option<usize> {
-    let distance = |job: &Job| {
-        let (x, z) = (job.key.0 * tile_size, job.key.1 * tile_size);
-        (x - centre.0).abs() + (z - centre.1).abs()
-    };
-
-    queue
-        .iter()
-        .enumerate()
-        .min_by_key(|(_, job)| distance(job))
-        .map(|(index, _)| index)
+/// The queued tile closest to `centre` (squared Euclidean distance).
+fn nearest_job(queue: &[Job], centre: (f64, f64), tile_size: i32) -> Option<usize> {
+    let (cx, cz) = centre;
+    (0..queue.len()).min_by_key(|&i| {
+        let (tx, tz) = queue[i].key;
+        let dx = f64::from(tx * tile_size + tile_size / 2) - cx;
+        let dz = f64::from(tz * tile_size + tile_size / 2) - cz;
+        (dx * dx + dz * dz) as i64
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{ComponentMessage, Job, Message, Range, WorldMapBinding, nearest_job};
+    use iced::widget::image::Handle;
+
+    use super::{Job, MAX_CACHED_TILES, Message, Range, TileRange, WorldMapBinding, nearest_job};
 
     fn job(key: (i32, i32)) -> Job {
         Job {
             key,
-            center_x: key.0 * 64,
-            center_z: key.1 * 64,
+            center_x: key.0 * 64 + 32,
+            center_z: key.1 * 64 + 32,
         }
     }
 
+    fn dummy_handle() -> Handle {
+        Handle::from_rgba(1, 1, vec![0; 4])
+    }
+
     #[test]
-    fn a_range_holds_the_tiles_inside_it_and_no_others() {
+    fn a_range_holds_only_its_own_tiles_and_walks_row_by_row() {
         let range = Range {
+            x0: -1,
+            x1: 1,
+            z0: 4,
+            z1: 5,
+        };
+        assert_eq!(
+            range.tiles().collect::<Vec<_>>(),
+            vec![(-1, 4), (0, 4), (1, 4), (-1, 5), (0, 5), (1, 5)]
+        );
+        assert!(range.holds((0, 4)));
+        assert!(!range.holds((2, 4)));
+    }
+
+    #[test]
+    fn the_nearest_job_to_the_middle_is_started_first() {
+        let centre = Range {
+            x0: 0,
+            x1: 2,
+            z0: 0,
+            z1: 2,
+        }
+        .centre(64);
+        assert_eq!(centre, (96.0, 96.0));
+
+        let queue = vec![job((0, 0)), job((2, 2)), job((1, 1)), job((0, 2))];
+        assert_eq!(nearest_job(&queue, centre, 64), Some(2));
+        assert_eq!(nearest_job(&[], centre, 64), None);
+    }
+
+    #[test]
+    fn eviction_never_drops_visible_tiles() {
+        let mut map = WorldMapBinding::new();
+        for index in 0..MAX_CACHED_TILES {
+            map.cache.insert((index as i32, 0), dummy_handle());
+            map.touched.insert((index as i32, 0), index as u32 + 1);
+        }
+        map.tick = MAX_CACHED_TILES as u32;
+        map.visible.push((0, 0));
+        let freshest = (100_000, 0);
+        map.cache.insert(freshest, dummy_handle());
+        map.touched.insert(freshest, map.tick);
+
+        map.prune();
+
+        assert!(map.cache.contains_key(&(0, 0)));
+        assert!(map.cache.contains_key(&freshest));
+        assert!(!map.cache.contains_key(&(1, 0)));
+        assert_eq!(map.cache.len(), MAX_CACHED_TILES);
+    }
+
+    #[test]
+    fn a_single_failed_tile_does_not_overwrite_loaded_tiles_and_is_not_retried() {
+        let mut map = WorldMapBinding::new();
+        map.open("inst", "world", None);
+        let seq = map.seq;
+        map.range = Some(Range {
             x0: 0,
             x1: 1,
             z0: 0,
-            z1: 1,
-        };
+            z1: 0,
+        });
 
-        assert!(range.holds((0, 0)));
-        assert!(range.holds((1, 1)));
-        assert!(!range.holds((2, 0)));
-        assert_eq!(range.tiles().count(), 4);
-    }
+        let _ = map.update(Message::Rendered {
+            key: (0, 0),
+            seq,
+            image: Ok((1, 1, vec![255; 4])),
+        });
+        assert!(map.error.is_empty());
 
-    #[test]
-    fn the_nearest_job_to_the_middle_is_the_one_started() {
-        let queue = vec![job((0, 0)), job((4, 4)), job((2, 2))];
+        let _ = map.update(Message::Rendered {
+            key: (1, 0),
+            seq,
+            image: Err("corrupt chunk".to_owned()),
+        });
+        assert!(map.error.is_empty());
+        assert!(map.failed.contains(&(1, 0)));
 
-        assert_eq!(nearest_job(&queue, (128, 128), 64), Some(2));
-        assert_eq!(nearest_job(&[], (0, 0), 64), None);
-    }
-
-    #[test]
-    fn a_map_with_no_size_asks_for_nothing() {
-        let mut map = WorldMapBinding::new();
-        map.moved(1.0, 0.0, 0.0, (0.0, 0.0));
-
-        assert!(map.visible_range().is_none());
-    }
-
-    #[test]
-    fn a_one_pixel_per_block_map_shows_the_tiles_under_it() {
-        let mut map = WorldMapBinding::new();
-        // 64 blocks per tile at 1 px/block: 160x96 pixels is three by two tiles.
-        map.moved(1.0, 0.0, 0.0, (160.0, 96.0));
-
-        assert_eq!(
-            map.visible_range(),
-            Some(Range {
-                x0: 0,
-                x1: 2,
-                z0: 0,
-                z1: 1,
-            })
-        );
-    }
-
-    /// A drag is the delta between two pointer moves while a press holds, which is
-    /// why the press carries no position of its own.
-    #[test]
-    fn a_drag_moves_the_transform_by_what_the_pointer_travelled() {
-        let mut map = WorldMapBinding::new();
-        map.moved(1.0, 0.0, 0.0, (128.0, 128.0));
-
-        let _ = map.gesture(ComponentMessage::Hover(iced::Point::new(10.0, 10.0)));
-        let _ = map.gesture(ComponentMessage::Pressed);
-        let _ = map.gesture(ComponentMessage::Hover(iced::Point::new(40.0, 25.0)));
-
-        assert_eq!((map.offset_x, map.offset_y), (30.0, 15.0));
-
-        // Released, the next move is only a hover.
-        let _ = map.gesture(ComponentMessage::Released);
-        let _ = map.gesture(ComponentMessage::Hover(iced::Point::new(80.0, 80.0)));
-        assert_eq!((map.offset_x, map.offset_y), (30.0, 15.0));
-    }
-
-    #[test]
-    fn the_wheel_zooms_about_the_pointer() {
-        let mut map = WorldMapBinding::new();
-        map.moved(1.0, 0.0, 0.0, (128.0, 128.0));
-        let _ = map.gesture(ComponentMessage::Hover(iced::Point::new(64.0, 64.0)));
-        let _ = map.gesture(ComponentMessage::Scrolled(60.0));
-
-        let factor = (-60.0f32 * 0.0016).exp();
-        assert!(map.zooming);
-        assert!((map.target_scale - factor).abs() < 1e-5);
-        for _ in 0..120 {
-            map.zoom_tick(0.016);
-        }
-        assert!(!map.zooming);
-        assert!((map.scale - factor).abs() < 1e-4);
-
-        // The block under the pointer stays under it: the offset scales the other
-        // way from the map.
-        let pinned = 64.0 - 64.0 * factor;
-        assert!((map.offset_x - pinned).abs() < 1e-3);
-    }
-
-    #[test]
-    fn a_precise_scroll_pans_the_map() {
-        let mut map = WorldMapBinding::new();
-        map.moved(1.0, 0.0, 0.0, (128.0, 128.0));
-        let _ = map.gesture(ComponentMessage::Panned { dx: 12.0, dy: -4.0 });
-        assert_eq!((map.offset_x, map.offset_y), (12.0, -4.0));
-        assert_eq!(map.scale, 1.0);
-    }
-
-    #[test]
-    fn a_new_tile_fades_once_and_a_returning_tile_does_not() {
-        let mut map = WorldMapBinding::new();
-        let key = (0, 0);
-        map.cache.insert(
-            key,
-            iced::widget::image::Handle::from_rgba(1, 1, vec![0; 4]),
-        );
-        map.appeared.insert(key);
-        map.pending_fade.insert(key);
-        map.visible.push(key);
-        assert_eq!(map.tiles()[0].appear_ms, 1.0);
-
-        let _ = map.update(Message::Reveal(key));
-        assert_eq!(map.tiles()[0].appear_ms, 0.0);
-
-        // Leaving and returning keeps the tile revealed.
-        map.visible.clear();
-        map.visible.push(key);
-        assert_eq!(map.tiles()[0].appear_ms, 0.0);
-    }
-
-    #[test]
-    fn a_pan_back_over_drawn_ground_waits_for_no_render() {
-        let mut map = WorldMapBinding::new();
-        map.world = Some((
-            tilemap::WorldId::Save {
-                instance_id: "a".to_owned(),
-                folder: "b".to_owned(),
-                dimension: String::new(),
-            },
-            1,
-        ));
-        map.moved(1.0, 0.0, 0.0, (64.0, 64.0));
-        let key = (0, 0);
-        map.cache.insert(
-            key,
-            iced::widget::image::Handle::from_rgba(1, 1, vec![0; 4]),
-        );
-        map.touched.insert(key, 1);
-        map.visible.clear();
-
-        // The same range again after the tile arrived: it joins the model without
-        // a render, which is the whole point of the cache.
-        let before = map.queue.len();
+        // Re-requesting the range does not queue the failed tile again.
         map.range = None;
-        map.moved(1.0, 0.0, 0.0, (64.0, 64.0));
+        let _ = map.request_tiles(TileRange {
+            x0: 0,
+            x1: 1,
+            z0: 0,
+            z1: 0,
+        });
+        assert!(!map.queue.iter().any(|job| job.key == (1, 0)));
+    }
 
-        assert!(map.visible.contains(&key));
-        assert!(map.queue.len() <= before);
+    #[test]
+    fn a_pan_back_over_cached_ground_restores_tiles_immediately() {
+        let mut map = WorldMapBinding::new();
+        map.open("inst", "world", None);
+        map.cache.insert((0, 0), dummy_handle());
+        map.touched.insert((0, 0), 1);
+
+        let _ = map.request_tiles(TileRange {
+            x0: 0,
+            x1: 0,
+            z0: 0,
+            z1: 0,
+        });
+
+        assert!(map.visible.contains(&(0, 0)));
+        assert!(map.queue.is_empty());
     }
 }

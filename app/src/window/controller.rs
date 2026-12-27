@@ -227,18 +227,6 @@ fn resized(cx: &mut WindowContext<'_>, size: Size) -> Task<ShellMessage> {
         tasks.push(cx.overlays.resize_content(size, &mut ocx));
     }
 
-    if cx.overlays.content.save_detail_visible()
-        && cx
-            .overlays
-            .content
-            .save_detail
-            .as_ref()
-            .is_some_and(|detail| detail.map_supported)
-    {
-        let map_size = crate::overlays::content::save_details_panel::map_size(size);
-        cx.overlays.world_map.resize(map_size);
-    }
-
     if cx.overlays.news.visible() {
         let height = (size.height - crate::window::title_bar::HEIGHT).max(0.0);
         let news = cx

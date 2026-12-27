@@ -36,7 +36,7 @@ const HEADER_GAP: f32 = 16.0;
 const ICON_BOX: f32 = 88.0;
 const ICON_RADIUS: f32 = 12.0;
 const NAME_SIZE: f32 = 24.0;
-const NAME_BOX: f32 = 24.0;
+const NAME_BOX: f32 = 28.0;
 const LINES_GAP: f32 = 6.0;
 const LAST_PLAYED_SIZE: f32 = 12.0;
 const LAST_PLAYED_BOX: f32 = 16.0;
@@ -46,19 +46,6 @@ const MAP_INSET: f32 = 24.0;
 const MAP_BOTTOM: f32 = 16.0;
 const MAP_RADIUS: f32 = 8.0;
 const MAP_BORDER: f32 = 1.0;
-pub const MAP_HEIGHT: f32 = MAP_MIN_HEIGHT;
-
-/// The box the live map is laid out in, given the window it sits in: the panel
-/// is 150px narrower, the frame leaves 24px on each side and a 1px border, and
-/// the map takes what the header bar and the world header leave above `MAP_BOTTOM`.
-pub fn map_size(window_size: iced::Size) -> (f32, f32) {
-    let panel_width = (window_size.width - 150.0).max(0.0);
-    let panel_height = (window_size.height - crate::window::title_bar::HEIGHT).max(0.0);
-    let width = (panel_width - 2.0 * MAP_INSET - 2.0 * MAP_BORDER).max(0.0);
-    let height = (panel_height - 52.0 - 112.0 - MAP_BOTTOM - 2.0 * MAP_BORDER).max(0.0);
-    (width, height)
-}
-const MAP_MIN_HEIGHT: f32 = 160.0;
 const UNSUPPORTED_PADDING: f32 = 24.0;
 const UNSUPPORTED_GAP: f32 = 6.0;
 const UNSUPPORTED_TITLE: f32 = 16.0;
@@ -428,6 +415,7 @@ impl<'a> SaveDetailsPanel<'a> {
         let picture: Element<'a, Message> = match detail.icon.clone() {
             Some(icon) => image(icon)
                 .content_fit(ContentFit::Cover)
+                .border_radius(ICON_RADIUS)
                 .width(Length::Fixed(ICON_BOX))
                 .height(Length::Fixed(ICON_BOX))
                 .into(),
@@ -458,7 +446,7 @@ impl<'a> SaveDetailsPanel<'a> {
                         weight: iced::font::Weight::Semibold,
                         ..tokens.body_font()
                     })
-                    .line_height(1.0)
+                    .line_height(1.1)
                     .color(with_alpha(tokens.default_text_color, TEXT_ALPHA))
                     .width(Length::Fill)
                     .height(Length::Fixed(NAME_BOX))
@@ -467,6 +455,7 @@ impl<'a> SaveDetailsPanel<'a> {
             )
             .width(Length::Fill)
             .height(Length::Fixed(NAME_BOX))
+            .clip(true)
             .align_y(Vertical::Center),
         ]
         .spacing(LINES_GAP)
@@ -566,51 +555,54 @@ impl<'a> SaveDetailsPanel<'a> {
     fn map(&self, tokens: Tokens, detail: &'a SaveDetail) -> Element<'a, Message> {
         let frame: Element<'a, Message> = if detail.map_supported {
             // The binding's projection when there is one, which carries the tiles
-            // it has drawn and the transform it was given; the bare frame otherwise,
-            // which is a save whose map has not been asked for.
+            // it has drawn; a bare map frame otherwise.
             let map = self.map.clone().unwrap_or_else(|| {
                 let (center_x, center_z) = if detail.has_spawn {
                     (detail.spawn_x, detail.spawn_z)
                 } else {
-                    // A zero spawn position is unset; fall back to the world's
-                    // own spawn.
                     (0, 0)
                 };
 
-                WorldMap::new(detail.folder.clone(), detail.instance_id.clone())
+                WorldMap::new(0)
                     .center(center_x, center_z)
                     .cursor_coordinates(CursorPosition::BottomCenter)
             });
 
             map.view(tokens).map(Message::Map)
         } else {
-            column![
-                container(
-                    text(crate::localization::content::save_details_panel::map_preview_not_supported())
-                        .size(UNSUPPORTED_TITLE)
-                        .font(tokens.body_font())
-                        .color(with_alpha(tokens.default_text_color, TEXT_ALPHA)),
-                )
-                .width(Length::Fill)
-                .center_x(Length::Fill),
-                Space::new().height(Length::Fixed(UNSUPPORTED_GAP)),
-                container(
-                    text(crate::localization::content::save_details_panel::this_world_s_format_is_not_supported_by_the_map_preview())
+            container(
+                column![
+                    text(
+                        crate::localization::content::save_details_panel::map_preview_not_supported()
+                    )
+                    .size(UNSUPPORTED_TITLE)
+                    .font(tokens.body_font())
+                    .color(with_alpha(tokens.default_text_color, TEXT_ALPHA))
+                    .width(Length::Fill)
+                    .align_x(iced::alignment::Horizontal::Center),
+                    text(
+                        crate::localization::content::save_details_panel::this_world_s_format_is_not_supported_by_the_map_preview()
+                    )
                     .size(UNSUPPORTED_BODY)
                     .font(tokens.body_font())
-                    .color(tokens.subtext_0),
-                )
+                    .color(tokens.subtext_0)
+                    .width(Length::Fill)
+                    .align_x(iced::alignment::Horizontal::Center),
+                ]
+                .spacing(UNSUPPORTED_GAP)
+                .padding(Padding {
+                    top: 0.0,
+                    bottom: 0.0,
+                    left: UNSUPPORTED_PADDING,
+                    right: UNSUPPORTED_PADDING,
+                })
                 .width(Length::Fill)
-                .center_x(Length::Fill),
-            ]
-            .spacing(UNSUPPORTED_GAP)
-            .padding(Padding {
-                top: 0.0,
-                bottom: 0.0,
-                left: UNSUPPORTED_PADDING,
-                right: UNSUPPORTED_PADDING,
-            })
-            .align_x(Alignment::Center)
+                .align_x(Alignment::Center),
+            )
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .center_x(Length::Fill)
+            .center_y(Length::Fill)
             .into()
         };
 

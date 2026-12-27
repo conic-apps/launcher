@@ -1470,6 +1470,14 @@ impl Content {
                 self.detail_seq += 1;
                 self.open_save = Some(folder.clone());
                 self.save_detail = self.build_save();
+                if let Some(detail) = self.save_detail.as_mut() {
+                    detail.icon = self
+                        .saves
+                        .cards
+                        .iter()
+                        .find(|card| card.id == folder)
+                        .and_then(|card| card.icon.clone());
+                }
                 let instance = self.session.instance_id.clone();
 
                 Task::perform(
@@ -1498,7 +1506,7 @@ impl Content {
                     return Task::none();
                 }
                 if let Some(detail) = self.save_detail.as_mut() {
-                    detail.icon = image.and_then(resolve_icon);
+                    detail.icon = image.and_then(resolve_icon).or_else(unknown_icon);
                 }
                 Task::none()
             }
@@ -2540,6 +2548,9 @@ impl Content {
             // grid was read for is what turns it into one.
             Some(CardTarget::Save(folder)) => {
                 content::saves::get_save_path(&self.session.instance_id, folder).ok()
+            }
+            _ if self.open_save.as_deref() == Some(id) => {
+                content::saves::get_save_path(&self.session.instance_id, id).ok()
             }
             _ => None,
         };
@@ -5272,9 +5283,6 @@ impl Overlays {
         } else if matches!(&inner, ContentMessage::CloseDetail) {
             self.content_open = self.content.panel().is_some();
         }
-        if detail_settled {
-            self.world_map.close();
-        }
 
         if let Some(version_id) = picked_version {
             let Some(version) = self.content.version_by_id(&version_id) else {
@@ -5341,20 +5349,19 @@ impl Overlays {
             .update(&mut *cx.shared, inner)
             .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
 
-        if open_detail && self.content.save_detail.is_none() {
+        if (detail_settled || open_detail) && self.content.save_detail.is_none() {
             self.world_map.close();
         }
 
         if opened {
-            return Task::batch([task, self.open_save_map(cx)]);
+            self.open_save_map();
+            return task;
         }
 
         if let Some(gesture) = gesture {
             let task = self.world_map.gesture(gesture);
 
-            return Task::batch([
-                task.map(|inner| ShellMessage::Overlays(OverlayMessage::WorldMap(inner)))
-            ]);
+            return task.map(|inner| ShellMessage::Overlays(OverlayMessage::WorldMap(inner)));
         }
 
         task
@@ -5580,22 +5587,19 @@ impl Overlays {
     }
 
     /// The save whose details just opened, and its map with it.
-    pub(crate) fn open_save_map(&mut self, cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
+    pub(crate) fn open_save_map(&mut self) {
         let Some(detail) = self.content.save_detail.as_ref() else {
-            return Task::none();
+            return;
         };
         if !detail.map_supported {
             self.world_map.close();
 
-            return Task::none();
+            return;
         }
 
         let spawn = detail.has_spawn.then_some((detail.spawn_x, detail.spawn_z));
-        let size = crate::overlays::content::save_details_panel::map_size(cx.shared.window_size);
-
         self.world_map
-            .open(&detail.instance_id, &detail.folder, spawn, size)
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::WorldMap(inner)))
+            .open(&detail.instance_id, &detail.folder, spawn);
     }
 }
 

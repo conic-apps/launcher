@@ -367,7 +367,7 @@ pub fn view<'a>(
 
     let save_detail_panel: Element<'a, Message> = if let Some(detail) = &content.save_detail {
         save_details_panel::SaveDetailsPanel::new(tokens, detail)
-            .live_map(world_map.view(&detail.folder, &detail.instance_id))
+            .live_map(world_map.view())
             .open(save_visible)
             .window_size(panel_size)
             .view()

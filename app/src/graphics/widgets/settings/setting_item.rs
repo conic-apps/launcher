@@ -802,8 +802,10 @@ where
             )
         });
 
-        // The title row. The title is its only stretch item, so the tags, the
-        // reset button and the loading box keep their natural width.
+        // The title row. The tags, reset button and loading box keep their
+        // natural width and sit directly after the title; only a title wider
+        // than the remaining space is clamped so those trailing parts stay in
+        // view.
         let has_title = !self.title.is_empty();
         let mut title_node = None;
         let mut title_height = 0.0f32;
@@ -836,19 +838,17 @@ where
                 row_height = row_height.max(LOADING_BOX);
             }
 
-            title_width =
+            let max_title_width =
                 (column_width - reserved_width(&tag_widths, self.resetable, self.loading)).max(0.0);
 
             if let Some(title) = self.title_view.as_mut() {
                 let node = title.as_widget_mut().layout(
                     &mut tree.children[slots.title],
                     renderer,
-                    &layout::Limits::new(
-                        Size::new(title_width, 0.0),
-                        Size::new(title_width, f32::INFINITY),
-                    ),
+                    &layout::Limits::new(Size::ZERO, Size::new(max_title_width, f32::INFINITY)),
                 );
 
+                title_width = node.size().width.min(max_title_width);
                 title_height = node.size().height;
                 row_height = row_height.max(title_height);
                 title_node = Some(node);
@@ -1876,10 +1876,10 @@ where
             .size(Pixels(TITLE_SIZE))
             .font(tokens.body_font())
             .color(fade(tokens.default_text_color, LABEL_ALPHA * dim))
-            .width(Length::Fill)
+            .width(Length::Shrink)
             .wrapping(Wrapping::None),
     )
-    .width(Length::Fill)
+    .width(Length::Shrink)
     .clip(true)
     .into()
 }
