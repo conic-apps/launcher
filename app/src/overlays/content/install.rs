@@ -271,9 +271,10 @@ pub(crate) async fn modrinth_install_task(
     loader: Option<&str>,
     target_dir: &Path,
 ) -> Result<(download::DownloadTask, Option<String>), String> {
+    let compatible = compatible_loader_keys(loader, minecraft);
     let params = modrinth::ListProjectVersionsParams {
-        loaders: (detail.kind.has_loaders() && loader.is_some())
-            .then(|| serde_json::to_string(&[loader.unwrap_or_default()]).unwrap_or_default()),
+        loaders: (detail.kind.has_loaders() && !compatible.is_empty())
+            .then(|| serde_json::to_string(&compatible).unwrap_or_default()),
         game_versions: minecraft
             .map(|minecraft| serde_json::to_string(&[minecraft]).unwrap_or_default()),
         featured: None,
@@ -330,24 +331,42 @@ pub(crate) async fn curseforge_install_task(
         .id
         .parse()
         .map_err(|_| "not a CurseForge mod id".to_string())?;
-    let mut params = json!({});
-    let object = params.as_object_mut().expect("just built");
-    if let Some(minecraft) = minecraft {
-        object.insert("gameVersion".into(), json!(minecraft));
+    let mut files = Vec::new();
+    let loader_types: Vec<Option<i64>> = if detail.kind.has_loaders() {
+        let types: Vec<i64> = compatible_loader_keys(loader, minecraft)
+            .into_iter()
+            .filter_map(curseforge_loader_type)
+            .collect();
+        if types.is_empty() {
+            vec![None]
+        } else {
+            types.into_iter().map(Some).collect()
+        }
+    } else {
+        vec![None]
+    };
+    for loader_type in loader_types {
+        let mut params = json!({});
+        let object = params.as_object_mut().expect("just built");
+        if let Some(minecraft) = minecraft {
+            object.insert("gameVersion".into(), json!(minecraft));
+        }
+        if let Some(loader) = loader_type {
+            object.insert("modLoaderType".into(), json!(loader));
+        }
+        let response = curseforge::get_mod_files(mod_id, &params)
+            .await
+            .map_err(|error| error.to_string())?;
+        let candidate_files = response
+            .get("data")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        if !candidate_files.is_empty() {
+            files = candidate_files;
+            break;
+        }
     }
-    if detail.kind.has_loaders()
-        && let Some(loader) = loader.and_then(curseforge_loader_type)
-    {
-        object.insert("modLoaderType".into(), json!(loader));
-    }
-    let response = curseforge::get_mod_files(mod_id, &params)
-        .await
-        .map_err(|error| error.to_string())?;
-    let files = response
-        .get("data")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
     let file = files
         .iter()
         .find(|file| file.get("isAvailable").and_then(Value::as_bool) == Some(true))
@@ -418,9 +437,24 @@ pub(crate) fn make_task(
     }
 }
 
-/// The first version that has a file and matches the instance's loader and
-/// Minecraft version, falling back to the first that has a file at all. An empty
-/// loader/version list on the version means "no constraint".
+fn compatible_loader_keys<'a>(loader: Option<&'a str>, minecraft: Option<&str>) -> Vec<&'a str> {
+    let Some(loader) = loader else {
+        return Vec::new();
+    };
+    match LoaderKind::from_key(&loader.to_ascii_lowercase()) {
+        Some(kind) => kind
+            .compatible_loaders(minecraft)
+            .iter()
+            .map(|compat| compat.key())
+            .collect(),
+        None => vec![loader],
+    }
+}
+
+/// The first version that has a file and matches the instance's loader (or a
+/// compatible fallback loader) and Minecraft version, falling back to the first
+/// that has a file at all. An empty loader/version list on the version means
+/// "no constraint".
 pub(crate) fn pick_modrinth_version<'a>(
     versions: &'a [Value],
     minecraft: Option<&str>,
@@ -432,20 +466,75 @@ pub(crate) fn pick_modrinth_version<'a>(
             .and_then(Value::as_array)
             .is_some_and(|files| !files.is_empty())
     };
-    let matches = |version: &Value| {
-        let list_ok = |key: &str, wanted: Option<&str>| match wanted {
-            None => true,
-            Some(wanted) => match version.get(key).and_then(Value::as_array) {
-                Some(list) if !list.is_empty() => {
-                    list.iter().any(|item| item.as_str() == Some(wanted))
-                }
-                _ => true,
-            },
-        };
-        has_file(version) && list_ok("game_versions", minecraft) && list_ok("loaders", loader)
+    let list_ok = |version: &Value, key: &str, wanted: Option<&str>| match wanted {
+        None => true,
+        Some(wanted) => match version.get(key).and_then(Value::as_array) {
+            Some(list) if !list.is_empty() => list.iter().any(|item| {
+                item.as_str()
+                    .is_some_and(|s| s.eq_ignore_ascii_case(wanted))
+            }),
+            _ => true,
+        },
     };
-    versions
-        .iter()
-        .find(|version| matches(version))
-        .or_else(|| versions.iter().find(|version| has_file(version)))
+    let compatible = compatible_loader_keys(loader, minecraft);
+    if compatible.is_empty() {
+        return versions
+            .iter()
+            .find(|version| has_file(version) && list_ok(version, "game_versions", minecraft))
+            .or_else(|| versions.iter().find(|version| has_file(version)));
+    }
+    for wanted_loader in compatible {
+        if let Some(found) = versions.iter().find(|version| {
+            has_file(version)
+                && list_ok(version, "game_versions", minecraft)
+                && list_ok(version, "loaders", Some(wanted_loader))
+        }) {
+            return Some(found);
+        }
+    }
+    versions.iter().find(|version| has_file(version))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::pick_modrinth_version;
+
+    #[test]
+    fn pick_modrinth_version_falls_back_to_compatible_loader_and_prefers_native() {
+        let fabric_only = json!({
+            "id": "fabric-v1",
+            "game_versions": ["1.21.1"],
+            "loaders": ["fabric"],
+            "files": [{ "url": "https://example.invalid/f.jar", "filename": "f.jar" }]
+        });
+        let quilt_native = json!({
+            "id": "quilt-v1",
+            "game_versions": ["1.21.1"],
+            "loaders": ["quilt"],
+            "files": [{ "url": "https://example.invalid/q.jar", "filename": "q.jar" }]
+        });
+
+        let picked_fallback = pick_modrinth_version(
+            std::slice::from_ref(&fabric_only),
+            Some("1.21.1"),
+            Some("quilt"),
+        );
+        assert_eq!(
+            picked_fallback
+                .and_then(|v| v.get("id"))
+                .and_then(|v| v.as_str()),
+            Some("fabric-v1")
+        );
+
+        let versions = [fabric_only, quilt_native];
+        let picked_native = pick_modrinth_version(&versions, Some("1.21.1"), Some("quilt"));
+        assert_eq!(
+            picked_native
+                .and_then(|v| v.get("id"))
+                .and_then(|v| v.as_str()),
+            Some("quilt-v1")
+        );
+    }
 }

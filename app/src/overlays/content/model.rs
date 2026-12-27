@@ -68,6 +68,20 @@ impl LoaderKind {
             Self::LiteLoader => None,
         }
     }
+
+    /// Returns the loaders an instance running `self` on `minecraft` can load,
+    /// ordered from native to compatible fallback.
+    pub(crate) fn compatible_loaders(self, minecraft: Option<&str>) -> &'static [LoaderKind] {
+        match self {
+            Self::Quilt => &[Self::Quilt, Self::Fabric],
+            // NeoForge 47 (1.20.1) kept Forge mod compatibility before 1.20.2 broke it.
+            Self::Neoforge if minecraft == Some("1.20.1") => &[Self::Neoforge, Self::Forge],
+            Self::Fabric => &[Self::Fabric],
+            Self::Forge => &[Self::Forge],
+            Self::Neoforge => &[Self::Neoforge],
+            Self::LiteLoader => &[Self::LiteLoader],
+        }
+    }
 }
 
 /// A save's game mode.

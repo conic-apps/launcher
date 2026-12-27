@@ -104,7 +104,17 @@ impl RemoteVersion {
         let loader_ok = if kind.has_loaders() {
             match runtime.loader.as_deref() {
                 Some(loader) if !self.loaders.is_empty() => {
-                    self.loaders.iter().any(|l| l.eq_ignore_ascii_case(loader))
+                    let mc = runtime.minecraft.as_deref();
+                    match LoaderKind::from_key(&loader.to_ascii_lowercase()) {
+                        Some(loader_kind) => {
+                            loader_kind.compatible_loaders(mc).iter().any(|compat| {
+                                self.loaders
+                                    .iter()
+                                    .any(|l| l.eq_ignore_ascii_case(compat.key()))
+                            })
+                        }
+                        None => self.loaders.iter().any(|l| l.eq_ignore_ascii_case(loader)),
+                    }
                 }
                 _ => true,
             }
@@ -195,33 +205,56 @@ async fn fetch_curseforge_versions(
         .and_then(Value::as_u64)
         .unwrap_or(raw_files.len() as u64);
     if runtime.has_filter(kind) && total_count > raw_files.len() as u64 {
-        let mut params = json!({ "pageSize": 50 });
-        if let Some(object) = params.as_object_mut() {
-            if let Some(mc) = &runtime.minecraft {
-                object.insert("gameVersion".into(), json!(mc));
-            }
-            if kind.has_loaders()
-                && let Some(loader) = runtime
-                    .loader
-                    .as_deref()
-                    .and_then(LoaderKind::from_key)
-                    .and_then(LoaderKind::curseforge_type)
+        let loader_types: Vec<Option<i64>> = if kind.has_loaders() {
+            match runtime
+                .loader
+                .as_deref()
+                .map(str::to_ascii_lowercase)
+                .as_deref()
+                .and_then(LoaderKind::from_key)
             {
-                object.insert("modLoaderType".into(), json!(loader));
+                Some(loader_kind) => {
+                    let types: Vec<i64> = loader_kind
+                        .compatible_loaders(runtime.minecraft.as_deref())
+                        .iter()
+                        .filter_map(|compat| compat.curseforge_type())
+                        .collect();
+                    if types.is_empty() {
+                        vec![None]
+                    } else {
+                        types.into_iter().map(Some).collect()
+                    }
+                }
+                None => vec![None],
             }
-        }
-        if let Ok(filtered) = curseforge::get_mod_files(mod_id, &params).await
-            && let Some(extra) = filtered.get("data").and_then(Value::as_array)
-        {
-            let mut seen: HashSet<i64> = raw_files
-                .iter()
-                .filter_map(|item| item.get("id").and_then(Value::as_i64))
-                .collect();
-            for item in extra {
-                if let Some(id) = item.get("id").and_then(Value::as_i64)
-                    && seen.insert(id)
-                {
-                    raw_files.push(item.clone());
+        } else {
+            vec![None]
+        };
+
+        let mut seen: HashSet<i64> = raw_files
+            .iter()
+            .filter_map(|item| item.get("id").and_then(Value::as_i64))
+            .collect();
+
+        for loader_type in loader_types {
+            let mut params = json!({ "pageSize": 50 });
+            if let Some(object) = params.as_object_mut() {
+                if let Some(mc) = &runtime.minecraft {
+                    object.insert("gameVersion".into(), json!(mc));
+                }
+                if let Some(loader) = loader_type {
+                    object.insert("modLoaderType".into(), json!(loader));
+                }
+            }
+            if let Ok(filtered) = curseforge::get_mod_files(mod_id, &params).await
+                && let Some(extra) = filtered.get("data").and_then(Value::as_array)
+            {
+                for item in extra {
+                    if let Some(id) = item.get("id").and_then(Value::as_i64)
+                        && seen.insert(id)
+                    {
+                        raw_files.push(item.clone());
+                    }
                 }
             }
         }
@@ -693,5 +726,80 @@ mod tests {
             disabled: false,
         }];
         assert!(find_upgrade(&versions, &on_v2).is_none());
+    }
+
+    #[test]
+    fn quilt_is_compatible_with_fabric_mods_but_not_vice_versa() {
+        let fabric_mod = RemoteVersion {
+            id: "v1".into(),
+            name: "1.0.0".into(),
+            version_number: "1.0.0".into(),
+            channel: ReleaseChannel::Release,
+            game_versions: vec!["1.21.1".into()],
+            loaders: vec!["fabric".into()],
+            download_url: None,
+            file_name: "mod-fabric.jar".into(),
+            file_size: None,
+            checksum: None,
+            published_at: "2025-01-01T00:00:00Z".into(),
+            published_date: "2025-01-01".into(),
+            downloads: None,
+            compatible: true,
+        };
+        let quilt_mod = RemoteVersion {
+            id: "v2".into(),
+            loaders: vec!["quilt".into()],
+            file_name: "mod-quilt.jar".into(),
+            ..fabric_mod.clone()
+        };
+
+        let quilt_runtime = runtime(Some("1.21.1"), Some("quilt"));
+        assert!(fabric_mod.matches_runtime(RemoteKind::Mods, &quilt_runtime));
+        assert!(quilt_mod.matches_runtime(RemoteKind::Mods, &quilt_runtime));
+
+        let fabric_runtime = runtime(Some("1.21.1"), Some("fabric"));
+        assert!(fabric_mod.matches_runtime(RemoteKind::Mods, &fabric_runtime));
+        assert!(!quilt_mod.matches_runtime(RemoteKind::Mods, &fabric_runtime));
+    }
+
+    #[test]
+    fn neoforge_is_compatible_with_forge_only_on_1_20_1() {
+        let forge_1201 = RemoteVersion {
+            id: "v1".into(),
+            name: "1.0.0".into(),
+            version_number: "1.0.0".into(),
+            channel: ReleaseChannel::Release,
+            game_versions: vec!["1.20.1".into()],
+            loaders: vec!["forge".into()],
+            download_url: None,
+            file_name: "mod-forge-1.20.1.jar".into(),
+            file_size: None,
+            checksum: None,
+            published_at: "2025-01-01T00:00:00Z".into(),
+            published_date: "2025-01-01".into(),
+            downloads: None,
+            compatible: true,
+        };
+        let forge_1211 = RemoteVersion {
+            game_versions: vec!["1.21.1".into()],
+            ..forge_1201.clone()
+        };
+        let neoforge_1201 = RemoteVersion {
+            loaders: vec!["neoforge".into()],
+            ..forge_1201.clone()
+        };
+
+        assert!(
+            forge_1201
+                .matches_runtime(RemoteKind::Mods, &runtime(Some("1.20.1"), Some("neoforge")))
+        );
+        assert!(
+            !forge_1211
+                .matches_runtime(RemoteKind::Mods, &runtime(Some("1.21.1"), Some("neoforge")))
+        );
+        assert!(
+            !neoforge_1201
+                .matches_runtime(RemoteKind::Mods, &runtime(Some("1.20.1"), Some("forge")))
+        );
     }
 }

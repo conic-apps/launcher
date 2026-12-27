@@ -3438,14 +3438,44 @@ fn request_key_of(session: &ContentSession, page: usize) -> String {
     request_key(session.kind, session.platform, page, &session.form)
 }
 
+/// Expands selected loaders with compatible fallback loaders for mod searches
+/// (deduplicated, preserving order). Modpack searches stay strict.
+fn effective_search_loaders(kind: RemoteKind, form: &SearchForm) -> Vec<String> {
+    if !kind.has_loaders() {
+        return Vec::new();
+    }
+    if kind != RemoteKind::Mods {
+        return form.loaders.clone();
+    }
+    let exact_mc = (form.versions.len() == 1).then(|| form.versions[0].as_str());
+    let mut loaders = Vec::with_capacity(form.loaders.len());
+    let mut push_unique = |value: &str| {
+        if !loaders.iter().any(|existing: &String| existing == value) {
+            loaders.push(value.to_string());
+        }
+    };
+    for loader in &form.loaders {
+        match LoaderKind::from_key(&loader.to_ascii_lowercase()) {
+            Some(loader_kind) => {
+                for compat in loader_kind.compatible_loaders(exact_mc) {
+                    push_unique(compat.key());
+                }
+            }
+            None => push_unique(loader),
+        }
+    }
+    loaders
+}
+
 fn request_key(kind: RemoteKind, platform: Platform, page: usize, form: &SearchForm) -> String {
+    let loaders = effective_search_loaders(kind, form);
     format!(
         "{}|{}|{}|{}|{}|{}|{}",
         kind.key(),
         platform.key(),
         page,
         form.query.trim(),
-        form.loaders.join(","),
+        loaders.join(","),
         form.versions.join(","),
         form.categories.join(","),
     )
@@ -4895,9 +4925,10 @@ async fn search_modrinth(
 /// group is an OR and the groups are ANDed.
 fn modrinth_facets(kind: RemoteKind, form: &SearchForm) -> Vec<Vec<String>> {
     let mut facets = vec![vec![format!("project_type:{}", kind.modrinth_type())]];
-    if kind.has_loaders() && !form.loaders.is_empty() {
+    let loaders = effective_search_loaders(kind, form);
+    if !loaders.is_empty() {
         facets.push(
-            form.loaders
+            loaders
                 .iter()
                 .map(|loader| format!("categories:{loader}"))
                 .collect(),
@@ -5038,9 +5069,9 @@ fn curseforge_search_params(kind: RemoteKind, form: &SearchForm) -> Value {
             json!(serde_json::to_string(&versions).unwrap_or_default()),
         );
     }
-    if kind.has_loaders() && !form.loaders.is_empty() {
-        let types: Vec<i64> = form
-            .loaders
+    let loaders = effective_search_loaders(kind, form);
+    if !loaders.is_empty() {
+        let types: Vec<i64> = loaders
             .iter()
             .filter_map(|loader| curseforge_loader_type(loader))
             .take(5)
@@ -6006,5 +6037,99 @@ mod tests {
 
         content.scroll_back.update(240.0, 600.0, 2000.0);
         assert!(content.scroll_back().shown());
+    }
+
+    #[test]
+    fn initialize_list_seeds_only_instance_loader_and_queries_expand_compatible_loaders() {
+        let mut quilt_session = ContentSession {
+            kind: RemoteKind::Mods,
+            ..Default::default()
+        };
+        initialize_list(
+            &mut quilt_session,
+            "mods:modrinth",
+            &instance::InstanceRuntime {
+                minecraft: "1.21.1".into(),
+                mod_loader_type: Some(instance::ModLoaderType::Quilt),
+                mod_loader_version: Some("0.26.0".into()),
+            },
+        );
+        assert_eq!(quilt_session.form.loaders, vec!["quilt"]);
+        assert_eq!(
+            modrinth_facets(RemoteKind::Mods, &quilt_session.form),
+            vec![
+                vec!["project_type:mod".to_string()],
+                vec![
+                    "categories:quilt".to_string(),
+                    "categories:fabric".to_string()
+                ],
+                vec!["versions:1.21.1".to_string()],
+            ]
+        );
+        assert_eq!(
+            curseforge_search_params(RemoteKind::Mods, &quilt_session.form)["modLoaderTypes"],
+            json!("[5,4]")
+        );
+        // Modpacks stay strict even when Quilt is selected.
+        assert_eq!(
+            modrinth_facets(RemoteKind::Packs, &quilt_session.form),
+            vec![
+                vec!["project_type:modpack".to_string()],
+                vec!["categories:quilt".to_string()],
+                vec!["versions:1.21.1".to_string()],
+            ]
+        );
+        // Selecting both Quilt and Fabric deduplicates to the same effective query key.
+        let mut quilt_and_fabric = quilt_session.form.clone();
+        quilt_and_fabric.loaders.push("fabric".into());
+        assert_eq!(
+            request_key(RemoteKind::Mods, Platform::Modrinth, 1, &quilt_session.form),
+            request_key(RemoteKind::Mods, Platform::Modrinth, 1, &quilt_and_fabric)
+        );
+
+        // NeoForge expands to include Forge only when the version filter is exactly 1.20.1.
+        let neoforge_1201 = SearchForm {
+            loaders: vec!["neoforge".into()],
+            versions: vec!["1.20.1".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            effective_search_loaders(RemoteKind::Mods, &neoforge_1201),
+            vec!["neoforge", "forge"]
+        );
+        assert_eq!(
+            curseforge_search_params(RemoteKind::Mods, &neoforge_1201)["modLoaderTypes"],
+            json!("[6,1]")
+        );
+
+        let neoforge_multi_version = SearchForm {
+            loaders: vec!["neoforge".into()],
+            versions: vec!["1.20.1".into(), "1.21.1".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            effective_search_loaders(RemoteKind::Mods, &neoforge_multi_version),
+            vec!["neoforge"]
+        );
+
+        let neoforge_unfiltered = SearchForm {
+            loaders: vec!["neoforge".into()],
+            versions: Vec::new(),
+            ..Default::default()
+        };
+        assert_eq!(
+            effective_search_loaders(RemoteKind::Mods, &neoforge_unfiltered),
+            vec!["neoforge"]
+        );
+
+        let neoforge_1211 = SearchForm {
+            loaders: vec!["neoforge".into()],
+            versions: vec!["1.21.1".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            effective_search_loaders(RemoteKind::Mods, &neoforge_1211),
+            vec!["neoforge"]
+        );
     }
 }
