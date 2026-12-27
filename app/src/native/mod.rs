@@ -10,7 +10,7 @@
 //! [`attach_window`] runs that callback on the event loop thread and hands the
 //! platform the handle. AppKit's traffic-light route is installed before the
 //! first window exists, because it subclasses `NSThemeFrame`, and the Windows
-//! caption remembers the `HWND` when [`attach_window`] reaches it.
+//! caption subclasses the `HWND` when [`attach_window`] reaches it.
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -18,6 +18,19 @@ mod macos;
 mod windows;
 
 use raw_window_handle::RawWindowHandle;
+
+use crate::window::window_control::WindowControl;
+
+/// Updates pushed from the Windows non-client caption subclass.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[derive(Debug, Clone)]
+pub enum CaptionEvent {
+    /// Rendered caption button glyphs and fills for the current DPI, theme and
+    /// maximized state.
+    Controls(Vec<WindowControl>),
+    /// The hovered and pressed caption control indices (`-1` for none).
+    Pointer { hovered: i32, pressed: i32 },
+}
 
 /// The one channel a native terminate request is reported through, for the same
 /// reason the task centre has one: the request arrives on a foreign callback and
@@ -145,6 +158,74 @@ pub fn fullscreen_changes() -> iced::Subscription<bool> {
     }
 }
 
+#[cfg(target_os = "windows")]
+static CAPTION_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<CaptionEvent>> =
+    std::sync::OnceLock::new();
+#[cfg(target_os = "windows")]
+static CAPTION_RECEIVER: std::sync::Mutex<
+    Option<futures::channel::mpsc::UnboundedReceiver<CaptionEvent>>,
+> = std::sync::Mutex::new(None);
+
+#[cfg(target_os = "windows")]
+fn caption_sender() -> &'static futures::channel::mpsc::UnboundedSender<CaptionEvent> {
+    CAPTION_SENDER.get_or_init(|| {
+        let (sender, receiver) = futures::channel::mpsc::unbounded();
+
+        if let Ok(mut slot) = CAPTION_RECEIVER.lock() {
+            *slot = Some(receiver);
+        }
+
+        sender
+    })
+}
+
+/// Reports a Windows caption control update to the shell.
+#[cfg(target_os = "windows")]
+pub(crate) fn send_caption_event(event: CaptionEvent) {
+    let _ = caption_sender().unbounded_send(event);
+}
+
+/// Every Windows caption control update, as one stream.
+pub fn caption_events() -> iced::Subscription<CaptionEvent> {
+    #[cfg(target_os = "windows")]
+    {
+        iced::Subscription::run(|| {
+            // Create the channel before taking the receiver so events sent during
+            // `attach_window` are buffered rather than dropped.
+            let _ = caption_sender();
+            let receiver = CAPTION_RECEIVER
+                .lock()
+                .ok()
+                .and_then(|mut slot| slot.take());
+
+            futures::stream::unfold(receiver, |state| async move {
+                let mut receiver = state?;
+                let event = futures::StreamExt::next(&mut receiver).await?;
+
+                Some((event, Some(receiver)))
+            })
+        })
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        iced::Subscription::none()
+    }
+}
+
+/// Logical width of the Windows non-client caption controls (`0.0` elsewhere).
+pub const fn window_controls_inset() -> f32 {
+    #[cfg(target_os = "windows")]
+    {
+        windows::caption::controls_inset()
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        0.0
+    }
+}
+
 /// Takes the app out of the platform's application switcher for a quit that
 /// leaves a process of ours running — the game the launch handed over to.
 ///
@@ -202,15 +283,11 @@ fn attach_platform(handle: RawWindowHandle) {
 
 /// Hands the palette to whatever the platform draws outside the client area.
 ///
-/// Windows paints its own caption, so the theme has to reach it; every other
-/// platform ignores this.
+/// Windows redraws its caption button glyphs when switching between light and
+/// dark themes; every other platform ignores this.
 pub fn sync_theme(tokens: crate::graphics::Tokens) {
     #[cfg(target_os = "windows")]
-    windows::caption::sync(windows::caption::Colors::from_iced(
-        tokens.crust,
-        tokens.surface_0,
-        tokens.flavor.is_dark(),
-    ));
+    windows::caption::set_dark(tokens.flavor.is_dark());
 
     #[cfg(not(target_os = "windows"))]
     let _ = tokens;

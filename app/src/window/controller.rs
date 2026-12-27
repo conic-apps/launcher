@@ -6,6 +6,7 @@
 
 use iced::{Size, Subscription, Task};
 
+use crate::native::CaptionEvent;
 use crate::overlays::state::{Message as OverlayMessage, OverlayContext, Overlays};
 use crate::screens::Message as ScreenMessage;
 use crate::services::Services;
@@ -18,12 +19,21 @@ use crate::window::title_bar::{self, TitleBarData};
 pub enum Message {
     /// The title bar's window controls and actions.
     TitleBar(title_bar::Message),
+    /// The main window's id, cached so drags and resizes start synchronously.
+    WindowOpened(iced::window::Id),
     /// The window's size changed.
     Resized(Size),
+    /// The window's maximized state changed.
+    Maximized(bool),
+    /// A Linux frameless resize border press started an edge or corner resize.
+    #[allow(dead_code)] // emitted by Linux's `ResizeBorder` wrapper
+    DragResize(iced::window::Direction),
     /// iced handed the shell its native window, so the platform hooks can be installed.
     Attached,
     /// The macOS window entered or left fullscreen.
     Fullscreen(bool),
+    /// Windows non-client caption buttons or pointer state changed.
+    Caption(CaptionEvent),
     /// The platform asked the app to quit, or a window close button was pressed.
     QuitRequested,
     /// A later launch was handed over; bring the window forward.
@@ -41,18 +51,25 @@ pub(crate) struct WindowContext<'a> {
 /// The first window tasks: ask for the initial size and attach the native window.
 pub fn boot() -> Task<Message> {
     Task::batch([
-        iced::window::latest().and_then(|window| iced::window::size(window).map(Message::Resized)),
+        iced::window::latest().and_then(|window| {
+            Task::batch([
+                Task::done(Message::WindowOpened(window)),
+                iced::window::size(window).map(Message::Resized),
+                iced::window::is_maximized(window).map(Message::Maximized),
+            ])
+        }),
         crate::native::attach_window().map(|()| Message::Attached),
     ])
 }
 
-/// The window's subscriptions: shortcuts, close, focus, fullscreen and resize.
+/// The window's subscriptions: shortcuts, close, focus, fullscreen, caption and resize.
 pub fn subscription() -> Subscription<Message> {
     Subscription::batch([
         crate::window::shortcuts::subscription(),
         crate::native::quit_requests().map(|()| Message::QuitRequested),
         crate::native::focus_requests().map(|()| Message::FocusRequested),
         crate::native::fullscreen_changes().map(Message::Fullscreen),
+        crate::native::caption_events().map(Message::Caption),
         iced::window::close_requests().map(|_| Message::QuitRequested),
         iced::window::resize_events().map(|(_window, size)| Message::Resized(size)),
     ])
@@ -62,7 +79,21 @@ pub fn subscription() -> Subscription<Message> {
 pub fn update(cx: &mut WindowContext<'_>, message: Message) -> Task<ShellMessage> {
     match message {
         Message::TitleBar(inner) => title_bar_message(cx, inner),
+        Message::WindowOpened(id) => {
+            cx.shared.window.id = Some(id);
+            cx.shared.window.controls_inset = crate::native::window_controls_inset();
+
+            Task::none()
+        }
         Message::Resized(size) => resized(cx, size),
+        Message::Maximized(maximized) => {
+            cx.shared.window.maximized = maximized;
+
+            Task::none()
+        }
+        Message::DragResize(direction) => with_window(cx.shared.window.id, move |id| {
+            iced::window::drag_resize(id, direction)
+        }),
         Message::Attached => {
             crate::native::install_window_hooks();
 
@@ -73,8 +104,32 @@ pub fn update(cx: &mut WindowContext<'_>, message: Message) -> Task<ShellMessage
 
             Task::none()
         }
+        Message::Caption(event) => {
+            match event {
+                CaptionEvent::Controls(controls) => {
+                    cx.services.title_bar.set_window_controls(controls);
+                }
+                CaptionEvent::Pointer { hovered, pressed } => {
+                    cx.shared.window.control_hovered = hovered;
+                    cx.shared.window.control_pressed = pressed;
+                    cx.services.title_bar.set_control_state(hovered, pressed);
+                }
+            }
+
+            Task::none()
+        }
         Message::QuitRequested => quit_requested(cx),
-        Message::FocusRequested => iced::window::latest().and_then(iced::window::gain_focus),
+        Message::FocusRequested => with_window(cx.shared.window.id, iced::window::gain_focus),
+    }
+}
+
+fn with_window<T: Send + 'static>(
+    id: Option<iced::window::Id>,
+    action: impl Fn(iced::window::Id) -> Task<T> + Send + 'static,
+) -> Task<T> {
+    match id {
+        Some(id) => action(id),
+        None => iced::window::latest().and_then(action),
     }
 }
 
@@ -92,9 +147,31 @@ fn title_bar_message(cx: &mut WindowContext<'_>, inner: title_bar::Message) -> T
     use title_bar::Message as Bar;
 
     match inner {
-        Bar::Minimize => iced::window::latest().and_then(|id| iced::window::minimize(id, true)),
-        Bar::ToggleMaximize => iced::window::latest().and_then(iced::window::toggle_maximize),
-        Bar::Close => iced::window::latest().and_then(iced::window::close),
+        Bar::DragWindow => with_window(cx.shared.window.id, iced::window::drag),
+        Bar::MaximizeOrFullscreen => {
+            #[cfg(target_os = "macos")]
+            {
+                with_window(cx.shared.window.id, |id| {
+                    iced::window::mode(id).then(move |mode| {
+                        let next = if mode == iced::window::Mode::Fullscreen {
+                            iced::window::Mode::Windowed
+                        } else {
+                            iced::window::Mode::Fullscreen
+                        };
+
+                        iced::window::set_mode(id, next)
+                    })
+                })
+            }
+
+            #[cfg(not(target_os = "macos"))]
+            {
+                with_window(cx.shared.window.id, iced::window::toggle_maximize)
+            }
+        }
+        Bar::Minimize => with_window(cx.shared.window.id, |id| iced::window::minimize(id, true)),
+        Bar::ToggleMaximize => with_window(cx.shared.window.id, iced::window::toggle_maximize),
+        Bar::Close => quit_requested(cx),
         Bar::OpenSettings => {
             if cx.overlays.settings.is_open() {
                 cx.overlays.settings.close();
@@ -197,11 +274,6 @@ fn title_bar_message(cx: &mut WindowContext<'_>, inner: title_bar::Message) -> T
         Bar::OpenMultiplayer => Task::done(ShellMessage::Overlays(OverlayMessage::Multiplayer(
             crate::overlays::multiplayer::controller::Message::Open,
         ))),
-        other => cx
-            .services
-            .title_bar
-            .update(other, &mut *cx.shared)
-            .map(ShellMessage::Window),
     }
 }
 
@@ -217,6 +289,16 @@ fn resized(cx: &mut WindowContext<'_>, size: Size) -> Task<ShellMessage> {
             )
             .map(ShellMessage::Background),
     ];
+
+    // Query maximized state on Linux so the frameless resize border and corner
+    // rounding track WM maximize/restore transitions.
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    tasks.push(
+        with_window(cx.shared.window.id, |id| {
+            iced::window::is_maximized(id).map(Message::Maximized)
+        })
+        .map(ShellMessage::Window),
+    );
 
     if cx.overlays.content_open {
         let mut ocx = OverlayContext {

@@ -8,16 +8,9 @@
 //! beside them, the account chip and the action group on the right, and the
 //! platform's own controls at the right-hand end of Linux and Windows.
 //!
-//! iced cannot express:
-//!
-//! * Dragging the window by its empty space is a winit concern
-//!   (`app/src/native/`), not an element's. A double click is reported as a press
-//!   on the bar's own surface (`Message::ToggleMaximize`).
-//! * The platform controls' hover and press washes: Linux's buttons carry their
-//!   own, and Windows' are the system's non-client area.
-//! * The account chip's placement: a `view` cannot measure a sibling, so the chip
-//!   takes the slot 8px before the action group and the group takes the slot before
-//!   the inset.
+//! Empty space in the bar starts a native window drag on a single press and
+//! toggles maximize (or fullscreen on macOS) on a double click, without
+//! intercepting presses meant for its child controls.
 
 mod account_button;
 mod action_button;
@@ -31,9 +24,13 @@ use account_button::TitleBarAccountButton;
 use action_button::TitleBarActionButton;
 use command_palette_button::CommandPaletteButton;
 
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::mouse as core_mouse;
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Shell, Widget};
 use iced::alignment::Vertical;
-use iced::widget::{container, mouse_area, row};
-use iced::{Color, Element, Length, Task};
+use iced::widget::{container, row};
+use iced::{Color, Element, Event, Length, Rectangle, Renderer, Size, Theme, mouse};
 
 use super::controller::Message as WindowMessage;
 use crate::shared::Shared;
@@ -54,9 +51,14 @@ const COMMAND_PALETTE_GAP: f32 = 8.0;
 const RIGHT_GAP: f32 = 8.0;
 /// The stroke width for a stroked icon at an 18px glyph: 32 * 18 / 512.
 const STROKED_ICON_WIDTH: f32 = 1.125;
-/// Linux's own 86px controls inset, or the platform inset plus a 10px gap.
-const LINUX_CONTROLS_INSET: f32 = 86.0;
+/// Gap between the right actions and the platform controls (or the right edge
+/// on macOS), matching `ui/window/title-bar.slint`.
 const CONTROLS_GAP: f32 = 10.0;
+/// Linux's custom controls: 8px gap after the right actions, three 18px buttons
+/// 6px apart (66px), and 12px right padding = 86px total inset from the right edge.
+const LINUX_CONTROLS_GAP: f32 = 8.0;
+const LINUX_CONTROLS_BUTTON_GAP: f32 = 6.0;
+const LINUX_CONTROLS_RIGHT_PADDING: f32 = 12.0;
 
 /// Which platform's chrome the bar draws.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -84,7 +86,6 @@ impl OsFamily {
 }
 
 /// The bar's messages.
-#[allow(dead_code)] // the two control-state variants come from the Windows caption
 #[derive(Debug, Clone)]
 pub enum Message {
     OpenHome,
@@ -95,13 +96,14 @@ pub enum Message {
     OpenMultiplayer,
     OpenNotifications,
     ToggleMusic,
+    /// Starts an OS window drag from empty space in the bar.
+    DragWindow,
+    /// Double-click on the bar: fullscreen on macOS, maximize elsewhere.
+    MaximizeOrFullscreen,
+    /// Linux maximize button: always toggles maximize.
     ToggleMaximize,
     Minimize,
     Close,
-    /// A platform control was hovered: the index, or -1 for none.
-    ControlHovered(i32),
-    /// A platform control was pressed: the index, or -1 for none.
-    ControlPressed(i32),
 }
 
 /// What the bar reads from the app: the selection each button shows and the
@@ -133,7 +135,7 @@ pub struct TitleBarData {
 pub struct TitleBar {
     os_family: OsFamily,
     fullscreen: bool,
-    /// How much of the right-hand end Windows' controls take, pushed in by
+    /// How much of the right-hand end Windows' controls take, matching
     /// `app/src/native/windows/caption.rs`.
     window_controls_inset: f32,
     window_controls: Vec<WindowControl>,
@@ -148,7 +150,7 @@ impl TitleBar {
         Self {
             os_family: OsFamily::current(),
             fullscreen: false,
-            window_controls_inset: 0.0,
+            window_controls_inset: crate::native::window_controls_inset(),
             window_controls: Vec::new(),
             window_control_hovered: -1,
             window_control_pressed: -1,
@@ -162,72 +164,29 @@ impl TitleBar {
         self
     }
 
-    /// macOS hides the traffic lights in fullscreen, so the left actions move back
-    /// to 16px.
-    #[allow(dead_code)]
-    pub fn fullscreen(mut self, fullscreen: bool) -> Self {
-        self.fullscreen = fullscreen;
-        self
-    }
-
     /// Updates the fullscreen flag without rebuilding the bar.
     pub fn set_fullscreen(&mut self, fullscreen: bool) {
         self.fullscreen = fullscreen;
     }
 
-    /// The platform controls inset and the controls themselves.
-    #[allow(dead_code)]
-    pub fn window_controls(mut self, inset: f32, controls: Vec<WindowControl>) -> Self {
-        self.window_controls_inset = inset;
+    /// Replaces the rendered Windows caption controls.
+    pub fn set_window_controls(&mut self, controls: Vec<WindowControl>) {
         self.window_controls = controls;
-        self
     }
 
-    /// The hovered and pressed control indices.
-    #[allow(dead_code)]
-    pub fn control_state(mut self, hovered: i32, pressed: i32) -> Self {
+    /// Updates the hovered and pressed Windows caption control indices.
+    pub fn set_control_state(&mut self, hovered: i32, pressed: i32) {
         self.window_control_hovered = hovered;
         self.window_control_pressed = pressed;
-        self
     }
 
     /// Replaces what the bar prints and which of its buttons read as open.
-    #[allow(dead_code)]
     pub fn set_data(&mut self, data: TitleBarData) {
         self.data = data;
     }
 
-    #[allow(dead_code)]
-    pub fn data(mut self, data: TitleBarData) -> Self {
-        self.data = data;
-        self
-    }
-
-    pub fn update(&mut self, message: Message, _shared: &mut Shared) -> Task<WindowMessage> {
-        // The shell owns what most of these open; the two the bar can answer on
-        // its own are its own window controls' state.
-        match message {
-            Message::ControlHovered(index) => {
-                self.window_control_hovered = index;
-
-                Task::none()
-            }
-            Message::ControlPressed(index) => {
-                self.window_control_pressed = index;
-
-                Task::none()
-            }
-            other => Task::done(WindowMessage::TitleBar(other)),
-        }
-    }
-
     pub fn view(&self, shared: &Shared) -> Element<'_, WindowMessage> {
         let tokens = shared.tokens;
-
-        let controls_inset = match self.os_family {
-            OsFamily::Linux => LINUX_CONTROLS_INSET,
-            _ => self.window_controls_inset + CONTROLS_GAP,
-        };
 
         let left_start = if self.os_family == OsFamily::Macos && !self.fullscreen {
             LEFT_START_MACOS
@@ -286,8 +245,9 @@ impl TitleBar {
         content = content.push(iced::widget::Space::new().width(Length::Fixed(RIGHT_GAP)));
         content = content.push(self.right_actions(tokens));
 
-        if controls_inset > 0.0 {
-            content = content.push(iced::widget::Space::new().width(Length::Fixed(controls_inset)));
+        let trailing_gap = trailing_gap(self.os_family);
+        if trailing_gap > 0.0 {
+            content = content.push(iced::widget::Space::new().width(Length::Fixed(trailing_gap)));
         }
 
         if let Some(controls) = self.platform_controls(tokens) {
@@ -303,11 +263,18 @@ impl TitleBar {
                 ..container::Style::default()
             });
 
-        // The drag itself is winit's, so the bar's own surface reports the click
-        // that maximizes.
-        mouse_area(bar)
-            .on_press(WindowMessage::TitleBar(Message::ToggleMaximize))
-            .into()
+        let exclude_right = match self.os_family {
+            OsFamily::Windows => self.window_controls_inset,
+            _ => 0.0,
+        };
+
+        TitleBarSurface::new(
+            bar,
+            WindowMessage::TitleBar(Message::DragWindow),
+            WindowMessage::TitleBar(Message::MaximizeOrFullscreen),
+        )
+        .exclude_right(exclude_right)
+        .into()
     }
 
     /// Settings and home, the two the bar always shows.
@@ -378,8 +345,7 @@ impl TitleBar {
         actions.into()
     }
 
-    /// The platform's own controls, when it draws them here rather than below the
-    /// bar.
+    /// The platform's own controls at the right-hand end of the bar.
     fn platform_controls(&self, tokens: Tokens) -> Option<Element<'_, WindowMessage>> {
         match self.os_family {
             // macOS keeps its traffic lights, which AppKit draws.
@@ -394,28 +360,36 @@ impl TitleBar {
                 Some(
                     row![
                         button("M128 256H384", Message::Minimize),
-                        iced::widget::Space::new().width(Length::Fixed(6.0)),
+                        iced::widget::Space::new().width(Length::Fixed(LINUX_CONTROLS_BUTTON_GAP)),
                         button("M144 144H368V368H144Z", Message::ToggleMaximize),
-                        iced::widget::Space::new().width(Length::Fixed(6.0)),
+                        iced::widget::Space::new().width(Length::Fixed(LINUX_CONTROLS_BUTTON_GAP)),
                         button("M160 160L352 352M352 160L160 352", Message::Close),
+                        iced::widget::Space::new()
+                            .width(Length::Fixed(LINUX_CONTROLS_RIGHT_PADDING)),
                     ]
                     .align_y(Vertical::Center)
                     .into(),
                 )
             }
-            // The system hit-tests these, so they are non-client area.
+            // The system hit-tests these, so they are non-client area flush
+            // against the right edge. Reserve their width even before the first
+            // GDI render arrives so the action buttons never shift.
             OsFamily::Windows => Some(
-                row(self
-                    .window_controls
-                    .iter()
-                    .map(|control| {
-                        Element::new(
-                            SystemWindowControl::new(control.clone())
-                                .hovered(self.window_control_hovered)
-                                .pressed(self.window_control_pressed),
-                        )
-                    })
-                    .collect::<Vec<_>>())
+                container(
+                    row(self
+                        .window_controls
+                        .iter()
+                        .map(|control| {
+                            Element::new(
+                                SystemWindowControl::new(control.clone())
+                                    .hovered(self.window_control_hovered)
+                                    .pressed(self.window_control_pressed),
+                            )
+                        })
+                        .collect::<Vec<_>>())
+                    .height(Length::Fill),
+                )
+                .width(Length::Fixed(self.window_controls_inset))
                 .height(Length::Fill)
                 .into(),
             ),
@@ -426,6 +400,218 @@ impl TitleBar {
 impl Default for TitleBar {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Space between `right_actions` and whatever sits at the right edge of the bar.
+fn trailing_gap(os_family: OsFamily) -> f32 {
+    match os_family {
+        OsFamily::Linux => LINUX_CONTROLS_GAP,
+        OsFamily::Macos | OsFamily::Windows => CONTROLS_GAP,
+    }
+}
+
+/// Wraps the title bar to handle empty-space drag (single press) and
+/// maximize/fullscreen (double click) without stealing events from child
+/// buttons.
+struct TitleBarSurface<'a, Message> {
+    content: Element<'a, Message>,
+    on_drag: Message,
+    on_double_click: Message,
+    /// Right-edge band owned by Windows non-client caption controls.
+    exclude_right: f32,
+}
+
+impl<'a, Message> TitleBarSurface<'a, Message> {
+    fn new(
+        content: impl Into<Element<'a, Message>>,
+        on_drag: Message,
+        on_double_click: Message,
+    ) -> Self {
+        Self {
+            content: content.into(),
+            on_drag,
+            on_double_click,
+            exclude_right: 0.0,
+        }
+    }
+
+    fn exclude_right(mut self, width: f32) -> Self {
+        self.exclude_right = width;
+        self
+    }
+}
+
+#[derive(Default)]
+struct SurfaceState {
+    previous_click: Option<core_mouse::Click>,
+}
+
+impl<Message> Widget<Message, Theme, Renderer> for TitleBarSurface<'_, Message>
+where
+    Message: Clone,
+{
+    fn size(&self) -> Size<Length> {
+        self.content.as_widget().size()
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.content.as_widget().size_hint()
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<SurfaceState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(SurfaceState::default())
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.content)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.content));
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        self.content
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, limits)
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        self.content
+            .as_widget_mut()
+            .operate(&mut tree.children[0], layout, renderer, operation);
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        self.content.as_widget_mut().update(
+            &mut tree.children[0],
+            event,
+            layout,
+            cursor,
+            renderer,
+            clipboard,
+            shell,
+            viewport,
+        );
+
+        if shell.is_event_captured() {
+            return;
+        }
+
+        let Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) = event else {
+            return;
+        };
+
+        let bounds = layout.bounds();
+        let Some(position) = cursor.position_over(bounds) else {
+            return;
+        };
+
+        if self.exclude_right > 0.0 && position.x >= bounds.x + bounds.width - self.exclude_right {
+            return;
+        }
+
+        let state = tree.state.downcast_mut::<SurfaceState>();
+        let click = core_mouse::Click::new(position, mouse::Button::Left, state.previous_click);
+
+        if click.kind() == core_mouse::click::Kind::Double {
+            state.previous_click = None;
+            shell.publish(self.on_double_click.clone());
+        } else {
+            state.previous_click = Some(click);
+            shell.publish(self.on_drag.clone());
+        }
+        shell.capture_event();
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &Renderer,
+    ) -> mouse::Interaction {
+        self.content.as_widget().mouse_interaction(
+            &tree.children[0],
+            layout,
+            cursor,
+            viewport,
+            renderer,
+        )
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &iced::advanced::renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        self.content.as_widget().draw(
+            &tree.children[0],
+            renderer,
+            theme,
+            style,
+            layout,
+            cursor,
+            viewport,
+        );
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &Renderer,
+        viewport: &Rectangle,
+        translation: iced::Vector,
+    ) -> Option<iced::advanced::overlay::Element<'b, Message, Theme, Renderer>> {
+        self.content.as_widget_mut().overlay(
+            &mut tree.children[0],
+            layout,
+            renderer,
+            viewport,
+            translation,
+        )
+    }
+}
+
+impl<'a, Message> From<TitleBarSurface<'a, Message>> for Element<'a, Message>
+where
+    Message: Clone + 'a,
+{
+    fn from(surface: TitleBarSurface<'a, Message>) -> Self {
+        Element::new(surface)
     }
 }
 
@@ -442,5 +628,28 @@ pub fn style(tokens: Tokens) -> container::Style {
     container::Style {
         background: Some(solid(tokens.titlebar_background).into()),
         ..tokens.container(ContainerClass::Transparent)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Linux reserves 86px from the right edge: 8px gap, three 18px buttons
+    /// 6px apart (66px), and 12px right padding — matching `title-bar.slint`.
+    #[test]
+    fn linux_controls_total_inset_matches_slint() {
+        let buttons_width = 18.0 * 3.0 + LINUX_CONTROLS_BUTTON_GAP * 2.0;
+        let total = trailing_gap(OsFamily::Linux) + buttons_width + LINUX_CONTROLS_RIGHT_PADDING;
+
+        assert_eq!(buttons_width, 66.0);
+        assert_eq!(total, 86.0);
+    }
+
+    /// Windows and macOS put a 10px gap after the right-side action buttons.
+    #[test]
+    fn windows_and_macos_trailing_gap_matches_slint() {
+        assert_eq!(trailing_gap(OsFamily::Macos), 10.0);
+        assert_eq!(trailing_gap(OsFamily::Windows), 10.0);
     }
 }

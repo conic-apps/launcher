@@ -416,9 +416,21 @@ impl App {
         // stack states that size itself. Every slot stays present so opening a
         // layer does not change the tree above the screens and replay their
         // entrance.
-        iced::widget::stack![screens, layers, dialog]
+        let root: Element<'_, Message> = iced::widget::stack![screens, layers, dialog]
             .width(iced::Length::Fill)
             .height(iced::Length::Fill)
-            .into()
+            .into();
+
+        // Linux has no native window frame, so the app draws the rounded
+        // corners, hairline outline and 6px resize border while unmaximized.
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        let root: Element<'_, Message> =
+            crate::window::resize_border::ResizeBorder::new(root, |direction| {
+                Message::Window(crate::window::controller::Message::DragResize(direction))
+            })
+            .enabled(!self.shared.window.maximized)
+            .into();
+
+        root
     }
 }

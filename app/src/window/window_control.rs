@@ -20,6 +20,8 @@
 //! the `svg` widget. The widget's colour filter inks the document, so one
 //! document serves every theme.
 
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use iced::advanced::image;
@@ -29,7 +31,6 @@ use iced::advanced::renderer::{self, Quad};
 use iced::advanced::widget::{Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
 use iced::animation::{Animation, Easing};
-use iced::time::Instant;
 use iced::widget::button;
 use iced::widget::svg;
 use iced::{
@@ -200,17 +201,15 @@ impl<Message> Widget<Message, Theme, Renderer> for SystemWindowControl {
                 Some(_) => {}
             }
 
+            state.level = (
+                state.hover.interpolate_with(|value| value, *now),
+                state.press.interpolate_with(|value| value, *now),
+            );
+
             if state.hover.is_animating(*now) || state.press.is_animating(*now) {
                 shell.request_redraw();
             }
         }
-
-        let now = Instant::now();
-
-        state.level = (
-            state.hover.interpolate_with(|value| value, now),
-            state.press.interpolate_with(|value| value, now),
-        );
     }
 
     fn draw(
@@ -371,6 +370,10 @@ fn inks(plate: bool, level: f32) -> (f32, f32) {
 }
 
 fn draw_image(renderer: &mut Renderer, handle: &image::Handle, bounds: Rectangle, opacity: f32) {
+    if opacity <= 0.0 {
+        return;
+    }
+
     renderer.draw_image(
         image::Image::new(handle.clone())
             .opacity(opacity)
@@ -380,9 +383,19 @@ fn draw_image(renderer: &mut Renderer, handle: &image::Handle, bounds: Rectangle
     );
 }
 
-/// An SVG document carrying the path commands verbatim: the stroke width is
-/// converted from element pixels to the view box units the document scales by.
+/// A cached SVG handle carrying the path commands verbatim, so per-frame `view`
+/// calls reuse the same document and atlas entry.
 fn glyph(commands: &str) -> svg::Handle {
+    static CACHE: OnceLock<Mutex<HashMap<String, svg::Handle>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+
+    if let Ok(mut map) = cache.lock() {
+        return map
+            .entry(commands.to_owned())
+            .or_insert_with(|| svg::Handle::from_memory(glyph_document(commands).into_bytes()))
+            .clone();
+    }
+
     svg::Handle::from_memory(glyph_document(commands).into_bytes())
 }
 
@@ -518,5 +531,14 @@ mod tests {
             "stroke-width=\"{}\"",
             STROKE * VIEWBOX as f32 / GLYPH
         )));
+    }
+
+    /// Repeated calls for the same path return an equal cached handle.
+    #[test]
+    fn glyph_handles_are_cached() {
+        let first = glyph("M128 256H384");
+        let second = glyph("M128 256H384");
+
+        assert_eq!(first, second);
     }
 }

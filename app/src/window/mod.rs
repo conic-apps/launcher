@@ -10,6 +10,7 @@
 //! colour.
 
 pub mod controller;
+pub mod resize_border;
 pub mod shortcuts;
 pub mod title_bar;
 pub mod window_background;

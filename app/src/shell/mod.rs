@@ -157,6 +157,24 @@ impl App {
         self.shared.tokens.theme()
     }
 
+    /// Clears the window surface to transparent on Linux so the rounded
+    /// frameless corners show the desktop instead of square background corners.
+    pub fn style(&self, theme: &Theme) -> iced::theme::Style {
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        {
+            let _ = theme;
+            iced::theme::Style {
+                background_color: iced::Color::TRANSPARENT,
+                text_color: self.shared.tokens.default_text_color,
+            }
+        }
+
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        {
+            iced::theme::default(theme)
+        }
+    }
+
     pub fn update(&mut self, message: Message) -> Task<Message> {
         let navigation_before = self.shared.navigation.clone();
         let open_before = self.overlays.overlay_open_snapshot();

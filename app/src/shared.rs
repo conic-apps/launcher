@@ -241,10 +241,15 @@ pub struct DescriptionTooltip {
 /// The window drag and the window controls' state.
 #[derive(Debug, Clone, Default)]
 pub struct WindowState {
+    /// Cached native window id so drags and resizes dispatch synchronously.
+    pub id: Option<iced::window::Id>,
     /// A press on the chrome is dragging the window.
     pub dragging: bool,
     /// Pushed from the platform: macOS hides the traffic lights in fullscreen.
     pub fullscreen: bool,
+    /// Tracks whether the window is maximized so Linux drops its rounded
+    /// corners and resize border while maximized.
+    pub maximized: bool,
     /// Filled only on Windows.
     pub controls_inset: f32,
     /// The hovered and pressed control, in the platform's numbering.

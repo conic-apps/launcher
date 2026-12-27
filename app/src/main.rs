@@ -79,12 +79,16 @@ fn main() -> iced::Result {
     // The window `App` declares: 840x532 at rest, and the same as the minimum,
     // with the decoration policy each platform needs. macOS keeps its native
     // frame — the title bar is drawn inside it — while the others go frameless
-    // and the interface draws its own controls.
+    // and the interface draws its own controls. Linux leaves the surface
+    // transparent for its rounded corners; Windows stays opaque because DWM
+    // rounds the frame itself.
     let window_settings = iced::window::Settings {
         size: iced::Size::new(840.0, 532.0),
         min_size: Some(iced::Size::new(840.0, 532.0)),
         resizable: true,
         decorations: cfg!(target_os = "macos"),
+        transparent: cfg!(not(any(target_os = "macos", target_os = "windows"))),
+        icon: window_icon(),
         // Every close request — `⌘W`, the frame's button, the platform's terminate
         // — runs the shell's own close flow, which asks first while a task is
         // running, so the window must not close itself.
@@ -100,11 +104,6 @@ fn main() -> iced::Result {
                 specific.fullsize_content_view = true;
             }
 
-            #[cfg(target_os = "windows")]
-            {
-                specific.undecorated_shadow = true;
-            }
-
             #[cfg(all(unix, not(target_os = "macos")))]
             {
                 specific.application_id = APP_ID.to_owned();
@@ -118,6 +117,7 @@ fn main() -> iced::Result {
     let application = iced::application(move || App::boot(config.clone()), App::update, App::view)
         .title(|app: &App| app.title())
         .theme(App::theme)
+        .style(App::style)
         .subscription(App::subscription)
         .window(window_settings);
 
@@ -130,6 +130,34 @@ fn main() -> iced::Result {
     let result = application.run();
     run_exit_work();
     result
+}
+
+/// Window and taskbar icon for Windows and Linux WMs. macOS uses its Dock icon
+/// instead: winit's window-icon path is a no-op there.
+fn window_icon() -> Option<iced::window::Icon> {
+    #[cfg(target_os = "macos")]
+    {
+        None
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let image = match image::load_from_memory(include_bytes!("assets/images/app-icon.png")) {
+            Ok(image) => image.into_rgba8(),
+            Err(error) => {
+                log::warn!(target: "shell", "failed to decode window icon: {error}");
+                return None;
+            }
+        };
+        let (width, height) = image.dimensions();
+        match iced::window::icon::from_rgba(image.into_raw(), width, height) {
+            Ok(icon) => Some(icon),
+            Err(error) => {
+                log::warn!(target: "shell", "failed to build window icon: {error}");
+                None
+            }
+        }
+    }
 }
 
 /// Claims the single-instance role. A relaunch retries briefly because the
