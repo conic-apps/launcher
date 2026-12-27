@@ -158,8 +158,6 @@ impl<'a> InstanceListCard<'a> {
         let tag = container(
             text(self.loader.name())
                 .size(Pixels(TAG_SIZE))
-                // 700 falls out of the merged face into the fallback family;
-                // 600 stays on Comfortaa Nunito at the boldest usable weight.
                 .font(Font {
                     weight: Weight::Semibold,
                     ..tokens.body_font()

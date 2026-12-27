@@ -224,7 +224,6 @@ impl<Message> NewsBannerCard<Message> {
         let copy = column![
             text(self.card.title.clone())
                 .size(Pixels(BANNER_TITLE_SIZE))
-                // 700 falls out of Comfortaa Nunito into the fallback family; 600 stays on it.
                 .font(font::Font {
                     weight: font::Weight::Semibold,
                     ..tokens.body_font()
@@ -387,7 +386,6 @@ impl<Message> NewsRowCard<Message> {
             pill,
             text(self.card.title.clone())
                 .size(Pixels(ROW_TITLE_SIZE))
-                // 700 falls out of Comfortaa Nunito into the fallback family; 600 stays on it.
                 .font(font::Font {
                     weight: font::Weight::Semibold,
                     ..tokens.body_font()

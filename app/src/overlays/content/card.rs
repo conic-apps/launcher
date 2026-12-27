@@ -440,7 +440,6 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
                 2.0 + (image_bounds.height - SPINNER) / 2.0,
             ));
 
-        // 700 falls out of Comfortaa Nunito into the fallback family; 600 stays on it.
         let title_font = Font {
             weight: iced::font::Weight::Semibold,
             ..self.tokens.body_font()
@@ -836,7 +835,6 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
         let mut children = layout.children();
         let image_layout = children.next();
         let spinner_layout = children.next();
-        let tags_layout = children.next();
 
         if let Some(image_layout) = image_layout {
             let folder_dim = if self.subtitle_style == SubtitleStyle::Folder {
@@ -893,12 +891,61 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
         let info_x = bounds.x + self.icon_size - INFO_OVERLAP;
         let info_width = state.info_width.max(0.0);
         let info_ink = mix_color(tokens.surface_0, tokens.surface_1, hover);
+        let info_bounds =
+            Rectangle::new(Point::new(info_x, bounds.y), Size::new(info_width, height));
+        // The info card must cover the icon and the action column. Layers paint in creation order
+        // and, within one layer, images and SVGs paint after quads, so drawing this quad in the base
+        // layer would leave the icon's group layer and the action glyphs on top of it.
+        renderer.with_layer(info_bounds, |renderer| {
+            self.draw_info(
+                tree,
+                renderer,
+                theme,
+                style,
+                layout,
+                cursor,
+                viewport,
+                info_bounds,
+                info_ink,
+            );
+        });
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<CardState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(CardState::new(self.card.icon_loading))
+    }
+}
+
+impl CardWidget {
+    /// Draws the inner info card (background, text lines and tags) over the outer card.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_info(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &iced::Rectangle,
+        info_bounds: Rectangle,
+        info_ink: Color,
+    ) {
+        let state = tree.state.downcast_ref::<CardState>();
+        let tokens = self.tokens;
+        let bounds = layout.bounds();
+        let height = bounds.height;
+        let info_x = info_bounds.x;
+        let info_width = info_bounds.width;
+        let tags_layout = layout.children().nth(2);
+
         renderer.fill_quad(
             renderer::Quad {
-                bounds: iced::Rectangle::new(
-                    iced::Point::new(info_x, bounds.y),
-                    Size::new(info_width, height),
-                ),
+                bounds: info_bounds,
                 border: Border {
                     radius: RADIUS.into(),
                     ..Border::default()
@@ -991,16 +1038,6 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
         }
     }
 
-    fn tag(&self) -> tree::Tag {
-        tree::Tag::of::<CardState>()
-    }
-
-    fn state(&self) -> tree::State {
-        tree::State::new(CardState::new(self.card.icon_loading))
-    }
-}
-
-impl CardWidget {
     fn click_message(&self, pointed: Option<usize>, local: Option<(f32, f32)>) -> Option<Message> {
         let favorite = self.card.action_kind == ActionKind::Favorite;
         if let Some(pointed) = pointed {
