@@ -6,6 +6,7 @@
 //! overlay, and cursor coordinates readout.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use iced::advanced::image::{self, FilterMethod};
@@ -18,8 +19,8 @@ use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget};
 use iced::widget::{container, row, text as text_widget};
 use iced::{
-    Background, Border, Color, Element, Event, Length, Padding, Pixels, Point, Rectangle, Shadow,
-    Size, Theme, alignment, keyboard, mouse, window,
+    Background, Border, Color, Element, Event, Length, Pixels, Point, Rectangle, Shadow, Size,
+    Theme, alignment, keyboard, mouse, window,
 };
 
 use crate::graphics::theme::Tokens;
@@ -34,6 +35,11 @@ const ZOOM_EPSILON: f32 = 0.0005;
 const WHEEL_LINE_PX: f32 = 60.0;
 const WHEEL_ZOOM_COEFF: f32 = 0.0016;
 const WHEEL_STEEP_ZOOM_COEFF: f32 = 0.01;
+
+/// Minimum interval between `RequestTiles` updates while a zoom glide or pinch
+/// is actively changing the viewport every frame, so high-refresh zoom gestures
+/// do not trigger full-app `view()` rebuilds at 120Hz.
+const ZOOM_RANGE_THROTTLE: Duration = Duration::from_millis(40);
 
 const TILE_FADE_MS: f32 = 100.0;
 const TILE_FADE_DURATION: Duration = Duration::from_millis(100);
@@ -132,7 +138,8 @@ pub struct WorldMap {
     pub max_scale: f32,
     pub show_cursor_coords: bool,
     pub cursor_coordinates_position: CursorPosition,
-    tiles: Vec<Tile>,
+    tiles: Arc<Vec<Tile>>,
+    tiles_version: u64,
     loading: bool,
     error: String,
 }
@@ -149,7 +156,8 @@ impl WorldMap {
             max_scale: 64.0,
             show_cursor_coords: false,
             cursor_coordinates_position: CursorPosition::BottomCenter,
-            tiles: Vec::new(),
+            tiles: Arc::new(Vec::new()),
+            tiles_version: 0,
             loading: false,
             error: String::new(),
         }
@@ -178,8 +186,9 @@ impl WorldMap {
         self
     }
 
-    pub fn tiles(mut self, tiles: impl Into<Vec<Tile>>) -> Self {
+    pub fn tiles(mut self, tiles: impl Into<Arc<Vec<Tile>>>, version: u64) -> Self {
         self.tiles = tiles.into();
+        self.tiles_version = version;
         self
     }
 
@@ -204,6 +213,7 @@ impl WorldMap {
             show_cursor_coords: self.show_cursor_coords,
             cursor_coordinates_position: self.cursor_coordinates_position,
             tiles: self.tiles,
+            tiles_version: self.tiles_version,
             status,
         })
     }
@@ -219,7 +229,8 @@ struct WorldMapWidget {
     max_scale: f32,
     show_cursor_coords: bool,
     cursor_coordinates_position: CursorPosition,
-    tiles: Vec<Tile>,
+    tiles: Arc<Vec<Tile>>,
+    tiles_version: u64,
     status: Option<Element<'static, Message>>,
 }
 
@@ -233,6 +244,9 @@ struct State {
     offset_y: f32,
     /// Last reported tile range, so unchanged frames emit nothing.
     last_range: Option<TileRange>,
+    /// When `RequestTiles` was last emitted, used to throttle high-frequency
+    /// range changes during active zoom glides or pinches.
+    last_range_sent: Option<Instant>,
     /// Pointer coordinates local to the map while hovered.
     hover: Option<Point>,
     /// Whether a left-button drag is active.
@@ -253,10 +267,15 @@ struct State {
     pinch_began: bool,
     pinch_world_x: f32,
     pinch_world_z: f32,
+    /// Last `tiles_version` scanned for new fade timestamps.
+    tiles_version: u64,
     /// First-appearance timestamp per tile key, for the 100ms entrance fade.
     /// Kept after a tile leaves the viewport so returning cache hits do not
     /// re-fade.
     fade_starts: HashMap<(i32, i32), Instant>,
+    /// Tiles currently inside their 100ms entrance fade; empty at steady state
+    /// so `draw()` and `RedrawRequested` skip all per-tile hash lookups.
+    fading: Vec<((i32, i32), Instant)>,
     now: Instant,
 }
 
@@ -270,6 +289,7 @@ impl State {
             offset_x: 0.0,
             offset_y: 0.0,
             last_range: None,
+            last_range_sent: None,
             hover: None,
             dragging: false,
             drag_pos: Point::ORIGIN,
@@ -284,7 +304,9 @@ impl State {
             pinch_began: false,
             pinch_world_x: 0.0,
             pinch_world_z: 0.0,
+            tiles_version: u64::MAX,
             fade_starts: HashMap::new(),
+            fading: Vec::new(),
             now,
         }
     }
@@ -296,11 +318,14 @@ impl State {
         self.offset_x = 0.0;
         self.offset_y = 0.0;
         self.last_range = None;
+        self.last_range_sent = None;
         self.dragging = false;
         self.zooming = false;
         self.target_scale = 1.0;
         self.pinch_began = false;
+        self.tiles_version = u64::MAX;
         self.fade_starts.clear();
+        self.fading.clear();
     }
 
     fn ensure_framed(
@@ -335,13 +360,30 @@ impl State {
         })
     }
 
-    fn sync_range(&mut self, size: Size, tile_size: i32, shell: &mut Shell<'_, Message>) {
-        if let Some(range) = self.visible_range(size, tile_size)
-            && self.last_range != Some(range)
-        {
-            self.last_range = Some(range);
-            shell.publish(Message::RequestTiles(range));
+    fn sync_range(
+        &mut self,
+        size: Size,
+        tile_size: i32,
+        now: Instant,
+        throttle: bool,
+        shell: &mut Shell<'_, Message>,
+    ) {
+        let Some(range) = self.visible_range(size, tile_size) else {
+            return;
+        };
+        if self.last_range == Some(range) {
+            return;
         }
+        if throttle
+            && self
+                .last_range_sent
+                .is_some_and(|sent| now.saturating_duration_since(sent) < ZOOM_RANGE_THROTTLE)
+        {
+            return;
+        }
+        self.last_range = Some(range);
+        self.last_range_sent = Some(now);
+        shell.publish(Message::RequestTiles(range));
     }
 
     fn stop_zoom(&mut self) {
@@ -399,7 +441,24 @@ impl State {
         self.offset_y = center.y - self.pinch_world_z * next;
     }
 
+    fn register_new_tiles(&mut self, tiles: &[Tile], version: u64, now: Instant) {
+        if self.tiles_version == version {
+            return;
+        }
+        self.tiles_version = version;
+        for tile in tiles {
+            let key = (tile.tx, tile.tz);
+            if let std::collections::hash_map::Entry::Vacant(entry) = self.fade_starts.entry(key) {
+                entry.insert(now);
+                self.fading.push((key, now));
+            }
+        }
+    }
+
     fn tile_opacity(&self, key: (i32, i32)) -> f32 {
+        if self.fading.is_empty() {
+            return 1.0;
+        }
         match self.fade_starts.get(&key) {
             Some(&start) => {
                 let elapsed_ms = self.now.saturating_duration_since(start).as_secs_f32() * 1000.0;
@@ -528,7 +587,13 @@ impl Widget<Message, Theme, iced::Renderer> for WorldMapWidget {
             self.min_scale,
             self.max_scale,
         );
-        state.sync_range(bounds.size(), self.tile_size, shell);
+
+        let throttle_range = state.zooming || state.pinch_began || state.dragging;
+        let now = match event {
+            Event::Window(window::Event::RedrawRequested(now)) => *now,
+            _ => state.now,
+        };
+        state.sync_range(bounds.size(), self.tile_size, now, throttle_range, shell);
 
         match event {
             Event::Window(window::Event::RedrawRequested(now)) => {
@@ -536,15 +601,20 @@ impl Widget<Message, Theme, iced::Renderer> for WorldMapWidget {
                 let mut needs_redraw = false;
 
                 if state.advance_zoom(*now) {
-                    state.sync_range(bounds.size(), self.tile_size, shell);
+                    // Flush the exact final range when the glide settles;
+                    // throttle intermediate zoom frames.
+                    state.sync_range(bounds.size(), self.tile_size, *now, state.zooming, shell);
                     if state.zooming {
                         needs_redraw = true;
                     }
                 }
 
-                for tile in &self.tiles {
-                    let start = *state.fade_starts.entry((tile.tx, tile.tz)).or_insert(*now);
-                    if now.saturating_duration_since(start) < TILE_FADE_DURATION {
+                state.register_new_tiles(&self.tiles, self.tiles_version, *now);
+                if !state.fading.is_empty() {
+                    state.fading.retain(|&(_, start)| {
+                        now.saturating_duration_since(start) < TILE_FADE_DURATION
+                    });
+                    if !state.fading.is_empty() {
                         needs_redraw = true;
                     }
                 }
@@ -571,6 +641,9 @@ impl Widget<Message, Theme, iced::Renderer> for WorldMapWidget {
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
                 if state.dragging {
                     state.dragging = false;
+                    let now = Instant::now();
+                    state.now = now;
+                    state.sync_range(bounds.size(), self.tile_size, now, false, shell);
                     shell.request_redraw();
                 }
             }
@@ -582,7 +655,9 @@ impl Widget<Message, Theme, iced::Renderer> for WorldMapWidget {
                         state.offset_y += local.y - state.drag_pos.y;
                         state.drag_pos = local;
                         state.hover = cursor.position_in(bounds);
-                        state.sync_range(bounds.size(), self.tile_size, shell);
+                        let now = Instant::now();
+                        state.now = now;
+                        state.sync_range(bounds.size(), self.tile_size, now, true, shell);
                         shell.request_redraw();
                     }
                 } else {
@@ -632,7 +707,9 @@ impl Widget<Message, Theme, iced::Renderer> for WorldMapWidget {
                             state.stop_zoom();
                             state.offset_x += x;
                             state.offset_y += y;
-                            state.sync_range(bounds.size(), self.tile_size, shell);
+                            let now = Instant::now();
+                            state.now = now;
+                            state.sync_range(bounds.size(), self.tile_size, now, false, shell);
                             shell.request_redraw();
                         }
                     }
@@ -642,6 +719,8 @@ impl Widget<Message, Theme, iced::Renderer> for WorldMapWidget {
                 let over = cursor.position_in(bounds);
                 if !shell.is_event_captured() && (state.pinch_began || over.is_some()) {
                     shell.capture_event();
+                    let now = Instant::now();
+                    state.now = now;
                     match *phase {
                         mouse::PinchPhase::Started => {
                             if let Some(center) = over.or(state.hover) {
@@ -657,7 +736,13 @@ impl Widget<Message, Theme, iced::Renderer> for WorldMapWidget {
                                         self.min_scale,
                                         self.max_scale,
                                     );
-                                    state.sync_range(bounds.size(), self.tile_size, shell);
+                                    state.sync_range(
+                                        bounds.size(),
+                                        self.tile_size,
+                                        now,
+                                        true,
+                                        shell,
+                                    );
                                 }
                                 shell.request_redraw();
                             }
@@ -677,16 +762,18 @@ impl Widget<Message, Theme, iced::Renderer> for WorldMapWidget {
                                     .or(state.hover)
                                     .unwrap_or(Point::new(bounds.width / 2.0, bounds.height / 2.0));
                                 state.apply_pinch(center, *delta, self.min_scale, self.max_scale);
-                                state.sync_range(bounds.size(), self.tile_size, shell);
+                                state.sync_range(bounds.size(), self.tile_size, now, true, shell);
                                 shell.request_redraw();
                             }
                         }
                         mouse::PinchPhase::Ended => {
                             state.pinch_began = false;
+                            state.sync_range(bounds.size(), self.tile_size, now, false, shell);
                         }
                         mouse::PinchPhase::Cancelled => {
                             state.pinch_began = false;
                             state.stop_zoom();
+                            state.sync_range(bounds.size(), self.tile_size, now, false, shell);
                         }
                     }
                 }
@@ -752,25 +839,23 @@ impl Widget<Message, Theme, iced::Renderer> for WorldMapWidget {
             // Snap tile edges directly in window coordinates so neighbouring
             // tiles share the exact same boundary pixel and never leave seams.
             let tile_edge = self.tile_size as f32 * state.scale;
-            let snap_x =
-                |index: i32| (bounds.x + index as f32 * tile_edge + state.offset_x).round();
-            let snap_y =
-                |index: i32| (bounds.y + index as f32 * tile_edge + state.offset_y).round();
+            let origin_x = bounds.x + state.offset_x;
+            let origin_y = bounds.y + state.offset_y;
+            let clip_left = clip.x;
+            let clip_right = clip.x + clip.width;
+            let clip_top = clip.y;
+            let clip_bottom = clip.y + clip.height;
 
             renderer.with_layer(clip, |renderer| {
-                for tile in &self.tiles {
-                    let x0 = snap_x(tile.tx);
-                    let y0 = snap_y(tile.tz);
-                    let x1 = snap_x(tile.tx + 1);
-                    let y1 = snap_y(tile.tz + 1);
-                    let tile_rect = Rectangle {
-                        x: x0,
-                        y: y0,
-                        width: (x1 - x0).max(0.0),
-                        height: (y1 - y0).max(0.0),
-                    };
-
-                    if tile_rect.intersection(&clip).is_none() {
+                for tile in self.tiles.iter() {
+                    let x0 = (origin_x + tile.tx as f32 * tile_edge).round();
+                    let x1 = (origin_x + (tile.tx + 1) as f32 * tile_edge).round();
+                    if x1 <= clip_left || x0 >= clip_right {
+                        continue;
+                    }
+                    let y0 = (origin_y + tile.tz as f32 * tile_edge).round();
+                    let y1 = (origin_y + (tile.tz + 1) as f32 * tile_edge).round();
+                    if y1 <= clip_top || y0 >= clip_bottom {
                         continue;
                     }
 
@@ -784,7 +869,12 @@ impl Widget<Message, Theme, iced::Renderer> for WorldMapWidget {
                             .filter_method(FilterMethod::Nearest)
                             .opacity(opacity)
                             .snap(true),
-                        tile_rect,
+                        Rectangle {
+                            x: x0,
+                            y: y0,
+                            width: (x1 - x0).max(0.0),
+                            height: (y1 - y0).max(0.0),
+                        },
                         clip,
                     );
                 }
@@ -1034,7 +1124,12 @@ mod tests {
         let start = Instant::now();
         let mut state = State::new(1);
         state.now = start;
-        state.fade_starts.insert((0, 0), start);
+        let tile = Tile {
+            tx: 0,
+            tz: 0,
+            image: iced::widget::image::Handle::from_rgba(1, 1, vec![0; 4]),
+        };
+        state.register_new_tiles(&[tile], 1, start);
         assert!((state.tile_opacity((0, 0)) - 0.0).abs() < 1e-5);
 
         state.now = start + Duration::from_millis(50);
@@ -1051,7 +1146,7 @@ mod tests {
             tz: 0,
             image: iced::widget::image::Handle::from_rgba(1, 1, vec![0; 4]),
         }];
-        let map = WorldMap::new(1).tiles(tiles).status(true, String::new());
+        let map = WorldMap::new(1).tiles(tiles, 1).status(true, String::new());
         let _: Element<'_, Message, Theme> = map.view(Tokens::default());
     }
 }
