@@ -36,8 +36,8 @@ use crate::shared::Shared;
 /// code arrives, the user switches to the device code, or the overlay closes.
 const AUTH_CODE_TIMEOUT: Duration = Duration::from_secs(600);
 
-/// The callback page's font stack.
-const CALLBACK_FONT_FAMILY: &str = "'Nunito', 'Comfortaa', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif, 'Yu Gothic UI', 'Microsoft YaHei UI'";
+/// The callback page's font stack, leading with the launcher's embedded body face.
+const CALLBACK_FONT_FAMILY: &str = "'Comfortaa Nunito', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif, 'Yu Gothic UI', 'Microsoft YaHei UI'";
 
 /// The Microsoft subpage's own state.
 #[derive(Clone)]
@@ -1204,16 +1204,39 @@ pub(crate) fn open_url(url: &str) {
 
 /// The callback page's colours, off the live theme tokens.
 pub(crate) fn callback_palette(tokens: Tokens) -> authcode::Palette {
+    // In Latte, `dialog_background` and `dialog_border` both equal `crust`
+    // because in-app dialogs sit over a dark scrim. On the standalone browser
+    // page there is no scrim, so light flavors lift the card onto `base` with
+    // a visible hairline border.
+    let (card, card_border) = if tokens.is_dark() {
+        (tokens.dialog_background, tokens.dialog_border)
+    } else {
+        (
+            tokens.base,
+            if tokens.high_contrast {
+                tokens.overlay_2
+            } else {
+                tokens.surface_0
+            },
+        )
+    };
+
     authcode::Palette {
         window: rgba(tokens.crust),
-        card: rgba(tokens.dialog_background),
-        card_border: rgba(tokens.dialog_border),
+        card: rgba(card),
+        card_border: rgba(card_border),
+        surface: rgba(tokens.surface_0),
+        brand: rgba(tokens.lavender),
         title: rgba(fade(tokens.default_text_color, 0.9)),
         body: rgba(fade(tokens.default_text_color, 0.7)),
         success: rgba(tokens.green),
         danger: rgba(tokens.red),
         dark: tokens.is_dark(),
         font_family: CALLBACK_FONT_FAMILY.to_owned(),
+        font: Some(authcode::EmbeddedFont {
+            family: crate::graphics::fonts::BODY_FAMILY,
+            bytes: crate::graphics::fonts::BODY_BYTES,
+        }),
     }
 }
 
@@ -1230,7 +1253,7 @@ pub(crate) fn callback_messages(shared: &Shared) -> authcode::Messages {
         success_body: text::you_can_close_this_tab_and_go_back_to_conic_launcher().to_owned(),
         failure_title: text::sign_in_failed().to_owned(),
         failure_body:
-            text::conic_launcher_did_not_receive_a_valid_sign_in_close_this_tab_and_try_again()
+            text::no_valid_sign_in_was_received_return_to_conic_launcher_to_sign_in_again()
                 .to_owned(),
         language_tag: crate::services::config::language_tag(shared.locale),
     }
@@ -1519,5 +1542,31 @@ mod tests {
         assert_eq!(flow.yggdrasil.view, YggdrasilView::Profiles);
         assert_eq!(flow.yggdrasil.profiles.len(), 2);
         assert!(flow.pending_yggdrasil.is_some());
+    }
+
+    #[test]
+    fn callback_palette_keeps_the_card_distinct_in_every_flavor() {
+        use crate::graphics::theme::{Flavor, Tokens};
+
+        for flavor in [
+            Flavor::Latte,
+            Flavor::Frappe,
+            Flavor::Macchiato,
+            Flavor::Mocha,
+        ] {
+            let tokens = Tokens::new(flavor, false);
+            let palette = super::callback_palette(tokens);
+
+            assert_eq!(palette.dark, flavor.is_dark(), "{flavor:?}");
+            assert_ne!(palette.window, palette.card, "{flavor:?}");
+            assert_ne!(palette.card, palette.card_border, "{flavor:?}");
+            assert_eq!(palette.brand, super::rgba(tokens.lavender), "{flavor:?}");
+            assert_eq!(palette.surface, super::rgba(tokens.surface_0), "{flavor:?}");
+            assert_eq!(
+                palette.font.map(|font| font.family),
+                Some(crate::graphics::fonts::BODY_FAMILY),
+                "{flavor:?}"
+            );
+        }
     }
 }

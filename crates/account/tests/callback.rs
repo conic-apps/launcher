@@ -25,12 +25,15 @@ fn palette() -> Palette {
         window: Rgba::new(0x11, 0x11, 0x1b, 1.0),
         card: Rgba::new(0x1e, 0x1e, 0x2e, 1.0),
         card_border: Rgba::new(0x38, 0x3b, 0x41, 1.0),
+        surface: Rgba::new(0x31, 0x32, 0x44, 1.0),
+        brand: Rgba::new(0xb4, 0xbe, 0xfe, 1.0),
         title: Rgba::new(0xcd, 0xd6, 0xf4, 0.9),
         body: Rgba::new(0xcd, 0xd6, 0xf4, 0.7),
         success: Rgba::new(0xa6, 0xe3, 0xa1, 1.0),
         danger: Rgba::new(0xf3, 0x8b, 0xa8, 1.0),
         dark: true,
         font_family: "system-ui, sans-serif".to_string(),
+        font: None,
     }
 }
 

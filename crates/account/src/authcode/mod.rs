@@ -21,7 +21,7 @@ use tokio::sync::oneshot;
 use uuid::Uuid;
 
 pub use error::{Error, Result};
-pub use page::{Messages, Palette, Rgba, Screen};
+pub use page::{EmbeddedFont, Messages, Palette, Rgba, Screen};
 
 const CALLBACK_PATH: &str = "/callback";
 

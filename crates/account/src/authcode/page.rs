@@ -7,6 +7,7 @@
 
 use std::sync::LazyLock;
 
+use base64::Engine as _;
 use log::error;
 use regex::Regex;
 
@@ -57,18 +58,45 @@ impl Rgba {
     }
 }
 
+/// A TrueType font embedded inline as a `data:` `@font-face` so the browser
+/// renders the launcher's typeface without a follow-up request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EmbeddedFont {
+    pub family: &'static str,
+    pub bytes: &'static [u8],
+}
+
+impl EmbeddedFont {
+    fn css(self) -> String {
+        let encoded = base64::engine::general_purpose::STANDARD.encode(self.bytes);
+        format!(
+            "@font-face {{\n\
+             \x20 font-family: '{}';\n\
+             \x20 font-style: normal;\n\
+             \x20 font-weight: 300 700;\n\
+             \x20 font-display: block;\n\
+             \x20 src: url(\"data:font/ttf;base64,{encoded}\") format(\"truetype\");\n\
+             }}",
+            self.family
+        )
+    }
+}
+
 /// The theme the page is drawn in, read off the app's own tokens.
 #[derive(Clone, Debug)]
 pub struct Palette {
     pub window: Rgba,
     pub card: Rgba,
     pub card_border: Rgba,
+    pub surface: Rgba,
+    pub brand: Rgba,
     pub title: Rgba,
     pub body: Rgba,
     pub success: Rgba,
     pub danger: Rgba,
     pub dark: bool,
     pub font_family: String,
+    pub font: Option<EmbeddedFont>,
 }
 
 /// The page's text, in the user's language.
@@ -125,6 +153,8 @@ fn template_fields(
         ("window".to_string(), palette.window.opaque_css()),
         ("card".to_string(), palette.card.opaque_css()),
         ("card-border".to_string(), palette.card_border.css()),
+        ("surface".to_string(), palette.surface.opaque_css()),
+        ("brand".to_string(), palette.brand.css()),
         ("title-color".to_string(), palette.title.css()),
         ("body-color".to_string(), palette.body.css()),
         ("success".to_string(), palette.success.css()),
@@ -134,6 +164,10 @@ fn template_fields(
             if palette.dark { "dark" } else { "light" }.to_string(),
         ),
         ("font-family".to_string(), palette.font_family.clone()),
+        (
+            "font-face".to_string(),
+            palette.font.map_or_else(String::new, EmbeddedFont::css),
+        ),
         ("screen".to_string(), screen.name().to_string()),
         ("lang".to_string(), messages.language_tag.clone()),
         ("title".to_string(), escape(title)),
@@ -207,12 +241,15 @@ mod tests {
             window: Rgba::new(0x11, 0x11, 0x1b, 1.0),
             card: Rgba::new(0x1e, 0x1e, 0x2e, 1.0),
             card_border: Rgba::new(0x38, 0x3b, 0x41, 1.0),
+            surface: Rgba::new(0x31, 0x32, 0x44, 1.0),
+            brand: Rgba::new(0xb4, 0xbe, 0xfe, 1.0),
             title: Rgba::new(0xcd, 0xd6, 0xf4, 0.9),
             body: Rgba::new(0xcd, 0xd6, 0xf4, 0.7),
             success: Rgba::new(0xa6, 0xe3, 0xa1, 1.0),
             danger: Rgba::new(0xf3, 0x8b, 0xa8, 1.0),
             dark: true,
             font_family: "'Comfortaa', system-ui, sans-serif".to_string(),
+            font: None,
         }
     }
 
@@ -285,21 +322,45 @@ mod tests {
     }
 
     #[test]
+    fn an_embedded_font_stays_inline_without_fetching_anything() {
+        let mut with_font = palette();
+        with_font.font = Some(EmbeddedFont {
+            family: "Comfortaa Nunito",
+            bytes: b"fake-ttf-bytes",
+        });
+        let page = render(Screen::Success, &with_font, &messages());
+        assert!(page.contains("@font-face"), "{page}");
+        assert!(page.contains("font-family: 'Comfortaa Nunito';"), "{page}");
+        assert!(
+            page.contains(r#"url("data:font/ttf;base64,ZmFrZS10dGYtYnl0ZXM=")"#),
+            "{page}"
+        );
+        assert!(!page.contains("http://"));
+        assert!(!page.contains("https://"));
+        assert!(!page.contains("<script"));
+    }
+
+    #[test]
     fn the_page_carries_the_theme_it_was_given() {
         let page = render(Screen::Success, &palette(), &messages());
         assert!(page.contains("--card: rgb(30, 30, 46)"), "{page}");
+        assert!(page.contains("--surface: rgb(49, 50, 68)"), "{page}");
+        assert!(page.contains("--brand: rgb(180, 190, 254)"), "{page}");
         assert!(
             page.contains("--title-color: rgba(205, 214, 244, 0.9)"),
             "{page}"
         );
         assert!(page.contains("color-scheme: dark"), "{page}");
+        assert!(page.contains(r#"data-theme="dark""#), "{page}");
     }
 
     #[test]
     fn a_light_palette_asks_the_browser_for_a_light_form() {
         let mut light = palette();
         light.dark = false;
-        assert!(render(Screen::Waiting, &light, &messages()).contains("color-scheme: light"));
+        let page = render(Screen::Waiting, &light, &messages());
+        assert!(page.contains("color-scheme: light"), "{page}");
+        assert!(page.contains(r#"data-theme="light""#), "{page}");
     }
 
     #[test]

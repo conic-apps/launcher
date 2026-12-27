@@ -303,37 +303,37 @@ pub mod account_add_microsoft {
         "Clicking \"Log in\" opens your browser to sign in. You can also ", // en_us
     ];
 
-    pub fn conic_launcher_did_not_receive_a_valid_sign_in_close_this_tab_and_try_again()
-    -> &'static str {
+    pub fn no_valid_sign_in_was_received_return_to_conic_launcher_to_sign_in_again() -> &'static str
+    {
         pick(
-            &TABLE_CONIC_LAUNCHER_DID_NOT_RECEIVE_A_VALID_SIGN_IN_CLOSE_THIS_TAB_AND_TRY_AGAIN,
+            &TABLE_NO_VALID_SIGN_IN_WAS_RECEIVED_RETURN_TO_CONIC_LAUNCHER_TO_SIGN_IN_AGAIN,
             active(),
         )
     }
 
-    pub fn conic_launcher_did_not_receive_a_valid_sign_in_close_this_tab_and_try_again_in(
+    pub fn no_valid_sign_in_was_received_return_to_conic_launcher_to_sign_in_again_in(
         lang: Lang,
     ) -> &'static str {
         pick(
-            &TABLE_CONIC_LAUNCHER_DID_NOT_RECEIVE_A_VALID_SIGN_IN_CLOSE_THIS_TAB_AND_TRY_AGAIN,
+            &TABLE_NO_VALID_SIGN_IN_WAS_RECEIVED_RETURN_TO_CONIC_LAUNCHER_TO_SIGN_IN_AGAIN,
             lang,
         )
     }
 
-    static TABLE_CONIC_LAUNCHER_DID_NOT_RECEIVE_A_VALID_SIGN_IN_CLOSE_THIS_TAB_AND_TRY_AGAIN:
-        [&str; Lang::COUNT] = [
-        "Conic Launcher 未收到有效的登录信息。请关闭此标签页后重试。", // zh_cn
-        "Conic Launcher 未收到有效的登入資訊。請關閉此分頁後再試一次。", // zh_tw
-        "Conic Launcher は有効なサインイン情報を受け取りませんでした。このタブを閉じて、もう一度お試しください。", // ja_jp
-        "Conic Launcher가 올바른 로그인 정보를 받지 못했습니다. 이 탭을 닫고 다시 시도하세요.", // ko_kr
-        "Conic Launcher hat keine gültige Anmeldung erhalten. Schließe diesen Tab und versuche es erneut.", // de_de
-        "Conic Launcher n’a reçu aucune connexion valide. Fermez cet onglet et réessayez.", // fr_fr
-        "Conic Launcher no recibió un inicio de sesión válido. Cierra esta pestaña e inténtalo de nuevo.", // es_es
-        "O Conic Launcher não recebeu um login válido. Feche esta aba e tente de novo.", // pt_br
-        "Conic Launcher не получил действительные данные для входа. Закройте эту вкладку и попробуйте ещё раз.", // ru_ru
-        "Conic Launcher geçerli bir oturum bilgisi alamadı. Bu sekmeyi kapatıp yeniden deneyin.", // tr_tr
-        "Conic Launcher nie otrzymał prawidłowych danych logowania. Zamknij tę kartę i spróbuj ponownie.", // pl_pl
-        "Conic Launcher did not receive a valid sign-in. Close this tab and try again.", // en_us
+    static TABLE_NO_VALID_SIGN_IN_WAS_RECEIVED_RETURN_TO_CONIC_LAUNCHER_TO_SIGN_IN_AGAIN: [&str;
+        Lang::COUNT] = [
+        "未收到有效的登录信息，请返回 Conic Launcher 重新登录。", // zh_cn
+        "未收到有效的登入資訊，請返回 Conic Launcher 重新登入。", // zh_tw
+        "有効なサインイン情報を受け取れませんでした。Conic Launcher に戻って再度サインインしてください。", // ja_jp
+        "올바른 로그인 정보를 받지 못했습니다. Conic Launcher로 돌아가 다시 로그인하세요.", // ko_kr
+        "Keine gültige Anmeldung erhalten. Kehre zu Conic Launcher zurück und melde dich erneut an.", // de_de
+        "Aucune connexion valide n’a été reçue. Revenez à Conic Launcher et reconnectez-vous.", // fr_fr
+        "No se recibió un inicio de sesión válido. Vuelve a Conic Launcher e inicia sesión de nuevo.", // es_es
+        "Não foi recebido um login válido. Volte ao Conic Launcher e faça login novamente.", // pt_br
+        "Не удалось получить действительные данные для входа. Вернитесь в Conic Launcher и войдите снова.", // ru_ru
+        "Geçerli bir oturum bilgisi alınamadı. Conic Launcher’a dönüp yeniden oturum açın.", // tr_tr
+        "Nie otrzymano prawidłowych danych logowania. Wróć do Conic Launchera i zaloguj się ponownie.", // pl_pl
+        "No valid sign-in was received. Return to Conic Launcher to sign in again.", // en_us
     ];
 
     pub fn copied() -> &'static str {

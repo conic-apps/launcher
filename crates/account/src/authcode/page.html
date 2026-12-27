@@ -12,22 +12,31 @@ SPDX-License-Identifier: GPL-3.0-only
     <meta name="referrer" content="no-referrer" />
     <title>{{ title }}</title>
     <style>
+      {{ font-face }}
       /*
-       * The theme, as the caller resolved it. `--accent` is what follows
-       * `data-screen` below; the launcher never sets it directly.
+       * Theme tokens supplied by the launcher's active Catppuccin flavor.
+       * `--accent` tracks `data-screen` so every surface and glyph cue shifts
+       * cleanly between waiting, success, and failure.
        */
       :root {
         color-scheme: {{ color-scheme }};
         --window: {{ window }};
         --card: {{ card }};
         --card-border: {{ card-border }};
+        --surface: {{ surface }};
+        --brand: {{ brand }};
         --title-color: {{ title-color }};
         --body-color: {{ body-color }};
         --success: {{ success }};
         --danger: {{ danger }};
-        --accent: var(--title-color);
+        --accent: var(--brand);
         --font-family:
           {{ font-family }};
+        --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      body[data-screen="waiting"] {
+        --accent: var(--brand);
       }
       body[data-screen="success"] {
         --accent: var(--success);
@@ -36,107 +45,536 @@ SPDX-License-Identifier: GPL-3.0-only
         --accent: var(--danger);
       }
 
+      body[data-theme="dark"] {
+        --card-shadow:
+          0 24px 60px rgba(0, 0, 0, 0.48),
+          0 4px 16px rgba(0, 0, 0, 0.24);
+        --card-sheen: rgba(255, 255, 255, 0.05);
+        --ambient-strength: 15%;
+        --wave-tint: color-mix(in srgb, var(--brand) 68%, var(--accent) 32%);
+        --wave-1-alpha: 6%;
+        --wave-2-alpha: 4.5%;
+        --wave-3-alpha: 3.5%;
+        --wave-4-alpha: 2.5%;
+      }
+      body[data-theme="light"] {
+        --card-shadow:
+          0 20px 50px rgba(76, 79, 105, 0.14),
+          0 4px 14px rgba(76, 79, 105, 0.08);
+        --card-sheen: rgba(255, 255, 255, 0.72);
+        --ambient-strength: 11%;
+        --wave-tint: color-mix(in srgb, var(--brand) 70%, var(--accent) 30%);
+        --wave-1-alpha: 7.5%;
+        --wave-2-alpha: 5.5%;
+        --wave-3-alpha: 4.5%;
+        --wave-4-alpha: 3%;
+      }
+
       * {
         margin: 0;
         padding: 0;
         box-sizing: border-box;
       }
+
+      ::selection {
+        background: color-mix(in srgb, var(--accent) 28%, transparent);
+      }
+
+      html,
       body {
+        min-height: 100%;
+      }
+
+      body {
+        position: relative;
         min-height: 100vh;
+        min-height: 100dvh;
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 24px;
+        padding: 24px 16px;
+        overflow-x: hidden;
         background: var(--window);
         color: var(--body-color);
         font-family: var(--font-family);
         line-height: 1;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
       }
 
+      /* Signature sheared backdrop bands echoing the launcher's OverlayWaves. */
+      .backdrop {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .ambient {
+        position: absolute;
+        left: 50%;
+        top: 46%;
+        width: min(760px, 125vw);
+        height: min(560px, 110vh);
+        transform: translate(-50%, -50%);
+        background: radial-gradient(
+          ellipse at center,
+          color-mix(in srgb, var(--accent) var(--ambient-strength), transparent) 0%,
+          color-mix(in srgb, var(--brand) 5%, transparent) 44%,
+          transparent 72%
+        );
+        animation: conic-ambient-in 760ms var(--ease-out-quint) both;
+      }
+
+      body[data-screen="waiting"] .ambient {
+        animation:
+          conic-ambient-in 760ms var(--ease-out-quint) both,
+          conic-ambient-breathe 3.6s ease-in-out 760ms infinite;
+      }
+
+      .waves {
+        position: absolute;
+        inset: 0;
+      }
+
+      .wave {
+        position: absolute;
+        left: -14vw;
+        right: -14vw;
+        height: 44vh;
+        min-height: 220px;
+        transform-origin: center center;
+        will-change: transform, opacity;
+      }
+
+      .wave-1 {
+        bottom: -26vh;
+        --wave-tilt: -9.5deg;
+        background: color-mix(in srgb, var(--wave-tint) var(--wave-1-alpha), transparent);
+        transform: skewY(var(--wave-tilt));
+        animation: conic-wave-in 800ms var(--ease-out-quint) 0ms both;
+      }
+
+      .wave-2 {
+        bottom: -20vh;
+        --wave-tilt: 6.5deg;
+        background: color-mix(in srgb, var(--wave-tint) var(--wave-2-alpha), transparent);
+        transform: skewY(var(--wave-tilt));
+        animation: conic-wave-in 800ms var(--ease-out-quint) 55ms both;
+      }
+
+      .wave-3 {
+        bottom: -12vh;
+        --wave-tilt: -4deg;
+        background: color-mix(in srgb, var(--wave-tint) var(--wave-3-alpha), transparent);
+        transform: skewY(var(--wave-tilt));
+        animation: conic-wave-in 800ms var(--ease-out-quint) 110ms both;
+      }
+
+      .wave-4 {
+        bottom: -4vh;
+        --wave-tilt: 2.2deg;
+        background: color-mix(in srgb, var(--wave-tint) var(--wave-4-alpha), transparent);
+        transform: skewY(var(--wave-tilt));
+        animation: conic-wave-in 800ms var(--ease-out-quint) 165ms both;
+      }
+
+      /*
+       * Centered dialog card matching PopupDialog's entrance:
+       * 500ms EaseOutQuint fade paired with a 750ms out_elastic_half scale from 0.7 to 1.0.
+       */
       .card {
+        position: relative;
+        z-index: 1;
         width: 100%;
-        max-width: 400px;
-        padding: 36px 32px 32px;
-        text-align: center;
+        max-width: 440px;
+        overflow: hidden;
         background: var(--card);
         border: 1px solid var(--card-border);
         border-radius: 10px;
+        box-shadow: var(--card-shadow), inset 0 1px 0 var(--card-sheen);
+        transform-origin: center center;
+        will-change: transform, opacity;
+        animation:
+          conic-card-fade 500ms var(--ease-out-quint) both,
+          conic-card-scale 750ms linear both;
       }
 
+      .content {
+        padding: 40px 32px 32px;
+        text-align: center;
+      }
+
+      /* Hero status badge matching PopupDialog's DialogIcon (76px ring, 3px stroke, 40px glyph). */
       .badge {
+        position: relative;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 56px;
-        height: 56px;
-        margin-bottom: 20px;
-        border-radius: 50%;
-        background: color-mix(in srgb, var(--accent) 16%, transparent);
-      }
-      .badge svg {
-        display: none;
-        width: 28px;
-        height: 28px;
+        width: 76px;
+        height: 76px;
+        margin-bottom: 22px;
         color: var(--accent);
       }
-      body[data-screen="waiting"] .badge .waiting,
-      body[data-screen="success"] .badge .success,
-      body[data-screen="failure"] .badge .failure {
+
+      .badge-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: transparent;
+        border: 3px solid var(--accent);
+        animation: conic-ring-in 750ms var(--ease-out-quint) both;
+      }
+
+      body[data-screen="waiting"] .badge-ring {
+        display: none;
+      }
+
+      /* Matches PopupDialog's DialogIcon glyph track: 750ms EaseOutQuint after a 100ms delay. */
+      .badge-glyph {
+        position: relative;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        animation: conic-icon-in 750ms var(--ease-out-quint) 100ms both;
+      }
+
+      .glyph {
+        display: none;
+        color: var(--accent);
+      }
+
+      body[data-screen="waiting"] .glyph.waiting,
+      body[data-screen="success"] .glyph.success,
+      body[data-screen="failure"] .glyph.failure {
         display: block;
+      }
+
+      /* Waiting: matches app Loading widget (48-unit arc, 1.9s period). */
+      .glyph.waiting {
+        width: 44px;
+        height: 44px;
+        transform-origin: 50% 50%;
+        animation: conic-spin 1.9s linear infinite;
+      }
+
+      .waiting-track {
+        stroke: color-mix(in srgb, var(--accent) 20%, transparent);
+      }
+
+      .glyph.success {
+        width: 40px;
+        height: 40px;
+      }
+
+      .glyph.failure {
+        width: 38px;
+        height: 38px;
+        transform: translateY(-2px);
+        transform-origin: 50% 55%;
+        animation: conic-shake 500ms ease-in-out 440ms;
       }
 
       h1 {
         font-size: 20px;
         font-weight: 700;
-        line-height: 1.3;
+        line-height: 1.32;
+        letter-spacing: -0.01em;
         color: var(--title-color);
+        text-wrap: balance;
       }
+
       p {
-        margin-top: 10px;
+        margin: 10px auto 0;
         font-size: 14px;
-        line-height: 1.5;
+        line-height: 1.6;
+        color: var(--body-color);
+        text-wrap: balance;
+      }
+
+      /* Recessed footer bar echoing AccountAddMicrosoft's status surface. */
+      .footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 13px 20px;
+        background: color-mix(in srgb, var(--surface) 28%, transparent);
+        border-top: 1px solid color-mix(in srgb, var(--card-border) 72%, transparent);
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
         color: var(--body-color);
       }
 
-      .waiting {
-        animation: conic-spin 1.9s linear infinite;
-        transform-origin: 50% 50%;
+      .brand-mark {
+        width: 18px;
+        height: 19px;
+        flex-shrink: 0;
+        color: var(--title-color);
+        opacity: 0.88;
       }
+
+      .brand-name {
+        font-size: 12.5px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        color: var(--title-color);
+        opacity: 0.84;
+      }
+
+      .provider-mark {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+        color: var(--body-color);
+        opacity: 0.72;
+      }
+
+      @keyframes conic-ambient-in {
+        from {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(0.86);
+        }
+        to {
+          opacity: 1;
+          transform: translate(-50%, -50%) scale(1);
+        }
+      }
+
+      @keyframes conic-ambient-breathe {
+        0%,
+        100% {
+          opacity: 1;
+          transform: translate(-50%, -50%) scale(1);
+        }
+        50% {
+          opacity: 0.74;
+          transform: translate(-50%, -50%) scale(1.06);
+        }
+      }
+
+      @keyframes conic-wave-in {
+        from {
+          opacity: 0;
+          transform: translateY(44px) skewY(var(--wave-tilt));
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) skewY(var(--wave-tilt));
+        }
+      }
+
+      @keyframes conic-card-fade {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+
+      /* Sampled from PopupDialog's `out_elastic_half` curve mapping scale 0.7 -> 1.0. */
+      @keyframes conic-card-scale {
+        0% {
+          transform: scale(0.7);
+        }
+        5% {
+          transform: scale(0.8163);
+        }
+        10% {
+          transform: scale(0.925);
+        }
+        15% {
+          transform: scale(1);
+        }
+        20% {
+          transform: scale(1.0375);
+        }
+        25% {
+          transform: scale(1.0459);
+        }
+        30% {
+          transform: scale(1.0375);
+        }
+        35% {
+          transform: scale(1.0229);
+        }
+        40% {
+          transform: scale(1.0093);
+        }
+        45% {
+          transform: scale(0.9999);
+        }
+        50% {
+          transform: scale(0.9952);
+        }
+        55% {
+          transform: scale(0.9942);
+        }
+        60% {
+          transform: scale(0.9952);
+        }
+        65% {
+          transform: scale(0.997);
+        }
+        70% {
+          transform: scale(0.9987);
+        }
+        75% {
+          transform: scale(0.9999);
+        }
+        85% {
+          transform: scale(1.0006);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      @keyframes conic-ring-in {
+        from {
+          transform: scale(0.263);
+        }
+        to {
+          transform: scale(1);
+        }
+      }
+
+      @keyframes conic-icon-in {
+        from {
+          transform: scale(0);
+        }
+        to {
+          transform: scale(1);
+        }
+      }
+
+      @keyframes conic-shake {
+        0%,
+        100% {
+          transform: translateY(-2px) rotate(0deg);
+        }
+        18% {
+          transform: translateY(-2px) rotate(-10deg);
+        }
+        36% {
+          transform: translateY(-2px) rotate(9deg);
+        }
+        54% {
+          transform: translateY(-2px) rotate(-6deg);
+        }
+        72% {
+          transform: translateY(-2px) rotate(3.5deg);
+        }
+        86% {
+          transform: translateY(-2px) rotate(-1.5deg);
+        }
+      }
+
       @keyframes conic-spin {
         to {
           transform: rotate(360deg);
         }
       }
+
+      @media (max-width: 440px) {
+        .content {
+          padding: 34px 24px 28px;
+        }
+
+        .footer {
+          padding: 12px 18px;
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
-        .waiting {
-          animation: none;
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
         }
       }
     </style>
   </head>
-  <body data-screen="{{ screen }}">
+  <body data-screen="{{ screen }}" data-theme="{{ color-scheme }}">
+    <div class="backdrop" aria-hidden="true">
+      <div class="ambient"></div>
+      <div class="waves">
+        <div class="wave wave-1"></div>
+        <div class="wave wave-2"></div>
+        <div class="wave wave-3"></div>
+        <div class="wave wave-4"></div>
+      </div>
+    </div>
+
     <main class="card">
-      <span class="badge" aria-hidden="true">
-        <svg class="waiting" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round">
-          <path d="M24 4A20 20 0 1 1 10.31 9.42" />
+      <div class="content">
+        <div class="badge" aria-hidden="true">
+          <span class="badge-ring"></span>
+          <span class="badge-glyph">
+            <svg
+              class="glyph waiting"
+              viewBox="0 0 48 48"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="4.5"
+              stroke-linecap="round"
+            >
+              <circle class="waiting-track" cx="24" cy="24" r="20" />
+              <path d="M24 4A20 20 0 1 1 10.31 9.42" />
+            </svg>
+            <svg
+              class="glyph success"
+              viewBox="0 0 512 512"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="32"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M416 128 192 384l-96-96" />
+            </svg>
+            <svg
+              class="glyph failure"
+              viewBox="0 0 512 512"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="32"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M85.57 446.25h340.86a32 32 0 0 0 28.17-47.17L284.18 82.58c-12.09-22.44-44.27-22.44-56.36 0L57.4 399.08a32 32 0 0 0 28.17 47.17Z" />
+              <path d="M250.26 195.39 256 317.39l5.73-121.95a5.74 5.74 0 0 0-5.79-6h0a5.74 5.74 0 0 0-5.68 5.95Z" />
+              <circle cx="256" cy="377.25" r="20" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+        </div>
+        <h1>{{ title }}</h1>
+        <p>{{ body }}</p>
+      </div>
+      <footer class="footer" aria-hidden="true">
+        <span class="brand">
+          <svg class="brand-mark" viewBox="0 0 840.793 886.371" fill="currentColor">
+            <path d="M268.528,872.284c76.345-17.011,286.141-67.728,469.425-303.455,152.996-211.249,89.986-365.471,89.986-365.471,0,0-62.719-265.855-429.162-189.618C50.4,91.095,0,348.307,0,348.307c0,0,64.789-195.439,322.099-278.197,257.309-82.758,372.231,31.441,372.231,31.441,0,0,150.087,110.334,63.353,322.831-115.158,280.677-489.155,447.902-489.155,447.902Z" />
+            <circle cx="526.968" cy="337.312" r="48.264" />
+            <circle cx="268.055" cy="310.623" r="48.264" />
+            <path d="M43.911,772.574c1.057-12.2,14.586-168.306,17.281-200.694,2.4-28.84,25.339-67.28,70.933-67.173,58.794.138,68.05,55.942,68.05,71.943s-.587,31.423-.587,31.423l185.016-65.436s-150.979-67.083-155.772-69.2c-4.798-2.119-11.144-9.841-8.508-20.802,2.339-9.728,15.391-18.219,25.591-13.69,10.2,4.529,210.033,92.289,219.081,96.282s39.127,22.404,39.478,64.16c.272,32.421-13.075,52.452-33.232,61.403-15.201,6.75-73.553,32.366-93.016,40.908-4.054,1.779-7.157,5.19-8.552,9.391l-24.446,73.603c-10.708,37.918-31.552,48.843-50.38,58.777-18.828,9.934-84.685,33.129-101.339,39.088-8.132,2.91-68.621,15.056-110.894-27.796s-38.886-79.987-38.703-82.187ZM101.514,573.417c-.464,5.446-15.946,190.053-15.946,190.053,0,0-3.984,37.72,26.302,62.422,24.924,20.328,61.015,20.517,77.833,14.849,11.872-4.002,57.166-21.691,77.24-29.271,18.563-7.009,33.483-22.54,43.339-54.027,15.422-49.271,23.125-72.15,23.125-72.15,0,0,1.387-10.637,16.65-16.65,15.262-6.012,86.393-37.352,95.012-41.235,13.397-6.036,23.77-20.953,15.026-38.528-4.201-8.444-14.66-24.605-37.85-16.289-16.047,5.754-232.579,83.595-240.914,86.644-13.956,5.107-24.865-1.802-24.652-10.368s1.5-60.409,1.841-72.974c.341-12.565-4.492-29.976-28.208-31.043-19.392-.872-27.746,16.233-28.798,28.566Z" />
+            <path d="M170.513,192.267c4.225-6.063,36.203-36.656,106.2-33.273s114.836,50.914,123.359,59.49c4.206,4.232,9.438,17.014.288,29.458-10.435,14.192-28.696,11.053-35.168,4.631-6.802-6.75-39.529-44.108-86.632-45.992-47.103-1.884-74.533,17.62-81.331,21.353-3.905,2.144-17.229,3.868-24.18-3.768-9.865-10.838-9.961-21.878-2.537-31.9Z" />
+          </svg>
+          <span class="brand-name">Conic Launcher</span>
+        </span>
+        <svg class="provider-mark" viewBox="0 0 512 512" fill="currentColor">
+          <path d="M24 24H232V232H24ZM280 24H488V232H280ZM24 280H232V488H24ZM280 280H488V488H280Z" />
         </svg>
-        <svg
-          class="success"
-          viewBox="0 0 512 512"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="32"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M416 128 192 384l-96-96" />
-        </svg>
-        <svg class="failure" viewBox="0 0 640 640" fill="currentColor">
-          <path d="M85.57 446.25h340.86a32 32 0 0 0 28.17-47.17L284.18 82.58c-12.09-22.44-44.27-22.44-56.36 0L57.4 399.08a32 32 0 0 0 28.17 47.17 m250.26 195.39 5.74 122 5.73-121.95a5.74 5.74 0 0 0-5.79-6h0a5.74 5.74 0 0 0-5.68 5.95" />
-        </svg>
-      </span>
-      <h1>{{ title }}</h1>
-      <p>{{ body }}</p>
+      </footer>
     </main>
   </body>
 </html>
