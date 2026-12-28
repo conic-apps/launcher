@@ -30,7 +30,7 @@ impl ConfirmQuitApp {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        ConfirmDialog::dangerous()
+        ConfirmDialog::confirm()
             .visible(self.visible)
             .header(confirm_quit_app::confirm_quit())
             .body(confirm_quit_app::last_chance())

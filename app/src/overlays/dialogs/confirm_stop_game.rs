@@ -31,7 +31,7 @@ impl ConfirmStopGame {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        ConfirmDialog::dangerous()
+        ConfirmDialog::confirm()
             .visible(self.visible)
             .header(confirm_stop_game::stop_the_running_game())
             .body(confirm_stop_game::this_may_corrupt_your_game_data_only_use_it_when_minecraft_is_stuck())
