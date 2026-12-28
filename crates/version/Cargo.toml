@@ -3,6 +3,7 @@ name = "version"
 description = "Minecraft version metadata"
 version = "0.0.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

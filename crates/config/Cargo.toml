@@ -3,6 +3,7 @@ name = "config"
 description = "Loads and saves the launcher configuration and the custom background image"
 version = "0.0.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

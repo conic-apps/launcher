@@ -3,6 +3,7 @@ name = "statistics"
 description = "The per-launch records the launcher writes to statistics.json"
 version = "0.0.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
