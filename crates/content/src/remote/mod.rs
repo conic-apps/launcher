@@ -379,6 +379,8 @@ async fn query_modrinth_batch(
             icon_url: project
                 .get("icon_url")
                 .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|url| !url.is_empty())
                 .map(str::to_string),
             authors,
             download_url: version
@@ -714,6 +716,8 @@ async fn query_curseforge_batch(
             icon_url: mod_data
                 .pointer("/logo/url")
                 .and_then(serde_json::Value::as_str)
+                .map(str::trim)
+                .filter(|url| !url.is_empty())
                 .map(str::to_string),
             authors,
             download_url: file

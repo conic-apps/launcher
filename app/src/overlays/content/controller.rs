@@ -263,6 +263,17 @@ pub(crate) enum Message {
         runtime: RuntimeConstraint,
         result: Result<Vec<RemoteVersion>, String>,
     },
+    /// The open project page's icon arrived, or failed to load.
+    DetailIcon {
+        seq: u64,
+        image: Option<PendingImage>,
+    },
+    /// One screenshot from the open project page's gallery arrived, or failed.
+    DetailGalleryImage {
+        seq: u64,
+        url: String,
+        image: Option<PendingImage>,
+    },
     /// One image from the open project page's README arrived.
     DetailBodyImage {
         seq: u64,
@@ -425,6 +436,7 @@ pub(crate) struct LocalModDetail {
     pub(crate) description: String,
     pub(crate) version: String,
     pub(crate) icon: Option<Handle>,
+    pub(crate) icon_loading: bool,
     pub(crate) disabled: bool,
 }
 
@@ -524,6 +536,8 @@ pub(crate) struct Content {
     pub(crate) detail_sections: Vec<bool>,
     /// The page body's decoded images, by URL.
     pub(crate) detail_body_images: HashMap<String, Handle>,
+    /// README image URLs currently being fetched.
+    pub(crate) detail_body_images_loading: HashSet<String>,
     detail_operating: bool,
     detail_task_id: i32,
     detail_progress: f32,
@@ -929,6 +943,7 @@ impl Content {
         self.detail_loading = false;
         self.detail_sections.clear();
         self.detail_body_images.clear();
+        self.detail_body_images_loading.clear();
         self.detail_operating = false;
         self.detail_task_id = -1;
         self.detail_progress = 0.0;
@@ -977,6 +992,11 @@ impl Content {
         // A notice can open a project page without its list ever having been
         // loaded; the fetched page already carries everything the panel needs.
         let loaded = self.detail.as_ref();
+        let (icon, icon_loading) = match loaded {
+            Some(loaded) => (loaded.icon.clone(), loaded.icon_loading),
+            None if self.detail_loading => (None, true),
+            None => (unknown_icon(), false),
+        };
 
         Some(ContentCard {
             in_view: true,
@@ -987,7 +1007,8 @@ impl Content {
             description: loaded
                 .map(|detail| detail.description.clone())
                 .unwrap_or_default(),
-            icon: loaded.and_then(|detail| detail.icon.clone()),
+            icon,
+            icon_loading,
             favorited: self.session.is_favorited(detail.platform, &detail.id),
             ..ContentCard::default()
         })
@@ -1039,6 +1060,7 @@ impl Content {
             detail_loading: false,
             detail_sections: Vec::new(),
             detail_body_images: HashMap::new(),
+            detail_body_images_loading: HashSet::new(),
             detail_operating: false,
             detail_task_id: -1,
             detail_progress: 0.0,
@@ -1407,11 +1429,43 @@ impl Content {
 
                 self.detail_loading = false;
                 self.detail_body_images.clear();
+                self.detail_body_images_loading.clear();
                 match *result {
                     // The document is parsed here, on the event loop: it holds a
                     // `RefCell`, so it cannot cross a thread.
                     Ok(fetched) => {
+                        let icon_url = fetched.icon_url.clone();
                         let mut loaded = fetched.into_detail();
+                        let icon_to_fetch = match icon_url {
+                            Some(url) => {
+                                if let Some(cached) = cached_icon(&url) {
+                                    loaded.icon = Some(cached);
+                                    loaded.icon_loading = false;
+                                    None
+                                } else {
+                                    loaded.icon = None;
+                                    loaded.icon_loading = true;
+                                    Some(url)
+                                }
+                            }
+                            None => {
+                                loaded.icon = unknown_icon();
+                                loaded.icon_loading = false;
+                                None
+                            }
+                        };
+
+                        let mut gallery_to_fetch: Vec<String> = Vec::new();
+                        let mut gallery_seen: HashSet<String> = HashSet::new();
+                        for shot in &mut loaded.gallery {
+                            if let Some(cached) = cached_icon(&shot.url) {
+                                shot.ratio = crate::overlays::content::detail::image_ratio(&cached);
+                                shot.image = Some(cached);
+                            } else if gallery_seen.insert(shot.url.clone()) {
+                                gallery_to_fetch.push(shot.url.clone());
+                            }
+                        }
+
                         if loaded.body.is_none()
                             && self
                                 .session
@@ -1428,21 +1482,53 @@ impl Content {
                             .as_ref()
                             .map(|document| document.default_sections())
                             .unwrap_or_default();
-                        let urls: Vec<String> = loaded
+                        let body_urls: Vec<String> = loaded
                             .body
                             .as_ref()
                             .map(|document| document.image_urls())
                             .unwrap_or_default();
+                        let mut body_to_fetch: Vec<String> = Vec::new();
+                        for url in body_urls {
+                            if let Some(cached) = cached_icon(&url) {
+                                self.detail_body_images.insert(url, cached);
+                            } else {
+                                self.detail_body_images_loading.insert(url.clone());
+                                body_to_fetch.push(url);
+                            }
+                        }
                         self.detail = Some(loaded);
                         let seq = self.detail_seq;
-                        return Task::stream(
-                            stream::iter(urls)
-                                .map(move |url| async move {
+                        let mut tasks: Vec<Task<Message>> = Vec::new();
+                        if let Some(url) = icon_to_fetch {
+                            tasks.push(Task::perform(
+                                async move {
                                     let image = fetch_icon(&url).await;
-                                    Message::DetailBodyImage { seq, url, image }
-                                })
-                                .buffer_unordered(8),
-                        );
+                                    Message::DetailIcon { seq, image }
+                                },
+                                std::convert::identity,
+                            ));
+                        }
+                        if !gallery_to_fetch.is_empty() {
+                            tasks.push(Task::stream(
+                                stream::iter(gallery_to_fetch)
+                                    .map(move |url| async move {
+                                        let image = fetch_icon(&url).await;
+                                        Message::DetailGalleryImage { seq, url, image }
+                                    })
+                                    .buffer_unordered(8),
+                            ));
+                        }
+                        if !body_to_fetch.is_empty() {
+                            tasks.push(Task::stream(
+                                stream::iter(body_to_fetch)
+                                    .map(move |url| async move {
+                                        let image = fetch_icon(&url).await;
+                                        Message::DetailBodyImage { seq, url, image }
+                                    })
+                                    .buffer_unordered(8),
+                            ));
+                        }
+                        return Task::batch(tasks);
                     }
                     Err(error) => {
                         log::error!("failed to load the detail panel: {error}");
@@ -1453,11 +1539,39 @@ impl Content {
 
                 Task::none()
             }
-            Message::DetailBodyImage { seq, url, image } => {
+            Message::DetailIcon { seq, image } => {
                 if seq == self.detail_seq
-                    && let Some(image) = image.and_then(resolve_icon)
+                    && let Some(loaded) = self.detail.as_mut()
                 {
-                    self.detail_body_images.insert(url, image);
+                    loaded.icon = image.and_then(resolve_icon).or_else(unknown_icon);
+                    loaded.icon_loading = false;
+                }
+                Task::none()
+            }
+            Message::DetailGalleryImage { seq, url, image } => {
+                if seq == self.detail_seq
+                    && let Some(loaded) = self.detail.as_mut()
+                {
+                    if let Some(handle) = image.and_then(resolve_icon) {
+                        let ratio = crate::overlays::content::detail::image_ratio(&handle);
+                        for shot in &mut loaded.gallery {
+                            if shot.url == url {
+                                shot.ratio = ratio;
+                                shot.image = Some(handle.clone());
+                            }
+                        }
+                    } else {
+                        loaded.gallery.retain(|shot| shot.url != url);
+                    }
+                }
+                Task::none()
+            }
+            Message::DetailBodyImage { seq, url, image } => {
+                if seq == self.detail_seq {
+                    self.detail_body_images_loading.remove(&url);
+                    if let Some(image) = image.and_then(resolve_icon) {
+                        self.detail_body_images.insert(url, image);
+                    }
                 }
                 Task::none()
             }
@@ -1469,6 +1583,7 @@ impl Content {
                 self.detail_loading = false;
                 self.detail_sections.clear();
                 self.detail_body_images.clear();
+                self.detail_body_images_loading.clear();
                 self.detail_seq += 1;
                 self.open_save = Some(folder.clone());
                 self.save_detail = self.build_save();
@@ -1929,7 +2044,12 @@ impl Content {
         // earlier list decoded.
         let mut icons: Vec<(String, Vec<(usize, String)>)> = Vec::new();
         for (index, card) in pending.iter().enumerate() {
-            let Some(url) = card.icon_url.as_deref().filter(|url| !url.is_empty()) else {
+            let Some(url) = card
+                .icon_url
+                .as_deref()
+                .map(str::trim)
+                .filter(|url| !url.is_empty())
+            else {
                 continue;
             };
             if card.icon.is_some() || cached_icon(url).is_some() {
@@ -1962,7 +2082,12 @@ impl Content {
         let start_index = self.remote.cards.len();
         let mut icons: Vec<(String, Vec<(usize, String)>)> = Vec::new();
         for (offset, card) in pending.iter().enumerate() {
-            let Some(url) = card.icon_url.as_deref().filter(|url| !url.is_empty()) else {
+            let Some(url) = card
+                .icon_url
+                .as_deref()
+                .map(str::trim)
+                .filter(|url| !url.is_empty())
+            else {
                 continue;
             };
             if card.icon.is_some() || cached_icon(url).is_some() {
@@ -2117,6 +2242,7 @@ impl Content {
         self.detail_loading = true;
         self.detail_sections.clear();
         self.detail_body_images.clear();
+        self.detail_body_images_loading.clear();
         self.detail_operating = false;
         self.detail_task_id = -1;
         self.detail_progress = 0.0;
@@ -2181,12 +2307,11 @@ impl Content {
         else {
             return;
         };
-        let icon = self
-            .local_mods
-            .cards
-            .iter()
-            .find(|card| card.id == path)
-            .and_then(|card| card.icon.clone());
+        let (icon, icon_loading) = match self.local_mods.cards.iter().find(|card| card.id == path) {
+            Some(card) if card.icon_loading => (None, true),
+            Some(card) => (card.icon.clone().or_else(unknown_icon), false),
+            None => (unknown_icon(), false),
+        };
 
         self.cancel_detail_close();
         self.save_detail = None;
@@ -2202,6 +2327,7 @@ impl Content {
         self.detail_loading = false;
         self.detail_sections.clear();
         self.detail_body_images.clear();
+        self.detail_body_images_loading.clear();
         self.detail_operating = false;
         self.detail_task_id = -1;
         self.detail_progress = 0.0;
@@ -2215,6 +2341,7 @@ impl Content {
             description: mod_info.description.unwrap_or_default(),
             version: mod_info.version.unwrap_or_default(),
             icon,
+            icon_loading,
             disabled: mod_info.disabled,
         });
     }
@@ -3226,6 +3353,15 @@ impl Content {
             card.icon.clone_from(&icon);
             card.icon_loading = false;
         }
+        if grid == Grid::LocalMods
+            && let Some(local) = self.detail_local_mod.as_mut()
+        {
+            let local_path = local.path.to_string_lossy();
+            if rows.iter().any(|(_, id)| id == local_path.as_ref()) {
+                local.icon.clone_from(&icon);
+                local.icon_loading = false;
+            }
+        }
     }
 
     /// Redraws the page the overlay shows when a parse of its kind lands.
@@ -3529,11 +3665,16 @@ fn finish_card(favorited: bool, card: PendingCard) -> ContentCard {
     // fallback texture under the spinner would be a card claiming to have an icon
     // it does not have yet.
     let decoded = card.icon.is_some();
+    let icon_url = card
+        .icon_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|url| !url.is_empty());
     let icon = card
         .icon
         .and_then(resolve_icon)
-        .or_else(|| card.icon_url.as_deref().and_then(cached_icon));
-    let icon_loading = !decoded && card.icon_url.is_some() && icon.is_none();
+        .or_else(|| icon_url.and_then(cached_icon));
+    let icon_loading = !decoded && icon_url.is_some() && icon.is_none();
     let icon = if icon_loading {
         None
     } else {
@@ -4993,6 +5134,8 @@ fn modrinth_card(hit: &Value, kind: RemoteKind) -> Option<BuiltCard> {
             icon_url: hit
                 .get("icon_url")
                 .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|url| !url.is_empty())
                 .map(str::to_string),
             action_kind: ActionKind::Favorite,
             ..PendingCard::default()
@@ -5148,6 +5291,8 @@ fn curseforge_card(entry: &Value) -> Option<BuiltCard> {
             icon_url: entry
                 .pointer("/logo/url")
                 .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|url| !url.is_empty())
                 .map(str::to_string),
             action_kind: ActionKind::Favorite,
             ..PendingCard::default()
@@ -6269,5 +6414,232 @@ mod tests {
             effective_search_loaders(RemoteKind::Mods, &neoforge_1211),
             vec!["neoforge"]
         );
+    }
+
+    #[test]
+    fn empty_or_missing_icon_url_falls_back_without_spinning() {
+        let modrinth_hit = json!({
+            "project_id": "badoptimizations",
+            "slug": "badoptimizations",
+            "project_type": "mod",
+            "title": "BadOptimizations",
+            "author": "thosea",
+            "description": "Optimization mod",
+            "icon_url": "",
+        });
+        let built = modrinth_card(&modrinth_hit, RemoteKind::Mods).expect("modrinth card");
+        assert!(built.card.icon_url.is_none());
+
+        let finished = finish_card(false, built.card);
+        assert!(!finished.icon_loading);
+        assert_eq!(finished.icon, unknown_icon());
+
+        let curseforge_entry = json!({
+            "id": 12345,
+            "name": "NoIcon",
+            "summary": "No logo",
+            "logo": { "url": "   " },
+        });
+        let cf_built = curseforge_card(&curseforge_entry).expect("curseforge card");
+        assert!(cf_built.card.icon_url.is_none());
+
+        // Even if a PendingCard arrives with an empty icon_url directly, it must
+        // settle on the fallback icon instead of spinning indefinitely.
+        let direct = finish_card(
+            false,
+            PendingCard {
+                id: "direct".into(),
+                icon_url: Some("   ".into()),
+                ..PendingCard::default()
+            },
+        );
+        assert!(!direct.icon_loading);
+        assert_eq!(direct.icon, unknown_icon());
+    }
+
+    #[test]
+    fn detail_without_icon_falls_back_to_unknown_server_icon() {
+        let mut content = Content::new();
+        let mut shared = Shared::new(config::Config::default());
+        content.session.detail = Some(OpenDetail {
+            platform: Platform::Modrinth,
+            kind: RemoteKind::Mods,
+            id: "badoptimizations".into(),
+            installed_files: Vec::new(),
+        });
+        content.detail_seq = 1;
+        content.detail_loading = true;
+
+        let fetched = crate::overlays::content::detail::Fetched {
+            title: "BadOptimizations".into(),
+            icon_url: None,
+            project_url: "https://modrinth.com/mod/badoptimizations".into(),
+            source_url: String::new(),
+            source_label: String::new(),
+            source_is_github: false,
+            downloads: "1M".into(),
+            followers: "1K".into(),
+            has_followers: true,
+            description: "Optimization mod".into(),
+            body: None,
+            gallery_urls: Vec::new(),
+        };
+
+        let _ = content.update(
+            &mut shared,
+            Message::DetailLoaded {
+                seq: 1,
+                result: Box::new(Ok(fetched)),
+            },
+        );
+
+        let loaded = content.detail.as_ref().expect("loaded detail");
+        assert!(!loaded.icon_loading);
+        assert_eq!(loaded.icon, unknown_icon());
+    }
+
+    #[test]
+    fn detail_images_load_asynchronously_with_loading_state_and_settle() {
+        let mut content = Content::new();
+        let mut shared = Shared::new(config::Config::default());
+        content.session.detail = Some(OpenDetail {
+            platform: Platform::Modrinth,
+            kind: RemoteKind::Mods,
+            id: "sodium".into(),
+            installed_files: Vec::new(),
+        });
+        content.detail_seq = 2;
+        content.detail_loading = true;
+
+        let fetched = crate::overlays::content::detail::Fetched {
+            title: "Sodium".into(),
+            icon_url: Some("https://example.invalid/icon.png".into()),
+            project_url: "https://modrinth.com/mod/sodium".into(),
+            source_url: String::new(),
+            source_label: String::new(),
+            source_is_github: false,
+            downloads: "10M".into(),
+            followers: "10K".into(),
+            has_followers: true,
+            description: "Renderer".into(),
+            body: Some("![shot](https://example.invalid/readme.png)".into()),
+            gallery_urls: vec![
+                "https://example.invalid/shot-ok.png".into(),
+                "https://example.invalid/shot-fail.png".into(),
+            ],
+        };
+
+        let _ = content.update(
+            &mut shared,
+            Message::DetailLoaded {
+                seq: 2,
+                result: Box::new(Ok(fetched)),
+            },
+        );
+
+        let loaded = content.detail.as_ref().expect("loaded detail");
+        assert!(loaded.icon_loading);
+        assert!(loaded.icon.is_none());
+        assert_eq!(loaded.gallery.len(), 2);
+        assert!(loaded.gallery.iter().all(|shot| shot.image.is_none()));
+        assert!(
+            content
+                .detail_body_images_loading
+                .contains("https://example.invalid/readme.png")
+        );
+
+        // Icon failure settles loading and falls back to unknown-server.
+        let _ = content.update(
+            &mut shared,
+            Message::DetailIcon {
+                seq: 2,
+                image: None,
+            },
+        );
+        let loaded = content.detail.as_ref().expect("loaded detail");
+        assert!(!loaded.icon_loading);
+        assert_eq!(loaded.icon, unknown_icon());
+
+        // Successful gallery image fills in with its aspect ratio; failed one is removed.
+        let _ = content.update(
+            &mut shared,
+            Message::DetailGalleryImage {
+                seq: 2,
+                url: "https://example.invalid/shot-ok.png".into(),
+                image: Some(PendingImage {
+                    key: "https://example.invalid/shot-ok.png".into(),
+                    width: 4,
+                    height: 2,
+                    rgba: vec![255; 4 * 2 * 4],
+                }),
+            },
+        );
+        let _ = content.update(
+            &mut shared,
+            Message::DetailGalleryImage {
+                seq: 2,
+                url: "https://example.invalid/shot-fail.png".into(),
+                image: None,
+            },
+        );
+        let loaded = content.detail.as_ref().expect("loaded detail");
+        assert_eq!(loaded.gallery.len(), 1);
+        assert!(loaded.gallery[0].image.is_some());
+        assert_eq!(loaded.gallery[0].ratio, 2.0);
+
+        // README body image clears loading state once settled.
+        let _ = content.update(
+            &mut shared,
+            Message::DetailBodyImage {
+                seq: 2,
+                url: "https://example.invalid/readme.png".into(),
+                image: None,
+            },
+        );
+        assert!(content.detail_body_images_loading.is_empty());
+    }
+
+    #[test]
+    fn detail_icon_shows_loading_until_settled_then_falls_back_on_failure() {
+        let mut content = Content::new();
+        content.session.detail = Some(OpenDetail {
+            platform: Platform::Modrinth,
+            kind: RemoteKind::Mods,
+            id: "pending-mod".into(),
+            installed_files: Vec::new(),
+        });
+        content.detail_loading = true;
+
+        // While the detail request is still in flight, do not prematurely fall
+        // back to the unknown-server icon.
+        let loading_card = content.open_card().expect("open card");
+        assert!(loading_card.icon_loading);
+        assert!(loading_card.icon.is_none());
+
+        // A local mod detail opened while its card's icon is still decoding
+        // stays in icon_loading until place_icon settles it (falling back on failure).
+        let path = "/tmp/example.jar";
+        content.open_grid = Some(Grid::LocalMods);
+        content.local_mods.cards.push(ContentCard {
+            id: path.into(),
+            icon: None,
+            icon_loading: true,
+            ..ContentCard::default()
+        });
+        content.detail_local_mod = Some(LocalModDetail {
+            path: std::path::PathBuf::from(path),
+            name: "Example".into(),
+            description: String::new(),
+            version: "1.0.0".into(),
+            icon: None,
+            icon_loading: true,
+            disabled: false,
+        });
+
+        content.place_icon(Grid::LocalMods, &[(0, path.into())], None);
+
+        let local = content.local_mod_detail().expect("local mod detail");
+        assert!(!local.icon_loading);
+        assert_eq!(local.icon, unknown_icon());
     }
 }

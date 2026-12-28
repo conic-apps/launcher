@@ -26,7 +26,7 @@
 //!     })
 //! ```
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use iced::border::Radius;
 use iced::widget::button;
@@ -39,8 +39,8 @@ use iced::{
 };
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::ScrollViewHorizontal;
 use crate::graphics::widgets::markdown::markdown_types::MarkdownPalette;
+use crate::graphics::widgets::{Loading, ScrollViewHorizontal};
 
 /// The body size GitHub's stylesheet assumes.
 const FONT_SIZE: f32 = 14.0;
@@ -103,6 +103,10 @@ const CODE_PADDING_Y: f32 = 2.4;
 
 /// Image radius, which also pads a placeholder so it does not sit on the text.
 const IMAGE_RADIUS: f32 = 8.0;
+const IMAGE_LOADING_SPINNER: f32 = 20.0;
+const IMAGE_LOADING_STROKE: f32 = 4.0;
+const IMAGE_LOADING_GAP: f32 = 8.0;
+const IMAGE_LOADING_PADDING: f32 = 12.0;
 
 /// A section row is sized like a launcher settings row rather than a GitHub
 /// summary.
@@ -143,6 +147,7 @@ pub struct MarkdownView<'a> {
     family: Font,
     mono_family: Font,
     images: Option<&'a HashMap<markdown::Uri, image::Handle>>,
+    loading_images: Option<&'a HashSet<markdown::Uri>>,
 }
 
 impl<'a> MarkdownView<'a> {
@@ -158,6 +163,7 @@ impl<'a> MarkdownView<'a> {
             family: tokens.body_font(),
             mono_family: tokens.mono_font(),
             images: None,
+            loading_images: None,
         }
     }
 
@@ -187,10 +193,16 @@ impl<'a> MarkdownView<'a> {
     }
 
     /// The bitmaps the document's images draw, keyed by the URL each item carries.
-    /// A URL that is not here draws the item's alt text, the way a browser draws
-    /// an image it could not fetch.
+    /// A URL that is not here draws a spinner while in `loading_images`, or the
+    /// item's alt text once loading settles without a bitmap.
     pub fn images(mut self, images: &'a HashMap<markdown::Uri, image::Handle>) -> Self {
         self.images = Some(images);
+        self
+    }
+
+    /// URLs currently being fetched, which render a loading spinner until resolved.
+    pub fn loading_images(mut self, loading_images: &'a HashSet<markdown::Uri>) -> Self {
+        self.loading_images = Some(loading_images);
         self
     }
 
@@ -209,6 +221,7 @@ impl<'a> MarkdownView<'a> {
             palette: self.palette,
             settings,
             images: self.images,
+            loading_images: self.loading_images,
         };
 
         let mut blocks: Vec<Element<'a, MarkdownMessage, Theme, Renderer>> = Vec::new();
@@ -616,8 +629,10 @@ fn parse_section(body: &str, open: bool) -> Part {
 /// instead, which is what a browser does and what the palette's `placeholder`
 /// slot is for.
 fn md_image<'a, Renderer>(
+    tokens: Tokens,
     palette: MarkdownPalette,
     images: Option<&'a HashMap<markdown::Uri, image::Handle>>,
+    loading_images: Option<&'a HashSet<markdown::Uri>>,
     settings: markdown::Settings,
     url: &'a markdown::Uri,
     alt: &markdown::Text,
@@ -629,6 +644,27 @@ where
         + 'a,
 {
     let Some(handle) = images.and_then(|images| images.get(url)).cloned() else {
+        if loading_images.is_some_and(|loading| loading.contains(url)) {
+            let bg = palette.code_background;
+
+            return container(
+                Loading::new(tokens)
+                    .size(IMAGE_LOADING_SPINNER)
+                    .stroke_width(IMAGE_LOADING_STROKE)
+                    .gap(IMAGE_LOADING_GAP),
+            )
+            .padding(IMAGE_LOADING_PADDING)
+            .style(move |_| container::Style {
+                background: Some(Background::Color(bg)),
+                border: Border {
+                    radius: IMAGE_RADIUS.into(),
+                    ..Border::default()
+                },
+                ..container::Style::default()
+            })
+            .into();
+        }
+
         let color = palette.placeholder;
 
         return container(
@@ -729,6 +765,7 @@ struct PaletteViewer<'a> {
     palette: MarkdownPalette,
     settings: markdown::Settings,
     images: Option<&'a HashMap<markdown::Uri, image::Handle>>,
+    loading_images: Option<&'a HashSet<markdown::Uri>>,
 }
 
 impl<'a> PaletteViewer<'a> {
@@ -1030,7 +1067,15 @@ where
         _title: &'a str,
         alt: &markdown::Text,
     ) -> Element<'a, MarkdownMessage, Theme, Renderer> {
-        md_image(self.palette, self.images, settings, url, alt)
+        md_image(
+            self.tokens,
+            self.palette,
+            self.images,
+            self.loading_images,
+            settings,
+            url,
+            alt,
+        )
     }
 
     // A table keeps iced's own: `markdown::Row` hides its cells, so a cell cannot
