@@ -30,6 +30,7 @@ use crate::graphics::motion::EASE as CSS_EASE;
 use crate::graphics::theme::Tokens;
 
 const HEIGHT: f32 = 38.0;
+const BORDER_WIDTH: f32 = 1.0;
 const LABEL_SIZE: f32 = 12.0;
 const BUTTON_DURATION: Duration = Duration::from_millis(150);
 const HOVER_SCALE: f32 = 1.02;
@@ -264,6 +265,14 @@ where
         let dangerous = self.kind == DialogButtonKind::Dangerous;
         let state = tree.state.downcast_mut::<State>();
 
+        if !dangerous {
+            state.fired = false;
+            state.hold_value = 0.0;
+            state.holding = false;
+            state.hold_started = None;
+            state.cancel_at = None;
+            state.cancel_started = None;
+        }
         if self.enabled && !state.was_enabled {
             state.fired = false;
             state.hold_value = 0.0;
@@ -434,11 +443,7 @@ where
         let (hover, press) = state.progress;
         let tokens = self.tokens;
 
-        let base = match self.kind {
-            DialogButtonKind::Ok => tokens.pink,
-            DialogButtonKind::Cancel => tokens.blue,
-            DialogButtonKind::Dangerous => tokens.red,
-        };
+        let base = base_color(self.kind, tokens);
         let rest = base;
         let hover_color = mix(base, Color::WHITE, 0.12);
         let press_color = mix(base, Color::BLACK, 0.08);
@@ -461,7 +466,7 @@ where
                     bounds,
                     border: Border {
                         color: border_color,
-                        width: 1.0,
+                        width: BORDER_WIDTH,
                         radius: Radius::from(radius),
                     },
                     shadow: Shadow::default(),
@@ -470,46 +475,60 @@ where
                 Background::Color(alpha(fill, opacity)),
             );
 
-            if self.kind == DialogButtonKind::Dangerous {
-                let progress = state.hold_value.clamp(0.0, 1.0);
+            let sweep_layer = if self.kind == DialogButtonKind::Dangerous {
+                hold_sweep_geometry(bounds, radius, state.hold_value)
+            } else {
+                None
+            };
 
-                if progress > 0.0 {
-                    let progress_bounds = Rectangle {
-                        width: bounds.width * progress,
-                        ..bounds
-                    };
-                    let sweep = mix(base, Color::WHITE, 0.34);
+            if let Some((inner, inner_radius, clip)) = sweep_layer {
+                let sweep = mix(base, Color::WHITE, 0.34);
 
+                // Clip the full-width inner quad rather than shrinking the quad
+                // itself, so the 1px border stays uncovered and the left corner
+                // radius does not collapse at low progress.
+                renderer.with_layer(clip, |renderer| {
                     renderer.fill_quad(
                         renderer::Quad {
-                            bounds: progress_bounds,
+                            bounds: inner,
                             border: Border {
                                 color: Color::TRANSPARENT,
                                 width: 0.0,
-                                radius: Radius::from(radius),
+                                radius: Radius::from(inner_radius),
                             },
                             shadow: Shadow::default(),
                             snap: true,
                         },
                         Background::Color(alpha(sweep, opacity)),
                     );
-                }
+                });
             }
 
             let label_color = alpha(tokens.text_inverse, opacity);
             let style = renderer::Style {
                 text_color: label_color,
             };
+            let label_layout = layout.children().next().unwrap_or(layout);
+            let draw_label = |renderer: &mut Renderer| {
+                self.label.as_widget().draw(
+                    &tree.children[0],
+                    renderer,
+                    theme,
+                    &style,
+                    label_layout,
+                    cursor,
+                    viewport,
+                );
+            };
 
-            self.label.as_widget().draw(
-                &tree.children[0],
-                renderer,
-                theme,
-                &style,
-                layout.children().next().unwrap_or(layout),
-                cursor,
-                viewport,
-            );
+            // `with_layer` appends a new layer that renders after the parent
+            // layer, so draw the label in a subsequent layer whenever the sweep
+            // created one.
+            if sweep_layer.is_some() {
+                renderer.with_layer(bounds, draw_label);
+            } else {
+                draw_label(renderer);
+            }
         });
     }
 }
@@ -525,6 +544,42 @@ where
     }
 }
 
+fn base_color(kind: DialogButtonKind, tokens: Tokens) -> Color {
+    match kind {
+        DialogButtonKind::Ok | DialogButtonKind::Dangerous => tokens.red,
+        DialogButtonKind::Cancel => tokens.blue,
+    }
+}
+
+fn hold_sweep_geometry(
+    bounds: Rectangle,
+    radius: f32,
+    progress: f32,
+) -> Option<(Rectangle, f32, Rectangle)> {
+    let progress = progress.clamp(0.0, 1.0);
+    if progress <= 0.0 {
+        return None;
+    }
+
+    let inner = bounds.shrink(BORDER_WIDTH);
+    if inner.width <= 0.0 || inner.height <= 0.0 {
+        return None;
+    }
+
+    let inner_radius = (radius - BORDER_WIDTH).max(0.0);
+    let clip_width = if progress >= 1.0 {
+        bounds.width
+    } else {
+        BORDER_WIDTH + inner.width * progress
+    };
+    let clip = Rectangle {
+        width: clip_width,
+        ..bounds
+    };
+
+    Some((inner, inner_radius, clip))
+}
+
 fn alpha(mut color: Color, alpha: f32) -> Color {
     color.a *= alpha;
     color
@@ -536,5 +591,44 @@ fn mix(from: Color, to: Color, t: f32) -> Color {
         g: from.g + (to.g - from.g) * t,
         b: from.b + (to.b - from.b) * t,
         a: from.a + (to.a - from.a) * t,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BORDER_WIDTH, DialogButtonKind, base_color, hold_sweep_geometry};
+    use crate::graphics::theme::{Flavor, Tokens};
+    use iced::{Point, Rectangle, Size};
+
+    #[test]
+    fn confirm_and_dangerous_share_red_base_color() {
+        let tokens = Tokens::new(Flavor::Mocha, false);
+        assert_eq!(base_color(DialogButtonKind::Ok, tokens), tokens.red);
+        assert_eq!(base_color(DialogButtonKind::Dangerous, tokens), tokens.red);
+        assert_eq!(base_color(DialogButtonKind::Cancel, tokens), tokens.blue);
+    }
+
+    #[test]
+    fn hold_sweep_stays_inside_the_border() {
+        let bounds = Rectangle::new(Point::new(10.0, 20.0), Size::new(412.0, 38.0));
+
+        assert!(hold_sweep_geometry(bounds, 6.0, 0.0).is_none());
+
+        let (inner, inner_radius, clip) =
+            hold_sweep_geometry(bounds, 6.0, 0.5).expect("partial progress produces geometry");
+        assert_eq!(
+            inner,
+            Rectangle::new(Point::new(11.0, 21.0), Size::new(410.0, 36.0))
+        );
+        assert_eq!(inner_radius, 6.0 - BORDER_WIDTH);
+        assert_eq!(
+            clip,
+            Rectangle::new(Point::new(10.0, 20.0), Size::new(206.0, 38.0))
+        );
+
+        let (full_inner, _, full_clip) =
+            hold_sweep_geometry(bounds, 6.0, 1.0).expect("full progress produces geometry");
+        assert_eq!(full_inner, inner);
+        assert_eq!(full_clip, bounds);
     }
 }
