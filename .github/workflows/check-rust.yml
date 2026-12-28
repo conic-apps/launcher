@@ -31,7 +31,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  clippy-and-fmt:
+  fmt-and-dependencies:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: install Rust stable with rustfmt
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Run cargo fmt
+        run: cargo fmt --all -- --check
+
+      - name: install cargo-shear
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-shear@1
+
+      - name: Run cargo shear
+        run: cargo shear
+
+  test-and-clippy:
     strategy:
       matrix:
         include:
@@ -60,58 +83,12 @@ jobs:
           components: clippy
 
       - uses: Swatinem/rust-cache@v2
-      
-      - name: Run cargo fmt
-        run: cargo fmt --all -- --check
+
+      # Run `cargo test` before `cargo clippy`: Cargo compiles third-party
+      # dependencies with `rustc` once for tests and then reuses them when
+      # `clippy-driver` checks only workspace crates.
+      - name: Run cargo test
+        run: cargo test --workspace --verbose --all-targets
 
       - name: Run clippy
-        run: cargo clippy --manifest-path ./Cargo.toml --all-targets -- -D warnings
-
-  dependencies:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: install cargo-shear
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-shear@1
-
-      - name: Run cargo shear
-        run: cargo shear
-
-  test:
-    strategy:
-      matrix:
-        include:
-          - platform: "ubuntu-22.04"
-          - platform: "ubuntu-22.04-arm"
-          - platform: "macos-26"
-          - platform: "macos-26-intel"
-          - platform: "windows-latest"
-          - platform: "windows-11-arm"
-    runs-on: ${{ matrix.platform }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: install dependencies
-        if: startsWith(matrix.platform, 'ubuntu')
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            pkg-config libfontconfig1-dev libasound2-dev libudev-dev
-
-      - name: install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Run cargo test
-        run: cargo test --workspace --exclude conic-ui --verbose --all-targets
+        run: cargo clippy --workspace --all-targets -- -D warnings
