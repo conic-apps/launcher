@@ -608,12 +608,13 @@ impl<'a> SettingsStep<'a> {
         }
 
         // The switch is inert: the choice is not persisted.
-        let use_as_launcher = SettingItem::new(tokens, 
-    crate::localization::create_instance::create_instance::use_instance_background_as_launcher_background()
-)
-            .group_last(true)
-            .item_disabled(self.background_path.is_empty())
-            .trailing(Switch::new(tokens));
+        let use_as_launcher = SettingItem::new(
+            tokens,
+            crate::localization::create_instance::create_instance::use_instance_background_as_launcher_background(),
+        )
+        .group_last(true)
+        .item_disabled(self.background_path.is_empty())
+        .trailing(Switch::new(tokens));
 
         SettingGroup::new(tokens, [pick, use_as_launcher]).into()
     }
@@ -664,16 +665,14 @@ impl<'a> SettingsStep<'a> {
 
     /// The loader version's description, from three nested sentences.
     fn loader_version_description(&self) -> String {
+        use crate::localization::create_instance::create_instance as l10n;
+
         if self.minecraft_version.is_empty() {
-            return 
-    crate::localization::create_instance::create_instance::select_a_minecraft_version_first()
-.to_owned();
+            return l10n::select_a_minecraft_version_first().to_owned();
         }
 
         if self.mod_loader_version.is_empty() {
-            return 
-    crate::localization::create_instance::create_instance::click_to_select_a_mod_loader_version()
-.to_owned();
+            return l10n::click_to_select_a_mod_loader_version().to_owned();
         }
 
         selected(&format!(
