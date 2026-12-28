@@ -479,12 +479,7 @@ impl Overlays {
         cx: &mut OverlayContext<'_>,
     ) -> Task<ShellMessage> {
         let id = instance.id.clone();
-        if cx
-            .services
-            .centre
-            .active_on(shared::task::TaskKind::GameInstall, &id)
-            .is_some()
-        {
+        if cx.services.centre.active_install_on(&id).is_some() {
             return Task::none();
         }
 
@@ -512,7 +507,11 @@ impl Overlays {
                 platform,
                 project_id,
             } => {
-                let select = cx.screens.select_task_instance(&instance_id);
+                let select = if instance_id.is_empty() {
+                    Task::none()
+                } else {
+                    cx.screens.select_task_instance(&instance_id)
+                };
                 let mut content = std::mem::take(&mut self.content);
                 let panel = crate::overlays::content::controller::Panel::from_remote(
                     crate::overlays::content::model::RemoteKind::from_target(kind),
@@ -528,9 +527,15 @@ impl Overlays {
                 ])
             }
             shared::task::TaskTarget::Instance { instance_id } => {
+                let close_content = if self.content_open {
+                    self.content_message(crate::overlays::content::controller::Message::Close, cx)
+                } else {
+                    Task::none()
+                };
                 let select = cx.screens.select_task_instance(&instance_id);
 
                 Task::batch([
+                    close_content,
                     select,
                     Task::done(ShellMessage::Screens(ScreenMessage::Navigate(Screen::Game))),
                 ])

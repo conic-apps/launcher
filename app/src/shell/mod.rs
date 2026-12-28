@@ -268,11 +268,12 @@ impl App {
         // Everything a surface draws is projected after the message, not before
         // it: a listing that just landed, a setting that was just written and an
         // overlay that just opened are all in the frame that follows them.
-        let install = self.screens.game_binding.list.current_id().and_then(|id| {
-            self.services
-                .centre
-                .active_on(shared::task::TaskKind::GameInstall, id)
-        });
+        let install = self
+            .screens
+            .game_binding
+            .list
+            .current_id()
+            .and_then(|id| self.services.centre.active_install_on(id));
         let mut data = self
             .screens
             .game_binding

@@ -563,11 +563,7 @@ impl Overlays {
             return Task::none();
         }
 
-        if let Some(task) = cx
-            .services
-            .centre
-            .active_on(shared::task::TaskKind::GameInstall, &instance.id)
-        {
+        if let Some(task) = cx.services.centre.active_install_on(&instance.id) {
             return self.cancel_task(task.id, cx);
         }
 

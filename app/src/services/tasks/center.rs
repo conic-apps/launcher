@@ -196,6 +196,24 @@ impl TaskCenter {
         matches.first().map(|record| record.snapshot.clone())
     }
 
+    /// The oldest active `GameInstall` or `InstanceImport` task targeting
+    /// `instance_id`.
+    pub(crate) fn active_install_on(&self, instance_id: &str) -> Option<TaskSnapshot> {
+        let inner = self.lock();
+        let mut matches: Vec<&Record> = inner
+            .tasks
+            .values()
+            .filter(|record| {
+                matches!(
+                    record.snapshot.spec.kind,
+                    TaskKind::GameInstall | TaskKind::InstanceImport
+                ) && instance_of(&record.snapshot.spec.target) == Some(instance_id)
+            })
+            .collect();
+        matches.sort_by_key(|record| record.snapshot.id);
+        matches.first().map(|record| record.snapshot.clone())
+    }
+
     /// Takes the exclusive lane for work the centre does not schedule.
     ///
     /// `None` while any task is still active, or while the lane is already
@@ -281,6 +299,11 @@ impl TaskCenter {
             cancel();
         }
         self.remove(id, TaskOutcome::Cancelled);
+    }
+
+    /// Whether `id` is still queued or running in the centre.
+    pub(crate) fn is_active(&self, id: TaskId) -> bool {
+        self.lock().tasks.contains_key(&id)
     }
 
     /// Returns the tasks that are still active, queued ones included.
@@ -899,6 +922,42 @@ mod tests {
         assert_eq!(found.expect("an install for a").spec.subject, "a");
         assert!(center.active_on(TaskKind::GameInstall, "b").is_none());
         assert!(center.active_on(TaskKind::InstanceImport, "a").is_none());
+    }
+
+    #[test]
+    fn active_install_on_matches_both_game_install_and_instance_import() {
+        let (center, _, _) = centre();
+        center.submit(install("a"), noop());
+        center.submit(
+            TaskSpec {
+                kind: TaskKind::InstanceImport,
+                subject: "Modpack".into(),
+                context: String::new(),
+                target: TaskTarget::Instance {
+                    instance_id: "b".into(),
+                },
+            },
+            noop(),
+        );
+        center.submit(spec(), noop());
+
+        assert_eq!(
+            center
+                .active_install_on("a")
+                .expect("game install for a")
+                .spec
+                .kind,
+            TaskKind::GameInstall
+        );
+        assert_eq!(
+            center
+                .active_install_on("b")
+                .expect("instance import for b")
+                .spec
+                .kind,
+            TaskKind::InstanceImport
+        );
+        assert!(center.active_install_on("main").is_none());
     }
 
     #[test]
