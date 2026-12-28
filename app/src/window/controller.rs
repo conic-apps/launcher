@@ -23,6 +23,8 @@ pub enum Message {
     WindowOpened(iced::window::Id),
     /// The window's size changed.
     Resized(Size),
+    /// The window gained or lost OS focus.
+    Focused(bool),
     /// The window's maximized state changed.
     Maximized(bool),
     /// A Linux frameless resize border press started an edge or corner resize.
@@ -72,7 +74,20 @@ pub fn subscription() -> Subscription<Message> {
         crate::native::caption_events().map(Message::Caption),
         iced::window::close_requests().map(|_| Message::QuitRequested),
         iced::window::resize_events().map(|(_window, size)| Message::Resized(size)),
+        iced::event::listen_with(on_window_focus),
     ])
+}
+
+fn on_window_focus(
+    event: iced::Event,
+    _status: iced::event::Status,
+    _window: iced::window::Id,
+) -> Option<Message> {
+    match event {
+        iced::Event::Window(iced::window::Event::Focused) => Some(Message::Focused(true)),
+        iced::Event::Window(iced::window::Event::Unfocused) => Some(Message::Focused(false)),
+        _ => None,
+    }
 }
 
 /// Applies one window message.
@@ -86,6 +101,11 @@ pub fn update(cx: &mut WindowContext<'_>, message: Message) -> Task<ShellMessage
             Task::none()
         }
         Message::Resized(size) => resized(cx, size),
+        Message::Focused(focused) => {
+            cx.overlays.music.set_focus(cx.shared, focused);
+
+            Task::none()
+        }
         Message::Maximized(maximized) => {
             cx.shared.window.maximized = maximized;
 

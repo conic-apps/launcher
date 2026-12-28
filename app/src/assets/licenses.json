@@ -65,10 +65,10 @@
     },
     {
       "name": "cpal",
-      "version": "0.15.3",
+      "version": "0.18.2",
       "license": "Apache-2.0",
-      "author": "rustaudio",
-      "url": "https://github.com/rustaudio/cpal"
+      "author": "RustAudio",
+      "url": "https://github.com/RustAudio/cpal"
     },
     {
       "name": "cryoglyph",

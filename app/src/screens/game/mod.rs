@@ -261,9 +261,6 @@ pub struct GameData {
     /// later rows use the shorter appear animation.
     pub list_intro: bool,
     pub has_loader: bool,
-    pub music_live: bool,
-    /// The visualizer's `levels`.
-    pub levels: Vec<f32>,
     /// The worlds the current instance can start into.
     pub worlds: Vec<QuickJoinData>,
     /// …and the servers.
@@ -303,8 +300,6 @@ impl Default for GameData {
             toggle_lock_until: None,
             list_intro: false,
             has_loader: false,
-            music_live: false,
-            levels: Vec::new(),
             worlds: Vec::new(),
             servers: Vec::new(),
             quick_join_loading: false,
@@ -392,7 +387,7 @@ impl GameScreen {
         // The footer overlays the bottom of the screen; its shield captures presses
         // and the wheel on empty bar space so they do not
         // reach the list underneath.
-        let footer: Element<'_, AppMessage> = MouseArea::new(self.footer(tokens, data))
+        let footer: Element<'_, AppMessage> = MouseArea::new(self.footer(tokens, shared))
             .on_press(AppMessage::Game(Message::Ignored))
             .on_scroll(|_| AppMessage::Game(Message::Ignored))
             .into();
@@ -667,13 +662,14 @@ impl GameScreen {
             .map(AppMessage::Game)
     }
 
-    fn footer<'d>(&'d self, tokens: Tokens, data: &'d GameData) -> Element<'d, AppMessage> {
+    fn footer<'d>(&'d self, tokens: Tokens, shared: &'d Shared) -> Element<'d, AppMessage> {
+        let data = &shared.game;
         GameFooterBar::new()
             .has_current(data.has_current)
             .has_loader(data.has_loader)
-            .show_visualizer(data.music_live)
-            .levels(&data.levels)
-            .music_live(data.music_live)
+            .show_visualizer(shared.config.music.show_visualizer)
+            .levels(&shared.music.levels)
+            .music_live(shared.music.live)
             .intro_played(data.listing_ready)
             .view(tokens)
             .map(|message| match message {

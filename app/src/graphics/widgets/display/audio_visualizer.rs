@@ -61,6 +61,11 @@ impl BarLevels {
         self.bar_count = bar_count;
     }
 
+    /// The number of bars the analyser currently maps to.
+    pub(crate) fn bar_count(&self) -> usize {
+        self.bar_count
+    }
+
     /// One frame of bars: `bins` in dB turned into `bar_count` levels in `0..=1`.
     ///
     /// `out` is the caller's and is cleared first, so the same buffer can be
