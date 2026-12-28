@@ -42,10 +42,9 @@ static QUIT_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<
 static QUIT_RECEIVER: std::sync::Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
     std::sync::Mutex::new(None);
 
-/// Reports a terminate request to the shell.
 #[cfg(target_os = "macos")]
-fn send_quit() {
-    let sender = QUIT_SENDER.get_or_init(|| {
+fn quit_sender() -> &'static futures::channel::mpsc::UnboundedSender<()> {
+    QUIT_SENDER.get_or_init(|| {
         let (sender, receiver) = futures::channel::mpsc::unbounded();
 
         if let Ok(mut slot) = QUIT_RECEIVER.lock() {
@@ -53,9 +52,21 @@ fn send_quit() {
         }
 
         sender
-    });
+    })
+}
 
-    let _ = sender.unbounded_send(());
+/// Reports a terminate request to the shell.
+#[cfg(target_os = "macos")]
+fn send_quit() {
+    let _ = quit_sender().unbounded_send(());
+}
+
+#[cfg(target_os = "macos")]
+fn take_quit_receiver() -> Option<futures::channel::mpsc::UnboundedReceiver<()>> {
+    // Initialize the channel before taking its receiver so the subscription
+    // does not see `None` at startup and finish before the first quit request.
+    let _ = quit_sender();
+    QUIT_RECEIVER.lock().ok().and_then(|mut slot| slot.take())
 }
 
 static FOCUS_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<()>> =
@@ -63,9 +74,8 @@ static FOCUS_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender
 static FOCUS_RECEIVER: std::sync::Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
     std::sync::Mutex::new(None);
 
-/// Brings the running window to the front when another launch is handed over.
-pub fn request_focus() {
-    let sender = FOCUS_SENDER.get_or_init(|| {
+fn focus_sender() -> &'static futures::channel::mpsc::UnboundedSender<()> {
+    FOCUS_SENDER.get_or_init(|| {
         let (sender, receiver) = futures::channel::mpsc::unbounded();
 
         if let Ok(mut slot) = FOCUS_RECEIVER.lock() {
@@ -73,15 +83,25 @@ pub fn request_focus() {
         }
 
         sender
-    });
+    })
+}
 
-    let _ = sender.unbounded_send(());
+/// Brings the running window to the front when another launch is handed over.
+pub fn request_focus() {
+    let _ = focus_sender().unbounded_send(());
+}
+
+fn take_focus_receiver() -> Option<futures::channel::mpsc::UnboundedReceiver<()>> {
+    // Initialize the channel before taking its receiver so the subscription
+    // does not see `None` at startup and finish before a second launch arrives.
+    let _ = focus_sender();
+    FOCUS_RECEIVER.lock().ok().and_then(|mut slot| slot.take())
 }
 
 /// Every focus request, as one stream.
 pub fn focus_requests() -> iced::Subscription<()> {
     iced::Subscription::run(|| {
-        let receiver = FOCUS_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
+        let receiver = take_focus_receiver();
 
         futures::stream::unfold(receiver, |state| async move {
             let mut receiver = state?;
@@ -97,7 +117,7 @@ pub fn quit_requests() -> iced::Subscription<()> {
     #[cfg(target_os = "macos")]
     {
         iced::Subscription::run(|| {
-            let receiver = QUIT_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
+            let receiver = take_quit_receiver();
 
             futures::stream::unfold(receiver, |state| async move {
                 let mut receiver = state?;
@@ -321,5 +341,25 @@ pub fn install_window_hooks() {
     #[cfg(not(target_os = "macos"))]
     {
         // Nothing beyond the window handle on the other platforms.
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn quit_receiver_is_ready_before_first_send() {
+        let mut receiver = take_quit_receiver().expect("quit receiver should be initialized");
+        send_quit();
+        assert_eq!(receiver.try_recv(), Ok(()));
+    }
+
+    #[test]
+    fn focus_receiver_is_ready_before_first_send() {
+        let mut receiver = take_focus_receiver().expect("focus receiver should be initialized");
+        request_focus();
+        assert_eq!(receiver.try_recv(), Ok(()));
     }
 }
