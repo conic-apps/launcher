@@ -71,6 +71,9 @@ const INNER_SPACING: f32 = 16.0;
 const ICON_BOX: f32 = 88.0;
 const ICON_RADIUS: f32 = 12.0;
 const ICON_GAP: f32 = 16.0;
+const ICON_SPINNER: f32 = 24.0;
+const ICON_SPINNER_STROKE: f32 = 4.0;
+const ICON_SPINNER_GAP: f32 = 8.0;
 
 const TITLE_SIZE: f32 = 24.0;
 const TITLE_ALPHA: f32 = 0.92;
@@ -115,6 +118,9 @@ const GALLERY_INSET_Y: f32 = 16.0;
 const SHOT_HEIGHT: f32 = 204.0;
 const SHOT_RADIUS: f32 = 8.0;
 const GALLERY_SPACING: f32 = 12.0;
+const GALLERY_SPINNER: f32 = 28.0;
+const GALLERY_SPINNER_STROKE: f32 = 4.0;
+const GALLERY_SPINNER_GAP: f32 = 8.0;
 
 const GALLERY_SCROLLBAR: f32 = 8.0;
 
@@ -202,7 +208,8 @@ impl<'a> MetadataEntry<'a> {
 
 #[derive(Debug, Clone)]
 pub struct DetailShot {
-    pub image: image::Handle,
+    pub url: String,
+    pub image: Option<image::Handle>,
     pub ratio: f32,
 }
 
@@ -571,6 +578,7 @@ pub struct DetailBody<'a> {
     local_only: bool,
     title: String,
     icon: Option<image::Handle>,
+    icon_loading: bool,
     project_url: String,
     source: String,
     source_label: String,
@@ -606,6 +614,7 @@ impl<'a> DetailBody<'a> {
             local_only: false,
             title: String::new(),
             icon: None,
+            icon_loading: false,
             project_url: String::new(),
             source: String::new(),
             source_label: String::new(),
@@ -659,6 +668,11 @@ impl<'a> DetailBody<'a> {
 
     pub fn icon(mut self, icon: impl Into<Option<image::Handle>>) -> Self {
         self.icon = icon.into();
+        self
+    }
+
+    pub fn icon_loading(mut self, icon_loading: bool) -> Self {
+        self.icon_loading = icon_loading;
         self
     }
 
@@ -867,14 +881,28 @@ impl<'a> DetailBody<'a> {
     /// The 88px icon and the lines centred against it: the title, the metadata
     /// row and the description.
     fn project_block(&self, tokens: Tokens) -> Element<'a, Message> {
-        let picture: Element<'a, Message> = match self.icon.clone() {
-            Some(handle) => iced::widget::image(handle)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .content_fit(ContentFit::Cover)
-                .border_radius(ICON_RADIUS)
-                .into(),
-            None => Space::new().into(),
+        let picture: Element<'a, Message> = if self.icon_loading {
+            container(
+                Loading::new(tokens)
+                    .size(ICON_SPINNER)
+                    .stroke_width(ICON_SPINNER_STROKE)
+                    .gap(ICON_SPINNER_GAP),
+            )
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .center_x(Length::Fill)
+            .center_y(Length::Fill)
+            .into()
+        } else {
+            match self.icon.clone() {
+                Some(handle) => iced::widget::image(handle)
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .content_fit(ContentFit::Cover)
+                    .border_radius(ICON_RADIUS)
+                    .into(),
+                None => Space::new().into(),
+            }
         };
 
         let icon_box = container(picture)
@@ -1500,18 +1528,39 @@ fn gallery<'a>(tokens: Tokens, shots: &'a [DetailShot]) -> Element<'a, Message> 
     let items: Vec<Element<'a, Message>> = shots
         .iter()
         .map(|shot| {
-            let picture: Element<'a, Message> = iced::widget::image(shot.image.clone())
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .content_fit(ContentFit::Cover)
-                .border_radius(SHOT_RADIUS)
-                .into();
+            let (content, background): (Element<'a, Message>, Option<Background>) =
+                match shot.image.clone() {
+                    Some(handle) => (
+                        iced::widget::image(handle)
+                            .width(Length::Fill)
+                            .height(Length::Fill)
+                            .content_fit(ContentFit::Cover)
+                            .border_radius(SHOT_RADIUS)
+                            .into(),
+                        None,
+                    ),
+                    None => (
+                        container(
+                            Loading::new(tokens)
+                                .size(GALLERY_SPINNER)
+                                .stroke_width(GALLERY_SPINNER_STROKE)
+                                .gap(GALLERY_SPINNER_GAP),
+                        )
+                        .width(Length::Fill)
+                        .height(Length::Fill)
+                        .center_x(Length::Fill)
+                        .center_y(Length::Fill)
+                        .into(),
+                        Some(Background::Color(tokens.surface_1)),
+                    ),
+                };
 
-            container(picture)
+            container(content)
                 .width(Length::Fixed(shot.ratio * SHOT_HEIGHT))
                 .height(Length::Fixed(SHOT_HEIGHT))
                 .clip(true)
-                .style(|_| container::Style {
+                .style(move |_| container::Style {
+                    background,
                     border: Border {
                         radius: SHOT_RADIUS.into(),
                         ..Border::default()
@@ -1634,6 +1683,22 @@ mod tests {
 
         let body: Element<'_, Message, Theme> = DetailBody::new(Tokens::default()).view();
         assert_eq!(body.as_widget().size_hint().height, Length::Fill);
+
+        let icon_loading: Element<'_, Message, Theme> =
+            DetailBody::new(Tokens::default()).icon_loading(true).view();
+        assert_eq!(icon_loading.as_widget().size_hint().height, Length::Fill);
+
+        let shots = [super::DetailShot {
+            url: "https://example.invalid/shot.png".into(),
+            image: None,
+            ratio: 16.0 / 9.0,
+        }];
+        let with_loading_gallery: Element<'_, Message, Theme> =
+            DetailBody::new(Tokens::default()).gallery(&shots).view();
+        assert_eq!(
+            with_loading_gallery.as_widget().size_hint().height,
+            Length::Fill
+        );
     }
 
     #[test]

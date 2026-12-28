@@ -18,6 +18,7 @@ pub struct MarkdownBody<'a> {
     document: &'a MarkdownDocument,
     sections_open: Option<&'a [bool]>,
     images: Option<&'a std::collections::HashMap<String, iced::widget::image::Handle>>,
+    loading_images: Option<&'a std::collections::HashSet<String>>,
     palette: MarkdownPalette,
     pub scroll_y: f32,
     pub top_in_scroll: f32,
@@ -32,6 +33,7 @@ impl<'a> MarkdownBody<'a> {
             document,
             sections_open: None,
             images: None,
+            loading_images: None,
             palette: MarkdownPalette::from_tokens(&tokens),
             scroll_y: 0.0,
             top_in_scroll: 0.0,
@@ -51,6 +53,12 @@ impl<'a> MarkdownBody<'a> {
         images: &'a std::collections::HashMap<String, iced::widget::image::Handle>,
     ) -> Self {
         self.images = Some(images);
+        self
+    }
+
+    /// Image URLs currently being fetched, drawn as loading spinners until resolved.
+    pub fn loading_images(mut self, loading_images: &'a std::collections::HashSet<String>) -> Self {
+        self.loading_images = Some(loading_images);
         self
     }
 
@@ -87,6 +95,9 @@ impl<'a> MarkdownBody<'a> {
         }
         if let Some(images) = self.images {
             view = view.images(images);
+        }
+        if let Some(loading_images) = self.loading_images {
+            view = view.loading_images(loading_images);
         }
 
         container(view.view().map(|message| match message {

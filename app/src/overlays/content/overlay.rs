@@ -246,6 +246,7 @@ pub fn view<'a>(
             .local_only(true)
             .title(local.name.clone())
             .icon(local.icon.clone())
+            .icon_loading(local.icon_loading)
             .description(local.description.clone())
             .installed(true)
             .installed_version(local.version.clone())
@@ -274,6 +275,7 @@ pub fn view<'a>(
             .loading(content.detail_loading())
             .title(card.title.clone())
             .icon(card.icon.clone())
+            .icon_loading(card.icon_loading)
             .project_url(card.link.clone())
             .description(card.description.clone())
             .favorited(content.detail_favorited())
@@ -295,6 +297,7 @@ pub fn view<'a>(
             detail = detail
                 .title(loaded.title.clone())
                 .icon(loaded.icon.clone())
+                .icon_loading(loaded.icon_loading)
                 .description(loaded.description.clone())
                 .source(loaded.source_url.clone())
                 .source_label(loaded.source_label.clone())
@@ -321,6 +324,7 @@ pub fn view<'a>(
                 markdown_body::MarkdownBody::new(tokens, document)
                     .sections_open(&content.detail_sections)
                     .images(&content.detail_body_images)
+                    .loading_images(&content.detail_body_images_loading)
                     .view()
                     .map(|message| match message {
                         markdown_body::Message::LinkClicked(url) => {
