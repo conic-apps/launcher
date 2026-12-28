@@ -54,7 +54,7 @@ jobs:
       - name: Run cargo shear
         run: cargo shear
 
-  test-and-clippy:
+  clippy-and-test:
     strategy:
       matrix:
         include:
@@ -84,11 +84,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      # Run `cargo test` before `cargo clippy`: Cargo compiles third-party
-      # dependencies with `rustc` once for tests and then reuses them when
-      # `clippy-driver` checks only workspace crates.
-      - name: Run cargo test
-        run: cargo test --workspace --verbose --all-targets
-
       - name: Run clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run cargo test
+        run: cargo test --workspace --verbose --all-targets
