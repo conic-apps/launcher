@@ -501,11 +501,14 @@ impl Screens {
                     Overlays::reset_content_scroll(panel),
                 ])
             }
-            // The modpack tile: the remote list, seeded from the instance.
+            // The modpack tile: the unfiltered remote modpack list.
             GameMessage::OpenPacks => {
-                let Some(instance) = self.game_binding.list.current_id().map(str::to_owned) else {
-                    return Task::none();
-                };
+                let instance = self
+                    .game_binding
+                    .list
+                    .current_id()
+                    .map(str::to_owned)
+                    .unwrap_or_default();
 
                 cx.overlays.content_open = true;
 
@@ -558,11 +561,7 @@ impl Screens {
                     return Task::none();
                 }
 
-                if let Some(task) = cx
-                    .services
-                    .centre
-                    .active_on(shared::task::TaskKind::GameInstall, &id)
-                {
+                if let Some(task) = cx.services.centre.active_install_on(&id) {
                     let mut ocx = OverlayContext {
                         shared: &mut *cx.shared,
                         screens: self,

@@ -272,6 +272,10 @@ pub struct Overlays {
     pub(crate) content: crate::overlays::content::controller::Content,
     pub(crate) world_map: crate::overlays::content::world_map_data::WorldMapBinding,
     pub(crate) content_open: bool,
+    pub(crate) active_pack_imports: std::collections::HashMap<
+        (crate::overlays::content::model::Platform, String),
+        shared::task::TaskId,
+    >,
 }
 
 impl Overlays {
@@ -421,6 +425,7 @@ impl Overlays {
             content: crate::overlays::content::controller::Content::default(),
             world_map: crate::overlays::content::world_map_data::WorldMapBinding::new(),
             content_open: false,
+            active_pack_imports: std::collections::HashMap::new(),
         }
     }
 }

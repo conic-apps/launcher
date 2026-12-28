@@ -9,9 +9,6 @@
 //! where that becomes the card's target and the frontend's "select this
 //! instance" request, so no surface has to drive "create, then install".
 
-// The dialog flow that drives this module is not wired yet.
-#![allow(dead_code)]
-
 use std::sync::Arc;
 
 use config::Config;

@@ -288,7 +288,7 @@ pub(crate) fn start(
     instance: instance::Instance,
 ) {
     let id = instance.id.clone();
-    if centre.active_on(TaskKind::GameInstall, &id).is_some() {
+    if centre.active_install_on(&id).is_some() {
         return;
     }
 

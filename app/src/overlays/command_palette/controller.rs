@@ -104,6 +104,7 @@ pub enum Action {
     /// The game screen, then the project's detail panel.
     OpenProject {
         platform: Source,
+        subtitle_kind: SubtitleKind,
         id: String,
     },
 }
@@ -357,6 +358,7 @@ impl RemoteResult {
             action_kind: ActionKind::Open,
             action: Action::OpenProject {
                 platform: self.platform,
+                subtitle_kind: self.subtitle_kind,
                 id: self.id.clone(),
             },
             ..Row::default()
@@ -1620,7 +1622,11 @@ impl Overlays {
 
                 Task::batch([select, command])
             }
-            Some(Action::OpenProject { platform, id }) => {
+            Some(Action::OpenProject {
+                platform,
+                subtitle_kind,
+                id,
+            }) => {
                 self.content_open = true;
                 let instance = cx
                     .screens
@@ -1634,7 +1640,14 @@ impl Overlays {
                     Source::Modrinth => crate::overlays::content::model::Platform::Modrinth,
                     Source::CurseForge => crate::overlays::content::model::Platform::CurseForge,
                 };
-                let task = content.open_project_detail(&instance, platform, &id);
+                let kind = match subtitle_kind {
+                    SubtitleKind::Modpack => crate::overlays::content::model::RemoteKind::Packs,
+                    SubtitleKind::Resourcepack => {
+                        crate::overlays::content::model::RemoteKind::ResourcePacks
+                    }
+                    _ => crate::overlays::content::model::RemoteKind::Mods,
+                };
+                let task = content.open_project_detail(&instance, platform, kind, &id);
                 self.content = content;
 
                 task.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)))

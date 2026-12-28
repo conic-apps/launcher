@@ -169,11 +169,13 @@ impl RemoteKind {
         matches!(self, Self::Mods | Self::Packs)
     }
 
-    pub(crate) fn folder(self) -> &'static str {
+    /// The instance content folder this kind writes into. Modpacks become
+    /// their own instances instead of landing in a content folder.
+    pub(crate) fn folder(self) -> Option<&'static str> {
         match self {
-            Self::Mods => "mods",
-            Self::ResourcePacks => "resourcepacks",
-            Self::Packs => "modpacks",
+            Self::Mods => Some("mods"),
+            Self::ResourcePacks => Some("resourcepacks"),
+            Self::Packs => None,
         }
     }
 
@@ -212,7 +214,7 @@ impl RemoteKind {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Platform {
     Modrinth,
     CurseForge,

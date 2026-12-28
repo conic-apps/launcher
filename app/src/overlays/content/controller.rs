@@ -1209,16 +1209,16 @@ impl Content {
     }
 
     /// Opens a project's detail panel from outside the content overlays — the
-    /// command palette's "open" on a search result. Both paths enter as a mod
-    /// project: a command palette search is sent without facets.
+    /// command palette's "open" on a search result.
     pub(crate) fn open_project_detail(
         &mut self,
         instance: &str,
         platform: Platform,
+        kind: RemoteKind,
         project_id: &str,
     ) -> Task<Message> {
         self.sync_instance(instance);
-        self.session.kind = RemoteKind::Mods;
+        self.session.kind = kind;
         self.session.platform = platform;
         self.session.source = source_for_platform(platform);
         self.session.source_generation += 1;
@@ -1242,13 +1242,15 @@ impl Content {
         self.remote_loading = false;
         self.remote_failed = false;
         self.remote_offline = false;
-        // The panel is up while its seeding is still being read, covered by the
-        // filter form's spinner until the first request is on its way.
+        // The panel opens straight into the unfiltered modpack search.
         self.panel = Some(Panel::Packs);
         self.scroll_back.reset();
         self.remote_loading_more = false;
 
-        read_runtime(self.session.source_generation, instance)
+        Task::done(Message::Runtime {
+            generation: self.session.source_generation,
+            runtime: instance::InstanceRuntime::default(),
+        })
     }
 
     pub(crate) fn refresh(&mut self, instance: &str, grid: Grid) -> Task<Message> {
@@ -1788,6 +1790,12 @@ impl Content {
             self.session.form = SearchForm::default();
             self.search.query.clear();
         }
+        if self.session.kind == RemoteKind::Packs {
+            return Task::done(Message::Runtime {
+                generation: self.session.source_generation,
+                runtime: instance::InstanceRuntime::default(),
+            });
+        }
         let instance = self.session.instance_id.clone();
         read_runtime(self.session.source_generation, &instance)
     }
@@ -2036,7 +2044,9 @@ impl Content {
             return false;
         }
         self.session.instance_id = instance.to_string();
-        self.session.targets.clear();
+        if self.panel != Some(Panel::Packs) {
+            self.session.targets.clear();
+        }
         ICONS.with(|icons| {
             icons
                 .borrow_mut()
@@ -3291,6 +3301,11 @@ fn initialize_list(session: &mut ContentSession, list: &str, runtime: &instance:
         return;
     }
     entry.initialized_for = Some(key);
+    // Modpacks create a new instance, so their search starts with no preselected
+    // filters from the current instance.
+    if session.kind == RemoteKind::Packs {
+        return;
+    }
     if session.kind.has_loaders()
         && let Some(loader) = &runtime.mod_loader_type
     {
@@ -5399,7 +5414,8 @@ impl Overlays {
     }
 
     /// Queues a specific user-selected version for download (or version switch /
-    /// upgrade) through the task centre.
+    /// upgrade) through the task centre. Modpacks are imported directly as new
+    /// instances instead of being downloaded into a content folder.
     fn start_content_version_download(
         &mut self,
         version: RemoteVersion,
@@ -5411,15 +5427,14 @@ impl Overlays {
         if self.content.detail_operating() {
             return Task::none();
         }
-        let replace_files: Vec<std::path::PathBuf> = if detail.kind == RemoteKind::Packs {
-            Vec::new()
-        } else {
-            detail
-                .installed_files
-                .iter()
-                .map(|file| file.path.clone())
-                .collect()
-        };
+        if detail.kind == RemoteKind::Packs {
+            return self.start_modpack_import(detail, instance, version, cx);
+        }
+        let replace_files: Vec<std::path::PathBuf> = detail
+            .installed_files
+            .iter()
+            .map(|file| file.path.clone())
+            .collect();
         let title = self.content.open_detail_title();
         let context = cx
             .screens
@@ -5472,6 +5487,66 @@ impl Overlays {
             runner.attach_cancel(id, std::sync::Arc::new(move || handle.abort()));
         });
         let id = centre.submit(spec, work);
+        self.content
+            .set_detail_task(true, id, 0.0, 0.0, String::new());
+
+        Task::none()
+    }
+
+    /// Downloads a modpack version into a temporary archive and imports it
+    /// directly as a new instance named after the modpack.
+    fn start_modpack_import(
+        &mut self,
+        detail: crate::overlays::content::model::OpenDetail,
+        instance: String,
+        version: RemoteVersion,
+        cx: &mut OverlayContext<'_>,
+    ) -> Task<ShellMessage> {
+        let title = self.content.open_detail_title();
+        let subject = if title.is_empty() {
+            detail.id.clone()
+        } else {
+            title.clone()
+        };
+        let config = cx.shared.config.clone();
+        let spec = shared::task::TaskSpec {
+            kind: shared::task::TaskKind::InstanceImport,
+            subject,
+            context: String::new(),
+            target: shared::task::TaskTarget::Content {
+                instance_id: instance,
+                kind: detail.kind.target(),
+                platform: detail.platform.target(),
+                project_id: detail.id.clone(),
+            },
+        };
+        let key = (detail.platform, detail.id.clone());
+        let centre = std::sync::Arc::clone(&cx.services.centre);
+        let runner = std::sync::Arc::clone(&cx.services.centre);
+        let work: crate::services::tasks::center::TaskWork = Box::new(move |task| {
+            let completion = task.clone();
+            let id = task.id();
+            let detail = detail.clone();
+            let version = version.clone();
+            let pack_name = title.clone();
+            let config = config.clone();
+            let handle = crate::support::runtime::spawn(async move {
+                let outcome = crate::overlays::content::install::import_modpack_version(
+                    &detail, &version, &pack_name, config, task,
+                )
+                .await;
+                match &outcome {
+                    Ok(()) => completion.succeed(),
+                    Err(error) => {
+                        log::error!("failed to import modpack: {error}");
+                        completion.fail(error.clone());
+                    }
+                }
+            });
+            runner.attach_cancel(id, std::sync::Arc::new(move || handle.abort()));
+        });
+        let id = centre.submit(spec, work);
+        self.active_pack_imports.insert(key, id);
         self.content
             .set_detail_task(true, id, 0.0, 0.0, String::new());
 
@@ -5578,11 +5653,53 @@ impl Overlays {
         task.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)))
     }
 
-    /// Projects the active content download into the open detail panel.
+    /// Projects the active content download or modpack import into the open
+    /// detail panel.
     pub(crate) fn sync_content_detail_task(&mut self, cx: &mut OverlayContext<'_>) {
+        self.active_pack_imports
+            .retain(|_, task_id| cx.services.centre.is_active(*task_id));
+
         let Some((detail, instance)) = self.content.open_detail_info() else {
             return;
         };
+        if detail.kind == RemoteKind::Packs {
+            let Some(&id) = self
+                .active_pack_imports
+                .get(&(detail.platform, detail.id.clone()))
+            else {
+                self.content
+                    .set_detail_task(false, -1, 0.0, 0.0, String::new());
+                return;
+            };
+            let item = u64::try_from(id).ok().and_then(|shared_id| {
+                cx.shared
+                    .tasks
+                    .items
+                    .iter()
+                    .find(|item| item.id == shared_id)
+            });
+            match item {
+                Some(item) => {
+                    let text = if item.indeterminate {
+                        String::new()
+                    } else {
+                        format!(
+                            "{} / {}",
+                            crate::support::formatting::bytes(item.value as u64),
+                            crate::support::formatting::bytes(item.max as u64)
+                        )
+                    };
+                    self.content
+                        .set_detail_task(true, id, item.value, item.max, text);
+                }
+                // `TaskEvent::Added` arrives asynchronously through the
+                // subscription; keep the cancel state active until it lands.
+                None => self
+                    .content
+                    .set_detail_task(true, id, 0.0, 0.0, String::new()),
+            }
+            return;
+        }
         let active = cx
             .services
             .tasks
@@ -6037,6 +6154,27 @@ mod tests {
 
         content.scroll_back.update(240.0, 600.0, 2000.0);
         assert!(content.scroll_back().shown());
+    }
+
+    #[test]
+    fn initialize_list_leaves_modpack_filters_empty() {
+        let mut packs_session = ContentSession {
+            kind: RemoteKind::Packs,
+            ..Default::default()
+        };
+        initialize_list(
+            &mut packs_session,
+            "packs:modrinth",
+            &instance::InstanceRuntime {
+                minecraft: "1.21.1".into(),
+                mod_loader_type: Some(instance::ModLoaderType::Fabric),
+                mod_loader_version: Some("0.16.0".into()),
+            },
+        );
+        assert!(packs_session.form.loaders.is_empty());
+        assert!(packs_session.form.versions.is_empty());
+        assert!(packs_session.form.categories.is_empty());
+        assert!(!packs_session.form.favorites_only);
     }
 
     #[test]

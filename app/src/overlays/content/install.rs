@@ -53,8 +53,7 @@ pub(crate) async fn install_local(
     Ok(())
 }
 
-/// Downloads a specific user-chosen [`RemoteVersion`] into the instance (or
-/// launcher modpacks directory).
+/// Downloads a specific user-chosen [`RemoteVersion`] into the instance.
 ///
 /// When `replace_files` is non-empty (version switch or upgrade), the previous
 /// files are removed only after the new file has finished downloading so an
@@ -69,14 +68,14 @@ pub(crate) async fn install_version(
 ) -> Result<(), String> {
     task.update(TaskStage::Preparing, TaskProgress::Indeterminate);
 
-    let target_dir = if detail.kind == RemoteKind::Packs {
-        storage::LOCATIONS.launcher.root.join("modpacks")
-    } else {
-        storage::LOCATIONS
-            .instances
-            .get_instance_root(instance_id)
-            .join(detail.kind.folder())
-    };
+    let folder = detail
+        .kind
+        .folder()
+        .ok_or_else(|| "modpacks must be imported as instances".to_owned())?;
+    let target_dir = storage::LOCATIONS
+        .instances
+        .get_instance_root(instance_id)
+        .join(folder);
 
     let url = resolve_download_url(detail.platform, &detail.id, version).await?;
     let target_file = target_dir.join(&version.file_name);
@@ -147,6 +146,112 @@ pub(crate) async fn install_version(
     Ok(())
 }
 
+/// Downloads a modpack archive into a temporary directory and imports it as a
+/// new instance named `pack_name` (falling back to the manifest name when
+/// empty). The temporary archive is removed on completion, failure, or task
+/// cancellation.
+pub(crate) async fn import_modpack_version(
+    detail: &OpenDetail,
+    version: &RemoteVersion,
+    pack_name: &str,
+    config: config::Config,
+    task: TaskHandle,
+) -> Result<(), String> {
+    task.update(TaskStage::Preparing, TaskProgress::Indeterminate);
+
+    let url = resolve_download_url(detail.platform, &detail.id, version).await?;
+    let temp_dir = storage::LOCATIONS
+        .launcher
+        .temp
+        .join(format!("modpack-import-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&temp_dir).map_err(|error| error.to_string())?;
+    let _cleanup = TempDirGuard(temp_dir.clone());
+
+    let archive_path = temp_dir.join(sanitized_archive_name(&version.file_name, detail.platform));
+    let task_type = match detail.platform {
+        Platform::Modrinth => download::DownloadTaskType::ModrinthMod,
+        Platform::CurseForge => download::DownloadTaskType::CurseforgeMod,
+    };
+    let download_task = make_task(
+        &url,
+        &archive_path,
+        version.file_size,
+        version.checksum.clone(),
+        task_type,
+    );
+
+    let progress = DownloadState::default();
+    let reporter = shared::ChangeReporter::new({
+        let task = task.clone();
+        let sink: shared::Sink<DownloadSnapshot> = std::sync::Arc::new(move |snapshot| {
+            let (stage, progress) = crate::services::tasks::progress::download(&snapshot);
+            task.update(stage, progress);
+        });
+        sink
+    });
+    download::progress::watch(
+        &progress,
+        |snapshot| reporter.report(snapshot),
+        download::download_concurrent(vec![download_task], &progress, config.download.clone()),
+    )
+    .await
+    .map_err(|error| error.to_string())?;
+
+    task.update(TaskStage::Preparing, TaskProgress::Indeterminate);
+    let inspect_path = archive_path.clone();
+    let source =
+        crate::support::runtime::spawn_blocking(move || instance_import::inspect(&inspect_path))
+            .await
+            .map_err(|error| error.to_string())?
+            .map_err(|error| error.to_string())?;
+
+    let plan = instance_import::resolve(source)
+        .await
+        .map_err(|error| error.to_string())?;
+
+    let on_created: shared::Sink<String> = std::sync::Arc::new(|id| {
+        log::info!("created instance '{id}' from modpack");
+    });
+    crate::services::instance_import::import(plan, pack_name, config, task.clone(), on_created)
+        .await
+        .map_err(|error| error.to_string())?;
+
+    task.update(TaskStage::Finalizing, TaskProgress::Indeterminate);
+    Ok(())
+}
+
+/// Removes a temporary modpack download directory when dropped, including on
+/// task cancellation or early error return.
+struct TempDirGuard(PathBuf);
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::remove_dir_all(&self.0)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            log::warn!(
+                "failed to remove temporary modpack directory {}: {error}",
+                self.0.display()
+            );
+        }
+    }
+}
+
+fn sanitized_archive_name(raw: &str, platform: Platform) -> String {
+    let candidate = raw
+        .rsplit(['/', '\\'])
+        .next()
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && *name != "." && *name != "..");
+    match candidate {
+        Some(name) => name.to_owned(),
+        None => match platform {
+            Platform::Modrinth => "modpack.mrpack".to_owned(),
+            Platform::CurseForge => "modpack.zip".to_owned(),
+        },
+    }
+}
+
 async fn resolve_download_url(
     platform: Platform,
     project_id: &str,
@@ -201,16 +306,14 @@ pub(crate) async fn install(
         .and_then(|runtime| runtime.mod_loader_type.as_ref())
         .map(|loader| loader.to_string().to_lowercase());
 
-    // A modpack is not installed into the instance; it goes into the launcher's
-    // own `modpacks` folder.
-    let target_dir = if detail.kind == RemoteKind::Packs {
-        storage::LOCATIONS.launcher.root.join("modpacks")
-    } else {
-        storage::LOCATIONS
-            .instances
-            .get_instance_root(instance_id)
-            .join(detail.kind.folder())
-    };
+    let folder = detail
+        .kind
+        .folder()
+        .ok_or_else(|| "modpacks must be imported as instances".to_owned())?;
+    let target_dir = storage::LOCATIONS
+        .instances
+        .get_instance_root(instance_id)
+        .join(folder);
 
     let (download_task, version_id) = match detail.platform {
         Platform::Modrinth => {
@@ -499,7 +602,47 @@ pub(crate) fn pick_modrinth_version<'a>(
 mod tests {
     use serde_json::json;
 
-    use super::pick_modrinth_version;
+    use super::{TempDirGuard, pick_modrinth_version, sanitized_archive_name};
+    use crate::overlays::content::model::Platform;
+
+    #[test]
+    fn sanitized_archive_name_strips_paths_and_falls_back() {
+        assert_eq!(
+            sanitized_archive_name("pack-1.0.mrpack", Platform::Modrinth),
+            "pack-1.0.mrpack"
+        );
+        assert_eq!(
+            sanitized_archive_name("../../evil/pack.zip", Platform::CurseForge),
+            "pack.zip"
+        );
+        assert_eq!(
+            sanitized_archive_name("a\\b\\pack.mrpack", Platform::Modrinth),
+            "pack.mrpack"
+        );
+        assert_eq!(
+            sanitized_archive_name("..", Platform::CurseForge),
+            "modpack.zip"
+        );
+        assert_eq!(
+            sanitized_archive_name("", Platform::Modrinth),
+            "modpack.mrpack"
+        );
+    }
+
+    #[test]
+    fn temp_dir_guard_removes_scratch_directory_on_drop() {
+        let dir =
+            std::env::temp_dir().join(format!("conic-modpack-guard-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        std::fs::write(dir.join("pack.mrpack"), b"data").expect("write dummy archive");
+
+        {
+            let _guard = TempDirGuard(dir.clone());
+            assert!(dir.exists());
+        }
+
+        assert!(!dir.exists());
+    }
 
     #[test]
     fn pick_modrinth_version_falls_back_to_compatible_loader_and_prefers_native() {

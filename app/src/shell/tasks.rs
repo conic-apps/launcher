@@ -11,6 +11,23 @@ impl App {
         use shared::task::{TaskEvent, TaskOutcome, TaskTarget};
 
         let removed = matches!(&event, TaskEvent::Removed { .. });
+        let imported_instance = match &event {
+            TaskEvent::Updated(snapshot)
+                if snapshot.spec.kind == shared::task::TaskKind::InstanceImport =>
+            {
+                match &snapshot.spec.target {
+                    TaskTarget::Instance { instance_id } => {
+                        let prev = self
+                            .services
+                            .tasks
+                            .activate(u64::try_from(snapshot.id).unwrap_or_default());
+                        (prev.as_ref() != Some(&snapshot.spec.target)).then(|| instance_id.clone())
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
         let completed = match &event {
             TaskEvent::Removed {
                 id,
@@ -29,6 +46,13 @@ impl App {
             follow.push(Task::done(Message::Screens(ScreenMessage::LaunchFlow(
                 crate::screens::launch::controller::Message::TryStart,
             ))));
+        }
+        if let Some(instance_id) = imported_instance {
+            if self.overlays.content_open {
+                follow.push(self.screens.reload_instances());
+            } else {
+                follow.push(self.screens.reload_selecting(instance_id));
+            }
         }
         if removed {
             follow.push(self.screens.reload_instances());
