@@ -142,7 +142,7 @@ fn window_icon() -> Option<iced::window::Icon> {
 
     #[cfg(not(target_os = "macos"))]
     {
-        let image = match image::load_from_memory(include_bytes!("assets/images/app-icon.png")) {
+        let image = match image::load_from_memory(crate::assets::APP_ICON_PNG) {
             Ok(image) => image.into_rgba8(),
             Err(error) => {
                 log::warn!(target: "shell", "failed to decode window icon: {error}");
