@@ -126,27 +126,23 @@ pub struct MusicBinding {
     /// Whether that drag stopped the music, so the release only restores what it
     /// stopped.
     drag_paused_playback: bool,
+    /// The ratio the pointer last dragged to, kept so the progress bar and clock
+    /// follow the pointer smoothly while the worker decodes the seek.
+    drag_ratio: Option<f32>,
 }
 
 impl MusicBinding {
-    /// Creates the player, gives it the configured volume, restores the session
-    /// and projects it.
+    /// Creates the binding and, when background music is enabled, opens the
+    /// player, applies the configured volume, restores the session and projects
+    /// it.
     ///
-    /// `music::Player::new` opens the output device, so a failure is logged and
-    /// leaves an empty playlist rather than taking the launcher down.
+    /// Leaving the player unopened while music is disabled avoids opening an
+    /// audio device (and its backend stream) when the feature is off.
     pub fn new(shared: &mut Shared) -> Self {
-        let player = match music::Player::new() {
-            Ok(player) => Some(player),
-            Err(error) => {
-                log::error!("background music is unavailable: {error}");
-                None
-            }
-        };
-
         let mut binding = Self {
             panel_open: false,
             playlist_open: false,
-            player,
+            player: None,
             bars: BarLevels::default(),
             playlist: None,
             volume: None,
@@ -157,18 +153,48 @@ impl MusicBinding {
             ticking: false,
             dragging: false,
             drag_paused_playback: false,
+            drag_ratio: None,
         };
 
-        binding.apply_volume(shared.config.music.main_volumn, false);
-        if let Some(player) = binding.player.as_ref() {
-            player.restore_session(
-                shared.config.music.enabled,
-                shared.config.music.resume_on_startup,
-            );
+        if shared.config.music.enabled {
+            binding.ensure_player(shared, shared.config.music.resume_on_startup);
         }
         binding.apply(shared);
 
         binding
+    }
+
+    /// Opens the player on demand if it is not already open, applies the active
+    /// volume and FFT size, and restores the saved session.
+    fn ensure_player(&mut self, shared: &Shared, resume_on_startup: bool) {
+        if self.player.is_some() {
+            return;
+        }
+
+        let player = match music::Player::new() {
+            Ok(player) => player,
+            Err(error) => {
+                log::error!("background music is unavailable: {error}");
+                return;
+            }
+        };
+
+        let bar_count = self.bars.bar_count();
+        if bar_count > 0 {
+            player.set_fft_size(BarLevels::fft_size_for_bars(bar_count));
+        }
+
+        self.player = Some(player);
+        let volume = if self.focused {
+            shared.config.music.main_volumn
+        } else {
+            shared.config.music.main_volumn_background
+        };
+        self.apply_volume(volume, false);
+
+        if let Some(player) = self.player.as_ref() {
+            player.restore_session(shared.config.music.enabled, resume_on_startup);
+        }
     }
 
     /// The 60Hz clock, while it is worth running.
@@ -203,7 +229,12 @@ impl MusicBinding {
             Message::ToggleShuffle => self.with_player(shared, music::Player::toggle_shuffle),
             Message::CycleRepeat => self.with_player(shared, music::Player::cycle_repeat),
             Message::SeekRatio(ratio) => {
+                if shared.music.duration <= 0.0 || !ratio.is_finite() {
+                    return Task::none();
+                }
+                let ratio = ratio.clamp(0.0, 1.0);
                 self.begin_drag(shared);
+                self.drag_ratio = Some(ratio);
                 if let Some(player) = self.player.as_ref() {
                     player.seek_ratio(f64::from(ratio));
                 }
@@ -212,6 +243,9 @@ impl MusicBinding {
             Message::EndDrag => self.end_drag(shared),
             Message::OpenMusicFolder => {
                 let path = storage::LOCATIONS.launcher.music.clone();
+                if let Err(error) = std::fs::create_dir_all(&path) {
+                    log::warn!("failed to create the music folder: {error}");
+                }
                 if let Err(error) = open::that_detached(path) {
                     log::warn!("failed to open the music folder: {error}");
                 }
@@ -219,11 +253,23 @@ impl MusicBinding {
             Message::ClosePanel => self.close_panel(shared),
             Message::TogglePlaylist => {
                 self.playlist_open = !self.playlist_open;
+                if self.playlist_open
+                    && let Some(player) = self.player.as_ref()
+                {
+                    player.refresh_tracks();
+                }
                 self.apply(shared);
             }
             Message::TogglePanel => {
-                self.panel_open = !self.panel_open;
-                self.apply(shared);
+                if self.panel_open {
+                    self.close_panel(shared);
+                } else {
+                    self.panel_open = true;
+                    if let Some(player) = self.player.as_ref() {
+                        player.refresh_tracks();
+                    }
+                    self.apply(shared);
+                }
             }
             Message::Resized(bar_count) => {
                 self.bars.resize(bar_count);
@@ -256,32 +302,46 @@ impl MusicBinding {
             shared.config.music.main_volumn_background
         };
         self.apply_volume(volume, true);
+        if focused
+            && self.panel_open
+            && let Some(player) = self.player.as_ref()
+        {
+            player.refresh_tracks();
+        }
         self.apply(shared);
     }
 
-    /// Reacts to a settings change: the two volumes, and the switch that stops
-    /// the music outright.
+    /// Reacts to a settings change: the two volumes, and the switch that enables
+    /// or stops the music outright.
     ///
-    /// Turning the music off pauses it *and* closes the panel, so the overlay
-    /// cannot be left open over a player that is not playing.
+    /// Turning the music off pauses it, releases the output device and closes
+    /// the panel; turning it back on re-opens the player paused on the saved
+    /// track.
     pub fn config_changed(&mut self, shared: &mut Shared) {
         let enabled = shared.config.music.enabled;
-        let volume = if self.focused {
-            shared.config.music.main_volumn
+        if enabled {
+            if self.player.is_none() {
+                self.ensure_player(shared, false);
+            } else {
+                let volume = if self.focused {
+                    shared.config.music.main_volumn
+                } else {
+                    shared.config.music.main_volumn_background
+                };
+                self.apply_volume(volume, false);
+            }
         } else {
-            shared.config.music.main_volumn_background
-        };
-        self.apply_volume(volume, false);
-
-        if !enabled {
-            // A drag still in flight ends first, so the pause is what the player
-            // is left with.
-            self.end_drag(shared);
-            if let Some(player) = self.player.as_ref() {
+            self.dragging = false;
+            self.drag_paused_playback = false;
+            self.drag_ratio = None;
+            if let Some(player) = self.player.take() {
                 player.pause();
             }
+            self.playlist = None;
+            self.volume = None;
             self.panel_open = false;
             self.playlist_open = false;
+            shared.music = Music::default();
         }
 
         self.apply(shared);
@@ -315,6 +375,7 @@ impl MusicBinding {
     /// Ends a drag; safe to call when no drag is in flight.
     fn end_drag(&mut self, shared: &mut Shared) {
         self.dragging = false;
+        self.drag_ratio = None;
 
         if std::mem::take(&mut self.drag_paused_playback)
             && let Some(player) = self.player.as_ref()
@@ -379,6 +440,16 @@ impl MusicBinding {
             self.playlist = Some(Arc::clone(&snapshot.tracks));
         }
 
+        let (display_time, display_progress) = match self.drag_ratio {
+            Some(ratio) if self.dragging && snapshot.duration > 0.0 => {
+                (f64::from(ratio) * snapshot.duration, ratio)
+            }
+            _ => (
+                snapshot.current_time,
+                progress(snapshot.current_time, snapshot.duration),
+            ),
+        };
+
         // The visualizer draws only while a track is playing.
         let live = snapshot.current_track().is_some() && snapshot.is_playing;
         let music = &mut shared.music;
@@ -387,11 +458,11 @@ impl MusicBinding {
         music.shuffle = snapshot.shuffle;
         music.repeat = snapshot.repeat;
         music.buffering = snapshot.buffering;
-        music.current_time = snapshot.current_time;
+        music.current_time = display_time;
         music.duration = snapshot.duration;
-        music.current_time_text = format_time(snapshot.current_time);
+        music.current_time_text = format_time(display_time);
         music.duration_text = format_time(snapshot.duration);
-        music.progress = progress(snapshot.current_time, snapshot.duration);
+        music.progress = display_progress;
         music.live = live;
         if !live {
             // The idle branch draws its own baseline, so the levels of the last
@@ -549,6 +620,7 @@ mod tests {
             ticking: false,
             dragging: false,
             drag_paused_playback: false,
+            drag_ratio: None,
         }
     }
 
@@ -668,14 +740,17 @@ mod tests {
     fn a_drag_only_stops_what_was_playing() {
         let mut binding = binding();
         let mut shared = shared();
+        shared.music.duration = 120.0;
 
         // Nothing is playing, so a seek is a seek and the release has nothing to
         // put back.
         let _ = binding.update(Message::SeekRatio(0.5), &mut shared);
         assert!(binding.dragging);
+        assert_eq!(binding.drag_ratio, Some(0.5));
         assert!(!binding.drag_paused_playback);
         let _ = binding.update(Message::EndDrag, &mut shared);
         assert!(!binding.dragging);
+        assert_eq!(binding.drag_ratio, None);
 
         // A second change within one drag neither re-pauses nor re-marks it.
         shared.music.playing = true;
@@ -683,6 +758,39 @@ mod tests {
         assert!(binding.drag_paused_playback);
         let _ = binding.update(Message::SeekRatio(0.75), &mut shared);
         assert!(binding.drag_paused_playback);
+        assert_eq!(binding.drag_ratio, Some(0.75));
+    }
+
+    #[test]
+    fn seeking_without_a_loaded_duration_does_not_start_a_drag() {
+        let mut binding = binding();
+        let mut shared = shared();
+
+        let _ = binding.update(Message::SeekRatio(0.5), &mut shared);
+
+        assert!(!binding.dragging);
+        assert_eq!(binding.drag_ratio, None);
+    }
+
+    #[test]
+    fn toggling_the_panel_closed_also_closes_the_playlist_and_ends_a_drag() {
+        let mut binding = binding();
+        let mut shared = shared();
+        shared.music.duration = 100.0;
+        shared.music.playing = true;
+
+        let _ = binding.update(Message::TogglePanel, &mut shared);
+        let _ = binding.update(Message::TogglePlaylist, &mut shared);
+        let _ = binding.update(Message::SeekRatio(0.4), &mut shared);
+        assert!(binding.panel_open());
+        assert!(binding.playlist_open());
+        assert!(binding.dragging);
+
+        let _ = binding.update(Message::TogglePanel, &mut shared);
+        assert!(!binding.panel_open());
+        assert!(!binding.playlist_open());
+        assert!(!binding.dragging);
+        assert!(!binding.drag_paused_playback);
     }
 
     #[test]

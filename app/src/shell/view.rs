@@ -225,11 +225,13 @@ impl App {
             .layers
             .active(OverlaySlot::Music, self.overlays.music.panel_open())
             .then(|| {
+                let overlay_height =
+                    (window_size.height - crate::window::title_bar::HEIGHT).max(0.0);
                 crate::overlays::music_player::MusicPlayerOverlay::from_music(
                     &self.shared.music,
                     self.overlays.music.panel_open(),
                     self.overlays.music.playlist_open(),
-                    window_size.height,
+                    overlay_height,
                 )
                 .view(tokens)
                 .map(|inner| {

@@ -50,6 +50,7 @@ iced_core=warn,iced_runtime=warn,iced_graphics=warn,iced_futures=warn,\
 wgpu=warn,wgpu_core=warn,wgpu_hal=warn,wgpu_types=warn,naga=warn,\
 cosmic_text=warn,fontdb=warn,\
 winit=warn,calloop=warn,smithay_client_toolkit=warn,sctk=warn,zbus=warn,\
+pulseaudio=warn,\
 tracing=warn,tracing::span=off";
 
 fn default_filter(level: &str) -> String {

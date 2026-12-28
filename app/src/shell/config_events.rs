@@ -6,6 +6,7 @@ use super::*;
 use iced::Task;
 impl App {
     pub(crate) fn config_changed(&mut self) -> Task<Message> {
+        self.overlays.music.config_changed(&mut self.shared);
         let task = self
             .services
             .config

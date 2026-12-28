@@ -6,45 +6,39 @@
 //! popup beneath it.
 //!
 //! The overlay takes its values as fields of [`MusicPlayerOverlay`] and reports
-//! each control as its own [`Message`]. The transport rules around a seek (pause on
-//! press, restore on release) are the caller's: it knows whether the music was
-//! playing.
-//!
-//! iced cannot express:
-//!
-//! * Per-element opacity and subtree scale for the entrance: keep the element
-//!   mounted for as long as [`MusicPlayerOverlay::open`] says.
-//! * The playlist's height clamp against the window height, which a widget cannot
-//!   measure. Pass it in with [`MusicPlayerOverlay::window_height`]; without it the
-//!   320px cap stands alone.
-//! * A press callback on a slider, which has only change and release events, so
-//!   [`Message::SeekRatio`] arrives first: pause there and resume on
-//!   [`Message::EndDrag`].
-//!
-//! Limitations:
-//!
-//! * A button's content cannot be restyled by its status, so the hover ink change
-//!   on player buttons and playlist rows does not animate; the background still
-//!   reports the hover.
-//! * [`Shadow`] has no spread and no per-flavor blur.
+//! each control as its own [`Message`]. The transport rules around a seek (pause
+//! on press, restore on release) belong to the caller, which knows whether the
+//! music was playing.
 
 use std::time::Duration;
 
-use crate::graphics::motion::cubic_bezier;
-use iced::animation::Easing;
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::svg as core_svg;
+use iced::advanced::text::{Shaping, Wrapping};
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Shell, Widget};
+use iced::animation::{Animation, Easing};
 use iced::font::Weight;
+use iced::time::Instant;
 use iced::widget::Animate;
-use iced::widget::button;
-use iced::widget::slider::{Handle, HandleShape, Rail, Style as SliderStyle};
-use iced::widget::{column, container, mouse_area, opaque, row, space, stack, text};
-use iced::{Background, Border, Color, Element, Font, Length, Padding, Shadow, Vector, alignment};
+use iced::widget::{
+    column, container, mouse_area, opaque, rich_text, row, space, span, stack, text,
+};
+use iced::{
+    Background, Border, Color, Element, Event, Font, Length, Padding, Point, Rectangle, Shadow,
+    Size, Theme, Vector, alignment, mouse, window,
+};
 
+use crate::graphics::icons;
+use crate::graphics::motion::{EASE, cubic_bezier};
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::{AppIcon, ScrollView};
+use crate::graphics::widgets::{AppIcon, Reveal, ScrollView};
 
 const CARD_ENTER: Duration = Duration::from_millis(300);
 const CARD_LEAVE: Duration = Duration::from_millis(180);
 const PANEL_LEAVE: Duration = Duration::from_millis(300);
+const CONTROL_FADE: Duration = Duration::from_millis(120);
 
 fn card_enter_curve(x: f32) -> f32 {
     cubic_bezier(0.34, 1.56, 0.64, 1.0, x)
@@ -75,8 +69,10 @@ const CARD_SHADOW_BLUR: f32 = 24.0;
 /// The border's alpha factor.
 const BORDER_ALPHA: f32 = 0.5;
 
-/// The progress bar's height, radius and track alpha factor.
+/// The progress bar's visual track height, hit band height, radius and alpha
+/// factors.
 const TRACK_HEIGHT: f32 = 4.0;
+const TRACK_HIT_HEIGHT: f32 = 13.0;
 const TRACK_RADIUS: f32 = 4.0;
 const TRACK_ALPHA: f32 = 0.8;
 
@@ -91,16 +87,24 @@ const BUTTON_RADIUS: f32 = 10.0;
 const BUTTON_ICON: f32 = 18.0;
 const BUTTON_PRIMARY_ICON: f32 = 24.0;
 
-/// The transparency amount of the hover and press wash.
-const BUTTON_HOVER_ALPHA: f32 = 0.7;
+/// The opacity of hover and press fills (`transparentize(0.3)` = 70% opaque).
+const CONTROL_WASH_ALPHA: f32 = 0.7;
 
 /// The playlist's maximum height.
 const PLAYLIST_MAX_HEIGHT: f32 = 320.0;
 
-/// The playlist row height, empty-state height and inset around the items.
+/// The playlist row height, empty-state height and inset around track items.
 const PLAYLIST_ROW_HEIGHT: f32 = 26.0;
-const PLAYLIST_EMPTY_HEIGHT: f32 = 36.0;
+const PLAYLIST_EMPTY_HEIGHT: f32 = 124.0;
 const PLAYLIST_INSET: f32 = 12.0;
+
+/// The empty-playlist placeholder's icon, typography and spacing.
+const EMPTY_ICON_SIZE: f32 = 32.0;
+const EMPTY_TITLE_SIZE: f32 = 13.0;
+const EMPTY_HINT_SIZE: f32 = 12.0;
+const EMPTY_HINT_WIDTH: f32 = 264.0;
+const EMPTY_COPY_SPACING: f32 = 4.0;
+const EMPTY_SECTION_SPACING: f32 = 8.0;
 
 /// The playlist card's padding.
 const PLAYLIST_PADDING: f32 = 8.0;
@@ -113,7 +117,7 @@ const TIME_SIZE: f32 = 11.0;
 /// padding.
 const TRACK_INFO_HEIGHT: f32 = 34.0;
 const PROGRESS_HEIGHT: f32 = 19.0;
-const PROGRESS_PADDING_BOTTOM: f32 = 8.0;
+const PROGRESS_PADDING_BOTTOM: f32 = 6.0;
 
 /// The controls row's height and spacing.
 const CONTROLS_HEIGHT: f32 = 40.0;
@@ -128,8 +132,17 @@ const PLAYLIST_ITEM_RADIUS: f32 = 8.0;
 fn no_music() -> &'static str {
     crate::localization::music::music_player_overlay::no_music()
 }
-fn nothing_here() -> &'static str {
-    crate::localization::music::music_player_overlay::nothing_here()
+fn empty_playlist() -> &'static str {
+    crate::localization::music::music_player_overlay::empty_playlist()
+}
+fn empty_playlist_hint() -> &'static str {
+    crate::localization::music::music_player_overlay::empty_playlist_hint()
+}
+fn empty_playlist_hint_link() -> &'static str {
+    crate::localization::music::music_player_overlay::empty_playlist_hint_link()
+}
+fn empty_playlist_hint_end() -> &'static str {
+    crate::localization::music::music_player_overlay::empty_playlist_hint_end()
 }
 
 /// The accessible and transport labels, translated.
@@ -158,7 +171,7 @@ fn pause() -> &'static str {
     crate::localization::music::music_player_overlay::pause()
 }
 
-/// One player control.
+/// One player control with 120ms animated background wash and hover ink.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerButton {
     icon: &'static str,
@@ -223,60 +236,225 @@ impl PlayerButton {
         tokens: Tokens,
         on_press: Message,
     ) -> Element<'a, Message> {
-        let ink = if self.primary || self.on {
-            tokens.mauve
-        } else {
-            tokens.subtext_0
-        };
         let icon_size = if self.primary {
             BUTTON_PRIMARY_ICON
         } else {
             BUTTON_ICON
         };
-        let icon = AppIcon::new(tokens, self.icon).size(icon_size).color(ink);
+        let handle = icons::variant_handle(self.icon, None, false, icon_size);
 
-        button(
-            container(icon)
-                .center_x(Length::Fill)
-                .center_y(Length::Fill),
-        )
-        .width(Length::Fixed(self.size))
-        .height(Length::Fixed(self.size))
-        .padding(0)
-        .style(move |_, status| button_style(tokens, status))
-        .on_press(on_press)
-        .into()
+        Element::new(PlayerButtonWidget {
+            tokens,
+            handle,
+            size: self.size,
+            icon_size,
+            accented: self.primary || self.on,
+            on_press,
+        })
     }
 }
 
-/// The background wash for the pointer status.
-fn button_style(tokens: Tokens, status: button::Status) -> button::Style {
-    let background = match status {
-        button::Status::Pressed => Some(Background::Color(transparentize(
-            tokens.overlay_0,
-            BUTTON_HOVER_ALPHA,
-        ))),
-        button::Status::Hovered => Some(Background::Color(transparentize(
-            tokens.surface_2,
-            BUTTON_HOVER_ALPHA,
-        ))),
-        button::Status::Active | button::Status::Disabled => None,
-    };
+struct PlayerButtonWidget<Message> {
+    tokens: Tokens,
+    handle: Option<core_svg::Handle>,
+    size: f32,
+    icon_size: f32,
+    accented: bool,
+    on_press: Message,
+}
 
-    button::Style {
-        background,
-        text_color: tokens.text,
-        border: Border {
-            radius: BUTTON_RADIUS.into(),
-            width: 0.0,
-            color: Color::TRANSPARENT,
-        },
-        shadow: Shadow::default(),
-        snap: false,
+#[derive(Debug)]
+struct ControlAnimState {
+    hovered: bool,
+    pressed: bool,
+    hover: Animation<f32>,
+    press: Animation<f32>,
+    hover_value: f32,
+    press_value: f32,
+    hover_target: f32,
+    press_target: f32,
+}
+
+impl ControlAnimState {
+    fn new() -> Self {
+        Self {
+            hovered: false,
+            pressed: false,
+            hover: Animation::new(0.0).duration(CONTROL_FADE).easing(EASE),
+            press: Animation::new(0.0).duration(CONTROL_FADE).easing(EASE),
+            hover_value: 0.0,
+            press_value: 0.0,
+            hover_target: 0.0,
+            press_target: 0.0,
+        }
+    }
+
+    fn advance(&mut self, now: Instant) -> bool {
+        let hover_target = f32::from(self.hovered);
+        let press_target = f32::from(self.pressed);
+
+        if self.hover_target != hover_target {
+            self.hover_target = hover_target;
+            self.hover.go_mut(hover_target, now);
+        }
+        if self.press_target != press_target {
+            self.press_target = press_target;
+            self.press.go_mut(press_target, now);
+        }
+
+        self.hover_value = self.hover.interpolate_with(|value| value, now);
+        self.press_value = self.press.interpolate_with(|value| value, now);
+
+        self.hover.is_animating(now) || self.press.is_animating(now)
     }
 }
 
-/// One row of the playlist.
+impl<Message> Widget<Message, Theme, iced::Renderer> for PlayerButtonWidget<Message>
+where
+    Message: Clone,
+{
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fixed(self.size), Length::Fixed(self.size))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<ControlAnimState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(ControlAnimState::new())
+    }
+
+    fn layout(
+        &mut self,
+        _tree: &mut Tree,
+        _renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        layout::atomic(limits, Length::Fixed(self.size), Length::Fixed(self.size))
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        _renderer: &iced::Renderer,
+        _clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        _viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let hovered = cursor.is_over(bounds);
+        let state = tree.state.downcast_mut::<ControlAnimState>();
+
+        if state.hovered != hovered {
+            state.hovered = hovered;
+            shell.request_redraw();
+        }
+
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
+                state.pressed = true;
+                shell.request_redraw();
+                shell.capture_event();
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if state.pressed => {
+                state.pressed = false;
+                shell.request_redraw();
+                if hovered {
+                    shell.publish(self.on_press.clone());
+                }
+                shell.capture_event();
+            }
+            Event::Window(window::Event::Unfocused) if state.pressed => {
+                state.pressed = false;
+                shell.request_redraw();
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                if state.advance(*now) {
+                    shell.request_redraw();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        mouse::Interaction::None
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        _theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+    ) {
+        use iced::advanced::Renderer as _;
+        use iced::advanced::svg::Renderer as _;
+
+        let state = tree.state.downcast_ref::<ControlAnimState>();
+        let bounds = layout.bounds();
+        let tokens = self.tokens;
+
+        let hover_bg = with_alpha(tokens.surface_2, CONTROL_WASH_ALPHA * state.hover_value);
+        let press_bg = with_alpha(tokens.overlay_0, CONTROL_WASH_ALPHA);
+        let bg = mix_color(hover_bg, press_bg, state.press_value);
+
+        if bg.a > 0.0 {
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border {
+                        radius: BUTTON_RADIUS.into(),
+                        width: 0.0,
+                        color: Color::TRANSPARENT,
+                    },
+                    shadow: Shadow::default(),
+                    snap: false,
+                },
+                Background::Color(bg),
+            );
+        }
+
+        if let Some(handle) = &self.handle {
+            let ink = if self.accented {
+                tokens.mauve
+            } else {
+                mix_color(tokens.subtext_0, tokens.text, state.hover_value)
+            };
+            let icon_bounds = Rectangle {
+                x: bounds.x + (bounds.width - self.icon_size) / 2.0,
+                y: bounds.y + (bounds.height - self.icon_size) / 2.0,
+                width: self.icon_size,
+                height: self.icon_size,
+            };
+            renderer.draw_svg(
+                core_svg::Svg::new(handle.clone()).color(ink),
+                icon_bounds,
+                icon_bounds,
+            );
+        }
+    }
+}
+
+/// One row of the playlist with 120ms hover wash and hover text ink.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlaylistItem {
     name: String,
@@ -310,58 +488,390 @@ impl PlaylistItem {
         tokens: Tokens,
         on_press: Message,
     ) -> Element<'static, Message> {
-        let color = if self.playing {
-            tokens.blue
-        } else {
-            tokens.subtext_0
-        };
-        let label = text(self.name.clone())
-            .size(PLAYLIST_ITEM_SIZE)
-            .color(color);
-
-        button(
-            container(label)
-                .width(Length::Fill)
-                .padding(Padding::ZERO.horizontal(PLAYLIST_ITEM_PADDING))
-                .align_y(alignment::Vertical::Center)
-                .height(Length::Fixed(PLAYLIST_ROW_HEIGHT)),
+        // Leave colour unset so `PlaylistItemWidget::draw` can animate it via
+        // `renderer::Style::text_color`.
+        let label = container(
+            text(self.name.clone())
+                .size(PLAYLIST_ITEM_SIZE)
+                .font(tokens.body_font())
+                .shaping(Shaping::Advanced)
+                .wrapping(Wrapping::None),
         )
         .width(Length::Fill)
         .height(Length::Fixed(PLAYLIST_ROW_HEIGHT))
-        .padding(0)
-        .style(move |_, status| playlist_item_style(tokens, status))
-        .on_press(on_press)
-        .into()
+        .padding(Padding::ZERO.horizontal(PLAYLIST_ITEM_PADDING))
+        .align_y(alignment::Vertical::Center)
+        .clip(true);
+
+        Element::new(PlaylistItemWidget {
+            tokens,
+            playing: self.playing,
+            content: label.into(),
+            on_press,
+        })
     }
 }
 
-/// The hover wash for the row.
-fn playlist_item_style(tokens: Tokens, status: button::Status) -> button::Style {
-    let background = match status {
-        button::Status::Hovered | button::Status::Pressed => {
-            Some(Background::Color(transparentize(tokens.surface_1, 0.7)))
+struct PlaylistItemWidget<Message> {
+    tokens: Tokens,
+    playing: bool,
+    content: Element<'static, Message>,
+    on_press: Message,
+}
+
+impl<Message> Widget<Message, Theme, iced::Renderer> for PlaylistItemWidget<Message>
+where
+    Message: Clone,
+{
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(PLAYLIST_ROW_HEIGHT))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.content)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.content));
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<ControlAnimState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(ControlAnimState::new())
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let size = limits.resolve(Length::Fill, Length::Fixed(PLAYLIST_ROW_HEIGHT), Size::ZERO);
+        let child = self.content.as_widget_mut().layout(
+            &mut tree.children[0],
+            renderer,
+            &layout::Limits::new(size, size),
+        );
+
+        layout::Node::with_children(size, vec![child])
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        if let Some(child) = layout.children().next() {
+            self.content
+                .as_widget_mut()
+                .operate(&mut tree.children[0], child, renderer, operation);
         }
-        button::Status::Active | button::Status::Disabled => None,
-    };
+    }
 
-    button::Style {
-        background,
-        text_color: tokens.text,
-        border: Border {
-            radius: PLAYLIST_ITEM_RADIUS.into(),
-            width: 0.0,
-            color: Color::TRANSPARENT,
-        },
-        shadow: Shadow::default(),
-        snap: false,
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        _renderer: &iced::Renderer,
+        _clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        _viewport: &Rectangle,
+    ) {
+        let hovered = cursor.is_over(layout.bounds());
+        let state = tree.state.downcast_mut::<ControlAnimState>();
+
+        if state.hovered != hovered {
+            state.hovered = hovered;
+            shell.request_redraw();
+        }
+
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
+                state.pressed = true;
+                shell.capture_event();
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if state.pressed => {
+                state.pressed = false;
+                if hovered {
+                    shell.publish(self.on_press.clone());
+                }
+                shell.capture_event();
+            }
+            Event::Window(window::Event::Unfocused) if state.pressed => {
+                state.pressed = false;
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                if state.advance(*now) {
+                    shell.request_redraw();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        mouse::Interaction::None
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        use iced::advanced::Renderer as _;
+
+        let state = tree.state.downcast_ref::<ControlAnimState>();
+        let bounds = layout.bounds();
+        let tokens = self.tokens;
+
+        let bg = with_alpha(tokens.surface_1, CONTROL_WASH_ALPHA * state.hover_value);
+        if bg.a > 0.0 {
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border {
+                        radius: PLAYLIST_ITEM_RADIUS.into(),
+                        width: 0.0,
+                        color: Color::TRANSPARENT,
+                    },
+                    shadow: Shadow::default(),
+                    snap: false,
+                },
+                Background::Color(bg),
+            );
+        }
+
+        let ink = if self.playing {
+            tokens.blue
+        } else {
+            mix_color(tokens.subtext_0, tokens.text, state.hover_value)
+        };
+
+        if let Some(child) = layout.children().next() {
+            self.content.as_widget().draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                &renderer::Style { text_color: ink },
+                child,
+                cursor,
+                viewport,
+            );
+        }
     }
 }
 
-/// Scales the alpha by `1 - amount`.
-fn transparentize(color: Color, amount: f32) -> Color {
+/// Interactive playback progress bar: 4px rounded rail centred in a comfortable
+/// hit band, reporting seek ratios on press/drag and [`Message::EndDrag`] on
+/// release.
+struct ProgressBar {
+    tokens: Tokens,
+    progress: f32,
+    buffering: bool,
+    seekable: bool,
+}
+
+#[derive(Debug, Default)]
+struct ProgressState {
+    dragging: bool,
+}
+
+impl ProgressBar {
+    fn ratio_at(x: f32, bounds: Rectangle) -> f32 {
+        if bounds.width <= 0.0 {
+            return 0.0;
+        }
+        ((x - bounds.x) / bounds.width).clamp(0.0, 1.0)
+    }
+}
+
+impl Widget<Message, Theme, iced::Renderer> for ProgressBar {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(TRACK_HIT_HEIGHT))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<ProgressState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(ProgressState::default())
+    }
+
+    fn layout(
+        &mut self,
+        _tree: &mut Tree,
+        _renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        layout::atomic(limits, Length::Fill, Length::Fixed(TRACK_HIT_HEIGHT))
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        _renderer: &iced::Renderer,
+        _clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        _viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let state = tree.state.downcast_mut::<ProgressState>();
+
+        if !self.seekable && state.dragging {
+            state.dragging = false;
+            shell.publish(Message::EndDrag);
+            return;
+        }
+
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+                if self.seekable && cursor.is_over(bounds) =>
+            {
+                if let Some(point) = cursor.position_over(bounds) {
+                    state.dragging = true;
+                    shell.publish(Message::SeekRatio(Self::ratio_at(point.x, bounds)));
+                    shell.capture_event();
+                }
+            }
+            Event::Mouse(mouse::Event::CursorMoved { .. }) if state.dragging => {
+                if let Some(point) = cursor.land().position() {
+                    shell.publish(Message::SeekRatio(Self::ratio_at(point.x, bounds)));
+                    shell.capture_event();
+                }
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if state.dragging => {
+                state.dragging = false;
+                shell.publish(Message::EndDrag);
+                shell.capture_event();
+            }
+            Event::Window(window::Event::Unfocused) if state.dragging => {
+                state.dragging = false;
+                shell.publish(Message::EndDrag);
+            }
+            _ => {}
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        _tree: &Tree,
+        _layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+        _renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        mouse::Interaction::None
+    }
+
+    fn draw(
+        &self,
+        _tree: &Tree,
+        renderer: &mut iced::Renderer,
+        _theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+    ) {
+        use iced::advanced::Renderer as _;
+
+        let bounds = layout.bounds();
+        let tokens = self.tokens;
+        let rail_y = bounds.y + (bounds.height - TRACK_HEIGHT) / 2.0;
+        let rail = Rectangle::new(
+            Point::new(bounds.x, rail_y),
+            Size::new(bounds.width, TRACK_HEIGHT),
+        );
+
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds: rail,
+                border: Border {
+                    radius: TRACK_RADIUS.into(),
+                    width: 0.0,
+                    color: Color::TRANSPARENT,
+                },
+                shadow: Shadow::default(),
+                snap: false,
+            },
+            Background::Color(with_alpha(tokens.surface_2, TRACK_ALPHA)),
+        );
+
+        let progress = self.progress.clamp(0.0, 1.0);
+        let fill_width = bounds.width * progress;
+        if fill_width > 0.0 {
+            let fill = if self.buffering {
+                with_alpha(tokens.mauve, BUFFERING_ALPHA)
+            } else {
+                tokens.mauve
+            };
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds: Rectangle::new(
+                        Point::new(bounds.x, rail_y),
+                        Size::new(fill_width, TRACK_HEIGHT),
+                    ),
+                    border: Border {
+                        radius: TRACK_RADIUS.into(),
+                        width: 0.0,
+                        color: Color::TRANSPARENT,
+                    },
+                    shadow: Shadow::default(),
+                    snap: false,
+                },
+                Background::Color(fill),
+            );
+        }
+    }
+}
+
+/// Scales the alpha by `factor`.
+fn with_alpha(color: Color, factor: f32) -> Color {
     Color {
-        a: color.a * (1.0 - amount),
+        a: color.a * factor.clamp(0.0, 1.0),
         ..color
+    }
+}
+
+/// Linearly interpolates two colours.
+fn mix_color(from: Color, to: Color, t: f32) -> Color {
+    let t = t.clamp(0.0, 1.0);
+    Color {
+        r: from.r + (to.r - from.r) * t,
+        g: from.g + (to.g - from.g) * t,
+        b: from.b + (to.b - from.b) * t,
+        a: from.a + (to.a - from.a) * t,
     }
 }
 
@@ -373,6 +883,7 @@ pub struct MusicPlayerOverlay {
     current_time_text: String,
     duration_text: String,
     progress: f32,
+    seekable: bool,
     buffering: bool,
     playing: bool,
     shuffle: bool,
@@ -397,6 +908,7 @@ impl MusicPlayerOverlay {
             .current_time_text(music.current_time_text.clone())
             .duration_text(music.duration_text.clone())
             .progress(music.progress)
+            .seekable(music.duration > 0.0)
             .buffering(music.buffering)
             .playing(music.playing)
             .shuffle(music.shuffle)
@@ -416,6 +928,7 @@ impl Default for MusicPlayerOverlay {
             current_time_text: String::new(),
             duration_text: String::new(),
             progress: 0.0,
+            seekable: false,
             buffering: false,
             playing: false,
             shuffle: false,
@@ -461,6 +974,12 @@ impl MusicPlayerOverlay {
     /// Playback progress, `0` at the start and `1` at the end.
     pub fn progress(mut self, progress: f32) -> Self {
         self.progress = progress;
+        self
+    }
+
+    /// Whether the loaded track has a known length and accepts seeks.
+    pub fn seekable(mut self, seekable: bool) -> Self {
+        self.seekable = seekable;
         self
     }
 
@@ -526,20 +1045,22 @@ impl MusicPlayerOverlay {
             .leave_easing(Easing::EaseOutQuad)
             .into();
 
-        let mut content = column![card]
+        // Always mount the playlist in its `Reveal` wrapper so opening and
+        // closing animate smoothly over 200ms CSS `ease` without shifting the
+        // widget tree. When collapsed, `Reveal` draws nothing and lets clicks
+        // pass through to the scrim underneath.
+        let playlist = self.playlist(tokens);
+
+        let content = column![card, playlist]
             .spacing(CARD_GAP)
             .padding(OVERLAY_PADDING)
             .width(Length::Fill)
             .height(Length::Fill)
             .align_x(alignment::Horizontal::Right);
 
-        if self.playlist_open {
-            content = content.push(self.playlist(tokens));
-        }
-
-        // A press on the scrim closes the panel; each card is `opaque`, so a
-        // press on a card never reaches this layer while the empty space around
-        // them falls through to it.
+        // A press on the scrim closes the panel; each open card is `opaque`, so
+        // a press on a card never reaches this layer while empty space falls
+        // through to it.
         let scrim = mouse_area(space().width(Length::Fill).height(Length::Fill))
             .on_press(Message::ClosePanel);
 
@@ -573,51 +1094,33 @@ impl MusicPlayerOverlay {
             .size(TITLE_SIZE)
             .font(Font {
                 weight: Weight::Semibold,
-                ..Font::DEFAULT
+                ..tokens.body_font()
             })
             .color(title_color)
+            .shaping(Shaping::Advanced)
+            .wrapping(Wrapping::None)
             .width(Length::Fill)
             .align_x(alignment::Horizontal::Center);
 
-        // The title sits at the top of a 34px block.
+        // The title sits at the top of a 34px block and clips horizontally on
+        // overflow rather than wrapping into the progress row.
         let track_info = container(title)
             .width(Length::Fill)
             .height(Length::Fixed(TRACK_INFO_HEIGHT))
-            .align_y(alignment::Vertical::Top);
+            .align_y(alignment::Vertical::Top)
+            .clip(true);
 
-        let fill = if self.buffering {
-            transparentize(tokens.mauve, 1.0 - BUFFERING_ALPHA)
-        } else {
-            tokens.mauve
-        };
-        let track = transparentize(tokens.surface_2, 1.0 - TRACK_ALPHA);
-        let bar =
-            iced::widget::slider(0.0..=1.0, self.progress.clamp(0.0, 1.0), Message::SeekRatio)
-                .step(0.001f32)
-                .on_release(Message::EndDrag)
-                .width(Length::Fill)
-                .height(TRACK_HEIGHT)
-                .style(move |_, _| SliderStyle {
-                    rail: Rail {
-                        backgrounds: (Background::Color(fill), Background::Color(track)),
-                        width: TRACK_HEIGHT,
-                        border: Border {
-                            radius: TRACK_RADIUS.into(),
-                            width: 0.0,
-                            color: Color::TRANSPARENT,
-                        },
-                    },
-                    handle: Handle {
-                        shape: HandleShape::Circle { radius: 0.0 },
-                        background: Background::Color(Color::TRANSPARENT),
-                        border_width: 0.0,
-                        border_color: Color::TRANSPARENT,
-                    },
-                });
+        let bar: Element<'static, Message> = Element::new(ProgressBar {
+            tokens,
+            progress: self.progress,
+            buffering: self.buffering,
+            seekable: self.seekable,
+        });
 
         let clock = |value: &'_ str| {
             text(value.to_owned())
                 .size(TIME_SIZE)
+                .font(tokens.body_font())
                 .color(tokens.subtext_0)
         };
         let progress_area = container(
@@ -683,74 +1186,119 @@ impl MusicPlayerOverlay {
         container(body)
             .width(Length::Fixed(CARD_WIDTH))
             .height(Length::Fixed(CARD_HEIGHT))
-            .style(move |_| card_style(tokens))
+            .style(move |_| card_style(tokens, true))
             .into()
     }
 
-    /// The playlist popup around its viewport.
+    /// The playlist popup wrapped in a 200ms height+opacity reveal.
     fn playlist(&self, tokens: Tokens) -> Element<'static, Message> {
-        let mut list = column![].width(Length::Fill).spacing(0.0);
-
-        if self.tracks.is_empty() {
-            list = list.push(
-                container(
-                    text(nothing_here())
-                        .size(PLAYLIST_ITEM_SIZE)
-                        .color(tokens.overlay_0),
-                )
-                .width(Length::Fill)
-                .height(Length::Fixed(PLAYLIST_EMPTY_HEIGHT))
-                .align_x(alignment::Horizontal::Center)
-                .align_y(alignment::Vertical::Center),
-            );
+        let content: Element<'static, Message> = if self.tracks.is_empty() {
+            self.empty_playlist(tokens)
         } else {
+            let mut list = column![].width(Length::Fill).spacing(0.0);
             for (index, name) in self.tracks.iter().enumerate() {
                 list = list.push(self.track_row(tokens, index, name));
             }
-        }
+            container(list)
+                .width(Length::Fill)
+                .padding(Padding {
+                    top: 4.0,
+                    bottom: 8.0,
+                    ..Padding::ZERO
+                })
+                .into()
+        };
 
-        let inner = container(list).width(Length::Fill).padding(Padding {
-            top: 4.0,
-            bottom: 8.0,
-            ..Padding::ZERO
-        });
-
-        let card = container(ScrollView::new(tokens, inner).view())
-            .width(Length::Fixed(CARD_WIDTH - 2.0 * PLAYLIST_PADDING))
-            .padding(PLAYLIST_PADDING)
-            .height(Length::Fixed(self.playlist_height() - 2.0))
-            .style(move |_| card_style(tokens));
-
-        // The viewport keeps the card's final height while it folds open, so the
-        // shadow is not rebuilt every frame.
-        container(opaque(card))
+        let card = container(ScrollView::new(tokens, content).view())
             .width(Length::Fixed(CARD_WIDTH))
+            .padding(PLAYLIST_PADDING)
             .height(Length::Fixed(self.playlist_height()))
-            .clip(true)
+            .style(move |_| card_style(tokens, false));
+
+        // `Reveal` clips the card to the growing band and draws the drop shadow
+        // outside that clip so it is neither cut off nor rebuilt per frame.
+        Reveal::new(opaque(card), self.playlist_open && self.open)
+            .shadow(
+                Shadow {
+                    color: CARD_SHADOW,
+                    offset: Vector::ZERO,
+                    blur_radius: CARD_SHADOW_BLUR,
+                },
+                CARD_RADIUS,
+            )
+            .into()
+    }
+
+    /// The empty-folder placeholder: info icon, title and a hint whose folder
+    /// phrase opens the music folder directly.
+    fn empty_playlist(&self, tokens: Tokens) -> Element<'static, Message> {
+        let icon = AppIcon::new(tokens, "about")
+            .size(EMPTY_ICON_SIZE)
+            .color(tokens.overlay_1)
+            .view();
+
+        let title = text(empty_playlist())
+            .size(EMPTY_TITLE_SIZE)
+            .font(Font {
+                weight: Weight::Semibold,
+                ..tokens.body_font()
+            })
+            .color(with_alpha(tokens.text, 0.9))
+            .shaping(Shaping::Advanced)
+            .align_x(alignment::Horizontal::Center);
+
+        // Shrink-wrap `rich_text` inside a `max_width` container instead of
+        // giving `rich_text` a fixed width: iced's `Rich` aligns rendered text
+        // within its layout box but computes link hit-tests and underlines
+        // from unshifted paragraph coordinates, so a wider box shifts both.
+        let hint = container(
+            rich_text([
+                span(empty_playlist_hint()).color(tokens.subtext_0),
+                span(empty_playlist_hint_link()).color(tokens.blue).link(()),
+                span(empty_playlist_hint_end()).color(tokens.subtext_0),
+            ])
+            .size(EMPTY_HINT_SIZE)
+            .font(tokens.body_font())
+            .align_x(alignment::Horizontal::Center)
+            .wrapping(Wrapping::Word)
+            .on_link_click(|()| Message::OpenMusicFolder),
+        )
+        .max_width(EMPTY_HINT_WIDTH);
+
+        let body = column![
+            icon,
+            column![title, hint]
+                .spacing(EMPTY_COPY_SPACING)
+                .align_x(alignment::Horizontal::Center),
+        ]
+        .spacing(EMPTY_SECTION_SPACING)
+        .align_x(alignment::Horizontal::Center);
+
+        container(body)
+            .width(Length::Fill)
+            .height(Length::Fixed(PLAYLIST_EMPTY_HEIGHT))
+            .padding(Padding::ZERO.horizontal(12.0))
+            .align_x(alignment::Horizontal::Center)
+            .align_y(alignment::Vertical::Center)
             .into()
     }
 
     fn track_row(&self, tokens: Tokens, index: usize, name: &str) -> Element<'static, Message> {
         let playing = self.current_index == Some(index);
 
-        container(
-            PlaylistItem::new(name)
-                .playing(playing)
-                .view(tokens, Message::PlayIndex(index)),
-        )
-        .width(Length::Fill)
-        .height(Length::Fixed(PLAYLIST_ROW_HEIGHT))
-        .into()
+        PlaylistItem::new(name)
+            .playing(playing)
+            .view(tokens, Message::PlayIndex(index))
     }
 
-    /// The items plus their 4px + 8px inset, capped at the viewport's maximum.
+    /// The playlist card's height, capped at the viewport's maximum.
     fn playlist_height(&self) -> f32 {
-        let items = if self.tracks.is_empty() {
+        let content = if self.tracks.is_empty() {
             PLAYLIST_EMPTY_HEIGHT
         } else {
-            PLAYLIST_ROW_HEIGHT * self.tracks.len() as f32
+            PLAYLIST_INSET + PLAYLIST_ROW_HEIGHT * self.tracks.len() as f32
         };
-        let natural = 2.0 * PLAYLIST_PADDING + PLAYLIST_INSET + items;
+        let natural = 2.0 * PLAYLIST_PADDING + content;
         let maximum = self
             .window_height
             .map_or(PLAYLIST_MAX_HEIGHT, |height| {
@@ -762,20 +1310,24 @@ impl MusicPlayerOverlay {
     }
 }
 
-/// The base fill, the 1px hairline border at half alpha and the blurred shadow
-/// both cards share.
-fn card_style(tokens: Tokens) -> container::Style {
+/// The base fill, the 1px hairline border at half alpha and optional blurred
+/// shadow both cards share.
+fn card_style(tokens: Tokens, with_shadow: bool) -> container::Style {
     container::Style {
         background: Some(Background::Color(tokens.base)),
         border: Border {
             radius: CARD_RADIUS.into(),
             width: 1.0,
-            color: transparentize(tokens.overlay_0, BORDER_ALPHA),
+            color: with_alpha(tokens.overlay_0, BORDER_ALPHA),
         },
-        shadow: Shadow {
-            color: CARD_SHADOW,
-            offset: Vector::ZERO,
-            blur_radius: CARD_SHADOW_BLUR,
+        shadow: if with_shadow {
+            Shadow {
+                color: CARD_SHADOW,
+                offset: Vector::ZERO,
+                blur_radius: CARD_SHADOW_BLUR,
+            }
+        } else {
+            Shadow::default()
         },
         ..container::Style::default()
     }
@@ -846,6 +1398,7 @@ mod tests {
         let panel = MusicPlayerOverlay::new()
             .open(true)
             .playing(true)
+            .seekable(true)
             .playlist_open(true)
             .tracks(vec!["one".into(), "two".into()])
             .current_index(Some(1));
@@ -863,7 +1416,25 @@ mod tests {
 
         assert_eq!(
             panel.playlist_height(),
-            2.0 * PLAYLIST_PADDING + PLAYLIST_INSET + PLAYLIST_EMPTY_HEIGHT
+            2.0 * PLAYLIST_PADDING + PLAYLIST_EMPTY_HEIGHT
+        );
+    }
+
+    #[test]
+    fn card_and_playlist_share_the_same_width() {
+        let panel = MusicPlayerOverlay::new()
+            .open(true)
+            .playlist_open(true)
+            .window_height(600.0);
+        let tokens = tokens();
+
+        assert_eq!(
+            panel.card(tokens).as_widget().size().width,
+            Length::Fixed(CARD_WIDTH)
+        );
+        assert_eq!(
+            panel.playlist(tokens).as_widget().size().width,
+            Length::Fixed(CARD_WIDTH)
         );
     }
 
@@ -879,5 +1450,15 @@ mod tests {
             panel.playlist_height(),
             400.0 - 2.0 * OVERLAY_PADDING - CARD_HEIGHT - CARD_GAP
         );
+    }
+
+    #[test]
+    fn progress_bar_clamps_ratio_within_bounds() {
+        let bounds = Rectangle::new(Point::new(100.0, 10.0), Size::new(200.0, 13.0));
+        assert_eq!(ProgressBar::ratio_at(50.0, bounds), 0.0);
+        assert_eq!(ProgressBar::ratio_at(100.0, bounds), 0.0);
+        assert_eq!(ProgressBar::ratio_at(200.0, bounds), 0.5);
+        assert_eq!(ProgressBar::ratio_at(300.0, bounds), 1.0);
+        assert_eq!(ProgressBar::ratio_at(450.0, bounds), 1.0);
     }
 }

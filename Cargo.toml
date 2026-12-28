@@ -79,7 +79,9 @@ symphonia = { version = "0.5", default-features = false, features = [
     "aac",
     "alac",
 ] }
-cpal = "0.15"
+# `pulseaudio` is pure Rust (zero C deps) and only compiles on Linux/BSD, where
+# cpal tries PulseAudio / PipeWire-Pulse first and falls back to ALSA.
+cpal = { version = "0.18", features = ["pulseaudio"] }
 rustfft = "6.4"
 base64 = "0.22"
 chrono = "0.4"

@@ -548,6 +548,10 @@ impl Overlays {
             );
         }
 
+        if self.music.panel_open() {
+            return self.player(crate::overlays::music_player::Message::ClosePanel, cx);
+        }
+
         let close_content = if self.content_open {
             self.content_message(crate::overlays::content::controller::Message::Close, cx)
         } else {

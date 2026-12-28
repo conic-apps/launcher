@@ -9,16 +9,15 @@
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::rc::Rc;
 use std::sync::{
     Arc, Condvar, Mutex, MutexGuard,
-    atomic::{AtomicUsize, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
     mpsc::{Receiver, Sender, channel},
 };
 use std::time::{Duration, Instant};
 
-use cpal::StreamConfig;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::{ErrorKind, StreamConfig};
 
 use crate::MusicFile;
 use crate::analyser::{Analyser, DEFAULT_FFT_SIZE};
@@ -82,6 +81,50 @@ struct Graph {
     /// Requested `fftSize`, set by the UI thread and only applied on the audio
     /// thread, which owns the transform.
     fft_size: AtomicUsize,
+    /// The OS output stream, set once by [`Player::new`] and shared with the
+    /// worker so play/pause transitions can uncork/cork it outside the lock.
+    stream: Mutex<Option<Arc<cpal::Stream>>>,
+    /// Whether the OS output stream is currently running.
+    stream_active: AtomicBool,
+}
+
+impl Graph {
+    /// Starts or pauses the OS output stream to match playback state.
+    ///
+    /// Must be called without holding `self.state`: backend `play`/`pause`
+    /// calls may perform IPC (e.g. PulseAudio cork/uncork) and must never block
+    /// the audio callback on the state lock.
+    fn sync_stream(&self, playing: bool) {
+        let stream = self
+            .stream
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        let Some(stream) = stream else {
+            return;
+        };
+
+        if playing {
+            if !self.stream_active.swap(true, Ordering::AcqRel)
+                && let Err(error) = stream.play()
+            {
+                self.stream_active.store(false, Ordering::Release);
+                log::warn!("could not start audio output stream: {error}");
+            }
+        } else if self.stream_active.swap(false, Ordering::AcqRel) {
+            match stream.pause() {
+                Ok(()) => {}
+                // Some ALSA hardware devices do not support pausing; keep the
+                // stream marked active so `render` feeds silence cleanly.
+                Err(error) if error.kind() == ErrorKind::UnsupportedOperation => {
+                    self.stream_active.store(true, Ordering::Release);
+                }
+                Err(error) => {
+                    log::debug!("could not pause audio output stream: {error}");
+                }
+            }
+        }
+    }
 }
 
 /// Locks the graph, recovering from a poisoned mutex.
@@ -162,6 +205,9 @@ enum Command {
         saved: Option<SavedTrack>,
         enabled: bool,
         resume_on_startup: bool,
+    },
+    Refresh {
+        tracks: Arc<Vec<MusicFile>>,
     },
 }
 
@@ -310,6 +356,8 @@ fn new_graph(device_rate: f64, device_channels: usize) -> Arc<Graph> {
         }),
         signal: Condvar::new(),
         fft_size: AtomicUsize::new(DEFAULT_FFT_SIZE),
+        stream: Mutex::new(None),
+        stream_active: AtomicBool::new(false),
     })
 }
 
@@ -336,20 +384,18 @@ fn save_position(graph: &Graph) {
 }
 
 /// Every clone is another handle onto the same graph, worker and output device.
-/// It is deliberately not `Send` — the device stream is not — so it belongs on
-/// the thread that owns the UI.
 #[derive(Clone)]
 pub struct Player {
     graph: Arc<Graph>,
     commands: Sender<Command>,
-    /// Held so the device keeps being pulled: cpal stops a stream the moment it
-    /// is dropped, and it has to outlive the worker and the callback.
-    _output: Rc<cpal::Stream>,
+    /// Held so the device stays alive for the lifetime of the player and is
+    /// torn down cleanly when the last handle drops.
+    _output: Arc<cpal::Stream>,
 }
 
 impl Player {
-    /// The device is opened once, up front, and left running; the stream is
-    /// silent whenever nothing plays.
+    /// Opens the default output device and starts the decoder worker. The
+    /// stream itself stays idle until playback actually starts.
     pub fn new() -> Result<Player> {
         let host = cpal::default_host();
         // The app's own line ("background music is unavailable") names neither
@@ -359,19 +405,21 @@ impl Player {
             log::error!("no default audio output device was found");
             Error::NoOutputDevice
         })?;
+        let device_name = device
+            .description()
+            .map(|desc| desc.name().to_owned())
+            .unwrap_or_else(|_| "<unnamed>".to_string());
         let config = device.default_output_config().map_err(|error| {
-            log::error!(
-                "the audio device {} would not give its configuration: {error}",
-                device.name().unwrap_or_else(|_| "<unnamed>".to_string())
-            );
+            log::error!("the audio device {device_name} would not give its configuration: {error}");
             Error::Output(error.to_string())
         })?;
-        let device_rate = config.sample_rate().0 as f64;
+        let device_rate = f64::from(config.sample_rate());
         let device_channels = config.channels() as usize;
         log::info!(
-            "Audio output: {} at {} Hz, {} channel(s), format {:?}",
-            device.name().unwrap_or_else(|_| "<unnamed>".to_string()),
-            config.sample_rate().0,
+            "Audio output ({}): {} at {} Hz, {} channel(s), format {:?}",
+            host.id().name(),
+            device_name,
+            config.sample_rate(),
             device_channels,
             config.sample_format()
         );
@@ -379,7 +427,16 @@ impl Player {
         let (commands, receiver) = channel::<Command>();
         let graph = new_graph(device_rate, device_channels);
 
-        let stream = build_stream(&device, &config, Arc::clone(&graph), device_channels)?;
+        let stream = Arc::new(build_stream(
+            &device,
+            &config,
+            Arc::clone(&graph),
+            device_channels,
+        )?);
+        *graph
+            .stream
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Arc::clone(&stream));
 
         let worker = Arc::clone(&graph);
         // Returned as an error rather than panicking: a worker that could not
@@ -397,7 +454,7 @@ impl Player {
         Ok(Player {
             graph,
             commands,
-            _output: Rc::new(stream),
+            _output: stream,
         })
     }
 
@@ -488,15 +545,18 @@ impl Player {
         };
         if !loaded {
             // The track is selected but not open, which is the case right after
-            // a startup that restored no source.
+            // a startup that restored no source or after a decode failure.
             if let Some(index) = index {
-                self.prepare_index(index);
+                self.play_index(index);
                 return;
             }
         }
-        let mut state = lock(&self.graph.state);
-        state.playing = true;
-        state.ended = false;
+        {
+            let mut state = lock(&self.graph.state);
+            state.playing = true;
+            state.ended = false;
+        }
+        self.graph.sync_stream(true);
         self.graph.signal.notify_all();
     }
 
@@ -506,6 +566,7 @@ impl Player {
             state.pause();
             state.starved = false;
         }
+        self.graph.sync_stream(false);
         save_position(&self.graph);
     }
 
@@ -628,15 +689,7 @@ impl Player {
     /// A saved track missing from the folder falls back to the first one,
     /// paused.
     pub fn restore_session(&self, enabled: bool, resume_on_startup: bool) {
-        // A missing music folder is ordinary and reads as an empty playlist; one
-        // that exists and cannot be read is not, and is logged.
-        let tracks = Arc::new(crate::list_music_files().unwrap_or_else(|error| {
-            log::warn!(
-                "the music folder at {} could not be listed: {error}",
-                storage::LOCATIONS.launcher.music.display()
-            );
-            Vec::new()
-        }));
+        let tracks = Arc::new(list_music_files_or_empty());
         {
             let mut state = lock(&self.graph.state);
             state.tracks = Arc::clone(&tracks);
@@ -654,6 +707,23 @@ impl Player {
             let mut state = lock(&self.graph.state);
             state.pending = state.pending.saturating_sub(1);
         }
+    }
+
+    /// Re-lists the music folder without interrupting playback.
+    ///
+    /// If the file list is unchanged this is a no-op; otherwise the playlist is
+    /// replaced and `current_index` follows the active track by path.
+    pub fn refresh_tracks(&self) {
+        let tracks = list_music_files_or_empty();
+        {
+            let state = lock(&self.graph.state);
+            if *state.tracks == tracks {
+                return;
+            }
+        }
+        let _ = self.send(Command::Refresh {
+            tracks: Arc::new(tracks),
+        });
     }
 
     fn send(&self, command: Command) -> std::result::Result<(), ()> {
@@ -685,6 +755,9 @@ fn random_index(graph: &Graph, count: usize, current: Option<usize>) -> usize {
 enum Fed {
     /// The track ran out and the ring drained, so the transport may move on.
     Ended,
+    /// The track failed to decode or stalled; stop rather than looping
+    /// endlessly over broken files.
+    Failed,
     /// A command arrived and took priority over the track being fed.
     Interrupted(Command),
 }
@@ -710,6 +783,12 @@ fn worker_loop(graph: Arc<Graph>, commands: Receiver<Command>) {
             ) {
                 Fed::Ended => {
                     advance(&graph, &mut source, &mut resampler);
+                    continue;
+                }
+                Fed::Failed => {
+                    source = None;
+                    resampler.reset();
+                    graph.sync_stream(false);
                     continue;
                 }
                 Fed::Interrupted(command) => {
@@ -753,6 +832,9 @@ fn apply_command(
             enabled,
             resume_on_startup,
         ),
+        Command::Refresh { tracks } => {
+            refresh(graph, source, resampler, tracks);
+        }
     }
 }
 
@@ -813,16 +895,79 @@ fn select(
             state.error = Some(error.to_string());
         }
     }
-    {
+    let started = {
         let mut state = lock(&graph.state);
         state.pending = state.pending.saturating_sub(1);
-    }
+        state.playing
+    };
+    graph.sync_stream(started);
     graph.signal.notify_all();
     if autoplay {
         // A selection that starts playback persists the position; one that only
         // prepares the track does not.
         save_position(graph);
     }
+}
+
+fn refresh(
+    graph: &Graph,
+    source: &mut Option<TrackSource>,
+    resampler: &mut Resampler,
+    tracks: Arc<Vec<MusicFile>>,
+) {
+    let action = {
+        let mut state = lock(&graph.state);
+        let current_path = state
+            .current_index
+            .and_then(|index| state.tracks.get(index))
+            .map(|track| track.path.clone());
+        state.tracks = Arc::clone(&tracks);
+
+        if tracks.is_empty() {
+            state.current_index = None;
+            state.loaded = false;
+            state.duration = 0.0;
+            state.cursor = 0.0;
+            state.playing = false;
+            state.ended = false;
+            state.starved = false;
+            state.flush();
+            Some(None)
+        } else if let Some(path) = current_path {
+            if let Some(new_index) = tracks.iter().position(|track| track.path == path) {
+                state.current_index = Some(new_index);
+                None
+            } else {
+                state.current_index = Some(0);
+                state.loaded = false;
+                state.duration = 0.0;
+                state.cursor = 0.0;
+                state.playing = false;
+                state.ended = false;
+                state.starved = false;
+                state.flush();
+                Some(Some(0))
+            }
+        } else {
+            Some(Some(0))
+        }
+    };
+
+    match action {
+        Some(None) => {
+            *source = None;
+            resampler.reset();
+            graph.sync_stream(false);
+        }
+        Some(Some(index)) => {
+            *source = None;
+            resampler.reset();
+            graph.sync_stream(false);
+            select(graph, source, resampler, index, false);
+        }
+        None => {}
+    }
+    graph.signal.notify_all();
 }
 
 fn restore(
@@ -858,6 +1003,7 @@ fn restore(
     }
     if enabled && resume_on_startup && restored.is_some() {
         lock(&graph.state).playing = true;
+        graph.sync_stream(true);
     }
     graph.signal.notify_all();
 }
@@ -946,9 +1092,10 @@ fn feed(
                          up on the current track"
                     );
                     let mut state = lock(&graph.state);
+                    state.loaded = false;
                     state.ended = true;
                     state.playing = false;
-                    return Fed::Ended;
+                    return Fed::Failed;
                 }
                 continue;
             }
@@ -957,9 +1104,10 @@ fn feed(
                 log::error!("could not decode '{}': {error}", track_path(graph));
                 let mut state = lock(&graph.state);
                 state.error = Some(error.to_string());
+                state.loaded = false;
                 state.playing = false;
                 state.ended = true;
-                return Fed::Ended;
+                return Fed::Failed;
             }
         }
 
@@ -991,9 +1139,10 @@ fn feed(
                      would accept; giving up on the current track"
                 );
                 let mut state = lock(&graph.state);
+                state.loaded = false;
                 state.ended = true;
                 state.playing = false;
-                return Fed::Ended;
+                return Fed::Failed;
             }
             continue;
         }
@@ -1056,6 +1205,8 @@ fn advance(graph: &Graph, source: &mut Option<TrackSource>, resampler: &mut Resa
         )
     };
     if count == 0 {
+        *source = None;
+        graph.sync_stream(false);
         return;
     }
     if repeat {
@@ -1071,6 +1222,7 @@ fn advance(graph: &Graph, source: &mut Option<TrackSource>, resampler: &mut Resa
             state.starved = false;
             state.playing = true;
             drop(state);
+            graph.sync_stream(true);
             graph.signal.notify_all();
             return;
         }
@@ -1174,25 +1326,104 @@ thread_local! {
     static CONVERSION: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
 }
 
+/// Minimum interval between repeated stream error log entries, so a broken or
+/// disconnected audio backend cannot flood the log file.
+const ERROR_LOG_INTERVAL: Duration = Duration::from_secs(5);
+
+struct StreamErrorThrottle {
+    last_logged: Option<Instant>,
+    suppressed: u64,
+}
+
+impl StreamErrorThrottle {
+    fn new() -> Self {
+        Self {
+            last_logged: None,
+            suppressed: 0,
+        }
+    }
+
+    /// Returns `Some(suppressed_since_last)` when this error should be logged
+    /// now, or `None` when it falls inside the cooldown window.
+    fn record(&mut self, now: Instant) -> Option<u64> {
+        let ready = self
+            .last_logged
+            .is_none_or(|last| now.saturating_duration_since(last) >= ERROR_LOG_INTERVAL);
+        if ready {
+            self.last_logged = Some(now);
+            let suppressed = std::mem::take(&mut self.suppressed);
+            Some(suppressed)
+        } else {
+            self.suppressed = self.suppressed.saturating_add(1);
+            None
+        }
+    }
+}
+
+fn list_music_files_or_empty() -> Vec<MusicFile> {
+    match crate::list_music_files() {
+        Ok(files) => files,
+        // A missing music folder is ordinary and reads as an empty playlist.
+        Err(Error::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => {
+            log::warn!(
+                "the music folder at {} could not be listed: {error}",
+                storage::LOCATIONS.launcher.music.display()
+            );
+            Vec::new()
+        }
+    }
+}
+
 fn build_stream(
     device: &cpal::Device,
     config: &cpal::SupportedStreamConfig,
     graph: Arc<Graph>,
     channels: usize,
 ) -> Result<cpal::Stream> {
-    let on_error = |error: cpal::StreamError| log::error!("audio output failed: {error}");
-    let stream_config = StreamConfig::from(config.clone());
+    let mut throttle = StreamErrorThrottle::new();
+    let on_error = move |error: cpal::Error| match error.kind() {
+        // Recoverable buffer underrun/overrun: cpal recovers automatically, so
+        // keep transient glitches out of the error log.
+        ErrorKind::Xrun => log::debug!("audio output underrun/overrun: {error}"),
+        ErrorKind::DeviceChanged => log::info!("audio output device changed: {error}"),
+        _ => {
+            if let Some(suppressed) = throttle.record(Instant::now()) {
+                if suppressed > 0 {
+                    log::error!(
+                        "audio output failed: {error} ({suppressed} similar error(s) suppressed)"
+                    );
+                } else {
+                    log::error!("audio output failed: {error}");
+                }
+            }
+        }
+    };
+    let stream_config = StreamConfig::from(*config);
     let stream = match config.sample_format() {
         cpal::SampleFormat::F32 => device.build_output_stream(
-            &stream_config,
+            stream_config,
             move |out: &mut [f32], _: &cpal::OutputCallbackInfo| {
                 render(out, &graph, channels);
             },
             on_error,
             None,
         ),
+        cpal::SampleFormat::F64 => device.build_output_stream(
+            stream_config,
+            move |out: &mut [f64], _: &cpal::OutputCallbackInfo| {
+                with_conversion(out.len(), |samples| {
+                    render(samples, &graph, channels);
+                    for (target, source) in out.iter_mut().zip(samples.iter()) {
+                        *target = f64::from(*source);
+                    }
+                });
+            },
+            on_error,
+            None,
+        ),
         cpal::SampleFormat::I16 => device.build_output_stream(
-            &stream_config,
+            stream_config,
             move |out: &mut [i16], _: &cpal::OutputCallbackInfo| {
                 with_conversion(out.len(), |samples| {
                     render(samples, &graph, channels);
@@ -1204,8 +1435,23 @@ fn build_stream(
             on_error,
             None,
         ),
+        cpal::SampleFormat::I32 => device.build_output_stream(
+            stream_config,
+            move |out: &mut [i32], _: &cpal::OutputCallbackInfo| {
+                with_conversion(out.len(), |samples| {
+                    render(samples, &graph, channels);
+                    for (target, source) in out.iter_mut().zip(samples.iter()) {
+                        *target = (f64::from(*source) * f64::from(i32::MAX))
+                            .clamp(f64::from(i32::MIN), f64::from(i32::MAX))
+                            as i32;
+                    }
+                });
+            },
+            on_error,
+            None,
+        ),
         cpal::SampleFormat::U16 => device.build_output_stream(
-            &stream_config,
+            stream_config,
             move |out: &mut [u16], _: &cpal::OutputCallbackInfo| {
                 with_conversion(out.len(), |samples| {
                     render(samples, &graph, channels);
@@ -1225,9 +1471,6 @@ fn build_stream(
     }
     .map_err(|error| Error::Output(error.to_string()))?;
 
-    stream
-        .play()
-        .map_err(|error| Error::Output(error.to_string()))?;
     Ok(stream)
 }
 
@@ -1446,5 +1689,20 @@ mod tests {
         assert!(!lock(&graph.state).starved);
         lock(&graph.state).starved = true;
         assert!(lock(&graph.state).starved, "the flag did not take");
+    }
+
+    #[test]
+    fn repeated_stream_errors_are_rate_limited() {
+        let mut throttle = StreamErrorThrottle::new();
+        let start = Instant::now();
+
+        assert_eq!(throttle.record(start), Some(0));
+        assert_eq!(throttle.record(start + Duration::from_millis(10)), None);
+        assert_eq!(throttle.record(start + Duration::from_millis(20)), None);
+        assert_eq!(
+            throttle.record(start + ERROR_LOG_INTERVAL),
+            Some(2),
+            "suppressed count is reported once the window elapses"
+        );
     }
 }
