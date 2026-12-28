@@ -3,6 +3,7 @@ name = "shared"
 description = "Process-wide shared helpers: the HTTP client, its proxy preference, the HTTP resource cache, and the Url extension"
 version = "0.0.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

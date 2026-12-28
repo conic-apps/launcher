@@ -3,6 +3,7 @@ name = "tilemap"
 description = "The world-map tile source port and its plain data types"
 version = "0.0.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

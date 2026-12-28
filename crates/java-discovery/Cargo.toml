@@ -3,6 +3,7 @@ name = "java-discovery"
 description = "Java discovery and parsing"
 version = "0.0.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
