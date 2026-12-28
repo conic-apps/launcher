@@ -12,8 +12,8 @@
 /// `tools/generate-licenses.py`.
 pub const LICENSES_JSON: &str = include_str!("licenses.json");
 
-/// `images/app-icon.png`: the launcher's own icon, which the Dock uses on an
-/// unpackaged run.
+/// `images/app-icon.png`: the launcher's own icon, used for the Dock on an
+/// unpackaged macOS run and as the window icon on Windows and Linux.
 pub const APP_ICON_PNG: &[u8] = include_bytes!("images/app-icon.png");
 
 /// `images/unknown-server.webp`: the picture a server row falls back to.

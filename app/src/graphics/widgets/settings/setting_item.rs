@@ -1325,7 +1325,7 @@ where
             .len()
             .saturating_sub(usize::from(self.trailing.is_some()));
 
-        for index in start..end {
+        for (index, child_tree) in tree.children.iter().enumerate().take(end).skip(start) {
             let (Some(widget), Some(child)) = (widgets.get(index), children.get(index)) else {
                 continue;
             };
@@ -1342,7 +1342,7 @@ where
             };
 
             widget.draw(
-                &tree.children[index],
+                child_tree,
                 renderer,
                 theme,
                 style,
