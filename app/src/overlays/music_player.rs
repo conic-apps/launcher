@@ -15,7 +15,10 @@ use std::time::Duration;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::svg as core_svg;
-use iced::advanced::text::{Shaping, Wrapping};
+use iced::advanced::text::{
+    self as core_text, Alignment as TextAlignment, LineHeight, Paragraph as _, Shaping,
+    Text as TextLayout, Wrapping,
+};
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget};
 use iced::animation::{Animation, Easing};
@@ -31,6 +34,7 @@ use iced::{
 };
 
 use crate::graphics::icons;
+use crate::graphics::layout::elide_one_line;
 use crate::graphics::motion::{EASE, cubic_bezier};
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, Reveal, ScrollView};
@@ -127,6 +131,9 @@ const CONTROLS_SPACING: f32 = 2.0;
 const PLAYLIST_ITEM_PADDING: f32 = 8.0;
 const PLAYLIST_ITEM_SIZE: f32 = 12.0;
 const PLAYLIST_ITEM_RADIUS: f32 = 8.0;
+
+/// Relative line height shared by single-line elided labels.
+const SINGLE_LINE_HEIGHT: f32 = 1.2;
 
 /// The empty-state labels, translated.
 fn no_music() -> &'static str {
@@ -454,6 +461,143 @@ where
     }
 }
 
+/// A single-line label that elides overflow with `…` at its laid-out width.
+///
+/// Leaving `color` unset inherits `renderer::Style::text_color`, so a parent
+/// control can animate hover ink without rebuilding the paragraph.
+struct SingleLineLabel {
+    text: String,
+    font: Font,
+    size: f32,
+    height: f32,
+    color: Option<Color>,
+    align_x: alignment::Horizontal,
+    align_y: alignment::Vertical,
+}
+
+#[derive(Default)]
+struct SingleLineState {
+    source: String,
+    width_bits: u32,
+    size_bits: u32,
+    weight: Weight,
+    paragraph: core_text::paragraph::Plain<<iced::Renderer as core_text::Renderer>::Paragraph>,
+}
+
+impl SingleLineState {
+    fn update(
+        &mut self,
+        source: &str,
+        font: Font,
+        size: f32,
+        bounds: Size,
+        align_x: alignment::Horizontal,
+        align_y: alignment::Vertical,
+    ) {
+        let width_bits = bounds.width.to_bits();
+        let size_bits = size.to_bits();
+        if self.source == source
+            && self.width_bits == width_bits
+            && self.size_bits == size_bits
+            && self.weight == font.weight
+        {
+            return;
+        }
+
+        self.source.clear();
+        self.source.push_str(source);
+        self.width_bits = width_bits;
+        self.size_bits = size_bits;
+        self.weight = font.weight;
+
+        let single_line: String = source
+            .chars()
+            .map(|ch| if matches!(ch, '\r' | '\n') { ' ' } else { ch })
+            .collect();
+        let shown = elide_one_line::<iced::Renderer>(
+            &single_line,
+            font,
+            size,
+            SINGLE_LINE_HEIGHT,
+            bounds.width.max(0.0),
+        );
+
+        let _ = self.paragraph.update(TextLayout {
+            content: shown.as_str(),
+            bounds,
+            size: iced::Pixels(size),
+            line_height: LineHeight::Relative(SINGLE_LINE_HEIGHT),
+            font,
+            align_x: TextAlignment::from(align_x),
+            align_y,
+            shaping: Shaping::Advanced,
+            wrapping: Wrapping::None,
+        });
+    }
+}
+
+impl<Message> Widget<Message, Theme, iced::Renderer> for SingleLineLabel {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(self.height))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(self.height))
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<SingleLineState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(SingleLineState::default())
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        _renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let size = limits.resolve(Length::Fill, Length::Fixed(self.height), Size::ZERO);
+        let state = tree.state.downcast_mut::<SingleLineState>();
+        state.update(
+            &self.text,
+            self.font,
+            self.size,
+            size,
+            self.align_x,
+            self.align_y,
+        );
+        layout::Node::new(size)
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        _theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+    ) {
+        use iced::advanced::text::Renderer as _;
+
+        let state = tree.state.downcast_ref::<SingleLineState>();
+        let bounds = layout.bounds();
+        let paragraph = state.paragraph.raw();
+        let anchor = bounds.anchor(
+            paragraph.min_bounds(),
+            paragraph.align_x(),
+            paragraph.align_y(),
+        );
+        let color = self.color.unwrap_or(style.text_color);
+
+        renderer.fill_paragraph(paragraph, anchor, color, bounds);
+    }
+}
+
 /// One row of the playlist with 120ms hover wash and hover text ink.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlaylistItem {
@@ -488,20 +632,18 @@ impl PlaylistItem {
         tokens: Tokens,
         on_press: Message,
     ) -> Element<'static, Message> {
-        // Leave colour unset so `PlaylistItemWidget::draw` can animate it via
-        // `renderer::Style::text_color`.
-        let label = container(
-            text(self.name.clone())
-                .size(PLAYLIST_ITEM_SIZE)
-                .font(tokens.body_font())
-                .shaping(Shaping::Advanced)
-                .wrapping(Wrapping::None),
-        )
+        let label = container(Element::new(SingleLineLabel {
+            text: self.name.clone(),
+            font: tokens.body_font(),
+            size: PLAYLIST_ITEM_SIZE,
+            height: PLAYLIST_ROW_HEIGHT,
+            color: None,
+            align_x: alignment::Horizontal::Left,
+            align_y: alignment::Vertical::Center,
+        }))
         .width(Length::Fill)
         .height(Length::Fixed(PLAYLIST_ROW_HEIGHT))
-        .padding(Padding::ZERO.horizontal(PLAYLIST_ITEM_PADDING))
-        .align_y(alignment::Vertical::Center)
-        .clip(true);
+        .padding(Padding::ZERO.horizontal(PLAYLIST_ITEM_PADDING));
 
         Element::new(PlaylistItemWidget {
             tokens,
@@ -1090,25 +1232,18 @@ impl MusicPlayerOverlay {
         } else {
             tokens.text
         };
-        let title = text(name)
-            .size(TITLE_SIZE)
-            .font(Font {
+        let track_info: Element<'static, Message> = Element::new(SingleLineLabel {
+            text: name,
+            font: Font {
                 weight: Weight::Semibold,
                 ..tokens.body_font()
-            })
-            .color(title_color)
-            .shaping(Shaping::Advanced)
-            .wrapping(Wrapping::None)
-            .width(Length::Fill)
-            .align_x(alignment::Horizontal::Center);
-
-        // The title sits at the top of a 34px block and clips horizontally on
-        // overflow rather than wrapping into the progress row.
-        let track_info = container(title)
-            .width(Length::Fill)
-            .height(Length::Fixed(TRACK_INFO_HEIGHT))
-            .align_y(alignment::Vertical::Top)
-            .clip(true);
+            },
+            size: TITLE_SIZE,
+            height: TRACK_INFO_HEIGHT,
+            color: Some(title_color),
+            align_x: alignment::Horizontal::Center,
+            align_y: alignment::Vertical::Top,
+        });
 
         let bar: Element<'static, Message> = Element::new(ProgressBar {
             tokens,

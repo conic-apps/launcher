@@ -1518,6 +1518,16 @@ fn render(out: &mut [f32], graph: &Graph, channels: usize) {
         *sample = held;
     }
 
+    if available > 0 && state.sample_rate > 0.0 {
+        let played = available as f64 / (state.sample_rate * channels as f64);
+        let next = state.cursor + played;
+        state.cursor = if state.duration > 0.0 {
+            next.min(state.duration)
+        } else {
+            next
+        };
+    }
+
     // The analyser's input, taken from what the device has just been given. It
     // has to be here and not on the worker: the ring holds up to `RING_SECONDS`
     // of audio the device has not played yet, and a spectrum taken from the
