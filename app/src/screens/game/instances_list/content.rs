@@ -6,10 +6,15 @@
 
 use std::time::Duration;
 
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::overlay;
+use iced::advanced::renderer;
+use iced::advanced::widget::{Operation, Tree};
+use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
 use iced::animation::Easing;
 use iced::time::Instant;
-use iced::widget::{Animate, Stack, column, container, space, text};
-use iced::{Element, Length, Padding, Pixels};
+use iced::widget::{Animate, column, container, space, text};
+use iced::{Element, Event, Length, Pixels, Point, Rectangle, Size, Theme, Vector, mouse};
 
 use crate::graphics::Tokens;
 use crate::graphics::widgets::AppIcon;
@@ -20,7 +25,7 @@ use super::viewport::{ListRow, ListWidget};
 use super::{
     LABEL_ALPHA, Message, OVERHANG, PLACEHOLDER_HINT_SIZE, PLACEHOLDER_ICON, PLACEHOLDER_ICON_GAP,
     PLACEHOLDER_TEXT_GAP, PLACEHOLDER_TITLE_SIZE, PLACEHOLDER_WIDTH, ROOT_WIDTH, TOOL_BAR_TOP,
-    alpha,
+    TOOLBAR_OVERHANG, alpha,
 };
 
 /// The rows, their entrance and the scroll state the list reads.
@@ -250,32 +255,28 @@ impl<'a> InstancesList<'a> {
 
     pub fn view(mut self, tokens: Tokens) -> Element<'a, Message> {
         let placeholder = self.placeholder(tokens);
-        let tool_bar = self.tool_bar.take();
+        let tool_bar = self
+            .tool_bar
+            .take()
+            .map(|bar| bar.view(tokens).map(Message::ToolBar));
         let list = self.content.view(tokens);
 
-        let mut body = Stack::new()
-            .width(Length::Fixed(ROOT_WIDTH))
-            .height(Length::Fill)
-            .push(list);
-
+        let mut children = Vec::with_capacity(if tool_bar.is_some() { 3 } else { 2 });
+        children.push(list);
         // Always present, so toggling it does not shift the toolbar's keyed tree
         // slot; at zero opacity it is inert and takes no input.
-        body = body.push(placeholder);
+        children.push(placeholder);
+        let has_tool_bar = if let Some(tool_bar) = tool_bar {
+            children.push(tool_bar);
+            true
+        } else {
+            false
+        };
 
-        if let Some(tool_bar) = &tool_bar {
-            let x = ROOT_WIDTH - OVERHANG - instance_list_tool_bar::WIDTH;
-            body = body.push(
-                iced::widget::Position::new(
-                    tool_bar.view(tokens).map(Message::ToolBar),
-                    x,
-                    TOOL_BAR_TOP,
-                )
-                .width(instance_list_tool_bar::WIDTH)
-                .height(instance_list_tool_bar::HEIGHT),
-            );
-        }
-
-        body.into()
+        Element::new(InstancesListLayout {
+            children,
+            has_tool_bar,
+        })
     }
 
     fn placeholder(&self, tokens: Tokens) -> Element<'a, Message> {
@@ -309,13 +310,7 @@ impl<'a> InstancesList<'a> {
         )
         .width(Length::Fill)
         .height(Length::Fill)
-        .padding(Padding {
-            top: 0.0,
-            right: OVERHANG,
-            bottom: 0.0,
-            left: 0.0,
-        })
-        .align_x(iced::alignment::Horizontal::Right)
+        .align_x(iced::alignment::Horizontal::Center)
         .align_y(iced::alignment::Vertical::Center)
         .into();
 
@@ -331,6 +326,258 @@ impl<'a> InstancesList<'a> {
                 .height(Length::Fill)
                 .into()
         }
+    }
+}
+
+/// Stacks the scrolling list, placeholder, and overhanging toolbar against the
+/// dynamic list width resolved by the parent `GameBody`.
+struct InstancesListLayout<'a> {
+    children: Vec<Element<'a, Message>>,
+    has_tool_bar: bool,
+}
+
+impl<'a> Widget<Message, Theme, iced::Renderer> for InstancesListLayout<'a> {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fill)
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        self.children.iter().map(Tree::new).collect()
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(&self.children);
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let size = limits.resolve(Length::Fill, Length::Fill, Size::new(ROOT_WIDTH, 0.0));
+        let viewport_width = (size.width - OVERHANG).max(0.0);
+        let right_width = viewport_width + TOOLBAR_OVERHANG;
+
+        let list_node = self.children[0].as_widget_mut().layout(
+            &mut tree.children[0],
+            renderer,
+            &layout::Limits::new(size, size),
+        );
+
+        let placeholder_size = Size::new(right_width, size.height);
+        let placeholder_node = self.children[1]
+            .as_widget_mut()
+            .layout(
+                &mut tree.children[1],
+                renderer,
+                &layout::Limits::new(placeholder_size, placeholder_size),
+            )
+            .move_to(Point::new(-TOOLBAR_OVERHANG, 0.0));
+
+        let mut nodes = Vec::with_capacity(self.children.len());
+        nodes.push(list_node);
+        nodes.push(placeholder_node);
+
+        if self.has_tool_bar {
+            let bar_size = Size::new(right_width, instance_list_tool_bar::HEIGHT);
+            let bar_node = self.children[2]
+                .as_widget_mut()
+                .layout(
+                    &mut tree.children[2],
+                    renderer,
+                    &layout::Limits::new(bar_size, bar_size),
+                )
+                .move_to(Point::new(-TOOLBAR_OVERHANG, TOOL_BAR_TOP));
+            nodes.push(bar_node);
+        }
+
+        layout::Node::with_children(size, nodes)
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            self.children
+                .iter_mut()
+                .zip(&mut tree.children)
+                .zip(layout.children())
+                .for_each(|((child, state), layout)| {
+                    child
+                        .as_widget_mut()
+                        .operate(state, layout, renderer, operation);
+                });
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        mut cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        let end = self.children.len().saturating_sub(1);
+
+        for (i, ((child, tree), child_layout)) in self
+            .children
+            .iter_mut()
+            .rev()
+            .zip(tree.children.iter_mut().rev())
+            .zip(layout.children().rev())
+            .enumerate()
+        {
+            child.as_widget_mut().update(
+                tree,
+                event,
+                child_layout,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+
+            if shell.is_event_captured() {
+                return;
+            }
+
+            if i < end && !cursor.is_levitating() {
+                let interaction = child.as_widget().mouse_interaction(
+                    tree,
+                    child_layout,
+                    cursor,
+                    viewport,
+                    renderer,
+                );
+                if interaction != mouse::Interaction::None {
+                    cursor = cursor.levitate();
+                }
+            }
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        self.children
+            .iter()
+            .rev()
+            .zip(tree.children.iter().rev())
+            .zip(layout.children().rev())
+            .map(|((child, tree), child_layout)| {
+                child
+                    .as_widget()
+                    .mouse_interaction(tree, child_layout, cursor, viewport, renderer)
+            })
+            .find(|&interaction| interaction != mouse::Interaction::None)
+            .unwrap_or_default()
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let layers_under = self
+            .children
+            .iter()
+            .rev()
+            .zip(tree.children.iter().rev())
+            .zip(layout.children().rev())
+            .position(|((layer, tree), child_layout)| {
+                layer
+                    .as_widget()
+                    .mouse_interaction(tree, child_layout, cursor, viewport, renderer)
+                    != mouse::Interaction::None
+            })
+            .map(|i| self.children.len() - i - 1)
+            .unwrap_or_default();
+
+        let mut layers = self
+            .children
+            .iter()
+            .zip(&tree.children)
+            .zip(layout.children())
+            .enumerate();
+
+        let mut draw_layer = |i, layer: &Element<'a, Message>, tree, child_layout, layer_cursor| {
+            if i > 0 {
+                // Separate layer ensures the placeholder and toolbar always
+                // paint over `ListWidget`'s internal clipped layer.
+                renderer.with_layer(*viewport, |renderer| {
+                    layer.as_widget().draw(
+                        tree,
+                        renderer,
+                        theme,
+                        style,
+                        child_layout,
+                        layer_cursor,
+                        viewport,
+                    );
+                });
+            } else {
+                layer.as_widget().draw(
+                    tree,
+                    renderer,
+                    theme,
+                    style,
+                    child_layout,
+                    layer_cursor,
+                    viewport,
+                );
+            }
+        };
+
+        for (i, ((layer, tree), child_layout)) in layers.by_ref().take(layers_under) {
+            draw_layer(i, layer, tree, child_layout, mouse::Cursor::Unavailable);
+        }
+
+        for (i, ((layer, tree), child_layout)) in layers {
+            draw_layer(i, layer, tree, child_layout, cursor);
+        }
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &iced::Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        overlay::from_children(
+            &mut self.children,
+            tree,
+            layout,
+            renderer,
+            viewport,
+            translation,
+        )
     }
 }
 

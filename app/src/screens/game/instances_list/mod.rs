@@ -119,9 +119,8 @@ const PLACEHOLDER_TITLE_SIZE: f32 = 16.0;
 const PLACEHOLDER_HINT_SIZE: f32 = 14.0;
 
 const ROOT_WIDTH: f32 = 680.0;
-const OVERHANG: f32 = 320.0;
-/// The visible slice of the list inside the window.
-const VIEWPORT_WIDTH: f32 = ROOT_WIDTH - OVERHANG;
+const OVERHANG: f32 = super::layout::LIST_OVERHANG;
+const TOOLBAR_OVERHANG: f32 = super::layout::TOOLBAR_OVERHANG;
 
 const TOOL_BAR_TOP: f32 = 8.0;
 
@@ -218,6 +217,11 @@ fn ring_handle(
     let mut rings = rings.lock().expect("Lock ring handles");
     if let Some(handle) = rings.get(&key) {
         return handle.clone();
+    }
+    // Live window resizes sweep across many pixel widths; only two ring sizes
+    // (card and group) are active at once, so bound the cache to prevent bloat.
+    if rings.len() >= 32 {
+        rings.clear();
     }
 
     let mut path = String::new();
@@ -356,8 +360,8 @@ mod tests {
     use super::group::GroupState;
     use super::viewport::rail_x;
     use super::{
-        CURRENT_SHIFT, GROUP_HEIGHT, InstanceGroupRow, InstanceListCard, InstanceListContent,
-        InstanceListRow, Message, ROW_WIDTH, accent,
+        CARD_HEIGHT, CURRENT_SHIFT, GROUP_HEIGHT, InstanceGroupRow, InstanceListCard,
+        InstanceListContent, InstanceListRow, Message, accent,
     };
 
     #[test]
@@ -390,19 +394,20 @@ mod tests {
     }
 
     #[test]
-    fn a_row_is_480_wide() {
+    fn rows_fill_their_allocated_width() {
         let tokens = Tokens::default();
 
         let card: Element<'_, Message, Theme, iced::Renderer> =
             InstanceListCard::new("Latest").view(tokens);
-        assert_eq!(card.as_widget().size_hint().width, Length::Fixed(ROW_WIDTH));
+        assert_eq!(card.as_widget().size_hint().width, Length::Fill);
+        assert_eq!(
+            card.as_widget().size_hint().height,
+            Length::Fixed(CARD_HEIGHT)
+        );
 
         let group: Element<'_, Message, Theme, iced::Renderer> =
             InstanceGroupRow::new("Favorites").view(tokens);
-        assert_eq!(
-            group.as_widget().size_hint().width,
-            Length::Fixed(ROW_WIDTH)
-        );
+        assert_eq!(group.as_widget().size_hint().width, Length::Fill);
         assert_eq!(
             group.as_widget().size_hint().height,
             Length::Fixed(GROUP_HEIGHT)
@@ -440,14 +445,8 @@ mod tests {
         let current: Element<'_, Message, Theme, iced::Renderer> =
             InstanceListCard::new("Latest").current(true).view(tokens);
 
-        assert_eq!(
-            plain.as_widget().size_hint().width,
-            Length::Fixed(ROW_WIDTH)
-        );
-        assert_eq!(
-            current.as_widget().size_hint().width,
-            Length::Fixed(ROW_WIDTH)
-        );
+        assert_eq!(plain.as_widget().size_hint().width, Length::Fill);
+        assert_eq!(current.as_widget().size_hint().width, Length::Fill);
 
         assert_eq!(CardState::new(false).shift_value, 0.0);
         assert_eq!(CardState::new(true).shift_value, CURRENT_SHIFT);

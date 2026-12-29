@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use iced::advanced::Widget;
 use iced::advanced::layout::{self, Layout};
+use iced::advanced::overlay;
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell};
@@ -24,19 +25,19 @@ use iced::widget::button;
 use iced::widget::{Animate, Faded};
 use iced::widget::{Stack, column, container, row, space, text};
 use iced::{
-    Alignment, Background, Border, Color, Element, Event, Length, Padding, Rectangle, Shadow, Size,
-    Theme, Vector, alignment, mouse, window,
+    Alignment, Background, Border, Color, Element, Event, Length, Padding, Point, Rectangle,
+    Shadow, Size, Theme, Vector, alignment, mouse, window,
 };
 
+use super::layout::{BASE_WIDTH, FOOTER_TILE_WIDTH, FOOTER_TILES_SPACING, footer_layout_metrics};
 use crate::graphics::widgets::display::audio_visualizer::{self, AudioVisualizer};
 
 const BAR_HEIGHT: f32 = 42.0;
 
 const TILE_HEIGHT: f32 = 56.0;
 
-const TILES_LEFT: f32 = 48.0;
-const TILE_WIDTH: f32 = 108.0;
-const TILES_SPACING: f32 = 12.0;
+const TILE_WIDTH: f32 = FOOTER_TILE_WIDTH;
+const TILES_SPACING: f32 = FOOTER_TILES_SPACING;
 
 const TILE_RADIUS: f32 = 10.0;
 
@@ -73,7 +74,6 @@ const BUTTON_HOVER_ALPHA: f32 = 0.8;
 const BUTTON_SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 0x33 as f32 / 255.0);
 const BUTTON_SHADOW_BLUR: f32 = 10.0;
 
-const BUTTONS_RIGHT: f32 = 52.0;
 const BUTTONS_GAP: f32 = 8.0;
 
 const BAR_ALPHA: f32 = 0.8;
@@ -644,7 +644,7 @@ impl<'a> GameFooterBar<'a> {
     }
 
     /// The three content entries, sitting on the window's bottom edge.
-    fn tiles(&self, tokens: Tokens) -> Element<'a, Message> {
+    fn tiles(&self, tokens: Tokens) -> [Element<'a, Message>; 3] {
         let saves = ContentTile::new()
             .icon(ICON_SAVE)
             .accent(tokens.green)
@@ -675,24 +675,11 @@ impl<'a> GameFooterBar<'a> {
                 .into()
         };
 
-        container(
-            row![
-                tile(saves.view(tokens), 60),
-                tile(mods.view(tokens), 100),
-                tile(resourcepacks.view(tokens), 140),
-            ]
-            .spacing(TILES_SPACING),
-        )
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .padding(Padding {
-            top: 0.0,
-            right: 0.0,
-            bottom: 0.0,
-            left: TILES_LEFT,
-        })
-        .align_y(alignment::Vertical::Top)
-        .into()
+        [
+            tile(saves.view(tokens), 60),
+            tile(mods.view(tokens), 100),
+            tile(resourcepacks.view(tokens), 140),
+        ]
     }
 
     fn buttons(&self, tokens: Tokens) -> Element<'a, Message> {
@@ -715,45 +702,239 @@ impl<'a> GameFooterBar<'a> {
                 .into()
         };
 
-        container(
-            row![
-                space().width(Length::Fill),
-                button(new_instance.view(tokens), 150),
-                space().width(BUTTONS_GAP),
-                button(packs.view(tokens), 100),
-            ]
-            .align_y(Alignment::Center),
-        )
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .padding(Padding {
-            top: 0.0,
-            right: BUTTONS_RIGHT,
-            bottom: 0.0,
-            left: 0.0,
-        })
-        .align_y(alignment::Vertical::Top)
+        row![
+            button(new_instance.view(tokens), 150),
+            space().width(BUTTONS_GAP),
+            button(packs.view(tokens), 100),
+        ]
+        .align_y(Alignment::Center)
         .into()
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let bar: Element<'a, Message> = Stack::new()
-            .width(Length::Fill)
-            .height(Length::Fixed(TILE_HEIGHT))
-            .push(
-                column![space().height(Length::Fill), self.bar(tokens)]
-                    .width(Length::Fill)
-                    .height(Length::Fill),
-            )
-            .push(self.tiles(tokens))
-            .push(self.buttons(tokens))
-            .into();
+        let [saves, mods, resourcepacks] = self.tiles(tokens);
+        let bar: Element<'a, Message> = Element::new(FooterLayout {
+            children: [
+                self.bar(tokens),
+                saves,
+                mods,
+                resourcepacks,
+                self.buttons(tokens),
+            ],
+        });
 
         Animate::enter(bar, self.intro_played)
             .offset(0.0, 56.0)
             .duration(Duration::from_millis(600))
             .easing(Easing::EaseOutQuart)
             .into()
+    }
+}
+
+/// Positions the footer bar, the three responsive content tiles, and the
+/// right-aligned action buttons against the laid-out window width.
+struct FooterLayout<'a> {
+    children: [Element<'a, Message>; 5],
+}
+
+impl<'a> Widget<Message, Theme, iced::Renderer> for FooterLayout<'a> {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(TILE_HEIGHT))
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        self.children.iter().map(Tree::new).collect()
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(&self.children);
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let size = limits.resolve(
+            Length::Fill,
+            Length::Fixed(TILE_HEIGHT),
+            Size::new(BASE_WIDTH, TILE_HEIGHT),
+        );
+        let metrics = footer_layout_metrics(size.width);
+
+        let bar_size = Size::new(size.width, BAR_HEIGHT);
+        let bar_node = self.children[0]
+            .as_widget_mut()
+            .layout(
+                &mut tree.children[0],
+                renderer,
+                &layout::Limits::new(bar_size, bar_size),
+            )
+            .move_to(Point::new(0.0, TILE_HEIGHT - BAR_HEIGHT));
+
+        let tile_size = Size::new(TILE_WIDTH, TILE_HEIGHT);
+        let tile_limits = layout::Limits::new(tile_size, tile_size);
+        let mut nodes = Vec::with_capacity(5);
+        nodes.push(bar_node);
+
+        for index in 0..3 {
+            let x = metrics.tiles_left + index as f32 * (TILE_WIDTH + TILES_SPACING);
+            let node = self.children[1 + index]
+                .as_widget_mut()
+                .layout(&mut tree.children[1 + index], renderer, &tile_limits)
+                .move_to(Point::new(x, 0.0));
+            nodes.push(node);
+        }
+
+        let button_limits = layout::Limits::new(Size::ZERO, Size::new(size.width, TILE_HEIGHT));
+        let buttons_node = self.children[4].as_widget_mut().layout(
+            &mut tree.children[4],
+            renderer,
+            &button_limits,
+        );
+        let buttons_x = (size.width - metrics.buttons_right - buttons_node.size().width).max(0.0);
+        nodes.push(buttons_node.move_to(Point::new(buttons_x, 0.0)));
+
+        layout::Node::with_children(size, nodes)
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            self.children
+                .iter_mut()
+                .zip(&mut tree.children)
+                .zip(layout.children())
+                .for_each(|((child, state), layout)| {
+                    child
+                        .as_widget_mut()
+                        .operate(state, layout, renderer, operation);
+                });
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        for ((child, tree), child_layout) in self
+            .children
+            .iter_mut()
+            .rev()
+            .zip(tree.children.iter_mut().rev())
+            .zip(layout.children().rev())
+        {
+            child.as_widget_mut().update(
+                tree,
+                event,
+                child_layout,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+            if shell.is_event_captured() {
+                return;
+            }
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        self.children
+            .iter()
+            .rev()
+            .zip(tree.children.iter().rev())
+            .zip(layout.children().rev())
+            .map(|((child, tree), child_layout)| {
+                child
+                    .as_widget()
+                    .mouse_interaction(tree, child_layout, cursor, viewport, renderer)
+            })
+            .find(|&interaction| interaction != mouse::Interaction::None)
+            .unwrap_or_default()
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let mut children = self
+            .children
+            .iter()
+            .zip(&tree.children)
+            .zip(layout.children());
+
+        if let Some(((bar, bar_tree), bar_layout)) = children.next() {
+            bar.as_widget().draw(
+                bar_tree, renderer, theme, style, bar_layout, cursor, viewport,
+            );
+        }
+
+        // Paint tiles and buttons in a layer above the bar/visualiser so their
+        // shadows and surfaces never interleave with the spectrum bars.
+        renderer.with_layer(*viewport, |renderer| {
+            for ((child, child_tree), child_layout) in children {
+                child.as_widget().draw(
+                    child_tree,
+                    renderer,
+                    theme,
+                    style,
+                    child_layout,
+                    cursor,
+                    viewport,
+                );
+            }
+        });
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &iced::Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        overlay::from_children(
+            &mut self.children,
+            tree,
+            layout,
+            renderer,
+            viewport,
+            translation,
+        )
     }
 }
 

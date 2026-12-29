@@ -273,7 +273,7 @@ impl CardState {
 
 impl<'a> Widget<Message, Theme, iced::Renderer> for CardWidget<'a> {
     fn size(&self) -> Size<Length> {
-        Size::new(Length::Fixed(ROW_WIDTH), Length::Fixed(CARD_HEIGHT))
+        Size::new(Length::Fill, Length::Fixed(CARD_HEIGHT))
     }
 
     fn size_hint(&self) -> Size<Length> {
@@ -300,11 +300,15 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for CardWidget<'a> {
         &mut self,
         tree: &mut Tree,
         renderer: &iced::Renderer,
-        _limits: &layout::Limits,
+        limits: &layout::Limits,
     ) -> layout::Node {
-        let size = Size::new(ROW_WIDTH, CARD_HEIGHT);
+        let size = limits.resolve(
+            Length::Fill,
+            Length::Fixed(CARD_HEIGHT),
+            Size::new(ROW_WIDTH, CARD_HEIGHT),
+        );
         let content = Size::new(
-            ROW_WIDTH - CARD_LEFT - FRAME_RIGHT,
+            (size.width - CARD_LEFT - FRAME_RIGHT).max(0.0),
             CARD_HEIGHT - 2.0 * FRAME_EDGE,
         );
         let child = self.child.as_widget_mut().layout(
@@ -475,6 +479,8 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for CardWidget<'a> {
             * Transformation::scale(state.scale_value)
             * Transformation::translate(-center.x, -center.y);
 
+        let inner_width = (bounds.width - CARD_LEFT - FRAME_RIGHT).max(0.0);
+
         renderer.with_transformation(transformation, |renderer| {
             renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
                 let ring_size = bounds.size();
@@ -482,10 +488,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for CardWidget<'a> {
                 let ring = SvgImage::new(ring_handle(
                     FRAME_RADIUS,
                     Point::new(CARD_LEFT, FRAME_EDGE),
-                    Size::new(
-                        ROW_WIDTH - CARD_LEFT - FRAME_RIGHT,
-                        CARD_HEIGHT - 2.0 * FRAME_EDGE,
-                    ),
+                    Size::new(inner_width, CARD_HEIGHT - 2.0 * FRAME_EDGE),
                     CONTENT_RADIUS,
                     ring_size,
                 ))
@@ -496,7 +499,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for CardWidget<'a> {
             let content = Rectangle {
                 x: bounds.x + CARD_LEFT,
                 y: bounds.y + FRAME_EDGE,
-                width: ROW_WIDTH - CARD_LEFT - FRAME_RIGHT,
+                width: inner_width,
                 height: CARD_HEIGHT - 2.0 * FRAME_EDGE,
             };
 
