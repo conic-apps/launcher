@@ -89,6 +89,18 @@ const CLOSE_PRESSED: (u8, u8, u8) = (0xB0, 0x25, 0x18);
 
 const CLOSE_INK: (u8, u8, u8) = (255, 255, 255);
 
+/// Initial ink matching `Tokens::default()` (`Flavor::Macchiato` text) before
+/// `sync_theme` delivers the configured theme.
+const DEFAULT_INK: (u8, u8, u8) = (0xCA, 0xD3, 0xF5);
+
+fn rgb8(color: Color) -> (u8, u8, u8) {
+    (
+        (color.r.clamp(0.0, 1.0) * 255.0).round() as u8,
+        (color.g.clamp(0.0, 1.0) * 255.0).round() as u8,
+        (color.b.clamp(0.0, 1.0) * 255.0).round() as u8,
+    )
+}
+
 fn fill(color: (u8, u8, u8), alpha: u8) -> Color {
     Color::from_rgba8(color.0, color.1, color.2, f32::from(alpha) / 255.0)
 }
@@ -133,7 +145,7 @@ struct Frame {
     /// Scale the artwork was last rendered for.
     scale: f64,
     maximized: bool,
-    dark: bool,
+    ink: (u8, u8, u8),
     hovered: i32,
     pressed: i32,
 }
@@ -143,7 +155,7 @@ thread_local! {
     static FRAME: RefCell<Option<Frame>> = const { RefCell::new(None) };
     /// Remembered for a window that does not exist yet: the theme settles while
     /// the event loop is starting up.
-    static DARK: Cell<bool> = const { Cell::new(true) };
+    static INK: Cell<(u8, u8, u8)> = const { Cell::new(DEFAULT_INK) };
 }
 
 fn frame() -> Option<Frame> {
@@ -216,7 +228,7 @@ pub fn attach(handle: RawWindowHandle) {
             height: f64::from(title_bar::HEIGHT),
             scale: 0.0,
             maximized: is_zoomed(hwnd),
-            dark: DARK.with(|dark| dark.get()),
+            ink: INK.with(|ink| ink.get()),
             hovered: -1,
             pressed: -1,
         });
@@ -226,13 +238,14 @@ pub fn attach(handle: RawWindowHandle) {
     log::debug!(target: "shell", "windows caption: window controls installed");
 }
 
-/// Redraws the controls in the app's palette (`false` for Latte).
-pub fn set_dark(dark: bool) {
-    let unchanged = DARK.with(|slot| {
-        if slot.get() == dark {
+/// Redraws the controls in the active theme's text colour.
+pub fn set_ink(color: Color) {
+    let ink = rgb8(color);
+    let unchanged = INK.with(|slot| {
+        if slot.get() == ink {
             true
         } else {
-            slot.set(dark);
+            slot.set(ink);
             false
         }
     });
@@ -276,14 +289,14 @@ fn render_and_publish(hwnd: HWND) {
     // SAFETY: the window is live and this runs on the thread that owns it.
     let scale = unsafe { f64::from(GetDpiForWindow(hwnd)) } / 96.0;
     let maximized = is_zoomed(hwnd);
-    let dark = DARK.with(|slot| slot.get());
+    let ink = INK.with(|slot| slot.get());
     if (frame.scale - scale).abs() > f64::EPSILON
         || frame.maximized != maximized
-        || frame.dark != dark
+        || frame.ink != ink
     {
         frame.scale = scale;
         frame.maximized = maximized;
-        frame.dark = dark;
+        frame.ink = ink;
         update_frame(hwnd, |stored| *stored = frame);
         render_controls(&frame);
     }
@@ -301,11 +314,7 @@ fn render_controls(frame: &Frame) {
     }
     // SAFETY: the window is live and this runs on the thread that owns it.
     let dpi = unsafe { GetDpiForWindow(frame.hwnd) };
-    let ink = if frame.dark {
-        (255u8, 255u8, 255u8)
-    } else {
-        (0u8, 0u8, 0u8)
-    };
+    let ink = frame.ink;
     // A maximized window draws the restore glyph in place of maximize.
     let glyphs = [
         GLYPH_MINIMIZE,
@@ -838,5 +847,35 @@ fn fit_work_area(hwnd: HWND, lparam: LPARAM) {
         limits.ptMaxPosition.y = monitor.rcWork.top - monitor.rcMonitor.top;
         limits.ptMaxSize.x = monitor.rcWork.right - monitor.rcWork.left;
         limits.ptMaxSize.y = monitor.rcWork.bottom - monitor.rcWork.top;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DEFAULT_INK, rgb8};
+    use crate::graphics::theme::{Flavor, Tokens};
+
+    #[test]
+    fn rgb8_matches_catppuccin_text_colors() {
+        assert_eq!(
+            rgb8(Tokens::new(Flavor::Latte, false).default_text_color),
+            (0x00, 0x00, 0x00)
+        );
+        assert_eq!(
+            rgb8(Tokens::new(Flavor::Frappe, false).default_text_color),
+            (0xC6, 0xD0, 0xF5)
+        );
+        assert_eq!(
+            rgb8(Tokens::new(Flavor::Macchiato, false).default_text_color),
+            DEFAULT_INK
+        );
+        assert_eq!(
+            rgb8(Tokens::new(Flavor::Mocha, false).default_text_color),
+            (0xCD, 0xD6, 0xF4)
+        );
+        assert_eq!(
+            rgb8(Tokens::new(Flavor::Mocha, true).default_text_color),
+            (0xFF, 0xFF, 0xFF)
+        );
     }
 }

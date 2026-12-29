@@ -314,11 +314,17 @@ fn attach_platform(handle: RawWindowHandle) {
 
 /// Hands the palette to whatever the platform draws outside the client area.
 ///
-/// Windows redraws its caption button glyphs when switching between light and
-/// dark themes; every other platform ignores this.
+/// Windows redraws its caption button glyphs when switching themes; every other
+/// platform ignores this.
 pub fn sync_theme(tokens: crate::graphics::Tokens) {
     #[cfg(target_os = "windows")]
-    windows::caption::set_dark(tokens.flavor.is_dark());
+    {
+        // `tokens` carries interpolated colours mid-transition, while `flavor`
+        // and `high_contrast` already name the destination; resolving from them
+        // avoids re-rasterising the GDI glyphs on every animation frame.
+        let target = crate::graphics::Tokens::new(tokens.flavor, tokens.high_contrast);
+        windows::caption::set_ink(target.default_text_color);
+    }
 
     #[cfg(not(target_os = "windows"))]
     let _ = tokens;
