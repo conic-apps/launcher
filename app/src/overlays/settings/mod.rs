@@ -24,6 +24,8 @@ pub mod general;
 pub mod jvm;
 pub mod theme_row;
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use iced::advanced::layout::{self, Layout};
@@ -298,11 +300,34 @@ impl<'a> SettingsSection<'a> {
     }
 }
 
+/// Computes which section index is active for the given scroll metrics and
+/// measured section tops.
+pub fn active_section_for_scroll(
+    tops: &[f32; 8],
+    offset_y: f32,
+    content_height: f32,
+    viewport_height: f32,
+) -> usize {
+    let max_scroll = (content_height - viewport_height).max(0.0);
+    if max_scroll > 0.0 && offset_y >= max_scroll - 1.0 {
+        7
+    } else {
+        tops.iter()
+            .enumerate()
+            .rev()
+            .find(|(_, top)| **top - offset_y <= 100.0)
+            .map(|(index, _)| index)
+            .unwrap_or(0)
+    }
+}
+
 /// The settings drawer: the sidebar of sections and the scrolling body.
 pub struct SettingsOverlay<'a> {
     tokens: Tokens,
     open: bool,
     active_index: usize,
+    section_tops: Option<[f32; 8]>,
+    saved_scroll: Option<Arc<AtomicU32>>,
     sections: [Option<Element<'a, Message>>; 8],
     footer: Option<Element<'a, Message>>,
     /// The window's width, which decides how wide the drawer is.
@@ -316,6 +341,8 @@ impl<'a> SettingsOverlay<'a> {
             tokens,
             open: false,
             active_index: 0,
+            section_tops: None,
+            saved_scroll: None,
             sections: std::array::from_fn(|_| None),
             footer: None,
             // A drawer built before the window is measured takes the minimum.
@@ -331,6 +358,20 @@ impl<'a> SettingsOverlay<'a> {
     /// The section the caller's scroll-spy settled on.
     pub fn active_index(mut self, active_index: usize) -> Self {
         self.active_index = active_index;
+        self
+    }
+
+    /// The measured section top offsets, used to filter `on_scroll` so only
+    /// section transitions trigger an application rebuild.
+    pub fn section_tops(mut self, section_tops: Option<[f32; 8]>) -> Self {
+        self.section_tops = section_tops;
+        self
+    }
+
+    /// Shared cell storing the latest vertical scroll offset (`f32::to_bits`)
+    /// without emitting a message on every scroll frame.
+    pub fn saved_scroll(mut self, saved_scroll: Arc<AtomicU32>) -> Self {
+        self.saved_scroll = Some(saved_scroll);
         self
     }
 
@@ -388,12 +429,35 @@ impl<'a> SettingsOverlay<'a> {
             body = body.push(footer);
         }
 
+        let section_tops = self.section_tops;
+        let active_index = self.active_index;
+        let saved_scroll = self.saved_scroll;
         let scroller = ScrollView::new(tokens, body)
             .id(iced::widget::Id::new(BODY_ID))
-            .on_scroll(|viewport| Message::Scrolled {
-                offset_y: viewport.absolute_offset().y,
-                content_height: content_height(&viewport),
-                viewport_height: viewport.bounds().height,
+            .on_scroll_maybe(move |viewport| {
+                let offset_y = viewport.absolute_offset().y;
+                let content_height = content_height(&viewport);
+                let viewport_height = viewport.bounds().height;
+
+                if let Some(cell) = &saved_scroll {
+                    cell.store(offset_y.to_bits(), Ordering::Relaxed);
+                }
+
+                // Only rebuild the drawer UI when the scroll-spy section
+                // actually changes (or before section tops are measured).
+                if let Some(tops) = section_tops {
+                    let next =
+                        active_section_for_scroll(&tops, offset_y, content_height, viewport_height);
+                    if next == active_index {
+                        return None;
+                    }
+                }
+
+                Some(Message::Scrolled {
+                    offset_y,
+                    content_height,
+                    viewport_height,
+                })
             })
             .view();
 

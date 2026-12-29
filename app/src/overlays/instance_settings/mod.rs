@@ -117,8 +117,8 @@ impl InstanceSettingsConfig<'_> {
 #[derive(Debug, Clone, Default)]
 pub struct InstanceSettings<'a> {
     config: InstanceSettingsConfig<'a>,
-    panel_width: f32,
-    panel_height: f32,
+    panel_width: Option<f32>,
+    panel_height: Option<f32>,
 }
 
 /// Built once because the select borrows the options for the element's lifetime.
@@ -134,24 +134,24 @@ fn gc_options() -> &'static [String] {
 }
 
 impl<'a> InstanceSettings<'a> {
-    /// Sized 0 until [`Self::panel_width`] and [`Self::panel_height`] are set.
+    /// Fills its host panel until [`Self::panel_width`] or [`Self::panel_height`] fixes a side.
     pub fn new(config: InstanceSettingsConfig<'a>) -> Self {
         Self {
             config,
-            panel_width: 0.0,
-            panel_height: 0.0,
+            panel_width: None,
+            panel_height: None,
         }
     }
 
     /// The width is passed in because the container is inset from the game
     /// screen.
     pub fn panel_width(mut self, panel_width: f32) -> Self {
-        self.panel_width = panel_width;
+        self.panel_width = Some(panel_width);
         self
     }
 
     pub fn panel_height(mut self, panel_height: f32) -> Self {
-        self.panel_height = panel_height;
+        self.panel_height = Some(panel_height);
         self
     }
 
@@ -232,8 +232,8 @@ impl<'a> InstanceSettings<'a> {
             .push(body);
 
         container(ScrollView::new(tokens, content).view())
-            .width(Length::Fixed(self.panel_width))
-            .height(Length::Fixed(self.panel_height))
+            .width(self.panel_width.map_or(Length::Fill, Length::Fixed))
+            .height(self.panel_height.map_or(Length::Fill, Length::Fixed))
             .into()
     }
 

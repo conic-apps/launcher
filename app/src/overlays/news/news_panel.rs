@@ -52,13 +52,13 @@ const FLOW_PAD_BOTTOM: f32 = 32.0;
 type OnCardClicked<'a, Message> = Box<dyn Fn(&NewsCard) -> Message + 'a>;
 
 /// What the scroller reports.
-type OnScroll<'a, Message> = Box<dyn Fn(Viewport) -> Message + 'a>;
+type OnScroll<'a, Message> = Box<dyn Fn(Viewport) -> Option<Message> + 'a>;
 
 /// The news list: header, search, cards.
 pub struct NewsListPanel<'a, Message> {
     tokens: Tokens,
-    panel_width: f32,
-    panel_height: f32,
+    panel_width: Option<f32>,
+    panel_height: Option<f32>,
     kind: NewsKind,
     search: Option<NewsSearchPanel<'a, Message>>,
     cards: &'a [NewsCard],
@@ -74,8 +74,8 @@ impl<'a, Message> NewsListPanel<'a, Message> {
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
-            panel_width: 0.0,
-            panel_height: 0.0,
+            panel_width: None,
+            panel_height: None,
             kind: NewsKind::default(),
             search: None,
             cards: &[],
@@ -88,12 +88,12 @@ impl<'a, Message> NewsListPanel<'a, Message> {
     }
 
     pub fn panel_width(mut self, panel_width: f32) -> Self {
-        self.panel_width = panel_width;
+        self.panel_width = Some(panel_width);
         self
     }
 
     pub fn panel_height(mut self, panel_height: f32) -> Self {
-        self.panel_height = panel_height;
+        self.panel_height = Some(panel_height);
         self
     }
 
@@ -125,6 +125,11 @@ impl<'a, Message> NewsListPanel<'a, Message> {
     }
 
     pub fn on_scroll(mut self, on_scroll: impl Fn(Viewport) -> Message + 'a) -> Self {
+        self.on_scroll = Some(Box::new(move |viewport| Some(on_scroll(viewport))));
+        self
+    }
+
+    pub fn on_scroll_maybe(mut self, on_scroll: impl Fn(Viewport) -> Option<Message> + 'a) -> Self {
         self.on_scroll = Some(Box::new(on_scroll));
         self
     }
@@ -144,12 +149,7 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         Message: Clone + 'static,
     {
         let tokens = self.tokens;
-        let (panel_width, panel_height, loading, scroll_back) = (
-            self.panel_width,
-            self.panel_height,
-            self.loading,
-            self.scroll_back,
-        );
+        let (loading, scroll_back) = (self.loading, self.scroll_back);
         let on_scroll = self.on_scroll;
         let on_scroll_to_top = self.on_scroll_to_top;
 
@@ -210,7 +210,7 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         let mut scroller = ScrollView::new(tokens, content).id(SCROLL_ID);
 
         if let Some(on_scroll) = on_scroll {
-            scroller = scroller.on_scroll(on_scroll);
+            scroller = scroller.on_scroll_maybe(on_scroll);
         }
 
         let list: Element<'a, Message> = container(scroller.view())
@@ -276,8 +276,8 @@ impl<'a, Message> NewsListPanel<'a, Message> {
             .into();
 
         container(list)
-            .width(Length::Fixed(panel_width))
-            .height(Length::Fixed(panel_height))
+            .width(self.panel_width.map_or(Length::Fill, Length::Fixed))
+            .height(self.panel_height.map_or(Length::Fill, Length::Fixed))
             .into()
     }
 }

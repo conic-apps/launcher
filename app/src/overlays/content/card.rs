@@ -30,43 +30,43 @@ use crate::overlays::content::model::{
     ActionKind, CardTagKind, GameMode, LoaderKind, RelativeTimeKind,
 };
 
-const DEFAULT_ICON_SIZE: f32 = 72.0;
+pub(crate) const DEFAULT_ICON_SIZE: f32 = 72.0;
 
-const RADIUS: f32 = 8.0;
+pub(crate) const RADIUS: f32 = 8.0;
 
-const ICON_BORDER: f32 = 2.0;
-const INFO_OVERLAP: f32 = 8.0;
+pub(crate) const ICON_BORDER: f32 = 2.0;
+pub(crate) const INFO_OVERLAP: f32 = 8.0;
 
-const INFO_PADDING: f32 = 12.0;
-const INFO_TOP: f32 = 8.0;
-const INFO_INSET: f32 = 16.0;
-const NAME_LINE: f32 = 14.0;
-const SUBTITLE_LINE_AUTHORS: f32 = 15.0;
-const SUBTITLE_LINE_FOLDER: f32 = 18.0;
-const DESCRIPTION_LINE: f32 = 14.0;
-const TAG_LINE: f32 = 16.0;
+pub(crate) const INFO_PADDING: f32 = 12.0;
+pub(crate) const INFO_TOP: f32 = 8.0;
+pub(crate) const INFO_INSET: f32 = 16.0;
+pub(crate) const NAME_LINE: f32 = 14.0;
+pub(crate) const SUBTITLE_LINE_AUTHORS: f32 = 15.0;
+pub(crate) const SUBTITLE_LINE_FOLDER: f32 = 18.0;
+pub(crate) const DESCRIPTION_LINE: f32 = 14.0;
+pub(crate) const TAG_LINE: f32 = 16.0;
 
-const CARD_ALPHA: f32 = 0.4;
+pub(crate) const CARD_ALPHA: f32 = 0.4;
 
-const NAME_SIZE: f32 = 14.0;
-const SUBTITLE_SIZE: f32 = 11.0;
+pub(crate) const NAME_SIZE: f32 = 14.0;
+pub(crate) const SUBTITLE_SIZE: f32 = 11.0;
 
-const SUBTITLE_FOLDER_SIZE: f32 = 10.0;
-const DESCRIPTION_SIZE: f32 = 10.0;
-const NAME_ALPHA: f32 = 0.9;
-const SUBTITLE_ALPHA: f32 = 0.9;
-const SUBTITLE_FOLDER_ALPHA: f32 = 0.6;
-const DESCRIPTION_ALPHA: f32 = 0.6;
+pub(crate) const SUBTITLE_FOLDER_SIZE: f32 = 10.0;
+pub(crate) const DESCRIPTION_SIZE: f32 = 10.0;
+pub(crate) const NAME_ALPHA: f32 = 0.9;
+pub(crate) const SUBTITLE_ALPHA: f32 = 0.9;
+pub(crate) const SUBTITLE_FOLDER_ALPHA: f32 = 0.6;
+pub(crate) const DESCRIPTION_ALPHA: f32 = 0.6;
 
-const FOLDER_HOVER_ALPHA: f32 = 0.4;
+pub(crate) const FOLDER_HOVER_ALPHA: f32 = 0.4;
 
-const ACTION_GLYPH: f32 = 14.0;
-const ACTION_INSET: f32 = 12.0;
-const ACTION_OFFSET: f32 = 18.0;
+pub(crate) const ACTION_GLYPH: f32 = 14.0;
+pub(crate) const ACTION_INSET: f32 = 12.0;
+pub(crate) const ACTION_OFFSET: f32 = 18.0;
 
-const SPINNER: f32 = 24.0;
-const SPINNER_STROKE: f32 = 4.0;
-const SPINNER_GAP: f32 = 8.0;
+pub(crate) const SPINNER: f32 = 24.0;
+pub(crate) const SPINNER_STROKE: f32 = 4.0;
+pub(crate) const SPINNER_GAP: f32 = 8.0;
 
 /// The subtitle style, one of two variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -98,29 +98,29 @@ impl CardTag {
         }
     }
 
-    fn resolved(&self) -> String {
+    pub(crate) fn resolved(&self) -> String {
         format!("{}{}", self.label, self.text)
     }
 
-    fn is_pill(&self) -> bool {
+    pub(crate) fn is_pill(&self) -> bool {
         !matches!(self.kind, CardTagKind::LastPlayed | CardTagKind::Plain)
     }
 
-    fn margin_before(&self) -> f32 {
+    pub(crate) fn margin_before(&self) -> f32 {
         match self.kind {
             CardTagKind::CommandEnabled | CardTagKind::LastPlayed => 4.0,
             _ => 0.0,
         }
     }
 
-    fn margin_after(&self) -> f32 {
+    pub(crate) fn margin_after(&self) -> f32 {
         match self.kind {
             CardTagKind::Version | CardTagKind::Loader(_) => 4.0,
             _ => 0.0,
         }
     }
 
-    fn pill_color(&self, tokens: Tokens) -> Color {
+    pub(crate) fn pill_color(&self, tokens: Tokens) -> Color {
         match self.kind {
             CardTagKind::Loader(LoaderKind::Fabric | LoaderKind::LiteLoader)
             | CardTagKind::CommandEnabled => tokens.yellow,
@@ -176,7 +176,7 @@ impl ContentCard {
         }
     }
 
-    fn action_shown(&self) -> bool {
+    pub(crate) fn action_shown(&self) -> bool {
         self.action_kind != ActionKind::None
     }
 }
@@ -227,11 +227,17 @@ impl Card {
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let tags = build_tags(tokens, &self.card);
 
+        let icon_radius = iced::border::Radius {
+            top_left: (RADIUS - ICON_BORDER).max(0.0),
+            bottom_left: (RADIUS - ICON_BORDER).max(0.0),
+            ..iced::border::Radius::default()
+        };
         let icon_image: Element<'static, Message> = match &self.card.icon {
             Some(handle) => image(handle.clone())
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .content_fit(ContentFit::Cover)
+                .border_radius(icon_radius)
                 .into(),
             None => Space::new().into(),
         };
@@ -271,21 +277,23 @@ struct CardWidget {
     tags: Element<'static, Message>,
 }
 
-struct LineState {
+pub(crate) struct LineState {
     source: String,
-    shown: String,
-    width_bits: u32,
+    full_width: f32,
+    /// `f32::INFINITY` when `paragraph` holds the un-elided full text.
+    fitted_width_bits: u32,
     size_bits: u32,
     weight: iced::font::Weight,
-    paragraph: paragraph::Plain<<iced::Renderer as iced::advanced::text::Renderer>::Paragraph>,
+    pub(crate) paragraph:
+        paragraph::Plain<<iced::Renderer as iced::advanced::text::Renderer>::Paragraph>,
 }
 
 impl Default for LineState {
     fn default() -> Self {
         Self {
             source: String::new(),
-            shown: String::new(),
-            width_bits: f32::NAN.to_bits(),
+            full_width: 0.0,
+            fitted_width_bits: f32::NAN.to_bits(),
             size_bits: 0,
             weight: iced::font::Weight::Normal,
             paragraph: paragraph::Plain::default(),
@@ -297,32 +305,82 @@ impl std::fmt::Debug for LineState {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("LineState")
             .field("source", &self.source)
-            .field("shown", &self.shown)
+            .field("full_width", &self.full_width)
             .finish()
     }
 }
 
 impl LineState {
-    fn update(&mut self, source: &str, font: Font, size: f32, width: f32, line_height: f32) {
+    pub(crate) fn update(
+        &mut self,
+        source: &str,
+        font: Font,
+        size: f32,
+        width: f32,
+        line_height: f32,
+    ) {
         let width_bits = width.to_bits();
         let size_bits = size.to_bits();
-        if self.source == source
-            && self.width_bits == width_bits
-            && self.size_bits == size_bits
-            && self.weight == font.weight
-        {
+        let unelided_bits = f32::INFINITY.to_bits();
+        let same_content =
+            self.source == source && self.size_bits == size_bits && self.weight == font.weight;
+
+        if same_content {
+            if self.fitted_width_bits == width_bits {
+                return;
+            }
+            // A line whose full shaped width already fits never needs to re-shape
+            // as the card widens or narrows while still wider than `full_width`.
+            if self.fitted_width_bits == unelided_bits && self.full_width <= width {
+                return;
+            }
+        } else {
+            self.source.clear();
+            self.source.push_str(source);
+            self.size_bits = size_bits;
+            self.weight = font.weight;
+
+            // Measure the full text once into `paragraph`; if it fits, we reuse
+            // that paragraph directly instead of shaping it twice.
+            let _ = self.paragraph.update(TextLayout {
+                content: source,
+                bounds: Size::new(1_000_000.0, line_height),
+                size: Pixels(size),
+                line_height: LineHeight::Relative(1.0),
+                font,
+                align_x: Alignment::Left,
+                align_y: iced::alignment::Vertical::Center,
+                shaping: Shaping::Advanced,
+                wrapping: Wrapping::None,
+            });
+            self.full_width = self.paragraph.min_width();
+            if self.full_width <= width {
+                self.fitted_width_bits = unelided_bits;
+                return;
+            }
+        }
+
+        if self.full_width <= width {
+            let _ = self.paragraph.update(TextLayout {
+                content: source,
+                bounds: Size::new(1_000_000.0, line_height),
+                size: Pixels(size),
+                line_height: LineHeight::Relative(1.0),
+                font,
+                align_x: Alignment::Left,
+                align_y: iced::alignment::Vertical::Center,
+                shaping: Shaping::Advanced,
+                wrapping: Wrapping::None,
+            });
+            self.fitted_width_bits = unelided_bits;
             return;
         }
 
-        self.source.clear();
-        self.source.push_str(source);
-        self.shown = elide_one_line::<iced::Renderer>(source, font, size, 1.0, width);
-        self.width_bits = width_bits;
-        self.size_bits = size_bits;
-        self.weight = font.weight;
+        let shown = elide_one_line::<iced::Renderer>(source, font, size, 1.0, width);
+        self.fitted_width_bits = width_bits;
 
         let _ = self.paragraph.update(TextLayout {
-            content: self.shown.as_str(),
+            content: shown.as_str(),
             bounds: Size::new(width.max(0.0), line_height),
             size: Pixels(size),
             line_height: LineHeight::Relative(1.0),
@@ -637,7 +695,50 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
                 state.hover_value = state.hover.interpolate_with(|value| value, *now);
                 state.loading_value = state.loading.interpolate_with(|value| value, *now);
                 if (old_hover - state.hover_value).abs() > 0.0001 {
-                    shell.invalidate_layout();
+                    // Hovering shifts the info card inset without changing the
+                    // card's outer size; update the card's text widths in place
+                    // instead of invalidating the entire window layout.
+                    let inset = INFO_INSET * state.hover_value.clamp(0.0, 1.0);
+                    let info_width = (self.card.width - self.icon_size - inset).max(0.0);
+                    let text_width = (info_width - 2.0 * INFO_PADDING).max(0.0);
+                    state.info_width = info_width;
+
+                    let title_font = Font {
+                        weight: iced::font::Weight::Semibold,
+                        ..self.tokens.body_font()
+                    };
+                    let body_font = self.tokens.body_font();
+                    let (subtitle_size, subtitle_line, _) = subtitle_metrics(self.subtitle_style);
+                    let title_source = if self.card.mod_disabled {
+                        std::borrow::Cow::Owned(format!(
+                            "{}{}",
+                            content_text::disabled(),
+                            self.card.title
+                        ))
+                    } else {
+                        std::borrow::Cow::Borrowed(self.card.title.as_str())
+                    };
+                    state
+                        .title
+                        .update(&title_source, title_font, NAME_SIZE, text_width, NAME_LINE);
+                    if self.card.has_subtitle {
+                        state.subtitle.update(
+                            &self.card.subtitle,
+                            body_font,
+                            subtitle_size,
+                            text_width,
+                            subtitle_line,
+                        );
+                    }
+                    if !self.card.description.is_empty() {
+                        state.description.update(
+                            &self.card.description,
+                            body_font,
+                            DESCRIPTION_SIZE,
+                            text_width,
+                            DESCRIPTION_LINE,
+                        );
+                    }
                 }
                 if (old_hover - state.hover_value).abs() > 0.0001
                     || (old_loading - state.loading_value).abs() > 0.0001
@@ -843,7 +944,19 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
                 1.0
             };
             let alpha = (1.0 - loading) * folder_dim;
-            if alpha > 0.001 {
+            if alpha >= 0.999 {
+                // `icon_image` already clips to `icon_radius` in the image
+                // shader, so a fully opaque icon needs no offscreen group pass.
+                self.icon_image.as_widget().draw(
+                    &tree.children[0],
+                    renderer,
+                    theme,
+                    style,
+                    image_layout,
+                    cursor,
+                    viewport,
+                );
+            } else if alpha > 0.001 {
                 let image_bounds = image_layout.bounds();
                 let radius = iced::border::Radius {
                     top_left: (RADIUS - ICON_BORDER).max(0.0),
@@ -871,21 +984,33 @@ impl Widget<Message, Theme, iced::Renderer> for CardWidget {
         if let Some(spinner_layout) = spinner_layout
             && loading > 0.001
         {
-            renderer.with_group(
-                spinner_layout.bounds(),
-                renderer::Group::opacity(loading),
-                |renderer| {
-                    self.spinner.as_widget().draw(
-                        &tree.children[1],
-                        renderer,
-                        theme,
-                        style,
-                        spinner_layout,
-                        cursor,
-                        viewport,
-                    );
-                },
-            );
+            if loading >= 0.999 {
+                self.spinner.as_widget().draw(
+                    &tree.children[1],
+                    renderer,
+                    theme,
+                    style,
+                    spinner_layout,
+                    cursor,
+                    viewport,
+                );
+            } else {
+                renderer.with_group(
+                    spinner_layout.bounds(),
+                    renderer::Group::opacity(loading),
+                    |renderer| {
+                        self.spinner.as_widget().draw(
+                            &tree.children[1],
+                            renderer,
+                            theme,
+                            style,
+                            spinner_layout,
+                            cursor,
+                            viewport,
+                        );
+                    },
+                );
+            }
         }
 
         let info_x = bounds.x + self.icon_size - INFO_OVERLAP;
@@ -1058,7 +1183,7 @@ impl CardWidget {
     }
 }
 
-fn mix_color(from: Color, to: Color, value: f32) -> Color {
+pub(crate) fn mix_color(from: Color, to: Color, value: f32) -> Color {
     Color {
         r: from.r + (to.r - from.r) * value,
         g: from.g + (to.g - from.g) * value,
@@ -1134,7 +1259,7 @@ fn tag_chip(tag: &CardTag, tokens: Tokens) -> Element<'static, Message> {
         .into()
 }
 
-fn subtitle_metrics(subtitle_style: SubtitleStyle) -> (f32, f32, f32) {
+pub(crate) fn subtitle_metrics(subtitle_style: SubtitleStyle) -> (f32, f32, f32) {
     match subtitle_style {
         SubtitleStyle::Authors => (SUBTITLE_SIZE, SUBTITLE_LINE_AUTHORS, SUBTITLE_ALPHA),
         SubtitleStyle::Folder => (
@@ -1145,7 +1270,7 @@ fn subtitle_metrics(subtitle_style: SubtitleStyle) -> (f32, f32, f32) {
     }
 }
 
-fn draw_line(
+pub(crate) fn draw_line(
     renderer: &mut iced::Renderer,
     bounds: Rectangle,
     line: &LineState,
@@ -1186,7 +1311,7 @@ pub enum Message {
     OpenLink,
 }
 
-fn fade(mut color: Color, factor: f32) -> Color {
+pub(crate) fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color
 }

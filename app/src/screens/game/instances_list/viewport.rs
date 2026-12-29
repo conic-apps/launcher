@@ -850,6 +850,15 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for ListWidget<'a> {
                 }
 
                 let child_layout = layout.child(index);
+                let bounds = child_layout.bounds();
+                let top = bounds.y + ty;
+                let bottom = top + bounds.height;
+                if bottom < visible_bounds.y - 40.0
+                    || top > visible_bounds.y + visible_bounds.height + 40.0
+                {
+                    continue;
+                }
+
                 let child_state = &tree.children[index];
                 let draw = |renderer: &mut iced::Renderer| {
                     renderer.with_translation(Vector::new(tx, ty), |renderer| {

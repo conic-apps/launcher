@@ -433,35 +433,6 @@ impl App {
             crate::services::tasks::subscription().map(Message::Tasks),
             crate::services::notifications::subscription().map(Message::Notifications),
             crate::services::notifications::target_subscription().map(Message::TaskNotice),
-            // The pointer drives the background's parallax, and only while the
-            // setting asks for it: a listener that wakes on every motion for a
-            // feature that is off is a cost with no picture.
-            if self.shared.config.appearance.background_parallax {
-                iced::event::listen_with(on_pointer)
-            } else {
-                iced::Subscription::none()
-            },
         ])
-    }
-}
-
-/// The pointer, for the background's parallax: its position while it is inside the
-/// window, and `None` once it leaves — leaving is a target of zero, not a position,
-/// so the picture eases back rather than snapping.
-pub(crate) fn on_pointer(
-    event: iced::Event,
-    _status: iced::event::Status,
-    _window: iced::window::Id,
-) -> Option<Message> {
-    use crate::services::background::Message as Background;
-
-    match event {
-        iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => Some(
-            Message::Background(Background::Pointer(Some((position.x, position.y)))),
-        ),
-        iced::Event::Mouse(iced::mouse::Event::CursorLeft) => {
-            Some(Message::Background(Background::Pointer(None)))
-        }
-        _ => None,
     }
 }

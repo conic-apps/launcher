@@ -51,10 +51,10 @@ impl App {
             .width(iced::Length::Fill)
             .height(iced::Length::Fill)
             .into();
-        let screens: Element<'_, Message> =
-            iced::widget::Position::new(screens, self.services.background.screen_offset(), 0.0)
-                .clip(true)
-                .into();
+        let screens: Element<'_, Message> = crate::window::window_background::screen_shift(
+            screens,
+            self.services.background.screen_offset(),
+        );
 
         // The prompts, in layer order: the create dialog and version picker sit
         // below confirmation dialogs; a closed one draws nothing.

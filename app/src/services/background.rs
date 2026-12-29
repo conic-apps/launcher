@@ -30,8 +30,7 @@ use iced::Task;
 use iced::widget::image::Handle;
 
 use crate::window::window_background::{
-    Alpha, BURST_MS, DEBOUNCE_MS, FADE_MS, PARALLAX_EASE_SECS, TICK, damp_continuously,
-    ease_in_out, overlay_offset_target, parallax_target,
+    Alpha, BURST_MS, DEBOUNCE_MS, FADE_MS, TICK, ease_in_out, overlay_offset_target,
 };
 
 use crate::shared::Shared;
@@ -184,9 +183,7 @@ pub enum Message {
     SettingsChanged,
     /// What the game screen says about the current instance.
     Instance(Option<InstanceBackground>),
-    /// The pointer, in logical window coordinates, or `None` once it leaves.
-    Pointer(Option<(f32, f32)>),
-    /// The window's size, which the parallax normalises the pointer against.
+    /// The window's size, which the edge-overlay shift scales with.
     Resized(f32, f32),
     /// Which edge overlays are open: settings on the left, notifications on the
     /// right.
@@ -221,18 +218,11 @@ pub struct Background {
     /// When the last change resolved, and when a burst queue may start its fade.
     last_change: Instant,
     debounce: Option<Instant>,
-    /// The window size, for the parallax's normalisation.
+    /// The window size, for the edge overlays' horizontal offset.
     size: (f32, f32),
-    /// The pointer, and the eased offset the wrapper is drawn at.
-    pointer: Option<(f32, f32)>,
-    parallax: (f32, f32),
     /// Whether the settings drawer and the notification centre are open.
     settings_open: bool,
     notifications_open: bool,
-    /// The horizontal offset the open edge overlays ask for, eased continuously.
-    overlay_shift: f32,
-    /// When the clock last ran, so the parallax step is time-based.
-    last_tick: Instant,
     /// Whether the first resolution has happened: it is placed without a fade.
     initialized: bool,
 }
@@ -255,12 +245,8 @@ impl Background {
             last_change: now,
             debounce: None,
             size: (0.0, 0.0),
-            pointer: None,
-            parallax: (0.0, 0.0),
             settings_open: false,
             notifications_open: false,
-            overlay_shift: 0.0,
-            last_tick: now,
             initialized: false,
         }
     }
@@ -276,17 +262,9 @@ impl Background {
 
     /// One message, and what follows from it.
     pub fn update(&mut self, message: Message, shared: &mut Shared) -> Task<Message> {
-        // A message that wakes an idle clock starts it from now, so the first
-        // tick does not carry the whole time the clock was asleep.
-        if !matches!(message, Message::Tick) && !self.busy(shared) {
-            self.last_tick = Instant::now();
-        }
-
         match message {
             Message::Tick => {
                 let now = Instant::now();
-                let dt = now.duration_since(self.last_tick).as_secs_f32();
-                self.last_tick = now;
                 let mut task = Task::none();
 
                 if let Some(until) = self.debounce
@@ -301,8 +279,6 @@ impl Background {
                 }
 
                 self.apply_fade(now);
-                self.push_parallax(shared, dt);
-                self.push_overlay_shift(dt);
 
                 task
             }
@@ -315,11 +291,6 @@ impl Background {
                 self.instance = instance;
 
                 self.refresh(shared)
-            }
-            Message::Pointer(position) => {
-                self.pointer = position;
-
-                Task::none()
             }
             Message::Resized(width, height) => {
                 self.size = (width, height);
@@ -388,7 +359,7 @@ impl Background {
 
         if !self.initialized {
             self.initialized = true;
-            self.initialize(target, now);
+            self.initialize(target);
 
             return Task::none();
         }
@@ -422,7 +393,7 @@ impl Background {
     /// The first resolution: decoded on the calling thread and placed without a
     /// cross-fade, so a configured background is on the first frame rather than
     /// fading in over the window colour.
-    fn initialize(&mut self, target: Source, now: Instant) {
+    fn initialize(&mut self, target: Source) {
         self.target = target.clone();
 
         let Source::Image { path, modified, .. } = &target else {
@@ -456,8 +427,6 @@ impl Background {
                 self.settled = Source::Nothing;
             }
         }
-
-        self.last_tick = now;
     }
 
     /// Replaces the picture of the slot still fading in, and reports whether it
@@ -532,8 +501,6 @@ impl Background {
             }
         }
 
-        self.last_tick = now;
-
         // A picture that is not cached yet is decoded here, and the fade it was
         // meant for starts when the bytes land.
         match &self.target {
@@ -607,46 +574,6 @@ impl Background {
         }
     }
 
-    /// Eases the pointer's offset over [`PARALLAX_EASE_SECS`].
-    fn push_parallax(&mut self, shared: &Shared, dt: f32) {
-        let enabled = shared.config.appearance.background_parallax;
-        let target = parallax_target(self.pointer, self.size, enabled);
-        // The pointer being outside is a target of zero, not a position, so
-        // entering, leaving and flicking across the edge all ease.
-        let k = 1.0 - (-dt / PARALLAX_EASE_SECS).exp();
-        let offset = (
-            self.parallax.0 + (target.0 - self.parallax.0) * k,
-            self.parallax.1 + (target.1 - self.parallax.1) * k,
-        );
-
-        // Only a real move is written: the wrapper would otherwise redraw for a
-        // sub-pixel change the eye cannot see.
-        if (offset.0 - self.parallax.0).abs() < 0.01 && (offset.1 - self.parallax.1).abs() < 0.01 {
-            return;
-        }
-
-        self.parallax = offset;
-    }
-
-    /// Eases the open edge overlays' horizontal offset with continuous damping.
-    fn push_overlay_shift(&mut self, dt: f32) {
-        let target =
-            overlay_offset_target(self.settings_open, self.notifications_open, self.size.0);
-
-        if (target - self.overlay_shift).abs() < 0.01 {
-            self.overlay_shift = target;
-
-            return;
-        }
-
-        let next = damp_continuously(self.overlay_shift, target, dt * 1000.0);
-        self.overlay_shift = if (next - target).abs() < 0.01 {
-            target
-        } else {
-            next
-        };
-    }
-
     /// The decode for `path`, off the event loop.
     fn load(&mut self, path: PathBuf, modified: SystemTime, slot: usize) -> Task<Message> {
         self.generation += 1;
@@ -677,14 +604,14 @@ impl Background {
             custom_a_alpha: self.slots[0].opacity,
             custom_b_alpha: self.slots[1].opacity,
             dim_alpha: self.dim(shared),
-            parallax: self.parallax,
+            parallax_enabled: shared.config.appearance.background_parallax,
         }
     }
 
-    /// How far the app root shifts the screen content horizontally for the open
-    /// edge overlays.
+    /// Target horizontal offset for the app root's screen content; eased in the
+    /// `screen_shift` widget on `RedrawRequested` without timer ticks.
     pub fn screen_offset(&self) -> f32 {
-        self.overlay_shift
+        overlay_offset_target(self.settings_open, self.notifications_open, self.size.0)
     }
 
     /// Each picture dimmed at its owner's percentage and weighted by the part of
@@ -718,17 +645,8 @@ impl Background {
     }
 
     /// Whether the clock has anything to do, which the shell asks before waking.
-    pub fn busy(&self, shared: &Shared) -> bool {
-        let enabled = shared.config.appearance.background_parallax;
-        let target = parallax_target(self.pointer, self.size, enabled);
-        let overlay_target =
-            overlay_offset_target(self.settings_open, self.notifications_open, self.size.0);
-
-        self.fade.is_some()
-            || self.debounce.is_some()
-            || (target.0 - self.parallax.0).abs() > 0.01
-            || (target.1 - self.parallax.1).abs() > 0.01
-            || (overlay_target - self.overlay_shift).abs() > 0.01
+    pub fn busy(&self, _shared: &Shared) -> bool {
+        self.fade.is_some() || self.debounce.is_some()
     }
 }
 

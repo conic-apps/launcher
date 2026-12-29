@@ -55,9 +55,8 @@ const TRAILING: f32 = 16.0;
 /// band, then the activity, cape and danger cards.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AccountDetails<'a> {
-    /// The box the overlay fills.
-    panel_width: f32,
-    panel_height: f32,
+    /// The box the overlay fills when fixed explicitly; otherwise fills its host panel.
+    panel_size: Option<Size>,
     /// Nothing but the empty card otherwise.
     has_account: bool,
     summary: AccountDetailsSummary<'a>,
@@ -70,8 +69,7 @@ impl<'a> AccountDetails<'a> {
     /// The defaults: no panel, no account.
     pub fn new() -> Self {
         Self {
-            panel_width: 0.0,
-            panel_height: 0.0,
+            panel_size: None,
             has_account: false,
             summary: AccountDetailsSummary::new(),
             graph: AccountDetailsGraph::new(),
@@ -81,8 +79,7 @@ impl<'a> AccountDetails<'a> {
     }
 
     pub fn panel_size(mut self, width: f32, height: f32) -> Self {
-        self.panel_width = width;
-        self.panel_height = height;
+        self.panel_size = Some(Size::new(width, height));
         self
     }
 
@@ -116,12 +113,16 @@ impl<'a> AccountDetails<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        self.view_in(tokens, Size::new(self.panel_width, self.panel_height))
+        self.build_view(tokens, self.panel_size)
     }
 
     /// The overlay drawn at `panel_size`, for a caller that measures the panel
-    /// itself — the controller takes the size from [`OverlayPanel`](crate::overlays::overlay_panel::OverlayPanel).
+    /// itself.
     pub fn view_in(&self, tokens: Tokens, panel_size: Size) -> Element<'static, Message> {
+        self.build_view(tokens, Some(panel_size))
+    }
+
+    fn build_view(&self, tokens: Tokens, panel_size: Option<Size>) -> Element<'static, Message> {
         let band = container(
             row![
                 AppIcon::new(tokens, "person-circle-outline").size(BAND_ICON),
@@ -191,8 +192,8 @@ impl<'a> AccountDetails<'a> {
         let scroll = crate::graphics::widgets::ScrollView::new(tokens, body).view();
 
         container(scroll)
-            .width(Length::Fixed(panel_size.width))
-            .height(Length::Fixed(panel_size.height))
+            .width(panel_size.map_or(Length::Fill, |size| Length::Fixed(size.width)))
+            .height(panel_size.map_or(Length::Fill, |size| Length::Fixed(size.height)))
             .into()
     }
 }

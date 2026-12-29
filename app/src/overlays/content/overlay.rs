@@ -58,63 +58,73 @@ pub fn view<'a>(
         OverlayPanel::new(tokens, iced::widget::Space::new()).window_size(panel_size);
     let panel_width = probe.panel_width();
 
+    let mounted = content.mounted_panel();
     let search = content.search();
+    let build_filter_panel = || {
+        content
+            .filter_panel()
+            .filters_loading(search.loading)
+            .available_width((panel_width - 48.0 - 2.0 * 8.0 - 52.0 - 10.0).max(0.0))
+    };
 
-    let filter_panel = content
-        .filter_panel()
-        .filters_loading(search.loading)
-        .available_width((panel_width - 48.0 - 2.0 * 8.0 - 52.0 - 10.0).max(0.0));
-
-    let saves = saves_panel::ContentSavesPanel::new(tokens)
-        .panel_width(panel_width)
-        .panel_height(panel_height)
-        .loading(content.local_loading(Grid::Saves))
-        .cards(&content.saves.cards)
-        .grid_height(content.saves.height)
-        .scroll_back(content.scroll_back())
-        .view()
-        .map(|message| {
-            Message::Content(match message {
-                saves_panel::Message::OpenSave(folder) => Binding::OpenSave(folder),
-                saves_panel::Message::OpenPath(path) => Binding::OpenPath(path),
-                saves_panel::Message::RequestDeleteSave(folder, name) => {
-                    Binding::RequestDeleteSave { folder, name }
-                }
-                saves_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
-                saves_panel::Message::OpenLink(url) => Binding::OpenUrl(url),
-                saves_panel::Message::Scrolled {
-                    offset,
-                    viewport,
-                    content,
-                } => Binding::Scrolled {
-                    offset,
-                    viewport,
-                    content,
-                },
-                saves_panel::Message::ScrollToTop => Binding::ScrollToTop,
+    let saves: Element<'a, Message> = if mounted == Some(Panel::Saves) {
+        saves_panel::ContentSavesPanel::new(tokens)
+            .empty_height(panel_height)
+            .loading(content.local_loading(Grid::Saves))
+            .cards(&content.saves.cards)
+            .grid_height(content.saves.height)
+            .scroll_back(content.scroll_back())
+            .view()
+            .map(|message| {
+                Message::Content(match message {
+                    saves_panel::Message::OpenSave(folder) => Binding::OpenSave(folder),
+                    saves_panel::Message::OpenPath(path) => Binding::OpenPath(path),
+                    saves_panel::Message::RequestDeleteSave(folder, name) => {
+                        Binding::RequestDeleteSave { folder, name }
+                    }
+                    saves_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
+                    saves_panel::Message::OpenLink(url) => Binding::OpenUrl(url),
+                    saves_panel::Message::Scrolled {
+                        offset,
+                        viewport,
+                        content,
+                    } => Binding::Scrolled {
+                        offset,
+                        viewport,
+                        content,
+                    },
+                    saves_panel::Message::ScrollToTop => Binding::ScrollToTop,
+                })
             })
-        });
+    } else {
+        space().width(Length::Fill).height(Length::Fill).into()
+    };
 
-    let mods = mods_panel::ContentModsPanel::new(tokens)
-        .panel_width(panel_width)
-        .panel_height(panel_height)
-        .sources(MODS_SOURCES)
-        .source(content.source())
-        .local_loading(content.local_loading(Grid::LocalMods))
-        .filters_loading(search.loading)
-        .filters_failed(search.failed)
-        .filter_panel(filter_panel.view(tokens).map(mods_panel::Message::Filter))
-        .local_cards(&content.local_mods.cards)
-        .local_grid_height(content.local_mods.height)
-        .remote_cards(&content.remote.cards)
-        .remote_loading(content.remote_loading())
-        .remote_loading_more(content.remote_loading_more())
-        .remote_failed(content.remote_failed())
-        .remote_offline(content.remote_offline())
-        .remote_grid_height(content.remote.height)
-        .scroll_back(content.scroll_back())
-        .view()
-        .map(|message| {
+    let mods: Element<'a, Message> = if mounted == Some(Panel::Mods) {
+        let mut panel = mods_panel::ContentModsPanel::new(tokens)
+            .empty_height(panel_height)
+            .sources(MODS_SOURCES)
+            .source(content.source())
+            .local_loading(content.local_loading(Grid::LocalMods))
+            .filters_loading(search.loading)
+            .filters_failed(search.failed)
+            .local_cards(&content.local_mods.cards)
+            .local_grid_height(content.local_mods.height)
+            .remote_cards(&content.remote.cards)
+            .remote_loading(content.remote_loading())
+            .remote_loading_more(content.remote_loading_more())
+            .remote_failed(content.remote_failed())
+            .remote_offline(content.remote_offline())
+            .remote_grid_height(content.remote.height)
+            .scroll_back(content.scroll_back());
+        if content.source() != ContentSource::Local {
+            panel = panel.filter_panel(
+                build_filter_panel()
+                    .view(tokens)
+                    .map(mods_panel::Message::Filter),
+            );
+        }
+        panel.view().map(|message| {
             if let mods_panel::Message::Filter(inner) = message {
                 return Message::Content(filter_binding(inner));
             }
@@ -140,32 +150,36 @@ pub fn view<'a>(
                 },
                 mods_panel::Message::ScrollToTop => Binding::ScrollToTop,
             })
-        });
+        })
+    } else {
+        space().width(Length::Fill).height(Length::Fill).into()
+    };
 
-    let resourcepacks = resourcepacks_panel::ContentResourcepacksPanel::new(tokens)
-        .panel_width(panel_width)
-        .panel_height(panel_height)
-        .sources(RESOURCE_PACKS_SOURCES)
-        .source(content.source())
-        .local_loading(content.local_loading(Grid::LocalResourcePacks))
-        .filters_loading(search.loading)
-        .filters_failed(search.failed)
-        .filter_panel(
-            filter_panel
-                .view(tokens)
-                .map(resourcepacks_panel::Message::Filter),
-        )
-        .local_cards(&content.local_resourcepacks.cards)
-        .local_grid_height(content.local_resourcepacks.height)
-        .remote_cards(&content.remote.cards)
-        .remote_loading(content.remote_loading())
-        .remote_loading_more(content.remote_loading_more())
-        .remote_failed(content.remote_failed())
-        .remote_offline(content.remote_offline())
-        .remote_grid_height(content.remote.height)
-        .scroll_back(content.scroll_back())
-        .view()
-        .map(|message| {
+    let resourcepacks: Element<'a, Message> = if mounted == Some(Panel::ResourcePacks) {
+        let mut panel = resourcepacks_panel::ContentResourcepacksPanel::new(tokens)
+            .empty_height(panel_height)
+            .sources(RESOURCE_PACKS_SOURCES)
+            .source(content.source())
+            .local_loading(content.local_loading(Grid::LocalResourcePacks))
+            .filters_loading(search.loading)
+            .filters_failed(search.failed)
+            .local_cards(&content.local_resourcepacks.cards)
+            .local_grid_height(content.local_resourcepacks.height)
+            .remote_cards(&content.remote.cards)
+            .remote_loading(content.remote_loading())
+            .remote_loading_more(content.remote_loading_more())
+            .remote_failed(content.remote_failed())
+            .remote_offline(content.remote_offline())
+            .remote_grid_height(content.remote.height)
+            .scroll_back(content.scroll_back());
+        if content.source() != ContentSource::Local {
+            panel = panel.filter_panel(
+                build_filter_panel()
+                    .view(tokens)
+                    .map(resourcepacks_panel::Message::Filter),
+            );
+        }
+        panel.view().map(|message| {
             if let resourcepacks_panel::Message::Filter(inner) = message {
                 return Message::Content(filter_binding(inner));
             }
@@ -191,51 +205,60 @@ pub fn view<'a>(
                 },
                 resourcepacks_panel::Message::ScrollToTop => Binding::ScrollToTop,
             })
-        });
+        })
+    } else {
+        space().width(Length::Fill).height(Length::Fill).into()
+    };
 
-    let packs = packs_panel::ContentPacksPanel::new(tokens)
-        .panel_width(panel_width)
-        .panel_height(panel_height)
-        .sources(PACKS_SOURCES)
-        .source(content.source())
-        .filters_loading(search.loading)
-        .filters_failed(search.failed)
-        .filter_panel(filter_panel.view(tokens).map(packs_panel::Message::Filter))
-        .remote_cards(&content.remote.cards)
-        .remote_loading(content.remote_loading())
-        .remote_loading_more(content.remote_loading_more())
-        .remote_failed(content.remote_failed())
-        .remote_offline(content.remote_offline())
-        .remote_grid_height(content.remote.height)
-        .scroll_back(content.scroll_back())
-        .view()
-        .map(|message| {
-            if let packs_panel::Message::Filter(inner) = message {
-                return Message::Content(filter_binding(inner));
-            }
+    let packs: Element<'a, Message> = if mounted == Some(Panel::Packs) {
+        packs_panel::ContentPacksPanel::new(tokens)
+            .sources(PACKS_SOURCES)
+            .source(content.source())
+            .filters_loading(search.loading)
+            .filters_failed(search.failed)
+            .filter_panel(
+                build_filter_panel()
+                    .view(tokens)
+                    .map(packs_panel::Message::Filter),
+            )
+            .remote_cards(&content.remote.cards)
+            .remote_loading(content.remote_loading())
+            .remote_loading_more(content.remote_loading_more())
+            .remote_failed(content.remote_failed())
+            .remote_offline(content.remote_offline())
+            .remote_grid_height(content.remote.height)
+            .scroll_back(content.scroll_back())
+            .view()
+            .map(|message| {
+                if let packs_panel::Message::Filter(inner) = message {
+                    return Message::Content(filter_binding(inner));
+                }
 
-            Message::Content(match message {
-                packs_panel::Message::Filter(_) => Binding::Search,
-                packs_panel::Message::SourceSelected(source) => Binding::SetSource(source),
-                packs_panel::Message::SelectCard(id) => Binding::OpenDetail(id),
-                packs_panel::Message::OpenPath(path) => Binding::OpenPath(path),
-                packs_panel::Message::DeleteFile(id, _) => Binding::DeleteLocal(id),
-                packs_panel::Message::OpenUrl(url) => Binding::OpenUrl(url),
-                packs_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
-                packs_panel::Message::Search => Binding::Search,
-                packs_panel::Message::Retry => Binding::Retry,
-                packs_panel::Message::Scrolled {
-                    offset,
-                    viewport,
-                    content,
-                } => Binding::Scrolled {
-                    offset,
-                    viewport,
-                    content,
-                },
-                packs_panel::Message::ScrollToTop => Binding::ScrollToTop,
+                Message::Content(match message {
+                    packs_panel::Message::Filter(_) => Binding::Search,
+                    packs_panel::Message::SourceSelected(source) => Binding::SetSource(source),
+                    packs_panel::Message::SelectCard(id) => Binding::OpenDetail(id),
+                    packs_panel::Message::OpenPath(path) => Binding::OpenPath(path),
+                    packs_panel::Message::DeleteFile(id, _) => Binding::DeleteLocal(id),
+                    packs_panel::Message::OpenUrl(url) => Binding::OpenUrl(url),
+                    packs_panel::Message::ToggleFavorite(id) => Binding::ToggleFavorite(id),
+                    packs_panel::Message::Search => Binding::Search,
+                    packs_panel::Message::Retry => Binding::Retry,
+                    packs_panel::Message::Scrolled {
+                        offset,
+                        viewport,
+                        content,
+                    } => Binding::Scrolled {
+                        offset,
+                        viewport,
+                        content,
+                    },
+                    packs_panel::Message::ScrollToTop => Binding::ScrollToTop,
+                })
             })
-        });
+    } else {
+        space().width(Length::Fill).height(Length::Fill).into()
+    };
 
     let remote_visible = content.remote_detail_visible();
     let save_visible = content.save_detail_visible();

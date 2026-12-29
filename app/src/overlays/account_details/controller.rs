@@ -126,16 +126,7 @@ impl AccountDetailsPage {
                     .loading(self.state.cape_loading),
             );
 
-        let probe: crate::overlays::overlay_panel::OverlayPanel<
-            '_,
-            crate::overlays::account_details::Message,
-        > = crate::overlays::overlay_panel::OverlayPanel::new(
-            shared.tokens,
-            iced::widget::Space::new(),
-        )
-        .window_size(window);
-        let (width, height) = (probe.panel_width(), probe.panel_height());
-        let body = details.view_in(shared.tokens, iced::Size::new(width, height));
+        let body = details.view(shared.tokens);
 
         crate::overlays::overlay_panel::OverlayPanel::new(shared.tokens, body)
             .window_size(window)

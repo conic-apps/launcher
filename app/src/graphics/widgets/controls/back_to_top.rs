@@ -106,6 +106,28 @@ impl ScrollBackState {
     pub fn flipped(&self) -> bool {
         self.last_target.is_some()
     }
+
+    /// Whether a new scroll viewport changes button state, hits an edge, or
+    /// advances far enough to warrant rebuilding the list's scroll state.
+    pub fn should_notify(&self, offset: f32, viewport: f32, content: f32) -> bool {
+        let offset = offset.max(0.0);
+        if (viewport - self.viewport).abs() > 1.0 || (content - self.content).abs() > 1.0 {
+            return true;
+        }
+        let mut next = *self;
+        next.update(offset, viewport, content);
+        if next.shown() != self.shown() || next.flipped() != self.flipped() {
+            return true;
+        }
+        if (offset <= 1.0 && self.offset > 1.0)
+            || (content > viewport
+                && offset + viewport >= content - 4.0
+                && self.offset + self.viewport < content - 4.0)
+        {
+            return true;
+        }
+        (offset - self.offset).abs() >= 36.0
+    }
 }
 
 /// A floating circular button that scrolls a list back to the top (or back to

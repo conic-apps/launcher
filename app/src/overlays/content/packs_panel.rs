@@ -29,8 +29,8 @@ const REMOTE_NOT_FOUND_BLOCK: f32 = 200.0;
 /// The modpacks panel.
 pub struct ContentPacksPanel<'a> {
     tokens: Tokens,
-    panel_width: f32,
-    panel_height: f32,
+    panel_width: Option<f32>,
+    panel_height: Option<f32>,
     sources: &'a [ContentSource],
     source: ContentSource,
     remote_cards: &'a [ContentCard],
@@ -50,8 +50,8 @@ impl<'a> ContentPacksPanel<'a> {
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
-            panel_width: 0.0,
-            panel_height: 0.0,
+            panel_width: None,
+            panel_height: None,
             sources: &[],
             source: ContentSource::Modrinth,
             remote_cards: &[],
@@ -68,12 +68,12 @@ impl<'a> ContentPacksPanel<'a> {
     }
 
     pub fn panel_width(mut self, panel_width: f32) -> Self {
-        self.panel_width = panel_width;
+        self.panel_width = Some(panel_width);
         self
     }
 
     pub fn panel_height(mut self, panel_height: f32) -> Self {
-        self.panel_height = panel_height;
+        self.panel_height = Some(panel_height);
         self
     }
 
@@ -140,7 +140,6 @@ impl<'a> ContentPacksPanel<'a> {
 
     pub fn view(self) -> Element<'a, Message> {
         let tokens = self.tokens;
-        let panel_height = self.panel_height;
 
         let header = HeaderBar::new(
             tokens,
@@ -197,13 +196,21 @@ impl<'a> ContentPacksPanel<'a> {
 
         let content = column(sections).spacing(0.0).width(Length::Fill);
 
+        let scroll_back = self.scroll_back;
         let list: Element<'a, Message> = container(
             ScrollView::new(tokens, content)
                 .id(crate::overlays::content::panel_scroll_id(Panel::Packs))
-                .on_scroll(|viewport| Message::Scrolled {
-                    offset: (-content_y(&viewport)).max(0.0),
-                    viewport: viewport.bounds().height,
-                    content: content_height(&viewport),
+                .on_scroll_maybe(move |viewport| {
+                    let offset = (-content_y(&viewport)).max(0.0);
+                    let height = viewport.bounds().height;
+                    let total = content_height(&viewport);
+                    scroll_back
+                        .should_notify(offset, height, total)
+                        .then_some(Message::Scrolled {
+                            offset,
+                            viewport: height,
+                            content: total,
+                        })
                 })
                 .view(),
         )
@@ -211,9 +218,7 @@ impl<'a> ContentPacksPanel<'a> {
         .height(Length::Fill)
         .into();
 
-        let panel = container(list)
-            .width(Length::Fixed(self.panel_width))
-            .height(Length::Fixed(panel_height));
+        let panel = container(list).width(Length::Fill).height(Length::Fill);
 
         let back_to_top: Element<'a, Message> = BackToTop::new(tokens)
             .state(self.scroll_back)
@@ -232,16 +237,16 @@ impl<'a> ContentPacksPanel<'a> {
             PanelLoading::new().show(self.filters_loading).view(tokens);
 
         stack![panel, back_to_top, failure, loading]
-            .width(Length::Fixed(self.panel_width))
-            .height(Length::Fixed(panel_height))
+            .width(self.panel_width.map_or(Length::Fill, Length::Fixed))
+            .height(self.panel_height.map_or(Length::Fill, Length::Fixed))
             .into()
     }
 }
 
 /// One 72px-icon grid of a content list.
-fn grid<'a>(tokens: Tokens, cards: &[ContentCard], grid_height: f32) -> Element<'a, Message> {
+fn grid<'a>(tokens: Tokens, cards: &'a [ContentCard], grid_height: f32) -> Element<'a, Message> {
     CardGrid::new()
-        .cards(cards.to_vec())
+        .cards(cards)
         .icon_size(GRID_ICON_SIZE)
         .grid_height(grid_height)
         .view(tokens)

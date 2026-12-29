@@ -388,8 +388,8 @@ impl GameScreen {
         // and the wheel on empty bar space so they do not
         // reach the list underneath.
         let footer: Element<'_, AppMessage> = MouseArea::new(self.footer(tokens, shared))
-            .on_press(AppMessage::Game(Message::Ignored))
-            .on_scroll(|_| AppMessage::Game(Message::Ignored))
+            .capture_press()
+            .capture_scroll()
             .into();
         let footer: Element<'_, AppMessage> = container(footer)
             .width(Length::Fill)

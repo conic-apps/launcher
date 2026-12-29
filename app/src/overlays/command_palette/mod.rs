@@ -421,11 +421,13 @@ impl CommandPaletteRow {
                 ..container::Style::default()
             });
 
-        mouse_area(body)
+        let mut area = mouse_area(body)
             .on_press(on_press)
-            .on_move(move |_| on_move.clone())
-            .on_exit(Message::HoverOut(index))
-            .into()
+            .on_exit(Message::HoverOut(index));
+        if !self.hovered {
+            area = area.on_move(move |_| on_move.clone());
+        }
+        area.into()
     }
 
     fn content(item: &CommandPaletteItem, tokens: Tokens) -> Element<'static, Message> {
@@ -1336,10 +1338,8 @@ impl CommandPaletteOverlay {
 
         // Swallows presses and the wheel over the panel so only the scrim closes
         // it and the screens beneath do not scroll.
-        let panel: Element<'static, Message> = mouse_area(panel)
-            .on_press(Message::Consumed)
-            .on_scroll(|_| Message::Consumed)
-            .into();
+        let panel: Element<'static, Message> =
+            mouse_area(panel).capture_press().capture_scroll().into();
 
         let placement = container(panel)
             .width(Length::Fill)
@@ -1359,7 +1359,7 @@ impl CommandPaletteOverlay {
                 .height(Length::Fill),
         )
         .on_press(Message::Close)
-        .on_scroll(|_| Message::Consumed);
+        .capture_scroll();
 
         opaque(
             stack![scrim, placement]
