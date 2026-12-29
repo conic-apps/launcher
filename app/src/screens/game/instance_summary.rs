@@ -75,7 +75,6 @@ const VERSIONS_SPACING: f32 = 6.0;
 const PLAYED_SPACING: f32 = 16.0;
 
 const ROW3_HEIGHT: f32 = 36.0;
-const ROW3_WIDTH: f32 = 360.0;
 
 /// The launch button's own icon size, spacing, side padding and label size.
 const PILL_ICON: f32 = 18.0;
@@ -564,7 +563,7 @@ impl<'a> InstanceSummary<'a> {
         } else {
             row![pill, space().width(ACTIONS_GAP), actions]
         }
-        .width(Length::Fixed(ROW3_WIDTH))
+        .width(Length::Fill)
         .height(Length::Fixed(ROW3_HEIGHT))
         .align_y(Alignment::Center)
         .into()
@@ -722,6 +721,9 @@ impl<'a> InstanceSummary<'a> {
                 .into()
         };
 
+        let title = container(title).width(Length::Fill).clip(true);
+        let metadata = container(metadata).width(Length::Fill).clip(true);
+
         let title = row(title.into(), 0);
         let metadata = row(metadata.into(), 30);
         let launch = row(self.launch_row(tokens, kind), 60);
@@ -732,7 +734,7 @@ impl<'a> InstanceSummary<'a> {
                 .width(Length::Fill)
                 .align_x(alignment::Horizontal::Left),
         )
-        .width(Length::Shrink)
+        .width(Length::Fill)
         .padding(STACK_PADDING)
         .clip(true)
         .style(move |_| card_style(tokens))
@@ -1209,7 +1211,7 @@ mod tests {
     }
 
     #[test]
-    fn the_card_is_as_wide_as_what_it_holds() {
+    fn the_card_fills_the_left_column() {
         let summary = InstanceSummary::new()
             .name("1.21")
             .has_current(true)
@@ -1227,7 +1229,7 @@ mod tests {
             summary.view(Tokens::default());
         let size = element.as_widget().size_hint();
 
-        assert_eq!(size.width, Length::Shrink);
+        assert_eq!(size.width, Length::Fill);
         assert_eq!(size.height, Length::Shrink);
     }
 }

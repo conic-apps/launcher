@@ -24,12 +24,13 @@ use crate::graphics::Tokens;
 
 use super::card::CardState;
 use super::{
-    APPEAR_DURATION, APPEAR_DX, COLLAPSE_DURATION, FLIP_DURATION, GROUP_SCROLL_TOP,
-    INTRO_CARD_DELAY, INTRO_DURATION, INTRO_DX, INTRO_ROW_PITCH, INTRO_STAGGER, Message, OVERHANG,
-    RAIL_OFFSET, REVEAL_DELAY, ROOT_WIDTH, ROW_FADE_DURATION, ROW_TOP, ROW_WIDTH, SCROLL_LERP,
-    SCROLLBAR_BOTTOM, SCROLLBAR_HOT_DURATION, SCROLLBAR_INTRO_DELAY, SCROLLBAR_INTRO_DURATION,
-    SCROLLBAR_PRESS_DURATION, SCROLLBAR_RIGHT, SCROLLBAR_TOP, SCROLLBAR_WIDTH, THUMB_HOT,
-    THUMB_MIN, THUMB_OPACITY_HOT, THUMB_OPACITY_REST, THUMB_REST, WHEEL_STEP, alpha,
+    APPEAR_DURATION, APPEAR_DX, COLLAPSE_DURATION, CONTENT_CARD_LEFT, FLIP_DURATION,
+    GROUP_SCROLL_TOP, INTRO_CARD_DELAY, INTRO_DURATION, INTRO_DX, INTRO_ROW_PITCH, INTRO_STAGGER,
+    Message, OVERHANG, RAIL_OFFSET, REVEAL_DELAY, ROOT_WIDTH, ROW_FADE_DURATION, ROW_TOP,
+    ROW_WIDTH, SCROLL_LERP, SCROLLBAR_BOTTOM, SCROLLBAR_HOT_DURATION, SCROLLBAR_INTRO_DELAY,
+    SCROLLBAR_INTRO_DURATION, SCROLLBAR_PRESS_DURATION, SCROLLBAR_RIGHT, SCROLLBAR_TOP,
+    SCROLLBAR_WIDTH, THUMB_HOT, THUMB_MIN, THUMB_OPACITY_HOT, THUMB_OPACITY_REST, THUMB_REST,
+    WHEEL_STEP, alpha,
 };
 
 pub(super) fn rail_x(viewport_center_y: f32, viewport_height: f32) -> f32 {
@@ -119,6 +120,7 @@ struct ListState {
     target_y: f32,
     scrolling: bool,
     last_tick: Option<Instant>,
+    width: f32,
     height: f32,
     content_height: f32,
     last_max_scroll: f32,
@@ -154,6 +156,7 @@ impl ListState {
             target_y: 0.0,
             scrolling: false,
             last_tick: None,
+            width: ROOT_WIDTH,
             height: 0.0,
             content_height: 0.0,
             last_max_scroll: 0.0,
@@ -185,6 +188,16 @@ impl ListState {
         }
     }
 
+    fn viewport_width(&self) -> f32 {
+        (self.width - OVERHANG).max(0.0)
+    }
+
+    /// Card and group rows widen with the list while keeping their right edge
+    /// aligned with the overhanging list box at the ends of the parabolic rail.
+    fn row_width(&self) -> f32 {
+        (self.width - CONTENT_CARD_LEFT).max(ROW_WIDTH)
+    }
+
     fn max_scroll(&self) -> f32 {
         (self.content_height - self.height).max(0.0)
     }
@@ -201,7 +214,7 @@ impl ListState {
         }
 
         let track = Rectangle {
-            x: ROOT_WIDTH - OVERHANG - SCROLLBAR_RIGHT - SCROLLBAR_WIDTH,
+            x: self.viewport_width() - SCROLLBAR_RIGHT - SCROLLBAR_WIDTH,
             y: SCROLLBAR_TOP,
             width: SCROLLBAR_WIDTH,
             height: (self.height - SCROLLBAR_TOP - SCROLLBAR_BOTTOM).max(0.0),
@@ -548,7 +561,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for ListWidget<'a> {
     }
 
     fn size(&self) -> Size<Length> {
-        Size::new(Length::Fixed(ROOT_WIDTH), Length::Fill)
+        Size::new(Length::Fill, Length::Fill)
     }
 
     fn size_hint(&self) -> Size<Length> {
@@ -561,18 +574,16 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for ListWidget<'a> {
         renderer: &iced::Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        let size = limits.resolve(
-            Length::Fixed(ROOT_WIDTH),
-            Length::Fill,
-            Size::new(ROOT_WIDTH, 0.0),
-        );
+        let size = limits.resolve(Length::Fill, Length::Fill, Size::new(ROOT_WIDTH, 0.0));
         let state = tree.state.downcast_mut::<ListState>();
+        state.width = size.width;
         state.height = size.height;
         state.content_height = self.content_height;
 
+        let row_width = state.row_width();
         let mut nodes = Vec::with_capacity(self.rows.len());
         for (row, child_tree) in self.rows.iter_mut().zip(tree.children.iter_mut()) {
-            let size = Size::new(ROW_WIDTH, row.child_height);
+            let size = Size::new(row_width, row.child_height);
             let limits = layout::Limits::new(size, size);
             let mut node = row
                 .content
@@ -761,7 +772,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for ListWidget<'a> {
                 let hit = Rectangle {
                     x: origin.x + tx + shift,
                     y: origin.y + ty,
-                    width: ROW_WIDTH,
+                    width: state.row_width(),
                     height: row.child_height,
                 };
                 if hit.contains(position) {

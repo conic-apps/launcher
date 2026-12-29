@@ -190,7 +190,7 @@ impl GroupState {
 
 impl<'a> Widget<Message, Theme, iced::Renderer> for GroupWidget<'a> {
     fn size(&self) -> Size<Length> {
-        Size::new(Length::Fixed(ROW_WIDTH), Length::Fixed(GROUP_HEIGHT))
+        Size::new(Length::Fill, Length::Fixed(GROUP_HEIGHT))
     }
 
     fn size_hint(&self) -> Size<Length> {
@@ -217,11 +217,15 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for GroupWidget<'a> {
         &mut self,
         tree: &mut Tree,
         renderer: &iced::Renderer,
-        _limits: &layout::Limits,
+        limits: &layout::Limits,
     ) -> layout::Node {
-        let size = Size::new(ROW_WIDTH, GROUP_HEIGHT);
+        let size = limits.resolve(
+            Length::Fill,
+            Length::Fixed(GROUP_HEIGHT),
+            Size::new(ROW_WIDTH, GROUP_HEIGHT),
+        );
         let content = Size::new(
-            ROW_WIDTH - GROUP_LEFT - FRAME_RIGHT,
+            (size.width - GROUP_LEFT - FRAME_RIGHT).max(0.0),
             GROUP_HEIGHT - 2.0 * FRAME_EDGE,
         );
         let child = self.child.as_widget_mut().layout(
@@ -372,16 +376,15 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for GroupWidget<'a> {
         let chevron_color = tokens.text_inverse;
         let chevron_angle = state.chevron_value * std::f32::consts::FRAC_PI_2;
 
+        let inner_width = (bounds.width - GROUP_LEFT - FRAME_RIGHT).max(0.0);
+
         renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
             let ring_size = bounds.size();
             let ring_bounds = Rectangle::new(Point::ORIGIN, ring_size);
             let ring = SvgImage::new(ring_handle(
                 FRAME_RADIUS,
                 Point::new(GROUP_LEFT, FRAME_EDGE),
-                Size::new(
-                    ROW_WIDTH - GROUP_LEFT - FRAME_RIGHT,
-                    GROUP_HEIGHT - 2.0 * FRAME_EDGE,
-                ),
+                Size::new(inner_width, GROUP_HEIGHT - 2.0 * FRAME_EDGE),
                 CONTENT_RADIUS,
                 ring_size,
             ))
@@ -391,7 +394,7 @@ impl<'a> Widget<Message, Theme, iced::Renderer> for GroupWidget<'a> {
             let content = Rectangle {
                 x: GROUP_LEFT,
                 y: FRAME_EDGE,
-                width: ROW_WIDTH - GROUP_LEFT - FRAME_RIGHT,
+                width: inner_width,
                 height: GROUP_HEIGHT - 2.0 * FRAME_EDGE,
             };
 

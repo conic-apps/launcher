@@ -12,6 +12,7 @@
 
 pub mod controller;
 pub mod install;
+pub(crate) mod layout;
 
 #[allow(dead_code)] // the app that drives it is not wired yet
 pub mod footer;
@@ -42,6 +43,7 @@ use super::game::instance_summary::{InstallStrip, InstanceSummary, Loader};
 use super::game::instances_list::{
     InstanceGroupRow, InstanceListCard, InstanceListRow, InstancesList,
 };
+use super::game::layout::GameBody;
 use super::game::quick_join::{QuickJoinItem, QuickJoinPanel};
 use crate::screens::Message as AppMessage;
 use crate::screens::TransitionStage;
@@ -52,8 +54,6 @@ pub const TITLE_BAR_HEIGHT: f32 = 44.0;
 const COLUMN_TOP: f32 = 8.0;
 const SUMMARY_GAP: f32 = 4.0;
 const QUICK_JOIN_BOTTOM: f32 = 60.0;
-const LIST_WIDTH: f32 = 680.0;
-const LIST_OVERHANG: f32 = 320.0;
 /// Fills the app-root dropdown from a toolbar selector's open/close report.
 fn apply_dropdown(
     dropdown: &mut crate::overlays::dropdown_overlay::Dropdown,
@@ -359,30 +359,11 @@ impl GameScreen {
 
         let sort_open = dropdown.is_open_for("instance-sort");
         let group_open = dropdown.is_open_for("instance-group");
-        let list: Element<'_, AppMessage> = iced::widget::Position::new(
+        let body: Element<'_, AppMessage> = GameBody::new(
+            self.left_column(tokens, data),
             self.instance_list(tokens, data, sort_open, group_open),
-            0.0,
-            0.0,
         )
-        .width(LIST_WIDTH)
-        .right_anchored(LIST_OVERHANG)
-        .clip(true)
         .into();
-
-        // `InstanceSummary` is as wide as its widest block and the quick-join panel
-        // takes that width: the column shrinks to the summary instead of claiming
-        // the list's left edge.
-        let column: Element<'_, AppMessage> = container(self.left_column(tokens, data))
-            .width(Length::Shrink)
-            .height(Length::Fill)
-            .into();
-
-        // Declaration order is the z-order: the summary and quick-join sit below
-        // the list when a long title widens the column into its slice.
-        let body: Element<'_, AppMessage> = stack![column, list]
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .into();
 
         // The footer overlays the bottom of the screen; its shield captures presses
         // and the wheel on empty bar space so they do not
@@ -416,11 +397,11 @@ impl GameScreen {
     fn left_column<'d>(&'d self, tokens: Tokens, data: &'d GameData) -> Element<'d, AppMessage> {
         let summary = self.summary(tokens, data);
 
-        let mut content = column![container(summary).padding(Padding {
+        let mut content = column![container(summary).width(Length::Fill).padding(Padding {
             top: COLUMN_TOP,
             ..Padding::ZERO
         })]
-        .width(Length::Shrink)
+        .width(Length::Fill)
         .height(Length::Fill);
 
         if data.has_current {

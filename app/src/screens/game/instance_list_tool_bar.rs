@@ -24,8 +24,6 @@ use crate::graphics::widgets::AppIcon;
 
 use super::instance_list_dropdown::{self, InstanceListDropdown};
 
-pub const WIDTH: f32 = 400.0;
-
 pub const HEIGHT: f32 = 112.0;
 
 const PADDING: f32 = 16.0;
@@ -124,12 +122,12 @@ impl InstancesListToolBar {
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let body =
             container(column![self.search_row(tokens), self.other_row(tokens)].spacing(SPACING))
-                .width(Length::Fixed(WIDTH))
+                .width(Length::Fill)
                 .height(Length::Fixed(HEIGHT))
                 .padding(Padding::from(PADDING));
 
         let body = container(body)
-            .width(Length::Fixed(WIDTH))
+            .width(Length::Fill)
             .height(Length::Fixed(HEIGHT))
             .style(move |_| panel(tokens));
 
