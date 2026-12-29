@@ -145,7 +145,7 @@ pub struct SettingsBinding {
     section_tops: Option<[f32; 8]>,
     scroll: Option<ScrollMetrics>,
     /// Kept so reopening restores the exact scroll position.
-    saved_scroll: f32,
+    saved_scroll: std::sync::Arc<std::sync::atomic::AtomicU32>,
     pending_restore: Option<f32>,
     /// The section a nav click asked for before the body was measured, and
     /// whether the move eases.
@@ -170,7 +170,7 @@ impl SettingsBinding {
             scan_error: String::new(),
             section_tops: None,
             scroll: None,
-            saved_scroll: 0.0,
+            saved_scroll: std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0.0f32.to_bits())),
             pending_restore: None,
             pending_scroll: None,
             theme_previews: [
@@ -215,7 +215,8 @@ impl SettingsBinding {
         self.section_tops = None;
         self.scroll = None;
         self.pending_scroll = None;
-        self.pending_restore = (self.saved_scroll > 0.0).then_some(self.saved_scroll);
+        let saved = f32::from_bits(self.saved_scroll.load(std::sync::atomic::Ordering::Relaxed));
+        self.pending_restore = (saved > 0.0).then_some(saved);
 
         self.rescan_java(shared)
     }
@@ -297,6 +298,8 @@ impl SettingsBinding {
             .window_width(shared.window_size.width)
             .open(self.shell.open)
             .active_index(self.shell.active_section)
+            .section_tops(self.section_tops)
+            .saved_scroll(self.saved_scroll.clone())
             .section(
                 section::GENERAL,
                 SettingsGeneral::new(general)
@@ -437,7 +440,8 @@ impl SettingsBinding {
                     content_height,
                     viewport_height,
                 };
-                self.saved_scroll = offset_y;
+                self.saved_scroll
+                    .store(offset_y.to_bits(), std::sync::atomic::Ordering::Relaxed);
                 self.scroll = Some(metrics);
                 self.project_scroll(metrics);
 
@@ -890,19 +894,12 @@ impl SettingsBinding {
             return;
         };
 
-        let max_scroll = (metrics.content_height - metrics.viewport_height).max(0.0);
-        let active = if max_scroll > 0.0 && metrics.offset_y >= max_scroll - 1.0 {
-            7
-        } else {
-            tops.iter()
-                .enumerate()
-                .rev()
-                .find(|(_, top)| **top - metrics.offset_y <= 100.0)
-                .map(|(index, _)| index)
-                .unwrap_or(0)
-        };
-
-        self.shell.active_section = active;
+        self.shell.active_section = crate::overlays::settings::active_section_for_scroll(
+            &tops,
+            metrics.offset_y,
+            metrics.content_height,
+            metrics.viewport_height,
+        );
     }
 }
 

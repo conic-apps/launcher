@@ -150,19 +150,10 @@ impl NewsDetail {
         }
     }
 
-    /// The panel, sized by the overlay.
-    pub fn view<'a>(
-        &'a self,
-        tokens: Tokens,
-        panel_width: f32,
-        panel_height: f32,
-    ) -> Element<'a, Message> {
+    /// The panel, filling the [`OverlayPanel`](crate::overlays::overlay_panel::OverlayPanel) that hosts it.
+    pub fn view<'a>(&'a self, tokens: Tokens) -> Element<'a, Message> {
         let Some(open) = self.open.as_ref() else {
-            return NewsDetailPanel::new()
-                .panel_width(panel_width)
-                .panel_height(panel_height)
-                .view(tokens)
-                .map(into_message);
+            return NewsDetailPanel::new().view(tokens).map(into_message);
         };
 
         let mut body = NewsBody::new()
@@ -174,8 +165,6 @@ impl NewsDetail {
         }
 
         let mut panel = NewsDetailPanel::new()
-            .panel_width(panel_width)
-            .panel_height(panel_height)
             .title(open.title.clone())
             .loading(open.loading)
             .tag(open.kind)

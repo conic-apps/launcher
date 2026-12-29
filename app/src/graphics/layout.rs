@@ -2,18 +2,21 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A wrapping row, which iced does not provide.
+//! A wrapping row and single-line text elision helpers.
 //!
-//! Line breaks are decided before the elements exist, from an estimate of each
-//! label's width, because iced measures no text. The estimate is a fraction of
-//! the font size per glyph: 0.62 for an ASCII character and the whole size for a
-//! non-ASCII one.
+//! [`wrap`] lays its children out against the live width constraint during
+//! `Widget::layout`, so rows reflow synchronously when the window resizes.
 
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
 use iced::advanced::text::{
     Alignment, LineHeight, Paragraph as _, Shaping, Text as TextLayout, Wrapping,
 };
-use iced::widget::Row;
-use iced::{Element, Font, Length, Pixels, Size, alignment};
+use iced::advanced::widget::{Operation, Tree};
+use iced::advanced::{Clipboard, Shell, Widget};
+use iced::{
+    Element, Event, Font, Length, Pixels, Point, Rectangle, Size, Theme, Vector, alignment, mouse,
+};
 
 /// A label's width at `size` points, which stands in for a measurement.
 pub fn estimated_text_width(label: &str, size: f32) -> f32 {
@@ -29,53 +32,242 @@ pub fn estimated_text_width(label: &str, size: f32) -> f32 {
         .sum()
 }
 
-/// The items laid out in rows no wider than `available`, each row as wide as its
-/// contents and the rows stacked with `spacing` between them.
+/// The items laid out in rows no wider than the live width limit (falling back
+/// to `available` when unconstrained), with `spacing` between items and rows.
 ///
-/// An `available` of zero, or items that fit, is one row. An item wider than the
-/// row still gets a row to itself rather than being dropped — clipping a chip is
-/// the failure this exists to avoid.
+/// An item wider than the row still gets a row to itself rather than being
+/// dropped — clipping a chip is the failure this exists to avoid.
 pub fn wrap<'a, Message: 'a>(
     items: Vec<(f32, Element<'a, Message>)>,
     available: f32,
     spacing: f32,
 ) -> Element<'a, Message> {
-    let mut lines = iced::widget::column![].spacing(spacing);
-    let mut line: Vec<Element<'a, Message>> = Vec::new();
-    let mut used = 0.0;
-
-    for (width, item) in items {
-        let needed = if line.is_empty() {
-            width
-        } else {
-            width + spacing
-        };
-
-        if available > 0.0 && used + needed > available && !line.is_empty() {
-            lines = lines.push(row(std::mem::take(&mut line), spacing));
-            used = 0.0;
-        }
-
-        used += if line.is_empty() {
-            width
-        } else {
-            width + spacing
-        };
-        line.push(item);
-    }
-
-    if !line.is_empty() {
-        lines = lines.push(row(line, spacing));
-    }
-
-    lines.width(Length::Fill).into()
+    Element::new(Wrap {
+        children: items.into_iter().map(|(_, item)| item).collect(),
+        available,
+        spacing,
+    })
 }
 
-fn row<'a, Message: 'a>(items: Vec<Element<'a, Message>>, spacing: f32) -> Element<'a, Message> {
-    Row::with_children(items)
-        .spacing(spacing)
-        .align_y(alignment::Vertical::Center)
-        .into()
+struct Wrap<'a, Message> {
+    children: Vec<Element<'a, Message>>,
+    available: f32,
+    spacing: f32,
+}
+
+impl<Message> Widget<Message, Theme, iced::Renderer> for Wrap<'_, Message> {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Shrink)
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.size()
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        self.children
+            .iter()
+            .map(|child| Tree::new(child.as_widget()))
+            .collect()
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(&self.children);
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let max_width = if limits.max().width.is_finite() {
+            limits.max().width
+        } else if self.available > 0.0 {
+            self.available
+        } else {
+            f32::INFINITY
+        };
+
+        let child_limits = layout::Limits::new(Size::ZERO, Size::new(max_width, f32::INFINITY));
+        let mut nodes: Vec<layout::Node> = Vec::with_capacity(self.children.len());
+        let mut line_start = 0usize;
+        let mut line_x = 0.0f32;
+        let mut line_y = 0.0f32;
+        let mut line_height = 0.0f32;
+        let mut max_line_width = 0.0f32;
+
+        let flush_line = |nodes: &mut [layout::Node], start: usize, y: f32, height: f32| {
+            for node in &mut nodes[start..] {
+                let bounds = node.bounds();
+                let dy = ((height - bounds.height) / 2.0).max(0.0);
+                node.move_to_mut(Point::new(bounds.x, y + dy));
+            }
+        };
+
+        for (child, child_tree) in self.children.iter_mut().zip(tree.children.iter_mut()) {
+            let mut node = child
+                .as_widget_mut()
+                .layout(child_tree, renderer, &child_limits);
+            let size = node.size();
+
+            if line_x > 0.0 && line_x + self.spacing + size.width > max_width {
+                flush_line(&mut nodes, line_start, line_y, line_height);
+                max_line_width = max_line_width.max(line_x);
+                line_start = nodes.len();
+                line_y += line_height + self.spacing;
+                line_x = 0.0;
+                line_height = 0.0;
+            }
+
+            let x = if line_x > 0.0 {
+                line_x + self.spacing
+            } else {
+                0.0
+            };
+            node.move_to_mut(Point::new(x, line_y));
+            line_x = x + size.width;
+            line_height = line_height.max(size.height);
+            nodes.push(node);
+        }
+
+        if line_start < nodes.len() {
+            flush_line(&mut nodes, line_start, line_y, line_height);
+            max_line_width = max_line_width.max(line_x);
+        }
+
+        let total_height = if nodes.is_empty() {
+            0.0
+        } else {
+            line_y + line_height
+        };
+        let intrinsic = Size::new(max_line_width, total_height);
+        let size = limits.resolve(Length::Fill, Length::Shrink, intrinsic);
+        layout::Node::with_children(size, nodes)
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.container(None, layout.bounds());
+        operation.traverse(&mut |operation| {
+            for ((child, child_tree), child_layout) in self
+                .children
+                .iter_mut()
+                .zip(tree.children.iter_mut())
+                .zip(layout.children())
+            {
+                child
+                    .as_widget_mut()
+                    .operate(child_tree, child_layout, renderer, operation);
+            }
+        });
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        for ((child, child_tree), child_layout) in self
+            .children
+            .iter_mut()
+            .zip(tree.children.iter_mut())
+            .zip(layout.children())
+        {
+            child.as_widget_mut().update(
+                child_tree,
+                event,
+                child_layout,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        self.children
+            .iter()
+            .zip(tree.children.iter())
+            .zip(layout.children())
+            .map(|((child, child_tree), child_layout)| {
+                child.as_widget().mouse_interaction(
+                    child_tree,
+                    child_layout,
+                    cursor,
+                    viewport,
+                    renderer,
+                )
+            })
+            .max()
+            .unwrap_or_default()
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        for ((child, child_tree), child_layout) in self
+            .children
+            .iter()
+            .zip(tree.children.iter())
+            .zip(layout.children())
+        {
+            child.as_widget().draw(
+                child_tree,
+                renderer,
+                theme,
+                style,
+                child_layout,
+                cursor,
+                viewport,
+            );
+        }
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &iced::Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<iced::advanced::overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        iced::advanced::overlay::from_children(
+            &mut self.children,
+            tree,
+            layout,
+            renderer,
+            viewport,
+            translation,
+        )
+    }
 }
 
 /// Fits `text` on one line inside `width`, ending the result with `…` when it

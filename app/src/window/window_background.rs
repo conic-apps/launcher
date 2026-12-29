@@ -22,13 +22,20 @@
 //! iced cannot advance an animation from a `view`, so the caller drives the fade
 //! and parallax by writing new alphas or offsets; iced repaints on state change.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::graphics::Tokens;
-use iced::widget::Scaled;
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::overlay;
+use iced::advanced::renderer;
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
 use iced::widget::image::Handle;
 use iced::widget::{container, image as image_widget, stack};
-use iced::{ContentFit, Element, Length};
+use iced::{
+    ContentFit, Element, Event, Length, Rectangle, Size, Theme, Transformation, Vector, mouse,
+    window,
+};
 
 /// How long a cross-fade takes.
 pub(crate) const FADE_MS: f32 = 400.0;
@@ -183,8 +190,8 @@ pub struct BackgroundData {
     /// The black layer over both, composited from each picture's own darkness
     /// weighted by how much of the window it covers.
     pub dim_alpha: f32,
-    /// The horizontal and vertical shift of the wrapper.
-    pub parallax: (f32, f32),
+    /// Whether pointer parallax is enabled for the background picture.
+    pub parallax_enabled: bool,
 }
 
 /// The background layer.
@@ -256,22 +263,441 @@ impl<'a> WindowBackground<'a> {
                 }),
         );
 
-        // The extra spill from the scale covers the edge overlays' push; the shift
-        // moves the picture inside that spill.
-        let (parallax_x, parallax_y) = self.data.parallax;
+        // The extra spill from the scale covers the edge overlays' push; the
+        // widget drives pointer parallax directly on `RedrawRequested` without
+        // round-tripping mouse events through `App::update` / `App::view`.
+        let has_picture = self.data.custom_a.is_some() || self.data.custom_b.is_some();
+        let content: Element<'a, ()> = container(layers)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .style(move |_| container::Style {
+                background: Some(self.tokens.base.into()),
+                ..container::Style::default()
+            })
+            .into();
 
-        Scaled::new(
-            container(layers)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .style(move |_| container::Style {
-                    background: Some(self.tokens.base.into()),
-                    ..container::Style::default()
-                }),
-            BACKGROUND_SCALE,
+        Element::new(ParallaxBackground {
+            content,
+            scale: BACKGROUND_SCALE,
+            enabled: self.data.parallax_enabled && has_picture,
+        })
+    }
+}
+
+struct ParallaxState {
+    pointer: Option<(f32, f32)>,
+    offset: (f32, f32),
+    last_tick: Instant,
+    animating: bool,
+}
+
+impl Default for ParallaxState {
+    fn default() -> Self {
+        Self {
+            pointer: None,
+            offset: (0.0, 0.0),
+            last_tick: Instant::now(),
+            animating: false,
+        }
+    }
+}
+
+struct ParallaxBackground<'a> {
+    content: Element<'a, ()>,
+    scale: f32,
+    enabled: bool,
+}
+
+impl Widget<(), Theme, iced::Renderer> for ParallaxBackground<'_> {
+    fn size(&self) -> Size<Length> {
+        self.content.as_widget().size()
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.content.as_widget().size_hint()
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<ParallaxState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(ParallaxState::default())
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.content)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.content));
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        self.content
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, limits)
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        self.content
+            .as_widget_mut()
+            .operate(&mut tree.children[0], layout, renderer, operation);
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, ()>,
+        viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let state = tree.state.downcast_mut::<ParallaxState>();
+
+        match event {
+            Event::Mouse(mouse::Event::CursorMoved { position }) => {
+                let next = Some((position.x - bounds.x, position.y - bounds.y));
+                if state.pointer != next {
+                    state.pointer = next;
+                    if self.enabled {
+                        if !state.animating {
+                            state.last_tick = Instant::now();
+                            state.animating = true;
+                        }
+                        shell.request_redraw();
+                    }
+                }
+            }
+            Event::Mouse(mouse::Event::CursorLeft) => {
+                if state.pointer.take().is_some()
+                    && (self.enabled || state.offset.0.abs() > 0.01 || state.offset.1.abs() > 0.01)
+                {
+                    if !state.animating {
+                        state.last_tick = Instant::now();
+                        state.animating = true;
+                    }
+                    shell.request_redraw();
+                }
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                let target =
+                    parallax_target(state.pointer, (bounds.width, bounds.height), self.enabled);
+                let dx = target.0 - state.offset.0;
+                let dy = target.1 - state.offset.1;
+
+                if dx.abs() <= 0.01 && dy.abs() <= 0.01 {
+                    state.offset = target;
+                    state.animating = false;
+                } else {
+                    let dt = if state.animating {
+                        now.saturating_duration_since(state.last_tick).as_secs_f32()
+                    } else {
+                        0.0
+                    };
+                    state.last_tick = *now;
+                    state.animating = true;
+                    let k = 1.0 - (-dt / PARALLAX_EASE_SECS).exp();
+                    let next = (state.offset.0 + dx * k, state.offset.1 + dy * k);
+                    if (target.0 - next.0).abs() <= 0.01 && (target.1 - next.1).abs() <= 0.01 {
+                        state.offset = target;
+                        state.animating = false;
+                    } else {
+                        state.offset = next;
+                        shell.request_redraw();
+                    }
+                }
+            }
+            _ => {}
+        }
+
+        self.content.as_widget_mut().update(
+            &mut tree.children[0],
+            event,
+            layout,
+            cursor,
+            renderer,
+            clipboard,
+            shell,
+            viewport,
+        );
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        self.content.as_widget().mouse_interaction(
+            &tree.children[0],
+            layout,
+            cursor,
+            viewport,
+            renderer,
         )
-        .shift((parallax_x, parallax_y))
-        .into()
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let state = tree.state.downcast_ref::<ParallaxState>();
+        let bounds = layout.bounds();
+        let center = bounds.center();
+        let (shift_x, shift_y) = state.offset;
+
+        let transformation = Transformation::translate(center.x + shift_x, center.y + shift_y)
+            * Transformation::scale(self.scale)
+            * Transformation::translate(-center.x, -center.y);
+
+        renderer.with_transformation(transformation, |renderer| {
+            self.content.as_widget().draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                layout,
+                cursor,
+                viewport,
+            );
+        });
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &iced::Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, (), Theme, iced::Renderer>> {
+        self.content.as_widget_mut().overlay(
+            &mut tree.children[0],
+            layout,
+            renderer,
+            viewport,
+            translation,
+        )
+    }
+}
+
+/// Shifts `content` horizontally toward `target_x` using continuous damping
+/// (`OVERLAY_OFFSET_HALF_TIME_MS` per halving), advancing on `RedrawRequested`
+/// without timer messages or `App::view` rebuilds.
+pub fn screen_shift<'a, Message: 'a>(
+    content: Element<'a, Message>,
+    target_x: f32,
+) -> Element<'a, Message> {
+    Element::new(DampedShift { content, target_x })
+}
+
+struct DampedShiftState {
+    current: f32,
+    last_tick: Instant,
+    animating: bool,
+}
+
+struct DampedShift<'a, Message> {
+    content: Element<'a, Message>,
+    target_x: f32,
+}
+
+impl<Message> Widget<Message, Theme, iced::Renderer> for DampedShift<'_, Message> {
+    fn size(&self) -> Size<Length> {
+        self.content.as_widget().size()
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.content.as_widget().size_hint()
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<DampedShiftState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(DampedShiftState {
+            current: self.target_x,
+            last_tick: Instant::now(),
+            animating: false,
+        })
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.content)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.content));
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        self.content
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, limits)
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        self.content
+            .as_widget_mut()
+            .operate(&mut tree.children[0], layout, renderer, operation);
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &iced::Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        let shift = {
+            let state = tree.state.downcast_mut::<DampedShiftState>();
+
+            if let Event::Window(window::Event::RedrawRequested(now)) = event {
+                if (self.target_x - state.current).abs() <= 0.01 {
+                    state.current = self.target_x;
+                    state.animating = false;
+                } else {
+                    let elapsed_ms = if state.animating {
+                        now.saturating_duration_since(state.last_tick).as_secs_f32() * 1000.0
+                    } else {
+                        0.0
+                    };
+                    state.last_tick = *now;
+                    state.animating = true;
+                    let next = damp_continuously(state.current, self.target_x, elapsed_ms);
+                    if (next - self.target_x).abs() <= 0.01 {
+                        state.current = self.target_x;
+                        state.animating = false;
+                    } else {
+                        state.current = next;
+                        shell.request_redraw();
+                    }
+                }
+            } else if !state.animating && (self.target_x - state.current).abs() > 0.01 {
+                state.last_tick = Instant::now();
+                state.animating = true;
+                shell.request_redraw();
+            }
+
+            state.current
+        };
+
+        let offset = Vector::new(shift, 0.0);
+        self.content.as_widget_mut().update(
+            &mut tree.children[0],
+            event,
+            layout,
+            cursor - offset,
+            renderer,
+            clipboard,
+            shell,
+            viewport,
+        );
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &iced::Renderer,
+    ) -> mouse::Interaction {
+        let shift = tree.state.downcast_ref::<DampedShiftState>().current;
+        self.content.as_widget().mouse_interaction(
+            &tree.children[0],
+            layout,
+            cursor - Vector::new(shift, 0.0),
+            viewport,
+            renderer,
+        )
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let shift = tree.state.downcast_ref::<DampedShiftState>().current;
+        let offset = Vector::new(shift, 0.0);
+        let bounds = layout.bounds();
+
+        renderer.with_layer(bounds, |renderer| {
+            renderer.with_translation(offset, |renderer| {
+                self.content.as_widget().draw(
+                    &tree.children[0],
+                    renderer,
+                    theme,
+                    style,
+                    layout,
+                    cursor - offset,
+                    viewport,
+                );
+            });
+        });
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &iced::Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        let shift = tree.state.downcast_ref::<DampedShiftState>().current;
+        self.content.as_widget_mut().overlay(
+            &mut tree.children[0],
+            layout,
+            renderer,
+            viewport,
+            translation + Vector::new(shift, 0.0),
+        )
     }
 }
 

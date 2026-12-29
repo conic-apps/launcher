@@ -19,8 +19,8 @@ use iced::animation::{Animation, Easing};
 use iced::time::Instant;
 use iced::widget::{canvas, container, mouse_area, opaque, space, stack};
 use iced::{
-    Background, Border, Color, Element, Event, Length, Point, Rectangle, Renderer, Shadow, Size,
-    Theme, Vector, Window, window,
+    Background, Border, Color, Element, Event, Length, Padding, Point, Rectangle, Renderer, Shadow,
+    Size, Theme, Vector, Window, window,
 };
 
 use crate::graphics::color_mix;
@@ -211,8 +211,8 @@ impl OverlayWaves {
             .clamp(0.0, 1.0)
     }
 
-    /// The four bands' sheets and their resting positions.
-    fn sheets(&self) -> Vec<(WaveSheet, f32)> {
+    /// The four bands' sheets and their resting positions at `band_width`.
+    fn sheets_for(&self, band_width: f32) -> Vec<(WaveSheet, f32)> {
         WAVES
             .iter()
             .map(|&(tilt, rest, accent)| {
@@ -221,8 +221,8 @@ impl OverlayWaves {
                     self.tokens.lavender,
                     1.0 - accent,
                 ))
-                .band_width(self.band_width)
-                .band_tilt(tilt * self.band_width);
+                .band_width(band_width)
+                .band_tilt(tilt * band_width);
 
                 (sheet, rest)
             })
@@ -230,10 +230,14 @@ impl OverlayWaves {
     }
 
     pub fn view<'a, Message: 'a>(self) -> Element<'a, Message> {
-        let band_width = self.band_width;
+        let width = if self.band_width > 0.0 {
+            Length::Fixed(self.band_width)
+        } else {
+            Length::Fill
+        };
 
         canvas(WaveProgram { waves: self })
-            .width(Length::Fixed(band_width))
+            .width(width)
             .height(Length::Fill)
             .into()
     }
@@ -327,9 +331,14 @@ impl<Message> canvas::Program<Message> for WaveProgram {
         }
 
         let mut frame = canvas::Frame::new(renderer, bounds.size());
+        let width = if bounds.width > 0.0 {
+            bounds.width
+        } else {
+            self.waves.band_width
+        };
         let height = frame.height();
 
-        for (sheet, rest) in self.waves.sheets() {
+        for (sheet, rest) in self.waves.sheets_for(width) {
             let sheet = sheet.band_thickness(1.5 * height);
             let parked = height;
             let resting = rest * height;
@@ -408,15 +417,23 @@ impl<'a, Message> OverlayPanel<'a, Message> {
     where
         Message: Clone + 'a,
     {
-        let width = self.panel_width();
         let height = self.panel_height();
         let tokens = self.tokens;
         let visible = self.panel_visible;
         let background = self.panel_background;
+        // Inset by half of `PANEL_MARGIN` on each side so the panel width stays
+        // `window_width - PANEL_MARGIN` synchronously during live window resize,
+        // without waiting for an async resize message to rebuild the view.
+        let side_padding = Padding {
+            top: 0.0,
+            right: PANEL_MARGIN / 2.0,
+            bottom: 0.0,
+            left: PANEL_MARGIN / 2.0,
+        };
 
         let panel = opaque(
             container(self.content)
-                .width(Length::Fixed(width))
+                .width(Length::Fill)
                 .height(Length::Fill)
                 .style(move |_| container::Style {
                     text_color: None,
@@ -440,20 +457,17 @@ impl<'a, Message> OverlayPanel<'a, Message> {
         let panel = container(panel)
             .width(Length::Fill)
             .height(Length::Fill)
-            .align_x(iced::alignment::Horizontal::Center)
-            .align_y(iced::alignment::Vertical::Top);
+            .padding(side_padding);
 
         let waves: Element<'a, Message> = OverlayWaves::new(tokens)
             .shown(visible)
             .leaving(!visible)
-            .band_width(width)
             .view();
 
         let waves = container(waves)
             .width(Length::Fill)
             .height(Length::Fill)
-            .align_x(iced::alignment::Horizontal::Center)
-            .align_y(iced::alignment::Vertical::Top);
+            .padding(side_padding);
 
         let dismiss: Element<'a, Message> = match self.closed {
             Some(closed) => mouse_area(space().width(Length::Fill).height(Length::Fill))

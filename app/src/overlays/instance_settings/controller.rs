@@ -444,17 +444,9 @@ impl InstanceSettings {
     ) -> Option<iced::Element<'a, Message>> {
         let config = self.config(shared)?;
 
-        let probe: crate::overlays::overlay_panel::OverlayPanel<'_, Message> =
-            crate::overlays::overlay_panel::OverlayPanel::new(
-                shared.tokens,
-                iced::widget::Space::new(),
-            )
-            .window_size(window_size);
-
-        let page = overlay::InstanceSettings::new(config)
-            .panel_width(probe.panel_width())
-            .panel_height(probe.panel_height());
-        let body = page.view(shared.tokens).map(Message::Edit);
+        let body = overlay::InstanceSettings::new(config)
+            .view(shared.tokens)
+            .map(Message::Edit);
 
         Some(
             crate::overlays::overlay_panel::OverlayPanel::new(shared.tokens, body)

@@ -233,6 +233,9 @@ impl<'a> Text<'a> {
     }
 }
 
+/// One decoded icon paired with the `(row, id)` targets sharing its URL.
+pub(crate) type IconDelivery = (Vec<(usize, String)>, Option<PendingImage>);
+
 /// What the background work and the overlay's presses report back.
 #[derive(Clone)]
 pub(crate) enum Message {
@@ -375,11 +378,10 @@ pub(crate) enum Message {
         platform: Platform,
         found: Vec<(String, String)>,
     },
-    /// One folded icon fetch landed.
-    Icon {
+    /// A batch of folded icon fetches landed together.
+    Icons {
         grid: Grid,
-        rows: Vec<(usize, String)>,
-        image: Option<PendingImage>,
+        items: Vec<IconDelivery>,
     },
     /// The favourites file could not be written, so an optimistic toggle is
     /// rolled back.
@@ -506,6 +508,7 @@ pub(crate) struct Content {
     /// the favourites and the page numbers.
     session: ContentSession,
     pub(crate) panel: Option<Panel>,
+    last_panel: Option<Panel>,
 
     pub(crate) saves: GridView,
     pub(crate) local_mods: GridView,
@@ -1016,7 +1019,7 @@ impl Content {
 
     /// The card with that id, out of whichever grid holds it.
     fn card(&self, id: &str) -> Option<ContentCard> {
-        let grid = match self.panel? {
+        let grid = match self.mounted_panel()? {
             Panel::Saves => &self.saves,
             Panel::Mods => &self.local_mods,
             Panel::ResourcePacks => &self.local_resourcepacks,
@@ -1034,6 +1037,7 @@ impl Content {
         Self {
             session: ContentSession::default(),
             panel: None,
+            last_panel: None,
             saves: GridView::default(),
             local_mods: GridView::default(),
             local_resourcepacks: GridView::default(),
@@ -1115,6 +1119,24 @@ impl Content {
         self.panel
     }
 
+    /// The panel currently open, or the last panel opened so it stays mounted
+    /// during its exit slide while the other three closed slots skip building.
+    pub(crate) fn mounted_panel(&self) -> Option<Panel> {
+        self.panel.or(self.last_panel)
+    }
+
+    /// Drops the remembered panel once the overlay's leave animation finishes.
+    pub(crate) fn clear_mounted_panel(&mut self) {
+        if self.panel.is_none() {
+            self.last_panel = None;
+        }
+    }
+
+    fn set_panel(&mut self, panel: Panel) {
+        self.panel = Some(panel);
+        self.last_panel = Some(panel);
+    }
+
     pub(crate) fn source(&self) -> ContentSource {
         self.session.source
     }
@@ -1188,7 +1210,7 @@ impl Content {
         {
             self.session.source = source;
         }
-        self.panel = Some(panel);
+        self.set_panel(panel);
         self.scroll_back.reset();
         self.remote_loading_more = false;
         self.search.query.clear();
@@ -1222,7 +1244,7 @@ impl Content {
         self.session.form = SearchForm::default();
         self.session.targets.clear();
         self.search.query.clear();
-        self.panel = Some(Panel::from_remote(kind));
+        self.set_panel(Panel::from_remote(kind));
         self.scroll_back.reset();
         self.remote_loading_more = false;
         self.push_search();
@@ -1265,7 +1287,7 @@ impl Content {
         self.remote_failed = false;
         self.remote_offline = false;
         // The panel opens straight into the unfiltered modpack search.
-        self.panel = Some(Panel::Packs);
+        self.set_panel(Panel::Packs);
         self.scroll_back.reset();
         self.remote_loading_more = false;
 
@@ -1318,7 +1340,7 @@ impl Content {
     pub(crate) fn update(&mut self, shared: &mut Shared, message: Message) -> Task<Message> {
         match message {
             Message::Open(panel) => {
-                self.panel = Some(panel);
+                self.set_panel(panel);
                 self.session.kind = panel.remote_kind();
                 self.session.source_generation += 1;
                 self.session.source = ContentSource::Local;
@@ -1847,8 +1869,10 @@ impl Content {
                 self.apply_translations();
                 Task::none()
             }
-            Message::Icon { grid, rows, image } => {
-                self.place_icon(grid, &rows, image);
+            Message::Icons { grid, items } => {
+                for (rows, image) in items {
+                    self.place_icon(grid, &rows, image);
+                }
                 Task::none()
             }
             Message::FavoriteFailed { key, added } => {
@@ -4576,9 +4600,11 @@ fn load_icons(grid: Grid, icons: Vec<(String, Vec<(usize, String)>)>) -> Task<Me
         stream::iter(icons)
             .map(move |(url, rows)| async move {
                 let image = fetch_icon(&url).await;
-                Message::Icon { grid, rows, image }
+                (rows, image)
             })
-            .buffer_unordered(ICON_FETCH_CONCURRENCY),
+            .buffer_unordered(ICON_FETCH_CONCURRENCY)
+            .ready_chunks(16)
+            .map(move |items| Message::Icons { grid, items }),
     )
 }
 
@@ -6641,5 +6667,27 @@ mod tests {
         let local = content.local_mod_detail().expect("local mod detail");
         assert!(!local.icon_loading);
         assert_eq!(local.icon, unknown_icon());
+    }
+
+    #[test]
+    fn mounted_panel_survives_close_until_settled() {
+        let mut content = Content::new();
+        let mut shared = Shared::new(config::Config::default());
+
+        let _ = content.open("inst", Panel::Mods);
+        assert_eq!(content.panel(), Some(Panel::Mods));
+        assert_eq!(content.mounted_panel(), Some(Panel::Mods));
+
+        let _ = content.update(&mut shared, Message::Close);
+        assert_eq!(content.panel(), None);
+        assert_eq!(content.mounted_panel(), Some(Panel::Mods));
+
+        content.clear_mounted_panel();
+        assert_eq!(content.mounted_panel(), None);
+
+        let _ = content.open_packs("inst");
+        assert_eq!(content.mounted_panel(), Some(Panel::Packs));
+        let _ = content.update(&mut shared, Message::Close);
+        assert_eq!(content.mounted_panel(), Some(Panel::Packs));
     }
 }

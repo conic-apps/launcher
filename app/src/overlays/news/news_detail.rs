@@ -56,8 +56,8 @@ const LOADING_GAP: f32 = 8.0;
 
 /// The changelog detail: a header, a hero, then the body.
 pub struct NewsDetailPanel<'a> {
-    panel_width: f32,
-    panel_height: f32,
+    panel_width: Option<f32>,
+    panel_height: Option<f32>,
     title: String,
     loading: bool,
     hero: Option<image::Handle>,
@@ -72,8 +72,8 @@ impl<'a> NewsDetailPanel<'a> {
     /// The defaults: an empty panel with an empty body.
     pub fn new() -> Self {
         Self {
-            panel_width: 0.0,
-            panel_height: 0.0,
+            panel_width: None,
+            panel_height: None,
             title: String::new(),
             loading: false,
             hero: None,
@@ -85,12 +85,12 @@ impl<'a> NewsDetailPanel<'a> {
     }
 
     pub fn panel_width(mut self, panel_width: f32) -> Self {
-        self.panel_width = panel_width;
+        self.panel_width = Some(panel_width);
         self
     }
 
     pub fn panel_height(mut self, panel_height: f32) -> Self {
-        self.panel_height = panel_height;
+        self.panel_height = Some(panel_height);
         self
     }
 
@@ -179,8 +179,8 @@ impl<'a> NewsDetailPanel<'a> {
         }
 
         container(scroller.view())
-            .width(Length::Fixed(self.panel_width))
-            .height(Length::Fixed(self.panel_height))
+            .width(self.panel_width.map_or(Length::Fill, Length::Fixed))
+            .height(self.panel_height.map_or(Length::Fill, Length::Fixed))
             .style(|_| container::Style {
                 background: None,
                 border: Border::default(),

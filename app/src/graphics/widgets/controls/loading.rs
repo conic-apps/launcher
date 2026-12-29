@@ -97,6 +97,39 @@ impl Loading {
     fn extent(&self) -> Size<Length> {
         Size::new(Length::Fixed(self.size), Length::Fixed(self.size))
     }
+
+    /// The period of one full turn, in seconds.
+    pub const PERIOD_SECS: f64 = PERIOD;
+
+    /// Draws the spinning arc directly into `bounds` at `phase` (`0..1`),
+    /// avoiding a child widget or offscreen opacity group when a composite
+    /// widget manages its own spinner phase.
+    pub fn draw_arc<Renderer: geometry::Renderer>(
+        renderer: &mut Renderer,
+        bounds: Rectangle,
+        stroke_width: f32,
+        gap: f32,
+        color: Color,
+        phase: f32,
+    ) {
+        if bounds.width < 1.0 || bounds.height < 1.0 || color.a <= 0.001 {
+            return;
+        }
+        let sweep = ((100.0 - gap - stroke_width) * 3.6)
+            .clamp(0.0, 360.0)
+            .to_radians();
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        let handle = arc_handle(stroke_width, sweep);
+        let svg = SvgImage::new(handle)
+            .color(color)
+            .rotation(Radians(phase * std::f32::consts::TAU));
+        frame.draw_svg(Rectangle::new(Point::ORIGIN, bounds.size()), svg);
+        let geometry = frame.into_geometry();
+
+        renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
+            renderer.draw_geometry(geometry);
+        });
+    }
 }
 
 #[derive(Debug)]

@@ -182,6 +182,7 @@ pub struct AudioVisualizer<'a> {
     live: bool,
     levels: &'a [f32],
     min_bar_width: f32,
+    opacity: f32,
 }
 
 impl<'a> AudioVisualizer<'a> {
@@ -194,7 +195,15 @@ impl<'a> AudioVisualizer<'a> {
             live: false,
             levels: &[],
             min_bar_width: MIN_BAR_WIDTH,
+            opacity: 1.0,
         }
+    }
+
+    /// Scales the painted bars' and background's alpha directly, avoiding an
+    /// offscreen compositor group since the bars do not overlap.
+    pub fn opacity(mut self, opacity: f32) -> Self {
+        self.opacity = opacity.clamp(0.0, 1.0);
+        self
     }
 
     /// Take the whole container and drop the block's own border radius.
@@ -359,6 +368,14 @@ where
         let bounds = layout.bounds();
         let visualizer = &self.visualizer;
         let tokens = self.tokens;
+        let opacity = visualizer.opacity;
+        if opacity <= 0.0 {
+            return;
+        }
+        let fade = |mut color: Color| {
+            color.a *= opacity;
+            color
+        };
 
         if !visualizer.fill && !visualizer.transparent {
             renderer.fill_quad(
@@ -372,7 +389,7 @@ where
                     shadow: Shadow::default(),
                     snap: true,
                 },
-                tokens.mantle,
+                fade(tokens.mantle),
             );
         }
 
@@ -388,6 +405,7 @@ where
         let radius = |height: f32| width.min(height) / 2.0;
 
         if visualizer.live {
+            let base_color = fade(tokens.lavender);
             for (index, level) in visualizer.levels.iter().enumerate() {
                 let bar_height = (level * height).max(MIN_BAR_HEIGHT);
                 let top = (height - bar_height).max(0.0);
@@ -397,8 +415,8 @@ where
                 }
 
                 let gradient = Linear::new(Radians(0.0))
-                    .add_stop(0.0, tokens.lavender)
-                    .add_stop(1.0, color_mix(tokens.lavender, tokens.blue, *level));
+                    .add_stop(0.0, base_color)
+                    .add_stop(1.0, fade(color_mix(tokens.lavender, tokens.blue, *level)));
 
                 renderer.fill_quad(
                     renderer::Quad {
@@ -420,6 +438,7 @@ where
                 );
             }
         } else {
+            let idle_color = fade(tokens.surface_2);
             for index in 0..count {
                 let bar_height = IDLE_HEIGHT;
                 renderer.fill_quad(
@@ -438,7 +457,7 @@ where
                         shadow: Shadow::default(),
                         snap: false,
                     },
-                    tokens.surface_2,
+                    idle_color,
                 );
             }
         }

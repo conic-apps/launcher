@@ -677,9 +677,12 @@ where
         cursor: mouse::Cursor,
         viewport: &iced::Rectangle,
     ) {
+        let bounds = layout.bounds();
+        if !bounds.intersects(viewport) {
+            return;
+        }
         let state = tree.state.downcast_ref::<NewsCardState>();
         let hover = state.value.clamp(0.0, 1.0);
-        let bounds = layout.bounds();
         let rest = fade(self.tokens.surface_0, REST_ALPHA);
         let hot = fade(self.tokens.surface_1, HOVER_ALPHA);
         let background = Color {
@@ -702,17 +705,17 @@ where
         );
 
         if let Some(child) = layout.children().next() {
-            renderer.with_group(bounds, renderer::Group::NONE.radius(RADIUS), |renderer| {
-                self.body.as_widget().draw(
-                    &tree.children[0],
-                    renderer,
-                    theme,
-                    style,
-                    child,
-                    cursor,
-                    viewport,
-                );
-            });
+            // `CardMedia` already applies `RADIUS` to its surface and image
+            // shader directly, so the card body needs no offscreen group pass.
+            self.body.as_widget().draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                child,
+                cursor,
+                viewport,
+            );
         }
     }
 

@@ -85,43 +85,45 @@ pub fn view<'a>(
 
     let flow_offset = crate::overlays::news::news_panel::HEADER_HEIGHT + search.preferred_height();
 
+    let news_scroll_back = news.scroll_back();
     let list = NewsListPanel::new(tokens)
-        .panel_width(panel_width)
-        .panel_height(height)
         .kind(news.kind())
         .search(search)
         .cards(news.cards())
         .loading(news.loading())
-        .scroll_back(news.scroll_back())
+        .scroll_back(news_scroll_back)
         .on_scroll_to_top(Message::ScrollToTop)
         .on_card_clicked(|card| Message::CardClicked(card.id.clone()))
-        .on_scroll(move |viewport| {
+        .on_scroll_maybe(move |viewport| {
             use crate::graphics::widgets::containers::scroll_view::{content_height, content_y};
             let raw_offset = (-content_y(&viewport)).max(0.0);
+            let viewport_height = viewport.bounds().height;
+            let content = content_height(&viewport);
+            if !news_scroll_back.should_notify(raw_offset, viewport_height, content) {
+                return None;
+            }
             let offset = (raw_offset - flow_offset).max(0.0);
-            Message::ListScrolled {
+            Some(Message::ListScrolled {
                 raw_offset,
                 offset,
-                viewport: viewport.bounds().height,
-                content: content_height(&viewport),
-            }
+                viewport: viewport_height,
+                content,
+            })
         })
         .view();
 
-    let detail = detail
-        .view(tokens, panel_width, height)
-        .map(|inner| match inner {
-            crate::overlays::news::detail::Message::Scrolled(viewport) => {
-                Message::DetailScrolled(viewport)
-            }
-            crate::overlays::news::detail::Message::Link(url) => Message::DetailLink(url),
-            crate::overlays::news::detail::Message::SectionToggled(index) => {
-                Message::DetailSection(index)
-            }
-            // The rest are the panel's own replies, which its `Task` carries to
-            // the binding rather than through the element.
-            _ => Message::DetailSection(usize::MAX),
-        });
+    let detail = detail.view(tokens).map(|inner| match inner {
+        crate::overlays::news::detail::Message::Scrolled(viewport) => {
+            Message::DetailScrolled(viewport)
+        }
+        crate::overlays::news::detail::Message::Link(url) => Message::DetailLink(url),
+        crate::overlays::news::detail::Message::SectionToggled(index) => {
+            Message::DetailSection(index)
+        }
+        // The rest are the panel's own replies, which its `Task` carries to
+        // the binding rather than through the element.
+        _ => Message::DetailSection(usize::MAX),
+    });
 
     let list = OverlayPanel::new(tokens, list)
         .window_size(panel_size)

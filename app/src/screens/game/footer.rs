@@ -612,9 +612,10 @@ impl<'a> GameFooterBar<'a> {
 
     fn bar(&self, tokens: Tokens) -> Element<'a, Message> {
         let visualizer: Element<'a, Message> = if self.show_visualizer {
-            let visualizer = AudioVisualizer::new()
+            AudioVisualizer::new()
                 .fill(true)
                 .transparent(true)
+                .opacity(VISUALIZER_OPACITY)
                 .live(self.music_live)
                 .levels(self.levels)
                 .view(tokens)
@@ -622,9 +623,7 @@ impl<'a> GameFooterBar<'a> {
                     let audio_visualizer::Message::Resized(count) = message;
 
                     Message::VisualizerResized(count)
-                });
-
-            Faded::new(visualizer, VISUALIZER_OPACITY).into()
+                })
         } else {
             space().into()
         };

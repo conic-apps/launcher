@@ -135,7 +135,7 @@ impl InstancesListToolBar {
 
         let shielded = MouseArea::new(body)
             .on_press(Message::BackgroundPressed)
-            .on_scroll(|_| Message::WheelSwallowed);
+            .capture_scroll();
 
         Animate::enter(shielded, self.intro_played)
             .offset(100.0, 0.0)

@@ -66,7 +66,7 @@ where
     scrollbar_bottom: f32,
     scrollbar_disabled: bool,
     height: Length,
-    on_scroll: Option<Box<dyn Fn(Viewport) -> Message + 'a>>,
+    on_scroll: Option<Box<dyn Fn(Viewport) -> Option<Message> + 'a>>,
     on_background_clicked: Option<Message>,
 }
 
@@ -137,6 +137,13 @@ where
     /// # }
     /// ```
     pub fn on_scroll(mut self, on_scroll: impl Fn(Viewport) -> Message + 'a) -> Self {
+        self.on_scroll = Some(Box::new(move |viewport| Some(on_scroll(viewport))));
+        self
+    }
+
+    /// Reports the [`Viewport`] whenever the offset moves, publishing a message
+    /// only when `on_scroll` returns [`Some`].
+    pub fn on_scroll_maybe(mut self, on_scroll: impl Fn(Viewport) -> Option<Message> + 'a) -> Self {
         self.on_scroll = Some(Box::new(on_scroll));
         self
     }
@@ -199,7 +206,7 @@ where
             .style(move |_, status| tokens.scrollable(status));
 
         let scrollable = match self.on_scroll {
-            Some(on_scroll) => scrollable.on_scroll(on_scroll),
+            Some(on_scroll) => scrollable.on_scroll_maybe(on_scroll),
             None => scrollable,
         };
 
@@ -226,7 +233,7 @@ where
     scrollbar_left: f32,
     scrollbar_right: f32,
     scrollbar_disabled: bool,
-    on_scroll: Option<Box<dyn Fn(Viewport) -> Message + 'a>>,
+    on_scroll: Option<Box<dyn Fn(Viewport) -> Option<Message> + 'a>>,
     on_background_clicked: Option<Message>,
 }
 
@@ -287,6 +294,13 @@ where
     /// # }
     /// ```
     pub fn on_scroll(mut self, on_scroll: impl Fn(Viewport) -> Message + 'a) -> Self {
+        self.on_scroll = Some(Box::new(move |viewport| Some(on_scroll(viewport))));
+        self
+    }
+
+    /// Reports the [`Viewport`] whenever the offset moves, publishing a message
+    /// only when `on_scroll` returns [`Some`].
+    pub fn on_scroll_maybe(mut self, on_scroll: impl Fn(Viewport) -> Option<Message> + 'a) -> Self {
         self.on_scroll = Some(Box::new(on_scroll));
         self
     }
@@ -345,7 +359,7 @@ where
             .style(move |_, status| tokens.scrollable(status));
 
         let scrollable = match self.on_scroll {
-            Some(on_scroll) => scrollable.on_scroll(on_scroll),
+            Some(on_scroll) => scrollable.on_scroll_maybe(on_scroll),
             None => scrollable,
         };
 

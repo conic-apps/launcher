@@ -462,6 +462,9 @@ impl Overlays {
             return Task::none();
         }
 
+        if slot == OverlaySlot::Content && !self.content_open {
+            self.content.clear_mounted_panel();
+        }
         if slot == OverlaySlot::NewsDetail && !self.news_detail_visible {
             self.news_detail.hidden();
         }

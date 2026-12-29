@@ -176,9 +176,7 @@ impl DropdownOverlay {
 
         // Swallows the wheel over the panel so the scroller beneath it does not
         // move.
-        let panel = MouseArea::new(panel)
-            .on_press(Message::Consumed)
-            .on_scroll(|_| Message::Consumed);
+        let panel = MouseArea::new(panel).capture_press().capture_scroll();
 
         let panel: Element<'static, Message> = Reveal::new(panel, self.open)
             .flip_y(self.expand_upwards)
@@ -207,7 +205,7 @@ impl DropdownOverlay {
         let dismiss: Element<'static, Message> =
             mouse_area(space().width(Length::Fill).height(Length::Fill))
                 .on_press(Message::Dismissed)
-                .on_scroll(|_| Message::Consumed)
+                .capture_scroll()
                 .into();
 
         stack![dismiss, positioned]
