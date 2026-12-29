@@ -2206,6 +2206,13 @@ dependencies = [
  "log",
  "lru",
  "lyon",
+ "metal",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "raw-window-handle",
  "resvg",
  "rustc-hash 2.1.4",
  "thiserror 2.0.21",
@@ -2246,6 +2253,7 @@ dependencies = [
  "window_clipboard",
  "windows-sys 0.60.2",
  "winit",
+ "x11-dl",
  "zbus",
 ]
 
