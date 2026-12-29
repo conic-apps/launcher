@@ -1,6 +1,6 @@
 # tools
 
-Maintenance scripts for committed build inputs (icon sets, merged font, credits JSON) and the
+Maintenance scripts for committed build inputs (icon sets, merged font) and the
 release-time updater signer. None run during `cargo build`; all generated outputs are committed so
 normal builds need none of these tools.
 
@@ -15,7 +15,6 @@ For assembling release artifacts, see [packaging/README.md](../packaging/README.
 | `generate-icns.py` | `packaging/macos/conic-launcher.icns` | Pillow, `iconutil` (macOS only) |
 | `generate-ico.py` | `packaging/windows/conic-launcher.ico` | Pillow |
 | `merge-digit-font.py` | `app/src/assets/fonts/ComfortaaNunito.ttf` | `fontTools`, `numpy` (`--verify` adds Pillow) |
-| `generate-licenses.py` | `app/src/assets/licenses.json` | Python, `cargo metadata` |
 
 ## Updater signing
 
@@ -53,15 +52,3 @@ variable font so digits do not rely on runtime font fallback:
 python3 tools/merge-digit-font.py           # writes app/src/assets/fonts/ComfortaaNunito.ttf
 python3 tools/merge-digit-font.py --verify  # render-compares every weight via verify_merge.py
 ```
-
-## Credits list (`licenses.json`)
-
-```bash
-python3 tools/generate-licenses.py          # writes app/src/assets/licenses.json
-python3 tools/generate-licenses.py --check  # CI gate
-```
-
-Generates the data for `Settings → About → Open source projects`: direct dependencies of every
-workspace crate (from `cargo metadata`, intentionally excluding transitive crates) plus the two
-embedded typefaces hardcoded in the script. Never edit `licenses.json` by hand; `--check` fails if
-`Cargo.toml` or `Cargo.lock` changed without regenerating it.

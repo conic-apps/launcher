@@ -25,7 +25,7 @@ crates/*          UI-independent domain crates (one capability each, no IPC)
 | `native/` | Platform-specific hooks (macOS, Windows) |
 | `graphics/` | Stateless design system: tokens, styles, icons, motion, widgets |
 | `localization/` | Static Rust translation tables for 12 languages (`Lang`, lookups, placeholders) |
-| `assets/` | Embedded fonts, images, skins, `licenses.json`, and icon SVGs processed by `app/build.rs` |
+| `assets/` | Embedded fonts, images, skins, build-time license table, and icon SVGs processed by `app/build.rs` |
 
 Widgets report events via their own `Message` enum; controllers decide what they mean and update
 state; the shell wires them together. Only code receiving `&mut Shared` can mutate shared state.
