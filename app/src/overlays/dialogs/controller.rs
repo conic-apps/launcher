@@ -103,8 +103,6 @@ pub struct DialogState {
     /// The reason last shown, kept across the close so the leaving panel draws
     /// the same message it was showing.
     last_launch_error: Option<LaunchError>,
-    /// The credits list, read from the JSON baked into the binary.
-    licenses: Licenses,
     /// The last confirmation, kept mounted while its leave animation plays.
     leaving: Option<Leaving>,
     /// Generations for the leave timer, so a stale settle cannot hide a newer
@@ -120,12 +118,9 @@ struct Leaving {
 }
 
 impl DialogState {
-    /// The prompts at rest, with the credits list read.
+    /// The prompts at rest.
     pub fn new() -> Self {
-        Self {
-            licenses: Licenses::load(),
-            ..Self::default()
-        }
+        Self::default()
     }
 
     /// The dialog currently raised in [`Shared::dialogs`], if it is one this
@@ -179,8 +174,8 @@ impl DialogState {
             }
             Dialog::Licenses => LicensesDialog::new()
                 .visible(visible)
-                .crates(self.licenses.crates.clone())
-                .fonts(self.licenses.fonts.clone())
+                .crates(crate::assets::licenses::CRATES.iter().map(license_entry))
+                .fonts(crate::assets::licenses::FONTS.iter().map(license_entry))
                 .view(tokens)
                 .map(Message::Licenses),
             Dialog::DeleteSave => ConfirmDeleteSave::new()
@@ -357,12 +352,12 @@ impl DialogState {
                 closed
             }
             Message::Licenses(LicensesMessage::OpenCrate(index)) => {
-                self.open_licenses_row(&self.licenses.crates, index);
+                open_licenses_row(crate::assets::licenses::CRATES, index);
 
                 Task::none()
             }
             Message::Licenses(LicensesMessage::OpenFont(index)) => {
-                self.open_licenses_row(&self.licenses.fonts, index);
+                open_licenses_row(crate::assets::licenses::FONTS, index);
 
                 Task::none()
             }
@@ -598,15 +593,6 @@ impl DialogState {
         }
     }
 
-    fn open_licenses_row(&self, rows: &[LicenseEntry], index: usize) {
-        let Some(entry) = rows.get(index) else {
-            return;
-        };
-        if let Err(error) = open::that_detached(&entry.url) {
-            log::warn!("failed to open '{}': {error}", entry.url);
-        }
-    }
-
     fn close(&mut self, shared: &mut Shared) -> Task<Message> {
         shared.dialogs.close();
 
@@ -668,55 +654,22 @@ struct CancelTask {
     id: TaskId,
 }
 
-/// The third-party credits, read once from the list
-/// `tools/generate-licenses.py` writes.
-#[derive(Debug, Clone, Default)]
-struct Licenses {
-    /// The launcher's direct dependencies, sorted by name.
-    crates: Vec<LicenseEntry>,
-    /// The typefaces the UI embeds, which are not Cargo packages.
-    fonts: Vec<LicenseEntry>,
+fn license_entry(record: &crate::assets::licenses::LicenseRecord) -> LicenseEntry {
+    LicenseEntry::new(
+        record.name,
+        record.version,
+        record.license,
+        record.author,
+        record.url,
+    )
 }
 
-impl Licenses {
-    fn load() -> Self {
-        let document: Document = match serde_json::from_str(crate::assets::LICENSES_JSON) {
-            Ok(document) => document,
-            // The credits list is not something to hold the app hostage for.
-            Err(error) => {
-                log::error!("assets/licenses.json is not readable: {error}");
-
-                return Self::default();
-            }
-        };
-
-        Self {
-            crates: document.crates.into_iter().map(Row::entry).collect(),
-            fonts: document.fonts.into_iter().map(Row::entry).collect(),
-        }
-    }
-}
-
-/// The shape `tools/generate-licenses.py` writes.
-#[derive(serde::Deserialize)]
-struct Document {
-    crates: Vec<Row>,
-    fonts: Vec<Row>,
-}
-
-#[derive(serde::Deserialize)]
-struct Row {
-    name: String,
-    version: String,
-    license: String,
-    #[serde(default)]
-    author: String,
-    url: String,
-}
-
-impl Row {
-    fn entry(self) -> LicenseEntry {
-        LicenseEntry::new(self.name, self.version, self.license, self.author, self.url)
+fn open_licenses_row(rows: &[crate::assets::licenses::LicenseRecord], index: usize) {
+    let Some(entry) = rows.get(index) else {
+        return;
+    };
+    if let Err(error) = open::that_detached(entry.url) {
+        log::warn!("failed to open '{}': {error}", entry.url);
     }
 }
 
@@ -1080,21 +1033,13 @@ mod tests {
 
     #[test]
     fn the_credits_list_keeps_both_of_its_halves() {
-        let licenses = Licenses::load();
+        let crates = crate::assets::licenses::CRATES;
+        let fonts = crate::assets::licenses::FONTS;
 
-        assert!(!licenses.crates.is_empty(), "the launcher links crates");
-        assert!(!licenses.fonts.is_empty(), "and embeds typefaces");
-
-        let mut dialogs = DialogState::new();
-        assert_eq!(dialogs.licenses.crates, licenses.crates);
-        dialogs.licenses = licenses;
-        assert!(
-            dialogs
-                .licenses
-                .crates
-                .iter()
-                .all(|row| !row.url.is_empty())
-        );
+        assert!(!crates.is_empty(), "the launcher links crates");
+        assert!(!fonts.is_empty(), "and embeds typefaces");
+        assert!(crates.iter().all(|row| !row.url.is_empty()));
+        assert!(fonts.iter().all(|row| !row.url.is_empty()));
     }
 
     #[test]

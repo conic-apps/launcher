@@ -11,6 +11,8 @@ homepage = "https://conicmc.app"
 
 [build-dependencies]
 embed-resource.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 usvg.workspace = true
 
 [dependencies]

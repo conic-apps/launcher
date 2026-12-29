@@ -2,7 +2,8 @@
 
 The `conic-launcher` binary crate shipped by every package. `src/main.rs` loads config, installs
 platform hooks, and starts the iced runtime. `build.rs` compiles `src/assets/icons/*.svg` into an
-icon geometry table (via `usvg`) and, on Windows, embeds `app.rc`.
+icon geometry table (via `usvg`), generates the third-party crate credits table from
+`cargo metadata`, and on Windows embeds `app.rc`.
 
 See [ARCHITECTURE.md](../ARCHITECTURE.md) for the overall layer diagram and crate map.
 
@@ -19,7 +20,7 @@ See [ARCHITECTURE.md](../ARCHITECTURE.md) for the overall layer diagram and crat
 | `support/` | UI-neutral helpers: runtime, logging, JSON, formatting, HTML→Markdown, `Gate`/`Token` |
 | `graphics/` | Stateless design system: tokens, styles, icons, motion, widgets ([README](./src/graphics/README.md)) |
 | `localization/` | Static Rust translation tables across 12 languages (`Lang`, `_in(lang)` and active-lang accessors) |
-| `assets/` | Embedded fonts, images, skins, `licenses.json`, and icon SVGs read by `build.rs` |
+| `assets/` | Embedded fonts, images, skins, build-time license table, and icon SVGs read by `build.rs` |
 | `shared.rs` | Cross-surface `Shared` state |
 
 ## Markdown and HTML rendering

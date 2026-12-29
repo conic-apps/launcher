@@ -22,8 +22,8 @@ cargo run --release  # release build and run
 cargo build --release
 ```
 
-- [tools/README.md](./tools/README.md) — scripts for committed icon sets, merged font, license
-  credits, and updater signing (none run during `cargo build`).
+- [tools/README.md](./tools/README.md) — scripts for committed icon sets, merged font, and updater
+  signing (none run during `cargo build`).
 - [packaging/README.md](./packaging/README.md) — per-platform payloads and packaging scripts.
 
 ## Verification (matching `check-rust.yml`)

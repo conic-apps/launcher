@@ -8,8 +8,6 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "deny.toml"
-      - "tools/generate-licenses.py"
-      - "app/src/assets/licenses.json"
   pull_request:
     branches: ["dev"]
     paths:
@@ -17,8 +15,6 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "deny.toml"
-      - "tools/generate-licenses.py"
-      - "app/src/assets/licenses.json"
 
 permissions:
   contents: read
@@ -41,9 +37,3 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check licenses
-
-      # The about dialog's credits list is generated from `Cargo.lock` and
-      # committed, so it can drift. The runner's toolchain is enough: the script
-      # only resolves the workspace, it never builds it.
-      - name: Check the credits list
-        run: python3 tools/generate-licenses.py --check
