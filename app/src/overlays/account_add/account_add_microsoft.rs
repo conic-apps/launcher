@@ -14,13 +14,11 @@ use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::containers::slide_transition::{Direction, Phase, SlideTransition};
 use crate::graphics::widgets::controls::loading::Loading;
 use crate::graphics::widgets::controls::tooltip::TooltipArea;
-use crate::overlays::account_add::action_button::{Action, action_button};
 use crate::overlays::pressable_fill::PressableFill;
 
 const PARAGRAPH_SIZE: f32 = 13.5;
 const PARAGRAPH_ALPHA: f32 = 0.9;
 const LINK_MARGIN: f32 = 10.0;
-const BUTTON_TOP: f32 = 12.0;
 const CODE_BOX_HEIGHT: f32 = 56.0;
 const CODE_SIZE: f32 = 22.0;
 const CODE_RADIUS: f32 = 10.0;
@@ -61,24 +59,24 @@ pub enum LoginProgress {
     SaveAccount,
 }
 
-/// A link in the device-code paragraph.
+/// A link in one of the Microsoft sign-in paragraphs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Link {
     /// Opens the verification page.
     OpenVerification,
     /// Back to the browser flow.
     UseAuthCode,
+    /// Switches to the device-code flow.
+    UseDeviceCode,
 }
 
 /// This screen's messages.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// A link of the device-code paragraph was clicked.
+    /// A link in one of the paragraphs was clicked.
     Link(Link),
     /// The device code was clicked, so the code is on the clipboard.
     CopyCode,
-    /// The waiting screen's device-code button.
-    UseDeviceCode,
 }
 
 /// The direction a swap to `view` slides in from: later states enter from the
@@ -275,43 +273,40 @@ impl<'a> AccountAddMicrosoft<'a> {
         .align_y(alignment::Vertical::Center)
         .padding(Padding::new(8.0));
 
-        column![
-            container(
-                column![
-                    container(spinner).center_x(Length::Fill),
-                    text(crate::localization::account::account_add_microsoft::complete_sign_in_in_the_opened_browser_window())
-                        .size(PARAGRAPH_SIZE)
-                        .font(tokens.body_font())
-                        .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
-                        .width(Length::Fill)
-                        .align_x(alignment::Horizontal::Center)
-                        .wrapping(Wrapping::Word)
-                        .line_height(LineHeight::Relative(1.35)),
-                ]
+        // Shrink-wrap `rich_text` instead of setting `Length::Fill`: iced's
+        // `Rich` centers rendered text within its box while hit-testing and
+        // drawing underlines in unshifted paragraph coordinates.
+        let prompt = rich_text([
+            span(
+                crate::localization::account::account_add_microsoft::complete_sign_in_in_the_opened_browser_window(),
+            ),
+            span(
+                crate::localization::account::account_add_microsoft::sign_in_with_a_device_code(),
+            )
+            .color(tokens.blue)
+            .link(Link::UseDeviceCode),
+            span(
+                crate::localization::account::account_add_microsoft::complete_sign_in_in_the_opened_browser_window_end(),
+            ),
+        ])
+        .size(PARAGRAPH_SIZE)
+        .font(tokens.body_font())
+        .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
+        .align_x(alignment::Horizontal::Center)
+        .wrapping(Wrapping::Word)
+        .line_height(LineHeight::Relative(1.35))
+        .on_link_click(Message::Link);
+
+        container(
+            column![container(spinner).center_x(Length::Fill), prompt]
                 .spacing(PROGRESS_SPACING)
                 .align_x(alignment::Horizontal::Center)
                 .width(Length::Fill),
-            )
-            .width(Length::Fill)
-            .height(Length::Fixed(PROCESSING_HEIGHT))
-            .padding(Padding::from(18))
-            .align_y(alignment::Vertical::Center)
-            .style(move |_| status_card(tokens)),
-            column![action_button(
-                tokens,
-                crate::localization::account::account_add_microsoft::sign_in_with_a_device_code(),
-                Action::Secondary,
-                None,
-                true,
-                Message::UseDeviceCode,
-            )]
-            .padding(Padding {
-                top: BUTTON_TOP,
-                ..Padding::ZERO
-            })
-            .width(Length::Fill),
-        ]
+        )
         .width(Length::Fill)
+        .padding(Padding::from(18))
+        .align_y(alignment::Vertical::Center)
+        .style(move |_| status_card(tokens))
         .into()
     }
 
