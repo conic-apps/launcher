@@ -71,18 +71,18 @@
       "url": "https://github.com/RustAudio/cpal"
     },
     {
-      "name": "cryoglyph",
-      "version": "0.1.0",
-      "license": "MIT OR Apache-2.0 OR Zlib",
-      "author": "Héctor Ramón Jiménez",
-      "url": "https://github.com/iced-rs/cryoglyph"
-    },
-    {
       "name": "env_logger",
       "version": "0.11.13",
       "license": "MIT OR Apache-2.0",
       "author": "rust-cli",
       "url": "https://github.com/rust-cli/env_logger"
+    },
+    {
+      "name": "etagere",
+      "version": "0.2.15",
+      "license": "MIT/Apache-2.0",
+      "author": "Nicolas Silva",
+      "url": "https://github.com/nical/etagere"
     },
     {
       "name": "fastnbt",
@@ -176,6 +176,13 @@
       "url": "https://github.com/rust-lang/log"
     },
     {
+      "name": "lru",
+      "version": "0.16.4",
+      "license": "MIT",
+      "author": "Jerome Froelich",
+      "url": "https://github.com/jeromefroe/lru-rs.git"
+    },
+    {
       "name": "lyon",
       "version": "1.0.19",
       "license": "MIT OR Apache-2.0",
@@ -229,6 +236,27 @@
       "version": "0.5.3",
       "license": "MIT",
       "author": "Steven Sheldon, Mads Marquart",
+      "url": "https://github.com/madsmtm/objc2"
+    },
+    {
+      "name": "objc2-core-foundation",
+      "version": "0.3.2",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "author": "madsmtm",
+      "url": "https://github.com/madsmtm/objc2"
+    },
+    {
+      "name": "objc2-core-graphics",
+      "version": "0.3.2",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "author": "madsmtm",
+      "url": "https://github.com/madsmtm/objc2"
+    },
+    {
+      "name": "objc2-core-text",
+      "version": "0.3.2",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "author": "madsmtm",
       "url": "https://github.com/madsmtm/objc2"
     },
     {
@@ -377,6 +405,13 @@
       "license": "MIT OR Apache-2.0",
       "author": "rust-windowing",
       "url": "https://github.com/rust-windowing/softbuffer"
+    },
+    {
+      "name": "swash",
+      "version": "0.2.10",
+      "license": "Apache-2.0 OR MIT",
+      "author": "Chad Brokaw",
+      "url": "https://github.com/dfrg/swash"
     },
     {
       "name": "symphonia",

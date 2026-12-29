@@ -69,6 +69,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "allocator-api2"
+version = "0.2.22"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
+
+[[package]]
 name = "alsa"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1045,19 +1051,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
-name = "cryoglyph"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08bc795bdbccdbd461736fb163930a009da6597b226d6f6fce33e7a8eb6ec519"
-dependencies = [
- "cosmic-text",
- "etagere",
- "lru",
- "rustc-hash 2.1.4",
- "wgpu",
-]
-
-[[package]]
 name = "crypto-common"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1914,6 +1907,8 @@ version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100"
 dependencies = [
+ "allocator-api2",
+ "equivalent",
  "foldhash 0.2.0",
 ]
 
@@ -2136,12 +2131,18 @@ dependencies = [
  "iced_futures",
  "image",
  "kamadak-exif",
+ "libc",
  "log",
  "lyon_path",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-text",
  "raw-window-handle",
  "rustc-hash 2.1.4",
+ "swash",
  "thiserror 2.0.21",
  "unicode-segmentation",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -2196,13 +2197,14 @@ version = "0.14.0"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
- "cryoglyph",
+ "etagere",
  "futures",
  "glam",
  "guillotiere",
  "iced_debug",
  "iced_graphics",
  "log",
+ "lru",
  "lyon",
  "resvg",
  "rustc-hash 2.1.4",
@@ -2902,6 +2904,9 @@ name = "lru"
 version = "0.16.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f66e8d5d03f609abc3a39e6f08e4164ebf1447a732906d39eb9b99b7919ef39"
+dependencies = [
+ "hashbrown 0.16.1",
+]
 
 [[package]]
 name = "lru-slab"
