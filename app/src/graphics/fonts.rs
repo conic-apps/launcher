@@ -133,9 +133,40 @@ mod tests {
                 .sum()
         };
 
+        let native_ink = |paragraph: &GraphicsParagraph| -> u64 {
+            let mut system = text::font_system().write().expect("write font system");
+            let mut rasterizer = text::Rasterizer::new();
+            paragraph
+                .buffer()
+                .layout_runs()
+                .flat_map(|run| run.glyphs.iter())
+                .filter_map(|glyph| {
+                    let physical = glyph.physical((0.0, 0.0), 1.0);
+                    rasterizer.rasterize(system.raw(), physical.cache_key)
+                })
+                .map(|image| {
+                    image
+                        .data
+                        .iter()
+                        .map(|&alpha| u64::from(alpha))
+                        .sum::<u64>()
+                })
+                .sum()
+        };
+
         assert!(
             ink(&bold) > ink(&regular),
             "bold rasterized glyphs should have more ink than regular",
+        );
+        let reg_native = native_ink(&regular);
+        let bold_native = native_ink(&bold);
+        assert!(
+            reg_native > 0,
+            "regular native rasterized glyphs should produce ink",
+        );
+        assert!(
+            bold_native > reg_native,
+            "bold native rasterized glyphs ({bold_native}) should have more ink than regular ({reg_native})",
         );
     }
 
