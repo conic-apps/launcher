@@ -2,8 +2,8 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The add-account overlay's full-width action button, with primary, secondary
-//! and danger emphasis.
+//! The add-account overlay's full-width action button, with primary and
+//! danger emphasis.
 
 use std::time::Duration;
 
@@ -29,8 +29,6 @@ const DISABLED_ALPHA: f32 = 0.45;
 pub enum Action {
     /// The cream-lavender primary action.
     Primary,
-    /// The surface-filled secondary action.
-    Secondary,
     /// The red warning action.
     Danger,
 }
@@ -52,12 +50,6 @@ pub fn action_button<'a, Message: Clone + 'a>(
             fade(color_mix(tokens.latte_lavender, Color::WHITE, 0.86), alpha),
             fade(color_mix(tokens.latte_lavender, Color::BLACK, 0.88), alpha),
             fade(Color::BLACK, alpha),
-        ),
-        Action::Secondary => (
-            fade(tokens.controllers_background, alpha),
-            fade(tokens.controllers_background_hover, alpha),
-            fade(tokens.controllers_background_focus, alpha),
-            fade(tokens.default_text_color, 0.92 * alpha),
         ),
         Action::Danger => (
             fade(tokens.red, alpha),

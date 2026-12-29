@@ -615,16 +615,6 @@ impl AccountAddFlow {
 
                 Task::none()
             }
-            account_add_microsoft::Message::UseDeviceCode => {
-                self.login.cancel();
-                self.release_auth_code();
-                self.microsoft.user_code.clear();
-                self.microsoft.verification_uri.clear();
-                self.microsoft.expires_in = 0;
-                self.microsoft.copied_code = false;
-
-                self.start_microsoft_login(LoginRequest::DeviceCode, true)
-            }
             account_add_microsoft::Message::Link(link) => match link {
                 Link::OpenVerification => {
                     open_url(&self.microsoft.verification_uri);
@@ -641,6 +631,16 @@ impl AccountAddFlow {
                     self.microsoft.view = MicrosoftView::Waiting;
 
                     self.prepare_auth_code(shared)
+                }
+                Link::UseDeviceCode => {
+                    self.login.cancel();
+                    self.release_auth_code();
+                    self.microsoft.user_code.clear();
+                    self.microsoft.verification_uri.clear();
+                    self.microsoft.expires_in = 0;
+                    self.microsoft.copied_code = false;
+
+                    self.start_microsoft_login(LoginRequest::DeviceCode, true)
                 }
             },
         }

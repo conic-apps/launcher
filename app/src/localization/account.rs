@@ -870,18 +870,47 @@ pub mod account_add_microsoft {
     }
 
     static TABLE_COMPLETE_SIGN_IN_IN_THE_OPENED_BROWSER_WINDOW: [&str; Lang::COUNT] = [
-        "请在打开的浏览器窗口中完成登录", // zh_cn
-        "請在開啟的瀏覽器視窗中完成登入", // zh_tw
-        "開いたブラウザーのウィンドウでサインインを完了してください", // ja_jp
-        "열린 브라우저 창에서 로그인을 완료하세요", // ko_kr
-        "Schließe die Anmeldung im geöffneten Browserfenster ab", // de_de
-        "Terminez la connexion dans la fenêtre du navigateur ouverte", // fr_fr
-        "Completa el inicio de sesión en la ventana del navegador que se abrió", // es_es
-        "Conclua o login na janela do navegador que foi aberta", // pt_br
-        "Завершите вход в открывшемся окне браузера", // ru_ru
-        "Açılan tarayıcı penceresinde oturum açmayı tamamlayın", // tr_tr
-        "Dokończ logowanie w otwartym oknie przeglądarki", // pl_pl
-        "Complete the sign-in in the opened browser window", // en_us
+        "请在打开的浏览器窗口中完成登录，或", // zh_cn
+        "請在開啟的瀏覽器視窗中完成登入，或", // zh_tw
+        "開いたブラウザーのウィンドウでサインインを完了するか、", // ja_jp
+        "열린 브라우저 창에서 로그인을 완료하거나 ", // ko_kr
+        "Schließe die Anmeldung im geöffneten Browserfenster ab oder ", // de_de
+        "Terminez la connexion dans la fenêtre du navigateur ouverte ou ", // fr_fr
+        "Completa el inicio de sesión en la ventana del navegador que se abrió o ", // es_es
+        "Conclua o login na janela do navegador que foi aberta ou ", // pt_br
+        "Завершите вход в открывшемся окне браузера или ", // ru_ru
+        "Açılan tarayıcı penceresinde oturum açmayı tamamlayın veya ", // tr_tr
+        "Dokończ logowanie w otwartym oknie przeglądarki lub ", // pl_pl
+        "Complete the sign-in in the opened browser window, or ", // en_us
+    ];
+
+    pub fn complete_sign_in_in_the_opened_browser_window_end() -> &'static str {
+        pick(
+            &TABLE_COMPLETE_SIGN_IN_IN_THE_OPENED_BROWSER_WINDOW_END,
+            active(),
+        )
+    }
+
+    pub fn complete_sign_in_in_the_opened_browser_window_end_in(lang: Lang) -> &'static str {
+        pick(
+            &TABLE_COMPLETE_SIGN_IN_IN_THE_OPENED_BROWSER_WINDOW_END,
+            lang,
+        )
+    }
+
+    static TABLE_COMPLETE_SIGN_IN_IN_THE_OPENED_BROWSER_WINDOW_END: [&str; Lang::COUNT] = [
+        "",             // zh_cn
+        "",             // zh_tw
+        "してください", // ja_jp
+        "하세요",       // ko_kr
+        "",             // de_de
+        "",             // fr_fr
+        "",             // es_es
+        "",             // pt_br
+        "",             // ru_ru
+        "",             // tr_tr
+        "",             // pl_pl
+        "",             // en_us
     ];
 
     pub fn sign_in_with_a_device_code() -> &'static str {
@@ -893,18 +922,18 @@ pub mod account_add_microsoft {
     }
 
     static TABLE_SIGN_IN_WITH_A_DEVICE_CODE: [&str; Lang::COUNT] = [
-        "使用设备代码登录",                            // zh_cn
-        "使用裝置代碼登入",                            // zh_tw
-        "デバイスコードでサインイン",                  // ja_jp
-        "디바이스 코드로 로그인",                      // ko_kr
-        "Mit einem Gerätecode anmelden",               // de_de
-        "Se connecter avec un code d'appareil",        // fr_fr
-        "Iniciar sesión con un código de dispositivo", // es_es
-        "Entrar com um código de dispositivo",         // pt_br
-        "Войти с помощью кода устройства",             // ru_ru
-        "Cihaz koduyla giriş yap",                     // tr_tr
-        "Zaloguj się kodem urządzenia",                // pl_pl
-        "Sign in with a device code",                  // en_us
+        "使用设备代码登录",                           // zh_cn
+        "使用裝置代碼登入",                           // zh_tw
+        "デバイスコードでサインイン",                 // ja_jp
+        "디바이스 코드로 로그인",                     // ko_kr
+        "melde dich mit einem Gerätecode an",         // de_de
+        "connectez-vous avec un code d'appareil",     // fr_fr
+        "inicia sesión con un código de dispositivo", // es_es
+        "entre com um código de dispositivo",         // pt_br
+        "войдите с помощью кода устройства",          // ru_ru
+        "cihaz koduyla giriş yapın",                  // tr_tr
+        "zaloguj się kodem urządzenia",               // pl_pl
+        "sign in with a device code",                 // en_us
     ];
 
     pub fn the_sign_in_was_cancelled_or_timed_out() -> &'static str {
