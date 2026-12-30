@@ -1,7 +1,8 @@
 # Design System (`app/src/graphics`)
 
 Stateless theme tokens, widget styles, and reusable widgets for the iced frontend. It may depend on
-iced, never on domain crates — views take plain data and return `iced::Element`.
+iced and `crate::assets`, never on domain crates or `crate::localization` — views take plain data
+and `&str` labels and return `iced::Element`.
 
 ## Layout
 
