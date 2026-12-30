@@ -54,7 +54,11 @@ pub enum Message {
     /// The listing the game screen's reload produced.
     Instances(std::sync::Arc<Vec<instance::Instance>>),
     /// The quick-join read for one instance came back.
-    QuickJoin(std::sync::Arc<(String, crate::screens::game::quick_join_data::QuickJoinView)>),
+    QuickJoin(
+        String,
+        u64,
+        std::sync::Arc<crate::screens::game::quick_join_data::QuickJoinView>,
+    ),
     /// The screen swap's 16ms start hold elapsed.
     SwapRunning,
     /// The screen swap's 250ms elapsed.
@@ -92,7 +96,9 @@ impl Screens {
                 self.instances_selecting(instances, id, cx)
             }
             Message::Instances(instances) => self.instances_landed(instances, cx),
-            Message::QuickJoin(read) => self.quick_join_loaded(read),
+            Message::QuickJoin(id, generation, view) => {
+                self.quick_join_loaded(id, generation, view)
+            }
             Message::SwapRunning => self.swap_running(cx),
             Message::Settled => self.settled(cx),
         }

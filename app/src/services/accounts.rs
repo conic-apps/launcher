@@ -786,6 +786,12 @@ impl Overlays {
         inner: crate::services::accounts::Message,
         cx: &mut OverlayContext<'_>,
     ) -> Task<ShellMessage> {
+        let exited_instance = match &inner {
+            crate::services::accounts::Message::Session(
+                launch::running::SessionEvent::Exited { instance, .. },
+            ) => Some(instance.id.clone()),
+            _ => None,
+        };
         let notice = match &inner {
             crate::services::accounts::Message::Session(event) => self.crash.crashed(event),
             _ => None,
@@ -793,16 +799,23 @@ impl Overlays {
         let accounts =
             crate::services::accounts::update(&mut *cx.shared, inner).map(ShellMessage::Accounts);
 
-        match notice {
-            Some(notice) => Task::batch([
-                accounts,
+        let mut tasks = vec![accounts];
+        if let Some(instance_id) = exited_instance {
+            cx.screens.invalidate_quick_join(&instance_id);
+            if cx.screens.game_binding.list.current_id() == Some(instance_id.as_str()) {
+                tasks.push(cx.screens.refresh_quick_join());
+            }
+        }
+        if let Some(notice) = notice {
+            tasks.push(
                 cx.services
                     .notifications
                     .push(notice)
                     .map(ShellMessage::Notifications),
-            ]),
-            None => accounts,
+            );
         }
+
+        Task::batch(tasks)
     }
 }
 

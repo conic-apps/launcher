@@ -278,7 +278,7 @@ impl App {
             .screens
             .game_binding
             .data(&self.shared, install.as_ref());
-        self.screens.game_shell.quick_join.apply(&mut data);
+        self.screens.game_shell.quick_join.panel().apply(&mut data);
         self.shared.game = data;
 
         // The bar's own projection: the chip, the command palette's placeholder and the
