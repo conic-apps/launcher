@@ -245,52 +245,7 @@ pub(crate) fn read_runtime(generation: u64, instance: &str) -> Task<Message> {
     )
 }
 
-/// Opens the file manager with `path` selected. Launching the file is not a
-/// substitute, so this is not `open`'s job.
-///
-/// The three platform arms, until a shared OS-integration module exists. Linux
-/// falls back to the parent directory on desktops without
-/// `org.freedesktop.FileManager1`.
-pub(crate) fn reveal_in_dir(path: &str) -> std::io::Result<()> {
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .args(["-R", path])
-            .spawn()
-            .map(|_| ())
-    }
-    #[cfg(target_os = "windows")]
-    {
-        std::process::Command::new("explorer")
-            .arg(format!("/select,{path}"))
-            .spawn()
-            .map(|_| ())
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        let uri = format!("file://{}", path.replace(' ', "%20"));
-        let shown = std::process::Command::new("dbus-send")
-            .args([
-                "--session",
-                "--dest=org.freedesktop.FileManager1",
-                "--type=method_call",
-                "/org/freedesktop/FileManager1",
-                "org.freedesktop.FileManager1.ShowItems",
-            ])
-            .arg(format!("array:string:{uri}"))
-            .arg("string:")
-            .spawn()
-            .map(|_| ());
-        if shown.is_ok() {
-            return shown;
-        }
-        let parent = std::path::Path::new(path)
-            .parent()
-            .map(|parent| parent.to_string_lossy().to_string())
-            .unwrap_or_else(|| path.to_string());
-        open::that_detached(parent)
-    }
-}
+pub(crate) use crate::support::process::reveal_in_dir;
 
 #[cfg(test)]
 mod tests {

@@ -38,3 +38,45 @@ pub(crate) fn open_url(url: &str) {
         log::warn!("failed to open {url}: {error}");
     }
 }
+
+/// Opens the system file manager with `path` revealed/selected.
+pub(crate) fn reveal_in_dir(path: &str) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .args(["-R", path])
+            .spawn()
+            .map(|_| ())
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .arg(format!("/select,{path}"))
+            .spawn()
+            .map(|_| ())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let uri = format!("file://{}", path.replace(' ', "%20"));
+        let shown = std::process::Command::new("dbus-send")
+            .args([
+                "--session",
+                "--dest=org.freedesktop.FileManager1",
+                "--type=method_call",
+                "/org/freedesktop/FileManager1",
+                "org.freedesktop.FileManager1.ShowItems",
+            ])
+            .arg(format!("array:string:{uri}"))
+            .arg("string:")
+            .spawn()
+            .map(|_| ());
+        if shown.is_ok() {
+            return shown;
+        }
+        let parent = std::path::Path::new(path)
+            .parent()
+            .map(|parent| parent.to_string_lossy().to_string())
+            .unwrap_or_else(|| path.to_string());
+        open::that_detached(parent)
+    }
+}

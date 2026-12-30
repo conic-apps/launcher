@@ -41,7 +41,7 @@ use crate::graphics::widgets::{AppIcon, Reveal, ScrollView};
 
 const CARD_ENTER: Duration = Duration::from_millis(300);
 const CARD_LEAVE: Duration = Duration::from_millis(180);
-const PANEL_LEAVE: Duration = Duration::from_millis(300);
+pub(crate) const PANEL_LEAVE: Duration = Duration::from_millis(300);
 const CONTROL_FADE: Duration = Duration::from_millis(120);
 
 fn card_enter_curve(x: f32) -> f32 {

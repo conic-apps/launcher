@@ -32,9 +32,8 @@ use crate::overlays::settings::{
 };
 
 use crate::overlays::dropdown_overlay::Dropdown;
-use crate::screens::Screen;
 use crate::services::config::ConfigBinding;
-use crate::shared::Shared;
+use crate::shared::{Screen, Shared};
 
 /// The sidebar's order, as `SettingsOverlay::section`'s index.
 mod section {
@@ -950,44 +949,6 @@ fn parse_usize(text: &str) -> Option<usize> {
 /// A slider's percent as the config stores it.
 fn percent(value: i32) -> u8 {
     u8::try_from(value.clamp(0, 100)).unwrap_or(0)
-}
-
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-
-impl Overlays {
-    pub(crate) fn settings_message(
-        &mut self,
-        inner: crate::overlays::settings::controller::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let config_changed = matches!(
-            inner,
-            crate::overlays::settings::controller::Message::ConfigChanged
-        );
-        let task = self
-            .settings
-            .update(inner, &mut *cx.shared, &mut self.dropdown)
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::Settings(inner)));
-
-        if config_changed {
-            self.music.config_changed(&mut *cx.shared);
-            let background = cx
-                .services
-                .background
-                .update(
-                    crate::services::background::Message::SettingsChanged,
-                    &mut *cx.shared,
-                )
-                .map(ShellMessage::Background);
-
-            Task::batch([task, background])
-        } else {
-            task
-        }
-    }
 }
 
 #[cfg(test)]

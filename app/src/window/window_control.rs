@@ -389,14 +389,18 @@ fn glyph(commands: &str) -> svg::Handle {
     static CACHE: OnceLock<Mutex<HashMap<String, svg::Handle>>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
 
-    if let Ok(mut map) = cache.lock() {
-        return map
-            .entry(commands.to_owned())
-            .or_insert_with(|| svg::Handle::from_memory(glyph_document(commands).into_bytes()))
-            .clone();
+    let mut map = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(handle) = map.get(commands) {
+        return handle.clone();
     }
-
-    svg::Handle::from_memory(glyph_document(commands).into_bytes())
+    if map.len() >= 32 {
+        map.clear();
+    }
+    let handle = svg::Handle::from_memory(glyph_document(commands).into_bytes());
+    let _ = map.insert(commands.to_owned(), handle.clone());
+    handle
 }
 
 fn glyph_document(commands: &str) -> String {

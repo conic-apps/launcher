@@ -48,6 +48,9 @@ const WAVES: [(f32, f32, f32); 4] = [
 /// The entrance and leave defaults, shared with the container.
 const APPEAR: Duration = Duration::from_millis(800);
 const DISAPPEAR: Duration = Duration::from_millis(500);
+/// How long an overlay panel stays mounted after closing so its disappear
+/// track finishes cleanly.
+pub(crate) const LEAVE_DURATION: Duration = Duration::from_millis(520);
 
 fn ease_out_sine(x: f32) -> f32 {
     (x.clamp(0.0, 1.0) * FRAC_PI_2).sin()

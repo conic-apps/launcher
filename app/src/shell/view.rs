@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use super::*;
+use crate::overlays;
 use crate::overlays::state::OverlaySlot;
 use iced::widget::column;
 use iced::{Element, Length};
@@ -40,7 +41,7 @@ impl App {
         self.overlays.command_palette.visible()
             || self.overlays.settings.is_open()
             || self.overlays.news.visible()
-            || self.overlays.music.panel_open()
+            || self.services.music.panel_open()
             || self.overlays.account_panels.details_open
             || self.overlays.account_panels.summary_open
             || self.overlays.account_panels.add_open
@@ -143,6 +144,7 @@ impl App {
         (self.overlays.instance_menu.open || self.overlays.instance_menu.closing).then(|| {
             crate::screens::game::controller::instance_menu(
                 &self.shared,
+                &self.screens.game_data,
                 menu_instance,
                 self.overlays.instance_menu.anchor,
             )
@@ -217,14 +219,14 @@ impl App {
         let music = self
             .overlays
             .layers
-            .active(OverlaySlot::Music, self.overlays.music.panel_open())
+            .active(OverlaySlot::Music, self.services.music.panel_open())
             .then(|| {
                 let overlay_height =
                     (window_size.height - crate::window::title_bar::HEIGHT).max(0.0);
                 crate::overlays::music_player::MusicPlayerOverlay::from_music(
                     &self.shared.music,
-                    self.overlays.music.panel_open(),
-                    self.overlays.music.playlist_open(),
+                    self.services.music.panel_open(),
+                    self.services.music.playlist_open(),
                     overlay_height,
                 )
                 .view(tokens)
@@ -362,11 +364,7 @@ impl App {
             notifications,
             toasts,
             crash,
-            title_bar: self
-                .services
-                .title_bar
-                .view(&self.shared)
-                .map(Message::Window),
+            title_bar: self.title_bar.view(&self.shared).map(Message::Window),
             command_palette,
             dialogs: self.dialogs_layer(),
         })

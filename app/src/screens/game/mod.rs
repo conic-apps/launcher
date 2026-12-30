@@ -43,8 +43,6 @@ use crate::screens::Message as AppMessage;
 use crate::screens::TransitionStage;
 use crate::shared::Shared;
 
-/// The title bar's height, which the app root reserves above every screen.
-pub const TITLE_BAR_HEIGHT: f32 = 44.0;
 const COLUMN_TOP: f32 = 8.0;
 const SUMMARY_GAP: f32 = 4.0;
 const QUICK_JOIN_BOTTOM: f32 = 60.0;
@@ -336,10 +334,10 @@ impl GameScreen {
     pub fn view<'v>(
         &'v self,
         shared: &'v Shared,
+        data: &'v GameData,
         dropdown: &crate::overlays::dropdown_overlay::Dropdown,
     ) -> Element<'v, AppMessage> {
         let tokens = shared.tokens;
-        let data = &shared.game;
 
         let sort_open = dropdown.is_open_for("instance-sort");
         let group_open = dropdown.is_open_for("instance-group");
@@ -352,7 +350,7 @@ impl GameScreen {
         // The footer overlays the bottom of the screen; its shield captures presses
         // and the wheel on empty bar space so they do not
         // reach the list underneath.
-        let footer: Element<'_, AppMessage> = MouseArea::new(self.footer(tokens, shared))
+        let footer: Element<'_, AppMessage> = MouseArea::new(self.footer(tokens, shared, data))
             .capture_press()
             .capture_scroll()
             .into();
@@ -624,8 +622,12 @@ impl GameScreen {
             .map(AppMessage::Game)
     }
 
-    fn footer<'d>(&'d self, tokens: Tokens, shared: &'d Shared) -> Element<'d, AppMessage> {
-        let data = &shared.game;
+    fn footer<'d>(
+        &'d self,
+        tokens: Tokens,
+        shared: &'d Shared,
+        data: &'d GameData,
+    ) -> Element<'d, AppMessage> {
         GameFooterBar::new()
             .has_current(data.has_current)
             .has_loader(data.has_loader)

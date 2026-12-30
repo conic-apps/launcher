@@ -24,5 +24,5 @@ pub(crate) struct Services {
     pub(crate) centre: std::sync::Arc<crate::services::tasks::center::TaskCenter>,
     pub(crate) tasks: crate::services::tasks::Tasks,
     pub(crate) config: crate::services::config::ConfigBinding,
-    pub(crate) title_bar: crate::window::title_bar::TitleBar,
+    pub(crate) music: crate::services::music::MusicBinding,
 }

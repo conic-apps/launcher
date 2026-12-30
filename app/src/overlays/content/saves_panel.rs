@@ -152,6 +152,7 @@ impl<'a> ContentSavesPanel<'a> {
         let empty: Element<'a, Message> = EmptyState::new(
             tokens,
             false,
+            crate::localization::common::empty_state::no_results_match_the_current_filter(),
             crate::localization::content::content_saves_panel::consider_launching_the_game_and_creating_some_saves(),
         )
             .show(!self.loading && self.cards.is_empty())

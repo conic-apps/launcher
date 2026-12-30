@@ -19,12 +19,14 @@
 //! a notice lands once it has crossed.
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use iced::{Subscription, Task};
 use shared::notification::{Notice, NoticeAction, NoticeKind, NoticeSink};
 use shared::task::{TaskKind, TaskTarget};
+
+use crate::support::channel::EventChannel;
 
 pub(crate) const CLEAR_STAGGER: Duration = Duration::from_millis(40);
 pub(crate) const PREVIEW_LEAVE: Duration = Duration::from_millis(220);
@@ -32,22 +34,11 @@ pub(crate) const CLEAR_LEAVE: Duration = Duration::from_millis(220);
 
 /// Notices posted from any thread wait here for the event loop to drain them.
 static POSTED: Mutex<VecDeque<Notice>> = Mutex::new(VecDeque::new());
-static POST_SENDER: OnceLock<futures::channel::mpsc::UnboundedSender<()>> = OnceLock::new();
-static POST_RECEIVER: Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
-    Mutex::new(None);
+static POST_CHANNEL: EventChannel<()> = EventChannel::new();
 
 /// The [`NoticeSink`] producers post through; safe to call from any thread.
 pub fn sink() -> NoticeSink {
-    let sender = POST_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = POST_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    });
-    let sender = sender.clone();
+    let sender = POST_CHANNEL.sender().clone();
 
     std::sync::Arc::new(move |notice| {
         POSTED
@@ -123,39 +114,15 @@ fn release_url(version: &str) -> String {
 
 /// Every posted notice as one wake-up on the event loop.
 pub fn subscription() -> Subscription<Message> {
-    Subscription::run(|| {
-        let receiver = POST_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
-
-        futures::stream::unfold(receiver, |state| async move {
-            let mut receiver = state?;
-            futures::StreamExt::next(&mut receiver).await?;
-
-            Some((Message::Received, Some(receiver)))
-        })
-    })
+    POST_CHANNEL.subscription().map(|()| Message::Received)
 }
 
-static TARGET_SENDER: OnceLock<futures::channel::mpsc::UnboundedSender<TaskTarget>> =
-    OnceLock::new();
-static TARGET_RECEIVER: Mutex<Option<futures::channel::mpsc::UnboundedReceiver<TaskTarget>>> =
-    Mutex::new(None);
-
-fn target_sender() -> &'static futures::channel::mpsc::UnboundedSender<TaskTarget> {
-    TARGET_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = TARGET_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    })
-}
+static TARGET_CHANNEL: EventChannel<TaskTarget> = EventChannel::new();
 
 /// The click action a finished task's notice carries: it posts the target to
 /// the event loop, where navigation is the shell's.
 pub fn task_action() -> crate::services::tasks::center::TaskNoticeAction {
-    let _ = target_sender();
+    let _ = TARGET_CHANNEL.sender();
 
     std::sync::Arc::new(|target| {
         if matches!(target, TaskTarget::None) {
@@ -165,23 +132,14 @@ pub fn task_action() -> crate::services::tasks::center::TaskNoticeAction {
         let target = target.clone();
 
         Some(Box::new(move || {
-            let _ = target_sender().unbounded_send(target);
+            TARGET_CHANNEL.send(target);
         }))
     })
 }
 
 /// The targets the clicked notices asked the shell to open.
 pub fn target_subscription() -> Subscription<TaskTarget> {
-    Subscription::run(|| {
-        let receiver = TARGET_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
-
-        futures::stream::unfold(receiver, |state| async move {
-            let mut receiver = state?;
-            let target = futures::StreamExt::next(&mut receiver).await?;
-
-            Some((target, Some(receiver)))
-        })
-    })
+    TARGET_CHANNEL.subscription()
 }
 
 fn take_posted() -> Option<Notice> {

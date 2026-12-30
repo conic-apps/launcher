@@ -23,13 +23,11 @@ use crate::overlays::account_add::{
     AccountAddMicrosoft, AccountAddOffline, AccountAddOverlay, AccountAddYggdrasil, LoginProgress,
     MicrosoftView, OverlayMessage, Page, Service, YggdrasilView,
 };
-use crate::overlays::state::{Message as StateMessage, OverlayContext, Overlays};
 use crate::services::account_add::{
     self, AUTH_CODE_TIMEOUT, AuthCodeOutcome, BoundAuthCode, MicrosoftResult, PendingYggdrasil,
     YggAuth, YggdrasilFailure, YggdrasilProfileChoice, YggdrasilServerMetadata,
 };
 use crate::shared::Shared;
-use crate::shell::Message as ShellMessage;
 use crate::support::process::open_url;
 
 /// The Microsoft subpage's own state.
@@ -207,7 +205,7 @@ impl AccountAddFlow {
         });
 
         AccountAddOverlay::new()
-            .top(crate::screens::game::TITLE_BAR_HEIGHT)
+            .top(crate::window::title_bar::HEIGHT)
             .window_size(shared.window_size)
             .visible(visible)
             .has_microsoft(shared.accounts.has_microsoft)
@@ -855,72 +853,6 @@ pub fn from_overlay(message: OverlayMessage) -> Option<Message> {
         OverlayMessage::Microsoft(message) => Some(Message::Microsoft(message)),
         OverlayMessage::Yggdrasil(message) => Some(Message::Yggdrasil(message)),
         OverlayMessage::Offline(message) => Some(Message::Offline(message)),
-    }
-}
-
-impl Overlays {
-    /// Opens the add-account overlay from whichever surface asked for it.
-    pub(crate) fn open_account_add(&mut self, cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
-        self.account_panels.summary_open = false;
-        self.account_panels.details_open = false;
-        self.account_panels.add_open = true;
-        self.account_panels.add.reset();
-
-        crate::services::accounts::load(&mut *cx.shared).map(ShellMessage::Accounts)
-    }
-
-    /// Closes the add-account overlay, stopping every running flow.
-    pub(crate) fn close_account_add(&mut self, _cx: &mut OverlayContext<'_>) {
-        self.account_panels.add_open = false;
-        self.account_panels.add.close();
-    }
-
-    /// The add-account overlay's presses.
-    pub(crate) fn account_add_ui(
-        &mut self,
-        message: crate::overlays::account_add::OverlayMessage,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        match crate::overlays::account_add::controller::from_overlay(message) {
-            Some(message) => self
-                .account_panels
-                .add
-                .update(message, &mut *cx.shared)
-                .map(|inner| ShellMessage::Overlays(StateMessage::AccountAdd(inner))),
-            None => {
-                self.close_account_add(cx);
-
-                Task::none()
-            }
-        }
-    }
-
-    /// The add-account flow's asynchronous replies.
-    pub(crate) fn account_add_flow(
-        &mut self,
-        message: crate::overlays::account_add::controller::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let done = matches!(
-            message,
-            crate::overlays::account_add::controller::Message::Done
-        );
-        let task = self
-            .account_panels
-            .add
-            .update(message, &mut *cx.shared)
-            .map(|inner| ShellMessage::Overlays(StateMessage::AccountAdd(inner)));
-
-        if done {
-            self.close_account_add(cx);
-
-            Task::batch([
-                task,
-                crate::services::accounts::added(&mut *cx.shared).map(ShellMessage::Accounts),
-            ])
-        } else {
-            task
-        }
     }
 }
 

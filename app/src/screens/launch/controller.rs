@@ -270,6 +270,8 @@ pub struct LaunchBinding {
     /// Aborts the running flow's task, so a cancelled launch cannot spawn the
     /// game after the button was pressed.
     abort: Option<iced::task::Handle>,
+    /// The launch screen's projected data.
+    data: LaunchData,
 }
 
 impl LaunchBinding {
@@ -285,7 +287,13 @@ impl LaunchBinding {
             gate: Gate::new(),
             reservation: None,
             abort: None,
+            data: LaunchData::default(),
         }
+    }
+
+    /// The launch screen's projected data.
+    pub fn data(&self) -> &LaunchData {
+        &self.data
     }
 
     /// Where the launch is in its life, which the screen's cancel button reads.
@@ -354,7 +362,7 @@ impl LaunchBinding {
             Message::TryStart => self.try_start(shared, centre),
             Message::Dialog(_) | Message::Finished { .. } => Task::none(),
             Message::Cancel => {
-                if self.cancel(shared) {
+                if self.cancel() {
                     log::info!(target: "launch", "the launch was cancelled");
                 }
 
@@ -376,7 +384,7 @@ impl LaunchBinding {
             self.phase = Phase::Idle;
             self.instance_id = None;
             self.pending = None;
-            shared.launch = LaunchData::default();
+            self.data = LaunchData::default();
 
             return Task::none();
         };
@@ -423,7 +431,7 @@ impl LaunchBinding {
             );
         }
 
-        shared.launch = data;
+        self.data = data;
         self.pending = Some(*instance);
 
         self.try_start(shared, centre)
@@ -452,8 +460,8 @@ impl LaunchBinding {
 
         // The waiting line gives way to the first stage; the flow's own first
         // report follows shortly.
-        shared.launch.progress_kind = ProgressKind::PreparingLaunch;
-        shared.launch.progress_loading = true;
+        self.data.progress_kind = ProgressKind::PreparingLaunch;
+        self.data.progress_loading = true;
 
         let config = shared.config.clone();
         let (sender, receiver) = futures::channel::mpsc::unbounded::<Event>();
@@ -504,29 +512,29 @@ impl LaunchBinding {
                     shared.dialogs.close();
                 }
                 if let Some(view) = launch_view(&progress) {
-                    view.apply(&mut shared.launch);
+                    view.apply(&mut self.data);
                 }
             }
             Event::RefreshAccount => {
-                shared.launch.progress_kind = ProgressKind::RefreshAccount;
-                shared.launch.progress_loading = true;
+                self.data.progress_kind = ProgressKind::RefreshAccount;
+                self.data.progress_loading = true;
             }
             Event::Account {
                 kind,
                 profile_name,
                 avatar,
             } => {
-                shared.launch.has_account = true;
-                shared.launch.account_kind = kind;
-                shared.launch.profile_name = profile_name;
-                shared.launch.account_avatar = avatar;
+                self.data.has_account = true;
+                self.data.account_kind = kind;
+                self.data.profile_name = profile_name;
+                self.data.account_avatar = avatar;
             }
             Event::Error(message) => {
                 self.settle();
-                shared.launch.error = true;
-                shared.launch.progress_kind = ProgressKind::Error;
-                shared.launch.error_message = message;
-                shared.launch.progress_loading = false;
+                self.data.error = true;
+                self.data.progress_kind = ProgressKind::Error;
+                self.data.error_message = message;
+                self.data.progress_loading = false;
             }
             Event::Dialog(dialog) => {
                 log::info!(target: "launch", "the launch raised {dialog:?}");
@@ -539,8 +547,8 @@ impl LaunchBinding {
                 quit_app,
             } => {
                 self.settle();
-                shared.launch.progress_kind = ProgressKind::GameStarted;
-                shared.launch.progress_loading = false;
+                self.data.progress_kind = ProgressKind::GameStarted;
+                self.data.progress_loading = false;
                 log::info!(
                     target: "launch",
                     "the launch finished (quit_app={quit_app}, pause_music={pause_music})"
@@ -574,7 +582,7 @@ impl LaunchBinding {
 
     /// Cancels the waiting request or the running flow, and stops the process this
     /// launch already spawned. Returns whether there was anything to cancel.
-    pub fn cancel(&mut self, shared: &mut Shared) -> bool {
+    pub fn cancel(&mut self) -> bool {
         let busy = self.busy();
 
         // Abort the task and make every report from the run that was going stop
@@ -588,7 +596,7 @@ impl LaunchBinding {
         self.gate.invalidate();
         self.reservation = None;
         self.phase = Phase::Idle;
-        shared.launch = LaunchData::default();
+        self.data = LaunchData::default();
 
         if busy {
             self.stop_session();
@@ -622,139 +630,6 @@ impl LaunchBinding {
 impl Default for LaunchBinding {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-use crate::overlays::state::Message as OverlayMessage;
-use crate::screens::Message as ScreenMessage;
-use crate::screens::Screen;
-use crate::screens::ScreenContext;
-use crate::screens::Screens;
-use crate::shell::Message as ShellMessage;
-
-impl Screens {
-    /// The launch flow's own messages and the shell's answers to them.
-    pub(crate) fn launch_flow(
-        &mut self,
-        inner: crate::screens::launch::controller::Message,
-
-        cx: &mut ScreenContext<'_>,
-    ) -> Task<ShellMessage> {
-        use crate::screens::launch::controller::Message as LaunchMessage;
-
-        let centre = std::sync::Arc::clone(&cx.services.centre);
-        let requested = matches!(
-            inner,
-            LaunchMessage::Request(_) | LaunchMessage::RequestWithTarget(_, _)
-        );
-        let dialog = match &inner {
-            LaunchMessage::Dialog(dialog) => Some(*dialog),
-            _ => None,
-        };
-        let finished = match &inner {
-            LaunchMessage::Finished {
-                quit_app,
-                pause_music,
-            } => Some((*quit_app, *pause_music)),
-            _ => None,
-        };
-        let task = self
-            .launch_binding
-            .update(inner, &mut *cx.shared, &centre)
-            .map(|inner| ShellMessage::Screens(ScreenMessage::LaunchFlow(inner)));
-
-        if let Some(dialog) = dialog {
-            cx.overlays
-                .dialogs
-                .raise_launch_error(&mut *cx.shared, launch_error(dialog));
-
-            return task;
-        }
-
-        if let Some((quit_app, pause_music)) = finished {
-            let mut tasks = vec![task];
-
-            if pause_music {
-                tasks.push(
-                    cx.overlays
-                        .music
-                        .update(crate::services::music::Message::Pause, &mut *cx.shared)
-                        .map(|inner| ShellMessage::Overlays(OverlayMessage::Music(inner))),
-                );
-            }
-
-            if quit_app {
-                crate::native::leave_dock();
-                tasks.push(iced::exit());
-            } else {
-                tasks.push(Task::done(ShellMessage::Screens(ScreenMessage::Navigate(
-                    Screen::Game,
-                ))));
-            }
-
-            return Task::batch(tasks);
-        }
-
-        if requested {
-            task.chain(Task::done(ShellMessage::Screens(ScreenMessage::OpenLaunch)))
-        } else if self.launch_binding.phase() == crate::screens::launch::controller::Phase::Idle
-            && cx.shared.navigation.current == Screen::Launch
-        {
-            task.chain(Task::done(ShellMessage::Screens(ScreenMessage::Navigate(
-                Screen::Game,
-            ))))
-        } else {
-            task
-        }
-    }
-
-    /// Opens the launch screen once its instance exists.
-    pub(crate) fn open_launch(&mut self, cx: &mut ScreenContext<'_>) -> Task<ShellMessage> {
-        if cx.shared.launch.has_instance {
-            Task::done(ShellMessage::Screens(ScreenMessage::Navigate(
-                Screen::Launch,
-            )))
-        } else {
-            Task::none()
-        }
-    }
-
-    /// The launch screen's one press is the cancel.
-    pub(crate) fn launch_screen_message(
-        &mut self,
-        inner: crate::screens::launch::Message,
-
-        cx: &mut ScreenContext<'_>,
-    ) -> Task<ShellMessage> {
-        let task = self
-            .update(
-                ScreenMessage::Launch(inner.clone()),
-                &mut *cx.shared,
-                &mut cx.overlays.dropdown,
-            )
-            .map(ShellMessage::Screens);
-
-        match inner {
-            crate::screens::launch::Message::Cancel => {
-                task.chain(Task::done(ShellMessage::Screens(
-                    ScreenMessage::LaunchFlow(crate::screens::launch::controller::Message::Cancel),
-                )))
-            }
-        }
-    }
-}
-
-fn launch_error(
-    dialog: crate::screens::launch::flow::LaunchDialog,
-) -> crate::overlays::dialogs::launch_errors::LaunchError {
-    use crate::overlays::dialogs::launch_errors::LaunchError;
-    use crate::screens::launch::flow::LaunchDialog;
-
-    match dialog {
-        LaunchDialog::NoAccount => LaunchError::NoAccount,
-        LaunchDialog::NoMicrosoftAccount => LaunchError::NoMicrosoftAccount,
-        LaunchDialog::AccountRefreshFailed => LaunchError::AccountRefreshFailed,
-        LaunchDialog::NoSuitableJava => LaunchError::NoSuitableJava,
     }
 }
 
@@ -915,7 +790,7 @@ mod tests {
         assert!(binding.reservation.is_some());
         assert!(binding.abort.is_some());
 
-        assert!(binding.cancel(&mut shared));
+        assert!(binding.cancel());
         assert_eq!(binding.phase, Phase::Idle);
         assert!(binding.reservation.is_none());
         assert!(binding.abort.is_none());
@@ -926,9 +801,8 @@ mod tests {
         let mut binding = LaunchBinding::new();
         binding.phase = Phase::Waiting;
         binding.pending = Some(pending_instance());
-        let mut shared = Shared::new(config::Config::default());
 
-        assert!(binding.cancel(&mut shared));
+        assert!(binding.cancel());
         assert_eq!(binding.phase, Phase::Idle);
         assert!(binding.pending.is_none());
     }

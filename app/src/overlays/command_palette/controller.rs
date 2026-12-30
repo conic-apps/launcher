@@ -11,8 +11,7 @@ use iced::widget::image::Handle;
 use instance::{Instance, SortBy};
 
 use crate::overlays::command_palette::{ActionKind, EmptyKind, SectionKind};
-use crate::screens::{Navigation, Screen};
-use crate::shared::{Dialog, Dialogs};
+use crate::shared::{Dialog, Dialogs, Navigation, Screen};
 
 use super::items::{
     Command, Row, command_row, commands, instance_command_row, instance_commands, instance_row,
@@ -23,7 +22,6 @@ pub use super::items::{
     Action, InstanceCommandKind, Mode, RemoteResult, Source, Span, Viewport, reveal,
 };
 pub use super::messages::{Message, command_palette, subscription, update};
-pub(crate) use super::shell::{command_palette_focus, command_palette_unfocus};
 
 pub const SEARCH_DELAY: Duration = Duration::from_millis(250);
 

@@ -146,24 +146,6 @@ impl RemoteKind {
         }
     }
 
-    /// CurseForge's `classId`.
-    pub(crate) fn curseforge_class(self) -> i64 {
-        match self {
-            Self::Mods => 6,
-            Self::ResourcePacks => 12,
-            Self::Packs => 4471,
-        }
-    }
-
-    /// The Modrinth `project_type` facet.
-    pub(crate) fn modrinth_type(self) -> &'static str {
-        match self {
-            Self::Mods => "mod",
-            Self::ResourcePacks => "resourcepack",
-            Self::Packs => "modpack",
-        }
-    }
-
     /// Whether the kind's cards carry loader tags and use the loader filter.
     pub(crate) fn has_loaders(self) -> bool {
         matches!(self, Self::Mods | Self::Packs)

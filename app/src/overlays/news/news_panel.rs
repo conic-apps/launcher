@@ -182,6 +182,7 @@ impl<'a, Message> NewsListPanel<'a, Message> {
                 EmptyState::new(
                     tokens,
                     false,
+                    crate::localization::common::empty_state::no_results_match_the_current_filter(),
                     crate::localization::news::news_list_panel::try_adjusting_the_filters_or_search_again(),
                 )
                 .show(true)

@@ -27,7 +27,6 @@ pub mod setup_theme;
 pub mod step_swap;
 pub mod wizard_text;
 
-use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use crate::graphics::Tokens;
@@ -47,47 +46,20 @@ use crate::graphics::widgets::PressableFill;
 use setup_storage::{PickStorage, SetupStorage};
 use step_swap::StepSwap;
 
-static REOPEN_SENDER: OnceLock<futures::channel::mpsc::UnboundedSender<()>> = OnceLock::new();
-static REOPEN_RECEIVER: Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
-    Mutex::new(None);
-
-fn reopen_sender() -> &'static futures::channel::mpsc::UnboundedSender<()> {
-    REOPEN_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = REOPEN_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    })
-}
+static REOPEN: crate::support::channel::EventChannel<()> =
+    crate::support::channel::EventChannel::new();
 
 /// Posts the "return to setup" click, which the subscription picks up as a
 /// `Reopen` message.
 pub(crate) fn request_reopen() {
-    let _ = reopen_sender().unbounded_send(());
+    REOPEN.send(());
 }
 
 /// The "return to setup" notice's click: it posts once and the subscription
 /// reopens the wizard.
 pub fn reopen_subscription() -> Subscription<crate::screens::Message> {
-    Subscription::run(|| {
-        // Create the channel before taking its receiver: the builder runs at
-        // startup, before the first reminder exists, and a receiver created
-        // later would never be polled.
-        let _ = reopen_sender();
-        let receiver = REOPEN_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
-
-        futures::stream::unfold(receiver, |state| async move {
-            let mut receiver = state?;
-            futures::StreamExt::next(&mut receiver).await?;
-
-            Some((
-                crate::screens::Message::Wizard(crate::screens::setup::controller::Message::Reopen),
-                Some(receiver),
-            ))
-        })
+    REOPEN.subscription().map(|()| {
+        crate::screens::Message::Wizard(crate::screens::setup::controller::Message::Reopen)
     })
 }
 

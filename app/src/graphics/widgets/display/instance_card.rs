@@ -144,8 +144,7 @@ pub fn tag_color(tokens: Tokens, loader: ModLoaderKind) -> Color {
     }
 }
 
-/// An instance: the frame, the name, the loader and version tag, and the
-/// optional playtime line.
+/// An instance: the frame, the name, the loader and the version tag.
 pub struct InstanceCard<'a, Message, Renderer>
 where
     Renderer: iced::advanced::Renderer
@@ -162,7 +161,6 @@ where
     minecraft_version: Cow<'a, str>,
     has_background: bool,
     card_background: Option<image::Handle>,
-    playtime: &'a str,
     version_always: bool,
     on_name_input: Option<Rc<dyn Fn(String) -> Message + 'a>>,
     on_name_edited: Option<Message>,
@@ -179,8 +177,8 @@ where
         + iced::advanced::image::Renderer<Handle = image::Handle>
         + 'a,
 {
-    /// The defaults: an empty, uneditable name, no loader, no version, no picture
-    /// and no playtime.
+    /// The defaults: an empty, uneditable name, no loader, no version and no
+    /// picture.
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
@@ -192,7 +190,6 @@ where
             minecraft_version: Cow::Borrowed(""),
             has_background: false,
             card_background: None,
-            playtime: "",
             version_always: false,
             on_name_input: None,
             on_name_edited: None,
@@ -240,11 +237,6 @@ where
 
     pub fn card_background(mut self, background: image::Handle) -> Self {
         self.card_background = Some(background);
-        self
-    }
-
-    pub fn playtime(mut self, playtime: &'a str) -> Self {
-        self.playtime = playtime;
         self
     }
 
@@ -440,26 +432,6 @@ where
                     .push(detail_text::<Message, Renderer>(
                         tokens,
                         self.minecraft_version.clone(),
-                        Weight::Medium,
-                        LABEL_ALPHA,
-                    )),
-            );
-        }
-
-        if !self.playtime.is_empty() {
-            details = details.push(
-                Row::new()
-                    .spacing(0.0)
-                    .align_y(Alignment::Center)
-                    .push(detail_text::<Message, Renderer>(
-                        tokens,
-                        crate::localization::game::instance_card::play_time_label(),
-                        Weight::Light,
-                        SECONDARY_ALPHA,
-                    ))
-                    .push(detail_text::<Message, Renderer>(
-                        tokens,
-                        self.playtime,
                         Weight::Medium,
                         LABEL_ALPHA,
                     )),

@@ -1298,27 +1298,3 @@ pub mod instance_list_dropdown {
         "Mod loader",       // en_us
     ];
 }
-
-/// InstanceCard strings.
-pub mod instance_card {
-    use super::super::{Lang, active, pick};
-
-    pub fn play_time_label() -> &'static str {
-        pick(&TABLE_PLAY_TIME_LABEL, active())
-    }
-
-    static TABLE_PLAY_TIME_LABEL: [&str; Lang::COUNT] = [
-        "游戏时间：",        // zh_cn
-        "遊戲時間：",        // zh_tw
-        "プレイ時間：",      // ja_jp
-        "플레이 시간:",      // ko_kr
-        "Spielzeit: ",       // de_de
-        "Temps de jeu : ",   // fr_fr
-        "Tiempo de juego: ", // es_es
-        "Tempo de jogo: ",   // pt_br
-        "Время игры: ",      // ru_ru
-        "Oynama süresi: ",   // tr_tr
-        "Czas gry: ",        // pl_pl
-        "Play time: ",       // en_us
-    ];
-}

@@ -10,7 +10,6 @@ pub mod controller;
 mod items;
 mod messages;
 pub(crate) mod search;
-mod shell;
 
 use controller::{Mode, Source};
 
@@ -43,6 +42,9 @@ pub const LIST_ID: &str = "command-palette-results";
 const PANEL_ENTER: Duration = Duration::from_millis(150);
 const PANEL_LEAVE: Duration = Duration::from_millis(120);
 const RESULTS_EASE: Duration = Duration::from_millis(200);
+/// How long the command palette stays mounted after closing so its leave
+/// animations finish.
+pub(crate) const LEAVE_DURATION: Duration = Duration::from_millis(210);
 
 fn panel_scale_enter_curve(x: f32) -> f32 {
     cubic_bezier(0.34, 1.56, 0.64, 1.0, x)

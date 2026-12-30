@@ -16,7 +16,7 @@ pub mod account_add_microsoft;
 pub mod account_add_offline;
 pub mod account_add_yggdrasil;
 mod action_button;
-mod content_transition;
+pub(crate) mod content_transition;
 pub mod controller;
 
 pub use account_add::{AccountAddOverlay, Message as OverlayMessage};

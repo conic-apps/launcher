@@ -183,10 +183,14 @@ impl<'a> ContentPacksPanel<'a> {
                     tokens,
                     self.remote_failed,
                     if self.remote_failed {
-                        String::new()
+                        crate::localization::common::empty_state::search_failed_please_try_again()
+                    } else {
+                        crate::localization::common::empty_state::no_results_match_the_current_filter()
+                    },
+                    if self.remote_failed {
+                        crate::localization::common::empty_state::click_here_to_retry()
                     } else {
                         crate::localization::content::content_packs_panel::try_adjusting_keywords_or_filters_and_search_again()
-                            .to_owned()
                     },
                 )
                 .show(true)

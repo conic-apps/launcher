@@ -49,13 +49,13 @@ impl App {
         }
         if let Some(instance_id) = imported_instance {
             if self.overlays.content_open {
-                follow.push(self.screens.reload_instances());
+                follow.push(self.reload_instances());
             } else {
-                follow.push(self.screens.reload_selecting(instance_id));
+                follow.push(self.reload_selecting(instance_id));
             }
         }
         if removed {
-            follow.push(self.screens.reload_instances());
+            follow.push(self.reload_instances());
         }
         if let Some(TaskTarget::Content {
             instance_id, kind, ..
@@ -64,19 +64,13 @@ impl App {
             let content = crate::overlays::content::model::RemoteKind::from_target(kind);
             let refresh = self.overlays.content.refresh_installed();
             follow.push(refresh.map(|inner| Message::Overlays(OverlayMessage::Content(inner))));
-            follow.push(self.overlays.reload_content_kind(&instance_id, content));
+            follow.push(self.reload_content_kind(&instance_id, content));
         }
 
         Task::batch(follow)
     }
 
     pub(crate) fn task_notice(&mut self, target: shared::task::TaskTarget) -> Task<Message> {
-        let mut cx = OverlayContext {
-            shared: &mut self.shared,
-            screens: &mut self.screens,
-            services: &mut self.services,
-        };
-
-        self.overlays.activate_task_target(target, &mut cx)
+        self.activate_task_target(target)
     }
 }

@@ -23,7 +23,6 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, DropdownOption, Reveal};
-use crate::screens::game::controller::view_state::{GroupMode, SortMode};
 
 const PANEL_PADDING: f32 = 18.0;
 const ROW_HEIGHT: f32 = 26.0;
@@ -445,7 +444,7 @@ fn over(base: Color, veil: Color, amount: f32) -> Color {
 
 /// The surface a dropdown list belongs to.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum DropdownOwner {
+pub(crate) enum DropdownOwner {
     Language,
     InstanceSort,
     InstanceGroup,
@@ -486,7 +485,7 @@ pub struct Dropdown {
     open: bool,
     options: Vec<DropdownOption>,
     current: String,
-    owner: DropdownOwner,
+    pub(crate) owner: DropdownOwner,
     anchor: (f32, f32, f32),
     expand_upwards: bool,
 }
@@ -533,78 +532,6 @@ impl Dropdown {
             .expand_upwards(self.expand_upwards)
             .natural_height(DropdownOverlay::height_for(self.options.len()))
             .view(tokens)
-    }
-}
-
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::screens::ScreenContext;
-use crate::shell::Message as ShellMessage;
-use iced::Task;
-
-impl Overlays {
-    /// The app-root dropdown list's press: a chosen key goes back to the field
-    /// that opened it through the owner id, and an outside press closes it.
-    pub(crate) fn dropdown_overlay_message(
-        &mut self,
-        message: crate::overlays::dropdown_overlay::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        use crate::overlays::dropdown_overlay::Message as Overlay;
-
-        match message {
-            Overlay::Chosen(key) => {
-                let owner = self.dropdown.owner.clone();
-                self.dropdown.close();
-
-                match owner {
-                    DropdownOwner::Language => self.settings_message(
-                        crate::overlays::settings::controller::Message::Drawer(
-                            crate::overlays::settings::Message::General(
-                                crate::overlays::settings::general::Message::Language(key),
-                            ),
-                        ),
-                        cx,
-                    ),
-                    DropdownOwner::InstanceSort => {
-                        let mut scx = ScreenContext {
-                            shared: &mut *cx.shared,
-                            overlays: self,
-                            services: &mut *cx.services,
-                        };
-                        cx.screens.game_message(
-                            crate::screens::game::Message::SetSort(SortMode::from_key(&key)),
-                            &mut scx,
-                        )
-                    }
-                    DropdownOwner::InstanceGroup => {
-                        let mut scx = ScreenContext {
-                            shared: &mut *cx.shared,
-                            overlays: self,
-                            services: &mut *cx.services,
-                        };
-                        cx.screens.game_message(
-                            crate::screens::game::Message::SetGroup(GroupMode::from_key(&key)),
-                            &mut scx,
-                        )
-                    }
-                    DropdownOwner::Other(other) => {
-                        log::debug!(
-                            target: "app",
-                            "the dropdown owned by '{other}' chose '{key}', with no surface to route it to"
-                        );
-
-                        Task::none()
-                    }
-                }
-            }
-            Overlay::Dismissed => {
-                self.dropdown.close();
-
-                Task::none()
-            }
-            Overlay::Consumed => Task::none(),
-        }
     }
 }
 

@@ -170,7 +170,7 @@ impl LaunchData {
 pub struct LaunchScreen;
 
 impl LaunchScreen {
-    /// The screen; it draws the flow's projection from [`Shared::launch`].
+    /// The screen; it draws the flow's [`LaunchData`] projection.
     pub fn new(_shared: &Shared) -> Self {
         Self
     }
@@ -181,10 +181,8 @@ impl LaunchScreen {
         }
     }
 
-    pub fn view<'v>(&'v self, shared: &'v Shared) -> Element<'v, AppMessage> {
+    pub fn view<'v>(&'v self, shared: &'v Shared, data: &'v LaunchData) -> Element<'v, AppMessage> {
         let tokens = shared.tokens;
-        // The flow's projection, refreshed by the shell once per update.
-        let data = &shared.launch;
 
         if !data.has_instance {
             return container(Space::new())

@@ -36,96 +36,33 @@ pub enum CaptionEvent {
 /// reason the task centre has one: the request arrives on a foreign callback and
 /// the shell has to see it as a message.
 #[cfg(target_os = "macos")]
-static QUIT_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<()>> =
-    std::sync::OnceLock::new();
-#[cfg(target_os = "macos")]
-static QUIT_RECEIVER: std::sync::Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
-    std::sync::Mutex::new(None);
-
-#[cfg(target_os = "macos")]
-fn quit_sender() -> &'static futures::channel::mpsc::UnboundedSender<()> {
-    QUIT_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = QUIT_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    })
-}
+static QUIT: crate::support::channel::EventChannel<()> =
+    crate::support::channel::EventChannel::new();
 
 /// Reports a terminate request to the shell.
 #[cfg(target_os = "macos")]
 fn send_quit() {
-    let _ = quit_sender().unbounded_send(());
+    QUIT.send(());
 }
 
-#[cfg(target_os = "macos")]
-fn take_quit_receiver() -> Option<futures::channel::mpsc::UnboundedReceiver<()>> {
-    // Initialize the channel before taking its receiver so the subscription
-    // does not see `None` at startup and finish before the first quit request.
-    let _ = quit_sender();
-    QUIT_RECEIVER.lock().ok().and_then(|mut slot| slot.take())
-}
-
-static FOCUS_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<()>> =
-    std::sync::OnceLock::new();
-static FOCUS_RECEIVER: std::sync::Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
-    std::sync::Mutex::new(None);
-
-fn focus_sender() -> &'static futures::channel::mpsc::UnboundedSender<()> {
-    FOCUS_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = FOCUS_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    })
-}
+static FOCUS: crate::support::channel::EventChannel<()> =
+    crate::support::channel::EventChannel::new();
 
 /// Brings the running window to the front when another launch is handed over.
 pub fn request_focus() {
-    let _ = focus_sender().unbounded_send(());
-}
-
-fn take_focus_receiver() -> Option<futures::channel::mpsc::UnboundedReceiver<()>> {
-    // Initialize the channel before taking its receiver so the subscription
-    // does not see `None` at startup and finish before a second launch arrives.
-    let _ = focus_sender();
-    FOCUS_RECEIVER.lock().ok().and_then(|mut slot| slot.take())
+    FOCUS.send(());
 }
 
 /// Every focus request, as one stream.
 pub fn focus_requests() -> iced::Subscription<()> {
-    iced::Subscription::run(|| {
-        let receiver = take_focus_receiver();
-
-        futures::stream::unfold(receiver, |state| async move {
-            let mut receiver = state?;
-            futures::StreamExt::next(&mut receiver).await?;
-
-            Some(((), Some(receiver)))
-        })
-    })
+    FOCUS.subscription()
 }
 
 /// Every terminate request, as one stream.
 pub fn quit_requests() -> iced::Subscription<()> {
     #[cfg(target_os = "macos")]
     {
-        iced::Subscription::run(|| {
-            let receiver = take_quit_receiver();
-
-            futures::stream::unfold(receiver, |state| async move {
-                let mut receiver = state?;
-                futures::StreamExt::next(&mut receiver).await?;
-
-                Some(((), Some(receiver)))
-            })
-        })
+        QUIT.subscription()
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -135,52 +72,20 @@ pub fn quit_requests() -> iced::Subscription<()> {
 }
 
 #[cfg(target_os = "macos")]
-static FULLSCREEN_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<bool>> =
-    std::sync::OnceLock::new();
-#[cfg(target_os = "macos")]
-static FULLSCREEN_RECEIVER: std::sync::Mutex<
-    Option<futures::channel::mpsc::UnboundedReceiver<bool>>,
-> = std::sync::Mutex::new(None);
-
-#[cfg(target_os = "macos")]
-fn fullscreen_sender() -> &'static futures::channel::mpsc::UnboundedSender<bool> {
-    FULLSCREEN_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = FULLSCREEN_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    })
-}
+static FULLSCREEN: crate::support::channel::EventChannel<bool> =
+    crate::support::channel::EventChannel::new();
 
 /// Reports the macOS window's fullscreen state to the shell.
 #[cfg(target_os = "macos")]
 pub(crate) fn send_fullscreen(fullscreen: bool) {
-    let _ = fullscreen_sender().unbounded_send(fullscreen);
+    FULLSCREEN.send(fullscreen);
 }
 
 /// Every fullscreen change, as one stream.
 pub fn fullscreen_changes() -> iced::Subscription<bool> {
     #[cfg(target_os = "macos")]
     {
-        iced::Subscription::run(|| {
-            // The channel is otherwise created by the first notification, after
-            // the stream has already taken `None` and finished.
-            let _ = fullscreen_sender();
-            let receiver = FULLSCREEN_RECEIVER
-                .lock()
-                .ok()
-                .and_then(|mut slot| slot.take());
-
-            futures::stream::unfold(receiver, |state| async move {
-                let mut receiver = state?;
-                let fullscreen = futures::StreamExt::next(&mut receiver).await?;
-
-                Some((fullscreen, Some(receiver)))
-            })
-        })
+        FULLSCREEN.subscription()
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -190,52 +95,20 @@ pub fn fullscreen_changes() -> iced::Subscription<bool> {
 }
 
 #[cfg(target_os = "windows")]
-static CAPTION_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<CaptionEvent>> =
-    std::sync::OnceLock::new();
-#[cfg(target_os = "windows")]
-static CAPTION_RECEIVER: std::sync::Mutex<
-    Option<futures::channel::mpsc::UnboundedReceiver<CaptionEvent>>,
-> = std::sync::Mutex::new(None);
-
-#[cfg(target_os = "windows")]
-fn caption_sender() -> &'static futures::channel::mpsc::UnboundedSender<CaptionEvent> {
-    CAPTION_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = CAPTION_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    })
-}
+static CAPTION: crate::support::channel::EventChannel<CaptionEvent> =
+    crate::support::channel::EventChannel::new();
 
 /// Reports a Windows caption control update to the shell.
 #[cfg(target_os = "windows")]
 pub(crate) fn send_caption_event(event: CaptionEvent) {
-    let _ = caption_sender().unbounded_send(event);
+    CAPTION.send(event);
 }
 
 /// Every Windows caption control update, as one stream.
 pub fn caption_events() -> iced::Subscription<CaptionEvent> {
     #[cfg(target_os = "windows")]
     {
-        iced::Subscription::run(|| {
-            // Create the channel before taking the receiver so events sent during
-            // `attach_window` are buffered rather than dropped.
-            let _ = caption_sender();
-            let receiver = CAPTION_RECEIVER
-                .lock()
-                .ok()
-                .and_then(|mut slot| slot.take());
-
-            futures::stream::unfold(receiver, |state| async move {
-                let mut receiver = state?;
-                let event = futures::StreamExt::next(&mut receiver).await?;
-
-                Some((event, Some(receiver)))
-            })
-        })
+        CAPTION.subscription()
     }
 
     #[cfg(not(target_os = "windows"))]
@@ -357,14 +230,18 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn quit_receiver_is_ready_before_first_send() {
-        let mut receiver = take_quit_receiver().expect("quit receiver should be initialized");
+        let mut receiver = QUIT
+            .take_receiver()
+            .expect("quit receiver should be initialized");
         send_quit();
         assert_eq!(receiver.try_recv(), Ok(()));
     }
 
     #[test]
     fn focus_receiver_is_ready_before_first_send() {
-        let mut receiver = take_focus_receiver().expect("focus receiver should be initialized");
+        let mut receiver = FOCUS
+            .take_receiver()
+            .expect("focus receiver should be initialized");
         request_focus();
         assert_eq!(receiver.try_recv(), Ok(()));
     }

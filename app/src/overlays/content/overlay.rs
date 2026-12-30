@@ -437,7 +437,7 @@ pub fn view<'a>(
         .width(iced::Length::Fill)
         .height(iced::Length::Fill)
         .padding(iced::Padding {
-            top: crate::screens::game::TITLE_BAR_HEIGHT,
+            top: crate::window::title_bar::HEIGHT,
             right: 0.0,
             bottom: 0.0,
             left: 0.0,

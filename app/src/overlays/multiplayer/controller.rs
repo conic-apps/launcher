@@ -9,10 +9,9 @@
 //! session notices and download ticks land in channels and reach the shell as one
 //! subscription.
 
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::Arc;
 
 use download::progress::DownloadSnapshot;
-use futures::channel::mpsc;
 use iced::Subscription;
 use multiplayer::{NexusService, PeerInfo, SessionEvent, SessionState};
 use serde_json::Value;
@@ -23,8 +22,8 @@ use crate::overlays::multiplayer::{
     MultiplayerManager, MultiplayerManagerMessage, MultiplayerPlayer, PlayerKind, RoomState,
 };
 use crate::services::tasks::center::{CancelDecision, TaskCenter, TaskHandle};
+use crate::support::channel::EventChannel;
 use crate::support::generation::{Gate, Token};
-use iced::Task;
 use shared::task::{TaskProgress, TaskStage};
 
 /// Whether the Conic Nexus library is present and valid, which decides the
@@ -165,18 +164,11 @@ pub struct Multiplayer {
 
 impl Multiplayer {
     pub fn new() -> Self {
-        let (notice_tx, notice_rx) = mpsc::unbounded();
-        NOTICES.set(Mutex::new(Some(notice_rx))).ok();
+        let _ = NOTICES.sender();
+        let _ = DOWNLOAD_TICKS.sender();
 
-        let (tick_tx, tick_rx) = mpsc::unbounded();
-        TICKS.set(Mutex::new(Some(tick_rx))).ok();
-        DOWNLOAD_TICKS.set(tick_tx).ok();
-
-        NOTICE_SENDER.set(notice_tx).ok();
-        let sink: multiplayer::EventSink = Arc::new(move |event| {
-            if let Some(notices) = NOTICE_SENDER.get() {
-                let _ = notices.unbounded_send(event);
-            }
+        let sink: multiplayer::EventSink = Arc::new(|event| {
+            NOTICES.send(event);
         });
 
         Self {
@@ -699,64 +691,31 @@ impl Default for Multiplayer {
 /// Runs the download, reporting its result. The crate samples its own progress
 /// through the sink the sender is built from.
 async fn run_download() -> bool {
-    {
-        let sink: multiplayer::LibrarySink = Arc::new(|snapshot| {
-            if let Some(sender) = DOWNLOAD_TICKS.get() {
-                let _ = sender.unbounded_send(snapshot);
-            }
-        });
+    let sink: multiplayer::LibrarySink = Arc::new(|snapshot| {
+        DOWNLOAD_TICKS.send(snapshot);
+    });
 
-        match multiplayer::download_library(sink).await {
-            Ok(()) => true,
-            Err(error) => {
-                log::error!(target: "multiplayer", "failed to download the library: {error}");
+    match multiplayer::download_library(sink).await {
+        Ok(()) => true,
+        Err(error) => {
+            log::error!(target: "multiplayer", "failed to download the library: {error}");
 
-                false
-            }
+            false
         }
     }
 }
 
-/// The channels' two producers and their two consumers. `OnceLock` because a
-/// subscription is a fn that cannot borrow the binding: the sink the crate holds
-/// pushes, and the stream `Subscription::run` builds is the only reader.
-static NOTICE_SENDER: OnceLock<mpsc::UnboundedSender<SessionEvent>> = OnceLock::new();
-static NOTICES: OnceLock<Mutex<Option<mpsc::UnboundedReceiver<SessionEvent>>>> = OnceLock::new();
-static DOWNLOAD_TICKS: OnceLock<mpsc::UnboundedSender<DownloadSnapshot>> = OnceLock::new();
-static TICKS: OnceLock<Mutex<Option<mpsc::UnboundedReceiver<DownloadSnapshot>>>> = OnceLock::new();
+static NOTICES: EventChannel<SessionEvent> = EventChannel::new();
+static DOWNLOAD_TICKS: EventChannel<DownloadSnapshot> = EventChannel::new();
 
 /// The session's notices, as the dialog's half of the subscription.
 fn notices() -> Subscription<Message> {
-    Subscription::run(notice_stream)
-}
-
-fn notice_stream() -> impl futures::Stream<Item = Message> {
-    let receiver = NOTICES.get().and_then(|slot| slot.lock().ok()?.take());
-
-    futures::stream::unfold(receiver, |receiver| async move {
-        let mut receiver = receiver?;
-
-        futures::StreamExt::next(&mut receiver)
-            .await
-            .map(|event| (Message::Noticed(event), Some(receiver)))
-    })
+    NOTICES.subscription().map(Message::Noticed)
 }
 
 /// The download's readings, likewise.
 fn ticks() -> Subscription<Message> {
-    Subscription::run(tick_stream)
-}
-
-fn tick_stream() -> impl futures::Stream<Item = Message> {
-    let receiver = TICKS.get().and_then(|slot| slot.lock().ok()?.take());
-
-    futures::stream::unfold(receiver, |receiver| async move {
-        let mut receiver = receiver?;
-
-        futures::StreamExt::next(&mut receiver)
-            .await
-            .map(|snapshot| (Message::Tick(snapshot), Some(receiver)))
-    })
+    DOWNLOAD_TICKS.subscription().map(Message::Tick)
 }
 
 /// Parses the session state from the library's key or numeric code.
@@ -853,25 +812,6 @@ fn download_view(snapshot: &download::progress::DownloadSnapshot) -> Download {
         max: max as f32,
         value_text: crate::support::formatting::bytes(value),
         max_text: crate::support::formatting::bytes(max),
-    }
-}
-
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-
-impl Overlays {
-    pub(crate) fn multiplayer_message(
-        &mut self,
-        inner: crate::overlays::multiplayer::controller::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let task = self
-            .multiplayer
-            .update(inner, &mut *cx.shared, &cx.services.centre);
-
-        task.map(|inner| ShellMessage::Overlays(OverlayMessage::Multiplayer(inner)))
     }
 }
 

@@ -5,19 +5,18 @@
 //! Remote search queries, category/version filter fetching, and Modrinth /
 //! CurseForge response parsing.
 
+use content::remote::search::{SearchError, SearchHit, SearchKind, SearchQuery};
 use iced::Task;
-use serde_json::{Value, json};
 
 use super::controller::Message;
 use super::projection::plain_tag;
 use crate::overlays::content::model::{
     ActionKind, BuiltCard, CardTagKind, CardTarget, CategoryOption, ContentSession, LoaderKind,
-    PendingCard, PendingTag, Platform, RemoteKind, SearchForm,
+    PendingCard, Platform, RemoteKind, SearchForm,
 };
-use crate::support::json;
 
-pub(crate) const MODRINTH_PAGE_SIZE: usize = 100;
-pub(crate) const CURSEFORGE_PAGE_SIZE: usize = 50;
+#[cfg(test)]
+pub(crate) use content::remote::search::MODRINTH_PAGE_SIZE;
 
 pub(crate) const LOADER_SLUGS: [LoaderKind; 4] = [
     LoaderKind::Fabric,
@@ -28,10 +27,7 @@ pub(crate) const LOADER_SLUGS: [LoaderKind; 4] = [
 
 /// How many results one page of `platform`'s list carries.
 pub(crate) fn page_size(platform: Platform) -> usize {
-    match platform {
-        Platform::Modrinth => MODRINTH_PAGE_SIZE,
-        Platform::CurseForge => CURSEFORGE_PAGE_SIZE,
-    }
+    content::remote::search::page_size(remote_api(platform))
 }
 
 /// Why a remote request failed, as far as the panels are concerned.
@@ -723,16 +719,19 @@ pub(crate) fn fetch_categories(key: String, kind: RemoteKind, platform: Platform
     let reply_key = key.clone();
     Task::perform(
         async move {
-            let answer = match platform {
-                Platform::Modrinth => modrinth::get_categories()
-                    .await
-                    .map_err(|error| error.to_string()),
-                Platform::CurseForge => curseforge::get_categories(kind.curseforge_class())
-                    .await
-                    .map_err(|error| error.to_string()),
-            };
-            match answer {
-                Ok(answer) => parse_categories(kind, platform, &answer),
+            match content::remote::search::fetch_categories(remote_api(platform), search_kind(kind))
+                .await
+            {
+                Ok(categories) => Some(
+                    categories
+                        .into_iter()
+                        .map(|category| CategoryOption {
+                            value: category.value,
+                            label_key: category.slug,
+                            name: category.fallback,
+                        })
+                        .collect(),
+                ),
                 Err(error) => {
                     log::warn!("failed to fetch the category list for the filter: {error}");
                     None
@@ -746,86 +745,23 @@ pub(crate) fn fetch_categories(key: String, kind: RemoteKind, platform: Platform
     )
 }
 
-/// The categories one answer offers, in the order the list shows them. `None` when
-/// the answer does not carry a list at all, which is what a request that failed on
-/// the way looks like from here.
-fn parse_categories(
-    kind: RemoteKind,
-    platform: Platform,
-    answer: &Value,
-) -> Option<Vec<CategoryOption>> {
-    match platform {
-        Platform::Modrinth => {
-            let tags = answer.as_array()?;
-            // A resource pack's resolutions are the other facet its list filters by,
-            // and Modrinth files them under the same tag endpoint; they go after the
-            // categories, which is where the list reads them.
-            let mut headers = vec!["categories"];
-            if kind == RemoteKind::ResourcePacks {
-                headers.push("resolutions");
-            }
-            let mut options = Vec::new();
-            for header in headers {
-                options.extend(
-                    tags.iter()
-                        .filter(|tag| {
-                            tag.get("project_type").and_then(Value::as_str)
-                                == Some(kind.modrinth_type())
-                        })
-                        .filter(|tag| tag.get("header").and_then(Value::as_str) == Some(header))
-                        .filter_map(|tag| {
-                            // A Modrinth tag's name is its slug; the catalogue has
-                            // the words for the ones it knows.
-                            let name = tag.get("name").and_then(Value::as_str)?;
-                            Some(CategoryOption {
-                                value: name.to_string(),
-                                label_key: name.to_string(),
-                                name: name.to_string(),
-                            })
-                        }),
-                );
-            }
-            Some(options)
-        }
-        Platform::CurseForge => {
-            let class = kind.curseforge_class();
-            let entries = answer.get("data")?.as_array()?;
-            let options = entries
-                .iter()
-                .filter(|entry| entry.get("classId").and_then(Value::as_i64) == Some(class))
-                // A class's own children are its top level; the grandchildren under
-                // them are one project's own sub-genres.
-                .filter(|entry| {
-                    entry.get("parentCategoryId").and_then(Value::as_i64) == Some(class)
-                })
-                .filter(|entry| {
-                    entry
-                        .get("slug")
-                        .and_then(Value::as_str)
-                        .is_none_or(|slug| !is_noise_category(slug))
-                })
-                .filter_map(|entry| {
-                    let id = entry.get("id").and_then(Value::as_i64)?;
-                    Some(CategoryOption {
-                        value: id.to_string(),
-                        label_key: entry.get("slug").and_then(Value::as_str)?.to_string(),
-                        name: json::string(entry, "name"),
-                    })
-                })
-                .collect();
-            Some(options)
-        }
+fn search_kind(kind: RemoteKind) -> SearchKind {
+    match kind {
+        RemoteKind::Mods => SearchKind::Mods,
+        RemoteKind::ResourcePacks => SearchKind::ResourcePacks,
+        RemoteKind::Packs => SearchKind::Packs,
     }
 }
 
-/// CurseForge files a few entries among a class's top level that are not a
-/// category of it: one event's tag, one pack's own name, and two tool or service
-/// names. They are dropped rather than listed as filters.
-fn is_noise_category(slug: &str) -> bool {
-    matches!(
-        slug,
-        "modjam-2025" | "rlcraft" | "mc-creator" | "twitch-integration"
-    )
+fn to_search_query(platform: Platform, kind: RemoteKind, form: &SearchForm) -> SearchQuery {
+    SearchQuery {
+        query: form.query.clone(),
+        versions: form.versions.clone(),
+        loaders: effective_search_loaders(kind, form),
+        categories: form.categories.clone(),
+        page: form.page,
+        page_size: page_size(platform),
+    }
 }
 
 pub(crate) async fn search(
@@ -833,280 +769,79 @@ pub(crate) async fn search(
     kind: RemoteKind,
     form: SearchForm,
 ) -> Result<(Vec<BuiltCard>, usize), RequestFailure> {
-    match platform {
-        Platform::Modrinth => search_modrinth(kind, &form).await,
-        Platform::CurseForge => search_curseforge(kind, &form).await,
-    }
-}
-
-async fn search_modrinth(
-    kind: RemoteKind,
-    form: &SearchForm,
-) -> Result<(Vec<BuiltCard>, usize), RequestFailure> {
-    let facets =
-        serde_json::to_string(&modrinth_facets(kind, form)).map_err(|error| RequestFailure {
-            kind: FailureKind::Other,
-            message: error.to_string(),
-        })?;
-    let params = modrinth::SearchParameters {
-        query: Some(form.query.trim().to_string()).filter(|query| !query.is_empty()),
-        facets: Some(facets),
-        index: None,
-        offset: Some(form.page.saturating_sub(1) * MODRINTH_PAGE_SIZE),
-        limit: Some(MODRINTH_PAGE_SIZE),
-    };
-    let response = modrinth::search_projects(&params).await.map_err(|error| {
-        let kind = match &error {
-            // The client files a non-2xx answer and an unreadable body under
-            // `Network` too: from here they are all "no answer".
-            modrinth::error::Error::Network(_)
-            | modrinth::error::Error::Io(_)
-            | modrinth::error::Error::Aborted(_) => FailureKind::Network,
-            _ => FailureKind::Other,
-        };
-        RequestFailure {
-            kind,
-            message: error.to_string(),
-        }
-    })?;
-    let total = response
-        .get("total_hits")
-        .and_then(Value::as_u64)
-        .unwrap_or(0) as usize;
-    let cards = response
-        .get("hits")
-        .and_then(Value::as_array)
-        .map(|hits| {
-            hits.iter()
-                .filter_map(|hit| modrinth_card(hit, kind))
-                .collect()
+    let query = to_search_query(platform, kind, &form);
+    content::remote::search::search(remote_api(platform), search_kind(kind), &query)
+        .await
+        .map(|page| {
+            let cards = page
+                .hits
+                .into_iter()
+                .map(|hit| hit_to_card(platform, kind, hit))
+                .collect();
+            (cards, page.total)
         })
-        .unwrap_or_default();
-    Ok((cards, total))
-}
-
-/// The facets are Modrinth's: the project type, then one group per filter, where a
-/// group is an OR and the groups are ANDed.
-pub(crate) fn modrinth_facets(kind: RemoteKind, form: &SearchForm) -> Vec<Vec<String>> {
-    let mut facets = vec![vec![format!("project_type:{}", kind.modrinth_type())]];
-    let loaders = effective_search_loaders(kind, form);
-    if !loaders.is_empty() {
-        facets.push(
-            loaders
-                .iter()
-                .map(|loader| format!("categories:{loader}"))
-                .collect(),
-        );
-    }
-    if !form.versions.is_empty() {
-        facets.push(
-            form.versions
-                .iter()
-                .map(|version| format!("versions:{version}"))
-                .collect(),
-        );
-    }
-    if !form.categories.is_empty() {
-        facets.push(
-            form.categories
-                .iter()
-                .map(|category| format!("categories:{category}"))
-                .collect(),
-        );
-    }
-    facets
-}
-
-/// One Modrinth hit as a card, or `None` when it carries no project id.
-fn modrinth_card(hit: &Value, kind: RemoteKind) -> Option<BuiltCard> {
-    let project_id = hit.get("project_id").and_then(Value::as_str)?;
-    if project_id.is_empty() {
-        return None;
-    }
-    Some(BuiltCard {
-        card: PendingCard {
-            id: project_id.to_string(),
-            link: format!(
-                "https://modrinth.com/{}/{}",
-                hit.get("project_type")
-                    .and_then(Value::as_str)
-                    .unwrap_or(kind.modrinth_type()),
-                json::string(hit, "slug"),
-            ),
-            title: json::string(hit, "title"),
-            subtitle: format!("by {}", json::string(hit, "author")),
-            has_subtitle: true,
-            description: json::string(hit, "description"),
-            tags: modrinth_loader_tags(hit, kind),
-            icon: None,
-            icon_url: hit
-                .get("icon_url")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|url| !url.is_empty())
-                .map(str::to_string),
-            action_kind: ActionKind::Favorite,
-            ..PendingCard::default()
-        },
-        target: CardTarget::Remote {
-            platform: Platform::Modrinth,
-            id: project_id.to_string(),
-        },
-    })
-}
-
-/// The loader tags a Modrinth hit's `categories` earn; a kind without loaders earns
-/// none.
-fn modrinth_loader_tags(hit: &Value, kind: RemoteKind) -> Vec<PendingTag> {
-    if !kind.has_loaders() {
-        return Vec::new();
-    }
-    let Some(categories) = hit.get("categories").and_then(Value::as_array) else {
-        return Vec::new();
-    };
-    LOADER_SLUGS
-        .iter()
-        .filter(|loader| {
-            categories
-                .iter()
-                .any(|category| category.as_str() == Some(loader.key()))
+        .map_err(|error| match error {
+            SearchError::Network(message) => RequestFailure {
+                kind: FailureKind::Network,
+                message,
+            },
+            SearchError::NotConfigured | SearchError::Failed(_) => RequestFailure {
+                kind: FailureKind::Other,
+                message: error.to_string(),
+            },
         })
-        .map(|loader| plain_tag(loader.name(), CardTagKind::Loader(*loader)))
-        .collect()
 }
 
-async fn search_curseforge(
-    kind: RemoteKind,
-    form: &SearchForm,
-) -> Result<(Vec<BuiltCard>, usize), RequestFailure> {
-    let params = curseforge_search_params(kind, form);
-    let response = curseforge::search_mods(&params).await.map_err(|error| {
-        let kind = match &error {
-            curseforge::error::Error::Network(_) | curseforge::error::Error::Io(_) => {
-                FailureKind::Network
-            }
-            _ => FailureKind::Other,
-        };
-        RequestFailure {
-            kind,
-            message: error.to_string(),
-        }
-    })?;
-    let total = response
-        .pointer("/pagination/totalCount")
-        .and_then(Value::as_i64)
-        .unwrap_or(0)
-        .max(0) as usize;
-    let cards = response
-        .get("data")
-        .and_then(Value::as_array)
-        .map(|entries| entries.iter().filter_map(curseforge_card).collect())
-        .unwrap_or_default();
-    Ok((cards, total))
-}
-
-/// The CurseForge search body. `apply_query` passes a string through verbatim and
-/// `Value::to_string`es everything else, so the list parameters are JSON-encoded
-/// here.
-pub(crate) fn curseforge_search_params(kind: RemoteKind, form: &SearchForm) -> Value {
-    let mut params = json!({
-        "gameId": curseforge::MINECRAFT_GAME_ID,
-        "classId": kind.curseforge_class(),
-        "index": form.page.saturating_sub(1) * CURSEFORGE_PAGE_SIZE,
-        "pageSize": CURSEFORGE_PAGE_SIZE,
-    });
-    let Some(object) = params.as_object_mut() else {
-        return params;
-    };
-    if !form.query.trim().is_empty() {
-        object.insert("searchFilter".into(), json!(form.query.trim()));
-    }
-    if !form.versions.is_empty() {
-        let versions: Vec<&String> = form.versions.iter().take(4).collect();
-        object.insert(
-            "gameVersions".into(),
-            json!(serde_json::to_string(&versions).unwrap_or_default()),
-        );
-    }
-    let loaders = effective_search_loaders(kind, form);
-    if !loaders.is_empty() {
-        let types: Vec<i64> = loaders
+fn hit_to_card(platform: Platform, kind: RemoteKind, hit: SearchHit) -> BuiltCard {
+    let tags = match platform {
+        Platform::Modrinth if kind.has_loaders() => hit
+            .loaders
             .iter()
-            .filter_map(|loader| curseforge_loader_type(loader))
-            .take(5)
-            .collect();
-        object.insert(
-            "modLoaderTypes".into(),
-            json!(serde_json::to_string(&types).unwrap_or_default()),
-        );
-    }
-    if !form.categories.is_empty() {
-        let ids: Vec<i64> = form
-            .categories
-            .iter()
-            .filter_map(|id| id.parse().ok())
-            .collect();
-        object.insert(
-            "categoryIds".into(),
-            json!(serde_json::to_string(&ids).unwrap_or_default()),
-        );
-    }
-    params
-}
-
-/// One CurseForge entry as a card, or `None` when it carries no id.
-fn curseforge_card(entry: &Value) -> Option<BuiltCard> {
-    let project_id = entry.get("id").and_then(Value::as_i64)?.to_string();
-    let mut tags = Vec::new();
-    if let Some(version) = entry
-        .pointer("/latestFilesIndexes/0/gameVersion")
-        .and_then(Value::as_str)
-    {
-        tags.push(plain_tag(version, CardTagKind::Version));
-    }
-    let authors = entry
-        .get("authors")
-        .and_then(Value::as_array)
-        .map(|authors| {
-            authors
-                .iter()
-                .filter_map(|author| author.get("name").and_then(Value::as_str))
-                .collect::<Vec<_>>()
-                .join(",")
-        })
-        .unwrap_or_default();
-    Some(BuiltCard {
+            .filter_map(|slug| LoaderKind::from_key(slug))
+            .map(|loader| plain_tag(loader.name(), CardTagKind::Loader(loader)))
+            .collect(),
+        Platform::Modrinth => Vec::new(),
+        Platform::CurseForge => hit
+            .game_versions
+            .first()
+            .map(|version| vec![plain_tag(version, CardTagKind::Version)])
+            .unwrap_or_default(),
+    };
+    BuiltCard {
         card: PendingCard {
-            id: project_id.clone(),
-            link: entry
-                .pointer("/links/websiteUrl")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string(),
-            title: json::string(entry, "name"),
-            subtitle: format!("by {authors}"),
+            id: hit.id.clone(),
+            link: hit.url,
+            title: hit.title,
+            subtitle: format!("by {}", hit.author),
             has_subtitle: true,
-            description: json::string(entry, "summary"),
+            description: hit.description,
             tags,
             icon: None,
-            icon_url: entry
-                .pointer("/logo/url")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|url| !url.is_empty())
-                .map(str::to_string),
+            icon_url: hit.icon_url,
             action_kind: ActionKind::Favorite,
             ..PendingCard::default()
         },
         target: CardTarget::Remote {
-            platform: Platform::CurseForge,
-            id: project_id,
+            platform,
+            id: hit.id,
         },
-    })
+    }
 }
 
-fn curseforge_loader_type(loader: &str) -> Option<i64> {
-    LoaderKind::from_key(loader).and_then(LoaderKind::curseforge_type)
+#[cfg(test)]
+pub(crate) fn modrinth_facets(kind: RemoteKind, form: &SearchForm) -> Vec<Vec<String>> {
+    content::remote::search::modrinth_facets(
+        search_kind(kind),
+        &to_search_query(Platform::Modrinth, kind, form),
+    )
+}
+
+#[cfg(test)]
+pub(crate) fn curseforge_search_params(kind: RemoteKind, form: &SearchForm) -> serde_json::Value {
+    content::remote::search::curseforge_search_params(
+        search_kind(kind),
+        &to_search_query(Platform::CurseForge, kind, form),
+    )
 }
 
 #[cfg(test)]
@@ -1151,22 +886,6 @@ mod tests {
         );
     }
 
-    /// A page steps by its own source's bound, so the next one neither overlaps the
-    /// previous page nor leaves a gap.
-    #[test]
-    fn a_page_steps_by_its_sources_bound() {
-        assert_eq!(MODRINTH_PAGE_SIZE, 100);
-        assert_eq!(CURSEFORGE_PAGE_SIZE, 50);
-
-        let form = SearchForm {
-            page: 3,
-            ..SearchForm::default()
-        };
-        let params = curseforge_search_params(RemoteKind::Mods, &form);
-        assert_eq!(params["pageSize"], json!(CURSEFORGE_PAGE_SIZE));
-        assert_eq!(params["index"], json!(2 * CURSEFORGE_PAGE_SIZE));
-    }
-
     #[test]
     fn a_chip_reads_the_catalogues_word_for_its_slug() {
         assert_eq!(
@@ -1200,37 +919,23 @@ mod tests {
     }
 
     #[test]
-    fn a_categories_answer_that_carries_no_list_is_a_failure() {
-        assert!(parse_categories(RemoteKind::Mods, Platform::Modrinth, &json!({})).is_none());
-        assert!(parse_categories(RemoteKind::Mods, Platform::CurseForge, &json!({})).is_none());
-    }
-
-    #[test]
     fn empty_or_missing_icon_url_falls_back_without_spinning() {
-        let modrinth_hit = json!({
-            "project_id": "badoptimizations",
-            "slug": "badoptimizations",
-            "project_type": "mod",
-            "title": "BadOptimizations",
-            "author": "thosea",
-            "description": "Optimization mod",
-            "icon_url": "",
-        });
-        let built = modrinth_card(&modrinth_hit, RemoteKind::Mods).expect("modrinth card");
+        let hit = SearchHit {
+            id: "badoptimizations".into(),
+            url: "https://modrinth.com/mod/badoptimizations".into(),
+            title: "BadOptimizations".into(),
+            author: "thosea".into(),
+            description: "Optimization mod".into(),
+            icon_url: None,
+            loaders: vec!["fabric".into()],
+            game_versions: vec!["1.20.1".into()],
+        };
+        let built = hit_to_card(Platform::Modrinth, RemoteKind::Mods, hit);
         assert!(built.card.icon_url.is_none());
 
         let finished = finish_card(false, built.card);
         assert!(!finished.icon_loading);
         assert_eq!(finished.icon, unknown_icon());
-
-        let curseforge_entry = json!({
-            "id": 12345,
-            "name": "NoIcon",
-            "summary": "No logo",
-            "logo": { "url": "   " },
-        });
-        let cf_built = curseforge_card(&curseforge_entry).expect("curseforge card");
-        assert!(cf_built.card.icon_url.is_none());
 
         // Even if a PendingCard arrives with an empty icon_url directly, it must
         // settle on the fallback icon instead of spinning indefinitely.

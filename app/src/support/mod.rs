@@ -4,6 +4,7 @@
 
 //! Process, OS, text and request plumbing shared by the app's layers.
 
+pub(crate) mod channel;
 pub(crate) mod formatting;
 pub(crate) mod generation;
 pub(crate) mod html_to_markdown;

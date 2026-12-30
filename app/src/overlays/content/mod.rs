@@ -25,7 +25,6 @@ pub(crate) mod remote;
 pub mod resourcepacks_panel;
 pub mod save_details_panel;
 pub mod saves_panel;
-mod shell;
 pub mod version_picker;
 pub mod versions;
 pub mod world_map;

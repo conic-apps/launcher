@@ -17,6 +17,7 @@
 mod bootstrap;
 mod instances;
 mod launcher;
+mod migrate;
 mod minecraft;
 mod platform;
 
@@ -27,6 +28,7 @@ use once_cell::sync::Lazy;
 pub use bootstrap::{LocationOverrides, bootstrap_path, load_overrides, save_overrides};
 pub use instances::InstancesLocation;
 pub use launcher::LauncherLocation;
+pub use migrate::migrate_directory;
 pub use minecraft::{
     MinecraftLocation, ProfilesOutcome, ProfilesPolicy, ensure_launcher_profiles_at,
 };

@@ -334,7 +334,7 @@ pub fn command_palette(
 mod tests {
     use super::*;
     use crate::overlays::command_palette::{ActionKind, EmptyKind, SectionKind, TitleKind};
-    use crate::screens::Screen;
+    use crate::shared::Screen;
 
     fn instance(id: &str, name: &str) -> Instance {
         Instance {

@@ -160,6 +160,5 @@ pub mod music_player;
 pub mod news;
 pub mod notifications;
 pub mod overlay_panel;
-mod services_bridge;
 pub mod settings;
 pub mod state;

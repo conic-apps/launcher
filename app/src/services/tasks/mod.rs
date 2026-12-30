@@ -433,29 +433,12 @@ pub enum Message {
 }
 
 /// The one channel the centre reports into.
-///
-/// A `Subscription` is built from a function, so the stream cannot be a receiver
-/// the app holds: the sending end is a static and the receiving end is taken out of
-/// its slot by the builder. The recipe's identity is the builder's function
-/// pointer, so iced builds the stream once — which is why taking it here is safe.
-static EVENT_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<TaskEvent>> =
-    std::sync::OnceLock::new();
-static EVENT_RECEIVER: std::sync::Mutex<
-    Option<futures::channel::mpsc::UnboundedReceiver<TaskEvent>>,
-> = std::sync::Mutex::new(None);
+static EVENTS: crate::support::channel::EventChannel<TaskEvent> =
+    crate::support::channel::EventChannel::new();
 
 /// The sink the task centre reports through.
 pub fn sink() -> shared::task::TaskSink {
-    let sender = EVENT_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = EVENT_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    });
-    let sender = sender.clone();
+    let sender = EVENTS.sender().clone();
 
     std::sync::Arc::new(move |event| {
         let _ = sender.unbounded_send(event);
@@ -464,16 +447,7 @@ pub fn sink() -> shared::task::TaskSink {
 
 /// Every event the centre reports, as one stream.
 pub fn subscription() -> iced::Subscription<Message> {
-    iced::Subscription::run(|| {
-        let receiver = EVENT_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
-
-        futures::stream::unfold(receiver, |state| async move {
-            let mut receiver = state?;
-            let event = futures::StreamExt::next(&mut receiver).await?;
-
-            Some((Message::Event(event), Some(receiver)))
-        })
-    })
+    EVENTS.subscription().map(Message::Event)
 }
 
 #[cfg(test)]

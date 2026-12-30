@@ -99,7 +99,7 @@ pub const SECTION_ICONS: [&str; 8] = [
 /// The body's scroller, for the caller's scroll-to task.
 pub const BODY_ID: &str = "settings-body";
 
-const TRANSITION: Duration = Duration::from_millis(600);
+pub(crate) const TRANSITION: Duration = Duration::from_millis(600);
 const FADE: Duration = Duration::from_millis(300);
 
 /// One row of the sidebar.

@@ -546,7 +546,7 @@ pub fn from_shared(
         .collect();
 
     AccountSummary::new()
-        .top(crate::screens::game::TITLE_BAR_HEIGHT)
+        .top(crate::window::title_bar::HEIGHT)
         .window_size(shared.window_size)
         .visible(open)
         .has_account(accounts.has_account())
@@ -640,47 +640,6 @@ fn year_month_day(month: i32, day: i32, year: i32) -> String {
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color
-}
-
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-use iced::Task;
-
-impl Overlays {
-    /// The account chip's menu: navigation between the account panels, choosing
-    /// another current account, and the add-account overlay.
-    pub(crate) fn account_summary(
-        &mut self,
-        message: crate::overlays::account_summary::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        use crate::overlays::account_summary::Message as Menu;
-
-        match message {
-            Menu::Close => {
-                self.account_panels.summary_open = false;
-
-                Task::none()
-            }
-            Menu::Details => {
-                self.account_panels.summary_open = false;
-                self.account_panels.details_open = true;
-
-                let task = self.account_panels.details.open(&mut *cx.shared);
-
-                task.map(|inner| ShellMessage::Overlays(OverlayMessage::Details(inner)))
-            }
-            Menu::SelectAccount(key) => {
-                self.account_panels.summary_open = false;
-                self.account_panels.pending_selection = Some(key);
-
-                Task::none()
-            }
-            Menu::AddAccount => self.open_account_add(cx),
-        }
-    }
 }
 
 #[cfg(test)]
