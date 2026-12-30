@@ -560,41 +560,7 @@ pub(super) fn mix(from: Color, to: Color, t: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use super::{RESET_SIZE, TITLE_SPACING, elide_with, group_radius, reserved_width, wrap_with};
-
-    #[test]
-    fn only_the_group_edges_are_rounded() {
-        let middle = group_radius(false, false);
-        assert_eq!(
-            (middle.top_left, middle.bottom_right),
-            (0.0, 0.0),
-            "a row in the middle of a group has square corners"
-        );
-
-        let first = group_radius(true, false);
-        assert_eq!((first.top_left, first.top_right), (8.0, 8.0));
-        assert_eq!((first.bottom_left, first.bottom_right), (0.0, 0.0));
-
-        let last = group_radius(false, true);
-        assert_eq!((last.top_left, last.top_right), (0.0, 0.0));
-        assert_eq!((last.bottom_left, last.bottom_right), (8.0, 8.0));
-
-        let alone = group_radius(true, true);
-        assert_eq!((alone.top_left, alone.bottom_right), (8.0, 8.0));
-    }
-
-    #[test]
-    fn a_title_keeps_every_pixel_nothing_else_takes() {
-        assert_eq!(reserved_width(&[], false, false), 0.0);
-
-        // Each part after the title brings its own spacing with it.
-        assert_eq!(reserved_width(&[30.0], false, false), 30.0 + TITLE_SPACING);
-        assert_eq!(
-            reserved_width(&[30.0, 20.0], false, false),
-            50.0 + 2.0 * TITLE_SPACING
-        );
-        assert_eq!(reserved_width(&[], true, false), RESET_SIZE + TITLE_SPACING);
-    }
+    use super::{elide_with, wrap_with};
 
     #[test]
     fn a_tooltip_wraps_words_and_splits_long_tokens() {

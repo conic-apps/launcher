@@ -364,26 +364,6 @@ mod tests {
     }
 
     #[test]
-    fn each_screen_selects_its_own_glyph_and_accent() {
-        let waiting = render(Screen::Waiting, &palette(), &messages());
-        let success = render(Screen::Success, &palette(), &messages());
-        let failure = render(Screen::Failure, &palette(), &messages());
-        for (screen, page) in [
-            (Screen::Waiting, &waiting),
-            (Screen::Success, &success),
-            (Screen::Failure, &failure),
-        ] {
-            assert!(
-                page.contains(&format!(r#"data-screen="{}""#, screen.name())),
-                "{page}"
-            );
-        }
-        assert!(success.contains("M416 128 192 384l-96-96"));
-        assert!(failure.contains("M85.57 446.25h340.86"));
-        assert!(waiting.contains("M24 4A20 20 0 1 1 10.31 9.42"));
-    }
-
-    #[test]
     fn text_is_escaped_into_the_element_body() {
         let page = render(Screen::Waiting, &palette(), &messages());
         assert!(

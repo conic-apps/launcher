@@ -47,8 +47,6 @@ use shared::task::TaskId;
 use uuid::Uuid;
 
 use crate::services::accounts;
-#[cfg(test)]
-use crate::shared::Screen;
 use crate::shared::{Dialog, Shared};
 
 /// How much of the card background's left is faded to transparent, which the
@@ -398,25 +396,6 @@ impl DialogState {
         }
     }
 
-    /// Whether the window must stay open for the prompt.
-    ///
-    /// Closing on the launch screen would abandon an install, a download or a
-    /// launch, so that is the one place the prompt is raised; a request while it
-    /// is already up is the exit's own close, and it must not ask twice.
-    #[cfg(test)]
-    pub fn close_requested(&mut self, shared: &mut Shared) -> bool {
-        if shared.dialogs.open == Some(Dialog::ConfirmQuitApp) {
-            return false;
-        }
-        if shared.navigation.current != Screen::Launch {
-            return false;
-        }
-
-        shared.dialogs.confirm_quit();
-
-        true
-    }
-
     /// Raises the cancel prompt for a task that has run long enough to ask;
     /// confirming reports its id as [`Message::StopTask`].
     pub fn raise_cancel_task(&mut self, shared: &mut Shared, id: TaskId) {
@@ -693,6 +672,7 @@ pub(crate) fn decode_background(path: &std::path::Path) -> Option<Handle> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::Screen;
     use instance::{InstanceConfig, InstanceRuntime};
 
     fn shared() -> Shared {
@@ -712,24 +692,6 @@ mod tests {
             },
             ..Instance::default()
         }
-    }
-
-    #[test]
-    fn the_close_request_asks_only_while_a_launch_would_be_abandoned() {
-        let mut shared = shared();
-        let mut dialogs = DialogState::new();
-
-        // The game screen closes at once: nothing is running there.
-        assert!(!dialogs.close_requested(&mut shared));
-        assert!(!shared.dialogs.any());
-
-        shared.navigation.navigate(Screen::Launch);
-
-        assert!(dialogs.close_requested(&mut shared));
-        assert_eq!(shared.dialogs.open, Some(Dialog::ConfirmQuitApp));
-        // The exit's own close comes back through the same request and must not
-        // ask a second time.
-        assert!(!dialogs.close_requested(&mut shared));
     }
 
     #[test]
@@ -925,24 +887,10 @@ mod tests {
         let generation = dialogs.begin_leave(Dialog::ConfirmCancelTask);
         shared.dialogs.close();
 
-        let view = dialogs.view(&shared);
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
-        drop(view);
-
         // A newer close's timer must not unmount the dialog it did not start.
         dialogs.settle_leave(generation.wrapping_add(1));
         assert!(dialogs.leaving.is_some());
         dialogs.settle_leave(generation);
         assert!(dialogs.leaving.is_none());
-    }
-
-    #[test]
-    fn the_layer_draws_a_full_window() {
-        let shared = shared();
-        let dialogs = DialogState::new();
-
-        let view = dialogs.view(&shared);
-
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
     }
 }

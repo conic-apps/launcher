@@ -16,9 +16,6 @@ use super::{
 const TOAST_WIDTH: f32 = 320.0;
 const TOAST_MARGIN: f32 = 16.0;
 
-#[cfg(test)]
-const TASK_TOAST_PITCH: f32 = 84.0;
-
 /// The floating previews in the window's top-right corner. Expiry leaves the
 /// centre untouched.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -43,16 +40,6 @@ impl NotificationToasts {
     pub fn notifications(mut self, notifications: Vec<NotificationItem>) -> Self {
         self.notifications = notifications;
         self
-    }
-
-    /// The bottom of the task stack, and so the top of the notice stack.
-    #[cfg(test)]
-    pub fn notice_offset(&self) -> f32 {
-        if self.tasks.is_empty() {
-            TOAST_MARGIN
-        } else {
-            TOAST_MARGIN + self.tasks.len() as f32 * TASK_TOAST_PITCH - 8.0 + 8.0
-        }
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
@@ -100,27 +87,5 @@ impl NotificationToasts {
             .align_x(alignment::Horizontal::Right)
             .align_y(alignment::Vertical::Top)
             .into()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::graphics::theme::Flavor;
-
-    #[test]
-    fn the_previews_stack_tasks_first() {
-        let toasts = NotificationToasts::new()
-            .tasks(vec![TaskItem::new(1), TaskItem::new(2)])
-            .notifications(vec![NotificationItem::new(3).body("Done")]);
-
-        assert_eq!(
-            toasts.notice_offset(),
-            TOAST_MARGIN + 2.0 * TASK_TOAST_PITCH - 8.0 + 8.0
-        );
-        let view: Element<'_, Message> = toasts.view(Tokens::new(Flavor::Mocha, false));
-        let size = view.as_widget().size_hint();
-        assert_eq!(size.width, Length::Fill);
-        assert_eq!(size.height, Length::Fill);
     }
 }

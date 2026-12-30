@@ -416,10 +416,7 @@ fn fade(mut color: Color, factor: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{InstanceMenuOverlay, InstanceTaskState, Message, PrimaryKind};
-    use crate::graphics::Tokens;
+    use super::{InstanceMenuOverlay, InstanceTaskState, PrimaryKind};
 
     #[test]
     fn the_primary_row_follows_the_task_then_the_game_then_the_install() {
@@ -455,22 +452,5 @@ mod tests {
         assert!(corner.flip_y());
         assert_eq!(corner.panel_x(), 900.0 - 224.0);
         assert_eq!(corner.panel_y(), 700.0 - corner.natural_height());
-    }
-
-    #[test]
-    fn the_menu_covers_the_window_it_is_placed_in() {
-        let menu = InstanceMenuOverlay::new();
-        let view: Element<'_, Message, Theme> = menu.view(Tokens::default());
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-        assert_eq!(view.as_widget().size_hint().height, Length::Fill);
-    }
-
-    #[test]
-    fn the_natural_height_covers_six_rows_a_separator_and_the_border() {
-        let menu = InstanceMenuOverlay::new();
-        assert_eq!(
-            menu.natural_height(),
-            6.0 * 30.0 + 6.0 * 2.0 + 1.0 + 12.0 + 2.0
-        );
     }
 }

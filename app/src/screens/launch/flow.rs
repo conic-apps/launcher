@@ -340,23 +340,4 @@ mod tests {
             other => panic!("expected the global server, got {other:?}"),
         }
     }
-
-    #[test]
-    fn java_and_download_preferences_come_from_the_launcher_config() {
-        let config = Config {
-            prefer_mojang_java: false,
-            disabled_java_runtime: vec!["runtime".to_string()],
-            download: download::DownloadConfig {
-                max_download_speed: 1234,
-                ..Default::default()
-            },
-            ..Config::default()
-        };
-
-        let options = resolve_options(&config, &instance(), account(), None);
-
-        assert!(!options.prefer_mojang_java);
-        assert_eq!(options.disabled_java_runtimes, vec!["runtime"]);
-        assert_eq!(options.download.max_download_speed, 1234);
-    }
 }

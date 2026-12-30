@@ -961,7 +961,7 @@ mod tests {
         Message as Drawer, accessibility, audio, download, game, general, jvm,
     };
     use crate::shared::Shared;
-    use iced::{Element, Task};
+    use iced::Task;
 
     struct TestBinding {
         inner: SettingsBinding,
@@ -986,10 +986,6 @@ mod tests {
         fn update(&mut self, message: Message, shared: &mut Shared) -> Task<Message> {
             self.inner.update(message, shared, &mut self.dropdown)
         }
-
-        fn view<'a>(&'a self, shared: &'a Shared) -> Element<'a, Message> {
-            self.inner.view(shared, &self.dropdown)
-        }
     }
 
     fn binding() -> (Shared, TestBinding) {
@@ -999,15 +995,6 @@ mod tests {
             dropdown: Dropdown::default(),
         };
         (shared, binding)
-    }
-
-    /// The drawer's eight titles are in order.
-    #[test]
-    fn the_drawer_carries_the_eight_titles() {
-        use crate::localization::settings::overlay as text;
-
-        assert_eq!(text::general(), "General");
-        assert_eq!(text::about(), "About");
     }
 
     /// A language pick writes the config and arms a save window.
@@ -1115,18 +1102,6 @@ mod tests {
         assert_eq!(shared.config.download.max_download_speed, 0);
     }
 
-    /// The follow-system row outlines the flavour the platform resolved.
-    #[test]
-    fn following_the_system_outlines_the_resolved_flavour() {
-        let (mut shared, binding) = binding();
-        shared.config.appearance.theme_follow_system = true;
-        shared.config.appearance.theme = "Mocha".to_owned();
-        shared.tokens = crate::services::config::tokens_for(&shared.config);
-
-        let view = binding.view(&shared);
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
-    }
-
     /// Disabling a runtime adds it once; enabling it takes it back out.
     #[test]
     fn the_java_switch_writes_the_disabled_list() {
@@ -1180,17 +1155,6 @@ mod tests {
 
         let _task = binding.update(Message::Drawer(Drawer::Closed), &mut shared);
         assert!(!binding.is_open());
-    }
-
-    /// An open drawer fills its width; the eight sections and the footer build
-    /// against one config.
-    #[test]
-    fn an_open_drawer_builds_every_section() {
-        let (shared, mut binding) = binding();
-        binding.open_settings();
-        let view = binding.view(&shared);
-
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
     }
 
     #[test]

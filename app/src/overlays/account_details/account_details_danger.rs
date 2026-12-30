@@ -56,18 +56,3 @@ pub enum Message {
     /// Raises the confirmation dialog.
     Delete,
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Theme};
-
-    use super::{AccountDetailsDanger, Message};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn the_danger_card_builds() {
-        let card = AccountDetailsDanger::new();
-        let element: Element<'_, Message, Theme> = card.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, iced::Length::Fill);
-    }
-}

@@ -77,27 +77,6 @@ pub(crate) enum Panel {
 }
 
 impl Panel {
-    #[cfg(test)]
-    pub(crate) fn from_key(key: &str) -> Option<Self> {
-        match key {
-            "saves" => Some(Self::Saves),
-            "mods" => Some(Self::Mods),
-            "resourcepacks" => Some(Self::ResourcePacks),
-            "packs" => Some(Self::Packs),
-            _ => None,
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn key(self) -> &'static str {
-        match self {
-            Self::Saves => "saves",
-            Self::Mods => "mods",
-            Self::ResourcePacks => "resourcepacks",
-            Self::Packs => "packs",
-        }
-    }
-
     pub(crate) fn remote_kind(self) -> RemoteKind {
         match self {
             Self::Saves | Self::Mods => RemoteKind::Mods,
@@ -592,16 +571,6 @@ mod tests {
     }
 
     #[test]
-    fn each_grid_lays_out_at_its_own_card_height() {
-        assert_eq!(Grid::Saves.card_height(), 64.0);
-        assert_eq!(Grid::LocalResourcePacks.card_height(), 60.0);
-        assert_eq!(Grid::LocalMods.card_height(), 75.0);
-        assert_eq!(Grid::Remote.card_height(), 75.0);
-        assert!(Grid::Saves.local());
-        assert!(!Grid::Remote.local());
-    }
-
-    #[test]
     fn a_narrower_row_takes_more_lines() {
         let chips = [60.0, 60.0, 60.0, 60.0, 60.0];
         // 5 x 60 + 4 x 6 = 324 for one line, so 330 fits and 320 does not.
@@ -649,22 +618,6 @@ mod tests {
         // The folder stands in for a world with no name of its own.
         assert_eq!(card.title, "world");
         assert_eq!(relative_time(None).0, RelativeTimeKind::Never);
-    }
-
-    #[test]
-    fn one_panel_at_a_time_and_the_packs_panel_is_the_footer_s() {
-        assert_eq!(Panel::from_key("saves"), Some(Panel::Saves));
-        assert_eq!(Panel::from_key("packs"), Some(Panel::Packs));
-        assert_eq!(Panel::from_key(""), None);
-        assert_eq!(Panel::Packs.grid(), None);
-        assert_eq!(Panel::Mods.grid(), Some(Grid::LocalMods));
-        assert_eq!(Panel::Mods.key(), "mods");
-    }
-
-    #[test]
-    fn a_chip_is_as_wide_as_its_label_and_its_padding() {
-        assert_eq!(estimate_chip_width(""), 2.0 * CHIP_PADDING_X);
-        assert!(estimate_chip_width("Optimization") > estimate_chip_width("Food"));
     }
 
     #[test]

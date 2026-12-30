@@ -249,16 +249,6 @@ impl<'a> NotificationRow<'a> {
         self
     }
 
-    /// The distance the caller's animation uses.
-    #[cfg(test)]
-    pub fn travel(&self) -> f32 {
-        if self.slide_on_exit || self.clearing {
-            self.slide_distance
-        } else {
-            0.0
-        }
-    }
-
     /// The body's press runs the notice's action; the dismiss's press drops the
     /// notice (the caller decides whether only the preview goes).
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
@@ -482,20 +472,5 @@ impl<'a> NotificationToast<'a> {
         .closing(item.closing)
         .leave(PREVIEW_LEAVE, Message::NotificationExpire(item.id))
         .into()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_centre_row_does_not_slide_but_a_toast_does() {
-        let item = NotificationItem::new(1);
-        let row = NotificationRow::new(&item).slide_on_exit(false);
-        let toast = NotificationRow::new(&item);
-
-        assert_eq!(row.travel(), 0.0);
-        assert_eq!(toast.travel(), 24.0);
     }
 }

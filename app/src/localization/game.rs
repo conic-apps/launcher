@@ -127,27 +127,6 @@ pub mod game_install_text {
         "Downloading Java {0}/{1}",           // en_us
     ];
 
-    #[cfg(test)]
-    pub fn downloading_dependencies() -> &'static str {
-        pick(&TABLE_DOWNLOADING_DEPENDENCIES, active())
-    }
-
-    #[cfg(test)]
-    static TABLE_DOWNLOADING_DEPENDENCIES: [&str; Lang::COUNT] = [
-        "下载依赖库",                            // zh_cn
-        "下載相依元件",                          // zh_tw
-        "依存関係をダウンロード中",              // ja_jp
-        "종속성 다운로드 중",                    // ko_kr
-        "Abhängigkeiten werden heruntergeladen", // de_de
-        "Téléchargement des dépendances",        // fr_fr
-        "Descargando dependencias",              // es_es
-        "Baixando dependências",                 // pt_br
-        "Загрузка зависимостей",                 // ru_ru
-        "Bağımlılıklar indiriliyor",             // tr_tr
-        "Pobieranie zależności",                 // pl_pl
-        "Downloading dependencies",              // en_us
-    ];
-
     pub fn downloading_installer() -> &'static str {
         pick(&TABLE_DOWNLOADING_INSTALLER, active())
     }
@@ -203,27 +182,6 @@ pub mod game_install_text {
         "İndirme hazırlanıyor",          // tr_tr
         "Przygotowywanie pobierania",    // pl_pl
         "Preparing download",            // en_us
-    ];
-
-    #[cfg(test)]
-    pub fn running_installer() -> &'static str {
-        pick(&TABLE_RUNNING_INSTALLER, active())
-    }
-
-    #[cfg(test)]
-    static TABLE_RUNNING_INSTALLER: [&str; Lang::COUNT] = [
-        "运行 {0} installer：{1}",                  // zh_cn
-        "正在執行 {0} 安裝程式：{1}",               // zh_tw
-        "{0} のインストーラーを実行中: {1}",        // ja_jp
-        "{0} 인스톨러 실행 중: {1}",                // ko_kr
-        "{0}-Installer wird ausgeführt: {1}",       // de_de
-        "Exécution de l'installateur de {0} : {1}", // fr_fr
-        "Ejecutando el instalador de {0}: {1}",     // es_es
-        "Executando o instalador de {0}: {1}",      // pt_br
-        "Запуск установщика {0}: {1}",              // ru_ru
-        "{0} kurulum programı çalıştırılıyor: {1}", // tr_tr
-        "Uruchamianie instalatora {0}: {1}",        // pl_pl
-        "Running {0} installer: {1}",               // en_us
     ];
 
     pub fn verifying_game_files() -> &'static str {

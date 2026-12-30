@@ -370,17 +370,6 @@ impl<'a> SaveDetailsPanel<'a> {
         }
     }
 
-    /// The chips split into rows of at most `per_row`, a wrap a `view` does not
-    /// do.
-    #[cfg(test)]
-    pub fn pill_rows(&self, per_row: usize) -> Vec<&'a [SaveChip]> {
-        if per_row == 0 {
-            return Vec::new();
-        }
-
-        self.detail.chips.chunks(per_row).collect()
-    }
-
     pub fn view(&self) -> Element<'a, Message> {
         let tokens = self.tokens;
         let detail = self.detail;
@@ -641,96 +630,5 @@ fn with_alpha(color: Color, alpha: f32) -> Color {
     Color {
         a: color.a * alpha,
         ..color
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{PillTone, SaveChip, SaveChipKind, SaveDetail, SaveDetailsPanel, SavePill};
-    use crate::graphics::Tokens;
-    use crate::overlays::content::model::GameMode;
-
-    fn chip(kind: SaveChipKind, text: &str) -> SaveChip {
-        SaveChip {
-            kind,
-            text: text.to_owned(),
-        }
-    }
-
-    #[test]
-    fn a_game_mode_keeps_its_own_key_as_the_tone() {
-        let survival = chip(SaveChipKind::GameMode(GameMode::Survival), "Survival");
-
-        assert_eq!(
-            SaveDetailsPanel::pill_tone(&survival),
-            PillTone::GameMode(GameMode::Survival)
-        );
-        assert_eq!(
-            SaveDetailsPanel::pill_tone(&chip(SaveChipKind::Cheats, "On")),
-            PillTone::Cheats
-        );
-    }
-
-    #[test]
-    fn only_the_version_pill_carries_a_caption() {
-        assert_eq!(
-            SaveDetailsPanel::pill_label(&chip(SaveChipKind::Version, "1.21.1")),
-            "Version"
-        );
-        assert_eq!(
-            SaveDetailsPanel::pill_label(&chip(SaveChipKind::Cheats, "On")),
-            ""
-        );
-    }
-
-    #[test]
-    fn only_the_folder_pill_has_a_glyph() {
-        assert_eq!(
-            SaveDetailsPanel::pill_icon(&chip(SaveChipKind::Folder, "saves")),
-            "folder-outline"
-        );
-        assert_eq!(
-            SaveDetailsPanel::pill_icon(&chip(SaveChipKind::Version, "1")),
-            ""
-        );
-    }
-
-    #[test]
-    fn the_six_coloured_tones_fill_and_the_rest_sit_on_surface_zero() {
-        let tokens = Tokens::default();
-
-        for tone in [
-            PillTone::GameMode(GameMode::Survival),
-            PillTone::GameMode(GameMode::Creative),
-            PillTone::GameMode(GameMode::Adventure),
-            PillTone::GameMode(GameMode::Spectator),
-            PillTone::Cheats,
-            PillTone::Version,
-        ] {
-            assert!(
-                SavePill::new(tokens, "x").tone(tone).filled(),
-                "{tone:?} should fill"
-            );
-        }
-
-        assert!(!SavePill::new(tokens, "x").tone(PillTone::Neutral).filled());
-        assert!(!SavePill::new(tokens, "x").filled());
-    }
-
-    #[test]
-    fn the_chips_chunk_into_the_rows_the_caller_wraps() {
-        let detail = SaveDetail {
-            chips: vec![
-                chip(SaveChipKind::GameMode(GameMode::Survival), "Survival"),
-                chip(SaveChipKind::Cheats, "On"),
-                chip(SaveChipKind::Version, "1.21.1"),
-            ],
-            ..SaveDetail::default()
-        };
-        let panel = SaveDetailsPanel::new(Tokens::default(), &detail);
-
-        assert_eq!(panel.pill_rows(2).len(), 2);
-        assert_eq!(panel.pill_rows(2)[1].len(), 1);
-        assert!(panel.pill_rows(0).is_empty());
     }
 }

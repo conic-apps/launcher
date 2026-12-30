@@ -1450,36 +1450,6 @@ pub fn binding_message(message: Message) -> crate::services::music::Message {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::graphics::theme::Flavor;
-
-    fn tokens() -> Tokens {
-        Tokens::new(Flavor::Mocha, false)
-    }
-
-    #[test]
-    fn a_closed_panel_draws_nothing() {
-        let panel = MusicPlayerOverlay::new();
-
-        assert!(!panel.open);
-        let _: Element<'_, Message> = panel.view(tokens());
-    }
-
-    #[test]
-    fn every_control_produces_its_own_message() {
-        let panel = MusicPlayerOverlay::new()
-            .open(true)
-            .playing(true)
-            .seekable(true)
-            .playlist_open(true)
-            .tracks(vec!["one".into(), "two".into()])
-            .current_index(Some(1));
-
-        let _: Element<'_, Message> = panel.view(tokens());
-        assert_eq!(
-            panel.playlist_height(),
-            2.0 * PLAYLIST_PADDING + PLAYLIST_INSET + 2.0 * PLAYLIST_ROW_HEIGHT
-        );
-    }
 
     #[test]
     fn the_empty_playlist_keeps_its_own_height() {
@@ -1488,24 +1458,6 @@ mod tests {
         assert_eq!(
             panel.playlist_height(),
             2.0 * PLAYLIST_PADDING + PLAYLIST_EMPTY_HEIGHT
-        );
-    }
-
-    #[test]
-    fn card_and_playlist_share_the_same_width() {
-        let panel = MusicPlayerOverlay::new()
-            .open(true)
-            .playlist_open(true)
-            .window_height(600.0);
-        let tokens = tokens();
-
-        assert_eq!(
-            panel.card(tokens).as_widget().size().width,
-            Length::Fixed(CARD_WIDTH)
-        );
-        assert_eq!(
-            panel.playlist(tokens).as_widget().size().width,
-            Length::Fixed(CARD_WIDTH)
         );
     }
 

@@ -155,27 +155,6 @@ impl<Message> BackToTop<Message> {
         self
     }
 
-    /// Whether the button is revealed and interactive.
-    #[cfg(test)]
-    pub fn shown(mut self, shown: bool) -> Self {
-        self.shown = shown;
-        self
-    }
-
-    /// Normalized scroll progress (`0.0..=1.0`) drawn along the ring.
-    #[cfg(test)]
-    pub fn progress(mut self, progress: f32) -> Self {
-        self.progress = progress.clamp(0.0, 1.0);
-        self
-    }
-
-    /// Flips the chevron downward when returning to the previous position.
-    #[cfg(test)]
-    pub fn flipped(mut self, flipped: bool) -> Self {
-        self.flipped = flipped;
-        self
-    }
-
     /// The message emitted when clicked.
     pub fn on_press(mut self, message: Message) -> Self {
         self.on_press = Some(message);
@@ -339,26 +318,7 @@ fn fade(mut color: Color, factor: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length};
-
-    use super::{BackToTop, ScrollBackState, THRESHOLD};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn back_to_top_fills_overlay_for_corner_anchoring() {
-        let hidden: Element<'_, ()> = BackToTop::new(Tokens::default()).shown(false).view();
-        assert_eq!(hidden.as_widget().size_hint().width, Length::Fill);
-        assert_eq!(hidden.as_widget().size_hint().height, Length::Fill);
-
-        let shown: Element<'_, ()> = BackToTop::new(Tokens::default())
-            .shown(true)
-            .progress(0.5)
-            .flipped(true)
-            .on_press(())
-            .view();
-        assert_eq!(shown.as_widget().size_hint().width, Length::Fill);
-        assert_eq!(shown.as_widget().size_hint().height, Length::Fill);
-    }
+    use super::{ScrollBackState, THRESHOLD};
 
     #[test]
     fn scroll_back_state_saves_and_restores_previous_position() {

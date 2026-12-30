@@ -143,24 +143,3 @@ fn alpha(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::Length;
-
-    use super::{ICON, TILE, TitleBarActionButton};
-    use crate::graphics::Tokens;
-
-    /// The glyph is 18px inside the 28px tile: a glyph stretched to the tile reads
-    /// as a different icon.
-    #[test]
-    fn the_glyph_is_eighteen_pixels_inside_a_twenty_eight_pixel_tile() {
-        let view: iced::Element<'_, ()> =
-            TitleBarActionButton::<()>::new(Tokens::default(), "settings").view();
-        let hint = view.as_widget().size_hint();
-
-        assert_eq!(hint.width, Length::Fixed(TILE));
-        assert_eq!(hint.height, Length::Fixed(TILE));
-        assert_eq!(ICON, 18.0);
-    }
-}

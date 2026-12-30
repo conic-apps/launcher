@@ -483,37 +483,3 @@ fn fade(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color
 }
-
-#[cfg(test)]
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Message {
-    /// A filter chip was pressed.
-    ChipClicked,
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length};
-
-    use super::{FilterRow, Message, NewsChip, NewsFilterRow, NewsSearchPanel};
-    use crate::graphics::theme::Tokens;
-
-    #[test]
-    fn the_search_panel_keeps_its_gap_below_the_fill() {
-        let panel = NewsSearchPanel::new(Tokens::default());
-        let view: Element<'_, Message> = panel.view();
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// A row reports the key it was built with, whatever its label says.
-    #[test]
-    fn a_row_reports_its_own_key_with_the_chip_value() {
-        let chips = [NewsChip::new("2024", "2024")];
-        let row = NewsFilterRow::<Message>::new(Tokens::default(), FilterRow::Year)
-            .chips(&chips)
-            .on_clicked(|_row, _value| Message::ChipClicked);
-
-        assert_eq!(row.row_key, FilterRow::Year);
-    }
-}

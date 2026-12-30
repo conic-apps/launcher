@@ -222,27 +222,3 @@ pub fn install_window_hooks() {
         // Nothing beyond the window handle on the other platforms.
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn quit_receiver_is_ready_before_first_send() {
-        let mut receiver = QUIT
-            .take_receiver()
-            .expect("quit receiver should be initialized");
-        send_quit();
-        assert_eq!(receiver.try_recv(), Ok(()));
-    }
-
-    #[test]
-    fn focus_receiver_is_ready_before_first_send() {
-        let mut receiver = FOCUS
-            .take_receiver()
-            .expect("focus receiver should be initialized");
-        request_focus();
-        assert_eq!(receiver.try_recv(), Ok(()));
-    }
-}

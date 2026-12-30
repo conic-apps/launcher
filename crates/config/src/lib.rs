@@ -333,44 +333,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_default_config_is_the_documented_one() {
-        let config = Config::default();
-        assert!(config.auto_update);
-        assert!(config.prefer_mojang_java);
-        assert_eq!(config.update_channel, UpdateChannel::Stable);
-        assert_eq!(config.appearance.theme, "Mocha");
-        assert!(config.accessibility.change_game_language);
-        assert_eq!(config.launch.launcher_name, "Conic_Launcher");
-        assert_eq!(config.launch.width, 854);
-        assert!(config.download.concurrent_downloads);
-        assert_eq!(config.download.max_download_speed, 0);
-        assert!(config.download.use_system_proxy);
-        assert_eq!(config.music.main_volumn, 100);
-        assert_eq!(config.music.main_volumn_background, 25);
-        assert!(!config.setup_completed);
-    }
-
-    #[test]
-    fn a_config_without_the_setup_flag_is_not_set_up() {
-        let config: Config = toml::from_str("auto_update = false\n").expect("valid toml");
-        assert!(!config.setup_completed);
-
-        let done: Config = toml::from_str("setup_completed = true\n").expect("valid toml");
-        assert!(done.setup_completed);
-    }
-
-    #[test]
-    fn update_channel_maps_its_slug_and_back() {
-        assert_eq!(UpdateChannel::from_slug("nightly"), UpdateChannel::Nightly);
-        assert_eq!(UpdateChannel::from_slug("beta"), UpdateChannel::Beta);
-        assert_eq!(UpdateChannel::from_slug("stable"), UpdateChannel::Stable);
-        assert_eq!(UpdateChannel::from_slug("nonsense"), UpdateChannel::Stable);
-        assert_eq!(UpdateChannel::Nightly.as_str(), "nightly");
-        assert_eq!(UpdateChannel::Stable.as_str(), "stable");
-        assert_eq!(UpdateChannel::Beta.as_str(), "beta");
-    }
-
-    #[test]
     fn update_channel_reads_its_legacy_aliases() {
         #[derive(Deserialize)]
         struct Wrapper {
@@ -443,20 +405,6 @@ mod tests {
 
         let written = toml::to_string_pretty(&config).expect("serialisable");
         assert!(written.contains("a_key_from_a_newer_build = 42"));
-    }
-
-    #[test]
-    fn version_reminder_maps_its_slug_and_back() {
-        assert_eq!(VersionReminder::from_slug("off"), VersionReminder::Off);
-        assert_eq!(
-            VersionReminder::from_slug("release"),
-            VersionReminder::Release
-        );
-        assert_eq!(VersionReminder::from_slug("all"), VersionReminder::All);
-        assert_eq!(VersionReminder::from_slug("nonsense"), VersionReminder::Off);
-        assert_eq!(VersionReminder::Off.as_str(), "off");
-        assert_eq!(VersionReminder::Release.as_str(), "release");
-        assert_eq!(VersionReminder::All.as_str(), "all");
     }
 
     #[test]

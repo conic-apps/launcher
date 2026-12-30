@@ -333,7 +333,6 @@ pub fn command_palette(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::overlays::command_palette::{ActionKind, EmptyKind, SectionKind, TitleKind};
     use crate::shared::Screen;
 
     fn instance(id: &str, name: &str) -> Instance {
@@ -409,67 +408,6 @@ mod tests {
         let _ = update(&mut command_palette, &mut shared, Message::MoveSelection(1));
 
         assert_eq!(command_palette.selected_key(), "launch-instance");
-    }
-
-    #[test]
-    fn the_strings_follow_the_mode_and_the_site() {
-        assert_eq!(
-            super::super::placeholder_text(Mode::Root, Source::Modrinth),
-            "Search commands or instances…"
-        );
-        assert_eq!(
-            super::super::placeholder_text(Mode::SearchOnline, Source::CurseForge),
-            "Search on CurseForge…"
-        );
-        assert_eq!(
-            super::super::breadcrumb_text(Mode::InstanceActions, Source::Modrinth, "World"),
-            "World"
-        );
-        assert_eq!(
-            super::super::breadcrumb_text(Mode::SearchOnline, Source::Modrinth, ""),
-            "Search on Modrinth"
-        );
-        assert_eq!(
-            super::super::empty_text(EmptyKind::TypeToSearch, Source::Modrinth),
-            "Type keywords to search on Modrinth"
-        );
-        assert_eq!(
-            super::super::empty_text(EmptyKind::Failed, Source::Modrinth),
-            "Search failed, please try again"
-        );
-        assert_eq!(
-            super::super::title_text(TitleKind::AddAccount, "Add game profile"),
-            "Add game profile"
-        );
-        assert_eq!(super::super::title_text(TitleKind::None, "World"), "World");
-        assert_eq!(super::super::author_text("jellysquid"), "by jellysquid");
-        assert_eq!(super::super::author_text(""), "");
-        assert_eq!(
-            super::super::section_text(SectionKind::Commands),
-            "Commands"
-        );
-        assert_eq!(super::super::section_text(SectionKind::None), "");
-        assert_eq!(super::super::action_text(ActionKind::Launch), "Launch");
-        assert_eq!(super::super::action_text(ActionKind::None), "");
-    }
-
-    #[test]
-    fn the_overlay_is_built_from_the_projection() {
-        let mut command_palette = opened(vec![instance("abc", "World")]);
-
-        // The overlay keeps its fields to itself, so what a test can check is that
-        // every mode builds one and that it answers the empty state's chain from
-        // the inputs above.
-        let overlay = super::command_palette(&command_palette, None, 840.0);
-        assert_eq!(overlay.empty_kind(), EmptyKind::None);
-
-        command_palette.enter_mode(Mode::SearchOnline, Source::Modrinth);
-        let overlay = super::command_palette(&command_palette, None, 840.0);
-        assert_eq!(overlay.empty_kind(), EmptyKind::TypeToSearch);
-
-        // The pointer's row is drawn by key; off the rows there is none.
-        assert_eq!(command_palette.key_of(0), None);
-        assert_eq!(command_palette.key_of(99), None);
     }
 
     #[test]

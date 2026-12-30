@@ -419,7 +419,7 @@ fn with_alpha(color: Color, alpha: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use super::{LaunchData, ProgressKind, avatar_center_offset};
+    use super::{LaunchData, ProgressKind};
 
     #[test]
     fn the_description_names_the_kind_and_its_numbers() {
@@ -433,28 +433,6 @@ mod tests {
     }
 
     #[test]
-    fn the_new_stages_have_their_own_description() {
-        let described = |kind| {
-            LaunchData {
-                progress_kind: kind,
-                ..LaunchData::default()
-            }
-            .description()
-            .into_owned()
-        };
-
-        assert_eq!(
-            described(ProgressKind::WaitingTasks),
-            "Waiting for other tasks to finish"
-        );
-        assert_eq!(
-            described(ProgressKind::RefreshAccount),
-            "Refreshing account"
-        );
-        assert_eq!(described(ProgressKind::VerifyFiles), "Verifying game files");
-    }
-
-    #[test]
     fn the_error_kind_prints_the_message_beside_the_screen_s_word() {
         let data = LaunchData {
             progress_kind: ProgressKind::Error,
@@ -462,22 +440,5 @@ mod tests {
             ..LaunchData::default()
         };
         assert_eq!(data.description(), "Error: no Java runtime");
-    }
-
-    #[test]
-    fn the_default_kind_says_preparing() {
-        assert_eq!(LaunchData::default().description(), "Preparing");
-    }
-
-    #[test]
-    fn the_avatar_starts_above_its_slot_centre() {
-        assert_eq!(avatar_center_offset(&LaunchData::default()), 162.0);
-        assert_eq!(
-            avatar_center_offset(&LaunchData {
-                error: true,
-                ..LaunchData::default()
-            }),
-            158.0
-        );
     }
 }

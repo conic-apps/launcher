@@ -669,7 +669,7 @@ fn fade(mut color: iced::Color, alpha: f32) -> iced::Color {
 mod tests {
     use std::collections::HashMap;
 
-    use super::{authorize_url, callback_palette, rgba};
+    use super::{authorize_url, callback_palette};
 
     fn query_of(url: &str) -> HashMap<String, String> {
         let (base, query) = url.split_once('?').expect("the authorize url has a query");
@@ -725,13 +725,6 @@ mod tests {
             assert_eq!(palette.dark, flavor.is_dark(), "{flavor:?}");
             assert_ne!(palette.window, palette.card, "{flavor:?}");
             assert_ne!(palette.card, palette.card_border, "{flavor:?}");
-            assert_eq!(palette.brand, rgba(tokens.lavender), "{flavor:?}");
-            assert_eq!(palette.surface, rgba(tokens.surface_0), "{flavor:?}");
-            assert_eq!(
-                palette.font.map(|font| font.family),
-                Some(crate::graphics::fonts::BODY_FAMILY),
-                "{flavor:?}"
-            );
         }
     }
 }

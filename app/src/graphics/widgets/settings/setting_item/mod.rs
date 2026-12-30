@@ -1446,33 +1446,3 @@ where
 fn is_pointer(event: &Event) -> bool {
     matches!(event, Event::Mouse(_) | Event::Touch(_))
 }
-
-#[cfg(test)]
-mod tests {
-    use crate::graphics::theme::Tokens;
-    use crate::graphics::widgets::SettingItem;
-    use iced::widget::text;
-    use iced::{Element, Theme};
-
-    /// The bounds a row asks of its renderer are heavy; iced's own meets them.
-    #[test]
-    fn a_row_builds_from_iced_renderer() {
-        let tokens = Tokens::default();
-
-        let row: Element<'_, (), Theme> = SettingItem::new(tokens, "Memory")
-            .description("Allocated to the game")
-            .tags(["1.21", "Zulu"])
-            .icon("javafx")
-            .resetable(true)
-            .loading(true)
-            .navigable(true)
-            .group_first(true)
-            .group_last(true)
-            .on_press(())
-            .on_reset(())
-            .trailing(text("control"))
-            .into();
-
-        let _ = row;
-    }
-}

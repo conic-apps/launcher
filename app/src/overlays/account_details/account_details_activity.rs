@@ -226,34 +226,7 @@ fn fade(mut color: Color, factor: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Theme};
-
-    use super::{AccountActivity, AccountDetailsActivity, ActivityKind, last_played};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn an_empty_list_still_builds() {
-        let card = AccountDetailsActivity::new();
-        let element: Element<'_, super::Message, Theme> = card.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, iced::Length::Fill);
-    }
-
-    #[test]
-    fn every_row_prints_its_relative_time() {
-        let activities = [AccountActivity {
-            name: "1.20.1".to_owned(),
-            kind: ActivityKind::HoursAgo,
-            hours: 3,
-            month: 6,
-            day: 2,
-            year: 2024,
-        }];
-        let card = AccountDetailsActivity::new()
-            .name("Conic")
-            .activities(&activities)
-            .activities_empty(false);
-        let _: Element<'_, super::Message, Theme> = card.view(Tokens::default());
-    }
+    use super::{ActivityKind, last_played};
 
     #[test]
     fn the_relative_time_sentences() {

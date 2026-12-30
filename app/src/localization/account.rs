@@ -2010,27 +2010,6 @@ pub mod account_summary {
         "Microsoft", // en_us
     ];
 
-    #[cfg(test)]
-    pub fn never_refreshed() -> &'static str {
-        pick(&TABLE_NEVER_REFRESHED, active())
-    }
-
-    #[cfg(test)]
-    static TABLE_NEVER_REFRESHED: [&str; Lang::COUNT] = [
-        "尚未刷新",             // zh_cn
-        "尚未重新整理",         // zh_tw
-        "未更新",               // ja_jp
-        "갱신된 적 없음",       // ko_kr
-        "Nie erneuert",         // de_de
-        "Jamais actualisé",     // fr_fr
-        "Nunca actualizado",    // es_es
-        "Nunca atualizado",     // pt_br
-        "Не обновлялось",       // ru_ru
-        "Hiç yenilenmedi",      // tr_tr
-        "Nigdy nie odświeżono", // pl_pl
-        "Never refreshed",      // en_us
-    ];
-
     pub fn offline_account() -> &'static str {
         pick(&TABLE_OFFLINE_ACCOUNT, active())
     }
@@ -2067,27 +2046,6 @@ pub mod account_summary {
         "Diğer hesaplar",  // tr_tr
         "Inne konta",      // pl_pl
         "Other accounts",  // en_us
-    ];
-
-    #[cfg(test)]
-    pub fn refreshed() -> &'static str {
-        pick(&TABLE_REFRESHED, active())
-    }
-
-    #[cfg(test)]
-    static TABLE_REFRESHED: [&str; Lang::COUNT] = [
-        "已于 {} 刷新",           // zh_cn
-        "已於 {} 重新整理",       // zh_tw
-        "{} に更新",              // ja_jp
-        "{}에 갱신됨",            // ko_kr
-        "Erneuert am {}",         // de_de
-        "Actualisé le {}",        // fr_fr
-        "Actualizado el {}",      // es_es
-        "Atualizado em {}",       // pt_br
-        "Обновлено {}",           // ru_ru
-        "{} tarihinde yenilendi", // tr_tr
-        "Odświeżono {}",          // pl_pl
-        "Refreshed {}",           // en_us
     ];
 
     pub fn yggdrasil_account() -> &'static str {

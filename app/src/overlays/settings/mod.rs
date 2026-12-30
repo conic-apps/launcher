@@ -824,60 +824,7 @@ pub enum Message {
 
 #[cfg(test)]
 mod tests {
-    use iced::Element;
-
-    use super::{
-        Message, NavItem, SECTION_ICONS, SIDEBAR_WIDTH, SettingsOverlay, SettingsSection,
-        drawer_width,
-    };
-    use crate::graphics::theme::Tokens;
-
-    /// A closed drawer keeps its full-window box for the leave animation but
-    /// gates input and draws nothing once settled.
-    #[test]
-    fn a_closed_drawer_fills_the_window_without_drawing() {
-        let drawer = SettingsOverlay::new(Tokens::default());
-        let view: Element<'_, Message> = drawer.view();
-
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
-    }
-
-    /// An open drawer is the sidebar beside the body, so it fills the width.
-    #[test]
-    fn an_open_drawer_fills_its_width() {
-        let drawer = SettingsOverlay::new(Tokens::default()).open(true);
-        let view: Element<'_, Message> = drawer.view();
-
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
-    }
-
-    /// A section without a body still draws its heading, which is what the
-    /// drawer does for a section the caller has not filled in.
-    #[test]
-    fn a_section_without_a_body_still_draws() {
-        let section = SettingsSection::new(Tokens::default(), "General");
-        let view: Element<'_, Message> = section.view();
-
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
-    }
-
-    /// The nav rows carry the eight icons, in order.
-    #[test]
-    fn the_nav_rows_use_the_design_icons() {
-        assert_eq!(SECTION_ICONS.len(), 8);
-        assert_eq!(SECTION_ICONS[0], "house");
-        assert_eq!(SECTION_ICONS[7], "about");
-    }
-
-    /// A nav row reports the section it was given.
-    #[test]
-    fn a_nav_row_reports_its_section() {
-        let row = NavItem::new(Tokens::default(), "house", "General").on_selected(3);
-        let view: Element<'_, Message> = row.view();
-
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
-        assert_eq!(SIDEBAR_WIDTH, 180.0);
-    }
+    use super::{SIDEBAR_WIDTH, drawer_width};
 
     #[test]
     fn the_drawer_width_is_the_sidebar_plus_the_body() {

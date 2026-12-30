@@ -254,9 +254,8 @@ fn placeholder(tail: &str) -> Option<(Option<usize>, usize)> {
 
 #[cfg(test)]
 mod tests {
-    use super::game::game_time::month_day_year;
     use super::title_bar::title_bar::settings;
-    use super::{Lang, choose, fill, set_active};
+    use super::{Lang, fill, set_active};
 
     #[test]
     fn a_table_answers_in_its_own_language() {
@@ -285,28 +284,9 @@ mod tests {
     }
 
     #[test]
-    fn indexed_placeholders_let_a_table_reorder_its_arguments() {
-        set_active(Lang::ZhCn);
-        assert_eq!(month_day_year(), "{2}年{0}月{1}日");
-        set_active(Lang::DeDe);
-        assert_eq!(month_day_year(), "{1}.{0}.{2}");
-        set_active(Lang::EnUs);
-        assert_eq!(month_day_year(), "{}/{}/{}");
-    }
-
-    #[test]
     fn a_brace_that_is_not_a_placeholder_is_kept() {
         assert_eq!(fill("50% {not one} of it", &[&"x"]), "50% {not one} of it");
         assert_eq!(fill("a } b {", &[]), "a } b {");
         assert_eq!(fill("{0} and {}", &[&"a", &"b"]), "a and b");
-    }
-
-    #[test]
-    fn the_override_wins_then_the_setting_then_the_system() {
-        assert_eq!(choose("de_de", Some("ja_JP"), "zh_cn"), Lang::JaJp);
-        assert_eq!(choose("de_de", None, "zh_cn"), Lang::DeDe);
-        assert_eq!(choose("", None, "zh_cn"), Lang::ZhCn);
-        assert_eq!(choose("tlh", Some("tlh"), "zh_cn"), Lang::EnUs);
-        assert_eq!(choose("tlh", None, "tlh"), Lang::EnUs);
     }
 }

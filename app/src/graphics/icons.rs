@@ -226,32 +226,3 @@ pub fn draw_glyph<Renderer>(
         renderer.draw_geometry(geometry);
     });
 }
-
-/// Every name in the set.
-#[cfg(test)]
-pub fn names() -> impl Iterator<Item = &'static str> {
-    ICONS.iter().map(|icon| icon.name)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_icon_parses() {
-        for name in names() {
-            assert!(glyph(name).is_some(), "{name} did not parse");
-        }
-    }
-
-    #[test]
-    fn the_brand_marks_are_in_the_table() {
-        assert!(glyph("modrinth").is_some());
-        assert!(glyph("curseforge").is_some());
-    }
-
-    #[test]
-    fn an_unknown_name_is_absent() {
-        assert!(glyph("no-such-icon").is_none());
-    }
-}

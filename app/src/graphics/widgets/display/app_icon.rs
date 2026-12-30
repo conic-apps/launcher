@@ -104,23 +104,3 @@ where
         icon.view()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::AppIcon;
-    use crate::graphics::Tokens;
-    use iced::Length;
-
-    /// The box an icon asks for is its `size`, whatever the parent gives it: the
-    /// glyph is drawn at `size` inside the box it is handed, so a tight parent can
-    /// stretch the box without stretching the picture.
-    #[test]
-    fn an_icon_asks_for_its_own_size() {
-        let view: iced::Element<'_, ()> = AppIcon::new(Tokens::default(), "settings")
-            .size(18.0)
-            .view();
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fixed(18.0));
-        assert_eq!(view.as_widget().size_hint().height, Length::Fixed(18.0));
-    }
-}

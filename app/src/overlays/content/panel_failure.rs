@@ -168,29 +168,3 @@ fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{Message, PanelFailure};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn the_cover_starts_below_the_header_and_a_closed_one_draws_nothing() {
-        let open_panel = PanelFailure::new()
-            .show(true)
-            .bar_height(52.0)
-            .on_retry(Message::Retry);
-        let open: Element<'_, Message, Theme> = open_panel.view(Tokens::default());
-        let size = open.as_widget().size_hint();
-        assert_eq!(size.width, Length::Fill);
-        assert_eq!(size.height, Length::Fill);
-
-        let closed_panel = PanelFailure::new();
-        let closed: Element<'_, Message, Theme> = closed_panel.view(Tokens::default());
-        let size = closed.as_widget().size_hint();
-        assert_eq!(size.width, Length::Fill);
-        assert_eq!(size.height, Length::Fill);
-    }
-}

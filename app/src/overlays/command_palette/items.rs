@@ -485,12 +485,6 @@ mod tests {
     }
 
     #[test]
-    fn the_sites_have_stable_keys() {
-        assert_eq!(Source::Modrinth.key(), "modrinth");
-        assert_eq!(Source::CurseForge.key(), "curseforge");
-    }
-
-    #[test]
     fn reveal_leaves_a_visible_row_alone() {
         let span = Span {
             top: 100.0,

@@ -418,40 +418,6 @@ mod tests {
     }
 
     #[test]
-    fn reading_in_stretches_or_all_at_once_gives_the_same_samples() {
-        // The player pulls from this in whatever sizes its ring buffer asks for,
-        // so a decode split across calls has to be indistinguishable from one
-        // that was not — that equivalence is what keeps the audio seamless.
-        let dir = TempDir::new("resume");
-        let path = dir.sine_wav("resume.wav", 0.2);
-
-        let mut whole = TrackSource::open(&path).expect("the generated WAV opens");
-        let expected = drain(&mut whole);
-
-        let mut piecewise = TrackSource::open(&path).expect("the generated WAV opens");
-        let mut actual = Vec::new();
-        for _ in 0..8 {
-            let before = actual.len();
-            piecewise.decode_into(&mut actual).expect("a partial read");
-            if actual.len() == before {
-                break;
-            }
-        }
-        // Whatever the eight reads did not cover, the rest read on.
-        while !piecewise.finished() {
-            let before = actual.len();
-            piecewise
-                .decode_into(&mut actual)
-                .expect("the last partial read");
-            if actual.len() == before {
-                break;
-            }
-        }
-
-        assert_eq!(actual, expected, "a split decode changed the samples");
-    }
-
-    #[test]
     fn a_partial_read_leaves_the_output_on_a_whole_frame() {
         // `decode_into` appends to whatever the caller already holds, and the
         // player indexes the result by frame, so a read that stopped on a

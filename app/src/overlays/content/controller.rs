@@ -3405,15 +3405,6 @@ mod tests {
     }
 
     #[test]
-    fn the_page_pair_of_a_new_list_hides_its_bar() {
-        let content = Content::new();
-
-        assert_eq!(content.page(), (1, 0));
-        assert!(!content.remote_loading_more());
-        assert_eq!(content.panel(), None);
-    }
-
-    #[test]
     fn infinite_scroll_appends_deduplicated_pages_and_stops_at_total() {
         let mut content = Content::new();
         content.panel = Some(Panel::Mods);
@@ -3459,18 +3450,6 @@ mod tests {
         assert_eq!(content.remote.cards.len(), 3);
         assert_eq!(content.remote.cards[2].id, "c");
         assert!(!content.can_load_more());
-    }
-
-    #[test]
-    fn back_to_top_appears_only_past_threshold() {
-        let mut content = Content::new();
-        assert!(!content.scroll_back().shown());
-
-        content.scroll_back.update(100.0, 600.0, 2000.0);
-        assert!(!content.scroll_back().shown());
-
-        content.scroll_back.update(240.0, 600.0, 2000.0);
-        assert!(content.scroll_back().shown());
     }
 
     #[test]

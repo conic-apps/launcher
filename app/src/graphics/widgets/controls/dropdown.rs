@@ -689,30 +689,3 @@ fn mix(from: Color, to: Color, t: f32) -> Color {
         a: from.a + (to.a - from.a) * t,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{DropdownOption, DropdownSelect};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn the_field_is_as_wide_as_its_property_asks() {
-        let element: Element<'_, (), Theme, iced::Renderer> =
-            DropdownSelect::new(Tokens::default(), &[], |_| ()).view();
-
-        assert_eq!(element.as_widget().size_hint().width, Length::Fixed(240.0));
-    }
-
-    #[test]
-    fn an_option_shows_its_label_not_its_key() {
-        let option = DropdownOption {
-            key: "zh_TW".to_owned(),
-            label: "繁體中文".to_owned(),
-            icon: String::new(),
-        };
-
-        assert_eq!(option.to_string(), "繁體中文");
-    }
-}

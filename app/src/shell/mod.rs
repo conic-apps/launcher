@@ -400,21 +400,3 @@ fn is_animation_tick(message: &Message) -> bool {
             | Message::Overlays(OverlayMessage::Music(crate::services::music::Message::Tick))
     )
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn high_frequency_ticks_bypass_full_projection() {
-        assert!(is_animation_tick(&Message::Background(
-            crate::services::background::Message::Tick,
-        )));
-        assert!(is_animation_tick(&Message::Overlays(
-            OverlayMessage::Music(crate::services::music::Message::Tick),
-        )));
-        assert!(!is_animation_tick(&Message::Overlays(
-            OverlayMessage::Escape
-        )));
-    }
-}

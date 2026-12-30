@@ -1241,17 +1241,4 @@ mod tests {
         assert_eq!(step.requested(), Step::ImportInstances);
         assert!(step.is_last_step());
     }
-
-    #[test]
-    fn the_mounted_step_follows_the_requested_one_at_rest() {
-        let mut step = screen(WizardData {
-            storage_configured: true,
-            ..WizardData::default()
-        });
-        step.wanted = 2;
-
-        // At rest the swap holds what `with_data` mounted, so the screen reports
-        // the requested step only once the beat has played.
-        assert_eq!(step.shown(), Step::Language);
-    }
 }

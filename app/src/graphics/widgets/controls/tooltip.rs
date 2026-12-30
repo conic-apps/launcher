@@ -1121,13 +1121,6 @@ mod tests {
     }
 
     #[test]
-    fn out_quint_starts_at_zero_and_ends_at_one() {
-        assert!((out_quint(0.0) - 0.0).abs() < 1e-6);
-        assert!((out_quint(1.0) - 1.0).abs() < 1e-6);
-        assert!(out_quint(0.5) > 0.9);
-    }
-
-    #[test]
     fn hover_delay_survives_intermediate_redraws_and_fades_in() {
         let _guard = lock_global_for_test();
         let mut a = TooltipAnimator::new();

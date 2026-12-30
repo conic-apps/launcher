@@ -85,18 +85,6 @@ impl TaskBar {
         self
     }
 
-    /// The share of the width the fill takes.
-    #[cfg(test)]
-    pub fn fill(&self) -> f32 {
-        if self.loading {
-            0.5
-        } else if self.max > 0.0 {
-            (self.value / self.max).clamp(0.0, 1.0)
-        } else {
-            0.0
-        }
-    }
-
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
         TaskBarWidget {
             tokens,
@@ -488,18 +476,5 @@ impl<'a> TaskToast<'a> {
             .closing(item.closing)
             .leave(PREVIEW_LEAVE, Message::TaskExpireToast(item.id))
             .into()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_bar_fills_by_its_share() {
-        assert_eq!(TaskBar::new().max(10.0).value(5.0).fill(), 0.5);
-        assert_eq!(TaskBar::new().max(10.0).value(20.0).fill(), 1.0);
-        assert_eq!(TaskBar::new().max(0.0).value(3.0).fill(), 0.0);
-        assert_eq!(TaskBar::new().loading(true).fill(), 0.5);
     }
 }

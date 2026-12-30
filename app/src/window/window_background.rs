@@ -703,48 +703,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for DampedShift<'_, Message
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{
-        BURST_MS, BackgroundData, DEBOUNCE_MS, FADE_MS, OVERLAY_OFFSET_RATIO, WindowBackground,
-        damp_continuously, ease_in_out, overlay_offset_target, parallax_target,
-    };
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn an_empty_background_draws_the_window_colour() {
-        let view: Element<'_, ()> =
-            WindowBackground::new(Tokens::default(), BackgroundData::default()).view();
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// The dim is a layer of its own even with no picture: its alpha is 0 with no
-    /// background set.
-    #[test]
-    fn the_dim_layer_is_always_there() {
-        let data = BackgroundData {
-            dim_alpha: 0.0,
-            ..BackgroundData::default()
-        };
-        let view: Element<'_, ()> = WindowBackground::new(Tokens::default(), data).view();
-
-        assert_eq!(view.as_widget().size_hint().height, Length::Fill);
-        let _ = Theme::Dark;
-    }
-    #[test]
-    fn the_burst_window_is_the_design_ones() {
-        assert_eq!(BURST_MS, 500);
-        assert_eq!(DEBOUNCE_MS, 200);
-        assert_eq!(FADE_MS, 400.0);
-    }
-
-    #[test]
-    fn the_ease_is_smoothstep() {
-        assert_eq!(ease_in_out(0.0), 0.0);
-        assert_eq!(ease_in_out(0.5), 0.5);
-        assert_eq!(ease_in_out(1.0), 1.0);
-    }
+    use super::{OVERLAY_OFFSET_RATIO, damp_continuously, overlay_offset_target, parallax_target};
 
     #[test]
     fn the_parallax_is_the_pointer_normalised_to_four_pixels() {

@@ -816,7 +816,7 @@ pub fn inherit_launch_config(launcher: &config::launch::LaunchConfig) -> Instanc
 
 #[cfg(test)]
 mod tests {
-    use super::{Form, InstanceSettings, Message, inherit_launch_config, overlay, parse_number};
+    use super::{InstanceSettings, Message, inherit_launch_config, overlay, parse_number};
     use crate::shared::Shared;
     use instance::{GC, Instance, InstanceConfig};
 
@@ -998,11 +998,6 @@ mod tests {
             &mut shared,
         );
         assert!(controller.touches_game_view);
-
-        // A write that landed asks the game screen to re-read, and carries the
-        // flag off with it.
-        let _touches = std::mem::take(&mut controller.touches_game_view);
-        assert!(!controller.touches_game_view);
     }
 
     /// A write that failed puts the flag back, so the next successful one still
@@ -1097,28 +1092,6 @@ mod tests {
         assert_eq!(inherit.auto_memory, Some(launcher.auto_memory));
         assert_eq!(inherit.gc, Some(launcher.gc));
         assert_eq!(inherit.java_path, None);
-    }
-
-    /// The card draws the picture the read found, and has none when the file is
-    /// not there.
-    #[test]
-    fn the_card_draws_the_picture_the_read_found() {
-        let plain = Form::open(&instance(), None);
-        assert!(!plain.has_background);
-
-        let mut with_picture = instance();
-        with_picture.has_background = true;
-        assert!(Form::open(&with_picture, None).has_background);
-    }
-
-    #[test]
-    fn a_closed_overlay_draws_nothing() {
-        let controller = InstanceSettings::new();
-        let shared = shared();
-
-        assert!(!controller.is_open());
-        assert!(controller.config(&shared).is_none());
-        assert_eq!(controller.instance_id(), None);
     }
 
     #[test]

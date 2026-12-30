@@ -987,70 +987,6 @@ fn curve(t: f32, p1: f32, p2: f32) -> f32 {
 mod tests {
     use super::*;
 
-    fn collapse<'a>() -> SettingCollapse<'a, ()> {
-        SettingCollapse::new(Tokens::default(), "Advanced")
-    }
-
-    #[test]
-    fn a_group_starts_closed_with_a_rounded_header() {
-        let state = State::new(Tokens::default());
-
-        assert!(!state.opened);
-        assert_eq!(state.painted.corners, GROUP_RADIUS);
-        assert_eq!(state.painted.content, 0.0);
-        assert_eq!(state.painted.chevron, 0.0);
-    }
-
-    /// A closed header is the group's last row, so all four corners round; an open
-    /// one passes the bottom pair to its rows.
-    #[test]
-    fn the_header_corners_are_the_closed_groups_last_row() {
-        let tokens = Tokens::default();
-        let collapse = collapse();
-
-        assert_eq!(
-            collapse.background(false, false),
-            tokens.setting_item_background
-        );
-        assert_eq!(
-            collapse.background(false, true),
-            tokens.setting_item_background_hover
-        );
-        assert_eq!(
-            collapse.background(true, true),
-            tokens.setting_item_background_active
-        );
-        assert_eq!(GROUP_RADIUS, 8.0);
-    }
-
-    /// A disabled group dims its colors and the header stops hovering.
-    #[test]
-    fn a_disabled_group_dims_the_header_and_ignores_the_pointer() {
-        let tokens = Tokens::default();
-        let collapse = collapse().collapse_disabled(true);
-
-        assert_eq!(
-            collapse.background(false, false),
-            with_alpha(tokens.setting_item_background, DISABLED)
-        );
-        assert_eq!(
-            collapse.background(false, true),
-            with_alpha(tokens.setting_item_background, DISABLED)
-        );
-    }
-
-    #[test]
-    fn the_reset_button_exists_only_while_the_group_is_enabled() {
-        let resetable = collapse().resetable(true);
-
-        assert!(resetable.resetable);
-        assert!(resetable.on_reset.is_none());
-
-        let dimmed = collapse().resetable(true).collapse_disabled(true);
-
-        assert!(dimmed.collapse_disabled);
-    }
-
     /// The header's fill fades from the colour on screen to the one the pointer
     /// asks for, and a fade already aimed at its destination does not restart.
     #[test]
@@ -1085,22 +1021,5 @@ mod tests {
         }
 
         assert!(ease_out_cubic(0.25) > css_ease_in_out(0.25));
-    }
-
-    /// The four tracks: the fill fades in 50ms, everything else in 200ms.
-    #[test]
-    fn the_fill_fades_more_quickly_than_the_rest() {
-        assert_eq!(BACKGROUND_DURATION, Duration::from_millis(50));
-        assert_eq!(DURATION, Duration::from_millis(200));
-        assert_eq!(CHEVRON_SIZE, 17.0);
-        assert_eq!(ROW_SPACING, 1.0);
-    }
-
-    #[test]
-    fn a_group_fills_the_width_it_is_given() {
-        let element: Element<'_, (), Theme, iced::Renderer> = collapse().into();
-
-        assert_eq!(element.as_widget().size().width, Length::Fill);
-        assert_eq!(element.as_widget().size().height, Length::Shrink);
     }
 }

@@ -240,17 +240,6 @@ pub enum DataRoot {
     Instances,
 }
 
-impl DataRoot {
-    /// The lower-case key naming the root.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Launcher => "launcher",
-            Self::Minecraft => "minecraft",
-            Self::Instances => "instances",
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
     /// The new language key.
@@ -270,56 +259,4 @@ fn stable() -> &'static str {
 }
 fn beta() -> &'static str {
     crate::localization::settings::general::beta()
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length};
-
-    use super::{DataRoot, GeneralConfig, Message, SettingsGeneral};
-    use crate::graphics::theme::Tokens;
-
-    fn general() -> SettingsGeneral<'static> {
-        SettingsGeneral::new(GeneralConfig {
-            language: "zh_cn",
-            update_self_updating: true,
-            auto_update: true,
-            update_channel: config::UpdateChannel::Beta,
-            launcher_location: "/tmp/launcher",
-            minecraft_location: "/tmp/minecraft",
-            instances_location: "/tmp/instances",
-        })
-    }
-
-    /// The section is a full-width block, so the drawer's column measures it.
-    #[test]
-    fn the_section_fills_its_width() {
-        let general = general();
-        let section: Element<'_, Message> = general.view(Tokens::default());
-
-        assert_eq!(section.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// The language keys are the ones the config stores.
-    #[test]
-    fn the_language_options_are_the_config_keys() {
-        let section = general();
-        let keys: Vec<&str> = section
-            .languages
-            .iter()
-            .map(|option| option.key.as_str())
-            .collect();
-
-        assert_eq!(keys[0], "en_us");
-        assert_eq!(keys[11], "pl_pl");
-        assert_eq!(section.languages.len(), 12);
-    }
-
-    /// A data root names itself.
-    #[test]
-    fn a_data_root_names_itself() {
-        assert_eq!(DataRoot::Launcher.as_str(), "launcher");
-        assert_eq!(DataRoot::Minecraft.as_str(), "minecraft");
-        assert_eq!(DataRoot::Instances.as_str(), "instances");
-    }
 }

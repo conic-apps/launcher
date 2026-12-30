@@ -394,33 +394,7 @@ fn alpha(mut color: Color, alpha: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{HEIGHT, Input, LINE_HEIGHT, PADDING_Y, TEXT_SIZE, accepted_text, step_message};
-    use crate::graphics::Tokens;
-
-    /// iced reports no height for a `text_input`: it is the line height plus the
-    /// padding, so the padding is what keeps the field the design height.
-    #[test]
-    fn the_padding_feeds_the_fields_height() {
-        let height = TEXT_SIZE * LINE_HEIGHT + PADDING_Y * 2.0;
-
-        assert!(
-            (height - HEIGHT).abs() < 0.001,
-            "the field is {height} tall"
-        );
-    }
-
-    #[test]
-    fn the_field_is_as_wide_as_its_property_asks() {
-        let element: Element<'_, (), Theme, iced::Renderer> = Input::new(Tokens::default())
-            .number_only(true)
-            .on_input(|_| ())
-            .on_edited(())
-            .view();
-
-        assert_eq!(element.as_widget().size_hint().width, Length::Fixed(400.0));
-    }
+    use super::{accepted_text, step_message};
 
     #[test]
     fn a_number_only_field_takes_digits_only() {

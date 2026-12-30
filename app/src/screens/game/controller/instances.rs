@@ -667,12 +667,12 @@ fn to_sort_by(mode: SortMode) -> SortBy {
 
 #[cfg(test)]
 mod tests {
-    use super::{CARD_HEIGHT, GAP_TOP, GROUP_HEIGHT, Group, GroupKey, Listing, to_sort_by};
+    use super::{CARD_HEIGHT, GAP_TOP, GROUP_HEIGHT, Group, GroupKey, Listing};
     use crate::graphics::Tokens;
-    use instance::{Instance, InstanceConfig, ModLoaderType, SortBy};
+    use instance::{Instance, InstanceConfig, ModLoaderType};
 
     use crate::graphics::widgets::ModLoaderKind;
-    use crate::screens::game::controller::view_state::{GroupMode, SortMode};
+    use crate::screens::game::controller::view_state::GroupMode;
 
     fn instance(id: &str, loader: Option<ModLoaderType>) -> Instance {
         let mut config = InstanceConfig::default();
@@ -842,21 +842,6 @@ mod tests {
         listing.land(vec![instance("a", None)]);
 
         assert_eq!(listing.current_id(), Some("a"));
-    }
-
-    #[test]
-    fn the_saved_sort_maps_to_the_domain_order() {
-        for (mode, sort) in [
-            (SortMode::Name, SortBy::Name),
-            (SortMode::Version, SortBy::Version),
-            (SortMode::LastPlay, SortBy::LastPlayed),
-            (SortMode::Playtime, SortBy::Playtime),
-        ] {
-            assert_eq!(
-                std::mem::discriminant(&to_sort_by(mode)),
-                std::mem::discriminant(&sort)
-            );
-        }
     }
 
     #[test]

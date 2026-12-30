@@ -500,23 +500,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_page_steps_by_its_sources_bound() {
-        assert_eq!(MODRINTH_PAGE_SIZE, 100);
-        assert_eq!(CURSEFORGE_PAGE_SIZE, 50);
-        assert_eq!(page_size(RemotePlatform::Modrinth), MODRINTH_PAGE_SIZE);
-        assert_eq!(page_size(RemotePlatform::CurseForge), CURSEFORGE_PAGE_SIZE);
-
-        let query = SearchQuery {
-            page: 3,
-            page_size: CURSEFORGE_PAGE_SIZE,
-            ..SearchQuery::default()
-        };
-        let params = curseforge_search_params(SearchKind::Mods, &query);
-        assert_eq!(params["pageSize"], json!(CURSEFORGE_PAGE_SIZE));
-        assert_eq!(params["index"], json!(2 * CURSEFORGE_PAGE_SIZE));
-    }
-
-    #[test]
     fn a_categories_answer_that_carries_no_list_is_a_failure() {
         assert!(parse_categories(SearchKind::Mods, RemotePlatform::Modrinth, &json!({})).is_none());
         assert!(

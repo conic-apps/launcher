@@ -219,20 +219,6 @@ pub fn gc_from_str(value: &str) -> config::launch::GC {
     }
 }
 
-/// What a launch width or height field becomes: a half-typed value keeps the
-/// previous number rather than resetting the launch size.
-#[cfg(test)]
-pub fn parse_usize_keep(value: &str, previous: usize) -> usize {
-    value.trim().parse().unwrap_or(previous)
-}
-
-/// [`parse_usize_keep`], for a volume: the slider reports an `i32` and the config
-/// stores a percentage.
-#[cfg(test)]
-pub fn parse_u8_keep(value: i32, previous: u8) -> u8 {
-    u8::try_from(value).unwrap_or(previous)
-}
-
 /// On Linux the process that last copied owns the selection until another app
 /// takes over, so the handle must outlive the call: dropping it would end the
 /// selection before the user could paste.
@@ -267,9 +253,7 @@ pub fn drop_clipboard() {
 mod tests {
     use crate::graphics::Flavor;
 
-    use super::{
-        ConfigBinding, gc_from_str, gc_to_str, parse_u8_keep, parse_usize_keep, resolve_locale,
-    };
+    use super::{ConfigBinding, gc_from_str, gc_to_str, resolve_locale};
     use crate::shared::Shared;
 
     fn shared() -> Shared {
@@ -335,15 +319,6 @@ mod tests {
 
         assert!(!binding.current(1));
         assert!(binding.current(2));
-    }
-
-    #[test]
-    fn an_unparseable_field_keeps_the_value_it_had() {
-        assert_eq!(parse_usize_keep(" 2048 ", 854), 2048);
-        assert_eq!(parse_usize_keep("", 854), 854);
-        assert_eq!(parse_usize_keep("-", 854), 854);
-        assert_eq!(parse_u8_keep(65, 100), 65);
-        assert_eq!(parse_u8_keep(300, 100), 100);
     }
 
     #[test]

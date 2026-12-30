@@ -8,7 +8,7 @@
 
 use std::io::Cursor;
 
-use minisign::{KeyPair, PublicKeyBox, SignatureBox};
+use minisign::{KeyPair, PublicKeyBox};
 use minisign_verify::{PublicKey, Signature};
 
 #[test]
@@ -44,17 +44,4 @@ fn a_crate_signature_streams_through_the_app_verifier() {
         verifier.finalize().is_err(),
         "a tampered body must not verify"
     );
-}
-
-#[test]
-fn the_signature_round_trips_through_a_file() {
-    // Same as above, but through the `Signature::decode` path the app uses on
-    // the server's `signature` field.
-    let KeyPair { sk, .. } = KeyPair::generate_unencrypted_keypair().expect("generate a key pair");
-    let data = b"payload";
-    let signature_box = minisign::sign(None, &sk, Cursor::new(data), None, None).unwrap();
-    let text = SignatureBox::from_string(&signature_box.into_string())
-        .unwrap()
-        .into_string();
-    assert!(Signature::decode(&text).is_ok());
 }

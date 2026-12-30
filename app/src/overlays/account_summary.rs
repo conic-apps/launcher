@@ -75,11 +75,7 @@ const SECTION_ALPHA: f32 = 0.5;
 
 /// The sentences the card and the rows share.
 pub mod summary_text {
-    #[cfg(test)]
-    use super::year_month_day;
     use crate::graphics::widgets::AccountKind;
-    #[cfg(test)]
-    use crate::services::accounts::RefreshKind;
 
     /// A Yggdrasil account is named by its server once the API has answered,
     /// because that is what tells two of them apart.
@@ -95,19 +91,6 @@ pub mod summary_text {
             AccountKind::Offline => {
                 crate::localization::account::account_summary::offline_account().to_owned()
             }
-        }
-    }
-
-    /// The last token refresh sentence.
-    #[cfg(test)]
-    pub fn refreshed(kind: RefreshKind, year: i32, month: i32, day: i32) -> String {
-        if kind == RefreshKind::YearMonthDay {
-            crate::localization::fill(
-                crate::localization::account::account_summary::refreshed(),
-                &[&year_month_day(month, day, year)],
-            )
-        } else {
-            crate::localization::account::account_summary::never_refreshed().to_owned()
         }
     }
 }
@@ -632,11 +615,6 @@ fn kind_text(
         .into()
 }
 
-#[cfg(test)]
-fn year_month_day(month: i32, day: i32, year: i32) -> String {
-    format!("{month}/{day}/{year}")
-}
-
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color
@@ -644,66 +622,8 @@ fn fade(mut color: Color, factor: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Size, Theme};
-
-    use super::{
-        AccountSummary, CurrentAccountCard, Message, SummaryAccount, SummaryAccountRow,
-        SummaryDetail, summary_text,
-    };
-    use crate::graphics::Tokens;
+    use super::summary_text;
     use crate::graphics::widgets::AccountKind;
-    use crate::services::accounts::RefreshKind;
-
-    #[test]
-    fn a_closed_panel_stays_mounted_for_its_leave() {
-        let closed = AccountSummary::new();
-        let element: Element<'_, Message, Theme> = closed.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, Length::Fill);
-    }
-
-    #[test]
-    fn an_open_panel_builds_with_a_card_and_other_accounts() {
-        let others = [SummaryAccount {
-            key: "offline-2".to_owned(),
-            name: "Second".to_owned(),
-            kind: AccountKind::Offline,
-            auth_server: String::new(),
-            avatar: None,
-        }];
-
-        let panel = AccountSummary::new()
-            .top(36.0)
-            .visible(true)
-            .window_size(Size::new(1280.0, 720.0))
-            .has_account(true)
-            .card(
-                CurrentAccountCard::new()
-                    .name("Conic")
-                    .kind(AccountKind::Microsoft)
-                    .uuid("0000"),
-            )
-            .others(others.to_vec());
-
-        let element: Element<'_, Message, Theme> = panel.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, Length::Fill);
-    }
-
-    #[test]
-    fn the_parts_build_on_their_own() {
-        let detail: Element<'_, Message, Theme> =
-            SummaryDetail::new("time", "5/20/2026").view(Tokens::default());
-        assert_eq!(detail.as_widget().size_hint().height, Length::Fixed(16.0));
-
-        let account = SummaryAccount {
-            key: "offline-2".to_owned(),
-            name: "Second".to_owned(),
-            kind: AccountKind::Offline,
-            auth_server: String::new(),
-            avatar: None,
-        };
-        let row = SummaryAccountRow::new(account.clone()).kind_text("Offline");
-        let _: Element<'_, Message, Theme> = row.view(Tokens::default());
-    }
 
     #[test]
     fn the_two_sentences() {
@@ -714,13 +634,5 @@ mod tests {
         );
         assert_eq!(summary_text::kind(AccountKind::Yggdrasil, ""), "Yggdrasil");
         assert_eq!(summary_text::kind(AccountKind::Offline, ""), "Offline");
-        assert_eq!(
-            summary_text::refreshed(RefreshKind::YearMonthDay, 2026, 5, 20),
-            "Refreshed 5/20/2026"
-        );
-        assert_eq!(
-            summary_text::refreshed(RefreshKind::Never, 0, 0, 0),
-            "Never refreshed"
-        );
     }
 }

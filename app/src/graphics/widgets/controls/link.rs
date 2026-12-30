@@ -355,21 +355,3 @@ where
         Self::new(link)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Theme};
-
-    use super::Link;
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn a_link_builds_with_an_icon() {
-        let link: Element<'_, (), Theme> = Link::new(Tokens::default(), "View on wiki")
-            .icon("open-outline")
-            .on_press(())
-            .into();
-
-        let _ = link;
-    }
-}

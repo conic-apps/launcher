@@ -116,8 +116,6 @@ impl InstanceSettingsConfig<'_> {
 #[derive(Debug, Clone, Default)]
 pub struct InstanceSettings<'a> {
     config: InstanceSettingsConfig<'a>,
-    panel_width: Option<f32>,
-    panel_height: Option<f32>,
 }
 
 /// Built once because the select borrows the options for the element's lifetime.
@@ -133,27 +131,9 @@ fn gc_options() -> &'static [String] {
 }
 
 impl<'a> InstanceSettings<'a> {
-    /// Fills its host panel until [`Self::panel_width`] or [`Self::panel_height`] fixes a side.
+    /// Fills its host panel.
     pub fn new(config: InstanceSettingsConfig<'a>) -> Self {
-        Self {
-            config,
-            panel_width: None,
-            panel_height: None,
-        }
-    }
-
-    /// The width is passed in because the container is inset from the game
-    /// screen.
-    #[cfg(test)]
-    pub fn panel_width(mut self, panel_width: f32) -> Self {
-        self.panel_width = Some(panel_width);
-        self
-    }
-
-    #[cfg(test)]
-    pub fn panel_height(mut self, panel_height: f32) -> Self {
-        self.panel_height = Some(panel_height);
-        self
+        Self { config }
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
@@ -233,8 +213,8 @@ impl<'a> InstanceSettings<'a> {
             .push(body);
 
         container(ScrollView::new(tokens, content).view())
-            .width(self.panel_width.map_or(Length::Fill, Length::Fixed))
-            .height(self.panel_height.map_or(Length::Fill, Length::Fixed))
+            .width(Length::Fill)
+            .height(Length::Fill)
             .into()
     }
 
@@ -631,24 +611,8 @@ pub enum Message {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length};
-
-    use super::{InstanceSettings, InstanceSettingsConfig};
-    use crate::graphics::theme::Tokens;
+    use super::InstanceSettingsConfig;
     use instance::GC;
-
-    /// The overlay fills the box the container gives it, and a config with every
-    /// row at its default still draws.
-    #[test]
-    fn the_overlay_fills_the_panel_it_is_given() {
-        let settings = InstanceSettings::new(InstanceSettingsConfig::default())
-            .panel_width(980.0)
-            .panel_height(720.0);
-        let view: Element<'_, _> = settings.view(Tokens::default());
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fixed(980.0));
-        assert_eq!(view.as_widget().size_hint().height, Length::Fixed(720.0));
-    }
 
     /// A never-set collector reads as changed, since the default is `G1`.
     #[test]

@@ -237,23 +237,7 @@ fn with_alpha(mut color: iced::Color, alpha: f32) -> iced::Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Theme};
-
-    use super::{ModLoader, ModLoaderChoose, ModLoaderChooseMessage};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn a_screen_without_a_height_still_builds() {
-        let versions = ["0.15.11".to_owned(), "0.15.10".to_owned()];
-        let choose = ModLoaderChoose::new()
-            .loader_type(ModLoader::Fabric)
-            .versions(&versions)
-            .screen_height(400.0);
-
-        let element: Element<'_, ModLoaderChooseMessage, Theme> = choose.view(Tokens::default());
-
-        let _ = element;
-    }
+    use super::ModLoaderChoose;
 
     #[test]
     fn the_search_keeps_the_matching_versions() {

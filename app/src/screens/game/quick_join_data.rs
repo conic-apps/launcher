@@ -712,41 +712,6 @@ mod tests {
     }
 
     #[test]
-    fn an_idle_panel_lists_nothing_and_is_not_loading() {
-        let panel = QuickJoin::idle();
-
-        assert_eq!(panel.support, Support::Unsupported);
-        assert!(!panel.loading);
-        assert!(panel.list(Kind::World).is_empty());
-        assert!(panel.list(Kind::Server).is_empty());
-    }
-
-    #[test]
-    fn the_apply_writes_both_lists_the_loading_bit_and_the_tab() {
-        let mut panel = QuickJoin::project(
-            &view(
-                QuickJoinSupport::WorldsAndServers,
-                vec![world("alpha", None, None)],
-                vec![server("Friends", "play.example.net")],
-            ),
-            now(),
-            Kind::World,
-            true,
-        );
-        panel.loading = true;
-        panel.mode = Kind::Server;
-
-        let mut data = crate::screens::game::GameData::default();
-        panel.apply(&mut data);
-
-        assert_eq!(data.worlds.len(), 1);
-        assert_eq!(data.servers.len(), 1);
-        assert!(data.quick_join_loading);
-        assert_eq!(data.quick_join_kind, Kind::Server);
-        assert_eq!(data.quick_join_support, Support::Both);
-    }
-
-    #[test]
     fn a_valid_png_data_url_decodes_and_invalid_inputs_return_none() {
         // 1x1 transparent PNG.
         const PNG_1X1: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";

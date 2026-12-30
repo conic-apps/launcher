@@ -68,18 +68,6 @@ pub enum Message {
     CopyCode,
 }
 
-/// The direction a swap to `view` slides in from: later states enter from the
-/// left, the first state from the right.
-#[cfg(test)]
-pub fn direction_for(view: MicrosoftView) -> Direction {
-    match view {
-        MicrosoftView::Processing | MicrosoftView::Error | MicrosoftView::DeviceCode => {
-            Direction::Left
-        }
-        MicrosoftView::Waiting | MicrosoftView::AuthCode => Direction::Right,
-    }
-}
-
 fn progress_text(progress: Option<LoginProgress>) -> &'static str {
     match progress {
         Some(LoginProgress::Prepare) => {
@@ -435,8 +423,7 @@ fn fade(mut color: Color, alpha: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use super::{MicrosoftView, countdown_text, direction_for};
-    use crate::graphics::widgets::containers::slide_transition::Direction;
+    use super::countdown_text;
 
     /// The minutes are floored rather than truncated, so they agree with a
     /// floating-point division's remainder.
@@ -446,14 +433,5 @@ mod tests {
         assert_eq!(countdown_text(59), "59 sec");
         assert_eq!(countdown_text(60), "1 min 0 sec");
         assert_eq!(countdown_text(125), "2 min 5 sec");
-    }
-
-    #[test]
-    fn the_later_states_come_from_the_left() {
-        assert_eq!(direction_for(MicrosoftView::Error), Direction::Left);
-        assert_eq!(direction_for(MicrosoftView::Processing), Direction::Left);
-        assert_eq!(direction_for(MicrosoftView::DeviceCode), Direction::Left);
-        assert_eq!(direction_for(MicrosoftView::Waiting), Direction::Right);
-        assert_eq!(direction_for(MicrosoftView::AuthCode), Direction::Right);
     }
 }

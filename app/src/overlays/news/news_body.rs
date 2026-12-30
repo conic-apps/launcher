@@ -25,22 +25,14 @@ const RADIUS: f32 = 8.0;
 pub struct NewsBody<'a> {
     document: Option<&'a MarkdownDocument>,
     sections_open: Option<&'a [bool]>,
-    #[cfg(test)]
-    scroll_y: f32,
-    #[cfg(test)]
-    top_in_scroll: f32,
 }
 
 impl<'a> NewsBody<'a> {
-    /// The defaults: no document, no open sections, no scroll.
+    /// The defaults: no document, no open sections.
     pub fn new() -> Self {
         Self {
             document: None,
             sections_open: None,
-            #[cfg(test)]
-            scroll_y: 0.0,
-            #[cfg(test)]
-            top_in_scroll: 0.0,
         }
     }
 
@@ -52,25 +44,6 @@ impl<'a> NewsBody<'a> {
     pub fn sections_open(mut self, sections_open: &'a [bool]) -> Self {
         self.sections_open = Some(sections_open);
         self
-    }
-
-    #[cfg(test)]
-    pub fn scroll_y(mut self, scroll_y: f32) -> Self {
-        self.scroll_y = scroll_y;
-        self
-    }
-
-    #[cfg(test)]
-    pub fn top_in_scroll(mut self, top_in_scroll: f32) -> Self {
-        self.top_in_scroll = top_in_scroll;
-        self
-    }
-
-    /// How far the document's top sits above the viewport's. The culling window it
-    /// fed is the caller's now, but a caller that culls needs the same number.
-    #[cfg(test)]
-    pub fn viewport_y(&self) -> f32 {
-        self.scroll_y - self.top_in_scroll
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
@@ -122,30 +95,4 @@ impl Default for NewsBody<'_> {
 pub enum Message {
     OpenUrl(String),
     SectionToggled(usize),
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length};
-
-    use super::{MarkdownDocument, Message, NewsBody};
-    use crate::graphics::theme::Tokens;
-
-    /// The box fills its parent's width and is as tall as the document.
-    #[test]
-    fn the_body_is_a_full_width_card_inset_by_16px() {
-        let document = MarkdownDocument::parse("# A changelog\n\nSome prose.");
-        let body = NewsBody::new().document(&document);
-        let view: Element<'_, Message> = body.view(Tokens::default());
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// The document's top relative to the viewport.
-    #[test]
-    fn the_viewport_offset_follows_the_scroll() {
-        let body = NewsBody::new().scroll_y(-120.0).top_in_scroll(200.0);
-
-        assert!((body.viewport_y() - -320.0).abs() < f32::EPSILON);
-    }
 }

@@ -1008,19 +1008,9 @@ fn fade(mut color: Color, factor: f32) -> Color {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use iced::{Element, Length, Point, Size, Theme};
+    use iced::{Point, Size};
 
-    use super::{Message, State, Tile, TileRange, WorldMap};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn the_map_fills_its_allocated_frame() {
-        let map = WorldMap::new(1);
-        let view: Element<'_, Message, Theme> = map.view(Tokens::default());
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-        assert_eq!(view.as_widget().size_hint().height, Length::Fill);
-    }
+    use super::{State, Tile, TileRange};
 
     #[test]
     fn visible_range_follows_the_transform() {
@@ -1117,16 +1107,5 @@ mod tests {
 
         state.now = start + Duration::from_millis(150);
         assert!((state.tile_opacity((0, 0)) - 1.0).abs() < 1e-5);
-    }
-
-    #[test]
-    fn tiles_and_status_overlay_build_cleanly() {
-        let tiles = vec![Tile {
-            tx: 0,
-            tz: 0,
-            image: iced::widget::image::Handle::from_rgba(1, 1, vec![0; 4]),
-        }];
-        let map = WorldMap::new(1).tiles(tiles, 1).status(true, String::new());
-        let _: Element<'_, Message, Theme> = map.view(Tokens::default());
     }
 }

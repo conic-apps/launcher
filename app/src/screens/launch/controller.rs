@@ -750,27 +750,6 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_and_a_finish_keep_their_details_for_the_shell() {
-        use super::Event;
-        use crate::screens::launch::flow::{LaunchDialog, LaunchUpdate};
-
-        assert!(matches!(
-            Event::of(&LaunchUpdate::Dialog(LaunchDialog::NoSuitableJava)),
-            Event::Dialog(LaunchDialog::NoSuitableJava)
-        ));
-        assert!(matches!(
-            Event::of(&LaunchUpdate::Finished {
-                quit_app: true,
-                pause_music: false,
-            }),
-            Event::Finished {
-                quit_app: true,
-                pause_music: false
-            }
-        ));
-    }
-
-    #[test]
     fn a_waiting_launch_keeps_its_instance_and_starts_when_the_lane_frees() {
         let centre = centre();
         let held = centre.reserve_exclusive().expect("the lane starts free");

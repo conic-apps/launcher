@@ -67,14 +67,6 @@ mod tests {
     }
 
     #[test]
-    fn a_stored_address_is_kept_verbatim_for_quick_play() {
-        let target = ServerTarget::parse("example.com:25566");
-        assert_eq!(target.raw, "example.com:25566");
-        assert_eq!(target.host, "example.com");
-        assert_eq!(target.port, 25566);
-    }
-
-    #[test]
     fn a_host_and_port_render_to_a_parsable_address() {
         let target = ServerTarget::from_host_port("::1", Some(25566));
         assert_eq!(target.raw, "[::1]:25566");

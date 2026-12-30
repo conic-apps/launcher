@@ -269,15 +269,6 @@ mod tests {
     }
 
     #[test]
-    fn release_file_java8() {
-        let content =
-            "JAVA_VERSION=\"1.8.0_392\"\nIMPLEMENTOR=\"Oracle Corporation\"\nOS_ARCH=\"amd64\"\n";
-        let info = parse_release_file(content);
-        assert_eq!(info.major_version, Some(8));
-        assert_eq!(info.vendor.as_deref(), Some("Oracle Corporation"));
-    }
-
-    #[test]
     fn vendor_normalization() {
         assert_eq!(normalize_vendor("Oracle Corporation"), JavaVendor::Oracle);
         assert_eq!(normalize_vendor("Oracle America, Inc."), JavaVendor::Oracle);

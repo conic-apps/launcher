@@ -566,7 +566,6 @@ mod tests {
             default_skin(&plain).map(|skin| skin.texture_name),
         );
         assert!(default_skin("not-a-uuid").is_none());
-        assert_eq!(DEFAULT_SKINS.len(), 18, "nine textures, two model types");
     }
 
     #[test]

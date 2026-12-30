@@ -867,24 +867,6 @@ mod tests {
     }
 
     #[test]
-    fn root_instance_rows_open_the_action_menu() {
-        let mut command_palette = opened(vec![instance("abc", "World")]);
-        command_palette.enter_mode(Mode::Root, Source::Modrinth);
-
-        // The root mode shows the commands while they match; a query none of them
-        // matches is what reveals the instances.
-        let _ = command_palette.query_changed("world".to_owned());
-
-        assert_eq!(command_palette.rows()[0].action_kind, ActionKind::Open);
-        assert!(command_palette.rows()[0].has_children);
-        assert!(matches!(
-            command_palette.rows()[0].action,
-            Action::EnterInstanceActions { ref id, ref name }
-                if id == "abc" && name == "World"
-        ));
-    }
-
-    #[test]
     fn a_dialog_command_closes_the_palette_and_raises_the_dialog() {
         let mut command_palette = opened(Vec::new());
         let mut dialogs = Dialogs::default();

@@ -283,49 +283,12 @@ fn fade(mut color: Color, factor: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{AccountDetailsSummary, DetailItem, auth_icon, auth_text, refresh_text};
-    use crate::graphics::Tokens;
+    use super::{auth_text, refresh_text};
     use crate::graphics::widgets::AccountKind;
     use crate::services::accounts::RefreshKind;
 
     #[test]
-    fn the_head_band_builds_for_every_kind() {
-        for kind in [
-            AccountKind::Microsoft,
-            AccountKind::Yggdrasil,
-            AccountKind::Offline,
-        ] {
-            let summary = AccountDetailsSummary::new()
-                .name("Conic")
-                .kind(kind)
-                .auth_server("example.org")
-                .uuid("0000")
-                .refresh(RefreshKind::YearMonthDay, 2026, 5, 20);
-
-            let element: Element<'_, (), Theme> = summary.view(Tokens::default());
-            assert_eq!(element.as_widget().size_hint().width, Length::Fill);
-        }
-    }
-
-    #[test]
-    fn a_flexible_detail_item_takes_the_slack() {
-        let item = DetailItem::new("finger-print", "0000").flexible(true);
-        let element: Element<'_, (), Theme> = item.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, Length::Fill);
-
-        let plain = DetailItem::new("time", "Never");
-        let element: Element<'_, (), Theme> = plain.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, Length::Shrink);
-    }
-
-    #[test]
     fn the_three_sentences() {
-        assert_eq!(auth_icon(AccountKind::Microsoft), "logo-microsoft");
-        assert_eq!(auth_icon(AccountKind::Yggdrasil), "server");
-        assert_eq!(auth_icon(AccountKind::Offline), "cloud-offline-outline");
-
         assert_eq!(
             auth_text(AccountKind::Microsoft, ""),
             "Microsoft (auth service)"

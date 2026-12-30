@@ -270,14 +270,6 @@ mod tests {
     }
 
     #[test]
-    fn a_closed_panel_is_not_loading_anything() {
-        let detail = NewsDetail::default();
-
-        assert!(!detail.is_open());
-        assert!(!detail.loading());
-    }
-
-    #[test]
     fn opening_a_changelog_shows_it_while_its_body_is_still_on_its_way() {
         let mut detail = NewsDetail::default();
         let _ = detail.update(Message::open(&changelog()));

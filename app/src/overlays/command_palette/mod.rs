@@ -1808,26 +1808,12 @@ pub(crate) fn empty_text(kind: EmptyKind, source: Source) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::graphics::theme::Flavor;
-
-    fn tokens() -> Tokens {
-        Tokens::new(Flavor::Mocha, false)
-    }
-
-    #[test]
-    fn a_hidden_palette_draws_nothing() {
-        let command_palette = CommandPaletteOverlay::new();
-
-        assert!(!command_palette.visible);
-        let _: Element<'_, Message> = command_palette.view(tokens());
-    }
 
     #[test]
     fn the_root_mode_has_no_empty_state() {
         let command_palette = CommandPaletteOverlay::new().mode(Mode::Root).visible(true);
 
         assert_eq!(command_palette.empty_kind(), EmptyKind::None);
-        let _: Element<'_, Message> = command_palette.view(tokens());
     }
 
     #[test]
@@ -1855,26 +1841,6 @@ mod tests {
         assert_eq!(searching.empty_kind(), EmptyKind::Searching);
         assert_eq!(empty.empty_kind(), EmptyKind::TypeToSearch);
         assert_eq!(failed.empty_kind(), EmptyKind::Failed);
-    }
-
-    #[test]
-    fn every_row_is_drawn_with_its_selection() {
-        let command_palette = CommandPaletteOverlay::new()
-            .visible(true)
-            .mode(Mode::Root)
-            .selected_key("launch-instance")
-            .items(vec![
-                CommandPaletteItem::new("launch-instance")
-                    .title("Launch")
-                    .row_height(45.0)
-                    .label_height(17.0)
-                    .section_kind(SectionKind::Commands),
-                CommandPaletteItem::new("add-account")
-                    .title("Add account")
-                    .row_height(45.0),
-            ]);
-
-        let _: Element<'_, Message> = command_palette.view(tokens());
     }
 
     #[test]

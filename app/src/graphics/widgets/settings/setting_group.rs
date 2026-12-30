@@ -731,27 +731,3 @@ fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color
 }
-
-#[cfg(test)]
-mod tests {
-    use super::SettingGroup;
-    use crate::graphics::theme::Tokens;
-    use iced::widget::text;
-    use iced::{Element, Theme};
-
-    #[test]
-    fn a_group_builds_from_iced_renderer() {
-        let tokens = Tokens::default();
-        let rows: Vec<Element<'_, (), Theme>> = vec![text("row").into()];
-
-        let group: Element<'_, (), Theme> = SettingGroup::new(tokens, rows)
-            .title("Launch")
-            .resetable(true)
-            .danger(true)
-            .group_disabled(true)
-            .on_reset(())
-            .into();
-
-        let _ = group;
-    }
-}

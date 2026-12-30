@@ -108,11 +108,6 @@ impl DropdownOverlay {
         self
     }
 
-    #[cfg(test)]
-    pub fn option_count(&self) -> usize {
-        self.options.len()
-    }
-
     pub fn height_for(count: usize) -> f32 {
         PANEL_PADDING + count as f32 * ROW_HEIGHT + count.saturating_sub(1) as f32 * ROW_SPACING
     }
@@ -532,53 +527,5 @@ impl Dropdown {
             .expand_upwards(self.expand_upwards)
             .natural_height(DropdownOverlay::height_for(self.options.len()))
             .view(tokens)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Color, Element, Length, Theme};
-
-    use super::{DropdownOverlay, Message};
-    use crate::graphics::Tokens;
-    use crate::graphics::widgets::DropdownOption;
-
-    #[test]
-    fn the_list_counts_its_options() {
-        let options = DropdownOverlay::new().options([
-            DropdownOption {
-                key: "a".into(),
-                label: "A".into(),
-                icon: String::new(),
-            },
-            DropdownOption {
-                key: "b".into(),
-                label: "B".into(),
-                icon: String::new(),
-            },
-        ]);
-        assert_eq!(options.option_count(), 2);
-        assert_eq!(DropdownOverlay::height_for(2), 18.0 + 52.0 + 4.0);
-    }
-
-    #[test]
-    fn the_layer_fills_the_window_for_its_outside_shield() {
-        let closed = DropdownOverlay::new();
-        let view: Element<'_, Message, Theme> = closed.view(Tokens::default());
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-    }
-    #[test]
-    fn a_row_veil_is_blended_over_the_panel_base_opaque() {
-        let base = Tokens::default().base;
-        let selected = super::over(base, Color::WHITE, super::CURRENT_VEIL);
-        let hovered = super::over(base, Color::WHITE, super::HOVER_VEIL);
-
-        assert_eq!(selected.a, 1.0);
-        assert_eq!(hovered.a, 1.0);
-        assert!(
-            (selected.r - (base.r * (1.0 - super::CURRENT_VEIL) + super::CURRENT_VEIL)).abs()
-                < 1e-6
-        );
-        assert!(hovered.r > selected.r && hovered.r < 1.0);
     }
 }

@@ -161,9 +161,6 @@ pub enum Message {
     Remove(u64),
     /// Only the preview goes.
     Expire(u64),
-    /// Every preview goes, every card stays.
-    #[cfg(test)]
-    ExpireAll,
     /// Clear all was pressed; the stagger starts.
     ClearAll,
     /// The stagger ended, so the cards go.
@@ -325,12 +322,6 @@ impl Notifications {
             }
             Message::Expire(id) => {
                 self.previews.retain(|card| card.id != id);
-
-                Task::none()
-            }
-            #[cfg(test)]
-            Message::ExpireAll => {
-                self.previews.clear();
 
                 Task::none()
             }
@@ -688,18 +679,6 @@ mod tests {
     }
 
     #[test]
-    fn expiring_every_preview_keeps_the_centre_cards() {
-        let mut notifications = Notifications::new();
-        let _ = notifications.push(Notice::new(NoticeKind::TaskFinished));
-        let _ = notifications.push(Notice::new(NoticeKind::TaskFailed));
-
-        let _ = notifications.update(Message::ExpireAll);
-
-        assert_eq!(notifications.previews().len(), 0);
-        assert_eq!(notifications.count(), 2);
-    }
-
-    #[test]
     fn opening_the_centre_drops_the_previews() {
         let mut notifications = Notifications::new();
         let _ = notifications.push(Notice::new(NoticeKind::TaskFailed));
@@ -818,13 +797,6 @@ mod tests {
         assert_eq!(card.body, "Custom body");
         assert_eq!(card.icon, "bell");
         assert_eq!(card.title, "");
-    }
-
-    #[test]
-    fn a_notices_own_icon_wins_over_its_kinds() {
-        let mut notifications = Notifications::new();
-        let _ = notifications.push(Notice::new(NoticeKind::TaskFailed).with_icon("bell"));
-        assert_eq!(first(&notifications).icon, "bell");
     }
 
     #[test]

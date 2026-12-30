@@ -15,10 +15,6 @@ use std::sync::Arc;
 
 use crate::services::tasks::center::{TaskCenter, TaskWork};
 use crate::support::formatting::bytes;
-#[cfg(test)]
-use download::progress::{DownloadPhase, DownloadSnapshot};
-#[cfg(test)]
-use install::{InstallProgress, ModLoaderProgress};
 use shared::task::{
     TaskKind, TaskProgress, TaskSnapshot, TaskSpec, TaskStage, TaskState, TaskTarget,
 };
@@ -70,15 +66,7 @@ pub(crate) enum InstallKind {
     CheckJava,
     DownloadJava,
     InstallModLoader,
-    #[cfg(test)]
-    DownloadInstaller,
     DownloadInstallerProgress,
-    #[cfg(test)]
-    DownloadDeps,
-    #[cfg(test)]
-    DownloadDepsProgress,
-    #[cfg(test)]
-    RunInstaller,
 }
 
 /// One write to the strip, computed off the UI thread: the stage, its parts and
@@ -91,9 +79,6 @@ pub(crate) struct InstallView {
     /// The bytes already fetched, formatted.
     pub current: String,
     pub total: String,
-    /// What the loader's installer printed last.
-    #[cfg(test)]
-    pub message: String,
     /// The bar sweeps instead of filling.
     pub loading: bool,
     pub value: f32,
@@ -107,30 +92,6 @@ impl InstallView {
             kind,
             name: name.to_string(),
             loading: true,
-            ..Self::default()
-        }
-    }
-
-    /// A download: a determinate bar when there is a total to count against, and
-    /// the plain stage text otherwise.
-    #[cfg(test)]
-    fn download(
-        kind: InstallKind,
-        plain_kind: InstallKind,
-        name: String,
-        snapshot: &DownloadSnapshot,
-    ) -> Self {
-        if snapshot.phase == DownloadPhase::VerifyExistingFiles || snapshot.total_bytes == 0 {
-            return Self::stage(plain_kind, &name);
-        }
-        Self {
-            kind,
-            name,
-            current: bytes(snapshot.completed_bytes),
-            total: bytes(snapshot.total_bytes),
-            loading: false,
-            value: snapshot.completed_bytes as f32,
-            max: snapshot.total_bytes as f32,
             ..Self::default()
         }
     }
@@ -159,11 +120,6 @@ impl InstallView {
                 crate::localization::game::game_install_text::installing(),
                 &[&self.name],
             ),
-            #[cfg(test)]
-            InstallKind::DownloadInstaller => crate::localization::fill(
-                crate::localization::game::game_install_text::downloading_installer(),
-                &[&self.name],
-            ),
             InstallKind::DownloadInstallerProgress => format!(
                 "{} {} / {}",
                 crate::localization::fill(
@@ -173,66 +129,7 @@ impl InstallView {
                 self.current,
                 self.total
             ),
-            #[cfg(test)]
-            InstallKind::DownloadDeps => {
-                crate::localization::game::game_install_text::downloading_dependencies().to_string()
-            }
-            #[cfg(test)]
-            InstallKind::DownloadDepsProgress => format!(
-                "{} {} / {}",
-                crate::localization::game::game_install_text::downloading_dependencies(),
-                self.current,
-                self.total
-            ),
-            #[cfg(test)]
-            InstallKind::RunInstaller => crate::localization::fill(
-                crate::localization::game::game_install_text::running_installer(),
-                &[&self.name, &self.message],
-            ),
         }
-    }
-}
-
-/// The view for an install event. `loader` is the instance's mod loader name,
-/// which the loader stages show.
-#[cfg(test)]
-pub(crate) fn install_view(progress: &InstallProgress, loader: &str) -> InstallView {
-    match progress {
-        InstallProgress::Prepare => InstallView::stage(InstallKind::PrepareDownload, ""),
-        InstallProgress::InstallGame(snapshot) => InstallView::download(
-            InstallKind::DownloadFiles,
-            InstallKind::VerifyFiles,
-            String::new(),
-            snapshot,
-        ),
-        InstallProgress::InstallJava(snapshot) => InstallView::download(
-            InstallKind::DownloadJava,
-            InstallKind::CheckJava,
-            String::new(),
-            snapshot,
-        ),
-        InstallProgress::InstallModLoader(progress) => match progress {
-            ModLoaderProgress::Prepare => InstallView::stage(InstallKind::InstallModLoader, loader),
-            ModLoaderProgress::DownloadInstaller(snapshot) => InstallView::download(
-                InstallKind::DownloadInstallerProgress,
-                InstallKind::DownloadInstaller,
-                loader.to_string(),
-                snapshot,
-            ),
-            ModLoaderProgress::PrefetchDependencies(snapshot) => InstallView::download(
-                InstallKind::DownloadDepsProgress,
-                InstallKind::DownloadDeps,
-                loader.to_string(),
-                snapshot,
-            ),
-            ModLoaderProgress::RunInstaller { message } => InstallView {
-                kind: InstallKind::RunInstaller,
-                name: loader.to_string(),
-                message: message.clone(),
-                loading: true,
-                ..InstallView::default()
-            },
-        },
     }
 }
 
@@ -282,8 +179,6 @@ fn from_progress(
             name: name.to_string(),
             current: bytes(completed),
             total: bytes(total),
-            #[cfg(test)]
-            message: String::new(),
             loading: false,
             value: completed as f32,
             max: total as f32,
@@ -339,117 +234,10 @@ pub(crate) fn start(
 
 #[cfg(test)]
 mod tests {
-    use super::{InstallKind, InstallPhase, install_view, task_view};
-    use download::progress::{DownloadPhase, DownloadSnapshot};
-    use install::{InstallProgress, ModLoaderProgress};
+    use super::{InstallKind, task_view};
     use shared::task::{
         TaskKind, TaskProgress, TaskSnapshot, TaskSpec, TaskStage, TaskState, TaskTarget,
     };
-
-    fn snapshot(phase: DownloadPhase, completed: u64, total: u64) -> DownloadSnapshot {
-        DownloadSnapshot {
-            phase,
-            completed_bytes: completed,
-            total_bytes: total,
-        }
-    }
-
-    #[test]
-    fn nothing_queued_or_running_is_the_idle_phase() {
-        let phase = InstallPhase::of_state(None);
-
-        assert_eq!(phase, InstallPhase::Idle);
-        assert!(!phase.task_active());
-        assert!(!phase.queued());
-    }
-
-    #[test]
-    fn the_task_centre_state_names_the_phase() {
-        assert_eq!(
-            InstallPhase::of_state(Some(TaskState::Queued)),
-            InstallPhase::Queued
-        );
-        assert_eq!(
-            InstallPhase::of_state(Some(TaskState::Running)),
-            InstallPhase::Running
-        );
-        assert!(InstallPhase::of_state(Some(TaskState::Queued)).queued());
-        assert!(InstallPhase::of_state(Some(TaskState::Running)).task_active());
-    }
-
-    #[test]
-    fn verifying_collapses_to_the_plain_stage() {
-        let view = install_view(
-            &InstallProgress::InstallGame(snapshot(DownloadPhase::VerifyExistingFiles, 3, 3)),
-            "",
-        );
-
-        assert_eq!(view.kind, InstallKind::VerifyFiles);
-        assert!(view.loading);
-        assert_eq!(view.max, 0.0);
-    }
-
-    #[test]
-    fn a_download_formats_its_byte_counts() {
-        let view = install_view(
-            &InstallProgress::InstallGame(snapshot(DownloadPhase::DownloadFiles, 1024, 2048)),
-            "",
-        );
-
-        assert_eq!(view.kind, InstallKind::DownloadFiles);
-        assert_eq!(view.current, "1.00 KB");
-        assert_eq!(view.total, "2.00 KB");
-        assert!(!view.loading);
-        assert_eq!(view.value, 1024.0);
-        assert_eq!(view.max, 2048.0);
-        assert_eq!(
-            view.description(),
-            "Downloading game files 1.00 KB / 2.00 KB"
-        );
-    }
-
-    #[test]
-    fn the_loader_name_is_shown_on_its_stages() {
-        let view = install_view(
-            &InstallProgress::InstallModLoader(ModLoaderProgress::DownloadInstaller(snapshot(
-                DownloadPhase::DownloadFiles,
-                10,
-                20,
-            ))),
-            "Forge",
-        );
-
-        assert_eq!(view.name, "Forge");
-        assert_eq!(view.kind, InstallKind::DownloadInstallerProgress);
-        assert!(
-            view.description()
-                .starts_with("Downloading Forge installer")
-        );
-    }
-
-    #[test]
-    fn the_installer_line_survives() {
-        let view = install_view(
-            &InstallProgress::InstallModLoader(ModLoaderProgress::RunInstaller {
-                message: "Extracting".into(),
-            }),
-            "NeoForge",
-        );
-
-        assert_eq!(view.kind, InstallKind::RunInstaller);
-        assert_eq!(view.message, "Extracting");
-        assert!(view.loading);
-        assert_eq!(view.description(), "Running NeoForge installer: Extracting");
-    }
-
-    #[test]
-    fn the_prepare_stage_has_no_loader_to_name() {
-        let view = install_view(&InstallProgress::Prepare, "Fabric");
-
-        assert_eq!(view.kind, InstallKind::PrepareDownload);
-        assert_eq!(view.name, "");
-        assert_eq!(view.description(), "Preparing download");
-    }
 
     #[test]
     fn a_task_snapshot_feeds_the_install_strip() {

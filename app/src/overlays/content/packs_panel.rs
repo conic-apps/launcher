@@ -29,8 +29,6 @@ const REMOTE_NOT_FOUND_BLOCK: f32 = 200.0;
 /// The modpacks panel.
 pub struct ContentPacksPanel<'a> {
     tokens: Tokens,
-    panel_width: Option<f32>,
-    panel_height: Option<f32>,
     sources: &'a [ContentSource],
     source: ContentSource,
     remote_cards: &'a [ContentCard],
@@ -50,8 +48,6 @@ impl<'a> ContentPacksPanel<'a> {
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
-            panel_width: None,
-            panel_height: None,
             sources: &[],
             source: ContentSource::Modrinth,
             remote_cards: &[],
@@ -65,18 +61,6 @@ impl<'a> ContentPacksPanel<'a> {
             filter_panel: None,
             scroll_back: ScrollBackState::default(),
         }
-    }
-
-    #[cfg(test)]
-    pub fn panel_width(mut self, panel_width: f32) -> Self {
-        self.panel_width = Some(panel_width);
-        self
-    }
-
-    #[cfg(test)]
-    pub fn panel_height(mut self, panel_height: f32) -> Self {
-        self.panel_height = Some(panel_height);
-        self
     }
 
     pub fn sources(mut self, sources: &'a [ContentSource]) -> Self {
@@ -243,8 +227,8 @@ impl<'a> ContentPacksPanel<'a> {
             PanelLoading::new().show(self.filters_loading).view(tokens);
 
         stack![panel, back_to_top, failure, loading]
-            .width(self.panel_width.map_or(Length::Fill, Length::Fixed))
-            .height(self.panel_height.map_or(Length::Fill, Length::Fixed))
+            .width(Length::Fill)
+            .height(Length::Fill)
             .into()
     }
 }
@@ -289,36 +273,4 @@ pub enum Message {
         content: f32,
     },
     ScrollToTop,
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{ContentPacksPanel, Message};
-    use crate::graphics::Tokens;
-    use crate::graphics::widgets::display::header_bar::ContentSource;
-
-    #[test]
-    fn the_panel_draws_at_the_size_it_was_given() {
-        let panel = ContentPacksPanel::new(Tokens::default())
-            .panel_width(640.0)
-            .panel_height(480.0)
-            .source(ContentSource::Modrinth);
-        let view: Element<'_, Message, Theme> = panel.view();
-        let size = view.as_widget().size_hint();
-        assert_eq!(size.width, Length::Fixed(640.0));
-        assert_eq!(size.height, Length::Fixed(480.0));
-    }
-
-    #[test]
-    fn a_failed_filter_form_covers_the_list_it_could_not_filter() {
-        let panel = ContentPacksPanel::new(Tokens::default())
-            .panel_width(800.0)
-            .panel_height(600.0)
-            .source(ContentSource::CurseForge)
-            .filters_failed(true);
-        let view: Element<'_, Message, Theme> = panel.view();
-        assert_eq!(view.as_widget().size_hint().height, Length::Fixed(600.0));
-    }
 }

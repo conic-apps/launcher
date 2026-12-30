@@ -216,26 +216,3 @@ fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Theme};
-
-    use super::{AccountDetails, Message};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn the_overlay_builds_with_and_without_an_account() {
-        let empty = AccountDetails::new().panel_size(900.0, 700.0);
-        let element: Element<'_, Message, Theme> = empty.view(Tokens::default());
-        assert_eq!(
-            element.as_widget().size_hint().width,
-            iced::Length::Fixed(900.0)
-        );
-
-        let filled = AccountDetails::new()
-            .panel_size(900.0, 700.0)
-            .has_account(true);
-        let _: Element<'_, Message, Theme> = filled.view(Tokens::default());
-    }
-}

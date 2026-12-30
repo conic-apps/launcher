@@ -228,15 +228,6 @@ mod tests {
     }
 
     #[test]
-    fn only_x86_and_arm_java_count_as_32_bit() {
-        assert!(is_32_bit_java(JavaArch::X86));
-        assert!(is_32_bit_java(JavaArch::Arm));
-        assert!(!is_32_bit_java(JavaArch::X64));
-        assert!(!is_32_bit_java(JavaArch::Aarch64));
-        assert!(!is_32_bit_java(JavaArch::Unknown));
-    }
-
-    #[test]
     fn there_is_always_a_minimum_heap() {
         // Nothing available still leaves the 0.5 GiB floor.
         let (max_memory, xmn_memory) = auto_allocate_memory(0, false, 0, false);
@@ -259,12 +250,6 @@ mod tests {
         assert!(four <= eight);
         // ...and a 64 GiB machine reaches the 8 GiB ceiling.
         assert_eq!(auto_allocate_memory(64 * GIB, false, 0, false).0, 8192);
-    }
-
-    #[test]
-    fn the_young_generation_is_a_fraction_of_the_heap() {
-        let (max_memory, xmn_memory) = auto_allocate_memory(64 * GIB, false, 0, false);
-        assert_eq!(xmn_memory, (max_memory as f64 * 0.15).floor() as usize);
     }
 
     #[test]

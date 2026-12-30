@@ -751,7 +751,7 @@ fn decode(path: &Path) -> Result<(Handle, Alpha), String> {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{Alpha, Fade, Source, is_burst};
+    use super::{Alpha, Fade, Source};
     use crate::window::window_background::FADE_MS;
 
     fn config_with(image: Option<&str>, darkness: u8) -> config::Config {
@@ -812,13 +812,6 @@ mod tests {
         }
 
         assert_eq!(cache.len(), super::CACHE_LIMIT);
-    }
-
-    #[test]
-    fn a_change_inside_the_window_is_the_same_gesture() {
-        let now = Instant::now();
-        assert!(is_burst(now + Duration::from_millis(100), now));
-        assert!(!is_burst(now + Duration::from_millis(600), now));
     }
 
     #[test]

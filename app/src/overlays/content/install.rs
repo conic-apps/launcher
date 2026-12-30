@@ -11,8 +11,6 @@ use serde_json::Value;
 use download::progress::{DownloadSnapshot, DownloadState};
 use shared::task::{TaskProgress, TaskStage};
 
-#[cfg(test)]
-use crate::overlays::content::model::LoaderKind;
 use crate::overlays::content::model::{OpenDetail, Platform};
 use crate::overlays::content::versions::RemoteVersion;
 use crate::services::tasks::center::TaskHandle;
@@ -271,70 +269,8 @@ pub(crate) fn make_task(
 }
 
 #[cfg(test)]
-fn compatible_loader_keys<'a>(loader: Option<&'a str>, minecraft: Option<&str>) -> Vec<&'a str> {
-    let Some(loader) = loader else {
-        return Vec::new();
-    };
-    match LoaderKind::from_key(&loader.to_ascii_lowercase()) {
-        Some(kind) => kind
-            .compatible_loaders(minecraft)
-            .iter()
-            .map(|compat| compat.key())
-            .collect(),
-        None => vec![loader],
-    }
-}
-
-/// The first version that has a file and matches the instance's loader (or a
-/// compatible fallback loader) and Minecraft version, falling back to the first
-/// that has a file at all. An empty loader/version list on the version means
-/// "no constraint".
-#[cfg(test)]
-pub(crate) fn pick_modrinth_version<'a>(
-    versions: &'a [Value],
-    minecraft: Option<&str>,
-    loader: Option<&str>,
-) -> Option<&'a Value> {
-    let has_file = |version: &Value| {
-        version
-            .get("files")
-            .and_then(Value::as_array)
-            .is_some_and(|files| !files.is_empty())
-    };
-    let list_ok = |version: &Value, key: &str, wanted: Option<&str>| match wanted {
-        None => true,
-        Some(wanted) => match version.get(key).and_then(Value::as_array) {
-            Some(list) if !list.is_empty() => list.iter().any(|item| {
-                item.as_str()
-                    .is_some_and(|s| s.eq_ignore_ascii_case(wanted))
-            }),
-            _ => true,
-        },
-    };
-    let compatible = compatible_loader_keys(loader, minecraft);
-    if compatible.is_empty() {
-        return versions
-            .iter()
-            .find(|version| has_file(version) && list_ok(version, "game_versions", minecraft))
-            .or_else(|| versions.iter().find(|version| has_file(version)));
-    }
-    for wanted_loader in compatible {
-        if let Some(found) = versions.iter().find(|version| {
-            has_file(version)
-                && list_ok(version, "game_versions", minecraft)
-                && list_ok(version, "loaders", Some(wanted_loader))
-        }) {
-            return Some(found);
-        }
-    }
-    versions.iter().find(|version| has_file(version))
-}
-
-#[cfg(test)]
 mod tests {
-    use serde_json::json;
-
-    use super::{TempDirGuard, pick_modrinth_version, sanitized_archive_name};
+    use super::{TempDirGuard, sanitized_archive_name};
     use crate::overlays::content::model::Platform;
 
     #[test]
@@ -374,42 +310,5 @@ mod tests {
         }
 
         assert!(!dir.exists());
-    }
-
-    #[test]
-    fn pick_modrinth_version_falls_back_to_compatible_loader_and_prefers_native() {
-        let fabric_only = json!({
-            "id": "fabric-v1",
-            "game_versions": ["1.21.1"],
-            "loaders": ["fabric"],
-            "files": [{ "url": "https://example.invalid/f.jar", "filename": "f.jar" }]
-        });
-        let quilt_native = json!({
-            "id": "quilt-v1",
-            "game_versions": ["1.21.1"],
-            "loaders": ["quilt"],
-            "files": [{ "url": "https://example.invalid/q.jar", "filename": "q.jar" }]
-        });
-
-        let picked_fallback = pick_modrinth_version(
-            std::slice::from_ref(&fabric_only),
-            Some("1.21.1"),
-            Some("quilt"),
-        );
-        assert_eq!(
-            picked_fallback
-                .and_then(|v| v.get("id"))
-                .and_then(|v| v.as_str()),
-            Some("fabric-v1")
-        );
-
-        let versions = [fabric_only, quilt_native];
-        let picked_native = pick_modrinth_version(&versions, Some("1.21.1"), Some("quilt"));
-        assert_eq!(
-            picked_native
-                .and_then(|v| v.get("id"))
-                .and_then(|v| v.as_str()),
-            Some("quilt-v1")
-        );
     }
 }

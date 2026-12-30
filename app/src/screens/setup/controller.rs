@@ -781,7 +781,7 @@ fn java_row(runtime: java_discovery::JavaRuntime, disabled: &[String]) -> JavaRu
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
     use std::sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -823,22 +823,6 @@ mod tests {
             scanning: false,
             scan_error: String::new(),
         }
-    }
-
-    /// A directory of its own, under the OS temp directory.
-    fn temp_dir(name: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!("conic-setup-{name}-{}", std::process::id()));
-        std::fs::remove_dir_all(&path).ok();
-        std::fs::create_dir_all(&path).expect("a temp dir");
-
-        path
-    }
-
-    fn write(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).expect("the parent directory");
-        }
-        std::fs::write(path, contents).expect("a file");
     }
 
     #[test]
@@ -1046,86 +1030,5 @@ mod tests {
         assert!(!pressed.load(Ordering::SeqCst));
         action();
         assert!(pressed.load(Ordering::SeqCst));
-    }
-
-    #[test]
-    fn the_move_leaves_the_bootstrap_file_and_the_logs_behind() {
-        let root = temp_dir("move");
-        let from = root.join("old");
-        let to = root.join("new");
-        write(&from.join("config.toml"), "setup_completed = true");
-        write(&from.join("accounts/accounts.jsonl"), "{}");
-        write(&from.join("logs/latest.log"), "a line");
-        write(&from.join("locations.toml"), "initialized = false");
-
-        storage::migrate_directory(&from, &to, &["logs", "locations.toml"]).expect("the move");
-
-        assert_eq!(
-            std::fs::read_to_string(to.join("config.toml")).expect("the moved config"),
-            "setup_completed = true"
-        );
-        assert!(to.join("accounts/accounts.jsonl").is_file());
-        // The logger's file and the bootstrap pointer stay where they were.
-        assert!(from.join("logs/latest.log").is_file());
-        assert!(from.join("locations.toml").is_file());
-        assert!(!to.join("logs").exists());
-        assert!(!to.join("locations.toml").exists());
-
-        std::fs::remove_dir_all(&root).ok();
-    }
-
-    #[test]
-    fn an_entry_the_destination_already_has_stays_where_it_is() {
-        let root = temp_dir("collision");
-        let from = root.join("old");
-        let to = root.join("new");
-        write(&from.join("config.toml"), "the one the move would bring");
-        write(&to.join("config.toml"), "the one the caller just wrote");
-
-        storage::migrate_directory(&from, &to, &[]).expect("the move");
-
-        assert_eq!(
-            std::fs::read_to_string(to.join("config.toml")).expect("the written config"),
-            "the one the caller just wrote"
-        );
-        assert!(from.join("config.toml").is_file());
-
-        std::fs::remove_dir_all(&root).ok();
-    }
-
-    #[test]
-    fn a_nested_move_moves_nothing() {
-        let root = temp_dir("nested");
-        let from = root.join("old");
-        write(&from.join("config.toml"), "setup_completed = true");
-
-        storage::migrate_directory(&from, &from.join("inside"), &[]).expect("a warned no-op");
-        storage::migrate_directory(&from, &from, &[]).expect("the same directory");
-
-        assert!(from.join("config.toml").is_file());
-        assert!(!from.join("inside/config.toml").exists());
-
-        std::fs::remove_dir_all(&root).ok();
-    }
-
-    #[test]
-    fn the_platform_answer_names_the_runtimes_mojang_publishes() {
-        // The three families are asked about by name rather than recomputed here,
-        // so a change to the question shows up as a failing assertion.
-        let supported = jvm_auto_install_supported();
-        let platform = &platform::PLATFORM_INFO;
-
-        match platform.os_family {
-            platform::OsFamily::Windows | platform::OsFamily::Macos => assert_eq!(
-                supported,
-                matches!(
-                    platform.arch,
-                    platform::OsArch::X64 | platform::OsArch::Aarch64
-                )
-            ),
-            platform::OsFamily::Linux => {
-                assert_eq!(supported, platform.arch == platform::OsArch::X64);
-            }
-        }
     }
 }

@@ -144,17 +144,6 @@ pub struct ContentCard {
 }
 
 impl ContentCard {
-    #[cfg(test)]
-    pub fn new(title: impl Into<String>, width: f32, height: f32) -> Self {
-        Self {
-            in_view: true,
-            title: title.into(),
-            width,
-            height,
-            ..Self::default()
-        }
-    }
-
     pub(crate) fn action_shown(&self) -> bool {
         self.action_kind != ActionKind::None
     }

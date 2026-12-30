@@ -58,13 +58,6 @@ impl MultiplayerDownloadDescription {
         Self::default()
     }
 
-    /// The width the panel gives the screen, which the two buttons split.
-    #[cfg(test)]
-    pub fn content_width(mut self, content_width: f32) -> Self {
-        self.content_width = content_width;
-        self
-    }
-
     /// An exact half of the action row each.
     fn action_width(&self) -> f32 {
         ((self.content_width - ACTIONS_SPACING) / 2.0).max(0.0)
@@ -148,31 +141,4 @@ fn paragraph(
 fn fade(mut color: iced::Color, factor: f32) -> iced::Color {
     color.a *= factor;
     color
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Theme};
-
-    use super::{
-        ACTIONS_SPACING, MultiplayerDownloadDescription, MultiplayerDownloadDescriptionMessage,
-    };
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn the_two_buttons_are_an_exact_half_each() {
-        let screen = MultiplayerDownloadDescription::new().content_width(548.0);
-
-        assert_eq!(screen.action_width() * 2.0 + ACTIONS_SPACING, 548.0);
-    }
-
-    #[test]
-    fn the_screen_builds() {
-        let screen = MultiplayerDownloadDescription::new().content_width(548.0);
-
-        let element: Element<'_, MultiplayerDownloadDescriptionMessage, Theme> =
-            screen.view(Tokens::default());
-
-        let _ = element;
-    }
 }

@@ -614,26 +614,3 @@ fn solid(mut color: Color) -> Color {
     color.a = 1.0;
     color
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Linux reserves 86px from the right edge: 8px gap, three 18px buttons
-    /// 6px apart (66px), and 12px right padding — matching `title-bar.slint`.
-    #[test]
-    fn linux_controls_total_inset_matches_slint() {
-        let buttons_width = 18.0 * 3.0 + LINUX_CONTROLS_BUTTON_GAP * 2.0;
-        let total = trailing_gap(OsFamily::Linux) + buttons_width + LINUX_CONTROLS_RIGHT_PADDING;
-
-        assert_eq!(buttons_width, 66.0);
-        assert_eq!(total, 86.0);
-    }
-
-    /// Windows and macOS put a 10px gap after the right-side action buttons.
-    #[test]
-    fn windows_and_macos_trailing_gap_matches_slint() {
-        assert_eq!(trailing_gap(OsFamily::Macos), 10.0);
-        assert_eq!(trailing_gap(OsFamily::Windows), 10.0);
-    }
-}

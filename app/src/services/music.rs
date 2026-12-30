@@ -639,31 +639,6 @@ mod tests {
     }
 
     #[test]
-    fn an_idle_projection_starts_at_the_two_clocks() {
-        let music = Music::default();
-
-        assert_eq!(music.current_time_text, "00:00");
-        assert_eq!(music.duration_text, "00:00");
-        assert!(music.levels.is_empty());
-    }
-
-    #[test]
-    fn the_card_is_built_from_the_projection() {
-        let music = Music {
-            tracks: vec!["one.mp3".to_owned(), "two.mp3".to_owned()],
-            current_index: Some(0),
-            playing: true,
-            shuffle: true,
-            repeat: true,
-            buffering: true,
-            progress: 0.5,
-            ..Music::default()
-        };
-
-        assert_eq!(music.current_name(), "one.mp3");
-    }
-
-    #[test]
     fn the_panel_opens_and_closes_with_no_output_device() {
         let mut binding = binding();
         let mut shared = shared();

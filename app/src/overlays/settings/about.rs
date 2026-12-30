@@ -146,38 +146,3 @@ pub enum Message {
     OpenLogs,
     ShowLicenses,
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length};
-
-    use super::{CATPPUCCIN_URL, ISSUES_URL, Message, SOURCE_URL, SettingsAbout};
-    use crate::graphics::theme::Tokens;
-
-    /// The section is a full-width block, so the drawer's column measures it.
-    #[test]
-    fn the_section_fills_its_width() {
-        let about = SettingsAbout::new();
-        let section: Element<'_, Message> = about.view(Tokens::default());
-
-        assert_eq!(section.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// The rows carry the expected targets.
-    #[test]
-    fn the_rows_carry_the_targets() {
-        assert_eq!(
-            ISSUES_URL,
-            "https://github.com/conic-apps/launcher/issues/new/choose"
-        );
-        assert_eq!(SOURCE_URL, "https://github.com/conic-apps/launcher");
-        assert_eq!(CATPPUCCIN_URL, "https://catppuccin.com");
-    }
-
-    /// A missing brand mark draws the row without its icon instead of failing.
-    #[test]
-    fn a_missing_brand_mark_still_draws() {
-        let section = SettingsAbout::new();
-        let _: Element<'_, Message> = section.view(Tokens::default());
-    }
-}

@@ -90,15 +90,3 @@ pub struct NewsChip {
     pub text: String,
     pub selected: bool,
 }
-
-impl NewsChip {
-    /// An unselected chip that labels itself from `text`.
-    #[cfg(test)]
-    pub fn new(value: impl Into<String>, text: impl Into<String>) -> Self {
-        Self {
-            value: value.into(),
-            text: text.into(),
-            selected: false,
-        }
-    }
-}

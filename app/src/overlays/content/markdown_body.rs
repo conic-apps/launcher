@@ -97,20 +97,3 @@ pub enum Message {
     LinkClicked(String),
     SectionToggled(usize),
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{MarkdownBody, Message};
-    use crate::graphics::Tokens;
-    use crate::graphics::widgets::MarkdownDocument;
-
-    #[test]
-    fn the_body_pads_the_document_and_fills_the_panel() {
-        let document = MarkdownDocument::parse("# Conic\n\nA body.");
-        let body = MarkdownBody::new(Tokens::default(), &document);
-        let view: Element<'_, Message, Theme> = body.view();
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-    }
-}

@@ -47,9 +47,6 @@ pub struct Crash {
     pub java_version: String,
     /// One line naming the crash.
     pub summary: String,
-    /// The raw exit line, which only the combined report carries.
-    #[cfg(test)]
-    pub exit_code: String,
     /// Empty when the platform reported none.
     pub exit_code_number: String,
     /// How the process ended.
@@ -58,9 +55,6 @@ pub struct Crash {
     pub reason_items: Vec<ReasonRow>,
     /// Comma-separated.
     pub keywords: String,
-    /// The game's own report, empty when it wrote none.
-    #[cfg(test)]
-    pub report_path: String,
     /// The crash report or the log tail split into rows and tagged by colour.
     pub detail_lines: Vec<LogLineRow>,
 }
@@ -104,13 +98,6 @@ impl Crash {
             report.java_version.clone()
         };
         self.summary.clone_from(&report.summary);
-        #[cfg(test)]
-        {
-            self.exit_code = match report.exit_code {
-                Some(code) => format!("exit code: {code} ({})", report.exit_type.as_str()),
-                None => report.exit_type.as_str().to_owned(),
-            };
-        }
         self.exit_code_number = report
             .exit_code
             .map(|code| code.to_string())
@@ -118,10 +105,6 @@ impl Crash {
         self.exit_kind = Some(report.exit_type);
         self.reason_items = reason_rows(&report.reasons);
         self.keywords = report.keywords.join(", ");
-        #[cfg(test)]
-        {
-            self.report_path = report.report_path.clone().unwrap_or_default();
-        }
         self.detail_lines = detail_lines(&report.details);
         self.visible = true;
     }
@@ -311,25 +294,6 @@ fn reason_rows(reasons: &[Reason]) -> Vec<ReasonRow> {
             fields: joined_fields(reason),
         })
         .collect()
-}
-
-/// Renders each rule as one line with the fields it captured, for the report the
-/// user sends: the rule names stay as the analyzer wrote them, so a report is
-/// read the same way in every language.
-#[cfg(test)]
-fn format_reasons(reasons: &[Reason]) -> String {
-    reasons
-        .iter()
-        .map(|reason| {
-            let fields = joined_fields(reason);
-            if fields.is_empty() {
-                reason.rule.to_owned()
-            } else {
-                format!("{}: {fields}", reason.rule)
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 /// A rule's captured groups, empty ones dropped, in the rule's own order.
@@ -538,22 +502,6 @@ mod tests {
     }
 
     #[test]
-    fn the_report_carries_every_rule_with_its_fields() {
-        let reasons = format_reasons(&[
-            Reason {
-                rule: "OUT_OF_MEMORY",
-                fields: vec!["4096M".to_owned()],
-            },
-            Reason {
-                rule: "DEBUG_CRASH",
-                fields: Vec::new(),
-            },
-        ]);
-
-        assert_eq!(reasons, "OUT_OF_MEMORY: 4096M\nDEBUG_CRASH");
-    }
-
-    #[test]
     fn showing_a_report_formats_the_two_memory_fields_and_the_exit_line() {
         let mut crash = Crash::default();
         crash.show(&report());
@@ -564,11 +512,9 @@ mod tests {
         assert_eq!(crash.allocated_memory, "4.00 GB");
         assert_eq!(crash.total_memory, "8.00 GB");
         assert_eq!(crash.java_version, "21");
-        assert_eq!(crash.exit_code, "exit code: 1 (APPLICATION_ERROR)");
         assert_eq!(crash.exit_code_number, "1");
         assert_eq!(crash.exit_kind, Some(ExitType::ApplicationError));
         assert_eq!(crash.keywords, "OutOfMemoryError, heap");
-        assert_eq!(crash.report_path, "/tmp/crash-2026-01-01.txt");
         assert_eq!(crash.detail_lines.len(), 2);
         assert_eq!(
             crash.detail_lines[1].text,
@@ -590,11 +536,7 @@ mod tests {
 
         assert_eq!(crash.total_memory, "--");
         assert_eq!(crash.java_version, "--");
-        // No code, so the report's line is the kind alone and the panel draws it
-        // as an exit without a code.
-        assert_eq!(crash.exit_code, "APPLICATION_ERROR");
         assert_eq!(crash.exit_code_number, "");
-        assert_eq!(crash.report_path, "");
     }
 
     #[test]
@@ -606,19 +548,6 @@ mod tests {
 
         assert!(!crash.visible);
         assert_eq!(crash.instance_name, "New World");
-    }
-
-    #[test]
-    fn the_panels_rows_borrow_the_projection() {
-        let mut crash = Crash::default();
-        crash.show(&report());
-
-        let reasons = crash.reason_items();
-        let lines = crash.detail_lines();
-
-        assert_eq!(reasons[0].rule, "OUT_OF_MEMORY");
-        assert_eq!(reasons[0].fields, "4096M");
-        assert_eq!(lines[0].kind, LogLineKind::Header);
     }
 
     #[test]

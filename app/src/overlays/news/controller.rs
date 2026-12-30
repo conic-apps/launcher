@@ -159,15 +159,6 @@ impl News {
         self.session.kind()
     }
 
-    /// The header bar's title for the active feed.
-    #[cfg(test)]
-    pub fn title(&self) -> &'static str {
-        match self.session.kind() {
-            NewsKind::News => crate::localization::news::news_list_panel::news(),
-            NewsKind::Changelog => crate::localization::news::news_list_panel::changelogs(),
-        }
-    }
-
     /// One of the flow's calls, or a beat it was waiting for. The list half only
     /// reads `Shared` — its catalogue — so a write here would be a sign the
     /// detail half's state had drifted into this one.
@@ -609,7 +600,6 @@ mod tests {
 
     #[test]
     fn the_two_feeds_draw_their_own_card_heights() {
-        assert_eq!(BANNER_HEIGHT, 310.0);
         let mut news = loaded();
         assert_eq!(news.cards().len(), 2);
         let banner = &news.cards()[0];
@@ -635,17 +625,6 @@ mod tests {
         // The default catalogue falls back to the msgid, so the parts are in the
         // source's order: month, day, year.
         assert_eq!(news.cards()[0].date, "3/14/2026");
-    }
-
-    #[test]
-    fn the_panel_title_is_translated() {
-        use crate::localization::Lang;
-
-        crate::localization::set_active(Lang::ZhCn);
-        let news = News::default();
-
-        assert_eq!(news.title(), "新闻");
-        crate::localization::set_active(Lang::EnUs);
     }
 
     #[test]
@@ -772,17 +751,6 @@ mod tests {
         assert!(queue.pending.is_empty());
         assert!(news.cards()[0].image.is_some());
         assert!(!news.cards()[0].image_loading);
-    }
-
-    #[test]
-    fn a_failed_image_is_not_queued_twice() {
-        let mut news = loaded();
-        let url = "https://example.invalid/a.png".to_string();
-        news.images.insert(url.clone(), None);
-
-        let mut queue = ImageQueue::default();
-        assert_eq!(news.image_for(&url, &mut queue), (None, false));
-        assert!(queue.pending.is_empty());
     }
 
     #[test]

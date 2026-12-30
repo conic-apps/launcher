@@ -178,25 +178,6 @@ impl TaskCenter {
         id
     }
 
-    /// The oldest active task of `kind` that targets `instance_id`.
-    ///
-    /// Lets a surface ask “is this instance already installing?” without keeping
-    /// a second copy of the registry.
-    #[cfg(test)]
-    pub(crate) fn active_on(&self, kind: TaskKind, instance_id: &str) -> Option<TaskSnapshot> {
-        let inner = self.lock();
-        let mut matches: Vec<&Record> = inner
-            .tasks
-            .values()
-            .filter(|record| {
-                record.snapshot.spec.kind == kind
-                    && instance_of(&record.snapshot.spec.target) == Some(instance_id)
-            })
-            .collect();
-        matches.sort_by_key(|record| record.snapshot.id);
-        matches.first().map(|record| record.snapshot.clone())
-    }
-
     /// The oldest active `GameInstall` or `InstanceImport` task targeting
     /// `instance_id`.
     pub(crate) fn active_install_on(&self, instance_id: &str) -> Option<TaskSnapshot> {
@@ -454,7 +435,7 @@ fn runnable(tasks: &HashMap<TaskId, Record>, reserved: bool, record: &Record) ->
     running < lane.capacity()
 }
 
-/// The instance a target belongs to, which is what `active_on` matches on.
+/// The instance a target belongs to, which is what `active_install_on` matches on.
 fn instance_of(target: &TaskTarget) -> Option<&str> {
     match target {
         TaskTarget::Content { instance_id, .. } | TaskTarget::Instance { instance_id } => {
@@ -912,18 +893,6 @@ mod tests {
                 instance_id: "abc".into()
             }
         );
-    }
-
-    #[test]
-    fn active_on_finds_the_instance_task_and_ignores_the_rest() {
-        let (center, _, _) = centre();
-        center.submit(install("a"), noop());
-        center.submit(spec(), noop());
-
-        let found = center.active_on(TaskKind::GameInstall, "a");
-        assert_eq!(found.expect("an install for a").spec.subject, "a");
-        assert!(center.active_on(TaskKind::GameInstall, "b").is_none());
-        assert!(center.active_on(TaskKind::InstanceImport, "a").is_none());
     }
 
     #[test]
