@@ -5,18 +5,20 @@
 //! The current instance's quick-join targets as the two row lists the panel
 //! draws; the version's support decides which tab is on show.
 //!
-//! [`load`] reads the instance and its worlds and servers; [`QuickJoin::project`]
-//! is pure. The icon decode runs inline because the icons are in-memory data URLs.
+//! [`load`] reads the instance, its worlds and servers, and decodes their icons
+//! off the UI thread. [`QuickJoinCache`] keeps per-instance reads for
+//! [`CACHE_TTL`] and tracks in-flight generations so stale reads are dropped.
+//! [`QuickJoin::project`] is pure.
 
-// The game screen does not ask for this projection yet: its builder is the next
-// step. The allow goes with it.
-#![allow(dead_code)]
-
+use std::collections::HashMap;
 use std::str::FromStr;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Datelike, Local, TimeZone};
 use content::saves::{LevelSummary, get_all_levels, get_save_icon, summarize_level};
 use content::servers::{ServerEntry, read_server_list};
+use iced::widget::image::Handle;
 use instance::Instance;
 use storage::LOCATIONS;
 use version::{QuickJoinSupport, Version, resolve_version};
@@ -29,6 +31,11 @@ use crate::screens::game::{QuickJoinData, RelativeTime};
 const MAX_WORLDS: usize = 8;
 const MAX_SERVERS: usize = 12;
 
+/// A floor on how often the panel re-reads an instance's files. Instance
+/// reloads, save deletions, and game exits invalidate the cache explicitly so
+/// writes on disk do not wait this out.
+pub(crate) const CACHE_TTL: Duration = Duration::from_secs(60);
+
 /// A world the panel can start into.
 pub(crate) struct WorldItem {
     pub folder: String,
@@ -36,8 +43,7 @@ pub(crate) struct WorldItem {
     pub version: Option<String>,
     /// `level.dat`'s `LastPlayed`, in milliseconds.
     pub last_played: Option<u64>,
-    /// A `data:image/png;base64,` URL, when the world has an icon.
-    pub icon: Option<String>,
+    pub icon: Option<Handle>,
 }
 
 /// A server the panel can start into.
@@ -46,7 +52,7 @@ pub(crate) struct ServerItem {
     /// The address exactly as stored, which is also what the quick-play argument
     /// takes.
     pub raw_address: String,
-    pub icon: Option<String>,
+    pub icon: Option<Handle>,
 }
 
 pub(crate) struct QuickJoinView {
@@ -141,7 +147,10 @@ async fn load_worlds(instance: &Instance) -> Vec<WorldItem> {
 
     let mut items = Vec::with_capacity(worlds.len());
     for (folder, level) in worlds {
-        let icon = get_save_icon(&instance.id, &folder).await.ok();
+        let icon = get_save_icon(&instance.id, &folder)
+            .await
+            .ok()
+            .and_then(|url| icon_handle(Some(&url)));
         items.push(WorldItem {
             name: level.name.unwrap_or_else(|| folder.clone()),
             folder,
@@ -175,7 +184,7 @@ fn server_item(server: ServerEntry) -> ServerItem {
     ServerItem {
         name: server.name,
         raw_address: server.raw_address,
-        icon: server.icon,
+        icon: icon_handle(server.icon.as_deref()),
     }
 }
 
@@ -207,11 +216,17 @@ impl QuickJoin {
     }
 
     /// The panel the read produced. `now` dates the worlds' `LastPlayed`, which is
-    /// formatted against it.
-    pub(crate) fn project(view: &QuickJoinView, now: DateTime<Local>) -> Self {
+    /// formatted against it; `previous_mode` and `instance_changed` pick the tab.
+    pub(crate) fn project(
+        view: &QuickJoinView,
+        now: DateTime<Local>,
+        previous_mode: Kind,
+        instance_changed: bool,
+    ) -> Self {
+        let support = support(view.support);
         Self {
-            support: support(view.support),
-            mode: mode_after(support(view.support), Kind::World, true),
+            support,
+            mode: mode_after(support, previous_mode, instance_changed),
             loading: false,
             worlds: view
                 .worlds
@@ -238,6 +253,195 @@ impl QuickJoin {
         data.quick_join_loading = self.loading;
         data.quick_join_kind = self.mode;
         data.quick_join_support = self.support;
+    }
+}
+
+struct CachedView {
+    view: Arc<QuickJoinView>,
+    at: Instant,
+}
+
+/// Whether [`QuickJoinCache::ensure`] satisfied the panel from memory or needs
+/// an async disk read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ensure {
+    /// Already projected, satisfied from cache, or waiting on an in-flight read.
+    Ready,
+    /// Caller should spawn [`load`] and report the result with this generation.
+    Load(u64),
+}
+
+/// Per-instance cache and in-flight coordinator for the quick-join panel.
+pub(crate) struct QuickJoinCache {
+    panel: QuickJoin,
+    /// The instance the panel is currently showing or loading for.
+    current_for: Option<String>,
+    /// The instance whose view was last projected into `panel`, so refreshes of
+    /// the same instance preserve the player's chosen tab.
+    applied: Option<String>,
+    cache: HashMap<String, CachedView>,
+    /// Active reads keyed by instance id; an invalidated or superseded read's
+    /// generation no longer matches and is dropped on arrival.
+    inflight: HashMap<String, u64>,
+    next_generation: u64,
+}
+
+impl QuickJoinCache {
+    pub(crate) fn new() -> Self {
+        Self {
+            panel: QuickJoin::idle(),
+            current_for: None,
+            applied: None,
+            cache: HashMap::new(),
+            inflight: HashMap::new(),
+            next_generation: 0,
+        }
+    }
+
+    pub(crate) fn panel(&self) -> &QuickJoin {
+        &self.panel
+    }
+
+    /// Ensures the panel matches `instance_id`, serving from cache when fresh or
+    /// switching into the loading state and returning [`Ensure::Load`].
+    pub(crate) fn ensure(&mut self, instance_id: Option<&str>) -> Ensure {
+        self.ensure_at(instance_id, Instant::now(), Local::now())
+    }
+
+    fn ensure_at(
+        &mut self,
+        instance_id: Option<&str>,
+        monotonic_now: Instant,
+        wall_now: DateTime<Local>,
+    ) -> Ensure {
+        let Some(id) = instance_id else {
+            self.current_for = None;
+            self.applied = None;
+            self.panel = QuickJoin::idle();
+            return Ensure::Ready;
+        };
+
+        let cached = self
+            .cache
+            .get(id)
+            .filter(|entry| monotonic_now.saturating_duration_since(entry.at) < CACHE_TTL)
+            .map(|entry| Arc::clone(&entry.view));
+
+        if let Some(view) = cached {
+            if self.current_for.as_deref() == Some(id) && !self.panel.loading {
+                return Ensure::Ready;
+            }
+            let instance_changed = self.applied.as_deref() != Some(id);
+            self.panel = QuickJoin::project(&view, wall_now, self.panel.mode, instance_changed);
+            self.applied = Some(id.to_owned());
+            self.current_for = Some(id.to_owned());
+            return Ensure::Ready;
+        }
+
+        self.current_for = Some(id.to_owned());
+        self.panel.loading = true;
+        self.panel.worlds.clear();
+        self.panel.servers.clear();
+
+        if self.inflight.contains_key(id) {
+            return Ensure::Ready;
+        }
+
+        self.next_generation = self.next_generation.wrapping_add(1);
+        let generation = self.next_generation;
+        self.inflight.insert(id.to_owned(), generation);
+        Ensure::Load(generation)
+    }
+
+    /// Files a completed async read, ignoring stale generations and projecting
+    /// immediately when `id` is still the current instance.
+    pub(crate) fn land(
+        &mut self,
+        id: &str,
+        generation: u64,
+        view: Arc<QuickJoinView>,
+        current_id: Option<&str>,
+    ) {
+        self.land_at(
+            id,
+            generation,
+            view,
+            current_id,
+            Instant::now(),
+            Local::now(),
+        );
+    }
+
+    fn land_at(
+        &mut self,
+        id: &str,
+        generation: u64,
+        view: Arc<QuickJoinView>,
+        current_id: Option<&str>,
+        monotonic_now: Instant,
+        wall_now: DateTime<Local>,
+    ) {
+        if self.inflight.get(id).copied() != Some(generation) {
+            return;
+        }
+        self.inflight.remove(id);
+        self.cache.insert(
+            id.to_owned(),
+            CachedView {
+                view: Arc::clone(&view),
+                at: monotonic_now,
+            },
+        );
+
+        if current_id != Some(id) {
+            return;
+        }
+
+        let instance_changed = self.applied.as_deref() != Some(id);
+        self.panel = QuickJoin::project(&view, wall_now, self.panel.mode, instance_changed);
+        self.applied = Some(id.to_owned());
+        self.current_for = Some(id.to_owned());
+    }
+
+    /// Switches the active tab when the current version's support allows it.
+    pub(crate) fn select_tab(&mut self, kind: Kind) {
+        self.panel.mode = mode_after(self.panel.support, kind, false);
+    }
+
+    /// Re-projects the active cached view without disk I/O (e.g. after a
+    /// language change updates the localized relative-time wording).
+    pub(crate) fn reproject(&mut self, current_id: Option<&str>) {
+        self.reproject_at(current_id, Local::now());
+    }
+
+    fn reproject_at(&mut self, current_id: Option<&str>, wall_now: DateTime<Local>) {
+        let Some(id) = current_id else {
+            return;
+        };
+        if self.panel.loading || self.applied.as_deref() != Some(id) {
+            return;
+        }
+        let Some(cached) = self.cache.get(id) else {
+            return;
+        };
+        self.panel = QuickJoin::project(&cached.view, wall_now, self.panel.mode, false);
+    }
+
+    /// Drops one instance's cached and in-flight entries so the next `ensure`
+    /// re-reads it from disk.
+    pub(crate) fn invalidate(&mut self, instance_id: &str) {
+        self.cache.remove(instance_id);
+        self.inflight.remove(instance_id);
+        if self.current_for.as_deref() == Some(instance_id) {
+            self.current_for = None;
+        }
+    }
+
+    /// Drops every cached and in-flight entry after an instance list reload.
+    pub(crate) fn forget_all(&mut self) {
+        self.cache.clear();
+        self.inflight.clear();
+        self.current_for = None;
     }
 }
 
@@ -272,38 +476,46 @@ pub(crate) fn mode_after(support: Support, previous: Kind, instance_changed: boo
 
 fn world_row(world: &WorldItem, now: DateTime<Local>) -> QuickJoinData {
     QuickJoinData {
+        id: world.folder.clone(),
         name: world.name.clone(),
         description: world.version.clone().unwrap_or_default(),
-        icon: icon_handle(world.icon.as_deref()),
+        icon: world.icon.clone(),
         last_played: last_played(world.last_played, now),
     }
 }
 
 fn server_row(server: &ServerItem) -> QuickJoinData {
     QuickJoinData {
+        id: server.raw_address.clone(),
         name: server.name.clone(),
         description: server.raw_address.clone(),
-        icon: icon_handle(server.icon.as_deref()),
-        // A server keeps no timestamp of its own; the panel draws the address on
-        // both lines instead.
+        icon: server.icon.clone(),
+        // A server keeps no timestamp of its own; the row omits it.
         last_played: String::new(),
     }
 }
 
-/// A `data:image/png;base64,` icon as an image handle, or `None` when there is no
-/// icon or the payload is not base64.
-fn icon_handle(url: Option<&str>) -> Option<iced::widget::image::Handle> {
+/// Decodes a `data:image/...;base64,` icon into an RGBA image handle, returning
+/// `None` when the payload is absent, not base64, or not a valid image so the
+/// row falls back to its glyph instead of drawing blank.
+fn icon_handle(url: Option<&str>) -> Option<Handle> {
     let data = url?.strip_prefix("data:")?;
     let (meta, payload) = data.split_once(',')?;
     if !meta.contains("base64") {
         return None;
     }
+    let cleaned: String = payload
+        .chars()
+        .filter(|ch| !ch.is_ascii_whitespace())
+        .collect();
     use base64::Engine;
     let bytes = base64::engine::general_purpose::STANDARD
-        .decode(payload.trim())
-        .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(payload.trim()))
+        .decode(&cleaned)
+        .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(&cleaned))
         .ok()?;
-    Some(iced::widget::image::Handle::from_bytes(bytes))
+    let decoded = image::load_from_memory(&bytes).ok()?.to_rgba8();
+    let (width, height) = decoded.dimensions();
+    Some(Handle::from_rgba(width, height, decoded.into_raw()))
 }
 
 /// The localized last-played line.
@@ -362,8 +574,13 @@ fn relative_time(timestamp: Option<u64>, now: DateTime<Local>) -> RelativeTime {
 
 #[cfg(test)]
 mod tests {
-    use super::{QuickJoin, icon_handle, last_played, mode_after, relative_time};
-    use super::{QuickJoinView, ServerItem, WorldItem};
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    use super::{
+        CACHE_TTL, Ensure, QuickJoin, QuickJoinCache, QuickJoinView, ServerItem, WorldItem,
+        icon_handle, last_played, mode_after, relative_time,
+    };
     use crate::screens::game::RelativeTime;
     use crate::screens::game::quick_join::{Kind, Support};
     use chrono::{Local, TimeZone};
@@ -407,19 +624,22 @@ mod tests {
     }
 
     #[test]
-    fn a_world_row_shows_its_version_and_when_it_was_last_played() {
+    fn a_world_row_keeps_its_folder_as_id_and_shows_version_and_last_played() {
         let yesterday = (now() - chrono::Duration::hours(30)).timestamp_millis() as u64;
         let panel = QuickJoin::project(
             &view(
                 QuickJoinSupport::WorldsAndServers,
-                vec![world("alpha", Some("1.20.1"), Some(yesterday))],
+                vec![world("alpha_dir", Some("1.20.1"), Some(yesterday))],
                 Vec::new(),
             ),
             now(),
+            Kind::World,
+            true,
         );
 
         let row = &panel.worlds[0];
-        assert_eq!(row.name, "ALPHA");
+        assert_eq!(row.id, "alpha_dir");
+        assert_eq!(row.name, "ALPHA_DIR");
         assert_eq!(row.description, "1.20.1");
         assert_eq!(row.last_played, "Yesterday");
         assert!(row.icon.is_none());
@@ -434,14 +654,17 @@ mod tests {
                 Vec::new(),
             ),
             now(),
+            Kind::World,
+            true,
         );
 
+        assert_eq!(panel.worlds[0].id, "beta");
         assert_eq!(panel.worlds[0].description, "");
         assert_eq!(panel.worlds[0].last_played, "Never played");
     }
 
     #[test]
-    fn a_server_row_puts_the_address_on_both_lines() {
+    fn a_server_row_keeps_the_raw_address_as_id_and_description() {
         let panel = QuickJoin::project(
             &view(
                 QuickJoinSupport::ServersOnly,
@@ -449,9 +672,12 @@ mod tests {
                 vec![server("Friends", "play.example.net:25565")],
             ),
             now(),
+            Kind::World,
+            true,
         );
 
         let row = &panel.servers[0];
+        assert_eq!(row.id, "play.example.net:25565");
         assert_eq!(row.name, "Friends");
         assert_eq!(row.description, "play.example.net:25565");
         assert_eq!(row.last_played, "");
@@ -462,14 +688,20 @@ mod tests {
         let both = QuickJoin::project(
             &view(QuickJoinSupport::WorldsAndServers, Vec::new(), Vec::new()),
             now(),
+            Kind::World,
+            true,
         );
         let servers = QuickJoin::project(
             &view(QuickJoinSupport::ServersOnly, Vec::new(), Vec::new()),
             now(),
+            Kind::World,
+            true,
         );
         let unsupported = QuickJoin::project(
             &view(QuickJoinSupport::Unsupported, Vec::new(), Vec::new()),
             now(),
+            Kind::World,
+            true,
         );
 
         assert_eq!(both.support, Support::Both);
@@ -513,6 +745,8 @@ mod tests {
                 vec![server("Friends", "play.example.net")],
             ),
             now(),
+            Kind::World,
+            true,
         );
         panel.loading = true;
         panel.mode = Kind::Server;
@@ -524,13 +758,184 @@ mod tests {
         assert_eq!(data.servers.len(), 1);
         assert!(data.quick_join_loading);
         assert_eq!(data.quick_join_kind, Kind::Server);
+        assert_eq!(data.quick_join_support, Support::Both);
     }
 
     #[test]
-    fn a_data_url_icon_decodes_and_anything_else_does_not() {
+    fn a_valid_png_data_url_decodes_and_invalid_inputs_return_none() {
+        // 1x1 transparent PNG.
+        const PNG_1X1: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+        let multiline = format!(
+            "data:image/png;base64,{}\n{}",
+            &PNG_1X1[..20],
+            &PNG_1X1[20..]
+        );
+
         assert!(icon_handle(None).is_none());
         assert!(icon_handle(Some("https://example.net/icon.png")).is_none());
-        assert!(icon_handle(Some("data:text/plain;base64,AAAA")).is_some());
+        assert!(icon_handle(Some("data:image/png;base64,AAAA")).is_none());
+        assert!(icon_handle(Some(&format!("data:image/png;base64,{PNG_1X1}"))).is_some());
+        assert!(icon_handle(Some(&multiline)).is_some());
+    }
+
+    #[test]
+    fn cache_sets_loading_dedups_inflight_and_serves_fresh_hits() {
+        let mut cache = QuickJoinCache::new();
+        let t0 = Instant::now();
+
+        let Ensure::Load(gen1) = cache.ensure_at(Some("a"), t0, now()) else {
+            panic!("expected cold load");
+        };
+        assert!(cache.panel().loading);
+        assert_eq!(cache.ensure_at(Some("a"), t0, now()), Ensure::Ready);
+
+        cache.land_at(
+            "a",
+            gen1,
+            Arc::new(view(
+                QuickJoinSupport::WorldsAndServers,
+                vec![world("w1", Some("1.21"), None)],
+                vec![server("S1", "play.example.net")],
+            )),
+            Some("a"),
+            t0,
+            now(),
+        );
+        assert!(!cache.panel().loading);
+        assert_eq!(cache.panel().worlds.len(), 1);
+        assert_eq!(cache.panel().mode, Kind::World);
+
+        cache.select_tab(Kind::Server);
+        assert_eq!(cache.panel().mode, Kind::Server);
+
+        // Switching to a cold instance B clears stale rows and enters loading.
+        let Ensure::Load(gen2) = cache.ensure_at(Some("b"), t0, now()) else {
+            panic!("expected load for b");
+        };
+        assert!(cache.panel().loading);
+        assert!(cache.panel().worlds.is_empty());
+        assert!(cache.panel().servers.is_empty());
+
+        cache.land_at(
+            "b",
+            gen2,
+            Arc::new(view(QuickJoinSupport::ServersOnly, Vec::new(), Vec::new())),
+            Some("b"),
+            t0,
+            now(),
+        );
+        assert_eq!(cache.panel().support, Support::Servers);
+        assert_eq!(cache.panel().mode, Kind::Server);
+
+        // Switching back to A within TTL is a cache hit and resets tab to Worlds.
+        assert_eq!(
+            cache.ensure_at(Some("a"), t0 + Duration::from_secs(10), now()),
+            Ensure::Ready
+        );
+        assert!(!cache.panel().loading);
+        assert_eq!(cache.panel().worlds.len(), 1);
+        assert_eq!(cache.panel().mode, Kind::World);
+
+        // After TTL expires, A reloads.
+        assert!(matches!(
+            cache.ensure_at(Some("a"), t0 + CACHE_TTL + Duration::from_secs(1), now()),
+            Ensure::Load(_)
+        ));
+    }
+
+    #[test]
+    fn invalidate_preserves_tab_on_same_instance_and_drops_stale_reads() {
+        let mut cache = QuickJoinCache::new();
+        let t0 = Instant::now();
+
+        let Ensure::Load(gen1) = cache.ensure_at(Some("a"), t0, now()) else {
+            panic!("expected load");
+        };
+        cache.land_at(
+            "a",
+            gen1,
+            Arc::new(view(
+                QuickJoinSupport::WorldsAndServers,
+                vec![world("w1", None, None)],
+                Vec::new(),
+            )),
+            Some("a"),
+            t0,
+            now(),
+        );
+        cache.select_tab(Kind::Server);
+
+        // Invalidate starts a fresh load while keeping `applied` on "a".
+        cache.invalidate("a");
+        let Ensure::Load(gen2) = cache.ensure_at(Some("a"), t0, now()) else {
+            panic!("expected reload after invalidate");
+        };
+        // A late arrival from an older generation is dropped.
+        cache.land_at(
+            "a",
+            gen1,
+            Arc::new(view(QuickJoinSupport::Unsupported, Vec::new(), Vec::new())),
+            Some("a"),
+            t0,
+            now(),
+        );
+        assert!(cache.panel().loading);
+
+        // The current generation lands and preserves the Servers tab.
+        cache.land_at(
+            "a",
+            gen2,
+            Arc::new(view(
+                QuickJoinSupport::WorldsAndServers,
+                Vec::new(),
+                Vec::new(),
+            )),
+            Some("a"),
+            t0,
+            now(),
+        );
+        assert!(!cache.panel().loading);
+        assert_eq!(cache.panel().mode, Kind::Server);
+    }
+
+    #[test]
+    fn forget_all_forces_reload_and_rejects_prior_inflight() {
+        let mut cache = QuickJoinCache::new();
+        let t0 = Instant::now();
+
+        let Ensure::Load(gen1) = cache.ensure_at(Some("a"), t0, now()) else {
+            panic!("expected load");
+        };
+        cache.forget_all();
+        let Ensure::Load(gen2) = cache.ensure_at(Some("a"), t0, now()) else {
+            panic!("expected fresh load after forget_all");
+        };
+        assert_ne!(gen1, gen2);
+
+        cache.land_at(
+            "a",
+            gen1,
+            Arc::new(view(QuickJoinSupport::Unsupported, Vec::new(), Vec::new())),
+            Some("a"),
+            t0,
+            now(),
+        );
+        assert!(cache.panel().loading);
+
+        cache.land_at(
+            "a",
+            gen2,
+            Arc::new(view(
+                QuickJoinSupport::WorldsAndServers,
+                vec![world("fresh", None, None)],
+                Vec::new(),
+            )),
+            Some("a"),
+            t0,
+            now(),
+        );
+        assert!(!cache.panel().loading);
+        assert_eq!(cache.panel().worlds[0].id, "fresh");
     }
 
     #[test]

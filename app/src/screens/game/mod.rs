@@ -189,6 +189,9 @@ pub(crate) enum RelativeTime {
 /// One quick-join row, as the caller built it.
 #[derive(Debug, Clone, Default)]
 pub struct QuickJoinData {
+    /// Target identifier handed to the launch flow: the save folder for a
+    /// world, or the raw server address for a server.
+    pub id: String,
     pub name: String,
     pub description: String,
     /// `icon`, when the world or server has a picture.
@@ -310,22 +313,12 @@ impl Default for GameData {
 }
 
 /// The game screen.
-pub struct GameScreen {
-    data: GameData,
-}
+pub struct GameScreen;
 
 impl GameScreen {
     /// The screen at its defaults: no instance, no rows.
     pub fn new(_shared: &Shared) -> Self {
-        Self {
-            data: GameData::default(),
-        }
-    }
-
-    #[allow(dead_code)] // the app that seeds it is not wired yet
-    pub fn data(mut self, data: GameData) -> Self {
-        self.data = data;
-        self
+        Self
     }
 
     pub fn update(
@@ -473,29 +466,27 @@ impl GameScreen {
 
     /// The worlds and servers under the summary.
     fn quick_join<'d>(&'d self, tokens: Tokens, data: &'d GameData) -> Element<'d, AppMessage> {
-        let worlds: Vec<QuickJoinItem<'_>> = self
-            .data
+        let worlds: Vec<QuickJoinItem<'_>> = data
             .worlds
             .iter()
-            .map(|data| QuickJoinItem {
+            .map(|row| QuickJoinItem {
                 kind: quick_join::Kind::World,
-                name: &data.name,
-                description: &data.description,
-                icon: data.icon.clone(),
-                last_played: &data.last_played,
+                name: &row.name,
+                description: &row.description,
+                icon: row.icon.clone(),
+                last_played: &row.last_played,
             })
             .collect();
 
-        let servers: Vec<QuickJoinItem<'_>> = self
-            .data
+        let servers: Vec<QuickJoinItem<'_>> = data
             .servers
             .iter()
-            .map(|data| QuickJoinItem {
+            .map(|row| QuickJoinItem {
                 kind: quick_join::Kind::Server,
-                name: &data.name,
-                description: &data.description,
-                icon: data.icon.clone(),
-                last_played: &data.last_played,
+                name: &row.name,
+                description: &row.description,
+                icon: row.icon.clone(),
+                last_played: &row.last_played,
             })
             .collect();
 

@@ -7,7 +7,7 @@
 //!
 //! The version's capability decides whether the panel shows both tabs, servers
 //! only, or the placeholder. iced clips long text instead of ending it in an
-//! ellipsis, and clips a row's icon square rather than to its rounded box.
+//! ellipsis.
 
 use crate::graphics::Tokens;
 use crate::graphics::widgets::{AppIcon, Loading, ScrollView};
@@ -163,6 +163,7 @@ impl<'a> QuickJoinRow<'a> {
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .content_fit(ContentFit::Cover)
+                .border_radius(THUMB_RADIUS)
                 .into(),
             None => {
                 let glyph = if item.kind == Kind::Server {
@@ -181,6 +182,8 @@ impl<'a> QuickJoinRow<'a> {
         let thumb = container(thumb)
             .width(Length::Fixed(THUMB))
             .height(Length::Fixed(THUMB))
+            .align_x(alignment::Horizontal::Center)
+            .align_y(alignment::Vertical::Center)
             .clip(true)
             .style(move |_| filled(tokens.surface_1, THUMB_RADIUS));
 
@@ -212,7 +215,8 @@ impl<'a> QuickJoinRow<'a> {
         let labels = container(labels)
             .width(Length::Fill)
             .height(Length::Fill)
-            .align_y(alignment::Vertical::Center);
+            .align_y(alignment::Vertical::Center)
+            .clip(true);
 
         let mut content = row![thumb, labels]
             .spacing(ROW_SPACING)
@@ -230,7 +234,8 @@ impl<'a> QuickJoinRow<'a> {
                 text(item.last_played)
                     .size(DESCRIPTION_SIZE)
                     .font(tokens.body_font())
-                    .color(tokens.subtext_0),
+                    .color(tokens.subtext_0)
+                    .wrapping(Wrapping::None),
             );
         }
 

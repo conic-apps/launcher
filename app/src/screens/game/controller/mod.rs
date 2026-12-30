@@ -38,15 +38,13 @@ fn loader_kind(loader: &ModLoaderType) -> ModLoaderKind {
 }
 
 pub struct GameShell {
-    pub quick_join: crate::screens::game::quick_join_data::QuickJoin,
-    pub quick_join_for: Option<String>,
+    pub quick_join: crate::screens::game::quick_join_data::QuickJoinCache,
 }
 
 impl GameShell {
     pub fn new() -> Self {
         Self {
-            quick_join: crate::screens::game::quick_join_data::QuickJoin::idle(),
-            quick_join_for: None,
+            quick_join: crate::screens::game::quick_join_data::QuickJoinCache::new(),
         }
     }
 }
@@ -349,34 +347,42 @@ impl Screens {
             })
     }
 
-    /// Reads the quick-join targets for the current instance, once per selection.
+    /// Ensures the quick-join panel matches the current instance, serving from
+    /// cache when fresh or spawning an async read.
     pub(crate) fn refresh_quick_join(&mut self) -> Task<ShellMessage> {
-        let id = self.game_binding.list.current_id().map(str::to_owned);
-
-        if self.game_shell.quick_join_for == id {
-            return Task::none();
-        }
-
-        self.game_shell.quick_join_for = id.clone();
-
-        let Some(id) = id else {
-            self.game_shell.quick_join = crate::screens::game::quick_join_data::QuickJoin::idle();
-            return Task::none();
-        };
-
         let Some(instance) = self.game_binding.list.current().cloned() else {
+            self.game_shell.quick_join.ensure(None);
             return Task::none();
         };
 
+        let crate::screens::game::quick_join_data::Ensure::Load(generation) =
+            self.game_shell.quick_join.ensure(Some(&instance.id))
+        else {
+            return Task::none();
+        };
+
+        let id = instance.id.clone();
         Task::perform(
             async move {
                 let view = crate::screens::game::quick_join_data::load(&instance).await;
-                (id, view)
+                (id, generation, std::sync::Arc::new(view))
             },
-            |(id, view)| {
-                ShellMessage::Screens(ScreenMessage::QuickJoin(std::sync::Arc::new((id, view))))
+            |(id, generation, view)| {
+                ShellMessage::Screens(ScreenMessage::QuickJoin(id, generation, view))
             },
         )
+    }
+
+    /// Drops one instance's cached quick-join targets so the next refresh
+    /// re-reads them from disk.
+    pub(crate) fn invalidate_quick_join(&mut self, instance_id: &str) {
+        self.game_shell.quick_join.invalidate(instance_id);
+    }
+
+    /// Re-projects the cached quick-join panel after a language change.
+    pub(crate) fn reproject_quick_join(&mut self) {
+        let current = self.game_binding.list.current_id().map(str::to_owned);
+        self.game_shell.quick_join.reproject(current.as_deref());
     }
 
     /// Tells the background which instance is current, which is what decides
@@ -620,43 +626,35 @@ impl Screens {
                     return Task::none();
                 };
 
-                let row = match kind {
-                    crate::screens::game::quick_join::Kind::World => {
-                        cx.shared.game.worlds.get(index)
-                    }
-                    crate::screens::game::quick_join::Kind::Server => {
-                        cx.shared.game.servers.get(index)
-                    }
-                };
+                let panel = self.game_shell.quick_join.panel();
+                if panel.loading {
+                    return Task::none();
+                }
 
-                let Some(row) = row else {
+                let Some(row) = panel.list(kind).get(index) else {
                     return Task::none();
                 };
+                if row.id.is_empty() {
+                    return Task::none();
+                }
 
                 let target = match kind {
                     crate::screens::game::quick_join::Kind::World => {
                         ::launch::LaunchTarget::World {
-                            folder: row.name.clone(),
+                            folder: row.id.clone(),
                         }
                     }
                     crate::screens::game::quick_join::Kind::Server => {
-                        ::launch::LaunchTarget::Server(::launch::ServerTarget::parse(
-                            &row.description,
-                        ))
+                        ::launch::LaunchTarget::Server(::launch::ServerTarget::parse(&row.id))
                     }
                 };
 
-                Task::perform(
-                    async move { (instance_id, target) },
-                    |(instance_id, target)| {
-                        ShellMessage::Screens(ScreenMessage::LaunchFlow(
-                            crate::screens::launch::controller::Message::RequestWithTarget(
-                                instance_id,
-                                Box::new(target),
-                            ),
-                        ))
-                    },
-                )
+                Task::done(ShellMessage::Screens(ScreenMessage::LaunchFlow(
+                    crate::screens::launch::controller::Message::RequestWithTarget(
+                        instance_id,
+                        Box::new(target),
+                    ),
+                )))
             }
             // The footer's visualiser: the width it has, which is how many bars
             // the music binding samples.
@@ -664,7 +662,7 @@ impl Screens {
                 OverlayMessage::Music(crate::services::music::Message::Resized(bars)),
             )),
             GameMessage::QuickJoinTab(kind) => {
-                self.game_shell.quick_join.mode = kind;
+                self.game_shell.quick_join.select_tab(kind);
 
                 Task::none()
             }
@@ -678,16 +676,14 @@ impl Screens {
 
     pub(crate) fn quick_join_loaded(
         &mut self,
-        read: std::sync::Arc<(String, crate::screens::game::quick_join_data::QuickJoinView)>,
+        id: String,
+        generation: u64,
+        view: std::sync::Arc<crate::screens::game::quick_join_data::QuickJoinView>,
     ) -> Task<ShellMessage> {
-        let (id, view) = read.as_ref();
-        if self.game_binding.list.current_id() != Some(id.as_str()) {
-            return Task::none();
-        }
-
-        self.game_shell.quick_join =
-            crate::screens::game::quick_join_data::QuickJoin::project(view, chrono::Local::now());
-        self.game_shell.quick_join_for = Some(id.clone());
+        let current = self.game_binding.list.current_id().map(str::to_owned);
+        self.game_shell
+            .quick_join
+            .land(&id, generation, view, current.as_deref());
 
         Task::none()
     }
@@ -702,6 +698,7 @@ impl Screens {
             .list
             .land(std::sync::Arc::unwrap_or_clone(instances));
         self.game_binding.list.select(&id);
+        self.game_shell.quick_join.forget_all();
         let content = {
             let mut ocx = OverlayContext {
                 shared: &mut *cx.shared,
@@ -726,6 +723,7 @@ impl Screens {
         self.game_binding
             .list
             .land(std::sync::Arc::unwrap_or_clone(instances));
+        self.game_shell.quick_join.forget_all();
         let content = {
             let mut ocx = OverlayContext {
                 shared: &mut *cx.shared,

@@ -756,7 +756,7 @@ impl Overlays {
             self.content = content;
             follow
                 .push(refresh.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner))));
-            cx.screens.game_shell.quick_join_for = None;
+            cx.screens.invalidate_quick_join(&instance);
             follow.push(cx.screens.refresh_quick_join());
         }
 

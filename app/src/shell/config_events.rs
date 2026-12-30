@@ -12,6 +12,7 @@ impl App {
             .config
             .changed(&mut self.shared)
             .map(Message::Config);
+        self.screens.reproject_quick_join();
 
         Task::batch([
             task,
