@@ -20,10 +20,9 @@ mod content_transition;
 pub mod controller;
 
 pub use account_add::{AccountAddOverlay, Message as OverlayMessage};
-pub use account_add_microsoft::{AccountAddMicrosoft, Link, LoginProgress, MicrosoftView};
+pub use account_add_microsoft::{AccountAddMicrosoft, LoginProgress, MicrosoftView};
 pub use account_add_offline::AccountAddOffline;
-pub use account_add_yggdrasil::{AccountAddYggdrasil, YggdrasilProfileItem, YggdrasilView};
-pub use controller::AccountAddFlow;
+pub use account_add_yggdrasil::{AccountAddYggdrasil, YggdrasilView};
 
 /// The three account types the add overlay offers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

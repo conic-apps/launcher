@@ -11,10 +11,10 @@ use iced::widget::{Space, column, container, rich_text, row, span, text};
 use iced::{Border, Color, Element, Font, Length, Padding, alignment, font};
 
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::PressableFill;
 use crate::graphics::widgets::containers::slide_transition::{Direction, Phase, SlideTransition};
 use crate::graphics::widgets::controls::loading::Loading;
 use crate::graphics::widgets::controls::tooltip::TooltipArea;
-use crate::overlays::pressable_fill::PressableFill;
 
 const PARAGRAPH_SIZE: f32 = 13.5;
 const PARAGRAPH_ALPHA: f32 = 0.9;
@@ -46,18 +46,7 @@ pub enum MicrosoftView {
     Error,
 }
 
-/// The login step a progress event reports.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum LoginProgress {
-    Prepare,
-    RequestDeviceCode,
-    RedeemAccessToken,
-    XboxAuthenticate,
-    XstsAuthenticate,
-    MinecraftAuthenticate,
-    GetProfile,
-    SaveAccount,
-}
+pub use crate::services::account_add::LoginProgress;
 
 /// A link in one of the Microsoft sign-in paragraphs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +70,7 @@ pub enum Message {
 
 /// The direction a swap to `view` slides in from: later states enter from the
 /// left, the first state from the right.
+#[cfg(test)]
 pub fn direction_for(view: MicrosoftView) -> Direction {
     match view {
         MicrosoftView::Processing | MicrosoftView::Error | MicrosoftView::DeviceCode => {
@@ -167,17 +157,6 @@ impl<'a> AccountAddMicrosoft<'a> {
     /// The mounted screen rather than the one the state asks for.
     pub fn shown(mut self, shown: MicrosoftView) -> Self {
         self.shown = shown;
-        self
-    }
-
-    pub fn phase(mut self, phase: Phase) -> Self {
-        self.phase = phase;
-        self
-    }
-
-    /// The slide direction, fixed when the swap starts.
-    pub fn direction(mut self, direction: Direction) -> Self {
-        self.direction = direction;
         self
     }
 

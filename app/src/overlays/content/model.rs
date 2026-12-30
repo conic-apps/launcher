@@ -189,14 +189,6 @@ impl RemoteKind {
         }
     }
 
-    pub(crate) fn from_key(key: &str) -> Self {
-        match key {
-            "resourcepacks" => Self::ResourcePacks,
-            "packs" => Self::Packs,
-            _ => Self::Mods,
-        }
-    }
-
     pub(crate) fn from_target(kind: shared::task::TaskContentKind) -> Self {
         match kind {
             shared::task::TaskContentKind::Mods => Self::Mods,
@@ -239,13 +231,6 @@ impl Platform {
         match platform {
             RemotePlatform::Modrinth => Self::Modrinth,
             RemotePlatform::CurseForge => Self::CurseForge,
-        }
-    }
-
-    pub(crate) fn from_key(key: &str) -> Self {
-        match key {
-            "curseforge" => Self::CurseForge,
-            _ => Self::Modrinth,
         }
     }
 
@@ -433,9 +418,6 @@ pub(crate) struct ContentSession {
     /// Chinese locale, and only for the ids that have been on screen.
     pub(crate) translations: HashMap<String, String>,
     pub(crate) detail: Option<OpenDetail>,
-    /// Bumped on every open, so a slow detail response cannot overwrite a newer
-    /// panel.
-    pub(crate) detail_seq: u64,
 }
 
 impl Default for ContentSession {
@@ -458,7 +440,6 @@ impl Default for ContentSession {
             lists: HashMap::new(),
             translations: HashMap::new(),
             detail: None,
-            detail_seq: 0,
         }
     }
 }

@@ -65,11 +65,6 @@ impl LaunchErrorDialogs {
         self
     }
 
-    /// Which error this panel is.
-    pub fn error(&self) -> LaunchError {
-        self.error
-    }
-
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         PopupDialog::new(tokens)
             .visible(self.visible)

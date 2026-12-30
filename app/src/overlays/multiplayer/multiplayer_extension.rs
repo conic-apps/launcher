@@ -90,12 +90,6 @@ impl MultiplayerConnect {
         self
     }
 
-    /// The `downloadDescription` screen.
-    pub fn description(mut self, description: MultiplayerDownloadDescription) -> Self {
-        self.description = description;
-        self
-    }
-
     /// The `downloadProgress` screen.
     pub fn progress(mut self, progress: MultiplayerDownloadProgress) -> Self {
         self.progress = progress;
@@ -106,10 +100,6 @@ impl MultiplayerConnect {
     pub fn manager(mut self, manager: MultiplayerManager) -> Self {
         self.manager = manager;
         self
-    }
-
-    pub fn screen_width(&self) -> f32 {
-        (self.content_width - 2.0 * CONNECT_PADDING).max(0.0)
     }
 
     pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerExtensionMessage> {

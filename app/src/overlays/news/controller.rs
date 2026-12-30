@@ -19,9 +19,7 @@ use iced::Task;
 use iced::widget::image::Handle;
 use news::{ChangelogEntry, NewsItem};
 
-use crate::localization::Lang;
 use crate::overlays::news::session::{NewsKind, NewsSession};
-use crate::shared::Shared;
 
 /// How many images one rebuild may have in flight.
 const IMAGE_FETCH_CONCURRENCY: usize = 8;
@@ -129,15 +127,9 @@ impl News {
         }
     }
 
+    #[cfg(test)]
     pub fn list_height(&self) -> f32 {
         self.list_height
-    }
-
-    /// The changelog an id names, for a card press that opens its detail.
-    /// The first changelog in the feed, for the audit hook that photographs the
-    /// detail panel without a pointer to press the card with.
-    pub fn first_changelog(&self) -> Option<ChangelogEntry> {
-        self.session.filtered_changelogs().next().cloned()
     }
 
     pub fn changelog(&self, id: &str) -> Option<&ChangelogEntry> {
@@ -168,10 +160,11 @@ impl News {
     }
 
     /// The header bar's title for the active feed.
+    #[cfg(test)]
     pub fn title(&self) -> &'static str {
         match self.session.kind() {
             NewsKind::News => crate::localization::news::news_list_panel::news(),
-            NewsKind::Changelog => crate::localization::news::news_text::changelogs(),
+            NewsKind::Changelog => crate::localization::news::news_list_panel::changelogs(),
         }
     }
 
@@ -234,12 +227,6 @@ impl News {
             Message::InputQuery(query) => {
                 self.query = query;
                 Task::none()
-            }
-            Message::SetQuery(query) => {
-                self.scroll_back.reset();
-                self.query = query.clone();
-                self.session.set_query(query);
-                self.relayout()
             }
             Message::Search => {
                 self.scroll_back.reset();
@@ -403,9 +390,6 @@ pub enum Message {
     SetMonth(Option<u8>),
     /// The search field's text as typed, not yet committed.
     InputQuery(String),
-    /// The search field's text, committed (the accepted value or a search
-    /// action).
-    SetQuery(String),
     Search,
     /// Both feeds are back. Either may be absent if its request failed; the
     /// other still shows, and a failed one is not retried.
@@ -639,7 +623,7 @@ impl Overlays {
                 OverlayMessage::News(crate::overlays::news::controller::chip_filter(row, &value)),
             )),
             NewsUi::CardClicked(id) => self.open_news_card(&id, cx),
-            NewsUi::CloseDetail | NewsUi::DetailHidden => {
+            NewsUi::CloseDetail => {
                 self.news_detail_visible = false;
 
                 Task::none()

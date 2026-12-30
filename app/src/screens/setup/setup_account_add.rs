@@ -73,11 +73,6 @@ impl<'a> SetupAccountAdd<'a> {
         }
     }
 
-    pub fn service(mut self, service: Service) -> Self {
-        self.service = service;
-        self
-    }
-
     pub fn select_enabled(mut self, select_enabled: bool) -> Self {
         self.select_enabled = select_enabled;
         self

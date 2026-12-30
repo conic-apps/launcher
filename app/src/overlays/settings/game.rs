@@ -104,11 +104,6 @@ impl<'a> SettingsGame<'a> {
         }
     }
 
-    pub fn config(mut self, config: GameConfig<'a>) -> Self {
-        self.config = config;
-        self
-    }
-
     /// The inset each group carries; the setup wizard drops it by passing `0.0`.
     pub fn group_inset(mut self, group_inset: f32) -> Self {
         self.group_inset = group_inset;

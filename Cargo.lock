@@ -779,7 +779,6 @@ dependencies = [
  "news",
  "objc2 0.5.3",
  "objc2-foundation 0.2.2",
- "once_cell",
  "open",
  "platform",
  "raw-window-handle",

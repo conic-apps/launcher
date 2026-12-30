@@ -29,12 +29,10 @@ pub struct App {
 }
 
 /// The shell's messages: its own navigation and each screen's.
-#[allow(dead_code)]
 #[derive(Clone)]
 pub enum Message {
     /// A setting was written: re-resolve what the config decides and arm the
     /// write-back.
-    #[allow(dead_code)]
     ConfigChanged,
     /// The write-back window elapsed.
     Config(crate::services::config::Message),
@@ -176,28 +174,57 @@ impl App {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
-        let navigation_before = self.shared.navigation.clone();
-        let open_before = self.overlays.overlay_open_snapshot();
-        let dialog_before = self.shared.dialogs.open;
-        let settings_open_before = self.overlays.settings.is_open();
-        let notifications_visible_before = self.services.notifications.visible();
-        let command_palette_visible_before = self.overlays.command_palette.visible();
-        let content_open_before = self.overlays.content_open;
+        // High-frequency 60Hz ticks only update music playback bars or
+        // background fade/parallax state and never touch navigation, overlays,
+        // dialogs, game listings, or the title bar.
+        if is_animation_tick(&message) {
+            return self.route(message);
+        }
+
+        let before = UpdateSnapshot {
+            navigation: self.shared.navigation.clone(),
+            open: self.overlays.overlay_open_snapshot(),
+            dialog: self.shared.dialogs.open,
+            settings_open: self.overlays.settings.is_open(),
+            notifications_visible: self.services.notifications.visible(),
+            command_palette_visible: self.overlays.command_palette.visible(),
+            content_open: self.overlays.content_open,
+        };
 
         let task = self.route(message);
+        let follow_up = self.reconcile_after_update(before);
+        self.project_surfaces();
 
+        // The create dialog's flag is the shell's: when it asks for that dialog the
+        // binding resets its form and starts the manifest fetch.
+        let opened_create = if self.shared.dialogs.open
+            == Some(super::shared::Dialog::CreateInstance)
+            && !self.overlays.create_instance.is_open()
+        {
+            self.overlays
+                .create_instance
+                .opened()
+                .map(|inner| Message::Overlays(OverlayMessage::CreateInstance(inner)))
+        } else {
+            Task::none()
+        };
+
+        Task::batch([task, follow_up, opened_create])
+    }
+
+    fn reconcile_after_update(&mut self, before: UpdateSnapshot) -> Task<Message> {
         let navigation = self.screens.reconcile_navigation(
             &mut self.shared,
             &mut self.overlays,
             &mut self.services,
-            &navigation_before,
+            &before.navigation,
         );
         let settle = self
             .overlays
             .layers
-            .track_closes(open_before, self.overlays.overlay_open_snapshot());
-        let dialog_settle = self.track_dialog_close(dialog_before, self.shared.dialogs.open);
-        let settings_open = if !settings_open_before && self.overlays.settings.is_open() {
+            .track_closes(before.open, self.overlays.overlay_open_snapshot());
+        let dialog_settle = self.track_dialog_close(before.dialog, self.shared.dialogs.open);
+        let settings_open = if !before.settings_open && self.overlays.settings.is_open() {
             self.overlays
                 .settings
                 .opened(&self.shared)
@@ -205,8 +232,8 @@ impl App {
         } else {
             Task::none()
         };
-        let overlay_offset = if settings_open_before != self.overlays.settings.is_open()
-            || notifications_visible_before != self.services.notifications.visible()
+        let overlay_offset = if before.settings_open != self.overlays.settings.is_open()
+            || before.notifications_visible != self.services.notifications.visible()
         {
             self.services
                 .background
@@ -222,9 +249,9 @@ impl App {
             Task::none()
         };
         let command_palette_visible = self.overlays.command_palette.visible();
-        let command_palette_focus = if !command_palette_visible_before && command_palette_visible {
+        let command_palette_focus = if !before.command_palette_visible && command_palette_visible {
             crate::overlays::command_palette::controller::command_palette_focus()
-        } else if command_palette_visible_before && !command_palette_visible {
+        } else if before.command_palette_visible && !command_palette_visible {
             crate::overlays::command_palette::controller::command_palette_unfocus()
         } else {
             Task::none()
@@ -245,7 +272,7 @@ impl App {
             };
             self.overlays.sync_content_instance(&mut cx)
         };
-        let content_resize = if !content_open_before && self.overlays.content_open {
+        let content_resize = if !before.content_open && self.overlays.content_open {
             let window_size = self.shared.window_size;
             let mut cx = OverlayContext {
                 shared: &mut self.shared,
@@ -265,6 +292,20 @@ impl App {
             self.overlays.sync_content_detail_task(&mut cx);
         }
 
+        Task::batch([
+            navigation,
+            settle,
+            dialog_settle,
+            settings_open,
+            overlay_offset,
+            command_palette_focus,
+            command_palette_scroll,
+            content_sync,
+            content_resize,
+        ])
+    }
+
+    fn project_surfaces(&mut self) {
         // Everything a surface draws is projected after the message, not before
         // it: a listing that just landed, a setting that was just written and an
         // overlay that just opened are all in the frame that follows them.
@@ -293,45 +334,6 @@ impl App {
         self.services
             .title_bar
             .set_fullscreen(self.shared.window.fullscreen);
-
-        // The create dialog's flag is the shell's: when it asks for that dialog the
-        // binding resets its form and starts the manifest fetch.
-        if self.shared.dialogs.open == Some(super::shared::Dialog::CreateInstance)
-            && !self.overlays.create_instance.is_open()
-        {
-            let opened = self
-                .overlays
-                .create_instance
-                .opened()
-                .map(|inner| Message::Overlays(OverlayMessage::CreateInstance(inner)));
-
-            return Task::batch([
-                task,
-                navigation,
-                opened,
-                settle,
-                dialog_settle,
-                settings_open,
-                overlay_offset,
-                command_palette_focus,
-                command_palette_scroll,
-                content_sync,
-                content_resize,
-            ]);
-        }
-
-        Task::batch([
-            task,
-            navigation,
-            settle,
-            dialog_settle,
-            settings_open,
-            overlay_offset,
-            command_palette_focus,
-            command_palette_scroll,
-            content_sync,
-            content_resize,
-        ])
     }
 
     /// Keeps a closed confirmation mounted for its leave animation and drops it
@@ -434,5 +436,39 @@ impl App {
             crate::services::notifications::subscription().map(Message::Notifications),
             crate::services::notifications::target_subscription().map(Message::TaskNotice),
         ])
+    }
+}
+
+struct UpdateSnapshot {
+    navigation: crate::screens::Navigation,
+    open: [bool; crate::overlays::state::OVERLAY_SLOTS],
+    dialog: Option<super::shared::Dialog>,
+    settings_open: bool,
+    notifications_visible: bool,
+    command_palette_visible: bool,
+    content_open: bool,
+}
+
+fn is_animation_tick(message: &Message) -> bool {
+    matches!(
+        message,
+        Message::Background(crate::services::background::Message::Tick)
+            | Message::Overlays(OverlayMessage::Music(crate::services::music::Message::Tick))
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn high_frequency_ticks_bypass_full_projection() {
+        assert!(is_animation_tick(&Message::Background(
+            crate::services::background::Message::Tick,
+        )));
+        assert!(is_animation_tick(&Message::Overlays(
+            OverlayMessage::Music(crate::services::music::Message::Tick),
+        )));
+        assert!(!is_animation_tick(&Message::ConfigChanged));
     }
 }

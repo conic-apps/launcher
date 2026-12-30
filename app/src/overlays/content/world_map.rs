@@ -63,34 +63,20 @@ const COORDS_FILL_ALPHA: f32 = 0.7;
 /// Where the cursor coordinates overlay sits inside the map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CursorPosition {
-    TopLeft,
-    TopCenter,
-    TopRight,
-    CenterLeft,
-    Center,
-    CenterRight,
-    BottomLeft,
     #[default]
     BottomCenter,
-    BottomRight,
 }
 
 impl CursorPosition {
     fn horizontal(self) -> alignment::Horizontal {
         match self {
-            Self::TopLeft | Self::CenterLeft | Self::BottomLeft => alignment::Horizontal::Left,
-            Self::TopRight | Self::CenterRight | Self::BottomRight => alignment::Horizontal::Right,
-            Self::TopCenter | Self::Center | Self::BottomCenter => alignment::Horizontal::Center,
+            Self::BottomCenter => alignment::Horizontal::Center,
         }
     }
 
     fn vertical(self) -> alignment::Vertical {
         match self {
-            Self::TopLeft | Self::TopCenter | Self::TopRight => alignment::Vertical::Top,
-            Self::BottomLeft | Self::BottomCenter | Self::BottomRight => {
-                alignment::Vertical::Bottom
-            }
-            Self::CenterLeft | Self::Center | Self::CenterRight => alignment::Vertical::Center,
+            Self::BottomCenter => alignment::Vertical::Bottom,
         }
     }
 }
@@ -171,12 +157,6 @@ impl WorldMap {
 
     pub fn tile_size(mut self, tile_size: i32) -> Self {
         self.tile_size = tile_size.max(1);
-        self
-    }
-
-    pub fn zoom_limits(mut self, min_scale: f32, max_scale: f32) -> Self {
-        self.min_scale = min_scale;
-        self.max_scale = max_scale;
         self
     }
 

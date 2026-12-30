@@ -13,7 +13,7 @@ use iced::{Alignment, Border, Color, Element, Length, Padding, Pixels};
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::AppIcon;
-use crate::overlays::pressable_fill::PressableFill;
+use crate::graphics::widgets::PressableFill;
 
 const HEIGHT: f32 = 38.0;
 const RADIUS: f32 = 8.0;

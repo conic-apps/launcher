@@ -26,7 +26,6 @@ pub struct Link<'a, Message, Renderer>
 where
     Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font>,
 {
-    tokens: Tokens,
     text: Cow<'a, str>,
     size: f32,
     font: Font,
@@ -49,7 +48,6 @@ where
         let color = tokens.blue;
 
         Self {
-            tokens,
             text: text.clone(),
             size,
             font,

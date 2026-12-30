@@ -5,6 +5,7 @@
 //! Shell-scoped controllers: the state and background work that outlives a
 //! single screen or overlay.
 
+pub(crate) mod account_add;
 pub mod accounts;
 pub mod background;
 pub mod config;
@@ -20,7 +21,6 @@ pub(crate) mod update;
 pub(crate) struct Services {
     pub(crate) notifications: crate::services::notifications::Notifications,
     pub(crate) background: crate::services::background::Background,
-    #[allow(dead_code)]
     pub(crate) centre: std::sync::Arc<crate::services::tasks::center::TaskCenter>,
     pub(crate) tasks: crate::services::tasks::Tasks,
     pub(crate) config: crate::services::config::ConfigBinding,

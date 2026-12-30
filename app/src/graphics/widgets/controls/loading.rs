@@ -28,10 +28,7 @@ use iced::{
 
 use crate::graphics::theme::Tokens;
 
-/// The SVG's 48-unit view box: what every length here is relative to.
-const VIEW_BOX: f32 = 48.0;
-
-/// The circle's radius in view box units; its centre is [`VIEW_BOX`] / 2.
+/// The circle's radius in the SVG's 48-unit view box; its centre is at `(24, 24)`.
 const RADIUS: f32 = 20.0;
 
 /// One turn per 1.9s.
@@ -250,9 +247,14 @@ fn arc_handle(stroke_width: f32, sweep: f32) -> Handle {
 
     let key = (stroke_width.to_bits(), sweep.to_bits());
     let arcs = ARCS.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut arcs = arcs.lock().expect("Lock loading arc handles");
+    let mut arcs = arcs
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(handle) = arcs.get(&key) {
         return handle.clone();
+    }
+    if arcs.len() >= 64 {
+        arcs.clear();
     }
 
     let mut markup =

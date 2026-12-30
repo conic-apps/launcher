@@ -18,10 +18,10 @@ use iced::{
 
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::PressableFill;
 use crate::graphics::widgets::Reveal;
 use crate::graphics::widgets::{AccountAvatar, AccountKind, AppIcon, ScrollView};
 use crate::localization::account::account_summary;
-use crate::overlays::pressable_fill::PressableFill;
 use iced::widget::Animate;
 
 const PANEL_WIDTH: f32 = 320.0;
@@ -75,8 +75,10 @@ const SECTION_ALPHA: f32 = 0.5;
 
 /// The sentences the card and the rows share.
 pub mod summary_text {
+    #[cfg(test)]
     use super::year_month_day;
     use crate::graphics::widgets::AccountKind;
+    #[cfg(test)]
     use crate::services::accounts::RefreshKind;
 
     /// A Yggdrasil account is named by its server once the API has answered,
@@ -97,10 +99,13 @@ pub mod summary_text {
     }
 
     /// The last token refresh sentence.
+    #[cfg(test)]
     pub fn refreshed(kind: RefreshKind, year: i32, month: i32, day: i32) -> String {
         if kind == RefreshKind::YearMonthDay {
-            crate::localization::account::account_summary::refreshed()
-                .replace("{}", &year_month_day(month, day, year))
+            crate::localization::fill(
+                crate::localization::account::account_summary::refreshed(),
+                &[&year_month_day(month, day, year)],
+            )
         } else {
             crate::localization::account::account_summary::never_refreshed().to_owned()
         }
@@ -627,6 +632,7 @@ fn kind_text(
         .into()
 }
 
+#[cfg(test)]
 fn year_month_day(month: i32, day: i32, year: i32) -> String {
     format!("{month}/{day}/{year}")
 }

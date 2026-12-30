@@ -30,17 +30,14 @@ pub struct Heads {
     pub card: Option<Handle>,
     /// [`DETAILS_SIZE`]: the details overlay's header.
     pub details: Option<Handle>,
-    /// [`HERO_SIZE`]: the launch screen's hero avatar.
-    pub hero: Option<Handle>,
 }
 
-/// The four heads an account's own skin draws at the sizes the surfaces use.
+/// The three heads an account's own skin draws at the sizes the surfaces use.
 pub(crate) fn heads(skin_url: Option<&str>, uuid: &str) -> Heads {
     Heads {
         chip: head(skin_url, uuid, CHIP_SIZE),
         card: head(skin_url, uuid, CARD_SIZE),
         details: head(skin_url, uuid, DETAILS_SIZE),
-        hero: head(skin_url, uuid, HERO_SIZE),
     }
 }
 

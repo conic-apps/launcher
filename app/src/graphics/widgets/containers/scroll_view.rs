@@ -8,21 +8,17 @@
 //! engine: a wheel notch advances an eased target, trackpad and momentum deltas
 //! move the offset directly, and the scrollbar's track, inset, minimum thumb,
 //! hover growth and press scale are the design system's. These components
-//! configure it with the design system's measurements and colours, add the
-//! background-click hook, the programmatic scroll, and the read-outs a call site
-//! computes against ([`content_y`] and [`content_height`] for the vertical one,
-//! [`content_x`] and [`content_width`] for the horizontal one).
+//! configure it with the design system's measurements and colours and expose
+//! the vertical read-outs a call site computes against ([`content_y`] and
+//! [`content_height`]).
 //!
 //! The content slot is one [`Element`], so the layout around the children is
 //! the caller's: a `column!` or `row!` brings the spacing, cross-axis alignment
 //! and filling along the cross axis.
 
 use iced::advanced::text;
-use iced::widget::MouseArea;
-use iced::widget::container;
-use iced::widget::operation;
-use iced::widget::scrollable::{self, AbsoluteOffset, Direction, Scrollbar, Viewport};
-use iced::{Element, Length, Task, Theme};
+use iced::widget::scrollable::{Direction, Scrollbar, Viewport};
+use iced::{Element, Length, Theme};
 
 use crate::graphics::theme::Tokens;
 
@@ -62,12 +58,9 @@ where
     content: Element<'a, Message, Theme, Renderer>,
     tokens: Tokens,
     id: iced::widget::Id,
-    scrollbar_top: f32,
-    scrollbar_bottom: f32,
     scrollbar_disabled: bool,
     height: Length,
     on_scroll: Option<Box<dyn Fn(Viewport) -> Option<Message> + 'a>>,
-    on_background_clicked: Option<Message>,
 }
 
 impl<'a, Message, Renderer> ScrollView<'a, Message, Renderer>
@@ -80,12 +73,9 @@ where
             content: content.into(),
             tokens,
             id: iced::widget::Id::unique(),
-            scrollbar_top: SCROLLBAR_INSET_VERTICAL,
-            scrollbar_bottom: SCROLLBAR_INSET_VERTICAL,
             scrollbar_disabled: false,
             height: Length::Fill,
             on_scroll: None,
-            on_background_clicked: None,
         }
     }
 
@@ -95,18 +85,6 @@ where
     /// it with the container's `max_height`.
     pub fn height(mut self, height: Length) -> Self {
         self.height = height;
-        self
-    }
-
-    /// How far the track stops short of the viewport's top edge.
-    pub fn scrollbar_top(mut self, top: f32) -> Self {
-        self.scrollbar_top = top;
-        self
-    }
-
-    /// How far the track stops short of the viewport's bottom edge.
-    pub fn scrollbar_bottom(mut self, bottom: f32) -> Self {
-        self.scrollbar_bottom = bottom;
         self
     }
 
@@ -148,30 +126,6 @@ where
         self
     }
 
-    /// A press on the scroll area that no control inside it took.
-    ///
-    /// iced keeps focus in the widget tree, so the call site that handles this
-    /// message clears it with `operation::focusable::unfocus()`.
-    pub fn on_background_clicked(mut self, message: Message) -> Self {
-        self.on_background_clicked = Some(message);
-        self
-    }
-
-    /// Scrolls to `y` in the [`content_y`] sign (negative scrolls down), clamped
-    /// to the content. `smooth` glides there; `!smooth` jumps.
-    pub fn scroll_to(&self, y: f32, smooth: bool) -> Task<Message> {
-        let offset = AbsoluteOffset {
-            x: None,
-            y: Some(-y),
-        };
-
-        if smooth {
-            operation::scroll_to_animated(self.id.clone(), offset)
-        } else {
-            operation::scroll_to(self.id.clone(), offset)
-        }
-    }
-
     /// The scroll container. It consumes the builder, content slot included.
     pub fn view(self) -> Element<'a, Message, Theme, Renderer>
     where
@@ -189,8 +143,8 @@ where
                 .scroller_hover_width(THUMB_THICKNESS_HOT)
                 .scroller_min_length(THUMB_MIN_LENGTH)
                 .cross_inset(SCROLLBAR_INSET_RIGHT)
-                .inset_start(self.scrollbar_top)
-                .inset_end(self.scrollbar_bottom)
+                .inset_start(SCROLLBAR_INSET_VERTICAL)
+                .inset_end(SCROLLBAR_INSET_VERTICAL)
         };
 
         // The rail floats over the content rather than taking a column of its own.
@@ -205,14 +159,8 @@ where
             .scroll_lerp(SCROLL_LERP)
             .style(move |_, status| tokens.scrollable(status));
 
-        let scrollable = match self.on_scroll {
-            Some(on_scroll) => scrollable.on_scroll_maybe(on_scroll),
-            None => scrollable,
-        };
-
-        // A press reaches this only when the content did not capture it.
-        match self.on_background_clicked {
-            Some(message) => MouseArea::new(scrollable).on_press(message).into(),
+        match self.on_scroll {
+            Some(on_scroll) => scrollable.on_scroll_maybe(on_scroll).into(),
             None => scrollable.into(),
         }
     }
@@ -229,12 +177,8 @@ where
 {
     content: Element<'a, Message, Theme, Renderer>,
     tokens: Tokens,
-    id: iced::widget::Id,
     scrollbar_left: f32,
     scrollbar_right: f32,
-    scrollbar_disabled: bool,
-    on_scroll: Option<Box<dyn Fn(Viewport) -> Option<Message> + 'a>>,
-    on_background_clicked: Option<Message>,
 }
 
 impl<'a, Message, Renderer> ScrollViewHorizontal<'a, Message, Renderer>
@@ -246,12 +190,8 @@ where
         Self {
             content: content.into(),
             tokens,
-            id: iced::widget::Id::unique(),
             scrollbar_left: SCROLLBAR_INSET_HORIZONTAL,
             scrollbar_right: SCROLLBAR_INSET_HORIZONTAL,
-            scrollbar_disabled: false,
-            on_scroll: None,
-            on_background_clicked: None,
         }
     }
 
@@ -267,68 +207,6 @@ where
         self
     }
 
-    /// Hides the scrollbar without touching the scrolling.
-    pub fn scrollbar_disabled(mut self, disabled: bool) -> Self {
-        self.scrollbar_disabled = disabled;
-        self
-    }
-
-    /// The id iced's scroll operations address, for the rare caller that scrolls
-    /// another screen's view; otherwise the component's own is enough.
-    pub fn id(mut self, id: impl Into<iced::widget::Id>) -> Self {
-        self.id = id.into();
-        self
-    }
-
-    /// Reports the [`Viewport`] whenever the offset moves; [`content_x`] and
-    /// [`content_width`] read the values a call site needs:
-    ///
-    /// ```
-    /// # use crate::graphics::widgets::containers::scroll_view::{content_x, ScrollViewHorizontal};
-    /// # use crate::graphics::Tokens;
-    /// # #[derive(Clone)] enum Message { Scrolled(f32) }
-    /// # fn build(tokens: Tokens, content: iced::Element<'_, Message>) -> iced::Element<'_, Message> {
-    /// ScrollViewHorizontal::new(tokens, content)
-    ///     .on_scroll(|viewport| Message::Scrolled(content_x(&viewport)))
-    ///     .view()
-    /// # }
-    /// ```
-    pub fn on_scroll(mut self, on_scroll: impl Fn(Viewport) -> Message + 'a) -> Self {
-        self.on_scroll = Some(Box::new(move |viewport| Some(on_scroll(viewport))));
-        self
-    }
-
-    /// Reports the [`Viewport`] whenever the offset moves, publishing a message
-    /// only when `on_scroll` returns [`Some`].
-    pub fn on_scroll_maybe(mut self, on_scroll: impl Fn(Viewport) -> Option<Message> + 'a) -> Self {
-        self.on_scroll = Some(Box::new(on_scroll));
-        self
-    }
-
-    /// A press on the scroll area that no control inside it took.
-    ///
-    /// A view cannot clear focus itself; the message is where a call site clears
-    /// it, with `operation::focusable::unfocus()`.
-    pub fn on_background_clicked(mut self, message: Message) -> Self {
-        self.on_background_clicked = Some(message);
-        self
-    }
-
-    /// Scrolls to `x` in the [`content_x`] sign (negative scrolls right), clamped
-    /// to the content. `smooth` glides there; `!smooth` jumps.
-    pub fn scroll_to(&self, x: f32, smooth: bool) -> Task<Message> {
-        let offset = AbsoluteOffset {
-            x: Some(-x),
-            y: None,
-        };
-
-        if smooth {
-            operation::scroll_to_animated(self.id.clone(), offset)
-        } else {
-            operation::scroll_to(self.id.clone(), offset)
-        }
-    }
-
     /// The scroll container. It consumes the builder, content slot included.
     pub fn view(self) -> Element<'a, Message, Theme, Renderer>
     where
@@ -336,37 +214,23 @@ where
     {
         let tokens = self.tokens;
 
-        let scrollbar = if self.scrollbar_disabled {
-            Scrollbar::hidden()
-        } else {
-            Scrollbar::new()
-                .width(SCROLLBAR_THICKNESS)
-                .scroller_width(THUMB_THICKNESS)
-                .scroller_hover_width(THUMB_THICKNESS_HOT)
-                .scroller_min_length(THUMB_MIN_LENGTH)
-                .cross_inset(SCROLLBAR_INSET_BOTTOM)
-                .inset_start(self.scrollbar_left)
-                .inset_end(self.scrollbar_right)
-        };
+        let scrollbar = Scrollbar::new()
+            .width(SCROLLBAR_THICKNESS)
+            .scroller_width(THUMB_THICKNESS)
+            .scroller_hover_width(THUMB_THICKNESS_HOT)
+            .scroller_min_length(THUMB_MIN_LENGTH)
+            .cross_inset(SCROLLBAR_INSET_BOTTOM)
+            .inset_start(self.scrollbar_left)
+            .inset_end(self.scrollbar_right);
 
-        let scrollable = iced::widget::scrollable(self.content)
+        iced::widget::scrollable(self.content)
             .direction(Direction::Horizontal(scrollbar))
-            .id(self.id)
             .width(Length::Fill)
             .height(Length::Fill)
             .wheel_step(2.0)
             .scroll_lerp(SCROLL_LERP)
-            .style(move |_, status| tokens.scrollable(status));
-
-        let scrollable = match self.on_scroll {
-            Some(on_scroll) => scrollable.on_scroll_maybe(on_scroll),
-            None => scrollable,
-        };
-
-        match self.on_background_clicked {
-            Some(message) => MouseArea::new(scrollable).on_press(message).into(),
-            None => scrollable.into(),
-        }
+            .style(move |_, status| tokens.scrollable(status))
+            .into()
     }
 }
 
@@ -382,15 +246,4 @@ pub fn content_height(viewport: &Viewport) -> f32 {
 /// The vertical offset: 0 at the top, negative scrolled down.
 pub fn content_y(viewport: &Viewport) -> f32 {
     -viewport.absolute_offset().y
-}
-
-/// The width of the scrollable content: the natural width, or the viewport when
-/// that is narrower.
-pub fn content_width(viewport: &Viewport) -> f32 {
-    viewport.content_bounds().width.max(viewport.bounds().width)
-}
-
-/// The horizontal offset: 0 at the left, negative scrolled right.
-pub fn content_x(viewport: &Viewport) -> f32 {
-    -viewport.absolute_offset().x
 }

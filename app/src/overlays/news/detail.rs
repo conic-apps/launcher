@@ -2,8 +2,6 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-#![allow(dead_code)] // the news overlay that mounts it is the other half
-
 //! The changelog detail panel: opens a changelog, fetches its hero and body,
 //! reduces the HTML to markdown and forwards the scroller, links and sections.
 //!
@@ -15,7 +13,6 @@
 use std::sync::Arc;
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::containers::scroll_view::content_y;
 use crate::graphics::widgets::markdown::markdown_view::MarkdownDocument;
 use crate::overlays::news::news_body::NewsBody;
 use crate::overlays::news::news_detail::{self, NewsDetailPanel};
@@ -38,10 +35,6 @@ pub struct NewsDetail {
     /// The open state of the body's `<details>` sections, index-aligned with the
     /// document's sections.
     sections_open: Vec<bool>,
-    /// The scroller's offset in the shared `ScrollView` sign — negative down.
-    scroll_y: f32,
-    /// The scroller's height.
-    viewport_height: f32,
 }
 
 /// One opening: the card's data, and what the two fetches fill in.
@@ -59,11 +52,13 @@ struct Open {
 
 impl NewsDetail {
     /// Whether the panel is showing a changelog at all.
+    #[cfg(test)]
     pub fn is_open(&self) -> bool {
         self.open.is_some()
     }
 
     /// Whether the body is still loading.
+    #[cfg(test)]
     pub fn loading(&self) -> bool {
         self.open.as_ref().is_some_and(|open| open.loading)
     }
@@ -81,7 +76,6 @@ impl NewsDetail {
         });
         self.document = None;
         self.sections_open.clear();
-        self.scroll_y = 0.0;
 
         let id = entry.id.clone();
         Task::batch([
@@ -94,13 +88,6 @@ impl NewsDetail {
         self.open = None;
         self.document = None;
         self.sections_open.clear();
-        self.scroll_y = 0.0;
-    }
-
-    /// The scroller's viewport, as the panel's `on_scroll` hands it over.
-    pub fn scroll(&mut self, viewport: Viewport) {
-        self.scroll_y = content_y(&viewport);
-        self.viewport_height = viewport.bounds().height;
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
@@ -112,7 +99,7 @@ impl NewsDetail {
                     open.hero = image;
                 }
             }
-            Message::Scrolled(viewport) => self.scroll(viewport),
+            Message::Scrolled(_) => {}
             Message::Link(url) => open_external(&url),
             Message::SectionToggled(index) => {
                 if let Some(open) = self.sections_open.get_mut(index) {
@@ -156,10 +143,7 @@ impl NewsDetail {
             return NewsDetailPanel::new().view(tokens).map(into_message);
         };
 
-        let mut body = NewsBody::new()
-            .scroll_y(self.scroll_y)
-            .viewport_height(self.viewport_height)
-            .sections_open(&self.sections_open);
+        let mut body = NewsBody::new().sections_open(&self.sections_open);
         if let Some(document) = self.document.as_ref() {
             body = body.document(document);
         }
@@ -262,7 +246,6 @@ impl Message {
 #[cfg(test)]
 mod tests {
     use super::{Message, NewsDetail};
-    use crate::localization::Lang;
 
     // `Message::Scrolled` carries a `Viewport`, which iced only builds from a
     // running scroller: no constructor is public, so the offset round-trip is

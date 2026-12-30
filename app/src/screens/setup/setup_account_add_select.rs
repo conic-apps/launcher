@@ -16,7 +16,9 @@ use crate::graphics::Tokens;
 use crate::graphics::widgets::AppIcon;
 use crate::overlays::account_add::Service;
 
-use super::pointer_fill::{Durations, PointerFill};
+use crate::graphics::widgets::controls::pressable_fill::{
+    FillDurations as Durations, PressableFill,
+};
 
 const BUTTON_HEIGHT: f32 = 32.0;
 const BUTTON_RADIUS: f32 = 4.0;
@@ -57,17 +59,6 @@ impl<'a> ServiceButton<'a> {
         }
     }
 
-    pub fn label(mut self, label: &'a str) -> Self {
-        self.label = label;
-        self
-    }
-
-    /// The glyph's name in the icon set.
-    pub fn icon(mut self, icon: &'a str) -> Self {
-        self.icon = icon;
-        self
-    }
-
     pub fn active(mut self, active: bool) -> Self {
         self.active = active;
         self
@@ -105,7 +96,7 @@ impl<'a> ServiceButton<'a> {
         .align_y(iced::alignment::Vertical::Center)
         .width(Length::Shrink);
 
-        let mut button = PointerFill::new(content)
+        let mut button = PressableFill::new(content)
             // Selected is checked first, so a selected button ignores the pointer.
             .rest(if self.active {
                 tokens.surface_2
@@ -153,11 +144,6 @@ impl SetupAccountAddSelect {
             value,
             select_enabled: true,
         }
-    }
-
-    pub fn value(mut self, value: Service) -> Self {
-        self.value = value;
-        self
     }
 
     pub fn select_enabled(mut self, select_enabled: bool) -> Self {

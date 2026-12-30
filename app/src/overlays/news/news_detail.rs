@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use iced::widget::text::{LineHeight, Wrapping};
+use iced::widget::text::Wrapping;
 use iced::widget::{Space, column, container, image, row, text};
 use iced::{Background, Border, Color, ContentFit, Element, Length, Padding, Pixels, Shadow, font};
 
@@ -84,11 +84,13 @@ impl<'a> NewsDetailPanel<'a> {
         }
     }
 
+    #[cfg(test)]
     pub fn panel_width(mut self, panel_width: f32) -> Self {
         self.panel_width = Some(panel_width);
         self
     }
 
+    #[cfg(test)]
     pub fn panel_height(mut self, panel_height: f32) -> Self {
         self.panel_height = Some(panel_height);
         self

@@ -411,9 +411,15 @@ pub fn summary(source: &str) -> &str {
 /// can both be translated.
 pub fn exit_line(code: &str, kind: ExitType) -> String {
     if code.is_empty() {
-        crate::localization::crash::crash_text::exit().replace("{}", exit_kind(kind))
+        crate::localization::fill(
+            crate::localization::crash::crash_text::exit(),
+            &[&exit_kind(kind)],
+        )
     } else {
-        format!("Exit code: {code} ({})", exit_kind(kind))
+        crate::localization::fill(
+            crate::localization::crash::crash_text::exit_code(),
+            &[&code, &exit_kind(kind)],
+        )
     }
 }
 

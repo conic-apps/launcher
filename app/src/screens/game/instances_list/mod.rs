@@ -5,7 +5,7 @@
 //! The grouped instance list the game screen is built around.
 //!
 //! [`InstancesList`] composes the toolbar pinned over the top right, the empty
-//! state and [`InstanceListContent`], a custom list viewport. The viewport places
+//! state and [`content::InstanceListContent`], a custom list viewport. The viewport places
 //! rows at the model's geometry and owns row animations, smooth scroll,
 //! collapse/expand locks, selection and the scrollbar.
 
@@ -16,10 +16,6 @@ mod row;
 mod viewport;
 
 pub use card::InstanceListCard;
-// `InstanceListContent` stays part of the module's view API even though the
-// game screen only names `InstancesList`.
-#[allow(unused_imports)]
-pub use content::InstanceListContent;
 pub use content::InstancesList;
 pub use group::InstanceGroupRow;
 pub use row::InstanceListRow;
@@ -214,7 +210,9 @@ fn ring_handle(
     };
 
     let rings = RINGS.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut rings = rings.lock().expect("Lock ring handles");
+    let mut rings = rings
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(handle) = rings.get(&key) {
         return handle.clone();
     }
@@ -357,11 +355,12 @@ mod tests {
     use crate::graphics::widgets::ModLoaderKind;
 
     use super::card::CardState;
+    use super::content::InstanceListContent;
     use super::group::GroupState;
     use super::viewport::rail_x;
     use super::{
         CARD_HEIGHT, CURRENT_SHIFT, GROUP_HEIGHT, InstanceGroupRow, InstanceListCard,
-        InstanceListContent, InstanceListRow, Message, accent,
+        InstanceListRow, Message, accent,
     };
 
     #[test]

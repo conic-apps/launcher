@@ -10,8 +10,6 @@
 //! edit overtook is dropped when it elapses. Presses the OS, the task centre and
 //! the delete dialog own are reported as [`Request`].
 
-#![allow(dead_code)]
-
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -423,6 +421,7 @@ impl InstanceSettings {
     }
 
     /// Whether the overlay still holds a draft, including while it leaves.
+    #[cfg(test)]
     pub fn is_open(&self) -> bool {
         self.form.is_some()
     }
@@ -819,7 +818,6 @@ use crate::overlays::state::Message as OverlayMessage;
 use crate::overlays::state::OverlayContext;
 use crate::overlays::state::Overlays;
 use crate::screens::Message as ScreenMessage;
-use crate::screens::Screens;
 use crate::shell::Message as ShellMessage;
 
 impl Overlays {

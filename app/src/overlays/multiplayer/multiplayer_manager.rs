@@ -217,6 +217,7 @@ pub fn screen(state: RoomState, code_input_open: bool) -> Screen {
     }
 }
 
+#[cfg(test)]
 pub fn screen_direction(screen: Screen) -> SlideDirection {
     if screen == Screen::Waiting {
         SlideDirection::Right
@@ -257,11 +258,6 @@ pub struct PlayerRow {
 impl PlayerRow {
     pub fn new(player: MultiplayerPlayer) -> Self {
         Self { player }
-    }
-
-    pub fn player(mut self, player: MultiplayerPlayer) -> Self {
-        self.player = player;
-        self
     }
 
     pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
@@ -463,16 +459,6 @@ impl InfoNote {
         }
     }
 
-    pub fn note(mut self, note: impl Into<String>) -> Self {
-        self.note = note.into();
-        self
-    }
-
-    pub fn tone(mut self, tone: Color) -> Self {
-        self.tone = Some(tone);
-        self
-    }
-
     pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         note_box(tokens, &self.note, self.tone.unwrap_or(tokens.blue))
     }
@@ -494,11 +480,6 @@ impl ScanProgress {
             show_countdown: false,
             remaining: 0,
         }
-    }
-
-    pub fn status(mut self, status: impl Into<String>) -> Self {
-        self.status = status.into();
-        self
     }
 
     pub fn show_countdown(mut self, show_countdown: bool) -> Self {
@@ -1161,11 +1142,13 @@ impl MultiplayerManager {
         self
     }
 
+    #[cfg(test)]
     pub fn phase(mut self, phase: SlidePhase) -> Self {
         self.phase = phase;
         self
     }
 
+    #[cfg(test)]
     pub fn direction(mut self, direction: SlideDirection) -> Self {
         self.direction = direction;
         self
@@ -1173,6 +1156,7 @@ impl MultiplayerManager {
 
     /// The width the panel gives the manager, which every card is measured
     /// from.
+    #[cfg(test)]
     pub fn content_width(mut self, content_width: f32) -> Self {
         self.content_width = content_width;
         self
@@ -1198,11 +1182,6 @@ impl MultiplayerManager {
         self
     }
 
-    pub fn copy_phase(mut self, copy_phase: Phase) -> Self {
-        self.copy_phase = copy_phase;
-        self
-    }
-
     pub fn players(mut self, players: Vec<MultiplayerPlayer>) -> Self {
         self.players = players;
         self
@@ -1215,16 +1194,6 @@ impl MultiplayerManager {
 
     pub fn code_input_valid(mut self, code_input_valid: bool) -> Self {
         self.code_input_valid = code_input_valid;
-        self
-    }
-
-    pub fn scan_remaining(mut self, scan_remaining: i32) -> Self {
-        self.scan_remaining = scan_remaining;
-        self
-    }
-
-    pub fn show_countdown(mut self, show_countdown: bool) -> Self {
-        self.show_countdown = show_countdown;
         self
     }
 

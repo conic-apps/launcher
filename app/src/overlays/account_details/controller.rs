@@ -14,7 +14,6 @@ use std::sync::Arc;
 
 use account::Account;
 use chrono::{Datelike, Duration, Local, NaiveDate, TimeZone};
-use iced::widget::image::Handle;
 use statistics::{StatisticsEntry, StatisticsProfile};
 use uuid::Uuid;
 

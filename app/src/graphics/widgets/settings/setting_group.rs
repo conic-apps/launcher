@@ -31,13 +31,11 @@ use iced::advanced::renderer;
 use iced::advanced::text::Wrapping;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget};
-use iced::widget::canvas;
 use iced::{
     Background, Border, Color, Element, Event, Length, Pixels, Point, Rectangle, Shadow, Size,
     Theme, Vector, mouse,
 };
 
-use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
 
 /// The title row height, in which the label and reset button are centred.

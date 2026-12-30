@@ -1611,7 +1611,7 @@ mod tests {
 
     use super::{DetailBody, DetailPanel, DetailPill, DetailsActionKind, Message, MetadataEntry};
     use crate::graphics::Tokens;
-    use crate::overlays::content::model::{Platform, RemoteKind};
+    use crate::overlays::content::model::RemoteKind;
 
     #[test]
     fn a_metadata_entry_is_one_twenty_pixel_line() {

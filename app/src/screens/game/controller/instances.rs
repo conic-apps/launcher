@@ -185,10 +185,6 @@ impl Listing {
         &self.instances
     }
 
-    pub fn has_instances(&self) -> bool {
-        !self.instances.is_empty()
-    }
-
     pub fn landed(&self) -> bool {
         self.landed
     }

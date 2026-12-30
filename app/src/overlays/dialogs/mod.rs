@@ -20,8 +20,6 @@ pub mod confirm_delete_save;
 pub mod confirm_dialog;
 pub mod confirm_quit_app;
 pub mod confirm_stop_game;
-pub mod instance_import;
-pub mod mod_install;
 pub mod popup_dialog;
 pub mod restart_required;
 

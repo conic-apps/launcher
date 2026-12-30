@@ -17,8 +17,6 @@
 //! it needs the shell's own message, and whether the centre is open is handed in
 //! rather than read from `Shared`.
 
-#![allow(dead_code)]
-
 pub(crate) mod center;
 pub(crate) mod progress;
 
@@ -32,9 +30,11 @@ use shared::task::{
     TaskTarget,
 };
 
+#[cfg(test)]
 use crate::services::tasks::center::CancelDecision;
-use crate::shared::{Dialog, Shared, TaskItem};
-use iced::Task;
+#[cfg(test)]
+use crate::shared::Dialog;
+use crate::shared::{Shared, TaskItem};
 
 /// Projects the launcher configuration into the installer's inputs.
 pub(crate) fn install_settings(config: &Config) -> InstallSettings {
@@ -56,10 +56,12 @@ pub(crate) fn install_settings(config: &Config) -> InstallSettings {
 #[derive(Default)]
 pub struct Tasks {
     targets: HashMap<TaskId, TaskTarget>,
+    #[cfg(test)]
     pending: Option<PendingCancel>,
 }
 
 /// The task a raised confirmation names, kept with the prompt's own text.
+#[cfg(test)]
 struct PendingCancel {
     id: TaskId,
     subject: String,
@@ -90,6 +92,7 @@ impl Tasks {
     ///
     /// The centre's snapshot is oldest first and each one is `Added`, so the
     /// lists come out newest first, as they do live.
+    #[cfg(test)]
     pub fn replay(&mut self, shared: &mut Shared, centre_open: bool, snapshots: Vec<TaskSnapshot>) {
         for snapshot in snapshots {
             self.apply(shared, centre_open, TaskEvent::Added(snapshot));
@@ -102,6 +105,7 @@ impl Tasks {
     }
 
     /// What the card's body does, `None` when it does nothing.
+    #[cfg(test)]
     pub fn action_kind(&self, id: u64) -> TaskActionKind {
         self.target(id).map_or(TaskActionKind::None, action_kind)
     }
@@ -110,6 +114,7 @@ impl Tasks {
     ///
     /// A task that has not run long enough is already stopped by the answer; the
     /// one the centre asks about raises the confirmation and names its subject.
+    #[cfg(test)]
     pub fn cancel_requested(&mut self, shared: &mut Shared, decision: CancelDecision) {
         let CancelDecision::NeedsConfirm(snapshot) = decision else {
             return;
@@ -123,6 +128,7 @@ impl Tasks {
     }
 
     /// The subject the prompt's title interpolates.
+    #[cfg(test)]
     pub fn pending_cancel_subject(&self) -> &str {
         self.pending
             .as_ref()
@@ -130,6 +136,7 @@ impl Tasks {
     }
 
     /// The prompt's confirm button: the task to stop, for the caller to stop.
+    #[cfg(test)]
     pub fn confirm_cancel(&mut self, shared: &mut Shared) -> Option<TaskId> {
         let id = self.pending.take().map(|pending| pending.id);
         close_confirmation(shared);
@@ -138,6 +145,7 @@ impl Tasks {
     }
 
     /// The prompt's cancel button, which leaves the task running.
+    #[cfg(test)]
     pub fn dismiss_cancel(&mut self, shared: &mut Shared) {
         self.pending = None;
         close_confirmation(shared);
@@ -218,6 +226,7 @@ impl Tasks {
 
         // The prompt outlives nothing: a task that left by any route takes the
         // question about stopping it with it.
+        #[cfg(test)]
         if self
             .pending
             .as_ref()
@@ -259,6 +268,7 @@ pub fn expire_previews(shared: &mut Shared) {
 
 /// Closes the prompt this binding raised, so a dialog that opened over it
 /// survives.
+#[cfg(test)]
 fn close_confirmation(shared: &mut Shared) {
     if shared.dialogs.open == Some(Dialog::ConfirmCancelTask) {
         shared.dialogs.close();
@@ -375,6 +385,7 @@ fn kind_icon(kind: TaskKind) -> &'static str {
 }
 
 /// Where a press on a task card leads.
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum TaskActionKind {
     Content,
@@ -384,6 +395,7 @@ pub(crate) enum TaskActionKind {
     None,
 }
 
+#[cfg(test)]
 fn action_kind(target: &TaskTarget) -> TaskActionKind {
     match target {
         TaskTarget::Content { .. } => TaskActionKind::Content,
@@ -462,111 +474,6 @@ pub fn subscription() -> iced::Subscription<Message> {
             Some((Message::Event(event), Some(receiver)))
         })
     })
-}
-
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::screens::Message as ScreenMessage;
-use crate::screens::Screen;
-use crate::shell::Message as ShellMessage;
-
-impl Overlays {
-    /// Queues the installer for `instance` through the task centre.
-    pub(crate) fn start_install(
-        &mut self,
-        instance: instance::Instance,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let id = instance.id.clone();
-        if cx.services.centre.active_install_on(&id).is_some() {
-            return Task::none();
-        }
-
-        crate::screens::game::install::start(
-            &cx.services.centre,
-            crate::services::tasks::install_settings(&cx.shared.config),
-            instance,
-        );
-
-        Task::none()
-    }
-
-    /// Opens what a finished or running task's card points at.
-    pub(crate) fn activate_task_target(
-        &mut self,
-        target: shared::task::TaskTarget,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        cx.services.notifications.close();
-
-        match target {
-            shared::task::TaskTarget::Content {
-                instance_id,
-                kind,
-                platform,
-                project_id,
-            } => {
-                let select = if instance_id.is_empty() {
-                    Task::none()
-                } else {
-                    cx.screens.select_task_instance(&instance_id)
-                };
-                let mut content = std::mem::take(&mut self.content);
-                let panel = crate::overlays::content::controller::Panel::from_remote(
-                    crate::overlays::content::model::RemoteKind::from_target(kind),
-                );
-                let open = content.open_task_target(&instance_id, kind, platform, &project_id);
-                self.content = content;
-                self.content_open = true;
-
-                Task::batch([
-                    select,
-                    open.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner))),
-                    Overlays::reset_content_scroll(panel),
-                ])
-            }
-            shared::task::TaskTarget::Instance { instance_id } => {
-                let close_content = if self.content_open {
-                    self.content_message(crate::overlays::content::controller::Message::Close, cx)
-                } else {
-                    Task::none()
-                };
-                let select = cx.screens.select_task_instance(&instance_id);
-
-                Task::batch([
-                    close_content,
-                    select,
-                    Task::done(ShellMessage::Screens(ScreenMessage::Navigate(Screen::Game))),
-                ])
-            }
-            shared::task::TaskTarget::MultiplayerLibrary => self
-                .multiplayer
-                .open()
-                .map(|inner| ShellMessage::Overlays(OverlayMessage::Multiplayer(inner))),
-            shared::task::TaskTarget::None => Task::none(),
-        }
-    }
-
-    /// Asks the task centre to stop `id`, raising the confirmation after the
-    /// centre's grace period.
-    pub(crate) fn cancel_task(
-        &mut self,
-        id: shared::task::TaskId,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        match cx.services.centre.request_cancel(id) {
-            crate::services::tasks::center::CancelDecision::Immediate => {
-                cx.services.centre.cancel_now(id);
-            }
-            crate::services::tasks::center::CancelDecision::NeedsConfirm(_) => {
-                self.dialogs.raise_cancel_task(cx.shared, id);
-            }
-            crate::services::tasks::center::CancelDecision::Unknown => {}
-        }
-
-        Task::none()
-    }
 }
 
 #[cfg(test)]

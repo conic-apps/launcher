@@ -867,9 +867,9 @@ impl Overlays {
         inner: crate::overlays::multiplayer::controller::Message,
         cx: &mut OverlayContext<'_>,
     ) -> Task<ShellMessage> {
-        let mut dialog = std::mem::take(&mut self.multiplayer);
-        let task = dialog.update(inner, &mut *cx.shared, &cx.services.centre);
-        self.multiplayer = dialog;
+        let task = self
+            .multiplayer
+            .update(inner, &mut *cx.shared, &cx.services.centre);
 
         task.map(|inner| ShellMessage::Overlays(OverlayMessage::Multiplayer(inner)))
     }

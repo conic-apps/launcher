@@ -977,6 +977,7 @@ fn mix_color(from: Color, to: Color, value: f32) -> Color {
     }
 }
 
+#[cfg(test)]
 fn over(top: Color, bottom: Color) -> Color {
     let alpha = top.a + bottom.a * (1.0 - top.a);
 

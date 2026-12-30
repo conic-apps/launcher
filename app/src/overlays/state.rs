@@ -53,8 +53,6 @@ pub enum Message {
     Content(crate::overlays::content::controller::Message),
     /// The world map's tile queue and its renders.
     WorldMap(crate::overlays::content::world_map_data::Message),
-    /// A content panel press with no binding counterpart.
-    ContentIgnored,
     /// The command palette's binding.
     CommandPalette(crate::overlays::command_palette::controller::Message),
     /// The add-account flow's asynchronous replies.
@@ -286,7 +284,6 @@ impl Overlays {
         cx: &mut OverlayContext<'_>,
     ) -> Task<AppMessage> {
         match message {
-            Message::Overlay(crate::overlays::Message::AppScrim) => self.app_scrim(cx),
             Message::Overlay(inner) => self.route_surface(inner, cx),
             Message::Escape => self.escape(cx),
             Message::Music(inner) => self.music_message(inner, cx),
@@ -303,7 +300,6 @@ impl Overlays {
             Message::Multiplayer(inner) => self.multiplayer_message(inner, cx),
             Message::Content(inner) => self.content_message(inner, cx),
             Message::WorldMap(inner) => self.world_map_message(inner, cx),
-            Message::ContentIgnored => self.content_ignored(cx),
             Message::CommandPalette(inner) => self.command_palette_message(inner, cx),
             Message::AccountAdd(inner) => self.account_add_flow(inner, cx),
             Message::Details(inner) => self.details_message(inner, cx),
@@ -321,7 +317,6 @@ impl Overlays {
         cx: &mut OverlayContext<'_>,
     ) -> Task<AppMessage> {
         match message {
-            crate::overlays::Message::Settings(inner) => self.drawer(inner, cx),
             crate::overlays::Message::CommandPalette(inner) => {
                 self.command_palette_overlay_message(inner, cx)
             }
@@ -334,11 +329,6 @@ impl Overlays {
             crate::overlays::Message::Crash(inner) => self.crash_message(inner, cx),
             crate::overlays::Message::News(news) => self.news_overlay_message(news, cx),
             crate::overlays::Message::Dropdown(inner) => self.dropdown_overlay_message(inner, cx),
-            other => {
-                log::debug!(target: "app", "an overlay reported {other:?}; its binding is not wired yet");
-
-                Task::none()
-            }
         }
     }
 
@@ -477,31 +467,6 @@ impl Overlays {
         }
 
         Task::none()
-    }
-
-    /// A press on the app-level scrim closes what is above it.
-    pub(crate) fn app_scrim(&mut self, cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
-        let mut tasks = Vec::new();
-        self.settings.close();
-        self.account_panels.details_open = false;
-        self.command_palette.close();
-
-        if self.news.visible() {
-            self.news_detail_visible = false;
-            tasks.push(
-                self.news
-                    .update(crate::overlays::news::controller::Message::Closed)
-                    .map(|inner| ShellMessage::Overlays(Message::News(inner))),
-            );
-        }
-
-        tasks.push(self.player(crate::overlays::music_player::Message::ClosePanel, cx));
-
-        if cx.services.notifications.visible() {
-            cx.services.notifications.close();
-        }
-
-        Task::batch(tasks)
     }
 }
 

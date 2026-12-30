@@ -69,16 +69,6 @@ impl<'a> SettingsJvm<'a> {
         self
     }
 
-    pub fn config(mut self, config: JvmConfig<'a>) -> Self {
-        self.config = config;
-        self
-    }
-
-    pub fn runtimes(mut self, runtimes: &'a [JavaRuntime]) -> Self {
-        self.runtimes = runtimes;
-        self
-    }
-
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let auto_install = SettingGroup::new(
             tokens,
@@ -143,12 +133,6 @@ impl<'a> JavaRuntimeList<'a> {
             scan_error,
             group_last: true,
         }
-    }
-
-    /// Which row ends the collapse, which is the visible branch's last.
-    pub fn group_last(mut self, group_last: bool) -> Self {
-        self.group_last = group_last;
-        self
     }
 
     pub fn view(self) -> Element<'a, Message> {

@@ -11,14 +11,14 @@ use std::time::Duration;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::text::Wrapping;
-use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::widget::{Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
 use iced::animation::{Animation, Easing};
 use iced::time::Instant;
 use iced::widget::{MouseArea, column, container, mouse_area, row, space, stack, text};
 use iced::{
-    Background, Border, Color, Element, Event, Length, Padding, Pixels, Point, Rectangle, Shadow,
-    Size, Theme, Vector, mouse, window,
+    Background, Border, Color, Element, Event, Length, Padding, Pixels, Rectangle, Shadow, Size,
+    Theme, Vector, mouse, window,
 };
 
 use crate::graphics::theme::Tokens;
@@ -109,6 +109,7 @@ impl DropdownOverlay {
         self
     }
 
+    #[cfg(test)]
     pub fn option_count(&self) -> usize {
         self.options.len()
     }
@@ -522,11 +523,6 @@ impl Dropdown {
         self.open && self.owner.key() == owner
     }
 
-    /// The select the open list belongs to.
-    pub fn owner(&self) -> &str {
-        self.owner.key()
-    }
-
     /// The dropdown layer.
     pub fn overlay(&self, tokens: Tokens) -> Element<'static, Message> {
         DropdownOverlay::new()
@@ -563,8 +559,10 @@ impl Overlays {
 
                 match owner {
                     DropdownOwner::Language => self.settings_message(
-                        crate::overlays::settings::controller::Message::General(
-                            crate::overlays::settings::general::Message::Language(key),
+                        crate::overlays::settings::controller::Message::Drawer(
+                            crate::overlays::settings::Message::General(
+                                crate::overlays::settings::general::Message::Language(key),
+                            ),
                         ),
                         cx,
                     ),

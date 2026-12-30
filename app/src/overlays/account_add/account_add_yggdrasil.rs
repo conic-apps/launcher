@@ -13,12 +13,12 @@ use iced::{Border, Color, Element, Length, Padding, alignment};
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::Link;
+use crate::graphics::widgets::PressableFill;
 use crate::graphics::widgets::containers::scroll_view::ScrollView;
 use crate::graphics::widgets::controls::checkbox::Checkbox;
 use crate::graphics::widgets::controls::input::Input;
 use crate::graphics::widgets::controls::loading::Loading;
 use crate::overlays::account_add::action_button::{Action, action_button};
-use crate::overlays::pressable_fill::PressableFill;
 
 const DESCRIPTION_SIZE: f32 = 13.5;
 const DESCRIPTION_LINE_FACTOR: f32 = 1.35;

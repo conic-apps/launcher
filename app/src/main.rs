@@ -2,6 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
+#![cfg_attr(not(test), deny(clippy::unwrap_used))]
 #![warn(clippy::self_named_module_files)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -23,7 +24,6 @@ mod screens;
 mod services;
 mod shared;
 mod shell;
-#[allow(dead_code)]
 mod support;
 mod window;
 

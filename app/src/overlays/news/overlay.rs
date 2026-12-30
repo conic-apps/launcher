@@ -24,9 +24,6 @@ fn panel_width(window_width: f32) -> f32 {
 /// the caller gives them.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// The detail has finished leaving, so its body can be dropped; a `view` sees
-    /// no time pass.
-    DetailHidden,
     Close,
     /// A card was pressed, carrying the entry's own key.
     CardClicked(String),

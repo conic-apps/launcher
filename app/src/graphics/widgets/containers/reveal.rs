@@ -23,8 +23,8 @@ use iced::advanced::{Clipboard, Shell, Widget};
 use iced::animation::{Animation, Easing};
 use iced::time::Instant;
 use iced::{
-    Background, Border, Color, Element, Event, Length, Rectangle, Shadow, Size, Theme, Vector,
-    mouse, window,
+    Background, Border, Color, Element, Event, Length, Rectangle, Shadow, Size, Vector, mouse,
+    window,
 };
 
 /// The reveal and the fade last 200ms on CSS `ease`.
@@ -363,6 +363,3 @@ fn fade(mut color: Color, factor: f32) -> Color {
 
     color
 }
-
-#[allow(dead_code)]
-fn _instant(_: Instant) {}

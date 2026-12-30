@@ -99,11 +99,6 @@ impl<'a, Message> HeaderBar<'a, Message> {
         self
     }
 
-    pub fn icon_size(mut self, icon_size: f32) -> Self {
-        self.icon_size = icon_size;
-        self
-    }
-
     /// Only the saves panel sets a gap below the bar.
     pub fn title_gap(mut self, title_gap: f32) -> Self {
         self.title_gap = title_gap;

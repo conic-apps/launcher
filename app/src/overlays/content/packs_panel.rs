@@ -4,7 +4,7 @@
 
 //! The modpack list panel over Modrinth and CurseForge.
 
-use iced::widget::{Space, column, container, stack};
+use iced::widget::{column, container, stack};
 use iced::{Element, Length};
 
 use crate::graphics::theme::Tokens;
@@ -67,11 +67,13 @@ impl<'a> ContentPacksPanel<'a> {
         }
     }
 
+    #[cfg(test)]
     pub fn panel_width(mut self, panel_width: f32) -> Self {
         self.panel_width = Some(panel_width);
         self
     }
 
+    #[cfg(test)]
     pub fn panel_height(mut self, panel_height: f32) -> Self {
         self.panel_height = Some(panel_height);
         self

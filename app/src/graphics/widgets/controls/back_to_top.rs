@@ -78,11 +78,6 @@ impl ScrollBackState {
         }
     }
 
-    /// Current vertical scroll offset.
-    pub fn offset(&self) -> f32 {
-        self.offset
-    }
-
     /// Whether the button should be visible.
     pub fn shown(&self) -> bool {
         if self.content > 0.0 && self.viewport > 0.0 && self.content <= self.viewport + THRESHOLD {
@@ -161,18 +156,21 @@ impl<Message> BackToTop<Message> {
     }
 
     /// Whether the button is revealed and interactive.
+    #[cfg(test)]
     pub fn shown(mut self, shown: bool) -> Self {
         self.shown = shown;
         self
     }
 
     /// Normalized scroll progress (`0.0..=1.0`) drawn along the ring.
+    #[cfg(test)]
     pub fn progress(mut self, progress: f32) -> Self {
         self.progress = progress.clamp(0.0, 1.0);
         self
     }
 
     /// Flips the chevron downward when returning to the previous position.
+    #[cfg(test)]
     pub fn flipped(mut self, flipped: bool) -> Self {
         self.flipped = flipped;
         self

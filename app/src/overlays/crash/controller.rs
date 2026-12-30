@@ -13,8 +13,6 @@
 //! The exit animation belongs to the layer's caller: iced has no subtree
 //! transform, so the overlay appears and disappears at its resting place.
 
-#![allow(dead_code)]
-
 use std::sync::{Arc, Mutex};
 
 use crate::graphics::widgets::ModLoaderKind;
@@ -50,28 +48,21 @@ pub struct Crash {
     /// One line naming the crash.
     pub summary: String,
     /// The raw exit line, which only the combined report carries.
+    #[cfg(test)]
     pub exit_code: String,
     /// Empty when the platform reported none.
     pub exit_code_number: String,
     /// How the process ended.
     pub exit_kind: Option<ExitType>,
-    /// The matched rules as `RULE: fields` lines, untranslated, for the combined
-    /// report.
-    pub reasons: String,
     /// The same matches as rows, so the panel can name each rule separately.
     pub reason_items: Vec<ReasonRow>,
     /// Comma-separated.
     pub keywords: String,
     /// The game's own report, empty when it wrote none.
+    #[cfg(test)]
     pub report_path: String,
-    /// The crash report or the log tail, kept for the combined report.
-    pub details: String,
-    /// The same text split into rows and tagged by colour.
+    /// The crash report or the log tail split into rows and tagged by colour.
     pub detail_lines: Vec<LogLineRow>,
-    /// The captured stdout and stderr before the crash.
-    pub game_console: String,
-    /// The tail of `logs/latest.log`.
-    pub game_log: String,
 }
 
 /// One analysis rule row.
@@ -113,23 +104,25 @@ impl Crash {
             report.java_version.clone()
         };
         self.summary.clone_from(&report.summary);
-        self.exit_code = match report.exit_code {
-            Some(code) => format!("exit code: {code} ({})", report.exit_type.as_str()),
-            None => report.exit_type.as_str().to_owned(),
-        };
+        #[cfg(test)]
+        {
+            self.exit_code = match report.exit_code {
+                Some(code) => format!("exit code: {code} ({})", report.exit_type.as_str()),
+                None => report.exit_type.as_str().to_owned(),
+            };
+        }
         self.exit_code_number = report
             .exit_code
             .map(|code| code.to_string())
             .unwrap_or_default();
         self.exit_kind = Some(report.exit_type);
-        self.reasons = format_reasons(&report.reasons);
         self.reason_items = reason_rows(&report.reasons);
         self.keywords = report.keywords.join(", ");
-        self.report_path = report.report_path.clone().unwrap_or_default();
-        self.details.clone_from(&report.details);
+        #[cfg(test)]
+        {
+            self.report_path = report.report_path.clone().unwrap_or_default();
+        }
         self.detail_lines = detail_lines(&report.details);
-        self.game_console.clone_from(&report.console_log);
-        self.game_log.clone_from(&report.game_log);
         self.visible = true;
     }
 
@@ -200,54 +193,13 @@ impl Crash {
             })
             .collect()
     }
-
-    /// Writes one combined report and opens it.
-    ///
-    /// Opening the game's own report alone would throw away what led to it, so
-    /// the file carries the diagnosis, both logs and the collected details. A
-    /// failure to write is logged and returns; a failure to open is only warned
-    /// about, because the file the message names is already there.
-    pub fn open_report(&self) {
-        let source = crate::overlays::crash::report::Source {
-            instance_name: self.instance_name.clone(),
-            summary: self.summary.clone(),
-            exit: self.exit_code.clone(),
-            report_path: self.report_path.clone(),
-            reasons: self.reasons.clone(),
-            keywords: self.keywords.clone(),
-            details: self.details.clone(),
-            game_console: self.game_console.clone(),
-            game_log: self.game_log.clone(),
-        };
-        let directory = storage::LOCATIONS.launcher.logs.clone();
-
-        let file = match crate::overlays::crash::report::write(&directory, &source) {
-            Ok(file) => file,
-            Err(error) => {
-                log::error!(
-                    "could not write the crash report in {}: {error}",
-                    directory.display()
-                );
-                return;
-            }
-        };
-
-        if let Err(error) = open::that_detached(&file) {
-            log::warn!(
-                "could not open the crash report at {}: {error}",
-                file.display()
-            );
-        }
-    }
 }
 
-/// The layer's two calls, as the panel and the root report them.
+/// The layer's call, as the panel and the root report it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
     /// A press on the strip beside the panel.
     Close,
-    /// The panel's one button.
-    OpenReport,
 }
 
 /// The overlay's own state and the two things that reach out of it.
@@ -280,11 +232,10 @@ impl CrashBinding {
         self.crash.view(tokens, window_size)
     }
 
-    /// The two calls the layer reports.
+    /// The call the layer reports.
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Close => self.crash.close(),
-            Message::OpenReport => self.crash.open_report(),
         }
 
         Task::none()
@@ -365,6 +316,7 @@ fn reason_rows(reasons: &[Reason]) -> Vec<ReasonRow> {
 /// Renders each rule as one line with the fields it captured, for the report the
 /// user sends: the rule names stay as the analyzer wrote them, so a report is
 /// read the same way in every language.
+#[cfg(test)]
 fn format_reasons(reasons: &[Reason]) -> String {
     reasons
         .iter()

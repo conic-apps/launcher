@@ -16,11 +16,10 @@ use std::f32::consts::FRAC_PI_2;
 use std::time::Duration;
 
 use iced::animation::{Animation, Easing};
-use iced::time::Instant;
 use iced::widget::{canvas, container, mouse_area, opaque, space, stack};
 use iced::{
     Background, Border, Color, Element, Event, Length, Padding, Point, Rectangle, Renderer, Shadow,
-    Size, Theme, Vector, Window, window,
+    Size, Theme, Vector, window,
 };
 
 use crate::graphics::color_mix;
@@ -115,6 +114,7 @@ impl WaveSheet {
     }
 
     /// The band's own box: its height is the thickness plus both edges' fall.
+    #[cfg(test)]
     pub fn size(&self) -> Size {
         Size::new(
             self.band_width,
@@ -174,28 +174,15 @@ impl OverlayWaves {
         self
     }
 
-    pub fn band_width(mut self, band_width: f32) -> Self {
-        self.band_width = band_width;
-        self
-    }
-
-    pub fn appear(mut self, appear: Duration) -> Self {
-        self.appear = appear;
-        self
-    }
-
-    pub fn disappear(mut self, disappear: Duration) -> Self {
-        self.disappear = disappear;
-        self
-    }
-
     /// How far the track has travelled: `0` parked a window below, `1` at rest.
+    #[cfg(test)]
     pub fn progress(mut self, progress: f32) -> Self {
         self.progress = Some(progress);
         self
     }
 
     /// The active duration: appear while arriving, disappear while leaving.
+    #[cfg(test)]
     pub fn duration(&self) -> Duration {
         if self.leaving {
             self.disappear
@@ -205,6 +192,7 @@ impl OverlayWaves {
     }
 
     /// The fraction every band is drawn at, for the tests and for static uses.
+    #[cfg(test)]
     fn reached(&self) -> f32 {
         self.progress
             .unwrap_or(if self.shown { 1.0 } else { 0.0 })

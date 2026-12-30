@@ -10,8 +10,6 @@
 //! `cosmic-text`, whose fallback is the system's, so font fallbacks cannot be
 //! patched here.
 
-#![allow(dead_code)]
-
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -66,6 +64,7 @@ impl ConfigBinding {
         tokens.transitions_enabled = shared.tokens.transitions_enabled;
         if tokens != shared.tokens {
             shared.tokens = tokens;
+            crate::native::sync_theme(shared.tokens);
         }
 
         if !self.forced_locale {
@@ -73,8 +72,8 @@ impl ConfigBinding {
             if locale != shared.locale {
                 log::debug!(target: "app", "selected locale '{locale}'");
                 shared.locale = locale;
-                shared.i18n = crate::localization::Lang::parse(locale).unwrap_or_default();
-                crate::localization::set_active(shared.i18n);
+                let lang = crate::localization::Lang::parse(locale).unwrap_or_default();
+                crate::localization::set_active(lang);
             }
         }
 
@@ -222,17 +221,14 @@ pub fn gc_from_str(value: &str) -> config::launch::GC {
 
 /// What a launch width or height field becomes: a half-typed value keeps the
 /// previous number rather than resetting the launch size.
+#[cfg(test)]
 pub fn parse_usize_keep(value: &str, previous: usize) -> usize {
-    value.trim().parse().unwrap_or(previous)
-}
-
-/// [`parse_usize_keep`], for the download speed limit.
-pub fn parse_u64_keep(value: &str, previous: u64) -> u64 {
     value.trim().parse().unwrap_or(previous)
 }
 
 /// [`parse_usize_keep`], for a volume: the slider reports an `i32` and the config
 /// stores a percentage.
+#[cfg(test)]
 pub fn parse_u8_keep(value: i32, previous: u8) -> u8 {
     u8::try_from(value).unwrap_or(previous)
 }

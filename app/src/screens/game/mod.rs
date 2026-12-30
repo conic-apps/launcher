@@ -14,17 +14,11 @@ pub mod controller;
 pub mod install;
 pub(crate) mod layout;
 
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod footer;
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod instance_list_dropdown;
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod instance_list_tool_bar;
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod instance_summary;
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod instances_list;
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod quick_join;
 pub mod quick_join_data;
 
@@ -78,7 +72,6 @@ fn apply_dropdown(
 ///
 /// The keys inside them are the app's to read; this screen only republishes what
 /// its children report.
-#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub enum Message {
     /// A card was clicked: the instance with that key becomes the current one.
@@ -132,7 +125,6 @@ pub enum Message {
 
 /// One row of the list, as the caller computed it: the geometry is Rust's, the
 /// rows are the model's.
-#[allow(dead_code)] // the model that builds them is the app's
 #[derive(Debug, Clone)]
 pub enum RowData {
     /// A group heading over the instances in it.
@@ -242,7 +234,6 @@ pub struct GameData {
     pub install: Option<InstallData>,
     /// The rows, already ordered and measured.
     pub rows: Vec<RowData>,
-    #[allow(dead_code)]
     pub listing_ready: bool,
     pub search_query: String,
     pub sort_mode: SortMode,
@@ -627,8 +618,7 @@ impl GameScreen {
                         instance_list_dropdown::Message::Dropdown(event),
                     ) => Message::GroupDropdown(event),
                     instance_list_tool_bar::Message::BackgroundPressed => Message::FocusCleared,
-                    instance_list_tool_bar::Message::SearchPressed
-                    | instance_list_tool_bar::Message::WheelSwallowed => Message::Ignored,
+                    instance_list_tool_bar::Message::SearchPressed => Message::Ignored,
                 },
             })
             .map(AppMessage::Game)

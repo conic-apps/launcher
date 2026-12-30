@@ -21,8 +21,6 @@
 //! standalone panel rather than a window sheet; `rfd`'s async entry points keep
 //! the event loop out of its nested modal loop.
 
-#![allow(dead_code)]
-
 use std::path::{Path, PathBuf};
 
 use iced::Task;
@@ -67,7 +65,7 @@ impl Channel {
 }
 
 /// The wizard's presses and the replies its flows report back.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum Message {
     /// A language tile was pressed.
     Language(String),
@@ -1220,22 +1218,22 @@ mod tests {
     fn a_visit_that_run_out_asks_for_the_reminder_once() {
         let mut setup = setup();
 
-        assert_eq!(setup.screen_changed(Screen::Game, Screen::Setup), None);
-        assert_eq!(
+        assert!(setup.screen_changed(Screen::Game, Screen::Setup).is_none());
+        assert!(matches!(
             setup.screen_changed(Screen::Setup, Screen::Game),
             Some(Message::Abandoned)
-        );
+        ));
 
         // Finishing settles the visit, so leaving it is not a second report.
         setup.settle();
-        assert_eq!(setup.screen_changed(Screen::Setup, Screen::Game), None);
+        assert!(setup.screen_changed(Screen::Setup, Screen::Game).is_none());
 
         // …and the next visit starts unanswered again.
         let _ = setup.screen_changed(Screen::Game, Screen::Setup);
-        assert_eq!(
+        assert!(matches!(
             setup.screen_changed(Screen::Setup, Screen::Game),
             Some(Message::Abandoned)
-        );
+        ));
     }
 
     #[test]

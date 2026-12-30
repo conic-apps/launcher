@@ -17,8 +17,8 @@ mod action_button;
 mod command_palette_button;
 
 use super::window_control::{LinuxWindowControlButton, SystemWindowControl, WindowControl};
+use crate::graphics::Tokens;
 use crate::graphics::widgets::TooltipArea;
-use crate::graphics::{ContainerClass, Tokens};
 pub use account_button::AccountStatus;
 use account_button::TitleBarAccountButton;
 use action_button::TitleBarActionButton;
@@ -156,12 +156,6 @@ impl TitleBar {
             window_control_pressed: -1,
             data: TitleBarData::default(),
         }
-    }
-
-    #[allow(dead_code)]
-    pub fn os_family(mut self, os_family: OsFamily) -> Self {
-        self.os_family = os_family;
-        self
     }
 
     /// Updates the fullscreen flag without rebuilding the bar.
@@ -619,16 +613,6 @@ where
 fn solid(mut color: Color) -> Color {
     color.a = 1.0;
     color
-}
-
-/// The bar's container style, for a caller that draws it inside its own frame
-/// rather than at the window's top edge.
-#[allow(dead_code)]
-pub fn style(tokens: Tokens) -> container::Style {
-    container::Style {
-        background: Some(solid(tokens.titlebar_background).into()),
-        ..tokens.container(ContainerClass::Transparent)
-    }
 }
 
 #[cfg(test)]

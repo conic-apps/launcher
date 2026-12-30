@@ -30,8 +30,7 @@ use iced::font::{Font, Weight};
 use iced::gradient::{Gradient, Linear};
 use iced::widget::{self, image, text_input};
 use iced::{
-    Background, Border, Color, ContentFit, Element, Length, Padding, Pixels, Radians, Task,
-    alignment,
+    Background, Border, Color, ContentFit, Element, Length, Padding, Pixels, Radians, alignment,
 };
 
 use crate::graphics::color_mix;
@@ -341,11 +340,6 @@ impl<'a> SettingsStep<'a> {
     pub fn content_width(mut self, content_width: f32) -> Self {
         self.content_width = content_width;
         self
-    }
-
-    /// Run it when a [`SettingsStepMessage::NameEditing`] of `true` arrives.
-    pub fn focus_name(&self) -> Task<SettingsStepMessage> {
-        widget::operation::focus(self.name_id.clone())
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {

@@ -16,8 +16,6 @@
 //! show the list can reload; deleting an account reports through
 //! [`accounts::update`], which already rebuilds the projection.
 
-#![allow(dead_code)]
-
 use crate::localization::dialogs::confirm_delete_instance;
 use crate::overlays::dialogs::confirm_cancel_task::{
     ConfirmCancelTask, Message as CancelTaskMessage,
@@ -48,6 +46,7 @@ use instance::Instance;
 use shared::task::TaskId;
 use uuid::Uuid;
 
+#[cfg(test)]
 use crate::screens::Screen;
 use crate::services::accounts;
 use crate::shared::{Dialog, Shared};
@@ -144,7 +143,7 @@ impl DialogState {
         let tokens = shared.tokens;
 
         match dialog {
-            Dialog::ConfirmDeleteInstance | Dialog::DeleteInstance => {
+            Dialog::ConfirmDeleteInstance => {
                 let delete_body = ConfirmDeleteBody::new()
                     .warning(confirm_delete_instance::confirm_delete_instance())
                     .name(&self.delete_instance.name)
@@ -251,7 +250,7 @@ impl DialogState {
             Some(Dialog::ConfirmCancelTask) => {
                 self.update(Message::CancelTask(CancelTaskMessage::Cancel), shared)
             }
-            Some(Dialog::ConfirmDeleteInstance) | Some(Dialog::DeleteInstance) => self.update(
+            Some(Dialog::ConfirmDeleteInstance) => self.update(
                 Message::DeleteInstance(DeleteInstanceMessage::Cancel),
                 shared,
             ),
@@ -404,6 +403,7 @@ impl DialogState {
     /// Closing on the launch screen would abandon an install, a download or a
     /// launch, so that is the one place the prompt is raised; a request while it
     /// is already up is the exit's own close, and it must not ask twice.
+    #[cfg(test)]
     pub fn close_requested(&mut self, shared: &mut Shared) -> bool {
         if shared.dialogs.open == Some(Dialog::ConfirmQuitApp) {
             return false;
@@ -608,7 +608,6 @@ pub fn is_confirmation(dialog: Dialog) -> bool {
             | Dialog::ConfirmStopGame
             | Dialog::ConfirmCancelTask
             | Dialog::ConfirmDeleteInstance
-            | Dialog::DeleteInstance
             | Dialog::DeleteSave
             | Dialog::DeleteAccount
             | Dialog::RestartRequired
@@ -691,18 +690,6 @@ pub(crate) fn decode_background(path: &std::path::Path) -> Option<Handle> {
     Some(Handle::from_rgba(width, height, rgba.into_raw()))
 }
 
-/// The mod loader's display name, empty for a vanilla instance, which the card
-/// draws as "Vanilla".
-pub(crate) fn loader_name(instance: &Instance) -> String {
-    instance
-        .config
-        .runtime
-        .mod_loader_type
-        .as_ref()
-        .map(ToString::to_string)
-        .unwrap_or_default()
-}
-
 use crate::overlays::state::Message as OverlayMessage;
 use crate::overlays::state::OverlayContext;
 use crate::overlays::state::Overlays;
@@ -750,10 +737,9 @@ impl Overlays {
         }
         if save_deleted {
             let instance = self.content.current_instance().to_owned();
-            let mut content = std::mem::take(&mut self.content);
-            let refresh =
-                content.refresh(&instance, crate::overlays::content::controller::Grid::Saves);
-            self.content = content;
+            let refresh = self
+                .content
+                .refresh(&instance, crate::overlays::content::controller::Grid::Saves);
             follow
                 .push(refresh.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner))));
             cx.screens.invalidate_quick_join(&instance);

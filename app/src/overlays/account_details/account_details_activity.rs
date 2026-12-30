@@ -200,18 +200,22 @@ pub enum Message {}
 /// The last-played sentence for `(kind, hours, month, day, year)`.
 fn last_played(kind: ActivityKind, hours: i32, month: i32, day: i32, year: i32) -> String {
     match kind {
-        ActivityKind::JustNow => crate::localization::game::game_time::just_now().to_owned(),
+        ActivityKind::JustNow => account_details::just_now().to_owned(),
         ActivityKind::HoursAgo => {
             if hours == 1 {
-                crate::localization::game::game_time::n_1_hour_ago().to_owned()
+                account_details::n_1_hour_ago().to_owned()
             } else {
-                format!("{hours} hours ago")
+                crate::localization::fill(account_details::hours_ago(), &[&hours])
             }
         }
-        ActivityKind::Yesterday => crate::localization::game::game_time::yesterday().to_owned(),
-        ActivityKind::MonthDay => format!("{month}/{day}"),
-        ActivityKind::YearMonthDay => format!("{month}/{day}/{year}"),
-        ActivityKind::Never => crate::localization::game::game_time::never_played().to_owned(),
+        ActivityKind::Yesterday => account_details::yesterday().to_owned(),
+        ActivityKind::MonthDay => {
+            crate::localization::fill(account_details::month_day(), &[&month, &day])
+        }
+        ActivityKind::YearMonthDay => {
+            crate::localization::fill(account_details::month_day_year(), &[&month, &day, &year])
+        }
+        ActivityKind::Never => account_details::never_played().to_owned(),
     }
 }
 

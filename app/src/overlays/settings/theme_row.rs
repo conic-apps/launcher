@@ -81,12 +81,6 @@ impl ThemeRow {
         self
     }
 
-    /// Rounds the two bottom corners when this is the last row of its group.
-    pub fn group_last(mut self, group_last: bool) -> Self {
-        self.group_last = group_last;
-        self
-    }
-
     /// The four previews, in [`THEMES`] order.
     pub fn previews(mut self, previews: [Option<image::Handle>; 4]) -> Self {
         self.previews = previews;

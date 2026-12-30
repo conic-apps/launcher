@@ -220,7 +220,7 @@ impl CreateInstance {
 
         Task::perform(
             async move {
-                std::thread::sleep(std::time::Duration::from_millis(LEAVE));
+                tokio::time::sleep(std::time::Duration::from_millis(LEAVE)).await;
             },
             |()| Message::Leave,
         )
@@ -520,7 +520,7 @@ impl CreateInstance {
 
                     return Task::perform(
                         async move {
-                            std::thread::sleep(std::time::Duration::from_millis(ARRIVE));
+                            tokio::time::sleep(std::time::Duration::from_millis(ARRIVE)).await;
                         },
                         |()| Message::Arrive,
                     );
@@ -561,7 +561,7 @@ impl CreateInstance {
 
         Task::perform(
             async move {
-                std::thread::sleep(std::time::Duration::from_millis(300));
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
             },
             move |()| Message::Settled(generation),
         )

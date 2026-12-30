@@ -4,23 +4,40 @@
 
 use super::*;
 use crate::overlays::state::OverlaySlot;
-use iced::Element;
 use iced::widget::column;
+use iced::{Element, Length};
 
 impl App {
     /// The title bar over the screen stack, both inside the window's own
     /// background.
     pub fn view(&self) -> Element<'_, Message> {
-        // An empty `BackgroundData` draws the window colour and nothing else,
-        // which is what a boot with no data looks like.
-        let background = crate::window::WindowBackground::new(
-            self.shared.tokens,
-            self.services.background.data(&self.shared),
-        )
-        .view()
-        .map(|()| Message::Overlays(OverlayMessage::Escape));
+        let screens = self.screens_layer();
+        let layers = self.overlays_layer();
+        let multiplayer_dialog = self.multiplayer_dialog_layer();
 
-        let screen_shadow = self.overlays.command_palette.visible()
+        // `stack!` is `Length::Shrink` by construction, so the root states
+        // `Fill` itself and keeps every slot mounted to avoid replaying screen
+        // entrance animations when an overlay opens.
+        let root: Element<'_, Message> = iced::widget::stack![screens, layers, multiplayer_dialog]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
+
+        // Linux has no native window frame, so the app draws the rounded
+        // corners, hairline outline and 6px resize border while unmaximized.
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        let root: Element<'_, Message> =
+            crate::window::resize_border::ResizeBorder::new(root, |direction| {
+                Message::Window(crate::window::controller::Message::DragResize(direction))
+            })
+            .enabled(!self.shared.window.maximized)
+            .into();
+
+        root
+    }
+
+    fn screen_shadow(&self) -> bool {
+        self.overlays.command_palette.visible()
             || self.overlays.settings.is_open()
             || self.overlays.news.visible()
             || self.overlays.music.panel_open()
@@ -30,59 +47,55 @@ impl App {
             || self.services.notifications.visible()
             || self.overlays.crash.is_visible()
             || self.overlays.content_open
-            || self.overlays.instance_settings.panel_visible();
+            || self.overlays.instance_settings.panel_visible()
+    }
 
-        // The screen stack reserves the bar's 44px row and the bar is mounted as a
-        // layer of its own, which is what lets the command palette and the dialogs cover
-        // it while the news, music and notification layers stay under it.
+    fn screens_layer(&self) -> Element<'_, Message> {
+        let background = crate::window::WindowBackground::new(
+            self.shared.tokens,
+            self.services.background.data(&self.shared),
+        )
+        .view()
+        .map(|()| Message::Overlays(OverlayMessage::Escape));
+
+        // The screen stack reserves the bar's 44px row while the bar mounts as
+        // a separate layer so the command palette and dialogs can cover it.
         let screens: Element<'_, Message> = column![
-            iced::widget::Space::new().height(iced::Length::Fixed(44.0)),
+            iced::widget::Space::new().height(Length::Fixed(crate::window::title_bar::HEIGHT)),
             self.screens
-                .view(&self.shared, &self.overlays.dropdown, screen_shadow)
+                .view(&self.shared, &self.overlays.dropdown, self.screen_shadow())
                 .map(Message::Screens),
         ]
-        .width(iced::Length::Fill)
-        .height(iced::Length::Fill)
+        .width(Length::Fill)
+        .height(Length::Fill)
         .into();
 
-        // The background and the current screen move together while the overlays
-        // and the title bar stay put.
         let screens: Element<'_, Message> = iced::widget::stack![background, screens]
-            .width(iced::Length::Fill)
-            .height(iced::Length::Fill)
+            .width(Length::Fill)
+            .height(Length::Fill)
             .into();
-        let screens: Element<'_, Message> = crate::window::window_background::screen_shift(
+        crate::window::window_background::screen_shift(
             screens,
             self.services.background.screen_offset(),
-        );
+        )
+    }
 
-        // The prompts, in layer order: the create dialog and version picker sit
-        // below confirmation dialogs; a closed one draws nothing.
-        let version_picker: Element<'_, Message> = self
+    fn dialogs_layer(&self) -> Element<'_, Message> {
+        let version_picker = self
             .overlays
             .content
             .version_picker_view(self.shared.tokens, self.shared.window_size)
             .map(|element| element.map(|inner| Message::Overlays(OverlayMessage::Content(inner))))
-            .unwrap_or_else(|| {
-                iced::widget::Space::new()
-                    .width(iced::Length::Fill)
-                    .height(iced::Length::Fill)
-                    .into()
-            });
+            .unwrap_or_else(empty_slot);
 
-        let incompatible_confirm: Element<'_, Message> = self
+        let incompatible_confirm = self
             .overlays
             .content
             .incompatible_confirm_view(self.shared.tokens)
             .map(|element| element.map(|inner| Message::Overlays(OverlayMessage::Content(inner))))
-            .unwrap_or_else(|| {
-                iced::widget::Space::new()
-                    .width(iced::Length::Fill)
-                    .height(iced::Length::Fill)
-                    .into()
-            });
+            .unwrap_or_else(empty_slot);
 
-        let dialogs: Element<'_, Message> = iced::widget::stack![
+        iced::widget::stack![
             self.overlays
                 .create_instance
                 .view(self.shared.tokens)
@@ -94,17 +107,59 @@ impl App {
                 .view(&self.shared)
                 .map(|inner| Message::Overlays(OverlayMessage::Dialogs(inner))),
         ]
-        .width(iced::Length::Fill)
-        .height(iced::Length::Fill)
-        .into();
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
+    }
 
+    fn instance_settings_layer(&self) -> Option<Element<'_, Message>> {
+        self.overlays
+            .instance_settings
+            .view(&self.shared, self.shared.window_size)
+            .map(|layer| {
+                let layer =
+                    layer.map(|inner| Message::Overlays(OverlayMessage::InstanceSettings(inner)));
+
+                iced::widget::container(layer)
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .padding(iced::Padding {
+                        top: crate::window::title_bar::HEIGHT,
+                        ..iced::Padding::ZERO
+                    })
+                    .into()
+            })
+    }
+
+    fn instance_menu_layer(&self) -> Option<Element<'_, Message>> {
+        let menu_instance = self.overlays.instance_menu.key.as_deref().and_then(|key| {
+            self.screens
+                .game_binding
+                .list
+                .instances()
+                .iter()
+                .find(|instance| instance.id == key)
+        });
+        (self.overlays.instance_menu.open || self.overlays.instance_menu.closing).then(|| {
+            crate::screens::game::controller::instance_menu(
+                &self.shared,
+                menu_instance,
+                self.overlays.instance_menu.anchor,
+            )
+            .visible(self.overlays.instance_menu.open)
+            .view(self.shared.tokens)
+            .map(|inner| {
+                Message::Overlays(OverlayMessage::Overlay(overlays::Message::InstanceMenu(
+                    inner,
+                )))
+            })
+        })
+    }
+
+    fn overlays_layer(&self) -> Element<'_, Message> {
         let tokens = self.shared.tokens;
         let window_size = self.shared.window_size;
 
-        // Windows paints its own caption; every theme change has to reach it.
-        crate::native::sync_theme(tokens);
-
-        // The content manager's overlay sits over the screens and under the bar.
         let content = self
             .overlays
             .layers
@@ -119,8 +174,7 @@ impl App {
                 .map(Message::Overlays)
             });
 
-        // The news browser: the list and the changelog detail.
-        let news: Option<Element<'_, Message>> = (self
+        let news = (self
             .overlays
             .layers
             .active(OverlaySlot::News, self.overlays.news.visible())
@@ -138,29 +192,6 @@ impl App {
             )
             .map(|inner| Message::Overlays(OverlayMessage::Overlay(overlays::Message::News(inner))))
         });
-
-        // The per-instance drawer: only an open form has anything to draw.
-        let instance_settings: Option<Element<'_, Message>> = self
-            .overlays
-            .instance_settings
-            .view(&self.shared, window_size)
-            .map(|layer| {
-                let layer =
-                    layer.map(|inner| Message::Overlays(OverlayMessage::InstanceSettings(inner)));
-
-                // The drawer sits below the title bar's 44px: its own top edge is
-                // under the bar.
-                iced::widget::container(layer)
-                    .width(iced::Length::Fill)
-                    .height(iced::Length::Fill)
-                    .padding(iced::Padding {
-                        top: crate::window::title_bar::HEIGHT,
-                        right: 0.0,
-                        bottom: 0.0,
-                        left: 0.0,
-                    })
-                    .into()
-            });
 
         let settings = self
             .overlays
@@ -180,43 +211,6 @@ impl App {
             .then(|| {
                 self.overlays.dropdown.overlay(tokens).map(|inner| {
                     Message::Overlays(OverlayMessage::Overlay(overlays::Message::Dropdown(inner)))
-                })
-            });
-
-        let menu_instance = self.overlays.instance_menu.key.as_deref().and_then(|key| {
-            self.screens
-                .game_binding
-                .list
-                .instances()
-                .iter()
-                .find(|instance| instance.id == key)
-        });
-        let instance_menu =
-            (self.overlays.instance_menu.open || self.overlays.instance_menu.closing).then(|| {
-                crate::screens::game::controller::instance_menu(
-                    &self.shared,
-                    menu_instance,
-                    self.overlays.instance_menu.anchor,
-                )
-                .visible(self.overlays.instance_menu.open)
-                .view(tokens)
-                .map(|inner| {
-                    Message::Overlays(OverlayMessage::Overlay(overlays::Message::InstanceMenu(
-                        inner,
-                    )))
-                })
-            });
-
-        let description_tooltip = self
-            .shared
-            .tooltips
-            .description
-            .as_ref()
-            .map(|description| {
-                crate::overlays::description_tooltip::overlay(description, tokens).map(|inner| {
-                    Message::Overlays(OverlayMessage::Overlay(
-                        overlays::Message::DescriptionTooltip(inner),
-                    ))
                 })
             });
 
@@ -354,17 +348,12 @@ impl App {
                 })
             });
 
-        let tooltip = self.shared.tooltips.generic.as_ref().map(|tooltip| {
-            crate::overlays::tooltip_overlay::overlay(tooltip, tokens).map(|never| match never {})
-        });
-
-        let layers: Element<'_, Message> = overlays::view(overlays::Layers {
-            instance_settings,
+        overlays::view(overlays::Layers {
+            instance_settings: self.instance_settings_layer(),
             content,
             settings,
             dropdown,
-            instance_menu,
-            description_tooltip,
+            instance_menu: self.instance_menu_layer(),
             music,
             news,
             account_details,
@@ -379,62 +368,40 @@ impl App {
                 .view(&self.shared)
                 .map(Message::Window),
             command_palette,
-            dialogs,
-            tooltip,
-        });
+            dialogs: self.dialogs_layer(),
+        })
+    }
 
-        // The Conic Nexus dialog sits above the layer stack because its body comes
-        // from the multiplayer extension.
+    fn multiplayer_dialog_layer(&self) -> Element<'_, Message> {
         let extension = self.overlays.multiplayer.overlay();
-        let dialog: Element<'_, Message> = if self.overlays.layers.active(
+        if !self.overlays.layers.active(
             OverlaySlot::Multiplayer,
             self.overlays.multiplayer.visible(),
         ) {
-            // `MultiplayerExtension` is the dialog's *body*: `Dialog` is what mounts
-            // it over the scrim, centres it and closes on a press outside.
-            let dialog_width = extension.dialog_width();
-            let body = extension.view(self.shared.tokens).map(|inner| {
-                Message::Overlays(OverlayMessage::Multiplayer(
-                    crate::overlays::multiplayer::controller::Message::Extension(inner),
-                ))
-            });
+            return empty_slot();
+        }
 
-            crate::overlays::dialogs::shell::Dialog::new(self.shared.tokens, body)
-                .dialog_visible(self.overlays.multiplayer.visible())
-                .dialog_width(dialog_width)
-                .dismissible(true)
-                .on_dismiss(Message::Overlays(OverlayMessage::Multiplayer(
-                    crate::overlays::multiplayer::controller::Message::Close,
-                )))
-                .view()
-        } else {
-            iced::widget::Space::new()
-                .width(iced::Length::Fill)
-                .height(iced::Length::Fill)
-                .into()
-        };
+        let dialog_width = extension.dialog_width();
+        let body = extension.view(self.shared.tokens).map(|inner| {
+            Message::Overlays(OverlayMessage::Multiplayer(
+                crate::overlays::multiplayer::controller::Message::Extension(inner),
+            ))
+        });
 
-        // `stack!` is `Length::Shrink` by construction, and a shrinking stack lays
-        // its layers out inside the base layer's intrinsic size: a `Fill` background
-        // resolves to nothing and every later layer is clamped to nothing. The
-        // stack states that size itself. Every slot stays present so opening a
-        // layer does not change the tree above the screens and replay their
-        // entrance.
-        let root: Element<'_, Message> = iced::widget::stack![screens, layers, dialog]
-            .width(iced::Length::Fill)
-            .height(iced::Length::Fill)
-            .into();
-
-        // Linux has no native window frame, so the app draws the rounded
-        // corners, hairline outline and 6px resize border while unmaximized.
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-        let root: Element<'_, Message> =
-            crate::window::resize_border::ResizeBorder::new(root, |direction| {
-                Message::Window(crate::window::controller::Message::DragResize(direction))
-            })
-            .enabled(!self.shared.window.maximized)
-            .into();
-
-        root
+        crate::overlays::dialogs::shell::Dialog::new(self.shared.tokens, body)
+            .dialog_visible(self.overlays.multiplayer.visible())
+            .dialog_width(dialog_width)
+            .dismissible(true)
+            .on_dismiss(Message::Overlays(OverlayMessage::Multiplayer(
+                crate::overlays::multiplayer::controller::Message::Close,
+            )))
+            .view()
     }
+}
+
+fn empty_slot<'a>() -> Element<'a, Message> {
+    iced::widget::Space::new()
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
 }

@@ -17,8 +17,6 @@
 
 // The binary crate has no exported surface, so re-exports and audit hooks read
 // as unused.
-#![allow(unused_imports)]
-#![allow(dead_code)]
 
 use iced::widget::stack;
 use iced::{Element, Length, Padding};
@@ -28,17 +26,8 @@ use iced::{Element, Length, Padding};
 /// Each payload is the layer's own message type: what a press inside the settings
 /// drawer or the news browser means is that component's to say, and the app's to
 /// act on.
-#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// A press on the app-root scrim.
-    AppScrim,
-    /// The settings drawer's own.
-    Settings(crate::overlays::settings::Message),
-    /// The per-instance settings drawer was closed from outside it.
-    InstanceSettingsClosed,
-    /// One of the per-instance drawer's rows.
-    InstanceSettingsEdit(crate::overlays::instance_settings::Message),
     /// The command palette's own.
     CommandPalette(crate::overlays::command_palette::Message),
     /// The music player's own.
@@ -59,8 +48,6 @@ pub enum Message {
     Dropdown(crate::overlays::dropdown_overlay::Message),
     /// The instance list's context menu.
     InstanceMenu(crate::overlays::instance_menu::Message),
-    /// The description tooltip's own, which reports whether its panel is hovered.
-    DescriptionTooltip(crate::overlays::description_tooltip::Message),
 }
 
 /// The layers one frame draws, already built from the shell's state.
@@ -78,8 +65,6 @@ pub struct Layers<'a, M> {
     pub dropdown: Option<Element<'a, M>>,
     /// The instance list's context menu.
     pub instance_menu: Option<Element<'a, M>>,
-    /// The description tooltip.
-    pub description_tooltip: Option<Element<'a, M>>,
     /// The music player's card.
     pub music: Option<Element<'a, M>>,
     /// The news browser and its changelog detail.
@@ -102,8 +87,6 @@ pub struct Layers<'a, M> {
     pub command_palette: Option<Element<'a, M>>,
     /// The dialogs.
     pub dialogs: Element<'a, M>,
-    /// The generic tooltip.
-    pub tooltip: Option<Element<'a, M>>,
 }
 
 /// Assembles the layers in order.
@@ -116,7 +99,6 @@ pub fn view<'a, M: 'a>(layers: Layers<'a, M>) -> Element<'a, M> {
         .push(below_bar(layer_slot(layers.settings)))
         .push(layer_slot(layers.dropdown))
         .push(layer_slot(layers.instance_menu))
-        .push(layer_slot(layers.description_tooltip))
         .push(below_bar(layer_slot(layers.music)))
         .push(below_bar(layer_slot(layers.news)))
         .push(below_bar(layer_slot(layers.account_details)))
@@ -127,8 +109,7 @@ pub fn view<'a, M: 'a>(layers: Layers<'a, M>) -> Element<'a, M> {
         .push(below_bar(layer_slot(layers.crash)))
         .push(layers.title_bar)
         .push(layer_slot(layers.command_palette))
-        .push(layers.dialogs)
-        .push(layer_slot(layers.tooltip));
+        .push(layers.dialogs);
 
     stack.width(Length::Fill).height(Length::Fill).into()
 }
@@ -170,7 +151,6 @@ pub mod command_palette;
 pub mod content;
 pub mod crash;
 pub mod create_instance;
-pub mod description_tooltip;
 pub mod dialogs;
 pub mod dropdown_overlay;
 pub mod instance_menu;
@@ -180,7 +160,6 @@ pub mod music_player;
 pub mod news;
 pub mod notifications;
 pub mod overlay_panel;
-pub mod pressable_fill;
+mod services_bridge;
 pub mod settings;
 pub mod state;
-pub mod tooltip_overlay;

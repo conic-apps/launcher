@@ -12,10 +12,6 @@ pub mod create_instance {
         pick(&TABLE_CLICK_TO_SELECT_A_MOD_LOADER_VERSION, active())
     }
 
-    pub fn click_to_select_a_mod_loader_version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CLICK_TO_SELECT_A_MOD_LOADER_VERSION, lang)
-    }
-
     static TABLE_CLICK_TO_SELECT_A_MOD_LOADER_VERSION: [&str; Lang::COUNT] = [
         "点击以选择模组加载器版本",                             // zh_cn
         "點擊以選擇模組載入器版本",                             // zh_tw
@@ -33,10 +29,6 @@ pub mod create_instance {
 
     pub fn create_instance() -> &'static str {
         pick(&TABLE_CREATE_INSTANCE, active())
-    }
-
-    pub fn create_instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREATE_INSTANCE, lang)
     }
 
     static TABLE_CREATE_INSTANCE: [&str; Lang::COUNT] = [
@@ -58,10 +50,6 @@ pub mod create_instance {
         pick(&TABLE_CREATE_NEW_INSTANCE, active())
     }
 
-    pub fn create_new_instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREATE_NEW_INSTANCE, lang)
-    }
-
     static TABLE_CREATE_NEW_INSTANCE: [&str; Lang::COUNT] = [
         "创建新实例",                  // zh_cn
         "建立新實例",                  // zh_tw
@@ -79,10 +67,6 @@ pub mod create_instance {
 
     pub fn creating() -> &'static str {
         pick(&TABLE_CREATING, active())
-    }
-
-    pub fn creating_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREATING, lang)
     }
 
     static TABLE_CREATING: [&str; Lang::COUNT] = [
@@ -104,10 +88,6 @@ pub mod create_instance {
         pick(&TABLE_IMAGES, active())
     }
 
-    pub fn images_in(lang: Lang) -> &'static str {
-        pick(&TABLE_IMAGES, lang)
-    }
-
     static TABLE_IMAGES: [&str; Lang::COUNT] = [
         "图片",        // zh_cn
         "圖片",        // zh_tw
@@ -125,10 +105,6 @@ pub mod create_instance {
 
     pub fn loader_version() -> &'static str {
         pick(&TABLE_LOADER_VERSION, active())
-    }
-
-    pub fn loader_version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LOADER_VERSION, lang)
     }
 
     static TABLE_LOADER_VERSION: [&str; Lang::COUNT] = [
@@ -150,10 +126,6 @@ pub mod create_instance {
         pick(&TABLE_MOD_ITEMLOADER, active())
     }
 
-    pub fn mod_loader_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMLOADER, lang)
-    }
-
     static TABLE_MOD_ITEMLOADER: [&str; Lang::COUNT] = [
         "模组加载器",     // zh_cn
         "模組載入器",     // zh_tw
@@ -171,10 +143,6 @@ pub mod create_instance {
 
     pub fn none() -> &'static str {
         pick(&TABLE_NONE, active())
-    }
-
-    pub fn none_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NONE, lang)
     }
 
     static TABLE_NONE: [&str; Lang::COUNT] = [
@@ -196,10 +164,6 @@ pub mod create_instance {
         pick(&TABLE_REMOVE_IMAGE, active())
     }
 
-    pub fn remove_image_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REMOVE_IMAGE, lang)
-    }
-
     static TABLE_REMOVE_IMAGE: [&str; Lang::COUNT] = [
         "移除图像",            // zh_cn
         "移除圖片",            // zh_tw
@@ -217,10 +181,6 @@ pub mod create_instance {
 
     pub fn select_minecraft_version() -> &'static str {
         pick(&TABLE_SELECT_MINECRAFT_VERSION, active())
-    }
-
-    pub fn select_minecraft_version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SELECT_MINECRAFT_VERSION, lang)
     }
 
     static TABLE_SELECT_MINECRAFT_VERSION: [&str; Lang::COUNT] = [
@@ -242,10 +202,6 @@ pub mod create_instance {
         pick(&TABLE_SELECT_A_MINECRAFT_VERSION_FIRST, active())
     }
 
-    pub fn select_a_minecraft_version_first_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SELECT_A_MINECRAFT_VERSION_FIRST, lang)
-    }
-
     static TABLE_SELECT_A_MINECRAFT_VERSION_FIRST: [&str; Lang::COUNT] = [
         "请先选择 Minecraft 版本",                       // zh_cn
         "請先選擇 Minecraft 版本",                       // zh_tw
@@ -263,10 +219,6 @@ pub mod create_instance {
 
     pub fn select_mod_loader() -> &'static str {
         pick(&TABLE_SELECT_MOD_LOADER, active())
-    }
-
-    pub fn select_mod_loader_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SELECT_MOD_LOADER, lang)
     }
 
     static TABLE_SELECT_MOD_LOADER: [&str; Lang::COUNT] = [
@@ -288,10 +240,6 @@ pub mod create_instance {
         pick(&TABLE_SELECTED, active())
     }
 
-    pub fn selected_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SELECTED, lang)
-    }
-
     static TABLE_SELECTED: [&str; Lang::COUNT] = [
         "已选择 {}",                 // zh_cn
         "已選擇 {}",                 // zh_tw
@@ -311,10 +259,6 @@ pub mod create_instance {
         pick(&TABLE_SET_BACKGROUND_IMAGE, active())
     }
 
-    pub fn set_background_image_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SET_BACKGROUND_IMAGE, lang)
-    }
-
     static TABLE_SET_BACKGROUND_IMAGE: [&str; Lang::COUNT] = [
         "设置背景图像",                   // zh_cn
         "設定背景圖片",                   // zh_tw
@@ -332,10 +276,6 @@ pub mod create_instance {
 
     pub fn unnamed_instance() -> &'static str {
         pick(&TABLE_UNNAMED_INSTANCE, active())
-    }
-
-    pub fn unnamed_instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UNNAMED_INSTANCE, lang)
     }
 
     static TABLE_UNNAMED_INSTANCE: [&str; Lang::COUNT] = [
@@ -360,10 +300,6 @@ pub mod create_instance {
         )
     }
 
-    pub fn use_instance_background_as_launcher_background_in(lang: Lang) -> &'static str {
-        pick(&TABLE_USE_INSTANCE_BACKGROUND_AS_LAUNCHER_BACKGROUND, lang)
-    }
-
     static TABLE_USE_INSTANCE_BACKGROUND_AS_LAUNCHER_BACKGROUND: [&str; Lang::COUNT] = [
         "在启动器背景使用实例背景",                              // zh_cn
         "將實例背景用作啟動器背景",                              // zh_tw
@@ -383,10 +319,6 @@ pub mod create_instance {
         pick(&TABLE_VERSION_SETTINGS, active())
     }
 
-    pub fn version_settings_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERSION_SETTINGS, lang)
-    }
-
     static TABLE_VERSION_SETTINGS: [&str; Lang::COUNT] = [
         "版本设置",                // zh_cn
         "版本設定",                // zh_tw
@@ -403,10 +335,6 @@ pub mod create_instance {
     ];
     pub fn search_versions() -> &'static str {
         pick(&TABLE_SEARCH_VERSIONS, active())
-    }
-
-    pub fn search_versions_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_VERSIONS, lang)
     }
 
     static TABLE_SEARCH_VERSIONS: [&str; Lang::COUNT] = [
@@ -433,10 +361,6 @@ pub mod minecraft_choose {
         pick(&TABLE_OLD_VERSIONS, active())
     }
 
-    pub fn old_versions_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OLD_VERSIONS, lang)
-    }
-
     static TABLE_OLD_VERSIONS: [&str; Lang::COUNT] = [
         "远古版",             // zh_cn
         "遠古版",             // zh_tw
@@ -454,10 +378,6 @@ pub mod minecraft_choose {
 
     pub fn releases() -> &'static str {
         pick(&TABLE_RELEASES, active())
-    }
-
-    pub fn releases_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RELEASES, lang)
     }
 
     static TABLE_RELEASES: [&str; Lang::COUNT] = [
@@ -479,10 +399,6 @@ pub mod minecraft_choose {
         pick(&TABLE_SNAPSHOTS, active())
     }
 
-    pub fn snapshots_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SNAPSHOTS, lang)
-    }
-
     static TABLE_SNAPSHOTS: [&str; Lang::COUNT] = [
         "快照版",           // zh_cn
         "快照版",           // zh_tw
@@ -498,35 +414,8 @@ pub mod minecraft_choose {
         "Snapshots",        // en_us
     ];
 
-    pub fn version_category() -> &'static str {
-        pick(&TABLE_VERSION_CATEGORY, active())
-    }
-
-    pub fn version_category_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERSION_CATEGORY, lang)
-    }
-
-    static TABLE_VERSION_CATEGORY: [&str; Lang::COUNT] = [
-        "版本分类",             // zh_cn
-        "版本分類",             // zh_tw
-        "バージョンの種類",     // ja_jp
-        "버전 분류",            // ko_kr
-        "Versionskategorie",    // de_de
-        "Catégorie de version", // fr_fr
-        "Categoría de versión", // es_es
-        "Categoria de versão",  // pt_br
-        "Категория версий",     // ru_ru
-        "Sürüm kategorisi",     // tr_tr
-        "Kategoria wersji",     // pl_pl
-        "Version category",     // en_us
-    ];
-
     pub fn published_on() -> &'static str {
         pick(&TABLE_PUBLISHED_ON, active())
-    }
-
-    pub fn published_on_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PUBLISHED_ON, lang)
     }
 
     static TABLE_PUBLISHED_ON: [&str; Lang::COUNT] = [
@@ -546,10 +435,6 @@ pub mod minecraft_choose {
 
     pub fn view_on_wiki() -> &'static str {
         pick(&TABLE_VIEW_ON_WIKI, active())
-    }
-
-    pub fn view_on_wiki_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VIEW_ON_WIKI, lang)
     }
 
     static TABLE_VIEW_ON_WIKI: [&str; Lang::COUNT] = [

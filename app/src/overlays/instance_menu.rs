@@ -418,7 +418,6 @@ use crate::overlays::state::Message as OverlayMessage;
 use crate::overlays::state::OverlayContext;
 use crate::overlays::state::Overlays;
 use crate::screens::Message as ScreenMessage;
-use crate::screens::Screens;
 use crate::shell::Message as ShellMessage;
 use iced::Task;
 
@@ -439,7 +438,7 @@ impl Overlays {
 
         Task::perform(
             async {
-                std::thread::sleep(std::time::Duration::from_millis(220));
+                tokio::time::sleep(std::time::Duration::from_millis(220)).await;
             },
             |()| ShellMessage::Overlays(OverlayMessage::InstanceMenuSettled),
         )

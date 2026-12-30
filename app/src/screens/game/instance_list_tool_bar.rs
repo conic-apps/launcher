@@ -5,8 +5,7 @@
 //! The search field and the two selectors above the instance list.
 //!
 //! iced's `button` loses its hover and press fills without a message, so the
-//! search button reports [`Message::SearchPressed`]. Capturing the wheel needs a
-//! message, so it reports [`Message::WheelSwallowed`]. A press on the panel's own
+//! search button reports [`Message::SearchPressed`]. A press on the panel's own
 //! space reports [`Message::BackgroundPressed`] so the screen can clear focus.
 
 use std::time::Duration;
@@ -68,9 +67,6 @@ pub enum Message {
     SearchPressed,
     /// A press on the panel's own space, where focus is cleared.
     BackgroundPressed,
-    /// The shield's `scroll-event => { accept }`, so the list does not scroll
-    /// under the panel. Nothing acts on it.
-    WheelSwallowed,
     /// The sort dropdown.
     Sort(instance_list_dropdown::Message),
     /// The group dropdown.

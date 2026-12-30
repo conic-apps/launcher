@@ -12,10 +12,6 @@ pub mod setup_add_account {
         pick(&TABLE_ACCOUNT_ADDED, active())
     }
 
-    pub fn account_added_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ACCOUNT_ADDED, lang)
-    }
-
     static TABLE_ACCOUNT_ADDED: [&str; Lang::COUNT] = [
         "帐户已添加！",               // zh_cn
         "帳號已新增！",               // zh_tw
@@ -35,10 +31,6 @@ pub mod setup_add_account {
         pick(&TABLE_MICROSOFT_OFFICIAL_ACCOUNT, active())
     }
 
-    pub fn microsoft_official_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MICROSOFT_OFFICIAL_ACCOUNT, lang)
-    }
-
     static TABLE_MICROSOFT_OFFICIAL_ACCOUNT: [&str; Lang::COUNT] = [
         "微软（正版帐户）",                // zh_cn
         "Microsoft（正版帳號）",           // zh_tw
@@ -56,10 +48,6 @@ pub mod setup_add_account {
 
     pub fn no_auth_service_offline_account() -> &'static str {
         pick(&TABLE_NO_AUTH_SERVICE_OFFLINE_ACCOUNT, active())
-    }
-
-    pub fn no_auth_service_offline_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_AUTH_SERVICE_OFFLINE_ACCOUNT, lang)
     }
 
     static TABLE_NO_AUTH_SERVICE_OFFLINE_ACCOUNT: [&str; Lang::COUNT] = [
@@ -82,12 +70,6 @@ pub mod setup_add_account {
         pick(&TABLE_THE_FOLLOWING_PROFILE_HAS_BEEN_SET_AS_DEFAULT_THE_LAUNCHER_WILL_USE_THIS_PROFILE_TO_LOG_IN_TO_THE_GAME_WHEN_NO_PROFILE_IS_ASSIGNED_TO_AN_INSTANCE, active())
     }
 
-    pub fn the_following_profile_has_been_set_as_default_the_launcher_will_use_this_profile_to_log_in_to_the_game_when_no_profile_is_assigned_to_an_instance_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_THE_FOLLOWING_PROFILE_HAS_BEEN_SET_AS_DEFAULT_THE_LAUNCHER_WILL_USE_THIS_PROFILE_TO_LOG_IN_TO_THE_GAME_WHEN_NO_PROFILE_IS_ASSIGNED_TO_AN_INSTANCE, lang)
-    }
-
     static TABLE_THE_FOLLOWING_PROFILE_HAS_BEEN_SET_AS_DEFAULT_THE_LAUNCHER_WILL_USE_THIS_PROFILE_TO_LOG_IN_TO_THE_GAME_WHEN_NO_PROFILE_IS_ASSIGNED_TO_AN_INSTANCE: [&str; Lang::COUNT] = [
         "以下档案已设为默认档案。当你没有给实例设置要使用的档案时，启动器会使用此档案登录游戏", // zh_cn
         "以下設定檔已設為預設。當你沒有給實例設定要使用的設定檔時，啟動器會使用此設定檔登入遊戲", // zh_tw
@@ -105,10 +87,6 @@ pub mod setup_add_account {
 
     pub fn yggdrasil_external_login() -> &'static str {
         pick(&TABLE_YGGDRASIL_EXTERNAL_LOGIN, active())
-    }
-
-    pub fn yggdrasil_external_login_in(lang: Lang) -> &'static str {
-        pick(&TABLE_YGGDRASIL_EXTERNAL_LOGIN, lang)
     }
 
     static TABLE_YGGDRASIL_EXTERNAL_LOGIN: [&str; Lang::COUNT] = [
@@ -135,10 +113,6 @@ pub mod setup_import_instances {
         pick(&TABLE_AN_ERROR_OCCURRED, active())
     }
 
-    pub fn an_error_occurred_in(lang: Lang) -> &'static str {
-        pick(&TABLE_AN_ERROR_OCCURRED, lang)
-    }
-
     static TABLE_AN_ERROR_OCCURRED: [&str; Lang::COUNT] = [
         "出现错误",                   // zh_cn
         "發生錯誤",                   // zh_tw
@@ -156,10 +130,6 @@ pub mod setup_import_instances {
 
     pub fn create_instance_with_latest_release() -> &'static str {
         pick(&TABLE_CREATE_INSTANCE_WITH_LATEST_RELEASE, active())
-    }
-
-    pub fn create_instance_with_latest_release_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREATE_INSTANCE_WITH_LATEST_RELEASE, lang)
     }
 
     static TABLE_CREATE_INSTANCE_WITH_LATEST_RELEASE: [&str; Lang::COUNT] = [
@@ -181,10 +151,6 @@ pub mod setup_import_instances {
         pick(&TABLE_CREATE_INSTANCE_WITH_LATEST_SNAPSHOT, active())
     }
 
-    pub fn create_instance_with_latest_snapshot_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREATE_INSTANCE_WITH_LATEST_SNAPSHOT, lang)
-    }
-
     static TABLE_CREATE_INSTANCE_WITH_LATEST_SNAPSHOT: [&str; Lang::COUNT] = [
         "以最新快照版创建实例",                        // zh_cn
         "以最新快照版建立實例",                        // zh_tw
@@ -202,10 +168,6 @@ pub mod setup_import_instances {
 
     pub fn creating() -> &'static str {
         pick(&TABLE_CREATING, active())
-    }
-
-    pub fn creating_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREATING, lang)
     }
 
     static TABLE_CREATING: [&str; Lang::COUNT] = [
@@ -228,12 +190,6 @@ pub mod setup_import_instances {
         pick(&TABLE_IF_YOU_RE_NEW_TO_MINECRAFT_YOU_CAN_ALSO_CREATE_A_BLANK_INSTANCE_WITH_THE_LATEST_VERSION_RIGHT_AWAY, active())
     }
 
-    pub fn if_you_re_new_to_minecraft_you_can_also_create_a_blank_instance_with_the_latest_version_right_away_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_IF_YOU_RE_NEW_TO_MINECRAFT_YOU_CAN_ALSO_CREATE_A_BLANK_INSTANCE_WITH_THE_LATEST_VERSION_RIGHT_AWAY, lang)
-    }
-
     static TABLE_IF_YOU_RE_NEW_TO_MINECRAFT_YOU_CAN_ALSO_CREATE_A_BLANK_INSTANCE_WITH_THE_LATEST_VERSION_RIGHT_AWAY: [&str; Lang::COUNT] = [
         "如果你第一次接触 Minecraft，你也可以选择以最新 Minecraft 版本立刻创建空白实例", // zh_cn
         "如果你是第一次接觸 Minecraft，你也可以選擇以最新 Minecraft 版本立刻建立空白實例", // zh_tw
@@ -251,10 +207,6 @@ pub mod setup_import_instances {
 
     pub fn import_instances() -> &'static str {
         pick(&TABLE_IMPORT_INSTANCES, active())
-    }
-
-    pub fn import_instances_in(lang: Lang) -> &'static str {
-        pick(&TABLE_IMPORT_INSTANCES, lang)
     }
 
     static TABLE_IMPORT_INSTANCES: [&str; Lang::COUNT] = [
@@ -280,15 +232,6 @@ pub mod setup_import_instances {
         )
     }
 
-    pub fn import_previously_played_instances_from_other_launchers_to_get_started_quickly_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_IMPORT_PREVIOUSLY_PLAYED_INSTANCES_FROM_OTHER_LAUNCHERS_TO_GET_STARTED_QUICKLY,
-            lang,
-        )
-    }
-
     static TABLE_IMPORT_PREVIOUSLY_PLAYED_INSTANCES_FROM_OTHER_LAUNCHERS_TO_GET_STARTED_QUICKLY:
         [&str; Lang::COUNT] = [
         "你可以从其他启动器导入先前游玩的实例以便快速开始游戏", // zh_cn
@@ -309,10 +252,6 @@ pub mod setup_import_instances {
         pick(&TABLE_LATEST_RELEASE, active())
     }
 
-    pub fn latest_release_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LATEST_RELEASE, lang)
-    }
-
     static TABLE_LATEST_RELEASE: [&str; Lang::COUNT] = [
         "最新版本",                // zh_cn
         "最新正式版",              // zh_tw
@@ -330,10 +269,6 @@ pub mod setup_import_instances {
 
     pub fn latest_snapshot() -> &'static str {
         pick(&TABLE_LATEST_SNAPSHOT, active())
-    }
-
-    pub fn latest_snapshot_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LATEST_SNAPSHOT, lang)
     }
 
     static TABLE_LATEST_SNAPSHOT: [&str; Lang::COUNT] = [
@@ -361,12 +296,6 @@ pub mod setup_java_settings {
         pick(&TABLE_CONIC_LAUNCHER_CAN_GREATLY_SIMPLIFY_JAVA_ENVIRONMENT_CONFIGURATION_ENABLE_AUTO_INSTALL_JAVA_RUNTIME_TO_AVOID_MANUAL_INSTALLATION, active())
     }
 
-    pub fn conic_launcher_can_greatly_simplify_java_environment_configuration_enable_auto_install_java_runtime_to_avoid_manual_installation_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_CONIC_LAUNCHER_CAN_GREATLY_SIMPLIFY_JAVA_ENVIRONMENT_CONFIGURATION_ENABLE_AUTO_INSTALL_JAVA_RUNTIME_TO_AVOID_MANUAL_INSTALLATION, lang)
-    }
-
     static TABLE_CONIC_LAUNCHER_CAN_GREATLY_SIMPLIFY_JAVA_ENVIRONMENT_CONFIGURATION_ENABLE_AUTO_INSTALL_JAVA_RUNTIME_TO_AVOID_MANUAL_INSTALLATION: [&str; Lang::COUNT] = [
         "Conic Launcher 能够极大地简化 Java 环境的配置。启用「自动安装 Java 运行环境」即可免于手动安装它们！", // zh_cn
         "Conic Launcher 能夠大幅簡化 Java 環境的設定。啟用「自動安裝 Java 執行環境」即可免於手動安裝！", // zh_tw
@@ -384,10 +313,6 @@ pub mod setup_java_settings {
 
     pub fn java_settings() -> &'static str {
         pick(&TABLE_JAVA_SETTINGS, active())
-    }
-
-    pub fn java_settings_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JAVA_SETTINGS, lang)
     }
 
     static TABLE_JAVA_SETTINGS: [&str; Lang::COUNT] = [
@@ -408,12 +333,6 @@ pub mod setup_java_settings {
     pub fn note_auto_installation_of_java_may_not_be_available_on_the_current_platform_it_is_recommended_to_install_java_manually_and_disable_auto_install_java_runtime()
     -> &'static str {
         pick(&TABLE_NOTE_AUTO_INSTALLATION_OF_JAVA_MAY_NOT_BE_AVAILABLE_ON_THE_CURRENT_PLATFORM_IT_IS_RECOMMENDED_TO_INSTALL_JAVA_MANUALLY_AND_DISABLE_AUTO_INSTALL_JAVA_RUNTIME, active())
-    }
-
-    pub fn note_auto_installation_of_java_may_not_be_available_on_the_current_platform_it_is_recommended_to_install_java_manually_and_disable_auto_install_java_runtime_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_NOTE_AUTO_INSTALLATION_OF_JAVA_MAY_NOT_BE_AVAILABLE_ON_THE_CURRENT_PLATFORM_IT_IS_RECOMMENDED_TO_INSTALL_JAVA_MANUALLY_AND_DISABLE_AUTO_INSTALL_JAVA_RUNTIME, lang)
     }
 
     static TABLE_NOTE_AUTO_INSTALLATION_OF_JAVA_MAY_NOT_BE_AVAILABLE_ON_THE_CURRENT_PLATFORM_IT_IS_RECOMMENDED_TO_INSTALL_JAVA_MANUALLY_AND_DISABLE_AUTO_INSTALL_JAVA_RUNTIME: [&str; Lang::COUNT] = [
@@ -441,12 +360,6 @@ pub mod setup_language {
         pick(&TABLE_CONIC_LAUNCHER_IS_HIGHLY_CUSTOMIZABLE_BUT_THE_COMPLEX_SETTINGS_MIGHT_BE_OVERWHELMING, active())
     }
 
-    pub fn conic_launcher_is_highly_customizable_but_the_complex_settings_might_be_overwhelming_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_CONIC_LAUNCHER_IS_HIGHLY_CUSTOMIZABLE_BUT_THE_COMPLEX_SETTINGS_MIGHT_BE_OVERWHELMING, lang)
-    }
-
     static TABLE_CONIC_LAUNCHER_IS_HIGHLY_CUSTOMIZABLE_BUT_THE_COMPLEX_SETTINGS_MIGHT_BE_OVERWHELMING: [&str; Lang::COUNT] = [
         "Conic Launcher 是可高度自定义的启动器，但那些复杂的设置可能会让你不知所措。", // zh_cn
         "Conic Launcher 是可高度自訂的啟動器，但那些複雜的設定可能會讓你不知所措。", // zh_tw
@@ -465,12 +378,6 @@ pub mod setup_language {
     pub fn this_wizard_will_quickly_walk_you_through_some_important_settings_so_you_can_start_playing_right_away()
     -> &'static str {
         pick(&TABLE_THIS_WIZARD_WILL_QUICKLY_WALK_YOU_THROUGH_SOME_IMPORTANT_SETTINGS_SO_YOU_CAN_START_PLAYING_RIGHT_AWAY, active())
-    }
-
-    pub fn this_wizard_will_quickly_walk_you_through_some_important_settings_so_you_can_start_playing_right_away_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_THIS_WIZARD_WILL_QUICKLY_WALK_YOU_THROUGH_SOME_IMPORTANT_SETTINGS_SO_YOU_CAN_START_PLAYING_RIGHT_AWAY, lang)
     }
 
     static TABLE_THIS_WIZARD_WILL_QUICKLY_WALK_YOU_THROUGH_SOME_IMPORTANT_SETTINGS_SO_YOU_CAN_START_PLAYING_RIGHT_AWAY: [&str; Lang::COUNT] = [
@@ -492,10 +399,6 @@ pub mod setup_language {
         pick(&TABLE_WELCOME, active())
     }
 
-    pub fn welcome_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WELCOME, lang)
-    }
-
     static TABLE_WELCOME: [&str; Lang::COUNT] = [
         "欢迎",             // zh_cn
         "歡迎",             // zh_tw
@@ -513,10 +416,6 @@ pub mod setup_language {
 
     pub fn welcome_to_the_first_run_setup_wizard() -> &'static str {
         pick(&TABLE_WELCOME_TO_THE_FIRST_RUN_SETUP_WIZARD, active())
-    }
-
-    pub fn welcome_to_the_first_run_setup_wizard_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WELCOME_TO_THE_FIRST_RUN_SETUP_WIZARD, lang)
     }
 
     static TABLE_WELCOME_TO_THE_FIRST_RUN_SETUP_WIZARD: [&str; Lang::COUNT] = [
@@ -543,10 +442,6 @@ pub mod setup_launch_options {
         pick(&TABLE_GAME_LAUNCH_OPTIONS, active())
     }
 
-    pub fn game_launch_options_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GAME_LAUNCH_OPTIONS, lang)
-    }
-
     static TABLE_GAME_LAUNCH_OPTIONS: [&str; Lang::COUNT] = [
         "游戏启动选项",                    // zh_cn
         "遊戲啟動選項",                    // zh_tw
@@ -565,12 +460,6 @@ pub mod setup_launch_options {
     pub fn here_are_some_basic_launch_options_you_can_change_more_options_later_in_settings_and_instance_specific_settings()
     -> &'static str {
         pick(&TABLE_HERE_ARE_SOME_BASIC_LAUNCH_OPTIONS_YOU_CAN_CHANGE_MORE_OPTIONS_LATER_IN_SETTINGS_AND_INSTANCE_SPECIFIC_SETTINGS, active())
-    }
-
-    pub fn here_are_some_basic_launch_options_you_can_change_more_options_later_in_settings_and_instance_specific_settings_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_HERE_ARE_SOME_BASIC_LAUNCH_OPTIONS_YOU_CAN_CHANGE_MORE_OPTIONS_LATER_IN_SETTINGS_AND_INSTANCE_SPECIFIC_SETTINGS, lang)
     }
 
     static TABLE_HERE_ARE_SOME_BASIC_LAUNCH_OPTIONS_YOU_CAN_CHANGE_MORE_OPTIONS_LATER_IN_SETTINGS_AND_INSTANCE_SPECIFIC_SETTINGS: [&str; Lang::COUNT] = [
@@ -601,15 +490,6 @@ pub mod setup_storage {
         )
     }
 
-    pub fn choose_where_conic_launcher_keeps_its_data_you_can_change_this_later_in_settings_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_CHOOSE_WHERE_CONIC_LAUNCHER_KEEPS_ITS_DATA_YOU_CAN_CHANGE_THIS_LATER_IN_SETTINGS,
-            lang,
-        )
-    }
-
     static TABLE_CHOOSE_WHERE_CONIC_LAUNCHER_KEEPS_ITS_DATA_YOU_CAN_CHANGE_THIS_LATER_IN_SETTINGS: [&str; Lang::COUNT] = [
         "选择 Conic Launcher 保存数据的位置。你可以稍后在设置中更改。", // zh_cn
         "選擇 Conic Launcher 儲存資料的位置。你可以稍後在設定中變更。", // zh_tw
@@ -627,10 +507,6 @@ pub mod setup_storage {
 
     pub fn data_storage() -> &'static str {
         pick(&TABLE_DATA_STORAGE, active())
-    }
-
-    pub fn data_storage_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DATA_STORAGE, lang)
     }
 
     static TABLE_DATA_STORAGE: [&str; Lang::COUNT] = [
@@ -652,10 +528,6 @@ pub mod setup_storage {
         pick(&TABLE_INSTANCES_AND_GAME_DATA, active())
     }
 
-    pub fn instances_and_game_data_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTANCES_AND_GAME_DATA, lang)
-    }
-
     static TABLE_INSTANCES_AND_GAME_DATA: [&str; Lang::COUNT] = [
         "实例与游戏数据",               // zh_cn
         "實例與遊戲資料",               // zh_tw
@@ -675,10 +547,6 @@ pub mod setup_storage {
         pick(&TABLE_LAUNCHER_DATA, active())
     }
 
-    pub fn launcher_data_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAUNCHER_DATA, lang)
-    }
-
     static TABLE_LAUNCHER_DATA: [&str; Lang::COUNT] = [
         "启动器数据",          // zh_cn
         "啟動器資料",          // zh_tw
@@ -696,10 +564,6 @@ pub mod setup_storage {
 
     pub fn minecraft_install() -> &'static str {
         pick(&TABLE_MINECRAFT_INSTALL, active())
-    }
-
-    pub fn minecraft_install_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MINECRAFT_INSTALL, lang)
     }
 
     static TABLE_MINECRAFT_INSTALL: [&str; Lang::COUNT] = [
@@ -726,10 +590,6 @@ pub mod setup_theme {
         pick(&TABLE_CHOOSE_A_COLOR_SCHEME, active())
     }
 
-    pub fn choose_a_color_scheme_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CHOOSE_A_COLOR_SCHEME, lang)
-    }
-
     static TABLE_CHOOSE_A_COLOR_SCHEME: [&str; Lang::COUNT] = [
         "选择配色方案",                    // zh_cn
         "選擇配色方案",                    // zh_tw
@@ -753,15 +613,6 @@ pub mod setup_theme {
         )
     }
 
-    pub fn conic_launcher_supports_multiple_color_schemes_pick_one_that_suits_your_style_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_CONIC_LAUNCHER_SUPPORTS_MULTIPLE_COLOR_SCHEMES_PICK_ONE_THAT_SUITS_YOUR_STYLE,
-            lang,
-        )
-    }
-
     static TABLE_CONIC_LAUNCHER_SUPPORTS_MULTIPLE_COLOR_SCHEMES_PICK_ONE_THAT_SUITS_YOUR_STYLE:
         [&str; Lang::COUNT] = [
         "Conic Launcher 支持多种配色方案，你可以按自己的喜好选择一个。", // zh_cn
@@ -780,10 +631,6 @@ pub mod setup_theme {
 
     pub fn follow_system_dark_mode() -> &'static str {
         pick(&TABLE_FOLLOW_SYSTEM_DARK_MODE, active())
-    }
-
-    pub fn follow_system_dark_mode_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FOLLOW_SYSTEM_DARK_MODE, lang)
     }
 
     static TABLE_FOLLOW_SYSTEM_DARK_MODE: [&str; Lang::COUNT] = [
@@ -805,15 +652,6 @@ pub mod setup_theme {
         pick(
             &TABLE_USES_LATTE_WHEN_THE_SYSTEM_IS_SET_TO_LIGHT_MODE_OTHERWISE_USES_MOCHA,
             active(),
-        )
-    }
-
-    pub fn uses_latte_when_the_system_is_set_to_light_mode_otherwise_uses_mocha_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_USES_LATTE_WHEN_THE_SYSTEM_IS_SET_TO_LIGHT_MODE_OTHERWISE_USES_MOCHA,
-            lang,
         )
     }
 
@@ -842,10 +680,6 @@ pub mod setup_view {
         pick(&TABLE_BACK, active())
     }
 
-    pub fn back_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BACK, lang)
-    }
-
     static TABLE_BACK: [&str; Lang::COUNT] = [
         "返回",   // zh_cn
         "返回",   // zh_tw
@@ -868,13 +702,6 @@ pub mod setup_view {
         )
     }
 
-    pub fn customize_conic_launcher_to_suit_your_preferences_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_CUSTOMIZE_CONIC_LAUNCHER_TO_SUIT_YOUR_PREFERENCES,
-            lang,
-        )
-    }
-
     static TABLE_CUSTOMIZE_CONIC_LAUNCHER_TO_SUIT_YOUR_PREFERENCES: [&str; Lang::COUNT] = [
         "调整 Conic Launcher 以更贴合你的习惯", // zh_cn
         "自訂 Conic Launcher 以符合你的偏好",   // zh_tw
@@ -892,10 +719,6 @@ pub mod setup_view {
 
     pub fn finish() -> &'static str {
         pick(&TABLE_FINISH, active())
-    }
-
-    pub fn finish_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FINISH, lang)
     }
 
     static TABLE_FINISH: [&str; Lang::COUNT] = [
@@ -917,10 +740,6 @@ pub mod setup_view {
         pick(&TABLE_FIRST_RUN_SETUP, active())
     }
 
-    pub fn first_run_setup_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FIRST_RUN_SETUP, lang)
-    }
-
     static TABLE_FIRST_RUN_SETUP: [&str; Lang::COUNT] = [
         "首次启动设置",                         // zh_cn
         "首次啟動設定",                         // zh_tw
@@ -938,10 +757,6 @@ pub mod setup_view {
 
     pub fn let_s_get_started() -> &'static str {
         pick(&TABLE_LET_S_GET_STARTED, active())
-    }
-
-    pub fn let_s_get_started_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LET_S_GET_STARTED, lang)
     }
 
     static TABLE_LET_S_GET_STARTED: [&str; Lang::COUNT] = [
@@ -963,10 +778,6 @@ pub mod setup_view {
         pick(&TABLE_NEXT_ADD_ACCOUNT, active())
     }
 
-    pub fn next_add_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NEXT_ADD_ACCOUNT, lang)
-    }
-
     static TABLE_NEXT_ADD_ACCOUNT: [&str; Lang::COUNT] = [
         "下一个（添加帐户）",          // zh_cn
         "下一個（新增帳號）",          // zh_tw
@@ -984,10 +795,6 @@ pub mod setup_view {
 
     pub fn next_color_scheme() -> &'static str {
         pick(&TABLE_NEXT_COLOR_SCHEME, active())
-    }
-
-    pub fn next_color_scheme_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NEXT_COLOR_SCHEME, lang)
     }
 
     static TABLE_NEXT_COLOR_SCHEME: [&str; Lang::COUNT] = [
@@ -1009,10 +816,6 @@ pub mod setup_view {
         pick(&TABLE_NEXT_IMPORT_INSTANCES, active())
     }
 
-    pub fn next_import_instances_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NEXT_IMPORT_INSTANCES, lang)
-    }
-
     static TABLE_NEXT_IMPORT_INSTANCES: [&str; Lang::COUNT] = [
         "下一个（导入实例）",               // zh_cn
         "下一個（匯入實例）",               // zh_tw
@@ -1030,10 +833,6 @@ pub mod setup_view {
 
     pub fn next_java_settings() -> &'static str {
         pick(&TABLE_NEXT_JAVA_SETTINGS, active())
-    }
-
-    pub fn next_java_settings_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NEXT_JAVA_SETTINGS, lang)
     }
 
     static TABLE_NEXT_JAVA_SETTINGS: [&str; Lang::COUNT] = [
@@ -1055,10 +854,6 @@ pub mod setup_view {
         pick(&TABLE_NEXT_LAUNCH_OPTIONS, active())
     }
 
-    pub fn next_launch_options_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NEXT_LAUNCH_OPTIONS, lang)
-    }
-
     static TABLE_NEXT_LAUNCH_OPTIONS: [&str; Lang::COUNT] = [
         "下一个（游戏启动选项）",            // zh_cn
         "下一個（遊戲啟動選項）",            // zh_tw
@@ -1072,5 +867,24 @@ pub mod setup_view {
         "Sonraki (Başlatma seçenekleri)",    // tr_tr
         "Dalej (Opcje uruchamiania)",        // pl_pl
         "Next (Launch options)",             // en_us
+    ];
+
+    pub fn next() -> &'static str {
+        pick(&TABLE_NEXT, active())
+    }
+
+    static TABLE_NEXT: [&str; Lang::COUNT] = [
+        "下一步",    // zh_cn
+        "下一步",    // zh_tw
+        "次へ",      // ja_jp
+        "다음",      // ko_kr
+        "Weiter",    // de_de
+        "Suivant",   // fr_fr
+        "Siguiente", // es_es
+        "Avançar",   // pt_br
+        "Далее",     // ru_ru
+        "İleri",     // tr_tr
+        "Dalej",     // pl_pl
+        "Next",      // en_us
     ];
 }

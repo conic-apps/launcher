@@ -11,7 +11,7 @@ use std::time::Duration;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, tree};
-use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
+use iced::advanced::{Clipboard, Shell, Widget};
 use iced::animation::{Animation, Easing};
 use iced::widget::button;
 use iced::widget::text::Wrapping;
@@ -46,7 +46,6 @@ const ROWS_SPACING: f32 = 8.0;
 const CHIP_HEIGHT: f32 = 20.0;
 const CHIP_PADDING_X: f32 = 8.0;
 const CHIP_SIZE: f32 = 12.0;
-const CHIP_RADIUS: f32 = 999.0;
 const CHIP_SPACING: f32 = 6.0;
 const ROW_SPACING: f32 = 10.0;
 
@@ -476,6 +475,7 @@ impl VersionCarousel {
         self
     }
 
+    #[cfg(test)]
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         self.view_with(tokens, true)
     }
@@ -626,11 +626,6 @@ impl FilterPanel {
         self
     }
 
-    pub fn query(mut self, query: impl Into<String>) -> Self {
-        self.query = query.into();
-        self
-    }
-
     /// The width the chip rows wrap inside. Zero keeps each row on one line.
     pub fn available_width(mut self, available_width: f32) -> Self {
         self.available_width = available_width;
@@ -764,7 +759,6 @@ pub enum Message {
     Input(String),
     Search,
     ChipClicked(String),
-    ChipMeasured(String, u32),
     VersionPagePrev,
     VersionPageNext,
 }

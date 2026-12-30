@@ -91,11 +91,6 @@ impl<'a> CardGrid<'a> {
         self
     }
 
-    pub fn card_height(mut self, card_height: f32) -> Self {
-        self.card_height = Some(card_height);
-        self
-    }
-
     pub fn subtitle_style(mut self, subtitle_style: SubtitleStyle) -> Self {
         self.subtitle_style = subtitle_style;
         self
@@ -107,6 +102,7 @@ impl<'a> CardGrid<'a> {
     }
 
     /// The card under the pointer, by its index in [`CardGrid::cards`].
+    #[cfg(test)]
     pub fn hovered(mut self, hovered: Option<usize>) -> Self {
         self.hovered = hovered;
         self

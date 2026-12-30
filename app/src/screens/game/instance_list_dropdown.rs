@@ -182,11 +182,6 @@ impl InstanceListDropdown {
         self
     }
 
-    /// The id this dropdown was given.
-    pub fn id(&self) -> &str {
-        &self.dropdown_id
-    }
-
     pub fn view(&self, tokens: crate::graphics::Tokens) -> Element<'static, Message> {
         let options = self.kind.options();
         let current = self.selected.key().to_string();

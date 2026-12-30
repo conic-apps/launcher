@@ -246,11 +246,6 @@ impl<'a> SettingsSection<'a> {
         }
     }
 
-    pub fn title(mut self, title: &'a str) -> Self {
-        self.title = title;
-        self
-    }
-
     /// The drawer's body.
     pub fn body(mut self, body: impl Into<Element<'a, Message>>) -> Self {
         self.body = Some(body.into());

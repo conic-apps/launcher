@@ -10,12 +10,8 @@
 //! [`Listing`] owns the list half; this module owns the summary and its
 //! translated last-played and playtime projections.
 
-#![allow(dead_code)]
-
 pub mod instances;
 pub mod view_state;
-
-use chrono::{Datelike, Local, TimeZone};
 
 pub use instances::Listing;
 
@@ -248,7 +244,7 @@ pub fn last_played(timestamp: Option<u64>) -> String {
             &[&month, &day],
         ),
         RelativeTime::YearMonthDay { month, day, year } => crate::localization::fill(
-            crate::localization::game::game_time::month_day(),
+            crate::localization::game::game_time::month_day_year(),
             &[&month, &day, &year],
         ),
         RelativeTime::Never => crate::localization::game::game_time::never_played().to_string(),
@@ -288,34 +284,17 @@ fn decimal(value: f64) -> String {
 }
 
 pub(crate) fn relative_time(timestamp: Option<u64>) -> RelativeTime {
-    let Some(date) =
-        timestamp.and_then(|timestamp| Local.timestamp_millis_opt(timestamp as i64).single())
-    else {
-        return RelativeTime::Never;
-    };
-    let now = Local::now();
-
-    if date.date_naive() == now.date_naive() {
-        let hours = (now - date).num_hours().max(0);
-        if hours < 1 {
-            return RelativeTime::JustNow;
+    match crate::support::formatting::relative_time(timestamp) {
+        crate::support::formatting::RelativeTime::JustNow => RelativeTime::JustNow,
+        crate::support::formatting::RelativeTime::HoursAgo(hours) => RelativeTime::HoursAgo(hours),
+        crate::support::formatting::RelativeTime::Yesterday => RelativeTime::Yesterday,
+        crate::support::formatting::RelativeTime::MonthDay { month, day } => {
+            RelativeTime::MonthDay { month, day }
         }
-        return RelativeTime::HoursAgo(hours as i32);
-    }
-    if date.date_naive() == now.date_naive() - chrono::Duration::days(1) {
-        return RelativeTime::Yesterday;
-    }
-    if date.year() == now.year() {
-        return RelativeTime::MonthDay {
-            month: date.month() as i32,
-            day: date.day() as i32,
-        };
-    }
-
-    RelativeTime::YearMonthDay {
-        month: date.month() as i32,
-        day: date.day() as i32,
-        year: date.year(),
+        crate::support::formatting::RelativeTime::YearMonthDay { month, day, year } => {
+            RelativeTime::YearMonthDay { month, day, year }
+        }
+        crate::support::formatting::RelativeTime::Never => RelativeTime::Never,
     }
 }
 
@@ -498,9 +477,7 @@ impl Screens {
 
                 cx.overlays.content_open = true;
 
-                let mut content = std::mem::take(&mut cx.overlays.content);
-                let task = content.open(&instance, panel);
-                cx.overlays.content = content;
+                let task = cx.overlays.content.open(&instance, panel);
 
                 Task::batch([
                     task.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner))),
@@ -518,9 +495,7 @@ impl Screens {
 
                 cx.overlays.content_open = true;
 
-                let mut content = std::mem::take(&mut cx.overlays.content);
-                let task = content.open_packs(&instance);
-                cx.overlays.content = content;
+                let task = cx.overlays.content.open_packs(&instance);
 
                 Task::batch([
                     task.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner))),

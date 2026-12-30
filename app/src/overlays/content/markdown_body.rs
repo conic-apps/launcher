@@ -20,9 +20,6 @@ pub struct MarkdownBody<'a> {
     images: Option<&'a std::collections::HashMap<String, iced::widget::image::Handle>>,
     loading_images: Option<&'a std::collections::HashSet<String>>,
     palette: MarkdownPalette,
-    pub scroll_y: f32,
-    pub top_in_scroll: f32,
-    pub viewport_height: f32,
     tokens: Tokens,
 }
 
@@ -35,9 +32,6 @@ impl<'a> MarkdownBody<'a> {
             images: None,
             loading_images: None,
             palette: MarkdownPalette::from_tokens(&tokens),
-            scroll_y: 0.0,
-            top_in_scroll: 0.0,
-            viewport_height: 0.0,
             tokens,
         }
     }
@@ -59,27 +53,6 @@ impl<'a> MarkdownBody<'a> {
     /// Image URLs currently being fetched, drawn as loading spinners until resolved.
     pub fn loading_images(mut self, loading_images: &'a std::collections::HashSet<String>) -> Self {
         self.loading_images = Some(loading_images);
-        self
-    }
-
-    /// `palette`, bound from the theme up front; a caller may override it.
-    pub fn palette(mut self, palette: MarkdownPalette) -> Self {
-        self.palette = palette;
-        self
-    }
-
-    pub fn scroll_y(mut self, scroll_y: f32) -> Self {
-        self.scroll_y = scroll_y;
-        self
-    }
-
-    pub fn top_in_scroll(mut self, top_in_scroll: f32) -> Self {
-        self.top_in_scroll = top_in_scroll;
-        self
-    }
-
-    pub fn viewport_height(mut self, viewport_height: f32) -> Self {
-        self.viewport_height = viewport_height;
         self
     }
 
@@ -123,7 +96,6 @@ impl<'a> MarkdownBody<'a> {
 pub enum Message {
     LinkClicked(String),
     SectionToggled(usize),
-    Resized(u32),
 }
 
 #[cfg(test)]

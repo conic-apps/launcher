@@ -28,3 +28,13 @@ pub(crate) fn relaunch() -> bool {
         }
     }
 }
+
+/// Opens a non-empty URL in the user's default browser.
+pub(crate) fn open_url(url: &str) {
+    if url.is_empty() {
+        return;
+    }
+    if let Err(error) = open::that_detached(url) {
+        log::warn!("failed to open {url}: {error}");
+    }
+}

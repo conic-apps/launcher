@@ -60,6 +60,7 @@ impl LicenseEntry {
     }
 
     /// A typeface, which carries no version.
+    #[cfg(test)]
     pub fn font(
         name: impl Into<String>,
         license: impl Into<String>,
@@ -119,6 +120,7 @@ impl LicensesDialog {
     }
 
     /// The two lists behind one scrollbar.
+    #[cfg(test)]
     pub fn rows(&self) -> usize {
         self.crates.len() + self.fonts.len()
     }

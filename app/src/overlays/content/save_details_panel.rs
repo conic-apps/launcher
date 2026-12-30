@@ -372,6 +372,7 @@ impl<'a> SaveDetailsPanel<'a> {
 
     /// The chips split into rows of at most `per_row`, a wrap a `view` does not
     /// do.
+    #[cfg(test)]
     pub fn pill_rows(&self, per_row: usize) -> Vec<&'a [SaveChip]> {
         if per_row == 0 {
             return Vec::new();

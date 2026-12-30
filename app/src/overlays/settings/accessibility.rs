@@ -82,11 +82,6 @@ impl SettingsAccessibility {
         }
     }
 
-    pub fn config(mut self, config: AccessibilityConfig) -> Self {
-        self.config = config;
-        self
-    }
-
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let reminder = SettingItem::new(tokens, accessibility::game_update_reminder())
             .group_first(true)

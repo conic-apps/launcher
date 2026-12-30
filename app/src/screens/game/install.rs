@@ -11,13 +11,13 @@
 //! The work runs in the task centre as a `GameInstall` task. iced cannot cancel a
 //! `Task`, so cancellation uses the installer's own abort handle.
 
-#![allow(dead_code)]
-
 use std::sync::Arc;
 
 use crate::services::tasks::center::{TaskCenter, TaskWork};
 use crate::support::formatting::bytes;
+#[cfg(test)]
 use download::progress::{DownloadPhase, DownloadSnapshot};
+#[cfg(test)]
 use install::{InstallProgress, ModLoaderProgress};
 use shared::task::{
     TaskKind, TaskProgress, TaskSnapshot, TaskSpec, TaskStage, TaskState, TaskTarget,
@@ -70,10 +70,14 @@ pub(crate) enum InstallKind {
     CheckJava,
     DownloadJava,
     InstallModLoader,
+    #[cfg(test)]
     DownloadInstaller,
     DownloadInstallerProgress,
+    #[cfg(test)]
     DownloadDeps,
+    #[cfg(test)]
     DownloadDepsProgress,
+    #[cfg(test)]
     RunInstaller,
 }
 
@@ -88,6 +92,7 @@ pub(crate) struct InstallView {
     pub current: String,
     pub total: String,
     /// What the loader's installer printed last.
+    #[cfg(test)]
     pub message: String,
     /// The bar sweeps instead of filling.
     pub loading: bool,
@@ -108,6 +113,7 @@ impl InstallView {
 
     /// A download: a determinate bar when there is a total to count against, and
     /// the plain stage text otherwise.
+    #[cfg(test)]
     fn download(
         kind: InstallKind,
         plain_kind: InstallKind,
@@ -153,6 +159,7 @@ impl InstallView {
                 crate::localization::game::game_install_text::installing(),
                 &[&self.name],
             ),
+            #[cfg(test)]
             InstallKind::DownloadInstaller => crate::localization::fill(
                 crate::localization::game::game_install_text::downloading_installer(),
                 &[&self.name],
@@ -166,15 +173,18 @@ impl InstallView {
                 self.current,
                 self.total
             ),
+            #[cfg(test)]
             InstallKind::DownloadDeps => {
                 crate::localization::game::game_install_text::downloading_dependencies().to_string()
             }
+            #[cfg(test)]
             InstallKind::DownloadDepsProgress => format!(
                 "{} {} / {}",
                 crate::localization::game::game_install_text::downloading_dependencies(),
                 self.current,
                 self.total
             ),
+            #[cfg(test)]
             InstallKind::RunInstaller => crate::localization::fill(
                 crate::localization::game::game_install_text::running_installer(),
                 &[&self.name, &self.message],
@@ -185,6 +195,7 @@ impl InstallView {
 
 /// The view for an install event. `loader` is the instance's mod loader name,
 /// which the loader stages show.
+#[cfg(test)]
 pub(crate) fn install_view(progress: &InstallProgress, loader: &str) -> InstallView {
     match progress {
         InstallProgress::Prepare => InstallView::stage(InstallKind::PrepareDownload, ""),
@@ -271,10 +282,11 @@ fn from_progress(
             name: name.to_string(),
             current: bytes(completed),
             total: bytes(total),
+            #[cfg(test)]
+            message: String::new(),
             loading: false,
             value: completed as f32,
             max: total as f32,
-            ..InstallView::default()
         },
         _ => InstallView::stage(plain_kind, name),
     }

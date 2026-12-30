@@ -77,17 +77,6 @@ mod tables {
         })
     }
 
-    pub(super) fn language_keys() -> &'static [String] {
-        static TABLE: OnceLock<Vec<String>> = OnceLock::new();
-
-        TABLE.get_or_init(|| {
-            LANGUAGE_KEYS
-                .iter()
-                .map(|(key, _)| (*key).to_owned())
-                .collect()
-        })
-    }
-
     pub(super) fn channels() -> &'static [String] {
         static TABLE: OnceLock<Vec<String>> = OnceLock::new();
 
@@ -126,12 +115,10 @@ pub fn language_options() -> &'static [DropdownOption] {
 /// The general section of the settings drawer.
 pub struct SettingsGeneral<'a> {
     config: GeneralConfig<'a>,
-    /// The four tables, materialised once and held as `'static` slices: a `view`
+    /// The three tables, materialised once and held as `'static` slices: a `view`
     /// must borrow the tables and not the section, or a caller that builds a
     /// section per frame cannot mount what it returns.
     languages: &'static [DropdownOption],
-    #[allow(dead_code)] // the language step owns the tiles; this is the drawer's copy
-    language_keys: &'static [String],
     channels: &'static [String],
     channel_names: &'static [String],
     language_open: bool,
@@ -142,16 +129,10 @@ impl<'a> SettingsGeneral<'a> {
         Self {
             config,
             languages: tables::languages(),
-            language_keys: tables::language_keys(),
             channels: tables::channels(),
             channel_names: tables::channel_names(),
             language_open: false,
         }
-    }
-
-    pub fn config(mut self, config: GeneralConfig<'a>) -> Self {
-        self.config = config;
-        self
     }
 
     /// Whether the app-root dropdown currently belongs to the language field,

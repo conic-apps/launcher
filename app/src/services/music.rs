@@ -17,7 +17,6 @@
 //! while the projection says the clock is worth running, and the seek pauses the
 //! transport for the length of a drag, putting back on [`Message::EndDrag`] what
 //! it stopped.
-#![allow(dead_code)]
 
 use std::sync::Arc;
 
@@ -210,6 +209,7 @@ impl MusicBinding {
     }
 
     /// Whether the clock is running.
+    #[cfg(test)]
     pub fn ticking(&self) -> bool {
         self.ticking
     }
@@ -569,38 +569,6 @@ fn progress(current_time: f64, duration: f64) -> f32 {
 /// the device takes.
 fn volume_percent(percent: u8) -> u8 {
     percent.min(100)
-}
-
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-
-impl Overlays {
-    /// A music player press. The component draws the card and transport; the
-    /// binding owns the player
-    /// behind them.
-    pub(crate) fn player(
-        &mut self,
-        message: crate::overlays::music_player::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let converted = crate::overlays::music_player::binding_message(message);
-
-        self.music
-            .update(converted, &mut *cx.shared)
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::Music(inner)))
-    }
-
-    pub(crate) fn music_message(
-        &mut self,
-        inner: crate::services::music::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        self.music
-            .update(inner, &mut *cx.shared)
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::Music(inner)))
-    }
 }
 
 #[cfg(test)]

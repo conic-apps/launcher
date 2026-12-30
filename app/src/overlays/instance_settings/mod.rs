@@ -23,7 +23,6 @@ use crate::localization::instance_settings::instance_settings;
 use crate::services::config::{gc_from_str, gc_to_str};
 use instance::GC;
 
-use super::overlay_panel::OverlayPanel;
 use std::sync::OnceLock;
 
 const TITLE_BAR_HEIGHT: f32 = 52.0;
@@ -145,11 +144,13 @@ impl<'a> InstanceSettings<'a> {
 
     /// The width is passed in because the container is inset from the game
     /// screen.
+    #[cfg(test)]
     pub fn panel_width(mut self, panel_width: f32) -> Self {
         self.panel_width = Some(panel_width);
         self
     }
 
+    #[cfg(test)]
     pub fn panel_height(mut self, panel_height: f32) -> Self {
         self.panel_height = Some(panel_height);
         self
@@ -294,9 +295,9 @@ impl<'a> InstanceSettings<'a> {
             .group_first(true)
             .group_last(true)
             .icon("minecraft")
-            .description(instance_settings::selected().replace(
-                crate::localization::notifications::notification_text::value(),
-                self.config.minecraft_version,
+            .description(crate::localization::fill(
+                instance_settings::selected(),
+                &[&self.config.minecraft_version],
             ))
             .navigable(true);
 

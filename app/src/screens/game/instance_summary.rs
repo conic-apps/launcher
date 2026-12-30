@@ -616,7 +616,6 @@ impl<'a> InstanceSummary<'a> {
         };
 
         Element::new(PillWidget {
-            tokens,
             faces,
             active,
             fill: self.fill(tokens, kind),
@@ -754,7 +753,6 @@ impl Default for InstanceSummary<'_> {
 }
 
 struct PillWidget<'a> {
-    tokens: Tokens,
     faces: [Element<'a, Message>; 3],
     active: usize,
     fill: Color,

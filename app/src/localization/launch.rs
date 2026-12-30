@@ -12,10 +12,6 @@ pub mod launch_dialogs {
         pick(&TABLE_CANCEL_LAUNCH, active())
     }
 
-    pub fn cancel_launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL_LAUNCH, lang)
-    }
-
     static TABLE_CANCEL_LAUNCH: [&str; Lang::COUNT] = [
         "取消启动",             // zh_cn
         "取消啟動",             // zh_tw
@@ -33,10 +29,6 @@ pub mod launch_dialogs {
 
     pub fn could_not_find_a_suitable_java_runtime() -> &'static str {
         pick(&TABLE_COULD_NOT_FIND_A_SUITABLE_JAVA_RUNTIME, active())
-    }
-
-    pub fn could_not_find_a_suitable_java_runtime_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COULD_NOT_FIND_A_SUITABLE_JAVA_RUNTIME, lang)
     }
 
     static TABLE_COULD_NOT_FIND_A_SUITABLE_JAVA_RUNTIME: [&str; Lang::COUNT] = [
@@ -59,12 +51,6 @@ pub mod launch_dialogs {
         pick(&TABLE_FAILED_TO_REFRESH_THE_ACCOUNT_CHECK_YOUR_NETWORK_CONNECTION_AND_TRY_AGAIN_OR_LOG_IN_TO_THE_ACCOUNT_AGAIN, active())
     }
 
-    pub fn failed_to_refresh_the_account_check_your_network_connection_and_try_again_or_log_in_to_the_account_again_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_FAILED_TO_REFRESH_THE_ACCOUNT_CHECK_YOUR_NETWORK_CONNECTION_AND_TRY_AGAIN_OR_LOG_IN_TO_THE_ACCOUNT_AGAIN, lang)
-    }
-
     static TABLE_FAILED_TO_REFRESH_THE_ACCOUNT_CHECK_YOUR_NETWORK_CONNECTION_AND_TRY_AGAIN_OR_LOG_IN_TO_THE_ACCOUNT_AGAIN: [&str; Lang::COUNT] = [
         "刷新账户失败，请检查网络连接后重试，或重新登录该账户", // zh_cn
         "重新整理帳戶失敗，請檢查網路連線後重試，或重新登入該帳戶", // zh_tw
@@ -84,15 +70,6 @@ pub mod launch_dialogs {
         pick(
             &TABLE_TO_LAUNCH_THE_GAME_YOU_MUST_HAVE_ADDED_AT_LEAST_ONE_MICROSOFT_ACCOUNT,
             active(),
-        )
-    }
-
-    pub fn to_launch_the_game_you_must_have_added_at_least_one_microsoft_account_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_TO_LAUNCH_THE_GAME_YOU_MUST_HAVE_ADDED_AT_LEAST_ONE_MICROSOFT_ACCOUNT,
-            lang,
         )
     }
 
@@ -119,15 +96,6 @@ pub mod launch_dialogs {
         )
     }
 
-    pub fn to_launch_the_game_you_must_have_added_at_least_one_account_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_TO_LAUNCH_THE_GAME_YOU_MUST_HAVE_ADDED_AT_LEAST_ONE_ACCOUNT,
-            lang,
-        )
-    }
-
     static TABLE_TO_LAUNCH_THE_GAME_YOU_MUST_HAVE_ADDED_AT_LEAST_ONE_ACCOUNT: [&str; Lang::COUNT] = [
         "要启动游戏，你必须至少已添加一个帐户", // zh_cn
         "要啟動遊戲，你必須至少已新增一個帳戶", // zh_tw
@@ -147,13 +115,6 @@ pub mod launch_dialogs {
         pick(
             &TABLE_YOU_CAN_SET_ONE_MANUALLY_IN_THE_INSTANCE_SETTINGS,
             active(),
-        )
-    }
-
-    pub fn you_can_set_one_manually_in_the_instance_settings_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_YOU_CAN_SET_ONE_MANUALLY_IN_THE_INSTANCE_SETTINGS,
-            lang,
         )
     }
 
@@ -181,10 +142,6 @@ pub mod launch_view {
         pick(&TABLE_AUTH_SERVICE, active())
     }
 
-    pub fn auth_service_in(lang: Lang) -> &'static str {
-        pick(&TABLE_AUTH_SERVICE, lang)
-    }
-
     static TABLE_AUTH_SERVICE: [&str; Lang::COUNT] = [
         "登录认证服务",               // zh_cn
         "登入認證服務",               // zh_tw
@@ -202,10 +159,6 @@ pub mod launch_view {
 
     pub fn cancel_launch() -> &'static str {
         pick(&TABLE_CANCEL_LAUNCH, active())
-    }
-
-    pub fn cancel_launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL_LAUNCH, lang)
     }
 
     static TABLE_CANCEL_LAUNCH: [&str; Lang::COUNT] = [
@@ -227,10 +180,6 @@ pub mod launch_view {
         pick(&TABLE_DOWNLOADING_GAME_FILES, active())
     }
 
-    pub fn downloading_game_files_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING_GAME_FILES, lang)
-    }
-
     static TABLE_DOWNLOADING_GAME_FILES: [&str; Lang::COUNT] = [
         "下载游戏文件 {0} / {1}",                        // zh_cn
         "下載遊戲檔案 {0} / {1}",                        // zh_tw
@@ -248,10 +197,6 @@ pub mod launch_view {
 
     pub fn error() -> &'static str {
         pick(&TABLE_ERROR, active())
-    }
-
-    pub fn error_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ERROR, lang)
     }
 
     static TABLE_ERROR: [&str; Lang::COUNT] = [
@@ -273,10 +218,6 @@ pub mod launch_view {
         pick(&TABLE_GAME_STARTED, active())
     }
 
-    pub fn game_started_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GAME_STARTED, lang)
-    }
-
     static TABLE_GAME_STARTED: [&str; Lang::COUNT] = [
         "游戏已启动",              // zh_cn
         "遊戲已啟動",              // zh_tw
@@ -294,10 +235,6 @@ pub mod launch_view {
 
     pub fn generating_launch_script() -> &'static str {
         pick(&TABLE_GENERATING_LAUNCH_SCRIPT, active())
-    }
-
-    pub fn generating_launch_script_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GENERATING_LAUNCH_SCRIPT, lang)
     }
 
     static TABLE_GENERATING_LAUNCH_SCRIPT: [&str; Lang::COUNT] = [
@@ -319,10 +256,6 @@ pub mod launch_view {
         pick(&TABLE_PREPARING, active())
     }
 
-    pub fn preparing_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PREPARING, lang)
-    }
-
     static TABLE_PREPARING: [&str; Lang::COUNT] = [
         "正在准备",         // zh_cn
         "正在準備",         // zh_tw
@@ -340,10 +273,6 @@ pub mod launch_view {
 
     pub fn preparing_to_launch() -> &'static str {
         pick(&TABLE_PREPARING_TO_LAUNCH, active())
-    }
-
-    pub fn preparing_to_launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PREPARING_TO_LAUNCH, lang)
     }
 
     static TABLE_PREPARING_TO_LAUNCH: [&str; Lang::COUNT] = [
@@ -365,10 +294,6 @@ pub mod launch_view {
         pick(&TABLE_PROFILE_NAME, active())
     }
 
-    pub fn profile_name_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PROFILE_NAME, lang)
-    }
-
     static TABLE_PROFILE_NAME: [&str; Lang::COUNT] = [
         "档案名称",          // zh_cn
         "設定檔名稱",        // zh_tw
@@ -386,10 +311,6 @@ pub mod launch_view {
 
     pub fn refreshing_account() -> &'static str {
         pick(&TABLE_REFRESHING_ACCOUNT, active())
-    }
-
-    pub fn refreshing_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REFRESHING_ACCOUNT, lang)
     }
 
     static TABLE_REFRESHING_ACCOUNT: [&str; Lang::COUNT] = [
@@ -411,10 +332,6 @@ pub mod launch_view {
         pick(&TABLE_VERIFYING_GAME_FILES, active())
     }
 
-    pub fn verifying_game_files_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERIFYING_GAME_FILES, lang)
-    }
-
     static TABLE_VERIFYING_GAME_FILES: [&str; Lang::COUNT] = [
         "校验游戏文件",                     // zh_cn
         "驗證遊戲檔案",                     // zh_tw
@@ -434,10 +351,6 @@ pub mod launch_view {
         pick(&TABLE_WAITING_FOR_GAME_PROCESS_TO_START, active())
     }
 
-    pub fn waiting_for_game_process_to_start_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WAITING_FOR_GAME_PROCESS_TO_START, lang)
-    }
-
     static TABLE_WAITING_FOR_GAME_PROCESS_TO_START: [&str; Lang::COUNT] = [
         "等待游戏进程启动",                               // zh_cn
         "等待遊戲程序啟動",                               // zh_tw
@@ -455,10 +368,6 @@ pub mod launch_view {
 
     pub fn waiting_for_other_tasks_to_finish() -> &'static str {
         pick(&TABLE_WAITING_FOR_OTHER_TASKS_TO_FINISH, active())
-    }
-
-    pub fn waiting_for_other_tasks_to_finish_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WAITING_FOR_OTHER_TASKS_TO_FINISH, lang)
     }
 
     static TABLE_WAITING_FOR_OTHER_TASKS_TO_FINISH: [&str; Lang::COUNT] = [

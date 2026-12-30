@@ -9,24 +9,20 @@
 //! Microsoft flow binds the loopback listener without opening the browser until
 //! the user presses "Log in".
 
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
-use ::account::authcode::BoundAuthCallback;
-use ::account::microsoft::{LoginEvent, LoginReporter};
-use ::account::yggdrasil::yggdrasil_user_api::{self, Profile};
+use ::account::microsoft::LoginEvent;
+use ::account::yggdrasil::yggdrasil_user_api::Profile;
 use ::account::{Error, LoginRequest, LoginTaskState, get_uuid_from_username};
-use futures::StreamExt;
-use futures::channel::mpsc;
 use iced::Task;
 use uuid::Uuid;
 
-use crate::overlays::account_add::controller::{
-    AuthCodeOutcome, MicrosoftResult, YggdrasilFailure, authorize_url, callback_messages,
-    callback_palette, classify_yggdrasil_error, copy_text, open_url, progress_kind,
-    yggdrasil_failure_message,
-};
 use crate::overlays::account_add::{LoginProgress, MicrosoftView, Service, YggdrasilView};
+use crate::services::account_add::{
+    self, AUTH_CODE_TIMEOUT, AuthCodeOutcome, BoundAuthCode, MicrosoftResult, PendingYggdrasil,
+    YggAuth, YggdrasilFailure, YggdrasilProfileChoice,
+};
+use crate::support::process::open_url;
 
 use super::setup_account_add;
 use super::setup_account_add_microsoft::{self, Link};
@@ -35,27 +31,8 @@ use super::setup_account_add_yggdrasil::{self, Profile as ProfileRow};
 use super::step_swap::StepSwap;
 use super::{AccountAddData, Beat, MicrosoftData, OfflineData, YggdrasilData};
 
-/// The authorization code's lifetime.
-const AUTH_CODE_TIMEOUT: Duration = Duration::from_secs(600);
-/// The Yggdrasil server-name lookup waits this long after the API root's last
-/// keystroke.
-const SERVER_LOOKUP_DELAY: Duration = Duration::from_millis(500);
-impl std::fmt::Debug for Message {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("setup::account::Message")
-    }
-}
-
-impl PartialEq for Message {
-    fn eq(&self, other: &Self) -> bool {
-        std::mem::discriminant(self) == std::mem::discriminant(other)
-    }
-}
-
-impl Eq for Message {}
-
 /// The wizard's add-account messages.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub enum Message {
     /// A screen component's own press.
     Component(setup_account_add::Message),
@@ -87,7 +64,7 @@ pub enum Message {
     /// The Yggdrasil credentials form answered.
     YggdrasilAuthenticated {
         flow: u64,
-        result: Result<YggAuthData, String>,
+        result: Result<YggAuth, YggdrasilFailure>,
     },
     /// Storing the selected Yggdrasil profiles ended.
     YggdrasilAdded {
@@ -103,36 +80,6 @@ pub enum Message {
     Added,
     /// A background half with nothing to report.
     Ignore,
-}
-
-/// What a successful Microsoft login task emits.
-#[derive(Clone)]
-enum MicrosoftProgress {
-    Event(LoginEvent),
-    Finished(MicrosoftResult),
-}
-
-/// The credentials a successful Yggdrasil sign-in carries between the form and
-/// the profile chooser.
-#[derive(Clone)]
-struct PendingYggdrasil {
-    api_root: String,
-    username: String,
-    password: String,
-    access_token: String,
-    client_token: String,
-    bound_profile: Option<Uuid>,
-    profiles: Vec<Profile>,
-}
-
-/// The result of authenticating against a Yggdrasil server, ready to hand to
-/// the UI thread.
-#[derive(Clone)]
-pub struct YggAuthData {
-    access_token: String,
-    client_token: String,
-    available_profiles: Vec<Profile>,
-    selected_profile: Option<Profile>,
 }
 
 #[derive(Clone)]
@@ -478,13 +425,13 @@ impl SetupAccountFlow {
                     self.microsoft.user_code = user_code.clone();
                     self.microsoft.verification_uri = verification_uri;
                     self.microsoft.expires_in = i32::try_from(expires_in).unwrap_or(i32::MAX);
-                    copy_text(&user_code);
+                    account_add::copy_text(&user_code);
                     self.microsoft.view = MicrosoftView::DeviceCode;
 
                     return Task::none();
                 }
 
-                if let Some(kind) = progress_kind(&event) {
+                if let Some(kind) = account_add::progress_kind(&event) {
                     self.microsoft.progress = Some(kind);
                     self.microsoft.view = MicrosoftView::Processing;
                 }
@@ -562,7 +509,7 @@ impl SetupAccountFlow {
                 match result {
                     Ok(auth) => self.yggdrasil_authenticated(auth),
                     Err(error) => {
-                        self.yggdrasil.error = error;
+                        self.yggdrasil.error = account_add::yggdrasil_failure_message(&error);
                         self.yggdrasil.view = YggdrasilView::Error;
 
                         Task::none()
@@ -581,7 +528,7 @@ impl SetupAccountFlow {
                         Task::done(Message::Added)
                     }
                     Err(error) => {
-                        self.yggdrasil.error = yggdrasil_failure_message(&error);
+                        self.yggdrasil.error = account_add::yggdrasil_failure_message(&error);
                         self.yggdrasil.view = YggdrasilView::Error;
 
                         Task::none()
@@ -683,11 +630,20 @@ impl SetupAccountFlow {
             return Task::none();
         }
 
-        let callback = match BoundAuthCallback::start(
-            callback_palette(shared.tokens),
-            callback_messages(shared),
-        ) {
-            Ok(callback) => callback,
+        self.callback_generation = self.callback_generation.wrapping_add(1);
+        let generation = self.callback_generation;
+        let BoundAuthCode {
+            login_url,
+            task,
+            handle,
+        } = match account_add::bind_auth_code(shared, move |redirect_uri, outcome| {
+            Message::AuthCodeFinished {
+                generation,
+                redirect_uri,
+                outcome,
+            }
+        }) {
+            Ok(bound) => bound,
             Err(error) => {
                 log::error!("cannot listen for the Microsoft sign-in callback: {error}");
 
@@ -695,22 +651,8 @@ impl SetupAccountFlow {
             }
         };
 
-        let redirect_uri = callback.redirect_uri();
-        self.callback_generation = self.callback_generation.wrapping_add(1);
-        let generation = self.callback_generation;
-        self.microsoft.auth_code_login_url = authorize_url(&redirect_uri, callback.state());
-
-        let for_the_token_request = redirect_uri;
-        let (task, abort) = Task::perform(
-            async move { callback.wait(AUTH_CODE_TIMEOUT).await },
-            move |outcome| Message::AuthCodeFinished {
-                generation,
-                redirect_uri: for_the_token_request,
-                outcome: outcome.into(),
-            },
-        )
-        .abortable();
-        self.callback = Some(abort);
+        self.microsoft.auth_code_login_url = login_url;
+        self.callback = Some(handle);
 
         task
     }
@@ -734,9 +676,7 @@ impl SetupAccountFlow {
         self.microsoft.tick_pending = true;
         let flow = self.flow;
 
-        Task::perform(sleep(Duration::from_secs(1)), move |()| {
-            Message::DeviceCodeTick { flow }
-        })
+        account_add::device_code_tick(move || Message::DeviceCodeTick { flow })
     }
 
     fn start_microsoft_login(&mut self, request: LoginRequest, device_flow: bool) -> Task<Message> {
@@ -747,32 +687,13 @@ impl SetupAccountFlow {
         self.microsoft.tick_pending = false;
 
         let flow = self.next_flow();
-        let (sender, receiver) = mpsc::unbounded::<MicrosoftProgress>();
-        let sender = Arc::new(Mutex::new(sender));
-        let finish_sender = Arc::clone(&sender);
-        let reporter = LoginReporter::new(move |event| {
-            if let Ok(sender) = sender.lock() {
-                let _ = sender.unbounded_send(MicrosoftProgress::Event(event));
-            }
-        });
-        let login = self.login.clone();
-
-        let progress = Task::stream(receiver.map(move |message| match message {
-            MicrosoftProgress::Event(event) => Message::MicrosoftEvent { flow, event },
-            MicrosoftProgress::Finished(result) => Message::MicrosoftFinished { flow, result },
-        }));
-        let run = Task::perform(
-            async move {
-                let result = login.spawn(request, reporter).await;
-                let result = MicrosoftResult::from(result);
-                if let Ok(sender) = finish_sender.lock() {
-                    let _ = sender.unbounded_send(MicrosoftProgress::Finished(result));
-                }
-            },
-            |()| Message::Ignore,
-        );
-
-        Task::batch([run, progress])
+        account_add::spawn_microsoft_login(
+            self.login.clone(),
+            request,
+            move |event| Message::MicrosoftEvent { flow, event },
+            move |result| Message::MicrosoftFinished { flow, result },
+            Message::Ignore,
+        )
     }
 
     fn microsoft_ui(
@@ -802,7 +723,7 @@ impl SetupAccountFlow {
                     Task::none()
                 }
                 Link::Copy => {
-                    copy_text(&self.microsoft.auth_code_login_url);
+                    account_add::copy_text(&self.microsoft.auth_code_login_url);
                     self.microsoft.copied = true;
 
                     Task::none()
@@ -822,7 +743,7 @@ impl SetupAccountFlow {
                 }
             },
             setup_account_add_microsoft::Message::CopyCode => {
-                copy_text(&self.microsoft.user_code);
+                account_add::copy_text(&self.microsoft.user_code);
                 self.microsoft.copied_code = true;
 
                 Task::none()
@@ -831,11 +752,6 @@ impl SetupAccountFlow {
                 open_url(&self.microsoft.auth_code_login_url);
 
                 Task::none()
-            }
-            setup_account_add_microsoft::Message::Countdown => {
-                self.microsoft.tick_pending = false;
-
-                self.ensure_tick()
             }
         }
     }
@@ -854,20 +770,9 @@ impl SetupAccountFlow {
                     return Task::none();
                 }
 
-                Task::perform(
-                    async move {
-                        tokio::time::sleep(SERVER_LOOKUP_DELAY).await;
-                        let info =
-                            ::account::yggdrasil::yggdrasil_server::get_server_info(&api_root)
-                                .await
-                                .ok()?;
-                        info.meta
-                            .get("serverName")
-                            .and_then(|name| name.as_str())
-                            .map(str::to_owned)
-                    },
-                    move |name| Message::ServerLookup { generation, name },
-                )
+                account_add::lookup_yggdrasil_server_name(api_root, move |name| {
+                    Message::ServerLookup { generation, name }
+                })
             }
             setup_account_add_yggdrasil::Message::Username(value) => {
                 self.yggdrasil.username = value;
@@ -894,21 +799,9 @@ impl SetupAccountFlow {
                 self.yggdrasil.view = YggdrasilView::Processing;
                 self.yggdrasil.error.clear();
 
-                Task::perform(
-                    async move {
-                        match yggdrasil_user_api::authenticate(&api_root, username, password).await
-                        {
-                            Ok(response) => Ok(YggAuthData {
-                                access_token: response.access_token,
-                                client_token: response.client_token,
-                                available_profiles: response.available_profiles,
-                                selected_profile: response.selected_profile,
-                            }),
-                            Err(error) => Err(error.to_string()),
-                        }
-                    },
-                    move |result| Message::YggdrasilAuthenticated { flow, result },
-                )
+                account_add::authenticate_yggdrasil(api_root, username, password, move |result| {
+                    Message::YggdrasilAuthenticated { flow, result }
+                })
             }
             setup_account_add_yggdrasil::Message::Back => {
                 self.yggdrasil.view = YggdrasilView::Form;
@@ -957,72 +850,39 @@ impl SetupAccountFlow {
         self.yggdrasil.can_submit = !input_invalid;
     }
 
-    fn yggdrasil_authenticated(&mut self, auth: YggAuthData) -> Task<Message> {
-        let bound_profile = auth.selected_profile.as_ref().map(|profile| profile.id);
-        let credentials = PendingYggdrasil {
-            api_root: self.yggdrasil.api_root.trim().to_string(),
-            username: self.yggdrasil.username.trim().to_string(),
-            password: self.yggdrasil.password.clone(),
-            access_token: auth.access_token,
-            client_token: auth.client_token,
-            bound_profile,
-            profiles: auth.available_profiles,
-        };
+    fn yggdrasil_authenticated(&mut self, auth: YggAuth) -> Task<Message> {
+        match account_add::classify_yggdrasil_auth(
+            &self.yggdrasil.api_root,
+            &self.yggdrasil.username,
+            &self.yggdrasil.password,
+            auth,
+        ) {
+            YggdrasilProfileChoice::Choose(credentials) => {
+                self.yggdrasil.profiles =
+                    account_add::yggdrasil_profile_rows(&credentials, |profile, added, avatar| {
+                        ProfileRow {
+                            name: profile.name.clone(),
+                            added,
+                            selected: false,
+                            avatar,
+                        }
+                    });
+                self.yggdrasil.has_selection = false;
+                self.yggdrasil.view = YggdrasilView::Profiles;
+                self.yggdrasil.pending = Some(credentials);
 
-        if credentials.profiles.len() > 1 && auth.selected_profile.is_none() {
-            self.yggdrasil.profiles = self.profile_items(&credentials);
-            self.yggdrasil.has_selection = false;
-            self.yggdrasil.view = YggdrasilView::Profiles;
-            self.yggdrasil.pending = Some(credentials);
+                Task::none()
+            }
+            YggdrasilProfileChoice::Single(credentials, profile) => {
+                self.add_yggdrasil_accounts(credentials, vec![profile])
+            }
+            YggdrasilProfileChoice::Empty => {
+                self.yggdrasil.error = crate::localization::account::account_add_yggdrasil::this_account_has_no_game_profile().to_owned();
+                self.yggdrasil.view = YggdrasilView::Error;
 
-            return Task::none();
+                Task::none()
+            }
         }
-
-        let profile = auth
-            .selected_profile
-            .or_else(|| credentials.profiles.first().cloned());
-        let Some(profile) = profile else {
-            self.yggdrasil.error =
-                crate::localization::account::account_add_yggdrasil::this_account_has_no_game_profile()
-                    .to_owned();
-            self.yggdrasil.view = YggdrasilView::Error;
-
-            return Task::none();
-        };
-
-        self.add_yggdrasil_accounts(credentials, vec![profile])
-    }
-
-    fn profile_items(&self, credentials: &PendingYggdrasil) -> Vec<ProfileRow> {
-        let stored: Vec<::account::yggdrasil::YggdrasilAccount> = ::account::store()
-            .list()
-            .into_iter()
-            .filter_map(|account| match account {
-                account::Account::Yggdrasil(account) => Some(account),
-                _ => None,
-            })
-            .collect();
-
-        credentials
-            .profiles
-            .iter()
-            .map(|profile| {
-                let added = stored.iter().any(|account| {
-                    ::account::yggdrasil::same_api_root(&account.api_root, &credentials.api_root)
-                        && account.profile.id == profile.id
-                });
-
-                ProfileRow {
-                    name: profile.name.clone(),
-                    added,
-                    selected: false,
-                    avatar: crate::services::accounts::yggdrasil_profile_head(
-                        profile,
-                        crate::graphics::widgets::display::player_skin::PROFILE_HEAD_SIZE,
-                    ),
-                }
-            })
-            .collect()
     }
 
     fn add_yggdrasil_accounts(
@@ -1030,73 +890,13 @@ impl SetupAccountFlow {
         credentials: PendingYggdrasil,
         profiles: Vec<Profile>,
     ) -> Task<Message> {
-        let added_at = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|elapsed| elapsed.as_millis() as u64)
-            .unwrap_or_default();
         let flow = self.next_flow();
         self.yggdrasil.view = YggdrasilView::Processing;
         self.yggdrasil.error.clear();
 
-        Task::perform(
-            async move {
-                let mut selected = None;
-
-                for (index, profile) in profiles.into_iter().enumerate() {
-                    let (access_token, client_token, already_bound) = if index == 0 {
-                        (
-                            credentials.access_token.clone(),
-                            credentials.client_token.clone(),
-                            credentials.bound_profile == Some(profile.id),
-                        )
-                    } else {
-                        let auth = yggdrasil_user_api::authenticate_credentials(
-                            &credentials.api_root,
-                            credentials.username.clone(),
-                            credentials.password.clone(),
-                        )
-                        .await
-                        .map_err(|error| classify_yggdrasil_error(&error))?;
-                        let bound = auth.selected_profile.as_ref().map(|profile| profile.id);
-                        (
-                            auth.access_token,
-                            auth.client_token,
-                            bound == Some(profile.id),
-                        )
-                    };
-
-                    let mut account = ::account::yggdrasil::YggdrasilAccount {
-                        id: Uuid::new_v4(),
-                        api_root: credentials.api_root.clone(),
-                        username: credentials.username.clone(),
-                        access_token,
-                        client_token,
-                        identifier: profile.id,
-                        profile: profile.clone(),
-                        textures: Default::default(),
-                        added_at,
-                    };
-                    if !already_bound {
-                        account = yggdrasil_user_api::refresh(account)
-                            .await
-                            .map_err(|error| classify_yggdrasil_error(&error))?;
-                        if account.profile.id != profile.id {
-                            return Err(YggdrasilFailure::Server(
-                                "could not select the chosen profile".to_owned(),
-                            ));
-                        }
-                    }
-
-                    match ::account::yggdrasil::add_account(account).await {
-                        Ok(id) => selected = Some(id),
-                        Err(error) => return Err(classify_yggdrasil_error(&error)),
-                    }
-                }
-
-                selected.ok_or_else(|| YggdrasilFailure::Server("no profiles to add".to_owned()))
-            },
-            move |result| Message::YggdrasilAdded { flow, result },
-        )
+        account_add::add_yggdrasil_accounts(credentials, profiles, move |result| {
+            Message::YggdrasilAdded { flow, result }
+        })
     }
 
     fn offline_ui(&mut self, message: setup_account_add_offline::Message) -> Task<Message> {
@@ -1138,14 +938,9 @@ impl SetupAccountFlow {
                 };
 
                 let flow = self.next_flow();
-                Task::perform(
-                    async move {
-                        ::account::offline::add_account(username, uuid)
-                            .await
-                            .map_err(|error| error.to_string())
-                    },
-                    move |result| Message::OfflineAdded { flow, result },
-                )
+                account_add::add_offline_account(username, uuid, move |result| {
+                    Message::OfflineAdded { flow, result }
+                })
             }
         }
     }
@@ -1171,4 +966,342 @@ impl Default for SetupAccountFlow {
 
 async fn sleep(duration: Duration) {
     tokio::time::sleep(duration).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use ::account::get_uuid_from_username;
+    use ::account::microsoft::LoginEvent;
+    use ::account::yggdrasil::yggdrasil_user_api::Profile;
+    use uuid::Uuid;
+
+    use super::{
+        Beat, LoginProgress, Message, MicrosoftResult, MicrosoftView, Service, SetupAccountFlow,
+        YggAuth, YggdrasilFailure, YggdrasilView, setup_account_add, setup_account_add_offline,
+        setup_account_add_yggdrasil,
+    };
+    use crate::shared::Shared;
+
+    fn shared() -> Shared {
+        Shared::new(config::Config::default())
+    }
+
+    fn switch_service(flow: &mut SetupAccountFlow, service: Service, shared: &Shared) {
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Select(service)),
+            shared,
+        );
+        let _ = flow.update(Message::ServiceBeat(Beat::Leave), shared);
+        let _ = flow.update(Message::ServiceBeat(Beat::Enter), shared);
+    }
+
+    #[test]
+    fn offline_form_validates_username_and_advanced_uuid() {
+        let shared = shared();
+        let mut flow = SetupAccountFlow::new();
+        switch_service(&mut flow, Service::Offline, &shared);
+
+        assert!(!flow.offline.can_submit);
+        assert!(!flow.offline.advanced);
+        assert!(!flow.offline.uuid_invalid);
+
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Offline(
+                setup_account_add_offline::Message::Username("   ".to_owned()),
+            )),
+            &shared,
+        );
+        assert!(!flow.offline.can_submit);
+
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Offline(
+                setup_account_add_offline::Message::Username("Steve".to_owned()),
+            )),
+            &shared,
+        );
+        assert!(flow.offline.can_submit);
+        assert_eq!(
+            flow.offline.uuid,
+            get_uuid_from_username("Steve").to_string()
+        );
+
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Offline(
+                setup_account_add_offline::Message::Advanced(true),
+            )),
+            &shared,
+        );
+        assert!(flow.offline.advanced);
+        assert!(flow.offline.uuid.is_empty());
+        assert!(!flow.offline.uuid_invalid);
+
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Offline(
+                setup_account_add_offline::Message::Uuid("not-a-uuid".to_owned()),
+            )),
+            &shared,
+        );
+        assert!(flow.offline.uuid_invalid);
+        assert!(!flow.offline.can_submit);
+
+        let custom_uuid = Uuid::new_v4().to_string();
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Offline(
+                setup_account_add_offline::Message::Uuid(custom_uuid.clone()),
+            )),
+            &shared,
+        );
+        assert!(!flow.offline.uuid_invalid);
+        assert!(flow.offline.can_submit);
+        assert_eq!(flow.offline.uuid, custom_uuid);
+
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Offline(
+                setup_account_add_offline::Message::Advanced(false),
+            )),
+            &shared,
+        );
+        assert!(!flow.offline.advanced);
+        assert!(!flow.offline.uuid_invalid);
+        assert!(flow.offline.can_submit);
+        assert_eq!(
+            flow.offline.uuid,
+            get_uuid_from_username("Steve").to_string()
+        );
+    }
+
+    #[test]
+    fn yggdrasil_server_lookup_credentials_and_profile_selection() {
+        let shared = shared();
+        let mut flow = SetupAccountFlow::new();
+        switch_service(&mut flow, Service::Yggdrasil, &shared);
+
+        assert_eq!(flow.service, Service::Yggdrasil);
+        assert_eq!(flow.yggdrasil.view, YggdrasilView::Form);
+        assert!(!flow.yggdrasil.can_submit);
+
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Yggdrasil(
+                setup_account_add_yggdrasil::Message::ApiRoot(
+                    "https://auth.example.invalid/api".to_owned(),
+                ),
+            )),
+            &shared,
+        );
+        let generation = flow.yggdrasil.server_generation;
+        assert!(!flow.yggdrasil.can_submit);
+
+        // Stale lookup generation is ignored.
+        let _ = flow.update(
+            Message::ServerLookup {
+                generation: generation.wrapping_sub(1),
+                name: Some("Stale Server".to_owned()),
+            },
+            &shared,
+        );
+        assert!(flow.yggdrasil.server_name.is_empty());
+
+        let _ = flow.update(
+            Message::ServerLookup {
+                generation,
+                name: Some("Example Auth".to_owned()),
+            },
+            &shared,
+        );
+        assert_eq!(flow.yggdrasil.server_name, "Example Auth");
+
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Yggdrasil(
+                setup_account_add_yggdrasil::Message::Username("player@example.invalid".to_owned()),
+            )),
+            &shared,
+        );
+        assert!(!flow.yggdrasil.can_submit);
+
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Yggdrasil(
+                setup_account_add_yggdrasil::Message::Password("secret".to_owned()),
+            )),
+            &shared,
+        );
+        assert!(flow.yggdrasil.can_submit);
+
+        // Failed authentication moves to the error view and Back returns to the form.
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Yggdrasil(
+                setup_account_add_yggdrasil::Message::Submit,
+            )),
+            &shared,
+        );
+        assert_eq!(flow.yggdrasil.view, YggdrasilView::Processing);
+        let flow_id = flow.flow;
+
+        let _ = flow.update(
+            Message::YggdrasilAuthenticated {
+                flow: flow_id,
+                result: Err(YggdrasilFailure::Server("bad password".to_owned())),
+            },
+            &shared,
+        );
+        assert_eq!(flow.yggdrasil.view, YggdrasilView::Error);
+        assert!(flow.yggdrasil.error.contains("bad password"));
+
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Yggdrasil(
+                setup_account_add_yggdrasil::Message::Back,
+            )),
+            &shared,
+        );
+        assert_eq!(flow.yggdrasil.view, YggdrasilView::Form);
+
+        // Multiple unbound profiles open the chooser.
+        let profiles = vec![
+            Profile {
+                id: Uuid::new_v4(),
+                name: "First".to_owned(),
+                properties: None,
+            },
+            Profile {
+                id: Uuid::new_v4(),
+                name: "Second".to_owned(),
+                properties: None,
+            },
+        ];
+        let flow_id = flow.flow;
+        let _ = flow.update(
+            Message::YggdrasilAuthenticated {
+                flow: flow_id,
+                result: Ok(YggAuth {
+                    access_token: "access".to_owned(),
+                    client_token: "client".to_owned(),
+                    available_profiles: profiles,
+                    selected_profile: None,
+                }),
+            },
+            &shared,
+        );
+        assert_eq!(flow.yggdrasil.view, YggdrasilView::Profiles);
+        assert_eq!(flow.yggdrasil.profiles.len(), 2);
+        assert!(!flow.yggdrasil.has_selection);
+        assert!(flow.yggdrasil.pending.is_some());
+
+        // Mark second profile as already added to verify it cannot be toggled.
+        flow.yggdrasil.profiles[1].added = true;
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Yggdrasil(
+                setup_account_add_yggdrasil::Message::ToggleProfile(1),
+            )),
+            &shared,
+        );
+        assert!(!flow.yggdrasil.profiles[1].selected);
+        assert!(!flow.yggdrasil.has_selection);
+
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Yggdrasil(
+                setup_account_add_yggdrasil::Message::ToggleProfile(0),
+            )),
+            &shared,
+        );
+        assert!(flow.yggdrasil.profiles[0].selected);
+        assert!(flow.yggdrasil.has_selection);
+
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Yggdrasil(
+                setup_account_add_yggdrasil::Message::ToggleProfile(0),
+            )),
+            &shared,
+        );
+        assert!(!flow.yggdrasil.profiles[0].selected);
+        assert!(!flow.yggdrasil.has_selection);
+    }
+
+    #[test]
+    fn microsoft_service_switching_cancellation_and_reset() {
+        let shared = shared();
+        let mut flow = SetupAccountFlow::new();
+        assert_eq!(flow.service, Service::Microsoft);
+        assert_eq!(flow.microsoft.view, MicrosoftView::AuthCode);
+
+        // Progress event moves Microsoft into Processing, freezing service switches.
+        let flow_id = flow.flow;
+        let _ = flow.update(
+            Message::MicrosoftEvent {
+                flow: flow_id,
+                event: LoginEvent::XboxAuthenticate,
+            },
+            &shared,
+        );
+        assert_eq!(flow.microsoft.view, MicrosoftView::Processing);
+        assert_eq!(
+            flow.microsoft.progress,
+            Some(LoginProgress::XboxAuthenticate)
+        );
+
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Select(Service::Offline)),
+            &shared,
+        );
+        assert_eq!(
+            flow.service,
+            Service::Microsoft,
+            "service selector stays frozen while Microsoft login is processing"
+        );
+
+        // Closing mid-flow cancels it, returns Microsoft to AuthCode, and ignores stale replies.
+        flow.close();
+        assert_eq!(flow.microsoft.view, MicrosoftView::AuthCode);
+        assert_eq!(flow.microsoft.progress, None);
+
+        let _ = flow.update(
+            Message::MicrosoftFinished {
+                flow: flow_id,
+                result: MicrosoftResult::Error("stale error".to_owned()),
+            },
+            &shared,
+        );
+        assert_eq!(flow.microsoft.view, MicrosoftView::AuthCode);
+        assert!(flow.microsoft.error.is_empty());
+
+        // Switching service when idle updates service and cancels any prior flow.
+        let before_switch = flow.flow;
+        let _ = flow.update(
+            Message::Component(setup_account_add::Message::Select(Service::Offline)),
+            &shared,
+        );
+        assert_eq!(flow.service, Service::Offline);
+        assert_ne!(flow.flow, before_switch);
+
+        // Reset restores initial service and clears subpage state.
+        flow.reset();
+        assert_eq!(flow.service, Service::Microsoft);
+        assert_eq!(flow.microsoft.view, MicrosoftView::AuthCode);
+        assert!(flow.offline.username.is_empty());
+        assert!(flow.yggdrasil.api_root.is_empty());
+    }
+
+    #[test]
+    fn message_debug_prints_variant_and_redacts_tokens() {
+        let auth = YggAuth {
+            access_token: "super-secret-access-token".to_owned(),
+            client_token: "super-secret-client-token".to_owned(),
+            available_profiles: Vec::new(),
+            selected_profile: None,
+        };
+        let message = Message::YggdrasilAuthenticated {
+            flow: 42,
+            result: Ok(auth),
+        };
+        let formatted = format!("{message:?}");
+
+        assert!(formatted.contains("YggdrasilAuthenticated"), "{formatted}");
+        assert!(formatted.contains("42"), "{formatted}");
+        assert!(
+            !formatted.contains("super-secret-access-token"),
+            "{formatted}"
+        );
+        assert!(
+            !formatted.contains("super-secret-client-token"),
+            "{formatted}"
+        );
+    }
 }

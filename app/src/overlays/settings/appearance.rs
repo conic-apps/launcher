@@ -57,11 +57,6 @@ impl<'a> SettingsAppearance<'a> {
         }
     }
 
-    pub fn config(mut self, config: AppearanceConfig<'a>) -> Self {
-        self.config = config;
-        self
-    }
-
     /// The four theme previews, in [`theme_row::THEMES`] order.
     pub fn previews(mut self, previews: [Option<image::Handle>; 4]) -> Self {
         self.previews = previews;

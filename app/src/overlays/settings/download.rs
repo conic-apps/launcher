@@ -97,18 +97,6 @@ impl<'a> SettingsDownload<'a> {
         }
     }
 
-    /// Also recomputes the thumb position from the stored rate.
-    pub fn config(mut self, config: DownloadConfig<'a>) -> Self {
-        self.config = config;
-        self.speed_step = speed_index(config.max_download_speed);
-        self
-    }
-
-    /// The rung the thumb sits on.
-    pub fn speed_step(&self) -> usize {
-        self.speed_step
-    }
-
     /// The rung as the row and the slider's own label both read it.
     pub fn speed_readout(&self) -> String {
         if self.speed_step == UNLIMITED_STEP {

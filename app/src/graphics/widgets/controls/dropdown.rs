@@ -15,7 +15,7 @@ use std::rc::Rc;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::svg::{Renderer as _, Svg as SvgImage};
+use iced::advanced::svg::Svg as SvgImage;
 use iced::advanced::text::Wrapping;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget};
@@ -89,7 +89,6 @@ pub struct DropdownSelect<'a, Message> {
     tokens: Tokens,
     options: &'a [DropdownOption],
     placeholder: &'a str,
-    select_width: f32,
     value: &'a str,
     opened: bool,
     on_action: Rc<dyn Fn(DropdownAction) -> Message + 'a>,
@@ -107,7 +106,6 @@ impl<'a, Message> DropdownSelect<'a, Message> {
             tokens,
             options,
             placeholder: "",
-            select_width: SELECT_WIDTH,
             value: "",
             opened: false,
             on_action: Rc::new(on_action),
@@ -118,12 +116,6 @@ impl<'a, Message> DropdownSelect<'a, Message> {
     /// follow-system placeholder value.
     pub fn placeholder(mut self, placeholder: &'a str) -> Self {
         self.placeholder = placeholder;
-        self
-    }
-
-    /// The field width.
-    pub fn select_width(mut self, width: f32) -> Self {
-        self.select_width = width;
         self
     }
 
@@ -182,7 +174,7 @@ impl<'a, Message> DropdownSelect<'a, Message> {
 
         DropdownTrigger::field(
             tokens,
-            Length::Fixed(self.select_width),
+            Length::Fixed(SELECT_WIDTH),
             HEIGHT,
             self.opened,
             content,

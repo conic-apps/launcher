@@ -45,7 +45,6 @@ const ROWS_SPACING: f32 = 8.0;
 const CHIP_HEIGHT: f32 = 20.0;
 const CHIP_PADDING_X: f32 = 8.0;
 const CHIP_SIZE: f32 = 12.0;
-const CHIP_RADIUS: f32 = 999.0;
 const CHIP_SPACING: f32 = 6.0;
 const ROW_SPACING: f32 = 10.0;
 
@@ -122,7 +121,6 @@ pub struct NewsFilterRow<'a, Message> {
     tokens: Tokens,
     row_key: FilterRow,
     chips: &'a [NewsChip],
-    row_height: f32,
     /// The width the chips wrap inside. Zero draws them on one line, which is
     /// what a caller that never set it gets.
     available_width: f32,
@@ -136,14 +134,8 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
             row_key,
             chips: &[],
             available_width: 0.0,
-            row_height: CHIP_HEIGHT,
             on_clicked: None,
         }
-    }
-
-    pub fn row_key(mut self, row_key: FilterRow) -> Self {
-        self.row_key = row_key;
-        self
     }
 
     pub fn chips(mut self, chips: &'a [NewsChip]) -> Self {
@@ -154,11 +146,6 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
     /// The width the chips wrap inside. Zero keeps them on one line.
     pub fn available_width(mut self, available_width: f32) -> Self {
         self.available_width = available_width;
-        self
-    }
-
-    pub fn row_height(mut self, row_height: f32) -> Self {
-        self.row_height = row_height;
         self
     }
 
@@ -344,13 +331,6 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
         self
     }
 
-    pub fn row_heights(mut self, type_height: f32, year_height: f32, month_height: f32) -> Self {
-        self.type_row = self.type_row.row_height(type_height);
-        self.year_row = self.year_row.row_height(year_height);
-        self.month_row = self.month_row.row_height(month_height);
-        self
-    }
-
     /// The chip-clicked callback.
     pub fn on_chip_clicked(mut self, on_clicked: impl Fn(FilterRow, &str) -> Message + 'a) -> Self
     where
@@ -504,15 +484,11 @@ fn fade(mut color: Color, alpha: f32) -> Color {
     color
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Message {
-    Input(String),
-    Search,
+enum Message {
     /// A filter chip was pressed.
-    ChipClicked {
-        row: FilterRow,
-        value: String,
-    },
+    ChipClicked,
 }
 
 #[cfg(test)]
@@ -536,10 +512,7 @@ mod tests {
         let chips = [NewsChip::new("2024", "2024")];
         let row = NewsFilterRow::<Message>::new(Tokens::default(), FilterRow::Year)
             .chips(&chips)
-            .on_clicked(|row, value| Message::ChipClicked {
-                row,
-                value: value.to_owned(),
-            });
+            .on_clicked(|_row, _value| Message::ChipClicked);
 
         assert_eq!(row.row_key, FilterRow::Year);
     }

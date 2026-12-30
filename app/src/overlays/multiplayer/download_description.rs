@@ -59,6 +59,7 @@ impl MultiplayerDownloadDescription {
     }
 
     /// The width the panel gives the screen, which the two buttons split.
+    #[cfg(test)]
     pub fn content_width(mut self, content_width: f32) -> Self {
         self.content_width = content_width;
         self

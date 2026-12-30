@@ -30,7 +30,7 @@ pub use account_details_capes::{AccountDetailsCapes, CapeItem};
 pub use account_details_danger::AccountDetailsDanger;
 pub use account_details_empty::AccountDetailsEmpty;
 pub use account_details_graph::{AccountDay, AccountDetailsGraph, AccountMonthLabel};
-pub use account_details_summary::{AccountDetailsSummary, DetailItem};
+pub use account_details_summary::AccountDetailsSummary;
 
 const BAND_HEIGHT: f32 = 52.0;
 const BAND_TINT: f32 = 0.82;
@@ -113,16 +113,7 @@ impl<'a> AccountDetails<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        self.build_view(tokens, self.panel_size)
-    }
-
-    /// The overlay drawn at `panel_size`, for a caller that measures the panel
-    /// itself.
-    pub fn view_in(&self, tokens: Tokens, panel_size: Size) -> Element<'static, Message> {
-        self.build_view(tokens, Some(panel_size))
-    }
-
-    fn build_view(&self, tokens: Tokens, panel_size: Option<Size>) -> Element<'static, Message> {
+        let panel_size = self.panel_size;
         let band = container(
             row![
                 AppIcon::new(tokens, "person-circle-outline").size(BAND_ICON),

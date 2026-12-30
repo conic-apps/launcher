@@ -18,8 +18,6 @@
 //! so the channel is drained on the event loop; [`Notifications::push`] is where
 //! a notice lands once it has crossed.
 
-#![allow(dead_code)]
-
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -28,7 +26,9 @@ use iced::{Subscription, Task};
 use shared::notification::{Notice, NoticeAction, NoticeKind, NoticeSink};
 use shared::task::{TaskKind, TaskTarget};
 
-use crate::overlays::notifications::{CLEAR_LEAVE, CLEAR_STAGGER, PREVIEW_LEAVE};
+pub(crate) const CLEAR_STAGGER: Duration = Duration::from_millis(40);
+pub(crate) const PREVIEW_LEAVE: Duration = Duration::from_millis(220);
+pub(crate) const CLEAR_LEAVE: Duration = Duration::from_millis(220);
 
 /// Notices posted from any thread wait here for the event loop to drain them.
 static POSTED: Mutex<VecDeque<Notice>> = Mutex::new(VecDeque::new());
@@ -69,7 +69,7 @@ pub(crate) fn spawn_startup_notices(config: &config::Config) {
         notices(
             Notice::new(NoticeKind::UpdateApplied)
                 .with_arg(version)
-                .on_click(move || open_url(&url)),
+                .on_click(move || crate::support::process::open_url(&url)),
         );
     }
 
@@ -108,7 +108,7 @@ pub(crate) fn spawn_startup_notices(config: &config::Config) {
                                 &language,
                                 &notice_version,
                             );
-                            open_url(&url);
+                            crate::support::process::open_url(&url);
                         }),
                 );
             }
@@ -119,12 +119,6 @@ pub(crate) fn spawn_startup_notices(config: &config::Config) {
 fn release_url(version: &str) -> String {
     let version = version.trim().trim_start_matches(['v', 'V']);
     format!("https://github.com/conic-apps/launcher/releases/tag/v{version}")
-}
-
-fn open_url(url: &str) {
-    if let Err(error) = open::that_detached(url) {
-        log::warn!("failed to open {url}: {error}");
-    }
 }
 
 /// Every posted notice as one wake-up on the event loop.
@@ -210,6 +204,7 @@ pub enum Message {
     /// Only the preview goes.
     Expire(u64),
     /// Every preview goes, every card stays.
+    #[cfg(test)]
     ExpireAll,
     /// Clear all was pressed; the stagger starts.
     ClearAll,
@@ -280,6 +275,7 @@ impl Notifications {
     }
 
     /// The count the panel's heading draws beside its title.
+    #[cfg(test)]
     pub fn count(&self) -> usize {
         self.items.len()
     }
@@ -374,6 +370,7 @@ impl Notifications {
 
                 Task::none()
             }
+            #[cfg(test)]
             Message::ExpireAll => {
                 self.previews.clear();
 
@@ -595,95 +592,6 @@ fn icon(kind: NoticeKind) -> String {
         NoticeKind::Custom => "bell",
     }
     .to_owned()
-}
-
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-
-impl Overlays {
-    /// The notification centre's press.
-    ///
-    /// A task's cancel is the task binding's — it owns the confirmation — so the
-    /// centre reports it and the shell does not answer it here.
-    pub(crate) fn notice(
-        &mut self,
-        message: crate::overlays::notifications::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        use crate::overlays::notifications::Message as Centre;
-        use crate::services::notifications::Message as Binding;
-
-        match message {
-            Centre::TaskActivate(id) => {
-                crate::services::tasks::expire_preview(&mut *cx.shared, id);
-
-                match cx.services.tasks.activate(id) {
-                    Some(target) => self.activate_task_target(target, cx),
-                    None => Task::none(),
-                }
-            }
-            Centre::TaskDeadline(id) => {
-                crate::services::tasks::close_preview(&mut *cx.shared, id);
-
-                Task::none()
-            }
-            Centre::TaskExpireToast(id) => {
-                crate::services::tasks::expire_preview(&mut *cx.shared, id);
-
-                Task::none()
-            }
-            Centre::NotificationDeadline(id) => cx
-                .services
-                .notifications
-                .update(Binding::Deadline(id))
-                .map(ShellMessage::Notifications),
-            Centre::TaskCancel(id) => match shared::task::TaskId::try_from(id) {
-                Ok(task_id) => self.cancel_task(task_id, cx),
-                Err(_) => Task::none(),
-            },
-            Centre::NotificationActivate(id) => {
-                let activated = cx
-                    .services
-                    .notifications
-                    .update(Binding::Activate(id))
-                    .map(ShellMessage::Notifications);
-                let expired = cx
-                    .services
-                    .notifications
-                    .update(Binding::Expire(id))
-                    .map(ShellMessage::Notifications);
-                self.crash.activated();
-
-                Task::batch([activated, expired])
-            }
-            other => {
-                let converted = match other {
-                    Centre::Close => Some(Binding::Close),
-                    Centre::ClearAll => Some(Binding::ClearAll),
-                    Centre::NotificationExpire(id) => Some(Binding::Expire(id)),
-                    Centre::NotificationDismiss(id) => Some(Binding::Dismiss(id)),
-                    Centre::NotificationFall(id) => Some(Binding::Fall(id)),
-                    Centre::NotificationFallDone(id) => Some(Binding::FallDone(id)),
-                    Centre::NotificationActivate(_)
-                    | Centre::TaskActivate(_)
-                    | Centre::TaskCancel(_)
-                    | Centre::TaskDeadline(_)
-                    | Centre::TaskExpireToast(_)
-                    | Centre::NotificationDeadline(_) => None,
-                };
-
-                match converted {
-                    Some(message) => cx
-                        .services
-                        .notifications
-                        .update(message)
-                        .map(ShellMessage::Notifications),
-                    None => Task::none(),
-                }
-            }
-        }
-    }
 }
 
 #[cfg(test)]

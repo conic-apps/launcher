@@ -39,7 +39,6 @@ fn filter_binding(message: crate::overlays::content::filter_panel::Message) -> B
         Filter::ChipClicked(value) => Binding::ChipClicked(value),
         Filter::VersionPagePrev => Binding::VersionPagePrev,
         Filter::VersionPageNext => Binding::VersionPageNext,
-        Filter::ChipMeasured(_, _) => Binding::Search,
     }
 }
 
@@ -355,9 +354,6 @@ pub fn view<'a>(
                         }
                         markdown_body::Message::SectionToggled(index) => {
                             details_panel::Message::SectionToggled(index)
-                        }
-                        markdown_body::Message::Resized(_) => {
-                            details_panel::Message::SectionToggled(usize::MAX)
                         }
                     }),
             );

@@ -2,16 +2,13 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The app's log sink: stdout in a debug build, a rotating file (50 kB, ten
-//! files, under `<data>/logs`) in a release build, and the newest records kept in
-//! memory for the crash report.
+//! The app's log sink: stdout in a debug build, and a rotating file (50 kB, ten
+//! files, under `<data>/logs`) in a release build.
 
 use std::{
-    collections::VecDeque,
     fs::{self, OpenOptions},
     io::{self, Write},
     path::{Path, PathBuf},
-    sync::{LazyLock, Mutex, PoisonError},
 };
 
 use chrono::Local;
@@ -22,16 +19,6 @@ use storage::LOCATIONS;
 const FILE_NAME: &str = "conic-launcher";
 
 const MAX_FILE_SIZE: u64 = 50_000;
-
-pub(crate) fn log_path(directory: &Path) -> PathBuf {
-    directory.join(format!("{FILE_NAME}.log"))
-}
-
-/// Records the crash report embeds.
-const RECENT_LINES: usize = 1_000;
-
-static RECENT: LazyLock<Mutex<VecDeque<String>>> =
-    LazyLock::new(|| Mutex::new(VecDeque::with_capacity(RECENT_LINES)));
 
 /// Files kept in the folder, the active one included.
 const KEEP: usize = 10;
@@ -185,14 +172,6 @@ impl io::Write for FileLog {
 fn format_record(buffer: &mut Formatter, record: &Record) -> std::io::Result<()> {
     let now = Local::now();
     let style = buffer.default_level_style(record.level());
-    let plain = format!(
-        "{} - {:<5} / {}: {}\n",
-        now.format("%d/%m/%Y %H:%M:%S"),
-        record.level(),
-        record.target(),
-        record.args()
-    );
-    push_recent(&plain);
     // `{style:#}` writes the reset; the newline is ours because this replaces
     // `env_logger`'s formatter.
     buffer.write_fmt(format_args!(
@@ -202,26 +181,6 @@ fn format_record(buffer: &mut Formatter, record: &Record) -> std::io::Result<()>
         record.target(),
         record.args()
     ))
-}
-
-fn push_recent(line: &str) {
-    let mut recent = RECENT.lock().unwrap_or_else(PoisonError::into_inner);
-    if recent.len() == RECENT_LINES {
-        recent.pop_front();
-    }
-    recent.push_back(line.to_string());
-}
-
-/// The newest `lines` records, oldest first, without trailing newlines.
-pub(crate) fn recent(lines: usize) -> String {
-    let recent = RECENT.lock().unwrap_or_else(PoisonError::into_inner);
-    let start = recent.len().saturating_sub(lines);
-    recent
-        .iter()
-        .skip(start)
-        .map(|line| line.trim_end_matches('\n'))
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 /// Installs the logger. `RUST_LOG` overrides the default level.

@@ -16,13 +16,13 @@ use iced::{
 
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::PressableFill;
 use crate::graphics::widgets::{AppIcon, Reveal, ScrollView};
 use crate::overlays::account_add::account_add_microsoft::{self, AccountAddMicrosoft};
 use crate::overlays::account_add::account_add_offline::{self, AccountAddOffline};
 use crate::overlays::account_add::account_add_yggdrasil::{self, AccountAddYggdrasil};
 use crate::overlays::account_add::content_transition::ContentTransition;
 use crate::overlays::account_add::{Page, Service};
-use crate::overlays::pressable_fill::PressableFill;
 
 /// The summary panel's own geometry, so the two surfaces sit in the same place.
 const PANEL_WIDTH: f32 = 320.0;

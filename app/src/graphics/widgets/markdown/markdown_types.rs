@@ -109,20 +109,6 @@ impl Default for MarkdownPalette {
     }
 }
 
-/// The disclosure marker as SVG path data at its own view box.
-///
-/// A view box of zero means the built-in chevron. `MarkdownView` currently always
-/// draws the built-in chevron.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct MdIconPath {
-    /// The path data, in `viewbox` units.
-    pub commands: String,
-    /// The view box the path is authored at.
-    pub viewbox: i32,
-    /// The stroke width, in the same units.
-    pub stroke_width: i32,
-}
-
 fn with_alpha(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color

@@ -28,7 +28,7 @@ pub enum Message {
     /// The window's maximized state changed.
     Maximized(bool),
     /// A Linux frameless resize border press started an edge or corner resize.
-    #[allow(dead_code)] // emitted by Linux's `ResizeBorder` wrapper
+    #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
     DragResize(iced::window::Direction),
     /// iced handed the shell its native window, so the platform hooks can be installed.
     Attached,
@@ -116,6 +116,7 @@ pub fn update(cx: &mut WindowContext<'_>, message: Message) -> Task<ShellMessage
         }),
         Message::Attached => {
             crate::native::install_window_hooks();
+            crate::native::sync_theme(cx.shared.tokens);
 
             Task::none()
         }
@@ -267,11 +268,14 @@ fn title_bar_message(cx: &mut WindowContext<'_>, inner: title_bar::Message) -> T
             } else {
                 let height =
                     (cx.shared.window_size.height - crate::window::title_bar::HEIGHT).max(0.0);
-                let mut news = std::mem::take(&mut cx.overlays.news);
-                let opened = news.update(crate::overlays::news::controller::Message::Opened);
-                let resized =
-                    news.update(crate::overlays::news::controller::Message::Resized(height));
-                cx.overlays.news = news;
+                let opened = cx
+                    .overlays
+                    .news
+                    .update(crate::overlays::news::controller::Message::Opened);
+                let resized = cx
+                    .overlays
+                    .news
+                    .update(crate::overlays::news::controller::Message::Resized(height));
 
                 let reset = iced::widget::operation::scroll_to(
                     iced::widget::Id::new(crate::overlays::news::news_panel::SCROLL_ID),

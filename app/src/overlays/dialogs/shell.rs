@@ -101,15 +101,6 @@ impl<'a, Message> Dialog<'a, Message> {
         self
     }
 
-    /// What a body may ask the panel to be.
-    pub fn content_width(&self) -> f32 {
-        self.dialog_width - PADDING * 2.0 - BORDER * 2.0
-    }
-
-    pub fn content_height(&self) -> f32 {
-        self.dialog_height - PADDING * 2.0 - BORDER * 2.0
-    }
-
     pub fn view(self) -> Element<'a, Message>
     where
         Message: Clone + 'a,

@@ -182,6 +182,7 @@ impl TaskCenter {
     ///
     /// Lets a surface ask “is this instance already installing?” without keeping
     /// a second copy of the registry.
+    #[cfg(test)]
     pub(crate) fn active_on(&self, kind: TaskKind, instance_id: &str) -> Option<TaskSnapshot> {
         let inner = self.lock();
         let mut matches: Vec<&Record> = inner
@@ -307,6 +308,7 @@ impl TaskCenter {
     }
 
     /// Returns the tasks that are still active, queued ones included.
+    #[cfg(test)]
     pub(crate) fn snapshot(&self) -> Vec<TaskSnapshot> {
         let inner = self.lock();
         let mut tasks: Vec<_> = inner.tasks.values().map(|r| r.snapshot.clone()).collect();

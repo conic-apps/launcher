@@ -2,56 +2,20 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Resolving and downloading a project into an instance, and copying files the user already has into its content folder.
+//! Resolving and downloading a project into an instance.
 
 use std::path::{Path, PathBuf};
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use download::progress::{DownloadSnapshot, DownloadState};
 use shared::task::{TaskProgress, TaskStage};
 
-use crate::overlays::content::model::{LoaderKind, OpenDetail, Platform, RemoteKind};
+#[cfg(test)]
+use crate::overlays::content::model::LoaderKind;
+use crate::overlays::content::model::{OpenDetail, Platform};
 use crate::overlays::content::versions::RemoteVersion;
 use crate::services::tasks::center::TaskHandle;
-
-/// Copies files the user already has into an instance's `kind` folder, one at a
-/// time so the card's progress follows the files that have landed.
-pub(crate) async fn install_local(
-    instance_id: &str,
-    kind: content::kind::ContentKind,
-    files: Vec<PathBuf>,
-    task: TaskHandle,
-) -> Result<(), String> {
-    let total = files.len() as u32;
-    task.update(
-        TaskStage::Copying,
-        TaskProgress::Steps {
-            completed: 0,
-            total,
-        },
-    );
-    for (index, source) in files.into_iter().enumerate() {
-        // A jar is read and written whole; the event loop must not wait for it.
-        let destination = crate::support::runtime::spawn_blocking({
-            let instance_id = instance_id.to_string();
-            move || content::local::install_file(&instance_id, kind, &source)
-        })
-        .await
-        .map_err(|error| error.to_string())?
-        .map_err(|error| error.to_string())?;
-        log::info!("installed {}", destination.display());
-        task.update(
-            TaskStage::Copying,
-            TaskProgress::Steps {
-                completed: index as u32 + 1,
-                total,
-            },
-        );
-    }
-    task.update(TaskStage::Finalizing, TaskProgress::Indeterminate);
-    Ok(())
-}
 
 /// Downloads a specific user-chosen [`RemoteVersion`] into the instance.
 ///
@@ -284,240 +248,6 @@ async fn resolve_download_url(
     }
 }
 
-/// Resolves the project's best file for the instance's runtime and downloads it.
-#[allow(dead_code)]
-pub(crate) async fn install(
-    instance_id: &str,
-    detail: &OpenDetail,
-    task: TaskHandle,
-) -> Result<(), String> {
-    task.update(TaskStage::Preparing, TaskProgress::Indeterminate);
-
-    let runtime = instance::get_instance_by_id(instance_id)
-        .await
-        .map(|instance| instance.config.runtime);
-    // An empty Minecraft string means unset.
-    let minecraft = runtime
-        .as_ref()
-        .map(|runtime| runtime.minecraft.clone())
-        .filter(|minecraft| !minecraft.is_empty());
-    let loader = runtime
-        .as_ref()
-        .and_then(|runtime| runtime.mod_loader_type.as_ref())
-        .map(|loader| loader.to_string().to_lowercase());
-
-    let folder = detail
-        .kind
-        .folder()
-        .ok_or_else(|| "modpacks must be imported as instances".to_owned())?;
-    let target_dir = storage::LOCATIONS
-        .instances
-        .get_instance_root(instance_id)
-        .join(folder);
-
-    let (download_task, version_id) = match detail.platform {
-        Platform::Modrinth => {
-            modrinth_install_task(detail, minecraft.as_deref(), loader.as_deref(), &target_dir)
-                .await?
-        }
-        Platform::CurseForge => {
-            curseforge_install_task(detail, minecraft.as_deref(), loader.as_deref(), &target_dir)
-                .await?
-        }
-    };
-
-    std::fs::create_dir_all(&target_dir).map_err(|error| error.to_string())?;
-    let progress = DownloadState::default();
-    let reporter = shared::ChangeReporter::new({
-        let task = task.clone();
-        let sink: shared::Sink<DownloadSnapshot> = std::sync::Arc::new(move |snapshot| {
-            let (stage, progress) = crate::services::tasks::progress::download(&snapshot);
-            task.update(stage, progress);
-        });
-        sink
-    });
-    download::progress::watch(
-        &progress,
-        |snapshot| reporter.report(snapshot),
-        download::download(&download_task, &progress),
-    )
-    .await
-    .map_err(|error| error.to_string())?;
-
-    task.update(TaskStage::Finalizing, TaskProgress::Indeterminate);
-
-    // The download knows the exact version it chose. Recording it now lets the
-    // detail panel name it before the next folder scan.
-    if let Some(kind) = detail.kind.content_kind() {
-        let scope = content::remote::ContentScope::new(instance_id, kind);
-        content::remote::record_installed(
-            &scope,
-            detail.platform.api(),
-            &detail.id,
-            version_id.as_deref(),
-            None,
-            &download_task.file,
-        )
-        .await;
-    }
-
-    // The new file is on disk but nothing has read it yet. The caller
-    // invalidates this kind's cache entry, so the re-read that follows is the
-    // first thing to open the jar.
-    Ok(())
-}
-
-/// The download of a Modrinth project: its compatible version's primary file.
-pub(crate) async fn modrinth_install_task(
-    detail: &OpenDetail,
-    minecraft: Option<&str>,
-    loader: Option<&str>,
-    target_dir: &Path,
-) -> Result<(download::DownloadTask, Option<String>), String> {
-    let compatible = compatible_loader_keys(loader, minecraft);
-    let params = modrinth::ListProjectVersionsParams {
-        loaders: (detail.kind.has_loaders() && !compatible.is_empty())
-            .then(|| serde_json::to_string(&compatible).unwrap_or_default()),
-        game_versions: minecraft
-            .map(|minecraft| serde_json::to_string(&[minecraft]).unwrap_or_default()),
-        featured: None,
-        include_changelog: None,
-    };
-    let versions = modrinth::list_project_versions(&detail.id, &params)
-        .await
-        .map_err(|error| error.to_string())?;
-    let versions = versions.as_array().cloned().unwrap_or_default();
-    let version = pick_modrinth_version(&versions, minecraft, loader)
-        .ok_or("no compatible Modrinth version")?;
-    let file = version
-        .get("files")
-        .and_then(Value::as_array)
-        .and_then(|files| {
-            files
-                .iter()
-                .find(|file| file.get("primary").and_then(Value::as_bool) == Some(true))
-                .or_else(|| files.first())
-        })
-        .ok_or("no downloadable file")?;
-    let version_id = version
-        .get("id")
-        .and_then(Value::as_str)
-        .map(str::to_string);
-    Ok((
-        make_task(
-            file.get("url")
-                .and_then(Value::as_str)
-                .ok_or("no download url")?,
-            &target_dir.join(
-                file.get("filename")
-                    .and_then(Value::as_str)
-                    .ok_or("no file name")?,
-            ),
-            file.get("size").and_then(Value::as_u64),
-            file.pointer("/hashes/sha512")
-                .and_then(Value::as_str)
-                .map(str::to_string),
-            download::DownloadTaskType::ModrinthMod,
-        ),
-        version_id,
-    ))
-}
-
-/// The download of a CurseForge mod: its first available file.
-pub(crate) async fn curseforge_install_task(
-    detail: &OpenDetail,
-    minecraft: Option<&str>,
-    loader: Option<&str>,
-    target_dir: &Path,
-) -> Result<(download::DownloadTask, Option<String>), String> {
-    let mod_id: i64 = detail
-        .id
-        .parse()
-        .map_err(|_| "not a CurseForge mod id".to_string())?;
-    let mut files = Vec::new();
-    let loader_types: Vec<Option<i64>> = if detail.kind.has_loaders() {
-        let types: Vec<i64> = compatible_loader_keys(loader, minecraft)
-            .into_iter()
-            .filter_map(curseforge_loader_type)
-            .collect();
-        if types.is_empty() {
-            vec![None]
-        } else {
-            types.into_iter().map(Some).collect()
-        }
-    } else {
-        vec![None]
-    };
-    for loader_type in loader_types {
-        let mut params = json!({});
-        let object = params.as_object_mut().expect("just built");
-        if let Some(minecraft) = minecraft {
-            object.insert("gameVersion".into(), json!(minecraft));
-        }
-        if let Some(loader) = loader_type {
-            object.insert("modLoaderType".into(), json!(loader));
-        }
-        let response = curseforge::get_mod_files(mod_id, &params)
-            .await
-            .map_err(|error| error.to_string())?;
-        let candidate_files = response
-            .get("data")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        if !candidate_files.is_empty() {
-            files = candidate_files;
-            break;
-        }
-    }
-    let file = files
-        .iter()
-        .find(|file| file.get("isAvailable").and_then(Value::as_bool) == Some(true))
-        .or_else(|| files.first())
-        .ok_or("no compatible CurseForge file")?;
-    let file_id = file.get("id").and_then(Value::as_i64).ok_or("no file id")?;
-    let url = match file.get("downloadUrl").and_then(Value::as_str) {
-        Some(url) if !url.is_empty() => url.to_string(),
-        // `downloadUrl` is null for some files and the API has a separate
-        // endpoint for those.
-        _ => curseforge::get_mod_file_download_url(mod_id, file_id)
-            .await
-            .map_err(|error| error.to_string())?
-            .get("data")
-            .and_then(Value::as_str)
-            .ok_or("no download url")?
-            .to_string(),
-    };
-    let sha1 = file
-        .get("hashes")
-        .and_then(Value::as_array)
-        .and_then(|hashes| {
-            hashes
-                .iter()
-                .find(|hash| hash.get("algo").and_then(Value::as_i64) == Some(1))
-        })
-        .and_then(|hash| hash.get("value").and_then(Value::as_str))
-        .map(str::to_string);
-    Ok((
-        make_task(
-            &url,
-            &target_dir.join(
-                file.get("fileName")
-                    .and_then(Value::as_str)
-                    .ok_or("no file name")?,
-            ),
-            file.get("fileLength").and_then(Value::as_u64),
-            sha1,
-            download::DownloadTaskType::CurseforgeMod,
-        ),
-        Some(file_id.to_string()),
-    ))
-}
-
-fn curseforge_loader_type(loader: &str) -> Option<i64> {
-    LoaderKind::from_key(loader).and_then(LoaderKind::curseforge_type)
-}
-
 pub(crate) fn make_task(
     url: &str,
     file: &Path,
@@ -540,6 +270,7 @@ pub(crate) fn make_task(
     }
 }
 
+#[cfg(test)]
 fn compatible_loader_keys<'a>(loader: Option<&'a str>, minecraft: Option<&str>) -> Vec<&'a str> {
     let Some(loader) = loader else {
         return Vec::new();
@@ -558,6 +289,7 @@ fn compatible_loader_keys<'a>(loader: Option<&'a str>, minecraft: Option<&str>) 
 /// compatible fallback loader) and Minecraft version, falling back to the first
 /// that has a file at all. An empty loader/version list on the version means
 /// "no constraint".
+#[cfg(test)]
 pub(crate) fn pick_modrinth_version<'a>(
     versions: &'a [Value],
     minecraft: Option<&str>,

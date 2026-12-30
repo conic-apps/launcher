@@ -231,6 +231,7 @@ impl<'a> AudioVisualizer<'a> {
     }
 
     /// The container width divided by this is the bar count.
+    #[cfg(test)]
     pub fn min_bar_width(mut self, min_bar_width: f32) -> Self {
         self.min_bar_width = min_bar_width;
         self
@@ -472,7 +473,7 @@ impl<'a> From<Bars<'a>> for Element<'a, Message> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AudioVisualizer, BarLevels, MAX_BAR_COUNT, MIN_BAR_COUNT};
+    use super::{AudioVisualizer, MAX_BAR_COUNT, MIN_BAR_COUNT};
     use crate::graphics::Tokens;
     use iced::{Element, Length};
 

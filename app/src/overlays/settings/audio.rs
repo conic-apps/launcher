@@ -44,11 +44,6 @@ impl SettingsAudio {
         Self { config }
     }
 
-    pub fn config(mut self, config: AudioConfig) -> Self {
-        self.config = config;
-        self
-    }
-
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
         let music = SettingItem::new(tokens, audio::enable_background_music())
             .group_first(true)

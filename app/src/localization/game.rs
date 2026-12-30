@@ -4,187 +4,12 @@
 
 //! The game screen: instances, the summary, the quick-join panel and the footer
 
-/// DetailBody strings.
-pub mod detail_body {
-    use super::super::{Lang, active, pick};
-
-    pub fn add_to_favorites() -> &'static str {
-        pick(&TABLE_ADD_TO_FAVORITES, active())
-    }
-
-    pub fn add_to_favorites_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADD_TO_FAVORITES, lang)
-    }
-
-    static TABLE_ADD_TO_FAVORITES: [&str; Lang::COUNT] = [
-        "添加到收藏夹",            // zh_cn
-        "加入我的最愛",            // zh_tw
-        "お気に入りに追加",        // ja_jp
-        "즐겨찾기에 추가",         // ko_kr
-        "Zu Favoriten hinzufügen", // de_de
-        "Ajouter aux favoris",     // fr_fr
-        "Añadir a favoritos",      // es_es
-        "Adicionar aos favoritos", // pt_br
-        "Добавить в избранное",    // ru_ru
-        "Favorilere ekle",         // tr_tr
-        "Dodaj do ulubionych",     // pl_pl
-        "Add to favorites",        // en_us
-    ];
-
-    pub fn installed() -> &'static str {
-        pick(&TABLE_INSTALLED, active())
-    }
-
-    pub fn installed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALLED, lang)
-    }
-
-    static TABLE_INSTALLED: [&str; Lang::COUNT] = [
-        "已安装：{}",           // zh_cn
-        "已安裝：{}",           // zh_tw
-        "インストール済み：{}", // ja_jp
-        "설치됨: {}",           // ko_kr
-        "Installiert: {}",      // de_de
-        "Installé : {}",        // fr_fr
-        "Instalado: {}",        // es_es
-        "Instalado: {}",        // pt_br
-        "Установлено: {}",      // ru_ru
-        "Kurulu: {}",           // tr_tr
-        "Zainstalowano: {}",    // pl_pl
-        "Installed: {}",        // en_us
-    ];
-
-    pub fn remove_from_favorites() -> &'static str {
-        pick(&TABLE_REMOVE_FROM_FAVORITES, active())
-    }
-
-    pub fn remove_from_favorites_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REMOVE_FROM_FAVORITES, lang)
-    }
-
-    static TABLE_REMOVE_FROM_FAVORITES: [&str; Lang::COUNT] = [
-        "从收藏夹中移除",          // zh_cn
-        "從我的最愛移除",          // zh_tw
-        "お気に入りから削除",      // ja_jp
-        "즐겨찾기에서 제거",       // ko_kr
-        "Aus Favoriten entfernen", // de_de
-        "Retirer des favoris",     // fr_fr
-        "Quitar de favoritos",     // es_es
-        "Remover dos favoritos",   // pt_br
-        "Убрать из избранного",    // ru_ru
-        "Favorilerden kaldır",     // tr_tr
-        "Usuń z ulubionych",       // pl_pl
-        "Remove from favorites",   // en_us
-    ];
-}
-
-/// DetailPill strings.
-pub mod detail_pill {
-    use super::super::{Lang, active, pick};
-
-    pub fn cancel() -> &'static str {
-        pick(&TABLE_CANCEL, active())
-    }
-
-    pub fn cancel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL, lang)
-    }
-
-    static TABLE_CANCEL: [&str; Lang::COUNT] = [
-        "取消",       // zh_cn
-        "取消",       // zh_tw
-        "キャンセル", // ja_jp
-        "취소",       // ko_kr
-        "Abbrechen",  // de_de
-        "Annuler",    // fr_fr
-        "Cancelar",   // es_es
-        "Cancelar",   // pt_br
-        "Отмена",     // ru_ru
-        "İptal",      // tr_tr
-        "Anuluj",     // pl_pl
-        "Cancel",     // en_us
-    ];
-
-    pub fn download() -> &'static str {
-        pick(&TABLE_DOWNLOAD, active())
-    }
-
-    pub fn download_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOAD, lang)
-    }
-
-    static TABLE_DOWNLOAD: [&str; Lang::COUNT] = [
-        "下载",          // zh_cn
-        "下載",          // zh_tw
-        "ダウンロード",  // ja_jp
-        "다운로드",      // ko_kr
-        "Herunterladen", // de_de
-        "Télécharger",   // fr_fr
-        "Descargar",     // es_es
-        "Baixar",        // pt_br
-        "Скачать",       // ru_ru
-        "İndir",         // tr_tr
-        "Pobierz",       // pl_pl
-        "Download",      // en_us
-    ];
-
-    pub fn downloaded() -> &'static str {
-        pick(&TABLE_DOWNLOADED, active())
-    }
-
-    pub fn downloaded_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADED, lang)
-    }
-
-    static TABLE_DOWNLOADED: [&str; Lang::COUNT] = [
-        "已下载",           // zh_cn
-        "已下載",           // zh_tw
-        "ダウンロード済み", // ja_jp
-        "다운로드됨",       // ko_kr
-        "Heruntergeladen",  // de_de
-        "Téléchargé",       // fr_fr
-        "Descargado",       // es_es
-        "Baixado",          // pt_br
-        "Скачано",          // ru_ru
-        "İndirildi",        // tr_tr
-        "Pobrano",          // pl_pl
-        "Downloaded",       // en_us
-    ];
-
-    pub fn remove() -> &'static str {
-        pick(&TABLE_REMOVE, active())
-    }
-
-    pub fn remove_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REMOVE, lang)
-    }
-
-    static TABLE_REMOVE: [&str; Lang::COUNT] = [
-        "删除",      // zh_cn
-        "刪除",      // zh_tw
-        "削除",      // ja_jp
-        "삭제",      // ko_kr
-        "Entfernen", // de_de
-        "Supprimer", // fr_fr
-        "Eliminar",  // es_es
-        "Remover",   // pt_br
-        "Удалить",   // ru_ru
-        "Kaldır",    // tr_tr
-        "Usuń",      // pl_pl
-        "Remove",    // en_us
-    ];
-}
-
 /// GameFooterBar strings.
 pub mod game_footer_bar {
     use super::super::{Lang, active, pick};
 
     pub fn mods() -> &'static str {
         pick(&TABLE_MODS, active())
-    }
-
-    pub fn mods_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MODS, lang)
     }
 
     static TABLE_MODS: [&str; Lang::COUNT] = [
@@ -206,10 +31,6 @@ pub mod game_footer_bar {
         pick(&TABLE_NEW_INSTANCE, active())
     }
 
-    pub fn new_instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NEW_INSTANCE, lang)
-    }
-
     static TABLE_NEW_INSTANCE: [&str; Lang::COUNT] = [
         "创建新实例",        // zh_cn
         "建立新實例",        // zh_tw
@@ -229,10 +50,6 @@ pub mod game_footer_bar {
         pick(&TABLE_RESOURCE_PACKS, active())
     }
 
-    pub fn resource_packs_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RESOURCE_PACKS, lang)
-    }
-
     static TABLE_RESOURCE_PACKS: [&str; Lang::COUNT] = [
         "资源包",               // zh_cn
         "資源包",               // zh_tw
@@ -250,10 +67,6 @@ pub mod game_footer_bar {
 
     pub fn saves() -> &'static str {
         pick(&TABLE_SAVES, active())
-    }
-
-    pub fn saves_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SAVES, lang)
     }
 
     static TABLE_SAVES: [&str; Lang::COUNT] = [
@@ -280,10 +93,6 @@ pub mod game_install_text {
         pick(&TABLE_CHECKING_JAVA_RUNTIME, active())
     }
 
-    pub fn checking_java_runtime_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CHECKING_JAVA_RUNTIME, lang)
-    }
-
     static TABLE_CHECKING_JAVA_RUNTIME: [&str; Lang::COUNT] = [
         "检查 Java 运行环境",                   // zh_cn
         "檢查 Java 執行環境",                   // zh_tw
@@ -303,10 +112,6 @@ pub mod game_install_text {
         pick(&TABLE_DOWNLOADING_JAVA, active())
     }
 
-    pub fn downloading_java_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING_JAVA, lang)
-    }
-
     static TABLE_DOWNLOADING_JAVA: [&str; Lang::COUNT] = [
         "下载 Java {0}/{1}",                  // zh_cn
         "下載 Java {0}/{1}",                  // zh_tw
@@ -322,14 +127,12 @@ pub mod game_install_text {
         "Downloading Java {0}/{1}",           // en_us
     ];
 
+    #[cfg(test)]
     pub fn downloading_dependencies() -> &'static str {
         pick(&TABLE_DOWNLOADING_DEPENDENCIES, active())
     }
 
-    pub fn downloading_dependencies_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING_DEPENDENCIES, lang)
-    }
-
+    #[cfg(test)]
     static TABLE_DOWNLOADING_DEPENDENCIES: [&str; Lang::COUNT] = [
         "下载依赖库",                            // zh_cn
         "下載相依元件",                          // zh_tw
@@ -347,10 +150,6 @@ pub mod game_install_text {
 
     pub fn downloading_installer() -> &'static str {
         pick(&TABLE_DOWNLOADING_INSTALLER, active())
-    }
-
-    pub fn downloading_installer_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING_INSTALLER, lang)
     }
 
     static TABLE_DOWNLOADING_INSTALLER: [&str; Lang::COUNT] = [
@@ -372,10 +171,6 @@ pub mod game_install_text {
         pick(&TABLE_INSTALLING, active())
     }
 
-    pub fn installing_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALLING, lang)
-    }
-
     static TABLE_INSTALLING: [&str; Lang::COUNT] = [
         "安装 {0}",             // zh_cn
         "安裝 {0}",             // zh_tw
@@ -395,10 +190,6 @@ pub mod game_install_text {
         pick(&TABLE_PREPARING_DOWNLOAD, active())
     }
 
-    pub fn preparing_download_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PREPARING_DOWNLOAD, lang)
-    }
-
     static TABLE_PREPARING_DOWNLOAD: [&str; Lang::COUNT] = [
         "准备下载",                      // zh_cn
         "準備下載",                      // zh_tw
@@ -414,14 +205,12 @@ pub mod game_install_text {
         "Preparing download",            // en_us
     ];
 
+    #[cfg(test)]
     pub fn running_installer() -> &'static str {
         pick(&TABLE_RUNNING_INSTALLER, active())
     }
 
-    pub fn running_installer_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RUNNING_INSTALLER, lang)
-    }
-
+    #[cfg(test)]
     static TABLE_RUNNING_INSTALLER: [&str; Lang::COUNT] = [
         "运行 {0} installer：{1}",                  // zh_cn
         "正在執行 {0} 安裝程式：{1}",               // zh_tw
@@ -439,10 +228,6 @@ pub mod game_install_text {
 
     pub fn verifying_game_files() -> &'static str {
         pick(&TABLE_VERIFYING_GAME_FILES, active())
-    }
-
-    pub fn verifying_game_files_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERIFYING_GAME_FILES, lang)
     }
 
     static TABLE_VERIFYING_GAME_FILES: [&str; Lang::COUNT] = [
@@ -464,10 +249,6 @@ pub mod game_install_text {
         pick(&TABLE_DOWNLOADING_GAME_FILES, active())
     }
 
-    pub fn downloading_game_files_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING_GAME_FILES, lang)
-    }
-
     static TABLE_DOWNLOADING_GAME_FILES: [&str; Lang::COUNT] = [
         "下载游戏文件 {0} / {1}",                        // zh_cn
         "下載遊戲檔案 {0} / {1}",                        // zh_tw
@@ -482,29 +263,6 @@ pub mod game_install_text {
         "Pobieranie plików gry {0} / {1}",               // pl_pl
         "Downloading game files {0} / {1}",              // en_us
     ];
-
-    pub fn preparing() -> &'static str {
-        pick(&TABLE_PREPARING, active())
-    }
-
-    pub fn preparing_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PREPARING, lang)
-    }
-
-    static TABLE_PREPARING: [&str; Lang::COUNT] = [
-        "正在准备",         // zh_cn
-        "正在準備",         // zh_tw
-        "準備中",           // ja_jp
-        "준비 중",          // ko_kr
-        "Wird vorbereitet", // de_de
-        "Préparation",      // fr_fr
-        "Preparando",       // es_es
-        "Preparando",       // pt_br
-        "Подготовка",       // ru_ru
-        "Hazırlanıyor",     // tr_tr
-        "Przygotowywanie",  // pl_pl
-        "Preparing",        // en_us
-    ];
 }
 
 /// GameTime strings.
@@ -513,10 +271,6 @@ pub mod game_time {
 
     pub fn n_1_hour_ago() -> &'static str {
         pick(&TABLE_N_1_HOUR_AGO, active())
-    }
-
-    pub fn n_1_hour_ago_in(lang: Lang) -> &'static str {
-        pick(&TABLE_N_1_HOUR_AGO, lang)
     }
 
     static TABLE_N_1_HOUR_AGO: [&str; Lang::COUNT] = [
@@ -538,10 +292,6 @@ pub mod game_time {
         pick(&TABLE_JUST_NOW, active())
     }
 
-    pub fn just_now_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JUST_NOW, lang)
-    }
-
     static TABLE_JUST_NOW: [&str; Lang::COUNT] = [
         "刚刚",          // zh_cn
         "剛剛",          // zh_tw
@@ -559,10 +309,6 @@ pub mod game_time {
 
     pub fn never_played() -> &'static str {
         pick(&TABLE_NEVER_PLAYED, active())
-    }
-
-    pub fn never_played_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NEVER_PLAYED, lang)
     }
 
     static TABLE_NEVER_PLAYED: [&str; Lang::COUNT] = [
@@ -584,10 +330,6 @@ pub mod game_time {
         pick(&TABLE_YESTERDAY, active())
     }
 
-    pub fn yesterday_in(lang: Lang) -> &'static str {
-        pick(&TABLE_YESTERDAY, lang)
-    }
-
     static TABLE_YESTERDAY: [&str; Lang::COUNT] = [
         "昨天",      // zh_cn
         "昨天",      // zh_tw
@@ -605,10 +347,6 @@ pub mod game_time {
 
     pub fn hours_ago() -> &'static str {
         pick(&TABLE_HOURS_AGO, active())
-    }
-
-    pub fn hours_ago_in(lang: Lang) -> &'static str {
-        pick(&TABLE_HOURS_AGO, lang)
     }
 
     static TABLE_HOURS_AGO: [&str; Lang::COUNT] = [
@@ -630,10 +368,6 @@ pub mod game_time {
         pick(&TABLE_HOURS, active())
     }
 
-    pub fn hours_in(lang: Lang) -> &'static str {
-        pick(&TABLE_HOURS, lang)
-    }
-
     static TABLE_HOURS: [&str; Lang::COUNT] = [
         "{} 小时",  // zh_cn
         "{} 小時",  // zh_tw
@@ -651,10 +385,6 @@ pub mod game_time {
 
     pub fn minutes() -> &'static str {
         pick(&TABLE_MINUTES, active())
-    }
-
-    pub fn minutes_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MINUTES, lang)
     }
 
     static TABLE_MINUTES: [&str; Lang::COUNT] = [
@@ -676,10 +406,6 @@ pub mod game_time {
         pick(&TABLE_SECONDS_SHORT, active())
     }
 
-    pub fn seconds_short_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SECONDS_SHORT, lang)
-    }
-
     static TABLE_SECONDS_SHORT: [&str; Lang::COUNT] = [
         "{} s", // zh_cn
         "{} s", // zh_tw
@@ -695,35 +421,8 @@ pub mod game_time {
         "{} s", // en_us
     ];
 
-    pub fn seconds() -> &'static str {
-        pick(&TABLE_SECONDS, active())
-    }
-
-    pub fn seconds_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SECONDS, lang)
-    }
-
-    static TABLE_SECONDS: [&str; Lang::COUNT] = [
-        "{} 秒",   // zh_cn
-        "{} 秒",   // zh_tw
-        "{} 秒",   // ja_jp
-        "{}초",    // ko_kr
-        "{} Sek.", // de_de
-        "{} s",    // fr_fr
-        "{} seg",  // es_es
-        "{} seg",  // pt_br
-        "{} с",    // ru_ru
-        "{} sn",   // tr_tr
-        "{} s",    // pl_pl
-        "{} sec",  // en_us
-    ];
-
     pub fn month_day() -> &'static str {
         pick(&TABLE_MONTH_DAY, active())
-    }
-
-    pub fn month_day_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MONTH_DAY, lang)
     }
 
     static TABLE_MONTH_DAY: [&str; Lang::COUNT] = [
@@ -743,10 +442,6 @@ pub mod game_time {
 
     pub fn month_day_year() -> &'static str {
         pick(&TABLE_MONTH_DAY_YEAR, active())
-    }
-
-    pub fn month_day_year_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MONTH_DAY_YEAR, lang)
     }
 
     static TABLE_MONTH_DAY_YEAR: [&str; Lang::COUNT] = [
@@ -773,10 +468,6 @@ pub mod instance_group_row {
         pick(&TABLE_ALL_INSTANCES, active())
     }
 
-    pub fn all_instances_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ALL_INSTANCES, lang)
-    }
-
     static TABLE_ALL_INSTANCES: [&str; Lang::COUNT] = [
         "全部实例",             // zh_cn
         "全部實例",             // zh_tw
@@ -794,10 +485,6 @@ pub mod instance_group_row {
 
     pub fn favorites() -> &'static str {
         pick(&TABLE_FAVORITES, active())
-    }
-
-    pub fn favorites_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FAVORITES, lang)
     }
 
     static TABLE_FAVORITES: [&str; Lang::COUNT] = [
@@ -824,10 +511,6 @@ pub mod instance_list_card {
         pick(&TABLE_LAST_PLAYED, active())
     }
 
-    pub fn last_played_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAST_PLAYED, lang)
-    }
-
     static TABLE_LAST_PLAYED: [&str; Lang::COUNT] = [
         "上次运行：",         // zh_cn
         "上次遊玩：",         // zh_tw
@@ -852,10 +535,6 @@ pub mod instance_menu {
         pick(&TABLE_LAUNCH, active())
     }
 
-    pub fn launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAUNCH, lang)
-    }
-
     static TABLE_LAUNCH: [&str; Lang::COUNT] = [
         "启动",      // zh_cn
         "啟動",      // zh_tw
@@ -873,10 +552,6 @@ pub mod instance_menu {
 
     pub fn stop() -> &'static str {
         pick(&TABLE_STOP, active())
-    }
-
-    pub fn stop_in(lang: Lang) -> &'static str {
-        pick(&TABLE_STOP, lang)
     }
 
     static TABLE_STOP: [&str; Lang::COUNT] = [
@@ -898,10 +573,6 @@ pub mod instance_menu {
         pick(&TABLE_DOWNLOAD, active())
     }
 
-    pub fn download_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOAD, lang)
-    }
-
     static TABLE_DOWNLOAD: [&str; Lang::COUNT] = [
         "下载",          // zh_cn
         "下載",          // zh_tw
@@ -919,10 +590,6 @@ pub mod instance_menu {
 
     pub fn cancel() -> &'static str {
         pick(&TABLE_CANCEL, active())
-    }
-
-    pub fn cancel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL, lang)
     }
 
     static TABLE_CANCEL: [&str; Lang::COUNT] = [
@@ -944,10 +611,6 @@ pub mod instance_menu {
         pick(&TABLE_INSTANCE_SETTINGS, active())
     }
 
-    pub fn instance_settings_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTANCE_SETTINGS, lang)
-    }
-
     static TABLE_INSTANCE_SETTINGS: [&str; Lang::COUNT] = [
         "实例设置",                   // zh_cn
         "實例設定",                   // zh_tw
@@ -965,10 +628,6 @@ pub mod instance_menu {
 
     pub fn add_to_favorites() -> &'static str {
         pick(&TABLE_ADD_TO_FAVORITES, active())
-    }
-
-    pub fn add_to_favorites_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADD_TO_FAVORITES, lang)
     }
 
     static TABLE_ADD_TO_FAVORITES: [&str; Lang::COUNT] = [
@@ -990,10 +649,6 @@ pub mod instance_menu {
         pick(&TABLE_REMOVE_FROM_FAVORITES, active())
     }
 
-    pub fn remove_from_favorites_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REMOVE_FROM_FAVORITES, lang)
-    }
-
     static TABLE_REMOVE_FROM_FAVORITES: [&str; Lang::COUNT] = [
         "从收藏夹中移除",          // zh_cn
         "從我的最愛移除",          // zh_tw
@@ -1011,10 +666,6 @@ pub mod instance_menu {
 
     pub fn open_instance_folder() -> &'static str {
         pick(&TABLE_OPEN_INSTANCE_FOLDER, active())
-    }
-
-    pub fn open_instance_folder_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_INSTANCE_FOLDER, lang)
     }
 
     static TABLE_OPEN_INSTANCE_FOLDER: [&str; Lang::COUNT] = [
@@ -1036,10 +687,6 @@ pub mod instance_menu {
         pick(&TABLE_REPAIR_INSTALL, active())
     }
 
-    pub fn repair_install_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REPAIR_INSTALL, lang)
-    }
-
     static TABLE_REPAIR_INSTALL: [&str; Lang::COUNT] = [
         "修复安装",                // zh_cn
         "修復安裝",                // zh_tw
@@ -1057,10 +704,6 @@ pub mod instance_menu {
 
     pub fn delete_instance() -> &'static str {
         pick(&TABLE_DELETE_INSTANCE, active())
-    }
-
-    pub fn delete_instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DELETE_INSTANCE, lang)
     }
 
     static TABLE_DELETE_INSTANCE: [&str; Lang::COUNT] = [
@@ -1087,10 +730,6 @@ pub mod instance_summary {
         pick(&TABLE_ADD_TO_FAVORITES, active())
     }
 
-    pub fn add_to_favorites_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADD_TO_FAVORITES, lang)
-    }
-
     static TABLE_ADD_TO_FAVORITES: [&str; Lang::COUNT] = [
         "添加到收藏夹",            // zh_cn
         "加入我的最愛",            // zh_tw
@@ -1108,10 +747,6 @@ pub mod instance_summary {
 
     pub fn cancel() -> &'static str {
         pick(&TABLE_CANCEL, active())
-    }
-
-    pub fn cancel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL, lang)
     }
 
     static TABLE_CANCEL: [&str; Lang::COUNT] = [
@@ -1133,10 +768,6 @@ pub mod instance_summary {
         pick(&TABLE_DOWNLOAD, active())
     }
 
-    pub fn download_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOAD, lang)
-    }
-
     static TABLE_DOWNLOAD: [&str; Lang::COUNT] = [
         "下载",          // zh_cn
         "下載",          // zh_tw
@@ -1154,10 +785,6 @@ pub mod instance_summary {
 
     pub fn instance_settings() -> &'static str {
         pick(&TABLE_INSTANCE_SETTINGS, active())
-    }
-
-    pub fn instance_settings_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTANCE_SETTINGS, lang)
     }
 
     static TABLE_INSTANCE_SETTINGS: [&str; Lang::COUNT] = [
@@ -1179,10 +806,6 @@ pub mod instance_summary {
         pick(&TABLE_LAST_PLAYED_DATE, active())
     }
 
-    pub fn last_played_date_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAST_PLAYED_DATE, lang)
-    }
-
     static TABLE_LAST_PLAYED_DATE: [&str; Lang::COUNT] = [
         "最后运行日期",               // zh_cn
         "上次遊玩日期",               // zh_tw
@@ -1200,10 +823,6 @@ pub mod instance_summary {
 
     pub fn launch() -> &'static str {
         pick(&TABLE_LAUNCH, active())
-    }
-
-    pub fn launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAUNCH, lang)
     }
 
     static TABLE_LAUNCH: [&str; Lang::COUNT] = [
@@ -1225,10 +844,6 @@ pub mod instance_summary {
         pick(&TABLE_MINECRAFT_VERSION, active())
     }
 
-    pub fn minecraft_version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MINECRAFT_VERSION, lang)
-    }
-
     static TABLE_MINECRAFT_VERSION: [&str; Lang::COUNT] = [
         "Minecraft 版本",       // zh_cn
         "Minecraft 版本",       // zh_tw
@@ -1246,10 +861,6 @@ pub mod instance_summary {
 
     pub fn open_instance_folder() -> &'static str {
         pick(&TABLE_OPEN_INSTANCE_FOLDER, active())
-    }
-
-    pub fn open_instance_folder_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_INSTANCE_FOLDER, lang)
     }
 
     static TABLE_OPEN_INSTANCE_FOLDER: [&str; Lang::COUNT] = [
@@ -1271,10 +882,6 @@ pub mod instance_summary {
         pick(&TABLE_PLAY_TIME, active())
     }
 
-    pub fn play_time_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PLAY_TIME, lang)
-    }
-
     static TABLE_PLAY_TIME: [&str; Lang::COUNT] = [
         "游戏时间",        // zh_cn
         "遊玩時間",        // zh_tw
@@ -1292,10 +899,6 @@ pub mod instance_summary {
 
     pub fn remove_from_favorites() -> &'static str {
         pick(&TABLE_REMOVE_FROM_FAVORITES, active())
-    }
-
-    pub fn remove_from_favorites_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REMOVE_FROM_FAVORITES, lang)
     }
 
     static TABLE_REMOVE_FROM_FAVORITES: [&str; Lang::COUNT] = [
@@ -1317,10 +920,6 @@ pub mod instance_summary {
         pick(&TABLE_STOP, active())
     }
 
-    pub fn stop_in(lang: Lang) -> &'static str {
-        pick(&TABLE_STOP, lang)
-    }
-
     static TABLE_STOP: [&str; Lang::COUNT] = [
         "停止",       // zh_cn
         "停止",       // zh_tw
@@ -1336,35 +935,8 @@ pub mod instance_summary {
         "Stop",       // en_us
     ];
 
-    pub fn waiting() -> &'static str {
-        pick(&TABLE_WAITING, active())
-    }
-
-    pub fn waiting_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WAITING, lang)
-    }
-
-    static TABLE_WAITING: [&str; Lang::COUNT] = [
-        "排队中",     // zh_cn
-        "排隊中",     // zh_tw
-        "待機中",     // ja_jp
-        "대기 중",    // ko_kr
-        "Wartet",     // de_de
-        "En attente", // fr_fr
-        "En espera",  // es_es
-        "Em espera",  // pt_br
-        "В очереди",  // ru_ru
-        "Sırada",     // tr_tr
-        "W kolejce",  // pl_pl
-        "Waiting",    // en_us
-    ];
-
     pub fn no_instance_selected() -> &'static str {
         pick(&TABLE_NO_INSTANCE_SELECTED, active())
-    }
-
-    pub fn no_instance_selected_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_INSTANCE_SELECTED, lang)
     }
 
     static TABLE_NO_INSTANCE_SELECTED: [&str; Lang::COUNT] = [
@@ -1384,10 +956,6 @@ pub mod instance_summary {
 
     pub fn version() -> &'static str {
         pick(&TABLE_VERSION, active())
-    }
-
-    pub fn version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERSION, lang)
     }
 
     static TABLE_VERSION: [&str; Lang::COUNT] = [
@@ -1414,10 +982,6 @@ pub mod instances_list {
         pick(&TABLE_CONSIDER_CREATING_A_NEW_INSTANCE, active())
     }
 
-    pub fn consider_creating_a_new_instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONSIDER_CREATING_A_NEW_INSTANCE, lang)
-    }
-
     static TABLE_CONSIDER_CREATING_A_NEW_INSTANCE: [&str; Lang::COUNT] = [
         "考虑创建一个新实例",                          // zh_cn
         "考慮建立一個新實例",                          // zh_tw
@@ -1435,10 +999,6 @@ pub mod instances_list {
 
     pub fn no_matching_instances() -> &'static str {
         pick(&TABLE_NO_MATCHING_INSTANCES, active())
-    }
-
-    pub fn no_matching_instances_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_MATCHING_INSTANCES, lang)
     }
 
     static TABLE_NO_MATCHING_INSTANCES: [&str; Lang::COUNT] = [
@@ -1461,127 +1021,8 @@ pub mod instances_list {
 pub mod instances_list_tool_bar {
     use super::super::{Lang, active, pick};
 
-    pub fn group() -> &'static str {
-        pick(&TABLE_GROUP, active())
-    }
-
-    pub fn group_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GROUP, lang)
-    }
-
-    static TABLE_GROUP: [&str; Lang::COUNT] = [
-        "分组",       // zh_cn
-        "分組",       // zh_tw
-        "グループ",   // ja_jp
-        "그룹화",     // ko_kr
-        "Gruppieren", // de_de
-        "Grouper",    // fr_fr
-        "Agrupar",    // es_es
-        "Agrupar",    // pt_br
-        "Группа",     // ru_ru
-        "Grupla",     // tr_tr
-        "Grupuj",     // pl_pl
-        "Group",      // en_us
-    ];
-
-    pub fn last_played() -> &'static str {
-        pick(&TABLE_LAST_PLAYED, active())
-    }
-
-    pub fn last_played_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAST_PLAYED, lang)
-    }
-
-    static TABLE_LAST_PLAYED: [&str; Lang::COUNT] = [
-        "最后运行",         // zh_cn
-        "上次遊玩",         // zh_tw
-        "最終プレイ",       // ja_jp
-        "마지막 플레이",    // ko_kr
-        "Zuletzt gespielt", // de_de
-        "Dernière partie",  // fr_fr
-        "Última partida",   // es_es
-        "Última partida",   // pt_br
-        "Последний запуск", // ru_ru
-        "Son oynanma",      // tr_tr
-        "Ostatnio grano",   // pl_pl
-        "Last played",      // en_us
-    ];
-
-    pub fn mod_loader() -> &'static str {
-        pick(&TABLE_MOD_ITEMLOADER, active())
-    }
-
-    pub fn mod_loader_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMLOADER, lang)
-    }
-
-    static TABLE_MOD_ITEMLOADER: [&str; Lang::COUNT] = [
-        "模组加载器",       // zh_cn
-        "模組載入器",       // zh_tw
-        "Modローダー",      // ja_jp
-        "모드 로더",        // ko_kr
-        "Mod-Loader",       // de_de
-        "Loader de mods",   // fr_fr
-        "Cargador de mods", // es_es
-        "Loader de mods",   // pt_br
-        "Загрузчик модов",  // ru_ru
-        "Mod yükleyici",    // tr_tr
-        "Loader modów",     // pl_pl
-        "Mod loader",       // en_us
-    ];
-
-    pub fn name() -> &'static str {
-        pick(&TABLE_NAME, active())
-    }
-
-    pub fn name_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NAME, lang)
-    }
-
-    static TABLE_NAME: [&str; Lang::COUNT] = [
-        "名称",     // zh_cn
-        "名稱",     // zh_tw
-        "名前",     // ja_jp
-        "이름",     // ko_kr
-        "Name",     // de_de
-        "Nom",      // fr_fr
-        "Nombre",   // es_es
-        "Nome",     // pt_br
-        "Название", // ru_ru
-        "Ad",       // tr_tr
-        "Nazwa",    // pl_pl
-        "Name",     // en_us
-    ];
-
-    pub fn play_time() -> &'static str {
-        pick(&TABLE_PLAY_TIME, active())
-    }
-
-    pub fn play_time_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PLAY_TIME, lang)
-    }
-
-    static TABLE_PLAY_TIME: [&str; Lang::COUNT] = [
-        "游玩时间",        // zh_cn
-        "遊玩時間",        // zh_tw
-        "プレイ時間",      // ja_jp
-        "플레이 시간",     // ko_kr
-        "Spielzeit",       // de_de
-        "Temps de jeu",    // fr_fr
-        "Tiempo de juego", // es_es
-        "Tempo de jogo",   // pt_br
-        "Время игры",      // ru_ru
-        "Oynama süresi",   // tr_tr
-        "Czas gry",        // pl_pl
-        "Play time",       // en_us
-    ];
-
     pub fn search() -> &'static str {
         pick(&TABLE_SEARCH, active())
-    }
-
-    pub fn search_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH, lang)
     }
 
     static TABLE_SEARCH: [&str; Lang::COUNT] = [
@@ -1598,75 +1039,6 @@ pub mod instances_list_tool_bar {
         "Szukaj...",     // pl_pl
         "Search...",     // en_us
     ];
-
-    pub fn sort() -> &'static str {
-        pick(&TABLE_SORT, active())
-    }
-
-    pub fn sort_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SORT, lang)
-    }
-
-    static TABLE_SORT: [&str; Lang::COUNT] = [
-        "排序",       // zh_cn
-        "排序",       // zh_tw
-        "並べ替え",   // ja_jp
-        "정렬",       // ko_kr
-        "Sortieren",  // de_de
-        "Trier",      // fr_fr
-        "Ordenar",    // es_es
-        "Ordenar",    // pt_br
-        "Сортировка", // ru_ru
-        "Sırala",     // tr_tr
-        "Sortuj",     // pl_pl
-        "Sort",       // en_us
-    ];
-
-    pub fn ungrouped() -> &'static str {
-        pick(&TABLE_UNGROUPED, active())
-    }
-
-    pub fn ungrouped_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UNGROUPED, lang)
-    }
-
-    static TABLE_UNGROUPED: [&str; Lang::COUNT] = [
-        "未分组",       // zh_cn
-        "未分組",       // zh_tw
-        "グループなし", // ja_jp
-        "그룹 없음",    // ko_kr
-        "Ohne Gruppe",  // de_de
-        "Sans groupe",  // fr_fr
-        "Sin agrupar",  // es_es
-        "Sem grupo",    // pt_br
-        "Без группы",   // ru_ru
-        "Gruplanmamış", // tr_tr
-        "Bez grupy",    // pl_pl
-        "Ungrouped",    // en_us
-    ];
-
-    pub fn version() -> &'static str {
-        pick(&TABLE_VERSION, active())
-    }
-
-    pub fn version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERSION, lang)
-    }
-
-    static TABLE_VERSION: [&str; Lang::COUNT] = [
-        "版本",       // zh_cn
-        "版本",       // zh_tw
-        "バージョン", // ja_jp
-        "버전",       // ko_kr
-        "Version",    // de_de
-        "Version",    // fr_fr
-        "Versión",    // es_es
-        "Versão",     // pt_br
-        "Версия",     // ru_ru
-        "Sürüm",      // tr_tr
-        "Wersja",     // pl_pl
-        "Version",    // en_us
-    ];
 }
 
 /// QuickJoinPanel strings.
@@ -1675,10 +1047,6 @@ pub mod quick_join_panel {
 
     pub fn no_servers_yet() -> &'static str {
         pick(&TABLE_NO_SERVERS_YET, active())
-    }
-
-    pub fn no_servers_yet_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_SERVERS_YET, lang)
     }
 
     static TABLE_NO_SERVERS_YET: [&str; Lang::COUNT] = [
@@ -1698,10 +1066,6 @@ pub mod quick_join_panel {
 
     pub fn no_worlds_yet() -> &'static str {
         pick(&TABLE_NO_WORLDS_YET, active())
-    }
-
-    pub fn no_worlds_yet_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_WORLDS_YET, lang)
     }
 
     static TABLE_NO_WORLDS_YET: [&str; Lang::COUNT] = [
@@ -1726,10 +1090,6 @@ pub mod quick_join_panel {
         )
     }
 
-    pub fn quick_join_is_not_available_for_this_version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_QUICK_JOIN_IS_NOT_AVAILABLE_FOR_THIS_VERSION, lang)
-    }
-
     static TABLE_QUICK_JOIN_IS_NOT_AVAILABLE_FOR_THIS_VERSION: [&str; Lang::COUNT] = [
         "当前版本不支持快速加入",                                      // zh_cn
         "目前版本不支援快速加入",                                      // zh_tw
@@ -1749,10 +1109,6 @@ pub mod quick_join_panel {
         pick(&TABLE_RECENT_SERVERS, active())
     }
 
-    pub fn recent_servers_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RECENT_SERVERS, lang)
-    }
-
     static TABLE_RECENT_SERVERS: [&str; Lang::COUNT] = [
         "最近游玩的服务器",         // zh_cn
         "最近遊玩的伺服器",         // zh_tw
@@ -1770,10 +1126,6 @@ pub mod quick_join_panel {
 
     pub fn recent_worlds() -> &'static str {
         pick(&TABLE_RECENT_WORLDS, active())
-    }
-
-    pub fn recent_worlds_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RECENT_WORLDS, lang)
     }
 
     static TABLE_RECENT_WORLDS: [&str; Lang::COUNT] = [
@@ -1799,10 +1151,6 @@ pub mod instance_list_dropdown {
         pick(&TABLE_SORT, active())
     }
 
-    pub fn sort_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SORT, lang)
-    }
-
     static TABLE_SORT: [&str; Lang::COUNT] = [
         "排序",       // zh_cn
         "排序",       // zh_tw
@@ -1820,10 +1168,6 @@ pub mod instance_list_dropdown {
 
     pub fn group() -> &'static str {
         pick(&TABLE_GROUP, active())
-    }
-
-    pub fn group_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GROUP, lang)
     }
 
     static TABLE_GROUP: [&str; Lang::COUNT] = [
@@ -1845,10 +1189,6 @@ pub mod instance_list_dropdown {
         pick(&TABLE_NAME, active())
     }
 
-    pub fn name_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NAME, lang)
-    }
-
     static TABLE_NAME: [&str; Lang::COUNT] = [
         "名称",     // zh_cn
         "名稱",     // zh_tw
@@ -1868,10 +1208,6 @@ pub mod instance_list_dropdown {
         pick(&TABLE_VERSION, active())
     }
 
-    pub fn version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERSION, lang)
-    }
-
     static TABLE_VERSION: [&str; Lang::COUNT] = [
         "版本",       // zh_cn
         "版本",       // zh_tw
@@ -1888,10 +1224,6 @@ pub mod instance_list_dropdown {
     ];
     pub fn play_time() -> &'static str {
         pick(&TABLE_PLAY_TIME, active())
-    }
-
-    pub fn play_time_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PLAY_TIME, lang)
     }
 
     static TABLE_PLAY_TIME: [&str; Lang::COUNT] = [
@@ -1913,10 +1245,6 @@ pub mod instance_list_dropdown {
         pick(&TABLE_LAST_PLAYED, active())
     }
 
-    pub fn last_played_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAST_PLAYED, lang)
-    }
-
     static TABLE_LAST_PLAYED: [&str; Lang::COUNT] = [
         "最后运行",         // zh_cn
         "上次遊玩",         // zh_tw
@@ -1936,10 +1264,6 @@ pub mod instance_list_dropdown {
         pick(&TABLE_UNGROUPED, active())
     }
 
-    pub fn ungrouped_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UNGROUPED, lang)
-    }
-
     static TABLE_UNGROUPED: [&str; Lang::COUNT] = [
         "未分组",       // zh_cn
         "未分組",       // zh_tw
@@ -1957,10 +1281,6 @@ pub mod instance_list_dropdown {
 
     pub fn mod_loader() -> &'static str {
         pick(&TABLE_MOD_ITEMLOADER, active())
-    }
-
-    pub fn mod_loader_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMLOADER, lang)
     }
 
     static TABLE_MOD_ITEMLOADER: [&str; Lang::COUNT] = [
@@ -1985,10 +1305,6 @@ pub mod instance_card {
 
     pub fn play_time_label() -> &'static str {
         pick(&TABLE_PLAY_TIME_LABEL, active())
-    }
-
-    pub fn play_time_label_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PLAY_TIME_LABEL, lang)
     }
 
     static TABLE_PLAY_TIME_LABEL: [&str; Lang::COUNT] = [

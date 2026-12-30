@@ -7,7 +7,10 @@
 //! A widget owns no timer, so the search debounce and the scroll into view belong to the caller.
 
 pub mod controller;
+mod items;
+mod messages;
 pub(crate) mod search;
+mod shell;
 
 use controller::{Mode, Source};
 
@@ -222,12 +225,6 @@ impl CommandPaletteItem {
         }
     }
 
-    /// `key`, what [`CommandPaletteOverlay::selected_key`] is compared against.
-    pub fn key(mut self, key: impl Into<String>) -> Self {
-        self.key = key.into();
-        self
-    }
-
     /// `title`, the source string or data the row carries.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
@@ -314,11 +311,6 @@ impl KeyCap {
         Self { text }
     }
 
-    pub fn text(mut self, text: &'static str) -> Self {
-        self.text = text;
-        self
-    }
-
     /// The cap does not measure its glyph, so it pads the text instead, which keeps
     /// a one-glyph cap close to the design width.
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
@@ -363,11 +355,6 @@ impl CommandPaletteRow {
             hovered: false,
             index: 0,
         }
-    }
-
-    pub fn item(mut self, item: CommandPaletteItem) -> Self {
-        self.item = item;
-        self
     }
 
     pub fn selected(mut self, selected: bool) -> Self {

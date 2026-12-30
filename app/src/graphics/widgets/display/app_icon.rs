@@ -5,7 +5,7 @@
 //! One glyph from the icon set, drawn as a cached vector image.
 
 use iced::widget::{Space, svg};
-use iced::{Color, ContentFit, Element, Length, Size, Theme};
+use iced::{Color, ContentFit, Element, Length, Theme};
 
 use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
@@ -89,11 +89,6 @@ impl<'a, Message> AppIcon<'a, Message> {
             .style(move |_: &Theme, _| svg::Style { color: Some(color) })
             .into()
     }
-}
-
-/// The size an icon is drawn at, for callers that need to lay it out twice.
-pub fn icon_size(size: f32) -> Size {
-    Size::new(size, size)
 }
 
 fn opaque(mut color: Color, alpha: f32) -> Color {

@@ -21,8 +21,6 @@
 //! flag, and the add dialog's login task — including the device-code polling,
 //! which is that dialog's, so nothing in this module polls.
 
-#![allow(dead_code)]
-
 use std::collections::HashMap;
 use std::convert::identity;
 use std::time::Duration;
@@ -182,9 +180,9 @@ pub enum RefreshOutcome {
     /// The account needed no change, or the refresh succeeded.
     Refreshed,
     /// The refresh failed transiently; another attempt will be made.
-    Failed(String),
+    Failed,
     /// The server rejected the credentials, so the account has to sign in again.
-    NeedsLogin(String),
+    NeedsLogin,
 }
 
 /// Whether a failed refresh is worth retrying automatically. A 4xx refusal is a
@@ -353,9 +351,9 @@ pub fn refresh_current(shared: &mut Shared) -> iced::Task<Message> {
                 Err(error) => {
                     log::error!("failed to refresh the {kind} account: {error}");
                     if refresh_retryable(&error) {
-                        RefreshOutcome::Failed(error.to_string())
+                        RefreshOutcome::Failed
                     } else {
-                        RefreshOutcome::NeedsLogin(error.to_string())
+                        RefreshOutcome::NeedsLogin
                     }
                 }
             };
@@ -495,7 +493,7 @@ pub fn update(shared: &mut Shared, message: Message) -> iced::Task<Message> {
 
                     load(shared)
                 }
-                RefreshOutcome::Failed(_) => {
+                RefreshOutcome::Failed => {
                     shared.accounts.refresh = RefreshState::Failed;
 
                     iced::Task::perform(
@@ -508,7 +506,7 @@ pub fn update(shared: &mut Shared, message: Message) -> iced::Task<Message> {
                         },
                     )
                 }
-                RefreshOutcome::NeedsLogin(_) => {
+                RefreshOutcome::NeedsLogin => {
                     shared.accounts.refresh = RefreshState::NeedsLogin;
 
                     iced::Task::none()
@@ -775,50 +773,6 @@ fn account_skin_url(account: &Account) -> Option<String> {
     }
 }
 
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-use iced::Task;
-
-impl Overlays {
-    pub(crate) fn accounts_message(
-        &mut self,
-        inner: crate::services::accounts::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let exited_instance = match &inner {
-            crate::services::accounts::Message::Session(
-                launch::running::SessionEvent::Exited { instance, .. },
-            ) => Some(instance.id.clone()),
-            _ => None,
-        };
-        let notice = match &inner {
-            crate::services::accounts::Message::Session(event) => self.crash.crashed(event),
-            _ => None,
-        };
-        let accounts =
-            crate::services::accounts::update(&mut *cx.shared, inner).map(ShellMessage::Accounts);
-
-        let mut tasks = vec![accounts];
-        if let Some(instance_id) = exited_instance {
-            cx.screens.invalidate_quick_join(&instance_id);
-            if cx.screens.game_binding.list.current_id() == Some(instance_id.as_str()) {
-                tasks.push(cx.screens.refresh_quick_join());
-            }
-        }
-        if let Some(notice) = notice {
-            tasks.push(
-                cx.services
-                    .notifications
-                    .push(notice)
-                    .map(ShellMessage::Notifications),
-            );
-        }
-
-        Task::batch(tasks)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -872,7 +826,6 @@ mod tests {
         assert_eq!(shown.auth_server, "");
         assert!(shown.heads.chip.is_some() && shown.heads.card.is_some());
         assert!(shown.heads.details.is_some());
-        assert!(shown.heads.hero.is_some());
         assert_eq!(accounts.others.len(), 1);
         assert_eq!(accounts.others[0].id, other.id());
         assert_eq!(accounts.others[0].auth_server, "");

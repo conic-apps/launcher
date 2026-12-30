@@ -11,31 +11,20 @@
 
 pub mod account;
 pub mod controller;
-#[allow(dead_code)] // the add-account flow owns it
-pub mod pointer_fill;
 
-#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add;
-#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add_microsoft;
-#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add_offline;
-#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add_select;
-#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add_yggdrasil;
-#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_add_account;
-#[allow(dead_code)] // the manifest fetch behind it is the caller's
 pub mod setup_import_instances;
 pub mod setup_java_settings;
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod setup_language;
 pub mod setup_launch_options;
 pub mod setup_storage;
 pub mod setup_theme;
 pub mod step_swap;
-#[allow(dead_code)] // a step composes it; no screen does yet
 pub mod wizard_text;
 
 use std::sync::{Mutex, OnceLock};
@@ -54,7 +43,7 @@ use iced::{Alignment, Border, Color, Element, Length, Padding, Subscription, Tas
 use crate::screens::Message as AppMessage;
 use crate::shared::Shared;
 
-use pointer_fill::PointerFill;
+use crate::graphics::widgets::PressableFill;
 use setup_storage::{PickStorage, SetupStorage};
 use step_swap::StepSwap;
 
@@ -106,8 +95,6 @@ const HEADER_HEIGHT: f32 = 76.0;
 const HEADER_WRAPPER_EXTRA: f32 = 8.0;
 const HEADER_INSET: f32 = 100.0;
 const BODY_INSET: f32 = 186.0;
-#[allow(dead_code)]
-const BODY_BOTTOM_RESERVE: f32 = 176.0;
 const BODY_TOP_GAP: f32 = 16.0;
 const BODY_EXTRA_BOTTOM: f32 = 28.0;
 const HEADER_HIDDEN: f32 = 118.0;
@@ -293,7 +280,6 @@ impl SetupScreen {
     /// A language tile, a storage chooser and an import button can change while
     /// the wizard is open, so rebuilding the screen for one of them would restart
     /// the current step.
-    #[allow(dead_code)] // the wizard's controller calls it
     pub fn set_data(&mut self, data: WizardData) {
         if self.seed(data) {
             // `storage_configured` is whether the storage step is in the list at
@@ -390,7 +376,7 @@ impl SetupScreen {
             Some(Step::ImportInstances) => {
                 crate::localization::setup::setup_view::next_import_instances()
             }
-            _ => crate::localization::music::music_player_overlay::next(),
+            _ => crate::localization::setup::setup_view::next(),
         }
     }
 
@@ -582,7 +568,7 @@ impl SetupScreen {
             .align_y(Vertical::Center)
             .into();
 
-        let close = PointerFill::new(close)
+        let close = PressableFill::new(close)
             .size(CLOSE_SIZE, CLOSE_SIZE)
             .rest(Color::TRANSPARENT)
             .wash(with_alpha(tokens.mauve, 0.4), with_alpha(tokens.mauve, 0.5))
@@ -1150,7 +1136,7 @@ impl<'a> FooterButton<'a> {
                 .color(label),
         );
 
-        let mut button = PointerFill::new(
+        let mut button = PressableFill::new(
             container(content)
                 .width(Length::Fill)
                 .height(Length::Fill)

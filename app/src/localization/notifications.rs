@@ -12,10 +12,6 @@ pub mod notification_overlay {
         pick(&TABLE_ACTIVE_TASKS, active())
     }
 
-    pub fn active_tasks_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ACTIVE_TASKS, lang)
-    }
-
     static TABLE_ACTIVE_TASKS: [&str; Lang::COUNT] = [
         "进行中的任务",    // zh_cn
         "進行中的工作",    // zh_tw
@@ -35,10 +31,6 @@ pub mod notification_overlay {
         pick(&TABLE_CLEAR_ALL, active())
     }
 
-    pub fn clear_all_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CLEAR_ALL, lang)
-    }
-
     static TABLE_CLEAR_ALL: [&str; Lang::COUNT] = [
         "全部清除",         // zh_cn
         "全部清除",         // zh_tw
@@ -54,81 +46,8 @@ pub mod notification_overlay {
         "Clear all",        // en_us
     ];
 
-    pub fn history() -> &'static str {
-        pick(&TABLE_HISTORY, active())
-    }
-
-    pub fn history_in(lang: Lang) -> &'static str {
-        pick(&TABLE_HISTORY, lang)
-    }
-
-    static TABLE_HISTORY: [&str; Lang::COUNT] = [
-        "历史通知",  // zh_cn
-        "通知記錄",  // zh_tw
-        "履歴",      // ja_jp
-        "기록",      // ko_kr
-        "Verlauf",   // de_de
-        "Historial", // fr_fr
-        "Historial", // es_es
-        "Histórico", // pt_br
-        "История",   // ru_ru
-        "Geçmiş",    // tr_tr
-        "Historia",  // pl_pl
-        "History",   // en_us
-    ];
-
-    pub fn in_progress() -> &'static str {
-        pick(&TABLE_IN_PROGRESS, active())
-    }
-
-    pub fn in_progress_in(lang: Lang) -> &'static str {
-        pick(&TABLE_IN_PROGRESS, lang)
-    }
-
-    static TABLE_IN_PROGRESS: [&str; Lang::COUNT] = [
-        "进行中",         // zh_cn
-        "進行中",         // zh_tw
-        "進行中",         // ja_jp
-        "진행 중",        // ko_kr
-        "In Bearbeitung", // de_de
-        "En cours",       // fr_fr
-        "En curso",       // es_es
-        "Em andamento",   // pt_br
-        "Выполняется",    // ru_ru
-        "Devam ediyor",   // tr_tr
-        "W toku",         // pl_pl
-        "In progress",    // en_us
-    ];
-
-    pub fn no_notifications() -> &'static str {
-        pick(&TABLE_NO_NOTIFICATIONS, active())
-    }
-
-    pub fn no_notifications_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_NOTIFICATIONS, lang)
-    }
-
-    static TABLE_NO_NOTIFICATIONS: [&str; Lang::COUNT] = [
-        "暂无通知",                 // zh_cn
-        "沒有通知",                 // zh_tw
-        "通知はありません",         // ja_jp
-        "알림 없음",                // ko_kr
-        "Keine Benachrichtigungen", // de_de
-        "Aucune notification",      // fr_fr
-        "Sin notificaciones",       // es_es
-        "Nenhuma notificação",      // pt_br
-        "Нет уведомлений",          // ru_ru
-        "Bildirim yok",             // tr_tr
-        "Brak powiadomień",         // pl_pl
-        "No notifications",         // en_us
-    ];
-
     pub fn notifications() -> &'static str {
         pick(&TABLE_NOTIFICATIONS, active())
-    }
-
-    pub fn notifications_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NOTIFICATIONS, lang)
     }
 
     static TABLE_NOTIFICATIONS: [&str; Lang::COUNT] = [
@@ -158,15 +77,6 @@ pub mod notification_text {
         )
     }
 
-    pub fn an_update_is_ready_to_install_click_here_to_restart_the_launcher_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_AN_UPDATE_IS_READY_TO_INSTALL_CLICK_HERE_TO_RESTART_THE_LAUNCHER,
-            lang,
-        )
-    }
-
     static TABLE_AN_UPDATE_IS_READY_TO_INSTALL_CLICK_HERE_TO_RESTART_THE_LAUNCHER: [&str;
         Lang::COUNT] = [
         "已准备好安装更新，点击这里重启启动器！",     // zh_cn
@@ -185,10 +95,6 @@ pub mod notification_text {
 
     pub fn click_here_to_return_to_first_run_setup() -> &'static str {
         pick(&TABLE_CLICK_HERE_TO_RETURN_TO_FIRST_RUN_SETUP, active())
-    }
-
-    pub fn click_here_to_return_to_first_run_setup_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CLICK_HERE_TO_RETURN_TO_FIRST_RUN_SETUP, lang)
     }
 
     static TABLE_CLICK_HERE_TO_RETURN_TO_FIRST_RUN_SETUP: [&str; Lang::COUNT] = [
@@ -214,15 +120,6 @@ pub mod notification_text {
         )
     }
 
-    pub fn conic_launcher_has_been_updated_to_version_click_here_to_view_the_release_notes_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_CONIC_LAUNCHER_HAS_BEEN_UPDATED_TO_VERSION_CLICK_HERE_TO_VIEW_THE_RELEASE_NOTES,
-            lang,
-        )
-    }
-
     static TABLE_CONIC_LAUNCHER_HAS_BEEN_UPDATED_TO_VERSION_CLICK_HERE_TO_VIEW_THE_RELEASE_NOTES:
         [&str; Lang::COUNT] = [
         "Conic Launcher 已更新到版本：{}。\n\n点击此处查看更新说明！", // zh_cn
@@ -239,104 +136,8 @@ pub mod notification_text {
         "Conic Launcher has been updated to version {}.\n\nClick here to view the release notes!", // en_us
     ];
 
-    pub fn downloading_java() -> &'static str {
-        pick(&TABLE_DOWNLOADING_JAVA, active())
-    }
-
-    pub fn downloading_java_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING_JAVA, lang)
-    }
-
-    static TABLE_DOWNLOADING_JAVA: [&str; Lang::COUNT] = [
-        "正在下载 Java {} / {}",             // zh_cn
-        "正在下載 Java {} / {}",             // zh_tw
-        "Java をダウンロード中 {} / {}",     // ja_jp
-        "Java 다운로드 중 {} / {}",          // ko_kr
-        "Java wird heruntergeladen {} / {}", // de_de
-        "Téléchargement de Java {} / {}",    // fr_fr
-        "Descargando Java {} / {}",          // es_es
-        "Baixando Java {} / {}",             // pt_br
-        "Загрузка Java {} / {}",             // ru_ru
-        "Java indiriliyor {} / {}",          // tr_tr
-        "Pobieranie Javy {} / {}",           // pl_pl
-        "Downloading Java {} / {}",          // en_us
-    ];
-
-    pub fn downloading_dependencies() -> &'static str {
-        pick(&TABLE_DOWNLOADING_DEPENDENCIES, active())
-    }
-
-    pub fn downloading_dependencies_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING_DEPENDENCIES, lang)
-    }
-
-    static TABLE_DOWNLOADING_DEPENDENCIES: [&str; Lang::COUNT] = [
-        "正在下载依赖 {} / {}",                          // zh_cn
-        "正在下載相依項目 {} / {}",                      // zh_tw
-        "依存関係をダウンロード中 {} / {}",              // ja_jp
-        "종속성 다운로드 중 {} / {}",                    // ko_kr
-        "Abhängigkeiten werden heruntergeladen {} / {}", // de_de
-        "Téléchargement des dépendances {} / {}",        // fr_fr
-        "Descargando dependencias {} / {}",              // es_es
-        "Baixando dependências {} / {}",                 // pt_br
-        "Загрузка зависимостей {} / {}",                 // ru_ru
-        "Bağımlılıklar indiriliyor {} / {}",             // tr_tr
-        "Pobieranie zależności {} / {}",                 // pl_pl
-        "Downloading dependencies {} / {}",              // en_us
-    ];
-
-    pub fn downloading_game_files() -> &'static str {
-        pick(&TABLE_DOWNLOADING_GAME_FILES, active())
-    }
-
-    pub fn downloading_game_files_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING_GAME_FILES, lang)
-    }
-
-    static TABLE_DOWNLOADING_GAME_FILES: [&str; Lang::COUNT] = [
-        "正在下载游戏文件 {} / {}",                    // zh_cn
-        "正在下載遊戲檔案 {} / {}",                    // zh_tw
-        "ゲームファイルをダウンロード中 {} / {}",      // ja_jp
-        "게임 파일 다운로드 중 {} / {}",               // ko_kr
-        "Spieldateien werden heruntergeladen {} / {}", // de_de
-        "Téléchargement des fichiers du jeu {} / {}",  // fr_fr
-        "Descargando archivos del juego {} / {}",      // es_es
-        "Baixando arquivos do jogo {} / {}",           // pt_br
-        "Загрузка файлов игры {} / {}",                // ru_ru
-        "Oyun dosyaları indiriliyor {} / {}",          // tr_tr
-        "Pobieranie plików gry {} / {}",               // pl_pl
-        "Downloading game files {} / {}",              // en_us
-    ];
-
-    pub fn downloading_installer() -> &'static str {
-        pick(&TABLE_DOWNLOADING_INSTALLER, active())
-    }
-
-    pub fn downloading_installer_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING_INSTALLER, lang)
-    }
-
-    static TABLE_DOWNLOADING_INSTALLER: [&str; Lang::COUNT] = [
-        "正在下载 {} 安装器 {} / {}",                // zh_cn
-        "正在下載 {} 安裝程式 {} / {}",              // zh_tw
-        "{} インストーラーをダウンロード中 {} / {}", // ja_jp
-        "{} 설치 프로그램 다운로드 중 {} / {}",      // ko_kr
-        "{}-Installer wird heruntergeladen {} / {}", // de_de
-        "Téléchargement de l’installeur {} {} / {}", // fr_fr
-        "Descargando instalador de {} {} / {}",      // es_es
-        "Baixando instalador de {} {} / {}",         // pt_br
-        "Загрузка установщика {} {} / {}",           // ru_ru
-        "{} yükleyicisi indiriliyor {} / {}",        // tr_tr
-        "Pobieranie instalatora {} {} / {}",         // pl_pl
-        "Downloading {} installer {} / {}",          // en_us
-    ];
-
     pub fn game_did_not_exit_normally() -> &'static str {
         pick(&TABLE_GAME_DID_NOT_EXIT_NORMALLY, active())
-    }
-
-    pub fn game_did_not_exit_normally_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GAME_DID_NOT_EXIT_NORMALLY, lang)
     }
 
     static TABLE_GAME_DID_NOT_EXIT_NORMALLY: [&str; Lang::COUNT] = [
@@ -361,13 +162,6 @@ pub mod notification_text {
         )
     }
 
-    pub fn minecraft_has_been_released_click_here_for_details_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_MINECRAFT_HAS_BEEN_RELEASED_CLICK_HERE_FOR_DETAILS,
-            lang,
-        )
-    }
-
     static TABLE_MINECRAFT_HAS_BEEN_RELEASED_CLICK_HERE_FOR_DETAILS: [&str; Lang::COUNT] = [
         "Minecraft {} 已发布，点击此处查看详细信息", // zh_cn
         "Minecraft {} 已發布，點擊此處查看詳細資訊", // zh_tw
@@ -383,35 +177,8 @@ pub mod notification_text {
         "Minecraft {} has been released. Click here for details", // en_us
     ];
 
-    pub fn task_failed() -> &'static str {
-        pick(&TABLE_TASK_FAILED, active())
-    }
-
-    pub fn task_failed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TASK_FAILED, lang)
-    }
-
-    static TABLE_TASK_FAILED: [&str; Lang::COUNT] = [
-        "任务失败：{}",                 // zh_cn
-        "工作失敗：{}",                 // zh_tw
-        "タスクに失敗しました: {}",     // ja_jp
-        "작업 실패: {}",                // ko_kr
-        "Aufgabe fehlgeschlagen: {}",   // de_de
-        "Échec de la tâche : {}",       // fr_fr
-        "Tarea fallida: {}",            // es_es
-        "Tarefa falhou: {}",            // pt_br
-        "Задача не выполнена: {}",      // ru_ru
-        "Görev başarısız: {}",          // tr_tr
-        "Zadanie nie powiodło się: {}", // pl_pl
-        "Task failed: {}",              // en_us
-    ];
-
     pub fn the_task_finished() -> &'static str {
         pick(&TABLE_THE_TASK_FINISHED, active())
-    }
-
-    pub fn the_task_finished_in(lang: Lang) -> &'static str {
-        pick(&TABLE_THE_TASK_FINISHED, lang)
     }
 
     static TABLE_THE_TASK_FINISHED: [&str; Lang::COUNT] = [
@@ -429,58 +196,8 @@ pub mod notification_text {
         "The task finished",               // en_us
     ];
 
-    pub fn working() -> &'static str {
-        pick(&TABLE_WORKING, active())
-    }
-
-    pub fn working_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WORKING, lang)
-    }
-
-    static TABLE_WORKING: [&str; Lang::COUNT] = [
-        "处理中",              // zh_cn
-        "處理中",              // zh_tw
-        "処理中",              // ja_jp
-        "작업 중",             // ko_kr
-        "Wird bearbeitet",     // de_de
-        "Traitement en cours", // fr_fr
-        "Trabajando",          // es_es
-        "Processando",         // pt_br
-        "Выполняется",         // ru_ru
-        "Çalışıyor",           // tr_tr
-        "Praca w toku",        // pl_pl
-        "Working",             // en_us
-    ];
-
-    pub fn value() -> &'static str {
-        pick(&TABLE_VALUE, active())
-    }
-
-    pub fn value_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VALUE, lang)
-    }
-
-    static TABLE_VALUE: [&str; Lang::COUNT] = [
-        "{}", // zh_cn
-        "{}", // zh_tw
-        "{}", // ja_jp
-        "{}", // ko_kr
-        "{}", // de_de
-        "{}", // fr_fr
-        "{}", // es_es
-        "{}", // pt_br
-        "{}", // ru_ru
-        "{}", // tr_tr
-        "{}", // pl_pl
-        "{}", // en_us
-    ];
-
     pub fn downloaded_click_here_to_view() -> &'static str {
         pick(&TABLE_DOWNLOADED_CLICK_HERE_TO_VIEW, active())
-    }
-
-    pub fn downloaded_click_here_to_view_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADED_CLICK_HERE_TO_VIEW, lang)
     }
 
     static TABLE_DOWNLOADED_CLICK_HERE_TO_VIEW: [&str; Lang::COUNT] = [
@@ -502,10 +219,6 @@ pub mod notification_text {
         pick(&TABLE_INSTALLED, active())
     }
 
-    pub fn installed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALLED, lang)
-    }
-
     static TABLE_INSTALLED: [&str; Lang::COUNT] = [
         "{} 已安装",                 // zh_cn
         "{} 已安裝",                 // zh_tw
@@ -523,10 +236,6 @@ pub mod notification_text {
 
     pub fn installed_click_here_to_view() -> &'static str {
         pick(&TABLE_INSTALLED_CLICK_HERE_TO_VIEW, active())
-    }
-
-    pub fn installed_click_here_to_view_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALLED_CLICK_HERE_TO_VIEW, lang)
     }
 
     static TABLE_INSTALLED_CLICK_HERE_TO_VIEW: [&str; Lang::COUNT] = [
@@ -548,15 +257,6 @@ pub mod notification_text {
         pick(
             &TABLE_SEEMS_TO_HAVE_CRASHED_CLICK_HERE_TO_VIEW_THE_CRASH_REPORT,
             active(),
-        )
-    }
-
-    pub fn seems_to_have_crashed_click_here_to_view_the_crash_report_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_SEEMS_TO_HAVE_CRASHED_CLICK_HERE_TO_VIEW_THE_CRASH_REPORT,
-            lang,
         )
     }
 

@@ -12,10 +12,6 @@ pub mod command_text {
         pick(&TABLE_ADD_GAME_PROFILE, active())
     }
 
-    pub fn add_game_profile_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADD_GAME_PROFILE, lang)
-    }
-
     static TABLE_ADD_GAME_PROFILE: [&str; Lang::COUNT] = [
         "添加游戏档案",             // zh_cn
         "新增遊戲設定檔",           // zh_tw
@@ -33,10 +29,6 @@ pub mod command_text {
 
     pub fn back() -> &'static str {
         pick(&TABLE_BACK, active())
-    }
-
-    pub fn back_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BACK, lang)
     }
 
     static TABLE_BACK: [&str; Lang::COUNT] = [
@@ -58,10 +50,6 @@ pub mod command_text {
         pick(&TABLE_CLOSE, active())
     }
 
-    pub fn close_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CLOSE, lang)
-    }
-
     static TABLE_CLOSE: [&str; Lang::COUNT] = [
         "关闭",      // zh_cn
         "關閉",      // zh_tw
@@ -79,10 +67,6 @@ pub mod command_text {
 
     pub fn commands() -> &'static str {
         pick(&TABLE_COMMANDS, active())
-    }
-
-    pub fn commands_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COMMANDS, lang)
     }
 
     static TABLE_COMMANDS: [&str; Lang::COUNT] = [
@@ -104,10 +88,6 @@ pub mod command_text {
         pick(&TABLE_CREATE_INSTANCE, active())
     }
 
-    pub fn create_instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREATE_INSTANCE, lang)
-    }
-
     static TABLE_CREATE_INSTANCE: [&str; Lang::COUNT] = [
         "创建实例",           // zh_cn
         "建立實例",           // zh_tw
@@ -125,10 +105,6 @@ pub mod command_text {
 
     pub fn instances() -> &'static str {
         pick(&TABLE_INSTANCES, active())
-    }
-
-    pub fn instances_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTANCES, lang)
     }
 
     static TABLE_INSTANCES: [&str; Lang::COUNT] = [
@@ -150,10 +126,6 @@ pub mod command_text {
         pick(&TABLE_LAUNCH, active())
     }
 
-    pub fn launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAUNCH, lang)
-    }
-
     static TABLE_LAUNCH: [&str; Lang::COUNT] = [
         "启动",      // zh_cn
         "啟動",      // zh_tw
@@ -171,10 +143,6 @@ pub mod command_text {
 
     pub fn launch_instance() -> &'static str {
         pick(&TABLE_LAUNCH_INSTANCE, active())
-    }
-
-    pub fn launch_instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAUNCH_INSTANCE, lang)
     }
 
     static TABLE_LAUNCH_INSTANCE: [&str; Lang::COUNT] = [
@@ -196,10 +164,6 @@ pub mod command_text {
         pick(&TABLE_MOD_ITEM, active())
     }
 
-    pub fn mod_item_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEM, lang)
-    }
-
     static TABLE_MOD_ITEM: [&str; Lang::COUNT] = [
         "模组", // zh_cn
         "模組", // zh_tw
@@ -217,10 +181,6 @@ pub mod command_text {
 
     pub fn modpack() -> &'static str {
         pick(&TABLE_MODPACK, active())
-    }
-
-    pub fn modpack_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MODPACK, lang)
     }
 
     static TABLE_MODPACK: [&str; Lang::COUNT] = [
@@ -242,10 +202,6 @@ pub mod command_text {
         pick(&TABLE_NO_MATCHING_RESULTS, active())
     }
 
-    pub fn no_matching_results_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_MATCHING_RESULTS, lang)
-    }
-
     static TABLE_NO_MATCHING_RESULTS: [&str; Lang::COUNT] = [
         "没有匹配的结果",                  // zh_cn
         "沒有匹配的結果",                  // zh_tw
@@ -263,10 +219,6 @@ pub mod command_text {
 
     pub fn open() -> &'static str {
         pick(&TABLE_OPEN, active())
-    }
-
-    pub fn open_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN, lang)
     }
 
     static TABLE_OPEN: [&str; Lang::COUNT] = [
@@ -288,10 +240,6 @@ pub mod command_text {
         pick(&TABLE_OPEN_MODS_LIST, active())
     }
 
-    pub fn open_mods_list_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_MODS_LIST, lang)
-    }
-
     static TABLE_OPEN_MODS_LIST: [&str; Lang::COUNT] = [
         "打开模组列表",             // zh_cn
         "開啟模組列表",             // zh_tw
@@ -309,10 +257,6 @@ pub mod command_text {
 
     pub fn open_resource_packs_list() -> &'static str {
         pick(&TABLE_OPEN_RESOURCE_PACKS_LIST, active())
-    }
-
-    pub fn open_resource_packs_list_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_RESOURCE_PACKS_LIST, lang)
     }
 
     static TABLE_OPEN_RESOURCE_PACKS_LIST: [&str; Lang::COUNT] = [
@@ -334,10 +278,6 @@ pub mod command_text {
         pick(&TABLE_OPEN_SAVES_LIST, active())
     }
 
-    pub fn open_saves_list_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_SAVES_LIST, lang)
-    }
-
     static TABLE_OPEN_SAVES_LIST: [&str; Lang::COUNT] = [
         "打开存档列表",                      // zh_cn
         "開啟存檔列表",                      // zh_tw
@@ -355,10 +295,6 @@ pub mod command_text {
 
     pub fn open_settings() -> &'static str {
         pick(&TABLE_OPEN_SETTINGS, active())
-    }
-
-    pub fn open_settings_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_SETTINGS, lang)
     }
 
     static TABLE_OPEN_SETTINGS: [&str; Lang::COUNT] = [
@@ -380,10 +316,6 @@ pub mod command_text {
         pick(&TABLE_RESOURCE_PACK, active())
     }
 
-    pub fn resource_pack_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RESOURCE_PACK, lang)
-    }
-
     static TABLE_RESOURCE_PACK: [&str; Lang::COUNT] = [
         "资源包",              // zh_cn
         "資源包",              // zh_tw
@@ -401,10 +333,6 @@ pub mod command_text {
 
     pub fn search_actions() -> &'static str {
         pick(&TABLE_SEARCH_ACTIONS, active())
-    }
-
-    pub fn search_actions_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_ACTIONS, lang)
     }
 
     static TABLE_SEARCH_ACTIONS: [&str; Lang::COUNT] = [
@@ -426,10 +354,6 @@ pub mod command_text {
         pick(&TABLE_SEARCH_COMMANDS_OR_INSTANCES, active())
     }
 
-    pub fn search_commands_or_instances_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_COMMANDS_OR_INSTANCES, lang)
-    }
-
     static TABLE_SEARCH_COMMANDS_OR_INSTANCES: [&str; Lang::COUNT] = [
         "搜索命令或实例…",                            // zh_cn
         "搜尋命令或實例…",                            // zh_tw
@@ -447,10 +371,6 @@ pub mod command_text {
 
     pub fn search_failed_please_try_again() -> &'static str {
         pick(&TABLE_SEARCH_FAILED_PLEASE_TRY_AGAIN, active())
-    }
-
-    pub fn search_failed_please_try_again_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_FAILED_PLEASE_TRY_AGAIN, lang)
     }
 
     static TABLE_SEARCH_FAILED_PLEASE_TRY_AGAIN: [&str; Lang::COUNT] = [
@@ -472,10 +392,6 @@ pub mod command_text {
         pick(&TABLE_SEARCH_ON_CURSEFORGE, active())
     }
 
-    pub fn search_on_curseforge_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_ON_CURSEFORGE, lang)
-    }
-
     static TABLE_SEARCH_ON_CURSEFORGE: [&str; Lang::COUNT] = [
         "在 CurseForge 搜索",        // zh_cn
         "在 CurseForge 搜尋",        // zh_tw
@@ -493,10 +409,6 @@ pub mod command_text {
 
     pub fn search_on_curseforge_prompt() -> &'static str {
         pick(&TABLE_SEARCH_ON_CURSEFORGE_PROMPT, active())
-    }
-
-    pub fn search_on_curseforge_prompt_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_ON_CURSEFORGE_PROMPT, lang)
     }
 
     static TABLE_SEARCH_ON_CURSEFORGE_PROMPT: [&str; Lang::COUNT] = [
@@ -518,10 +430,6 @@ pub mod command_text {
         pick(&TABLE_SEARCH_ON_MODRINTH, active())
     }
 
-    pub fn search_on_modrinth_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_ON_MODRINTH, lang)
-    }
-
     static TABLE_SEARCH_ON_MODRINTH: [&str; Lang::COUNT] = [
         "在 Modrinth 搜索",        // zh_cn
         "在 Modrinth 搜尋",        // zh_tw
@@ -539,10 +447,6 @@ pub mod command_text {
 
     pub fn search_on_modrinth_prompt() -> &'static str {
         pick(&TABLE_SEARCH_ON_MODRINTH_PROMPT, active())
-    }
-
-    pub fn search_on_modrinth_prompt_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_ON_MODRINTH_PROMPT, lang)
     }
 
     static TABLE_SEARCH_ON_MODRINTH_PROMPT: [&str; Lang::COUNT] = [
@@ -564,10 +468,6 @@ pub mod command_text {
         pick(&TABLE_SEARCH_RESULTS, active())
     }
 
-    pub fn search_results_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_RESULTS, lang)
-    }
-
     static TABLE_SEARCH_RESULTS: [&str; Lang::COUNT] = [
         "搜索结果",               // zh_cn
         "搜尋結果",               // zh_tw
@@ -585,10 +485,6 @@ pub mod command_text {
 
     pub fn select_an_instance_to_launch() -> &'static str {
         pick(&TABLE_SELECT_AN_INSTANCE_TO_LAUNCH, active())
-    }
-
-    pub fn select_an_instance_to_launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SELECT_AN_INSTANCE_TO_LAUNCH, lang)
     }
 
     static TABLE_SELECT_AN_INSTANCE_TO_LAUNCH: [&str; Lang::COUNT] = [
@@ -610,10 +506,6 @@ pub mod command_text {
         pick(&TABLE_SHADER, active())
     }
 
-    pub fn shader_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SHADER, lang)
-    }
-
     static TABLE_SHADER: [&str; Lang::COUNT] = [
         "着色器",         // zh_cn
         "著色器",         // zh_tw
@@ -631,10 +523,6 @@ pub mod command_text {
 
     pub fn type_keywords_to_search_on_curseforge() -> &'static str {
         pick(&TABLE_TYPE_LABELKEYWORDS_TO_SEARCH_ON_CURSEFORGE, active())
-    }
-
-    pub fn type_keywords_to_search_on_curseforge_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TYPE_LABELKEYWORDS_TO_SEARCH_ON_CURSEFORGE, lang)
     }
 
     static TABLE_TYPE_LABELKEYWORDS_TO_SEARCH_ON_CURSEFORGE: [&str; Lang::COUNT] = [
@@ -656,10 +544,6 @@ pub mod command_text {
         pick(&TABLE_TYPE_LABELKEYWORDS_TO_SEARCH_ON_MODRINTH, active())
     }
 
-    pub fn type_keywords_to_search_on_modrinth_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TYPE_LABELKEYWORDS_TO_SEARCH_ON_MODRINTH, lang)
-    }
-
     static TABLE_TYPE_LABELKEYWORDS_TO_SEARCH_ON_MODRINTH: [&str; Lang::COUNT] = [
         "输入关键词以在 Modrinth 上搜索",                        // zh_cn
         "輸入關鍵字以在 Modrinth 上搜尋",                        // zh_tw
@@ -677,10 +561,6 @@ pub mod command_text {
 
     pub fn by() -> &'static str {
         pick(&TABLE_BY, active())
-    }
-
-    pub fn by_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BY, lang)
     }
 
     static TABLE_BY: [&str; Lang::COUNT] = [

@@ -152,32 +152,6 @@ fn empty_playlist_hint_end() -> &'static str {
     crate::localization::music::music_player_overlay::empty_playlist_hint_end()
 }
 
-/// The accessible and transport labels, translated.
-fn shuffle() -> &'static str {
-    crate::localization::music::music_player_overlay::shuffle()
-}
-fn repeat() -> &'static str {
-    crate::localization::music::music_player_overlay::repeat()
-}
-fn previous() -> &'static str {
-    crate::localization::music::music_player_overlay::previous()
-}
-fn next() -> &'static str {
-    crate::localization::music::music_player_overlay::next()
-}
-fn open_folder() -> &'static str {
-    crate::localization::music::music_player_overlay::open_music_folder()
-}
-fn playlist() -> &'static str {
-    crate::localization::music::music_player_overlay::playlist()
-}
-fn play() -> &'static str {
-    crate::localization::music::music_player_overlay::play()
-}
-fn pause() -> &'static str {
-    crate::localization::music::music_player_overlay::pause()
-}
-
 /// One player control with 120ms animated background wash and hover ink.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerButton {
@@ -185,8 +159,6 @@ pub struct PlayerButton {
     size: f32,
     on: bool,
     primary: bool,
-    /// The accessible label, since an icon button carries no visible text.
-    label: String,
 }
 
 impl PlayerButton {
@@ -197,14 +169,7 @@ impl PlayerButton {
             size: BUTTON_SIZE,
             on: false,
             primary: false,
-            label: String::new(),
         }
-    }
-
-    /// The icon name.
-    pub fn icon(mut self, icon: &'static str) -> Self {
-        self.icon = icon;
-        self
     }
 
     /// The button's edge.
@@ -223,18 +188,6 @@ impl PlayerButton {
     pub fn primary(mut self, primary: bool) -> Self {
         self.primary = primary;
         self
-    }
-
-    /// The accessible label.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = label.into();
-        self
-    }
-
-    /// The accessible label; iced reports it only through the widget it builds,
-    /// so it is read here rather than stored.
-    pub fn accessible_label(&self) -> &str {
-        &self.label
     }
 
     /// The button's press.
@@ -612,12 +565,6 @@ impl PlaylistItem {
             name: name.into(),
             playing: false,
         }
-    }
-
-    /// The track name.
-    pub fn name(mut self, name: impl Into<String>) -> Self {
-        self.name = name.into();
-        self
     }
 
     /// Whether the row is the current track, which inks it with `blue`.
@@ -1280,36 +1227,25 @@ impl MusicPlayerOverlay {
         } else {
             "play-circle-outline"
         };
-        let play_label = if self.playing { pause() } else { play() };
 
         let controls = row![
             PlayerButton::new("shuffle")
                 .on(self.shuffle)
-                .label(shuffle())
                 .view(tokens, Message::ToggleShuffle),
             PlayerButton::new("repeat")
                 .on(self.repeat)
-                .label(repeat())
                 .view(tokens, Message::CycleRepeat),
             space().width(Length::Fill),
-            PlayerButton::new("play-skip-back")
-                .label(previous())
-                .view(tokens, Message::Previous),
+            PlayerButton::new("play-skip-back").view(tokens, Message::Previous),
             PlayerButton::new(play_icon)
                 .size(BUTTON_PRIMARY_SIZE)
                 .primary(true)
-                .label(play_label)
                 .view(tokens, Message::TogglePlay),
-            PlayerButton::new("play-skip-forward")
-                .label(next())
-                .view(tokens, Message::Next),
+            PlayerButton::new("play-skip-forward").view(tokens, Message::Next),
             space().width(Length::Fill),
-            PlayerButton::new("folder-outline")
-                .label(open_folder())
-                .view(tokens, Message::OpenMusicFolder),
+            PlayerButton::new("folder-outline").view(tokens, Message::OpenMusicFolder),
             PlayerButton::new("list")
                 .on(self.playlist_open)
-                .label(playlist())
                 .view(tokens, Message::TogglePlaylist),
         ]
         .spacing(CONTROLS_SPACING)

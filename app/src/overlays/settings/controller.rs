@@ -11,8 +11,6 @@
 //! binding also answers the pickers, the Java scan, the music folder, the links
 //! and the drawer's scroll-spy.
 
-#![allow(dead_code)]
-
 use std::path::PathBuf;
 
 use iced::advanced::image;
@@ -107,6 +105,7 @@ struct SettingsShell {
 }
 
 impl SettingsShell {
+    #[cfg(test)]
     fn toggle(&mut self) {
         if self.open {
             self.saved_section = self.active_section;
@@ -185,10 +184,6 @@ impl SettingsBinding {
         }
     }
 
-    pub fn set_runtimes(&mut self, runtimes: Vec<JavaRuntime>) {
-        self.runtimes = runtimes;
-    }
-
     /// Whether the drawer is open.
     pub fn is_open(&self) -> bool {
         self.shell.open
@@ -205,6 +200,7 @@ impl SettingsBinding {
     }
 
     /// Toggles the drawer, remembering or restoring the section.
+    #[cfg(test)]
     pub fn toggle(&mut self) {
         self.shell.toggle();
     }
@@ -361,17 +357,6 @@ impl SettingsBinding {
     ) -> Task<Message> {
         match message {
             Message::Drawer(drawer) => self.drawer(drawer, shared, dropdown),
-            Message::General(general) => self.general(general, shared, dropdown),
-            Message::Game(game) => self.game(game, shared),
-            Message::Jvm(jvm) => self.jvm(jvm, shared),
-            Message::Appearance(appearance) => self.appearance(appearance, shared),
-            Message::Audio(audio) => self.audio(audio, shared),
-            Message::Download(download) => self.download(download, shared),
-            Message::Accessibility(accessibility) => self.accessibility(accessibility, shared),
-            // The about rows and the footer only raise OS integration and the
-            // dialog layer, neither of which this module owns.
-            Message::About(about) => self.about(about, shared),
-            Message::Footer(footer) => self.footer(footer),
             Message::Config(config) => self.config.update(config, shared).map(Message::Config),
             Message::ConfigChanged => Task::none(),
             Message::DataLocationPicked { root, path } => {
@@ -940,22 +925,10 @@ fn open_logs() {
     }
 }
 
-/// The drawer's messages, the sections' messages, and the save window.
-///
-/// The drawer nests the sections' messages in [`Message::Drawer`]; the variants
-/// beside it are for a caller that holds one section on its own.
+/// The drawer's messages and the save window.
 #[derive(Debug, Clone)]
 pub enum Message {
     Drawer(crate::overlays::settings::Message),
-    General(general::Message),
-    Game(game::Message),
-    Jvm(jvm::Message),
-    Appearance(appearance::Message),
-    Audio(audio::Message),
-    Download(download::Message),
-    Accessibility(accessibility::Message),
-    About(about::Message),
-    Footer(footer::Message),
     Config(crate::services::config::Message),
     /// The shell re-resolves the services that read the config.
     ConfigChanged,
@@ -985,21 +958,6 @@ use crate::overlays::state::Overlays;
 use crate::shell::Message as ShellMessage;
 
 impl Overlays {
-    /// The settings drawer's press.
-    pub(crate) fn drawer(
-        &mut self,
-        message: crate::overlays::settings::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        self.settings
-            .update(
-                crate::overlays::settings::controller::Message::Drawer(message),
-                &mut *cx.shared,
-                &mut self.dropdown,
-            )
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::Settings(inner)))
-    }
-
     pub(crate) fn settings_message(
         &mut self,
         inner: crate::overlays::settings::controller::Message,
@@ -1096,7 +1054,9 @@ mod tests {
     fn picking_a_language_writes_the_config() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::General(general::Message::Language("zh_cn".to_owned())),
+            Message::Drawer(Drawer::General(general::Message::Language(
+                "zh_cn".to_owned(),
+            ))),
             &mut shared,
         );
 
@@ -1109,7 +1069,7 @@ mod tests {
         let (mut shared, mut binding) = binding();
         shared.config.language = Some("ja_jp".to_owned());
         let _task = binding.update(
-            Message::General(general::Message::Language(String::new())),
+            Message::Drawer(Drawer::General(general::Message::Language(String::new()))),
             &mut shared,
         );
 
@@ -1120,7 +1080,10 @@ mod tests {
     #[test]
     fn a_volume_slider_writes_a_percent() {
         let (mut shared, mut binding) = binding();
-        let _task = binding.update(Message::Audio(audio::Message::MainVolume(140)), &mut shared);
+        let _task = binding.update(
+            Message::Drawer(Drawer::Audio(audio::Message::MainVolume(140))),
+            &mut shared,
+        );
 
         assert_eq!(shared.config.music.main_volumn, 100);
     }
@@ -1130,7 +1093,7 @@ mod tests {
     fn a_width_that_is_not_a_number_keeps_the_previous_one() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Game(game::Message::LaunchWidth("wide".to_owned())),
+            Message::Drawer(Drawer::Game(game::Message::LaunchWidth("wide".to_owned()))),
             &mut shared,
         );
 
@@ -1142,7 +1105,7 @@ mod tests {
     fn a_typed_width_is_stored() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Game(game::Message::LaunchWidth("1024".to_owned())),
+            Message::Drawer(Drawer::Game(game::Message::LaunchWidth("1024".to_owned()))),
             &mut shared,
         );
 
@@ -1158,7 +1121,10 @@ mod tests {
         shared.config.launch.width = 1280;
         shared.config.launch.extra_jvm_args = "-Xss4M".to_owned();
         shared.config.launch.gc = config::launch::GC::Z;
-        let _task = binding.update(Message::Game(game::Message::ResetAdvanced), &mut shared);
+        let _task = binding.update(
+            Message::Drawer(Drawer::Game(game::Message::ResetAdvanced)),
+            &mut shared,
+        );
 
         assert_eq!(shared.config.launch.max_memory, 8192);
         assert_eq!(shared.config.launch.width, 1280);
@@ -1172,16 +1138,16 @@ mod tests {
     fn a_download_ladder_position_writes_the_rates_bytes() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Download(download::Message::MaxDownloadSpeed(6)),
+            Message::Drawer(Drawer::Download(download::Message::MaxDownloadSpeed(6))),
             &mut shared,
         );
 
         assert_eq!(shared.config.download.max_download_speed, 8_388_608);
 
         let _task = binding.update(
-            Message::Download(download::Message::MaxDownloadSpeed(
+            Message::Drawer(Drawer::Download(download::Message::MaxDownloadSpeed(
                 download::UNLIMITED_STEP as i32,
-            )),
+            ))),
             &mut shared,
         );
 
@@ -1208,20 +1174,20 @@ mod tests {
 
         for _ in 0..2 {
             let _task = binding.update(
-                Message::Jvm(jvm::Message::SetJavaEnabled {
+                Message::Drawer(Drawer::Jvm(jvm::Message::SetJavaEnabled {
                     path: path.clone(),
                     enabled: false,
-                }),
+                })),
                 &mut shared,
             );
         }
         assert_eq!(shared.config.disabled_java_runtime, vec![path.clone()]);
 
         let _task = binding.update(
-            Message::Jvm(jvm::Message::SetJavaEnabled {
+            Message::Drawer(Drawer::Jvm(jvm::Message::SetJavaEnabled {
                 path,
                 enabled: true,
-            }),
+            })),
             &mut shared,
         );
         assert!(shared.config.disabled_java_runtime.is_empty());
@@ -1233,7 +1199,9 @@ mod tests {
     fn the_high_contrast_switch_writes_the_config() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Accessibility(accessibility::Message::HighContrast(true)),
+            Message::Drawer(Drawer::Accessibility(accessibility::Message::HighContrast(
+                true,
+            ))),
             &mut shared,
         );
 
@@ -1285,7 +1253,7 @@ mod tests {
     fn a_collector_choice_writes_the_config() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Game(game::Message::Gc(config::launch::GC::Z)),
+            Message::Drawer(Drawer::Game(game::Message::Gc(config::launch::GC::Z))),
             &mut shared,
         );
 

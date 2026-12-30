@@ -62,9 +62,7 @@ impl App {
         }) = completed
         {
             let content = crate::overlays::content::model::RemoteKind::from_target(kind);
-            let mut content_state = std::mem::take(&mut self.overlays.content);
-            let refresh = content_state.refresh_installed();
-            self.overlays.content = content_state;
+            let refresh = self.overlays.content.refresh_installed();
             follow.push(refresh.map(|inner| Message::Overlays(OverlayMessage::Content(inner))));
             follow.push(self.overlays.reload_content_kind(&instance_id, content));
         }
