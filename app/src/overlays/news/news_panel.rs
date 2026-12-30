@@ -12,7 +12,7 @@
 
 use iced::animation::Easing;
 use iced::widget::scrollable::Viewport;
-use iced::widget::{Animate, Space, column, container, opaque, stack};
+use iced::widget::{Animate, column, container, opaque, stack};
 use iced::{Background, Border, Color, Element, Length, Padding, Shadow, alignment};
 
 use crate::graphics::theme::Tokens;
@@ -87,16 +87,6 @@ impl<'a, Message> NewsListPanel<'a, Message> {
         }
     }
 
-    pub fn panel_width(mut self, panel_width: f32) -> Self {
-        self.panel_width = Some(panel_width);
-        self
-    }
-
-    pub fn panel_height(mut self, panel_height: f32) -> Self {
-        self.panel_height = Some(panel_height);
-        self
-    }
-
     /// Which feed's title the header carries.
     pub fn kind(mut self, kind: NewsKind) -> Self {
         self.kind = kind;
@@ -121,11 +111,6 @@ impl<'a, Message> NewsListPanel<'a, Message> {
 
     pub fn on_card_clicked(mut self, on_card_clicked: impl Fn(&NewsCard) -> Message + 'a) -> Self {
         self.on_card_clicked = Some(Box::new(on_card_clicked));
-        self
-    }
-
-    pub fn on_scroll(mut self, on_scroll: impl Fn(Viewport) -> Message + 'a) -> Self {
-        self.on_scroll = Some(Box::new(move |viewport| Some(on_scroll(viewport))));
         self
     }
 
@@ -197,6 +182,7 @@ impl<'a, Message> NewsListPanel<'a, Message> {
                 EmptyState::new(
                     tokens,
                     false,
+                    crate::localization::common::empty_state::no_results_match_the_current_filter(),
                     crate::localization::news::news_list_panel::try_adjusting_the_filters_or_search_again(),
                 )
                 .show(true)
@@ -280,11 +266,4 @@ impl<'a, Message> NewsListPanel<'a, Message> {
             .height(self.panel_height.map_or(Length::Fill, Length::Fixed))
             .into()
     }
-}
-
-/// The panel's messages, plus the text sizes it sets its own copy in.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Message {
-    /// A card was clicked.
-    CardClicked(String),
 }

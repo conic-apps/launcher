@@ -65,7 +65,6 @@ pub struct CardGrid<'a> {
     card_height: Option<f32>,
     subtitle_style: SubtitleStyle,
     grid_height: f32,
-    hovered: Option<usize>,
 }
 
 impl<'a> CardGrid<'a> {
@@ -77,7 +76,6 @@ impl<'a> CardGrid<'a> {
             card_height: None,
             subtitle_style: SubtitleStyle::Authors,
             grid_height: 0.0,
-            hovered: None,
         }
     }
 
@@ -91,11 +89,6 @@ impl<'a> CardGrid<'a> {
         self
     }
 
-    pub fn card_height(mut self, card_height: f32) -> Self {
-        self.card_height = Some(card_height);
-        self
-    }
-
     pub fn subtitle_style(mut self, subtitle_style: SubtitleStyle) -> Self {
         self.subtitle_style = subtitle_style;
         self
@@ -103,12 +96,6 @@ impl<'a> CardGrid<'a> {
 
     pub fn grid_height(mut self, grid_height: f32) -> Self {
         self.grid_height = grid_height;
-        self
-    }
-
-    /// The card under the pointer, by its index in [`CardGrid::cards`].
-    pub fn hovered(mut self, hovered: Option<usize>) -> Self {
-        self.hovered = hovered;
         self
     }
 
@@ -1159,39 +1146,9 @@ fn click_message(
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Point, Rectangle, Size, Theme};
+    use iced::{Point, Rectangle, Size};
 
-    use super::{CardGrid, ContentCard, GridGeometry, Message, SubtitleStyle};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn an_empty_grid_still_reports_the_height_its_scroller_needs() {
-        let grid = CardGrid::new().grid_height(220.0);
-        let view: Element<'_, Message, Theme> = grid.view(Tokens::default());
-        let size = view.as_widget().size_hint();
-        assert_eq!(size.height, Length::Fixed(220.0));
-        assert_eq!(size.width, Length::Fill);
-    }
-
-    #[test]
-    fn cards_sharing_a_y_are_drawn_in_one_row() {
-        let mut first = ContentCard::new("One", 260.0, 72.0);
-        first.id = "one".into();
-        let mut second = ContentCard::new("Two", 260.0, 72.0);
-        second.id = "two".into();
-        second.x = 268.0;
-        let mut third = ContentCard::new("Three", 260.0, 72.0);
-        third.id = "three".into();
-        third.y = 80.0;
-
-        let grid = CardGrid::new()
-            .cards(vec![first, second, third])
-            .icon_size(64.0)
-            .subtitle_style(SubtitleStyle::Folder)
-            .hovered(Some(1));
-        let view: Element<'_, Message, Theme> = grid.view(Tokens::default());
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-    }
+    use super::GridGeometry;
 
     #[test]
     fn geometry_reflows_columns_and_culls_visible_rows() {

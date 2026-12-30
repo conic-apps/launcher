@@ -60,6 +60,7 @@ impl LicenseEntry {
     }
 
     /// A typeface, which carries no version.
+    #[cfg(test)]
     pub fn font(
         name: impl Into<String>,
         license: impl Into<String>,
@@ -116,11 +117,6 @@ impl LicensesDialog {
     pub fn fonts(mut self, fonts: impl IntoIterator<Item = LicenseEntry>) -> Self {
         self.fonts = fonts.into_iter().collect();
         self
-    }
-
-    /// The two lists behind one scrollbar.
-    pub fn rows(&self) -> usize {
-        self.crates.len() + self.fonts.len()
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
@@ -201,10 +197,7 @@ pub enum Message {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{LicenseEntry, LicensesDialog, Message};
-    use crate::graphics::Tokens;
+    use super::{LicenseEntry, LicensesDialog};
 
     #[test]
     fn the_two_lists_share_one_row_count() {
@@ -222,15 +215,7 @@ mod tests {
                 "Rasmus Andersson",
                 "https://example.com",
             )]);
-        assert_eq!(dialog.rows(), 2);
         assert_eq!(dialog.crates[0].title(), "iced 0.14");
         assert_eq!(dialog.fonts[0].title(), "Inter");
-    }
-
-    #[test]
-    fn a_closed_dialog_stays_mounted_for_its_leave() {
-        let closed = LicensesDialog::new();
-        let view: Element<'_, Message, Theme> = closed.view(Tokens::default());
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
     }
 }

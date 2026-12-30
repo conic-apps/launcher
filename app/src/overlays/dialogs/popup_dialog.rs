@@ -150,12 +150,6 @@ where
         self
     }
 
-    /// The card's total width, padding included.
-    pub fn width(mut self, width: f32) -> Self {
-        self.width = width;
-        self
-    }
-
     pub fn view(self) -> Element<'a, Message, Theme, Renderer>
     where
         Message: Clone + 'a,

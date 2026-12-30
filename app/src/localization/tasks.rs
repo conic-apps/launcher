@@ -12,10 +12,6 @@ pub mod task_text {
         pick(&TABLE_COPYING_FILES, active())
     }
 
-    pub fn copying_files_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COPYING_FILES, lang)
-    }
-
     static TABLE_COPYING_FILES: [&str; Lang::COUNT] = [
         "正在复制文件",           // zh_cn
         "正在複製檔案",           // zh_tw
@@ -33,10 +29,6 @@ pub mod task_text {
 
     pub fn downloading() -> &'static str {
         pick(&TABLE_DOWNLOADING, active())
-    }
-
-    pub fn downloading_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING, lang)
     }
 
     static TABLE_DOWNLOADING: [&str; Lang::COUNT] = [
@@ -58,10 +50,6 @@ pub mod task_text {
         pick(&TABLE_DOWNLOADING_CONIC_NEXUS, active())
     }
 
-    pub fn downloading_conic_nexus_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING_CONIC_NEXUS, lang)
-    }
-
     static TABLE_DOWNLOADING_CONIC_NEXUS: [&str; Lang::COUNT] = [
         "正在下载 Conic Nexus",             // zh_cn
         "正在下載 Conic Nexus",             // zh_tw
@@ -79,10 +67,6 @@ pub mod task_text {
 
     pub fn downloading_subject() -> &'static str {
         pick(&TABLE_DOWNLOADING_SUBJECT, active())
-    }
-
-    pub fn downloading_subject_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING_SUBJECT, lang)
     }
 
     static TABLE_DOWNLOADING_SUBJECT: [&str; Lang::COUNT] = [
@@ -104,10 +88,6 @@ pub mod task_text {
         pick(&TABLE_EXTRACTING_FILES, active())
     }
 
-    pub fn extracting_files_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXTRACTING_FILES, lang)
-    }
-
     static TABLE_EXTRACTING_FILES: [&str; Lang::COUNT] = [
         "解压文件",                // zh_cn
         "解壓縮檔案",              // zh_tw
@@ -125,10 +105,6 @@ pub mod task_text {
 
     pub fn finishing() -> &'static str {
         pick(&TABLE_FINISHING, active())
-    }
-
-    pub fn finishing_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FINISHING, lang)
     }
 
     static TABLE_FINISHING: [&str; Lang::COUNT] = [
@@ -150,10 +126,6 @@ pub mod task_text {
         pick(&TABLE_IMPORTING_SUBJECT, active())
     }
 
-    pub fn importing_subject_in(lang: Lang) -> &'static str {
-        pick(&TABLE_IMPORTING_SUBJECT, lang)
-    }
-
     static TABLE_IMPORTING_SUBJECT: [&str; Lang::COUNT] = [
         "正在导入 {}",        // zh_cn
         "正在匯入 {}",        // zh_tw
@@ -171,10 +143,6 @@ pub mod task_text {
 
     pub fn installing_java() -> &'static str {
         pick(&TABLE_INSTALLING_JAVA, active())
-    }
-
-    pub fn installing_java_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALLING_JAVA, lang)
     }
 
     static TABLE_INSTALLING_JAVA: [&str; Lang::COUNT] = [
@@ -196,10 +164,6 @@ pub mod task_text {
         pick(&TABLE_INSTALLING_GAME, active())
     }
 
-    pub fn installing_game_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALLING_GAME, lang)
-    }
-
     static TABLE_INSTALLING_GAME: [&str; Lang::COUNT] = [
         "安装游戏",               // zh_cn
         "安裝遊戲",               // zh_tw
@@ -217,10 +181,6 @@ pub mod task_text {
 
     pub fn installing_mod_loader() -> &'static str {
         pick(&TABLE_INSTALLING_MOD_LOADER, active())
-    }
-
-    pub fn installing_mod_loader_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALLING_MOD_LOADER, lang)
     }
 
     static TABLE_INSTALLING_MOD_LOADER: [&str; Lang::COUNT] = [
@@ -242,10 +202,6 @@ pub mod task_text {
         pick(&TABLE_INSTALLING_SUBJECT, active())
     }
 
-    pub fn installing_subject_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALLING_SUBJECT, lang)
-    }
-
     static TABLE_INSTALLING_SUBJECT: [&str; Lang::COUNT] = [
         "正在安装 {}",         // zh_cn
         "正在安裝 {}",         // zh_tw
@@ -263,10 +219,6 @@ pub mod task_text {
 
     pub fn preparing() -> &'static str {
         pick(&TABLE_PREPARING, active())
-    }
-
-    pub fn preparing_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PREPARING, lang)
     }
 
     static TABLE_PREPARING: [&str; Lang::COUNT] = [
@@ -288,10 +240,6 @@ pub mod task_text {
         pick(&TABLE_STOPPING, active())
     }
 
-    pub fn stopping_in(lang: Lang) -> &'static str {
-        pick(&TABLE_STOPPING, lang)
-    }
-
     static TABLE_STOPPING: [&str; Lang::COUNT] = [
         "正在停止…",       // zh_cn
         "正在停止…",       // zh_tw
@@ -311,10 +259,6 @@ pub mod task_text {
         pick(&TABLE_VERIFYING_FILES, active())
     }
 
-    pub fn verifying_files_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERIFYING_FILES, lang)
-    }
-
     static TABLE_VERIFYING_FILES: [&str; Lang::COUNT] = [
         "校验文件",                  // zh_cn
         "驗證檔案",                  // zh_tw
@@ -332,10 +276,6 @@ pub mod task_text {
 
     pub fn waiting_for_other_tasks_to_finish() -> &'static str {
         pick(&TABLE_WAITING_FOR_OTHER_TASKS_TO_FINISH, active())
-    }
-
-    pub fn waiting_for_other_tasks_to_finish_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WAITING_FOR_OTHER_TASKS_TO_FINISH, lang)
     }
 
     static TABLE_WAITING_FOR_OTHER_TASKS_TO_FINISH: [&str; Lang::COUNT] = [

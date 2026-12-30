@@ -24,9 +24,6 @@ fn panel_width(window_width: f32) -> f32 {
 /// the caller gives them.
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// The detail has finished leaving, so its body can be dropped; a `view` sees
-    /// no time pass.
-    DetailHidden,
     Close,
     /// A card was pressed, carrying the entry's own key.
     CardClicked(String),
@@ -142,30 +139,4 @@ pub fn view<'a>(
         .width(Length::Fill)
         .height(Length::Fill)
         .into()
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length, Size};
-
-    use super::view;
-    use crate::graphics::theme::Tokens;
-    use crate::overlays::news::controller::News;
-    use crate::overlays::news::detail::NewsDetail;
-
-    #[test]
-    fn the_layer_fills_the_window() {
-        let news = News::default();
-        let detail = NewsDetail::default();
-        let view: Element<'_, _> = view(
-            &news,
-            &detail,
-            Tokens::default(),
-            Size::new(1280.0, 720.0),
-            false,
-        );
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-        assert_eq!(view.as_widget().size_hint().height, Length::Fill);
-    }
 }

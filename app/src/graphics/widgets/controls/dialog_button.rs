@@ -596,17 +596,8 @@ fn mix(from: Color, to: Color, t: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use super::{BORDER_WIDTH, DialogButtonKind, base_color, hold_sweep_geometry};
-    use crate::graphics::theme::{Flavor, Tokens};
+    use super::{BORDER_WIDTH, hold_sweep_geometry};
     use iced::{Point, Rectangle, Size};
-
-    #[test]
-    fn confirm_and_dangerous_share_red_base_color() {
-        let tokens = Tokens::new(Flavor::Mocha, false);
-        assert_eq!(base_color(DialogButtonKind::Ok, tokens), tokens.red);
-        assert_eq!(base_color(DialogButtonKind::Dangerous, tokens), tokens.red);
-        assert_eq!(base_color(DialogButtonKind::Cancel, tokens), tokens.blue);
-    }
 
     #[test]
     fn hold_sweep_stays_inside_the_border() {

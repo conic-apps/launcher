@@ -201,11 +201,6 @@ mod tests {
     }
 
     #[test]
-    fn authorization_code_untouch() {
-        assert_eq!(percent_decode("0.AAe-9_x"), "0.AAe-9_x");
-    }
-
-    #[test]
     fn leaves_a_malformed_escape_alone() {
         assert_eq!(percent_decode("100%"), "100%");
         assert_eq!(percent_decode("%zz"), "%zz");

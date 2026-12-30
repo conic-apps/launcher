@@ -69,16 +69,6 @@ impl<'a> SettingsJvm<'a> {
         self
     }
 
-    pub fn config(mut self, config: JvmConfig<'a>) -> Self {
-        self.config = config;
-        self
-    }
-
-    pub fn runtimes(mut self, runtimes: &'a [JavaRuntime]) -> Self {
-        self.runtimes = runtimes;
-        self
-    }
-
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         let auto_install = SettingGroup::new(
             tokens,
@@ -145,12 +135,6 @@ impl<'a> JavaRuntimeList<'a> {
         }
     }
 
-    /// Which row ends the collapse, which is the visible branch's last.
-    pub fn group_last(mut self, group_last: bool) -> Self {
-        self.group_last = group_last;
-        self
-    }
-
     pub fn view(self) -> Element<'a, Message> {
         let tokens = self.tokens;
         let mut column = Column::new().width(Length::Fill).spacing(LIST_SPACING);
@@ -208,74 +192,4 @@ pub enum Message {
     },
     /// The caller scans when the drawer opens.
     RescanJava,
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length};
-
-    use super::{JavaRuntime, JavaRuntimeList, JvmConfig, Message, SettingsJvm};
-    use crate::graphics::theme::Tokens;
-
-    fn runtime(enabled: bool) -> JavaRuntime {
-        JavaRuntime {
-            major: "21".to_owned(),
-            vendor: "Temurin".to_owned(),
-            version: "21.0.1".to_owned(),
-            arch: "x86_64".to_owned(),
-            display_path: "/usr/lib/jvm/temurin-21".to_owned(),
-            path: "/usr/lib/jvm/temurin-21".to_owned(),
-            enabled,
-        }
-    }
-
-    /// The section is a full-width block, so the drawer's column measures it.
-    #[test]
-    fn the_section_fills_its_width() {
-        let runtimes = [runtime(true)];
-        let section = SettingsJvm::new(
-            JvmConfig {
-                prefer_mojang_java: true,
-                scanning: false,
-                scan_error: "",
-            },
-            &runtimes,
-        );
-        let view: Element<'_, Message> = section.view(Tokens::default());
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// The three branches of the list each draw on their own.
-    #[test]
-    fn the_list_draws_each_branch() {
-        let tokens = Tokens::default();
-
-        let failed: Element<'_, Message> =
-            JavaRuntimeList::new(tokens, &[], "permission denied").view();
-        assert_eq!(failed.as_widget().size_hint().width, Length::Fill);
-
-        let empty: Element<'_, Message> = JavaRuntimeList::new(tokens, &[], "").view();
-        assert_eq!(empty.as_widget().size_hint().width, Length::Fill);
-
-        let runtimes = [runtime(false)];
-        let listed: Element<'_, Message> = JavaRuntimeList::new(tokens, &runtimes, "").view();
-        assert_eq!(listed.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// A scanning section draws the spinner row instead of the list.
-    #[test]
-    fn a_scan_in_flight_draws_the_loading_row() {
-        let section = SettingsJvm::new(
-            JvmConfig {
-                prefer_mojang_java: false,
-                scanning: true,
-                scan_error: "",
-            },
-            &[],
-        );
-        let view: Element<'_, Message> = section.view(Tokens::default());
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-    }
 }

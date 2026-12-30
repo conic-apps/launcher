@@ -12,10 +12,6 @@ pub mod account_add {
         pick(&TABLE_SIGN_IN, active())
     }
 
-    pub fn sign_in_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SIGN_IN, lang)
-    }
-
     static TABLE_SIGN_IN: [&str; Lang::COUNT] = [
         "登录",           // zh_cn
         "登入",           // zh_tw
@@ -33,10 +29,6 @@ pub mod account_add {
 
     pub fn microsoft_account_required() -> &'static str {
         pick(&TABLE_MICROSOFT_ACCOUNT_REQUIRED, active())
-    }
-
-    pub fn microsoft_account_required_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MICROSOFT_ACCOUNT_REQUIRED, lang)
     }
 
     static TABLE_MICROSOFT_ACCOUNT_REQUIRED: [&str; Lang::COUNT] = [
@@ -58,10 +50,6 @@ pub mod account_add {
         pick(&TABLE_SIGN_IN_WITH_MICROSOFT, active())
     }
 
-    pub fn sign_in_with_microsoft_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SIGN_IN_WITH_MICROSOFT, lang)
-    }
-
     static TABLE_SIGN_IN_WITH_MICROSOFT: [&str; Lang::COUNT] = [
         "登录 Microsoft 帐户",                        // zh_cn
         "登入 Microsoft 帳戶",                        // zh_tw
@@ -79,10 +67,6 @@ pub mod account_add {
 
     pub fn sign_in_with_yggdrasil() -> &'static str {
         pick(&TABLE_SIGN_IN_WITH_YGGDRASIL, active())
-    }
-
-    pub fn sign_in_with_yggdrasil_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SIGN_IN_WITH_YGGDRASIL, lang)
     }
 
     static TABLE_SIGN_IN_WITH_YGGDRASIL: [&str; Lang::COUNT] = [
@@ -109,10 +93,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_INSTEAD, active())
     }
 
-    pub fn instead_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTEAD, lang)
-    }
-
     static TABLE_INSTEAD: [&str; Lang::COUNT] = [
         " 登录。",        // zh_cn
         " 登入。",        // zh_tw
@@ -130,10 +110,6 @@ pub mod account_add_microsoft {
 
     pub fn to_sign_in_with_your_browser_instead() -> &'static str {
         pick(&TABLE_TO_SIGN_IN_WITH_YOUR_BROWSER_INSTEAD, active())
-    }
-
-    pub fn to_sign_in_with_your_browser_instead_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TO_SIGN_IN_WITH_YOUR_BROWSER_INSTEAD, lang)
     }
 
     static TABLE_TO_SIGN_IN_WITH_YOUR_BROWSER_INSTEAD: [&str; Lang::COUNT] = [
@@ -158,13 +134,6 @@ pub mod account_add_microsoft {
         )
     }
 
-    pub fn enter_the_device_code_below_and_sign_in_it_expires_in_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_ENTER_THE_DEVICE_CODE_BELOW_AND_SIGN_IN_IT_EXPIRES_IN,
-            lang,
-        )
-    }
-
     static TABLE_ENTER_THE_DEVICE_CODE_BELOW_AND_SIGN_IN_IT_EXPIRES_IN: [&str; Lang::COUNT] = [
         ", 输入下方设备代码并登录帐户。此代码将于 {} 后失效。", // zh_cn
         "，輸入下方裝置代碼並登入帳號。此代碼將於 {} 後失效。", // zh_tw
@@ -184,10 +153,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_TO_FINISH_SIGNING_IN_ON_ANOTHER_DEVICE, active())
     }
 
-    pub fn to_finish_signing_in_on_another_device_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TO_FINISH_SIGNING_IN_ON_ANOTHER_DEVICE, lang)
-    }
-
     static TABLE_TO_FINISH_SIGNING_IN_ON_ANOTHER_DEVICE: [&str; Lang::COUNT] = [
         "。若要在其他设备上完成登录步骤，请 ",              // zh_cn
         "。若要在其他裝置上完成登入步驟，請 ",              // zh_tw
@@ -203,35 +168,8 @@ pub mod account_add_microsoft {
         ". To finish signing in on another device, ",       // en_us
     ];
 
-    pub fn cancel() -> &'static str {
-        pick(&TABLE_CANCEL, active())
-    }
-
-    pub fn cancel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL, lang)
-    }
-
-    static TABLE_CANCEL: [&str; Lang::COUNT] = [
-        "取消",       // zh_cn
-        "取消",       // zh_tw
-        "キャンセル", // ja_jp
-        "취소",       // ko_kr
-        "Abbrechen",  // de_de
-        "Annuler",    // fr_fr
-        "Cancelar",   // es_es
-        "Cancelar",   // pt_br
-        "Отмена",     // ru_ru
-        "İptal",      // tr_tr
-        "Anuluj",     // pl_pl
-        "Cancel",     // en_us
-    ];
-
     pub fn click_here() -> &'static str {
         pick(&TABLE_CLICK_HERE, active())
-    }
-
-    pub fn click_here_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CLICK_HERE, lang)
     }
 
     static TABLE_CLICK_HERE: [&str; Lang::COUNT] = [
@@ -253,10 +191,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_CLICK_TO_COPY, active())
     }
 
-    pub fn click_to_copy_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CLICK_TO_COPY, lang)
-    }
-
     static TABLE_CLICK_TO_COPY: [&str; Lang::COUNT] = [
         "点击复制",                   // zh_cn
         "點擊複製",                   // zh_tw
@@ -276,15 +210,6 @@ pub mod account_add_microsoft {
         pick(
             &TABLE_CLICKING_LOG_IN_OPENS_YOUR_BROWSER_TO_SIGN_IN_YOU_CAN_ALSO,
             active(),
-        )
-    }
-
-    pub fn clicking_log_in_opens_your_browser_to_sign_in_you_can_also_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_CLICKING_LOG_IN_OPENS_YOUR_BROWSER_TO_SIGN_IN_YOU_CAN_ALSO,
-            lang,
         )
     }
 
@@ -311,15 +236,6 @@ pub mod account_add_microsoft {
         )
     }
 
-    pub fn no_valid_sign_in_was_received_return_to_conic_launcher_to_sign_in_again_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_NO_VALID_SIGN_IN_WAS_RECEIVED_RETURN_TO_CONIC_LAUNCHER_TO_SIGN_IN_AGAIN,
-            lang,
-        )
-    }
-
     static TABLE_NO_VALID_SIGN_IN_WAS_RECEIVED_RETURN_TO_CONIC_LAUNCHER_TO_SIGN_IN_AGAIN: [&str;
         Lang::COUNT] = [
         "未收到有效的登录信息，请返回 Conic Launcher 重新登录。", // zh_cn
@@ -338,10 +254,6 @@ pub mod account_add_microsoft {
 
     pub fn copied() -> &'static str {
         pick(&TABLE_COPIED, active())
-    }
-
-    pub fn copied_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COPIED, lang)
     }
 
     static TABLE_COPIED: [&str; Lang::COUNT] = [
@@ -367,15 +279,6 @@ pub mod account_add_microsoft {
         )
     }
 
-    pub fn finish_signing_in_in_your_browser_this_page_will_change_when_it_is_done_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_FINISH_SIGNING_IN_IN_YOUR_BROWSER_THIS_PAGE_WILL_CHANGE_WHEN_IT_IS_DONE,
-            lang,
-        )
-    }
-
     static TABLE_FINISH_SIGNING_IN_IN_YOUR_BROWSER_THIS_PAGE_WILL_CHANGE_WHEN_IT_IS_DONE: [&str;
         Lang::COUNT] = [
         "请在浏览器中完成登录——完成后此页面会自动更新。", // zh_cn
@@ -394,10 +297,6 @@ pub mod account_add_microsoft {
 
     pub fn getting_the_minecraft_access_token() -> &'static str {
         pick(&TABLE_GETTING_THE_MINECRAFT_ACCESS_TOKEN, active())
-    }
-
-    pub fn getting_the_minecraft_access_token_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GETTING_THE_MINECRAFT_ACCESS_TOKEN, lang)
     }
 
     static TABLE_GETTING_THE_MINECRAFT_ACCESS_TOKEN: [&str; Lang::COUNT] = [
@@ -419,10 +318,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_GETTING_THE_ACCESS_TOKEN, active())
     }
 
-    pub fn getting_the_access_token_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GETTING_THE_ACCESS_TOKEN, lang)
-    }
-
     static TABLE_GETTING_THE_ACCESS_TOKEN: [&str; Lang::COUNT] = [
         "正在获取访问令牌",                 // zh_cn
         "正在取得存取權杖",                 // zh_tw
@@ -440,10 +335,6 @@ pub mod account_add_microsoft {
 
     pub fn getting_the_game_profile() -> &'static str {
         pick(&TABLE_GETTING_THE_GAME_PROFILE, active())
-    }
-
-    pub fn getting_the_game_profile_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GETTING_THE_GAME_PROFILE, lang)
     }
 
     static TABLE_GETTING_THE_GAME_PROFILE: [&str; Lang::COUNT] = [
@@ -465,10 +356,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_LOG_IN, active())
     }
 
-    pub fn log_in_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LOG_IN, lang)
-    }
-
     static TABLE_LOG_IN: [&str; Lang::COUNT] = [
         "登录",           // zh_cn
         "登入",           // zh_tw
@@ -486,10 +373,6 @@ pub mod account_add_microsoft {
 
     pub fn login_failed() -> &'static str {
         pick(&TABLE_LOGIN_FAILED, active())
-    }
-
-    pub fn login_failed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LOGIN_FAILED, lang)
     }
 
     static TABLE_LOGIN_FAILED: [&str; Lang::COUNT] = [
@@ -511,10 +394,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_LOGIN_LINK, active())
     }
 
-    pub fn login_link_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LOGIN_LINK, lang)
-    }
-
     static TABLE_LOGIN_LINK: [&str; Lang::COUNT] = [
         "登录链接：",                  // zh_cn
         "登入連結：",                  // zh_tw
@@ -532,10 +411,6 @@ pub mod account_add_microsoft {
 
     pub fn open_a_web_page_on_any_device() -> &'static str {
         pick(&TABLE_OPEN_A_WEB_PAGE_ON_ANY_DEVICE, active())
-    }
-
-    pub fn open_a_web_page_on_any_device_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_A_WEB_PAGE_ON_ANY_DEVICE, lang)
     }
 
     static TABLE_OPEN_A_WEB_PAGE_ON_ANY_DEVICE: [&str; Lang::COUNT] = [
@@ -557,10 +432,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_PREPARING_TO_LOG_IN, active())
     }
 
-    pub fn preparing_to_log_in_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PREPARING_TO_LOG_IN, lang)
-    }
-
     static TABLE_PREPARING_TO_LOG_IN: [&str; Lang::COUNT] = [
         "正在准备登录",                   // zh_cn
         "正在準備登入",                   // zh_tw
@@ -578,10 +449,6 @@ pub mod account_add_microsoft {
 
     pub fn requesting_a_device_code() -> &'static str {
         pick(&TABLE_REQUESTING_A_DEVICE_CODE, active())
-    }
-
-    pub fn requesting_a_device_code_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REQUESTING_A_DEVICE_CODE, lang)
     }
 
     static TABLE_REQUESTING_A_DEVICE_CODE: [&str; Lang::COUNT] = [
@@ -603,10 +470,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_SAVING_THE_ACCOUNT, active())
     }
 
-    pub fn saving_the_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SAVING_THE_ACCOUNT, lang)
-    }
-
     static TABLE_SAVING_THE_ACCOUNT: [&str; Lang::COUNT] = [
         "正在保存帐户信息",           // zh_cn
         "正在儲存帳號資訊",           // zh_tw
@@ -624,10 +487,6 @@ pub mod account_add_microsoft {
 
     pub fn sign_in_failed() -> &'static str {
         pick(&TABLE_SIGN_IN_FAILED, active())
-    }
-
-    pub fn sign_in_failed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SIGN_IN_FAILED, lang)
     }
 
     static TABLE_SIGN_IN_FAILED: [&str; Lang::COUNT] = [
@@ -649,10 +508,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_SIGNED_IN, active())
     }
 
-    pub fn signed_in_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SIGNED_IN, lang)
-    }
-
     static TABLE_SIGNED_IN: [&str; Lang::COUNT] = [
         "登录成功",           // zh_cn
         "登入成功",           // zh_tw
@@ -670,10 +525,6 @@ pub mod account_add_microsoft {
 
     pub fn signing_in_to_xbox() -> &'static str {
         pick(&TABLE_SIGNING_IN_TO_XBOX, active())
-    }
-
-    pub fn signing_in_to_xbox_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SIGNING_IN_TO_XBOX, lang)
     }
 
     static TABLE_SIGNING_IN_TO_XBOX: [&str; Lang::COUNT] = [
@@ -695,10 +546,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_VERIFYING_XSTS, active())
     }
 
-    pub fn verifying_xsts_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERIFYING_XSTS, lang)
-    }
-
     static TABLE_VERIFYING_XSTS: [&str; Lang::COUNT] = [
         "正在验证 XSTS",         // zh_cn
         "正在驗證 XSTS",         // zh_tw
@@ -716,10 +563,6 @@ pub mod account_add_microsoft {
 
     pub fn waiting_for_the_sign_in() -> &'static str {
         pick(&TABLE_WAITING_FOR_THE_SIGN_IN, active())
-    }
-
-    pub fn waiting_for_the_sign_in_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WAITING_FOR_THE_SIGN_IN, lang)
     }
 
     static TABLE_WAITING_FOR_THE_SIGN_IN: [&str; Lang::COUNT] = [
@@ -744,13 +587,6 @@ pub mod account_add_microsoft {
         )
     }
 
-    pub fn you_can_close_this_tab_and_go_back_to_conic_launcher_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_YOU_CAN_CLOSE_THIS_TAB_AND_GO_BACK_TO_CONIC_LAUNCHER,
-            lang,
-        )
-    }
-
     static TABLE_YOU_CAN_CLOSE_THIS_TAB_AND_GO_BACK_TO_CONIC_LAUNCHER: [&str; Lang::COUNT] = [
         "你可以关闭此标签页并返回 Conic Launcher。", // zh_cn
         "你可以關閉此分頁並返回 Conic Launcher。",   // zh_tw
@@ -768,10 +604,6 @@ pub mod account_add_microsoft {
 
     pub fn click_to_copy_the_link_below() -> &'static str {
         pick(&TABLE_CLICK_TO_COPY_THE_LINK_BELOW, active())
-    }
-
-    pub fn click_to_copy_the_link_below_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CLICK_TO_COPY_THE_LINK_BELOW, lang)
     }
 
     static TABLE_CLICK_TO_COPY_THE_LINK_BELOW: [&str; Lang::COUNT] = [
@@ -793,10 +625,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_USE_A_DEVICE_CODE, active())
     }
 
-    pub fn use_a_device_code_in(lang: Lang) -> &'static str {
-        pick(&TABLE_USE_A_DEVICE_CODE, lang)
-    }
-
     static TABLE_USE_A_DEVICE_CODE: [&str; Lang::COUNT] = [
         "通过设备代码",                  // zh_cn
         "使用裝置代碼",                  // zh_tw
@@ -816,10 +644,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_MINUTES_SECONDS, active())
     }
 
-    pub fn minutes_seconds_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MINUTES_SECONDS, lang)
-    }
-
     static TABLE_MINUTES_SECONDS: [&str; Lang::COUNT] = [
         "{} 分 {} 秒",     // zh_cn
         "{} 分 {} 秒",     // zh_tw
@@ -837,10 +661,6 @@ pub mod account_add_microsoft {
 
     pub fn seconds() -> &'static str {
         pick(&TABLE_SECONDS, active())
-    }
-
-    pub fn seconds_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SECONDS, lang)
     }
 
     static TABLE_SECONDS: [&str; Lang::COUNT] = [
@@ -865,10 +685,6 @@ pub mod account_add_microsoft {
         )
     }
 
-    pub fn complete_sign_in_in_the_opened_browser_window_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COMPLETE_SIGN_IN_IN_THE_OPENED_BROWSER_WINDOW, lang)
-    }
-
     static TABLE_COMPLETE_SIGN_IN_IN_THE_OPENED_BROWSER_WINDOW: [&str; Lang::COUNT] = [
         "请在打开的浏览器窗口中完成登录，或", // zh_cn
         "請在開啟的瀏覽器視窗中完成登入，或", // zh_tw
@@ -891,13 +707,6 @@ pub mod account_add_microsoft {
         )
     }
 
-    pub fn complete_sign_in_in_the_opened_browser_window_end_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_COMPLETE_SIGN_IN_IN_THE_OPENED_BROWSER_WINDOW_END,
-            lang,
-        )
-    }
-
     static TABLE_COMPLETE_SIGN_IN_IN_THE_OPENED_BROWSER_WINDOW_END: [&str; Lang::COUNT] = [
         "",             // zh_cn
         "",             // zh_tw
@@ -917,10 +726,6 @@ pub mod account_add_microsoft {
         pick(&TABLE_SIGN_IN_WITH_A_DEVICE_CODE, active())
     }
 
-    pub fn sign_in_with_a_device_code_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SIGN_IN_WITH_A_DEVICE_CODE, lang)
-    }
-
     static TABLE_SIGN_IN_WITH_A_DEVICE_CODE: [&str; Lang::COUNT] = [
         "使用设备代码登录",                           // zh_cn
         "使用裝置代碼登入",                           // zh_tw
@@ -938,10 +743,6 @@ pub mod account_add_microsoft {
 
     pub fn the_sign_in_was_cancelled_or_timed_out() -> &'static str {
         pick(&TABLE_THE_SIGN_IN_WAS_CANCELLED_OR_TIMED_OUT, active())
-    }
-
-    pub fn the_sign_in_was_cancelled_or_timed_out_in(lang: Lang) -> &'static str {
-        pick(&TABLE_THE_SIGN_IN_WAS_CANCELLED_OR_TIMED_OUT, lang)
     }
 
     static TABLE_THE_SIGN_IN_WAS_CANCELLED_OR_TIMED_OUT: [&str; Lang::COUNT] = [
@@ -964,35 +765,8 @@ pub mod account_add_microsoft {
 pub mod account_add_offline {
     use super::super::{Lang, active, pick};
 
-    pub fn cancel() -> &'static str {
-        pick(&TABLE_CANCEL, active())
-    }
-
-    pub fn cancel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL, lang)
-    }
-
-    static TABLE_CANCEL: [&str; Lang::COUNT] = [
-        "取消",       // zh_cn
-        "取消",       // zh_tw
-        "キャンセル", // ja_jp
-        "취소",       // ko_kr
-        "Abbrechen",  // de_de
-        "Annuler",    // fr_fr
-        "Cancelar",   // es_es
-        "Cancelar",   // pt_br
-        "Отмена",     // ru_ru
-        "İptal",      // tr_tr
-        "Anuluj",     // pl_pl
-        "Cancel",     // en_us
-    ];
-
     pub fn create_offline_profile() -> &'static str {
         pick(&TABLE_CREATE_OFFLINE_PROFILE, active())
-    }
-
-    pub fn create_offline_profile_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREATE_OFFLINE_PROFILE, lang)
     }
 
     static TABLE_CREATE_OFFLINE_PROFILE: [&str; Lang::COUNT] = [
@@ -1012,10 +786,6 @@ pub mod account_add_offline {
 
     pub fn enable_advanced_settings() -> &'static str {
         pick(&TABLE_ENABLE_ADVANCED_SETTINGS, active())
-    }
-
-    pub fn enable_advanced_settings_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ENABLE_ADVANCED_SETTINGS, lang)
     }
 
     static TABLE_ENABLE_ADVANCED_SETTINGS: [&str; Lang::COUNT] = [
@@ -1038,12 +808,6 @@ pub mod account_add_offline {
         pick(&TABLE_LOG_IN_WITHOUT_ANY_AUTH_SERVICE_SKINS_ARE_USUALLY_INVISIBLE_IN_MULTIPLAYER_AND_SERVERS_WITH_ONLINE_MODE_ENABLED_WILL_NOT_LET_YOU_JOIN, active())
     }
 
-    pub fn log_in_without_any_auth_service_skins_are_usually_invisible_in_multiplayer_and_servers_with_online_mode_enabled_will_not_let_you_join_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_LOG_IN_WITHOUT_ANY_AUTH_SERVICE_SKINS_ARE_USUALLY_INVISIBLE_IN_MULTIPLAYER_AND_SERVERS_WITH_ONLINE_MODE_ENABLED_WILL_NOT_LET_YOU_JOIN, lang)
-    }
-
     static TABLE_LOG_IN_WITHOUT_ANY_AUTH_SERVICE_SKINS_ARE_USUALLY_INVISIBLE_IN_MULTIPLAYER_AND_SERVERS_WITH_ONLINE_MODE_ENABLED_WILL_NOT_LET_YOU_JOIN: [&str; Lang::COUNT] = [
         "不使用任何认证服务登录帐户。通常情况下，多人游戏中皮肤将不可见，且无法加入启用正版验证的服务器。", // zh_cn
         "不使用任何認證服務登入帳號。一般情況下，多人遊戲中外觀將不可見，且無法加入啟用正版驗證的伺服器。", // zh_tw
@@ -1061,10 +825,6 @@ pub mod account_add_offline {
 
     pub fn the_uuid_you_entered_is_not_valid() -> &'static str {
         pick(&TABLE_THE_UUID_YOU_ENTERED_IS_NOT_VALID, active())
-    }
-
-    pub fn the_uuid_you_entered_is_not_valid_in(lang: Lang) -> &'static str {
-        pick(&TABLE_THE_UUID_YOU_ENTERED_IS_NOT_VALID, lang)
     }
 
     static TABLE_THE_UUID_YOU_ENTERED_IS_NOT_VALID: [&str; Lang::COUNT] = [
@@ -1086,10 +846,6 @@ pub mod account_add_offline {
         pick(&TABLE_THE_UNIQUE_IDENTIFIER_OF_A_MINECRAFT_PLAYER, active())
     }
 
-    pub fn the_unique_identifier_of_a_minecraft_player_in(lang: Lang) -> &'static str {
-        pick(&TABLE_THE_UNIQUE_IDENTIFIER_OF_A_MINECRAFT_PLAYER, lang)
-    }
-
     static TABLE_THE_UNIQUE_IDENTIFIER_OF_A_MINECRAFT_PLAYER: [&str; Lang::COUNT] = [
         "Minecraft 玩家的唯一标识符",                        // zh_cn
         "Minecraft 玩家的唯一識別碼",                        // zh_tw
@@ -1107,10 +863,6 @@ pub mod account_add_offline {
 
     pub fn uuid() -> &'static str {
         pick(&TABLE_UUID, active())
-    }
-
-    pub fn uuid_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UUID, lang)
     }
 
     static TABLE_UUID: [&str; Lang::COUNT] = [
@@ -1132,10 +884,6 @@ pub mod account_add_offline {
         pick(&TABLE_USERNAME, active())
     }
 
-    pub fn username_in(lang: Lang) -> &'static str {
-        pick(&TABLE_USERNAME, lang)
-    }
-
     static TABLE_USERNAME: [&str; Lang::COUNT] = [
         "用户名",            // zh_cn
         "使用者名稱",        // zh_tw
@@ -1153,10 +901,6 @@ pub mod account_add_offline {
 
     pub fn username_has_unsupported_characters() -> &'static str {
         pick(&TABLE_USERNAME_HAS_UNSUPPORTED_CHARACTERS, active())
-    }
-
-    pub fn username_has_unsupported_characters_in(lang: Lang) -> &'static str {
-        pick(&TABLE_USERNAME_HAS_UNSUPPORTED_CHARACTERS, lang)
     }
 
     static TABLE_USERNAME_HAS_UNSUPPORTED_CHARACTERS: [&str; Lang::COUNT] = [
@@ -1183,10 +927,6 @@ pub mod account_add_select {
         pick(&TABLE_EXTERNAL, active())
     }
 
-    pub fn external_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXTERNAL, lang)
-    }
-
     static TABLE_EXTERNAL: [&str; Lang::COUNT] = [
         "外置",       // zh_cn
         "外置",       // zh_tw
@@ -1206,10 +946,6 @@ pub mod account_add_select {
         pick(&TABLE_MICROSOFT, active())
     }
 
-    pub fn microsoft_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MICROSOFT, lang)
-    }
-
     static TABLE_MICROSOFT: [&str; Lang::COUNT] = [
         "微软",      // zh_cn
         "Microsoft", // zh_tw
@@ -1227,10 +963,6 @@ pub mod account_add_select {
 
     pub fn offline() -> &'static str {
         pick(&TABLE_OFFLINE, active())
-    }
-
-    pub fn offline_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OFFLINE, lang)
     }
 
     static TABLE_OFFLINE: [&str; Lang::COUNT] = [
@@ -1257,10 +989,6 @@ pub mod account_add_yggdrasil {
         pick(&TABLE_ADDED, active())
     }
 
-    pub fn added_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADDED, lang)
-    }
-
     static TABLE_ADDED: [&str; Lang::COUNT] = [
         " (已添加)",      // zh_cn
         "（已新增）",     // zh_tw
@@ -1278,10 +1006,6 @@ pub mod account_add_yggdrasil {
 
     pub fn add_profiles() -> &'static str {
         pick(&TABLE_ADD_PROFILES, active())
-    }
-
-    pub fn add_profiles_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADD_PROFILES, lang)
     }
 
     static TABLE_ADD_PROFILES: [&str; Lang::COUNT] = [
@@ -1303,10 +1027,6 @@ pub mod account_add_yggdrasil {
         pick(&TABLE_AUTH_SERVER_ADDRESS_API_ROOT, active())
     }
 
-    pub fn auth_server_address_api_root_in(lang: Lang) -> &'static str {
-        pick(&TABLE_AUTH_SERVER_ADDRESS_API_ROOT, lang)
-    }
-
     static TABLE_AUTH_SERVER_ADDRESS_API_ROOT: [&str; Lang::COUNT] = [
         "认证服务器地址 (API root)",                          // zh_cn
         "認證伺服器位址 (API root)",                          // zh_tw
@@ -1324,10 +1044,6 @@ pub mod account_add_yggdrasil {
 
     pub fn auth_service() -> &'static str {
         pick(&TABLE_AUTH_SERVICE, active())
-    }
-
-    pub fn auth_service_in(lang: Lang) -> &'static str {
-        pick(&TABLE_AUTH_SERVICE, lang)
     }
 
     static TABLE_AUTH_SERVICE: [&str; Lang::COUNT] = [
@@ -1349,10 +1065,6 @@ pub mod account_add_yggdrasil {
         pick(&TABLE_SIGNING_IN_TO, active())
     }
 
-    pub fn signing_in_to_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SIGNING_IN_TO, lang)
-    }
-
     static TABLE_SIGNING_IN_TO: [&str; Lang::COUNT] = [
         "登录至 {}",              // zh_cn
         "登入至 {}",              // zh_tw
@@ -1370,10 +1082,6 @@ pub mod account_add_yggdrasil {
 
     pub fn insecure_credentials_warning() -> &'static str {
         pick(&TABLE_INSECURE_CREDENTIALS_WARNING, active())
-    }
-
-    pub fn insecure_credentials_warning_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSECURE_CREDENTIALS_WARNING, lang)
     }
 
     static TABLE_INSECURE_CREDENTIALS_WARNING: [&str; Lang::COUNT] = [
@@ -1395,10 +1103,6 @@ pub mod account_add_yggdrasil {
         pick(&TABLE_INVALID_CREDENTIALS, active())
     }
 
-    pub fn invalid_credentials_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INVALID_CREDENTIALS, lang)
-    }
-
     static TABLE_INVALID_CREDENTIALS: [&str; Lang::COUNT] = [
         "邮箱或角色名或密码错误。",     // zh_cn
         "電子郵件或角色名或密碼錯誤。", // zh_tw
@@ -1416,10 +1120,6 @@ pub mod account_add_yggdrasil {
 
     pub fn invalid_token() -> &'static str {
         pick(&TABLE_INVALID_TOKEN, active())
-    }
-
-    pub fn invalid_token_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INVALID_TOKEN, lang)
     }
 
     static TABLE_INVALID_TOKEN: [&str; Lang::COUNT] = [
@@ -1441,10 +1141,6 @@ pub mod account_add_yggdrasil {
         pick(&TABLE_NETWORK_ERROR, active())
     }
 
-    pub fn network_error_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NETWORK_ERROR, lang)
-    }
-
     static TABLE_NETWORK_ERROR: [&str; Lang::COUNT] = [
         "无法连接到认证服务器，请检查网络连接或服务器地址。", // zh_cn
         "無法連線至認證伺服器，請檢查網路連線或伺服器位址。", // zh_tw
@@ -1462,10 +1158,6 @@ pub mod account_add_yggdrasil {
 
     pub fn invalid_response() -> &'static str {
         pick(&TABLE_INVALID_RESPONSE, active())
-    }
-
-    pub fn invalid_response_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INVALID_RESPONSE, lang)
     }
 
     static TABLE_INVALID_RESPONSE: [&str; Lang::COUNT] = [
@@ -1487,10 +1179,6 @@ pub mod account_add_yggdrasil {
         pick(&TABLE_INVALID_API_ROOT, active())
     }
 
-    pub fn invalid_api_root_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INVALID_API_ROOT, lang)
-    }
-
     static TABLE_INVALID_API_ROOT: [&str; Lang::COUNT] = [
         "认证服务器地址格式无效，请输入有效的 API root。", // zh_cn
         "認證伺服器位址格式無效，請輸入有效的 API root。", // zh_tw
@@ -1508,10 +1196,6 @@ pub mod account_add_yggdrasil {
 
     pub fn invalid_ali() -> &'static str {
         pick(&TABLE_INVALID_ALI, active())
-    }
-
-    pub fn invalid_ali_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INVALID_ALI, lang)
     }
 
     static TABLE_INVALID_ALI: [&str; Lang::COUNT] = [
@@ -1533,10 +1217,6 @@ pub mod account_add_yggdrasil {
         pick(&TABLE_SERVER_ERROR, active())
     }
 
-    pub fn server_error_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SERVER_ERROR, lang)
-    }
-
     static TABLE_SERVER_ERROR: [&str; Lang::COUNT] = [
         "认证服务器返回了错误：{}",                                // zh_cn
         "認證伺服器傳回了錯誤：{}",                                // zh_tw
@@ -1556,10 +1236,6 @@ pub mod account_add_yggdrasil {
         pick(&TABLE_BACK, active())
     }
 
-    pub fn back_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BACK, lang)
-    }
-
     static TABLE_BACK: [&str; Lang::COUNT] = [
         "返回",   // zh_cn
         "返回",   // zh_tw
@@ -1575,35 +1251,8 @@ pub mod account_add_yggdrasil {
         "Back",   // en_us
     ];
 
-    pub fn cancel() -> &'static str {
-        pick(&TABLE_CANCEL, active())
-    }
-
-    pub fn cancel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL, lang)
-    }
-
-    static TABLE_CANCEL: [&str; Lang::COUNT] = [
-        "取消",       // zh_cn
-        "取消",       // zh_tw
-        "キャンセル", // ja_jp
-        "취소",       // ko_kr
-        "Abbrechen",  // de_de
-        "Annuler",    // fr_fr
-        "Cancelar",   // es_es
-        "Cancelar",   // pt_br
-        "Отмена",     // ru_ru
-        "İptal",      // tr_tr
-        "Anuluj",     // pl_pl
-        "Cancel",     // en_us
-    ];
-
     pub fn password() -> &'static str {
         pick(&TABLE_PASSWORD, active())
-    }
-
-    pub fn password_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PASSWORD, lang)
     }
 
     static TABLE_PASSWORD: [&str; Lang::COUNT] = [
@@ -1625,10 +1274,6 @@ pub mod account_add_yggdrasil {
         pick(&TABLE_CONNECTING_TO_SERVER, active())
     }
 
-    pub fn connecting_to_server_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONNECTING_TO_SERVER, lang)
-    }
-
     static TABLE_CONNECTING_TO_SERVER: [&str; Lang::COUNT] = [
         "连接认证服务器",                            // zh_cn
         "連線認證伺服器",                            // zh_tw
@@ -1646,10 +1291,6 @@ pub mod account_add_yggdrasil {
 
     pub fn checking_credentials() -> &'static str {
         pick(&TABLE_CHECKING_CREDENTIALS, active())
-    }
-
-    pub fn checking_credentials_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CHECKING_CREDENTIALS, lang)
     }
 
     static TABLE_CHECKING_CREDENTIALS: [&str; Lang::COUNT] = [
@@ -1670,12 +1311,6 @@ pub mod account_add_yggdrasil {
     pub fn sign_in_to_a_minecraft_account_through_a_third_party_yggdrasil_auth_server_for_skin_sites_self_hosted_auth_servers_and_other_unofficial_account_systems()
     -> &'static str {
         pick(&TABLE_SIGN_IN_TO_A_MINECRAFT_ACCOUNT_THROUGH_A_THIRD_PARTY_YGGDRASIL_AUTH_SERVER_FOR_SKIN_SITES_SELF_HOSTED_AUTH_SERVERS_AND_OTHER_UNOFFICIAL_ACCOUNT_SYSTEMS, active())
-    }
-
-    pub fn sign_in_to_a_minecraft_account_through_a_third_party_yggdrasil_auth_server_for_skin_sites_self_hosted_auth_servers_and_other_unofficial_account_systems_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_SIGN_IN_TO_A_MINECRAFT_ACCOUNT_THROUGH_A_THIRD_PARTY_YGGDRASIL_AUTH_SERVER_FOR_SKIN_SITES_SELF_HOSTED_AUTH_SERVERS_AND_OTHER_UNOFFICIAL_ACCOUNT_SYSTEMS, lang)
     }
 
     static TABLE_SIGN_IN_TO_A_MINECRAFT_ACCOUNT_THROUGH_A_THIRD_PARTY_YGGDRASIL_AUTH_SERVER_FOR_SKIN_SITES_SELF_HOSTED_AUTH_SERVERS_AND_OTHER_UNOFFICIAL_ACCOUNT_SYSTEMS: [&str; Lang::COUNT] = [
@@ -1700,15 +1335,6 @@ pub mod account_add_yggdrasil {
         )
     }
 
-    pub fn this_account_has_more_than_one_profile_choose_the_ones_to_add_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_THIS_ACCOUNT_HAS_MORE_THAN_ONE_PROFILE_CHOOSE_THE_ONES_TO_ADD,
-            lang,
-        )
-    }
-
     static TABLE_THIS_ACCOUNT_HAS_MORE_THAN_ONE_PROFILE_CHOOSE_THE_ONES_TO_ADD: [&str;
         Lang::COUNT] = [
         "该帐户拥有多个角色，请选择要添加的角色", // zh_cn
@@ -1727,10 +1353,6 @@ pub mod account_add_yggdrasil {
 
     pub fn this_account_has_no_game_profile() -> &'static str {
         pick(&TABLE_THIS_ACCOUNT_HAS_NO_GAME_PROFILE, active())
-    }
-
-    pub fn this_account_has_no_game_profile_in(lang: Lang) -> &'static str {
-        pick(&TABLE_THIS_ACCOUNT_HAS_NO_GAME_PROFILE, lang)
     }
 
     static TABLE_THIS_ACCOUNT_HAS_NO_GAME_PROFILE: [&str; Lang::COUNT] = [
@@ -1752,10 +1374,6 @@ pub mod account_add_yggdrasil {
         pick(&TABLE_USERNAME, active())
     }
 
-    pub fn username_in(lang: Lang) -> &'static str {
-        pick(&TABLE_USERNAME, lang)
-    }
-
     static TABLE_USERNAME: [&str; Lang::COUNT] = [
         "邮箱或角色名",                          // zh_cn
         "電子郵件或角色名",                      // zh_tw
@@ -1771,35 +1389,8 @@ pub mod account_add_yggdrasil {
         "Email or profile name",                 // en_us
     ];
 
-    pub fn could_not_get_server_info() -> &'static str {
-        pick(&TABLE_COULD_NOT_GET_SERVER_INFO, active())
-    }
-
-    pub fn could_not_get_server_info_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COULD_NOT_GET_SERVER_INFO, lang)
-    }
-
-    static TABLE_COULD_NOT_GET_SERVER_INFO: [&str; Lang::COUNT] = [
-        "无法连接认证服务器：{}",                                     // zh_cn
-        "無法連線至認證伺服器：{}",                                   // zh_tw
-        "認証サーバーに接続できませんでした：{}",                     // ja_jp
-        "인증 서버에 연결할 수 없습니다: {}",                         // ko_kr
-        "Der Auth-Server konnte nicht erreicht werden: {}",           // de_de
-        "Impossible de contacter le serveur d'authentification : {}", // fr_fr
-        "No se pudo conectar con el servidor de autenticación: {}",   // es_es
-        "Não foi possível conectar ao servidor de autenticação: {}",  // pt_br
-        "Не удалось подключиться к серверу авторизации: {}",          // ru_ru
-        "Kimlik doğrulama sunucusuna bağlanılamadı: {}",              // tr_tr
-        "Nie można połączyć się z serwerem uwierzytelniania: {}",     // pl_pl
-        "Could not reach the auth server: {}",                        // en_us
-    ];
-
     pub fn continue_action() -> &'static str {
         pick(&TABLE_CONTINUE_ACTION, active())
-    }
-
-    pub fn continue_action_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONTINUE_ACTION, lang)
     }
 
     static TABLE_CONTINUE_ACTION: [&str; Lang::COUNT] = [
@@ -1819,10 +1410,6 @@ pub mod account_add_yggdrasil {
 
     pub fn verify_and_add_profile() -> &'static str {
         pick(&TABLE_VERIFY_AND_ADD_PROFILE, active())
-    }
-
-    pub fn verify_and_add_profile_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERIFY_AND_ADD_PROFILE, lang)
     }
 
     static TABLE_VERIFY_AND_ADD_PROFILE: [&str; Lang::COUNT] = [
@@ -1849,10 +1436,6 @@ pub mod account_details {
         pick(&TABLE_ACCOUNT_DETAILS, active())
     }
 
-    pub fn account_details_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ACCOUNT_DETAILS, lang)
-    }
-
     static TABLE_ACCOUNT_DETAILS: [&str; Lang::COUNT] = [
         "账户详情",              // zh_cn
         "帳戶詳情",              // zh_tw
@@ -1872,10 +1455,6 @@ pub mod account_details {
         pick(&TABLE_ADD_ACCOUNT, active())
     }
 
-    pub fn add_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADD_ACCOUNT, lang)
-    }
-
     static TABLE_ADD_ACCOUNT: [&str; Lang::COUNT] = [
         "添加账户",          // zh_cn
         "新增帳戶",          // zh_tw
@@ -1891,35 +1470,8 @@ pub mod account_details {
         "Add account",       // en_us
     ];
 
-    pub fn clear_skin() -> &'static str {
-        pick(&TABLE_CLEAR_SKIN, active())
-    }
-
-    pub fn clear_skin_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CLEAR_SKIN, lang)
-    }
-
-    static TABLE_CLEAR_SKIN: [&str; Lang::COUNT] = [
-        "清除皮肤",        // zh_cn
-        "清除皮膚",        // zh_tw
-        "スキンを消去",    // ja_jp
-        "스킨 지우기",     // ko_kr
-        "Skin löschen",    // de_de
-        "Effacer le skin", // fr_fr
-        "Borrar skin",     // es_es
-        "Limpar skin",     // pt_br
-        "Удалить скин",    // ru_ru
-        "Skini temizle",   // tr_tr
-        "Wyczyść skin",    // pl_pl
-        "Clear skin",      // en_us
-    ];
-
     pub fn delete_account() -> &'static str {
         pick(&TABLE_DELETE_ACCOUNT, active())
-    }
-
-    pub fn delete_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DELETE_ACCOUNT, lang)
     }
 
     static TABLE_DELETE_ACCOUNT: [&str; Lang::COUNT] = [
@@ -1941,10 +1493,6 @@ pub mod account_details {
         pick(&TABLE_DELETE_FROM_CONIC_LAUNCHER, active())
     }
 
-    pub fn delete_from_conic_launcher_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DELETE_FROM_CONIC_LAUNCHER, lang)
-    }
-
     static TABLE_DELETE_FROM_CONIC_LAUNCHER: [&str; Lang::COUNT] = [
         "从 Conic Launcher 中删除档案", // zh_cn
         "從 Conic Launcher 中刪除檔案", // zh_tw
@@ -1964,10 +1512,6 @@ pub mod account_details {
         pick(&TABLE_FRI, active())
     }
 
-    pub fn fri_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FRI, lang)
-    }
-
     static TABLE_FRI: [&str; Lang::COUNT] = [
         "周五", // zh_cn
         "週五", // zh_tw
@@ -1983,38 +1527,11 @@ pub mod account_details {
         "Fri",  // en_us
     ];
 
-    pub fn launch_activity() -> &'static str {
-        pick(&TABLE_LAUNCH_ACTIVITY, active())
-    }
-
-    pub fn launch_activity_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAUNCH_ACTIVITY, lang)
-    }
-
-    static TABLE_LAUNCH_ACTIVITY: [&str; Lang::COUNT] = [
-        "启动统计",                   // zh_cn
-        "啟動統計",                   // zh_tw
-        "起動アクティビティ",         // ja_jp
-        "실행 활동",                  // ko_kr
-        "Startaktivität",             // de_de
-        "Activité de lancement",      // fr_fr
-        "Actividad de inicio",        // es_es
-        "Atividade de inicialização", // pt_br
-        "Активность запусков",        // ru_ru
-        "Başlatma etkinliği",         // tr_tr
-        "Aktywność uruchomień",       // pl_pl
-        "Launch activity",            // en_us
-    ];
-
     pub fn launched_this_account_times_in_the_past_year() -> &'static str {
         pick(
             &TABLE_LAUNCHED_THIS_ACCOUNT_TIMES_IN_THE_PAST_YEAR,
             active(),
         )
-    }
-
-    pub fn launched_this_account_times_in_the_past_year_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAUNCHED_THIS_ACCOUNT_TIMES_IN_THE_PAST_YEAR, lang)
     }
 
     static TABLE_LAUNCHED_THIS_ACCOUNT_TIMES_IN_THE_PAST_YEAR: [&str; Lang::COUNT] = [
@@ -2036,10 +1553,6 @@ pub mod account_details {
         pick(&TABLE_LESS, active())
     }
 
-    pub fn less_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LESS, lang)
-    }
-
     static TABLE_LESS: [&str; Lang::COUNT] = [
         "少",      // zh_cn
         "少",      // zh_tw
@@ -2057,10 +1570,6 @@ pub mod account_details {
 
     pub fn microsoft_auth_service() -> &'static str {
         pick(&TABLE_MICROSOFT_AUTH_SERVICE, active())
-    }
-
-    pub fn microsoft_auth_service_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MICROSOFT_AUTH_SERVICE, lang)
     }
 
     static TABLE_MICROSOFT_AUTH_SERVICE: [&str; Lang::COUNT] = [
@@ -2082,10 +1591,6 @@ pub mod account_details {
         pick(&TABLE_MON, active())
     }
 
-    pub fn mon_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MON, lang)
-    }
-
     static TABLE_MON: [&str; Lang::COUNT] = [
         "周一", // zh_cn
         "週一", // zh_tw
@@ -2103,10 +1608,6 @@ pub mod account_details {
 
     pub fn more() -> &'static str {
         pick(&TABLE_MORE, active())
-    }
-
-    pub fn more_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MORE, lang)
     }
 
     static TABLE_MORE: [&str; Lang::COUNT] = [
@@ -2128,10 +1629,6 @@ pub mod account_details {
         pick(&TABLE_NEVER, active())
     }
 
-    pub fn never_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NEVER, lang)
-    }
-
     static TABLE_NEVER: [&str; Lang::COUNT] = [
         "从未",    // zh_cn
         "從未",    // zh_tw
@@ -2149,10 +1646,6 @@ pub mod account_details {
 
     pub fn no_account_selected() -> &'static str {
         pick(&TABLE_NO_ACCOUNT_SELECTED, active())
-    }
-
-    pub fn no_account_selected_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_ACCOUNT_SELECTED, lang)
     }
 
     static TABLE_NO_ACCOUNT_SELECTED: [&str; Lang::COUNT] = [
@@ -2174,10 +1667,6 @@ pub mod account_details {
         pick(&TABLE_NO_AUTH_SERVICE_OFFLINE_ACCOUNT, active())
     }
 
-    pub fn no_auth_service_offline_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_AUTH_SERVICE_OFFLINE_ACCOUNT, lang)
-    }
-
     static TABLE_NO_AUTH_SERVICE_OFFLINE_ACCOUNT: [&str; Lang::COUNT] = [
         "无认证服务（离线帐户）",                               // zh_cn
         "無認證服務（離線帳戶）",                               // zh_tw
@@ -2195,10 +1684,6 @@ pub mod account_details {
 
     pub fn no_capes_available() -> &'static str {
         pick(&TABLE_NO_CAPES_AVAILABLE, active())
-    }
-
-    pub fn no_capes_available_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_CAPES_AVAILABLE, lang)
     }
 
     static TABLE_NO_CAPES_AVAILABLE: [&str; Lang::COUNT] = [
@@ -2220,10 +1705,6 @@ pub mod account_details {
         pick(&TABLE_NO_LAUNCHES_RECORDED_YET, active())
     }
 
-    pub fn no_launches_recorded_yet_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_LAUNCHES_RECORDED_YET, lang)
-    }
-
     static TABLE_NO_LAUNCHES_RECORDED_YET: [&str; Lang::COUNT] = [
         "暂无启动记录",                     // zh_cn
         "暫無啟動記錄",                     // zh_tw
@@ -2243,10 +1724,6 @@ pub mod account_details {
         pick(&TABLE_RECENT_ACTIVITY, active())
     }
 
-    pub fn recent_activity_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RECENT_ACTIVITY, lang)
-    }
-
     static TABLE_RECENT_ACTIVITY: [&str; Lang::COUNT] = [
         "最近活动",             // zh_cn
         "最近活動",             // zh_tw
@@ -2262,66 +1739,8 @@ pub mod account_details {
         "Recent activity",      // en_us
     ];
 
-    pub fn restart_minecraft_after_changing_your_skin_to_see_it_in_game() -> &'static str {
-        pick(
-            &TABLE_RESTART_MINECRAFT_AFTER_CHANGING_YOUR_SKIN_TO_SEE_IT_IN_GAME,
-            active(),
-        )
-    }
-
-    pub fn restart_minecraft_after_changing_your_skin_to_see_it_in_game_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_RESTART_MINECRAFT_AFTER_CHANGING_YOUR_SKIN_TO_SEE_IT_IN_GAME,
-            lang,
-        )
-    }
-
-    static TABLE_RESTART_MINECRAFT_AFTER_CHANGING_YOUR_SKIN_TO_SEE_IT_IN_GAME: [&str; Lang::COUNT] = [
-        "更换皮肤后，请重启 Minecraft 以便在游戏中看到新皮肤", // zh_cn
-        "更換皮膚後，請重啟 Minecraft 以便在遊戲中看到新皮膚", // zh_tw
-        "スキン変更後、ゲームに反映するには Minecraft を再起動してください", // ja_jp
-        "스킨을 변경한 후 게임에서 보려면 Minecraft를 다시 시작하세요", // ko_kr
-        "Starte Minecraft nach dem Skinwechsel neu, um ihn im Spiel zu sehen", // de_de
-        "Redémarrez Minecraft après avoir changé de skin pour le voir en jeu", // fr_fr
-        "Reinicia Minecraft tras cambiar tu skin para verla en el juego", // es_es
-        "Reinicie o Minecraft após trocar o skin para vê-lo no jogo", // pt_br
-        "Перезапустите Minecraft после смены скина, чтобы увидеть его в игре", // ru_ru
-        "Skini değiştirdikten sonra oyunda görmek için Minecraft'ı yeniden başlatın", // tr_tr
-        "Uruchom ponownie Minecraft po zmianie skina, aby zobaczyć go w grze", // pl_pl
-        "Restart Minecraft after changing your skin to see it in game", // en_us
-    ];
-
-    pub fn save_my_minecraft_character_skin() -> &'static str {
-        pick(&TABLE_SAVE_MY_MINECRAFT_CHARACTER_SKIN, active())
-    }
-
-    pub fn save_my_minecraft_character_skin_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SAVE_MY_MINECRAFT_CHARACTER_SKIN, lang)
-    }
-
-    static TABLE_SAVE_MY_MINECRAFT_CHARACTER_SKIN: [&str; Lang::COUNT] = [
-        "保存我的 Minecraft 角色皮肤",          // zh_cn
-        "儲存我的 Minecraft 角色皮膚",          // zh_tw
-        "Minecraft キャラクターのスキンを保存", // ja_jp
-        "내 Minecraft 캐릭터 스킨 저장",        // ko_kr
-        "Meinen Minecraft-Skin speichern",      // de_de
-        "Enregistrer mon skin Minecraft",       // fr_fr
-        "Guardar mi skin de Minecraft",         // es_es
-        "Salvar meu skin do Minecraft",         // pt_br
-        "Сохранить скин персонажа Minecraft",   // ru_ru
-        "Minecraft karakter skinimi kaydet",    // tr_tr
-        "Zapisz skina postaci Minecraft",       // pl_pl
-        "Save my Minecraft character skin",     // en_us
-    ];
-
     pub fn select_cape() -> &'static str {
         pick(&TABLE_SELECT_CAPE, active())
-    }
-
-    pub fn select_cape_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SELECT_CAPE, lang)
     }
 
     static TABLE_SELECT_CAPE: [&str; Lang::COUNT] = [
@@ -2339,58 +1758,8 @@ pub mod account_details {
         "Select cape",      // en_us
     ];
 
-    pub fn set_offline_skin() -> &'static str {
-        pick(&TABLE_SET_OFFLINE_SKIN, active())
-    }
-
-    pub fn set_offline_skin_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SET_OFFLINE_SKIN, lang)
-    }
-
-    static TABLE_SET_OFFLINE_SKIN: [&str; Lang::COUNT] = [
-        "设置离线皮肤",                 // zh_cn
-        "設定離線皮膚",                 // zh_tw
-        "オフラインスキンを設定",       // ja_jp
-        "오프라인 스킨 설정",           // ko_kr
-        "Offline-Skin festlegen",       // de_de
-        "Définir un skin hors ligne",   // fr_fr
-        "Establecer skin sin conexión", // es_es
-        "Definir skin offline",         // pt_br
-        "Задать офлайн-скин",           // ru_ru
-        "Çevrimdışı skin ayarla",       // tr_tr
-        "Ustaw skin offline",           // pl_pl
-        "Set offline skin",             // en_us
-    ];
-
-    pub fn skin_and_cape() -> &'static str {
-        pick(&TABLE_SKIN_AND_CAPE, active())
-    }
-
-    pub fn skin_and_cape_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SKIN_AND_CAPE, lang)
-    }
-
-    static TABLE_SKIN_AND_CAPE: [&str; Lang::COUNT] = [
-        "皮肤与披风",      // zh_cn
-        "皮膚與披風",      // zh_tw
-        "スキンとケープ",  // ja_jp
-        "스킨 및 망토",    // ko_kr
-        "Skin und Umhang", // de_de
-        "Skin et cape",    // fr_fr
-        "Skin y capa",     // es_es
-        "Skin e capa",     // pt_br
-        "Скин и плащ",     // ru_ru
-        "Skin ve pelerin", // tr_tr
-        "Skin i peleryna", // pl_pl
-        "Skin and cape",   // en_us
-    ];
-
     pub fn wed() -> &'static str {
         pick(&TABLE_WED, active())
-    }
-
-    pub fn wed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WED, lang)
     }
 
     static TABLE_WED: [&str; Lang::COUNT] = [
@@ -2412,10 +1781,6 @@ pub mod account_details {
         pick(&TABLE_LAUNCHED, active())
     }
 
-    pub fn launched_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAUNCHED, lang)
-    }
-
     static TABLE_LAUNCHED: [&str; Lang::COUNT] = [
         "启动了",    // zh_cn
         "啟動了",    // zh_tw
@@ -2433,10 +1798,6 @@ pub mod account_details {
 
     pub fn third_party_yggdrasil() -> &'static str {
         pick(&TABLE_THIRD_PARTY_YGGDRASIL, active())
-    }
-
-    pub fn third_party_yggdrasil_in(lang: Lang) -> &'static str {
-        pick(&TABLE_THIRD_PARTY_YGGDRASIL, lang)
     }
 
     static TABLE_THIRD_PARTY_YGGDRASIL: [&str; Lang::COUNT] = [
@@ -2458,10 +1819,6 @@ pub mod account_details {
         pick(&TABLE_MONTH_SUFFIX, active())
     }
 
-    pub fn month_suffix_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MONTH_SUFFIX, lang)
-    }
-
     static TABLE_MONTH_SUFFIX: [&str; Lang::COUNT] = [
         "{}月", // zh_cn
         "{}月", // zh_tw
@@ -2476,41 +1833,147 @@ pub mod account_details {
         "{}",   // pl_pl
         "{}",   // en_us
     ];
+
+    pub fn just_now() -> &'static str {
+        pick(&TABLE_JUST_NOW, active())
+    }
+
+    static TABLE_JUST_NOW: [&str; Lang::COUNT] = [
+        "刚刚",          // zh_cn
+        "剛剛",          // zh_tw
+        "たった今",      // ja_jp
+        "방금 전",       // ko_kr
+        "Gerade eben",   // de_de
+        "À l'instant",   // fr_fr
+        "Justo ahora",   // es_es
+        "Agora mesmo",   // pt_br
+        "Только что",    // ru_ru
+        "Az önce",       // tr_tr
+        "Właśnie teraz", // pl_pl
+        "Just now",      // en_us
+    ];
+
+    pub fn n_1_hour_ago() -> &'static str {
+        pick(&TABLE_N_1_HOUR_AGO, active())
+    }
+
+    static TABLE_N_1_HOUR_AGO: [&str; Lang::COUNT] = [
+        "1 小时前",       // zh_cn
+        "1 小時前",       // zh_tw
+        "1時間前",        // ja_jp
+        "1시간 전",       // ko_kr
+        "vor 1 Stunde",   // de_de
+        "il y a 1 heure", // fr_fr
+        "hace 1 hora",    // es_es
+        "há 1 hora",      // pt_br
+        "1 час назад",    // ru_ru
+        "1 saat önce",    // tr_tr
+        "1 godzinę temu", // pl_pl
+        "1 hour ago",     // en_us
+    ];
+
+    pub fn hours_ago() -> &'static str {
+        pick(&TABLE_HOURS_AGO, active())
+    }
+
+    static TABLE_HOURS_AGO: [&str; Lang::COUNT] = [
+        "{} 小时前",        // zh_cn
+        "{} 小時前",        // zh_tw
+        "{}時間前",         // ja_jp
+        "{}시간 전",        // ko_kr
+        "vor {} Stunden",   // de_de
+        "il y a {} heures", // fr_fr
+        "hace {} horas",    // es_es
+        "há {} horas",      // pt_br
+        "{} часов назад",   // ru_ru
+        "{} saat önce",     // tr_tr
+        "{} godzin temu",   // pl_pl
+        "{} hours ago",     // en_us
+    ];
+
+    pub fn yesterday() -> &'static str {
+        pick(&TABLE_YESTERDAY, active())
+    }
+
+    static TABLE_YESTERDAY: [&str; Lang::COUNT] = [
+        "昨天",      // zh_cn
+        "昨天",      // zh_tw
+        "昨日",      // ja_jp
+        "어제",      // ko_kr
+        "Gestern",   // de_de
+        "Hier",      // fr_fr
+        "Ayer",      // es_es
+        "Ontem",     // pt_br
+        "Вчера",     // ru_ru
+        "Dün",       // tr_tr
+        "Wczoraj",   // pl_pl
+        "Yesterday", // en_us
+    ];
+
+    pub fn month_day() -> &'static str {
+        pick(&TABLE_MONTH_DAY, active())
+    }
+
+    static TABLE_MONTH_DAY: [&str; Lang::COUNT] = [
+        "{0}月{1}日",  // zh_cn
+        "{0}月{1}日",  // zh_tw
+        "{0}月{1}日",  // ja_jp
+        "{0}월 {1}일", // ko_kr
+        "{1}.{0}.",    // de_de
+        "{1}/{0}",     // fr_fr
+        "{1}/{0}",     // es_es
+        "{1}/{0}",     // pt_br
+        "{1}.{0}",     // ru_ru
+        "{1}.{0}",     // tr_tr
+        "{1}.{0}",     // pl_pl
+        "{}/{}",       // en_us
+    ];
+
+    pub fn month_day_year() -> &'static str {
+        pick(&TABLE_MONTH_DAY_YEAR, active())
+    }
+
+    static TABLE_MONTH_DAY_YEAR: [&str; Lang::COUNT] = [
+        "{2}年{0}月{1}日",   // zh_cn
+        "{2}年{0}月{1}日",   // zh_tw
+        "{2}年{0}月{1}日",   // ja_jp
+        "{2}년 {0}월 {1}일", // ko_kr
+        "{1}.{0}.{2}",       // de_de
+        "{1}/{0}/{2}",       // fr_fr
+        "{1}/{0}/{2}",       // es_es
+        "{1}/{0}/{2}",       // pt_br
+        "{1}.{0}.{2}",       // ru_ru
+        "{1}.{0}.{2}",       // tr_tr
+        "{1}.{0}.{2}",       // pl_pl
+        "{}/{}/{}",          // en_us
+    ];
+
+    pub fn never_played() -> &'static str {
+        pick(&TABLE_NEVER_PLAYED, active())
+    }
+
+    static TABLE_NEVER_PLAYED: [&str; Lang::COUNT] = [
+        "从未运行",               // zh_cn
+        "從未遊玩",               // zh_tw
+        "未プレイ",               // ja_jp
+        "플레이 기록 없음",       // ko_kr
+        "Nie gespielt",           // de_de
+        "Jamais joué",            // fr_fr
+        "Nunca jugado",           // es_es
+        "Nunca jogada",           // pt_br
+        "Никогда не запускалась", // ru_ru
+        "Hiç oynanmadı",          // tr_tr
+        "Nigdy nie grano",        // pl_pl
+        "Never played",           // en_us
+    ];
 }
 
 /// AccountSummary strings.
 pub mod account_summary {
     use super::super::{Lang, active, pick};
 
-    pub fn account_details() -> &'static str {
-        pick(&TABLE_ACCOUNT_DETAILS, active())
-    }
-
-    pub fn account_details_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ACCOUNT_DETAILS, lang)
-    }
-
-    static TABLE_ACCOUNT_DETAILS: [&str; Lang::COUNT] = [
-        "账户详情",              // zh_cn
-        "帳戶詳情",              // zh_tw
-        "アカウントの詳細",      // ja_jp
-        "계정 세부정보",         // ko_kr
-        "Kontodetails",          // de_de
-        "Détails du compte",     // fr_fr
-        "Detalles de la cuenta", // es_es
-        "Detalhes da conta",     // pt_br
-        "Данные аккаунта",       // ru_ru
-        "Hesap ayrıntıları",     // tr_tr
-        "Szczegóły konta",       // pl_pl
-        "Account details",       // en_us
-    ];
-
     pub fn add_account() -> &'static str {
         pick(&TABLE_ADD_ACCOUNT, active())
-    }
-
-    pub fn add_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADD_ACCOUNT, lang)
     }
 
     static TABLE_ADD_ACCOUNT: [&str; Lang::COUNT] = [
@@ -2532,10 +1995,6 @@ pub mod account_summary {
         pick(&TABLE_MICROSOFT_ACCOUNT, active())
     }
 
-    pub fn microsoft_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MICROSOFT_ACCOUNT, lang)
-    }
-
     static TABLE_MICROSOFT_ACCOUNT: [&str; Lang::COUNT] = [
         "Microsoft", // zh_cn
         "Microsoft", // zh_tw
@@ -2551,35 +2010,8 @@ pub mod account_summary {
         "Microsoft", // en_us
     ];
 
-    pub fn never_refreshed() -> &'static str {
-        pick(&TABLE_NEVER_REFRESHED, active())
-    }
-
-    pub fn never_refreshed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NEVER_REFRESHED, lang)
-    }
-
-    static TABLE_NEVER_REFRESHED: [&str; Lang::COUNT] = [
-        "尚未刷新",             // zh_cn
-        "尚未重新整理",         // zh_tw
-        "未更新",               // ja_jp
-        "갱신된 적 없음",       // ko_kr
-        "Nie erneuert",         // de_de
-        "Jamais actualisé",     // fr_fr
-        "Nunca actualizado",    // es_es
-        "Nunca atualizado",     // pt_br
-        "Не обновлялось",       // ru_ru
-        "Hiç yenilenmedi",      // tr_tr
-        "Nigdy nie odświeżono", // pl_pl
-        "Never refreshed",      // en_us
-    ];
-
     pub fn offline_account() -> &'static str {
         pick(&TABLE_OFFLINE_ACCOUNT, active())
-    }
-
-    pub fn offline_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OFFLINE_ACCOUNT, lang)
     }
 
     static TABLE_OFFLINE_ACCOUNT: [&str; Lang::COUNT] = [
@@ -2601,10 +2033,6 @@ pub mod account_summary {
         pick(&TABLE_OTHER_ACCOUNTS, active())
     }
 
-    pub fn other_accounts_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OTHER_ACCOUNTS, lang)
-    }
-
     static TABLE_OTHER_ACCOUNTS: [&str; Lang::COUNT] = [
         "其他账户",        // zh_cn
         "其他帳戶",        // zh_tw
@@ -2620,35 +2048,8 @@ pub mod account_summary {
         "Other accounts",  // en_us
     ];
 
-    pub fn refreshed() -> &'static str {
-        pick(&TABLE_REFRESHED, active())
-    }
-
-    pub fn refreshed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REFRESHED, lang)
-    }
-
-    static TABLE_REFRESHED: [&str; Lang::COUNT] = [
-        "已于 {} 刷新",           // zh_cn
-        "已於 {} 重新整理",       // zh_tw
-        "{} に更新",              // ja_jp
-        "{}에 갱신됨",            // ko_kr
-        "Erneuert am {}",         // de_de
-        "Actualisé le {}",        // fr_fr
-        "Actualizado el {}",      // es_es
-        "Atualizado em {}",       // pt_br
-        "Обновлено {}",           // ru_ru
-        "{} tarihinde yenilendi", // tr_tr
-        "Odświeżono {}",          // pl_pl
-        "Refreshed {}",           // en_us
-    ];
-
     pub fn yggdrasil_account() -> &'static str {
         pick(&TABLE_YGGDRASIL_ACCOUNT, active())
-    }
-
-    pub fn yggdrasil_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_YGGDRASIL_ACCOUNT, lang)
     }
 
     static TABLE_YGGDRASIL_ACCOUNT: [&str; Lang::COUNT] = [

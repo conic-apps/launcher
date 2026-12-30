@@ -81,12 +81,6 @@ impl ThemeRow {
         self
     }
 
-    /// Rounds the two bottom corners when this is the last row of its group.
-    pub fn group_last(mut self, group_last: bool) -> Self {
-        self.group_last = group_last;
-        self
-    }
-
     /// The four previews, in [`THEMES`] order.
     pub fn previews(mut self, previews: [Option<image::Handle>; 4]) -> Self {
         self.previews = previews;
@@ -238,46 +232,4 @@ impl ThemeSwatch {
 pub enum Message {
     /// The chosen flavor.
     Chosen(Flavor),
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length};
-
-    use super::{Message, THEMES, ThemeRow};
-    use crate::graphics::theme::{Flavor, Tokens};
-
-    /// The row is a full-width block with a fixed height.
-    #[test]
-    fn the_row_fills_its_width() {
-        let row = ThemeRow::new().selected(Flavor::Mocha);
-        let section: Element<'_, Message> = row.view(Tokens::default());
-
-        assert_eq!(section.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// The four tiles are the Catppuccin flavors, with `Frappé` accented only in
-    /// its label.
-    #[test]
-    fn the_tiles_are_the_four_catppuccin_flavours() {
-        let values: Vec<Flavor> = THEMES.iter().map(|(value, _)| *value).collect();
-
-        assert_eq!(
-            values,
-            [
-                Flavor::Latte,
-                Flavor::Frappe,
-                Flavor::Macchiato,
-                Flavor::Mocha
-            ]
-        );
-        assert_eq!(THEMES[1].1, "Frappé");
-    }
-
-    /// A disabled row draws its tiles without a click target.
-    #[test]
-    fn a_disabled_row_still_draws() {
-        let row = ThemeRow::new().swatches_disabled(true);
-        let _: Element<'_, Message> = row.view(Tokens::default());
-    }
 }

@@ -1,7 +1,8 @@
 # Design System (`app/src/graphics`)
 
 Stateless theme tokens, widget styles, and reusable widgets for the iced frontend. It may depend on
-iced, never on domain crates — views take plain data and return `iced::Element`.
+iced and `crate::assets`, never on domain crates or `crate::localization` — views take plain data
+and `&str` labels and return `iced::Element`.
 
 ## Layout
 
@@ -9,7 +10,6 @@ iced, never on domain crates — views take plain data and return `iced::Element
 | ---- | ----- |
 | `theme/palette.rs` | 26 Catppuccin colors per flavor |
 | `theme/mod.rs` | `Flavor` and semantic `Tokens` derived from the palette |
-| `theme/provider.rs` | `ThemeProvider` and `ThemeTransition` for easing between token sets |
 | `styles.rs` | Per-widget style methods and classes on `Tokens` |
 | `fonts.rs` | Embedded font families and bytes |
 | `motion.rs` | CSS `ease` curve and cubic-bezier helper |

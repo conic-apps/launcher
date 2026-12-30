@@ -11,7 +11,7 @@ use std::time::Duration;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, tree};
-use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
+use iced::advanced::{Clipboard, Shell, Widget};
 use iced::animation::{Animation, Easing};
 use iced::widget::button;
 use iced::widget::text::Wrapping;
@@ -46,7 +46,6 @@ const ROWS_SPACING: f32 = 8.0;
 const CHIP_HEIGHT: f32 = 20.0;
 const CHIP_PADDING_X: f32 = 8.0;
 const CHIP_SIZE: f32 = 12.0;
-const CHIP_RADIUS: f32 = 999.0;
 const CHIP_SPACING: f32 = 6.0;
 const ROW_SPACING: f32 = 10.0;
 
@@ -476,10 +475,6 @@ impl VersionCarousel {
         self
     }
 
-    pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        self.view_with(tokens, true)
-    }
-
     pub fn view_with(&self, tokens: Tokens, animate: bool) -> Element<'static, Message> {
         let mut track = row![].spacing(CHIP_SPACING).align_y(Vertical::Center);
 
@@ -626,11 +621,6 @@ impl FilterPanel {
         self
     }
 
-    pub fn query(mut self, query: impl Into<String>) -> Self {
-        self.query = query.into();
-        self
-    }
-
     /// The width the chip rows wrap inside. Zero keeps each row on one line.
     pub fn available_width(mut self, available_width: f32) -> Self {
         self.available_width = available_width;
@@ -764,7 +754,6 @@ pub enum Message {
     Input(String),
     Search,
     ChipClicked(String),
-    ChipMeasured(String, u32),
     VersionPagePrev,
     VersionPageNext,
 }
@@ -772,51 +761,4 @@ pub enum Message {
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{FilterChip, FilterPanel, FilterRow, Message, VersionCarousel};
-    use crate::graphics::Tokens;
-
-    fn chips() -> Vec<FilterChip> {
-        vec![
-            FilterChip::new("fabric", "Fabric").selected(true, super::FilterAccent::Fabric),
-            FilterChip::new("forge", "Forge"),
-        ]
-    }
-
-    /// The row's own `height`, which a flex row could not measure. The chips wrap
-    /// here, so the column reports the height and a wrapped row is taller than that
-    /// measurement rather than cut off at it.
-    #[test]
-    fn a_filter_row_is_as_tall_as_the_chips_it_wrapped() {
-        let chips = chips();
-        let row = FilterRow::new("Loader").chips(chips.clone(), 46.0);
-        let view: Element<'_, Message, Theme> =
-            super::FilterRowView::new(&row).view(Tokens::default());
-
-        assert_eq!(view.as_widget().size_hint().height, Length::Shrink);
-    }
-
-    #[test]
-    fn the_version_row_draws_the_carousel_at_26px() {
-        let chips = chips();
-        let carousel = VersionCarousel::new(chips.clone()).page(1, 4).offset(18.0);
-        let view: Element<'_, Message, Theme> = carousel.view(Tokens::default());
-
-        assert_eq!(view.as_widget().size_hint().height, Length::Fixed(26.0));
-    }
-
-    #[test]
-    fn the_panel_is_full_width_and_keeps_the_query_it_was_given() {
-        let chips = chips();
-        let rows = vec![FilterRow::new("Loader").chips(chips.clone(), 26.0)];
-        let panel = FilterPanel::new("sodium").filters(rows);
-        let view: Element<'_, Message, Theme> = panel.view(Tokens::default());
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-    }
 }

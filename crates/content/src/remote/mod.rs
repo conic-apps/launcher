@@ -26,6 +26,7 @@ pub use crate::kind::{ContentKind, ContentScope, RemotePlatform};
 
 pub mod mods;
 pub mod resourcepacks;
+pub mod search;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RemoteContentInfo {

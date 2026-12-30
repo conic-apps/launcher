@@ -41,7 +41,7 @@ const SCRIM_HIDE: Duration = Duration::from_millis(200);
 const SCRIM_HIDE_DELAY: Duration = Duration::from_millis(100);
 const PANEL_ENTER: Duration = Duration::from_millis(300);
 const PANEL_LEAVE: Duration = Duration::from_millis(180);
-const DIALOG_LEAVE: Duration = Duration::from_millis(300);
+pub(crate) const DIALOG_LEAVE: Duration = Duration::from_millis(300);
 
 fn spring(x: f32) -> f32 {
     cubic_bezier(0.34, 1.56, 0.64, 1.0, x)
@@ -99,15 +99,6 @@ impl<'a, Message> Dialog<'a, Message> {
     pub fn on_dismiss(mut self, message: Message) -> Self {
         self.dismissed = Some(message);
         self
-    }
-
-    /// What a body may ask the panel to be.
-    pub fn content_width(&self) -> f32 {
-        self.dialog_width - PADDING * 2.0 - BORDER * 2.0
-    }
-
-    pub fn content_height(&self) -> f32 {
-        self.dialog_height - PADDING * 2.0 - BORDER * 2.0
     }
 
     pub fn view(self) -> Element<'a, Message>

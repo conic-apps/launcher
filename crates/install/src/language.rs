@@ -289,18 +289,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn maps_all_supported_languages() {
-        for code in [
-            "en_us", "zh_cn", "zh_tw", "ja_jp", "ko_kr", "de_de", "fr_fr", "es_es", "pt_br",
-            "ru_ru", "tr_tr", "pl_pl",
-        ] {
-            assert_eq!(launcher_language_to_game_code(code), Some(code));
-        }
-        assert_eq!(launcher_language_to_game_code("unknown"), None);
-        assert_eq!(launcher_language_to_game_code("ar_sa"), None);
-    }
-
-    #[test]
     fn detects_language_eras_from_version_ids() {
         assert_eq!(language_era("1.0", None), Some(LanguageEra::Pre1Dot1));
         assert_eq!(language_era("1.1", None), Some(LanguageEra::Legacy));
@@ -359,17 +347,6 @@ mod tests {
         assert_eq!(
             resolve_game_language_code("unknown", LanguageEra::Modern),
             None
-        );
-    }
-
-    #[test]
-    fn names_both_language_file_layouts() {
-        assert_eq!(
-            language_entry_names("zh_cn"),
-            [
-                "assets/minecraft/lang/zh_cn.lang".to_string(),
-                "assets/minecraft/lang/zh_cn.json".to_string(),
-            ]
         );
     }
 

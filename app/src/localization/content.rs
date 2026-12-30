@@ -12,10 +12,6 @@ pub mod category_mods_curseforge {
         pick(&TABLE_ADDONS, active())
     }
 
-    pub fn addons_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADDONS, lang)
-    }
-
     static TABLE_ADDONS: [&str; Lang::COUNT] = [
         "附加组件",      // zh_cn
         "附加元件",      // zh_tw
@@ -33,10 +29,6 @@ pub mod category_mods_curseforge {
 
     pub fn adventure_rpg() -> &'static str {
         pick(&TABLE_ADVENTURE_RPG, active())
-    }
-
-    pub fn adventure_rpg_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADVENTURE_RPG, lang)
     }
 
     static TABLE_ADVENTURE_RPG: [&str; Lang::COUNT] = [
@@ -58,10 +50,6 @@ pub mod category_mods_curseforge {
         pick(&TABLE_ARMOR_TOOLS_WEAPONS, active())
     }
 
-    pub fn armor_tools_weapons_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ARMOR_TOOLS_WEAPONS, lang)
-    }
-
     static TABLE_ARMOR_TOOLS_WEAPONS: [&str; Lang::COUNT] = [
         "护甲、工具与武器",                // zh_cn
         "護甲、工具與武器",                // zh_tw
@@ -79,10 +67,6 @@ pub mod category_mods_curseforge {
 
     pub fn bug_fixes() -> &'static str {
         pick(&TABLE_BUG_FIXES, active())
-    }
-
-    pub fn bug_fixes_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BUG_FIXES, lang)
     }
 
     static TABLE_BUG_FIXES: [&str; Lang::COUNT] = [
@@ -104,10 +88,6 @@ pub mod category_mods_curseforge {
         pick(&TABLE_COSMETIC, active())
     }
 
-    pub fn cosmetic_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COSMETIC, lang)
-    }
-
     static TABLE_COSMETIC: [&str; Lang::COUNT] = [
         "外观装饰",    // zh_cn
         "外觀裝飾",    // zh_tw
@@ -125,10 +105,6 @@ pub mod category_mods_curseforge {
 
     pub fn creative_mode() -> &'static str {
         pick(&TABLE_CREATIVE_MODE, active())
-    }
-
-    pub fn creative_mode_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREATIVE_MODE, lang)
     }
 
     static TABLE_CREATIVE_MODE: [&str; Lang::COUNT] = [
@@ -150,10 +126,6 @@ pub mod category_mods_curseforge {
         pick(&TABLE_EDUCATION, active())
     }
 
-    pub fn education_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EDUCATION, lang)
-    }
-
     static TABLE_EDUCATION: [&str; Lang::COUNT] = [
         "教育",      // zh_cn
         "教育",      // zh_tw
@@ -171,10 +143,6 @@ pub mod category_mods_curseforge {
 
     pub fn food() -> &'static str {
         pick(&TABLE_FOOD, active())
-    }
-
-    pub fn food_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FOOD, lang)
     }
 
     static TABLE_FOOD: [&str; Lang::COUNT] = [
@@ -196,10 +164,6 @@ pub mod category_mods_curseforge {
         pick(&TABLE_HORROR, active())
     }
 
-    pub fn horror_in(lang: Lang) -> &'static str {
-        pick(&TABLE_HORROR, lang)
-    }
-
     static TABLE_HORROR: [&str; Lang::COUNT] = [
         "恐怖",    // zh_cn
         "恐怖",    // zh_tw
@@ -217,10 +181,6 @@ pub mod category_mods_curseforge {
 
     pub fn library_api() -> &'static str {
         pick(&TABLE_LIBRARY_API, active())
-    }
-
-    pub fn library_api_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LIBRARY_API, lang)
     }
 
     static TABLE_LIBRARY_API: [&str; Lang::COUNT] = [
@@ -242,10 +202,6 @@ pub mod category_mods_curseforge {
         pick(&TABLE_MAGIC, active())
     }
 
-    pub fn magic_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MAGIC, lang)
-    }
-
     static TABLE_MAGIC: [&str; Lang::COUNT] = [
         "魔法",  // zh_cn
         "魔法",  // zh_tw
@@ -263,10 +219,6 @@ pub mod category_mods_curseforge {
 
     pub fn maps_info() -> &'static str {
         pick(&TABLE_MAPS_INFO, active())
-    }
-
-    pub fn maps_info_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MAPS_INFO, lang)
     }
 
     static TABLE_MAPS_INFO: [&str; Lang::COUNT] = [
@@ -288,10 +240,6 @@ pub mod category_mods_curseforge {
         pick(&TABLE_MISCELLANEOUS, active())
     }
 
-    pub fn miscellaneous_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MISCELLANEOUS, lang)
-    }
-
     static TABLE_MISCELLANEOUS: [&str; Lang::COUNT] = [
         "杂项",          // zh_cn
         "雜項",          // zh_tw
@@ -309,10 +257,6 @@ pub mod category_mods_curseforge {
 
     pub fn performance() -> &'static str {
         pick(&TABLE_PERFORMANCE, active())
-    }
-
-    pub fn performance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PERFORMANCE, lang)
     }
 
     static TABLE_PERFORMANCE: [&str; Lang::COUNT] = [
@@ -334,10 +278,6 @@ pub mod category_mods_curseforge {
         pick(&TABLE_REDSTONE, active())
     }
 
-    pub fn redstone_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REDSTONE, lang)
-    }
-
     static TABLE_REDSTONE: [&str; Lang::COUNT] = [
         "红石",           // zh_cn
         "紅石",           // zh_tw
@@ -355,10 +295,6 @@ pub mod category_mods_curseforge {
 
     pub fn server_utility() -> &'static str {
         pick(&TABLE_SERVER_UTILITY, active())
-    }
-
-    pub fn server_utility_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SERVER_UTILITY, lang)
     }
 
     static TABLE_SERVER_UTILITY: [&str; Lang::COUNT] = [
@@ -380,10 +316,6 @@ pub mod category_mods_curseforge {
         pick(&TABLE_STORAGE, active())
     }
 
-    pub fn storage_in(lang: Lang) -> &'static str {
-        pick(&TABLE_STORAGE, lang)
-    }
-
     static TABLE_STORAGE: [&str; Lang::COUNT] = [
         "存储",           // zh_cn
         "儲存",           // zh_tw
@@ -401,10 +333,6 @@ pub mod category_mods_curseforge {
 
     pub fn technology() -> &'static str {
         pick(&TABLE_TECHNOLOGY, active())
-    }
-
-    pub fn technology_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TECHNOLOGY, lang)
     }
 
     static TABLE_TECHNOLOGY: [&str; Lang::COUNT] = [
@@ -426,10 +354,6 @@ pub mod category_mods_curseforge {
         pick(&TABLE_UTILITY_QOL, active())
     }
 
-    pub fn utility_qol_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UTILITY_QOL, lang)
-    }
-
     static TABLE_UTILITY_QOL: [&str; Lang::COUNT] = [
         "实用与QoL",                       // zh_cn
         "實用與QoL",                       // zh_tw
@@ -447,10 +371,6 @@ pub mod category_mods_curseforge {
 
     pub fn world_generation() -> &'static str {
         pick(&TABLE_WORLD_GENERATION, active())
-    }
-
-    pub fn world_generation_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WORLD_GENERATION, lang)
     }
 
     static TABLE_WORLD_GENERATION: [&str; Lang::COUNT] = [
@@ -477,10 +397,6 @@ pub mod category_mods_modrinth {
         pick(&TABLE_ADVENTURE, active())
     }
 
-    pub fn adventure_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADVENTURE, lang)
-    }
-
     static TABLE_ADVENTURE: [&str; Lang::COUNT] = [
         "冒险",           // zh_cn
         "冒險",           // zh_tw
@@ -498,10 +414,6 @@ pub mod category_mods_modrinth {
 
     pub fn cursed() -> &'static str {
         pick(&TABLE_CURSED, active())
-    }
-
-    pub fn cursed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CURSED, lang)
     }
 
     static TABLE_CURSED: [&str; Lang::COUNT] = [
@@ -523,10 +435,6 @@ pub mod category_mods_modrinth {
         pick(&TABLE_DECORATION, active())
     }
 
-    pub fn decoration_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DECORATION, lang)
-    }
-
     static TABLE_DECORATION: [&str; Lang::COUNT] = [
         "装饰",       // zh_cn
         "裝飾",       // zh_tw
@@ -544,10 +452,6 @@ pub mod category_mods_modrinth {
 
     pub fn economy() -> &'static str {
         pick(&TABLE_ECONOMY, active())
-    }
-
-    pub fn economy_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ECONOMY, lang)
     }
 
     static TABLE_ECONOMY: [&str; Lang::COUNT] = [
@@ -569,10 +473,6 @@ pub mod category_mods_modrinth {
         pick(&TABLE_EQUIPMENT, active())
     }
 
-    pub fn equipment_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EQUIPMENT, lang)
-    }
-
     static TABLE_EQUIPMENT: [&str; Lang::COUNT] = [
         "装备",         // zh_cn
         "裝備",         // zh_tw
@@ -590,10 +490,6 @@ pub mod category_mods_modrinth {
 
     pub fn food() -> &'static str {
         pick(&TABLE_FOOD, active())
-    }
-
-    pub fn food_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FOOD, lang)
     }
 
     static TABLE_FOOD: [&str; Lang::COUNT] = [
@@ -615,10 +511,6 @@ pub mod category_mods_modrinth {
         pick(&TABLE_GAME_MECHANICS, active())
     }
 
-    pub fn game_mechanics_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GAME_MECHANICS, lang)
-    }
-
     static TABLE_GAME_MECHANICS: [&str; Lang::COUNT] = [
         "游戏机制",           // zh_cn
         "遊戲機制",           // zh_tw
@@ -636,10 +528,6 @@ pub mod category_mods_modrinth {
 
     pub fn library() -> &'static str {
         pick(&TABLE_LIBRARY, active())
-    }
-
-    pub fn library_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LIBRARY, lang)
     }
 
     static TABLE_LIBRARY: [&str; Lang::COUNT] = [
@@ -661,10 +549,6 @@ pub mod category_mods_modrinth {
         pick(&TABLE_MAGIC, active())
     }
 
-    pub fn magic_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MAGIC, lang)
-    }
-
     static TABLE_MAGIC: [&str; Lang::COUNT] = [
         "魔法",  // zh_cn
         "魔法",  // zh_tw
@@ -682,10 +566,6 @@ pub mod category_mods_modrinth {
 
     pub fn management() -> &'static str {
         pick(&TABLE_MANAGEMENT, active())
-    }
-
-    pub fn management_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MANAGEMENT, lang)
     }
 
     static TABLE_MANAGEMENT: [&str; Lang::COUNT] = [
@@ -707,10 +587,6 @@ pub mod category_mods_modrinth {
         pick(&TABLE_MINIGAME, active())
     }
 
-    pub fn minigame_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MINIGAME, lang)
-    }
-
     static TABLE_MINIGAME: [&str; Lang::COUNT] = [
         "小游戏",     // zh_cn
         "小遊戲",     // zh_tw
@@ -728,10 +604,6 @@ pub mod category_mods_modrinth {
 
     pub fn mobs() -> &'static str {
         pick(&TABLE_MOBS, active())
-    }
-
-    pub fn mobs_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOBS, lang)
     }
 
     static TABLE_MOBS: [&str; Lang::COUNT] = [
@@ -753,10 +625,6 @@ pub mod category_mods_modrinth {
         pick(&TABLE_OPTIMIZATION, active())
     }
 
-    pub fn optimization_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPTIMIZATION, lang)
-    }
-
     static TABLE_OPTIMIZATION: [&str; Lang::COUNT] = [
         "优化",          // zh_cn
         "最佳化",        // zh_tw
@@ -774,10 +642,6 @@ pub mod category_mods_modrinth {
 
     pub fn social() -> &'static str {
         pick(&TABLE_SOCIAL, active())
-    }
-
-    pub fn social_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SOCIAL, lang)
     }
 
     static TABLE_SOCIAL: [&str; Lang::COUNT] = [
@@ -799,10 +663,6 @@ pub mod category_mods_modrinth {
         pick(&TABLE_STORAGE, active())
     }
 
-    pub fn storage_in(lang: Lang) -> &'static str {
-        pick(&TABLE_STORAGE, lang)
-    }
-
     static TABLE_STORAGE: [&str; Lang::COUNT] = [
         "存储",           // zh_cn
         "儲存",           // zh_tw
@@ -820,10 +680,6 @@ pub mod category_mods_modrinth {
 
     pub fn technology() -> &'static str {
         pick(&TABLE_TECHNOLOGY, active())
-    }
-
-    pub fn technology_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TECHNOLOGY, lang)
     }
 
     static TABLE_TECHNOLOGY: [&str; Lang::COUNT] = [
@@ -845,10 +701,6 @@ pub mod category_mods_modrinth {
         pick(&TABLE_TRANSPORTATION, active())
     }
 
-    pub fn transportation_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TRANSPORTATION, lang)
-    }
-
     static TABLE_TRANSPORTATION: [&str; Lang::COUNT] = [
         "交通",           // zh_cn
         "運輸",           // zh_tw
@@ -868,10 +720,6 @@ pub mod category_mods_modrinth {
         pick(&TABLE_UTILITY, active())
     }
 
-    pub fn utility_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UTILITY, lang)
-    }
-
     static TABLE_UTILITY: [&str; Lang::COUNT] = [
         "实用",             // zh_cn
         "實用",             // zh_tw
@@ -889,10 +737,6 @@ pub mod category_mods_modrinth {
 
     pub fn world_generation() -> &'static str {
         pick(&TABLE_WORLD_GENERATION, active())
-    }
-
-    pub fn world_generation_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WORLD_GENERATION, lang)
     }
 
     static TABLE_WORLD_GENERATION: [&str; Lang::COUNT] = [
@@ -919,10 +763,6 @@ pub mod category_packs_curseforge {
         pick(&TABLE_ADVENTURE_RPG, active())
     }
 
-    pub fn adventure_rpg_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADVENTURE_RPG, lang)
-    }
-
     static TABLE_ADVENTURE_RPG: [&str; Lang::COUNT] = [
         "冒险RPG",              // zh_cn
         "冒險與RPG",            // zh_tw
@@ -940,10 +780,6 @@ pub mod category_packs_curseforge {
 
     pub fn combat_pvp() -> &'static str {
         pick(&TABLE_COMBAT_PVP, active())
-    }
-
-    pub fn combat_pvp_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COMBAT_PVP, lang)
     }
 
     static TABLE_COMBAT_PVP: [&str; Lang::COUNT] = [
@@ -965,10 +801,6 @@ pub mod category_packs_curseforge {
         pick(&TABLE_EXPERT, active())
     }
 
-    pub fn expert_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXPERT, lang)
-    }
-
     static TABLE_EXPERT: [&str; Lang::COUNT] = [
         "专家",          // zh_cn
         "專家",          // zh_tw
@@ -986,10 +818,6 @@ pub mod category_packs_curseforge {
 
     pub fn exploration() -> &'static str {
         pick(&TABLE_EXPLORATION, active())
-    }
-
-    pub fn exploration_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXPLORATION, lang)
     }
 
     static TABLE_EXPLORATION: [&str; Lang::COUNT] = [
@@ -1011,10 +839,6 @@ pub mod category_packs_curseforge {
         pick(&TABLE_EXTRA_LARGE, active())
     }
 
-    pub fn extra_large_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXTRA_LARGE, lang)
-    }
-
     static TABLE_EXTRA_LARGE: [&str; Lang::COUNT] = [
         "大型整合包",      // zh_cn
         "大型整合包",      // zh_tw
@@ -1032,10 +856,6 @@ pub mod category_packs_curseforge {
 
     pub fn ftb_modpacks() -> &'static str {
         pick(&TABLE_FTB_MODPACKS, active())
-    }
-
-    pub fn ftb_modpacks_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FTB_MODPACKS, lang)
     }
 
     static TABLE_FTB_MODPACKS: [&str; Lang::COUNT] = [
@@ -1057,10 +877,6 @@ pub mod category_packs_curseforge {
         pick(&TABLE_HARDCORE, active())
     }
 
-    pub fn hardcore_in(lang: Lang) -> &'static str {
-        pick(&TABLE_HARDCORE, lang)
-    }
-
     static TABLE_HARDCORE: [&str; Lang::COUNT] = [
         "高难度",     // zh_cn
         "高難度",     // zh_tw
@@ -1078,10 +894,6 @@ pub mod category_packs_curseforge {
 
     pub fn horror() -> &'static str {
         pick(&TABLE_HORROR, active())
-    }
-
-    pub fn horror_in(lang: Lang) -> &'static str {
-        pick(&TABLE_HORROR, lang)
     }
 
     static TABLE_HORROR: [&str; Lang::COUNT] = [
@@ -1103,10 +915,6 @@ pub mod category_packs_curseforge {
         pick(&TABLE_LIGHTWEIGHT, active())
     }
 
-    pub fn lightweight_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LIGHTWEIGHT, lang)
-    }
-
     static TABLE_LIGHTWEIGHT: [&str; Lang::COUNT] = [
         "轻量整合包",      // zh_cn
         "輕量整合包",      // zh_tw
@@ -1124,10 +932,6 @@ pub mod category_packs_curseforge {
 
     pub fn magic() -> &'static str {
         pick(&TABLE_MAGIC, active())
-    }
-
-    pub fn magic_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MAGIC, lang)
     }
 
     static TABLE_MAGIC: [&str; Lang::COUNT] = [
@@ -1149,10 +953,6 @@ pub mod category_packs_curseforge {
         pick(&TABLE_MAP_BASED, active())
     }
 
-    pub fn map_based_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MAP_BASED, lang)
-    }
-
     static TABLE_MAP_BASED: [&str; Lang::COUNT] = [
         "有特定地图",           // zh_cn
         "特定地圖",             // zh_tw
@@ -1170,10 +970,6 @@ pub mod category_packs_curseforge {
 
     pub fn minigame() -> &'static str {
         pick(&TABLE_MINIGAME, active())
-    }
-
-    pub fn minigame_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MINIGAME, lang)
     }
 
     static TABLE_MINIGAME: [&str; Lang::COUNT] = [
@@ -1195,10 +991,6 @@ pub mod category_packs_curseforge {
         pick(&TABLE_MULTIPLAYER, active())
     }
 
-    pub fn multiplayer_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MULTIPLAYER, lang)
-    }
-
     static TABLE_MULTIPLAYER: [&str; Lang::COUNT] = [
         "多人",             // zh_cn
         "多人",             // zh_tw
@@ -1216,10 +1008,6 @@ pub mod category_packs_curseforge {
 
     pub fn quests() -> &'static str {
         pick(&TABLE_QUESTS, active())
-    }
-
-    pub fn quests_in(lang: Lang) -> &'static str {
-        pick(&TABLE_QUESTS, lang)
     }
 
     static TABLE_QUESTS: [&str; Lang::COUNT] = [
@@ -1241,10 +1029,6 @@ pub mod category_packs_curseforge {
         pick(&TABLE_SCI_FI, active())
     }
 
-    pub fn sci_fi_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SCI_FI, lang)
-    }
-
     static TABLE_SCI_FI: [&str; Lang::COUNT] = [
         "科幻",               // zh_cn
         "科幻",               // zh_tw
@@ -1262,10 +1046,6 @@ pub mod category_packs_curseforge {
 
     pub fn skyblock() -> &'static str {
         pick(&TABLE_SKYBLOCK, active())
-    }
-
-    pub fn skyblock_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SKYBLOCK, lang)
     }
 
     static TABLE_SKYBLOCK: [&str; Lang::COUNT] = [
@@ -1287,10 +1067,6 @@ pub mod category_packs_curseforge {
         pick(&TABLE_TECHNOLOGY, active())
     }
 
-    pub fn technology_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TECHNOLOGY, lang)
-    }
-
     static TABLE_TECHNOLOGY: [&str; Lang::COUNT] = [
         "科技",         // zh_cn
         "科技",         // zh_tw
@@ -1308,10 +1084,6 @@ pub mod category_packs_curseforge {
 
     pub fn vanilla_plus() -> &'static str {
         pick(&TABLE_VANILLA_PLUS, active())
-    }
-
-    pub fn vanilla_plus_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VANILLA_PLUS, lang)
     }
 
     static TABLE_VANILLA_PLUS: [&str; Lang::COUNT] = [
@@ -1338,10 +1110,6 @@ pub mod category_packs_modrinth {
         pick(&TABLE_ADVENTURE, active())
     }
 
-    pub fn adventure_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADVENTURE, lang)
-    }
-
     static TABLE_ADVENTURE: [&str; Lang::COUNT] = [
         "冒险",           // zh_cn
         "冒險",           // zh_tw
@@ -1359,10 +1127,6 @@ pub mod category_packs_modrinth {
 
     pub fn challenging() -> &'static str {
         pick(&TABLE_CHALLENGING, active())
-    }
-
-    pub fn challenging_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CHALLENGING, lang)
     }
 
     static TABLE_CHALLENGING: [&str; Lang::COUNT] = [
@@ -1384,10 +1148,6 @@ pub mod category_packs_modrinth {
         pick(&TABLE_COMBAT, active())
     }
 
-    pub fn combat_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COMBAT, lang)
-    }
-
     static TABLE_COMBAT: [&str; Lang::COUNT] = [
         "战斗",    // zh_cn
         "戰鬥",    // zh_tw
@@ -1405,10 +1165,6 @@ pub mod category_packs_modrinth {
 
     pub fn kitchen_sink() -> &'static str {
         pick(&TABLE_KITCHEN_SINK, active())
-    }
-
-    pub fn kitchen_sink_in(lang: Lang) -> &'static str {
-        pick(&TABLE_KITCHEN_SINK, lang)
     }
 
     static TABLE_KITCHEN_SINK: [&str; Lang::COUNT] = [
@@ -1430,10 +1186,6 @@ pub mod category_packs_modrinth {
         pick(&TABLE_LIGHTWEIGHT, active())
     }
 
-    pub fn lightweight_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LIGHTWEIGHT, lang)
-    }
-
     static TABLE_LIGHTWEIGHT: [&str; Lang::COUNT] = [
         "轻量",            // zh_cn
         "輕量",            // zh_tw
@@ -1451,10 +1203,6 @@ pub mod category_packs_modrinth {
 
     pub fn magic() -> &'static str {
         pick(&TABLE_MAGIC, active())
-    }
-
-    pub fn magic_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MAGIC, lang)
     }
 
     static TABLE_MAGIC: [&str; Lang::COUNT] = [
@@ -1476,10 +1224,6 @@ pub mod category_packs_modrinth {
         pick(&TABLE_MULTIPLAYER, active())
     }
 
-    pub fn multiplayer_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MULTIPLAYER, lang)
-    }
-
     static TABLE_MULTIPLAYER: [&str; Lang::COUNT] = [
         "多人",             // zh_cn
         "多人",             // zh_tw
@@ -1497,10 +1241,6 @@ pub mod category_packs_modrinth {
 
     pub fn optimization() -> &'static str {
         pick(&TABLE_OPTIMIZATION, active())
-    }
-
-    pub fn optimization_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPTIMIZATION, lang)
     }
 
     static TABLE_OPTIMIZATION: [&str; Lang::COUNT] = [
@@ -1522,10 +1262,6 @@ pub mod category_packs_modrinth {
         pick(&TABLE_QUESTS, active())
     }
 
-    pub fn quests_in(lang: Lang) -> &'static str {
-        pick(&TABLE_QUESTS, lang)
-    }
-
     static TABLE_QUESTS: [&str; Lang::COUNT] = [
         "任务",     // zh_cn
         "任務",     // zh_tw
@@ -1543,10 +1279,6 @@ pub mod category_packs_modrinth {
 
     pub fn technology() -> &'static str {
         pick(&TABLE_TECHNOLOGY, active())
-    }
-
-    pub fn technology_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TECHNOLOGY, lang)
     }
 
     static TABLE_TECHNOLOGY: [&str; Lang::COUNT] = [
@@ -1573,10 +1305,6 @@ pub mod category_resourcepacks_curseforge {
         pick(&TABLE_ANIMATED, active())
     }
 
-    pub fn animated_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ANIMATED, lang)
-    }
-
     static TABLE_ANIMATED: [&str; Lang::COUNT] = [
         "动态",           // zh_cn
         "動態",           // zh_tw
@@ -1594,10 +1322,6 @@ pub mod category_resourcepacks_curseforge {
 
     pub fn data_packs() -> &'static str {
         pick(&TABLE_DATA_PACKS, active())
-    }
-
-    pub fn data_packs_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DATA_PACKS, lang)
     }
 
     static TABLE_DATA_PACKS: [&str; Lang::COUNT] = [
@@ -1619,10 +1343,6 @@ pub mod category_resourcepacks_curseforge {
         pick(&TABLE_FONT_PACKS, active())
     }
 
-    pub fn font_packs_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FONT_PACKS, lang)
-    }
-
     static TABLE_FONT_PACKS: [&str; Lang::COUNT] = [
         "字体包",              // zh_cn
         "字型包",              // zh_tw
@@ -1640,10 +1360,6 @@ pub mod category_resourcepacks_curseforge {
 
     pub fn medieval() -> &'static str {
         pick(&TABLE_MEDIEVAL, active())
-    }
-
-    pub fn medieval_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MEDIEVAL, lang)
     }
 
     static TABLE_MEDIEVAL: [&str; Lang::COUNT] = [
@@ -1665,10 +1381,6 @@ pub mod category_resourcepacks_curseforge {
         pick(&TABLE_MISCELLANEOUS, active())
     }
 
-    pub fn miscellaneous_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MISCELLANEOUS, lang)
-    }
-
     static TABLE_MISCELLANEOUS: [&str; Lang::COUNT] = [
         "杂项",          // zh_cn
         "雜項",          // zh_tw
@@ -1686,10 +1398,6 @@ pub mod category_resourcepacks_curseforge {
 
     pub fn mod_support() -> &'static str {
         pick(&TABLE_MOD_ITEMSUPPORT, active())
-    }
-
-    pub fn mod_support_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMSUPPORT, lang)
     }
 
     static TABLE_MOD_ITEMSUPPORT: [&str; Lang::COUNT] = [
@@ -1711,10 +1419,6 @@ pub mod category_resourcepacks_curseforge {
         pick(&TABLE_MODERN, active())
     }
 
-    pub fn modern_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MODERN, lang)
-    }
-
     static TABLE_MODERN: [&str; Lang::COUNT] = [
         "现代",        // zh_cn
         "現代",        // zh_tw
@@ -1732,10 +1436,6 @@ pub mod category_resourcepacks_curseforge {
 
     pub fn photorealistic() -> &'static str {
         pick(&TABLE_PHOTOREALISTIC, active())
-    }
-
-    pub fn photorealistic_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PHOTOREALISTIC, lang)
     }
 
     static TABLE_PHOTOREALISTIC: [&str; Lang::COUNT] = [
@@ -1757,10 +1457,6 @@ pub mod category_resourcepacks_curseforge {
         pick(&TABLE_STEAMPUNK, active())
     }
 
-    pub fn steampunk_in(lang: Lang) -> &'static str {
-        pick(&TABLE_STEAMPUNK, lang)
-    }
-
     static TABLE_STEAMPUNK: [&str; Lang::COUNT] = [
         "蒸汽朋克",       // zh_cn
         "蒸氣龐克",       // zh_tw
@@ -1778,10 +1474,6 @@ pub mod category_resourcepacks_curseforge {
 
     pub fn traditional() -> &'static str {
         pick(&TABLE_TRADITIONAL, active())
-    }
-
-    pub fn traditional_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TRADITIONAL, lang)
     }
 
     static TABLE_TRADITIONAL: [&str; Lang::COUNT] = [
@@ -1808,10 +1500,6 @@ pub mod category_resourcepacks_modrinth {
         pick(&TABLE_COMBAT, active())
     }
 
-    pub fn combat_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COMBAT, lang)
-    }
-
     static TABLE_COMBAT: [&str; Lang::COUNT] = [
         "战斗",    // zh_cn
         "戰鬥",    // zh_tw
@@ -1829,10 +1517,6 @@ pub mod category_resourcepacks_modrinth {
 
     pub fn cursed() -> &'static str {
         pick(&TABLE_CURSED, active())
-    }
-
-    pub fn cursed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CURSED, lang)
     }
 
     static TABLE_CURSED: [&str; Lang::COUNT] = [
@@ -1854,10 +1538,6 @@ pub mod category_resourcepacks_modrinth {
         pick(&TABLE_DECORATION, active())
     }
 
-    pub fn decoration_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DECORATION, lang)
-    }
-
     static TABLE_DECORATION: [&str; Lang::COUNT] = [
         "装饰",       // zh_cn
         "裝飾",       // zh_tw
@@ -1875,10 +1555,6 @@ pub mod category_resourcepacks_modrinth {
 
     pub fn modded() -> &'static str {
         pick(&TABLE_MODDED, active())
-    }
-
-    pub fn modded_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MODDED, lang)
     }
 
     static TABLE_MODDED: [&str; Lang::COUNT] = [
@@ -1900,10 +1576,6 @@ pub mod category_resourcepacks_modrinth {
         pick(&TABLE_REALISTIC, active())
     }
 
-    pub fn realistic_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REALISTIC, lang)
-    }
-
     static TABLE_REALISTIC: [&str; Lang::COUNT] = [
         "写实",         // zh_cn
         "寫實",         // zh_tw
@@ -1921,10 +1593,6 @@ pub mod category_resourcepacks_modrinth {
 
     pub fn simplistic() -> &'static str {
         pick(&TABLE_SIMPLISTIC, active())
-    }
-
-    pub fn simplistic_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SIMPLISTIC, lang)
     }
 
     static TABLE_SIMPLISTIC: [&str; Lang::COUNT] = [
@@ -1946,10 +1614,6 @@ pub mod category_resourcepacks_modrinth {
         pick(&TABLE_THEMED, active())
     }
 
-    pub fn themed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_THEMED, lang)
-    }
-
     static TABLE_THEMED: [&str; Lang::COUNT] = [
         "主题风格",     // zh_cn
         "主題風格",     // zh_tw
@@ -1967,10 +1631,6 @@ pub mod category_resourcepacks_modrinth {
 
     pub fn tweaks() -> &'static str {
         pick(&TABLE_TWEAKS, active())
-    }
-
-    pub fn tweaks_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TWEAKS, lang)
     }
 
     static TABLE_TWEAKS: [&str; Lang::COUNT] = [
@@ -1992,10 +1652,6 @@ pub mod category_resourcepacks_modrinth {
         pick(&TABLE_UTILITY, active())
     }
 
-    pub fn utility_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UTILITY, lang)
-    }
-
     static TABLE_UTILITY: [&str; Lang::COUNT] = [
         "实用",             // zh_cn
         "實用",             // zh_tw
@@ -2013,10 +1669,6 @@ pub mod category_resourcepacks_modrinth {
 
     pub fn vanilla_like() -> &'static str {
         pick(&TABLE_VANILLA_LIKE, active())
-    }
-
-    pub fn vanilla_like_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VANILLA_LIKE, lang)
     }
 
     static TABLE_VANILLA_LIKE: [&str; Lang::COUNT] = [
@@ -2046,13 +1698,6 @@ pub mod content_mods_panel {
         )
     }
 
-    pub fn consider_downloading_some_mods_from_the_internet_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_CONSIDER_DOWNLOADING_SOME_MODS_FROM_THE_INTERNET,
-            lang,
-        )
-    }
-
     static TABLE_CONSIDER_DOWNLOADING_SOME_MODS_FROM_THE_INTERNET: [&str; Lang::COUNT] = [
         "考虑从互联网下载一些模组",                                  // zh_cn
         "考慮從網路下載一些模組",                                    // zh_tw
@@ -2070,10 +1715,6 @@ pub mod content_mods_panel {
 
     pub fn mods() -> &'static str {
         pick(&TABLE_MODS, active())
-    }
-
-    pub fn mods_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MODS, lang)
     }
 
     static TABLE_MODS: [&str; Lang::COUNT] = [
@@ -2095,13 +1736,6 @@ pub mod content_mods_panel {
         pick(
             &TABLE_TRY_ADJUSTING_KEYWORDS_OR_FILTERS_AND_SEARCH_AGAIN,
             active(),
-        )
-    }
-
-    pub fn try_adjusting_keywords_or_filters_and_search_again_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_TRY_ADJUSTING_KEYWORDS_OR_FILTERS_AND_SEARCH_AGAIN,
-            lang,
         )
     }
 
@@ -2129,10 +1763,6 @@ pub mod content_packs_panel {
         pick(&TABLE_MODPACKS, active())
     }
 
-    pub fn modpacks_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MODPACKS, lang)
-    }
-
     static TABLE_MODPACKS: [&str; Lang::COUNT] = [
         "整合包列表",    // zh_cn
         "整合包列表",    // zh_tw
@@ -2152,13 +1782,6 @@ pub mod content_packs_panel {
         pick(
             &TABLE_TRY_ADJUSTING_KEYWORDS_OR_FILTERS_AND_SEARCH_AGAIN,
             active(),
-        )
-    }
-
-    pub fn try_adjusting_keywords_or_filters_and_search_again_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_TRY_ADJUSTING_KEYWORDS_OR_FILTERS_AND_SEARCH_AGAIN,
-            lang,
         )
     }
 
@@ -2189,15 +1812,6 @@ pub mod content_resourcepacks_panel {
         )
     }
 
-    pub fn consider_downloading_some_resource_packs_from_the_internet_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_CONSIDER_DOWNLOADING_SOME_RESOURCE_PACKS_FROM_THE_INTERNET,
-            lang,
-        )
-    }
-
     static TABLE_CONSIDER_DOWNLOADING_SOME_RESOURCE_PACKS_FROM_THE_INTERNET: [&str; Lang::COUNT] = [
         "考虑从互联网下载一些资源包",                                   // zh_cn
         "考慮從網路下載一些資源包",                                     // zh_tw
@@ -2215,10 +1829,6 @@ pub mod content_resourcepacks_panel {
 
     pub fn resource_packs() -> &'static str {
         pick(&TABLE_RESOURCE_PACKS, active())
-    }
-
-    pub fn resource_packs_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RESOURCE_PACKS, lang)
     }
 
     static TABLE_RESOURCE_PACKS: [&str; Lang::COUNT] = [
@@ -2240,13 +1850,6 @@ pub mod content_resourcepacks_panel {
         pick(
             &TABLE_TRY_ADJUSTING_KEYWORDS_OR_FILTERS_AND_SEARCH_AGAIN,
             active(),
-        )
-    }
-
-    pub fn try_adjusting_keywords_or_filters_and_search_again_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_TRY_ADJUSTING_KEYWORDS_OR_FILTERS_AND_SEARCH_AGAIN,
-            lang,
         )
     }
 
@@ -2277,13 +1880,6 @@ pub mod content_saves_panel {
         )
     }
 
-    pub fn consider_launching_the_game_and_creating_some_saves_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_CONSIDER_LAUNCHING_THE_GAME_AND_CREATING_SOME_SAVES,
-            lang,
-        )
-    }
-
     static TABLE_CONSIDER_LAUNCHING_THE_GAME_AND_CREATING_SOME_SAVES: [&str; Lang::COUNT] = [
         "考虑启动游戏并创建一些存档",                                 // zh_cn
         "考慮啟動遊戲並建立一些存檔",                                 // zh_tw
@@ -2301,10 +1897,6 @@ pub mod content_saves_panel {
 
     pub fn saves() -> &'static str {
         pick(&TABLE_SAVES, active())
-    }
-
-    pub fn saves_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SAVES, lang)
     }
 
     static TABLE_SAVES: [&str; Lang::COUNT] = [
@@ -2331,10 +1923,6 @@ pub mod content_text {
         pick(&TABLE_ADVENTURE, active())
     }
 
-    pub fn adventure_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADVENTURE, lang)
-    }
-
     static TABLE_ADVENTURE: [&str; Lang::COUNT] = [
         "冒险",           // zh_cn
         "冒險",           // zh_tw
@@ -2352,10 +1940,6 @@ pub mod content_text {
 
     pub fn category() -> &'static str {
         pick(&TABLE_CATEGORY, active())
-    }
-
-    pub fn category_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CATEGORY, lang)
     }
 
     static TABLE_CATEGORY: [&str; Lang::COUNT] = [
@@ -2377,10 +1961,6 @@ pub mod content_text {
         pick(&TABLE_CHEATS, active())
     }
 
-    pub fn cheats_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CHEATS, lang)
-    }
-
     static TABLE_CHEATS: [&str; Lang::COUNT] = [
         "作弊",     // zh_cn
         "作弊",     // zh_tw
@@ -2398,10 +1978,6 @@ pub mod content_text {
 
     pub fn creative() -> &'static str {
         pick(&TABLE_CREATIVE, active())
-    }
-
-    pub fn creative_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREATIVE, lang)
     }
 
     static TABLE_CREATIVE: [&str; Lang::COUNT] = [
@@ -2423,10 +1999,6 @@ pub mod content_text {
         pick(&TABLE_FAVORITES, active())
     }
 
-    pub fn favorites_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FAVORITES, lang)
-    }
-
     static TABLE_FAVORITES: [&str; Lang::COUNT] = [
         "收藏",       // zh_cn
         "收藏",       // zh_tw
@@ -2444,10 +2016,6 @@ pub mod content_text {
 
     pub fn last_played() -> &'static str {
         pick(&TABLE_LAST_PLAYED, active())
-    }
-
-    pub fn last_played_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAST_PLAYED, lang)
     }
 
     static TABLE_LAST_PLAYED: [&str; Lang::COUNT] = [
@@ -2469,10 +2037,6 @@ pub mod content_text {
         pick(&TABLE_LOADER, active())
     }
 
-    pub fn loader_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LOADER, lang)
-    }
-
     static TABLE_LOADER: [&str; Lang::COUNT] = [
         "加载器",    // zh_cn
         "載入器",    // zh_tw
@@ -2488,81 +2052,27 @@ pub mod content_text {
         "Loader",    // en_us
     ];
 
-    pub fn mod_info() -> &'static str {
-        pick(&TABLE_MOD_ITEMINFO, active())
+    pub fn by() -> &'static str {
+        pick(&TABLE_BY, active())
     }
 
-    pub fn mod_info_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMINFO, lang)
-    }
-
-    static TABLE_MOD_ITEMINFO: [&str; Lang::COUNT] = [
-        "模组信息",                // zh_cn
-        "模組資訊",                // zh_tw
-        "Mod情報",                 // ja_jp
-        "모드 정보",               // ko_kr
-        "Mod-Informationen",       // de_de
-        "Informations sur le mod", // fr_fr
-        "Información del mod",     // es_es
-        "Informações do mod",      // pt_br
-        "О моде",                  // ru_ru
-        "Mod bilgisi",             // tr_tr
-        "Informacje o modzie",     // pl_pl
-        "Mod info",                // en_us
-    ];
-
-    pub fn modpack_info() -> &'static str {
-        pick(&TABLE_MODPACK_INFO, active())
-    }
-
-    pub fn modpack_info_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MODPACK_INFO, lang)
-    }
-
-    static TABLE_MODPACK_INFO: [&str; Lang::COUNT] = [
-        "整合包信息",                  // zh_cn
-        "整合包資訊",                  // zh_tw
-        "Modpack情報",                 // ja_jp
-        "모드팩 정보",                 // ko_kr
-        "Modpack-Informationen",       // de_de
-        "Informations sur le modpack", // fr_fr
-        "Información del modpack",     // es_es
-        "Informações do modpack",      // pt_br
-        "О модпаке",                   // ru_ru
-        "Mod paketi bilgisi",          // tr_tr
-        "Informacje o modpacku",       // pl_pl
-        "Modpack info",                // en_us
-    ];
-
-    pub fn resource_pack_info() -> &'static str {
-        pick(&TABLE_RESOURCE_PACK_INFO, active())
-    }
-
-    pub fn resource_pack_info_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RESOURCE_PACK_INFO, lang)
-    }
-
-    static TABLE_RESOURCE_PACK_INFO: [&str; Lang::COUNT] = [
-        "资源包信息",                             // zh_cn
-        "資源包資訊",                             // zh_tw
-        "リソースパック情報",                     // ja_jp
-        "리소스 팩 정보",                         // ko_kr
-        "Ressourcenpaket-Informationen",          // de_de
-        "Informations sur le pack de ressources", // fr_fr
-        "Información del paquete de recursos",    // es_es
-        "Informações do pacote de recursos",      // pt_br
-        "О ресурспаке",                           // ru_ru
-        "Kaynak paketi bilgisi",                  // tr_tr
-        "Informacje o paczce zasobów",            // pl_pl
-        "Resource pack info",                     // en_us
+    static TABLE_BY: [&str; Lang::COUNT] = [
+        "by {}", // zh_cn
+        "by {}", // zh_tw
+        "by {}", // ja_jp
+        "by {}", // ko_kr
+        "by {}", // de_de
+        "by {}", // fr_fr
+        "by {}", // es_es
+        "by {}", // pt_br
+        "by {}", // ru_ru
+        "by {}", // tr_tr
+        "by {}", // pl_pl
+        "by {}", // en_us
     ];
 
     pub fn search_modpacks() -> &'static str {
         pick(&TABLE_SEARCH_MODPACKS, active())
-    }
-
-    pub fn search_modpacks_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_MODPACKS, lang)
     }
 
     static TABLE_SEARCH_MODPACKS: [&str; Lang::COUNT] = [
@@ -2584,10 +2094,6 @@ pub mod content_text {
         pick(&TABLE_SEARCH_MODS, active())
     }
 
-    pub fn search_mods_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_MODS, lang)
-    }
-
     static TABLE_SEARCH_MODS: [&str; Lang::COUNT] = [
         "搜索模组...",            // zh_cn
         "搜尋模組...",            // zh_tw
@@ -2605,10 +2111,6 @@ pub mod content_text {
 
     pub fn search_resource_packs() -> &'static str {
         pick(&TABLE_SEARCH_RESOURCE_PACKS, active())
-    }
-
-    pub fn search_resource_packs_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_RESOURCE_PACKS, lang)
     }
 
     static TABLE_SEARCH_RESOURCE_PACKS: [&str; Lang::COUNT] = [
@@ -2630,10 +2132,6 @@ pub mod content_text {
         pick(&TABLE_SPECTATOR, active())
     }
 
-    pub fn spectator_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SPECTATOR, lang)
-    }
-
     static TABLE_SPECTATOR: [&str; Lang::COUNT] = [
         "旁观",           // zh_cn
         "旁觀",           // zh_tw
@@ -2651,10 +2149,6 @@ pub mod content_text {
 
     pub fn survival() -> &'static str {
         pick(&TABLE_SURVIVAL, active())
-    }
-
-    pub fn survival_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SURVIVAL, lang)
     }
 
     static TABLE_SURVIVAL: [&str; Lang::COUNT] = [
@@ -2676,10 +2170,6 @@ pub mod content_text {
         pick(&TABLE_VERSION, active())
     }
 
-    pub fn version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERSION, lang)
-    }
-
     static TABLE_VERSION: [&str; Lang::COUNT] = [
         "版本",       // zh_cn
         "版本",       // zh_tw
@@ -2697,10 +2187,6 @@ pub mod content_text {
 
     pub fn disabled() -> &'static str {
         pick(&TABLE_DISABLED, active())
-    }
-
-    pub fn disabled_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DISABLED, lang)
     }
 
     static TABLE_DISABLED: [&str; Lang::COUNT] = [
@@ -2730,10 +2216,6 @@ pub mod panel_failure {
         )
     }
 
-    pub fn check_your_connection_then_click_here_to_retry_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CHECK_YOUR_CONNECTION_THEN_CLICK_HERE_TO_RETRY, lang)
-    }
-
     static TABLE_CHECK_YOUR_CONNECTION_THEN_CLICK_HERE_TO_RETRY: [&str; Lang::COUNT] = [
         "请检查网络连接，然后点击此处重试", // zh_cn
         "請檢查網路連線，然後點擊此處重試", // zh_tw
@@ -2751,10 +2233,6 @@ pub mod panel_failure {
 
     pub fn connection_failed() -> &'static str {
         pick(&TABLE_CONNECTION_FAILED, active())
-    }
-
-    pub fn connection_failed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONNECTION_FAILED, lang)
     }
 
     static TABLE_CONNECTION_FAILED: [&str; Lang::COUNT] = [
@@ -2781,10 +2259,6 @@ pub mod save_details_panel {
         pick(&TABLE_LAST_PLAYED_AT, active())
     }
 
-    pub fn last_played_at_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAST_PLAYED_AT, lang)
-    }
-
     static TABLE_LAST_PLAYED_AT: [&str; Lang::COUNT] = [
         "最后游玩于",          // zh_cn
         "最後遊玩於",          // zh_tw
@@ -2804,10 +2278,6 @@ pub mod save_details_panel {
         pick(&TABLE_MAP_PREVIEW_NOT_SUPPORTED, active())
     }
 
-    pub fn map_preview_not_supported_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MAP_PREVIEW_NOT_SUPPORTED, lang)
-    }
-
     static TABLE_MAP_PREVIEW_NOT_SUPPORTED: [&str; Lang::COUNT] = [
         "地图预览暂不支持",                        // zh_cn
         "地圖預覽暫不支援",                        // zh_tw
@@ -2825,10 +2295,6 @@ pub mod save_details_panel {
 
     pub fn save_info() -> &'static str {
         pick(&TABLE_SAVE_INFO, active())
-    }
-
-    pub fn save_info_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SAVE_INFO, lang)
     }
 
     static TABLE_SAVE_INFO: [&str; Lang::COUNT] = [
@@ -2853,13 +2319,6 @@ pub mod save_details_panel {
         )
     }
 
-    pub fn this_world_s_format_is_not_supported_by_the_map_preview_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_THIS_WORLD_S_FORMAT_IS_NOT_SUPPORTED_BY_THE_MAP_PREVIEW,
-            lang,
-        )
-    }
-
     static TABLE_THIS_WORLD_S_FORMAT_IS_NOT_SUPPORTED_BY_THE_MAP_PREVIEW: [&str; Lang::COUNT] = [
         "地图预览不支持该世界使用的存档格式。", // zh_cn
         "地圖預覽不支援此世界使用的存檔格式。", // zh_tw
@@ -2877,10 +2336,6 @@ pub mod save_details_panel {
 
     pub fn version() -> &'static str {
         pick(&TABLE_VERSION, active())
-    }
-
-    pub fn version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERSION, lang)
     }
 
     static TABLE_VERSION: [&str; Lang::COUNT] = [
@@ -2906,10 +2361,6 @@ pub mod details_panel {
         pick(&TABLE_MOD_ITEMINFO, active())
     }
 
-    pub fn mod_info_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMINFO, lang)
-    }
-
     static TABLE_MOD_ITEMINFO: [&str; Lang::COUNT] = [
         "模组信息",                // zh_cn
         "模組資訊",                // zh_tw
@@ -2927,10 +2378,6 @@ pub mod details_panel {
 
     pub fn resource_pack_info() -> &'static str {
         pick(&TABLE_RESOURCE_PACK_INFO, active())
-    }
-
-    pub fn resource_pack_info_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RESOURCE_PACK_INFO, lang)
     }
 
     static TABLE_RESOURCE_PACK_INFO: [&str; Lang::COUNT] = [
@@ -2952,10 +2399,6 @@ pub mod details_panel {
         pick(&TABLE_MODPACK_INFO, active())
     }
 
-    pub fn modpack_info_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MODPACK_INFO, lang)
-    }
-
     static TABLE_MODPACK_INFO: [&str; Lang::COUNT] = [
         "整合包信息",                  // zh_cn
         "整合包資訊",                  // zh_tw
@@ -2973,10 +2416,6 @@ pub mod details_panel {
 
     pub fn download() -> &'static str {
         pick(&TABLE_DOWNLOAD, active())
-    }
-
-    pub fn download_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOAD, lang)
     }
 
     static TABLE_DOWNLOAD: [&str; Lang::COUNT] = [
@@ -2998,10 +2437,6 @@ pub mod details_panel {
         pick(&TABLE_CANCEL, active())
     }
 
-    pub fn cancel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL, lang)
-    }
-
     static TABLE_CANCEL: [&str; Lang::COUNT] = [
         "取消",       // zh_cn
         "取消",       // zh_tw
@@ -3019,10 +2454,6 @@ pub mod details_panel {
 
     pub fn downloaded() -> &'static str {
         pick(&TABLE_DOWNLOADED, active())
-    }
-
-    pub fn downloaded_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADED, lang)
     }
 
     static TABLE_DOWNLOADED: [&str; Lang::COUNT] = [
@@ -3044,10 +2475,6 @@ pub mod details_panel {
         pick(&TABLE_REMOVE, active())
     }
 
-    pub fn remove_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REMOVE, lang)
-    }
-
     static TABLE_REMOVE: [&str; Lang::COUNT] = [
         "删除",      // zh_cn
         "刪除",      // zh_tw
@@ -3064,10 +2491,6 @@ pub mod details_panel {
     ];
     pub fn add_to_favorites() -> &'static str {
         pick(&TABLE_ADD_TO_FAVORITES, active())
-    }
-
-    pub fn add_to_favorites_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADD_TO_FAVORITES, lang)
     }
 
     static TABLE_ADD_TO_FAVORITES: [&str; Lang::COUNT] = [
@@ -3089,10 +2512,6 @@ pub mod details_panel {
         pick(&TABLE_REMOVE_FROM_FAVORITES, active())
     }
 
-    pub fn remove_from_favorites_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REMOVE_FROM_FAVORITES, lang)
-    }
-
     static TABLE_REMOVE_FROM_FAVORITES: [&str; Lang::COUNT] = [
         "从收藏夹中移除",          // zh_cn
         "從我的最愛移除",          // zh_tw
@@ -3107,35 +2526,9 @@ pub mod details_panel {
         "Usuń z ulubionych",       // pl_pl
         "Remove from favorites",   // en_us
     ];
-    pub fn installed() -> &'static str {
-        pick(&TABLE_INSTALLED, active())
-    }
-
-    pub fn installed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALLED, lang)
-    }
-
-    static TABLE_INSTALLED: [&str; Lang::COUNT] = [
-        "已安装：{}",           // zh_cn
-        "已安裝：{}",           // zh_tw
-        "インストール済み：{}", // ja_jp
-        "설치됨: {}",           // ko_kr
-        "Installiert: {}",      // de_de
-        "Installé : {}",        // fr_fr
-        "Instalado: {}",        // es_es
-        "Instalado: {}",        // pt_br
-        "Установлено: {}",      // ru_ru
-        "Kurulu: {}",           // tr_tr
-        "Zainstalowano: {}",    // pl_pl
-        "Installed: {}",        // en_us
-    ];
 
     pub fn upgrade() -> &'static str {
         pick(&TABLE_UPGRADE, active())
-    }
-
-    pub fn upgrade_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UPGRADE, lang)
     }
 
     static TABLE_UPGRADE: [&str; Lang::COUNT] = [
@@ -3157,10 +2550,6 @@ pub mod details_panel {
         pick(&TABLE_UPGRADE_TO, active())
     }
 
-    pub fn upgrade_to_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UPGRADE_TO, lang)
-    }
-
     static TABLE_UPGRADE_TO: [&str; Lang::COUNT] = [
         "升级至 {}",             // zh_cn
         "升級至 {}",             // zh_tw
@@ -3178,10 +2567,6 @@ pub mod details_panel {
 
     pub fn switch_version() -> &'static str {
         pick(&TABLE_SWITCH_VERSION, active())
-    }
-
-    pub fn switch_version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SWITCH_VERSION, lang)
     }
 
     static TABLE_SWITCH_VERSION: [&str; Lang::COUNT] = [
@@ -3203,10 +2588,6 @@ pub mod details_panel {
         pick(&TABLE_DISABLE, active())
     }
 
-    pub fn disable_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DISABLE, lang)
-    }
-
     static TABLE_DISABLE: [&str; Lang::COUNT] = [
         "禁用",         // zh_cn
         "停用",         // zh_tw
@@ -3224,10 +2605,6 @@ pub mod details_panel {
 
     pub fn enable() -> &'static str {
         pick(&TABLE_ENABLE, active())
-    }
-
-    pub fn enable_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ENABLE, lang)
     }
 
     static TABLE_ENABLE: [&str; Lang::COUNT] = [
@@ -3249,10 +2626,6 @@ pub mod details_panel {
         pick(&TABLE_DISABLED_STATUS, active())
     }
 
-    pub fn disabled_status_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DISABLED_STATUS, lang)
-    }
-
     static TABLE_DISABLED_STATUS: [&str; Lang::COUNT] = [
         "已禁用",      // zh_cn
         "已停用",      // zh_tw
@@ -3272,10 +2645,6 @@ pub mod details_panel {
         pick(&TABLE_INSTALLED_STATUS, active())
     }
 
-    pub fn installed_status_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALLED_STATUS, lang)
-    }
-
     static TABLE_INSTALLED_STATUS: [&str; Lang::COUNT] = [
         "已安装",           // zh_cn
         "已安裝",           // zh_tw
@@ -3291,35 +2660,8 @@ pub mod details_panel {
         "Installed",        // en_us
     ];
 
-    pub fn update_available() -> &'static str {
-        pick(&TABLE_UPDATE_AVAILABLE, active())
-    }
-
-    pub fn update_available_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UPDATE_AVAILABLE, lang)
-    }
-
-    static TABLE_UPDATE_AVAILABLE: [&str; Lang::COUNT] = [
-        "有可用更新",               // zh_cn
-        "有可用更新",               // zh_tw
-        "アップデートあり",         // ja_jp
-        "업데이트 가능",            // ko_kr
-        "Update verfügbar",         // de_de
-        "Mise à jour disponible",   // fr_fr
-        "Actualización disponible", // es_es
-        "Atualização disponível",   // pt_br
-        "Доступно обновление",      // ru_ru
-        "Güncelleme mevcut",        // tr_tr
-        "Dostępna aktualizacja",    // pl_pl
-        "Update available",         // en_us
-    ];
-
     pub fn open_folder() -> &'static str {
         pick(&TABLE_OPEN_FOLDER, active())
-    }
-
-    pub fn open_folder_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_FOLDER, lang)
     }
 
     static TABLE_OPEN_FOLDER: [&str; Lang::COUNT] = [
@@ -3341,10 +2683,6 @@ pub mod details_panel {
         pick(&TABLE_LOCAL_MOD_HINT, active())
     }
 
-    pub fn local_mod_hint_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LOCAL_MOD_HINT, lang)
-    }
-
     static TABLE_LOCAL_MOD_HINT: [&str; Lang::COUNT] = [
         "本地模组文件（未关联到 Modrinth 或 CurseForge）", // zh_cn
         "本地模組檔案（未關聯至 Modrinth 或 CurseForge）", // zh_tw
@@ -3364,10 +2702,6 @@ pub mod details_panel {
         pick(&TABLE_OPEN_ON_MODRINTH, active())
     }
 
-    pub fn open_on_modrinth_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_ON_MODRINTH, lang)
-    }
-
     static TABLE_OPEN_ON_MODRINTH: [&str; Lang::COUNT] = [
         "在 Modrinth 中打开",  // zh_cn
         "在 Modrinth 中開啟",  // zh_tw
@@ -3385,10 +2719,6 @@ pub mod details_panel {
 
     pub fn open_on_curseforge() -> &'static str {
         pick(&TABLE_OPEN_ON_CURSEFORGE, active())
-    }
-
-    pub fn open_on_curseforge_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_ON_CURSEFORGE, lang)
     }
 
     static TABLE_OPEN_ON_CURSEFORGE: [&str; Lang::COUNT] = [
@@ -3411,58 +2741,8 @@ pub mod details_panel {
 pub mod version_picker {
     use super::super::{Lang, active, pick};
 
-    pub fn select_version() -> &'static str {
-        pick(&TABLE_SELECT_VERSION, active())
-    }
-
-    pub fn select_version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SELECT_VERSION, lang)
-    }
-
-    static TABLE_SELECT_VERSION: [&str; Lang::COUNT] = [
-        "选择版本",            // zh_cn
-        "選擇版本",            // zh_tw
-        "バージョンを選択",    // ja_jp
-        "버전 선택",           // ko_kr
-        "Version auswählen",   // de_de
-        "Choisir une version", // fr_fr
-        "Seleccionar versión", // es_es
-        "Selecionar versão",   // pt_br
-        "Выбор версии",        // ru_ru
-        "Sürüm seç",           // tr_tr
-        "Wybierz wersję",      // pl_pl
-        "Select version",      // en_us
-    ];
-
-    pub fn switch_version() -> &'static str {
-        pick(&TABLE_SWITCH_VERSION, active())
-    }
-
-    pub fn switch_version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SWITCH_VERSION, lang)
-    }
-
-    static TABLE_SWITCH_VERSION: [&str; Lang::COUNT] = [
-        "切换版本",           // zh_cn
-        "切換版本",           // zh_tw
-        "バージョンを切替",   // ja_jp
-        "버전 전환",          // ko_kr
-        "Version wechseln",   // de_de
-        "Changer de version", // fr_fr
-        "Cambiar versión",    // es_es
-        "Trocar versão",      // pt_br
-        "Сменить версию",     // ru_ru
-        "Sürüm değiştir",     // tr_tr
-        "Zmień wersję",       // pl_pl
-        "Switch version",     // en_us
-    ];
-
     pub fn search_versions() -> &'static str {
         pick(&TABLE_SEARCH_VERSIONS, active())
-    }
-
-    pub fn search_versions_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_VERSIONS, lang)
     }
 
     static TABLE_SEARCH_VERSIONS: [&str; Lang::COUNT] = [
@@ -3484,10 +2764,6 @@ pub mod version_picker {
         pick(&TABLE_CHANNEL_ALL, active())
     }
 
-    pub fn channel_all_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CHANNEL_ALL, lang)
-    }
-
     static TABLE_CHANNEL_ALL: [&str; Lang::COUNT] = [
         "全部",      // zh_cn
         "全部",      // zh_tw
@@ -3505,10 +2781,6 @@ pub mod version_picker {
 
     pub fn channel_release() -> &'static str {
         pick(&TABLE_CHANNEL_RELEASE, active())
-    }
-
-    pub fn channel_release_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CHANNEL_RELEASE, lang)
     }
 
     static TABLE_CHANNEL_RELEASE: [&str; Lang::COUNT] = [
@@ -3530,10 +2802,6 @@ pub mod version_picker {
         pick(&TABLE_CHANNEL_BETA, active())
     }
 
-    pub fn channel_beta_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CHANNEL_BETA, lang)
-    }
-
     static TABLE_CHANNEL_BETA: [&str; Lang::COUNT] = [
         "测试版", // zh_cn
         "測試版", // zh_tw
@@ -3551,10 +2819,6 @@ pub mod version_picker {
 
     pub fn channel_alpha() -> &'static str {
         pick(&TABLE_CHANNEL_ALPHA, active())
-    }
-
-    pub fn channel_alpha_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CHANNEL_ALPHA, lang)
     }
 
     static TABLE_CHANNEL_ALPHA: [&str; Lang::COUNT] = [
@@ -3576,10 +2840,6 @@ pub mod version_picker {
         pick(&TABLE_COMPATIBLE_ONLY, active())
     }
 
-    pub fn compatible_only_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COMPATIBLE_ONLY, lang)
-    }
-
     static TABLE_COMPATIBLE_ONLY: [&str; Lang::COUNT] = [
         "仅显示兼容版本",         // zh_cn
         "僅顯示相容版本",         // zh_tw
@@ -3595,35 +2855,8 @@ pub mod version_picker {
         "Compatible only",        // en_us
     ];
 
-    pub fn versions_count() -> &'static str {
-        pick(&TABLE_VERSIONS_COUNT, active())
-    }
-
-    pub fn versions_count_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VERSIONS_COUNT, lang)
-    }
-
-    static TABLE_VERSIONS_COUNT: [&str; Lang::COUNT] = [
-        "{} 个版本",    // zh_cn
-        "{} 個版本",    // zh_tw
-        "{} 件",        // ja_jp
-        "{}개 버전",    // ko_kr
-        "{} Versionen", // de_de
-        "{} versions",  // fr_fr
-        "{} versiones", // es_es
-        "{} versões",   // pt_br
-        "{} версий",    // ru_ru
-        "{} sürüm",     // tr_tr
-        "Wersje: {}",   // pl_pl
-        "{} versions",  // en_us
-    ];
-
     pub fn loading_versions() -> &'static str {
         pick(&TABLE_LOADING_VERSIONS, active())
-    }
-
-    pub fn loading_versions_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LOADING_VERSIONS, lang)
     }
 
     static TABLE_LOADING_VERSIONS: [&str; Lang::COUNT] = [
@@ -3645,10 +2878,6 @@ pub mod version_picker {
         pick(&TABLE_FAILED_TO_LOAD, active())
     }
 
-    pub fn failed_to_load_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FAILED_TO_LOAD, lang)
-    }
-
     static TABLE_FAILED_TO_LOAD: [&str; Lang::COUNT] = [
         "无法加载版本列表",                       // zh_cn
         "無法載入版本列表",                       // zh_tw
@@ -3666,10 +2895,6 @@ pub mod version_picker {
 
     pub fn retry() -> &'static str {
         pick(&TABLE_RETRY, active())
-    }
-
-    pub fn retry_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RETRY, lang)
     }
 
     static TABLE_RETRY: [&str; Lang::COUNT] = [
@@ -3691,10 +2916,6 @@ pub mod version_picker {
         pick(&TABLE_NO_COMPATIBLE_VERSIONS, active())
     }
 
-    pub fn no_compatible_versions_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_COMPATIBLE_VERSIONS, lang)
-    }
-
     static TABLE_NO_COMPATIBLE_VERSIONS: [&str; Lang::COUNT] = [
         "没有与当前实例兼容的版本",                               // zh_cn
         "沒有與目前實例相容的版本",                               // zh_tw
@@ -3712,10 +2933,6 @@ pub mod version_picker {
 
     pub fn no_matching_versions() -> &'static str {
         pick(&TABLE_NO_MATCHING_VERSIONS, active())
-    }
-
-    pub fn no_matching_versions_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_MATCHING_VERSIONS, lang)
     }
 
     static TABLE_NO_MATCHING_VERSIONS: [&str; Lang::COUNT] = [
@@ -3737,10 +2954,6 @@ pub mod version_picker {
         pick(&TABLE_SHOW_ALL_VERSIONS, active())
     }
 
-    pub fn show_all_versions_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SHOW_ALL_VERSIONS, lang)
-    }
-
     static TABLE_SHOW_ALL_VERSIONS: [&str; Lang::COUNT] = [
         "显示全部版本",                 // zh_cn
         "顯示全部版本",                 // zh_tw
@@ -3758,10 +2971,6 @@ pub mod version_picker {
 
     pub fn clear_search() -> &'static str {
         pick(&TABLE_CLEAR_SEARCH, active())
-    }
-
-    pub fn clear_search_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CLEAR_SEARCH, lang)
     }
 
     static TABLE_CLEAR_SEARCH: [&str; Lang::COUNT] = [
@@ -3783,10 +2992,6 @@ pub mod version_picker {
         pick(&TABLE_CURRENT_BADGE, active())
     }
 
-    pub fn current_badge_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CURRENT_BADGE, lang)
-    }
-
     static TABLE_CURRENT_BADGE: [&str; Lang::COUNT] = [
         "当前",    // zh_cn
         "目前",    // zh_tw
@@ -3804,10 +3009,6 @@ pub mod version_picker {
 
     pub fn recommended_badge() -> &'static str {
         pick(&TABLE_RECOMMENDED_BADGE, active())
-    }
-
-    pub fn recommended_badge_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RECOMMENDED_BADGE, lang)
     }
 
     static TABLE_RECOMMENDED_BADGE: [&str; Lang::COUNT] = [
@@ -3829,10 +3030,6 @@ pub mod version_picker {
         pick(&TABLE_INCOMPATIBLE_BADGE, active())
     }
 
-    pub fn incompatible_badge_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INCOMPATIBLE_BADGE, lang)
-    }
-
     static TABLE_INCOMPATIBLE_BADGE: [&str; Lang::COUNT] = [
         "不兼容",       // zh_cn
         "不相容",       // zh_tw
@@ -3848,127 +3045,8 @@ pub mod version_picker {
         "Incompatible", // en_us
     ];
 
-    pub fn incompatible_warning() -> &'static str {
-        pick(&TABLE_INCOMPATIBLE_WARNING, active())
-    }
-
-    pub fn incompatible_warning_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INCOMPATIBLE_WARNING, lang)
-    }
-
-    static TABLE_INCOMPATIBLE_WARNING: [&str; Lang::COUNT] = [
-        "此版本可能与当前实例不兼容",                                   // zh_cn
-        "此版本可能與目前實例不相容",                                   // zh_tw
-        "このバージョンは現在のインスタンスと非互換の可能性があります", // ja_jp
-        "이 버전은 현재 인스턴스와 호환되지 않을 수 있습니다",          // ko_kr
-        "Möglicherweise nicht mit der aktuellen Instanz kompatibel",    // de_de
-        "Peut ne pas être compatible avec l'instance actuelle",         // fr_fr
-        "Puede no ser compatible con la instancia actual",              // es_es
-        "Pode não ser compatível com a instância atual",                // pt_br
-        "Может быть несовместима с текущим экземпляром",                // ru_ru
-        "Bu sürüm mevcut örnekle uyumlu olmayabilir",                   // tr_tr
-        "Może nie być zgodna z bieżącą instancją",                      // pl_pl
-        "May not be compatible with the current instance",              // en_us
-    ];
-
-    pub fn already_installed_hint() -> &'static str {
-        pick(&TABLE_ALREADY_INSTALLED_HINT, active())
-    }
-
-    pub fn already_installed_hint_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ALREADY_INSTALLED_HINT, lang)
-    }
-
-    static TABLE_ALREADY_INSTALLED_HINT: [&str; Lang::COUNT] = [
-        "此版本当前已安装",                      // zh_cn
-        "此版本目前已安裝",                      // zh_tw
-        "このバージョンはインストール済みです",  // ja_jp
-        "이 버전은 이미 설치되어 있습니다",      // ko_kr
-        "Diese Version ist bereits installiert", // de_de
-        "Cette version est déjà installée",      // fr_fr
-        "Esta versión ya está instalada",        // es_es
-        "Esta versão já está instalada",         // pt_br
-        "Эта версия уже установлена",            // ru_ru
-        "Bu sürüm zaten kurulu",                 // tr_tr
-        "Ta wersja jest już zainstalowana",      // pl_pl
-        "This version is currently installed",   // en_us
-    ];
-
-    pub fn select_a_version_hint() -> &'static str {
-        pick(&TABLE_SELECT_A_VERSION_HINT, active())
-    }
-
-    pub fn select_a_version_hint_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SELECT_A_VERSION_HINT, lang)
-    }
-
-    static TABLE_SELECT_A_VERSION_HINT: [&str; Lang::COUNT] = [
-        "请选择要下载的版本",               // zh_cn
-        "請選擇要下載的版本",               // zh_tw
-        "バージョンを選択してください",     // ja_jp
-        "버전을 선택하세요",                // ko_kr
-        "Bitte eine Version auswählen",     // de_de
-        "Sélectionnez une version",         // fr_fr
-        "Selecciona una versión",           // es_es
-        "Selecione uma versão",             // pt_br
-        "Выберите версию для продолжения",  // ru_ru
-        "Devam etmek için bir sürüm seçin", // tr_tr
-        "Wybierz wersję, aby kontynuować",  // pl_pl
-        "Select a version to continue",     // en_us
-    ];
-
-    pub fn switch_action() -> &'static str {
-        pick(&TABLE_SWITCH_ACTION, active())
-    }
-
-    pub fn switch_action_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SWITCH_ACTION, lang)
-    }
-
-    static TABLE_SWITCH_ACTION: [&str; Lang::COUNT] = [
-        "切换至此版本",           // zh_cn
-        "切換至此版本",           // zh_tw
-        "このバージョンに切替",   // ja_jp
-        "이 버전으로 전환",       // ko_kr
-        "Zu Version wechseln",    // de_de
-        "Basculer",               // fr_fr
-        "Cambiar a esta versión", // es_es
-        "Trocar versão",          // pt_br
-        "Переключиться",          // ru_ru
-        "Bu sürüme geç",          // tr_tr
-        "Przełącz wersję",        // pl_pl
-        "Switch version",         // en_us
-    ];
-
-    pub fn download_action() -> &'static str {
-        pick(&TABLE_DOWNLOAD_ACTION, active())
-    }
-
-    pub fn download_action_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOAD_ACTION, lang)
-    }
-
-    static TABLE_DOWNLOAD_ACTION: [&str; Lang::COUNT] = [
-        "下载",          // zh_cn
-        "下載",          // zh_tw
-        "ダウンロード",  // ja_jp
-        "다운로드",      // ko_kr
-        "Herunterladen", // de_de
-        "Télécharger",   // fr_fr
-        "Descargar",     // es_es
-        "Baixar",        // pt_br
-        "Скачать",       // ru_ru
-        "İndir",         // tr_tr
-        "Pobierz",       // pl_pl
-        "Download",      // en_us
-    ];
-
     pub fn cancel() -> &'static str {
         pick(&TABLE_CANCEL, active())
-    }
-
-    pub fn cancel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL, lang)
     }
 
     static TABLE_CANCEL: [&str; Lang::COUNT] = [
@@ -3990,10 +3068,6 @@ pub mod version_picker {
         pick(&TABLE_INCOMPATIBLE_CONFIRM_TITLE, active())
     }
 
-    pub fn incompatible_confirm_title_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INCOMPATIBLE_CONFIRM_TITLE, lang)
-    }
-
     static TABLE_INCOMPATIBLE_CONFIRM_TITLE: [&str; Lang::COUNT] = [
         "版本可能不兼容",       // zh_cn
         "版本可能不相容",       // zh_tw
@@ -4011,10 +3085,6 @@ pub mod version_picker {
 
     pub fn incompatible_confirm_body() -> &'static str {
         pick(&TABLE_INCOMPATIBLE_CONFIRM_BODY, active())
-    }
-
-    pub fn incompatible_confirm_body_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INCOMPATIBLE_CONFIRM_BODY, lang)
     }
 
     static TABLE_INCOMPATIBLE_CONFIRM_BODY: [&str; Lang::COUNT] = [
@@ -4036,10 +3106,6 @@ pub mod version_picker {
         pick(&TABLE_INCOMPATIBLE_CONFIRM_BODY_PLAIN, active())
     }
 
-    pub fn incompatible_confirm_body_plain_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INCOMPATIBLE_CONFIRM_BODY_PLAIN, lang)
-    }
-
     static TABLE_INCOMPATIBLE_CONFIRM_BODY_PLAIN: [&str; Lang::COUNT] = [
         "「{}」可能与当前实例不兼容，确定要继续下载吗？", // zh_cn
         "「{}」可能與目前實例不相容，確定要繼續下載嗎？", // zh_tw
@@ -4059,10 +3125,6 @@ pub mod version_picker {
         pick(&TABLE_INCOMPATIBLE_CONFIRM_CONTINUE, active())
     }
 
-    pub fn incompatible_confirm_continue_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INCOMPATIBLE_CONFIRM_CONTINUE, lang)
-    }
-
     static TABLE_INCOMPATIBLE_CONFIRM_CONTINUE: [&str; Lang::COUNT] = [
         "仍要继续",                 // zh_cn
         "仍要繼續",                 // zh_tw
@@ -4076,5 +3138,143 @@ pub mod version_picker {
         "Yine de devam et",         // tr_tr
         "Kontynuuj mimo to",        // pl_pl
         "Continue anyway",          // en_us
+    ];
+}
+
+/// ContentTime strings.
+pub mod content_time {
+    use super::super::{Lang, active, pick};
+
+    pub fn just_now() -> &'static str {
+        pick(&TABLE_JUST_NOW, active())
+    }
+
+    static TABLE_JUST_NOW: [&str; Lang::COUNT] = [
+        "刚刚",          // zh_cn
+        "剛剛",          // zh_tw
+        "たった今",      // ja_jp
+        "방금 전",       // ko_kr
+        "Gerade eben",   // de_de
+        "À l'instant",   // fr_fr
+        "Justo ahora",   // es_es
+        "Agora mesmo",   // pt_br
+        "Только что",    // ru_ru
+        "Az önce",       // tr_tr
+        "Właśnie teraz", // pl_pl
+        "Just now",      // en_us
+    ];
+
+    pub fn n_1_hour_ago() -> &'static str {
+        pick(&TABLE_N_1_HOUR_AGO, active())
+    }
+
+    static TABLE_N_1_HOUR_AGO: [&str; Lang::COUNT] = [
+        "1 小时前",       // zh_cn
+        "1 小時前",       // zh_tw
+        "1時間前",        // ja_jp
+        "1시간 전",       // ko_kr
+        "vor 1 Stunde",   // de_de
+        "il y a 1 heure", // fr_fr
+        "hace 1 hora",    // es_es
+        "há 1 hora",      // pt_br
+        "1 час назад",    // ru_ru
+        "1 saat önce",    // tr_tr
+        "1 godzinę temu", // pl_pl
+        "1 hour ago",     // en_us
+    ];
+
+    pub fn hours_ago() -> &'static str {
+        pick(&TABLE_HOURS_AGO, active())
+    }
+
+    static TABLE_HOURS_AGO: [&str; Lang::COUNT] = [
+        "{} 小时前",        // zh_cn
+        "{} 小時前",        // zh_tw
+        "{}時間前",         // ja_jp
+        "{}시간 전",        // ko_kr
+        "vor {} Stunden",   // de_de
+        "il y a {} heures", // fr_fr
+        "hace {} horas",    // es_es
+        "há {} horas",      // pt_br
+        "{} часов назад",   // ru_ru
+        "{} saat önce",     // tr_tr
+        "{} godzin temu",   // pl_pl
+        "{} hours ago",     // en_us
+    ];
+
+    pub fn yesterday() -> &'static str {
+        pick(&TABLE_YESTERDAY, active())
+    }
+
+    static TABLE_YESTERDAY: [&str; Lang::COUNT] = [
+        "昨天",      // zh_cn
+        "昨天",      // zh_tw
+        "昨日",      // ja_jp
+        "어제",      // ko_kr
+        "Gestern",   // de_de
+        "Hier",      // fr_fr
+        "Ayer",      // es_es
+        "Ontem",     // pt_br
+        "Вчера",     // ru_ru
+        "Dün",       // tr_tr
+        "Wczoraj",   // pl_pl
+        "Yesterday", // en_us
+    ];
+
+    pub fn month_day() -> &'static str {
+        pick(&TABLE_MONTH_DAY, active())
+    }
+
+    static TABLE_MONTH_DAY: [&str; Lang::COUNT] = [
+        "{0}月{1}日",  // zh_cn
+        "{0}月{1}日",  // zh_tw
+        "{0}月{1}日",  // ja_jp
+        "{0}월 {1}일", // ko_kr
+        "{1}.{0}.",    // de_de
+        "{1}/{0}",     // fr_fr
+        "{1}/{0}",     // es_es
+        "{1}/{0}",     // pt_br
+        "{1}.{0}",     // ru_ru
+        "{1}.{0}",     // tr_tr
+        "{1}.{0}",     // pl_pl
+        "{}/{}",       // en_us
+    ];
+
+    pub fn month_day_year() -> &'static str {
+        pick(&TABLE_MONTH_DAY_YEAR, active())
+    }
+
+    static TABLE_MONTH_DAY_YEAR: [&str; Lang::COUNT] = [
+        "{2}年{0}月{1}日",   // zh_cn
+        "{2}年{0}月{1}日",   // zh_tw
+        "{2}年{0}月{1}日",   // ja_jp
+        "{2}년 {0}월 {1}일", // ko_kr
+        "{1}.{0}.{2}",       // de_de
+        "{1}/{0}/{2}",       // fr_fr
+        "{1}/{0}/{2}",       // es_es
+        "{1}/{0}/{2}",       // pt_br
+        "{1}.{0}.{2}",       // ru_ru
+        "{1}.{0}.{2}",       // tr_tr
+        "{1}.{0}.{2}",       // pl_pl
+        "{}/{}/{}",          // en_us
+    ];
+
+    pub fn never_played() -> &'static str {
+        pick(&TABLE_NEVER_PLAYED, active())
+    }
+
+    static TABLE_NEVER_PLAYED: [&str; Lang::COUNT] = [
+        "从未运行",               // zh_cn
+        "從未遊玩",               // zh_tw
+        "未プレイ",               // ja_jp
+        "플레이 기록 없음",       // ko_kr
+        "Nie gespielt",           // de_de
+        "Jamais joué",            // fr_fr
+        "Nunca jugado",           // es_es
+        "Nunca jogada",           // pt_br
+        "Никогда не запускалась", // ru_ru
+        "Hiç oynanmadı",          // tr_tr
+        "Nigdy nie grano",        // pl_pl
+        "Never played",           // en_us
     ];
 }

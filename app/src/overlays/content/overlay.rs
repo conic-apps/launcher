@@ -39,7 +39,6 @@ fn filter_binding(message: crate::overlays::content::filter_panel::Message) -> B
         Filter::ChipClicked(value) => Binding::ChipClicked(value),
         Filter::VersionPagePrev => Binding::VersionPagePrev,
         Filter::VersionPageNext => Binding::VersionPageNext,
-        Filter::ChipMeasured(_, _) => Binding::Search,
     }
 }
 
@@ -356,9 +355,6 @@ pub fn view<'a>(
                         markdown_body::Message::SectionToggled(index) => {
                             details_panel::Message::SectionToggled(index)
                         }
-                        markdown_body::Message::Resized(_) => {
-                            details_panel::Message::SectionToggled(usize::MAX)
-                        }
                     }),
             );
         }
@@ -441,7 +437,7 @@ pub fn view<'a>(
         .width(iced::Length::Fill)
         .height(iced::Length::Fill)
         .padding(iced::Padding {
-            top: crate::screens::game::TITLE_BAR_HEIGHT,
+            top: crate::window::title_bar::HEIGHT,
             right: 0.0,
             bottom: 0.0,
             left: 0.0,

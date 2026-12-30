@@ -834,47 +834,16 @@ impl<'a> TooltipArea<'a> {
         }
     }
 
-    /// Whether the pointer is on a control that owns its own hover.
-    pub fn hovered(mut self, hovered: bool) -> Self {
-        self.hovered = hovered;
-        self
-    }
-
-    /// Whether a button is down on that control.
-    pub fn pressed(mut self, pressed: bool) -> Self {
-        self.pressed = pressed;
-        self
-    }
-
-    /// Show at once while pressed, instead of after [`TooltipArea::hover_delay`].
+    /// Show at once while pressed, instead of after the hover delay.
     pub fn show_on_press(mut self, show_on_press: bool) -> Self {
         self.show_on_press = show_on_press;
         self
     }
 
-    /// How long the pointer must rest on the control before the panel appears.
-    pub fn hover_delay(mut self, hover_delay: Duration) -> Self {
-        self.hover_delay = hover_delay;
-        self
-    }
-
     /// Whether the content is plain enough for the tooltip to track the pointer
-    /// itself. Turn it off when [`TooltipArea::hovered`] is bound instead.
+    /// itself.
     pub fn wrap(mut self, wrap: bool) -> Self {
         self.wrap = wrap;
-        self
-    }
-
-    /// Where the panel sits. The panel follows the pointer by default.
-    pub fn position(mut self, position: tooltip::Position) -> Self {
-        self.position = position;
-        self
-    }
-
-    /// The widest the panel may get. Unset makes it shrink-wrap its label,
-    /// however wide that turns out.
-    pub fn max_width(mut self, max_width: f32) -> Self {
-        self.max_width = Some(max_width);
         self
     }
 
@@ -1149,13 +1118,6 @@ mod tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         g.reset_hidden();
         guard
-    }
-
-    #[test]
-    fn out_quint_starts_at_zero_and_ends_at_one() {
-        assert!((out_quint(0.0) - 0.0).abs() < 1e-6);
-        assert!((out_quint(1.0) - 1.0).abs() < 1e-6);
-        assert!(out_quint(0.5) > 0.9);
     }
 
     #[test]

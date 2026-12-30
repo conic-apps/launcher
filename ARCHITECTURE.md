@@ -15,12 +15,12 @@ crates/*          UI-independent domain crates (one capability each, no IPC)
 | Path | Role |
 | ---- | ---- |
 | `main.rs` | Composition root and `APP_ID` |
-| `shared.rs` | Cross-surface state (`Shared`) written by controllers and read by views |
-| `shell/` | `App`, message routing, background subscriptions, and root view composition |
+| `shared.rs` | Cross-surface state (`Shared`) and navigation routing types (`Screen`, `Navigation`) |
+| `shell/` | `App`, message routing, cross-surface orchestration, subscriptions, and root view composition |
 | `screens/<screen>/` | Navigation destinations (`Setup`, `Game`, `Launch`), parts, and controllers |
 | `overlays/` | App-root layers rendered in z-order (`overlays/mod.rs`) and their controllers |
 | `services/` | Shell-scoped controllers (accounts, background, config, tasks, music, notifications, updates) |
-| `support/` | UI-neutral helpers: runtime, logging, JSON, formatting, HTML→Markdown, `Gate`/`Token` |
+| `support/` | UI-neutral helpers: runtime, logging, JSON, formatting, HTML→Markdown, `EventChannel`, `process`, `Gate`/`Token` |
 | `window/` | Window controller, shortcuts, background, and custom title bar |
 | `native/` | Platform-specific hooks (macOS, Windows) |
 | `graphics/` | Stateless design system: tokens, styles, icons, motion, widgets |
@@ -36,7 +36,7 @@ state; the shell wires them together. Only code receiving `&mut Shared` can muta
 | ----- | -------------- |
 | `account` | Microsoft, offline, Authlib/Yggdrasil accounts, store, and `authcode` |
 | `config` | App config load/save and background image |
-| `content` | Saves, datapacks, resourcepacks, screenshots, mods |
+| `content` | Saves, datapacks, resourcepacks, screenshots, mods, and remote search queries |
 | `curseforge` | CurseForge API client (`CURSEFORGE_API_KEY` at build time) |
 | `download` | Generic download tasks |
 | `install` | Minecraft, Java, and mod loader installation |
@@ -51,7 +51,7 @@ state; the shell wires them together. Only code receiving `&mut Shared` can muta
 | `platform` | OS detection |
 | `shared` | Shared types: `HTTP_CLIENT`, `Sink`, `Notice`, and task contracts |
 | `statistics` | Playtime statistics |
-| `storage` | On-disk directory layout (`LOCATIONS`) |
+| `storage` | On-disk directory layout (`LOCATIONS`) and directory migration |
 | `tilemap` | World-map tile source port (`TileSource`) and plain data |
 | `update` | Self-updater: manifest protocol, minisign verification, staged apply |
 | `version` | Minecraft version metadata |
@@ -122,7 +122,7 @@ Key files:
 - `app/src/services/tasks/center.rs` — `TaskCenter` scheduling, admission, lane reservation, cancel confirmation
 - `app/src/services/tasks/progress.rs` — mapping from download/install snapshots to `TaskProgress`/`TaskStage`
 - `app/src/services/tasks/mod.rs` — event projection into `Shared::tasks` and toast previews
-- `app/src/services/notifications.rs` & `app/src/overlays/notifications.rs` — active tasks section above notices
+- `app/src/services/notifications.rs` & `app/src/overlays/notifications/` — active tasks section above notices
 
 ## Install vs launch
 

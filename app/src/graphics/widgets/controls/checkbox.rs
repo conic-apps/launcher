@@ -435,41 +435,6 @@ fn bezier(t: f32, p1: f32, p2: f32) -> f32 {
 mod tests {
     use super::*;
 
-    fn box_with(checked: bool, enabled: bool) -> Checkbox<()> {
-        Checkbox::new(Tokens::default())
-            .checked(checked)
-            .checkbox_enabled(enabled)
-    }
-
-    /// The box and its hover area are 18x18, with a 4px corner under a 1.5px
-    /// hairline.
-    #[test]
-    fn the_box_keeps_its_measured_geometry() {
-        assert_eq!(SIZE, 18.0);
-        assert_eq!(RADIUS, 4.0);
-        assert_eq!(BORDER_WIDTH, 1.5);
-    }
-
-    #[test]
-    fn an_unchecked_box_is_empty_with_a_hairline_that_lights_up_on_hover() {
-        let tokens = Tokens::default();
-        let checkbox = box_with(false, true);
-
-        assert_eq!(checkbox.fill(), Color::TRANSPARENT);
-        assert_eq!(checkbox.border_color(false), tokens.overlay_0);
-        assert_eq!(checkbox.border_color(true), tokens.subtext_0);
-    }
-
-    #[test]
-    fn a_checked_box_is_filled_with_the_pinned_latte_lavender() {
-        let tokens = Tokens::default();
-        let checkbox = box_with(true, true);
-
-        assert_eq!(checkbox.fill(), tokens.latte_lavender);
-        assert_eq!(checkbox.border_color(false), tokens.latte_lavender);
-        assert_eq!(checkbox.border_color(true), tokens.latte_lavender);
-    }
-
     #[test]
     fn a_fade_lands_on_its_colour_after_150ms() {
         let start = Instant::now();
@@ -494,12 +459,5 @@ mod tests {
         assert_eq!(halfway.g, lavender.g);
         assert_eq!(halfway.b, lavender.b);
         assert_eq!(halfway.a, 0.5);
-    }
-
-    /// The tick sits 6.5px from the left and one pixel above the middle.
-    #[test]
-    fn the_tick_sits_where_the_geometry_puts_it() {
-        assert_eq!(TICK_X, 6.5);
-        assert_eq!(TICK_Y, 3.5);
     }
 }

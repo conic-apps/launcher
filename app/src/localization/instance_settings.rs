@@ -15,10 +15,6 @@ pub mod instance_settings {
         )
     }
 
-    pub fn added_at_the_beginning_of_the_launch_command_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADDED_AT_THE_BEGINNING_OF_THE_LAUNCH_COMMAND, lang)
-    }
-
     static TABLE_ADDED_AT_THE_BEGINNING_OF_THE_LAUNCH_COMMAND: [&str; Lang::COUNT] = [
         "将会添加至启动命令的开头",                         // zh_cn
         "將會新增至啟動命令的開頭",                         // zh_tw
@@ -36,10 +32,6 @@ pub mod instance_settings {
 
     pub fn added_at_the_end_of_the_launch_script() -> &'static str {
         pick(&TABLE_ADDED_AT_THE_END_OF_THE_LAUNCH_SCRIPT, active())
-    }
-
-    pub fn added_at_the_end_of_the_launch_script_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADDED_AT_THE_END_OF_THE_LAUNCH_SCRIPT, lang)
     }
 
     static TABLE_ADDED_AT_THE_END_OF_THE_LAUNCH_SCRIPT: [&str; Lang::COUNT] = [
@@ -61,10 +53,6 @@ pub mod instance_settings {
         pick(&TABLE_ADDED_BEFORE_THE_LAUNCH_COMMAND, active())
     }
 
-    pub fn added_before_the_launch_command_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADDED_BEFORE_THE_LAUNCH_COMMAND, lang)
-    }
-
     static TABLE_ADDED_BEFORE_THE_LAUNCH_COMMAND: [&str; Lang::COUNT] = [
         "将会添加至启动命令的前一行",                   // zh_cn
         "將會新增至啟動命令的前一行",                   // zh_tw
@@ -82,10 +70,6 @@ pub mod instance_settings {
 
     pub fn additional_arguments_for_the_game() -> &'static str {
         pick(&TABLE_ADDITIONAL_ARGUMENTS_FOR_THE_GAME, active())
-    }
-
-    pub fn additional_arguments_for_the_game_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADDITIONAL_ARGUMENTS_FOR_THE_GAME, lang)
     }
 
     static TABLE_ADDITIONAL_ARGUMENTS_FOR_THE_GAME: [&str; Lang::COUNT] = [
@@ -107,15 +91,6 @@ pub mod instance_settings {
         pick(
             &TABLE_ADDS_DFML_IGNOREINVALIDMINECRAFTCERTIFICATES_TRUE_TO_JVM_ARGUMENTS,
             active(),
-        )
-    }
-
-    pub fn adds_dfml_ignoreinvalidminecraftcertificates_true_to_jvm_arguments_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_ADDS_DFML_IGNOREINVALIDMINECRAFTCERTIFICATES_TRUE_TO_JVM_ARGUMENTS,
-            lang,
         )
     }
 
@@ -142,13 +117,6 @@ pub mod instance_settings {
         )
     }
 
-    pub fn adds_dfml_ignorepatchdiscrepancies_true_to_jvm_arguments_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_ADDS_DFML_IGNOREPATCHDISCREPANCIES_TRUE_TO_JVM_ARGUMENTS,
-            lang,
-        )
-    }
-
     static TABLE_ADDS_DFML_IGNOREPATCHDISCREPANCIES_TRUE_TO_JVM_ARGUMENTS: [&str; Lang::COUNT] = [
         "将 -Dfml.ignorePatchDiscrepancies=true 添加到 JVM 参数中", // zh_cn
         "將 -Dfml.ignorePatchDiscrepancies=true 加入 JVM 參數中",   // zh_tw
@@ -166,10 +134,6 @@ pub mod instance_settings {
 
     pub fn advanced_launch_options() -> &'static str {
         pick(&TABLE_ADVANCED_LAUNCH_OPTIONS, active())
-    }
-
-    pub fn advanced_launch_options_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADVANCED_LAUNCH_OPTIONS, lang)
     }
 
     static TABLE_ADVANCED_LAUNCH_OPTIONS: [&str; Lang::COUNT] = [
@@ -191,10 +155,6 @@ pub mod instance_settings {
         pick(&TABLE_APPENDED_AFTER_DEFAULT_JVM_ARGUMENTS, active())
     }
 
-    pub fn appended_after_default_jvm_arguments_in(lang: Lang) -> &'static str {
-        pick(&TABLE_APPENDED_AFTER_DEFAULT_JVM_ARGUMENTS, lang)
-    }
-
     static TABLE_APPENDED_AFTER_DEFAULT_JVM_ARGUMENTS: [&str; Lang::COUNT] = [
         "将会放在默认 JVM 参数后面",                               // zh_cn
         "將會附加在預設 JVM 參數之後",                             // zh_tw
@@ -212,10 +172,6 @@ pub mod instance_settings {
 
     pub fn auto_allocate_memory() -> &'static str {
         pick(&TABLE_AUTO_ALLOCATE_MEMORY, active())
-    }
-
-    pub fn auto_allocate_memory_in(lang: Lang) -> &'static str {
-        pick(&TABLE_AUTO_ALLOCATE_MEMORY, lang)
     }
 
     static TABLE_AUTO_ALLOCATE_MEMORY: [&str; Lang::COUNT] = [
@@ -237,10 +193,6 @@ pub mod instance_settings {
         pick(&TABLE_BACKGROUND_DIM, active())
     }
 
-    pub fn background_dim_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BACKGROUND_DIM, lang)
-    }
-
     static TABLE_BACKGROUND_DIM: [&str; Lang::COUNT] = [
         "背景暗化",                          // zh_cn
         "背景暗化",                          // zh_tw
@@ -258,10 +210,6 @@ pub mod instance_settings {
 
     pub fn delete_instance() -> &'static str {
         pick(&TABLE_DELETE_INSTANCE, active())
-    }
-
-    pub fn delete_instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DELETE_INSTANCE, lang)
     }
 
     static TABLE_DELETE_INSTANCE: [&str; Lang::COUNT] = [
@@ -284,12 +232,6 @@ pub mod instance_settings {
         pick(&TABLE_DELETING_THIS_INSTANCE_WILL_PERMANENTLY_LOSE_ALL_SAVES_RESOURCE_PACKS_AND_OTHER_GAME_DATA, active())
     }
 
-    pub fn deleting_this_instance_will_permanently_lose_all_saves_resource_packs_and_other_game_data_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_DELETING_THIS_INSTANCE_WILL_PERMANENTLY_LOSE_ALL_SAVES_RESOURCE_PACKS_AND_OTHER_GAME_DATA, lang)
-    }
-
     static TABLE_DELETING_THIS_INSTANCE_WILL_PERMANENTLY_LOSE_ALL_SAVES_RESOURCE_PACKS_AND_OTHER_GAME_DATA: [&str; Lang::COUNT] = [
         "一旦删除此实例，该实例下的存档、材质包等一切游戏数据都将丢失", // zh_cn
         "刪除此實例後，其中的存檔、資源包等所有遊戲資料都將永久遺失", // zh_tw
@@ -307,10 +249,6 @@ pub mod instance_settings {
 
     pub fn enable_instance_specific_settings() -> &'static str {
         pick(&TABLE_ENABLE_INSTANCE_SPECIFIC_SETTINGS, active())
-    }
-
-    pub fn enable_instance_specific_settings_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ENABLE_INSTANCE_SPECIFIC_SETTINGS, lang)
     }
 
     static TABLE_ENABLE_INSTANCE_SPECIFIC_SETTINGS: [&str; Lang::COUNT] = [
@@ -332,10 +270,6 @@ pub mod instance_settings {
         pick(&TABLE_EXECUTE_AFTER_LAUNCH, active())
     }
 
-    pub fn execute_after_launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXECUTE_AFTER_LAUNCH, lang)
-    }
-
     static TABLE_EXECUTE_AFTER_LAUNCH: [&str; Lang::COUNT] = [
         "启动后执行",                    // zh_cn
         "啟動後執行",                    // zh_tw
@@ -353,10 +287,6 @@ pub mod instance_settings {
 
     pub fn execute_before_launch() -> &'static str {
         pick(&TABLE_EXECUTE_BEFORE_LAUNCH, active())
-    }
-
-    pub fn execute_before_launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXECUTE_BEFORE_LAUNCH, lang)
     }
 
     static TABLE_EXECUTE_BEFORE_LAUNCH: [&str; Lang::COUNT] = [
@@ -378,10 +308,6 @@ pub mod instance_settings {
         pick(&TABLE_EXTRA_JVM_ARGUMENTS, active())
     }
 
-    pub fn extra_jvm_arguments_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXTRA_JVM_ARGUMENTS, lang)
-    }
-
     static TABLE_EXTRA_JVM_ARGUMENTS: [&str; Lang::COUNT] = [
         "添加 JVM 参数",                 // zh_cn
         "新增 JVM 參數",                 // zh_tw
@@ -399,10 +325,6 @@ pub mod instance_settings {
 
     pub fn extra_class_paths() -> &'static str {
         pick(&TABLE_EXTRA_CLASS_PATHS, active())
-    }
-
-    pub fn extra_class_paths_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXTRA_CLASS_PATHS, lang)
     }
 
     static TABLE_EXTRA_CLASS_PATHS: [&str; Lang::COUNT] = [
@@ -424,10 +346,6 @@ pub mod instance_settings {
         pick(&TABLE_EXTRA_GAME_ARGUMENTS, active())
     }
 
-    pub fn extra_game_arguments_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXTRA_GAME_ARGUMENTS, lang)
-    }
-
     static TABLE_EXTRA_GAME_ARGUMENTS: [&str; Lang::COUNT] = [
         "添加游戏参数",                     // zh_cn
         "新增遊戲參數",                     // zh_tw
@@ -445,10 +363,6 @@ pub mod instance_settings {
 
     pub fn fullscreen() -> &'static str {
         pick(&TABLE_FULLSCREEN, active())
-    }
-
-    pub fn fullscreen_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FULLSCREEN, lang)
     }
 
     static TABLE_FULLSCREEN: [&str; Lang::COUNT] = [
@@ -470,10 +384,6 @@ pub mod instance_settings {
         pick(&TABLE_H, active())
     }
 
-    pub fn h_in(lang: Lang) -> &'static str {
-        pick(&TABLE_H, lang)
-    }
-
     static TABLE_H: [&str; Lang::COUNT] = [
         "高",   // zh_cn
         "高",   // zh_tw
@@ -491,10 +401,6 @@ pub mod instance_settings {
 
     pub fn ignore_invalid_minecraft_certificates() -> &'static str {
         pick(&TABLE_IGNORE_INVALID_MINECRAFT_CERTIFICATES, active())
-    }
-
-    pub fn ignore_invalid_minecraft_certificates_in(lang: Lang) -> &'static str {
-        pick(&TABLE_IGNORE_INVALID_MINECRAFT_CERTIFICATES, lang)
     }
 
     static TABLE_IGNORE_INVALID_MINECRAFT_CERTIFICATES: [&str; Lang::COUNT] = [
@@ -516,10 +422,6 @@ pub mod instance_settings {
         pick(&TABLE_IGNORE_PATCH_DISCREPANCIES, active())
     }
 
-    pub fn ignore_patch_discrepancies_in(lang: Lang) -> &'static str {
-        pick(&TABLE_IGNORE_PATCH_DISCREPANCIES, lang)
-    }
-
     static TABLE_IGNORE_PATCH_DISCREPANCIES: [&str; Lang::COUNT] = [
         "忽略补丁差异",                      // zh_cn
         "忽略補丁差異",                      // zh_tw
@@ -537,10 +439,6 @@ pub mod instance_settings {
 
     pub fn images() -> &'static str {
         pick(&TABLE_IMAGES, active())
-    }
-
-    pub fn images_in(lang: Lang) -> &'static str {
-        pick(&TABLE_IMAGES, lang)
     }
 
     static TABLE_IMAGES: [&str; Lang::COUNT] = [
@@ -562,10 +460,6 @@ pub mod instance_settings {
         pick(&TABLE_INITIAL_GAME_WINDOW_SIZE, active())
     }
 
-    pub fn initial_game_window_size_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INITIAL_GAME_WINDOW_SIZE, lang)
-    }
-
     static TABLE_INITIAL_GAME_WINDOW_SIZE: [&str; Lang::COUNT] = [
         "游戏窗口的初始大小",                     // zh_cn
         "遊戲視窗的初始大小",                     // zh_tw
@@ -583,10 +477,6 @@ pub mod instance_settings {
 
     pub fn instance_settings() -> &'static str {
         pick(&TABLE_INSTANCE_SETTINGS, active())
-    }
-
-    pub fn instance_settings_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTANCE_SETTINGS, lang)
     }
 
     static TABLE_INSTANCE_SETTINGS: [&str; Lang::COUNT] = [
@@ -608,10 +498,6 @@ pub mod instance_settings {
         pick(&TABLE_JAVA_GARBAGE_COLLECTOR, active())
     }
 
-    pub fn java_garbage_collector_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JAVA_GARBAGE_COLLECTOR, lang)
-    }
-
     static TABLE_JAVA_GARBAGE_COLLECTOR: [&str; Lang::COUNT] = [
         "Java 垃圾回收器",              // zh_cn
         "Java 垃圾回收器",              // zh_tw
@@ -629,10 +515,6 @@ pub mod instance_settings {
 
     pub fn launch_options() -> &'static str {
         pick(&TABLE_LAUNCH_OPTIONS, active())
-    }
-
-    pub fn launch_options_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAUNCH_OPTIONS, lang)
     }
 
     static TABLE_LAUNCH_OPTIONS: [&str; Lang::COUNT] = [
@@ -654,10 +536,6 @@ pub mod instance_settings {
         pick(&TABLE_MAINTENANCE, active())
     }
 
-    pub fn maintenance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MAINTENANCE, lang)
-    }
-
     static TABLE_MAINTENANCE: [&str; Lang::COUNT] = [
         "维护",          // zh_cn
         "維護",          // zh_tw
@@ -675,10 +553,6 @@ pub mod instance_settings {
 
     pub fn manual_memory_allocation() -> &'static str {
         pick(&TABLE_MANUAL_MEMORY_ALLOCATION, active())
-    }
-
-    pub fn manual_memory_allocation_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MANUAL_MEMORY_ALLOCATION, lang)
     }
 
     static TABLE_MANUAL_MEMORY_ALLOCATION: [&str; Lang::COUNT] = [
@@ -700,10 +574,6 @@ pub mod instance_settings {
         pick(&TABLE_MANUALLY_SET_THE_MAXIMUM_JAVA_HEAP_SIZE, active())
     }
 
-    pub fn manually_set_the_maximum_java_heap_size_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MANUALLY_SET_THE_MAXIMUM_JAVA_HEAP_SIZE, lang)
-    }
-
     static TABLE_MANUALLY_SET_THE_MAXIMUM_JAVA_HEAP_SIZE: [&str; Lang::COUNT] = [
         "手动指定 Java 堆的最大大小",                           // zh_cn
         "手動指定 Java 堆積的最大大小",                         // zh_tw
@@ -721,10 +591,6 @@ pub mod instance_settings {
 
     pub fn memory() -> &'static str {
         pick(&TABLE_MEMORY, active())
-    }
-
-    pub fn memory_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MEMORY, lang)
     }
 
     static TABLE_MEMORY: [&str; Lang::COUNT] = [
@@ -746,10 +612,6 @@ pub mod instance_settings {
         pick(&TABLE_OPENS_THE_INSTANCE_S_LOGS_FOLDER, active())
     }
 
-    pub fn opens_the_instance_s_logs_folder_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPENS_THE_INSTANCE_S_LOGS_FOLDER, lang)
-    }
-
     static TABLE_OPENS_THE_INSTANCE_S_LOGS_FOLDER: [&str; Lang::COUNT] = [
         "打开实例的日志文件夹",                         // zh_cn
         "開啟實例的日誌資料夾",                         // zh_tw
@@ -767,10 +629,6 @@ pub mod instance_settings {
 
     pub fn quit_launcher_after_launching_game() -> &'static str {
         pick(&TABLE_QUIT_LAUNCHER_AFTER_LAUNCHING_GAME, active())
-    }
-
-    pub fn quit_launcher_after_launching_game_in(lang: Lang) -> &'static str {
-        pick(&TABLE_QUIT_LAUNCHER_AFTER_LAUNCHING_GAME, lang)
     }
 
     static TABLE_QUIT_LAUNCHER_AFTER_LAUNCHING_GAME: [&str; Lang::COUNT] = [
@@ -792,10 +650,6 @@ pub mod instance_settings {
         pick(&TABLE_REMOVE_IMAGE, active())
     }
 
-    pub fn remove_image_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REMOVE_IMAGE, lang)
-    }
-
     static TABLE_REMOVE_IMAGE: [&str; Lang::COUNT] = [
         "移除图像",            // zh_cn
         "移除圖片",            // zh_tw
@@ -815,10 +669,6 @@ pub mod instance_settings {
         pick(&TABLE_REPAIR_INSTALL, active())
     }
 
-    pub fn repair_install_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REPAIR_INSTALL, lang)
-    }
-
     static TABLE_REPAIR_INSTALL: [&str; Lang::COUNT] = [
         "修复安装",                // zh_cn
         "修復安裝",                // zh_tw
@@ -836,10 +686,6 @@ pub mod instance_settings {
 
     pub fn reset_instance() -> &'static str {
         pick(&TABLE_RESET_INSTANCE, active())
-    }
-
-    pub fn reset_instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RESET_INSTANCE, lang)
     }
 
     static TABLE_RESET_INSTANCE: [&str; Lang::COUNT] = [
@@ -862,12 +708,6 @@ pub mod instance_settings {
         pick(&TABLE_RESETTING_THIS_INSTANCE_WILL_LOSE_ALL_SAVES_RESOURCE_PACKS_AND_OTHER_GAME_DATA_ONLY_INSTANCE_CONFIGURATION_WILL_BE_PRESERVED, active())
     }
 
-    pub fn resetting_this_instance_will_lose_all_saves_resource_packs_and_other_game_data_only_instance_configuration_will_be_preserved_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_RESETTING_THIS_INSTANCE_WILL_LOSE_ALL_SAVES_RESOURCE_PACKS_AND_OTHER_GAME_DATA_ONLY_INSTANCE_CONFIGURATION_WILL_BE_PRESERVED, lang)
-    }
-
     static TABLE_RESETTING_THIS_INSTANCE_WILL_LOSE_ALL_SAVES_RESOURCE_PACKS_AND_OTHER_GAME_DATA_ONLY_INSTANCE_CONFIGURATION_WILL_BE_PRESERVED: [&str; Lang::COUNT] = [
         "一旦重置实例，该实例下的存档、材质包等一切游戏数据都将丢失，仅实例配置会被保留", // zh_cn
         "重設此實例會遺失所有存檔、資源包等遊戲資料，僅會保留實例設定", // zh_tw
@@ -885,10 +725,6 @@ pub mod instance_settings {
 
     pub fn selected() -> &'static str {
         pick(&TABLE_SELECTED, active())
-    }
-
-    pub fn selected_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SELECTED, lang)
     }
 
     static TABLE_SELECTED: [&str; Lang::COUNT] = [
@@ -913,15 +749,6 @@ pub mod instance_settings {
         )
     }
 
-    pub fn separated_by_semicolons_on_windows_colons_on_other_systems_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_SEPARATED_BY_SEMICOLONS_ON_WINDOWS_COLONS_ON_OTHER_SYSTEMS,
-            lang,
-        )
-    }
-
     static TABLE_SEPARATED_BY_SEMICOLONS_ON_WINDOWS_COLONS_ON_OTHER_SYSTEMS: [&str; Lang::COUNT] = [
         "Windows 下用分号隔开，其他系统用冒号",     // zh_cn
         "Windows 下以分號分隔，其他系統以冒號分隔", // zh_tw
@@ -941,10 +768,6 @@ pub mod instance_settings {
         pick(&TABLE_SET_BACKGROUND_IMAGE, active())
     }
 
-    pub fn set_background_image_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SET_BACKGROUND_IMAGE, lang)
-    }
-
     static TABLE_SET_BACKGROUND_IMAGE: [&str; Lang::COUNT] = [
         "设置背景图像",                   // zh_cn
         "設定背景圖片",                   // zh_tw
@@ -962,10 +785,6 @@ pub mod instance_settings {
 
     pub fn skip_game_file_check() -> &'static str {
         pick(&TABLE_SKIP_GAME_FILE_CHECK, active())
-    }
-
-    pub fn skip_game_file_check_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SKIP_GAME_FILE_CHECK, lang)
     }
 
     static TABLE_SKIP_GAME_FILE_CHECK: [&str; Lang::COUNT] = [
@@ -990,10 +809,6 @@ pub mod instance_settings {
         )
     }
 
-    pub fn use_instance_background_as_launcher_background_in(lang: Lang) -> &'static str {
-        pick(&TABLE_USE_INSTANCE_BACKGROUND_AS_LAUNCHER_BACKGROUND, lang)
-    }
-
     static TABLE_USE_INSTANCE_BACKGROUND_AS_LAUNCHER_BACKGROUND: [&str; Lang::COUNT] = [
         "在启动器背景使用实例背景",                              // zh_cn
         "將實例背景用作啟動器背景",                              // zh_tw
@@ -1013,15 +828,6 @@ pub mod instance_settings {
         pick(
             &TABLE_VERIFIES_AND_RE_DOWNLOADS_THE_GAME_FILES_IT_DOES_NOT_START_THE_GAME,
             active(),
-        )
-    }
-
-    pub fn verifies_and_re_downloads_the_game_files_it_does_not_start_the_game_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_VERIFIES_AND_RE_DOWNLOADS_THE_GAME_FILES_IT_DOES_NOT_START_THE_GAME,
-            lang,
         )
     }
 
@@ -1045,10 +851,6 @@ pub mod instance_settings {
         pick(&TABLE_VIEW_GAME_LOGS, active())
     }
 
-    pub fn view_game_logs_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VIEW_GAME_LOGS, lang)
-    }
-
     static TABLE_VIEW_GAME_LOGS: [&str; Lang::COUNT] = [
         "查看游戏日志",                // zh_cn
         "檢視遊戲日誌",                // zh_tw
@@ -1066,10 +868,6 @@ pub mod instance_settings {
 
     pub fn w() -> &'static str {
         pick(&TABLE_W, active())
-    }
-
-    pub fn w_in(lang: Lang) -> &'static str {
-        pick(&TABLE_W, lang)
     }
 
     static TABLE_W: [&str; Lang::COUNT] = [
@@ -1091,10 +889,6 @@ pub mod instance_settings {
         pick(&TABLE_WINDOW_SIZE, active())
     }
 
-    pub fn window_size_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WINDOW_SIZE, lang)
-    }
-
     static TABLE_WINDOW_SIZE: [&str; Lang::COUNT] = [
         "窗口大小",             // zh_cn
         "視窗大小",             // zh_tw
@@ -1112,10 +906,6 @@ pub mod instance_settings {
 
     pub fn wrap_command() -> &'static str {
         pick(&TABLE_WRAP_COMMAND, active())
-    }
-
-    pub fn wrap_command_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WRAP_COMMAND, lang)
     }
 
     static TABLE_WRAP_COMMAND: [&str; Lang::COUNT] = [

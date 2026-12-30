@@ -27,13 +27,6 @@ use crate::graphics::widgets::Scrim;
 
 use super::shared::Shared;
 
-/// The parts a screen's message handlers can reach outside the screens.
-pub(crate) struct ScreenContext<'a> {
-    pub(crate) shared: &'a mut Shared,
-    pub(crate) overlays: &'a mut crate::overlays::state::Overlays,
-    pub(crate) services: &'a mut crate::services::Services,
-}
-
 /// The screens' messages: each screen's own, the screen bindings' replies and
 /// the instance listings they reload.
 #[derive(Clone)]
@@ -71,6 +64,7 @@ pub struct Screens {
     pub setup: setup::SetupScreen,
     pub game_binding: game::controller::Game,
     pub game_shell: game::controller::GameShell,
+    pub game_data: game::GameData,
     pub launch_binding: launch::controller::LaunchBinding,
     pub setup_binding: setup::controller::Setup,
     /// The screen being left while a swap plays, kept mounted for its exit.
@@ -78,32 +72,6 @@ pub struct Screens {
 }
 
 impl Screens {
-    /// One screen message, answered by the screen it belongs to.
-    pub(crate) fn route(
-        &mut self,
-        message: Message,
-        cx: &mut ScreenContext<'_>,
-    ) -> Task<crate::shell::Message> {
-        match message {
-            Message::Navigate(screen) => self.navigate(screen, cx),
-            Message::Game(inner) => self.game_message(inner, cx),
-            Message::Launch(inner) => self.launch_screen_message(inner, cx),
-            Message::Setup(inner) => self.wizard_message(inner, cx),
-            Message::Wizard(inner) => self.setup_binding_message(inner, cx),
-            Message::LaunchFlow(inner) => self.launch_flow(inner, cx),
-            Message::OpenLaunch => self.open_launch(cx),
-            Message::InstancesSelecting(instances, id) => {
-                self.instances_selecting(instances, id, cx)
-            }
-            Message::Instances(instances) => self.instances_landed(instances, cx),
-            Message::QuickJoin(id, generation, view) => {
-                self.quick_join_loaded(id, generation, view)
-            }
-            Message::SwapRunning => self.swap_running(cx),
-            Message::Settled => self.settled(cx),
-        }
-    }
-
     pub fn subscription(
         &self,
         shared: &Shared,
@@ -128,6 +96,7 @@ impl Screens {
             setup: setup::SetupScreen::new(shared),
             game_binding: game::controller::Game::new(),
             game_shell: game::controller::GameShell::new(),
+            game_data: game::GameData::default(),
             launch_binding: launch::controller::LaunchBinding::new(),
             setup_binding: setup::controller::Setup::new(),
             leaving: None,
@@ -192,8 +161,8 @@ impl Screens {
         dropdown: &crate::overlays::dropdown_overlay::Dropdown,
     ) -> Element<'v, Message> {
         match screen {
-            Screen::Game => self.game.view(shared, dropdown),
-            Screen::Launch => self.launch.view(shared),
+            Screen::Game => self.game.view(shared, &self.game_data, dropdown),
+            Screen::Launch => self.launch.view(shared, self.launch_binding.data()),
             Screen::Setup => self.setup.view(shared),
         }
     }

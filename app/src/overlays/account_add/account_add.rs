@@ -16,13 +16,13 @@ use iced::{
 
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::PressableFill;
 use crate::graphics::widgets::{AppIcon, Reveal, ScrollView};
 use crate::overlays::account_add::account_add_microsoft::{self, AccountAddMicrosoft};
 use crate::overlays::account_add::account_add_offline::{self, AccountAddOffline};
 use crate::overlays::account_add::account_add_yggdrasil::{self, AccountAddYggdrasil};
 use crate::overlays::account_add::content_transition::ContentTransition;
 use crate::overlays::account_add::{Page, Service};
-use crate::overlays::pressable_fill::PressableFill;
 
 /// The summary panel's own geometry, so the two surfaces sit in the same place.
 const PANEL_WIDTH: f32 = 320.0;
@@ -358,46 +358,4 @@ fn option_row<'a>(
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length, Size, Theme};
-
-    use super::{AccountAddOverlay, Message};
-    use crate::graphics::Tokens;
-    use crate::overlays::account_add::{Page, Service};
-
-    #[test]
-    fn the_closed_overlay_stays_mounted_for_its_leave() {
-        let element: Element<'_, Message, Theme> = AccountAddOverlay::new().view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, Length::Fill);
-    }
-
-    #[test]
-    fn every_page_builds_with_and_without_a_microsoft_account() {
-        for has_microsoft in [false, true] {
-            for page in [
-                Page::Options,
-                Page::Microsoft,
-                Page::Yggdrasil,
-                Page::Offline,
-            ] {
-                let element: Element<'_, Message, Theme> = AccountAddOverlay::new()
-                    .top(44.0)
-                    .visible(true)
-                    .window_size(Size::new(1280.0, 720.0))
-                    .has_microsoft(has_microsoft)
-                    .page(page)
-                    .view(Tokens::default());
-                assert_eq!(element.as_widget().size_hint().width, Length::Fill);
-            }
-        }
-    }
-
-    #[test]
-    fn selecting_an_account_type_reports_which_one() {
-        let message = Message::Select(Service::Yggdrasil);
-        assert!(matches!(message, Message::Select(Service::Yggdrasil)));
-    }
 }

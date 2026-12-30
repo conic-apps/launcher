@@ -232,31 +232,11 @@ fn alpha(mut color: Color, alpha: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{BORDER, CELL_HEIGHT, Select};
+    use super::Select;
     use crate::graphics::Tokens;
 
     fn options() -> Vec<String> {
         ["mocha".to_owned(), "latte".to_owned()].to_vec()
-    }
-
-    #[test]
-    fn the_border_and_padding_feed_the_component_height() {
-        let height = CELL_HEIGHT + 2.0 * BORDER;
-
-        assert!((height - 24.0).abs() < 0.001, "the select is {height} tall");
-    }
-
-    #[test]
-    fn the_row_is_as_wide_as_its_options_ask() {
-        let options = options();
-        let element: Element<'_, (), Theme, iced::Renderer> =
-            Select::new(Tokens::default(), &options)
-                .on_selected(|_| ())
-                .view();
-
-        assert_eq!(element.as_widget().size_hint().width, Length::Shrink);
     }
 
     #[test]

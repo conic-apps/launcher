@@ -33,11 +33,6 @@ impl<'a> WizardTitle<'a> {
         Self { title }
     }
 
-    pub fn title(mut self, title: &'a str) -> Self {
-        self.title = title;
-        self
-    }
-
     pub fn view<Message>(&self, tokens: Tokens) -> Element<'a, Message>
     where
         Message: 'a,
@@ -64,27 +59,11 @@ impl<'a> WizardTitle<'a> {
 /// The 13px, 1.5-line-height paragraph the steps share.
 pub struct WizardMessage<'a> {
     message: &'a str,
-    /// The width when a caller asks for less than the column.
-    width: Length,
 }
 
 impl<'a> WizardMessage<'a> {
     pub fn new(message: &'a str) -> Self {
-        Self {
-            message,
-            width: Length::Fill,
-        }
-    }
-
-    pub fn message(mut self, message: &'a str) -> Self {
-        self.message = message;
-        self
-    }
-
-    /// Full width by default, as a wrapping paragraph is given.
-    pub fn width(mut self, width: impl Into<Length>) -> Self {
-        self.width = width.into();
-        self
+        Self { message }
     }
 
     pub fn view<Message>(&self, tokens: Tokens) -> Element<'a, Message>
@@ -97,7 +76,7 @@ impl<'a> WizardMessage<'a> {
             .color(fade(tokens.default_text_color, MESSAGE_ALPHA))
             .wrapping(Wrapping::Word)
             .line_height(LineHeight::Relative(MESSAGE_LINE_FACTOR))
-            .width(self.width)
+            .width(Length::Fill)
             .into()
     }
 }
@@ -110,11 +89,6 @@ pub struct WizardWarning<'a> {
 impl<'a> WizardWarning<'a> {
     pub fn new(message: &'a str) -> Self {
         Self { message }
-    }
-
-    pub fn message(mut self, message: &'a str) -> Self {
-        self.message = message;
-        self
     }
 
     pub fn view<Message>(&self, tokens: Tokens) -> Element<'a, Message>

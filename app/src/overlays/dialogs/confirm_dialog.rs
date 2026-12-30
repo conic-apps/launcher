@@ -19,8 +19,6 @@ use crate::overlays::dialogs::popup_dialog::PopupDialog;
 pub enum ConfirmDialogKind {
     /// A clickable affirmative action.
     Confirm,
-    /// A dangerous action whose affirmative button is hold-to-confirm.
-    Dangerous,
     /// A deletion, with the trash badge and a hold-to-confirm button.
     Deletion,
 }
@@ -58,11 +56,6 @@ impl<'a, Message> ConfirmDialog<'a, Message> {
     /// An ordinary confirmation: click once to confirm.
     pub fn confirm() -> Self {
         Self::new(ConfirmDialogKind::Confirm)
-    }
-
-    /// A dangerous action: hold the confirm button to act.
-    pub fn dangerous() -> Self {
-        Self::new(ConfirmDialogKind::Dangerous)
     }
 
     /// A deletion: the trash badge and a hold-to-confirm button.
@@ -131,7 +124,6 @@ impl<'a, Message> ConfirmDialog<'a, Message> {
     {
         let (icon, kind) = match self.kind {
             ConfirmDialogKind::Confirm => ("warning", DialogButtonKind::Ok),
-            ConfirmDialogKind::Dangerous => ("warning", DialogButtonKind::Dangerous),
             ConfirmDialogKind::Deletion => ("trash", DialogButtonKind::Dangerous),
         };
 

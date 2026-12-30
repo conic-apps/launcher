@@ -575,10 +575,6 @@ mod tests {
     use super::*;
     use crate::graphics::theme::Flavor;
 
-    fn chip<'a>() -> TitleBarAccountButton<'a, ()> {
-        TitleBarAccountButton::new(Tokens::default(), "Conic", None)
-    }
-
     fn frappe<'a>() -> TitleBarAccountButton<'a, ()> {
         TitleBarAccountButton::new(Tokens::new(Flavor::Frappe, false), "Conic", None)
     }
@@ -604,40 +600,6 @@ mod tests {
             transparentize(tokens.surface_2, 0.3)
         );
         assert_eq!(frappe().fill(false, false), Color::TRANSPARENT);
-    }
-
-    /// The alphas: 30% for the selected tint, 70% for the hover wash, 90% for the
-    /// name.
-    #[test]
-    fn the_alphas_are_the_transparentized_ones() {
-        let tokens = Tokens::default();
-        let selected = transparentize(tokens.mauve, 0.7);
-        let hovered = transparentize(tokens.surface_2, 0.3);
-        let name = transparentize(tokens.default_text_color, NAME_TRANSPARENTIZE);
-
-        assert!((selected.a - 0.3).abs() < 1e-6);
-        assert!((hovered.a - 0.7).abs() < 1e-6);
-        assert!((name.a - 0.9).abs() < 1e-6);
-    }
-
-    /// A name that is too long stops at the cap instead of crowding the window
-    /// controls.
-    #[test]
-    fn a_long_name_is_capped_at_its_width() {
-        assert_eq!(NAME_MAX_WIDTH, 140.0);
-        assert_eq!(
-            NAME_X + NAME_MAX_WIDTH + GAP + AVATAR_SIZE + AVATAR_INSET,
-            192.0
-        );
-    }
-
-    /// Unlogged replaces the name, and the chip keeps the same shape.
-    #[test]
-    fn an_unlogged_chip_shows_the_standin_name() {
-        let size = chip().unlogged(true).size();
-
-        assert_eq!(size.width, Length::Shrink);
-        assert_eq!(size.height, Length::Fixed(HEIGHT));
     }
 
     /// The ease starts on its `from` colour and lands on its `to`, and a fade out

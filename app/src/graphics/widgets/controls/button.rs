@@ -268,12 +268,14 @@ where
     ) {
         operation.container(None, layout.bounds());
         operation.traverse(&mut |operation| {
-            self.label.as_widget_mut().operate(
-                &mut tree.children[0],
-                layout.children().next().unwrap(),
-                renderer,
-                operation,
-            );
+            if let Some(child_layout) = layout.children().next() {
+                self.label.as_widget_mut().operate(
+                    &mut tree.children[0],
+                    child_layout,
+                    renderer,
+                    operation,
+                );
+            }
         });
     }
 
@@ -336,16 +338,18 @@ where
             state.press.interpolate_with(|value| value, now),
         );
 
-        self.label.as_widget_mut().update(
-            &mut tree.children[0],
-            event,
-            layout.children().next().unwrap(),
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
+        if let Some(child_layout) = layout.children().next() {
+            self.label.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                child_layout,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
     }
 
     fn mouse_interaction(
@@ -429,17 +433,19 @@ where
             text_color: label_color,
         };
 
-        renderer.with_transformation(transformation, |renderer| {
-            self.label.as_widget().draw(
-                &tree.children[0],
-                renderer,
-                _theme,
-                &style,
-                layout.children().next().unwrap(),
-                cursor,
-                viewport,
-            );
-        });
+        if let Some(child_layout) = layout.children().next() {
+            renderer.with_transformation(transformation, |renderer| {
+                self.label.as_widget().draw(
+                    &tree.children[0],
+                    renderer,
+                    _theme,
+                    &style,
+                    child_layout,
+                    cursor,
+                    viewport,
+                );
+            });
+        }
 
         let _ = alignment::Horizontal::Center;
     }

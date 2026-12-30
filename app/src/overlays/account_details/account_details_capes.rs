@@ -398,38 +398,7 @@ fn fade(mut color: Color, factor: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{AccountDetailsCapes, CapeItem, RING_COMMANDS, ring_segments};
-    use crate::graphics::Tokens;
-
-    fn capes() -> Vec<CapeItem> {
-        vec![
-            CapeItem {
-                image: None,
-                none: true,
-                id: String::new(),
-                selected: false,
-            },
-            CapeItem {
-                image: None,
-                none: false,
-                id: "migrator".to_owned(),
-                selected: true,
-            },
-        ]
-    }
-
-    #[test]
-    fn the_picker_builds_with_and_without_capes() {
-        let empty = AccountDetailsCapes::new();
-        let element: Element<'_, super::Message, Theme> = empty.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, Length::Fill);
-
-        let capes = capes();
-        let picker = AccountDetailsCapes::new().capes(&capes).loading(true);
-        let _: Element<'_, super::Message, Theme> = picker.view(Tokens::default());
-    }
+    use super::{RING_COMMANDS, ring_segments};
 
     #[test]
     fn the_dashed_ring_is_the_designs_own_segments() {

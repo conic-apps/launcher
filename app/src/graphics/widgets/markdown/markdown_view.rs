@@ -390,20 +390,6 @@ impl MarkdownDocument {
         Self { parts }
     }
 
-    /// How many `<details>` sections the document has.
-    pub fn section_count(&self) -> usize {
-        fn count(parts: &[Part]) -> usize {
-            parts
-                .iter()
-                .map(|part| match part {
-                    Part::Blocks(_) => 0,
-                    Part::Section { content, .. } => 1 + count(content),
-                })
-                .sum()
-        }
-        count(&self.parts)
-    }
-
     /// The URLs of the images the document embeds, in document order, deduped.
     pub fn image_urls(&self) -> Vec<String> {
         fn collect_items(items: &[markdown::Item], out: &mut Vec<String>) {

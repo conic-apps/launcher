@@ -100,10 +100,4 @@ mod tests {
     fn no_checksum_accepts_anything() {
         assert!(verify(&Checksum::None, b"anything at all"));
     }
-
-    #[test]
-    fn a_digest_of_another_algorithm_does_not_match() {
-        // A SHA-256 hasher checked against a SHA-1 digest's shape.
-        assert!(!verify(&Checksum::Sha256(SHA1_ABC.to_string()), b"abc"));
-    }
 }

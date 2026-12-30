@@ -11,17 +11,17 @@ See [ARCHITECTURE.md](../ARCHITECTURE.md) for the overall layer diagram and crat
 
 | Path | Contents |
 | ---- | -------- |
-| `shell/` | `App`, top-level `Message` routing, subscriptions, config events, and root view |
+| `shell/` | `App`, top-level `Message` routing, cross-surface orchestration, subscriptions, and root view |
 | `screens/` | The three screens (`Setup`, `Game`, `Launch`), their views, and controllers |
 | `overlays/` | App-root overlays in z-order (settings, content, news, dialogs, tooltips, etc.) |
 | `services/` | Cross-surface controllers (accounts, background, config, tasks, music, notifications, updates) |
 | `window/` | Window controller, shortcuts, background, and custom title bar |
 | `native/` | OS-specific hooks (macOS, Windows) |
-| `support/` | UI-neutral helpers: runtime, logging, JSON, formatting, HTML→Markdown, `Gate`/`Token` |
+| `support/` | UI-neutral helpers: runtime, logging, JSON, formatting, HTML→Markdown, `EventChannel`, `process`, `Gate`/`Token` |
 | `graphics/` | Stateless design system: tokens, styles, icons, motion, widgets ([README](./src/graphics/README.md)) |
-| `localization/` | Static Rust translation tables across 12 languages (`Lang`, `_in(lang)` and active-lang accessors) |
+| `localization/` | Static Rust translation tables across 12 languages (`Lang`, active-language accessors, placeholders; no cross-module references) |
 | `assets/` | Embedded fonts, images, skins, build-time license table, and icon SVGs read by `build.rs` |
-| `shared.rs` | Cross-surface `Shared` state |
+| `shared.rs` | Cross-surface `Shared` state and screen navigation types (`Screen`, `Navigation`) |
 
 ## Markdown and HTML rendering
 

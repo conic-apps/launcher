@@ -146,24 +146,6 @@ impl RemoteKind {
         }
     }
 
-    /// CurseForge's `classId`.
-    pub(crate) fn curseforge_class(self) -> i64 {
-        match self {
-            Self::Mods => 6,
-            Self::ResourcePacks => 12,
-            Self::Packs => 4471,
-        }
-    }
-
-    /// The Modrinth `project_type` facet.
-    pub(crate) fn modrinth_type(self) -> &'static str {
-        match self {
-            Self::Mods => "mod",
-            Self::ResourcePacks => "resourcepack",
-            Self::Packs => "modpack",
-        }
-    }
-
     /// Whether the kind's cards carry loader tags and use the loader filter.
     pub(crate) fn has_loaders(self) -> bool {
         matches!(self, Self::Mods | Self::Packs)
@@ -186,14 +168,6 @@ impl RemoteKind {
             Self::Mods => Some(ContentKind::Mods),
             Self::ResourcePacks => Some(ContentKind::ResourcePacks),
             Self::Packs => None,
-        }
-    }
-
-    pub(crate) fn from_key(key: &str) -> Self {
-        match key {
-            "resourcepacks" => Self::ResourcePacks,
-            "packs" => Self::Packs,
-            _ => Self::Mods,
         }
     }
 
@@ -239,13 +213,6 @@ impl Platform {
         match platform {
             RemotePlatform::Modrinth => Self::Modrinth,
             RemotePlatform::CurseForge => Self::CurseForge,
-        }
-    }
-
-    pub(crate) fn from_key(key: &str) -> Self {
-        match key {
-            "curseforge" => Self::CurseForge,
-            _ => Self::Modrinth,
         }
     }
 
@@ -433,9 +400,6 @@ pub(crate) struct ContentSession {
     /// Chinese locale, and only for the ids that have been on screen.
     pub(crate) translations: HashMap<String, String>,
     pub(crate) detail: Option<OpenDetail>,
-    /// Bumped on every open, so a slow detail response cannot overwrite a newer
-    /// panel.
-    pub(crate) detail_seq: u64,
 }
 
 impl Default for ContentSession {
@@ -458,7 +422,6 @@ impl Default for ContentSession {
             lists: HashMap::new(),
             translations: HashMap::new(),
             detail: None,
-            detail_seq: 0,
         }
     }
 }

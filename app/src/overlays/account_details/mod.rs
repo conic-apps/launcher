@@ -30,7 +30,7 @@ pub use account_details_capes::{AccountDetailsCapes, CapeItem};
 pub use account_details_danger::AccountDetailsDanger;
 pub use account_details_empty::AccountDetailsEmpty;
 pub use account_details_graph::{AccountDay, AccountDetailsGraph, AccountMonthLabel};
-pub use account_details_summary::{AccountDetailsSummary, DetailItem};
+pub use account_details_summary::AccountDetailsSummary;
 
 const BAND_HEIGHT: f32 = 52.0;
 const BAND_TINT: f32 = 0.82;
@@ -113,16 +113,7 @@ impl<'a> AccountDetails<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'static, Message> {
-        self.build_view(tokens, self.panel_size)
-    }
-
-    /// The overlay drawn at `panel_size`, for a caller that measures the panel
-    /// itself.
-    pub fn view_in(&self, tokens: Tokens, panel_size: Size) -> Element<'static, Message> {
-        self.build_view(tokens, Some(panel_size))
-    }
-
-    fn build_view(&self, tokens: Tokens, panel_size: Option<Size>) -> Element<'static, Message> {
+        let panel_size = self.panel_size;
         let band = container(
             row![
                 AppIcon::new(tokens, "person-circle-outline").size(BAND_ICON),
@@ -224,27 +215,4 @@ pub enum Message {
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Theme};
-
-    use super::{AccountDetails, Message};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn the_overlay_builds_with_and_without_an_account() {
-        let empty = AccountDetails::new().panel_size(900.0, 700.0);
-        let element: Element<'_, Message, Theme> = empty.view(Tokens::default());
-        assert_eq!(
-            element.as_widget().size_hint().width,
-            iced::Length::Fixed(900.0)
-        );
-
-        let filled = AccountDetails::new()
-            .panel_size(900.0, 700.0)
-            .has_account(true);
-        let _: Element<'_, Message, Theme> = filled.view(Tokens::default());
-    }
 }

@@ -16,7 +16,6 @@ use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
 use iced::animation::{Animation, Easing};
-use iced::time::Instant;
 use iced::{Element, Event, Length, Rectangle, Size, Theme, Vector, mouse, window};
 
 /// The height and fade transition's duration.

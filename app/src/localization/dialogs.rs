@@ -12,10 +12,6 @@ pub mod confirm_cancel_task {
         pick(&TABLE_KEEP_WAITING, active())
     }
 
-    pub fn keep_waiting_in(lang: Lang) -> &'static str {
-        pick(&TABLE_KEEP_WAITING, lang)
-    }
-
     static TABLE_KEEP_WAITING: [&str; Lang::COUNT] = [
         "继续等待",             // zh_cn
         "繼續等待",             // zh_tw
@@ -35,10 +31,6 @@ pub mod confirm_cancel_task {
         pick(&TABLE_STOP_TASK, active())
     }
 
-    pub fn stop_task_in(lang: Lang) -> &'static str {
-        pick(&TABLE_STOP_TASK, lang)
-    }
-
     static TABLE_STOP_TASK: [&str; Lang::COUNT] = [
         "终止任务",          // zh_cn
         "終止任務",          // zh_tw
@@ -56,10 +48,6 @@ pub mod confirm_cancel_task {
 
     pub fn stop_the_task() -> &'static str {
         pick(&TABLE_STOP_THE_TASK, active())
-    }
-
-    pub fn stop_the_task_in(lang: Lang) -> &'static str {
-        pick(&TABLE_STOP_THE_TASK, lang)
     }
 
     static TABLE_STOP_THE_TASK: [&str; Lang::COUNT] = [
@@ -86,10 +74,6 @@ pub mod confirm_delete_account {
         pick(&TABLE_CONFIRM_DELETE, active())
     }
 
-    pub fn confirm_delete_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONFIRM_DELETE, lang)
-    }
-
     static TABLE_CONFIRM_DELETE: [&str; Lang::COUNT] = [
         "确认删除",                 // zh_cn
         "確認刪除",                 // zh_tw
@@ -107,10 +91,6 @@ pub mod confirm_delete_account {
 
     pub fn delete_the_account() -> &'static str {
         pick(&TABLE_DELETE_THE_ACCOUNT, active())
-    }
-
-    pub fn delete_the_account_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DELETE_THE_ACCOUNT, lang)
     }
 
     static TABLE_DELETE_THE_ACCOUNT: [&str; Lang::COUNT] = [
@@ -133,12 +113,6 @@ pub mod confirm_delete_account {
         pick(&TABLE_THE_LOCALLY_STORED_CREDENTIALS_WILL_BE_REMOVED_THE_ACCOUNT_ITSELF_IS_NOT_AFFECTED, active())
     }
 
-    pub fn the_locally_stored_credentials_will_be_removed_the_account_itself_is_not_affected_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_THE_LOCALLY_STORED_CREDENTIALS_WILL_BE_REMOVED_THE_ACCOUNT_ITSELF_IS_NOT_AFFECTED, lang)
-    }
-
     static TABLE_THE_LOCALLY_STORED_CREDENTIALS_WILL_BE_REMOVED_THE_ACCOUNT_ITSELF_IS_NOT_AFFECTED: [&str; Lang::COUNT] = [
         "此操作将移除本地存储的帐户凭证，但不会影响该帐户本身", // zh_cn
         "此操作將移除本地儲存的帳戶憑證，但不會影響該帳戶本身", // zh_tw
@@ -156,10 +130,6 @@ pub mod confirm_delete_account {
 
     pub fn wait_a_moment() -> &'static str {
         pick(&TABLE_WAIT_A_MOMENT, active())
-    }
-
-    pub fn wait_a_moment_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WAIT_A_MOMENT, lang)
     }
 
     static TABLE_WAIT_A_MOMENT: [&str; Lang::COUNT] = [
@@ -186,10 +156,6 @@ pub mod confirm_delete_instance {
         pick(&TABLE_CANCEL, active())
     }
 
-    pub fn cancel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL, lang)
-    }
-
     static TABLE_CANCEL: [&str; Lang::COUNT] = [
         "取消",       // zh_cn
         "取消",       // zh_tw
@@ -209,10 +175,6 @@ pub mod confirm_delete_instance {
         pick(&TABLE_CONFIRM_DELETE_INSTANCE, active())
     }
 
-    pub fn confirm_delete_instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONFIRM_DELETE_INSTANCE, lang)
-    }
-
     static TABLE_CONFIRM_DELETE_INSTANCE: [&str; Lang::COUNT] = [
         "是否确认删除此实例？实例下存档、资源包、Mod 等文件也将永久丢失 (真的很久！)", // zh_cn
         "是否確認刪除此實例？實例下存檔、資源包、Mod 等檔案也將永久遺失 (真的很久！)", // zh_tw
@@ -228,35 +190,8 @@ pub mod confirm_delete_instance {
         "Are you sure you want to delete this instance? Saves, resource packs, mods and the other files under it will be lost permanently (it really does take a while!)", // en_us
     ];
 
-    pub fn play_time_label() -> &'static str {
-        pick(&TABLE_PLAY_TIME_LABEL, active())
-    }
-
-    pub fn play_time_label_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PLAY_TIME_LABEL, lang)
-    }
-
-    static TABLE_PLAY_TIME_LABEL: [&str; Lang::COUNT] = [
-        "游戏时间：",        // zh_cn
-        "遊戲時間：",        // zh_tw
-        "プレイ時間：",      // ja_jp
-        "플레이 시간:",      // ko_kr
-        "Spielzeit: ",       // de_de
-        "Temps de jeu : ",   // fr_fr
-        "Tiempo de juego: ", // es_es
-        "Tempo de jogo: ",   // pt_br
-        "Время игры: ",      // ru_ru
-        "Oynama süresi: ",   // tr_tr
-        "Czas gry: ",        // pl_pl
-        "Play time: ",       // en_us
-    ];
-
     pub fn confirm_delete() -> &'static str {
         pick(&TABLE_CONFIRM_DELETE, active())
-    }
-
-    pub fn confirm_delete_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONFIRM_DELETE, lang)
     }
 
     static TABLE_CONFIRM_DELETE: [&str; Lang::COUNT] = [
@@ -283,10 +218,6 @@ pub mod confirm_delete_save {
         pick(&TABLE_DELETE_SAVE_WARNING, active())
     }
 
-    pub fn delete_save_warning_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DELETE_SAVE_WARNING, lang)
-    }
-
     static TABLE_DELETE_SAVE_WARNING: [&str; Lang::COUNT] = [
         "存档文件夹将永久删除，这是最后的反悔机会", // zh_cn
         "存檔資料夾將永久刪除，這是最後的反悔機會", // zh_tw
@@ -304,10 +235,6 @@ pub mod confirm_delete_save {
 
     pub fn confirm_delete_save() -> &'static str {
         pick(&TABLE_CONFIRM_DELETE_SAVE, active())
-    }
-
-    pub fn confirm_delete_save_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONFIRM_DELETE_SAVE, lang)
     }
 
     static TABLE_CONFIRM_DELETE_SAVE: [&str; Lang::COUNT] = [
@@ -329,10 +256,6 @@ pub mod confirm_delete_save {
         pick(&TABLE_CONFIRM_DELETE, active())
     }
 
-    pub fn confirm_delete_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONFIRM_DELETE, lang)
-    }
-
     static TABLE_CONFIRM_DELETE: [&str; Lang::COUNT] = [
         "确认删除",                 // zh_cn
         "確認刪除",                 // zh_tw
@@ -350,10 +273,6 @@ pub mod confirm_delete_save {
 
     pub fn wait_a_moment() -> &'static str {
         pick(&TABLE_WAIT_A_MOMENT, active())
-    }
-
-    pub fn wait_a_moment_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WAIT_A_MOMENT, lang)
     }
 
     static TABLE_WAIT_A_MOMENT: [&str; Lang::COUNT] = [
@@ -380,10 +299,6 @@ pub mod confirm_quit_app {
         pick(&TABLE_LAST_CHANCE, active())
     }
 
-    pub fn last_chance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAST_CHANCE, lang)
-    }
-
     static TABLE_LAST_CHANCE: [&str; Lang::COUNT] = [
         "最后的反悔机会",                                          // zh_cn
         "最後的反悔機會",                                          // zh_tw
@@ -401,10 +316,6 @@ pub mod confirm_quit_app {
 
     pub fn confirm_quit() -> &'static str {
         pick(&TABLE_CONFIRM_QUIT, active())
-    }
-
-    pub fn confirm_quit_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONFIRM_QUIT, lang)
     }
 
     static TABLE_CONFIRM_QUIT: [&str; Lang::COUNT] = [
@@ -426,10 +337,6 @@ pub mod confirm_quit_app {
         pick(&TABLE_WAIT_A_MOMENT, active())
     }
 
-    pub fn wait_a_moment_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WAIT_A_MOMENT, lang)
-    }
-
     static TABLE_WAIT_A_MOMENT: [&str; Lang::COUNT] = [
         "稍等一下...",         // zh_cn
         "稍等一下...",         // zh_tw
@@ -447,10 +354,6 @@ pub mod confirm_quit_app {
 
     pub fn let_me_out() -> &'static str {
         pick(&TABLE_LET_ME_OUT, active())
-    }
-
-    pub fn let_me_out_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LET_ME_OUT, lang)
     }
 
     static TABLE_LET_ME_OUT: [&str; Lang::COUNT] = [
@@ -477,10 +380,6 @@ pub mod confirm_stop_game {
         pick(&TABLE_KEEP_PLAYING, active())
     }
 
-    pub fn keep_playing_in(lang: Lang) -> &'static str {
-        pick(&TABLE_KEEP_PLAYING, lang)
-    }
-
     static TABLE_KEEP_PLAYING: [&str; Lang::COUNT] = [
         "继续游戏",          // zh_cn
         "繼續遊戲",          // zh_tw
@@ -500,10 +399,6 @@ pub mod confirm_stop_game {
         pick(&TABLE_STOP_GAME, active())
     }
 
-    pub fn stop_game_in(lang: Lang) -> &'static str {
-        pick(&TABLE_STOP_GAME, lang)
-    }
-
     static TABLE_STOP_GAME: [&str; Lang::COUNT] = [
         "停止游戏",        // zh_cn
         "停止遊戲",        // zh_tw
@@ -521,10 +416,6 @@ pub mod confirm_stop_game {
 
     pub fn stop_the_running_game() -> &'static str {
         pick(&TABLE_STOP_THE_RUNNING_GAME, active())
-    }
-
-    pub fn stop_the_running_game_in(lang: Lang) -> &'static str {
-        pick(&TABLE_STOP_THE_RUNNING_GAME, lang)
     }
 
     static TABLE_STOP_THE_RUNNING_GAME: [&str; Lang::COUNT] = [
@@ -549,15 +440,6 @@ pub mod confirm_stop_game {
         )
     }
 
-    pub fn this_may_corrupt_your_game_data_only_use_it_when_minecraft_is_stuck_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_THIS_MAY_CORRUPT_YOUR_GAME_DATA_ONLY_USE_IT_WHEN_MINECRAFT_IS_STUCK,
-            lang,
-        )
-    }
-
     static TABLE_THIS_MAY_CORRUPT_YOUR_GAME_DATA_ONLY_USE_IT_WHEN_MINECRAFT_IS_STUCK: [&str;
         Lang::COUNT] = [
         "这可能会导致你的游戏数据损坏，仅应在 Minecraft 异常卡死时使用。", // zh_cn
@@ -575,362 +457,12 @@ pub mod confirm_stop_game {
     ];
 }
 
-/// InstanceImport strings.
-pub mod instance_import {
-    use super::super::{Lang, active, pick};
-
-    pub fn cancel() -> &'static str {
-        pick(&TABLE_CANCEL, active())
-    }
-
-    pub fn cancel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL, lang)
-    }
-
-    static TABLE_CANCEL: [&str; Lang::COUNT] = [
-        "取消",       // zh_cn
-        "取消",       // zh_tw
-        "キャンセル", // ja_jp
-        "취소",       // ko_kr
-        "Abbrechen",  // de_de
-        "Annuler",    // fr_fr
-        "Cancelar",   // es_es
-        "Cancelar",   // pt_br
-        "Отмена",     // ru_ru
-        "İptal",      // tr_tr
-        "Anuluj",     // pl_pl
-        "Cancel",     // en_us
-    ];
-
-    pub fn checking_files() -> &'static str {
-        pick(&TABLE_CHECKING_FILES, active())
-    }
-
-    pub fn checking_files_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CHECKING_FILES, lang)
-    }
-
-    static TABLE_CHECKING_FILES: [&str; Lang::COUNT] = [
-        "正在检查文件",              // zh_cn
-        "正在檢查檔案",              // zh_tw
-        "ファイルを確認中",          // ja_jp
-        "파일 확인 중",              // ko_kr
-        "Dateien werden geprüft",    // de_de
-        "Vérification des fichiers", // fr_fr
-        "Comprobando archivos",      // es_es
-        "Verificando arquivos",      // pt_br
-        "Проверка файлов",           // ru_ru
-        "Dosyalar kontrol ediliyor", // tr_tr
-        "Sprawdzanie plików",        // pl_pl
-        "Checking files",            // en_us
-    ];
-
-    pub fn could_not_check_the_modpack_files() -> &'static str {
-        pick(&TABLE_COULD_NOT_CHECK_THE_MODPACK_FILES, active())
-    }
-
-    pub fn could_not_check_the_modpack_files_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COULD_NOT_CHECK_THE_MODPACK_FILES, lang)
-    }
-
-    static TABLE_COULD_NOT_CHECK_THE_MODPACK_FILES: [&str; Lang::COUNT] = [
-        "无法检查整合包文件",                                // zh_cn
-        "無法檢查整合包檔案",                                // zh_tw
-        "MODパックのファイルを確認できませんでした",         // ja_jp
-        "모드팩 파일을 확인할 수 없습니다",                  // ko_kr
-        "Die Modpack-Dateien konnten nicht geprüft werden",  // de_de
-        "Impossible de vérifier les fichiers du modpack",    // fr_fr
-        "No se pudieron comprobar los archivos del modpack", // es_es
-        "Não foi possível verificar os arquivos do modpack", // pt_br
-        "Не удалось проверить файлы модпака",                // ru_ru
-        "Mod paketi dosyaları kontrol edilemedi",            // tr_tr
-        "Nie można sprawdzić plików modpacka",               // pl_pl
-        "Could not check the modpack files",                 // en_us
-    ];
-
-    pub fn import() -> &'static str {
-        pick(&TABLE_IMPORT, active())
-    }
-
-    pub fn import_in(lang: Lang) -> &'static str {
-        pick(&TABLE_IMPORT, lang)
-    }
-
-    static TABLE_IMPORT: [&str; Lang::COUNT] = [
-        "导入",          // zh_cn
-        "匯入",          // zh_tw
-        "インポート",    // ja_jp
-        "가져오기",      // ko_kr
-        "Importieren",   // de_de
-        "Importer",      // fr_fr
-        "Importar",      // es_es
-        "Importar",      // pt_br
-        "Импортировать", // ru_ru
-        "İçe aktar",     // tr_tr
-        "Importuj",      // pl_pl
-        "Import",        // en_us
-    ];
-
-    pub fn import_anyway() -> &'static str {
-        pick(&TABLE_IMPORT_ANYWAY, active())
-    }
-
-    pub fn import_anyway_in(lang: Lang) -> &'static str {
-        pick(&TABLE_IMPORT_ANYWAY, lang)
-    }
-
-    static TABLE_IMPORT_ANYWAY: [&str; Lang::COUNT] = [
-        "仍然导入",                // zh_cn
-        "仍然匯入",                // zh_tw
-        "それでもインポート",      // ja_jp
-        "그래도 가져오기",         // ko_kr
-        "Trotzdem importieren",    // de_de
-        "Importer quand même",     // fr_fr
-        "Importar de todos modos", // es_es
-        "Importar mesmo assim",    // pt_br
-        "Всё равно импортировать", // ru_ru
-        "Yine de içe aktar",       // tr_tr
-        "Zaimportuj mimo to",      // pl_pl
-        "Import anyway",           // en_us
-    ];
-
-    pub fn import_this_instance() -> &'static str {
-        pick(&TABLE_IMPORT_THIS_INSTANCE, active())
-    }
-
-    pub fn import_this_instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_IMPORT_THIS_INSTANCE, lang)
-    }
-
-    static TABLE_IMPORT_THIS_INSTANCE: [&str; Lang::COUNT] = [
-        "要导入这个实例吗？",                     // zh_cn
-        "要匯入這個實例嗎？",                     // zh_tw
-        "このインスタンスをインポートしますか？", // ja_jp
-        "이 인스턴스를 가져올까요?",              // ko_kr
-        "Diese Instanz importieren?",             // de_de
-        "Importer cette instance ?",              // fr_fr
-        "¿Importar esta instancia?",              // es_es
-        "Importar esta instância?",               // pt_br
-        "Импортировать этот экземпляр?",          // ru_ru
-        "Bu örnek içe aktarılsın mı?",            // tr_tr
-        "Zaimportować tę instancję?",             // pl_pl
-        "Import this instance?",                  // en_us
-    ];
-
-    pub fn install() -> &'static str {
-        pick(&TABLE_INSTALL, active())
-    }
-
-    pub fn install_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALL, lang)
-    }
-
-    static TABLE_INSTALL: [&str; Lang::COUNT] = [
-        "安装",         // zh_cn
-        "安裝",         // zh_tw
-        "インストール", // ja_jp
-        "설치",         // ko_kr
-        "Installieren", // de_de
-        "Installer",    // fr_fr
-        "Instalar",     // es_es
-        "Instalar",     // pt_br
-        "Установить",   // ru_ru
-        "Kur",          // tr_tr
-        "Zainstaluj",   // pl_pl
-        "Install",      // en_us
-    ];
-
-    pub fn install_anyway() -> &'static str {
-        pick(&TABLE_INSTALL_ANYWAY, active())
-    }
-
-    pub fn install_anyway_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALL_ANYWAY, lang)
-    }
-
-    static TABLE_INSTALL_ANYWAY: [&str; Lang::COUNT] = [
-        "仍然安装",                // zh_cn
-        "仍然安裝",                // zh_tw
-        "それでもインストール",    // ja_jp
-        "그래도 설치",             // ko_kr
-        "Trotzdem installieren",   // de_de
-        "Installer quand même",    // fr_fr
-        "Instalar de todos modos", // es_es
-        "Instalar mesmo assim",    // pt_br
-        "Всё равно установить",    // ru_ru
-        "Yine de kur",             // tr_tr
-        "Zainstaluj mimo to",      // pl_pl
-        "Install anyway",          // en_us
-    ];
-
-    pub fn install_this_modpack() -> &'static str {
-        pick(&TABLE_INSTALL_THIS_MODPACK, active())
-    }
-
-    pub fn install_this_modpack_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALL_THIS_MODPACK, lang)
-    }
-
-    static TABLE_INSTALL_THIS_MODPACK: [&str; Lang::COUNT] = [
-        "要安装这个整合包吗？",                  // zh_cn
-        "要安裝這個整合包嗎？",                  // zh_tw
-        "このMODパックをインストールしますか？", // ja_jp
-        "이 모드팩을 설치할까요?",               // ko_kr
-        "Dieses Modpack installieren?",          // de_de
-        "Installer ce modpack ?",                // fr_fr
-        "¿Instalar este modpack?",               // es_es
-        "Instalar este modpack?",                // pt_br
-        "Установить этот модпак?",               // ru_ru
-        "Bu mod paketi kurulsun mu?",            // tr_tr
-        "Zainstalować ten modpack?",             // pl_pl
-        "Install this modpack?",                 // en_us
-    ];
-
-    pub fn instance_name() -> &'static str {
-        pick(&TABLE_INSTANCE_NAME, active())
-    }
-
-    pub fn instance_name_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTANCE_NAME, lang)
-    }
-
-    static TABLE_INSTANCE_NAME: [&str; Lang::COUNT] = [
-        "实例名称",               // zh_cn
-        "實例名稱",               // zh_tw
-        "インスタンス名",         // ja_jp
-        "인스턴스 이름",          // ko_kr
-        "Instanzname",            // de_de
-        "Nom de l'instance",      // fr_fr
-        "Nombre de la instancia", // es_es
-        "Nome da instância",      // pt_br
-        "Имя экземпляра",         // ru_ru
-        "Örnek adı",              // tr_tr
-        "Nazwa instancji",        // pl_pl
-        "Instance name",          // en_us
-    ];
-
-    pub fn retry() -> &'static str {
-        pick(&TABLE_RETRY, active())
-    }
-
-    pub fn retry_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RETRY, lang)
-    }
-
-    static TABLE_RETRY: [&str; Lang::COUNT] = [
-        "重试",             // zh_cn
-        "重試",             // zh_tw
-        "再試行",           // ja_jp
-        "다시 시도",        // ko_kr
-        "Erneut versuchen", // de_de
-        "Réessayer",        // fr_fr
-        "Reintentar",       // es_es
-        "Tentar novamente", // pt_br
-        "Повторить",        // ru_ru
-        "Yeniden dene",     // tr_tr
-        "Spróbuj ponownie", // pl_pl
-        "Retry",            // en_us
-    ];
-
-    pub fn some_modpack_files_cannot_be_downloaded_automatically() -> &'static str {
-        pick(
-            &TABLE_SOME_MODPACK_FILES_CANNOT_BE_DOWNLOADED_AUTOMATICALLY,
-            active(),
-        )
-    }
-
-    pub fn some_modpack_files_cannot_be_downloaded_automatically_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_SOME_MODPACK_FILES_CANNOT_BE_DOWNLOADED_AUTOMATICALLY,
-            lang,
-        )
-    }
-
-    static TABLE_SOME_MODPACK_FILES_CANNOT_BE_DOWNLOADED_AUTOMATICALLY: [&str; Lang::COUNT] = [
-        "部分整合包文件无法自动下载",                          // zh_cn
-        "部分整合包檔案無法自動下載",                          // zh_tw
-        "一部のMODパックファイルを自動ダウンロードできません", // ja_jp
-        "일부 모드팩 파일을 자동으로 다운로드할 수 없습니다",  // ko_kr
-        "Einige Modpack-Dateien können nicht automatisch heruntergeladen werden", // de_de
-        "Certains fichiers du modpack ne peuvent pas être téléchargés automatiquement", // fr_fr
-        "Algunos archivos del modpack no se pueden descargar automáticamente", // es_es
-        "Alguns arquivos do modpack não podem ser baixados automaticamente", // pt_br
-        "Некоторые файлы модпака не удаётся скачать автоматически", // ru_ru
-        "Bazı mod paketi dosyaları otomatik olarak indirilemiyor", // tr_tr
-        "Niektórych plików modpacka nie można pobrać automatycznie", // pl_pl
-        "Some modpack files cannot be downloaded automatically", // en_us
-    ];
-
-    pub fn the_modpack_s_file_list_could_not_be_fetched_check_your_connection_then_retry()
-    -> &'static str {
-        pick(
-            &TABLE_THE_MODPACK_S_FILE_LIST_COULD_NOT_BE_FETCHED_CHECK_YOUR_CONNECTION_THEN_RETRY,
-            active(),
-        )
-    }
-
-    pub fn the_modpack_s_file_list_could_not_be_fetched_check_your_connection_then_retry_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_THE_MODPACK_S_FILE_LIST_COULD_NOT_BE_FETCHED_CHECK_YOUR_CONNECTION_THEN_RETRY,
-            lang,
-        )
-    }
-
-    static TABLE_THE_MODPACK_S_FILE_LIST_COULD_NOT_BE_FETCHED_CHECK_YOUR_CONNECTION_THEN_RETRY:
-        [&str; Lang::COUNT] = [
-        "无法获取整合包的文件列表。请检查网络连接后重试。", // zh_cn
-        "無法取得整合包的檔案清單。請檢查網路連線後重試。", // zh_tw
-        "MODパックのファイル一覧を取得できませんでした。接続を確認してから再試行してください。", // ja_jp
-        "모드팩 파일 목록을 가져올 수 없습니다. 연결을 확인한 후 다시 시도하세요.", // ko_kr
-        "Die Dateiliste des Modpacks konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.", // de_de
-        "La liste des fichiers du modpack n'a pas pu être récupérée. Vérifiez votre connexion, puis réessayez.", // fr_fr
-        "No se pudo obtener la lista de archivos del modpack. Comprueba tu conexión y vuelve a intentarlo.", // es_es
-        "Não foi possível obter a lista de arquivos do modpack. Verifique sua conexão e tente novamente.", // pt_br
-        "Не удалось получить список файлов модпака. Проверьте соединение и повторите попытку.", // ru_ru
-        "Mod paketinin dosya listesi alınamadı. Bağlantınızı kontrol edip yeniden deneyin.", // tr_tr
-        "Nie udało się pobrać listy plików modpacka. Sprawdź połączenie i spróbuj ponownie.", // pl_pl
-        "The modpack's file list could not be fetched. Check your connection, then retry.", // en_us
-    ];
-
-    pub fn the_pack_lists_files_the_launcher_could_not_resolve_continue_without_them_or_cancel_and_download_them_manually()
-    -> &'static str {
-        pick(&TABLE_THE_PACK_LISTS_FILES_THE_LAUNCHER_COULD_NOT_RESOLVE_CONTINUE_WITHOUT_THEM_OR_CANCEL_AND_DOWNLOAD_THEM_MANUALLY, active())
-    }
-
-    pub fn the_pack_lists_files_the_launcher_could_not_resolve_continue_without_them_or_cancel_and_download_them_manually_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_THE_PACK_LISTS_FILES_THE_LAUNCHER_COULD_NOT_RESOLVE_CONTINUE_WITHOUT_THEM_OR_CANCEL_AND_DOWNLOAD_THEM_MANUALLY, lang)
-    }
-
-    static TABLE_THE_PACK_LISTS_FILES_THE_LAUNCHER_COULD_NOT_RESOLVE_CONTINUE_WITHOUT_THEM_OR_CANCEL_AND_DOWNLOAD_THEM_MANUALLY: [&str; Lang::COUNT] = [
-        "整合包列出了启动器无法解析的文件。你可以不带这些文件继续，或取消后手动下载。", // zh_cn
-        "整合包列出了啟動器無法解析的檔案。你可以不帶這些檔案繼續，或取消後手動下載。", // zh_tw
-        "MODパックに、ランチャーが解決できないファイルが含まれています。これらを含めずに続行するか、キャンセルして手動でダウンロードしてください。", // ja_jp
-        "모드팩에 런처가 확인할 수 없는 파일이 있습니다. 이 파일 없이 계속하거나 취소하고 직접 다운로드하세요.", // ko_kr
-        "Das Modpack nennt Dateien, die der Launcher nicht auflösen konnte. Fahre ohne sie fort oder brich ab und lade sie manuell herunter.", // de_de
-        "Le modpack répertorie des fichiers que le lanceur n'a pas pu résoudre. Continuez sans eux ou annulez et téléchargez-les manuellement.", // fr_fr
-        "El modpack incluye archivos que el launcher no pudo resolver. Continúa sin ellos o cancela y descárgalos manualmente.", // es_es
-        "O modpack lista arquivos que o launcher não conseguiu resolver. Continue sem eles ou cancele e baixe-os manualmente.", // pt_br
-        "Модпак содержит файлы, которые лаунчер не смог определить. Продолжите без них или отмените и скачайте их вручную.", // ru_ru
-        "Mod paketi, başlatıcının çözümleyemediği dosyalar içeriyor. Bunlar olmadan devam edin veya iptal edip elle indirin.", // tr_tr
-        "Modpack zawiera pliki, których launcher nie mógł rozpoznać. Kontynuuj bez nich lub anuluj i pobierz je ręcznie.", // pl_pl
-        "The pack lists files the launcher could not resolve. Continue without them, or cancel and download them manually.", // en_us
-    ];
-}
-
 /// LicensesDialog strings.
 pub mod licenses_dialog {
     use super::super::{Lang, active, pick};
 
     pub fn license_not_declared() -> &'static str {
         pick(&TABLE_LICENSE_NOT_DECLARED, active())
-    }
-
-    pub fn license_not_declared_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LICENSE_NOT_DECLARED, lang)
     }
 
     static TABLE_LICENSE_NOT_DECLARED: [&str; Lang::COUNT] = [
@@ -947,178 +479,6 @@ pub mod licenses_dialog {
         "Nie zadeklarowano licencji", // pl_pl
         "License not declared",       // en_us
     ];
-
-    pub fn open_source_projects() -> &'static str {
-        pick(&TABLE_OPEN_SOURCE_PROJECTS, active())
-    }
-
-    pub fn open_source_projects_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_SOURCE_PROJECTS, lang)
-    }
-
-    static TABLE_OPEN_SOURCE_PROJECTS: [&str; Lang::COUNT] = [
-        "开源项目",                          // zh_cn
-        "開源專案",                          // zh_tw
-        "オープンソースプロジェクト",        // ja_jp
-        "오픈 소스 프로젝트",                // ko_kr
-        "Open-Source-Projekte",              // de_de
-        "Projets open source",               // fr_fr
-        "Proyectos de código abierto",       // es_es
-        "Projetos de código aberto",         // pt_br
-        "Проекты с открытым исходным кодом", // ru_ru
-        "Açık kaynak projeler",              // tr_tr
-        "Projekty open source",              // pl_pl
-        "Open source projects",              // en_us
-    ];
-}
-
-/// ModInstall strings.
-pub mod mod_install {
-    use super::super::{Lang, active, pick};
-
-    pub fn cancel() -> &'static str {
-        pick(&TABLE_CANCEL, active())
-    }
-
-    pub fn cancel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL, lang)
-    }
-
-    static TABLE_CANCEL: [&str; Lang::COUNT] = [
-        "取消",       // zh_cn
-        "取消",       // zh_tw
-        "キャンセル", // ja_jp
-        "취소",       // ko_kr
-        "Abbrechen",  // de_de
-        "Annuler",    // fr_fr
-        "Cancelar",   // es_es
-        "Cancelar",   // pt_br
-        "Отмена",     // ru_ru
-        "İptal",      // tr_tr
-        "Anuluj",     // pl_pl
-        "Cancel",     // en_us
-    ];
-
-    pub fn install() -> &'static str {
-        pick(&TABLE_INSTALL, active())
-    }
-
-    pub fn install_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALL, lang)
-    }
-
-    static TABLE_INSTALL: [&str; Lang::COUNT] = [
-        "安装",         // zh_cn
-        "安裝",         // zh_tw
-        "インストール", // ja_jp
-        "설치",         // ko_kr
-        "Installieren", // de_de
-        "Installer",    // fr_fr
-        "Instalar",     // es_es
-        "Instalar",     // pt_br
-        "Установить",   // ru_ru
-        "Kur",          // tr_tr
-        "Zainstaluj",   // pl_pl
-        "Install",      // en_us
-    ];
-
-    pub fn install_these_mods() -> &'static str {
-        pick(&TABLE_INSTALL_THESE_MODS, active())
-    }
-
-    pub fn install_these_mods_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALL_THESE_MODS, lang)
-    }
-
-    static TABLE_INSTALL_THESE_MODS: [&str; Lang::COUNT] = [
-        "要安装这些 Mod 吗？",                 // zh_cn
-        "要安裝這些 Mod 嗎？",                 // zh_tw
-        "これらのMODをインストールしますか？", // ja_jp
-        "이 모드들을 설치할까요?",             // ko_kr
-        "Diese Mods installieren?",            // de_de
-        "Installer ces mods ?",                // fr_fr
-        "¿Instalar estos mods?",               // es_es
-        "Instalar estes mods?",                // pt_br
-        "Установить эти моды?",                // ru_ru
-        "Bu modlar kurulsun mu?",              // tr_tr
-        "Zainstalować te mody?",               // pl_pl
-        "Install these mods?",                 // en_us
-    ];
-
-    pub fn install_this_mod() -> &'static str {
-        pick(&TABLE_INSTALL_THIS_MOD, active())
-    }
-
-    pub fn install_this_mod_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTALL_THIS_MOD, lang)
-    }
-
-    static TABLE_INSTALL_THIS_MOD: [&str; Lang::COUNT] = [
-        "要安装这个 Mod 吗？",             // zh_cn
-        "要安裝這個 Mod 嗎？",             // zh_tw
-        "このMODをインストールしますか？", // ja_jp
-        "이 모드를 설치할까요?",           // ko_kr
-        "Diesen Mod installieren?",        // de_de
-        "Installer ce mod ?",              // fr_fr
-        "¿Instalar este mod?",             // es_es
-        "Instalar este mod?",              // pt_br
-        "Установить этот мод?",            // ru_ru
-        "Bu mod kurulsun mu?",             // tr_tr
-        "Zainstalować ten mod?",           // pl_pl
-        "Install this mod?",               // en_us
-    ];
-
-    pub fn instance() -> &'static str {
-        pick(&TABLE_INSTANCE, active())
-    }
-
-    pub fn instance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTANCE, lang)
-    }
-
-    static TABLE_INSTANCE: [&str; Lang::COUNT] = [
-        "实例",         // zh_cn
-        "實例",         // zh_tw
-        "インスタンス", // ja_jp
-        "인스턴스",     // ko_kr
-        "Instanz",      // de_de
-        "Instance",     // fr_fr
-        "Instancia",    // es_es
-        "Instância",    // pt_br
-        "Экземпляр",    // ru_ru
-        "Örnek",        // tr_tr
-        "Instancja",    // pl_pl
-        "Instance",     // en_us
-    ];
-
-    pub fn the_files_are_copied_into_this_instance_s_mods_folder() -> &'static str {
-        pick(
-            &TABLE_THE_FILES_ARE_COPIED_INTO_THIS_INSTANCE_S_MODS_FOLDER,
-            active(),
-        )
-    }
-
-    pub fn the_files_are_copied_into_this_instance_s_mods_folder_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_THE_FILES_ARE_COPIED_INTO_THIS_INSTANCE_S_MODS_FOLDER,
-            lang,
-        )
-    }
-
-    static TABLE_THE_FILES_ARE_COPIED_INTO_THIS_INSTANCE_S_MODS_FOLDER: [&str; Lang::COUNT] = [
-        "文件将被复制到该实例的 mods 文件夹。", // zh_cn
-        "檔案將被複製到該實例的 mods 資料夾。", // zh_tw
-        "ファイルはこのインスタンスの mods フォルダーにコピーされます。", // ja_jp
-        "파일이 이 인스턴스의 mods 폴더로 복사됩니다.", // ko_kr
-        "Die Dateien werden in den mods-Ordner dieser Instanz kopiert.", // de_de
-        "Les fichiers sont copiés dans le dossier mods de cette instance.", // fr_fr
-        "Los archivos se copian en la carpeta mods de esta instancia.", // es_es
-        "Os arquivos são copiados para a pasta mods desta instância.", // pt_br
-        "Файлы будут скопированы в папку mods этого экземпляра.", // ru_ru
-        "Dosyalar bu örneğin mods klasörüne kopyalanır.", // tr_tr
-        "Pliki zostaną skopiowane do folderu mods tej instancji.", // pl_pl
-        "The files are copied into this instance's mods folder.", // en_us
-    ];
 }
 
 /// RestartRequired strings.
@@ -1127,10 +487,6 @@ pub mod restart_required {
 
     pub fn later() -> &'static str {
         pick(&TABLE_LATER, active())
-    }
-
-    pub fn later_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LATER, lang)
     }
 
     static TABLE_LATER: [&str; Lang::COUNT] = [
@@ -1152,10 +508,6 @@ pub mod restart_required {
         pick(&TABLE_RESTART_NOW, active())
     }
 
-    pub fn restart_now_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RESTART_NOW, lang)
-    }
-
     static TABLE_RESTART_NOW: [&str; Lang::COUNT] = [
         "立即重启",               // zh_cn
         "立即重新啟動",           // zh_tw
@@ -1173,10 +525,6 @@ pub mod restart_required {
 
     pub fn restart_required() -> &'static str {
         pick(&TABLE_RESTART_REQUIRED, active())
-    }
-
-    pub fn restart_required_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RESTART_REQUIRED, lang)
     }
 
     static TABLE_RESTART_REQUIRED: [&str; Lang::COUNT] = [
@@ -1198,15 +546,6 @@ pub mod restart_required {
         pick(
             &TABLE_THE_LAUNCHER_MUST_RESTART_BEFORE_THE_NEW_STORAGE_LOCATION_IS_USED,
             active(),
-        )
-    }
-
-    pub fn the_launcher_must_restart_before_the_new_storage_location_is_used_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_THE_LAUNCHER_MUST_RESTART_BEFORE_THE_NEW_STORAGE_LOCATION_IS_USED,
-            lang,
         )
     }
 

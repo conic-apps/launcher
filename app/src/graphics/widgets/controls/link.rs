@@ -26,7 +26,6 @@ pub struct Link<'a, Message, Renderer>
 where
     Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font>,
 {
-    tokens: Tokens,
     text: Cow<'a, str>,
     size: f32,
     font: Font,
@@ -49,7 +48,6 @@ where
         let color = tokens.blue;
 
         Self {
-            tokens,
             text: text.clone(),
             size,
             font,
@@ -355,23 +353,5 @@ where
 {
     fn from(link: Link<'a, Message, Renderer>) -> Self {
         Self::new(link)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Theme};
-
-    use super::Link;
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn a_link_builds_with_an_icon() {
-        let link: Element<'_, (), Theme> = Link::new(Tokens::default(), "View on wiki")
-            .icon("open-outline")
-            .on_press(())
-            .into();
-
-        let _ = link;
     }
 }

@@ -240,27 +240,6 @@ impl DetailPill {
         self
     }
 
-    #[cfg(test)]
-    fn face(&self) -> (&'static str, f32, &'static str) {
-        match self.kind {
-            DetailsActionKind::Cancel => (
-                "xmark",
-                CANCEL_ICON,
-                crate::localization::content::details_panel::cancel(),
-            ),
-            DetailsActionKind::Installed => (
-                "checkmark-outline",
-                INSTALLED_ICON,
-                crate::localization::content::details_panel::downloaded(),
-            ),
-            DetailsActionKind::Download | DetailsActionKind::Checking => (
-                "download",
-                FACE_ICON,
-                crate::localization::content::details_panel::download(),
-            ),
-        }
-    }
-
     pub fn view(self) -> Element<'static, Message> {
         let tokens = self.tokens;
         let (glyph, size, label, fill, hover_fill) = match self.kind {
@@ -1607,28 +1586,8 @@ fn with_alpha(mut color: Color, alpha: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{DetailBody, DetailPanel, DetailPill, DetailsActionKind, Message, MetadataEntry};
+    use super::{DetailBody, DetailsActionKind};
     use crate::graphics::Tokens;
-    use crate::overlays::content::model::{Platform, RemoteKind};
-
-    #[test]
-    fn a_metadata_entry_is_one_twenty_pixel_line() {
-        let entry = MetadataEntry::new(Tokens::default())
-            .icon("download")
-            .text("1.2M");
-        let view: Element<'_, Message, Theme> = entry.view();
-        assert_eq!(view.as_widget().size_hint().height, Length::Fixed(20.0));
-    }
-
-    #[test]
-    fn the_pill_is_thirty_four_pixels_of_the_face_its_kind_names() {
-        let pill = DetailPill::new(Tokens::default()).kind(DetailsActionKind::Cancel);
-        assert_eq!(pill.face().0, "xmark");
-        let view: Element<'_, Message, Theme> = pill.view();
-        assert_eq!(view.as_widget().size_hint().height, Length::Fixed(34.0));
-    }
 
     #[test]
     fn a_pack_only_ever_downloads_or_cancels() {
@@ -1648,79 +1607,5 @@ mod tests {
 
         let done = DetailBody::new(Tokens::default()).installed(true);
         assert_eq!(done.action(), DetailsActionKind::Installed);
-    }
-
-    #[test]
-    fn an_installed_mod_renders_controls_in_all_states() {
-        let installed: Element<'_, Message, Theme> = DetailBody::new(Tokens::default())
-            .remote_kind(RemoteKind::Mods)
-            .title("Sodium")
-            .installed(true)
-            .installed_version("0.6.5")
-            .installed_file_name("sodium-0.6.5.jar")
-            .upgrade_version(Some("0.6.8".into()))
-            .view();
-        assert_eq!(installed.as_widget().size_hint().height, Length::Fill);
-
-        let disabled: Element<'_, Message, Theme> = DetailBody::new(Tokens::default())
-            .remote_kind(RemoteKind::Mods)
-            .title("Sodium")
-            .installed(true)
-            .mod_disabled(true)
-            .local_only(true)
-            .view();
-        assert_eq!(disabled.as_widget().size_hint().height, Length::Fill);
-    }
-
-    #[test]
-    fn the_body_fills_the_panel_a_loading_one_included() {
-        let loading: Element<'_, Message, Theme> = DetailBody::new(Tokens::default())
-            .remote_kind(RemoteKind::Packs)
-            .loading(true)
-            .title("Modpack info")
-            .view();
-        assert_eq!(loading.as_widget().size_hint().width, Length::Fill);
-
-        let body: Element<'_, Message, Theme> = DetailBody::new(Tokens::default()).view();
-        assert_eq!(body.as_widget().size_hint().height, Length::Fill);
-
-        let icon_loading: Element<'_, Message, Theme> =
-            DetailBody::new(Tokens::default()).icon_loading(true).view();
-        assert_eq!(icon_loading.as_widget().size_hint().height, Length::Fill);
-
-        let shots = [super::DetailShot {
-            url: "https://example.invalid/shot.png".into(),
-            image: None,
-            ratio: 16.0 / 9.0,
-        }];
-        let with_loading_gallery: Element<'_, Message, Theme> =
-            DetailBody::new(Tokens::default()).gallery(&shots).view();
-        assert_eq!(
-            with_loading_gallery.as_widget().size_hint().height,
-            Length::Fill
-        );
-    }
-
-    #[test]
-    fn a_closed_panel_draws_nothing_and_an_open_one_takes_the_window() {
-        let body: Element<'_, Message, Theme> = DetailBody::new(Tokens::default()).view();
-        let closed: Element<'_, Message, Theme> = DetailPanel::new(Tokens::default(), body)
-            .open(false)
-            .window_size(iced::Size::new(1280.0, 720.0))
-            .view();
-        assert_eq!(
-            closed.as_widget().size_hint(),
-            iced::Size::new(Length::Fill, Length::Fill)
-        );
-
-        let body: Element<'_, Message, Theme> = DetailBody::new(Tokens::default()).view();
-        let open: Element<'_, Message, Theme> = DetailPanel::new(Tokens::default(), body)
-            .open(true)
-            .window_size(iced::Size::new(1280.0, 720.0))
-            .view();
-        assert_eq!(
-            open.as_widget().size_hint(),
-            iced::Size::new(Length::Fill, Length::Fill)
-        );
     }
 }

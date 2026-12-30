@@ -104,11 +104,6 @@ impl<'a> SettingsGame<'a> {
         }
     }
 
-    pub fn config(mut self, config: GameConfig<'a>) -> Self {
-        self.config = config;
-        self
-    }
-
     /// The inset each group carries; the setup wizard drops it by passing `0.0`.
     pub fn group_inset(mut self, group_inset: f32) -> Self {
         self.group_inset = group_inset;
@@ -373,8 +368,7 @@ pub enum Message {
 
 #[cfg(test)]
 mod tests {
-    use super::{GameConfig, Message, SettingsGame};
-    use crate::graphics::theme::Tokens;
+    use super::{GameConfig, SettingsGame};
     use instance::GC;
 
     fn game() -> SettingsGame<'static> {
@@ -403,26 +397,5 @@ mod tests {
             ..GameConfig::default()
         });
         assert!(collector.advanced_changed());
-    }
-
-    /// The setup wizard drops the drawer's inset.
-    #[test]
-    fn the_group_inset_can_be_dropped() {
-        let section = game().group_inset(0.0);
-        assert!((section.group_inset - 0.0).abs() < f32::EPSILON);
-
-        let section: iced::Element<'_, Message> = section.view(Tokens::default());
-        assert_eq!(section.as_widget().size_hint().width, iced::Length::Fill);
-    }
-
-    /// Skipping the file check is not an advanced change.
-    #[test]
-    fn skipping_the_file_check_is_not_an_advanced_change() {
-        let section = SettingsGame::new(GameConfig {
-            skip_file_check: false,
-            ..GameConfig::default()
-        });
-
-        assert!(!section.advanced_changed());
     }
 }

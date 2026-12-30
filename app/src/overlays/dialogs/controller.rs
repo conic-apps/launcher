@@ -16,8 +16,6 @@
 //! show the list can reload; deleting an account reports through
 //! [`accounts::update`], which already rebuilds the projection.
 
-#![allow(dead_code)]
-
 use crate::localization::dialogs::confirm_delete_instance;
 use crate::overlays::dialogs::confirm_cancel_task::{
     ConfirmCancelTask, Message as CancelTaskMessage,
@@ -48,7 +46,6 @@ use instance::Instance;
 use shared::task::TaskId;
 use uuid::Uuid;
 
-use crate::screens::Screen;
 use crate::services::accounts;
 use crate::shared::{Dialog, Shared};
 
@@ -144,7 +141,7 @@ impl DialogState {
         let tokens = shared.tokens;
 
         match dialog {
-            Dialog::ConfirmDeleteInstance | Dialog::DeleteInstance => {
+            Dialog::ConfirmDeleteInstance => {
                 let delete_body = ConfirmDeleteBody::new()
                     .warning(confirm_delete_instance::confirm_delete_instance())
                     .name(&self.delete_instance.name)
@@ -251,7 +248,7 @@ impl DialogState {
             Some(Dialog::ConfirmCancelTask) => {
                 self.update(Message::CancelTask(CancelTaskMessage::Cancel), shared)
             }
-            Some(Dialog::ConfirmDeleteInstance) | Some(Dialog::DeleteInstance) => self.update(
+            Some(Dialog::ConfirmDeleteInstance) => self.update(
                 Message::DeleteInstance(DeleteInstanceMessage::Cancel),
                 shared,
             ),
@@ -397,24 +394,6 @@ impl DialogState {
                 }
             }
         }
-    }
-
-    /// Whether the window must stay open for the prompt.
-    ///
-    /// Closing on the launch screen would abandon an install, a download or a
-    /// launch, so that is the one place the prompt is raised; a request while it
-    /// is already up is the exit's own close, and it must not ask twice.
-    pub fn close_requested(&mut self, shared: &mut Shared) -> bool {
-        if shared.dialogs.open == Some(Dialog::ConfirmQuitApp) {
-            return false;
-        }
-        if shared.navigation.current != Screen::Launch {
-            return false;
-        }
-
-        shared.dialogs.confirm_quit();
-
-        true
     }
 
     /// Raises the cancel prompt for a task that has run long enough to ask;
@@ -608,7 +587,6 @@ pub fn is_confirmation(dialog: Dialog) -> bool {
             | Dialog::ConfirmStopGame
             | Dialog::ConfirmCancelTask
             | Dialog::ConfirmDeleteInstance
-            | Dialog::DeleteInstance
             | Dialog::DeleteSave
             | Dialog::DeleteAccount
             | Dialog::RestartRequired
@@ -691,148 +669,10 @@ pub(crate) fn decode_background(path: &std::path::Path) -> Option<Handle> {
     Some(Handle::from_rgba(width, height, rgba.into_raw()))
 }
 
-/// The mod loader's display name, empty for a vanilla instance, which the card
-/// draws as "Vanilla".
-pub(crate) fn loader_name(instance: &Instance) -> String {
-    instance
-        .config
-        .runtime
-        .mod_loader_type
-        .as_ref()
-        .map(ToString::to_string)
-        .unwrap_or_default()
-}
-
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-
-impl Overlays {
-    pub(crate) fn crash_message(
-        &mut self,
-        inner: crate::overlays::crash::controller::Message,
-        _cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        self.crash
-            .update(inner)
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::Crash(inner)))
-    }
-
-    pub(crate) fn dialogs_message(
-        &mut self,
-        inner: crate::overlays::dialogs::controller::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let deleted = matches!(
-            &inner,
-            crate::overlays::dialogs::controller::Message::InstanceDeleted(Ok(()))
-        );
-        let stop_task = match &inner {
-            crate::overlays::dialogs::controller::Message::StopTask(id) => Some(*id),
-            _ => None,
-        };
-        let save_deleted = matches!(
-            &inner,
-            crate::overlays::dialogs::controller::Message::SaveDeleted(Ok(()))
-        );
-        let task = self
-            .dialogs
-            .update(inner, &mut *cx.shared)
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::Dialogs(inner)));
-        if let Some(id) = stop_task {
-            cx.services.centre.cancel_now(id);
-        }
-
-        let mut follow = Vec::new();
-        if deleted {
-            follow.push(cx.screens.reload_instances());
-        }
-        if save_deleted {
-            let instance = self.content.current_instance().to_owned();
-            let mut content = std::mem::take(&mut self.content);
-            let refresh =
-                content.refresh(&instance, crate::overlays::content::controller::Grid::Saves);
-            self.content = content;
-            follow
-                .push(refresh.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner))));
-            cx.screens.invalidate_quick_join(&instance);
-            follow.push(cx.screens.refresh_quick_join());
-        }
-
-        if follow.is_empty() {
-            task
-        } else {
-            follow.push(task);
-            Task::batch(follow)
-        }
-    }
-
-    pub(crate) fn dialog_confirm(&mut self, cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
-        if self.content.incompatible_confirm_open() {
-            return self.content_message(
-                crate::overlays::content::controller::Message::ConfirmIncompatible,
-                cx,
-            );
-        }
-
-        self.dialogs
-            .confirm_current(&mut *cx.shared)
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::Dialogs(inner)))
-    }
-
-    pub(crate) fn dialog_shortcut(
-        &mut self,
-        index: usize,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        if self.content.incompatible_confirm_open() {
-            return match index {
-                1 => self.content_message(
-                    crate::overlays::content::controller::Message::ConfirmIncompatible,
-                    cx,
-                ),
-                2 => self.content_message(
-                    crate::overlays::content::controller::Message::CancelIncompatible,
-                    cx,
-                ),
-                _ => Task::none(),
-            };
-        }
-
-        self.dialogs
-            .shortcut(index, &mut *cx.shared)
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::Dialogs(inner)))
-    }
-
-    pub(crate) fn dialog_leave_settled(
-        &mut self,
-        generation: u64,
-        _cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        self.dialogs.settle_leave(generation);
-
-        Task::none()
-    }
-
-    pub(crate) fn open_delete_instance(
-        &mut self,
-        instance: Option<Box<instance::Instance>>,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        match instance {
-            Some(instance) => self
-                .dialogs
-                .open_delete_instance(&mut *cx.shared, &instance)
-                .map(|inner| ShellMessage::Overlays(OverlayMessage::Dialogs(inner))),
-            None => Task::none(),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::Screen;
     use instance::{InstanceConfig, InstanceRuntime};
 
     fn shared() -> Shared {
@@ -852,24 +692,6 @@ mod tests {
             },
             ..Instance::default()
         }
-    }
-
-    #[test]
-    fn the_close_request_asks_only_while_a_launch_would_be_abandoned() {
-        let mut shared = shared();
-        let mut dialogs = DialogState::new();
-
-        // The game screen closes at once: nothing is running there.
-        assert!(!dialogs.close_requested(&mut shared));
-        assert!(!shared.dialogs.any());
-
-        shared.navigation.navigate(Screen::Launch);
-
-        assert!(dialogs.close_requested(&mut shared));
-        assert_eq!(shared.dialogs.open, Some(Dialog::ConfirmQuitApp));
-        // The exit's own close comes back through the same request and must not
-        // ask a second time.
-        assert!(!dialogs.close_requested(&mut shared));
     }
 
     #[test]
@@ -1065,24 +887,10 @@ mod tests {
         let generation = dialogs.begin_leave(Dialog::ConfirmCancelTask);
         shared.dialogs.close();
 
-        let view = dialogs.view(&shared);
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
-        drop(view);
-
         // A newer close's timer must not unmount the dialog it did not start.
         dialogs.settle_leave(generation.wrapping_add(1));
         assert!(dialogs.leaving.is_some());
         dialogs.settle_leave(generation);
         assert!(dialogs.leaving.is_none());
-    }
-
-    #[test]
-    fn the_layer_draws_a_full_window() {
-        let shared = shared();
-        let dialogs = DialogState::new();
-
-        let view = dialogs.view(&shared);
-
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
     }
 }

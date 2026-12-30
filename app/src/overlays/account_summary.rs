@@ -18,10 +18,10 @@ use iced::{
 
 use crate::graphics::color_mix;
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::PressableFill;
 use crate::graphics::widgets::Reveal;
 use crate::graphics::widgets::{AccountAvatar, AccountKind, AppIcon, ScrollView};
 use crate::localization::account::account_summary;
-use crate::overlays::pressable_fill::PressableFill;
 use iced::widget::Animate;
 
 const PANEL_WIDTH: f32 = 320.0;
@@ -75,9 +75,7 @@ const SECTION_ALPHA: f32 = 0.5;
 
 /// The sentences the card and the rows share.
 pub mod summary_text {
-    use super::year_month_day;
     use crate::graphics::widgets::AccountKind;
-    use crate::services::accounts::RefreshKind;
 
     /// A Yggdrasil account is named by its server once the API has answered,
     /// because that is what tells two of them apart.
@@ -93,16 +91,6 @@ pub mod summary_text {
             AccountKind::Offline => {
                 crate::localization::account::account_summary::offline_account().to_owned()
             }
-        }
-    }
-
-    /// The last token refresh sentence.
-    pub fn refreshed(kind: RefreshKind, year: i32, month: i32, day: i32) -> String {
-        if kind == RefreshKind::YearMonthDay {
-            crate::localization::account::account_summary::refreshed()
-                .replace("{}", &year_month_day(month, day, year))
-        } else {
-            crate::localization::account::account_summary::never_refreshed().to_owned()
         }
     }
 }
@@ -541,7 +529,7 @@ pub fn from_shared(
         .collect();
 
     AccountSummary::new()
-        .top(crate::screens::game::TITLE_BAR_HEIGHT)
+        .top(crate::window::title_bar::HEIGHT)
         .window_size(shared.window_size)
         .visible(open)
         .has_account(accounts.has_account())
@@ -627,118 +615,15 @@ fn kind_text(
         .into()
 }
 
-fn year_month_day(month: i32, day: i32, year: i32) -> String {
-    format!("{month}/{day}/{year}")
-}
-
 fn fade(mut color: Color, factor: f32) -> Color {
     color.a *= factor;
     color
 }
 
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-use iced::Task;
-
-impl Overlays {
-    /// The account chip's menu: navigation between the account panels, choosing
-    /// another current account, and the add-account overlay.
-    pub(crate) fn account_summary(
-        &mut self,
-        message: crate::overlays::account_summary::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        use crate::overlays::account_summary::Message as Menu;
-
-        match message {
-            Menu::Close => {
-                self.account_panels.summary_open = false;
-
-                Task::none()
-            }
-            Menu::Details => {
-                self.account_panels.summary_open = false;
-                self.account_panels.details_open = true;
-
-                let task = self.account_panels.details.open(&mut *cx.shared);
-
-                task.map(|inner| ShellMessage::Overlays(OverlayMessage::Details(inner)))
-            }
-            Menu::SelectAccount(key) => {
-                self.account_panels.summary_open = false;
-                self.account_panels.pending_selection = Some(key);
-
-                Task::none()
-            }
-            Menu::AddAccount => self.open_account_add(cx),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Size, Theme};
-
-    use super::{
-        AccountSummary, CurrentAccountCard, Message, SummaryAccount, SummaryAccountRow,
-        SummaryDetail, summary_text,
-    };
-    use crate::graphics::Tokens;
+    use super::summary_text;
     use crate::graphics::widgets::AccountKind;
-    use crate::services::accounts::RefreshKind;
-
-    #[test]
-    fn a_closed_panel_stays_mounted_for_its_leave() {
-        let closed = AccountSummary::new();
-        let element: Element<'_, Message, Theme> = closed.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, Length::Fill);
-    }
-
-    #[test]
-    fn an_open_panel_builds_with_a_card_and_other_accounts() {
-        let others = [SummaryAccount {
-            key: "offline-2".to_owned(),
-            name: "Second".to_owned(),
-            kind: AccountKind::Offline,
-            auth_server: String::new(),
-            avatar: None,
-        }];
-
-        let panel = AccountSummary::new()
-            .top(36.0)
-            .visible(true)
-            .window_size(Size::new(1280.0, 720.0))
-            .has_account(true)
-            .card(
-                CurrentAccountCard::new()
-                    .name("Conic")
-                    .kind(AccountKind::Microsoft)
-                    .uuid("0000"),
-            )
-            .others(others.to_vec());
-
-        let element: Element<'_, Message, Theme> = panel.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, Length::Fill);
-    }
-
-    #[test]
-    fn the_parts_build_on_their_own() {
-        let detail: Element<'_, Message, Theme> =
-            SummaryDetail::new("time", "5/20/2026").view(Tokens::default());
-        assert_eq!(detail.as_widget().size_hint().height, Length::Fixed(16.0));
-
-        let account = SummaryAccount {
-            key: "offline-2".to_owned(),
-            name: "Second".to_owned(),
-            kind: AccountKind::Offline,
-            auth_server: String::new(),
-            avatar: None,
-        };
-        let row = SummaryAccountRow::new(account.clone()).kind_text("Offline");
-        let _: Element<'_, Message, Theme> = row.view(Tokens::default());
-    }
 
     #[test]
     fn the_two_sentences() {
@@ -749,13 +634,5 @@ mod tests {
         );
         assert_eq!(summary_text::kind(AccountKind::Yggdrasil, ""), "Yggdrasil");
         assert_eq!(summary_text::kind(AccountKind::Offline, ""), "Offline");
-        assert_eq!(
-            summary_text::refreshed(RefreshKind::YearMonthDay, 2026, 5, 20),
-            "Refreshed 5/20/2026"
-        );
-        assert_eq!(
-            summary_text::refreshed(RefreshKind::Never, 0, 0, 0),
-            "Never refreshed"
-        );
     }
 }

@@ -75,18 +75,6 @@ const LEAVE_DURATION: Duration = Duration::from_millis(250);
 const SHOW_EASING: Easing = Easing::Custom(spring);
 const LEAVE_EASING: Easing = Easing::Custom(leave);
 
-fn failed_title() -> &'static str {
-    crate::localization::common::empty_state::search_failed_please_try_again()
-}
-
-fn empty_title() -> &'static str {
-    crate::localization::common::empty_state::no_results_match_the_current_filter()
-}
-
-fn retry_label() -> &'static str {
-    crate::localization::common::empty_state::click_here_to_retry()
-}
-
 /// The "nothing here" placeholder, and the failure variant with its retry.
 pub struct EmptyState<'a, Message, Renderer>
 where
@@ -105,24 +93,22 @@ impl<'a, Message, Renderer> EmptyState<'a, Message, Renderer>
 where
     Renderer: iced::advanced::Renderer + iced::advanced::text::Renderer<Font = iced::Font> + 'a,
 {
-    /// `failed` and `description` are arguments rather than builders because
-    /// they decide the body's text widgets, which iced cannot change after
-    /// building. The 64px glyph is the component's own — `about`, or
+    /// `failed`, `title`, and `description` are arguments rather than builders
+    /// because they decide the body's text widgets, which iced cannot change
+    /// after building. The 64px glyph is the component's own — `about`, or
     /// `cloud-offline-outline` on the failure variant.
-    pub fn new(tokens: Tokens, failed: bool, description: impl Into<Cow<'a, str>>) -> Self {
+    pub fn new(
+        tokens: Tokens,
+        failed: bool,
+        title: impl Into<Cow<'a, str>>,
+        description: impl Into<Cow<'a, str>>,
+    ) -> Self {
+        let title = title.into();
         let description = description.into();
 
-        // The description row is the failure variant's retry hint, and otherwise
-        // there only when the caller has something to say.
-        let description = if failed || !description.is_empty() {
-            let label = if failed {
-                Cow::Borrowed(retry_label())
-            } else {
-                description
-            };
-
+        let description = if !description.is_empty() {
             Some(
-                iced::widget::text(label)
+                iced::widget::text(description)
                     .size(Pixels(DESCRIPTION_SIZE))
                     .font(tokens.body_font())
                     .width(Length::Fill)
@@ -140,18 +126,14 @@ where
             show: false,
             block_height: BLOCK_HEIGHT,
             on_retry: None,
-            title: iced::widget::text(if failed {
-                failed_title()
-            } else {
-                empty_title()
-            })
-            .size(Pixels(TITLE_SIZE))
-            .font(tokens.body_font())
-            .width(Length::Fill)
-            .height(Length::Fixed(TITLE_HEIGHT))
-            .align_x(iced::alignment::Horizontal::Center)
-            .wrapping(Wrapping::None)
-            .into(),
+            title: iced::widget::text(title)
+                .size(Pixels(TITLE_SIZE))
+                .font(tokens.body_font())
+                .width(Length::Fill)
+                .height(Length::Fixed(TITLE_HEIGHT))
+                .align_x(iced::alignment::Horizontal::Center)
+                .wrapping(Wrapping::None)
+                .into(),
             description,
         }
     }

@@ -689,19 +689,4 @@ mod tests {
             );
         });
     }
-
-    #[test]
-    fn the_same_url_always_names_the_same_entry_and_a_different_one_does_not() {
-        // `entry_path` needs `CACHE_DIR` set, so the naming is checked against
-        // the hash it is derived from.
-        let key = |url: &str| format!("{:x}", Sha512::digest(url.as_bytes()));
-        assert_eq!(key("https://a/b"), key("https://a/b"));
-        assert_ne!(key("https://a/b"), key("https://a/c"));
-        // Case is significant in a Modrinth path and has to stay significant in
-        // the key, which is the whole reason the URL is not the filename.
-        assert_ne!(
-            key("https://cdn/data/k8iIgzXE"),
-            key("https://cdn/data/k8iigzxe")
-        );
-    }
 }

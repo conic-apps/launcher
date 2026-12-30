@@ -1312,27 +1312,4 @@ mod tests {
             vec![1]
         );
     }
-
-    #[test]
-    fn picker_view_builds_for_loading_and_loaded_states() {
-        let runtime = RuntimeConstraint {
-            instance_name: "Survival".into(),
-            minecraft: Some("1.21.1".into()),
-            loader: Some("fabric".into()),
-        };
-        let versions = sample_versions();
-
-        let loaded = VersionPicker::new(Tokens::default(), &runtime)
-            .visible(true)
-            .versions(&versions)
-            .recommended_id(Some("v2"))
-            .view();
-        assert_eq!(loaded.as_widget().size_hint().width, Length::Fill);
-
-        let loading = VersionPicker::new(Tokens::default(), &runtime)
-            .visible(true)
-            .loading(true)
-            .view();
-        assert_eq!(loading.as_widget().size_hint().height, Length::Fill);
-    }
 }

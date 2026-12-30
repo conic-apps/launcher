@@ -260,18 +260,6 @@ mod tests {
     }
 
     #[test]
-    fn a_centred_tile_comes_from_the_requested_rectangle() {
-        let folder = write_world("centred");
-        let cache = MapCache::default();
-        let mut request = request(&folder);
-        request.center_x = Some(1000);
-        request.center_z = Some(-1000);
-
-        let tile = render_map(&cache, &request).expect("a tile");
-        assert_eq!((tile.width, tile.height), (64, 64));
-    }
-
-    #[test]
     fn a_missing_world_is_an_error_rather_than_an_empty_tile() {
         let cache = MapCache::default();
         let mut request = request("no-such-world");

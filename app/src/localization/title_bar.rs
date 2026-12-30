@@ -12,10 +12,6 @@ pub mod title_bar {
         pick(&TABLE_HOME, active())
     }
 
-    pub fn home_in(lang: Lang) -> &'static str {
-        pick(&TABLE_HOME, lang)
-    }
-
     static TABLE_HOME: [&str; Lang::COUNT] = [
         "主页",          // zh_cn
         "主頁",          // zh_tw
@@ -33,10 +29,6 @@ pub mod title_bar {
 
     pub fn multiplayer() -> &'static str {
         pick(&TABLE_MULTIPLAYER, active())
-    }
-
-    pub fn multiplayer_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MULTIPLAYER, lang)
     }
 
     static TABLE_MULTIPLAYER: [&str; Lang::COUNT] = [
@@ -58,10 +50,6 @@ pub mod title_bar {
         pick(&TABLE_MUSIC, active())
     }
 
-    pub fn music_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MUSIC, lang)
-    }
-
     static TABLE_MUSIC: [&str; Lang::COUNT] = [
         "音乐",    // zh_cn
         "音樂",    // zh_tw
@@ -79,10 +67,6 @@ pub mod title_bar {
 
     pub fn news() -> &'static str {
         pick(&TABLE_NEWS, active())
-    }
-
-    pub fn news_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NEWS, lang)
     }
 
     static TABLE_NEWS: [&str; Lang::COUNT] = [
@@ -104,10 +88,6 @@ pub mod title_bar {
         pick(&TABLE_NOTIFICATIONS, active())
     }
 
-    pub fn notifications_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NOTIFICATIONS, lang)
-    }
-
     static TABLE_NOTIFICATIONS: [&str; Lang::COUNT] = [
         "通知",               // zh_cn
         "通知",               // zh_tw
@@ -127,10 +107,6 @@ pub mod title_bar {
         pick(&TABLE_SETTINGS, active())
     }
 
-    pub fn settings_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SETTINGS, lang)
-    }
-
     static TABLE_SETTINGS: [&str; Lang::COUNT] = [
         "设置",          // zh_cn
         "設定",          // zh_tw
@@ -148,10 +124,6 @@ pub mod title_bar {
 
     pub fn action() -> &'static str {
         pick(&TABLE_ACTION, active())
-    }
-
-    pub fn action_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ACTION, lang)
     }
 
     static TABLE_ACTION: [&str; Lang::COUNT] = [
@@ -178,10 +150,6 @@ pub mod title_bar_account_button {
         pick(&TABLE_NOT_LOGGED_IN, active())
     }
 
-    pub fn not_logged_in_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NOT_LOGGED_IN, lang)
-    }
-
     static TABLE_NOT_LOGGED_IN: [&str; Lang::COUNT] = [
         "未登录",             // zh_cn
         "尚未登入",           // zh_tw
@@ -199,10 +167,6 @@ pub mod title_bar_account_button {
 
     pub fn connecting() -> &'static str {
         pick(&TABLE_CONNECTING, active())
-    }
-
-    pub fn connecting_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONNECTING, lang)
     }
 
     static TABLE_CONNECTING: [&str; Lang::COUNT] = [
@@ -224,10 +188,6 @@ pub mod title_bar_account_button {
         pick(&TABLE_ATTEMPTING_TO_RECONNECT, active())
     }
 
-    pub fn attempting_to_reconnect_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ATTEMPTING_TO_RECONNECT, lang)
-    }
-
     static TABLE_ATTEMPTING_TO_RECONNECT: [&str; Lang::COUNT] = [
         "连接中断，将尝试重新连接...",                              // zh_cn
         "連線中斷，將嘗試重新連線...",                              // zh_tw
@@ -245,10 +205,6 @@ pub mod title_bar_account_button {
 
     pub fn login_expired() -> &'static str {
         pick(&TABLE_LOGIN_EXPIRED, active())
-    }
-
-    pub fn login_expired_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LOGIN_EXPIRED, lang)
     }
 
     static TABLE_LOGIN_EXPIRED: [&str; Lang::COUNT] = [

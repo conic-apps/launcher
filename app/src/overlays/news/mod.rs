@@ -77,19 +77,6 @@ impl Default for NewsCard {
 }
 
 impl NewsCard {
-    /// An empty card outside the window.
-    pub fn new(kind: NewsKind, id: impl Into<String>, title: impl Into<String>) -> Self {
-        Self {
-            y: 0.0,
-            height: 0.0,
-            in_view: true,
-            kind,
-            id: id.into(),
-            title: title.into(),
-            ..Self::default()
-        }
-    }
-
     /// Whether the card opens in the panel rather than in the browser.
     pub fn is_changelog(&self) -> bool {
         self.kind == NewsKind::Changelog
@@ -102,20 +89,4 @@ pub struct NewsChip {
     pub value: String,
     pub text: String,
     pub selected: bool,
-}
-
-impl NewsChip {
-    /// An unselected chip that labels itself from `text`.
-    pub fn new(value: impl Into<String>, text: impl Into<String>) -> Self {
-        Self {
-            value: value.into(),
-            text: text.into(),
-            selected: false,
-        }
-    }
-
-    pub fn selected(mut self, selected: bool) -> Self {
-        self.selected = selected;
-        self
-    }
 }

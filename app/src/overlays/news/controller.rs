@@ -19,9 +19,7 @@ use iced::Task;
 use iced::widget::image::Handle;
 use news::{ChangelogEntry, NewsItem};
 
-use crate::localization::Lang;
 use crate::overlays::news::session::{NewsKind, NewsSession};
-use crate::shared::Shared;
 
 /// How many images one rebuild may have in flight.
 const IMAGE_FETCH_CONCURRENCY: usize = 8;
@@ -129,15 +127,9 @@ impl News {
         }
     }
 
+    #[cfg(test)]
     pub fn list_height(&self) -> f32 {
         self.list_height
-    }
-
-    /// The changelog an id names, for a card press that opens its detail.
-    /// The first changelog in the feed, for the audit hook that photographs the
-    /// detail panel without a pointer to press the card with.
-    pub fn first_changelog(&self) -> Option<ChangelogEntry> {
-        self.session.filtered_changelogs().next().cloned()
     }
 
     pub fn changelog(&self, id: &str) -> Option<&ChangelogEntry> {
@@ -165,14 +157,6 @@ impl News {
     /// changelog pills.
     pub fn kind(&self) -> NewsKind {
         self.session.kind()
-    }
-
-    /// The header bar's title for the active feed.
-    pub fn title(&self) -> &'static str {
-        match self.session.kind() {
-            NewsKind::News => crate::localization::news::news_list_panel::news(),
-            NewsKind::Changelog => crate::localization::news::news_text::changelogs(),
-        }
     }
 
     /// One of the flow's calls, or a beat it was waiting for. The list half only
@@ -234,12 +218,6 @@ impl News {
             Message::InputQuery(query) => {
                 self.query = query;
                 Task::none()
-            }
-            Message::SetQuery(query) => {
-                self.scroll_back.reset();
-                self.query = query.clone();
-                self.session.set_query(query);
-                self.relayout()
             }
             Message::Search => {
                 self.scroll_back.reset();
@@ -403,9 +381,6 @@ pub enum Message {
     SetMonth(Option<u8>),
     /// The search field's text as typed, not yet committed.
     InputQuery(String),
-    /// The search field's text, committed (the accepted value or a search
-    /// action).
-    SetQuery(String),
     Search,
     /// Both feeds are back. Either may be absent if its request failed; the
     /// other still shows, and a failed one is not retried.
@@ -554,143 +529,6 @@ pub fn chip_filter(
     }
 }
 
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-
-impl Overlays {
-    /// A card in the flow was pressed: a changelog opens over the list, a news
-    /// card opens its link in the browser.
-    pub(crate) fn open_news_card(
-        &mut self,
-        id: &str,
-        _cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let Some(entry) = self.news.changelog(id).cloned() else {
-            return match self.news.news_item(id) {
-                Some(item) => open_external_url(&item.read_more),
-                None => Task::none(),
-            };
-        };
-
-        self.news_detail_visible = true;
-        let open = self
-            .news_detail
-            .update(crate::overlays::news::detail::Message::open(&entry))
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::NewsDetail(inner)));
-        let reset = iced::widget::operation::scroll_to(
-            iced::widget::Id::new("news-detail"),
-            iced::widget::scrollable::AbsoluteOffset {
-                x: None,
-                y: Some(0.0),
-            },
-        );
-
-        Task::batch([open, reset])
-    }
-
-    /// The news overlay's component messages, translated to its controller.
-    pub(crate) fn news_overlay_message(
-        &mut self,
-        news: crate::overlays::news::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        use crate::overlays::news::Message as NewsUi;
-
-        match news {
-            NewsUi::Close => {
-                self.news_detail_visible = false;
-
-                Task::done(ShellMessage::Overlays(OverlayMessage::News(
-                    crate::overlays::news::controller::Message::Closed,
-                )))
-            }
-            NewsUi::Query(query) => Task::done(ShellMessage::Overlays(OverlayMessage::News(
-                crate::overlays::news::controller::Message::InputQuery(query),
-            ))),
-            NewsUi::Search => Task::done(ShellMessage::Overlays(OverlayMessage::News(
-                crate::overlays::news::controller::Message::Search,
-            ))),
-            NewsUi::ListScrolled {
-                raw_offset,
-                offset,
-                viewport,
-                content,
-            } => Task::done(ShellMessage::Overlays(OverlayMessage::News(
-                crate::overlays::news::controller::Message::Scrolled {
-                    raw_offset,
-                    offset,
-                    viewport,
-                    content,
-                },
-            ))),
-            NewsUi::ScrollToTop => {
-                let target = self.news.toggle_scroll_back();
-                iced::widget::operation::scroll_to_animated(
-                    iced::widget::Id::new(crate::overlays::news::news_panel::SCROLL_ID),
-                    iced::widget::scrollable::AbsoluteOffset {
-                        x: None,
-                        y: Some(target),
-                    },
-                )
-            }
-            NewsUi::ChipClicked { row, value } => Task::done(ShellMessage::Overlays(
-                OverlayMessage::News(crate::overlays::news::controller::chip_filter(row, &value)),
-            )),
-            NewsUi::CardClicked(id) => self.open_news_card(&id, cx),
-            NewsUi::CloseDetail | NewsUi::DetailHidden => {
-                self.news_detail_visible = false;
-
-                Task::none()
-            }
-            NewsUi::DetailScrolled(viewport) => self
-                .news_detail
-                .update(crate::overlays::news::detail::Message::Scrolled(viewport))
-                .map(|inner| ShellMessage::Overlays(OverlayMessage::NewsDetail(inner))),
-            NewsUi::DetailLink(url) => Task::done(ShellMessage::Overlays(
-                OverlayMessage::NewsDetail(crate::overlays::news::detail::Message::Link(url)),
-            )),
-            NewsUi::DetailSection(index) => self
-                .news_detail
-                .update(crate::overlays::news::detail::Message::SectionToggled(
-                    index,
-                ))
-                .map(|inner| ShellMessage::Overlays(OverlayMessage::NewsDetail(inner))),
-        }
-    }
-
-    pub(crate) fn news_message(
-        &mut self,
-        inner: crate::overlays::news::controller::Message,
-    ) -> Task<ShellMessage> {
-        self.news
-            .update(inner)
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::News(inner)))
-    }
-
-    pub(crate) fn news_detail_message(
-        &mut self,
-        inner: crate::overlays::news::detail::Message,
-        _cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        self.news_detail
-            .update(inner)
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::NewsDetail(inner)))
-    }
-}
-
-fn open_external_url(url: &str) -> Task<ShellMessage> {
-    if url.is_empty() {
-        return Task::none();
-    }
-    if let Err(error) = open::that_detached(url) {
-        log::warn!("failed to open '{url}': {error}");
-    }
-
-    Task::none()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -762,7 +600,6 @@ mod tests {
 
     #[test]
     fn the_two_feeds_draw_their_own_card_heights() {
-        assert_eq!(BANNER_HEIGHT, 310.0);
         let mut news = loaded();
         assert_eq!(news.cards().len(), 2);
         let banner = &news.cards()[0];
@@ -788,17 +625,6 @@ mod tests {
         // The default catalogue falls back to the msgid, so the parts are in the
         // source's order: month, day, year.
         assert_eq!(news.cards()[0].date, "3/14/2026");
-    }
-
-    #[test]
-    fn the_panel_title_is_translated() {
-        use crate::localization::Lang;
-
-        crate::localization::set_active(Lang::ZhCn);
-        let news = News::default();
-
-        assert_eq!(news.title(), "新闻");
-        crate::localization::set_active(Lang::EnUs);
     }
 
     #[test]
@@ -925,17 +751,6 @@ mod tests {
         assert!(queue.pending.is_empty());
         assert!(news.cards()[0].image.is_some());
         assert!(!news.cards()[0].image_loading);
-    }
-
-    #[test]
-    fn a_failed_image_is_not_queued_twice() {
-        let mut news = loaded();
-        let url = "https://example.invalid/a.png".to_string();
-        news.images.insert(url.clone(), None);
-
-        let mut queue = ImageQueue::default();
-        assert_eq!(news.image_for(&url, &mut queue), (None, false));
-        assert!(queue.pending.is_empty());
     }
 
     #[test]

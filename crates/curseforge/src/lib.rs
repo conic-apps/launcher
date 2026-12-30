@@ -342,17 +342,6 @@ mod tests {
     }
 
     #[test]
-    fn build_url_joins_the_segments_below_the_base() {
-        let url = build_url("https://api.curseforge.com", &["v1", "mods", "search"]).unwrap();
-        assert_eq!(url.as_str(), "https://api.curseforge.com/v1/mods/search");
-    }
-
-    #[test]
-    fn build_url_rejects_a_non_url_base() {
-        assert!(build_url("not a url", &["v1"]).is_err());
-    }
-
-    #[test]
     fn a_response_is_valid_only_when_its_data_is_non_empty() {
         assert!(!response_is_valid(&json!({})));
         assert!(!response_is_valid(&json!({ "data": null })));

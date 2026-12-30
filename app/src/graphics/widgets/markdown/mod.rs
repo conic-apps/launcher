@@ -4,6 +4,5 @@
 
 //! Markdown components.
 
-pub mod markdown_rows;
 pub mod markdown_types;
 pub mod markdown_view;

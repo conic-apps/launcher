@@ -230,12 +230,6 @@ impl<'a> AudioVisualizer<'a> {
         self
     }
 
-    /// The container width divided by this is the bar count.
-    pub fn min_bar_width(mut self, min_bar_width: f32) -> Self {
-        self.min_bar_width = min_bar_width;
-        self
-    }
-
     /// The block's box, as [`Widget::size`] reports it.
     fn extent(&self) -> Size<Length> {
         Size::new(
@@ -472,9 +466,7 @@ impl<'a> From<Bars<'a>> for Element<'a, Message> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AudioVisualizer, BarLevels, MAX_BAR_COUNT, MIN_BAR_COUNT};
-    use crate::graphics::Tokens;
-    use iced::{Element, Length};
+    use super::{AudioVisualizer, MAX_BAR_COUNT, MIN_BAR_COUNT};
 
     #[test]
     fn the_bar_count_follows_the_width_and_stops_at_both_ends() {
@@ -488,33 +480,11 @@ mod tests {
         assert_eq!(visualizer.bar_count(4000.0), MAX_BAR_COUNT);
     }
 
-    #[test]
-    fn a_narrower_min_bar_width_asks_for_more_bars() {
-        let visualizer = AudioVisualizer::new().min_bar_width(2.0);
-
-        assert_eq!(visualizer.bar_count(400.0), 200);
-    }
-
     /// Half of the slot, never below a pixel.
     #[test]
     fn the_gap_is_half_a_slot_with_a_floor_of_one_pixel() {
         assert_eq!(AudioVisualizer::bar_gap(1.0), 1.0);
         assert_eq!(AudioVisualizer::bar_gap(5.0), 2.0);
         assert_eq!(AudioVisualizer::bar_gap(8.0), 4.0);
-    }
-
-    /// The block is 48px tall unless `fill` makes it take the box it is given.
-    #[test]
-    fn a_block_that_does_not_fill_is_forty_eight_pixels_tall() {
-        let element: Element<'_, super::Message> = AudioVisualizer::new().view(Tokens::default());
-        let size = element.as_widget().size_hint();
-
-        assert_eq!(size.width, Length::Fill);
-        assert_eq!(size.height, Length::Fixed(48.0));
-
-        let element: Element<'_, super::Message> =
-            AudioVisualizer::new().fill(true).view(Tokens::default());
-
-        assert_eq!(element.as_widget().size_hint().height, Length::Fill);
     }
 }

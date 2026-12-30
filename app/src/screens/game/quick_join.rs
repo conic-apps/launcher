@@ -1088,9 +1088,7 @@ fn with_alpha(mut color: Color, alpha: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, QuickJoinItem, QuickJoinPanel, Support};
-    use crate::graphics::Tokens;
-    use iced::Theme;
+    use super::{Kind, QuickJoinItem, QuickJoinPanel};
 
     fn items(kind: Kind) -> Vec<QuickJoinItem<'static>> {
         vec![QuickJoinItem {
@@ -1131,20 +1129,5 @@ mod tests {
             panel.items().first().map(|item| item.kind),
             Some(Kind::Server)
         );
-    }
-
-    /// A server-only version draws no worlds tab, and an unsupported one draws
-    /// neither; both still build.
-    #[test]
-    fn every_support_level_draws() {
-        for support in [Support::Both, Support::Servers, Support::Unsupported] {
-            let worlds = items(Kind::World);
-            let panel = QuickJoinPanel::new().support(support).worlds(worlds);
-
-            let element: iced::Element<'_, super::Message, Theme, iced::Renderer> =
-                panel.view(Tokens::default());
-
-            assert!(!element.as_widget().size_hint().is_void());
-        }
     }
 }

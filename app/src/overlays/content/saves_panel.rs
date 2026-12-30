@@ -4,7 +4,7 @@
 
 //! The saves list panel: a header and the worlds on disk.
 
-use iced::widget::{Space, column, container, stack};
+use iced::widget::{column, container, stack};
 use iced::{Element, Length};
 
 use crate::graphics::theme::Tokens;
@@ -26,8 +26,6 @@ const HEADER_ICON: &str = "save-outline";
 /// The saves panel.
 pub struct ContentSavesPanel<'a> {
     tokens: Tokens,
-    panel_width: Option<f32>,
-    panel_height: Option<f32>,
     empty_height: f32,
     cards: &'a [ContentCard],
     loading: bool,
@@ -40,24 +38,12 @@ impl<'a> ContentSavesPanel<'a> {
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
-            panel_width: None,
-            panel_height: None,
             empty_height: 0.0,
             cards: &[],
             loading: false,
             grid_height: 0.0,
             scroll_back: ScrollBackState::default(),
         }
-    }
-
-    pub fn panel_width(mut self, panel_width: f32) -> Self {
-        self.panel_width = Some(panel_width);
-        self
-    }
-
-    pub fn panel_height(mut self, panel_height: f32) -> Self {
-        self.panel_height = Some(panel_height);
-        self
     }
 
     /// Fallback height for the centred empty placeholder when the panel fills its host.
@@ -88,7 +74,7 @@ impl<'a> ContentSavesPanel<'a> {
 
     pub fn view(self) -> Element<'a, Message> {
         let tokens = self.tokens;
-        let empty_height = self.panel_height.unwrap_or(self.empty_height);
+        let empty_height = self.empty_height;
 
         let header = HeaderBar::new(
             tokens,
@@ -150,6 +136,7 @@ impl<'a> ContentSavesPanel<'a> {
         let empty: Element<'a, Message> = EmptyState::new(
             tokens,
             false,
+            crate::localization::common::empty_state::no_results_match_the_current_filter(),
             crate::localization::content::content_saves_panel::consider_launching_the_game_and_creating_some_saves(),
         )
             .show(!self.loading && self.cards.is_empty())
@@ -157,8 +144,8 @@ impl<'a> ContentSavesPanel<'a> {
             .into();
 
         stack![panel, back_to_top, empty]
-            .width(self.panel_width.map_or(Length::Fill, Length::Fixed))
-            .height(self.panel_height.map_or(Length::Fill, Length::Fixed))
+            .width(Length::Fill)
+            .height(Length::Fill)
             .into()
     }
 }
@@ -189,38 +176,4 @@ pub enum Message {
         content: f32,
     },
     ScrollToTop,
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{ContentSavesPanel, Message};
-    use crate::graphics::Tokens;
-    use crate::overlays::content::card::ContentCard;
-
-    #[test]
-    fn the_panel_draws_at_the_size_it_was_given() {
-        let panel = ContentSavesPanel::new(Tokens::default())
-            .panel_width(640.0)
-            .panel_height(480.0);
-        let view: Element<'_, Message, Theme> = panel.view();
-        let size = view.as_widget().size_hint();
-        assert_eq!(size.width, Length::Fixed(640.0));
-        assert_eq!(size.height, Length::Fixed(480.0));
-    }
-
-    #[test]
-    fn a_world_in_the_grid_leaves_the_placeholder_out_of_the_way() {
-        let mut world = ContentCard::new("World", 260.0, 64.0);
-        world.id = "world".into();
-        let cards = [world];
-        let panel = ContentSavesPanel::new(Tokens::default())
-            .panel_width(800.0)
-            .panel_height(600.0)
-            .cards(&cards)
-            .grid_height(72.0);
-        let view: Element<'_, Message, Theme> = panel.view();
-        assert_eq!(view.as_widget().size_hint().height, Length::Fixed(600.0));
-    }
 }

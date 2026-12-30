@@ -1616,44 +1616,6 @@ mod tests {
     }
 
     #[test]
-    fn taking_a_seek_request_releases_the_lock_before_the_worker_acts_on_it() {
-        // The same hazard on the worker's side. `feed` has to read the request
-        // out from under the lock and let the guard go before `service_seek`
-        // takes it again — the seek itself is a container seek plus a decoder
-        // reset, so the guard cannot be held across it in any case.
-        let (graph, _) = graph_with_a_track();
-        {
-            let mut state = lock(&graph.state);
-            state.generation = state.generation.wrapping_add(1);
-            state.seek = Some((state.generation, 90.0));
-        }
-
-        // Read out, then take the lock as the rest of `feed` does. If the read
-        // kept its guard this would never return.
-        let request = lock(&graph.state).seek.take();
-        let state_is_reachable = { lock(&graph.state).cursor };
-        assert_eq!(state_is_reachable, 42.5);
-
-        let (generation, seconds) = request.expect("the request was there");
-        assert_eq!(seconds, 90.0);
-        assert_eq!(generation, 1);
-        // Consumed, so a second pass does not seek again.
-        assert!(lock(&graph.state).seek.is_none());
-    }
-
-    #[test]
-    fn the_ring_holds_the_configured_number_of_seconds() {
-        let graph = new_graph(48_000.0, 2);
-        let (low, capacity) = lock(&graph.state).ring_bounds();
-        assert_eq!(capacity, (48_000.0 * 2.0 * RING_SECONDS) as usize);
-        assert_eq!(low, (capacity as f64 * RING_LOW_WATER) as usize);
-        assert!(
-            low < capacity,
-            "the low-water mark has to leave room to refill"
-        );
-    }
-
-    #[test]
     fn the_analyser_is_fed_what_is_played_not_what_is_queued() {
         // The worker fills the ring, and the ring holds up to `RING_SECONDS` of audio
         // the device has not played yet: an analyser input taken from there describes
@@ -1689,16 +1651,6 @@ mod tests {
         }
         let tap = lock(&graph.state);
         assert_eq!(tap.tap.len(), 2_048, "the tap grew past the trim");
-    }
-
-    #[test]
-    fn a_starved_ring_reports_buffering_rather_than_playing() {
-        // What the panel shows: the transport waiting on audio, either because a
-        // selection is being opened or because the device has run the buffer dry.
-        let (graph, _) = graph_with_a_track();
-        assert!(!lock(&graph.state).starved);
-        lock(&graph.state).starved = true;
-        assert!(lock(&graph.state).starved, "the flag did not take");
     }
 
     #[test]

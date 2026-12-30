@@ -408,26 +408,7 @@ fn bezier(t: f32, p1: f32, p2: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
-    #[test]
-    fn a_reveal_starts_shown_with_nothing_in_it() {
-        let reveal: SettingReveal<'_, ()> = SettingReveal::new();
-
-        assert!(reveal.shown);
-        assert!(reveal.rows.is_empty());
-        assert_eq!(State::new(true).painted, 1.0);
-        assert_eq!(State::new(false).painted, 0.0);
-        assert!(!State::new(false).open.is_animating(Instant::now()));
-    }
-
-    #[test]
-    fn the_reveal_is_sized_by_its_rows() {
-        let reveal: SettingReveal<'_, ()> = SettingReveal::new().shown(false);
-
-        assert_eq!(reveal.size().width, Length::Fill);
-        assert_eq!(reveal.size().height, Length::Shrink);
-    }
+    use super::ease;
 
     /// The height curve is CSS `ease-out-cubic`: fast off the mark and settling
     /// slowly, unlike the symmetric curve of the chevron in `SettingCollapse`.

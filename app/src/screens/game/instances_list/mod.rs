@@ -5,7 +5,7 @@
 //! The grouped instance list the game screen is built around.
 //!
 //! [`InstancesList`] composes the toolbar pinned over the top right, the empty
-//! state and [`InstanceListContent`], a custom list viewport. The viewport places
+//! state and [`content::InstanceListContent`], a custom list viewport. The viewport places
 //! rows at the model's geometry and owns row animations, smooth scroll,
 //! collapse/expand locks, selection and the scrollbar.
 
@@ -16,10 +16,6 @@ mod row;
 mod viewport;
 
 pub use card::InstanceListCard;
-// `InstanceListContent` stays part of the module's view API even though the
-// game screen only names `InstancesList`.
-#[allow(unused_imports)]
-pub use content::InstanceListContent;
 pub use content::InstancesList;
 pub use group::InstanceGroupRow;
 pub use row::InstanceListRow;
@@ -214,7 +210,9 @@ fn ring_handle(
     };
 
     let rings = RINGS.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut rings = rings.lock().expect("Lock ring handles");
+    let mut rings = rings
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(handle) = rings.get(&key) {
         return handle.clone();
     }
@@ -351,29 +349,15 @@ fn alpha(mut color: Color, alpha: f32) -> Color {
 #[cfg(test)]
 mod tests {
     use iced::advanced::widget::Tree;
-    use iced::{Element, Length, Theme};
+    use iced::{Element, Theme};
 
     use crate::graphics::Tokens;
-    use crate::graphics::widgets::ModLoaderKind;
 
     use super::card::CardState;
+    use super::content::InstanceListContent;
     use super::group::GroupState;
     use super::viewport::rail_x;
-    use super::{
-        CARD_HEIGHT, CURRENT_SHIFT, GROUP_HEIGHT, InstanceGroupRow, InstanceListCard,
-        InstanceListContent, InstanceListRow, Message, accent,
-    };
-
-    #[test]
-    fn a_row_takes_the_colour_of_its_loader() {
-        let tokens = Tokens::default();
-
-        assert_eq!(accent(tokens, ModLoaderKind::Quilt), tokens.mauve);
-        assert_eq!(accent(tokens, ModLoaderKind::Fabric), tokens.yellow);
-        assert_eq!(accent(tokens, ModLoaderKind::Neoforge), tokens.peach);
-        assert_eq!(accent(tokens, ModLoaderKind::Forge), tokens.blue);
-        assert_eq!(accent(tokens, ModLoaderKind::Vanilla), tokens.green);
-    }
+    use super::{InstanceGroupRow, InstanceListCard, InstanceListRow, Message};
 
     #[test]
     fn the_rail_pulls_hardest_at_the_viewports_centre() {
@@ -391,27 +375,6 @@ mod tests {
     #[test]
     fn a_list_with_no_height_leaves_its_rows_on_the_rail() {
         assert_eq!(rail_x(120.0, 0.0), 0.0);
-    }
-
-    #[test]
-    fn rows_fill_their_allocated_width() {
-        let tokens = Tokens::default();
-
-        let card: Element<'_, Message, Theme, iced::Renderer> =
-            InstanceListCard::new("Latest").view(tokens);
-        assert_eq!(card.as_widget().size_hint().width, Length::Fill);
-        assert_eq!(
-            card.as_widget().size_hint().height,
-            Length::Fixed(CARD_HEIGHT)
-        );
-
-        let group: Element<'_, Message, Theme, iced::Renderer> =
-            InstanceGroupRow::new("Favorites").view(tokens);
-        assert_eq!(group.as_widget().size_hint().width, Length::Fill);
-        assert_eq!(
-            group.as_widget().size_hint().height,
-            Length::Fixed(GROUP_HEIGHT)
-        );
     }
 
     #[test]
@@ -434,21 +397,5 @@ mod tests {
         let _: &GroupState = tree.children[0].state.downcast_ref::<GroupState>();
         let _: &CardState = tree.children[1].state.downcast_ref::<CardState>();
         let _: &CardState = tree.children[2].state.downcast_ref::<CardState>();
-    }
-
-    #[test]
-    fn the_current_card_is_nudged_left() {
-        let tokens = Tokens::default();
-
-        let plain: Element<'_, Message, Theme, iced::Renderer> =
-            InstanceListCard::new("Latest").view(tokens);
-        let current: Element<'_, Message, Theme, iced::Renderer> =
-            InstanceListCard::new("Latest").current(true).view(tokens);
-
-        assert_eq!(plain.as_widget().size_hint().width, Length::Fill);
-        assert_eq!(current.as_widget().size_hint().width, Length::Fill);
-
-        assert_eq!(CardState::new(false).shift_value, 0.0);
-        assert_eq!(CardState::new(true).shift_value, CURRENT_SHIFT);
     }
 }

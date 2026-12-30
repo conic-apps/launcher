@@ -10,8 +10,6 @@
 
 // A binary crate has no exported surface, so re-exports and audit-only items read
 // as unused.
-#![allow(unused_imports)]
-#![allow(dead_code)]
 
 pub mod fonts;
 pub mod icons;
@@ -21,7 +19,7 @@ pub mod styles;
 pub mod theme;
 pub mod widgets;
 
-pub use styles::{ButtonClass, ButtonOverrides, ContainerClass};
+pub use styles::ContainerClass;
 pub use theme::{Flavor, Tokens};
 
 /// Mixes two colors, weighing `factor` toward `from`.

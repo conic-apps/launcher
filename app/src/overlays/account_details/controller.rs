@@ -14,7 +14,6 @@ use std::sync::Arc;
 
 use account::Account;
 use chrono::{Datelike, Duration, Local, NaiveDate, TimeZone};
-use iced::widget::image::Handle;
 use statistics::{StatisticsEntry, StatisticsProfile};
 use uuid::Uuid;
 
@@ -325,24 +324,26 @@ impl AccountDetailsPage {
                     .get(&entry.instance_id)
                     .cloned()
                     .unwrap_or_else(|| entry.instance_id.clone());
-                let time = crate::screens::game::controller::relative_time(Some(
-                    entry.launch_at_unix_secs * 1000,
+                let time = crate::support::formatting::relative_time(Some(
+                    entry.launch_at_unix_secs.saturating_mul(1000),
                 ));
                 let (kind, hours, month, day, year) = match time {
-                    crate::screens::game::RelativeTime::Never => (ActivityKind::Never, 0, 0, 0, 0),
-                    crate::screens::game::RelativeTime::JustNow => {
+                    crate::support::formatting::RelativeTime::Never => {
+                        (ActivityKind::Never, 0, 0, 0, 0)
+                    }
+                    crate::support::formatting::RelativeTime::JustNow => {
                         (ActivityKind::JustNow, 0, 0, 0, 0)
                     }
-                    crate::screens::game::RelativeTime::HoursAgo(hours) => {
+                    crate::support::formatting::RelativeTime::HoursAgo(hours) => {
                         (ActivityKind::HoursAgo, hours, 0, 0, 0)
                     }
-                    crate::screens::game::RelativeTime::Yesterday => {
+                    crate::support::formatting::RelativeTime::Yesterday => {
                         (ActivityKind::Yesterday, 0, 0, 0, 0)
                     }
-                    crate::screens::game::RelativeTime::MonthDay { month, day } => {
+                    crate::support::formatting::RelativeTime::MonthDay { month, day } => {
                         (ActivityKind::MonthDay, 0, month, day, 0)
                     }
-                    crate::screens::game::RelativeTime::YearMonthDay { month, day, year } => {
+                    crate::support::formatting::RelativeTime::YearMonthDay { month, day, year } => {
                         (ActivityKind::YearMonthDay, 0, month, day, year)
                     }
                 };
@@ -464,72 +465,6 @@ fn cape_items(account: &Account) -> Vec<CapeItem> {
     }
 
     items
-}
-
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-use iced::Task;
-
-impl Overlays {
-    /// The account page.
-    ///
-    /// The page draws the account it was opened on; the dialog controller owns the
-    /// delete confirmation.
-    pub(crate) fn account_details(
-        &mut self,
-        message: crate::overlays::account_details::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        use crate::overlays::account_details::Message as Page;
-
-        match message {
-            Page::Close => {
-                self.account_panels.details_open = false;
-
-                Task::none()
-            }
-            Page::Capes(
-                crate::overlays::account_details::account_details_capes::Message::SelectCape(index),
-            ) => {
-                let task = self
-                    .account_panels
-                    .details
-                    .select_cape(&mut *cx.shared, index);
-
-                task.map(|inner| ShellMessage::Overlays(OverlayMessage::Details(inner)))
-            }
-            // The danger card raises the confirmation; the dialogs controller owns
-            // the removal, and the page re-reads the store afterwards.
-            Page::Danger(
-                crate::overlays::account_details::account_details_danger::Message::Delete,
-            ) => {
-                self.account_panels.details_open = false;
-
-                self.account_panels
-                    .details
-                    .open_delete(&mut *cx.shared, &mut self.dialogs);
-
-                Task::none()
-            }
-            Page::Empty(
-                crate::overlays::account_details::account_details_empty::Message::AddAccount,
-            ) => self.open_account_add(cx),
-            Page::Graph(never) => match never {},
-            Page::Activity(never) => match never {},
-        }
-    }
-
-    pub(crate) fn details_message(
-        &mut self,
-        inner: crate::overlays::account_details::controller::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let task = self.account_panels.details.update(inner, &mut *cx.shared);
-
-        task.map(|inner| ShellMessage::Overlays(OverlayMessage::Details(inner)))
-    }
 }
 
 #[cfg(test)]

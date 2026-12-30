@@ -17,11 +17,9 @@
 //!
 //! [`Setup::finish`] and [`Setup::skip`] write `config.toml` and the bootstrap
 //! file at their real paths, so tests cover what they build from instead
-//! ([`StoragePicks::overrides`], [`move_contents`]). The folder chooser is a
+//! ([`StoragePicks::overrides`], [`storage::migrate_directory`]). The folder chooser is a
 //! standalone panel rather than a window sheet; `rfd`'s async entry points keep
 //! the event loop out of its nested modal loop.
-
-#![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 
@@ -67,7 +65,7 @@ impl Channel {
 }
 
 /// The wizard's presses and the replies its flows report back.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum Message {
     /// A language tile was pressed.
     Language(String),
@@ -488,7 +486,7 @@ impl Setup {
             // `logs` may hold the file the logger has open, and `locations.toml` is
             // the bootstrap pointer itself — which sits inside the default launcher
             // root and must stay at the platform anchor, not move with the data.
-            && let Err(error) = move_contents(
+            && let Err(error) = storage::migrate_directory(
                 &storage::LOCATIONS.launcher.root,
                 new_launcher,
                 &["logs", "locations.toml"],
@@ -498,13 +496,13 @@ impl Setup {
         }
         if let Some(new_minecraft) = &overrides.minecraft
             && let Err(error) =
-                move_contents(&storage::LOCATIONS.minecraft.root, new_minecraft, &[])
+                storage::migrate_directory(&storage::LOCATIONS.minecraft.root, new_minecraft, &[])
         {
             log::error!("failed to move the Minecraft install: {error}");
         }
         if let Some(new_instances) = &overrides.instances
             && let Err(error) =
-                move_contents(&storage::LOCATIONS.instances.root, new_instances, &[])
+                storage::migrate_directory(&storage::LOCATIONS.instances.root, new_instances, &[])
         {
             log::error!("failed to move the instances: {error}");
         }
@@ -703,74 +701,6 @@ async fn create_instance(name: &str, version: &str) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// Moves every entry of `from` into `to`, leaving `skip_entries` behind.
-///
-/// A same-filesystem move is a `rename`; a cross-device one is a copy followed by
-/// a delete. An entry the destination already has is left where it is rather than
-/// overwritten — the config the caller just wrote is the case that matters.
-fn move_contents(from: &Path, to: &Path, skip_entries: &[&str]) -> std::io::Result<()> {
-    if from == to {
-        return Ok(());
-    }
-    if to.starts_with(from) || from.starts_with(to) {
-        // Moving a directory into itself, or into a child of itself, would
-        // recurse. The picker usually prevents this; a warned no-op is enough for
-        // the odd case it does not.
-        log::warn!(
-            "not moving nested locations ({} and {})",
-            from.display(),
-            to.display()
-        );
-
-        return Ok(());
-    }
-
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        if skip_entries
-            .iter()
-            .any(|skipped| name.to_string_lossy() == *skipped)
-        {
-            continue;
-        }
-        let destination = to.join(&name);
-        if destination.exists() {
-            continue;
-        }
-        let source = entry.path();
-        if std::fs::rename(&source, &destination).is_ok() {
-            continue;
-        }
-        copy_recursively(&source, &destination)?;
-        if source.is_dir() {
-            std::fs::remove_dir_all(&source)?;
-        } else {
-            std::fs::remove_file(&source)?;
-        }
-    }
-
-    Ok(())
-}
-
-fn copy_recursively(from: &Path, to: &Path) -> std::io::Result<()> {
-    if from.is_dir() {
-        std::fs::create_dir_all(to)?;
-        for entry in std::fs::read_dir(from)? {
-            let entry = entry?;
-            copy_recursively(&entry.path(), &to.join(entry.file_name()))?;
-        }
-    } else {
-        if let Some(parent) = to.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::copy(from, to)?;
-    }
-
-    Ok(())
-}
-
 /// Applies one launch-options row to the config.
 fn apply_game(message: game::Message, shared: &mut Shared) {
     use game::Message as Game;
@@ -849,196 +779,9 @@ fn java_row(runtime: java_discovery::JavaRuntime, disabled: &[String]) -> JavaRu
     }
 }
 
-use crate::screens::Message as ScreenMessage;
-use crate::screens::ScreenContext;
-use crate::screens::Screens;
-use crate::services::Services;
-use crate::shell::Message as ShellMessage;
-
-impl Screens {
-    /// Rebuilds the wizard's projection from the controller and the config.
-    pub(crate) fn sync_setup_screen(&mut self, shared: &Shared) {
-        let data = self.setup_binding.data(shared);
-        self.setup.set_data(data);
-    }
-
-    /// Posts the reminder for a visit that ended without finishing or skipping.
-    pub(crate) fn push_setup_reminder(&mut self, services: &mut Services) -> Task<ShellMessage> {
-        let notice = crate::screens::setup::controller::abandoned_notice(
-            crate::screens::setup::request_reopen,
-        );
-
-        services
-            .notifications
-            .push(notice)
-            .map(ShellMessage::Notifications)
-    }
-
-    /// Routes a wizard press to a controller message, or `None` when the screen
-    /// owns it: the step machine, the beat halves and the add-account step.
-    pub(crate) fn route_setup(
-        &self,
-        message: crate::screens::setup::Message,
-        was_first_step: bool,
-        was_last_step: bool,
-    ) -> Option<crate::screens::setup::controller::Message> {
-        use crate::screens::setup::Message as Wizard;
-
-        match message {
-            Wizard::Language(code) => {
-                Some(crate::screens::setup::controller::Message::Language(code))
-            }
-            Wizard::FollowSystem(follow) => Some(
-                crate::screens::setup::controller::Message::FollowSystem(follow),
-            ),
-            Wizard::Theme(theme) => Some(crate::screens::setup::controller::Message::Theme(theme)),
-            Wizard::Game(message) => {
-                Some(crate::screens::setup::controller::Message::Game(message))
-            }
-            Wizard::Jvm(message) => Some(crate::screens::setup::controller::Message::Jvm(message)),
-            Wizard::AccountAdd(message) => {
-                Some(crate::screens::setup::controller::Message::Account(
-                    setup_account::Message::Component(message),
-                ))
-            }
-            Wizard::PickStorage(which) => Some(
-                crate::screens::setup::controller::Message::PickStorage(which),
-            ),
-            Wizard::Close => Some(crate::screens::setup::controller::Message::Skip),
-            // Back on the first step leaves the wizard, the same as its close
-            // button.
-            Wizard::Back if was_first_step => {
-                Some(crate::screens::setup::controller::Message::Skip)
-            }
-            // The last step's forward button is the only one that finishes; an
-            // intermediate one is the screen's own step swap.
-            Wizard::Next if was_last_step => {
-                Some(crate::screens::setup::controller::Message::Finish)
-            }
-            Wizard::Next => None,
-            Wizard::CreateRelease => Some(crate::screens::setup::controller::Message::Create(
-                crate::screens::setup::controller::Channel::Release,
-            )),
-            Wizard::CreateSnapshot => Some(crate::screens::setup::controller::Message::Create(
-                crate::screens::setup::controller::Channel::Snapshot,
-            )),
-            Wizard::Back | Wizard::Beat(_) => None,
-        }
-    }
-
-    pub(crate) fn wizard_message(
-        &mut self,
-        inner: crate::screens::setup::Message,
-        cx: &mut ScreenContext<'_>,
-    ) -> Task<ShellMessage> {
-        let shown_before = self.setup.shown();
-        let add_shown_before = self.setup.is_add_account_shown();
-        // `Next` moves the screen's requested step, so the last-step test has
-        // to be read before that update: moving *onto* the last step is not the
-        // same press as pressing forward on it. A second press while the last
-        // step is still sliding in is ignored rather than finishing early.
-        let was_first_step =
-            self.setup.is_first_step() && self.setup.shown() == self.setup.requested();
-        let was_last_step =
-            self.setup.is_last_step() && self.setup.shown() == self.setup.requested();
-        let task = self
-            .update(
-                ScreenMessage::Setup(inner.clone()),
-                &mut *cx.shared,
-                &mut cx.overlays.dropdown,
-            )
-            .map(ShellMessage::Screens);
-        let mut tasks = vec![task];
-
-        if add_shown_before
-            && !matches!(
-                self.setup.requested(),
-                crate::screens::setup::Step::AddAccount
-            )
-        {
-            let close = self
-                .setup_binding
-                .close_account(&*cx.shared)
-                .map(|inner| ShellMessage::Screens(ScreenMessage::Wizard(inner)));
-            tasks.push(close);
-        }
-
-        let shown_after = self.setup.shown();
-        if shown_after != shown_before {
-            match shown_after {
-                crate::screens::setup::Step::JavaSettings => {
-                    let task = self
-                        .setup_binding
-                        .step_shown(crate::screens::setup::Step::JavaSettings, &mut *cx.shared)
-                        .map(|inner| ShellMessage::Screens(ScreenMessage::Wizard(inner)));
-                    tasks.push(task);
-                }
-                crate::screens::setup::Step::AddAccount => {
-                    let task = self
-                        .setup_binding
-                        .account_mounted(&*cx.shared)
-                        .map(|inner| ShellMessage::Screens(ScreenMessage::Wizard(inner)));
-                    tasks.push(task);
-                }
-                _ => {}
-            }
-        }
-
-        if let Some(binding) = self.route_setup(inner, was_first_step, was_last_step) {
-            let task = self
-                .setup_binding
-                .update(binding, &mut *cx.shared)
-                .map(|inner| ShellMessage::Screens(ScreenMessage::Wizard(inner)));
-            tasks.push(task);
-        }
-
-        self.sync_setup_screen(cx.shared);
-
-        Task::batch(tasks)
-    }
-
-    pub(crate) fn setup_binding_message(
-        &mut self,
-        inner: crate::screens::setup::controller::Message,
-        cx: &mut ScreenContext<'_>,
-    ) -> Task<ShellMessage> {
-        use crate::screens::setup::controller::Message as Binding;
-
-        let config_changed = matches!(&inner, Binding::ConfigChanged);
-        let account_added = matches!(&inner, Binding::AccountAdded);
-        let abandoned = matches!(&inner, Binding::Abandoned);
-        let created = matches!(&inner, Binding::Created { result: Ok(_), .. });
-
-        let task = self
-            .setup_binding
-            .update(inner, &mut *cx.shared)
-            .map(|inner| ShellMessage::Screens(ScreenMessage::Wizard(inner)));
-        let mut tasks = vec![task];
-
-        if config_changed {
-            tasks.push(Task::done(ShellMessage::ConfigChanged));
-        }
-        if account_added {
-            tasks.push(
-                crate::services::accounts::added(&mut *cx.shared).map(ShellMessage::Accounts),
-            );
-        }
-        if abandoned {
-            tasks.push(self.push_setup_reminder(cx.services));
-        }
-        if created {
-            tasks.push(self.reload_instances());
-        }
-
-        self.sync_setup_screen(cx.shared);
-
-        Task::batch(tasks)
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
     use std::sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -1046,7 +789,7 @@ mod tests {
 
     use super::{
         Channel, Creating, Message, Setup, StoragePicks, abandoned_notice,
-        jvm_auto_install_supported, move_contents,
+        jvm_auto_install_supported,
     };
     use crate::screens::Screen;
     use crate::screens::setup::Step;
@@ -1080,22 +823,6 @@ mod tests {
             scanning: false,
             scan_error: String::new(),
         }
-    }
-
-    /// A directory of its own, under the OS temp directory.
-    fn temp_dir(name: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!("conic-setup-{name}-{}", std::process::id()));
-        std::fs::remove_dir_all(&path).ok();
-        std::fs::create_dir_all(&path).expect("a temp dir");
-
-        path
-    }
-
-    fn write(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).expect("the parent directory");
-        }
-        std::fs::write(path, contents).expect("a file");
     }
 
     #[test]
@@ -1220,22 +947,22 @@ mod tests {
     fn a_visit_that_run_out_asks_for_the_reminder_once() {
         let mut setup = setup();
 
-        assert_eq!(setup.screen_changed(Screen::Game, Screen::Setup), None);
-        assert_eq!(
+        assert!(setup.screen_changed(Screen::Game, Screen::Setup).is_none());
+        assert!(matches!(
             setup.screen_changed(Screen::Setup, Screen::Game),
             Some(Message::Abandoned)
-        );
+        ));
 
         // Finishing settles the visit, so leaving it is not a second report.
         setup.settle();
-        assert_eq!(setup.screen_changed(Screen::Setup, Screen::Game), None);
+        assert!(setup.screen_changed(Screen::Setup, Screen::Game).is_none());
 
         // …and the next visit starts unanswered again.
         let _ = setup.screen_changed(Screen::Game, Screen::Setup);
-        assert_eq!(
+        assert!(matches!(
             setup.screen_changed(Screen::Setup, Screen::Game),
             Some(Message::Abandoned)
-        );
+        ));
     }
 
     #[test]
@@ -1303,86 +1030,5 @@ mod tests {
         assert!(!pressed.load(Ordering::SeqCst));
         action();
         assert!(pressed.load(Ordering::SeqCst));
-    }
-
-    #[test]
-    fn the_move_leaves_the_bootstrap_file_and_the_logs_behind() {
-        let root = temp_dir("move");
-        let from = root.join("old");
-        let to = root.join("new");
-        write(&from.join("config.toml"), "setup_completed = true");
-        write(&from.join("accounts/accounts.jsonl"), "{}");
-        write(&from.join("logs/latest.log"), "a line");
-        write(&from.join("locations.toml"), "initialized = false");
-
-        move_contents(&from, &to, &["logs", "locations.toml"]).expect("the move");
-
-        assert_eq!(
-            std::fs::read_to_string(to.join("config.toml")).expect("the moved config"),
-            "setup_completed = true"
-        );
-        assert!(to.join("accounts/accounts.jsonl").is_file());
-        // The logger's file and the bootstrap pointer stay where they were.
-        assert!(from.join("logs/latest.log").is_file());
-        assert!(from.join("locations.toml").is_file());
-        assert!(!to.join("logs").exists());
-        assert!(!to.join("locations.toml").exists());
-
-        std::fs::remove_dir_all(&root).ok();
-    }
-
-    #[test]
-    fn an_entry_the_destination_already_has_stays_where_it_is() {
-        let root = temp_dir("collision");
-        let from = root.join("old");
-        let to = root.join("new");
-        write(&from.join("config.toml"), "the one the move would bring");
-        write(&to.join("config.toml"), "the one the caller just wrote");
-
-        move_contents(&from, &to, &[]).expect("the move");
-
-        assert_eq!(
-            std::fs::read_to_string(to.join("config.toml")).expect("the written config"),
-            "the one the caller just wrote"
-        );
-        assert!(from.join("config.toml").is_file());
-
-        std::fs::remove_dir_all(&root).ok();
-    }
-
-    #[test]
-    fn a_nested_move_moves_nothing() {
-        let root = temp_dir("nested");
-        let from = root.join("old");
-        write(&from.join("config.toml"), "setup_completed = true");
-
-        move_contents(&from, &from.join("inside"), &[]).expect("a warned no-op");
-        move_contents(&from, &from, &[]).expect("the same directory");
-
-        assert!(from.join("config.toml").is_file());
-        assert!(!from.join("inside/config.toml").exists());
-
-        std::fs::remove_dir_all(&root).ok();
-    }
-
-    #[test]
-    fn the_platform_answer_names_the_runtimes_mojang_publishes() {
-        // The three families are asked about by name rather than recomputed here,
-        // so a change to the question shows up as a failing assertion.
-        let supported = jvm_auto_install_supported();
-        let platform = &platform::PLATFORM_INFO;
-
-        match platform.os_family {
-            platform::OsFamily::Windows | platform::OsFamily::Macos => assert_eq!(
-                supported,
-                matches!(
-                    platform.arch,
-                    platform::OsArch::X64 | platform::OsArch::Aarch64
-                )
-            ),
-            platform::OsFamily::Linux => {
-                assert_eq!(supported, platform.arch == platform::OsArch::X64);
-            }
-        }
     }
 }

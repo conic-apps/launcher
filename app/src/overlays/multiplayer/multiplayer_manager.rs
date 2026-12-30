@@ -217,14 +217,6 @@ pub fn screen(state: RoomState, code_input_open: bool) -> Screen {
     }
 }
 
-pub fn screen_direction(screen: Screen) -> SlideDirection {
-    if screen == Screen::Waiting {
-        SlideDirection::Right
-    } else {
-        SlideDirection::Left
-    }
-}
-
 /// One member of the room.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MultiplayerPlayer {
@@ -257,11 +249,6 @@ pub struct PlayerRow {
 impl PlayerRow {
     pub fn new(player: MultiplayerPlayer) -> Self {
         Self { player }
-    }
-
-    pub fn player(mut self, player: MultiplayerPlayer) -> Self {
-        self.player = player;
-        self
     }
 
     pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
@@ -463,16 +450,6 @@ impl InfoNote {
         }
     }
 
-    pub fn note(mut self, note: impl Into<String>) -> Self {
-        self.note = note.into();
-        self
-    }
-
-    pub fn tone(mut self, tone: Color) -> Self {
-        self.tone = Some(tone);
-        self
-    }
-
     pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerManagerMessage> {
         note_box(tokens, &self.note, self.tone.unwrap_or(tokens.blue))
     }
@@ -494,11 +471,6 @@ impl ScanProgress {
             show_countdown: false,
             remaining: 0,
         }
-    }
-
-    pub fn status(mut self, status: impl Into<String>) -> Self {
-        self.status = status.into();
-        self
     }
 
     pub fn show_countdown(mut self, show_countdown: bool) -> Self {
@@ -1161,23 +1133,6 @@ impl MultiplayerManager {
         self
     }
 
-    pub fn phase(mut self, phase: SlidePhase) -> Self {
-        self.phase = phase;
-        self
-    }
-
-    pub fn direction(mut self, direction: SlideDirection) -> Self {
-        self.direction = direction;
-        self
-    }
-
-    /// The width the panel gives the manager, which every card is measured
-    /// from.
-    pub fn content_width(mut self, content_width: f32) -> Self {
-        self.content_width = content_width;
-        self
-    }
-
     pub fn show_nat(mut self, show_nat: bool) -> Self {
         self.show_nat = show_nat;
         self
@@ -1198,11 +1153,6 @@ impl MultiplayerManager {
         self
     }
 
-    pub fn copy_phase(mut self, copy_phase: Phase) -> Self {
-        self.copy_phase = copy_phase;
-        self
-    }
-
     pub fn players(mut self, players: Vec<MultiplayerPlayer>) -> Self {
         self.players = players;
         self
@@ -1215,16 +1165,6 @@ impl MultiplayerManager {
 
     pub fn code_input_valid(mut self, code_input_valid: bool) -> Self {
         self.code_input_valid = code_input_valid;
-        self
-    }
-
-    pub fn scan_remaining(mut self, scan_remaining: i32) -> Self {
-        self.scan_remaining = scan_remaining;
-        self
-    }
-
-    pub fn show_countdown(mut self, show_countdown: bool) -> Self {
-        self.show_countdown = show_countdown;
         self
     }
 
@@ -1373,26 +1313,7 @@ fn fade(mut color: Color, factor: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Theme};
-
-    use super::{
-        ExceptionScreen, MultiplayerManager, MultiplayerManagerMessage, MultiplayerPlayer,
-        PlayerKind, RoomState, Screen, WaitingScreen, screen, screen_direction,
-    };
-    use crate::graphics::Tokens;
-    use crate::graphics::widgets::containers::slide_transition::{Direction, Phase};
-
-    fn players() -> Vec<MultiplayerPlayer> {
-        ["host", "guest"]
-            .into_iter()
-            .map(|name| MultiplayerPlayer {
-                machine_id: name.to_owned(),
-                name: name.to_owned(),
-                vendor: "Conic Nexus 0.2".to_owned(),
-                kind: PlayerKind::Host,
-            })
-            .collect()
-    }
+    use super::{RoomState, Screen, screen};
 
     #[test]
     fn the_screen_follows_the_session_state() {
@@ -1411,48 +1332,5 @@ mod tests {
             Screen::GuestCodeInput,
             "the join-code screen is up regardless of the session state"
         );
-    }
-
-    #[test]
-    fn a_swap_that_lands_on_waiting_comes_from_the_right() {
-        assert_eq!(screen_direction(Screen::Waiting), Direction::Right);
-        assert_eq!(screen_direction(Screen::HostReady), Direction::Left);
-    }
-
-    #[test]
-    fn the_manager_builds_with_players_and_a_fault() {
-        let players = players();
-        let manager = MultiplayerManager::new()
-            .shown(Screen::HostReady)
-            .phase(Phase::Shown)
-            .direction(Direction::Left)
-            .content_width(568.0)
-            .show_nat(true)
-            .local_nat_label("FullCone")
-            .room_code("U/BBBB-AAAA-KKKK-AAAA")
-            .players(players.clone());
-
-        let element: Element<'_, MultiplayerManagerMessage, Theme> =
-            manager.view(Tokens::default());
-
-        let _ = element;
-    }
-
-    #[test]
-    fn the_waiting_screen_splits_the_two_cards() {
-        let screen = WaitingScreen::new().content_width(548.0);
-
-        assert!((screen.action_width() * 2.0 + 12.0 - 548.0).abs() < 0.001);
-    }
-
-    #[test]
-    fn a_fault_reads_its_code_and_message() {
-        let element: Element<'_, MultiplayerManagerMessage, Theme> = ExceptionScreen::new()
-            .has_fault(true)
-            .fault_code(7)
-            .fault_message("no route")
-            .view(Tokens::default());
-
-        let _ = element;
     }
 }

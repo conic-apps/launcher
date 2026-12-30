@@ -15,14 +15,74 @@
 //! `screens/`, `overlays/` or `services/`, given `&mut Shared` and the surface it
 //! fills. A controller writes into a field here or into a surface's own state,
 //! and the `view` renders from it; only what is given a `&mut Shared` can write.
-#![allow(dead_code)]
+
+use std::time::Duration;
 
 use crate::graphics::Tokens;
-
-use super::localization::Lang;
-use crate::screens::navigation::Navigation;
 use crate::services::accounts::{Accounts, Sessions};
 use crate::services::music::Music;
+
+/// The screens the shell navigates between.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Screen {
+    Setup,
+    #[default]
+    Game,
+    Launch,
+}
+
+/// The navigation state.
+#[derive(Debug, Clone, Default)]
+pub struct Navigation {
+    pub current: Screen,
+    /// The screen being left while a swap plays; `None` at rest.
+    pub leaving: Option<Screen>,
+    /// Whether the in-flight move is a `back`, for the directional animations.
+    pub back: bool,
+    /// The transition stage: `Starting` holds a screen at its start values for one
+    /// frame, `Running` plays the swap, `Idle` is at rest.
+    pub stage: TransitionStage,
+}
+
+impl Navigation {
+    /// Switches the current screen and starts a transition.
+    pub fn navigate(&mut self, screen: Screen) {
+        if self.current == screen {
+            return;
+        }
+
+        self.leaving = Some(self.current);
+        self.back = false;
+        self.current = screen;
+        self.stage = TransitionStage::Starting;
+    }
+
+    /// Returns to the game screen when no transient surface wants the key.
+    pub fn escape(&mut self) {
+        // Set after `navigate`, which clears it: the flag describes the move it
+        // just made.
+        self.navigate(Screen::Game);
+        self.back = self.leaving.is_some();
+    }
+}
+
+/// The navigation transition stage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TransitionStage {
+    /// The arriving screen is at its start values and has not moved.
+    Starting,
+    /// The swap is playing.
+    Running,
+    /// At rest, and a screen that is only kept mounted may unmount.
+    #[default]
+    Idle,
+}
+
+/// The two beats after a navigation: a 16ms frame so the arriving screen is drawn
+/// once at its start, then the 250ms the exit is allowed.
+pub const SETTLE: Duration = Duration::from_millis(16);
+/// …and the second.
+pub const SWAP: Duration = Duration::from_millis(250);
 
 /// State more than one screen reads.
 pub struct Shared {
@@ -40,9 +100,6 @@ pub struct Shared {
     pub locale: &'static str,
     /// The resolved theme.
     pub tokens: Tokens,
-    /// The language the interface is drawn in. The strings themselves live in
-    /// `crate::localization`, one module per interface area.
-    pub i18n: Lang,
     /// The current screen and the one being left, which the transitions animate
     /// between.
     pub navigation: Navigation,
@@ -50,11 +107,8 @@ pub struct Shared {
     pub tasks: TaskState,
     /// The confirmation dialog that is up, if any.
     pub dialogs: Dialogs,
-    /// The generic pointer tooltip and the one that follows a truncated
-    /// description.
-    pub tooltips: Tooltips,
-    /// The window drag and controls state, which the chrome reads and the
-    /// platform writes.
+    /// The window controls state, which the chrome reads and the platform
+    /// writes.
     pub window: WindowState,
     /// The account list projected for every surface.
     pub accounts: Accounts,
@@ -62,11 +116,6 @@ pub struct Shared {
     pub sessions: Sessions,
     /// The background player's playlist, transport and bar levels.
     pub music: Music,
-    /// The launch screen's projected data.
-    pub launch: crate::screens::launch::LaunchData,
-    /// The instance list's rows and current-instance summary, projected once per
-    /// update rather than per frame.
-    pub game: crate::screens::game::GameData,
 }
 
 impl Shared {
@@ -77,7 +126,7 @@ impl Shared {
         let locale = crate::services::config::select_locale(config.language.as_deref());
         // The components that cannot be handed a language read the active one, so
         // it is set here, once, before any element is built.
-        let i18n = Lang::parse(locale).unwrap_or_default();
+        let i18n = super::localization::Lang::parse(locale).unwrap_or_default();
         super::localization::set_active(i18n);
 
         Self {
@@ -85,29 +134,20 @@ impl Shared {
             config,
             locale,
             tokens,
-            i18n,
             navigation: Navigation::default(),
             tasks: TaskState::default(),
             dialogs: Dialogs::default(),
-            tooltips: Tooltips::default(),
             window: WindowState::default(),
             accounts: Accounts::default(),
             sessions: Sessions::default(),
             music: Music::default(),
-            launch: crate::screens::launch::LaunchData::default(),
-            game: crate::screens::game::GameData::default(),
         }
     }
 
-    /// Loads the catalogue for the language `config` stores, which is what the
-    /// start-up call and a press on the settings' language picker both are.
-    ///
-    /// `language` is the configured code; empty follows the system, and a code
-    /// with no catalogue reads English.
+    #[cfg(test)]
     pub fn set_language(&mut self, language: &str) {
         let lang = super::localization::resolve(language);
         self.locale = lang.locale();
-        self.i18n = lang;
         super::localization::set_active(lang);
     }
 }
@@ -173,6 +213,7 @@ pub struct Dialogs {
 impl Dialogs {
     /// Whether a dialog covers the window, which is what the close flow asks
     /// before it quits.
+    #[cfg(test)]
     pub fn any(&self) -> bool {
         self.open.is_some()
     }
@@ -197,54 +238,20 @@ pub enum Dialog {
     ConfirmStopGame,
     ConfirmCancelTask,
     ConfirmDeleteInstance,
-    ConfirmWarning,
     RestartRequired,
     LaunchErrors,
     Licenses,
     CreateInstance,
     AccountAdd,
-    DeleteInstance,
     DeleteSave,
     DeleteAccount,
-    InstanceImport,
-    ModInstall,
 }
 
-/// The generic pointer tooltip and the one that follows a truncated description.
-#[derive(Debug, Clone, Default)]
-pub struct Tooltips {
-    /// The pointer tooltip, or `None` when the pointer is on nothing that has one.
-    pub generic: Option<Tooltip>,
-    /// The panel that explains a description cut short.
-    pub description: Option<DescriptionTooltip>,
-}
-
-/// One tooltip.
-#[derive(Debug, Clone, Default)]
-pub struct Tooltip {
-    pub text: String,
-    /// The position in window coordinates.
-    pub position: (f32, f32),
-    /// Whether the tooltip is a description's long form.
-    pub over_description: bool,
-}
-
-/// The description tooltip's own state.
-#[derive(Debug, Clone, Default)]
-pub struct DescriptionTooltip {
-    pub text: String,
-    pub over_description: bool,
-    /// Keeps the panel up while the pointer is inside it.
-    pub panel_hovered: bool,
-}
-
-/// The window drag and the window controls' state.
+/// The window controls' state.
 #[derive(Debug, Clone, Default)]
 pub struct WindowState {
     /// Cached native window id so drags and resizes dispatch synchronously.
     pub id: Option<iced::window::Id>,
-    /// A press on the chrome is dragging the window.
-    pub dragging: bool,
     /// Pushed from the platform: macOS hides the traffic lights in fullscreen.
     pub fullscreen: bool,
     /// Tracks whether the window is maximized so Linux drops its rounded
@@ -259,7 +266,43 @@ pub struct WindowState {
 
 #[cfg(test)]
 mod tests {
-    use super::{Dialog, Dialogs, TaskItem, TaskState};
+    use super::{Dialog, Dialogs, Navigation, Screen, TaskItem, TaskState, TransitionStage};
+
+    #[test]
+    fn navigating_marks_a_starting_swap_and_remembers_the_one_being_left() {
+        let mut navigation = Navigation {
+            current: Screen::Setup,
+            ..Navigation::default()
+        };
+
+        navigation.navigate(Screen::Game);
+
+        assert_eq!(navigation.current, Screen::Game);
+        assert_eq!(navigation.leaving, Some(Screen::Setup));
+        assert_eq!(navigation.stage, TransitionStage::Starting);
+    }
+
+    #[test]
+    fn navigating_to_the_screen_already_shown_leaves_the_swap_alone() {
+        let mut navigation = Navigation::default();
+        navigation.navigate(Screen::Game);
+
+        assert_eq!(navigation.leaving, None);
+        assert_eq!(navigation.stage, TransitionStage::Idle);
+    }
+
+    #[test]
+    fn escape_returns_home_and_marks_the_move_as_a_back() {
+        let mut navigation = Navigation {
+            current: Screen::Launch,
+            ..Navigation::default()
+        };
+
+        navigation.escape();
+
+        assert_eq!(navigation.current, Screen::Game);
+        assert!(navigation.back);
+    }
 
     #[test]
     fn one_dialog_is_up_at_a_time() {

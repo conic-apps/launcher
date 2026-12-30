@@ -90,12 +90,6 @@ impl MultiplayerConnect {
         self
     }
 
-    /// The `downloadDescription` screen.
-    pub fn description(mut self, description: MultiplayerDownloadDescription) -> Self {
-        self.description = description;
-        self
-    }
-
     /// The `downloadProgress` screen.
     pub fn progress(mut self, progress: MultiplayerDownloadProgress) -> Self {
         self.progress = progress;
@@ -106,10 +100,6 @@ impl MultiplayerConnect {
     pub fn manager(mut self, manager: MultiplayerManager) -> Self {
         self.manager = manager;
         self
-    }
-
-    pub fn screen_width(&self) -> f32 {
-        (self.content_width - 2.0 * CONNECT_PADDING).max(0.0)
     }
 
     pub fn view(self, tokens: Tokens) -> Element<'static, MultiplayerExtensionMessage> {
@@ -193,59 +183,5 @@ impl MultiplayerExtension {
 impl Default for MultiplayerExtension {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Theme};
-
-    use super::{Component, MultiplayerExtension, MultiplayerExtensionMessage};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn the_panel_width_follows_the_mounted_component() {
-        assert_eq!(
-            MultiplayerExtension::new()
-                .component(Component::MultiplayerManager)
-                .dialog_width(),
-            600.0
-        );
-        assert_eq!(
-            MultiplayerExtension::new()
-                .component(Component::DownloadProgress)
-                .dialog_width(),
-            480.0
-        );
-        assert_eq!(
-            MultiplayerExtension::new()
-                .component(Component::DownloadDescription)
-                .dialog_width(),
-            580.0
-        );
-    }
-
-    #[test]
-    fn the_body_is_the_panel_less_its_padding() {
-        let dialog = MultiplayerExtension::new().component(Component::MultiplayerManager);
-
-        assert_eq!(dialog.content_width(), 568.0);
-    }
-
-    #[test]
-    fn the_dialog_builds_whichever_component_is_mounted() {
-        for component in [
-            Component::None,
-            Component::DownloadDescription,
-            Component::DownloadProgress,
-            Component::MultiplayerManager,
-        ] {
-            let dialog = MultiplayerExtension::new().component(component);
-
-            let element: Element<'_, MultiplayerExtensionMessage, Theme> =
-                dialog.view(Tokens::default());
-
-            let _ = element;
-        }
     }
 }

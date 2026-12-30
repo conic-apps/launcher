@@ -30,8 +30,7 @@ use iced::font::{Font, Weight};
 use iced::gradient::{Gradient, Linear};
 use iced::widget::{self, image, text_input};
 use iced::{
-    Background, Border, Color, ContentFit, Element, Length, Padding, Pixels, Radians, Task,
-    alignment,
+    Background, Border, Color, ContentFit, Element, Length, Padding, Pixels, Radians, alignment,
 };
 
 use crate::graphics::color_mix;
@@ -341,11 +340,6 @@ impl<'a> SettingsStep<'a> {
     pub fn content_width(mut self, content_width: f32) -> Self {
         self.content_width = content_width;
         self
-    }
-
-    /// Run it when a [`SettingsStepMessage::NameEditing`] of `true` arrives.
-    pub fn focus_name(&self) -> Task<SettingsStepMessage> {
-        widget::operation::focus(self.name_id.clone())
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, SettingsStepMessage> {
@@ -902,58 +896,4 @@ fn selected(value: &str) -> String {
 fn with_alpha(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Theme};
-
-    use super::{
-        CreateInstance, CreateInstanceMessage, MinecraftChoose, ModLoader, SettingsStep,
-        SettingsStepMessage, Step,
-    };
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn the_settings_step_builds() {
-        let settings = SettingsStep::new()
-            .default_name("1.20.1")
-            .minecraft_version("1.20.1")
-            .mod_loader_type(ModLoader::Fabric)
-            .content_width(424.0);
-
-        let element: Element<'_, SettingsStepMessage, Theme> = settings.view(Tokens::default());
-
-        let _ = element;
-    }
-
-    #[test]
-    fn the_dialog_builds_whichever_screen_is_mounted() {
-        let settings = SettingsStep::new().default_name("1.20.1");
-        let minecraft = MinecraftChoose::new().screen_height(438.0);
-
-        for shown in [Step::None, Step::Settings, Step::MinecraftChoose] {
-            let dialog = CreateInstance::new()
-                .step(Step::Settings)
-                .shown(shown)
-                .settings(settings.clone())
-                .minecraft(minecraft.clone());
-
-            let element: Element<'_, CreateInstanceMessage, Theme> = dialog.view(Tokens::default());
-
-            let _ = element;
-        }
-    }
-
-    #[test]
-    fn the_screens_are_sized_from_the_dialog_frame() {
-        let dialog = CreateInstance::new()
-            .dialog_width(600.0)
-            .dialog_height(480.0);
-
-        assert_eq!(dialog.frame_height(), 440.0);
-        assert_eq!(dialog.content_width(), 600.0 - 32.0 - 8.0 - 16.0);
-        assert_eq!(dialog.version_screen_height(), 440.0 - 42.0);
-        assert_eq!(dialog.loader_screen_height(), 440.0 - 40.0);
-    }
 }

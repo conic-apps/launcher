@@ -11,8 +11,6 @@
 //! binding also answers the pickers, the Java scan, the music folder, the links
 //! and the drawer's scroll-spy.
 
-#![allow(dead_code)]
-
 use std::path::PathBuf;
 
 use iced::advanced::image;
@@ -34,9 +32,8 @@ use crate::overlays::settings::{
 };
 
 use crate::overlays::dropdown_overlay::Dropdown;
-use crate::screens::Screen;
 use crate::services::config::ConfigBinding;
-use crate::shared::Shared;
+use crate::shared::{Screen, Shared};
 
 /// The sidebar's order, as `SettingsOverlay::section`'s index.
 mod section {
@@ -107,6 +104,7 @@ struct SettingsShell {
 }
 
 impl SettingsShell {
+    #[cfg(test)]
     fn toggle(&mut self) {
         if self.open {
             self.saved_section = self.active_section;
@@ -185,10 +183,6 @@ impl SettingsBinding {
         }
     }
 
-    pub fn set_runtimes(&mut self, runtimes: Vec<JavaRuntime>) {
-        self.runtimes = runtimes;
-    }
-
     /// Whether the drawer is open.
     pub fn is_open(&self) -> bool {
         self.shell.open
@@ -205,6 +199,7 @@ impl SettingsBinding {
     }
 
     /// Toggles the drawer, remembering or restoring the section.
+    #[cfg(test)]
     pub fn toggle(&mut self) {
         self.shell.toggle();
     }
@@ -361,17 +356,6 @@ impl SettingsBinding {
     ) -> Task<Message> {
         match message {
             Message::Drawer(drawer) => self.drawer(drawer, shared, dropdown),
-            Message::General(general) => self.general(general, shared, dropdown),
-            Message::Game(game) => self.game(game, shared),
-            Message::Jvm(jvm) => self.jvm(jvm, shared),
-            Message::Appearance(appearance) => self.appearance(appearance, shared),
-            Message::Audio(audio) => self.audio(audio, shared),
-            Message::Download(download) => self.download(download, shared),
-            Message::Accessibility(accessibility) => self.accessibility(accessibility, shared),
-            // The about rows and the footer only raise OS integration and the
-            // dialog layer, neither of which this module owns.
-            Message::About(about) => self.about(about, shared),
-            Message::Footer(footer) => self.footer(footer),
             Message::Config(config) => self.config.update(config, shared).map(Message::Config),
             Message::ConfigChanged => Task::none(),
             Message::DataLocationPicked { root, path } => {
@@ -940,22 +924,10 @@ fn open_logs() {
     }
 }
 
-/// The drawer's messages, the sections' messages, and the save window.
-///
-/// The drawer nests the sections' messages in [`Message::Drawer`]; the variants
-/// beside it are for a caller that holds one section on its own.
+/// The drawer's messages and the save window.
 #[derive(Debug, Clone)]
 pub enum Message {
     Drawer(crate::overlays::settings::Message),
-    General(general::Message),
-    Game(game::Message),
-    Jvm(jvm::Message),
-    Appearance(appearance::Message),
-    Audio(audio::Message),
-    Download(download::Message),
-    Accessibility(accessibility::Message),
-    About(about::Message),
-    Footer(footer::Message),
     Config(crate::services::config::Message),
     /// The shell re-resolves the services that read the config.
     ConfigChanged,
@@ -979,59 +951,6 @@ fn percent(value: i32) -> u8 {
     u8::try_from(value.clamp(0, 100)).unwrap_or(0)
 }
 
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-
-impl Overlays {
-    /// The settings drawer's press.
-    pub(crate) fn drawer(
-        &mut self,
-        message: crate::overlays::settings::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        self.settings
-            .update(
-                crate::overlays::settings::controller::Message::Drawer(message),
-                &mut *cx.shared,
-                &mut self.dropdown,
-            )
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::Settings(inner)))
-    }
-
-    pub(crate) fn settings_message(
-        &mut self,
-        inner: crate::overlays::settings::controller::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let config_changed = matches!(
-            inner,
-            crate::overlays::settings::controller::Message::ConfigChanged
-        );
-        let task = self
-            .settings
-            .update(inner, &mut *cx.shared, &mut self.dropdown)
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::Settings(inner)));
-
-        if config_changed {
-            self.music.config_changed(&mut *cx.shared);
-            let background = cx
-                .services
-                .background
-                .update(
-                    crate::services::background::Message::SettingsChanged,
-                    &mut *cx.shared,
-                )
-                .map(ShellMessage::Background);
-
-            Task::batch([task, background])
-        } else {
-            task
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::ops::{Deref, DerefMut};
@@ -1042,7 +961,7 @@ mod tests {
         Message as Drawer, accessibility, audio, download, game, general, jvm,
     };
     use crate::shared::Shared;
-    use iced::{Element, Task};
+    use iced::Task;
 
     struct TestBinding {
         inner: SettingsBinding,
@@ -1067,10 +986,6 @@ mod tests {
         fn update(&mut self, message: Message, shared: &mut Shared) -> Task<Message> {
             self.inner.update(message, shared, &mut self.dropdown)
         }
-
-        fn view<'a>(&'a self, shared: &'a Shared) -> Element<'a, Message> {
-            self.inner.view(shared, &self.dropdown)
-        }
     }
 
     fn binding() -> (Shared, TestBinding) {
@@ -1082,21 +997,14 @@ mod tests {
         (shared, binding)
     }
 
-    /// The drawer's eight titles are in order.
-    #[test]
-    fn the_drawer_carries_the_eight_titles() {
-        use crate::localization::settings::overlay as text;
-
-        assert_eq!(text::general(), "General");
-        assert_eq!(text::about(), "About");
-    }
-
     /// A language pick writes the config and arms a save window.
     #[test]
     fn picking_a_language_writes_the_config() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::General(general::Message::Language("zh_cn".to_owned())),
+            Message::Drawer(Drawer::General(general::Message::Language(
+                "zh_cn".to_owned(),
+            ))),
             &mut shared,
         );
 
@@ -1109,7 +1017,7 @@ mod tests {
         let (mut shared, mut binding) = binding();
         shared.config.language = Some("ja_jp".to_owned());
         let _task = binding.update(
-            Message::General(general::Message::Language(String::new())),
+            Message::Drawer(Drawer::General(general::Message::Language(String::new()))),
             &mut shared,
         );
 
@@ -1120,7 +1028,10 @@ mod tests {
     #[test]
     fn a_volume_slider_writes_a_percent() {
         let (mut shared, mut binding) = binding();
-        let _task = binding.update(Message::Audio(audio::Message::MainVolume(140)), &mut shared);
+        let _task = binding.update(
+            Message::Drawer(Drawer::Audio(audio::Message::MainVolume(140))),
+            &mut shared,
+        );
 
         assert_eq!(shared.config.music.main_volumn, 100);
     }
@@ -1130,7 +1041,7 @@ mod tests {
     fn a_width_that_is_not_a_number_keeps_the_previous_one() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Game(game::Message::LaunchWidth("wide".to_owned())),
+            Message::Drawer(Drawer::Game(game::Message::LaunchWidth("wide".to_owned()))),
             &mut shared,
         );
 
@@ -1142,7 +1053,7 @@ mod tests {
     fn a_typed_width_is_stored() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Game(game::Message::LaunchWidth("1024".to_owned())),
+            Message::Drawer(Drawer::Game(game::Message::LaunchWidth("1024".to_owned()))),
             &mut shared,
         );
 
@@ -1158,7 +1069,10 @@ mod tests {
         shared.config.launch.width = 1280;
         shared.config.launch.extra_jvm_args = "-Xss4M".to_owned();
         shared.config.launch.gc = config::launch::GC::Z;
-        let _task = binding.update(Message::Game(game::Message::ResetAdvanced), &mut shared);
+        let _task = binding.update(
+            Message::Drawer(Drawer::Game(game::Message::ResetAdvanced)),
+            &mut shared,
+        );
 
         assert_eq!(shared.config.launch.max_memory, 8192);
         assert_eq!(shared.config.launch.width, 1280);
@@ -1172,32 +1086,20 @@ mod tests {
     fn a_download_ladder_position_writes_the_rates_bytes() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Download(download::Message::MaxDownloadSpeed(6)),
+            Message::Drawer(Drawer::Download(download::Message::MaxDownloadSpeed(6))),
             &mut shared,
         );
 
         assert_eq!(shared.config.download.max_download_speed, 8_388_608);
 
         let _task = binding.update(
-            Message::Download(download::Message::MaxDownloadSpeed(
+            Message::Drawer(Drawer::Download(download::Message::MaxDownloadSpeed(
                 download::UNLIMITED_STEP as i32,
-            )),
+            ))),
             &mut shared,
         );
 
         assert_eq!(shared.config.download.max_download_speed, 0);
-    }
-
-    /// The follow-system row outlines the flavour the platform resolved.
-    #[test]
-    fn following_the_system_outlines_the_resolved_flavour() {
-        let (mut shared, binding) = binding();
-        shared.config.appearance.theme_follow_system = true;
-        shared.config.appearance.theme = "Mocha".to_owned();
-        shared.tokens = crate::services::config::tokens_for(&shared.config);
-
-        let view = binding.view(&shared);
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
     }
 
     /// Disabling a runtime adds it once; enabling it takes it back out.
@@ -1208,20 +1110,20 @@ mod tests {
 
         for _ in 0..2 {
             let _task = binding.update(
-                Message::Jvm(jvm::Message::SetJavaEnabled {
+                Message::Drawer(Drawer::Jvm(jvm::Message::SetJavaEnabled {
                     path: path.clone(),
                     enabled: false,
-                }),
+                })),
                 &mut shared,
             );
         }
         assert_eq!(shared.config.disabled_java_runtime, vec![path.clone()]);
 
         let _task = binding.update(
-            Message::Jvm(jvm::Message::SetJavaEnabled {
+            Message::Drawer(Drawer::Jvm(jvm::Message::SetJavaEnabled {
                 path,
                 enabled: true,
-            }),
+            })),
             &mut shared,
         );
         assert!(shared.config.disabled_java_runtime.is_empty());
@@ -1233,7 +1135,9 @@ mod tests {
     fn the_high_contrast_switch_writes_the_config() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Accessibility(accessibility::Message::HighContrast(true)),
+            Message::Drawer(Drawer::Accessibility(accessibility::Message::HighContrast(
+                true,
+            ))),
             &mut shared,
         );
 
@@ -1251,17 +1155,6 @@ mod tests {
 
         let _task = binding.update(Message::Drawer(Drawer::Closed), &mut shared);
         assert!(!binding.is_open());
-    }
-
-    /// An open drawer fills its width; the eight sections and the footer build
-    /// against one config.
-    #[test]
-    fn an_open_drawer_builds_every_section() {
-        let (shared, mut binding) = binding();
-        binding.open_settings();
-        let view = binding.view(&shared);
-
-        assert_eq!(view.as_widget().size_hint().width, iced::Length::Fill);
     }
 
     #[test]
@@ -1285,7 +1178,7 @@ mod tests {
     fn a_collector_choice_writes_the_config() {
         let (mut shared, mut binding) = binding();
         let _task = binding.update(
-            Message::Game(game::Message::Gc(config::launch::GC::Z)),
+            Message::Drawer(Drawer::Game(game::Message::Gc(config::launch::GC::Z))),
             &mut shared,
         );
 

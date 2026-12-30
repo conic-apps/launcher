@@ -17,8 +17,6 @@
 //! it needs the shell's own message, and whether the centre is open is handed in
 //! rather than read from `Shared`.
 
-#![allow(dead_code)]
-
 pub(crate) mod center;
 pub(crate) mod progress;
 
@@ -32,9 +30,7 @@ use shared::task::{
     TaskTarget,
 };
 
-use crate::services::tasks::center::CancelDecision;
-use crate::shared::{Dialog, Shared, TaskItem};
-use iced::Task;
+use crate::shared::{Shared, TaskItem};
 
 /// Projects the launcher configuration into the installer's inputs.
 pub(crate) fn install_settings(config: &Config) -> InstallSettings {
@@ -47,22 +43,14 @@ pub(crate) fn install_settings(config: &Config) -> InstallSettings {
     }
 }
 
-/// The projection's own memory: what each live task's card opens, and the stop
-/// the confirmation dialog is asking about.
+/// The projection's own memory: what each live task's card opens.
 ///
-/// Neither fits the shared item — the card draws a sentence and a flag, not the
-/// target itself — and neither is transient UI state, so it rides with the
-/// controller rather than in `Shared`.
+/// Targets do not fit the shared item — the card draws a sentence and a flag,
+/// not the target itself — and are not transient UI state, so they ride with
+/// the controller rather than in `Shared`.
 #[derive(Default)]
 pub struct Tasks {
     targets: HashMap<TaskId, TaskTarget>,
-    pending: Option<PendingCancel>,
-}
-
-/// The task a raised confirmation names, kept with the prompt's own text.
-struct PendingCancel {
-    id: TaskId,
-    subject: String,
 }
 
 impl Tasks {
@@ -85,62 +73,9 @@ impl Tasks {
         shared.tasks.active = !shared.tasks.items.is_empty();
     }
 
-    /// Replays a centre that already holds tasks, in the order they were
-    /// started.
-    ///
-    /// The centre's snapshot is oldest first and each one is `Added`, so the
-    /// lists come out newest first, as they do live.
-    pub fn replay(&mut self, shared: &mut Shared, centre_open: bool, snapshots: Vec<TaskSnapshot>) {
-        for snapshot in snapshots {
-            self.apply(shared, centre_open, TaskEvent::Added(snapshot));
-        }
-    }
-
     /// What a press on the card's body opens, or `None` when the task is gone.
     pub fn activate(&self, id: u64) -> Option<TaskTarget> {
         self.target(id).cloned()
-    }
-
-    /// What the card's body does, `None` when it does nothing.
-    pub fn action_kind(&self, id: u64) -> TaskActionKind {
-        self.target(id).map_or(TaskActionKind::None, action_kind)
-    }
-
-    /// The centre's answer to a stop the card's X asked for.
-    ///
-    /// A task that has not run long enough is already stopped by the answer; the
-    /// one the centre asks about raises the confirmation and names its subject.
-    pub fn cancel_requested(&mut self, shared: &mut Shared, decision: CancelDecision) {
-        let CancelDecision::NeedsConfirm(snapshot) = decision else {
-            return;
-        };
-
-        self.pending = Some(PendingCancel {
-            id: snapshot.id,
-            subject: snapshot.spec.subject.clone(),
-        });
-        shared.dialogs.open = Some(Dialog::ConfirmCancelTask);
-    }
-
-    /// The subject the prompt's title interpolates.
-    pub fn pending_cancel_subject(&self) -> &str {
-        self.pending
-            .as_ref()
-            .map_or("", |pending| pending.subject.as_str())
-    }
-
-    /// The prompt's confirm button: the task to stop, for the caller to stop.
-    pub fn confirm_cancel(&mut self, shared: &mut Shared) -> Option<TaskId> {
-        let id = self.pending.take().map(|pending| pending.id);
-        close_confirmation(shared);
-
-        id
-    }
-
-    /// The prompt's cancel button, which leaves the task running.
-    pub fn dismiss_cancel(&mut self, shared: &mut Shared) {
-        self.pending = None;
-        close_confirmation(shared);
     }
 
     /// The content download running for `project_id` in `instance_id`, with the
@@ -215,17 +150,6 @@ impl Tasks {
         self.targets.remove(&id);
         shared.tasks.items.retain(|item| item.id != shared_id(id));
         close_preview(shared, shared_id(id));
-
-        // The prompt outlives nothing: a task that left by any route takes the
-        // question about stopping it with it.
-        if self
-            .pending
-            .as_ref()
-            .is_some_and(|pending| pending.id == id)
-        {
-            self.pending = None;
-            close_confirmation(shared);
-        }
     }
 
     /// The target of a live task, keyed the way the card reports a press.
@@ -255,14 +179,6 @@ pub fn expire_preview(shared: &mut Shared, id: u64) {
 /// The centre was opened, so every preview goes and every card stays.
 pub fn expire_previews(shared: &mut Shared) {
     shared.tasks.previews.clear();
-}
-
-/// Closes the prompt this binding raised, so a dialog that opened over it
-/// survives.
-fn close_confirmation(shared: &mut Shared) {
-    if shared.dialogs.open == Some(Dialog::ConfirmCancelTask) {
-        shared.dialogs.close();
-    }
 }
 
 fn project(snapshot: &TaskSnapshot) -> TaskItem {
@@ -374,25 +290,6 @@ fn kind_icon(kind: TaskKind) -> &'static str {
     }
 }
 
-/// Where a press on a task card leads.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) enum TaskActionKind {
-    Content,
-    Instance,
-    Library,
-    #[default]
-    None,
-}
-
-fn action_kind(target: &TaskTarget) -> TaskActionKind {
-    match target {
-        TaskTarget::Content { .. } => TaskActionKind::Content,
-        TaskTarget::Instance { .. } => TaskActionKind::Instance,
-        TaskTarget::MultiplayerLibrary => TaskActionKind::Library,
-        TaskTarget::None => TaskActionKind::None,
-    }
-}
-
 /// Parses a task kind's stable key back into its enum. The notice arguments are
 /// strings, so this is where the key crosses back into the domain vocabulary.
 pub(crate) fn kind_from_key(key: &str) -> Option<TaskKind> {
@@ -421,29 +318,12 @@ pub enum Message {
 }
 
 /// The one channel the centre reports into.
-///
-/// A `Subscription` is built from a function, so the stream cannot be a receiver
-/// the app holds: the sending end is a static and the receiving end is taken out of
-/// its slot by the builder. The recipe's identity is the builder's function
-/// pointer, so iced builds the stream once — which is why taking it here is safe.
-static EVENT_SENDER: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<TaskEvent>> =
-    std::sync::OnceLock::new();
-static EVENT_RECEIVER: std::sync::Mutex<
-    Option<futures::channel::mpsc::UnboundedReceiver<TaskEvent>>,
-> = std::sync::Mutex::new(None);
+static EVENTS: crate::support::channel::EventChannel<TaskEvent> =
+    crate::support::channel::EventChannel::new();
 
 /// The sink the task centre reports through.
 pub fn sink() -> shared::task::TaskSink {
-    let sender = EVENT_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = EVENT_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    });
-    let sender = sender.clone();
+    let sender = EVENTS.sender().clone();
 
     std::sync::Arc::new(move |event| {
         let _ = sender.unbounded_send(event);
@@ -452,121 +332,7 @@ pub fn sink() -> shared::task::TaskSink {
 
 /// Every event the centre reports, as one stream.
 pub fn subscription() -> iced::Subscription<Message> {
-    iced::Subscription::run(|| {
-        let receiver = EVENT_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
-
-        futures::stream::unfold(receiver, |state| async move {
-            let mut receiver = state?;
-            let event = futures::StreamExt::next(&mut receiver).await?;
-
-            Some((Message::Event(event), Some(receiver)))
-        })
-    })
-}
-
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::screens::Message as ScreenMessage;
-use crate::screens::Screen;
-use crate::shell::Message as ShellMessage;
-
-impl Overlays {
-    /// Queues the installer for `instance` through the task centre.
-    pub(crate) fn start_install(
-        &mut self,
-        instance: instance::Instance,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let id = instance.id.clone();
-        if cx.services.centre.active_install_on(&id).is_some() {
-            return Task::none();
-        }
-
-        crate::screens::game::install::start(
-            &cx.services.centre,
-            crate::services::tasks::install_settings(&cx.shared.config),
-            instance,
-        );
-
-        Task::none()
-    }
-
-    /// Opens what a finished or running task's card points at.
-    pub(crate) fn activate_task_target(
-        &mut self,
-        target: shared::task::TaskTarget,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        cx.services.notifications.close();
-
-        match target {
-            shared::task::TaskTarget::Content {
-                instance_id,
-                kind,
-                platform,
-                project_id,
-            } => {
-                let select = if instance_id.is_empty() {
-                    Task::none()
-                } else {
-                    cx.screens.select_task_instance(&instance_id)
-                };
-                let mut content = std::mem::take(&mut self.content);
-                let panel = crate::overlays::content::controller::Panel::from_remote(
-                    crate::overlays::content::model::RemoteKind::from_target(kind),
-                );
-                let open = content.open_task_target(&instance_id, kind, platform, &project_id);
-                self.content = content;
-                self.content_open = true;
-
-                Task::batch([
-                    select,
-                    open.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner))),
-                    Overlays::reset_content_scroll(panel),
-                ])
-            }
-            shared::task::TaskTarget::Instance { instance_id } => {
-                let close_content = if self.content_open {
-                    self.content_message(crate::overlays::content::controller::Message::Close, cx)
-                } else {
-                    Task::none()
-                };
-                let select = cx.screens.select_task_instance(&instance_id);
-
-                Task::batch([
-                    close_content,
-                    select,
-                    Task::done(ShellMessage::Screens(ScreenMessage::Navigate(Screen::Game))),
-                ])
-            }
-            shared::task::TaskTarget::MultiplayerLibrary => self
-                .multiplayer
-                .open()
-                .map(|inner| ShellMessage::Overlays(OverlayMessage::Multiplayer(inner))),
-            shared::task::TaskTarget::None => Task::none(),
-        }
-    }
-
-    /// Asks the task centre to stop `id`, raising the confirmation after the
-    /// centre's grace period.
-    pub(crate) fn cancel_task(
-        &mut self,
-        id: shared::task::TaskId,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        match cx.services.centre.request_cancel(id) {
-            crate::services::tasks::center::CancelDecision::Immediate => {
-                cx.services.centre.cancel_now(id);
-            }
-            crate::services::tasks::center::CancelDecision::NeedsConfirm(_) => {
-                self.dialogs.raise_cancel_task(cx.shared, id);
-            }
-            crate::services::tasks::center::CancelDecision::Unknown => {}
-        }
-
-        Task::none()
-    }
+    EVENTS.subscription().map(Message::Event)
 }
 
 #[cfg(test)]
@@ -576,9 +342,8 @@ mod tests {
         TaskState as TaskPhase, TaskTarget,
     };
 
-    use super::{TaskActionKind, Tasks, close_preview, expire_preview, expire_previews};
-    use crate::services::tasks::center::CancelDecision;
-    use crate::shared::{Dialog, Shared, TaskItem};
+    use super::{Tasks, close_preview, expire_preview, expire_previews};
+    use crate::shared::{Shared, TaskItem};
 
     /// A catalogue-less `Shared`, which answers every lookup with its English
     /// source.
@@ -645,29 +410,6 @@ mod tests {
         assert_eq!(first(&shared).id, 1);
         assert_eq!(shared.tasks.items[1].id, 0);
         assert_eq!(shared.tasks.previews[0].id, 1);
-    }
-
-    #[test]
-    fn a_centre_that_already_held_tasks_is_replayed_newest_first() {
-        let mut shared = shared();
-        let mut tasks = Tasks::new();
-
-        tasks.replay(
-            &mut shared,
-            false,
-            vec![
-                snapshot(0, TaskKind::ContentDownload, content_target()),
-                snapshot(1, TaskKind::GameInstall, TaskTarget::None),
-            ],
-        );
-
-        assert_eq!(shared.tasks.items.len(), 2);
-        assert_eq!(first(&shared).id, 1);
-        assert_eq!(shared.tasks.items[1].id, 0);
-        assert_eq!(shared.tasks.previews.len(), 2);
-        assert!(shared.tasks.active);
-        // A replayed task is live: its card's press still has a target.
-        assert_eq!(tasks.activate(0), Some(content_target()));
     }
 
     #[test]
@@ -788,7 +530,6 @@ mod tests {
         // not played yet.
         assert!(shared.tasks.previews[0].closing);
         assert_eq!(tasks.activate(0), None);
-        assert_eq!(tasks.action_kind(0), TaskActionKind::None);
     }
 
     #[test]
@@ -820,100 +561,20 @@ mod tests {
     }
 
     #[test]
-    fn the_prompt_names_the_task_it_was_raised_for() {
-        let mut shared = shared();
-        let mut tasks = Tasks::new();
-        let task = snapshot(0, TaskKind::ContentDownload, content_target());
-        tasks.apply(&mut shared, false, TaskEvent::Added(task.clone()));
-
-        tasks.cancel_requested(
-            &mut shared,
-            CancelDecision::NeedsConfirm(Box::new(running(task))),
-        );
-
-        assert_eq!(shared.dialogs.open, Some(Dialog::ConfirmCancelTask));
-        assert_eq!(tasks.pending_cancel_subject(), "Sodium");
-
-        assert_eq!(tasks.confirm_cancel(&mut shared), Some(0));
-
-        assert_eq!(shared.dialogs.open, None);
-        assert_eq!(tasks.pending_cancel_subject(), "");
-        // Nothing is left to confirm a second time.
-        assert_eq!(tasks.confirm_cancel(&mut shared), None);
-    }
-
-    #[test]
-    fn a_stop_the_centre_took_itself_raises_no_prompt() {
-        let mut shared = shared();
-        let mut tasks = Tasks::new();
-
-        tasks.cancel_requested(&mut shared, CancelDecision::Immediate);
-        tasks.cancel_requested(&mut shared, CancelDecision::Unknown);
-
-        assert_eq!(shared.dialogs.open, None);
-        assert_eq!(tasks.pending_cancel_subject(), "");
-        assert_eq!(tasks.confirm_cancel(&mut shared), None);
-    }
-
-    #[test]
-    fn dismissing_the_prompt_stops_nothing() {
-        let mut shared = shared();
-        let mut tasks = Tasks::new();
-        let task = snapshot(0, TaskKind::ContentDownload, content_target());
-        tasks.apply(&mut shared, false, TaskEvent::Added(task.clone()));
-        tasks.cancel_requested(
-            &mut shared,
-            CancelDecision::NeedsConfirm(Box::new(running(task))),
-        );
-
-        tasks.dismiss_cancel(&mut shared);
-
-        assert_eq!(shared.dialogs.open, None);
-        assert_eq!(tasks.pending_cancel_subject(), "");
-        assert_eq!(tasks.confirm_cancel(&mut shared), None);
-        assert_eq!(shared.tasks.items.len(), 1);
-    }
-
-    #[test]
-    fn a_task_that_leaves_while_the_prompt_is_up_closes_it() {
-        let mut shared = shared();
-        let mut tasks = Tasks::new();
-        let task = snapshot(0, TaskKind::ContentDownload, content_target());
-        tasks.apply(&mut shared, false, TaskEvent::Added(task.clone()));
-        tasks.cancel_requested(
-            &mut shared,
-            CancelDecision::NeedsConfirm(Box::new(running(task))),
-        );
-
-        tasks.apply(
-            &mut shared,
-            false,
-            TaskEvent::Removed {
-                id: 0,
-                outcome: TaskOutcome::Completed,
-            },
-        );
-
-        assert_eq!(shared.dialogs.open, None);
-        assert_eq!(tasks.pending_cancel_subject(), "");
-    }
-
-    #[test]
     fn a_live_task_reports_what_its_card_opens() {
         let mut shared = shared();
         let mut tasks = Tasks::new();
 
-        for (id, target, kind) in [
-            (0, content_target(), TaskActionKind::Content),
+        for (id, target) in [
+            (0, content_target()),
             (
                 1,
                 TaskTarget::Instance {
                     instance_id: "main".to_owned(),
                 },
-                TaskActionKind::Instance,
             ),
-            (2, TaskTarget::MultiplayerLibrary, TaskActionKind::Library),
-            (3, TaskTarget::None, TaskActionKind::None),
+            (2, TaskTarget::MultiplayerLibrary),
+            (3, TaskTarget::None),
         ] {
             tasks.apply(
                 &mut shared,
@@ -924,15 +585,10 @@ mod tests {
                 tasks.activate(u64::try_from(id).expect("a positive id")),
                 Some(target)
             );
-            assert_eq!(
-                tasks.action_kind(u64::try_from(id).expect("a positive id")),
-                kind
-            );
         }
 
         // An id the card invented, or one whose task is gone, opens nothing.
         assert_eq!(tasks.activate(99), None);
-        assert_eq!(tasks.action_kind(99), TaskActionKind::None);
         assert_eq!(tasks.activate(i32::MAX as u64 + 1), None);
     }
 
@@ -979,37 +635,6 @@ mod tests {
                 .active_content_download(&shared, "main", "sodium")
                 .is_none()
         );
-    }
-
-    #[test]
-    fn each_kind_draws_its_own_title_and_glyph() {
-        let mut shared = shared();
-
-        for (kind, title, icon) in [
-            (TaskKind::ContentDownload, "Downloading Sodium", "download"),
-            (
-                TaskKind::ContentInstall,
-                "Installing Sodium",
-                "file-tray-full-outline",
-            ),
-            (TaskKind::InstanceImport, "Importing Sodium", "package"),
-            (TaskKind::GameInstall, "Installing Sodium", "minecraft"),
-            (
-                TaskKind::LibraryDownload,
-                "Downloading Conic Nexus",
-                "cloud-download",
-            ),
-        ] {
-            let mut tasks = Tasks::new();
-            tasks.apply(
-                &mut shared,
-                true,
-                TaskEvent::Added(snapshot(0, kind, TaskTarget::None)),
-            );
-
-            assert_eq!(first(&shared).title, title);
-            assert_eq!(first(&shared).icon, icon);
-        }
     }
 
     #[test]

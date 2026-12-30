@@ -220,7 +220,7 @@ impl CreateInstance {
 
         Task::perform(
             async move {
-                std::thread::sleep(std::time::Duration::from_millis(LEAVE));
+                tokio::time::sleep(std::time::Duration::from_millis(LEAVE)).await;
             },
             |()| Message::Leave,
         )
@@ -520,7 +520,7 @@ impl CreateInstance {
 
                     return Task::perform(
                         async move {
-                            std::thread::sleep(std::time::Duration::from_millis(ARRIVE));
+                            tokio::time::sleep(std::time::Duration::from_millis(ARRIVE)).await;
                         },
                         |()| Message::Arrive,
                     );
@@ -561,7 +561,7 @@ impl CreateInstance {
 
         Task::perform(
             async move {
-                std::thread::sleep(std::time::Duration::from_millis(300));
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
             },
             move |()| Message::Settled(generation),
         )
@@ -909,52 +909,6 @@ const FABRIC_BYTES: &[u8] = crate::assets::images::FABRIC;
 const QUILT_BYTES: &[u8] = crate::assets::images::QUILT;
 const FORGE_BYTES: &[u8] = crate::assets::images::FORGE;
 const NEOFORGE_BYTES: &[u8] = crate::assets::images::NEOFORGE;
-
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-
-impl Overlays {
-    pub(crate) fn create_instance_message(
-        &mut self,
-        inner: crate::overlays::create_instance::controller::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        use crate::overlays::create_instance::controller::Message as Create;
-
-        match inner {
-            Create::Created(ref id) => {
-                let written = id.clone();
-                if cx.shared.dialogs.open == Some(crate::shared::Dialog::CreateInstance) {
-                    cx.shared.dialogs.close();
-                }
-                let task = self.create_instance.update(inner, &mut *cx.shared);
-
-                Task::batch([
-                    task.map(|inner| ShellMessage::Overlays(OverlayMessage::CreateInstance(inner))),
-                    match written {
-                        Some(id) => cx.screens.reload_selecting(id),
-                        None => cx.screens.reload_instances(),
-                    },
-                ])
-            }
-            Create::Close => {
-                if cx.shared.dialogs.open == Some(crate::shared::Dialog::CreateInstance) {
-                    cx.shared.dialogs.close();
-                }
-
-                self.create_instance
-                    .update(inner, &mut *cx.shared)
-                    .map(|inner| ShellMessage::Overlays(OverlayMessage::CreateInstance(inner)))
-            }
-            inner => self
-                .create_instance
-                .update(inner, &mut *cx.shared)
-                .map(|inner| ShellMessage::Overlays(OverlayMessage::CreateInstance(inner))),
-        }
-    }
-}
 
 #[cfg(test)]
 mod tests {

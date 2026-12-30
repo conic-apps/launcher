@@ -7,6 +7,8 @@
 //! A widget owns no timer, so the search debounce and the scroll into view belong to the caller.
 
 pub mod controller;
+mod items;
+mod messages;
 pub(crate) mod search;
 
 use controller::{Mode, Source};
@@ -40,6 +42,9 @@ pub const LIST_ID: &str = "command-palette-results";
 const PANEL_ENTER: Duration = Duration::from_millis(150);
 const PANEL_LEAVE: Duration = Duration::from_millis(120);
 const RESULTS_EASE: Duration = Duration::from_millis(200);
+/// How long the command palette stays mounted after closing so its leave
+/// animations finish.
+pub(crate) const LEAVE_DURATION: Duration = Duration::from_millis(210);
 
 fn panel_scale_enter_curve(x: f32) -> f32 {
     cubic_bezier(0.34, 1.56, 0.64, 1.0, x)
@@ -222,12 +227,6 @@ impl CommandPaletteItem {
         }
     }
 
-    /// `key`, what [`CommandPaletteOverlay::selected_key`] is compared against.
-    pub fn key(mut self, key: impl Into<String>) -> Self {
-        self.key = key.into();
-        self
-    }
-
     /// `title`, the source string or data the row carries.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
@@ -314,11 +313,6 @@ impl KeyCap {
         Self { text }
     }
 
-    pub fn text(mut self, text: &'static str) -> Self {
-        self.text = text;
-        self
-    }
-
     /// The cap does not measure its glyph, so it pads the text instead, which keeps
     /// a one-glyph cap close to the design width.
     pub fn view(self, tokens: Tokens) -> Element<'static, Message> {
@@ -363,11 +357,6 @@ impl CommandPaletteRow {
             hovered: false,
             index: 0,
         }
-    }
-
-    pub fn item(mut self, item: CommandPaletteItem) -> Self {
-        self.item = item;
-        self
     }
 
     pub fn selected(mut self, selected: bool) -> Self {
@@ -1819,26 +1808,12 @@ pub(crate) fn empty_text(kind: EmptyKind, source: Source) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::graphics::theme::Flavor;
-
-    fn tokens() -> Tokens {
-        Tokens::new(Flavor::Mocha, false)
-    }
-
-    #[test]
-    fn a_hidden_palette_draws_nothing() {
-        let command_palette = CommandPaletteOverlay::new();
-
-        assert!(!command_palette.visible);
-        let _: Element<'_, Message> = command_palette.view(tokens());
-    }
 
     #[test]
     fn the_root_mode_has_no_empty_state() {
         let command_palette = CommandPaletteOverlay::new().mode(Mode::Root).visible(true);
 
         assert_eq!(command_palette.empty_kind(), EmptyKind::None);
-        let _: Element<'_, Message> = command_palette.view(tokens());
     }
 
     #[test]
@@ -1866,26 +1841,6 @@ mod tests {
         assert_eq!(searching.empty_kind(), EmptyKind::Searching);
         assert_eq!(empty.empty_kind(), EmptyKind::TypeToSearch);
         assert_eq!(failed.empty_kind(), EmptyKind::Failed);
-    }
-
-    #[test]
-    fn every_row_is_drawn_with_its_selection() {
-        let command_palette = CommandPaletteOverlay::new()
-            .visible(true)
-            .mode(Mode::Root)
-            .selected_key("launch-instance")
-            .items(vec![
-                CommandPaletteItem::new("launch-instance")
-                    .title("Launch")
-                    .row_height(45.0)
-                    .label_height(17.0)
-                    .section_kind(SectionKind::Commands),
-                CommandPaletteItem::new("add-account")
-                    .title("Add account")
-                    .row_height(45.0),
-            ]);
-
-        let _: Element<'_, Message> = command_palette.view(tokens());
     }
 
     #[test]

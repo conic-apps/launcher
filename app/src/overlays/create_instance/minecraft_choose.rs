@@ -411,10 +411,7 @@ fn with_alpha(mut color: Color, alpha: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Theme};
-
     use super::{MinecraftChoose, MinecraftVersionItem, ROW_HEIGHT, VersionKind};
-    use crate::graphics::Tokens;
 
     fn versions(count: usize) -> Vec<MinecraftVersionItem> {
         (0..count)
@@ -426,42 +423,6 @@ mod tests {
                 day: index as i32,
             })
             .collect()
-    }
-
-    #[test]
-    fn a_screen_without_a_height_still_builds() {
-        let choose = MinecraftChoose::new();
-        let element: Element<'_, super::MinecraftChooseMessage, Theme> =
-            choose.view(Tokens::default());
-
-        let _ = element;
-    }
-
-    #[test]
-    fn only_the_visible_slice_plus_the_slack_is_built() {
-        let list = versions(600);
-        let choose = MinecraftChoose::new()
-            .versions(&list)
-            .viewport_height(10.0 * ROW_HEIGHT);
-
-        let (first, last) = choose.visible_rows();
-
-        assert_eq!(first, 0, "the top of the list is visible at rest");
-        assert_eq!(last, 12, "ten visible rows plus two rows of slack below");
-    }
-
-    #[test]
-    fn scrolling_down_moves_the_window_with_the_offset() {
-        let list = versions(600);
-        let choose = MinecraftChoose::new()
-            .versions(&list)
-            .content_y(-100.0 * ROW_HEIGHT)
-            .viewport_height(10.0 * ROW_HEIGHT);
-
-        let (first, last) = choose.visible_rows();
-
-        assert_eq!(first, 98, "two rows of slack above the first visible one");
-        assert_eq!(last, 112, "ten visible rows and two of slack below");
     }
 
     #[test]

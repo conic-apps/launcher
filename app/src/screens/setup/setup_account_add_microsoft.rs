@@ -19,8 +19,10 @@ use crate::graphics::widgets::containers::slide_transition::{Direction, Phase};
 use crate::graphics::widgets::{Button, Loading, SlideTransition, TooltipArea};
 use crate::overlays::account_add::{LoginProgress, MicrosoftView};
 
-use super::pointer_fill::{Durations, PointerFill};
 use super::step_swap::StepSwap;
+use crate::graphics::widgets::controls::pressable_fill::{
+    FillDurations as Durations, PressableFill,
+};
 
 const PARAGRAPH_SIZE: f32 = 14.0;
 const PARAGRAPH_ALPHA: f32 = 0.9;
@@ -62,8 +64,6 @@ pub enum Message {
     CopyCode,
     /// The `Log in` button: open the login URL.
     OpenLoginUrl,
-    /// The device code lost a second.
-    Countdown,
 }
 
 /// The direction a swap to `view` slides in from: later states enter from the
@@ -150,12 +150,6 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
             auth_code_login_url: "",
             swap: None,
         }
-    }
-
-    /// Which screen is shown.
-    pub fn view_state(mut self, view: MicrosoftView) -> Self {
-        self.view = view;
-        self
     }
 
     /// The running login step.
@@ -314,7 +308,7 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
             .color(fade(tokens.default_text_color, PARAGRAPH_ALPHA))
             .align_x(alignment::Horizontal::Center);
 
-        let box_fill = PointerFill::new(code)
+        let box_fill = PressableFill::new(code)
             .rest(Color::TRANSPARENT)
             .hover(tokens.surface_0)
             .press(tokens.surface_1)
@@ -379,7 +373,7 @@ impl<'a> SetupAccountAddMicrosoft<'a> {
             .wrapping(Wrapping::None)
             .width(Length::Fill);
 
-        let link_box = PointerFill::new(
+        let link_box = PressableFill::new(
             container(url)
                 .padding(Padding::ZERO.horizontal(LINK_BOX_INSET))
                 .width(Length::Fill),

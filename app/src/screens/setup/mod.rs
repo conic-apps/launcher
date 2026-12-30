@@ -11,34 +11,22 @@
 
 pub mod account;
 pub mod controller;
-#[allow(dead_code)] // the add-account flow owns it
-pub mod pointer_fill;
 
-#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add;
-#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add_microsoft;
-#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add_offline;
-#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add_select;
-#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_account_add_yggdrasil;
-#[allow(dead_code)] // the add-account flow owns its messages
 pub mod setup_add_account;
-#[allow(dead_code)] // the manifest fetch behind it is the caller's
 pub mod setup_import_instances;
 pub mod setup_java_settings;
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod setup_language;
 pub mod setup_launch_options;
 pub mod setup_storage;
 pub mod setup_theme;
 pub mod step_swap;
-#[allow(dead_code)] // a step composes it; no screen does yet
 pub mod wizard_text;
 
-use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use crate::graphics::Tokens;
@@ -54,51 +42,24 @@ use iced::{Alignment, Border, Color, Element, Length, Padding, Subscription, Tas
 use crate::screens::Message as AppMessage;
 use crate::shared::Shared;
 
-use pointer_fill::PointerFill;
+use crate::graphics::widgets::PressableFill;
 use setup_storage::{PickStorage, SetupStorage};
 use step_swap::StepSwap;
 
-static REOPEN_SENDER: OnceLock<futures::channel::mpsc::UnboundedSender<()>> = OnceLock::new();
-static REOPEN_RECEIVER: Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
-    Mutex::new(None);
-
-fn reopen_sender() -> &'static futures::channel::mpsc::UnboundedSender<()> {
-    REOPEN_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = REOPEN_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    })
-}
+static REOPEN: crate::support::channel::EventChannel<()> =
+    crate::support::channel::EventChannel::new();
 
 /// Posts the "return to setup" click, which the subscription picks up as a
 /// `Reopen` message.
 pub(crate) fn request_reopen() {
-    let _ = reopen_sender().unbounded_send(());
+    REOPEN.send(());
 }
 
 /// The "return to setup" notice's click: it posts once and the subscription
 /// reopens the wizard.
 pub fn reopen_subscription() -> Subscription<crate::screens::Message> {
-    Subscription::run(|| {
-        // Create the channel before taking its receiver: the builder runs at
-        // startup, before the first reminder exists, and a receiver created
-        // later would never be polled.
-        let _ = reopen_sender();
-        let receiver = REOPEN_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
-
-        futures::stream::unfold(receiver, |state| async move {
-            let mut receiver = state?;
-            futures::StreamExt::next(&mut receiver).await?;
-
-            Some((
-                crate::screens::Message::Wizard(crate::screens::setup::controller::Message::Reopen),
-                Some(receiver),
-            ))
-        })
+    REOPEN.subscription().map(|()| {
+        crate::screens::Message::Wizard(crate::screens::setup::controller::Message::Reopen)
     })
 }
 
@@ -106,8 +67,6 @@ const HEADER_HEIGHT: f32 = 76.0;
 const HEADER_WRAPPER_EXTRA: f32 = 8.0;
 const HEADER_INSET: f32 = 100.0;
 const BODY_INSET: f32 = 186.0;
-#[allow(dead_code)]
-const BODY_BOTTOM_RESERVE: f32 = 176.0;
 const BODY_TOP_GAP: f32 = 16.0;
 const BODY_EXTRA_BOTTOM: f32 = 28.0;
 const HEADER_HIDDEN: f32 = 118.0;
@@ -293,7 +252,6 @@ impl SetupScreen {
     /// A language tile, a storage chooser and an import button can change while
     /// the wizard is open, so rebuilding the screen for one of them would restart
     /// the current step.
-    #[allow(dead_code)] // the wizard's controller calls it
     pub fn set_data(&mut self, data: WizardData) {
         if self.seed(data) {
             // `storage_configured` is whether the storage step is in the list at
@@ -390,7 +348,7 @@ impl SetupScreen {
             Some(Step::ImportInstances) => {
                 crate::localization::setup::setup_view::next_import_instances()
             }
-            _ => crate::localization::music::music_player_overlay::next(),
+            _ => crate::localization::setup::setup_view::next(),
         }
     }
 
@@ -582,7 +540,7 @@ impl SetupScreen {
             .align_y(Vertical::Center)
             .into();
 
-        let close = PointerFill::new(close)
+        let close = PressableFill::new(close)
             .size(CLOSE_SIZE, CLOSE_SIZE)
             .rest(Color::TRANSPARENT)
             .wash(with_alpha(tokens.mauve, 0.4), with_alpha(tokens.mauve, 0.5))
@@ -1150,7 +1108,7 @@ impl<'a> FooterButton<'a> {
                 .color(label),
         );
 
-        let mut button = PointerFill::new(
+        let mut button = PressableFill::new(
             container(content)
                 .width(Length::Fill)
                 .height(Length::Fill)
@@ -1282,18 +1240,5 @@ mod tests {
         assert_eq!(step.shown(), Step::LaunchOptions);
         assert_eq!(step.requested(), Step::ImportInstances);
         assert!(step.is_last_step());
-    }
-
-    #[test]
-    fn the_mounted_step_follows_the_requested_one_at_rest() {
-        let mut step = screen(WizardData {
-            storage_configured: true,
-            ..WizardData::default()
-        });
-        step.wanted = 2;
-
-        // At rest the swap holds what `with_data` mounted, so the screen reports
-        // the requested step only once the beat has played.
-        assert_eq!(step.shown(), Step::Language);
     }
 }

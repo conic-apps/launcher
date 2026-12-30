@@ -75,7 +75,9 @@ pub fn scaled_handle(name: &str, scale_y: f32) -> Option<Handle> {
         static FLIPPED: OnceLock<Mutex<HashMap<&'static str, Handle>>> = OnceLock::new();
 
         let flipped = FLIPPED.get_or_init(|| Mutex::new(HashMap::new()));
-        let mut flipped = flipped.lock().expect("Lock flipped icon handles");
+        let mut flipped = flipped
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(handle) = flipped.get(glyph.name) {
             return Some(handle.clone());
         }
@@ -126,10 +128,15 @@ pub fn variant_handle(
     };
 
     let variants = VARIANTS.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut variants = variants.lock().expect("Lock icon variants");
+    let mut variants = variants
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
 
     if let Some(handle) = variants.get(&key) {
         return Some(handle.clone());
+    }
+    if variants.len() >= 256 {
+        variants.clear();
     }
 
     let handle = Handle::from_memory(markup(glyph, stroke, no_fill).into_bytes());
@@ -218,32 +225,4 @@ pub fn draw_glyph<Renderer>(
     renderer.with_translation(Vector::new(at.x, at.y), |renderer| {
         renderer.draw_geometry(geometry);
     });
-}
-
-/// Every name in the set.
-pub fn names() -> impl Iterator<Item = &'static str> {
-    ICONS.iter().map(|icon| icon.name)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_icon_parses() {
-        for name in names() {
-            assert!(glyph(name).is_some(), "{name} did not parse");
-        }
-    }
-
-    #[test]
-    fn the_brand_marks_are_in_the_table() {
-        assert!(glyph("modrinth").is_some());
-        assert!(glyph("curseforge").is_some());
-    }
-
-    #[test]
-    fn an_unknown_name_is_absent() {
-        assert!(glyph("no-such-icon").is_none());
-    }
 }

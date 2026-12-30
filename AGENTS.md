@@ -40,7 +40,8 @@ cargo test
 ## Rust conventions
 
 - Edition 2024, `rust-version = "1.95"`, resolver 3.
-- `#![deny(clippy::unwrap_used)]` applies to `app/src/main.rs` only.
+- `#![cfg_attr(not(test), deny(clippy::unwrap_used))]` in `app/src/main.rs` forbids `.unwrap()`
+  across all non-test code in `app`.
 - Declare shared external deps and local crates in root `Cargo.toml` `[workspace.dependencies]` and
   consume them with `workspace = true`. Keep platform-gated deps (`winit`, `zbus`, `objc2`,
   `windows`) in the crate that needs them.
@@ -65,6 +66,19 @@ cargo test
 - `// TODO` may mark known work, not justify broken code.
 - The copyright/SPDX file header is the only non-code comment.
 
+## Testing
+
+- Test behavior, not declarations: cover parsing, on-disk/wire format compatibility, state machines
+  and controllers, edge cases, error handling, concurrency, and regressions. Do not write tests that
+  only assert design constants/pixel literals, default field values, builder setter storage, or
+  restate a `match` table.
+- Do not write `view()` smoke tests that build an iced `Element` only to assert `size_hint()` (e.g.
+  `Length::Fill`) or that it does not panic. Verify visual layout by running the app.
+- Do not test std or third-party crate behavior, and avoid tautological tests that recompute the
+  expected value with the same formula as the implementation.
+- Never add `#[cfg(test)]`-only fields or setters to production structs just to drive a test;
+  extract pure logic into a helper function instead.
+
 ## UI conventions
 
 - Widgets live in `app/src/graphics/widgets/` and hold no application state. Screens, overlays,
@@ -78,12 +92,15 @@ cargo test
   `Element<'static, Message>` when it owns everything — not `Element<'_, _>` tied to `&self`, which
   callers building widgets per frame cannot compose.
 - Keep all user-visible text in `app/src/localization/` (one module per area, all twelve bundled
-  languages). Each string exposes a no-arg accessor for the active language and an `_in(Lang)`
-  variant; pass `&str` into widgets rather than hardcoding text.
+  languages). Each string exposes a no-arg accessor for the active language (add an `_in(Lang)`
+  variant only when a caller needs an explicit language), and localization modules must not
+  cross-reference one another; pass `&str` into widgets rather than hardcoding text.
 - Feature controllers live alongside their screen/overlay under `app/src/screens/` and
-  `app/src/overlays/`; cross-surface controllers live in `app/src/services/`. They project domain
-  state into `Shared` or their owning surface, never hold `&mut App`, and never put transient UI
-  state (focus, scroll, hover) in `Shared`.
+  `app/src/overlays/`; cross-surface controllers live in `app/src/services/`; cross-surface
+  orchestration and message routing live in `app/src/shell/` (never depend on `shell/` from
+  `screens/`, `overlays/`, `window/`, or `services/`, and never depend on `screens/` from
+  `overlays/`). Controllers project domain state into `Shared` or their owning surface, never hold
+  `&mut App`, and never put transient UI state (focus, scroll, hover) in `Shared`.
 - Set window attributes and platform hooks only in `app/src/main.rs` and `app/src/native/`.
 - Upgrading the `framework/` iced fork is a major UI change requiring a visual pass.
 

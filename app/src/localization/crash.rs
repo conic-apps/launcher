@@ -12,10 +12,6 @@ pub mod crash_text {
         pick(&TABLE_N_32_BIT_JAVA_MEMORY_LIMIT, active())
     }
 
-    pub fn n_32_bit_java_memory_limit_in(lang: Lang) -> &'static str {
-        pick(&TABLE_N_32_BIT_JAVA_MEMORY_LIMIT, lang)
-    }
-
     static TABLE_N_32_BIT_JAVA_MEMORY_LIMIT: [&str; Lang::COUNT] = [
         "32 位 Java 内存限制",                  // zh_cn
         "32 位元 Java 記憶體限制",              // zh_tw
@@ -33,10 +29,6 @@ pub mod crash_text {
 
     pub fn block_caused_the_crash() -> &'static str {
         pick(&TABLE_BLOCK_CAUSED_THE_CRASH, active())
-    }
-
-    pub fn block_caused_the_crash_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BLOCK_CAUSED_THE_CRASH, lang)
     }
 
     static TABLE_BLOCK_CAUSED_THE_CRASH: [&str; Lang::COUNT] = [
@@ -58,10 +50,6 @@ pub mod crash_text {
         pick(&TABLE_CONFLICTING_MODS, active())
     }
 
-    pub fn conflicting_mods_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONFLICTING_MODS, lang)
-    }
-
     static TABLE_CONFLICTING_MODS: [&str; Lang::COUNT] = [
         "模组冲突",                // zh_cn
         "模組衝突",                // zh_tw
@@ -79,10 +67,6 @@ pub mod crash_text {
 
     pub fn duplicate_forge_mods() -> &'static str {
         pick(&TABLE_DUPLICATE_FORGE_MODS, active())
-    }
-
-    pub fn duplicate_forge_mods_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DUPLICATE_FORGE_MODS, lang)
     }
 
     static TABLE_DUPLICATE_FORGE_MODS: [&str; Lang::COUNT] = [
@@ -104,10 +88,6 @@ pub mod crash_text {
         pick(&TABLE_DUPLICATE_MODS, active())
     }
 
-    pub fn duplicate_mods_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DUPLICATE_MODS, lang)
-    }
-
     static TABLE_DUPLICATE_MODS: [&str; Lang::COUNT] = [
         "重复的模组",         // zh_cn
         "重複的模組",         // zh_tw
@@ -125,10 +105,6 @@ pub mod crash_text {
 
     pub fn entity_caused_the_crash() -> &'static str {
         pick(&TABLE_ENTITY_CAUSED_THE_CRASH, active())
-    }
-
-    pub fn entity_caused_the_crash_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ENTITY_CAUSED_THE_CRASH, lang)
     }
 
     static TABLE_ENTITY_CAUSED_THE_CRASH: [&str; Lang::COUNT] = [
@@ -150,10 +126,6 @@ pub mod crash_text {
         pick(&TABLE_EXIT_CODE, active())
     }
 
-    pub fn exit_code_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXIT_CODE, lang)
-    }
-
     static TABLE_EXIT_CODE: [&str; Lang::COUNT] = [
         "退出码：{}（{}）",          // zh_cn
         "退出碼：{}（{}）",          // zh_tw
@@ -171,10 +143,6 @@ pub mod crash_text {
 
     pub fn exit() -> &'static str {
         pick(&TABLE_EXIT, active())
-    }
-
-    pub fn exit_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXIT, lang)
     }
 
     static TABLE_EXIT: [&str; Lang::COUNT] = [
@@ -196,10 +164,6 @@ pub mod crash_text {
         pick(&TABLE_FABRIC_LOADER_0_12_INCOMPATIBILITY, active())
     }
 
-    pub fn fabric_loader_0_12_incompatibility_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FABRIC_LOADER_0_12_INCOMPATIBILITY, lang)
-    }
-
     static TABLE_FABRIC_LOADER_0_12_INCOMPATIBILITY: [&str; Lang::COUNT] = [
         "Fabric Loader 0.12 不兼容",                 // zh_cn
         "Fabric Loader 0.12 不相容",                 // zh_tw
@@ -217,10 +181,6 @@ pub mod crash_text {
 
     pub fn fabric_mod_failed_to_load() -> &'static str {
         pick(&TABLE_FABRIC_MOD_FAILED_TO_LOAD, active())
-    }
-
-    pub fn fabric_mod_failed_to_load_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FABRIC_MOD_FAILED_TO_LOAD, lang)
     }
 
     static TABLE_FABRIC_MOD_FAILED_TO_LOAD: [&str; Lang::COUNT] = [
@@ -242,10 +202,6 @@ pub mod crash_text {
         pick(&TABLE_FABRIC_MOD_WARNINGS, active())
     }
 
-    pub fn fabric_mod_warnings_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FABRIC_MOD_WARNINGS, lang)
-    }
-
     static TABLE_FABRIC_MOD_WARNINGS: [&str; Lang::COUNT] = [
         "Fabric 模组警告",                // zh_cn
         "Fabric 模組警告",                // zh_tw
@@ -263,10 +219,6 @@ pub mod crash_text {
 
     pub fn file_already_exists() -> &'static str {
         pick(&TABLE_FILE_ALREADY_EXISTS, active())
-    }
-
-    pub fn file_already_exists_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FILE_ALREADY_EXISTS, lang)
     }
 
     static TABLE_FILE_ALREADY_EXISTS: [&str; Lang::COUNT] = [
@@ -288,10 +240,6 @@ pub mod crash_text {
         pick(&TABLE_FOREST_MOD_CONFLICTS_WITH_OPTIFINE, active())
     }
 
-    pub fn forest_mod_conflicts_with_optifine_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FOREST_MOD_CONFLICTS_WITH_OPTIFINE, lang)
-    }
-
     static TABLE_FOREST_MOD_CONFLICTS_WITH_OPTIFINE: [&str; Lang::COUNT] = [
         "Forest 模组与 OptiFine 冲突",                   // zh_cn
         "Forest 模組與 OptiFine 衝突",                   // zh_tw
@@ -309,10 +257,6 @@ pub mod crash_text {
 
     pub fn forge_and_java_incompatibility() -> &'static str {
         pick(&TABLE_FORGE_AND_JAVA_INCOMPATIBILITY, active())
-    }
-
-    pub fn forge_and_java_incompatibility_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FORGE_AND_JAVA_INCOMPATIBILITY, lang)
     }
 
     static TABLE_FORGE_AND_JAVA_INCOMPATIBILITY: [&str; Lang::COUNT] = [
@@ -334,10 +278,6 @@ pub mod crash_text {
         pick(&TABLE_FORGE_INSTALLED_TWICE, active())
     }
 
-    pub fn forge_installed_twice_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FORGE_INSTALLED_TWICE, lang)
-    }
-
     static TABLE_FORGE_INSTALLED_TWICE: [&str; Lang::COUNT] = [
         "重复安装 Forge",                         // zh_cn
         "重複安裝 Forge",                         // zh_tw
@@ -355,10 +295,6 @@ pub mod crash_text {
 
     pub fn forge_mod_dependency_problem() -> &'static str {
         pick(&TABLE_FORGE_MOD_DEPENDENCY_PROBLEM, active())
-    }
-
-    pub fn forge_mod_dependency_problem_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FORGE_MOD_DEPENDENCY_PROBLEM, lang)
     }
 
     static TABLE_FORGE_MOD_DEPENDENCY_PROBLEM: [&str; Lang::COUNT] = [
@@ -380,10 +316,6 @@ pub mod crash_text {
         pick(&TABLE_FORGE_MOD_FAILED_TO_LOAD, active())
     }
 
-    pub fn forge_mod_failed_to_load_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FORGE_MOD_FAILED_TO_LOAD, lang)
-    }
-
     static TABLE_FORGE_MOD_FAILED_TO_LOAD: [&str; Lang::COUNT] = [
         "Forge 模组加载失败",                    // zh_cn
         "Forge 模組載入失敗",                    // zh_tw
@@ -401,10 +333,6 @@ pub mod crash_text {
 
     pub fn forge_reported_an_error() -> &'static str {
         pick(&TABLE_FORGE_REPORTED_AN_ERROR, active())
-    }
-
-    pub fn forge_reported_an_error_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FORGE_REPORTED_AN_ERROR, lang)
     }
 
     static TABLE_FORGE_REPORTED_AN_ERROR: [&str; Lang::COUNT] = [
@@ -426,10 +354,6 @@ pub mod crash_text {
         pick(&TABLE_GAME_FILES_CHANGED, active())
     }
 
-    pub fn game_files_changed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GAME_FILES_CHANGED, lang)
-    }
-
     static TABLE_GAME_FILES_CHANGED: [&str; Lang::COUNT] = [
         "游戏文件已更改",                       // zh_cn
         "遊戲檔案已變更",                       // zh_tw
@@ -447,10 +371,6 @@ pub mod crash_text {
 
     pub fn graphics_driver_problem() -> &'static str {
         pick(&TABLE_GRAPHICS_DRIVER_PROBLEM, active())
-    }
-
-    pub fn graphics_driver_problem_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GRAPHICS_DRIVER_PROBLEM, lang)
     }
 
     static TABLE_GRAPHICS_DRIVER_PROBLEM: [&str; Lang::COUNT] = [
@@ -472,10 +392,6 @@ pub mod crash_text {
         pick(&TABLE_HEAP_RAM, active())
     }
 
-    pub fn heap_ram_in(lang: Lang) -> &'static str {
-        pick(&TABLE_HEAP_RAM, lang)
-    }
-
     static TABLE_HEAP_RAM: [&str; Lang::COUNT] = [
         "堆内存 / 总内存",     // zh_cn
         "堆記憶體 / 總記憶體", // zh_tw
@@ -493,10 +409,6 @@ pub mod crash_text {
 
     pub fn illegal_access_in_a_mod() -> &'static str {
         pick(&TABLE_ILLEGAL_ACCESS_IN_A_MOD, active())
-    }
-
-    pub fn illegal_access_in_a_mod_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ILLEGAL_ACCESS_IN_A_MOD, lang)
     }
 
     static TABLE_ILLEGAL_ACCESS_IN_A_MOD: [&str; Lang::COUNT] = [
@@ -518,10 +430,6 @@ pub mod crash_text {
         pick(&TABLE_INCOMPLETE_FORGE_INSTALLATION, active())
     }
 
-    pub fn incomplete_forge_installation_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INCOMPLETE_FORGE_INSTALLATION, lang)
-    }
-
     static TABLE_INCOMPLETE_FORGE_INSTALLATION: [&str; Lang::COUNT] = [
         "Forge 安装不完整",                  // zh_cn
         "Forge 安裝不完整",                  // zh_tw
@@ -539,10 +447,6 @@ pub mod crash_text {
 
     pub fn invalid_mod_filename() -> &'static str {
         pick(&TABLE_INVALID_MOD_FILENAME, active())
-    }
-
-    pub fn invalid_mod_filename_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INVALID_MOD_FILENAME, lang)
     }
 
     static TABLE_INVALID_MOD_FILENAME: [&str; Lang::COUNT] = [
@@ -564,10 +468,6 @@ pub mod crash_text {
         pick(&TABLE_JVM_ERROR, active())
     }
 
-    pub fn jvm_error_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JVM_ERROR, lang)
-    }
-
     static TABLE_JVM_ERROR: [&str; Lang::COUNT] = [
         "JVM 错误",     // zh_cn
         "JVM 錯誤",     // zh_tw
@@ -585,10 +485,6 @@ pub mod crash_text {
 
     pub fn jade_conflicts_with_optifine() -> &'static str {
         pick(&TABLE_JADE_CONFLICTS_WITH_OPTIFINE, active())
-    }
-
-    pub fn jade_conflicts_with_optifine_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JADE_CONFLICTS_WITH_OPTIFINE, lang)
     }
 
     static TABLE_JADE_CONFLICTS_WITH_OPTIFINE: [&str; Lang::COUNT] = [
@@ -610,10 +506,6 @@ pub mod crash_text {
         pick(&TABLE_JAVA_11_IS_REQUIRED, active())
     }
 
-    pub fn java_11_is_required_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JAVA_11_IS_REQUIRED, lang)
-    }
-
     static TABLE_JAVA_11_IS_REQUIRED: [&str; Lang::COUNT] = [
         "需要 Java 11",          // zh_cn
         "需要 Java 11",          // zh_tw
@@ -631,10 +523,6 @@ pub mod crash_text {
 
     pub fn java_is_too_new() -> &'static str {
         pick(&TABLE_JAVA_IS_TOO_NEW, active())
-    }
-
-    pub fn java_is_too_new_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JAVA_IS_TOO_NEW, lang)
     }
 
     static TABLE_JAVA_IS_TOO_NEW: [&str; Lang::COUNT] = [
@@ -656,10 +544,6 @@ pub mod crash_text {
         pick(&TABLE_JAVA_IS_TOO_OLD, active())
     }
 
-    pub fn java_is_too_old_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JAVA_IS_TOO_OLD, lang)
-    }
-
     static TABLE_JAVA_IS_TOO_OLD: [&str; Lang::COUNT] = [
         "Java 版本过旧",              // zh_cn
         "Java 版本過舊",              // zh_tw
@@ -677,10 +561,6 @@ pub mod crash_text {
 
     pub fn java_version() -> &'static str {
         pick(&TABLE_JAVA_VERSION, active())
-    }
-
-    pub fn java_version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JAVA_VERSION, lang)
     }
 
     static TABLE_JAVA_VERSION: [&str; Lang::COUNT] = [
@@ -702,10 +582,6 @@ pub mod crash_text {
         pick(&TABLE_JAVA_VERSION_IS_TOO_NEW, active())
     }
 
-    pub fn java_version_is_too_new_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JAVA_VERSION_IS_TOO_NEW, lang)
-    }
-
     static TABLE_JAVA_VERSION_IS_TOO_NEW: [&str; Lang::COUNT] = [
         "Java 版本过新",                            // zh_cn
         "Java 版本過新",                            // zh_tw
@@ -723,10 +599,6 @@ pub mod crash_text {
 
     pub fn launcher_version() -> &'static str {
         pick(&TABLE_LAUNCHER_VERSION, active())
-    }
-
-    pub fn launcher_version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAUNCHER_VERSION, lang)
     }
 
     static TABLE_LAUNCHER_VERSION: [&str; Lang::COUNT] = [
@@ -748,10 +620,6 @@ pub mod crash_text {
         pick(&TABLE_MANUALLY_TRIGGERED_DEBUG_CRASH, active())
     }
 
-    pub fn manually_triggered_debug_crash_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MANUALLY_TRIGGERED_DEBUG_CRASH, lang)
-    }
-
     static TABLE_MANUALLY_TRIGGERED_DEBUG_CRASH: [&str; Lang::COUNT] = [
         "手动触发的调试崩溃",                          // zh_cn
         "手動觸發的偵錯崩潰",                          // zh_tw
@@ -769,10 +637,6 @@ pub mod crash_text {
 
     pub fn memory_exhausted() -> &'static str {
         pick(&TABLE_MEMORY_EXHAUSTED, active())
-    }
-
-    pub fn memory_exhausted_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MEMORY_EXHAUSTED, lang)
     }
 
     static TABLE_MEMORY_EXHAUSTED: [&str; Lang::COUNT] = [
@@ -794,10 +658,6 @@ pub mod crash_text {
         pick(&TABLE_MISSING_CLASS_IN_A_MOD, active())
     }
 
-    pub fn missing_class_in_a_mod_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MISSING_CLASS_IN_A_MOD, lang)
-    }
-
     static TABLE_MISSING_CLASS_IN_A_MOD: [&str; Lang::COUNT] = [
         "模组中缺少类",                 // zh_cn
         "模組中缺少類別",               // zh_tw
@@ -815,10 +675,6 @@ pub mod crash_text {
 
     pub fn missing_method_in_a_mod() -> &'static str {
         pick(&TABLE_MISSING_METHOD_IN_A_MOD, active())
-    }
-
-    pub fn missing_method_in_a_mod_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MISSING_METHOD_IN_A_MOD, lang)
     }
 
     static TABLE_MISSING_METHOD_IN_A_MOD: [&str; Lang::COUNT] = [
@@ -840,10 +696,6 @@ pub mod crash_text {
         pick(&TABLE_MISSING_MOD_DEPENDENCY, active())
     }
 
-    pub fn missing_mod_dependency_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MISSING_MOD_DEPENDENCY, lang)
-    }
-
     static TABLE_MISSING_MOD_DEPENDENCY: [&str; Lang::COUNT] = [
         "缺少模组依赖",                   // zh_cn
         "缺少模組相依性",                 // zh_tw
@@ -861,10 +713,6 @@ pub mod crash_text {
 
     pub fn missing_native_library() -> &'static str {
         pick(&TABLE_MISSING_NATIVE_LIBRARY, active())
-    }
-
-    pub fn missing_native_library_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MISSING_NATIVE_LIBRARY, lang)
     }
 
     static TABLE_MISSING_NATIVE_LIBRARY: [&str; Lang::COUNT] = [
@@ -886,10 +734,6 @@ pub mod crash_text {
         pick(&TABLE_MIXIN_COULD_NOT_BE_APPLIED, active())
     }
 
-    pub fn mixin_could_not_be_applied_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MIXIN_COULD_NOT_BE_APPLIED, lang)
-    }
-
     static TABLE_MIXIN_COULD_NOT_BE_APPLIED: [&str; Lang::COUNT] = [
         "无法应用 Mixin",                       // zh_cn
         "無法套用 Mixin",                       // zh_tw
@@ -907,10 +751,6 @@ pub mod crash_text {
 
     pub fn mixin_injection_failed() -> &'static str {
         pick(&TABLE_MIXIN_INJECTION_FAILED, active())
-    }
-
-    pub fn mixin_injection_failed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MIXIN_INJECTION_FAILED, lang)
     }
 
     static TABLE_MIXIN_INJECTION_FAILED: [&str; Lang::COUNT] = [
@@ -932,10 +772,6 @@ pub mod crash_text {
         pick(&TABLE_MIXINBOOTSTRAP_IS_MISSING, active())
     }
 
-    pub fn mixinbootstrap_is_missing_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MIXINBOOTSTRAP_IS_MISSING, lang)
-    }
-
     static TABLE_MIXINBOOTSTRAP_IS_MISSING: [&str; Lang::COUNT] = [
         "缺少 MixinBootstrap",         // zh_cn
         "缺少 MixinBootstrap",         // zh_tw
@@ -953,10 +789,6 @@ pub mod crash_text {
 
     pub fn mod_collection_cannot_be_resolved() -> &'static str {
         pick(&TABLE_MOD_ITEMCOLLECTION_CANNOT_BE_RESOLVED, active())
-    }
-
-    pub fn mod_collection_cannot_be_resolved_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMCOLLECTION_CANNOT_BE_RESOLVED, lang)
     }
 
     static TABLE_MOD_ITEMCOLLECTION_CANNOT_BE_RESOLVED: [&str; Lang::COUNT] = [
@@ -978,10 +810,6 @@ pub mod crash_text {
         pick(&TABLE_MOD_ITEMCONFIG_COULD_NOT_BE_READ, active())
     }
 
-    pub fn mod_config_could_not_be_read_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMCONFIG_COULD_NOT_BE_READ, lang)
-    }
-
     static TABLE_MOD_ITEMCONFIG_COULD_NOT_BE_READ: [&str; Lang::COUNT] = [
         "无法读取模组配置",                              // zh_cn
         "無法讀取模組設定",                              // zh_tw
@@ -999,10 +827,6 @@ pub mod crash_text {
 
     pub fn mod_dependency_problem() -> &'static str {
         pick(&TABLE_MOD_ITEMDEPENDENCY_PROBLEM, active())
-    }
-
-    pub fn mod_dependency_problem_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMDEPENDENCY_PROBLEM, lang)
     }
 
     static TABLE_MOD_ITEMDEPENDENCY_PROBLEM: [&str; Lang::COUNT] = [
@@ -1024,10 +848,6 @@ pub mod crash_text {
         pick(&TABLE_MOD_ITEMFAILED_TO_START, active())
     }
 
-    pub fn mod_failed_to_start_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMFAILED_TO_START, lang)
-    }
-
     static TABLE_MOD_ITEMFAILED_TO_START: [&str; Lang::COUNT] = [
         "模组启动失败",                      // zh_cn
         "模組啟動失敗",                      // zh_tw
@@ -1045,10 +865,6 @@ pub mod crash_text {
 
     pub fn mod_jar_was_extracted() -> &'static str {
         pick(&TABLE_MOD_ITEMJAR_WAS_EXTRACTED, active())
-    }
-
-    pub fn mod_jar_was_extracted_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMJAR_WAS_EXTRACTED, lang)
     }
 
     static TABLE_MOD_ITEMJAR_WAS_EXTRACTED: [&str; Lang::COUNT] = [
@@ -1070,10 +886,6 @@ pub mod crash_text {
         pick(&TABLE_MOD_ITEMLOADING_PROBLEM, active())
     }
 
-    pub fn mod_loading_problem_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMLOADING_PROBLEM, lang)
-    }
-
     static TABLE_MOD_ITEMLOADING_PROBLEM: [&str; Lang::COUNT] = [
         "模组加载问题",                     // zh_cn
         "模組載入問題",                     // zh_tw
@@ -1091,10 +903,6 @@ pub mod crash_text {
 
     pub fn mod_needs_another_minecraft_version() -> &'static str {
         pick(&TABLE_MOD_ITEMNEEDS_ANOTHER_MINECRAFT_VERSION, active())
-    }
-
-    pub fn mod_needs_another_minecraft_version_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MOD_ITEMNEEDS_ANOTHER_MINECRAFT_VERSION, lang)
     }
 
     static TABLE_MOD_ITEMNEEDS_ANOTHER_MINECRAFT_VERSION: [&str; Lang::COUNT] = [
@@ -1116,10 +924,6 @@ pub mod crash_text {
         pick(&TABLE_NEOFORGE_REJECTS_OPTIFINE, active())
     }
 
-    pub fn neoforge_rejects_optifine_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NEOFORGE_REJECTS_OPTIFINE, lang)
-    }
-
     static TABLE_NEOFORGE_REJECTS_OPTIFINE: [&str; Lang::COUNT] = [
         "NeoForge 拒绝 OptiFine",            // zh_cn
         "NeoForge 拒絕 OptiFine",            // zh_tw
@@ -1137,10 +941,6 @@ pub mod crash_text {
 
     pub fn night_config_error() -> &'static str {
         pick(&TABLE_NIGHT_CONFIG_ERROR, active())
-    }
-
-    pub fn night_config_error_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NIGHT_CONFIG_ERROR, lang)
     }
 
     static TABLE_NIGHT_CONFIG_ERROR: [&str; Lang::COUNT] = [
@@ -1162,10 +962,6 @@ pub mod crash_text {
         pick(&TABLE_OPENGL_IS_NOT_SUPPORTED, active())
     }
 
-    pub fn opengl_is_not_supported_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPENGL_IS_NOT_SUPPORTED, lang)
-    }
-
     static TABLE_OPENGL_IS_NOT_SUPPORTED: [&str; Lang::COUNT] = [
         "不支持 OpenGL",                   // zh_cn
         "不支援 OpenGL",                   // zh_tw
@@ -1183,10 +979,6 @@ pub mod crash_text {
 
     pub fn opengl_operation_failed() -> &'static str {
         pick(&TABLE_OPENGL_OPERATION_FAILED, active())
-    }
-
-    pub fn opengl_operation_failed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPENGL_OPERATION_FAILED, lang)
     }
 
     static TABLE_OPENGL_OPERATION_FAILED: [&str; Lang::COUNT] = [
@@ -1208,10 +1000,6 @@ pub mod crash_text {
         pick(&TABLE_OPENGL_WINDOW_FAILED_TO_START, active())
     }
 
-    pub fn opengl_window_failed_to_start_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPENGL_WINDOW_FAILED_TO_START, lang)
-    }
-
     static TABLE_OPENGL_WINDOW_FAILED_TO_START: [&str; Lang::COUNT] = [
         "OpenGL 窗口启动失败",                          // zh_cn
         "OpenGL 視窗啟動失敗",                          // zh_tw
@@ -1229,10 +1017,6 @@ pub mod crash_text {
 
     pub fn openj9_is_not_supported() -> &'static str {
         pick(&TABLE_OPENJ9_IS_NOT_SUPPORTED, active())
-    }
-
-    pub fn openj9_is_not_supported_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPENJ9_IS_NOT_SUPPORTED, lang)
     }
 
     static TABLE_OPENJ9_IS_NOT_SUPPORTED: [&str; Lang::COUNT] = [
@@ -1254,10 +1038,6 @@ pub mod crash_text {
         pick(&TABLE_OPTIFINE_INSTALLED_TWICE, active())
     }
 
-    pub fn optifine_installed_twice_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPTIFINE_INSTALLED_TWICE, lang)
-    }
-
     static TABLE_OPTIFINE_INSTALLED_TWICE: [&str; Lang::COUNT] = [
         "重复安装 OptiFine",                         // zh_cn
         "重複安裝 OptiFine",                         // zh_tw
@@ -1275,10 +1055,6 @@ pub mod crash_text {
 
     pub fn optifine_is_incompatible_with_forge() -> &'static str {
         pick(&TABLE_OPTIFINE_IS_INCOMPATIBLE_WITH_FORGE, active())
-    }
-
-    pub fn optifine_is_incompatible_with_forge_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPTIFINE_IS_INCOMPATIBLE_WITH_FORGE, lang)
     }
 
     static TABLE_OPTIFINE_IS_INCOMPATIBLE_WITH_FORGE: [&str; Lang::COUNT] = [
@@ -1300,10 +1076,6 @@ pub mod crash_text {
         pick(&TABLE_OPTIFINE_PREVENTS_WORLD_LOADING, active())
     }
 
-    pub fn optifine_prevents_world_loading_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPTIFINE_PREVENTS_WORLD_LOADING, lang)
-    }
-
     static TABLE_OPTIFINE_PREVENTS_WORLD_LOADING: [&str; Lang::COUNT] = [
         "OptiFine 导致世界无法加载",                   // zh_cn
         "OptiFine 導致世界無法載入",                   // zh_tw
@@ -1321,10 +1093,6 @@ pub mod crash_text {
 
     pub fn out_of_memory() -> &'static str {
         pick(&TABLE_OUT_OF_MEMORY, active())
-    }
-
-    pub fn out_of_memory_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OUT_OF_MEMORY, lang)
     }
 
     static TABLE_OUT_OF_MEMORY: [&str; Lang::COUNT] = [
@@ -1346,10 +1114,6 @@ pub mod crash_text {
         pick(&TABLE_PERFORMANT_CONFLICTS_WITH_OPTIFINE, active())
     }
 
-    pub fn performant_conflicts_with_optifine_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PERFORMANT_CONFLICTS_WITH_OPTIFINE, lang)
-    }
-
     static TABLE_PERFORMANT_CONFLICTS_WITH_OPTIFINE: [&str; Lang::COUNT] = [
         "Performant 与 OptiFine 冲突",                // zh_cn
         "Performant 與 OptiFine 衝突",                // zh_tw
@@ -1367,10 +1131,6 @@ pub mod crash_text {
 
     pub fn rtss_conflicts_with_sodium() -> &'static str {
         pick(&TABLE_RTSS_CONFLICTS_WITH_SODIUM, active())
-    }
-
-    pub fn rtss_conflicts_with_sodium_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RTSS_CONFLICTS_WITH_SODIUM, lang)
     }
 
     static TABLE_RTSS_CONFLICTS_WITH_SODIUM: [&str; Lang::COUNT] = [
@@ -1392,10 +1152,6 @@ pub mod crash_text {
         pick(&TABLE_SHADERS_MOD_CONFLICTS_WITH_OPTIFINE, active())
     }
 
-    pub fn shaders_mod_conflicts_with_optifine_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SHADERS_MOD_CONFLICTS_WITH_OPTIFINE, lang)
-    }
-
     static TABLE_SHADERS_MOD_CONFLICTS_WITH_OPTIFINE: [&str; Lang::COUNT] = [
         "Shaders Mod 与 OptiFine 冲突",                // zh_cn
         "Shaders Mod 與 OptiFine 衝突",                // zh_tw
@@ -1413,10 +1169,6 @@ pub mod crash_text {
 
     pub fn texture_pack_resolution_too_high() -> &'static str {
         pick(&TABLE_TEXTURE_PACK_RESOLUTION_TOO_HIGH, active())
-    }
-
-    pub fn texture_pack_resolution_too_high_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TEXTURE_PACK_RESOLUTION_TOO_HIGH, lang)
     }
 
     static TABLE_TEXTURE_PACK_RESOLUTION_TOO_HIGH: [&str; Lang::COUNT] = [
@@ -1438,10 +1190,6 @@ pub mod crash_text {
         pick(&TABLE_TOO_MANY_MODS_ID_LIMIT, active())
     }
 
-    pub fn too_many_mods_id_limit_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TOO_MANY_MODS_ID_LIMIT, lang)
-    }
-
     static TABLE_TOO_MANY_MODS_ID_LIMIT: [&str; Lang::COUNT] = [
         "模组过多（ID 上限）",            // zh_cn
         "模組過多（ID 上限）",            // zh_tw
@@ -1459,10 +1207,6 @@ pub mod crash_text {
 
     pub fn twilight_forest_conflicts_with_optifine() -> &'static str {
         pick(&TABLE_TWILIGHT_FOREST_CONFLICTS_WITH_OPTIFINE, active())
-    }
-
-    pub fn twilight_forest_conflicts_with_optifine_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TWILIGHT_FOREST_CONFLICTS_WITH_OPTIFINE, lang)
     }
 
     static TABLE_TWILIGHT_FOREST_CONFLICTS_WITH_OPTIFINE: [&str; Lang::COUNT] = [
@@ -1484,10 +1228,6 @@ pub mod crash_text {
         pick(&TABLE_APPLICATION_ERROR, active())
     }
 
-    pub fn application_error_in(lang: Lang) -> &'static str {
-        pick(&TABLE_APPLICATION_ERROR, lang)
-    }
-
     static TABLE_APPLICATION_ERROR: [&str; Lang::COUNT] = [
         "应用程序错误",           // zh_cn
         "應用程式錯誤",           // zh_tw
@@ -1505,10 +1245,6 @@ pub mod crash_text {
 
     pub fn interrupted() -> &'static str {
         pick(&TABLE_INTERRUPTED, active())
-    }
-
-    pub fn interrupted_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INTERRUPTED, lang)
     }
 
     static TABLE_INTERRUPTED: [&str; Lang::COUNT] = [
@@ -1530,10 +1266,6 @@ pub mod crash_text {
         pick(&TABLE_KILLED_BY_THE_SYSTEM, active())
     }
 
-    pub fn killed_by_the_system_in(lang: Lang) -> &'static str {
-        pick(&TABLE_KILLED_BY_THE_SYSTEM, lang)
-    }
-
     static TABLE_KILLED_BY_THE_SYSTEM: [&str; Lang::COUNT] = [
         "被系统终止",                         // zh_cn
         "被系統終止",                         // zh_tw
@@ -1553,10 +1285,6 @@ pub mod crash_text {
         pick(&TABLE_MACOS_JAVA_INCOMPATIBILITY, active())
     }
 
-    pub fn macos_java_incompatibility_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MACOS_JAVA_INCOMPATIBILITY, lang)
-    }
-
     static TABLE_MACOS_JAVA_INCOMPATIBILITY: [&str; Lang::COUNT] = [
         "macOS Java 兼容性问题",                // zh_cn
         "macOS Java 相容性問題",                // zh_tw
@@ -1574,10 +1302,6 @@ pub mod crash_text {
 
     pub fn normal_exit() -> &'static str {
         pick(&TABLE_NORMAL_EXIT, active())
-    }
-
-    pub fn normal_exit_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NORMAL_EXIT, lang)
     }
 
     static TABLE_NORMAL_EXIT: [&str; Lang::COUNT] = [
@@ -1600,35 +1324,8 @@ pub mod crash_text {
 pub mod crash_view {
     use super::super::{Lang, active, pick};
 
-    pub fn close() -> &'static str {
-        pick(&TABLE_CLOSE, active())
-    }
-
-    pub fn close_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CLOSE, lang)
-    }
-
-    static TABLE_CLOSE: [&str; Lang::COUNT] = [
-        "关闭",      // zh_cn
-        "關閉",      // zh_tw
-        "閉じる",    // ja_jp
-        "닫기",      // ko_kr
-        "Schließen", // de_de
-        "Fermer",    // fr_fr
-        "Cerrar",    // es_es
-        "Fechar",    // pt_br
-        "Закрыть",   // ru_ru
-        "Kapat",     // tr_tr
-        "Zamknij",   // pl_pl
-        "Close",     // en_us
-    ];
-
     pub fn crash_report() -> &'static str {
         pick(&TABLE_CRASH_REPORT, active())
-    }
-
-    pub fn crash_report_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CRASH_REPORT, lang)
     }
 
     static TABLE_CRASH_REPORT: [&str; Lang::COUNT] = [
@@ -1648,10 +1345,6 @@ pub mod crash_view {
 
     pub fn suspicious_keywords() -> &'static str {
         pick(&TABLE_SUSPICIOUS_KEYWORDS, active())
-    }
-
-    pub fn suspicious_keywords_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SUSPICIOUS_KEYWORDS, lang)
     }
 
     static TABLE_SUSPICIOUS_KEYWORDS: [&str; Lang::COUNT] = [

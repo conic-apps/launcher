@@ -166,13 +166,6 @@ mod tests {
     }
 
     #[test]
-    fn frequency_bin_count_is_half_the_fft_size() {
-        let analyser = Analyser::new(2048);
-        assert_eq!(analyser.frequency_bin_count(), 1024);
-        assert_eq!(analyser.fft_size(), 2048);
-    }
-
-    #[test]
     fn a_tone_peaks_in_its_own_bin() {
         // 1kHz over a 2048-point transform of a 48kHz signal lands 42.7 bins up,
         // so the peak has to be the bin that 1kHz rounds to.

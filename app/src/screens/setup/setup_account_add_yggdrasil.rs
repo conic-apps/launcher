@@ -16,7 +16,9 @@ use crate::graphics::Tokens;
 use crate::graphics::widgets::{Button, Checkbox, Input, Loading, ScrollView};
 use crate::overlays::account_add::YggdrasilView;
 
-use super::pointer_fill::{Durations, PointerFill};
+use crate::graphics::widgets::controls::pressable_fill::{
+    FillDurations as Durations, PressableFill,
+};
 
 const DESCRIPTION_SIZE: f32 = 14.0;
 const DESCRIPTION_LINE_FACTOR: f32 = 1.3;
@@ -446,7 +448,7 @@ fn profile_row<'a>(tokens: Tokens, index: usize, profile: &'a Profile) -> Elemen
     .align_y(alignment::Vertical::Top)
     .width(Length::Fill);
 
-    PointerFill::new(content)
+    PressableFill::new(content)
         .rest(fade(tokens.surface_1, alpha))
         .hover(fade(tokens.surface_2, alpha))
         .press(fade(tokens.overlay_0, alpha))

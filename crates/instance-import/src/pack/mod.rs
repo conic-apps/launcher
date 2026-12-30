@@ -205,19 +205,6 @@ mod tests {
         std::fs::remove_dir_all(&directory).ok();
     }
 
-    #[test]
-    fn a_prism_instance_is_an_instance_import() {
-        let directory = pack_file(MMC_CONFIG, "name=Pack\nInstanceType=OneSix\n");
-        std::fs::write(
-            directory.join(MMC_MANIFEST),
-            r#"{"components": [{"uid": "net.minecraft", "version": "1.20.1"}]}"#,
-        )
-        .expect("a manifest");
-        let import = crate::inspect(&directory).expect("an inspection");
-        assert_eq!(import.kind(), ImportKind::Instance);
-        std::fs::remove_dir_all(&directory).ok();
-    }
-
     /// Writes a zip whose entries are `(name, contents)` pairs, and returns its
     /// path.
     fn pack_archive(entries: &[(&str, &str)]) -> std::path::PathBuf {

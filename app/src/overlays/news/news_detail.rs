@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use iced::widget::text::{LineHeight, Wrapping};
+use iced::widget::text::Wrapping;
 use iced::widget::{Space, column, container, image, row, text};
 use iced::{Background, Border, Color, ContentFit, Element, Length, Padding, Pixels, Shadow, font};
 
@@ -82,16 +82,6 @@ impl<'a> NewsDetailPanel<'a> {
             body: NewsBody::new(),
             on_scroll: None,
         }
-    }
-
-    pub fn panel_width(mut self, panel_width: f32) -> Self {
-        self.panel_width = Some(panel_width);
-        self
-    }
-
-    pub fn panel_height(mut self, panel_height: f32) -> Self {
-        self.panel_height = Some(panel_height);
-        self
     }
 
     /// The title shown in the header bar.
@@ -343,27 +333,4 @@ pub enum Message {
     ///
     /// `Viewport` is not `Clone`; the caller reads and stores the offset.
     Scrolled(Viewport),
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length};
-
-    use super::{Message, NewsDetailPanel};
-    use crate::graphics::theme::Tokens;
-
-    /// The panel is exactly the box it was measured for.
-    #[test]
-    fn the_panel_takes_the_size_the_overlay_gave_it() {
-        let panel = NewsDetailPanel::new()
-            .panel_width(980.0)
-            .panel_height(720.0)
-            .title("1.21")
-            .loading(true);
-
-        let view: Element<'_, Message> = panel.view(Tokens::default());
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fixed(980.0));
-        assert_eq!(view.as_widget().size_hint().height, Length::Fixed(720.0));
-    }
 }

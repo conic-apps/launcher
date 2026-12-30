@@ -14,17 +14,11 @@ pub mod controller;
 pub mod install;
 pub(crate) mod layout;
 
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod footer;
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod instance_list_dropdown;
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod instance_list_tool_bar;
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod instance_summary;
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod instances_list;
-#[allow(dead_code)] // the app that drives it is not wired yet
 pub mod quick_join;
 pub mod quick_join_data;
 
@@ -49,8 +43,6 @@ use crate::screens::Message as AppMessage;
 use crate::screens::TransitionStage;
 use crate::shared::Shared;
 
-/// The title bar's height, which the app root reserves above every screen.
-pub const TITLE_BAR_HEIGHT: f32 = 44.0;
 const COLUMN_TOP: f32 = 8.0;
 const SUMMARY_GAP: f32 = 4.0;
 const QUICK_JOIN_BOTTOM: f32 = 60.0;
@@ -78,7 +70,6 @@ fn apply_dropdown(
 ///
 /// The keys inside them are the app's to read; this screen only republishes what
 /// its children report.
-#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub enum Message {
     /// A card was clicked: the instance with that key becomes the current one.
@@ -132,7 +123,6 @@ pub enum Message {
 
 /// One row of the list, as the caller computed it: the geometry is Rust's, the
 /// rows are the model's.
-#[allow(dead_code)] // the model that builds them is the app's
 #[derive(Debug, Clone)]
 pub enum RowData {
     /// A group heading over the instances in it.
@@ -242,7 +232,6 @@ pub struct GameData {
     pub install: Option<InstallData>,
     /// The rows, already ordered and measured.
     pub rows: Vec<RowData>,
-    #[allow(dead_code)]
     pub listing_ready: bool,
     pub search_query: String,
     pub sort_mode: SortMode,
@@ -345,10 +334,10 @@ impl GameScreen {
     pub fn view<'v>(
         &'v self,
         shared: &'v Shared,
+        data: &'v GameData,
         dropdown: &crate::overlays::dropdown_overlay::Dropdown,
     ) -> Element<'v, AppMessage> {
         let tokens = shared.tokens;
-        let data = &shared.game;
 
         let sort_open = dropdown.is_open_for("instance-sort");
         let group_open = dropdown.is_open_for("instance-group");
@@ -361,7 +350,7 @@ impl GameScreen {
         // The footer overlays the bottom of the screen; its shield captures presses
         // and the wheel on empty bar space so they do not
         // reach the list underneath.
-        let footer: Element<'_, AppMessage> = MouseArea::new(self.footer(tokens, shared))
+        let footer: Element<'_, AppMessage> = MouseArea::new(self.footer(tokens, shared, data))
             .capture_press()
             .capture_scroll()
             .into();
@@ -627,15 +616,18 @@ impl GameScreen {
                         instance_list_dropdown::Message::Dropdown(event),
                     ) => Message::GroupDropdown(event),
                     instance_list_tool_bar::Message::BackgroundPressed => Message::FocusCleared,
-                    instance_list_tool_bar::Message::SearchPressed
-                    | instance_list_tool_bar::Message::WheelSwallowed => Message::Ignored,
+                    instance_list_tool_bar::Message::SearchPressed => Message::Ignored,
                 },
             })
             .map(AppMessage::Game)
     }
 
-    fn footer<'d>(&'d self, tokens: Tokens, shared: &'d Shared) -> Element<'d, AppMessage> {
-        let data = &shared.game;
+    fn footer<'d>(
+        &'d self,
+        tokens: Tokens,
+        shared: &'d Shared,
+        data: &'d GameData,
+    ) -> Element<'d, AppMessage> {
         GameFooterBar::new()
             .has_current(data.has_current)
             .has_loader(data.has_loader)

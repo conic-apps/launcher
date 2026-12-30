@@ -849,33 +849,3 @@ fn fit_work_area(hwnd: HWND, lparam: LPARAM) {
         limits.ptMaxSize.y = monitor.rcWork.bottom - monitor.rcWork.top;
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{DEFAULT_INK, rgb8};
-    use crate::graphics::theme::{Flavor, Tokens};
-
-    #[test]
-    fn rgb8_matches_catppuccin_text_colors() {
-        assert_eq!(
-            rgb8(Tokens::new(Flavor::Latte, false).default_text_color),
-            (0x00, 0x00, 0x00)
-        );
-        assert_eq!(
-            rgb8(Tokens::new(Flavor::Frappe, false).default_text_color),
-            (0xC6, 0xD0, 0xF5)
-        );
-        assert_eq!(
-            rgb8(Tokens::new(Flavor::Macchiato, false).default_text_color),
-            DEFAULT_INK
-        );
-        assert_eq!(
-            rgb8(Tokens::new(Flavor::Mocha, false).default_text_color),
-            (0xCD, 0xD6, 0xF4)
-        );
-        assert_eq!(
-            rgb8(Tokens::new(Flavor::Mocha, true).default_text_color),
-            (0xFF, 0xFF, 0xFF)
-        );
-    }
-}

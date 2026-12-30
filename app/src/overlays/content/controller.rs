@@ -2,222 +2,62 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The content browser's state and projection: the four lists, remote search and filters, local cache, favourites and detail state.
-
-#![allow(dead_code)]
+//! The content browser's state and controller: the four lists, remote search
+//! and filters, local cache coordination, favourites, version picker, and
+//! detail state.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use content::mods::ResolvedMod;
+use content::resourcepack::Resourcepack;
+use content::saves::LevelSummary;
+use futures::{StreamExt, stream};
+use iced::Task;
+use iced::widget::image::Handle;
+use serde_json::Value;
 
 use crate::graphics::widgets::display::header_bar::ContentSource;
-use crate::overlays::content::card::{CardTag, ContentCard};
+use crate::overlays::content::card::ContentCard;
 use crate::overlays::content::filter_panel::FilterAccent;
+use crate::overlays::content::model::{
+    BuiltCard, CardTarget, CategoryOption, ContentSession, GameMode, LoaderKind, OpenDetail,
+    PendingCard, PendingImage, Platform, RemoteKind, SearchForm, category_key, favorite_key,
+};
 use crate::overlays::content::save_details_panel::{SaveChip, SaveChipKind, SaveDetail};
 use crate::overlays::content::version_picker::{
     ChannelFilter, Message as PickerMessage, PickerMode, VERSION_LIST_ID, VersionPicker,
 };
 use crate::overlays::content::versions::{RemoteVersion, RuntimeConstraint};
-use chrono::{Datelike, Local, TimeZone};
-use content::mods::{ModLoader, ResolvedMod};
-use content::resourcepack::Resourcepack;
-use content::saves::LevelSummary;
-use futures::{StreamExt, stream};
-
-use iced::Task;
-use iced::widget::image::Handle;
-use serde_json::{Value, json};
-
-use crate::localization::Lang;
-use crate::overlays::content::model::{
-    ActionKind, BuiltCard, CardTagKind, CardTarget, CategoryOption, ContentSession, GameMode,
-    LoaderKind, OpenDetail, PendingCard, PendingImage, PendingTag, Platform, RelativeTimeKind,
-    RemoteKind, SearchForm, category_key, favorite_key,
-};
 use crate::services::config::resolve_locale;
-use crate::shared::{Dialog, Shared};
-use crate::support::json;
+use crate::shared::Shared;
+use crate::support::process::open_url;
 
-pub(crate) const MODRINTH_PAGE_SIZE: usize = 100;
-pub(crate) const CURSEFORGE_PAGE_SIZE: usize = 50;
+use super::icons::{IconDelivery, clear_data_url_icons, fetch_icon, load_icons};
+use super::local_cache::{LocalCache, parse, read_runtime, reveal_in_dir};
+use super::projection::{
+    ChipView, FILTER_CAROUSEL_HEIGHT, FILTER_CHIP_HEIGHT, FILTER_ROW_INSET, FilterRowView,
+    GridView, LocalModDetail, SearchView, TITLE_BAR_HEIGHT, VERSION_GAP, VERSIONS_PER_PAGE,
+    estimate_chip_width, filter_row_height_of, finish_card, last_played_text, layout,
+    loader_accent, local_mod_card, resourcepack_card, save_card, search_placeholder,
+};
+use super::remote::{
+    FailureKind, RequestFailure, chip_label, fetch_categories, fetch_versions, page_size,
+    remote_api, request_key_of, search,
+};
 
-/// How many results one page of `platform`'s list carries.
-pub(crate) fn page_size(platform: Platform) -> usize {
-    match platform {
-        Platform::Modrinth => MODRINTH_PAGE_SIZE,
-        Platform::CurseForge => CURSEFORGE_PAGE_SIZE,
-    }
-}
-
-pub(crate) const VERSIONS_PER_PAGE: usize = 6;
-pub(crate) const VERSION_GAP: f32 = 6.0;
-
-pub(crate) const GRID_MIN_CARD: f32 = 290.0;
-pub(crate) const GRID_GAP: f32 = 12.0;
-pub(crate) const GRID_PAD_X: f32 = 32.0;
-pub(crate) const GRID_PAD_TOP: f32 = 16.0;
-pub(crate) const GRID_PAD_BOTTOM: f32 = 32.0;
-pub(crate) const CARD_SHIFT: f32 = 4.0;
-
-pub(crate) const TITLE_BAR_HEIGHT: f32 = 52.0;
-
-pub(crate) const CARD_HEIGHT: f32 = 75.0;
-pub(crate) const CARD_HEIGHT_NO_SUBTITLE: f32 = 60.0;
-pub(crate) const CARD_HEIGHT_SAVES: f32 = 64.0;
-
-pub(crate) const FILTER_CHIP_HEIGHT: f32 = 20.0;
-pub(crate) const FILTER_CHIP_GAP: f32 = 6.0;
-pub(crate) const FILTER_CAROUSEL_HEIGHT: f32 = 26.0;
-pub(crate) const FILTER_ROW_INSET: f32 = 8.0;
-pub(crate) const CHIP_PADDING_X: f32 = 8.0;
-
-pub(crate) const CHIP_CHAR_WIDTH: f32 = 6.2;
-
-pub(crate) const ICON_FETCH_CONCURRENCY: usize = 16;
-
-const DECODED_IMAGE_LIMIT: usize = 500;
-
-const CACHE_TTL: Duration = Duration::from_secs(60);
+// Re-exports preserved for external callers importing from
+// `overlays::content::controller`.
+pub(crate) use super::icons::{
+    ICON_FETCH_CONCURRENCY, cached_icon, decode_icon, fetch_icon_bytes, resolve_icon, unknown_icon,
+};
+pub(crate) use super::projection::{Grid, Panel, loader_name};
+pub(crate) use super::remote::LOADER_SLUGS;
 
 /// Distance from the bottom of the scroller (in logical pixels) at which the
 /// next page of remote search results begins loading automatically.
 const LOAD_MORE_THRESHOLD: f32 = 500.0;
-
-/// The four grids, each laid out and drawn apart from the others.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum Grid {
-    Saves,
-    LocalMods,
-    LocalResourcePacks,
-    Remote,
-}
-
-impl Grid {
-    pub(crate) const LOCAL: [Grid; 3] = [Grid::Saves, Grid::LocalMods, Grid::LocalResourcePacks];
-
-    /// The card height this grid lays out at.
-    pub(crate) fn card_height(self) -> f32 {
-        match self {
-            Grid::Saves => CARD_HEIGHT_SAVES,
-            Grid::LocalResourcePacks => CARD_HEIGHT_NO_SUBTITLE,
-            Grid::LocalMods | Grid::Remote => CARD_HEIGHT,
-        }
-    }
-
-    pub(crate) const fn local(self) -> bool {
-        !matches!(self, Grid::Remote)
-    }
-}
-
-/// The open panel, as one value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Panel {
-    Saves,
-    Mods,
-    ResourcePacks,
-    Packs,
-}
-
-impl Panel {
-    pub(crate) fn from_key(key: &str) -> Option<Self> {
-        match key {
-            "saves" => Some(Self::Saves),
-            "mods" => Some(Self::Mods),
-            "resourcepacks" => Some(Self::ResourcePacks),
-            "packs" => Some(Self::Packs),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn key(self) -> &'static str {
-        match self {
-            Self::Saves => "saves",
-            Self::Mods => "mods",
-            Self::ResourcePacks => "resourcepacks",
-            Self::Packs => "packs",
-        }
-    }
-
-    pub(crate) fn remote_kind(self) -> RemoteKind {
-        match self {
-            Self::Saves | Self::Mods => RemoteKind::Mods,
-            Self::ResourcePacks => RemoteKind::ResourcePacks,
-            Self::Packs => RemoteKind::Packs,
-        }
-    }
-
-    pub(crate) fn from_remote(kind: RemoteKind) -> Self {
-        match kind {
-            RemoteKind::Mods => Self::Mods,
-            RemoteKind::ResourcePacks => Self::ResourcePacks,
-            RemoteKind::Packs => Self::Packs,
-        }
-    }
-
-    /// The local grid this panel draws, if it is a local one.
-    pub(crate) fn grid(self) -> Option<Grid> {
-        match self {
-            Self::Saves => Some(Grid::Saves),
-            Self::Mods => Some(Grid::LocalMods),
-            Self::ResourcePacks => Some(Grid::LocalResourcePacks),
-            Self::Packs => None,
-        }
-    }
-}
-
-/// One grid's cards and the height its scroller needs.
-#[derive(Default, Clone)]
-pub(crate) struct GridView {
-    pub(crate) cards: Vec<ContentCard>,
-    pub(crate) height: f32,
-}
-
-/// One filter chip, its label already resolved: a language change rebuilds the
-/// list.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ChipView {
-    /// The option itself, or a CurseForge category's numeric id as a string.
-    pub(crate) value: String,
-    pub(crate) label: String,
-    pub(crate) selected: bool,
-    pub(crate) accent: FilterAccent,
-}
-
-/// One row of the filter form.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct FilterRowView {
-    pub(crate) label: &'static str,
-    pub(crate) chips: Vec<ChipView>,
-    pub(crate) paginated: bool,
-    pub(crate) height: f32,
-}
-
-/// The search header, as the filter panel draws it.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct SearchView {
-    pub(crate) query: String,
-    /// The placeholder for the open list's kind.
-    pub(crate) placeholder: String,
-    pub(crate) rows: Vec<FilterRowView>,
-    pub(crate) version_chips: Vec<ChipView>,
-    /// The row index that draws the carousel; `None` when this list has no
-    /// release list, which is `version-row: -1`.
-    pub(crate) version_row: Option<usize>,
-    pub(crate) version_page: usize,
-    pub(crate) version_page_count: usize,
-    pub(crate) version_offset: f32,
-    pub(crate) loading: bool,
-    pub(crate) failed: bool,
-}
-
-#[derive(Debug, Clone, Default)]
-pub(crate) struct SaveDeletion {
-    /// The save folder, which is also what the removal names.
-    pub(crate) folder: String,
-    /// The world's name, which the confirmation shows instead of the folder.
-    pub(crate) level: String,
-    pub(crate) deleting: bool,
-}
 
 /// The text this projection resolves against: the locale the translation mirror
 /// is asked for in.
@@ -233,14 +73,9 @@ impl<'a> Text<'a> {
     }
 }
 
-/// One decoded icon paired with the `(row, id)` targets sharing its URL.
-pub(crate) type IconDelivery = (Vec<(usize, String)>, Option<PendingImage>);
-
 /// What the background work and the overlay's presses report back.
 #[derive(Clone)]
 pub(crate) enum Message {
-    /// Opens one of the four lists on the local source.
-    Open(Panel),
     /// Switches the open list to another source.
     SetSource(ContentSource),
     Close,
@@ -334,8 +169,6 @@ pub(crate) enum Message {
         folder: String,
         name: String,
     },
-    ConfirmDeleteSave,
-    CancelDeleteSave,
     /// The instance's `instance.toml` was read, so a remote list can be seeded
     /// from it.
     Runtime {
@@ -383,20 +216,8 @@ pub(crate) enum Message {
         grid: Grid,
         items: Vec<IconDelivery>,
     },
-    /// The favourites file could not be written, so an optimistic toggle is
-    /// rolled back.
-    FavoriteFailed {
-        key: String,
-        added: bool,
-    },
     /// The stored favourites, read once at start-up.
     Favorites(Vec<String>),
-    /// A save's removal finished.
-    SaveDeleted {
-        instance: String,
-        folder: String,
-        outcome: Result<(), String>,
-    },
     /// A local mod's or resource pack's file was removed.
     LocalDeleted {
         instance: String,
@@ -410,45 +231,6 @@ pub(crate) enum Parsed {
     Saves(Vec<(String, LevelSummary)>),
     Mods(Vec<ResolvedMod>),
     ResourcePacks(Vec<Resourcepack>),
-}
-
-/// Why a remote request failed, as far as the panels are concerned.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum FailureKind {
-    /// Nothing came back: the panel draws the connection face over itself,
-    /// because neither the list nor its page bar says anything useful.
-    Network,
-    /// The answer arrived and was wrong; the grid's own failure block covers it.
-    Other,
-}
-
-/// A failed request: what to log, and which face the panel answers with.
-#[derive(Debug, Clone)]
-pub(crate) struct RequestFailure {
-    pub(crate) kind: FailureKind,
-    pub(crate) message: String,
-}
-
-/// Local-only mod metadata displayed in the detail overlay when a jar has no
-/// Modrinth or CurseForge identity.
-#[derive(Clone)]
-pub(crate) struct LocalModDetail {
-    pub(crate) path: std::path::PathBuf,
-    pub(crate) name: String,
-    pub(crate) description: String,
-    pub(crate) version: String,
-    pub(crate) icon: Option<Handle>,
-    pub(crate) icon_loading: bool,
-    pub(crate) disabled: bool,
-}
-
-impl LocalModDetail {
-    pub(crate) fn file_name(&self) -> String {
-        self.path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default()
-    }
 }
 
 /// Transient state of the version selection modal.
@@ -557,7 +339,6 @@ pub(crate) struct Content {
     panel_height: f32,
     /// Which grid is on screen, so a resize knows what to lay out again.
     open_grid: Option<Grid>,
-    deletion: SaveDeletion,
 }
 
 impl Default for Content {
@@ -575,8 +356,7 @@ impl Content {
     fn build_save(&self) -> Option<SaveDetail> {
         let folder = self.open_save.as_ref()?;
         let instance = &self.session.instance_id;
-        let cached = self.cache.instances.get(instance)?.saves.as_ref()?;
-        let (folder, summary) = cached.data.iter().find(|(name, _)| name == folder)?;
+        let (folder, summary) = self.cache.save_entry(instance, folder)?;
 
         let mut chips = Vec::new();
 
@@ -603,7 +383,7 @@ impl Content {
 
         chips.push(SaveChip {
             kind: SaveChipKind::Folder,
-            text: folder.clone(),
+            text: folder.to_owned(),
         });
 
         let (spawn_x, spawn_z, has_spawn) = match summary.spawn {
@@ -612,14 +392,14 @@ impl Content {
         };
 
         Some(SaveDetail {
-            name: summary.name.clone().unwrap_or_else(|| folder.clone()),
+            name: summary.name.clone().unwrap_or_else(|| folder.to_owned()),
             has_last_played: summary.last_played.is_some(),
             last_played_text: summary
                 .last_played
                 .and_then(last_played_text)
                 .unwrap_or_default(),
             chips,
-            folder: folder.clone(),
+            folder: folder.to_owned(),
             instance_id: instance.clone(),
             has_spawn,
             spawn_x,
@@ -867,9 +647,7 @@ impl Content {
 
     /// The project the open detail panel belongs to, for the shell's task
     /// progress projection and its two actions.
-    pub(crate) fn open_detail_info(
-        &self,
-    ) -> Option<(crate::overlays::content::model::OpenDetail, String)> {
+    pub(crate) fn open_detail_info(&self) -> Option<(OpenDetail, String)> {
         Some((
             self.session.detail.clone()?,
             self.session.instance_id.clone(),
@@ -956,7 +734,7 @@ impl Content {
         self.detail_seq += 1;
     }
 
-    fn begin_close_detail(&mut self) -> Task<Message> {
+    pub(crate) fn begin_close_detail(&mut self) -> Task<Message> {
         if self.incompatible_confirm.open {
             self.incompatible_confirm.open = false;
             self.incompatible_confirm.closing = None;
@@ -1076,7 +854,6 @@ impl Content {
             grid_width: 0.0,
             panel_height: 0.0,
             open_grid: None,
-            deletion: SaveDeletion::default(),
         }
     }
 
@@ -1170,6 +947,7 @@ impl Content {
     }
 
     /// One grid's cards and height, for the panel that draws it.
+    #[cfg(test)]
     pub(crate) fn grid(&self, grid: Grid) -> &GridView {
         match grid {
             Grid::Saves => &self.saves,
@@ -1192,10 +970,6 @@ impl Content {
     /// not searched yet.
     pub(crate) fn page(&self) -> (usize, usize) {
         pages_of(&self.session.pages, self.session.kind, self.session.source)
-    }
-
-    pub(crate) fn deletion(&self) -> &SaveDeletion {
-        &self.deletion
     }
 
     pub(crate) fn open(&mut self, instance: &str, panel: Panel) -> Task<Message> {
@@ -1312,7 +1086,7 @@ impl Content {
     }
 
     pub(crate) fn clear(&mut self) {
-        self.cache.instances.clear();
+        self.cache.clear();
     }
 
     /// Reads the stored favourites once, since every panel shares them.
@@ -1336,44 +1110,80 @@ impl Content {
         )
     }
 
+    // ------------------------------------------------------------- dispatch --
+
     /// Applies what the overlay pressed or the background work reported.
     pub(crate) fn update(&mut self, shared: &mut Shared, message: Message) -> Task<Message> {
         match message {
-            Message::Open(panel) => {
-                self.set_panel(panel);
-                self.session.kind = panel.remote_kind();
-                self.session.source_generation += 1;
-                self.session.source = ContentSource::Local;
-                self.scroll_back.reset();
-                self.remote_loading_more = false;
-                self.session.form = SearchForm::default();
-                self.session.targets.clear();
-                self.search.query.clear();
+            // Navigation, layout, and shell-forwarded actions
+            Message::SetSource(_)
+            | Message::Close
+            | Message::CloseDetail
+            | Message::DetailSettled(_)
+            | Message::Resized { .. }
+            | Message::ToggleFavorite(_)
+            | Message::OpenPath(_)
+            | Message::OpenUrl(_)
+            | Message::OpenInstalledFolder
+            | Message::Favorites(_)
+            | Message::Map(_)
+            | Message::ConfirmIncompatible
+            | Message::CancelIncompatible
+            | Message::Upgrade
+            | Message::ToggleDisabled
+            | Message::Remove
+            | Message::RequestCancel
+            | Message::RequestDeleteSave { .. } => self.update_navigation(message),
 
-                if let Ok(source) = std::env::var("CONIC_CONTENT_SOURCE")
-                    && let Some(source) = ContentSource::from_key(&source)
-                {
-                    self.session.source = source;
-                }
+            // Remote & local project/save detail lifecycle
+            Message::OpenDetail(_)
+            | Message::DetailInstalled { .. }
+            | Message::DetailVersionsLoaded { .. }
+            | Message::DetailLoaded { .. }
+            | Message::DetailIcon { .. }
+            | Message::DetailGalleryImage { .. }
+            | Message::DetailBodyImage { .. }
+            | Message::OpenSave(_)
+            | Message::SaveDetailIcon { .. }
+            | Message::ToggleDetailSection(_) => self.update_detail(message),
 
-                if self.session.source == ContentSource::Local {
-                    match self.panel {
-                        Some(Panel::Saves) => self.show_local(Grid::Saves),
-                        Some(Panel::Mods) => self.show_local(Grid::LocalMods),
-                        Some(Panel::ResourcePacks) => self.show_local(Grid::LocalResourcePacks),
-                        _ => Task::none(),
-                    }
-                } else {
-                    let instance = self.session.instance_id.clone();
-                    read_runtime(self.session.source_generation, &instance)
-                }
-            }
+            // Version picker & incompatible-version confirmation
+            Message::Download
+            | Message::SwitchVersion
+            | Message::VersionPicker(_)
+            | Message::VersionPickerSettled(_)
+            | Message::IncompatibleConfirmSettled(_) => self.update_version_picker(message),
+
+            // Remote search, filters, scrolling, and translations
+            Message::Input(_)
+            | Message::Search
+            | Message::ChipClicked(_)
+            | Message::Scrolled { .. }
+            | Message::ScrollToTop
+            | Message::VersionPagePrev
+            | Message::VersionPageNext
+            | Message::Retry
+            | Message::Runtime { .. }
+            | Message::Versions { .. }
+            | Message::Categories { .. }
+            | Message::Searched { .. }
+            | Message::Translations { .. } => self.update_search_and_filters(shared, message),
+
+            // Local parsing, deletions, and icon batches
+            Message::Parsed { .. }
+            | Message::Saves { .. }
+            | Message::Icons { .. }
+            | Message::DeleteLocal(_)
+            | Message::LocalDeleted { .. } => self.update_local_lists(message),
+        }
+    }
+
+    fn update_navigation(&mut self, message: Message) -> Task<Message> {
+        match message {
             Message::SetSource(source) => self.set_source(source),
             Message::Close => {
                 self.session.source_generation += 1;
                 self.panel = None;
-                self.deletion = SaveDeletion::default();
-
                 self.begin_close_detail()
             }
             Message::CloseDetail => self.begin_close_detail(),
@@ -1381,9 +1191,45 @@ impl Content {
                 if self.detail_closing == Some(generation) {
                     self.clear_detail();
                 }
-
                 Task::none()
             }
+            Message::Resized { width, height } => {
+                self.grid_width = width;
+                self.panel_height = height;
+                // The rows wrap at the panel's width, so a resize changes how many
+                // lines each of them takes.
+                self.relayout_filters();
+                self.relayout();
+                Task::none()
+            }
+            Message::ToggleFavorite(id) => {
+                self.toggle_favorite(&id);
+                Task::none()
+            }
+            Message::OpenPath(id) => {
+                self.open_path(&id);
+                Task::none()
+            }
+            Message::OpenUrl(url) => {
+                open_url(&url);
+                Task::none()
+            }
+            Message::OpenInstalledFolder => {
+                self.open_installed_folder();
+                Task::none()
+            }
+            Message::Favorites(keys) => {
+                self.session.favorites = keys.into_iter().collect();
+                self.refresh_favorite_flags();
+                Task::none()
+            }
+            // Handled by the shell (world map gestures, confirmations, installs, removals).
+            _ => Task::none(),
+        }
+    }
+
+    fn update_detail(&mut self, message: Message) -> Task<Message> {
+        match message {
             Message::OpenDetail(id) => match self.session.targets.get(&id).cloned() {
                 Some(CardTarget::Remote { platform, id }) => {
                     self.session.platform = platform;
@@ -1415,7 +1261,6 @@ impl Content {
                         detail.installed_files = files;
                     }
                 }
-
                 Task::none()
             }
             Message::DetailVersionsLoaded {
@@ -1439,128 +1284,9 @@ impl Content {
                         self.detail_versions_error = Some(error);
                     }
                 }
-
                 Task::none()
             }
-            Message::DetailLoaded { seq, result } => {
-                // A reply that raced another card belongs to a page nobody is
-                // looking at.
-                if seq != self.detail_seq {
-                    return Task::none();
-                }
-
-                self.detail_loading = false;
-                self.detail_body_images.clear();
-                self.detail_body_images_loading.clear();
-                match *result {
-                    // The document is parsed here, on the event loop: it holds a
-                    // `RefCell`, so it cannot cross a thread.
-                    Ok(fetched) => {
-                        let icon_url = fetched.icon_url.clone();
-                        let mut loaded = fetched.into_detail();
-                        let icon_to_fetch = match icon_url {
-                            Some(url) => {
-                                if let Some(cached) = cached_icon(&url) {
-                                    loaded.icon = Some(cached);
-                                    loaded.icon_loading = false;
-                                    None
-                                } else {
-                                    loaded.icon = None;
-                                    loaded.icon_loading = true;
-                                    Some(url)
-                                }
-                            }
-                            None => {
-                                loaded.icon = unknown_icon();
-                                loaded.icon_loading = false;
-                                None
-                            }
-                        };
-
-                        let mut gallery_to_fetch: Vec<String> = Vec::new();
-                        let mut gallery_seen: HashSet<String> = HashSet::new();
-                        for shot in &mut loaded.gallery {
-                            if let Some(cached) = cached_icon(&shot.url) {
-                                shot.ratio = crate::overlays::content::detail::image_ratio(&cached);
-                                shot.image = Some(cached);
-                            } else if gallery_seen.insert(shot.url.clone()) {
-                                gallery_to_fetch.push(shot.url.clone());
-                            }
-                        }
-
-                        if loaded.body.is_none()
-                            && self
-                                .session
-                                .detail
-                                .as_ref()
-                                .is_some_and(|detail| detail.platform == Platform::Modrinth)
-                        {
-                            loaded.body = Some(
-                                crate::graphics::widgets::markdown::markdown_view::MarkdownDocument::parse(""),
-                            );
-                        }
-                        self.detail_sections = loaded
-                            .body
-                            .as_ref()
-                            .map(|document| document.default_sections())
-                            .unwrap_or_default();
-                        let body_urls: Vec<String> = loaded
-                            .body
-                            .as_ref()
-                            .map(|document| document.image_urls())
-                            .unwrap_or_default();
-                        let mut body_to_fetch: Vec<String> = Vec::new();
-                        for url in body_urls {
-                            if let Some(cached) = cached_icon(&url) {
-                                self.detail_body_images.insert(url, cached);
-                            } else {
-                                self.detail_body_images_loading.insert(url.clone());
-                                body_to_fetch.push(url);
-                            }
-                        }
-                        self.detail = Some(loaded);
-                        let seq = self.detail_seq;
-                        let mut tasks: Vec<Task<Message>> = Vec::new();
-                        if let Some(url) = icon_to_fetch {
-                            tasks.push(Task::perform(
-                                async move {
-                                    let image = fetch_icon(&url).await;
-                                    Message::DetailIcon { seq, image }
-                                },
-                                std::convert::identity,
-                            ));
-                        }
-                        if !gallery_to_fetch.is_empty() {
-                            tasks.push(Task::stream(
-                                stream::iter(gallery_to_fetch)
-                                    .map(move |url| async move {
-                                        let image = fetch_icon(&url).await;
-                                        Message::DetailGalleryImage { seq, url, image }
-                                    })
-                                    .buffer_unordered(8),
-                            ));
-                        }
-                        if !body_to_fetch.is_empty() {
-                            tasks.push(Task::stream(
-                                stream::iter(body_to_fetch)
-                                    .map(move |url| async move {
-                                        let image = fetch_icon(&url).await;
-                                        Message::DetailBodyImage { seq, url, image }
-                                    })
-                                    .buffer_unordered(8),
-                            ));
-                        }
-                        return Task::batch(tasks);
-                    }
-                    Err(error) => {
-                        log::error!("failed to load the detail panel: {error}");
-                        self.detail = None;
-                        self.detail_sections.clear();
-                    }
-                }
-
-                Task::none()
-            }
+            Message::DetailLoaded { seq, result } => self.handle_detail_loaded(seq, *result),
             Message::DetailIcon { seq, image } => {
                 if seq == self.detail_seq
                     && let Some(loaded) = self.detail.as_mut()
@@ -1597,43 +1323,7 @@ impl Content {
                 }
                 Task::none()
             }
-            Message::OpenSave(folder) => {
-                self.cancel_detail_close();
-                self.session.detail = None;
-                self.detail = None;
-                self.detail_installed = None;
-                self.detail_loading = false;
-                self.detail_sections.clear();
-                self.detail_body_images.clear();
-                self.detail_body_images_loading.clear();
-                self.detail_seq += 1;
-                self.open_save = Some(folder.clone());
-                self.save_detail = self.build_save();
-                if let Some(detail) = self.save_detail.as_mut() {
-                    detail.icon = self
-                        .saves
-                        .cards
-                        .iter()
-                        .find(|card| card.id == folder)
-                        .and_then(|card| card.icon.clone());
-                }
-                let instance = self.session.instance_id.clone();
-
-                Task::perform(
-                    async move {
-                        let image = match content::saves::get_save_icon(&instance, &folder).await {
-                            Ok(url) => fetch_icon(&url).await,
-                            Err(_) => None,
-                        };
-                        Message::SaveDetailIcon {
-                            instance,
-                            folder,
-                            image,
-                        }
-                    },
-                    std::convert::identity,
-                )
-            }
+            Message::OpenSave(folder) => self.handle_open_save(folder),
             Message::SaveDetailIcon {
                 instance,
                 folder,
@@ -1649,6 +1339,206 @@ impl Content {
                 }
                 Task::none()
             }
+            Message::ToggleDetailSection(index) => {
+                if let Some(open) = self.detail_sections.get_mut(index) {
+                    *open = !*open;
+                }
+                Task::none()
+            }
+            _ => Task::none(),
+        }
+    }
+
+    fn handle_detail_loaded(
+        &mut self,
+        seq: u64,
+        result: Result<crate::overlays::content::detail::Fetched, String>,
+    ) -> Task<Message> {
+        // A reply that raced another card belongs to a page nobody is looking at.
+        if seq != self.detail_seq {
+            return Task::none();
+        }
+
+        self.detail_loading = false;
+        self.detail_body_images.clear();
+        self.detail_body_images_loading.clear();
+        match result {
+            // The document is parsed here, on the event loop: it holds a
+            // `RefCell`, so it cannot cross a thread.
+            Ok(fetched) => {
+                let icon_url = fetched.icon_url.clone();
+                let mut loaded = fetched.into_detail();
+                let icon_to_fetch = match icon_url {
+                    Some(url) => {
+                        if let Some(cached) = cached_icon(&url) {
+                            loaded.icon = Some(cached);
+                            loaded.icon_loading = false;
+                            None
+                        } else {
+                            loaded.icon = None;
+                            loaded.icon_loading = true;
+                            Some(url)
+                        }
+                    }
+                    None => {
+                        loaded.icon = unknown_icon();
+                        loaded.icon_loading = false;
+                        None
+                    }
+                };
+
+                let mut gallery_to_fetch: Vec<String> = Vec::new();
+                let mut gallery_seen: HashSet<String> = HashSet::new();
+                for shot in &mut loaded.gallery {
+                    if let Some(cached) = cached_icon(&shot.url) {
+                        shot.ratio = crate::overlays::content::detail::image_ratio(&cached);
+                        shot.image = Some(cached);
+                    } else if gallery_seen.insert(shot.url.clone()) {
+                        gallery_to_fetch.push(shot.url.clone());
+                    }
+                }
+
+                if loaded.body.is_none()
+                    && self
+                        .session
+                        .detail
+                        .as_ref()
+                        .is_some_and(|detail| detail.platform == Platform::Modrinth)
+                {
+                    loaded.body = Some(
+                        crate::graphics::widgets::markdown::markdown_view::MarkdownDocument::parse(
+                            "",
+                        ),
+                    );
+                }
+                self.detail_sections = loaded
+                    .body
+                    .as_ref()
+                    .map(|document| document.default_sections())
+                    .unwrap_or_default();
+                let body_urls: Vec<String> = loaded
+                    .body
+                    .as_ref()
+                    .map(|document| document.image_urls())
+                    .unwrap_or_default();
+                let mut body_to_fetch: Vec<String> = Vec::new();
+                for url in body_urls {
+                    if let Some(cached) = cached_icon(&url) {
+                        self.detail_body_images.insert(url, cached);
+                    } else {
+                        self.detail_body_images_loading.insert(url.clone());
+                        body_to_fetch.push(url);
+                    }
+                }
+                self.detail = Some(loaded);
+                let seq = self.detail_seq;
+                let mut tasks: Vec<Task<Message>> = Vec::new();
+                if let Some(url) = icon_to_fetch {
+                    tasks.push(Task::perform(
+                        async move {
+                            let image = fetch_icon(&url).await;
+                            Message::DetailIcon { seq, image }
+                        },
+                        std::convert::identity,
+                    ));
+                }
+                if !gallery_to_fetch.is_empty() {
+                    tasks.push(Task::stream(
+                        stream::iter(gallery_to_fetch)
+                            .map(move |url| async move {
+                                let image = fetch_icon(&url).await;
+                                Message::DetailGalleryImage { seq, url, image }
+                            })
+                            .buffer_unordered(8),
+                    ));
+                }
+                if !body_to_fetch.is_empty() {
+                    tasks.push(Task::stream(
+                        stream::iter(body_to_fetch)
+                            .map(move |url| async move {
+                                let image = fetch_icon(&url).await;
+                                Message::DetailBodyImage { seq, url, image }
+                            })
+                            .buffer_unordered(8),
+                    ));
+                }
+                Task::batch(tasks)
+            }
+            Err(error) => {
+                log::error!("failed to load the detail panel: {error}");
+                self.detail = None;
+                self.detail_sections.clear();
+                Task::none()
+            }
+        }
+    }
+
+    fn handle_open_save(&mut self, folder: String) -> Task<Message> {
+        self.cancel_detail_close();
+        self.session.detail = None;
+        self.detail = None;
+        self.detail_installed = None;
+        self.detail_loading = false;
+        self.detail_sections.clear();
+        self.detail_body_images.clear();
+        self.detail_body_images_loading.clear();
+        self.detail_seq += 1;
+        self.open_save = Some(folder.clone());
+        self.save_detail = self.build_save();
+        if let Some(detail) = self.save_detail.as_mut() {
+            detail.icon = self
+                .saves
+                .cards
+                .iter()
+                .find(|card| card.id == folder)
+                .and_then(|card| card.icon.clone());
+        }
+        let instance = self.session.instance_id.clone();
+
+        Task::perform(
+            async move {
+                let image = match content::saves::get_save_icon(&instance, &folder).await {
+                    Ok(url) => fetch_icon(&url).await,
+                    Err(_) => None,
+                };
+                Message::SaveDetailIcon {
+                    instance,
+                    folder,
+                    image,
+                }
+            },
+            std::convert::identity,
+        )
+    }
+
+    fn update_version_picker(&mut self, message: Message) -> Task<Message> {
+        match message {
+            Message::Download => self.open_version_picker(PickerMode::Download),
+            Message::SwitchVersion => self.open_version_picker(PickerMode::Switch),
+            Message::VersionPicker(picker_msg) => self.handle_picker_message(picker_msg),
+            Message::VersionPickerSettled(generation) => {
+                if self.picker.closing == Some(generation) {
+                    self.picker.closing = None;
+                }
+                Task::none()
+            }
+            Message::IncompatibleConfirmSettled(generation) => {
+                if self.incompatible_confirm.closing == Some(generation) {
+                    self.incompatible_confirm.closing = None;
+                    self.incompatible_confirm.pending = None;
+                }
+                Task::none()
+            }
+            _ => Task::none(),
+        }
+    }
+
+    fn update_search_and_filters(
+        &mut self,
+        shared: &mut Shared,
+        message: Message,
+    ) -> Task<Message> {
+        match message {
             Message::Input(query) => {
                 self.search.query = query;
                 Task::none()
@@ -1720,115 +1610,12 @@ impl Content {
                 let filters = self.ensure_filters();
                 Task::batch([filters, self.run_search(&text, 1)])
             }
-            Message::Resized { width, height } => {
-                self.grid_width = width;
-                self.panel_height = height;
-                // The rows wrap at the panel's width, so a resize changes how many
-                // lines each of them takes.
-                self.relayout_filters();
-                self.relayout();
-                Task::none()
-            }
-            Message::ToggleFavorite(id) => {
-                self.toggle_favorite(&id);
-                Task::none()
-            }
-            // The map's gestures belong to the world-map binding; the shell routes
-            // them there rather than this module growing a second copy of it.
-            Message::Map(_) => Task::none(),
-            Message::OpenPath(id) => {
-                self.open_path(&id);
-                Task::none()
-            }
-            Message::OpenUrl(url) => {
-                open_url(&url);
-                Task::none()
-            }
-            Message::Download => self.open_version_picker(PickerMode::Download),
-            Message::SwitchVersion => self.open_version_picker(PickerMode::Switch),
-            Message::VersionPicker(picker_msg) => self.handle_picker_message(picker_msg),
-            Message::VersionPickerSettled(generation) => {
-                if self.picker.closing == Some(generation) {
-                    self.picker.closing = None;
-                }
-                Task::none()
-            }
-            Message::IncompatibleConfirmSettled(generation) => {
-                if self.incompatible_confirm.closing == Some(generation) {
-                    self.incompatible_confirm.closing = None;
-                    self.incompatible_confirm.pending = None;
-                }
-                Task::none()
-            }
-            Message::ConfirmIncompatible | Message::CancelIncompatible => Task::none(),
-            Message::OpenInstalledFolder => {
-                self.open_installed_folder();
-                Task::none()
-            }
-            Message::Upgrade
-            | Message::ToggleDisabled
-            | Message::Remove
-            | Message::RequestCancel => Task::none(),
-            Message::DeleteLocal(id) => self.delete_local(&id),
-            Message::ToggleDetailSection(index) => {
-                if let Some(open) = self.detail_sections.get_mut(index) {
-                    *open = !*open;
-                }
-                Task::none()
-            }
-            Message::RequestDeleteSave { folder, name } => {
-                self.deletion = SaveDeletion {
-                    folder,
-                    level: name,
-                    deleting: false,
-                };
-                shared.dialogs.open = Some(Dialog::DeleteSave);
-                Task::none()
-            }
-            Message::ConfirmDeleteSave => self.confirm_delete_save(shared),
-            Message::CancelDeleteSave => {
-                shared.dialogs.close();
-                Task::none()
-            }
             Message::Runtime {
                 generation,
                 runtime,
             } => {
                 let text = Text::of(shared);
                 self.runtime_ready(&text, generation, &runtime)
-            }
-            Message::Parsed {
-                instance,
-                grid,
-                seq,
-                lists,
-            } => {
-                if !self.cache.land(&instance, grid, seq) {
-                    return Task::none();
-                }
-
-                // The overlay clones the message to hand it to a panel; a clone
-                // still alive here would mean the lists are being filed twice, so
-                // the second arrival is dropped instead.
-                let Ok(lists) = Arc::try_unwrap(lists) else {
-                    return Task::none();
-                };
-
-                self.cache.file_parsed(&instance, lists);
-                // The open save's chips and spawn come from the parse, so a panel
-                self.refresh_save_detail();
-                self.repanel(&instance, grid)
-            }
-            Message::Saves { instance, cards } => {
-                if instance != self.session.instance_id {
-                    return Task::none();
-                }
-                for card in &cards {
-                    self.session
-                        .targets
-                        .insert(card.id.clone(), CardTarget::Save(card.id.clone()));
-                }
-                self.set_cards(Grid::Saves, cards)
             }
             Message::Versions { options } => {
                 let failed = options.is_none();
@@ -1869,41 +1656,52 @@ impl Content {
                 self.apply_translations();
                 Task::none()
             }
+            _ => Task::none(),
+        }
+    }
+
+    fn update_local_lists(&mut self, message: Message) -> Task<Message> {
+        match message {
+            Message::Parsed {
+                instance,
+                grid,
+                seq,
+                lists,
+            } => {
+                if !self.cache.land(&instance, grid, seq) {
+                    return Task::none();
+                }
+
+                // The overlay clones the message to hand it to a panel; a clone
+                // still alive here would mean the lists are being filed twice, so
+                // the second arrival is dropped instead.
+                let Ok(lists) = Arc::try_unwrap(lists) else {
+                    return Task::none();
+                };
+
+                self.cache.file_parsed(&instance, lists);
+                // The open save's chips and spawn come from the parse, so refresh it.
+                self.refresh_save_detail();
+                self.repanel(&instance, grid)
+            }
+            Message::Saves { instance, cards } => {
+                if instance != self.session.instance_id {
+                    return Task::none();
+                }
+                for card in &cards {
+                    self.session
+                        .targets
+                        .insert(card.id.clone(), CardTarget::Save(card.id.clone()));
+                }
+                self.set_cards(Grid::Saves, cards)
+            }
             Message::Icons { grid, items } => {
                 for (rows, image) in items {
                     self.place_icon(grid, &rows, image);
                 }
                 Task::none()
             }
-            Message::FavoriteFailed { key, added } => {
-                if added {
-                    self.session.favorites.remove(&key);
-                } else {
-                    self.session.favorites.insert(key);
-                }
-                self.refresh_favorite_flags();
-                Task::none()
-            }
-            Message::Favorites(keys) => {
-                self.session.favorites = keys.into_iter().collect();
-                self.refresh_favorite_flags();
-                Task::none()
-            }
-            Message::SaveDeleted {
-                instance,
-                folder,
-                outcome,
-            } => {
-                self.deletion.deleting = false;
-                if let Err(error) = outcome {
-                    // A failure is logged and the dialog left open, so a save that
-                    // could not be removed is still there to be retried.
-                    log::error!("failed to delete the save {folder}: {error}");
-                    return Task::none();
-                }
-                shared.dialogs.close();
-                self.refresh(&instance, Grid::Saves)
-            }
+            Message::DeleteLocal(id) => self.delete_local(&id),
             Message::LocalDeleted {
                 instance,
                 grid,
@@ -1918,8 +1716,11 @@ impl Content {
                     Task::none()
                 }
             }
+            _ => Task::none(),
         }
     }
+
+    // ------------------------------------------------------------- helpers --
 
     fn set_source(&mut self, source: ContentSource) -> Task<Message> {
         self.session.source = source;
@@ -2165,8 +1966,7 @@ impl Content {
         }
     }
 
-    /// Makes `grid` the one on screen and re-lays it out: a grid loaded while
-    /// panel width.
+    /// Makes `grid` the one on screen and re-lays it out at the current panel width.
     fn show_grid(&mut self, grid: Grid) {
         self.open_grid = Some(grid);
         self.relayout();
@@ -2196,11 +1996,7 @@ impl Content {
         if self.panel != Some(Panel::Packs) {
             self.session.targets.clear();
         }
-        ICONS.with(|icons| {
-            icons
-                .borrow_mut()
-                .retain(|url, _| !url.starts_with("data:"))
-        });
+        clear_data_url_icons();
         true
     }
 
@@ -2241,8 +2037,8 @@ impl Content {
         self.refresh_favorite_flags();
     }
 
-    /// Puts the favourites as they are now into the remote grid.
-    /// lands, so a second card pressed before the first answered is not overridden.
+    /// Opens a remote project's detail page and fires its metadata, version
+    /// list, and installed-state fetches in parallel.
     fn open_detail(&mut self, id: String) -> Task<Message> {
         use crate::overlays::content::detail;
 
@@ -2439,7 +2235,7 @@ impl Content {
         }
     }
 
-    fn close_version_picker(&mut self) -> Task<Message> {
+    pub(crate) fn close_version_picker(&mut self) -> Task<Message> {
         if !self.picker.open {
             return Task::none();
         }
@@ -2723,30 +2519,6 @@ impl Content {
         if let Err(error) = reveal_in_dir(&path) {
             log::warn!("failed to reveal {path}: {error}");
         }
-    }
-
-    fn confirm_delete_save(&mut self, shared: &mut Shared) -> Task<Message> {
-        if self.deletion.folder.is_empty() {
-            return Task::none();
-        }
-        self.deletion.deleting = true;
-        shared.dialogs.open = Some(Dialog::DeleteSave);
-        let folder = self.deletion.folder.clone();
-        let instance = self.session.instance_id.clone();
-        let target = instance.clone();
-        let named = folder.clone();
-        Task::perform(
-            async move {
-                content::saves::delete_save(&target, &folder)
-                    .await
-                    .map_err(|error| error.to_string())
-            },
-            move |outcome| Message::SaveDeleted {
-                instance: instance.clone(),
-                folder: named.clone(),
-                outcome,
-            },
-        )
     }
 
     /// The Minecraft release list and the platform's categories, each asked for at
@@ -3410,19 +3182,13 @@ impl Content {
         if !grid.local() {
             return None;
         }
-        let key = (instance.to_string(), grid);
         // A fresh entry answers on its own, and so does one already being parsed. A
         // refresh is exempt from the first because it has just invalidated the
         // entry on purpose — that is the whole of what it is for.
-        if deduped && (self.cache.fresh(instance, grid) || self.cache.is_running(&key)) {
+        if deduped && (self.cache.fresh(instance, grid) || self.cache.parsing(instance, grid)) {
             return None;
         }
-        let seq = {
-            let next = self.cache.seq.entry(key.clone()).or_default();
-            *next += 1;
-            *next
-        };
-        *self.cache.inflight.entry(key).or_default() += 1;
+        let seq = self.cache.begin_parse(instance, grid);
 
         let parsed_instance = instance.to_string();
         let reply_instance = parsed_instance.clone();
@@ -3476,74 +3242,6 @@ fn initialize_list(session: &mut ContentSession, list: &str, runtime: &instance:
     }
 }
 
-/// Reads `instance.toml` on the runtime, since the remote lists are seeded from
-/// it. An instance that cannot be read seeds nothing.
-async fn instance_runtime(instance: &str) -> instance::InstanceRuntime {
-    instance::get_instance_by_id(instance)
-        .await
-        .map(|instance| instance.config.runtime)
-        .unwrap_or_default()
-}
-
-/// The runtime read one source switch is waiting for.
-fn read_runtime(generation: u64, instance: &str) -> Task<Message> {
-    let instance = instance.to_string();
-    Task::perform(
-        async move { instance_runtime(&instance).await },
-        move |runtime| Message::Runtime {
-            generation,
-            runtime,
-        },
-    )
-}
-
-/// Lays the cards out and returns the grid's height. `CardGrid` groups the cards
-/// by `y` and draws each group as a row, so the placement is still computed here
-/// and the iced grid only reads it.
-fn layout(cards: &mut [ContentCard], grid_width: f32, card_height: f32) -> f32 {
-    let content = (grid_width - 2.0 * GRID_PAD_X).max(0.0);
-    let columns = (((content + GRID_GAP) / (GRID_MIN_CARD + GRID_GAP)).max(1.0)) as usize;
-    let card_width = ((content - (columns as f32 - 1.0) * GRID_GAP) / columns as f32).max(0.0);
-    for (index, card) in cards.iter_mut().enumerate() {
-        let column = (index % columns) as f32;
-        let row = (index / columns) as f32;
-        card.x = CARD_SHIFT + column * (card_width + GRID_GAP);
-        card.y = row * (card_height + GRID_GAP);
-        card.width = card_width;
-        card.height = card_height;
-        card.in_view = true;
-    }
-    let rows = cards.len().div_ceil(columns).max(1) as f32;
-    GRID_PAD_TOP + rows * card_height + (rows - 1.0) * GRID_GAP + GRID_PAD_BOTTOM
-}
-
-/// The wrapping itself: the chips run left to right and a chip that does not fit
-/// opens a new line. Returns the row's height, 20px per line with the gap between
-/// them.
-fn filter_row_height_of(available: f32, widths: impl Iterator<Item = f32>) -> f32 {
-    let mut lines = 1.0f32;
-    let mut x = 0.0f32;
-    for width in widths {
-        if x > 0.0 && x + FILTER_CHIP_GAP + width > available {
-            lines += 1.0;
-            x = width;
-        } else {
-            x += if x > 0.0 { FILTER_CHIP_GAP } else { 0.0 } + width;
-        }
-    }
-    lines * FILTER_CHIP_HEIGHT + (lines - 1.0) * FILTER_CHIP_GAP
-}
-
-/// A chip's width, estimated from its label: iced shapes text during layout and
-/// publishes no width back, so [`CHIP_CHAR_WIDTH`] stands in for the shaping.
-/// The content crate's own spelling of a platform, which its remote calls take.
-fn remote_api(platform: Platform) -> content::remote::RemotePlatform {
-    match platform {
-        Platform::Modrinth => content::remote::RemotePlatform::Modrinth,
-        Platform::CurseForge => content::remote::RemotePlatform::CurseForge,
-    }
-}
-
 fn platform_of_source(source: ContentSource) -> Option<Platform> {
     match source {
         ContentSource::Local => None,
@@ -3557,20 +3255,6 @@ fn source_for_platform(platform: Platform) -> ContentSource {
         Platform::Modrinth => ContentSource::Modrinth,
         Platform::CurseForge => ContentSource::CurseForge,
     }
-}
-
-fn loader_accent(loader: LoaderKind) -> FilterAccent {
-    match loader {
-        LoaderKind::Fabric => FilterAccent::Fabric,
-        LoaderKind::Forge => FilterAccent::Forge,
-        LoaderKind::Neoforge => FilterAccent::Neoforge,
-        LoaderKind::Quilt => FilterAccent::Quilt,
-        LoaderKind::LiteLoader => FilterAccent::Lavender,
-    }
-}
-
-fn estimate_chip_width(label: &str) -> f32 {
-    crate::graphics::layout::estimated_text_width(label, 12.0) + 2.0 * CHIP_PADDING_X
 }
 
 /// The key one list's page state is filed under. It is the *source*
@@ -3597,65 +3281,6 @@ fn version_page_count(session: &ContentSession) -> usize {
     session.version_options.len().div_ceil(VERSIONS_PER_PAGE)
 }
 
-fn version_order(id: &str) -> (u32, u32, u32) {
-    let mut parts = id.split('.').map(|part| part.parse::<u32>().unwrap_or(0));
-    (
-        parts.next().unwrap_or(0),
-        parts.next().unwrap_or(0),
-        parts.next().unwrap_or(0),
-    )
-}
-
-/// What one request is identified by, and it has to cover everything the request
-/// carries and nothing it does not. The favourites chip is not in it: it filters
-/// what comes back, it does not change what is asked for.
-fn request_key_of(session: &ContentSession, page: usize) -> String {
-    request_key(session.kind, session.platform, page, &session.form)
-}
-
-/// Expands selected loaders with compatible fallback loaders for mod searches
-/// (deduplicated, preserving order). Modpack searches stay strict.
-fn effective_search_loaders(kind: RemoteKind, form: &SearchForm) -> Vec<String> {
-    if !kind.has_loaders() {
-        return Vec::new();
-    }
-    if kind != RemoteKind::Mods {
-        return form.loaders.clone();
-    }
-    let exact_mc = (form.versions.len() == 1).then(|| form.versions[0].as_str());
-    let mut loaders = Vec::with_capacity(form.loaders.len());
-    let mut push_unique = |value: &str| {
-        if !loaders.iter().any(|existing: &String| existing == value) {
-            loaders.push(value.to_string());
-        }
-    };
-    for loader in &form.loaders {
-        match LoaderKind::from_key(&loader.to_ascii_lowercase()) {
-            Some(loader_kind) => {
-                for compat in loader_kind.compatible_loaders(exact_mc) {
-                    push_unique(compat.key());
-                }
-            }
-            None => push_unique(loader),
-        }
-    }
-    loaders
-}
-
-fn request_key(kind: RemoteKind, platform: Platform, page: usize, form: &SearchForm) -> String {
-    let loaders = effective_search_loaders(kind, form);
-    format!(
-        "{}|{}|{}|{}|{}|{}|{}",
-        kind.key(),
-        platform.key(),
-        page,
-        form.query.trim(),
-        loaders.join(","),
-        form.versions.join(","),
-        form.categories.join(","),
-    )
-}
-
 fn toggle(list: &mut Vec<String>, value: &str) {
     match list.iter().position(|item| item == value) {
         Some(index) => {
@@ -3676,2295 +3301,15 @@ fn chinese_locale(locale: &str) -> bool {
     resolve_locale(locale).starts_with("zh")
 }
 
-// ---------------------------------------------------------------- projection --
-
-/// Turns a pending card into the one the grid draws: its icon from the buffer,
-/// from an earlier decode of the same url, or the bundled fallback; its tags
-/// resolved against the catalogue.
-fn finish_card(favorited: bool, card: PendingCard) -> ContentCard {
-    let tags: Vec<CardTag> = card.tags.into_iter().map(finish_tag).collect();
-    // Three sources, in order: the buffer this pass decoded, an earlier list's
-    // decode of the same url, and — only once nothing is coming — the bundled
-    // fallback. A card still waiting keeps an empty box instead, because the
-    // fallback texture under the spinner would be a card claiming to have an icon
-    // it does not have yet.
-    let decoded = card.icon.is_some();
-    let icon_url = card
-        .icon_url
-        .as_deref()
-        .map(str::trim)
-        .filter(|url| !url.is_empty());
-    let icon = card
-        .icon
-        .and_then(resolve_icon)
-        .or_else(|| icon_url.and_then(cached_icon));
-    let icon_loading = !decoded && icon_url.is_some() && icon.is_none();
-    let icon = if icon_loading {
-        None
-    } else {
-        icon.or_else(unknown_icon)
-    };
-
-    ContentCard {
-        in_view: true,
-        id: card.id,
-        link: card.link,
-        title: card.title,
-        subtitle: card.subtitle,
-        has_subtitle: card.has_subtitle,
-        description: card.description,
-        tags,
-        icon,
-        icon_loading,
-        action_kind: card.action_kind,
-        favorited,
-        mod_disabled: card.mod_disabled,
-        ..ContentCard::default()
-    }
-}
-
-/// One tag as the card draws it. The words are resolved here because a `view`
-/// cannot resolve strings per frame.
-fn finish_tag(tag: PendingTag) -> CardTag {
-    let (time_kind, hours, month, day, year) =
-        tag.time.unwrap_or((RelativeTimeKind::Never, 0, 0, 0, 0));
-    let (label, text) = match tag.kind {
-        CardTagKind::LastPlayed => (
-            crate::localization::content::content_text::last_played().to_string(),
-            last_played(time_kind, hours, month, day, year),
-        ),
-        CardTagKind::GameMode(_) | CardTagKind::CommandEnabled => {
-            (String::new(), save_tag(tag.kind).to_string())
-        }
-        _ => (tag.label, tag.text),
-    };
-
-    CardTag {
-        text,
-        label,
-        kind: tag.kind,
-        time_kind,
-        time_hours: hours,
-        time_month: month,
-        time_day: day,
-        time_year: year,
-    }
-}
-
-fn save_tag(kind: CardTagKind) -> &'static str {
-    match kind {
-        CardTagKind::GameMode(GameMode::Survival) => {
-            crate::localization::content::content_text::survival()
-        }
-        CardTagKind::GameMode(GameMode::Creative) => {
-            crate::localization::content::content_text::creative()
-        }
-        CardTagKind::GameMode(GameMode::Adventure) => {
-            crate::localization::content::content_text::adventure()
-        }
-        CardTagKind::GameMode(GameMode::Spectator) => {
-            crate::localization::content::content_text::spectator()
-        }
-        CardTagKind::CommandEnabled => crate::localization::content::content_text::cheats(),
-        _ => "",
-    }
-}
-
-fn last_played(kind: RelativeTimeKind, hours: i32, month: i32, day: i32, year: i32) -> String {
-    match kind {
-        RelativeTimeKind::JustNow => crate::localization::game::game_time::just_now().to_string(),
-        RelativeTimeKind::HoursAgo if hours == 1 => {
-            crate::localization::game::game_time::n_1_hour_ago().to_string()
-        }
-        RelativeTimeKind::HoursAgo => {
-            crate::localization::fill(crate::localization::game::game_time::hours_ago(), &[&hours])
-        }
-        RelativeTimeKind::Yesterday => {
-            crate::localization::game::game_time::yesterday().to_string()
-        }
-        RelativeTimeKind::MonthDay => crate::localization::fill(
-            crate::localization::game::game_time::month_day(),
-            &[&month, &day],
-        ),
-        RelativeTimeKind::YearMonthDay => crate::localization::fill(
-            crate::localization::game::game_time::month_day_year(),
-            &[&month, &day, &year],
-        ),
-        RelativeTimeKind::Never => crate::localization::game::game_time::never_played().to_string(),
-    }
-}
-
-/// Opens a URL in the user's browser.
-fn open_url(url: &str) {
-    if url.is_empty() {
-        return;
-    }
-    if let Err(error) = open::that_detached(url) {
-        log::warn!("failed to open {url}: {error}");
-    }
-}
-
-/// A save's last-played time as the details page prints it, in the local zone.
-fn last_played_text(timestamp: u64) -> Option<String> {
-    let millis = i64::try_from(timestamp).ok()?;
-    let instant = chrono::DateTime::from_timestamp_millis(millis)?;
-    Some(
-        instant
-            .with_timezone(&chrono::Local)
-            .format("%Y-%m-%d %H:%M")
-            .to_string(),
-    )
-}
-
-/// A save's last-played stamp in the parts the last-played formatter needs.
-/// The launch script stores the timestamp in milliseconds.
-fn relative_time(timestamp: Option<u64>) -> (RelativeTimeKind, i32, i32, i32, i32) {
-    let Some(date) =
-        timestamp.and_then(|timestamp| Local.timestamp_millis_opt(timestamp as i64).single())
-    else {
-        return (RelativeTimeKind::Never, 0, 0, 0, 0);
-    };
-    let now = Local::now();
-
-    if date.date_naive() == now.date_naive() {
-        let hours = (now - date).num_hours().max(0);
-        if hours < 1 {
-            return (RelativeTimeKind::JustNow, 0, 0, 0, 0);
-        }
-        return (RelativeTimeKind::HoursAgo, hours as i32, 0, 0, 0);
-    }
-    if date.date_naive() == now.date_naive() - chrono::Duration::days(1) {
-        return (RelativeTimeKind::Yesterday, 0, 0, 0, 0);
-    }
-    if date.year() == now.year() {
-        return (
-            RelativeTimeKind::MonthDay,
-            0,
-            date.month() as i32,
-            date.day() as i32,
-            0,
-        );
-    }
-    (
-        RelativeTimeKind::YearMonthDay,
-        0,
-        date.month() as i32,
-        date.day() as i32,
-        date.year(),
-    )
-}
-
-/// A save's card. Its icon is read by the projection rather than by the parse,
-/// which needs the world's name and game mode but not its picture.
-fn save_card(folder: &str, level: &LevelSummary, icon: Option<PendingImage>) -> PendingCard {
-    let name = level.name.clone().unwrap_or_else(|| folder.to_string());
-    let mut tags: Vec<PendingTag> = Vec::new();
-    // The four names are words the user reads, so they are resolved in the card
-    // rather than composed here: a string pushed from Rust would not follow a
-    // language change.
-    if let Some(mode) = GameMode::from_game_type(level.game_type) {
-        tags.push(translated_tag(CardTagKind::GameMode(mode)));
-    }
-    if level.allow_commands {
-        tags.push(translated_tag(CardTagKind::CommandEnabled));
-    }
-    if level.last_played.is_some() {
-        let (kind, hours, month, day, year) = relative_time(level.last_played);
-        tags.push(PendingTag {
-            text: String::new(),
-            label: String::new(),
-            kind: CardTagKind::LastPlayed,
-            time: Some((kind, hours, month, day, year)),
-        });
-    }
-
-    PendingCard {
-        id: folder.to_string(),
-        title: name,
-        subtitle: folder.to_string(),
-        has_subtitle: true,
-        tags,
-        icon,
-        action_kind: ActionKind::File,
-        ..PendingCard::default()
-    }
-}
-
-fn translated_tag(kind: CardTagKind) -> PendingTag {
-    PendingTag {
-        text: String::new(),
-        label: String::new(),
-        kind,
-        time: None,
-    }
-}
-
-fn plain_tag(text: &str, kind: CardTagKind) -> PendingTag {
-    PendingTag {
-        text: text.to_string(),
-        label: String::new(),
-        kind,
-        time: None,
-    }
-}
-
-fn local_mod_card(mod_info: &ResolvedMod) -> PendingCard {
-    let mut tags: Vec<PendingTag> = Vec::new();
-    if let Some(loader) = loader_kind(mod_info.loader) {
-        tags.push(plain_tag(loader.name(), CardTagKind::Loader(loader)));
-    }
-    if let Some(version) = &mod_info.version {
-        tags.push(plain_tag(version, CardTagKind::Version));
-    }
-    PendingCard {
-        id: mod_info.path.to_string_lossy().to_string(),
-        title: mod_info.name.clone(),
-        subtitle: crate::localization::command_palette::command_text::by().replace(
-            "{}",
-            &mod_info
-                .authors
-                .iter()
-                .map(|author| author.name.as_str())
-                .collect::<Vec<_>>()
-                .join(","),
-        ),
-        has_subtitle: true,
-        description: mod_info.description.clone().unwrap_or_default(),
-        tags,
-        // A local icon is a base64 data URL and an online one a plain URL; both
-        // load the same way, and neither is fetched here — the cards go up and the
-        // icons follow, so the list appears while they are still arriving.
-        icon: None,
-        icon_url: mod_info.icon.clone(),
-        action_kind: ActionKind::File,
-        mod_disabled: mod_info.disabled,
-        ..PendingCard::default()
-    }
-}
-
-fn resourcepack_card(pack: &Resourcepack) -> PendingCard {
-    let min = pack
-        .metadata
-        .pointer("/pack/min_format/0")
-        .and_then(Value::as_i64);
-    let max = pack
-        .metadata
-        .pointer("/pack/max_format/0")
-        .and_then(Value::as_i64);
-    let range = match (min, max) {
-        (Some(min), Some(max)) if min == max => format!("{min}"),
-        (Some(min), None) => format!("{min}+"),
-        (Some(min), Some(max)) => format!("{min}-{max}"),
-        (None, _) => String::new(),
-    };
-    let mut tags: Vec<PendingTag> = Vec::new();
-    if !range.is_empty() {
-        tags.push(plain_tag(&range, CardTagKind::Version));
-    }
-    PendingCard {
-        id: pack.path.to_string_lossy().to_string(),
-        title: pack.name.clone(),
-        description: pack
-            .metadata
-            .pointer("/pack/description")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string(),
-        tags,
-        // Deferred, like a local mod's: the cards go up with a spinner and the
-        // data URLs decode after them.
-        icon_url: pack.icon.clone(),
-        action_kind: ActionKind::File,
-        ..PendingCard::default()
-    }
-}
-
-fn loader_kind(loader: ModLoader) -> Option<LoaderKind> {
-    match loader {
-        ModLoader::Fabric => Some(LoaderKind::Fabric),
-        ModLoader::Forge => Some(LoaderKind::Forge),
-        ModLoader::Quilt => Some(LoaderKind::Quilt),
-        ModLoader::NeoForge => Some(LoaderKind::Neoforge),
-        ModLoader::LiteLoader => Some(LoaderKind::LiteLoader),
-        ModLoader::Unknown => None,
-    }
-}
-
-/// `fabric` → `Fabric`. A loader name is never translated.
-fn capitalize(key: &str) -> String {
-    let mut chars = key.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-        None => String::new(),
-    }
-}
-
-// -------------------------------------------------------------------- labels --
-
-/// The loader names, never translated.
-pub(crate) fn loader_name(key: &str) -> &str {
-    match LoaderKind::from_key(key) {
-        Some(loader) => loader.name(),
-        None => key,
-    }
-}
-
-fn search_placeholder(kind: RemoteKind) -> &'static str {
-    match kind {
-        RemoteKind::Mods => crate::localization::content::content_text::search_mods(),
-        RemoteKind::ResourcePacks => {
-            crate::localization::content::content_text::search_resource_packs()
-        }
-        RemoteKind::Packs => crate::localization::content::content_text::search_modpacks(),
-    }
-}
-
-fn chip_label(kind: RemoteKind, platform: Platform, key: &str, fallback: &str) -> String {
-    if key == "favorites" {
-        return crate::localization::content::content_text::favorites().to_string();
-    }
-    if let Some(loader) = LoaderKind::from_key(key) {
-        return loader.name().to_string();
-    }
-    match category(kind, platform, key) {
-        Some(label) => label.to_string(),
-        None if fallback.is_empty() => key.to_string(),
-        None => fallback.to_string(),
-    }
-}
-
-/// Every category slug the catalogues carry a label for.
-///
-/// The table is data rather than a chain of `if`s because a lookup is what it is;
-/// the context travels with the row so a translator's `msgctxt` stays stable.
-// i18n-keys-begin: these are catalogue category labels, not text a `view`
-// draws — `category()` looks each one up in the catalogue when it is shown.
-type CategoryText = fn() -> &'static str;
-type Category = (&'static str, &'static str, &'static str, CategoryText);
-
-const CATEGORIES: &[Category] = &[
-    (
-        "mods",
-        "curseforge",
-        "adventure-rpg",
-        crate::localization::content::category_mods_curseforge::adventure_rpg,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "armor-weapons-tools",
-        crate::localization::content::category_mods_curseforge::armor_tools_weapons,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "world-gen",
-        crate::localization::content::category_mods_curseforge::world_generation,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "technology",
-        crate::localization::content::category_mods_curseforge::technology,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "magic",
-        crate::localization::content::category_mods_curseforge::magic,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "storage",
-        crate::localization::content::category_mods_curseforge::storage,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "library-api",
-        crate::localization::content::category_mods_curseforge::library_api,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "map-information",
-        crate::localization::content::category_mods_curseforge::maps_info,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "utility-qol",
-        crate::localization::content::category_mods_curseforge::utility_qol,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "server-utility",
-        crate::localization::content::category_mods_curseforge::server_utility,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "mc-food",
-        crate::localization::content::category_mods_curseforge::food,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "performance",
-        crate::localization::content::category_mods_curseforge::performance,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "bug-fixes",
-        crate::localization::content::category_mods_curseforge::bug_fixes,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "redstone",
-        crate::localization::content::category_mods_curseforge::redstone,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "cosmetic",
-        crate::localization::content::category_mods_curseforge::cosmetic,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "mc-miscellaneous",
-        crate::localization::content::category_mods_curseforge::miscellaneous,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "education",
-        crate::localization::content::category_mods_curseforge::education,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "mc-addons",
-        crate::localization::content::category_mods_curseforge::addons,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "creativemode",
-        crate::localization::content::category_mods_curseforge::creative_mode,
-    ),
-    (
-        "mods",
-        "curseforge",
-        "horror",
-        crate::localization::content::category_mods_curseforge::horror,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "adventure",
-        crate::localization::content::category_mods_modrinth::adventure,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "cursed",
-        crate::localization::content::category_mods_modrinth::cursed,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "decoration",
-        crate::localization::content::category_mods_modrinth::decoration,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "economy",
-        crate::localization::content::category_mods_modrinth::economy,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "equipment",
-        crate::localization::content::category_mods_modrinth::equipment,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "food",
-        crate::localization::content::category_mods_modrinth::food,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "game-mechanics",
-        crate::localization::content::category_mods_modrinth::game_mechanics,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "library",
-        crate::localization::content::category_mods_modrinth::library,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "magic",
-        crate::localization::content::category_mods_modrinth::magic,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "management",
-        crate::localization::content::category_mods_modrinth::management,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "minigame",
-        crate::localization::content::category_mods_modrinth::minigame,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "mobs",
-        crate::localization::content::category_mods_modrinth::mobs,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "optimization",
-        crate::localization::content::category_mods_modrinth::optimization,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "social",
-        crate::localization::content::category_mods_modrinth::social,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "storage",
-        crate::localization::content::category_mods_modrinth::storage,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "technology",
-        crate::localization::content::category_mods_modrinth::technology,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "transportation",
-        crate::localization::content::category_mods_modrinth::transportation,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "utility",
-        crate::localization::content::category_mods_modrinth::utility,
-    ),
-    (
-        "mods",
-        "modrinth",
-        "worldgen",
-        crate::localization::content::category_mods_modrinth::world_generation,
-    ),
-    (
-        "resourcepacks",
-        "curseforge",
-        "miscellaneous",
-        crate::localization::content::category_resourcepacks_curseforge::miscellaneous,
-    ),
-    (
-        "resourcepacks",
-        "curseforge",
-        "traditional",
-        crate::localization::content::category_resourcepacks_curseforge::traditional,
-    ),
-    (
-        "resourcepacks",
-        "curseforge",
-        "photo-realistic",
-        crate::localization::content::category_resourcepacks_curseforge::photorealistic,
-    ),
-    (
-        "resourcepacks",
-        "curseforge",
-        "animated",
-        crate::localization::content::category_resourcepacks_curseforge::animated,
-    ),
-    (
-        "resourcepacks",
-        "curseforge",
-        "steampunk",
-        crate::localization::content::category_resourcepacks_curseforge::steampunk,
-    ),
-    (
-        "resourcepacks",
-        "curseforge",
-        "modern",
-        crate::localization::content::category_resourcepacks_curseforge::modern,
-    ),
-    (
-        "resourcepacks",
-        "curseforge",
-        "mod-support",
-        crate::localization::content::category_resourcepacks_curseforge::mod_support,
-    ),
-    (
-        "resourcepacks",
-        "curseforge",
-        "font-packs",
-        crate::localization::content::category_resourcepacks_curseforge::font_packs,
-    ),
-    (
-        "resourcepacks",
-        "curseforge",
-        "data-packs",
-        crate::localization::content::category_resourcepacks_curseforge::data_packs,
-    ),
-    (
-        "resourcepacks",
-        "curseforge",
-        "medieval",
-        crate::localization::content::category_resourcepacks_curseforge::medieval,
-    ),
-    (
-        "resourcepacks",
-        "modrinth",
-        "combat",
-        crate::localization::content::category_resourcepacks_modrinth::combat,
-    ),
-    (
-        "resourcepacks",
-        "modrinth",
-        "cursed",
-        crate::localization::content::category_resourcepacks_modrinth::cursed,
-    ),
-    (
-        "resourcepacks",
-        "modrinth",
-        "decoration",
-        crate::localization::content::category_resourcepacks_modrinth::decoration,
-    ),
-    (
-        "resourcepacks",
-        "modrinth",
-        "modded",
-        crate::localization::content::category_resourcepacks_modrinth::modded,
-    ),
-    (
-        "resourcepacks",
-        "modrinth",
-        "realistic",
-        crate::localization::content::category_resourcepacks_modrinth::realistic,
-    ),
-    (
-        "resourcepacks",
-        "modrinth",
-        "simplistic",
-        crate::localization::content::category_resourcepacks_modrinth::simplistic,
-    ),
-    (
-        "resourcepacks",
-        "modrinth",
-        "themed",
-        crate::localization::content::category_resourcepacks_modrinth::themed,
-    ),
-    (
-        "resourcepacks",
-        "modrinth",
-        "tweaks",
-        crate::localization::content::category_resourcepacks_modrinth::tweaks,
-    ),
-    (
-        "resourcepacks",
-        "modrinth",
-        "utility",
-        crate::localization::content::category_resourcepacks_modrinth::utility,
-    ),
-    (
-        "resourcepacks",
-        "modrinth",
-        "vanilla-like",
-        crate::localization::content::category_resourcepacks_modrinth::vanilla_like,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "tech",
-        crate::localization::content::category_packs_curseforge::technology,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "magic",
-        crate::localization::content::category_packs_curseforge::magic,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "sci-fi",
-        crate::localization::content::category_packs_curseforge::sci_fi,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "adventure-and-rpg",
-        crate::localization::content::category_packs_curseforge::adventure_rpg,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "exploration",
-        crate::localization::content::category_packs_curseforge::exploration,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "mini-game",
-        crate::localization::content::category_packs_curseforge::minigame,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "quests",
-        crate::localization::content::category_packs_curseforge::quests,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "hardcore",
-        crate::localization::content::category_packs_curseforge::hardcore,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "map-based",
-        crate::localization::content::category_packs_curseforge::map_based,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "small-light",
-        crate::localization::content::category_packs_curseforge::lightweight,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "extra-large",
-        crate::localization::content::category_packs_curseforge::extra_large,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "combat-pvp",
-        crate::localization::content::category_packs_curseforge::combat_pvp,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "multiplayer",
-        crate::localization::content::category_packs_curseforge::multiplayer,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "ftb-official-pack",
-        crate::localization::content::category_packs_curseforge::ftb_modpacks,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "skyblock",
-        crate::localization::content::category_packs_curseforge::skyblock,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "vanilla",
-        crate::localization::content::category_packs_curseforge::vanilla_plus,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "horror",
-        crate::localization::content::category_packs_curseforge::horror,
-    ),
-    (
-        "packs",
-        "curseforge",
-        "expert",
-        crate::localization::content::category_packs_curseforge::expert,
-    ),
-    (
-        "packs",
-        "modrinth",
-        "adventure",
-        crate::localization::content::category_packs_modrinth::adventure,
-    ),
-    (
-        "packs",
-        "modrinth",
-        "challenging",
-        crate::localization::content::category_packs_modrinth::challenging,
-    ),
-    (
-        "packs",
-        "modrinth",
-        "combat",
-        crate::localization::content::category_packs_modrinth::combat,
-    ),
-    (
-        "packs",
-        "modrinth",
-        "kitchen-sink",
-        crate::localization::content::category_packs_modrinth::kitchen_sink,
-    ),
-    (
-        "packs",
-        "modrinth",
-        "lightweight",
-        crate::localization::content::category_packs_modrinth::lightweight,
-    ),
-    (
-        "packs",
-        "modrinth",
-        "magic",
-        crate::localization::content::category_packs_modrinth::magic,
-    ),
-    (
-        "packs",
-        "modrinth",
-        "multiplayer",
-        crate::localization::content::category_packs_modrinth::multiplayer,
-    ),
-    (
-        "packs",
-        "modrinth",
-        "optimization",
-        crate::localization::content::category_packs_modrinth::optimization,
-    ),
-    (
-        "packs",
-        "modrinth",
-        "quests",
-        crate::localization::content::category_packs_modrinth::quests,
-    ),
-    (
-        "packs",
-        "modrinth",
-        "technology",
-        crate::localization::content::category_packs_modrinth::technology,
-    ),
-];
-
-/// The translated category name for `key`, if the table has one.
-fn category(kind: RemoteKind, platform: Platform, key: &str) -> Option<&'static str> {
-    CATEGORIES
-        .iter()
-        .find(|(category_kind, category_platform, slug, _)| {
-            *category_kind == kind.key() && *category_platform == platform.key() && *slug == key
-        })
-        .map(|(_, _, _, text)| text())
-}
-
-// --------------------------------------------------------------------- icons --
-
-thread_local! {
-    /// Decoded icons, by URL. A card is rebuilt on every relayout, so without this
-    /// a resize would re-make every icon on screen.
-    static ICONS: std::cell::RefCell<HashMap<String, Handle>> =
-        std::cell::RefCell::new(HashMap::new());
-    /// The world a card shows when it has no icon of its own, decoded once.
-    static UNKNOWN_ICON: std::cell::RefCell<Option<Handle>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// Fetches the icons a freshly delivered grid is still missing, dropping each one
-/// in as it arrives, so a grid is on screen before a single icon has been fetched.
-fn load_icons(grid: Grid, icons: Vec<(String, Vec<(usize, String)>)>) -> Task<Message> {
-    if icons.is_empty() {
-        return Task::none();
-    }
-
-    Task::stream(
-        stream::iter(icons)
-            .map(move |(url, rows)| async move {
-                let image = fetch_icon(&url).await;
-                (rows, image)
-            })
-            .buffer_unordered(ICON_FETCH_CONCURRENCY)
-            .ready_chunks(16)
-            .map(move |items| Message::Icons { grid, items }),
-    )
-}
-
-/// Fetches and decodes one icon: a local `data:` URL is decoded here, everything
-/// else goes through `shared::http_cache`.
-pub(crate) async fn fetch_icon(url: &str) -> Option<PendingImage> {
-    let bytes = fetch_icon_bytes(url).await?;
-    if let Some(image) = decode_icon(url, bytes) {
-        return Some(image);
-    }
-    // The bytes did not decode. If they came off disk that may be the cache's fault
-    // — a truncated write, or an entry left by a version that stored something else
-    // — so ask the server once and give up if that fails too.
-    let bytes = force_fetch_icon_bytes(url).await?;
-    decode_icon(url, bytes)
-}
-
-pub(crate) async fn fetch_icon_bytes(url: &str) -> Option<Vec<u8>> {
-    if url.is_empty() {
-        return None;
-    }
-    match url.strip_prefix("data:") {
-        Some(data) => decode_base64(data),
-        None => shared::http_cache::fetch(url).await,
-    }
-}
-
-/// [`fetch_icon_bytes`] for the reload path: a `data:` URL has nothing to refetch
-/// for, because the payload is the URL.
-async fn force_fetch_icon_bytes(url: &str) -> Option<Vec<u8>> {
-    if url.starts_with("data:") {
-        return None;
-    }
-    shared::http_cache::force_fetch(url).await
-}
-
-pub(crate) fn decode_icon(url: &str, bytes: Vec<u8>) -> Option<PendingImage> {
-    let (width, height, rgba) = decode_to_rgba(&bytes)?;
-    Some(PendingImage {
-        key: url.to_string(),
-        width,
-        height,
-        rgba,
-    })
-}
-
-/// Builds the handle, memoised by key: a card is rebuilt on every relayout, so
-/// without this a resize would re-make every icon on screen.
-pub(crate) fn resolve_icon(image: PendingImage) -> Option<Handle> {
-    if let Some(cached) = cached_icon(&image.key) {
-        return Some(cached);
-    }
-    let built = Handle::from_rgba(image.width, image.height, image.rgba);
-    ICONS.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        if cache.len() >= DECODED_IMAGE_LIMIT {
-            // A flush rather than a selective eviction: a `HashMap` has no order to
-            // evict from the back of, and guessing wrong would blank an icon that is
-            // on screen. The disk cache makes it a re-decode, not a round-trip.
-            cache.clear();
-        }
-        cache.insert(image.key, built.clone());
-    });
-    Some(built)
-}
-
-/// The icon at `url`, if some earlier list already fetched and decoded it.
-pub(crate) fn cached_icon(url: &str) -> Option<Handle> {
-    if url.is_empty() {
-        return None;
-    }
-    ICONS.with(|cache| cache.borrow().get(url).cloned())
-}
-
-/// The card icon a save, mod, resource pack or pack falls back to, rather than an
-/// empty box. Decoded on first use and kept.
-pub(crate) fn unknown_icon() -> Option<Handle> {
-    if let Some(cached) = UNKNOWN_ICON.with(|cached| cached.borrow().clone()) {
-        return Some(cached);
-    }
-    let bytes = crate::assets::UNKNOWN_SERVER_WEBP;
-    let (width, height, rgba) = decode_to_rgba(bytes)?;
-    let built = Handle::from_rgba(width, height, rgba);
-    UNKNOWN_ICON.with(|cached| *cached.borrow_mut() = Some(built.clone()));
-    Some(built)
-}
-
-///
-/// `STANDARD_NO_PAD` for a mod's or a resource pack's — so both are accepted.
-fn decode_base64(data: &str) -> Option<Vec<u8>> {
-    let (meta, payload) = data.split_once(',')?;
-    if !meta.contains("base64") {
-        return None;
-    }
-    use base64::Engine;
-    base64::engine::general_purpose::STANDARD
-        .decode(payload.trim())
-        .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(payload.trim()))
-        .ok()
-}
-
-fn decode_to_rgba(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
-    let decoded = image::load_from_memory(bytes).ok()?;
-    let rgba = decoded.to_rgba8();
-    let (width, height) = rgba.dimensions();
-    Some((width, height, rgba.into_raw()))
-}
-
-// -------------------------------------------------------------- local cache --
-
-/// One list, parsed and timestamped.
-struct Cached<T> {
-    data: Arc<Vec<T>>,
-    at: Instant,
-}
-
-/// One instance's three lists. A kind is `None` until it has been parsed once,
-/// which is what tells "nothing loaded yet" from "parsed, and there is none".
-#[derive(Default)]
-struct InstanceContent {
-    saves: Option<Cached<(String, LevelSummary)>>,
-    mods: Option<Cached<ResolvedMod>>,
-    resourcepacks: Option<Cached<Resourcepack>>,
-}
-
-impl InstanceContent {
-    fn parsed_at(&self, grid: Grid) -> Option<Instant> {
-        match grid {
-            Grid::Saves => self.saves.as_ref().map(|cached| cached.at),
-            Grid::LocalMods => self.mods.as_ref().map(|cached| cached.at),
-            Grid::LocalResourcePacks => self.resourcepacks.as_ref().map(|cached| cached.at),
-            Grid::Remote => None,
-        }
-    }
-}
-
-/// The parsed lists, by instance, with the bookkeeping that keeps a parse from
-/// landing out of order.
-#[derive(Default)]
-struct LocalCache {
-    instances: HashMap<String, InstanceContent>,
-    /// How many parses of each kind are running; a panel's spinner is true while
-    /// its own kind is out.
-    inflight: HashMap<(String, Grid), usize>,
-    /// The parse number handed to each started parse. A result whose number has
-    /// been overtaken is dropped rather than filed, which is what stops a re-parse
-    /// started after an install from losing to the parse already running.
-    seq: HashMap<(String, Grid), u64>,
-}
-
-impl LocalCache {
-    fn saves(&self, instance: &str) -> Option<Arc<Vec<(String, LevelSummary)>>> {
-        self.instances
-            .get(instance)
-            .and_then(|entry| entry.saves.as_ref())
-            .map(|cached| Arc::clone(&cached.data))
-    }
-
-    /// The instance's mods, jar-in-jar ones already filtered out — the store
-    /// decides what a mod is, so no panel has to repeat the rule.
-    fn mods(&self, instance: &str) -> Option<Arc<Vec<ResolvedMod>>> {
-        self.instances
-            .get(instance)
-            .and_then(|entry| entry.mods.as_ref())
-            .map(|cached| Arc::clone(&cached.data))
-    }
-
-    fn resourcepacks(&self, instance: &str) -> Option<Arc<Vec<Resourcepack>>> {
-        self.instances
-            .get(instance)
-            .and_then(|entry| entry.resourcepacks.as_ref())
-            .map(|cached| Arc::clone(&cached.data))
-    }
-
-    /// Whether the cache still answers for this kind without going to the disk.
-    /// This is the only place [`CACHE_TTL`] is read, which is what lets the
-    /// accessors hand out a stale list rather than nothing.
-    fn fresh(&self, instance: &str, grid: Grid) -> bool {
-        self.instances
-            .get(instance)
-            .and_then(|entry| entry.parsed_at(grid))
-            .is_some_and(|at| at.elapsed() < CACHE_TTL)
-    }
-
-    fn parsing(&self, instance: &str, grid: Grid) -> bool {
-        self.inflight
-            .get(&(instance.to_string(), grid))
-            .is_some_and(|count| *count > 0)
-    }
-
-    fn is_running(&self, key: &(String, Grid)) -> bool {
-        self.inflight.get(key).is_some_and(|count| *count > 0)
-    }
-
-    fn forget(&mut self, instance: &str, grid: Grid) {
-        let Some(entry) = self.instances.get_mut(instance) else {
-            return;
-        };
-        match grid {
-            Grid::Saves => entry.saves = None,
-            Grid::LocalMods => entry.mods = None,
-            Grid::LocalResourcePacks => entry.resourcepacks = None,
-            Grid::Remote => {}
-        }
-    }
-
-    fn file_parsed(&mut self, instance: &str, parsed: Parsed) {
-        let entry = self.instances.entry(instance.to_string()).or_default();
-        let at = Instant::now();
-        match parsed {
-            Parsed::Saves(mut data) => {
-                // By folder, so the panel's list is in a stable order.
-                data.sort_by(|(left, _), (right, _)| left.cmp(right));
-                entry.saves = Some(Cached {
-                    data: Arc::new(data),
-                    at,
-                });
-            }
-            Parsed::Mods(data) => {
-                entry.mods = Some(Cached {
-                    data: Arc::new(data),
-                    at,
-                });
-            }
-            Parsed::ResourcePacks(data) => {
-                entry.resourcepacks = Some(Cached {
-                    data: Arc::new(data),
-                    at,
-                });
-            }
-        }
-    }
-
-    /// Files `parsed` and reports back whether it was still the newest one. A parse
-    /// that has been overtaken is dropped: the one that replaced it read the folder
-    /// later, so it is the one that saw what is actually on disk.
-    fn land(&mut self, instance: &str, grid: Grid, seq: u64) -> bool {
-        let key = (instance.to_string(), grid);
-        let current = self.seq.get(&key).copied();
-        if let Some(count) = self.inflight.get_mut(&key) {
-            *count = count.saturating_sub(1);
-            if *count == 0 {
-                self.inflight.remove(&key);
-            }
-        }
-        current == Some(seq)
-    }
-}
-
-/// Reads one kind off the disk. Everything that can block does.
-async fn parse(instance: &str, grid: Grid) -> Parsed {
-    match grid {
-        // Gzip and NBT parsing is blocking, so it runs on the blocking pool.
-        Grid::Saves => {
-            let levels = crate::support::runtime::spawn_blocking({
-                let instance = instance.to_string();
-                move || {
-                    content::saves::get_all_levels(&instance).map(|levels| {
-                        levels
-                            .into_iter()
-                            .map(|(folder, root)| (folder, content::saves::summarize_level(&root)))
-                            .collect::<Vec<_>>()
-                    })
-                }
-            })
-            .await
-            // The aborted-or-panicked task and the failed read carry different
-            // error types, so they are logged separately rather than chained.
-            .map(|result| {
-                result.unwrap_or_else(|error| {
-                    log::warn!("The saves of {instance} could not be read: {error}");
-                    Vec::new()
-                })
-            })
-            .unwrap_or_else(|error| {
-                log::warn!("Reading the saves of {instance} did not run: {error}");
-                Vec::new()
-            });
-            Parsed::Saves(levels)
-        }
-        // Jar-in-jar mods are hidden here rather than in each projection: they are
-        // one entry inside another mod's jar, not a file of their own.
-        Grid::LocalMods => Parsed::Mods(
-            content::remote::mods::parse_mods(instance)
-                .await
-                .into_iter()
-                .filter(|mod_info| !mod_info.embedded)
-                .collect(),
-        ),
-        Grid::LocalResourcePacks => Parsed::ResourcePacks(
-            content::remote::resourcepacks::parse_resourcepacks(instance).await,
-        ),
-        // Not a local list; nothing ever asks.
-        Grid::Remote => Parsed::Mods(Vec::new()),
-    }
-}
-
-// ------------------------------------------------------------------ requests --
-
-/// The Minecraft release list, newest first. Settles either way: a failure is the
-/// panel's own to show, not a reason to wait for an answer that is not coming.
-fn fetch_versions() -> Task<Message> {
-    Task::perform(
-        async {
-            match install::get_minecraft_version_list().await {
-                Ok(manifest) => {
-                    let mut options: Vec<String> = manifest
-                        .versions
-                        .iter()
-                        .filter(|version| version.r#type == "release")
-                        .map(|version| version.id.clone())
-                        .collect();
-                    // The ids sort the same way as `releaseTime` descending for the
-                    // release line.
-                    options.sort_by_key(|id| std::cmp::Reverse(version_order(id)));
-                    options.dedup();
-                    Some(options)
-                }
-                Err(error) => {
-                    log::warn!(
-                        "failed to fetch the Minecraft version list for the filter: {error}"
-                    );
-                    None
-                }
-            }
-        },
-        |options| Message::Versions { options },
-    )
-}
-
-/// The categories of the list on screen. A failure is remembered as an empty answer
-/// for that list, so the panel shows its failure face instead of waiting.
-fn fetch_categories(key: String, kind: RemoteKind, platform: Platform) -> Task<Message> {
-    let reply_key = key.clone();
-    Task::perform(
-        async move {
-            let answer = match platform {
-                Platform::Modrinth => modrinth::get_categories()
-                    .await
-                    .map_err(|error| error.to_string()),
-                Platform::CurseForge => curseforge::get_categories(kind.curseforge_class())
-                    .await
-                    .map_err(|error| error.to_string()),
-            };
-            match answer {
-                Ok(answer) => parse_categories(kind, platform, &answer),
-                Err(error) => {
-                    log::warn!("failed to fetch the category list for the filter: {error}");
-                    None
-                }
-            }
-        },
-        move |options| Message::Categories {
-            key: reply_key.clone(),
-            options,
-        },
-    )
-}
-
-/// The categories one answer offers, in the order the list shows them. `None` when
-/// the answer does not carry a list at all, which is what a request that failed on
-/// the way looks like from here.
-fn parse_categories(
-    kind: RemoteKind,
-    platform: Platform,
-    answer: &Value,
-) -> Option<Vec<CategoryOption>> {
-    match platform {
-        Platform::Modrinth => {
-            let tags = answer.as_array()?;
-            // A resource pack's resolutions are the other facet its list filters by,
-            // and Modrinth files them under the same tag endpoint; they go after the
-            // categories, which is where the list reads them.
-            let mut headers = vec!["categories"];
-            if kind == RemoteKind::ResourcePacks {
-                headers.push("resolutions");
-            }
-            let mut options = Vec::new();
-            for header in headers {
-                options.extend(
-                    tags.iter()
-                        .filter(|tag| {
-                            tag.get("project_type").and_then(Value::as_str)
-                                == Some(kind.modrinth_type())
-                        })
-                        .filter(|tag| tag.get("header").and_then(Value::as_str) == Some(header))
-                        .filter_map(|tag| {
-                            // A Modrinth tag's name is its slug; the catalogue has
-                            // the words for the ones it knows.
-                            let name = tag.get("name").and_then(Value::as_str)?;
-                            Some(CategoryOption {
-                                value: name.to_string(),
-                                label_key: name.to_string(),
-                                name: name.to_string(),
-                            })
-                        }),
-                );
-            }
-            Some(options)
-        }
-        Platform::CurseForge => {
-            let class = kind.curseforge_class();
-            let entries = answer.get("data")?.as_array()?;
-            let options = entries
-                .iter()
-                .filter(|entry| entry.get("classId").and_then(Value::as_i64) == Some(class))
-                // A class's own children are its top level; the grandchildren under
-                // them are one project's own sub-genres.
-                .filter(|entry| {
-                    entry.get("parentCategoryId").and_then(Value::as_i64) == Some(class)
-                })
-                .filter(|entry| {
-                    entry
-                        .get("slug")
-                        .and_then(Value::as_str)
-                        .is_none_or(|slug| !is_noise_category(slug))
-                })
-                .filter_map(|entry| {
-                    let id = entry.get("id").and_then(Value::as_i64)?;
-                    Some(CategoryOption {
-                        value: id.to_string(),
-                        label_key: entry.get("slug").and_then(Value::as_str)?.to_string(),
-                        name: json::string(entry, "name"),
-                    })
-                })
-                .collect();
-            Some(options)
-        }
-    }
-}
-
-/// CurseForge files a few entries among a class's top level that are not a
-/// category of it: one event's tag, one pack's own name, and two tool or service
-/// names. They are dropped rather than listed as filters.
-fn is_noise_category(slug: &str) -> bool {
-    matches!(
-        slug,
-        "modjam-2025" | "rlcraft" | "mc-creator" | "twitch-integration"
-    )
-}
-
-async fn search(
-    platform: Platform,
-    kind: RemoteKind,
-    form: SearchForm,
-) -> Result<(Vec<BuiltCard>, usize), RequestFailure> {
-    match platform {
-        Platform::Modrinth => search_modrinth(kind, &form).await,
-        Platform::CurseForge => search_curseforge(kind, &form).await,
-    }
-}
-
-async fn search_modrinth(
-    kind: RemoteKind,
-    form: &SearchForm,
-) -> Result<(Vec<BuiltCard>, usize), RequestFailure> {
-    let facets =
-        serde_json::to_string(&modrinth_facets(kind, form)).map_err(|error| RequestFailure {
-            kind: FailureKind::Other,
-            message: error.to_string(),
-        })?;
-    let params = modrinth::SearchParameters {
-        query: Some(form.query.trim().to_string()).filter(|query| !query.is_empty()),
-        facets: Some(facets),
-        index: None,
-        offset: Some(form.page.saturating_sub(1) * MODRINTH_PAGE_SIZE),
-        limit: Some(MODRINTH_PAGE_SIZE),
-    };
-    let response = modrinth::search_projects(&params).await.map_err(|error| {
-        let kind = match &error {
-            // The client files a non-2xx answer and an unreadable body under
-            // `Network` too: from here they are all "no answer".
-            modrinth::error::Error::Network(_)
-            | modrinth::error::Error::Io(_)
-            | modrinth::error::Error::Aborted(_) => FailureKind::Network,
-            _ => FailureKind::Other,
-        };
-        RequestFailure {
-            kind,
-            message: error.to_string(),
-        }
-    })?;
-    let total = response
-        .get("total_hits")
-        .and_then(Value::as_u64)
-        .unwrap_or(0) as usize;
-    let cards = response
-        .get("hits")
-        .and_then(Value::as_array)
-        .map(|hits| {
-            hits.iter()
-                .filter_map(|hit| modrinth_card(hit, kind))
-                .collect()
-        })
-        .unwrap_or_default();
-    Ok((cards, total))
-}
-
-/// The facets are Modrinth's: the project type, then one group per filter, where a
-/// group is an OR and the groups are ANDed.
-fn modrinth_facets(kind: RemoteKind, form: &SearchForm) -> Vec<Vec<String>> {
-    let mut facets = vec![vec![format!("project_type:{}", kind.modrinth_type())]];
-    let loaders = effective_search_loaders(kind, form);
-    if !loaders.is_empty() {
-        facets.push(
-            loaders
-                .iter()
-                .map(|loader| format!("categories:{loader}"))
-                .collect(),
-        );
-    }
-    if !form.versions.is_empty() {
-        facets.push(
-            form.versions
-                .iter()
-                .map(|version| format!("versions:{version}"))
-                .collect(),
-        );
-    }
-    if !form.categories.is_empty() {
-        facets.push(
-            form.categories
-                .iter()
-                .map(|category| format!("categories:{category}"))
-                .collect(),
-        );
-    }
-    facets
-}
-
-/// One Modrinth hit as a card, or `None` when it carries no project id.
-fn modrinth_card(hit: &Value, kind: RemoteKind) -> Option<BuiltCard> {
-    let project_id = hit.get("project_id").and_then(Value::as_str)?;
-    if project_id.is_empty() {
-        return None;
-    }
-    Some(BuiltCard {
-        card: PendingCard {
-            id: project_id.to_string(),
-            link: format!(
-                "https://modrinth.com/{}/{}",
-                hit.get("project_type")
-                    .and_then(Value::as_str)
-                    .unwrap_or(kind.modrinth_type()),
-                json::string(hit, "slug"),
-            ),
-            title: json::string(hit, "title"),
-            subtitle: format!("by {}", json::string(hit, "author")),
-            has_subtitle: true,
-            description: json::string(hit, "description"),
-            tags: modrinth_loader_tags(hit, kind),
-            icon: None,
-            icon_url: hit
-                .get("icon_url")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|url| !url.is_empty())
-                .map(str::to_string),
-            action_kind: ActionKind::Favorite,
-            ..PendingCard::default()
-        },
-        target: CardTarget::Remote {
-            platform: Platform::Modrinth,
-            id: project_id.to_string(),
-        },
-    })
-}
-
-/// The loader tags a Modrinth hit's `categories` earn; a kind without loaders earns
-/// none.
-fn modrinth_loader_tags(hit: &Value, kind: RemoteKind) -> Vec<PendingTag> {
-    if !kind.has_loaders() {
-        return Vec::new();
-    }
-    let Some(categories) = hit.get("categories").and_then(Value::as_array) else {
-        return Vec::new();
-    };
-    LOADER_SLUGS
-        .iter()
-        .filter(|loader| {
-            categories
-                .iter()
-                .any(|category| category.as_str() == Some(loader.key()))
-        })
-        .map(|loader| plain_tag(loader.name(), CardTagKind::Loader(*loader)))
-        .collect()
-}
-
-pub(crate) const LOADER_SLUGS: [LoaderKind; 4] = [
-    LoaderKind::Fabric,
-    LoaderKind::Forge,
-    LoaderKind::Quilt,
-    LoaderKind::Neoforge,
-];
-
-async fn search_curseforge(
-    kind: RemoteKind,
-    form: &SearchForm,
-) -> Result<(Vec<BuiltCard>, usize), RequestFailure> {
-    let params = curseforge_search_params(kind, form);
-    let response = curseforge::search_mods(&params).await.map_err(|error| {
-        let kind = match &error {
-            curseforge::error::Error::Network(_) | curseforge::error::Error::Io(_) => {
-                FailureKind::Network
-            }
-            _ => FailureKind::Other,
-        };
-        RequestFailure {
-            kind,
-            message: error.to_string(),
-        }
-    })?;
-    let total = response
-        .pointer("/pagination/totalCount")
-        .and_then(Value::as_i64)
-        .unwrap_or(0)
-        .max(0) as usize;
-    let cards = response
-        .get("data")
-        .and_then(Value::as_array)
-        .map(|entries| entries.iter().filter_map(curseforge_card).collect())
-        .unwrap_or_default();
-    Ok((cards, total))
-}
-
-/// The CurseForge search body. `apply_query` passes a string through verbatim and
-/// `Value::to_string`es everything else, so the list parameters are JSON-encoded
-/// here.
-fn curseforge_search_params(kind: RemoteKind, form: &SearchForm) -> Value {
-    let mut params = json!({
-        "gameId": curseforge::MINECRAFT_GAME_ID,
-        "classId": kind.curseforge_class(),
-        "index": form.page.saturating_sub(1) * CURSEFORGE_PAGE_SIZE,
-        "pageSize": CURSEFORGE_PAGE_SIZE,
-    });
-    let Some(object) = params.as_object_mut() else {
-        return params;
-    };
-    if !form.query.trim().is_empty() {
-        object.insert("searchFilter".into(), json!(form.query.trim()));
-    }
-    if !form.versions.is_empty() {
-        let versions: Vec<&String> = form.versions.iter().take(4).collect();
-        object.insert(
-            "gameVersions".into(),
-            json!(serde_json::to_string(&versions).unwrap_or_default()),
-        );
-    }
-    let loaders = effective_search_loaders(kind, form);
-    if !loaders.is_empty() {
-        let types: Vec<i64> = loaders
-            .iter()
-            .filter_map(|loader| curseforge_loader_type(loader))
-            .take(5)
-            .collect();
-        object.insert(
-            "modLoaderTypes".into(),
-            json!(serde_json::to_string(&types).unwrap_or_default()),
-        );
-    }
-    if !form.categories.is_empty() {
-        let ids: Vec<i64> = form
-            .categories
-            .iter()
-            .filter_map(|id| id.parse().ok())
-            .collect();
-        object.insert(
-            "categoryIds".into(),
-            json!(serde_json::to_string(&ids).unwrap_or_default()),
-        );
-    }
-    params
-}
-
-/// One CurseForge entry as a card, or `None` when it carries no id.
-fn curseforge_card(entry: &Value) -> Option<BuiltCard> {
-    let project_id = entry.get("id").and_then(Value::as_i64)?.to_string();
-    let mut tags = Vec::new();
-    if let Some(version) = entry
-        .pointer("/latestFilesIndexes/0/gameVersion")
-        .and_then(Value::as_str)
-    {
-        tags.push(plain_tag(version, CardTagKind::Version));
-    }
-    let authors = entry
-        .get("authors")
-        .and_then(Value::as_array)
-        .map(|authors| {
-            authors
-                .iter()
-                .filter_map(|author| author.get("name").and_then(Value::as_str))
-                .collect::<Vec<_>>()
-                .join(",")
-        })
-        .unwrap_or_default();
-    Some(BuiltCard {
-        card: PendingCard {
-            id: project_id.clone(),
-            link: entry
-                .pointer("/links/websiteUrl")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string(),
-            title: json::string(entry, "name"),
-            subtitle: format!("by {authors}"),
-            has_subtitle: true,
-            description: json::string(entry, "summary"),
-            tags,
-            icon: None,
-            icon_url: entry
-                .pointer("/logo/url")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|url| !url.is_empty())
-                .map(str::to_string),
-            action_kind: ActionKind::Favorite,
-            ..PendingCard::default()
-        },
-        target: CardTarget::Remote {
-            platform: Platform::CurseForge,
-            id: project_id,
-        },
-    })
-}
-
-fn curseforge_loader_type(loader: &str) -> Option<i64> {
-    LoaderKind::from_key(loader).and_then(LoaderKind::curseforge_type)
-}
-
-// ------------------------------------------------------------ OS integration --
-
-/// Opens the file manager with `path` selected. Launching the file is not a
-/// substitute, so this is not `open`'s job.
-///
-/// The three platform arms, until a shared OS-integration module exists. Linux
-/// falls back to the parent directory on desktops without
-fn reveal_in_dir(path: &str) -> std::io::Result<()> {
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .args(["-R", path])
-            .spawn()
-            .map(|_| ())
-    }
-    #[cfg(target_os = "windows")]
-    {
-        std::process::Command::new("explorer")
-            .arg(format!("/select,{path}"))
-            .spawn()
-            .map(|_| ())
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        let uri = format!("file://{}", path.replace(' ', "%20"));
-        let shown = std::process::Command::new("dbus-send")
-            .args([
-                "--session",
-                "--dest=org.freedesktop.FileManager1",
-                "--type=method_call",
-                "/org/freedesktop/FileManager1",
-                "org.freedesktop.FileManager1.ShowItems",
-            ])
-            .arg(format!("array:string:{uri}"))
-            .arg("string:")
-            .spawn()
-            .map(|_| ());
-        if shown.is_ok() {
-            return shown;
-        }
-        let parent = std::path::Path::new(path)
-            .parent()
-            .map(|parent| parent.to_string_lossy().to_string())
-            .unwrap_or_else(|| path.to_string());
-        open::that_detached(parent)
-    }
-}
-
-use crate::overlays::state::Message as OverlayMessage;
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-
-impl Overlays {
-    /// Reports the content panel's own size to its controller. The panels sit
-    /// below the title bar and 150px inside the window.
-    pub(crate) fn resize_content(
-        &mut self,
-        size: iced::Size,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let width = (size.width - 150.0).max(0.0);
-        let height = (size.height - crate::window::title_bar::HEIGHT).max(0.0);
-        let mut content = std::mem::take(&mut self.content);
-        let task = content.update(
-            &mut *cx.shared,
-            crate::overlays::content::controller::Message::Resized { width, height },
-        );
-        self.content = content;
-
-        task.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)))
-    }
-
-    /// Keeps the content browser's instance in step with the game screen's and
-    /// warms its local lists.
-    pub(crate) fn sync_content_instance(
-        &mut self,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let Some(id) = cx.screens.game_binding.list.current_id().map(str::to_owned) else {
-            return Task::none();
-        };
-        let mut content = std::mem::take(&mut self.content);
-        let changed = content.sync_instance(&id);
-        let task = if changed {
-            content.ensure(&id)
-        } else {
-            Task::none()
-        };
-        self.content = content;
-
-        task.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)))
-    }
-
-    /// Re-warms the content browser after the instance listing was re-read.
-    pub(crate) fn warm_content_lists(&mut self, cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
-        let Some(id) = cx.screens.game_binding.list.current_id().map(str::to_owned) else {
-            return Task::none();
-        };
-        let mut content = std::mem::take(&mut self.content);
-        content.sync_instance(&id);
-        content.clear();
-        let task = content.ensure(&id);
-        self.content = content;
-
-        task.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)))
-    }
-
-    /// Resets a content panel's scroller when the panel opens.
-    pub(crate) fn reset_content_scroll(panel: Panel) -> Task<ShellMessage> {
-        iced::widget::operation::scroll_to(
-            crate::overlays::content::panel_scroll_id(panel),
-            iced::widget::scrollable::AbsoluteOffset {
-                x: None,
-                y: Some(0.0),
-            },
-        )
-    }
-
-    pub(crate) fn content_ignored(&mut self, _cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
-        log::debug!(target: "app", "a content panel press has no binding counterpart");
-
-        Task::none()
-    }
-
-    /// The content manager's own messages, plus the world map and install task
-    /// they drive.
-    pub(crate) fn content_message(
-        &mut self,
-        inner: crate::overlays::content::controller::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        use crate::overlays::content::controller::Message as ContentMessage;
-
-        let opened = matches!(&inner, ContentMessage::OpenSave(_));
-        let detail_settled = matches!(&inner, ContentMessage::DetailSettled(_));
-        let open_detail = matches!(&inner, ContentMessage::OpenDetail(_));
-        let request_delete = match &inner {
-            ContentMessage::RequestDeleteSave { folder, name } => {
-                Some((folder.clone(), name.clone()))
-            }
-            _ => None,
-        };
-        let upgrade = matches!(&inner, ContentMessage::Upgrade);
-        let toggle_disabled = matches!(&inner, ContentMessage::ToggleDisabled);
-        let picked_version = match &inner {
-            ContentMessage::VersionPicker(PickerMessage::PickVersion(id)) => Some(id.clone()),
-            _ => None,
-        };
-        let confirm_incompatible = matches!(&inner, ContentMessage::ConfirmIncompatible);
-        let cancel_incompatible = matches!(&inner, ContentMessage::CancelIncompatible);
-        let remove = matches!(&inner, ContentMessage::Remove);
-        let request_cancel = matches!(&inner, ContentMessage::RequestCancel);
-
-        if let Some((folder, name)) = request_delete {
-            let instance = self.content.current_instance().to_owned();
-            self.dialogs
-                .open_delete_save(&mut *cx.shared, &instance, &folder, &name);
-            return Task::none();
-        }
-
-        if matches!(&inner, ContentMessage::Close) {
-            self.content_open = false;
-        } else if matches!(&inner, ContentMessage::CloseDetail) {
-            self.content_open = self.content.panel().is_some();
-        }
-
-        if let Some(version_id) = picked_version {
-            let Some(version) = self.content.version_by_id(&version_id) else {
-                return Task::none();
-            };
-            if self.content.version_needs_incompatible_warning(&version) {
-                self.content.open_incompatible_confirm(version);
-                return Task::none();
-            }
-            let close = self
-                .content
-                .close_version_picker()
-                .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
-            let download = self.start_content_version_download(version, cx);
-            return Task::batch([close, download]);
-        }
-        if confirm_incompatible {
-            let Some(version) = self.content.take_pending_incompatible_version() else {
-                return Task::none();
-            };
-            let close_confirm = self
-                .content
-                .close_incompatible_confirm()
-                .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
-            let close_picker = self
-                .content
-                .close_version_picker()
-                .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
-            let download = self.start_content_version_download(version, cx);
-            return Task::batch([close_confirm, close_picker, download]);
-        }
-        if cancel_incompatible {
-            return self
-                .content
-                .close_incompatible_confirm()
-                .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
-        }
-        if upgrade {
-            let Some(version) = self.content.detail_upgrade_target().cloned() else {
-                return Task::none();
-            };
-            return self.start_content_version_download(version, cx);
-        }
-        if toggle_disabled {
-            return self.toggle_mod_disabled(cx);
-        }
-        if remove {
-            return self.remove_content(cx);
-        }
-        if request_cancel {
-            let id = self.content.detail_task_id();
-            if id >= 0 {
-                return self.cancel_task(id, cx);
-            }
-            return Task::none();
-        }
-
-        let gesture = match &inner {
-            ContentMessage::Map(gesture) => Some(*gesture),
-            _ => None,
-        };
-        let task = self
-            .content
-            .update(&mut *cx.shared, inner)
-            .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
-
-        if (detail_settled || open_detail) && self.content.save_detail.is_none() {
-            self.world_map.close();
-        }
-
-        if opened {
-            self.open_save_map();
-            return task;
-        }
-
-        if let Some(gesture) = gesture {
-            let task = self.world_map.gesture(gesture);
-
-            return task.map(|inner| ShellMessage::Overlays(OverlayMessage::WorldMap(inner)));
-        }
-
-        task
-    }
-
-    /// Queues a specific user-selected version for download (or version switch /
-    /// upgrade) through the task centre. Modpacks are imported directly as new
-    /// instances instead of being downloaded into a content folder.
-    fn start_content_version_download(
-        &mut self,
-        version: RemoteVersion,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let Some((detail, instance)) = self.content.open_detail_info() else {
-            return Task::none();
-        };
-        if self.content.detail_operating() {
-            return Task::none();
-        }
-        if detail.kind == RemoteKind::Packs {
-            return self.start_modpack_import(detail, instance, version, cx);
-        }
-        let replace_files: Vec<std::path::PathBuf> = detail
-            .installed_files
-            .iter()
-            .map(|file| file.path.clone())
-            .collect();
-        let title = self.content.open_detail_title();
-        let context = cx
-            .screens
-            .game_binding
-            .list
-            .current()
-            .map(|instance| instance.config.name.clone())
-            .unwrap_or_default();
-        let spec = shared::task::TaskSpec {
-            kind: shared::task::TaskKind::ContentDownload,
-            subject: if title.is_empty() {
-                detail.id.clone()
-            } else {
-                title
-            },
-            context,
-            target: shared::task::TaskTarget::Content {
-                instance_id: instance.clone(),
-                kind: detail.kind.target(),
-                platform: detail.platform.target(),
-                project_id: detail.id.clone(),
-            },
-        };
-        let centre = std::sync::Arc::clone(&cx.services.centre);
-        let runner = std::sync::Arc::clone(&cx.services.centre);
-        let work: crate::services::tasks::center::TaskWork = Box::new(move |task| {
-            let completion = task.clone();
-            let id = task.id();
-            let instance = instance.clone();
-            let detail = detail.clone();
-            let version = version.clone();
-            let replace_files = replace_files.clone();
-            let handle = crate::support::runtime::spawn(async move {
-                let outcome = crate::overlays::content::install::install_version(
-                    &instance,
-                    &detail,
-                    &version,
-                    replace_files,
-                    task,
-                )
-                .await;
-                match &outcome {
-                    Ok(()) => completion.succeed(),
-                    Err(error) => {
-                        log::error!("failed to download content: {error}");
-                        completion.fail(error.clone());
-                    }
-                }
-            });
-            runner.attach_cancel(id, std::sync::Arc::new(move || handle.abort()));
-        });
-        let id = centre.submit(spec, work);
-        self.content
-            .set_detail_task(true, id, 0.0, 0.0, String::new());
-
-        Task::none()
-    }
-
-    /// Downloads a modpack version into a temporary archive and imports it
-    /// directly as a new instance named after the modpack.
-    fn start_modpack_import(
-        &mut self,
-        detail: crate::overlays::content::model::OpenDetail,
-        instance: String,
-        version: RemoteVersion,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let title = self.content.open_detail_title();
-        let subject = if title.is_empty() {
-            detail.id.clone()
-        } else {
-            title.clone()
-        };
-        let config = cx.shared.config.clone();
-        let spec = shared::task::TaskSpec {
-            kind: shared::task::TaskKind::InstanceImport,
-            subject,
-            context: String::new(),
-            target: shared::task::TaskTarget::Content {
-                instance_id: instance,
-                kind: detail.kind.target(),
-                platform: detail.platform.target(),
-                project_id: detail.id.clone(),
-            },
-        };
-        let key = (detail.platform, detail.id.clone());
-        let centre = std::sync::Arc::clone(&cx.services.centre);
-        let runner = std::sync::Arc::clone(&cx.services.centre);
-        let work: crate::services::tasks::center::TaskWork = Box::new(move |task| {
-            let completion = task.clone();
-            let id = task.id();
-            let detail = detail.clone();
-            let version = version.clone();
-            let pack_name = title.clone();
-            let config = config.clone();
-            let handle = crate::support::runtime::spawn(async move {
-                let outcome = crate::overlays::content::install::import_modpack_version(
-                    &detail, &version, &pack_name, config, task,
-                )
-                .await;
-                match &outcome {
-                    Ok(()) => completion.succeed(),
-                    Err(error) => {
-                        log::error!("failed to import modpack: {error}");
-                        completion.fail(error.clone());
-                    }
-                }
-            });
-            runner.attach_cancel(id, std::sync::Arc::new(move || handle.abort()));
-        });
-        let id = centre.submit(spec, work);
-        self.active_pack_imports.insert(key, id);
-        self.content
-            .set_detail_task(true, id, 0.0, 0.0, String::new());
-
-        Task::none()
-    }
-
-    /// Toggles the open installed mod between enabled (`.jar`) and disabled
-    /// (`.jar.disabled`), then refreshes the local mods grid.
-    fn toggle_mod_disabled(&mut self, _cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
-        let instance = self.content.current_instance().to_owned();
-        let next_disabled = !self.content.detail_mod_disabled();
-        let files: Vec<std::path::PathBuf> = if let Some(local) = self.content.local_mod_detail() {
-            vec![local.path.clone()]
-        } else if let Some((detail, _)) = self.content.open_detail_info() {
-            if detail.kind != RemoteKind::Mods || detail.installed_files.is_empty() {
-                return Task::none();
-            }
-            detail
-                .installed_files
-                .iter()
-                .map(|file| file.path.clone())
-                .collect()
-        } else {
-            return Task::none();
-        };
-
-        match ::content::remote::set_mods_disabled(&instance, &files, next_disabled) {
-            Ok(updated) => {
-                self.content
-                    .apply_local_mod_disabled(updated, next_disabled);
-                self.reload_content_kind(&instance, RemoteKind::Mods)
-            }
-            Err(error) => {
-                log::error!("failed to toggle mod disabled state: {error}");
-                Task::none()
-            }
-        }
-    }
-
-    /// Removes the open project's installed files and re-reads its list.
-    fn remove_content(&mut self, _cx: &mut OverlayContext<'_>) -> Task<ShellMessage> {
-        if let Some(local) = self.content.local_mod_detail().cloned() {
-            let instance = self.content.current_instance().to_owned();
-            let files = vec![local.path.to_string_lossy().to_string()];
-            return match ::content::remote::remove_content_files(&instance, files) {
-                Ok(()) => {
-                    let close = self
-                        .content
-                        .begin_close_detail()
-                        .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
-                    Task::batch([close, self.reload_content_kind(&instance, RemoteKind::Mods)])
-                }
-                Err(error) => {
-                    log::error!("failed to remove local mod: {error}");
-                    Task::none()
-                }
-            };
-        }
-
-        let Some((detail, instance)) = self.content.open_detail_info() else {
-            return Task::none();
-        };
-        self.content.set_detail_operating(true);
-        let files: Vec<String> = detail
-            .installed_files
-            .iter()
-            .map(|file| file.path.to_string_lossy().to_string())
-            .collect();
-        match ::content::remote::remove_content_files(&instance, files) {
-            Ok(()) => {
-                let refresh = self
-                    .content
-                    .refresh_installed()
-                    .map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)));
-                self.content.set_detail_operating(false);
-                Task::batch([refresh, self.reload_content_kind(&instance, detail.kind)])
-            }
-            Err(error) => {
-                log::error!("failed to remove content: {error}");
-                self.content.set_detail_operating(false);
-                Task::none()
-            }
-        }
-    }
-
-    /// Re-reads one instance-content list after a write.
-    pub(crate) fn reload_content_kind(
-        &mut self,
-        instance: &str,
-        kind: crate::overlays::content::model::RemoteKind,
-    ) -> Task<ShellMessage> {
-        use crate::overlays::content::controller::Grid;
-        use crate::overlays::content::model::RemoteKind;
-
-        let grid = match kind {
-            RemoteKind::Mods => Grid::LocalMods,
-            RemoteKind::ResourcePacks => Grid::LocalResourcePacks,
-            RemoteKind::Packs => return Task::none(),
-        };
-        let mut content = std::mem::take(&mut self.content);
-        let task = content.refresh(instance, grid);
-        self.content = content;
-
-        task.map(|inner| ShellMessage::Overlays(OverlayMessage::Content(inner)))
-    }
-
-    /// Projects the active content download or modpack import into the open
-    /// detail panel.
-    pub(crate) fn sync_content_detail_task(&mut self, cx: &mut OverlayContext<'_>) {
-        self.active_pack_imports
-            .retain(|_, task_id| cx.services.centre.is_active(*task_id));
-
-        let Some((detail, instance)) = self.content.open_detail_info() else {
-            return;
-        };
-        if detail.kind == RemoteKind::Packs {
-            let Some(&id) = self
-                .active_pack_imports
-                .get(&(detail.platform, detail.id.clone()))
-            else {
-                self.content
-                    .set_detail_task(false, -1, 0.0, 0.0, String::new());
-                return;
-            };
-            let item = u64::try_from(id).ok().and_then(|shared_id| {
-                cx.shared
-                    .tasks
-                    .items
-                    .iter()
-                    .find(|item| item.id == shared_id)
-            });
-            match item {
-                Some(item) => {
-                    let text = if item.indeterminate {
-                        String::new()
-                    } else {
-                        format!(
-                            "{} / {}",
-                            crate::support::formatting::bytes(item.value as u64),
-                            crate::support::formatting::bytes(item.max as u64)
-                        )
-                    };
-                    self.content
-                        .set_detail_task(true, id, item.value, item.max, text);
-                }
-                // `TaskEvent::Added` arrives asynchronously through the
-                // subscription; keep the cancel state active until it lands.
-                None => self
-                    .content
-                    .set_detail_task(true, id, 0.0, 0.0, String::new()),
-            }
-            return;
-        }
-        let active = cx
-            .services
-            .tasks
-            .active_content_download(&*cx.shared, &instance, &detail.id);
-        match active {
-            Some((id, item)) => {
-                let text = if item.indeterminate {
-                    String::new()
-                } else {
-                    format!(
-                        "{} / {}",
-                        crate::support::formatting::bytes(item.value as u64),
-                        crate::support::formatting::bytes(item.max as u64)
-                    )
-                };
-                self.content
-                    .set_detail_task(true, id, item.value, item.max, text);
-            }
-            None => self
-                .content
-                .set_detail_task(false, -1, 0.0, 0.0, String::new()),
-        }
-    }
-
-    pub(crate) fn world_map_message(
-        &mut self,
-        inner: crate::overlays::content::world_map_data::Message,
-        _cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        let task = self.world_map.update(inner);
-
-        task.map(|inner| ShellMessage::Overlays(OverlayMessage::WorldMap(inner)))
-    }
-
-    /// The save whose details just opened, and its map with it.
-    pub(crate) fn open_save_map(&mut self) {
-        let Some(detail) = self.content.save_detail.as_ref() else {
-            return;
-        };
-        if !detail.map_supported {
-            self.world_map.close();
-
-            return;
-        }
-
-        let spawn = detail.has_spawn.then_some((detail.spawn_x, detail.spawn_z));
-        self.world_map
-            .open(&detail.instance_id, &detail.folder, spawn);
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
-
-    fn text() -> Text<'static> {
-        Text { locale: "en_US" }
-    }
-
-    #[test]
-    fn a_wider_panel_lays_the_same_cards_out_in_fewer_rows() {
-        let mut cards = vec![ContentCard::default(); 5];
-
-        // 1280 - 64 = 1216 of content, so four columns and two rows.
-        let height = layout(&mut cards, 1280.0, CARD_HEIGHT);
-
-        assert_eq!(cards[0].width, 295.0);
-        assert_eq!(cards[4].x, CARD_SHIFT);
-        assert_eq!(cards[4].y, CARD_HEIGHT + GRID_GAP);
-        assert_eq!(
-            height,
-            GRID_PAD_TOP + 2.0 * CARD_HEIGHT + GRID_GAP + GRID_PAD_BOTTOM
-        );
-    }
-
-    #[test]
-    fn a_narrow_panel_still_places_one_card_per_row() {
-        let mut cards = vec![ContentCard::default(); 2];
-
-        layout(&mut cards, 200.0, CARD_HEIGHT_SAVES);
-
-        assert_eq!(cards[0].width, 136.0);
-        assert_eq!(cards[1].y, CARD_HEIGHT_SAVES + GRID_GAP);
-    }
-
-    #[test]
-    fn each_grid_lays_out_at_its_own_card_height() {
-        assert_eq!(Grid::Saves.card_height(), 64.0);
-        assert_eq!(Grid::LocalResourcePacks.card_height(), 60.0);
-        assert_eq!(Grid::LocalMods.card_height(), 75.0);
-        assert_eq!(Grid::Remote.card_height(), 75.0);
-        assert!(Grid::Saves.local());
-        assert!(!Grid::Remote.local());
-    }
+    use crate::overlays::content::remote::{
+        MODRINTH_PAGE_SIZE, curseforge_search_params, effective_search_loaders, modrinth_facets,
+        request_key,
+    };
 
     #[test]
     fn an_empty_grid_is_given_the_room_below_the_title_bar() {
@@ -5974,22 +3319,6 @@ mod tests {
         content.show_grid(Grid::Saves);
 
         assert_eq!(content.grid(Grid::Saves).height, 620.0 - TITLE_BAR_HEIGHT);
-    }
-
-    #[test]
-    fn a_narrower_row_takes_more_lines() {
-        let chips = [60.0, 60.0, 60.0, 60.0, 60.0];
-        // 5 x 60 + 4 x 6 = 324 for one line, so 330 fits and 320 does not.
-        assert_eq!(filter_row_height_of(330.0, chips.into_iter()), 20.0);
-        assert_eq!(
-            filter_row_height_of(320.0, chips.into_iter()),
-            FILTER_CHIP_HEIGHT * 2.0 + FILTER_CHIP_GAP
-        );
-        // Two lines of two chips and a third for the last one.
-        assert_eq!(
-            filter_row_height_of(130.0, chips.into_iter()),
-            FILTER_CHIP_HEIGHT * 3.0 + FILTER_CHIP_GAP * 2.0
-        );
     }
 
     #[test]
@@ -6020,123 +3349,6 @@ mod tests {
             pages_of(&pages, RemoteKind::ResourcePacks, ContentSource::CurseForge),
             (1, 0)
         );
-    }
-
-    /// A page that has been seen is only re-used when everything the request
-    /// carries is the same. The favourites chip is deliberately not part of it — it
-    /// narrows what is drawn, not what is asked for.
-    #[test]
-    fn a_request_is_identified_by_what_it_asks_for() {
-        let form = SearchForm {
-            query: "sodium".into(),
-            loaders: vec!["quilt".into()],
-            versions: vec!["1.20.1".into()],
-            categories: vec!["optimization".into()],
-            favorites_only: false,
-            page: 1,
-        };
-        let key = request_key(RemoteKind::Mods, Platform::Modrinth, 1, &form);
-
-        assert_ne!(
-            key,
-            request_key(RemoteKind::Mods, Platform::Modrinth, 2, &form)
-        );
-        assert_ne!(
-            key,
-            request_key(RemoteKind::Packs, Platform::Modrinth, 1, &form)
-        );
-        assert_ne!(
-            key,
-            request_key(RemoteKind::Mods, Platform::CurseForge, 1, &form)
-        );
-
-        let mut favorited = form.clone();
-        favorited.favorites_only = true;
-        assert_eq!(
-            key,
-            request_key(RemoteKind::Mods, Platform::Modrinth, 1, &favorited)
-        );
-    }
-
-    /// A page steps by its own source's bound, so the next one neither overlaps the
-    #[test]
-    fn a_page_steps_by_its_sources_bound() {
-        assert_eq!(MODRINTH_PAGE_SIZE, 100);
-        assert_eq!(CURSEFORGE_PAGE_SIZE, 50);
-
-        let form = SearchForm {
-            page: 3,
-            ..SearchForm::default()
-        };
-        let params = curseforge_search_params(RemoteKind::Mods, &form);
-        assert_eq!(params["pageSize"], json!(CURSEFORGE_PAGE_SIZE));
-        assert_eq!(params["index"], json!(2 * CURSEFORGE_PAGE_SIZE));
-    }
-
-    #[test]
-    fn a_chip_reads_the_catalogues_word_for_its_slug() {
-        assert_eq!(
-            chip_label(RemoteKind::Mods, Platform::CurseForge, "technology", ""),
-            "Technology"
-        );
-        // The lists answer with their own set: a slug with no entry reads as the
-        // platform's own name for it, and with neither, as the slug itself.
-        assert_eq!(
-            chip_label(
-                RemoteKind::Mods,
-                Platform::CurseForge,
-                "brand-new",
-                "Brand New"
-            ),
-            "Brand New"
-        );
-        assert_eq!(
-            chip_label(RemoteKind::Mods, Platform::Modrinth, "brand-new", ""),
-            "brand-new"
-        );
-        // Loaders and the favourites chip name themselves.
-        assert_eq!(
-            chip_label(RemoteKind::Mods, Platform::Modrinth, "neoforge", ""),
-            "NeoForge"
-        );
-        assert_eq!(
-            chip_label(RemoteKind::Mods, Platform::Modrinth, "favorites", ""),
-            "Favorites"
-        );
-    }
-
-    #[test]
-    fn a_save_card_resolves_its_own_words() {
-        let level = LevelSummary {
-            name: Some("A world".into()),
-            game_type: Some(1),
-            allow_commands: true,
-            ..LevelSummary::default()
-        };
-
-        let card = save_card("world", &level, None);
-        let tags: Vec<CardTag> = card.tags.into_iter().map(finish_tag).collect();
-
-        assert_eq!(tags[0].text, "Creative");
-        assert_eq!(tags[1].text, "Cheats");
-        assert!(tags[0].label.is_empty());
-    }
-
-    #[test]
-    fn a_save_that_was_never_played_carries_no_last_played_tag() {
-        let level = LevelSummary {
-            name: None,
-            game_type: None,
-            allow_commands: false,
-            ..LevelSummary::default()
-        };
-
-        let card = save_card("world", &level, None);
-
-        assert!(card.tags.is_empty());
-        // The folder stands in for a world with no name of its own.
-        assert_eq!(card.title, "world");
-        assert_eq!(relative_time(None).0, RelativeTimeKind::Never);
     }
 
     #[test]
@@ -6193,81 +3405,6 @@ mod tests {
     }
 
     #[test]
-    fn a_parse_that_has_been_overtaken_never_lands() {
-        let mut cache = LocalCache::default();
-        *cache.seq.entry(("i".into(), Grid::Saves)).or_default() = 2;
-        *cache.inflight.entry(("i".into(), Grid::Saves)).or_default() = 2;
-
-        assert!(!cache.land("i", Grid::Saves, 1));
-        assert!(cache.parsing("i", Grid::Saves));
-        assert!(cache.land("i", Grid::Saves, 2));
-        assert!(!cache.parsing("i", Grid::Saves));
-    }
-
-    #[test]
-    fn a_parsed_list_is_served_until_it_is_forgotten() {
-        let mut cache = LocalCache::default();
-        assert!(cache.saves("i").is_none());
-
-        cache.file_parsed(
-            "i",
-            Parsed::Saves(vec![("world".into(), LevelSummary::default())]),
-        );
-
-        assert_eq!(cache.saves("i").map(|levels| levels.len()), Some(1));
-        assert!(cache.fresh("i", Grid::Saves));
-
-        cache.forget("i", Grid::Saves);
-        assert!(cache.saves("i").is_none());
-    }
-
-    #[test]
-    fn the_page_pair_of_a_new_list_hides_its_bar() {
-        let content = Content::new();
-
-        assert_eq!(content.page(), (1, 0));
-        assert!(!content.remote_loading_more());
-        assert_eq!(content.panel(), None);
-    }
-
-    #[test]
-    fn one_panel_at_a_time_and_the_packs_panel_is_the_footer_s() {
-        assert_eq!(Panel::from_key("saves"), Some(Panel::Saves));
-        assert_eq!(Panel::from_key("packs"), Some(Panel::Packs));
-        assert_eq!(Panel::from_key(""), None);
-        assert_eq!(Panel::Packs.grid(), None);
-        assert_eq!(Panel::Mods.grid(), Some(Grid::LocalMods));
-        assert_eq!(Panel::Mods.key(), "mods");
-    }
-
-    #[test]
-    fn a_chip_is_as_wide_as_its_label_and_its_padding() {
-        assert_eq!(estimate_chip_width(""), 2.0 * CHIP_PADDING_X);
-        assert!(estimate_chip_width("Optimization") > estimate_chip_width("Food"));
-    }
-
-    #[test]
-    fn a_mod_icon_is_fetched_after_its_card_is_built() {
-        let pack = Resourcepack {
-            metadata: json!({ "pack": { "description": "A pack" } }),
-            icon: Some("data:image/png;base64,AAAA".to_string()),
-            name: "Pack".to_string(),
-            path: std::path::PathBuf::from("/tmp/pack"),
-        };
-
-        let card = resourcepack_card(&pack);
-
-        assert!(card.icon.is_none());
-        assert_eq!(card.icon_url.as_deref(), pack.icon.as_deref());
-    }
-
-    #[test]
-    fn a_categories_answer_that_carries_no_list_is_a_failure() {
-        assert!(parse_categories(RemoteKind::Mods, Platform::Modrinth, &json!({})).is_none());
-        assert!(parse_categories(RemoteKind::Mods, Platform::CurseForge, &json!({})).is_none());
-    }
-
-    #[test]
     fn infinite_scroll_appends_deduplicated_pages_and_stops_at_total() {
         let mut content = Content::new();
         content.panel = Some(Panel::Mods);
@@ -6313,18 +3450,6 @@ mod tests {
         assert_eq!(content.remote.cards.len(), 3);
         assert_eq!(content.remote.cards[2].id, "c");
         assert!(!content.can_load_more());
-    }
-
-    #[test]
-    fn back_to_top_appears_only_past_threshold() {
-        let mut content = Content::new();
-        assert!(!content.scroll_back().shown());
-
-        content.scroll_back.update(100.0, 600.0, 2000.0);
-        assert!(!content.scroll_back().shown());
-
-        content.scroll_back.update(240.0, 600.0, 2000.0);
-        assert!(content.scroll_back().shown());
     }
 
     #[test]
@@ -6440,47 +3565,6 @@ mod tests {
             effective_search_loaders(RemoteKind::Mods, &neoforge_1211),
             vec!["neoforge"]
         );
-    }
-
-    #[test]
-    fn empty_or_missing_icon_url_falls_back_without_spinning() {
-        let modrinth_hit = json!({
-            "project_id": "badoptimizations",
-            "slug": "badoptimizations",
-            "project_type": "mod",
-            "title": "BadOptimizations",
-            "author": "thosea",
-            "description": "Optimization mod",
-            "icon_url": "",
-        });
-        let built = modrinth_card(&modrinth_hit, RemoteKind::Mods).expect("modrinth card");
-        assert!(built.card.icon_url.is_none());
-
-        let finished = finish_card(false, built.card);
-        assert!(!finished.icon_loading);
-        assert_eq!(finished.icon, unknown_icon());
-
-        let curseforge_entry = json!({
-            "id": 12345,
-            "name": "NoIcon",
-            "summary": "No logo",
-            "logo": { "url": "   " },
-        });
-        let cf_built = curseforge_card(&curseforge_entry).expect("curseforge card");
-        assert!(cf_built.card.icon_url.is_none());
-
-        // Even if a PendingCard arrives with an empty icon_url directly, it must
-        // settle on the fallback icon instead of spinning indefinitely.
-        let direct = finish_card(
-            false,
-            PendingCard {
-                id: "direct".into(),
-                icon_url: Some("   ".into()),
-                ..PendingCard::default()
-            },
-        );
-        assert!(!direct.icon_loading);
-        assert_eq!(direct.icon, unknown_icon());
     }
 
     #[test]

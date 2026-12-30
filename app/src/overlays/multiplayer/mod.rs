@@ -17,14 +17,11 @@ pub mod download_progress;
 pub mod multiplayer_extension;
 pub mod multiplayer_manager;
 
-pub use download_description::{
-    MultiplayerDownloadDescription, MultiplayerDownloadDescriptionMessage,
-};
+pub use download_description::MultiplayerDownloadDescriptionMessage;
 pub use download_progress::{MultiplayerDownloadProgress, MultiplayerDownloadProgressMessage};
 pub use multiplayer_extension::{
     Component, MultiplayerConnect, MultiplayerExtension, MultiplayerExtensionMessage,
 };
 pub use multiplayer_manager::{
     MultiplayerManager, MultiplayerManagerMessage, MultiplayerPlayer, PlayerKind, RoomState,
-    Screen, screen, screen_direction,
 };

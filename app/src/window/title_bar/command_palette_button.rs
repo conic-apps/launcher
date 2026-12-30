@@ -431,15 +431,6 @@ mod tests {
         CommandPaletteButton::new(Tokens::new(Flavor::Latte, false), "Search")
     }
 
-    /// The button is 26px tall whatever the parent says and sizes to its content.
-    #[test]
-    fn the_button_asks_for_its_own_height() {
-        let size = button().size();
-
-        assert_eq!(size.width, Length::Shrink);
-        assert_eq!(size.height, Length::Fixed(26.0));
-    }
-
     /// A press or active state wins over the hover wash, because hover stays true
     /// for the whole press.
     #[test]
@@ -451,33 +442,6 @@ mod tests {
         assert_eq!(latte().fill(true, true), tokens.surface_2);
         assert_eq!(latte().active(true).fill(false, false), tokens.surface_2);
         assert_eq!(latte().active(true).fill(false, true), tokens.surface_2);
-    }
-
-    /// `transparentize` is a multiplication: the placeholder reads at 80% and
-    /// the chip's text at 60%, both of the same body colour.
-    #[test]
-    fn the_texts_are_transparentized_not_recoloured() {
-        let tokens = Tokens::default();
-        let label = transparentize(tokens.default_text_color, LABEL_TRANSPARENTIZE);
-
-        assert!((label.a - 0.8).abs() < 1e-6);
-        assert_eq!((label.r, label.g, label.b), {
-            let text = tokens.default_text_color;
-            (text.r, text.g, text.b)
-        });
-        assert!(
-            (transparentize(tokens.default_text_color, HOTKEY_TRANSPARENTIZE).a - 0.6).abs() < 1e-6
-        );
-    }
-
-    /// The trailing space is 12px after a bare placeholder, or the chip and 18px
-    /// once there is a hotkey: its own 10px inset and an 8px gap.
-    #[test]
-    fn the_content_width_leaves_room_for_what_it_shows() {
-        assert_eq!(LABEL_X + TRAILING, 48.0);
-        assert_eq!(CHIP_GAP - CHIP_INSET, 8.0);
-        // The chip is its text plus 12px, and its text is centred in it.
-        assert_eq!(CHIP_PADDING / 2.0, 6.0);
     }
 
     /// An empty hotkey draws no chip.

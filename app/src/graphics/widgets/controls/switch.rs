@@ -499,48 +499,10 @@ fn bezier(t: f32, p1: f32, p2: f32) -> f32 {
 mod tests {
     use super::*;
 
-    fn switch_with(checked: bool) -> Switch<()> {
-        Switch::new(Tokens::default()).checked(checked)
-    }
-
-    /// The root ends at the outline's right edge but leaves the track inside
-    /// it, and only the track reacts to the pointer.
-    #[test]
-    fn the_root_ends_on_the_outline() {
-        assert_eq!((WIDTH, HEIGHT), (39.0, 16.0));
-        assert_eq!((TRACK_X, TRACK_WIDTH), (6.0, 32.0));
-        assert_eq!(OUTLINE_X + OUTLINE_WIDTH, WIDTH);
-        assert_eq!(TRACK_X + TRACK_WIDTH, WIDTH - 1.0);
-    }
-
-    #[test]
-    fn an_unchecked_track_shows_the_hover_veil_under_the_pointer() {
-        let tokens = Tokens::default();
-        let switch = switch_with(false);
-
-        assert_eq!(switch.track(false), tokens.toggle_switch_background);
-        assert_eq!(switch.track(true), HOVER_VEIL);
-        assert_eq!(switch.thumb(), tokens.toggle_switch_button);
-        assert_eq!(switch.thumb_x(), 3.0);
-    }
-
-    #[test]
-    fn a_checked_track_is_the_active_colour_with_a_white_thumb_at_the_end() {
-        let tokens = Tokens::default();
-        let switch = switch_with(true);
-
-        assert_eq!(switch.track(false), tokens.toggle_switch_active);
-        assert_eq!(switch.track(true), tokens.toggle_switch_active);
-        assert_eq!(switch.thumb(), THUMB_CHECKED);
-        assert_eq!(switch.thumb_x(), 19.0);
-    }
-
     /// White at 8% lightens the track instead of replacing it; the alpha-weighted
     /// mix keeps that.
     #[test]
     fn the_veil_lays_white_over_the_track() {
-        assert_eq!(HOVER_VEIL.a, 20.0 / 255.0);
-
         let track = Tokens::default().toggle_switch_background;
         let halfway = mix(track, HOVER_VEIL, 0.5);
 

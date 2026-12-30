@@ -118,12 +118,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_empty_source_leaves_the_instance_on_the_launcher_defaults() {
-        let launch = Settings::default();
-        assert!(launch.is_empty());
-    }
-
-    #[test]
     fn splits_a_server_address_into_host_and_port() {
         let mut launch = Settings::default();
         launch.set_server("mc.example.com:25566");

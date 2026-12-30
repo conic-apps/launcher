@@ -15,7 +15,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, Datelike, Local, TimeZone};
+use chrono::{DateTime, Local};
 use content::saves::{LevelSummary, get_all_levels, get_save_icon, summarize_level};
 use content::servers::{ServerEntry, read_server_list};
 use iced::widget::image::Handle;
@@ -543,32 +543,17 @@ fn last_played(timestamp: Option<u64>, now: DateTime<Local>) -> String {
 
 /// Classifies a world's `LastPlayed` timestamp, stored in milliseconds.
 fn relative_time(timestamp: Option<u64>, now: DateTime<Local>) -> RelativeTime {
-    let Some(date) =
-        timestamp.and_then(|timestamp| Local.timestamp_millis_opt(timestamp as i64).single())
-    else {
-        return RelativeTime::Never;
-    };
-
-    if date.date_naive() == now.date_naive() {
-        let hours = (now - date).num_hours().max(0);
-        if hours < 1 {
-            return RelativeTime::JustNow;
+    match crate::support::formatting::relative_time_at(timestamp, now) {
+        crate::support::formatting::RelativeTime::JustNow => RelativeTime::JustNow,
+        crate::support::formatting::RelativeTime::HoursAgo(hours) => RelativeTime::HoursAgo(hours),
+        crate::support::formatting::RelativeTime::Yesterday => RelativeTime::Yesterday,
+        crate::support::formatting::RelativeTime::MonthDay { month, day } => {
+            RelativeTime::MonthDay { month, day }
         }
-        return RelativeTime::HoursAgo(hours as i32);
-    }
-    if date.date_naive() == now.date_naive() - chrono::Duration::days(1) {
-        return RelativeTime::Yesterday;
-    }
-    if date.year() == now.year() {
-        return RelativeTime::MonthDay {
-            month: date.month() as i32,
-            day: date.day() as i32,
-        };
-    }
-    RelativeTime::YearMonthDay {
-        month: date.month() as i32,
-        day: date.day() as i32,
-        year: date.year(),
+        crate::support::formatting::RelativeTime::YearMonthDay { month, day, year } => {
+            RelativeTime::YearMonthDay { month, day, year }
+        }
+        crate::support::formatting::RelativeTime::Never => RelativeTime::Never,
     }
 }
 
@@ -724,41 +709,6 @@ mod tests {
             mode_after(Support::Unsupported, Kind::Server, false),
             Kind::World
         );
-    }
-
-    #[test]
-    fn an_idle_panel_lists_nothing_and_is_not_loading() {
-        let panel = QuickJoin::idle();
-
-        assert_eq!(panel.support, Support::Unsupported);
-        assert!(!panel.loading);
-        assert!(panel.list(Kind::World).is_empty());
-        assert!(panel.list(Kind::Server).is_empty());
-    }
-
-    #[test]
-    fn the_apply_writes_both_lists_the_loading_bit_and_the_tab() {
-        let mut panel = QuickJoin::project(
-            &view(
-                QuickJoinSupport::WorldsAndServers,
-                vec![world("alpha", None, None)],
-                vec![server("Friends", "play.example.net")],
-            ),
-            now(),
-            Kind::World,
-            true,
-        );
-        panel.loading = true;
-        panel.mode = Kind::Server;
-
-        let mut data = crate::screens::game::GameData::default();
-        panel.apply(&mut data);
-
-        assert_eq!(data.worlds.len(), 1);
-        assert_eq!(data.servers.len(), 1);
-        assert!(data.quick_join_loading);
-        assert_eq!(data.quick_join_kind, Kind::Server);
-        assert_eq!(data.quick_join_support, Support::Both);
     }
 
     #[test]

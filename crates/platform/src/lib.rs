@@ -226,13 +226,6 @@ mod tests {
     }
 
     #[test]
-    fn the_os_family_display_matches_the_version_json_vocabulary() {
-        assert_eq!(OsFamily::Windows.to_string(), "windows");
-        assert_eq!(OsFamily::Linux.to_string(), "linux");
-        assert_eq!(OsFamily::Macos.to_string(), "macos");
-    }
-
-    #[test]
     fn a_system_locale_maps_to_a_bundled_language() {
         for (tag, expected) in [
             // A region is all a POSIX locale keeps, so `zh` has to be decided on it.

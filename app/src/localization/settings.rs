@@ -12,10 +12,6 @@ pub mod about {
         pick(&TABLE_DISCLAIMER_END, active())
     }
 
-    pub fn disclaimer_end_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DISCLAIMER_END, lang)
-    }
-
     static TABLE_DISCLAIMER_END: [&str; Lang::COUNT] = [
         "。",                   // zh_cn
         "。",                   // zh_tw
@@ -33,10 +29,6 @@ pub mod about {
 
     pub fn disclaimer_link() -> &'static str {
         pick(&TABLE_DISCLAIMER_LINK, active())
-    }
-
-    pub fn disclaimer_link_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DISCLAIMER_LINK, lang)
     }
 
     static TABLE_DISCLAIMER_LINK: [&str; Lang::COUNT] = [
@@ -58,10 +50,6 @@ pub mod about {
         pick(&TABLE_DISCLAIMER, active())
     }
 
-    pub fn disclaimer_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DISCLAIMER, lang)
-    }
-
     static TABLE_DISCLAIMER: [&str; Lang::COUNT] = [
         "Conic Launcher 不是官方的 Minecraft 产品，也未获得 Mojang Studios 的批准或关联。\"Minecraft\"是 Mojang AB 的商标，本项目对 Minecraft 品牌的任何使用均符合 Mojang Studios 的", // zh_cn
         "Conic Launcher 不是官方的 Minecraft 產品，也未獲得 Mojang Studios 的批准或關聯。「Minecraft」是 Mojang AB 的商標，本專案對 Minecraft 品牌的任何使用均符合 Mojang Studios 的", // zh_tw
@@ -81,10 +69,6 @@ pub mod about {
         pick(&TABLE_CREDITS, active())
     }
 
-    pub fn credits_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREDITS, lang)
-    }
-
     static TABLE_CREDITS: [&str; Lang::COUNT] = [
         "鸣谢",          // zh_cn
         "銘謝",          // zh_tw
@@ -102,10 +86,6 @@ pub mod about {
 
     pub fn feedback() -> &'static str {
         pick(&TABLE_FEEDBACK, active())
-    }
-
-    pub fn feedback_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FEEDBACK, lang)
     }
 
     static TABLE_FEEDBACK: [&str; Lang::COUNT] = [
@@ -128,15 +108,6 @@ pub mod about {
         pick(
             &TABLE_OPEN_A_GITHUB_ISSUE_REMEMBER_TO_UPLOAD_LAUNCHER_LOGS_WHEN_REPORTING_BUGS,
             active(),
-        )
-    }
-
-    pub fn open_a_github_issue_remember_to_upload_launcher_logs_when_reporting_bugs_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_OPEN_A_GITHUB_ISSUE_REMEMBER_TO_UPLOAD_LAUNCHER_LOGS_WHEN_REPORTING_BUGS,
-            lang,
         )
     }
 
@@ -163,15 +134,6 @@ pub mod about {
         )
     }
 
-    pub fn open_the_launcher_log_folder_please_upload_logs_when_reporting_issues_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_OPEN_THE_LAUNCHER_LOG_FOLDER_PLEASE_UPLOAD_LOGS_WHEN_REPORTING_ISSUES,
-            lang,
-        )
-    }
-
     static TABLE_OPEN_THE_LAUNCHER_LOG_FOLDER_PLEASE_UPLOAD_LOGS_WHEN_REPORTING_ISSUES: [&str;
         Lang::COUNT] = [
         "打开启动器日志文件夹，报告问题时请上传日志", // zh_cn
@@ -190,10 +152,6 @@ pub mod about {
 
     pub fn submit_feedback() -> &'static str {
         pick(&TABLE_SUBMIT_FEEDBACK, active())
-    }
-
-    pub fn submit_feedback_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SUBMIT_FEEDBACK, lang)
     }
 
     static TABLE_SUBMIT_FEEDBACK: [&str; Lang::COUNT] = [
@@ -215,15 +173,6 @@ pub mod about {
         pick(
             &TABLE_THE_UI_INTERACTION_STYLE_OF_CONIC_LAUNCHER_IS_INSPIRED_BY_OSU,
             active(),
-        )
-    }
-
-    pub fn the_ui_interaction_style_of_conic_launcher_is_inspired_by_osu_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_THE_UI_INTERACTION_STYLE_OF_CONIC_LAUNCHER_IS_INSPIRED_BY_OSU,
-            lang,
         )
     }
 
@@ -251,15 +200,6 @@ pub mod about {
         )
     }
 
-    pub fn the_four_built_in_color_schemes_of_conic_launcher_come_from_catppuccin_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_THE_FOUR_BUILT_IN_COLOR_SCHEMES_OF_CONIC_LAUNCHER_COME_FROM_CATPPUCCIN,
-            lang,
-        )
-    }
-
     static TABLE_THE_FOUR_BUILT_IN_COLOR_SCHEMES_OF_CONIC_LAUNCHER_COME_FROM_CATPPUCCIN: [&str;
         Lang::COUNT] = [
         "Conic Launcher 的四种内置配色方案来自 Catppuccin", // zh_cn
@@ -278,10 +218,6 @@ pub mod about {
 
     pub fn view_launcher_logs() -> &'static str {
         pick(&TABLE_VIEW_LAUNCHER_LOGS, active())
-    }
-
-    pub fn view_launcher_logs_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VIEW_LAUNCHER_LOGS, lang)
     }
 
     static TABLE_VIEW_LAUNCHER_LOGS: [&str; Lang::COUNT] = [
@@ -303,10 +239,6 @@ pub mod about {
         pick(&TABLE_VIEW_SOURCE_CODE, active())
     }
 
-    pub fn view_source_code_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VIEW_SOURCE_CODE, lang)
-    }
-
     static TABLE_VIEW_SOURCE_CODE: [&str; Lang::COUNT] = [
         "查看源代码",            // zh_cn
         "檢視原始碼",            // zh_tw
@@ -326,10 +258,6 @@ pub mod about {
         pick(&TABLE_VIEW_THE_LAUNCHER_SOURCE_CODE_ON_GITHUB, active())
     }
 
-    pub fn view_the_launcher_source_code_on_github_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VIEW_THE_LAUNCHER_SOURCE_CODE_ON_GITHUB, lang)
-    }
-
     static TABLE_VIEW_THE_LAUNCHER_SOURCE_CODE_ON_GITHUB: [&str; Lang::COUNT] = [
         "在 GitHub 中查看启动器的源代码",                        // zh_cn
         "在 GitHub 中檢視啟動器的原始碼",                        // zh_tw
@@ -347,10 +275,6 @@ pub mod about {
 
     pub fn open_source_projects() -> &'static str {
         pick(&TABLE_OPEN_SOURCE_PROJECTS, active())
-    }
-
-    pub fn open_source_projects_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_SOURCE_PROJECTS, lang)
     }
 
     static TABLE_OPEN_SOURCE_PROJECTS: [&str; Lang::COUNT] = [
@@ -377,10 +301,6 @@ pub mod accessibility {
         pick(&TABLE_ACCESSIBILITY, active())
     }
 
-    pub fn accessibility_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ACCESSIBILITY, lang)
-    }
-
     static TABLE_ACCESSIBILITY: [&str; Lang::COUNT] = [
         "辅助功能",                // zh_cn
         "無障礙",                  // zh_tw
@@ -398,10 +318,6 @@ pub mod accessibility {
 
     pub fn auto_change_game_language() -> &'static str {
         pick(&TABLE_AUTO_CHANGE_GAME_LANGUAGE, active())
-    }
-
-    pub fn auto_change_game_language_in(lang: Lang) -> &'static str {
-        pick(&TABLE_AUTO_CHANGE_GAME_LANGUAGE, lang)
     }
 
     static TABLE_AUTO_CHANGE_GAME_LANGUAGE: [&str; Lang::COUNT] = [
@@ -423,10 +339,6 @@ pub mod accessibility {
         pick(&TABLE_GAME_UPDATE_REMINDER, active())
     }
 
-    pub fn game_update_reminder_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GAME_UPDATE_REMINDER, lang)
-    }
-
     static TABLE_GAME_UPDATE_REMINDER: [&str; Lang::COUNT] = [
         "游戏更新提醒",                              // zh_cn
         "遊戲更新提醒",                              // zh_tw
@@ -444,10 +356,6 @@ pub mod accessibility {
 
     pub fn high_contrast_mode() -> &'static str {
         pick(&TABLE_HIGH_CONTRAST_MODE, active())
-    }
-
-    pub fn high_contrast_mode_in(lang: Lang) -> &'static str {
-        pick(&TABLE_HIGH_CONTRAST_MODE, lang)
     }
 
     static TABLE_HIGH_CONTRAST_MODE: [&str; Lang::COUNT] = [
@@ -469,10 +377,6 @@ pub mod accessibility {
         pick(&TABLE_OFF, active())
     }
 
-    pub fn off_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OFF, lang)
-    }
-
     static TABLE_OFF: [&str; Lang::COUNT] = [
         "关闭",        // zh_cn
         "關閉",        // zh_tw
@@ -490,10 +394,6 @@ pub mod accessibility {
 
     pub fn release() -> &'static str {
         pick(&TABLE_RELEASE, active())
-    }
-
-    pub fn release_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RELEASE, lang)
     }
 
     static TABLE_RELEASE: [&str; Lang::COUNT] = [
@@ -515,10 +415,6 @@ pub mod accessibility {
         pick(&TABLE_RELEASE_AND_SNAPSHOTS, active())
     }
 
-    pub fn release_and_snapshots_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RELEASE_AND_SNAPSHOTS, lang)
-    }
-
     static TABLE_RELEASE_AND_SNAPSHOTS: [&str; Lang::COUNT] = [
         "正式版和快照版",                   // zh_cn
         "正式版和快照版",                   // zh_tw
@@ -538,15 +434,6 @@ pub mod accessibility {
         pick(
             &TABLE_SET_THE_GAME_LANGUAGE_TO_YOUR_LAUNCHER_LANGUAGE_ON_FIRST_LAUNCH,
             active(),
-        )
-    }
-
-    pub fn set_the_game_language_to_your_launcher_language_on_first_launch_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_SET_THE_GAME_LANGUAGE_TO_YOUR_LAUNCHER_LANGUAGE_ON_FIRST_LAUNCH,
-            lang,
         )
     }
 
@@ -575,10 +462,6 @@ pub mod appearance {
         pick(&TABLE_N_3D_BACKGROUND_CAMERA_MOVEMENT, active())
     }
 
-    pub fn n_3d_background_camera_movement_in(lang: Lang) -> &'static str {
-        pick(&TABLE_N_3D_BACKGROUND_CAMERA_MOVEMENT, lang)
-    }
-
     static TABLE_N_3D_BACKGROUND_CAMERA_MOVEMENT: [&str; Lang::COUNT] = [
         "立体背景摄像机移动",                    // zh_cn
         "3D 背景運鏡",                           // zh_tw
@@ -596,10 +479,6 @@ pub mod appearance {
 
     pub fn background_dim() -> &'static str {
         pick(&TABLE_BACKGROUND_DIM, active())
-    }
-
-    pub fn background_dim_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BACKGROUND_DIM, lang)
     }
 
     static TABLE_BACKGROUND_DIM: [&str; Lang::COUNT] = [
@@ -621,10 +500,6 @@ pub mod appearance {
         pick(&TABLE_BACKGROUND_IMAGE, active())
     }
 
-    pub fn background_image_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BACKGROUND_IMAGE, lang)
-    }
-
     static TABLE_BACKGROUND_IMAGE: [&str; Lang::COUNT] = [
         "背景图像",            // zh_cn
         "背景圖片",            // zh_tw
@@ -642,10 +517,6 @@ pub mod appearance {
 
     pub fn background_image_follows_mouse() -> &'static str {
         pick(&TABLE_BACKGROUND_IMAGE_FOLLOWS_MOUSE, active())
-    }
-
-    pub fn background_image_follows_mouse_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BACKGROUND_IMAGE_FOLLOWS_MOUSE, lang)
     }
 
     static TABLE_BACKGROUND_IMAGE_FOLLOWS_MOUSE: [&str; Lang::COUNT] = [
@@ -667,10 +538,6 @@ pub mod appearance {
         pick(&TABLE_CUSTOM_BACKGROUND_IMAGE, active())
     }
 
-    pub fn custom_background_image_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CUSTOM_BACKGROUND_IMAGE, lang)
-    }
-
     static TABLE_CUSTOM_BACKGROUND_IMAGE: [&str; Lang::COUNT] = [
         "自定义背景图像",                // zh_cn
         "自訂背景圖片",                  // zh_tw
@@ -688,10 +555,6 @@ pub mod appearance {
 
     pub fn follow_system_dark_mode() -> &'static str {
         pick(&TABLE_FOLLOW_SYSTEM_DARK_MODE, active())
-    }
-
-    pub fn follow_system_dark_mode_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FOLLOW_SYSTEM_DARK_MODE, lang)
     }
 
     static TABLE_FOLLOW_SYSTEM_DARK_MODE: [&str; Lang::COUNT] = [
@@ -713,10 +576,6 @@ pub mod appearance {
         pick(&TABLE_REMOVE_IMAGE, active())
     }
 
-    pub fn remove_image_in(lang: Lang) -> &'static str {
-        pick(&TABLE_REMOVE_IMAGE, lang)
-    }
-
     static TABLE_REMOVE_IMAGE: [&str; Lang::COUNT] = [
         "移除图像",            // zh_cn
         "移除圖片",            // zh_tw
@@ -734,10 +593,6 @@ pub mod appearance {
 
     pub fn theme() -> &'static str {
         pick(&TABLE_THEME, active())
-    }
-
-    pub fn theme_in(lang: Lang) -> &'static str {
-        pick(&TABLE_THEME, lang)
     }
 
     static TABLE_THEME: [&str; Lang::COUNT] = [
@@ -762,15 +617,6 @@ pub mod appearance {
         )
     }
 
-    pub fn uses_latte_when_the_system_is_set_to_light_mode_otherwise_uses_mocha_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_USES_LATTE_WHEN_THE_SYSTEM_IS_SET_TO_LIGHT_MODE_OTHERWISE_USES_MOCHA,
-            lang,
-        )
-    }
-
     static TABLE_USES_LATTE_WHEN_THE_SYSTEM_IS_SET_TO_LIGHT_MODE_OTHERWISE_USES_MOCHA: [&str;
         Lang::COUNT] = [
         "如果系统设置中设置为浅色，则使用 Latte ，否则使用 Mocha", // zh_cn
@@ -790,12 +636,6 @@ pub mod appearance {
     pub fn when_disabled_the_camera_stops_moving_forward_and_the_background_stops_updating_after_rendering_completely_eliminating_background_overhead()
     -> &'static str {
         pick(&TABLE_WHEN_DISABLED_THE_CAMERA_STOPS_MOVING_FORWARD_AND_THE_BACKGROUND_STOPS_UPDATING_AFTER_RENDERING_COMPLETELY_ELIMINATING_BACKGROUND_OVERHEAD, active())
-    }
-
-    pub fn when_disabled_the_camera_stops_moving_forward_and_the_background_stops_updating_after_rendering_completely_eliminating_background_overhead_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_WHEN_DISABLED_THE_CAMERA_STOPS_MOVING_FORWARD_AND_THE_BACKGROUND_STOPS_UPDATING_AFTER_RENDERING_COMPLETELY_ELIMINATING_BACKGROUND_OVERHEAD, lang)
     }
 
     static TABLE_WHEN_DISABLED_THE_CAMERA_STOPS_MOVING_FORWARD_AND_THE_BACKGROUND_STOPS_UPDATING_AFTER_RENDERING_COMPLETELY_ELIMINATING_BACKGROUND_OVERHEAD: [&str; Lang::COUNT] = [
@@ -822,10 +662,6 @@ pub mod audio {
         pick(&TABLE_BACKGROUND_MUSIC, active())
     }
 
-    pub fn background_music_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BACKGROUND_MUSIC, lang)
-    }
-
     static TABLE_BACKGROUND_MUSIC: [&str; Lang::COUNT] = [
         "背景音乐",         // zh_cn
         "背景音樂",         // zh_tw
@@ -843,10 +679,6 @@ pub mod audio {
 
     pub fn enable_background_music() -> &'static str {
         pick(&TABLE_ENABLE_BACKGROUND_MUSIC, active())
-    }
-
-    pub fn enable_background_music_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ENABLE_BACKGROUND_MUSIC, lang)
     }
 
     static TABLE_ENABLE_BACKGROUND_MUSIC: [&str; Lang::COUNT] = [
@@ -868,10 +700,6 @@ pub mod audio {
         pick(&TABLE_MASTER_VOLUME, active())
     }
 
-    pub fn master_volume_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MASTER_VOLUME, lang)
-    }
-
     static TABLE_MASTER_VOLUME: [&str; Lang::COUNT] = [
         "主音量",            // zh_cn
         "主音量",            // zh_tw
@@ -889,10 +717,6 @@ pub mod audio {
 
     pub fn master_volume_window_inactive() -> &'static str {
         pick(&TABLE_MASTER_VOLUME_WINDOW_INACTIVE, active())
-    }
-
-    pub fn master_volume_window_inactive_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MASTER_VOLUME_WINDOW_INACTIVE, lang)
     }
 
     static TABLE_MASTER_VOLUME_WINDOW_INACTIVE: [&str; Lang::COUNT] = [
@@ -914,10 +738,6 @@ pub mod audio {
         pick(&TABLE_OPEN_MUSIC_FOLDER, active())
     }
 
-    pub fn open_music_folder_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_MUSIC_FOLDER, lang)
-    }
-
     static TABLE_OPEN_MUSIC_FOLDER: [&str; Lang::COUNT] = [
         "打开音乐文件夹",               // zh_cn
         "開啟音樂資料夾",               // zh_tw
@@ -935,10 +755,6 @@ pub mod audio {
 
     pub fn pause_on_game_launch() -> &'static str {
         pick(&TABLE_PAUSE_ON_GAME_LAUNCH, active())
-    }
-
-    pub fn pause_on_game_launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PAUSE_ON_GAME_LAUNCH, lang)
     }
 
     static TABLE_PAUSE_ON_GAME_LAUNCH: [&str; Lang::COUNT] = [
@@ -963,10 +779,6 @@ pub mod audio {
         )
     }
 
-    pub fn place_the_music_you_want_to_play_in_this_folder_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PLACE_THE_MUSIC_YOU_WANT_TO_PLAY_IN_THIS_FOLDER, lang)
-    }
-
     static TABLE_PLACE_THE_MUSIC_YOU_WANT_TO_PLAY_IN_THIS_FOLDER: [&str; Lang::COUNT] = [
         "将你想播放的音乐放入此文件夹。",                   // zh_cn
         "將你想播放的音樂放入此資料夾。",                   // zh_tw
@@ -984,10 +796,6 @@ pub mod audio {
 
     pub fn resume_on_start() -> &'static str {
         pick(&TABLE_RESUME_ON_START, active())
-    }
-
-    pub fn resume_on_start_in(lang: Lang) -> &'static str {
-        pick(&TABLE_RESUME_ON_START, lang)
     }
 
     static TABLE_RESUME_ON_START: [&str; Lang::COUNT] = [
@@ -1009,10 +817,6 @@ pub mod audio {
         pick(&TABLE_SHOW_BACKGROUND_MUSIC_ANIMATION, active())
     }
 
-    pub fn show_background_music_animation_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SHOW_BACKGROUND_MUSIC_ANIMATION, lang)
-    }
-
     static TABLE_SHOW_BACKGROUND_MUSIC_ANIMATION: [&str; Lang::COUNT] = [
         "显示背景音乐动效",                           // zh_cn
         "顯示背景音樂動效",                           // zh_tw
@@ -1030,10 +834,6 @@ pub mod audio {
 
     pub fn volume() -> &'static str {
         pick(&TABLE_VOLUME, active())
-    }
-
-    pub fn volume_in(lang: Lang) -> &'static str {
-        pick(&TABLE_VOLUME, lang)
     }
 
     static TABLE_VOLUME: [&str; Lang::COUNT] = [
@@ -1060,10 +860,6 @@ pub mod download {
         pick(&TABLE_CONCURRENT_DOWNLOADS, active())
     }
 
-    pub fn concurrent_downloads_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONCURRENT_DOWNLOADS, lang)
-    }
-
     static TABLE_CONCURRENT_DOWNLOADS: [&str; Lang::COUNT] = [
         "并发下载",                   // zh_cn
         "並發下載",                   // zh_tw
@@ -1081,10 +877,6 @@ pub mod download {
 
     pub fn download_options() -> &'static str {
         pick(&TABLE_DOWNLOAD_OPTIONS, active())
-    }
-
-    pub fn download_options_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOAD_OPTIONS, lang)
     }
 
     static TABLE_DOWNLOAD_OPTIONS: [&str; Lang::COUNT] = [
@@ -1106,10 +898,6 @@ pub mod download {
         pick(&TABLE_MAX_DOWNLOAD_SPEED, active())
     }
 
-    pub fn max_download_speed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MAX_DOWNLOAD_SPEED, lang)
-    }
-
     static TABLE_MAX_DOWNLOAD_SPEED: [&str; Lang::COUNT] = [
         "最大下载速度",                       // zh_cn
         "最大下載速度",                       // zh_tw
@@ -1127,10 +915,6 @@ pub mod download {
 
     pub fn proxy() -> &'static str {
         pick(&TABLE_PROXY, active())
-    }
-
-    pub fn proxy_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PROXY, lang)
     }
 
     static TABLE_PROXY: [&str; Lang::COUNT] = [
@@ -1152,10 +936,6 @@ pub mod download {
         pick(&TABLE_UNLIMITED, active())
     }
 
-    pub fn unlimited_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UNLIMITED, lang)
-    }
-
     static TABLE_UNLIMITED: [&str; Lang::COUNT] = [
         "不限速",          // zh_cn
         "不限速",          // zh_tw
@@ -1173,10 +953,6 @@ pub mod download {
 
     pub fn use_system_proxy_requires_app_restart() -> &'static str {
         pick(&TABLE_USE_SYSTEM_PROXY_REQUIRES_APP_RESTART, active())
-    }
-
-    pub fn use_system_proxy_requires_app_restart_in(lang: Lang) -> &'static str {
-        pick(&TABLE_USE_SYSTEM_PROXY_REQUIRES_APP_RESTART, lang)
     }
 
     static TABLE_USE_SYSTEM_PROXY_REQUIRES_APP_RESTART: [&str; Lang::COUNT] = [
@@ -1206,10 +982,6 @@ pub mod game {
         )
     }
 
-    pub fn added_at_the_beginning_of_the_launch_command_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADDED_AT_THE_BEGINNING_OF_THE_LAUNCH_COMMAND, lang)
-    }
-
     static TABLE_ADDED_AT_THE_BEGINNING_OF_THE_LAUNCH_COMMAND: [&str; Lang::COUNT] = [
         "将会添加至启动命令的开头",                         // zh_cn
         "將會新增至啟動命令的開頭",                         // zh_tw
@@ -1227,10 +999,6 @@ pub mod game {
 
     pub fn added_at_the_end_of_the_launch_script() -> &'static str {
         pick(&TABLE_ADDED_AT_THE_END_OF_THE_LAUNCH_SCRIPT, active())
-    }
-
-    pub fn added_at_the_end_of_the_launch_script_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADDED_AT_THE_END_OF_THE_LAUNCH_SCRIPT, lang)
     }
 
     static TABLE_ADDED_AT_THE_END_OF_THE_LAUNCH_SCRIPT: [&str; Lang::COUNT] = [
@@ -1252,10 +1020,6 @@ pub mod game {
         pick(&TABLE_ADDED_BEFORE_THE_LAUNCH_COMMAND, active())
     }
 
-    pub fn added_before_the_launch_command_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADDED_BEFORE_THE_LAUNCH_COMMAND, lang)
-    }
-
     static TABLE_ADDED_BEFORE_THE_LAUNCH_COMMAND: [&str; Lang::COUNT] = [
         "将会添加至启动命令的前一行",                   // zh_cn
         "將會新增至啟動命令的前一行",                   // zh_tw
@@ -1273,10 +1037,6 @@ pub mod game {
 
     pub fn additional_arguments_for_the_game() -> &'static str {
         pick(&TABLE_ADDITIONAL_ARGUMENTS_FOR_THE_GAME, active())
-    }
-
-    pub fn additional_arguments_for_the_game_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADDITIONAL_ARGUMENTS_FOR_THE_GAME, lang)
     }
 
     static TABLE_ADDITIONAL_ARGUMENTS_FOR_THE_GAME: [&str; Lang::COUNT] = [
@@ -1298,15 +1058,6 @@ pub mod game {
         pick(
             &TABLE_ADDS_DFML_IGNOREINVALIDMINECRAFTCERTIFICATES_TRUE_TO_JVM_ARGUMENTS,
             active(),
-        )
-    }
-
-    pub fn adds_dfml_ignoreinvalidminecraftcertificates_true_to_jvm_arguments_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_ADDS_DFML_IGNOREINVALIDMINECRAFTCERTIFICATES_TRUE_TO_JVM_ARGUMENTS,
-            lang,
         )
     }
 
@@ -1333,13 +1084,6 @@ pub mod game {
         )
     }
 
-    pub fn adds_dfml_ignorepatchdiscrepancies_true_to_jvm_arguments_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_ADDS_DFML_IGNOREPATCHDISCREPANCIES_TRUE_TO_JVM_ARGUMENTS,
-            lang,
-        )
-    }
-
     static TABLE_ADDS_DFML_IGNOREPATCHDISCREPANCIES_TRUE_TO_JVM_ARGUMENTS: [&str; Lang::COUNT] = [
         "将 -Dfml.ignorePatchDiscrepancies=true 添加到 JVM 参数中", // zh_cn
         "將 -Dfml.ignorePatchDiscrepancies=true 加入 JVM 參數中",   // zh_tw
@@ -1357,10 +1101,6 @@ pub mod game {
 
     pub fn advanced_launch_options() -> &'static str {
         pick(&TABLE_ADVANCED_LAUNCH_OPTIONS, active())
-    }
-
-    pub fn advanced_launch_options_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ADVANCED_LAUNCH_OPTIONS, lang)
     }
 
     static TABLE_ADVANCED_LAUNCH_OPTIONS: [&str; Lang::COUNT] = [
@@ -1382,10 +1122,6 @@ pub mod game {
         pick(&TABLE_APPENDED_AFTER_DEFAULT_JVM_ARGUMENTS, active())
     }
 
-    pub fn appended_after_default_jvm_arguments_in(lang: Lang) -> &'static str {
-        pick(&TABLE_APPENDED_AFTER_DEFAULT_JVM_ARGUMENTS, lang)
-    }
-
     static TABLE_APPENDED_AFTER_DEFAULT_JVM_ARGUMENTS: [&str; Lang::COUNT] = [
         "将会放在默认 JVM 参数后面",                               // zh_cn
         "將會附加在預設 JVM 參數之後",                             // zh_tw
@@ -1403,10 +1139,6 @@ pub mod game {
 
     pub fn auto_allocate_memory() -> &'static str {
         pick(&TABLE_AUTO_ALLOCATE_MEMORY, active())
-    }
-
-    pub fn auto_allocate_memory_in(lang: Lang) -> &'static str {
-        pick(&TABLE_AUTO_ALLOCATE_MEMORY, lang)
     }
 
     static TABLE_AUTO_ALLOCATE_MEMORY: [&str; Lang::COUNT] = [
@@ -1428,10 +1160,6 @@ pub mod game {
         pick(&TABLE_BASIC_SETTINGS, active())
     }
 
-    pub fn basic_settings_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BASIC_SETTINGS, lang)
-    }
-
     static TABLE_BASIC_SETTINGS: [&str; Lang::COUNT] = [
         "基础设置",              // zh_cn
         "基本設定",              // zh_tw
@@ -1449,10 +1177,6 @@ pub mod game {
 
     pub fn execute_after_launch() -> &'static str {
         pick(&TABLE_EXECUTE_AFTER_LAUNCH, active())
-    }
-
-    pub fn execute_after_launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXECUTE_AFTER_LAUNCH, lang)
     }
 
     static TABLE_EXECUTE_AFTER_LAUNCH: [&str; Lang::COUNT] = [
@@ -1474,10 +1198,6 @@ pub mod game {
         pick(&TABLE_EXECUTE_BEFORE_LAUNCH, active())
     }
 
-    pub fn execute_before_launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXECUTE_BEFORE_LAUNCH, lang)
-    }
-
     static TABLE_EXECUTE_BEFORE_LAUNCH: [&str; Lang::COUNT] = [
         "启动前执行",                      // zh_cn
         "啟動前執行",                      // zh_tw
@@ -1495,10 +1215,6 @@ pub mod game {
 
     pub fn extra_jvm_arguments() -> &'static str {
         pick(&TABLE_EXTRA_JVM_ARGUMENTS, active())
-    }
-
-    pub fn extra_jvm_arguments_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXTRA_JVM_ARGUMENTS, lang)
     }
 
     static TABLE_EXTRA_JVM_ARGUMENTS: [&str; Lang::COUNT] = [
@@ -1520,10 +1236,6 @@ pub mod game {
         pick(&TABLE_EXTRA_CLASS_PATHS, active())
     }
 
-    pub fn extra_class_paths_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXTRA_CLASS_PATHS, lang)
-    }
-
     static TABLE_EXTRA_CLASS_PATHS: [&str; Lang::COUNT] = [
         "添加类路径",                         // zh_cn
         "新增類別路徑",                       // zh_tw
@@ -1541,10 +1253,6 @@ pub mod game {
 
     pub fn extra_game_arguments() -> &'static str {
         pick(&TABLE_EXTRA_GAME_ARGUMENTS, active())
-    }
-
-    pub fn extra_game_arguments_in(lang: Lang) -> &'static str {
-        pick(&TABLE_EXTRA_GAME_ARGUMENTS, lang)
     }
 
     static TABLE_EXTRA_GAME_ARGUMENTS: [&str; Lang::COUNT] = [
@@ -1566,10 +1274,6 @@ pub mod game {
         pick(&TABLE_FULLSCREEN, active())
     }
 
-    pub fn fullscreen_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FULLSCREEN, lang)
-    }
-
     static TABLE_FULLSCREEN: [&str; Lang::COUNT] = [
         "全屏",                // zh_cn
         "全螢幕",              // zh_tw
@@ -1585,35 +1289,8 @@ pub mod game {
         "Fullscreen",          // en_us
     ];
 
-    pub fn game() -> &'static str {
-        pick(&TABLE_GAME, active())
-    }
-
-    pub fn game_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GAME, lang)
-    }
-
-    static TABLE_GAME: [&str; Lang::COUNT] = [
-        "Game", // zh_cn
-        "Game", // zh_tw
-        "Game", // ja_jp
-        "Game", // ko_kr
-        "Game", // de_de
-        "Game", // fr_fr
-        "Game", // es_es
-        "Game", // pt_br
-        "Game", // ru_ru
-        "Game", // tr_tr
-        "Game", // pl_pl
-        "Game", // en_us
-    ];
-
     pub fn game_window_size() -> &'static str {
         pick(&TABLE_GAME_WINDOW_SIZE, active())
-    }
-
-    pub fn game_window_size_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GAME_WINDOW_SIZE, lang)
     }
 
     static TABLE_GAME_WINDOW_SIZE: [&str; Lang::COUNT] = [
@@ -1635,10 +1312,6 @@ pub mod game {
         pick(&TABLE_H, active())
     }
 
-    pub fn h_in(lang: Lang) -> &'static str {
-        pick(&TABLE_H, lang)
-    }
-
     static TABLE_H: [&str; Lang::COUNT] = [
         "高",   // zh_cn
         "高",   // zh_tw
@@ -1656,10 +1329,6 @@ pub mod game {
 
     pub fn ignore_invalid_minecraft_certificates() -> &'static str {
         pick(&TABLE_IGNORE_INVALID_MINECRAFT_CERTIFICATES, active())
-    }
-
-    pub fn ignore_invalid_minecraft_certificates_in(lang: Lang) -> &'static str {
-        pick(&TABLE_IGNORE_INVALID_MINECRAFT_CERTIFICATES, lang)
     }
 
     static TABLE_IGNORE_INVALID_MINECRAFT_CERTIFICATES: [&str; Lang::COUNT] = [
@@ -1681,10 +1350,6 @@ pub mod game {
         pick(&TABLE_IGNORE_PATCH_DISCREPANCIES, active())
     }
 
-    pub fn ignore_patch_discrepancies_in(lang: Lang) -> &'static str {
-        pick(&TABLE_IGNORE_PATCH_DISCREPANCIES, lang)
-    }
-
     static TABLE_IGNORE_PATCH_DISCREPANCIES: [&str; Lang::COUNT] = [
         "忽略补丁差异",                      // zh_cn
         "忽略補丁差異",                      // zh_tw
@@ -1702,10 +1367,6 @@ pub mod game {
 
     pub fn java_garbage_collector() -> &'static str {
         pick(&TABLE_JAVA_GARBAGE_COLLECTOR, active())
-    }
-
-    pub fn java_garbage_collector_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JAVA_GARBAGE_COLLECTOR, lang)
     }
 
     static TABLE_JAVA_GARBAGE_COLLECTOR: [&str; Lang::COUNT] = [
@@ -1727,10 +1388,6 @@ pub mod game {
         pick(&TABLE_MANUAL_MEMORY_ALLOCATION, active())
     }
 
-    pub fn manual_memory_allocation_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MANUAL_MEMORY_ALLOCATION, lang)
-    }
-
     static TABLE_MANUAL_MEMORY_ALLOCATION: [&str; Lang::COUNT] = [
         "手动分配内存",                      // zh_cn
         "手動分配記憶體",                    // zh_tw
@@ -1748,10 +1405,6 @@ pub mod game {
 
     pub fn manually_set_the_maximum_java_heap_size() -> &'static str {
         pick(&TABLE_MANUALLY_SET_THE_MAXIMUM_JAVA_HEAP_SIZE, active())
-    }
-
-    pub fn manually_set_the_maximum_java_heap_size_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MANUALLY_SET_THE_MAXIMUM_JAVA_HEAP_SIZE, lang)
     }
 
     static TABLE_MANUALLY_SET_THE_MAXIMUM_JAVA_HEAP_SIZE: [&str; Lang::COUNT] = [
@@ -1773,10 +1426,6 @@ pub mod game {
         pick(&TABLE_MEMORY, active())
     }
 
-    pub fn memory_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MEMORY, lang)
-    }
-
     static TABLE_MEMORY: [&str; Lang::COUNT] = [
         "内存",     // zh_cn
         "記憶體",   // zh_tw
@@ -1794,10 +1443,6 @@ pub mod game {
 
     pub fn quit_launcher_after_launching_game() -> &'static str {
         pick(&TABLE_QUIT_LAUNCHER_AFTER_LAUNCHING_GAME, active())
-    }
-
-    pub fn quit_launcher_after_launching_game_in(lang: Lang) -> &'static str {
-        pick(&TABLE_QUIT_LAUNCHER_AFTER_LAUNCHING_GAME, lang)
     }
 
     static TABLE_QUIT_LAUNCHER_AFTER_LAUNCHING_GAME: [&str; Lang::COUNT] = [
@@ -1822,15 +1467,6 @@ pub mod game {
         )
     }
 
-    pub fn separated_by_semicolons_on_windows_colons_on_other_systems_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_SEPARATED_BY_SEMICOLONS_ON_WINDOWS_COLONS_ON_OTHER_SYSTEMS,
-            lang,
-        )
-    }
-
     static TABLE_SEPARATED_BY_SEMICOLONS_ON_WINDOWS_COLONS_ON_OTHER_SYSTEMS: [&str; Lang::COUNT] = [
         "Windows 下用分号隔开，其他系统用冒号",     // zh_cn
         "Windows 下以分號分隔，其他系統以冒號分隔", // zh_tw
@@ -1848,10 +1484,6 @@ pub mod game {
 
     pub fn skip_game_file_check() -> &'static str {
         pick(&TABLE_SKIP_GAME_FILE_CHECK, active())
-    }
-
-    pub fn skip_game_file_check_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SKIP_GAME_FILE_CHECK, lang)
     }
 
     static TABLE_SKIP_GAME_FILE_CHECK: [&str; Lang::COUNT] = [
@@ -1873,10 +1505,6 @@ pub mod game {
         pick(&TABLE_W, active())
     }
 
-    pub fn w_in(lang: Lang) -> &'static str {
-        pick(&TABLE_W, lang)
-    }
-
     static TABLE_W: [&str; Lang::COUNT] = [
         "宽",    // zh_cn
         "寬",    // zh_tw
@@ -1894,10 +1522,6 @@ pub mod game {
 
     pub fn wrap_command() -> &'static str {
         pick(&TABLE_WRAP_COMMAND, active())
-    }
-
-    pub fn wrap_command_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WRAP_COMMAND, lang)
     }
 
     static TABLE_WRAP_COMMAND: [&str; Lang::COUNT] = [
@@ -1924,10 +1548,6 @@ pub mod general {
         pick(&TABLE_AUTO_UPDATE, active())
     }
 
-    pub fn auto_update_in(lang: Lang) -> &'static str {
-        pick(&TABLE_AUTO_UPDATE, lang)
-    }
-
     static TABLE_AUTO_UPDATE: [&str; Lang::COUNT] = [
         "自动更新",                  // zh_cn
         "自動更新",                  // zh_tw
@@ -1945,10 +1565,6 @@ pub mod general {
 
     pub fn beta() -> &'static str {
         pick(&TABLE_BETA, active())
-    }
-
-    pub fn beta_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BETA, lang)
     }
 
     static TABLE_BETA: [&str; Lang::COUNT] = [
@@ -1973,13 +1589,6 @@ pub mod general {
         )
     }
 
-    pub fn controls_how_frequently_the_launcher_receives_updates_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_CONTROLS_HOW_FREQUENTLY_THE_LAUNCHER_RECEIVES_UPDATES,
-            lang,
-        )
-    }
-
     static TABLE_CONTROLS_HOW_FREQUENTLY_THE_LAUNCHER_RECEIVES_UPDATES: [&str; Lang::COUNT] = [
         "控制启动器获取更新的频率",                           // zh_cn
         "控制啟動器取得更新的頻率",                           // zh_tw
@@ -1997,10 +1606,6 @@ pub mod general {
 
     pub fn data_storage() -> &'static str {
         pick(&TABLE_DATA_STORAGE, active())
-    }
-
-    pub fn data_storage_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DATA_STORAGE, lang)
     }
 
     static TABLE_DATA_STORAGE: [&str; Lang::COUNT] = [
@@ -2022,10 +1627,6 @@ pub mod general {
         pick(&TABLE_FOLLOW_SYSTEM, active())
     }
 
-    pub fn follow_system_in(lang: Lang) -> &'static str {
-        pick(&TABLE_FOLLOW_SYSTEM, lang)
-    }
-
     static TABLE_FOLLOW_SYSTEM: [&str; Lang::COUNT] = [
         "跟随系统设置",             // zh_cn
         "跟隨系統設定",             // zh_tw
@@ -2043,10 +1644,6 @@ pub mod general {
 
     pub fn instances_and_game_data() -> &'static str {
         pick(&TABLE_INSTANCES_AND_GAME_DATA, active())
-    }
-
-    pub fn instances_and_game_data_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INSTANCES_AND_GAME_DATA, lang)
     }
 
     static TABLE_INSTANCES_AND_GAME_DATA: [&str; Lang::COUNT] = [
@@ -2068,10 +1665,6 @@ pub mod general {
         pick(&TABLE_LANGUAGE, active())
     }
 
-    pub fn language_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LANGUAGE, lang)
-    }
-
     static TABLE_LANGUAGE: [&str; Lang::COUNT] = [
         "语言",     // zh_cn
         "語言",     // zh_tw
@@ -2089,10 +1682,6 @@ pub mod general {
 
     pub fn launcher_data() -> &'static str {
         pick(&TABLE_LAUNCHER_DATA, active())
-    }
-
-    pub fn launcher_data_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAUNCHER_DATA, lang)
     }
 
     static TABLE_LAUNCHER_DATA: [&str; Lang::COUNT] = [
@@ -2114,10 +1703,6 @@ pub mod general {
         pick(&TABLE_MINECRAFT_INSTALL, active())
     }
 
-    pub fn minecraft_install_in(lang: Lang) -> &'static str {
-        pick(&TABLE_MINECRAFT_INSTALL, lang)
-    }
-
     static TABLE_MINECRAFT_INSTALL: [&str; Lang::COUNT] = [
         "Minecraft 安装",            // zh_cn
         "Minecraft 安裝",            // zh_tw
@@ -2135,10 +1720,6 @@ pub mod general {
 
     pub fn open_setup_wizard() -> &'static str {
         pick(&TABLE_OPEN_SETUP_WIZARD, active())
-    }
-
-    pub fn open_setup_wizard_in(lang: Lang) -> &'static str {
-        pick(&TABLE_OPEN_SETUP_WIZARD, lang)
     }
 
     static TABLE_OPEN_SETUP_WIZARD: [&str; Lang::COUNT] = [
@@ -2160,10 +1741,6 @@ pub mod general {
         pick(&TABLE_STABLE, active())
     }
 
-    pub fn stable_in(lang: Lang) -> &'static str {
-        pick(&TABLE_STABLE, lang)
-    }
-
     static TABLE_STABLE: [&str; Lang::COUNT] = [
         "正式版",     // zh_cn
         "穩定版",     // zh_tw
@@ -2181,10 +1758,6 @@ pub mod general {
 
     pub fn update_channel() -> &'static str {
         pick(&TABLE_UPDATE_CHANNEL, active())
-    }
-
-    pub fn update_channel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UPDATE_CHANNEL, lang)
     }
 
     static TABLE_UPDATE_CHANNEL: [&str; Lang::COUNT] = [
@@ -2207,10 +1780,6 @@ pub mod general {
             &TABLE_UPDATES_ARE_PROVIDED_BY_YOUR_PACKAGE_MANAGER,
             active(),
         )
-    }
-
-    pub fn updates_are_provided_by_your_package_manager_in(lang: Lang) -> &'static str {
-        pick(&TABLE_UPDATES_ARE_PROVIDED_BY_YOUR_PACKAGE_MANAGER, lang)
     }
 
     static TABLE_UPDATES_ARE_PROVIDED_BY_YOUR_PACKAGE_MANAGER: [&str; Lang::COUNT] = [
@@ -2237,10 +1806,6 @@ pub mod jvm {
         pick(&TABLE_ALLOW_SYSTEM_JAVA_RUNTIMES, active())
     }
 
-    pub fn allow_system_java_runtimes_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ALLOW_SYSTEM_JAVA_RUNTIMES, lang)
-    }
-
     static TABLE_ALLOW_SYSTEM_JAVA_RUNTIMES: [&str; Lang::COUNT] = [
         "允许使用系统中的这些 Java 环境启动游戏", // zh_cn
         "允許使用系統中的這些 Java 環境啟動遊戲", // zh_tw
@@ -2258,10 +1823,6 @@ pub mod jvm {
 
     pub fn auto_install() -> &'static str {
         pick(&TABLE_AUTO_INSTALL, active())
-    }
-
-    pub fn auto_install_in(lang: Lang) -> &'static str {
-        pick(&TABLE_AUTO_INSTALL, lang)
     }
 
     static TABLE_AUTO_INSTALL: [&str; Lang::COUNT] = [
@@ -2283,10 +1844,6 @@ pub mod jvm {
         pick(&TABLE_SCANNING, active())
     }
 
-    pub fn scanning_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SCANNING, lang)
-    }
-
     static TABLE_SCANNING: [&str; Lang::COUNT] = [
         "正在扫描已安装的 Java 运行环境",                           // zh_cn
         "正在掃描已安裝的 Java 執行環境",                           // zh_tw
@@ -2304,10 +1861,6 @@ pub mod jvm {
 
     pub fn auto_install_description() -> &'static str {
         pick(&TABLE_AUTO_INSTALL_DESCRIPTION, active())
-    }
-
-    pub fn auto_install_description_in(lang: Lang) -> &'static str {
-        pick(&TABLE_AUTO_INSTALL_DESCRIPTION, lang)
     }
 
     static TABLE_AUTO_INSTALL_DESCRIPTION: [&str; Lang::COUNT] = [
@@ -2329,10 +1882,6 @@ pub mod jvm {
         pick(&TABLE_NO_RUNTIMES_DESCRIPTION, active())
     }
 
-    pub fn no_runtimes_description_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_RUNTIMES_DESCRIPTION, lang)
-    }
-
     static TABLE_NO_RUNTIMES_DESCRIPTION: [&str; Lang::COUNT] = [
         "开启「优先使用 Mojang 提供的 Java 运行环境」后，Conic Launcher 会自动从 Mojang 服务器下载所需的 Java 运行环境", // zh_cn
         "開啟「優先使用 Mojang 提供的 Java 執行環境」後，Conic Launcher 會自動從 Mojang 伺服器下載所需的 Java 執行環境", // zh_tw
@@ -2352,10 +1901,6 @@ pub mod jvm {
         pick(&TABLE_NO_RUNTIMES, active())
     }
 
-    pub fn no_runtimes_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_RUNTIMES, lang)
-    }
-
     static TABLE_NO_RUNTIMES: [&str; Lang::COUNT] = [
         "未检测到已安装的 Java 运行环境",                         // zh_cn
         "未偵測到已安裝的 Java 執行環境",                         // zh_tw
@@ -2373,10 +1918,6 @@ pub mod jvm {
 
     pub fn scan_failed() -> &'static str {
         pick(&TABLE_SCAN_FAILED, active())
-    }
-
-    pub fn scan_failed_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SCAN_FAILED, lang)
     }
 
     static TABLE_SCAN_FAILED: [&str; Lang::COUNT] = [
@@ -2403,10 +1944,6 @@ pub mod overlay {
         pick(&TABLE_ABOUT, active())
     }
 
-    pub fn about_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ABOUT, lang)
-    }
-
     static TABLE_ABOUT: [&str; Lang::COUNT] = [
         "关于",        // zh_cn
         "關於",        // zh_tw
@@ -2424,10 +1961,6 @@ pub mod overlay {
 
     pub fn accessibility() -> &'static str {
         pick(&TABLE_ACCESSIBILITY, active())
-    }
-
-    pub fn accessibility_in(lang: Lang) -> &'static str {
-        pick(&TABLE_ACCESSIBILITY, lang)
     }
 
     static TABLE_ACCESSIBILITY: [&str; Lang::COUNT] = [
@@ -2449,10 +1982,6 @@ pub mod overlay {
         pick(&TABLE_APPEARANCE, active())
     }
 
-    pub fn appearance_in(lang: Lang) -> &'static str {
-        pick(&TABLE_APPEARANCE, lang)
-    }
-
     static TABLE_APPEARANCE: [&str; Lang::COUNT] = [
         "外观与动效",  // zh_cn
         "外觀",        // zh_tw
@@ -2470,10 +1999,6 @@ pub mod overlay {
 
     pub fn audio() -> &'static str {
         pick(&TABLE_AUDIO, active())
-    }
-
-    pub fn audio_in(lang: Lang) -> &'static str {
-        pick(&TABLE_AUDIO, lang)
     }
 
     static TABLE_AUDIO: [&str; Lang::COUNT] = [
@@ -2495,10 +2020,6 @@ pub mod overlay {
         pick(&TABLE_DOWNLOAD, active())
     }
 
-    pub fn download_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOAD, lang)
-    }
-
     static TABLE_DOWNLOAD: [&str; Lang::COUNT] = [
         "下载",           // zh_cn
         "下載",           // zh_tw
@@ -2516,10 +2037,6 @@ pub mod overlay {
 
     pub fn general() -> &'static str {
         pick(&TABLE_GENERAL, active())
-    }
-
-    pub fn general_in(lang: Lang) -> &'static str {
-        pick(&TABLE_GENERAL, lang)
     }
 
     static TABLE_GENERAL: [&str; Lang::COUNT] = [
@@ -2541,10 +2058,6 @@ pub mod overlay {
         pick(&TABLE_JAVA, active())
     }
 
-    pub fn java_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JAVA, lang)
-    }
-
     static TABLE_JAVA: [&str; Lang::COUNT] = [
         "Java 虚拟机", // zh_cn
         "Java",        // zh_tw
@@ -2562,10 +2075,6 @@ pub mod overlay {
 
     pub fn launch() -> &'static str {
         pick(&TABLE_LAUNCH, active())
-    }
-
-    pub fn launch_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LAUNCH, lang)
     }
 
     static TABLE_LAUNCH: [&str; Lang::COUNT] = [

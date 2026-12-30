@@ -4,7 +4,7 @@
 
 //! The resource packs panel: local files and the two remote catalogs behind a source switcher.
 
-use iced::widget::{Space, column, container, stack};
+use iced::widget::{column, container, stack};
 use iced::{Element, Length};
 
 use crate::graphics::theme::Tokens;
@@ -29,8 +29,6 @@ const REMOTE_NOT_FOUND_BLOCK: f32 = 200.0;
 /// The resource packs panel.
 pub struct ContentResourcepacksPanel<'a> {
     tokens: Tokens,
-    panel_width: Option<f32>,
-    panel_height: Option<f32>,
     empty_height: f32,
     sources: &'a [ContentSource],
     source: ContentSource,
@@ -54,8 +52,6 @@ impl<'a> ContentResourcepacksPanel<'a> {
     pub fn new(tokens: Tokens) -> Self {
         Self {
             tokens,
-            panel_width: None,
-            panel_height: None,
             empty_height: 0.0,
             sources: &[],
             source: ContentSource::Local,
@@ -73,16 +69,6 @@ impl<'a> ContentResourcepacksPanel<'a> {
             filter_panel: None,
             scroll_back: ScrollBackState::default(),
         }
-    }
-
-    pub fn panel_width(mut self, panel_width: f32) -> Self {
-        self.panel_width = Some(panel_width);
-        self
-    }
-
-    pub fn panel_height(mut self, panel_height: f32) -> Self {
-        self.panel_height = Some(panel_height);
-        self
     }
 
     /// Fallback height for the centred empty placeholder when the panel fills its host.
@@ -171,7 +157,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
     pub fn view(self) -> Element<'a, Message> {
         let tokens = self.tokens;
         let remote = self.source != ContentSource::Local;
-        let empty_height = self.panel_height.unwrap_or(self.empty_height);
+        let empty_height = self.empty_height;
 
         let header = HeaderBar::new(
             tokens,
@@ -214,10 +200,14 @@ impl<'a> ContentResourcepacksPanel<'a> {
                         tokens,
                         self.remote_failed,
                         if self.remote_failed {
-                            String::new()
+                            crate::localization::common::empty_state::search_failed_please_try_again()
+                        } else {
+                            crate::localization::common::empty_state::no_results_match_the_current_filter()
+                        },
+                        if self.remote_failed {
+                            crate::localization::common::empty_state::click_here_to_retry()
                         } else {
                             crate::localization::content::content_resourcepacks_panel::try_adjusting_keywords_or_filters_and_search_again()
-                                .to_owned()
                         },
                     )
                     .show(true)
@@ -233,6 +223,7 @@ impl<'a> ContentResourcepacksPanel<'a> {
                 EmptyState::new(
                     tokens,
                     false,
+                    crate::localization::common::empty_state::no_results_match_the_current_filter(),
                     crate::localization::content::content_resourcepacks_panel::consider_downloading_some_resource_packs_from_the_internet(),
                 )
                     .show(true)
@@ -293,8 +284,8 @@ impl<'a> ContentResourcepacksPanel<'a> {
             .view(tokens);
 
         stack![panel, back_to_top, failure, loading]
-            .width(self.panel_width.map_or(Length::Fill, Length::Fixed))
-            .height(self.panel_height.map_or(Length::Fill, Length::Fixed))
+            .width(Length::Fill)
+            .height(Length::Fill)
             .into()
     }
 }
@@ -339,36 +330,4 @@ pub enum Message {
         content: f32,
     },
     ScrollToTop,
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length, Size, Theme};
-
-    use super::{ContentResourcepacksPanel, Message};
-    use crate::graphics::Tokens;
-    use crate::graphics::widgets::display::header_bar::ContentSource;
-
-    #[test]
-    fn the_panel_draws_at_the_size_it_was_given() {
-        let panel = ContentResourcepacksPanel::new(Tokens::default())
-            .panel_width(640.0)
-            .panel_height(480.0)
-            .source(ContentSource::Local);
-        let view: Element<'_, Message, Theme> = panel.view();
-        let size = view.as_widget().size_hint();
-        assert_eq!(size.width, Length::Fixed(640.0));
-        assert_eq!(size.height, Length::Fixed(480.0));
-    }
-
-    #[test]
-    fn a_remote_source_hides_the_local_lists_empty_state_but_keeps_the_panel_empty() {
-        let panel = ContentResourcepacksPanel::new(Tokens::default())
-            .panel_width(800.0)
-            .panel_height(Size::new(800.0, 600.0).height)
-            .source(ContentSource::Modrinth)
-            .remote_loading(true);
-        let view: Element<'_, Message, Theme> = panel.view();
-        assert_eq!(view.as_widget().size_hint().height, Length::Fixed(600.0));
-    }
 }

@@ -6,17 +6,19 @@
 
 use iced::{Task, Theme};
 
-use super::overlays;
 use super::screens::Screens;
 use super::shared::Shared;
 use super::window::title_bar::TitleBar;
 
 mod config_events;
+mod overlays;
+mod screens;
 mod tasks;
 mod view;
+mod window;
 
-use crate::overlays::state::{Message as OverlayMessage, OverlayContext, Overlays};
-use crate::screens::{Message as ScreenMessage, Screen, ScreenContext};
+use crate::overlays::state::{Message as OverlayMessage, Overlays};
+use crate::screens::{Message as ScreenMessage, Screen};
 use crate::services::Services;
 
 pub struct App {
@@ -26,16 +28,12 @@ pub struct App {
     /// The screens and their controllers.
     screens: Screens,
     services: Services,
+    title_bar: TitleBar,
 }
 
 /// The shell's messages: its own navigation and each screen's.
-#[allow(dead_code)]
 #[derive(Clone)]
 pub enum Message {
-    /// A setting was written: re-resolve what the config decides and arm the
-    /// write-back.
-    #[allow(dead_code)]
-    ConfigChanged,
     /// The write-back window elapsed.
     Config(crate::services::config::Message),
     /// The account store's own.
@@ -71,6 +69,7 @@ impl App {
 
         let centre = crate::services::tasks::center::TaskCenter::new(sink, notice_sink, action);
         let title_bar = TitleBar::new();
+        let music = crate::services::music::MusicBinding::new(&mut shared);
         let overlays = Overlays::new(&mut shared);
         let screens = Screens::new(&shared);
 
@@ -84,8 +83,9 @@ impl App {
                 centre,
                 tasks: crate::services::tasks::Tasks::new(),
                 config: crate::services::config::ConfigBinding::new(),
-                title_bar,
+                music,
             },
+            title_bar,
         }
     }
 
@@ -103,7 +103,7 @@ impl App {
         if first_run {
             app.shared.navigation.current = Screen::Setup;
             app.shared.navigation.stage = crate::screens::TransitionStage::Starting;
-            app.screens.sync_setup_screen(&app.shared);
+            app.sync_setup_screen();
         }
 
         let window = crate::window::controller::boot().map(Message::Window);
@@ -176,28 +176,59 @@ impl App {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
-        let navigation_before = self.shared.navigation.clone();
-        let open_before = self.overlays.overlay_open_snapshot();
-        let dialog_before = self.shared.dialogs.open;
-        let settings_open_before = self.overlays.settings.is_open();
-        let notifications_visible_before = self.services.notifications.visible();
-        let command_palette_visible_before = self.overlays.command_palette.visible();
-        let content_open_before = self.overlays.content_open;
+        // High-frequency 60Hz ticks only update music playback bars or
+        // background fade/parallax state and never touch navigation, overlays,
+        // dialogs, game listings, or the title bar.
+        if is_animation_tick(&message) {
+            return self.route(message);
+        }
+
+        let before = UpdateSnapshot {
+            navigation: self.shared.navigation.clone(),
+            open: self
+                .overlays
+                .overlay_open_snapshot(self.services.music.panel_open()),
+            dialog: self.shared.dialogs.open,
+            settings_open: self.overlays.settings.is_open(),
+            notifications_visible: self.services.notifications.visible(),
+            command_palette_visible: self.overlays.command_palette.visible(),
+            content_open: self.overlays.content_open,
+        };
 
         let task = self.route(message);
+        let follow_up = self.reconcile_after_update(before);
+        self.project_surfaces();
 
-        let navigation = self.screens.reconcile_navigation(
-            &mut self.shared,
-            &mut self.overlays,
-            &mut self.services,
-            &navigation_before,
-        );
+        // The create dialog's flag is the shell's: when it asks for that dialog the
+        // binding resets its form and starts the manifest fetch.
+        let opened_create = if self.shared.dialogs.open
+            == Some(super::shared::Dialog::CreateInstance)
+            && !self.overlays.create_instance.is_open()
+        {
+            self.overlays
+                .create_instance
+                .opened()
+                .map(|inner| Message::Overlays(OverlayMessage::CreateInstance(inner)))
+        } else {
+            Task::none()
+        };
+
+        Task::batch([task, follow_up, opened_create])
+    }
+
+    fn reconcile_after_update(&mut self, before: UpdateSnapshot) -> Task<Message> {
+        let navigation = self.reconcile_navigation(&before.navigation);
         let settle = self
             .overlays
             .layers
-            .track_closes(open_before, self.overlays.overlay_open_snapshot());
-        let dialog_settle = self.track_dialog_close(dialog_before, self.shared.dialogs.open);
-        let settings_open = if !settings_open_before && self.overlays.settings.is_open() {
+            .track_closes(
+                before.open,
+                self.overlays
+                    .overlay_open_snapshot(self.services.music.panel_open()),
+            )
+            .map(Message::Overlays);
+        let dialog_settle = self.track_dialog_close(before.dialog, self.shared.dialogs.open);
+        let settings_open = if !before.settings_open && self.overlays.settings.is_open() {
             self.overlays
                 .settings
                 .opened(&self.shared)
@@ -205,8 +236,8 @@ impl App {
         } else {
             Task::none()
         };
-        let overlay_offset = if settings_open_before != self.overlays.settings.is_open()
-            || notifications_visible_before != self.services.notifications.visible()
+        let overlay_offset = if before.settings_open != self.overlays.settings.is_open()
+            || before.notifications_visible != self.services.notifications.visible()
         {
             self.services
                 .background
@@ -222,49 +253,37 @@ impl App {
             Task::none()
         };
         let command_palette_visible = self.overlays.command_palette.visible();
-        let command_palette_focus = if !command_palette_visible_before && command_palette_visible {
-            crate::overlays::command_palette::controller::command_palette_focus()
-        } else if command_palette_visible_before && !command_palette_visible {
-            crate::overlays::command_palette::controller::command_palette_unfocus()
+        let command_palette_focus = if !before.command_palette_visible && command_palette_visible {
+            overlays::command_palette_focus()
+        } else if before.command_palette_visible && !command_palette_visible {
+            overlays::command_palette_unfocus()
         } else {
             Task::none()
         };
-        let command_palette_scroll = {
-            let mut cx = OverlayContext {
-                shared: &mut self.shared,
-                screens: &mut self.screens,
-                services: &mut self.services,
-            };
-            self.overlays.sync_palette(&mut cx)
-        };
-        let content_sync = {
-            let mut cx = OverlayContext {
-                shared: &mut self.shared,
-                screens: &mut self.screens,
-                services: &mut self.services,
-            };
-            self.overlays.sync_content_instance(&mut cx)
-        };
-        let content_resize = if !content_open_before && self.overlays.content_open {
+        let command_palette_scroll = self.sync_palette();
+        let content_sync = self.sync_content_instance();
+        let content_resize = if !before.content_open && self.overlays.content_open {
             let window_size = self.shared.window_size;
-            let mut cx = OverlayContext {
-                shared: &mut self.shared,
-                screens: &mut self.screens,
-                services: &mut self.services,
-            };
-            self.overlays.resize_content(window_size, &mut cx)
+            self.resize_content(window_size)
         } else {
             Task::none()
         };
-        {
-            let mut cx = OverlayContext {
-                shared: &mut self.shared,
-                screens: &mut self.screens,
-                services: &mut self.services,
-            };
-            self.overlays.sync_content_detail_task(&mut cx);
-        }
+        self.sync_content_detail_task();
 
+        Task::batch([
+            navigation,
+            settle,
+            dialog_settle,
+            settings_open,
+            overlay_offset,
+            command_palette_focus,
+            command_palette_scroll,
+            content_sync,
+            content_resize,
+        ])
+    }
+
+    fn project_surfaces(&mut self) {
         // Everything a surface draws is projected after the message, not before
         // it: a listing that just landed, a setting that was just written and an
         // overlay that just opened are all in the frame that follows them.
@@ -279,59 +298,12 @@ impl App {
             .game_binding
             .data(&self.shared, install.as_ref());
         self.screens.game_shell.quick_join.panel().apply(&mut data);
-        self.shared.game = data;
+        self.screens.game_data = data;
 
         // The bar's own projection: the chip, the command palette's placeholder and the
         // hotkey, none of which the widget can read for itself.
-        self.services
-            .title_bar
-            .set_data(crate::window::controller::title_bar_data(
-                &self.shared,
-                &self.overlays,
-                &self.services,
-            ));
-        self.services
-            .title_bar
-            .set_fullscreen(self.shared.window.fullscreen);
-
-        // The create dialog's flag is the shell's: when it asks for that dialog the
-        // binding resets its form and starts the manifest fetch.
-        if self.shared.dialogs.open == Some(super::shared::Dialog::CreateInstance)
-            && !self.overlays.create_instance.is_open()
-        {
-            let opened = self
-                .overlays
-                .create_instance
-                .opened()
-                .map(|inner| Message::Overlays(OverlayMessage::CreateInstance(inner)));
-
-            return Task::batch([
-                task,
-                navigation,
-                opened,
-                settle,
-                dialog_settle,
-                settings_open,
-                overlay_offset,
-                command_palette_focus,
-                command_palette_scroll,
-                content_sync,
-                content_resize,
-            ]);
-        }
-
-        Task::batch([
-            task,
-            navigation,
-            settle,
-            dialog_settle,
-            settings_open,
-            overlay_offset,
-            command_palette_focus,
-            command_palette_scroll,
-            content_sync,
-            content_resize,
-        ])
+        self.title_bar.set_data(self.title_bar_data());
+        self.title_bar.set_fullscreen(self.shared.window.fullscreen);
     }
 
     /// Keeps a closed confirmation mounted for its leave animation and drops it
@@ -366,16 +338,8 @@ impl App {
     /// One message, and what the shell does about it.
     fn route(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::ConfigChanged => self.config_changed(),
             Message::Config(inner) => self.config_message(inner),
-            Message::Accounts(inner) => {
-                let mut cx = OverlayContext {
-                    shared: &mut self.shared,
-                    screens: &mut self.screens,
-                    services: &mut self.services,
-                };
-                self.overlays.accounts_message(inner, &mut cx)
-            }
+            Message::Accounts(inner) => self.accounts_message(inner),
             Message::Notifications(inner) => self
                 .services
                 .notifications
@@ -390,31 +354,9 @@ impl App {
                 .background
                 .update(inner, &mut self.shared)
                 .map(Message::Background),
-            Message::Window(inner) => {
-                let mut cx = crate::window::controller::WindowContext {
-                    shared: &mut self.shared,
-                    overlays: &mut self.overlays,
-                    screens: &mut self.screens,
-                    services: &mut self.services,
-                };
-                crate::window::controller::update(&mut cx, inner)
-            }
-            Message::Overlays(inner) => {
-                let mut cx = OverlayContext {
-                    shared: &mut self.shared,
-                    screens: &mut self.screens,
-                    services: &mut self.services,
-                };
-                self.overlays.route(inner, &mut cx)
-            }
-            Message::Screens(inner) => {
-                let mut cx = ScreenContext {
-                    shared: &mut self.shared,
-                    overlays: &mut self.overlays,
-                    services: &mut self.services,
-                };
-                self.screens.route(inner, &mut cx)
-            }
+            Message::Window(inner) => self.window_message(inner),
+            Message::Overlays(inner) => self.route_overlay(inner),
+            Message::Screens(inner) => self.route_screen(inner),
         }
     }
 
@@ -422,6 +364,10 @@ impl App {
         iced::Subscription::batch([
             crate::services::accounts::subscription().map(Message::Accounts),
             self.overlays.subscription().map(Message::Overlays),
+            self.services
+                .music
+                .subscription()
+                .map(|inner| Message::Overlays(OverlayMessage::Music(inner))),
             self.screens
                 .subscription(&self.shared, self.overlays.command_palette.visible())
                 .map(Message::Screens),
@@ -435,4 +381,22 @@ impl App {
             crate::services::notifications::target_subscription().map(Message::TaskNotice),
         ])
     }
+}
+
+struct UpdateSnapshot {
+    navigation: crate::screens::Navigation,
+    open: [bool; crate::overlays::state::OVERLAY_SLOTS],
+    dialog: Option<super::shared::Dialog>,
+    settings_open: bool,
+    notifications_visible: bool,
+    command_palette_visible: bool,
+    content_open: bool,
+}
+
+fn is_animation_tick(message: &Message) -> bool {
+    matches!(
+        message,
+        Message::Background(crate::services::background::Message::Tick)
+            | Message::Overlays(OverlayMessage::Music(crate::services::music::Message::Tick))
+    )
 }

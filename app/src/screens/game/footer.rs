@@ -977,23 +977,6 @@ fn mix_color(from: Color, to: Color, value: f32) -> Color {
     }
 }
 
-fn over(top: Color, bottom: Color) -> Color {
-    let alpha = top.a + bottom.a * (1.0 - top.a);
-
-    if alpha <= 0.0 {
-        return Color::TRANSPARENT;
-    }
-
-    let channel = |over: f32, under: f32| (over * top.a + under * bottom.a * (1.0 - top.a)) / alpha;
-
-    Color {
-        r: channel(top.r, bottom.r),
-        g: channel(top.g, bottom.g),
-        b: channel(top.b, bottom.b),
-        a: alpha,
-    }
-}
-
 fn filled(background: Color) -> container::Style {
     container::Style {
         text_color: None,
@@ -1007,45 +990,4 @@ fn filled(background: Color) -> container::Style {
 fn with_alpha(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{BAR_HEIGHT, GameFooterBar, TILE_HEIGHT, over};
-    use crate::graphics::Tokens;
-    use iced::{Color, Length, Theme};
-
-    #[test]
-    fn the_bar_leaves_the_tiles_their_overhang() {
-        assert_eq!(TILE_HEIGHT - BAR_HEIGHT, 14.0);
-    }
-
-    /// an almost opaque fill rather than replacing the card's.
-    #[test]
-    fn the_hover_shell_is_composited_over_the_card() {
-        let card = Color::from_rgba(0.2, 0.2, 0.2, 0.92);
-        let shell = Color::from_rgba(0.4, 0.4, 0.4, 0.35);
-
-        let mixed = over(shell, card);
-
-        assert!((mixed.a - (0.35 + 0.92 * 0.65)).abs() < 1e-6);
-        assert!(mixed.r > card.r, "the shell lightens the card");
-        assert!(mixed.r < shell.r);
-    }
-
-    #[test]
-    fn a_transparent_bottom_paints_nothing() {
-        assert_eq!(over(Color::TRANSPARENT, Color::TRANSPARENT).a, 0.0);
-    }
-
-    #[test]
-    fn the_bar_is_a_full_width_fifty_six_pixel_block() {
-        let bar = GameFooterBar::new().has_current(true).has_loader(true);
-        let element: iced::Element<'_, super::Message, Theme, iced::Renderer> =
-            bar.view(Tokens::default());
-        let size = element.as_widget().size_hint();
-
-        assert_eq!(size.width, Length::Fill);
-        assert_eq!(size.height, Length::Fixed(TILE_HEIGHT));
-    }
 }

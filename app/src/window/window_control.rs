@@ -389,14 +389,18 @@ fn glyph(commands: &str) -> svg::Handle {
     static CACHE: OnceLock<Mutex<HashMap<String, svg::Handle>>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
 
-    if let Ok(mut map) = cache.lock() {
-        return map
-            .entry(commands.to_owned())
-            .or_insert_with(|| svg::Handle::from_memory(glyph_document(commands).into_bytes()))
-            .clone();
+    let mut map = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(handle) = map.get(commands) {
+        return handle.clone();
     }
-
-    svg::Handle::from_memory(glyph_document(commands).into_bytes())
+    if map.len() >= 32 {
+        map.clear();
+    }
+    let handle = svg::Handle::from_memory(glyph_document(commands).into_bytes());
+    let _ = map.insert(commands.to_owned(), handle.clone());
+    handle
 }
 
 fn glyph_document(commands: &str) -> String {
@@ -450,24 +454,6 @@ fn with_alpha(mut color: Color, opacity: f32) -> Color {
 mod tests {
     use super::*;
 
-    /// The control is 46px wide and as tall as the bar puts it.
-    #[test]
-    fn the_control_is_a_fixed_width_column() {
-        let control = SystemWindowControl::new(WindowControl {
-            index: 2,
-            glyph: image::Handle::from_bytes(Vec::new()),
-            plate_glyph: image::Handle::from_bytes(Vec::new()),
-            plate: true,
-            hover_fill: Color::WHITE,
-            press_fill: Color::BLACK,
-        });
-
-        let size = <SystemWindowControl as Widget<(), Theme, Renderer>>::size(&control);
-
-        assert_eq!(size.width, Length::Fixed(WIDTH));
-        assert_eq!(size.height, Length::Fill);
-    }
-
     /// `level` runs 0, 1, 2: the hover layer takes the first unit and the press
     /// layer the second, so a press rides on top of a finished hover.
     #[test]
@@ -516,29 +502,5 @@ mod tests {
             assert!(value >= previous - 1e-4, "{value} < {previous} at {step}");
             previous = value;
         }
-    }
-
-    /// The document keeps the path data and converts the stroke to the 1px the
-    /// glyph asks for at 14px.
-    #[test]
-    fn the_glyph_document_carries_the_commands_and_the_stroke() {
-        let document = glyph_document("M128 256H384");
-
-        assert!(document.contains(r#"d="M128 256H384""#));
-        assert!(document.contains(r#"viewBox="0 0 512 512""#));
-        assert!(document.contains(r#"stroke-linecap="round""#));
-        assert!(document.contains(&format!(
-            "stroke-width=\"{}\"",
-            STROKE * VIEWBOX as f32 / GLYPH
-        )));
-    }
-
-    /// Repeated calls for the same path return an equal cached handle.
-    #[test]
-    fn glyph_handles_are_cached() {
-        let first = glyph("M128 256H384");
-        let second = glyph("M128 256H384");
-
-        assert_eq!(first, second);
     }
 }

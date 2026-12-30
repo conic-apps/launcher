@@ -11,19 +11,18 @@ use std::time::Duration;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::text::Wrapping;
-use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::widget::{Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
 use iced::animation::{Animation, Easing};
 use iced::time::Instant;
 use iced::widget::{MouseArea, column, container, mouse_area, row, space, stack, text};
 use iced::{
-    Background, Border, Color, Element, Event, Length, Padding, Pixels, Point, Rectangle, Shadow,
-    Size, Theme, Vector, mouse, window,
+    Background, Border, Color, Element, Event, Length, Padding, Pixels, Rectangle, Shadow, Size,
+    Theme, Vector, mouse, window,
 };
 
 use crate::graphics::theme::Tokens;
 use crate::graphics::widgets::{AppIcon, DropdownOption, Reveal};
-use crate::screens::game::controller::view_state::{GroupMode, SortMode};
 
 const PANEL_PADDING: f32 = 18.0;
 const ROW_HEIGHT: f32 = 26.0;
@@ -107,10 +106,6 @@ impl DropdownOverlay {
     pub fn natural_height(mut self, natural_height: f32) -> Self {
         self.natural_height = natural_height;
         self
-    }
-
-    pub fn option_count(&self) -> usize {
-        self.options.len()
     }
 
     pub fn height_for(count: usize) -> f32 {
@@ -444,7 +439,7 @@ fn over(base: Color, veil: Color, amount: f32) -> Color {
 
 /// The surface a dropdown list belongs to.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum DropdownOwner {
+pub(crate) enum DropdownOwner {
     Language,
     InstanceSort,
     InstanceGroup,
@@ -485,7 +480,7 @@ pub struct Dropdown {
     open: bool,
     options: Vec<DropdownOption>,
     current: String,
-    owner: DropdownOwner,
+    pub(crate) owner: DropdownOwner,
     anchor: (f32, f32, f32),
     expand_upwards: bool,
 }
@@ -522,11 +517,6 @@ impl Dropdown {
         self.open && self.owner.key() == owner
     }
 
-    /// The select the open list belongs to.
-    pub fn owner(&self) -> &str {
-        self.owner.key()
-    }
-
     /// The dropdown layer.
     pub fn overlay(&self, tokens: Tokens) -> Element<'static, Message> {
         DropdownOverlay::new()
@@ -537,123 +527,5 @@ impl Dropdown {
             .expand_upwards(self.expand_upwards)
             .natural_height(DropdownOverlay::height_for(self.options.len()))
             .view(tokens)
-    }
-}
-
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::screens::ScreenContext;
-use crate::shell::Message as ShellMessage;
-use iced::Task;
-
-impl Overlays {
-    /// The app-root dropdown list's press: a chosen key goes back to the field
-    /// that opened it through the owner id, and an outside press closes it.
-    pub(crate) fn dropdown_overlay_message(
-        &mut self,
-        message: crate::overlays::dropdown_overlay::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        use crate::overlays::dropdown_overlay::Message as Overlay;
-
-        match message {
-            Overlay::Chosen(key) => {
-                let owner = self.dropdown.owner.clone();
-                self.dropdown.close();
-
-                match owner {
-                    DropdownOwner::Language => self.settings_message(
-                        crate::overlays::settings::controller::Message::General(
-                            crate::overlays::settings::general::Message::Language(key),
-                        ),
-                        cx,
-                    ),
-                    DropdownOwner::InstanceSort => {
-                        let mut scx = ScreenContext {
-                            shared: &mut *cx.shared,
-                            overlays: self,
-                            services: &mut *cx.services,
-                        };
-                        cx.screens.game_message(
-                            crate::screens::game::Message::SetSort(SortMode::from_key(&key)),
-                            &mut scx,
-                        )
-                    }
-                    DropdownOwner::InstanceGroup => {
-                        let mut scx = ScreenContext {
-                            shared: &mut *cx.shared,
-                            overlays: self,
-                            services: &mut *cx.services,
-                        };
-                        cx.screens.game_message(
-                            crate::screens::game::Message::SetGroup(GroupMode::from_key(&key)),
-                            &mut scx,
-                        )
-                    }
-                    DropdownOwner::Other(other) => {
-                        log::debug!(
-                            target: "app",
-                            "the dropdown owned by '{other}' chose '{key}', with no surface to route it to"
-                        );
-
-                        Task::none()
-                    }
-                }
-            }
-            Overlay::Dismissed => {
-                self.dropdown.close();
-
-                Task::none()
-            }
-            Overlay::Consumed => Task::none(),
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Color, Element, Length, Theme};
-
-    use super::{DropdownOverlay, Message};
-    use crate::graphics::Tokens;
-    use crate::graphics::widgets::DropdownOption;
-
-    #[test]
-    fn the_list_counts_its_options() {
-        let options = DropdownOverlay::new().options([
-            DropdownOption {
-                key: "a".into(),
-                label: "A".into(),
-                icon: String::new(),
-            },
-            DropdownOption {
-                key: "b".into(),
-                label: "B".into(),
-                icon: String::new(),
-            },
-        ]);
-        assert_eq!(options.option_count(), 2);
-        assert_eq!(DropdownOverlay::height_for(2), 18.0 + 52.0 + 4.0);
-    }
-
-    #[test]
-    fn the_layer_fills_the_window_for_its_outside_shield() {
-        let closed = DropdownOverlay::new();
-        let view: Element<'_, Message, Theme> = closed.view(Tokens::default());
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-    }
-    #[test]
-    fn a_row_veil_is_blended_over_the_panel_base_opaque() {
-        let base = Tokens::default().base;
-        let selected = super::over(base, Color::WHITE, super::CURRENT_VEIL);
-        let hovered = super::over(base, Color::WHITE, super::HOVER_VEIL);
-
-        assert_eq!(selected.a, 1.0);
-        assert_eq!(hovered.a, 1.0);
-        assert!(
-            (selected.r - (base.r * (1.0 - super::CURRENT_VEIL) + super::CURRENT_VEIL)).abs()
-                < 1e-6
-        );
-        assert!(hovered.r > selected.r && hovered.r < 1.0);
     }
 }

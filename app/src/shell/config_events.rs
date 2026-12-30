@@ -6,13 +6,13 @@ use super::*;
 use iced::Task;
 impl App {
     pub(crate) fn config_changed(&mut self) -> Task<Message> {
-        self.overlays.music.config_changed(&mut self.shared);
+        self.services.music.config_changed(&mut self.shared);
         let task = self
             .services
             .config
             .changed(&mut self.shared)
             .map(Message::Config);
-        self.screens.reproject_quick_join();
+        self.reproject_quick_join();
 
         Task::batch([
             task,

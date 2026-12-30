@@ -10,8 +10,6 @@
 //! `cosmic-text`, whose fallback is the system's, so font fallbacks cannot be
 //! patched here.
 
-#![allow(dead_code)]
-
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -66,6 +64,7 @@ impl ConfigBinding {
         tokens.transitions_enabled = shared.tokens.transitions_enabled;
         if tokens != shared.tokens {
             shared.tokens = tokens;
+            crate::native::sync_theme(shared.tokens);
         }
 
         if !self.forced_locale {
@@ -73,8 +72,8 @@ impl ConfigBinding {
             if locale != shared.locale {
                 log::debug!(target: "app", "selected locale '{locale}'");
                 shared.locale = locale;
-                shared.i18n = crate::localization::Lang::parse(locale).unwrap_or_default();
-                crate::localization::set_active(shared.i18n);
+                let lang = crate::localization::Lang::parse(locale).unwrap_or_default();
+                crate::localization::set_active(lang);
             }
         }
 
@@ -220,23 +219,6 @@ pub fn gc_from_str(value: &str) -> config::launch::GC {
     }
 }
 
-/// What a launch width or height field becomes: a half-typed value keeps the
-/// previous number rather than resetting the launch size.
-pub fn parse_usize_keep(value: &str, previous: usize) -> usize {
-    value.trim().parse().unwrap_or(previous)
-}
-
-/// [`parse_usize_keep`], for the download speed limit.
-pub fn parse_u64_keep(value: &str, previous: u64) -> u64 {
-    value.trim().parse().unwrap_or(previous)
-}
-
-/// [`parse_usize_keep`], for a volume: the slider reports an `i32` and the config
-/// stores a percentage.
-pub fn parse_u8_keep(value: i32, previous: u8) -> u8 {
-    u8::try_from(value).unwrap_or(previous)
-}
-
 /// On Linux the process that last copied owns the selection until another app
 /// takes over, so the handle must outlive the call: dropping it would end the
 /// selection before the user could paste.
@@ -271,9 +253,7 @@ pub fn drop_clipboard() {
 mod tests {
     use crate::graphics::Flavor;
 
-    use super::{
-        ConfigBinding, gc_from_str, gc_to_str, parse_u8_keep, parse_usize_keep, resolve_locale,
-    };
+    use super::{ConfigBinding, gc_from_str, gc_to_str, resolve_locale};
     use crate::shared::Shared;
 
     fn shared() -> Shared {
@@ -339,15 +319,6 @@ mod tests {
 
         assert!(!binding.current(1));
         assert!(binding.current(2));
-    }
-
-    #[test]
-    fn an_unparseable_field_keeps_the_value_it_had() {
-        assert_eq!(parse_usize_keep(" 2048 ", 854), 2048);
-        assert_eq!(parse_usize_keep("", 854), 854);
-        assert_eq!(parse_usize_keep("-", 854), 854);
-        assert_eq!(parse_u8_keep(65, 100), 65);
-        assert_eq!(parse_u8_keep(300, 100), 100);
     }
 
     #[test]

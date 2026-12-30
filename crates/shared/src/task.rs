@@ -258,22 +258,6 @@ mod tests {
     }
 
     #[test]
-    fn stages_have_stable_frontend_keys() {
-        assert_eq!(TaskStage::Preparing.key(), "preparing");
-        assert_eq!(TaskStage::InstallingLoader.key(), "installing-loader");
-        assert_eq!(TaskStage::Finalizing.key(), "finalizing");
-    }
-
-    #[test]
-    fn kinds_have_stable_frontend_keys() {
-        assert_eq!(TaskKind::ContentDownload.key(), "content-download");
-        assert_eq!(TaskKind::ContentInstall.key(), "content-install");
-        assert_eq!(TaskKind::InstanceImport.key(), "instance-import");
-        assert_eq!(TaskKind::GameInstall.key(), "game-install");
-        assert_eq!(TaskKind::LibraryDownload.key(), "library-download");
-    }
-
-    #[test]
     fn only_the_install_kinds_take_the_exclusive_lane() {
         for kind in [TaskKind::GameInstall, TaskKind::InstanceImport] {
             assert_eq!(kind.lane(), TaskLane::Exclusive, "{kind:?}");

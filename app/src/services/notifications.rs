@@ -18,36 +18,27 @@
 //! so the channel is drained on the event loop; [`Notifications::push`] is where
 //! a notice lands once it has crossed.
 
-#![allow(dead_code)]
-
 use std::collections::{HashMap, VecDeque};
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use iced::{Subscription, Task};
 use shared::notification::{Notice, NoticeAction, NoticeKind, NoticeSink};
 use shared::task::{TaskKind, TaskTarget};
 
-use crate::overlays::notifications::{CLEAR_LEAVE, CLEAR_STAGGER, PREVIEW_LEAVE};
+use crate::support::channel::EventChannel;
+
+pub(crate) const CLEAR_STAGGER: Duration = Duration::from_millis(40);
+pub(crate) const PREVIEW_LEAVE: Duration = Duration::from_millis(220);
+pub(crate) const CLEAR_LEAVE: Duration = Duration::from_millis(220);
 
 /// Notices posted from any thread wait here for the event loop to drain them.
 static POSTED: Mutex<VecDeque<Notice>> = Mutex::new(VecDeque::new());
-static POST_SENDER: OnceLock<futures::channel::mpsc::UnboundedSender<()>> = OnceLock::new();
-static POST_RECEIVER: Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>> =
-    Mutex::new(None);
+static POST_CHANNEL: EventChannel<()> = EventChannel::new();
 
 /// The [`NoticeSink`] producers post through; safe to call from any thread.
 pub fn sink() -> NoticeSink {
-    let sender = POST_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = POST_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    });
-    let sender = sender.clone();
+    let sender = POST_CHANNEL.sender().clone();
 
     std::sync::Arc::new(move |notice| {
         POSTED
@@ -69,7 +60,7 @@ pub(crate) fn spawn_startup_notices(config: &config::Config) {
         notices(
             Notice::new(NoticeKind::UpdateApplied)
                 .with_arg(version)
-                .on_click(move || open_url(&url)),
+                .on_click(move || crate::support::process::open_url(&url)),
         );
     }
 
@@ -108,7 +99,7 @@ pub(crate) fn spawn_startup_notices(config: &config::Config) {
                                 &language,
                                 &notice_version,
                             );
-                            open_url(&url);
+                            crate::support::process::open_url(&url);
                         }),
                 );
             }
@@ -121,47 +112,17 @@ fn release_url(version: &str) -> String {
     format!("https://github.com/conic-apps/launcher/releases/tag/v{version}")
 }
 
-fn open_url(url: &str) {
-    if let Err(error) = open::that_detached(url) {
-        log::warn!("failed to open {url}: {error}");
-    }
-}
-
 /// Every posted notice as one wake-up on the event loop.
 pub fn subscription() -> Subscription<Message> {
-    Subscription::run(|| {
-        let receiver = POST_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
-
-        futures::stream::unfold(receiver, |state| async move {
-            let mut receiver = state?;
-            futures::StreamExt::next(&mut receiver).await?;
-
-            Some((Message::Received, Some(receiver)))
-        })
-    })
+    POST_CHANNEL.subscription().map(|()| Message::Received)
 }
 
-static TARGET_SENDER: OnceLock<futures::channel::mpsc::UnboundedSender<TaskTarget>> =
-    OnceLock::new();
-static TARGET_RECEIVER: Mutex<Option<futures::channel::mpsc::UnboundedReceiver<TaskTarget>>> =
-    Mutex::new(None);
-
-fn target_sender() -> &'static futures::channel::mpsc::UnboundedSender<TaskTarget> {
-    TARGET_SENDER.get_or_init(|| {
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-
-        if let Ok(mut slot) = TARGET_RECEIVER.lock() {
-            *slot = Some(receiver);
-        }
-
-        sender
-    })
-}
+static TARGET_CHANNEL: EventChannel<TaskTarget> = EventChannel::new();
 
 /// The click action a finished task's notice carries: it posts the target to
 /// the event loop, where navigation is the shell's.
 pub fn task_action() -> crate::services::tasks::center::TaskNoticeAction {
-    let _ = target_sender();
+    let _ = TARGET_CHANNEL.sender();
 
     std::sync::Arc::new(|target| {
         if matches!(target, TaskTarget::None) {
@@ -171,23 +132,14 @@ pub fn task_action() -> crate::services::tasks::center::TaskNoticeAction {
         let target = target.clone();
 
         Some(Box::new(move || {
-            let _ = target_sender().unbounded_send(target);
+            TARGET_CHANNEL.send(target);
         }))
     })
 }
 
 /// The targets the clicked notices asked the shell to open.
 pub fn target_subscription() -> Subscription<TaskTarget> {
-    Subscription::run(|| {
-        let receiver = TARGET_RECEIVER.lock().ok().and_then(|mut slot| slot.take());
-
-        futures::stream::unfold(receiver, |state| async move {
-            let mut receiver = state?;
-            let target = futures::StreamExt::next(&mut receiver).await?;
-
-            Some((target, Some(receiver)))
-        })
-    })
+    TARGET_CHANNEL.subscription()
 }
 
 fn take_posted() -> Option<Notice> {
@@ -209,8 +161,6 @@ pub enum Message {
     Remove(u64),
     /// Only the preview goes.
     Expire(u64),
-    /// Every preview goes, every card stays.
-    ExpireAll,
     /// Clear all was pressed; the stagger starts.
     ClearAll,
     /// The stagger ended, so the cards go.
@@ -280,6 +230,7 @@ impl Notifications {
     }
 
     /// The count the panel's heading draws beside its title.
+    #[cfg(test)]
     pub fn count(&self) -> usize {
         self.items.len()
     }
@@ -371,11 +322,6 @@ impl Notifications {
             }
             Message::Expire(id) => {
                 self.previews.retain(|card| card.id != id);
-
-                Task::none()
-            }
-            Message::ExpireAll => {
-                self.previews.clear();
 
                 Task::none()
             }
@@ -597,95 +543,6 @@ fn icon(kind: NoticeKind) -> String {
     .to_owned()
 }
 
-use crate::overlays::state::OverlayContext;
-use crate::overlays::state::Overlays;
-use crate::shell::Message as ShellMessage;
-
-impl Overlays {
-    /// The notification centre's press.
-    ///
-    /// A task's cancel is the task binding's — it owns the confirmation — so the
-    /// centre reports it and the shell does not answer it here.
-    pub(crate) fn notice(
-        &mut self,
-        message: crate::overlays::notifications::Message,
-        cx: &mut OverlayContext<'_>,
-    ) -> Task<ShellMessage> {
-        use crate::overlays::notifications::Message as Centre;
-        use crate::services::notifications::Message as Binding;
-
-        match message {
-            Centre::TaskActivate(id) => {
-                crate::services::tasks::expire_preview(&mut *cx.shared, id);
-
-                match cx.services.tasks.activate(id) {
-                    Some(target) => self.activate_task_target(target, cx),
-                    None => Task::none(),
-                }
-            }
-            Centre::TaskDeadline(id) => {
-                crate::services::tasks::close_preview(&mut *cx.shared, id);
-
-                Task::none()
-            }
-            Centre::TaskExpireToast(id) => {
-                crate::services::tasks::expire_preview(&mut *cx.shared, id);
-
-                Task::none()
-            }
-            Centre::NotificationDeadline(id) => cx
-                .services
-                .notifications
-                .update(Binding::Deadline(id))
-                .map(ShellMessage::Notifications),
-            Centre::TaskCancel(id) => match shared::task::TaskId::try_from(id) {
-                Ok(task_id) => self.cancel_task(task_id, cx),
-                Err(_) => Task::none(),
-            },
-            Centre::NotificationActivate(id) => {
-                let activated = cx
-                    .services
-                    .notifications
-                    .update(Binding::Activate(id))
-                    .map(ShellMessage::Notifications);
-                let expired = cx
-                    .services
-                    .notifications
-                    .update(Binding::Expire(id))
-                    .map(ShellMessage::Notifications);
-                self.crash.activated();
-
-                Task::batch([activated, expired])
-            }
-            other => {
-                let converted = match other {
-                    Centre::Close => Some(Binding::Close),
-                    Centre::ClearAll => Some(Binding::ClearAll),
-                    Centre::NotificationExpire(id) => Some(Binding::Expire(id)),
-                    Centre::NotificationDismiss(id) => Some(Binding::Dismiss(id)),
-                    Centre::NotificationFall(id) => Some(Binding::Fall(id)),
-                    Centre::NotificationFallDone(id) => Some(Binding::FallDone(id)),
-                    Centre::NotificationActivate(_)
-                    | Centre::TaskActivate(_)
-                    | Centre::TaskCancel(_)
-                    | Centre::TaskDeadline(_)
-                    | Centre::TaskExpireToast(_)
-                    | Centre::NotificationDeadline(_) => None,
-                };
-
-                match converted {
-                    Some(message) => cx
-                        .services
-                        .notifications
-                        .update(message)
-                        .map(ShellMessage::Notifications),
-                    None => Task::none(),
-                }
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::{
@@ -822,18 +679,6 @@ mod tests {
     }
 
     #[test]
-    fn expiring_every_preview_keeps_the_centre_cards() {
-        let mut notifications = Notifications::new();
-        let _ = notifications.push(Notice::new(NoticeKind::TaskFinished));
-        let _ = notifications.push(Notice::new(NoticeKind::TaskFailed));
-
-        let _ = notifications.update(Message::ExpireAll);
-
-        assert_eq!(notifications.previews().len(), 0);
-        assert_eq!(notifications.count(), 2);
-    }
-
-    #[test]
     fn opening_the_centre_drops_the_previews() {
         let mut notifications = Notifications::new();
         let _ = notifications.push(Notice::new(NoticeKind::TaskFailed));
@@ -952,13 +797,6 @@ mod tests {
         assert_eq!(card.body, "Custom body");
         assert_eq!(card.icon, "bell");
         assert_eq!(card.title, "");
-    }
-
-    #[test]
-    fn a_notices_own_icon_wins_over_its_kinds() {
-        let mut notifications = Notifications::new();
-        let _ = notifications.push(Notice::new(NoticeKind::TaskFailed).with_icon("bell"));
-        assert_eq!(first(&notifications).icon, "bell");
     }
 
     #[test]

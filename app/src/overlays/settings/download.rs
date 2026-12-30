@@ -97,18 +97,6 @@ impl<'a> SettingsDownload<'a> {
         }
     }
 
-    /// Also recomputes the thumb position from the stored rate.
-    pub fn config(mut self, config: DownloadConfig<'a>) -> Self {
-        self.config = config;
-        self.speed_step = speed_index(config.max_download_speed);
-        self
-    }
-
-    /// The rung the thumb sits on.
-    pub fn speed_step(&self) -> usize {
-        self.speed_step
-    }
-
     /// The rung as the row and the slider's own label both read it.
     pub fn speed_readout(&self) -> String {
         if self.speed_step == UNLIMITED_STEP {
@@ -188,12 +176,7 @@ pub enum Message {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length};
-
-    use super::{
-        DownloadConfig, Message, SettingsDownload, UNLIMITED_STEP, speed_index, speed_label,
-    };
-    use crate::graphics::theme::Tokens;
+    use super::{DownloadConfig, SettingsDownload, UNLIMITED_STEP, speed_index, speed_label};
 
     fn download(max_download_speed: &'static str) -> SettingsDownload<'static> {
         SettingsDownload::new(DownloadConfig {
@@ -201,15 +184,6 @@ mod tests {
             max_download_speed,
             use_system_proxy: false,
         })
-    }
-
-    /// The section is a full-width block, so the drawer's column measures it.
-    #[test]
-    fn the_section_fills_its_width() {
-        let download = download("8388608");
-        let section: Element<'_, Message> = download.view(Tokens::default());
-
-        assert_eq!(section.as_widget().size_hint().width, Length::Fill);
     }
 
     /// A rung four times the one below it lands on that rung.

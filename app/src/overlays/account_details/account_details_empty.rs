@@ -91,18 +91,3 @@ fn fade(mut color: iced::Color, factor: f32) -> iced::Color {
     color.a *= factor;
     color
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Theme};
-
-    use super::{AccountDetailsEmpty, Message};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn the_empty_card_builds() {
-        let card = AccountDetailsEmpty::new();
-        let element: Element<'_, Message, Theme> = card.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, iced::Length::Fill);
-    }
-}

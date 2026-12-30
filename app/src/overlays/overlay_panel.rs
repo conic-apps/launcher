@@ -16,11 +16,10 @@ use std::f32::consts::FRAC_PI_2;
 use std::time::Duration;
 
 use iced::animation::{Animation, Easing};
-use iced::time::Instant;
 use iced::widget::{canvas, container, mouse_area, opaque, space, stack};
 use iced::{
     Background, Border, Color, Element, Event, Length, Padding, Point, Rectangle, Renderer, Shadow,
-    Size, Theme, Vector, Window, window,
+    Size, Theme, Vector, window,
 };
 
 use crate::graphics::color_mix;
@@ -49,6 +48,9 @@ const WAVES: [(f32, f32, f32); 4] = [
 /// The entrance and leave defaults, shared with the container.
 const APPEAR: Duration = Duration::from_millis(800);
 const DISAPPEAR: Duration = Duration::from_millis(500);
+/// How long an overlay panel stays mounted after closing so its disappear
+/// track finishes cleanly.
+pub(crate) const LEAVE_DURATION: Duration = Duration::from_millis(520);
 
 fn ease_out_sine(x: f32) -> f32 {
     (x.clamp(0.0, 1.0) * FRAC_PI_2).sin()
@@ -115,6 +117,7 @@ impl WaveSheet {
     }
 
     /// The band's own box: its height is the thickness plus both edges' fall.
+    #[cfg(test)]
     pub fn size(&self) -> Size {
         Size::new(
             self.band_width,
@@ -141,7 +144,6 @@ impl WaveSheet {
 pub struct OverlayWaves {
     tokens: Tokens,
     shown: bool,
-    leaving: bool,
     band_width: f32,
     appear: Duration,
     disappear: Duration,
@@ -154,7 +156,6 @@ impl OverlayWaves {
         Self {
             tokens,
             shown: false,
-            leaving: false,
             band_width: 0.0,
             appear: APPEAR,
             disappear: DISAPPEAR,
@@ -166,49 +167,6 @@ impl OverlayWaves {
     pub fn shown(mut self, shown: bool) -> Self {
         self.shown = shown;
         self
-    }
-
-    /// Which of the two durations and easings the track is playing.
-    pub fn leaving(mut self, leaving: bool) -> Self {
-        self.leaving = leaving;
-        self
-    }
-
-    pub fn band_width(mut self, band_width: f32) -> Self {
-        self.band_width = band_width;
-        self
-    }
-
-    pub fn appear(mut self, appear: Duration) -> Self {
-        self.appear = appear;
-        self
-    }
-
-    pub fn disappear(mut self, disappear: Duration) -> Self {
-        self.disappear = disappear;
-        self
-    }
-
-    /// How far the track has travelled: `0` parked a window below, `1` at rest.
-    pub fn progress(mut self, progress: f32) -> Self {
-        self.progress = Some(progress);
-        self
-    }
-
-    /// The active duration: appear while arriving, disappear while leaving.
-    pub fn duration(&self) -> Duration {
-        if self.leaving {
-            self.disappear
-        } else {
-            self.appear
-        }
-    }
-
-    /// The fraction every band is drawn at, for the tests and for static uses.
-    fn reached(&self) -> f32 {
-        self.progress
-            .unwrap_or(if self.shown { 1.0 } else { 0.0 })
-            .clamp(0.0, 1.0)
     }
 
     /// The four bands' sheets and their resting positions at `band_width`.
@@ -459,10 +417,7 @@ impl<'a, Message> OverlayPanel<'a, Message> {
             .height(Length::Fill)
             .padding(side_padding);
 
-        let waves: Element<'a, Message> = OverlayWaves::new(tokens)
-            .shown(visible)
-            .leaving(!visible)
-            .view();
+        let waves: Element<'a, Message> = OverlayWaves::new(tokens).shown(visible).view();
 
         let waves = container(waves)
             .width(Length::Fill)
@@ -499,21 +454,14 @@ impl<'a, Message> OverlayPanel<'a, Message> {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Length, Size};
+    use iced::Size;
 
-    use super::{OverlayPanel, OverlayWaves, WaveSheet};
+    use super::{OverlayPanel, WaveSheet};
     use crate::graphics::theme::Tokens;
 
     /// The container is the window less 150px, and as tall as the window.
     #[test]
     fn the_panel_is_the_window_less_150px() {
-        let panel: Element<'_, ()> = OverlayPanel::new(Tokens::default(), iced::widget::space())
-            .window_size(Size::new(1280.0, 720.0))
-            .panel_visible(true)
-            .view();
-
-        assert_eq!(panel.as_widget().size_hint().height, Length::Fill);
-
         let closed: OverlayPanel<'_, ()> =
             OverlayPanel::new(Tokens::default(), iced::widget::space())
                 .window_size(Size::new(1280.0, 720.0));
@@ -525,17 +473,6 @@ mod tests {
             OverlayPanel::new(Tokens::default(), iced::widget::space())
                 .window_size(Size::new(100.0, 100.0));
         assert!((narrow.panel_width() - 0.0).abs() < f32::EPSILON);
-    }
-
-    /// A closed panel is still laid out full-size so its state survives, but it
-    /// gates all input and draws nothing.
-    #[test]
-    fn a_closed_panel_fills_the_window_without_drawing() {
-        let closed: Element<'_, ()> =
-            OverlayPanel::new(Tokens::default(), iced::widget::space()).view();
-
-        assert_eq!(closed.as_widget().size_hint().width, Length::Fill);
-        assert_eq!(closed.as_widget().size_hint().height, Length::Fill);
     }
 
     /// The band's box carries the shear's fall above or below the band proper.
@@ -552,27 +489,5 @@ mod tests {
 
         let level = rising.band_tilt(0.0);
         assert!((level.size().height - 50.0).abs() < f32::EPSILON);
-    }
-
-    /// An explicit travel wins; otherwise it follows the shown state, and the
-    /// duration follows leaving.
-    #[test]
-    fn the_waves_take_the_travel_the_caller_reports() {
-        let tokens = Tokens::default();
-
-        let shown = OverlayWaves::new(tokens).shown(true);
-        assert!((shown.reached() - 1.0).abs() < f32::EPSILON);
-
-        let parked = OverlayWaves::new(tokens).shown(false);
-        assert!((parked.reached() - 0.0).abs() < f32::EPSILON);
-
-        let halfway = OverlayWaves::new(tokens).shown(true).progress(0.5);
-        assert!((halfway.reached() - 0.5).abs() < f32::EPSILON);
-
-        assert_eq!(
-            OverlayWaves::new(tokens).leaving(true).duration(),
-            super::DISAPPEAR
-        );
-        assert_eq!(OverlayWaves::new(tokens).duration(), super::APPEAR);
     }
 }

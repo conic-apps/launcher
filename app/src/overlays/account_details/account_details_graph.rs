@@ -334,33 +334,8 @@ fn fade(mut color: Color, factor: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Element, Theme};
-
-    use super::{AccountDay, AccountDetailsGraph, AccountMonthLabel, level_color, month_label};
+    use super::level_color;
     use crate::graphics::Tokens;
-
-    #[test]
-    fn a_graph_with_a_year_of_days_builds() {
-        let days: Vec<AccountDay> = (0..364)
-            .map(|index| AccountDay {
-                level: index % 5,
-                column: index % 52,
-                row: index % 7,
-            })
-            .collect();
-        let months = [AccountMonthLabel {
-            column: 4,
-            month: 2,
-        }];
-        let graph = AccountDetailsGraph::new()
-            .days(&days)
-            .months(&months)
-            .column_count(53)
-            .total_launches(1234);
-
-        let element: Element<'_, super::Message, Theme> = graph.view(Tokens::default());
-        assert_eq!(element.as_widget().size_hint().width, iced::Length::Fill);
-    }
 
     #[test]
     fn the_five_levels_run_from_faint_to_solid_green() {
@@ -371,15 +346,5 @@ mod tests {
         assert!(level_color(tokens, 3).a > level_color(tokens, 2).a);
         assert!(level_color(tokens, 2).a > level_color(tokens, 1).a);
         assert!(level_color(tokens, 1).a > level_color(tokens, 0).a);
-    }
-
-    #[test]
-    fn a_month_caption_is_the_month_number_and_its_unit() {
-        // The unit is the catalogue's: Chinese carries 月, English the number alone.
-        assert_eq!(
-            month_label(2),
-            crate::localization::account::account_details::month_suffix().replace("{}", "2")
-        );
-        assert!(month_label(2).starts_with('2'));
     }
 }

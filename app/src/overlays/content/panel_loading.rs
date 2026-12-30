@@ -108,25 +108,3 @@ impl PanelLoading {
 fn spring(x: f32) -> f32 {
     cubic_bezier(0.34, 1.56, 0.64, 1.0, x)
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::PanelLoading;
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn the_cover_fills_its_panel_and_a_closed_one_draws_nothing() {
-        let shown: Element<'_, (), Theme> = PanelLoading::new().show(true).view(Tokens::default());
-        let size = shown.as_widget().size_hint();
-        assert_eq!(size.width, Length::Fill);
-        assert_eq!(size.height, Length::Fill);
-
-        let closed_panel = PanelLoading::new();
-        let closed: Element<'_, (), Theme> = closed_panel.view(Tokens::default());
-        let size = closed.as_widget().size_hint();
-        assert_eq!(size.width, Length::Fill);
-        assert_eq!(size.height, Length::Fill);
-    }
-}

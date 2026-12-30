@@ -22,8 +22,7 @@ use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget};
 use iced::animation::{Animation, Easing};
-use iced::time::Instant;
-use iced::{Element, Event, Length, Rectangle, Size, Theme, Transformation, Vector, mouse, window};
+use iced::{Element, Event, Length, Rectangle, Size, Transformation, Vector, mouse, window};
 
 /// The entrance: 800ms `ease-out-quint`.
 const APPEAR: Duration = Duration::from_millis(800);
@@ -31,11 +30,6 @@ const APPEAR: Duration = Duration::from_millis(800);
 /// `ease-out-quint`: `1 - (1 - t)^5`.
 fn ease_out_quint(x: f32) -> f32 {
     1.0 - (1.0 - x).powi(5)
-}
-
-/// `ease-in-quad`: `t^2`.
-fn ease_in_quad(x: f32) -> f32 {
-    x * x
 }
 
 /// How many window heights below the frame the container waits before it
@@ -286,12 +280,3 @@ where
         Element::new(slide)
     }
 }
-
-/// The ease-in-quad curve, exposed for tests and callers that leave on the same
-/// curve.
-pub fn leaving_easing(x: f32) -> f32 {
-    ease_in_quad(x)
-}
-
-#[allow(dead_code)]
-fn _instant(_: Instant) {}

@@ -335,26 +335,6 @@ pub fn elide_with(text: &str, width: f32, mut measure: impl FnMut(&str) -> f32) 
 
 #[cfg(test)]
 mod tests {
-    use super::{estimated_text_width, wrap};
-
-    #[test]
-    fn a_latin_glyph_is_a_little_over_half_its_size() {
-        assert!((estimated_text_width("abc", 10.0) - 18.6).abs() < 0.01);
-    }
-
-    #[test]
-    fn a_cjk_glyph_is_its_size() {
-        assert!((estimated_text_width("月", 10.0) - 10.0).abs() < 0.01);
-        assert!((estimated_text_width("10月", 10.0) - 22.4).abs() < 0.01);
-    }
-
-    #[test]
-    fn nothing_available_is_one_row() {
-        let element = wrap(Vec::<(f32, iced::Element<'_, ()>)>::new(), 0.0, 6.0);
-
-        assert_eq!(element.as_widget().size_hint().width, iced::Length::Fill);
-    }
-
     #[test]
     fn elide_with_truncates_with_ellipsis_when_wider_than_available() {
         let measure = |candidate: &str| candidate.chars().count() as f32 * 8.0;

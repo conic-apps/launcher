@@ -11,10 +11,6 @@ pub mod empty_state {
         pick(&TABLE_CLICK_HERE_TO_RETRY, active())
     }
 
-    pub fn click_here_to_retry_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CLICK_HERE_TO_RETRY, lang)
-    }
-
     static TABLE_CLICK_HERE_TO_RETRY: [&str; Lang::COUNT] = [
         "点击此处重试",                            // zh_cn
         "點擊此處重試",                            // zh_tw
@@ -34,10 +30,6 @@ pub mod empty_state {
         pick(&TABLE_NO_RESULTS_MATCH_THE_CURRENT_FILTER, active())
     }
 
-    pub fn no_results_match_the_current_filter_in(lang: Lang) -> &'static str {
-        pick(&TABLE_NO_RESULTS_MATCH_THE_CURRENT_FILTER, lang)
-    }
-
     static TABLE_NO_RESULTS_MATCH_THE_CURRENT_FILTER: [&str; Lang::COUNT] = [
         "此视图筛选条件无匹配结果",                          // zh_cn
         "目前篩選條件沒有符合的結果",                        // zh_tw
@@ -55,10 +47,6 @@ pub mod empty_state {
 
     pub fn search_failed_please_try_again() -> &'static str {
         pick(&TABLE_SEARCH_FAILED_PLEASE_TRY_AGAIN, active())
-    }
-
-    pub fn search_failed_please_try_again_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SEARCH_FAILED_PLEASE_TRY_AGAIN, lang)
     }
 
     static TABLE_SEARCH_FAILED_PLEASE_TRY_AGAIN: [&str; Lang::COUNT] = [

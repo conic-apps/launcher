@@ -12,10 +12,6 @@ pub mod multiplayer {
         pick(&TABLE_BACK, active())
     }
 
-    pub fn back_in(lang: Lang) -> &'static str {
-        pick(&TABLE_BACK, lang)
-    }
-
     static TABLE_BACK: [&str; Lang::COUNT] = [
         "返回",   // zh_cn
         "返回",   // zh_tw
@@ -33,10 +29,6 @@ pub mod multiplayer {
 
     pub fn cancel() -> &'static str {
         pick(&TABLE_CANCEL, active())
-    }
-
-    pub fn cancel_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CANCEL, lang)
     }
 
     static TABLE_CANCEL: [&str; Lang::COUNT] = [
@@ -58,10 +50,6 @@ pub mod multiplayer {
         pick(&TABLE_CLOSE_CONNECTION, active())
     }
 
-    pub fn close_connection_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CLOSE_CONNECTION, lang)
-    }
-
     static TABLE_CLOSE_CONNECTION: [&str; Lang::COUNT] = [
         "关闭连接",             // zh_cn
         "關閉連線",             // zh_tw
@@ -79,10 +67,6 @@ pub mod multiplayer {
 
     pub fn conic_nexus_cross_lan_multiplayer() -> &'static str {
         pick(&TABLE_CONIC_NEXUS_CROSS_LAN_MULTIPLAYER, active())
-    }
-
-    pub fn conic_nexus_cross_lan_multiplayer_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONIC_NEXUS_CROSS_LAN_MULTIPLAYER, lang)
     }
 
     static TABLE_CONIC_NEXUS_CROSS_LAN_MULTIPLAYER: [&str; Lang::COUNT] = [
@@ -105,12 +89,6 @@ pub mod multiplayer {
         pick(&TABLE_CONIC_NEXUS_ONLY_USES_P2P_CONNECTIONS_ONCE_THE_ROOM_IS_UP_ITS_MEMBERS_CONNECT_TO_EACH_OTHER_DIRECTLY_NO_THIRD_PARTY_SERVER_RELAYS_YOUR_TRAFFIC_HOW_WELL_IT_WORKS_DEPENDS_ON_THE_NETWORK_CONDITIONS_OF_EVERYONE_TAKING_PART, active())
     }
 
-    pub fn conic_nexus_only_uses_p2p_connections_once_the_room_is_up_its_members_connect_to_each_other_directly_no_third_party_server_relays_your_traffic_how_well_it_works_depends_on_the_network_conditions_of_everyone_taking_part_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_CONIC_NEXUS_ONLY_USES_P2P_CONNECTIONS_ONCE_THE_ROOM_IS_UP_ITS_MEMBERS_CONNECT_TO_EACH_OTHER_DIRECTLY_NO_THIRD_PARTY_SERVER_RELAYS_YOUR_TRAFFIC_HOW_WELL_IT_WORKS_DEPENDS_ON_THE_NETWORK_CONDITIONS_OF_EVERYONE_TAKING_PART, lang)
-    }
-
     static TABLE_CONIC_NEXUS_ONLY_USES_P2P_CONNECTIONS_ONCE_THE_ROOM_IS_UP_ITS_MEMBERS_CONNECT_TO_EACH_OTHER_DIRECTLY_NO_THIRD_PARTY_SERVER_RELAYS_YOUR_TRAFFIC_HOW_WELL_IT_WORKS_DEPENDS_ON_THE_NETWORK_CONDITIONS_OF_EVERYONE_TAKING_PART: [&str; Lang::COUNT] = [
         "Conic Nexus 只使用 P2P 连接，联机成功后房间内用户之间将直接连接，不使用第三方服务器转发您的流量，联机体验取决于参与联机者的网络情况。", // zh_cn
         "Conic Nexus 僅使用 P2P 連線，連線成功後房間內的使用者之間會直接連線，不會使用第三方伺服器轉發您的流量，連線體驗取決於參與者的網路狀況。", // zh_tw
@@ -128,10 +106,6 @@ pub mod multiplayer {
 
     pub fn connection_problem() -> &'static str {
         pick(&TABLE_CONNECTION_PROBLEM, active())
-    }
-
-    pub fn connection_problem_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CONNECTION_PROBLEM, lang)
     }
 
     static TABLE_CONNECTION_PROBLEM: [&str; Lang::COUNT] = [
@@ -153,10 +127,6 @@ pub mod multiplayer {
         pick(&TABLE_COPIED, active())
     }
 
-    pub fn copied_in(lang: Lang) -> &'static str {
-        pick(&TABLE_COPIED, lang)
-    }
-
     static TABLE_COPIED: [&str; Lang::COUNT] = [
         "已复制！",         // zh_cn
         "已複製！",         // zh_tw
@@ -174,10 +144,6 @@ pub mod multiplayer {
 
     pub fn create_a_group() -> &'static str {
         pick(&TABLE_CREATE_A_GROUP, active())
-    }
-
-    pub fn create_a_group_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREATE_A_GROUP, lang)
     }
 
     static TABLE_CREATE_A_GROUP: [&str; Lang::COUNT] = [
@@ -199,10 +165,6 @@ pub mod multiplayer {
         pick(&TABLE_CREATE_A_GROUP_AND_GET_AN_INVITE_CODE, active())
     }
 
-    pub fn create_a_group_and_get_an_invite_code_in(lang: Lang) -> &'static str {
-        pick(&TABLE_CREATE_A_GROUP_AND_GET_AN_INVITE_CODE, lang)
-    }
-
     static TABLE_CREATE_A_GROUP_AND_GET_AN_INVITE_CODE: [&str; Lang::COUNT] = [
         "创建小组并生成邀请码",                            // zh_cn
         "建立小組並產生邀請碼",                            // zh_tw
@@ -220,10 +182,6 @@ pub mod multiplayer {
 
     pub fn done() -> &'static str {
         pick(&TABLE_DONE, active())
-    }
-
-    pub fn done_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DONE, lang)
     }
 
     static TABLE_DONE: [&str; Lang::COUNT] = [
@@ -245,10 +203,6 @@ pub mod multiplayer {
         pick(&TABLE_DOWNLOAD_THE_CONIC_NEXUS_EXTENSION, active())
     }
 
-    pub fn download_the_conic_nexus_extension_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOAD_THE_CONIC_NEXUS_EXTENSION, lang)
-    }
-
     static TABLE_DOWNLOAD_THE_CONIC_NEXUS_EXTENSION: [&str; Lang::COUNT] = [
         "下载 Conic Nexus 扩展",                 // zh_cn
         "下載 Conic Nexus 擴充功能",             // zh_tw
@@ -266,10 +220,6 @@ pub mod multiplayer {
 
     pub fn downloading_the_conic_nexus_extension() -> &'static str {
         pick(&TABLE_DOWNLOADING_THE_CONIC_NEXUS_EXTENSION, active())
-    }
-
-    pub fn downloading_the_conic_nexus_extension_in(lang: Lang) -> &'static str {
-        pick(&TABLE_DOWNLOADING_THE_CONIC_NEXUS_EXTENSION, lang)
     }
 
     static TABLE_DOWNLOADING_THE_CONIC_NEXUS_EXTENSION: [&str; Lang::COUNT] = [
@@ -294,13 +244,6 @@ pub mod multiplayer {
         )
     }
 
-    pub fn enter_the_invite_code_your_friend_sent_you_to_connect_in(lang: Lang) -> &'static str {
-        pick(
-            &TABLE_ENTER_THE_INVITE_CODE_YOUR_FRIEND_SENT_YOU_TO_CONNECT,
-            lang,
-        )
-    }
-
     static TABLE_ENTER_THE_INVITE_CODE_YOUR_FRIEND_SENT_YOU_TO_CONNECT: [&str; Lang::COUNT] = [
         "输入好友发给你的邀请码以连接", // zh_cn
         "輸入好友傳給你的邀請碼以連線", // zh_tw
@@ -318,10 +261,6 @@ pub mod multiplayer {
 
     pub fn host() -> &'static str {
         pick(&TABLE_HOST, active())
-    }
-
-    pub fn host_in(lang: Lang) -> &'static str {
-        pick(&TABLE_HOST, lang)
     }
 
     static TABLE_HOST: [&str; Lang::COUNT] = [
@@ -344,12 +283,6 @@ pub mod multiplayer {
         pick(&TABLE_HOW_WELL_MULTIPLAYER_WORKS_DEPENDS_ON_YOUR_NETWORK_ENVIRONMENT_AND_THE_OTHER_PARTICIPANTS_IF_IT_FAILS_TRY_IMPROVING_YOUR_NAT_TYPE_OR_CONNECT_TO_A_NETWORK_WITH_IPV6_TO_MAKE_IT_MORE_LIKELY_TO_SUCCEED, active())
     }
 
-    pub fn how_well_multiplayer_works_depends_on_your_network_environment_and_the_other_participants_if_it_fails_try_improving_your_nat_type_or_connect_to_a_network_with_ipv6_to_make_it_more_likely_to_succeed_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_HOW_WELL_MULTIPLAYER_WORKS_DEPENDS_ON_YOUR_NETWORK_ENVIRONMENT_AND_THE_OTHER_PARTICIPANTS_IF_IT_FAILS_TRY_IMPROVING_YOUR_NAT_TYPE_OR_CONNECT_TO_A_NETWORK_WITH_IPV6_TO_MAKE_IT_MORE_LIKELY_TO_SUCCEED, lang)
-    }
-
     static TABLE_HOW_WELL_MULTIPLAYER_WORKS_DEPENDS_ON_YOUR_NETWORK_ENVIRONMENT_AND_THE_OTHER_PARTICIPANTS_IF_IT_FAILS_TRY_IMPROVING_YOUR_NAT_TYPE_OR_CONNECT_TO_A_NETWORK_WITH_IPV6_TO_MAKE_IT_MORE_LIKELY_TO_SUCCEED: [&str; Lang::COUNT] = [
         "联机体验取决于你和其他参与者的网络环境。如果联机失败，请尝试改善 NAT 类型，或连接到有 IPV6 的网络以提升联机成功率", // zh_cn
         "連線體驗取決於你和其他參與者的網路環境。如果連線失敗，請嘗試改善 NAT 類型，或連接到有 IPV6 的網路以提升連線成功率", // zh_tw
@@ -367,10 +300,6 @@ pub mod multiplayer {
 
     pub fn invite_code_click_to_copy() -> &'static str {
         pick(&TABLE_INVITE_CODE_CLICK_TO_COPY, active())
-    }
-
-    pub fn invite_code_click_to_copy_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INVITE_CODE_CLICK_TO_COPY, lang)
     }
 
     static TABLE_INVITE_CODE_CLICK_TO_COPY: [&str; Lang::COUNT] = [
@@ -392,10 +321,6 @@ pub mod multiplayer {
         pick(&TABLE_INVITE_CODE_FORMAT_U_BBBB_AAAA_KKKK_AAAA, active())
     }
 
-    pub fn invite_code_format_u_bbbb_aaaa_kkkk_aaaa_in(lang: Lang) -> &'static str {
-        pick(&TABLE_INVITE_CODE_FORMAT_U_BBBB_AAAA_KKKK_AAAA, lang)
-    }
-
     static TABLE_INVITE_CODE_FORMAT_U_BBBB_AAAA_KKKK_AAAA: [&str; Lang::COUNT] = [
         "邀请码格式：U/BBBB-AAAA-KKKK-AAAA",                   // zh_cn
         "邀請碼格式：U/BBBB-AAAA-KKKK-AAAA",                   // zh_tw
@@ -415,10 +340,6 @@ pub mod multiplayer {
         pick(&TABLE_JOIN, active())
     }
 
-    pub fn join_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JOIN, lang)
-    }
-
     static TABLE_JOIN: [&str; Lang::COUNT] = [
         "加入",           // zh_cn
         "加入",           // zh_tw
@@ -436,10 +357,6 @@ pub mod multiplayer {
 
     pub fn join_a_group() -> &'static str {
         pick(&TABLE_JOIN_A_GROUP, active())
-    }
-
-    pub fn join_a_group_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JOIN_A_GROUP, lang)
     }
 
     static TABLE_JOIN_A_GROUP: [&str; Lang::COUNT] = [
@@ -464,10 +381,6 @@ pub mod multiplayer {
         )
     }
 
-    pub fn join_with_an_invite_code_and_enter_the_world_in(lang: Lang) -> &'static str {
-        pick(&TABLE_JOIN_WITH_AN_INVITE_CODE_AND_ENTER_THE_WORLD, lang)
-    }
-
     static TABLE_JOIN_WITH_AN_INVITE_CODE_AND_ENTER_THE_WORLD: [&str; Lang::COUNT] = [
         "通过邀请码加入小组后进入世界",                                // zh_cn
         "透過邀請碼加入小組後進入世界",                                // zh_tw
@@ -485,10 +398,6 @@ pub mod multiplayer {
 
     pub fn leave_group() -> &'static str {
         pick(&TABLE_LEAVE_GROUP, active())
-    }
-
-    pub fn leave_group_in(lang: Lang) -> &'static str {
-        pick(&TABLE_LEAVE_GROUP, lang)
     }
 
     static TABLE_LEAVE_GROUP: [&str; Lang::COUNT] = [
@@ -509,12 +418,6 @@ pub mod multiplayer {
     pub fn please_note_that_you_must_strictly_obey_all_laws_and_regulations_of_your_country_and_region_throughout_the_whole_multiplayer_session()
     -> &'static str {
         pick(&TABLE_PLEASE_NOTE_THAT_YOU_MUST_STRICTLY_OBEY_ALL_LAWS_AND_REGULATIONS_OF_YOUR_COUNTRY_AND_REGION_THROUGHOUT_THE_WHOLE_MULTIPLAYER_SESSION, active())
-    }
-
-    pub fn please_note_that_you_must_strictly_obey_all_laws_and_regulations_of_your_country_and_region_throughout_the_whole_multiplayer_session_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_PLEASE_NOTE_THAT_YOU_MUST_STRICTLY_OBEY_ALL_LAWS_AND_REGULATIONS_OF_YOUR_COUNTRY_AND_REGION_THROUGHOUT_THE_WHOLE_MULTIPLAYER_SESSION, lang)
     }
 
     static TABLE_PLEASE_NOTE_THAT_YOU_MUST_STRICTLY_OBEY_ALL_LAWS_AND_REGULATIONS_OF_YOUR_COUNTRY_AND_REGION_THROUGHOUT_THE_WHOLE_MULTIPLAYER_SESSION: [&str; Lang::COUNT] = [
@@ -539,10 +442,6 @@ pub mod multiplayer {
         )
     }
 
-    pub fn preparing_to_download_the_conic_nexus_extension_in(lang: Lang) -> &'static str {
-        pick(&TABLE_PREPARING_TO_DOWNLOAD_THE_CONIC_NEXUS_EXTENSION, lang)
-    }
-
     static TABLE_PREPARING_TO_DOWNLOAD_THE_CONIC_NEXUS_EXTENSION: [&str; Lang::COUNT] = [
         "准备下载 Conic Nexus 扩展",                                // zh_cn
         "準備下載 Conic Nexus 擴充功能",                            // zh_tw
@@ -560,10 +459,6 @@ pub mod multiplayer {
 
     pub fn scanning_for_lan_worlds() -> &'static str {
         pick(&TABLE_SCANNING_FOR_LAN_WORLDS, active())
-    }
-
-    pub fn scanning_for_lan_worlds_in(lang: Lang) -> &'static str {
-        pick(&TABLE_SCANNING_FOR_LAN_WORLDS, lang)
     }
 
     static TABLE_SCANNING_FOR_LAN_WORLDS: [&str; Lang::COUNT] = [
@@ -584,12 +479,6 @@ pub mod multiplayer {
     pub fn send_the_invite_code_below_to_your_friends_and_remind_them_to_enter_it_in_the_launcher_to_join_the_group()
     -> &'static str {
         pick(&TABLE_SEND_THE_INVITE_CODE_BELOW_TO_YOUR_FRIENDS_AND_REMIND_THEM_TO_ENTER_IT_IN_THE_LAUNCHER_TO_JOIN_THE_GROUP, active())
-    }
-
-    pub fn send_the_invite_code_below_to_your_friends_and_remind_them_to_enter_it_in_the_launcher_to_join_the_group_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_SEND_THE_INVITE_CODE_BELOW_TO_YOUR_FRIENDS_AND_REMIND_THEM_TO_ENTER_IT_IN_THE_LAUNCHER_TO_JOIN_THE_GROUP, lang)
     }
 
     static TABLE_SEND_THE_INVITE_CODE_BELOW_TO_YOUR_FRIENDS_AND_REMIND_THEM_TO_ENTER_IT_IN_THE_LAUNCHER_TO_JOIN_THE_GROUP: [&str; Lang::COUNT] = [
@@ -614,15 +503,6 @@ pub mod multiplayer {
         )
     }
 
-    pub fn something_went_wrong_with_the_connection_please_start_over_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_SOMETHING_WENT_WRONG_WITH_THE_CONNECTION_PLEASE_START_OVER,
-            lang,
-        )
-    }
-
     static TABLE_SOMETHING_WENT_WRONG_WITH_THE_CONNECTION_PLEASE_START_OVER: [&str; Lang::COUNT] = [
         "连接出现问题，请重新开始",                     // zh_cn
         "連線出現問題，請重新開始",                     // zh_tw
@@ -642,10 +522,6 @@ pub mod multiplayer {
         pick(&TABLE_START_DOWNLOAD, active())
     }
 
-    pub fn start_download_in(lang: Lang) -> &'static str {
-        pick(&TABLE_START_DOWNLOAD, lang)
-    }
-
     static TABLE_START_DOWNLOAD: [&str; Lang::COUNT] = [
         "开始下载",                    // zh_cn
         "開始下載",                    // zh_tw
@@ -663,10 +539,6 @@ pub mod multiplayer {
 
     pub fn start_over() -> &'static str {
         pick(&TABLE_START_OVER, active())
-    }
-
-    pub fn start_over_in(lang: Lang) -> &'static str {
-        pick(&TABLE_START_OVER, lang)
     }
 
     static TABLE_START_OVER: [&str; Lang::COUNT] = [
@@ -692,15 +564,6 @@ pub mod multiplayer {
         )
     }
 
-    pub fn start_the_game_open_a_single_player_save_and_press_esc_then_choose_open_to_lan_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_START_THE_GAME_OPEN_A_SINGLE_PLAYER_SAVE_AND_PRESS_ESC_THEN_CHOOSE_OPEN_TO_LAN,
-            lang,
-        )
-    }
-
     static TABLE_START_THE_GAME_OPEN_A_SINGLE_PLAYER_SAVE_AND_PRESS_ESC_THEN_CHOOSE_OPEN_TO_LAN:
         [&str; Lang::COUNT] = [
         "请启动游戏，打开单人存档，按下 ESC 键，选择「对局域网开放」", // zh_cn
@@ -721,10 +584,6 @@ pub mod multiplayer {
         pick(&TABLE_STOP_DOWNLOAD, active())
     }
 
-    pub fn stop_download_in(lang: Lang) -> &'static str {
-        pick(&TABLE_STOP_DOWNLOAD, lang)
-    }
-
     static TABLE_STOP_DOWNLOAD: [&str; Lang::COUNT] = [
         "停止下载",                  // zh_cn
         "停止下載",                  // zh_tw
@@ -743,12 +602,6 @@ pub mod multiplayer {
     pub fn the_conic_nexus_extension_is_built_on_easytier_and_implements_the_scaffolding_protocol_so_it_can_play_together_with_many_other_launchers_hmcl_included()
     -> &'static str {
         pick(&TABLE_THE_CONIC_NEXUS_EXTENSION_IS_BUILT_ON_EASYTIER_AND_IMPLEMENTS_THE_SCAFFOLDING_PROTOCOL_SO_IT_CAN_PLAY_TOGETHER_WITH_MANY_OTHER_LAUNCHERS_HMCL_INCLUDED, active())
-    }
-
-    pub fn the_conic_nexus_extension_is_built_on_easytier_and_implements_the_scaffolding_protocol_so_it_can_play_together_with_many_other_launchers_hmcl_included_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(&TABLE_THE_CONIC_NEXUS_EXTENSION_IS_BUILT_ON_EASYTIER_AND_IMPLEMENTS_THE_SCAFFOLDING_PROTOCOL_SO_IT_CAN_PLAY_TOGETHER_WITH_MANY_OTHER_LAUNCHERS_HMCL_INCLUDED, lang)
     }
 
     static TABLE_THE_CONIC_NEXUS_EXTENSION_IS_BUILT_ON_EASYTIER_AND_IMPLEMENTS_THE_SCAFFOLDING_PROTOCOL_SO_IT_CAN_PLAY_TOGETHER_WITH_MANY_OTHER_LAUNCHERS_HMCL_INCLUDED: [&str; Lang::COUNT] = [
@@ -773,15 +626,6 @@ pub mod multiplayer {
         )
     }
 
-    pub fn the_room_code_appears_once_a_minecraft_world_has_been_found_in(
-        lang: Lang,
-    ) -> &'static str {
-        pick(
-            &TABLE_THE_ROOM_CODE_APPEARS_ONCE_A_MINECRAFT_WORLD_HAS_BEEN_FOUND,
-            lang,
-        )
-    }
-
     static TABLE_THE_ROOM_CODE_APPEARS_ONCE_A_MINECRAFT_WORLD_HAS_BEEN_FOUND: [&str; Lang::COUNT] = [
         "当扫描到 Minecraft 世界后，房间码将会显示", // zh_cn
         "當掃描到 Minecraft 世界後，房間碼將會顯示", // zh_tw
@@ -799,10 +643,6 @@ pub mod multiplayer {
 
     pub fn trying_to_join_the_group() -> &'static str {
         pick(&TABLE_TRYING_TO_JOIN_THE_GROUP, active())
-    }
-
-    pub fn trying_to_join_the_group_in(lang: Lang) -> &'static str {
-        pick(&TABLE_TRYING_TO_JOIN_THE_GROUP, lang)
     }
 
     static TABLE_TRYING_TO_JOIN_THE_GROUP: [&str; Lang::COUNT] = [
@@ -824,10 +664,6 @@ pub mod multiplayer {
         pick(&TABLE_WAITING_FOR_OTHER_PLAYERS_TO_JOIN, active())
     }
 
-    pub fn waiting_for_other_players_to_join_in(lang: Lang) -> &'static str {
-        pick(&TABLE_WAITING_FOR_OTHER_PLAYERS_TO_JOIN, lang)
-    }
-
     static TABLE_WAITING_FOR_OTHER_PLAYERS_TO_JOIN: [&str; Lang::COUNT] = [
         "等待其他玩家加入...",                        // zh_cn
         "等待其他玩家加入...",                        // zh_tw
@@ -845,10 +681,6 @@ pub mod multiplayer {
 
     pub fn your_network_environment() -> &'static str {
         pick(&TABLE_YOUR_NETWORK_ENVIRONMENT, active())
-    }
-
-    pub fn your_network_environment_in(lang: Lang) -> &'static str {
-        pick(&TABLE_YOUR_NETWORK_ENVIRONMENT, lang)
     }
 
     static TABLE_YOUR_NETWORK_ENVIRONMENT: [&str; Lang::COUNT] = [

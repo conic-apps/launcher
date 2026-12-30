@@ -41,7 +41,7 @@ use crate::graphics::widgets::{AppIcon, Reveal, ScrollView};
 
 const CARD_ENTER: Duration = Duration::from_millis(300);
 const CARD_LEAVE: Duration = Duration::from_millis(180);
-const PANEL_LEAVE: Duration = Duration::from_millis(300);
+pub(crate) const PANEL_LEAVE: Duration = Duration::from_millis(300);
 const CONTROL_FADE: Duration = Duration::from_millis(120);
 
 fn card_enter_curve(x: f32) -> f32 {
@@ -152,32 +152,6 @@ fn empty_playlist_hint_end() -> &'static str {
     crate::localization::music::music_player_overlay::empty_playlist_hint_end()
 }
 
-/// The accessible and transport labels, translated.
-fn shuffle() -> &'static str {
-    crate::localization::music::music_player_overlay::shuffle()
-}
-fn repeat() -> &'static str {
-    crate::localization::music::music_player_overlay::repeat()
-}
-fn previous() -> &'static str {
-    crate::localization::music::music_player_overlay::previous()
-}
-fn next() -> &'static str {
-    crate::localization::music::music_player_overlay::next()
-}
-fn open_folder() -> &'static str {
-    crate::localization::music::music_player_overlay::open_music_folder()
-}
-fn playlist() -> &'static str {
-    crate::localization::music::music_player_overlay::playlist()
-}
-fn play() -> &'static str {
-    crate::localization::music::music_player_overlay::play()
-}
-fn pause() -> &'static str {
-    crate::localization::music::music_player_overlay::pause()
-}
-
 /// One player control with 120ms animated background wash and hover ink.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerButton {
@@ -185,8 +159,6 @@ pub struct PlayerButton {
     size: f32,
     on: bool,
     primary: bool,
-    /// The accessible label, since an icon button carries no visible text.
-    label: String,
 }
 
 impl PlayerButton {
@@ -197,14 +169,7 @@ impl PlayerButton {
             size: BUTTON_SIZE,
             on: false,
             primary: false,
-            label: String::new(),
         }
-    }
-
-    /// The icon name.
-    pub fn icon(mut self, icon: &'static str) -> Self {
-        self.icon = icon;
-        self
     }
 
     /// The button's edge.
@@ -223,18 +188,6 @@ impl PlayerButton {
     pub fn primary(mut self, primary: bool) -> Self {
         self.primary = primary;
         self
-    }
-
-    /// The accessible label.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = label.into();
-        self
-    }
-
-    /// The accessible label; iced reports it only through the widget it builds,
-    /// so it is read here rather than stored.
-    pub fn accessible_label(&self) -> &str {
-        &self.label
     }
 
     /// The button's press.
@@ -612,12 +565,6 @@ impl PlaylistItem {
             name: name.into(),
             playing: false,
         }
-    }
-
-    /// The track name.
-    pub fn name(mut self, name: impl Into<String>) -> Self {
-        self.name = name.into();
-        self
     }
 
     /// Whether the row is the current track, which inks it with `blue`.
@@ -1280,36 +1227,25 @@ impl MusicPlayerOverlay {
         } else {
             "play-circle-outline"
         };
-        let play_label = if self.playing { pause() } else { play() };
 
         let controls = row![
             PlayerButton::new("shuffle")
                 .on(self.shuffle)
-                .label(shuffle())
                 .view(tokens, Message::ToggleShuffle),
             PlayerButton::new("repeat")
                 .on(self.repeat)
-                .label(repeat())
                 .view(tokens, Message::CycleRepeat),
             space().width(Length::Fill),
-            PlayerButton::new("play-skip-back")
-                .label(previous())
-                .view(tokens, Message::Previous),
+            PlayerButton::new("play-skip-back").view(tokens, Message::Previous),
             PlayerButton::new(play_icon)
                 .size(BUTTON_PRIMARY_SIZE)
                 .primary(true)
-                .label(play_label)
                 .view(tokens, Message::TogglePlay),
-            PlayerButton::new("play-skip-forward")
-                .label(next())
-                .view(tokens, Message::Next),
+            PlayerButton::new("play-skip-forward").view(tokens, Message::Next),
             space().width(Length::Fill),
-            PlayerButton::new("folder-outline")
-                .label(open_folder())
-                .view(tokens, Message::OpenMusicFolder),
+            PlayerButton::new("folder-outline").view(tokens, Message::OpenMusicFolder),
             PlayerButton::new("list")
                 .on(self.playlist_open)
-                .label(playlist())
                 .view(tokens, Message::TogglePlaylist),
         ]
         .spacing(CONTROLS_SPACING)
@@ -1514,36 +1450,6 @@ pub fn binding_message(message: Message) -> crate::services::music::Message {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::graphics::theme::Flavor;
-
-    fn tokens() -> Tokens {
-        Tokens::new(Flavor::Mocha, false)
-    }
-
-    #[test]
-    fn a_closed_panel_draws_nothing() {
-        let panel = MusicPlayerOverlay::new();
-
-        assert!(!panel.open);
-        let _: Element<'_, Message> = panel.view(tokens());
-    }
-
-    #[test]
-    fn every_control_produces_its_own_message() {
-        let panel = MusicPlayerOverlay::new()
-            .open(true)
-            .playing(true)
-            .seekable(true)
-            .playlist_open(true)
-            .tracks(vec!["one".into(), "two".into()])
-            .current_index(Some(1));
-
-        let _: Element<'_, Message> = panel.view(tokens());
-        assert_eq!(
-            panel.playlist_height(),
-            2.0 * PLAYLIST_PADDING + PLAYLIST_INSET + 2.0 * PLAYLIST_ROW_HEIGHT
-        );
-    }
 
     #[test]
     fn the_empty_playlist_keeps_its_own_height() {
@@ -1552,24 +1458,6 @@ mod tests {
         assert_eq!(
             panel.playlist_height(),
             2.0 * PLAYLIST_PADDING + PLAYLIST_EMPTY_HEIGHT
-        );
-    }
-
-    #[test]
-    fn card_and_playlist_share_the_same_width() {
-        let panel = MusicPlayerOverlay::new()
-            .open(true)
-            .playlist_open(true)
-            .window_height(600.0);
-        let tokens = tokens();
-
-        assert_eq!(
-            panel.card(tokens).as_widget().size().width,
-            Length::Fixed(CARD_WIDTH)
-        );
-        assert_eq!(
-            panel.playlist(tokens).as_widget().size().width,
-            Length::Fixed(CARD_WIDTH)
         );
     }
 

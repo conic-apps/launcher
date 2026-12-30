@@ -4,6 +4,56 @@
 
 //! Human-readable formatting shared by the screens.
 
+use chrono::{DateTime, Datelike, Local, TimeZone};
+
+/// A coarse relative-time bucket for a Unix millisecond timestamp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RelativeTime {
+    JustNow,
+    HoursAgo(i32),
+    Yesterday,
+    MonthDay { month: i32, day: i32 },
+    YearMonthDay { month: i32, day: i32, year: i32 },
+    Never,
+}
+
+/// Classifies a Unix millisecond timestamp against `now`.
+pub(crate) fn relative_time_at(timestamp: Option<u64>, now: DateTime<Local>) -> RelativeTime {
+    let Some(date) =
+        timestamp.and_then(|timestamp| Local.timestamp_millis_opt(timestamp as i64).single())
+    else {
+        return RelativeTime::Never;
+    };
+
+    if date.date_naive() == now.date_naive() {
+        let hours = (now - date).num_hours().max(0);
+        if hours < 1 {
+            return RelativeTime::JustNow;
+        }
+        return RelativeTime::HoursAgo(hours as i32);
+    }
+    if date.date_naive() == now.date_naive() - chrono::Duration::days(1) {
+        return RelativeTime::Yesterday;
+    }
+    if date.year() == now.year() {
+        return RelativeTime::MonthDay {
+            month: date.month() as i32,
+            day: date.day() as i32,
+        };
+    }
+
+    RelativeTime::YearMonthDay {
+        month: date.month() as i32,
+        day: date.day() as i32,
+        year: date.year(),
+    }
+}
+
+/// Classifies a Unix millisecond timestamp against [`Local::now`].
+pub(crate) fn relative_time(timestamp: Option<u64>) -> RelativeTime {
+    relative_time_at(timestamp, Local::now())
+}
+
 /// `value` as a byte size: 1024-based units, two decimals, a bare `B` below a
 /// kibibyte.
 pub(crate) fn bytes(value: u64) -> String {

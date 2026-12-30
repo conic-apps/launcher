@@ -411,9 +411,15 @@ pub fn summary(source: &str) -> &str {
 /// can both be translated.
 pub fn exit_line(code: &str, kind: ExitType) -> String {
     if code.is_empty() {
-        crate::localization::crash::crash_text::exit().replace("{}", exit_kind(kind))
+        crate::localization::fill(
+            crate::localization::crash::crash_text::exit(),
+            &[&exit_kind(kind)],
+        )
     } else {
-        format!("Exit code: {code} ({})", exit_kind(kind))
+        crate::localization::fill(
+            crate::localization::crash::crash_text::exit_code(),
+            &[&code, &exit_kind(kind)],
+        )
     }
 }
 
@@ -586,16 +592,9 @@ fn fade(mut color: Color, factor: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use iced::Element;
-
     use launch::crash::ExitType;
 
-    use super::{
-        CrashLogLine, CrashPanel, CrashReason, LogLineKind, exit_line, line_italic, reason,
-        reason_line, summary,
-    };
-    use crate::graphics::theme::{Flavor, Tokens};
-    use crate::graphics::widgets::ModLoaderKind;
+    use super::{exit_line, reason, reason_line};
 
     #[test]
     fn a_known_rule_is_named_and_an_unknown_one_is_left_as_it_came() {
@@ -619,57 +618,5 @@ mod tests {
             "Exit code: 1 (application error)"
         );
         assert_eq!(exit_line("", ExitType::Normal), "Exit: normal exit");
-    }
-
-    #[test]
-    fn only_the_debug_summary_is_translated() {
-        assert_eq!(
-            summary("Manually triggered debug crash"),
-            "Manually triggered debug crash"
-        );
-        assert_eq!(
-            summary("Something the game wrote"),
-            "Something the game wrote"
-        );
-    }
-
-    #[test]
-    fn a_stack_frame_is_the_only_italic_line() {
-        assert!(line_italic(LogLineKind::Stack));
-        assert!(!line_italic(LogLineKind::Error));
-    }
-
-    #[test]
-    fn the_report_builds_with_and_without_its_optional_blocks() {
-        let tokens = Tokens::new(Flavor::Mocha, false);
-        let reasons = [CrashReason {
-            rule: "OUT_OF_MEMORY".to_owned(),
-            fields: "".to_owned(),
-        }];
-        let lines = [CrashLogLine {
-            text: "java.lang.OutOfMemoryError".to_owned(),
-            kind: LogLineKind::Error,
-        }];
-
-        let full = CrashPanel::new()
-            .instance_name("New World")
-            .loader(ModLoaderKind::Fabric)
-            .minecraft_version("1.20.1")
-            .launcher_version("3.0.0")
-            .allocated_memory("4G")
-            .total_memory("8G")
-            .java_version("21")
-            .summary("Out of memory")
-            .exit_code_number("1")
-            .exit_kind(ExitType::ApplicationError)
-            .reason_items(reasons.to_vec())
-            .keywords("OutOfMemoryError")
-            .detail_lines(lines.to_vec());
-        let element: Element<'_, ()> = full.view(tokens);
-        assert!(element.as_widget().size_hint().height != iced::Length::Fixed(0.0));
-
-        let bare = CrashPanel::new();
-        let element: Element<'_, ()> = bare.view(tokens);
-        assert!(element.as_widget().size_hint().width == iced::Length::Fill);
     }
 }

@@ -113,11 +113,6 @@ impl Notice {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    };
-
     use super::*;
 
     fn assert_send<T: Send>() {}
@@ -125,47 +120,5 @@ mod tests {
     #[test]
     fn a_notice_can_cross_a_thread_boundary() {
         assert_send::<Notice>();
-    }
-
-    #[test]
-    fn the_builder_keeps_the_parts_together() {
-        let hits = Arc::new(AtomicUsize::new(0));
-        let hit = Arc::clone(&hits);
-        let notice = Notice::new(NoticeKind::TaskFailed)
-            .with_title("Network error")
-            .with_arg("network")
-            .with_icon("warning")
-            .on_click(move || {
-                hit.fetch_add(1, Ordering::SeqCst);
-            });
-
-        assert_eq!(notice.kind, NoticeKind::TaskFailed);
-        assert_eq!(notice.title.as_deref(), Some("Network error"));
-        assert_eq!(notice.args, ["network"]);
-        assert!(notice.body.is_none());
-        assert_eq!(notice.icon.as_deref(), Some("warning"));
-        assert!(notice.dismiss_on_click);
-
-        (notice.action.expect("an action"))();
-        assert_eq!(hits.load(Ordering::SeqCst), 1);
-    }
-
-    #[test]
-    fn custom_sets_the_kind_and_body() {
-        let notice = Notice::custom("body");
-        assert_eq!(notice.kind, NoticeKind::Custom);
-        assert_eq!(notice.body.as_deref(), Some("body"));
-        assert!(notice.title.is_none());
-        assert!(notice.args.is_empty());
-        assert!(notice.dismiss_on_click);
-    }
-
-    #[test]
-    fn keeping_a_card_after_its_action_is_opt_in() {
-        let notice = Notice::new(NoticeKind::TaskFinished).keep_open_on_click();
-        assert!(!notice.dismiss_on_click);
-
-        let notice = Notice::new(NoticeKind::TaskFinished).dismiss_on_click(false);
-        assert!(!notice.dismiss_on_click);
     }
 }

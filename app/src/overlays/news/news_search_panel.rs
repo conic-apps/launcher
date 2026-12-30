@@ -45,7 +45,6 @@ const ROWS_SPACING: f32 = 8.0;
 const CHIP_HEIGHT: f32 = 20.0;
 const CHIP_PADDING_X: f32 = 8.0;
 const CHIP_SIZE: f32 = 12.0;
-const CHIP_RADIUS: f32 = 999.0;
 const CHIP_SPACING: f32 = 6.0;
 const ROW_SPACING: f32 = 10.0;
 
@@ -122,7 +121,6 @@ pub struct NewsFilterRow<'a, Message> {
     tokens: Tokens,
     row_key: FilterRow,
     chips: &'a [NewsChip],
-    row_height: f32,
     /// The width the chips wrap inside. Zero draws them on one line, which is
     /// what a caller that never set it gets.
     available_width: f32,
@@ -136,14 +134,8 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
             row_key,
             chips: &[],
             available_width: 0.0,
-            row_height: CHIP_HEIGHT,
             on_clicked: None,
         }
-    }
-
-    pub fn row_key(mut self, row_key: FilterRow) -> Self {
-        self.row_key = row_key;
-        self
     }
 
     pub fn chips(mut self, chips: &'a [NewsChip]) -> Self {
@@ -154,11 +146,6 @@ impl<'a, Message> NewsFilterRow<'a, Message> {
     /// The width the chips wrap inside. Zero keeps them on one line.
     pub fn available_width(mut self, available_width: f32) -> Self {
         self.available_width = available_width;
-        self
-    }
-
-    pub fn row_height(mut self, row_height: f32) -> Self {
-        self.row_height = row_height;
         self
     }
 
@@ -344,13 +331,6 @@ impl<'a, Message> NewsSearchPanel<'a, Message> {
         self
     }
 
-    pub fn row_heights(mut self, type_height: f32, year_height: f32, month_height: f32) -> Self {
-        self.type_row = self.type_row.row_height(type_height);
-        self.year_row = self.year_row.row_height(year_height);
-        self.month_row = self.month_row.row_height(month_height);
-        self
-    }
-
     /// The chip-clicked callback.
     pub fn on_chip_clicked(mut self, on_clicked: impl Fn(FilterRow, &str) -> Message + 'a) -> Self
     where
@@ -502,45 +482,4 @@ fn field_style(tokens: Tokens, status: text_input::Status) -> text_input::Style 
 fn fade(mut color: Color, alpha: f32) -> Color {
     color.a = alpha;
     color
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Message {
-    Input(String),
-    Search,
-    /// A filter chip was pressed.
-    ChipClicked {
-        row: FilterRow,
-        value: String,
-    },
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length};
-
-    use super::{FilterRow, Message, NewsChip, NewsFilterRow, NewsSearchPanel};
-    use crate::graphics::theme::Tokens;
-
-    #[test]
-    fn the_search_panel_keeps_its_gap_below_the_fill() {
-        let panel = NewsSearchPanel::new(Tokens::default());
-        let view: Element<'_, Message> = panel.view();
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// A row reports the key it was built with, whatever its label says.
-    #[test]
-    fn a_row_reports_its_own_key_with_the_chip_value() {
-        let chips = [NewsChip::new("2024", "2024")];
-        let row = NewsFilterRow::<Message>::new(Tokens::default(), FilterRow::Year)
-            .chips(&chips)
-            .on_clicked(|row, value| Message::ChipClicked {
-                row,
-                value: value.to_owned(),
-            });
-
-        assert_eq!(row.row_key, FilterRow::Year);
-    }
 }

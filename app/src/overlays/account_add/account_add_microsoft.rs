@@ -11,10 +11,10 @@ use iced::widget::{Space, column, container, rich_text, row, span, text};
 use iced::{Border, Color, Element, Font, Length, Padding, alignment, font};
 
 use crate::graphics::theme::Tokens;
+use crate::graphics::widgets::PressableFill;
 use crate::graphics::widgets::containers::slide_transition::{Direction, Phase, SlideTransition};
 use crate::graphics::widgets::controls::loading::Loading;
 use crate::graphics::widgets::controls::tooltip::TooltipArea;
-use crate::overlays::pressable_fill::PressableFill;
 
 const PARAGRAPH_SIZE: f32 = 13.5;
 const PARAGRAPH_ALPHA: f32 = 0.9;
@@ -46,18 +46,7 @@ pub enum MicrosoftView {
     Error,
 }
 
-/// The login step a progress event reports.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum LoginProgress {
-    Prepare,
-    RequestDeviceCode,
-    RedeemAccessToken,
-    XboxAuthenticate,
-    XstsAuthenticate,
-    MinecraftAuthenticate,
-    GetProfile,
-    SaveAccount,
-}
+pub use crate::services::account_add::LoginProgress;
 
 /// A link in one of the Microsoft sign-in paragraphs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,17 +66,6 @@ pub enum Message {
     Link(Link),
     /// The device code was clicked, so the code is on the clipboard.
     CopyCode,
-}
-
-/// The direction a swap to `view` slides in from: later states enter from the
-/// left, the first state from the right.
-pub fn direction_for(view: MicrosoftView) -> Direction {
-    match view {
-        MicrosoftView::Processing | MicrosoftView::Error | MicrosoftView::DeviceCode => {
-            Direction::Left
-        }
-        MicrosoftView::Waiting | MicrosoftView::AuthCode => Direction::Right,
-    }
 }
 
 fn progress_text(progress: Option<LoginProgress>) -> &'static str {
@@ -167,17 +145,6 @@ impl<'a> AccountAddMicrosoft<'a> {
     /// The mounted screen rather than the one the state asks for.
     pub fn shown(mut self, shown: MicrosoftView) -> Self {
         self.shown = shown;
-        self
-    }
-
-    pub fn phase(mut self, phase: Phase) -> Self {
-        self.phase = phase;
-        self
-    }
-
-    /// The slide direction, fixed when the swap starts.
-    pub fn direction(mut self, direction: Direction) -> Self {
-        self.direction = direction;
         self
     }
 
@@ -456,8 +423,7 @@ fn fade(mut color: Color, alpha: f32) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use super::{MicrosoftView, countdown_text, direction_for};
-    use crate::graphics::widgets::containers::slide_transition::Direction;
+    use super::countdown_text;
 
     /// The minutes are floored rather than truncated, so they agree with a
     /// floating-point division's remainder.
@@ -467,14 +433,5 @@ mod tests {
         assert_eq!(countdown_text(59), "59 sec");
         assert_eq!(countdown_text(60), "1 min 0 sec");
         assert_eq!(countdown_text(125), "2 min 5 sec");
-    }
-
-    #[test]
-    fn the_later_states_come_from_the_left() {
-        assert_eq!(direction_for(MicrosoftView::Error), Direction::Left);
-        assert_eq!(direction_for(MicrosoftView::Processing), Direction::Left);
-        assert_eq!(direction_for(MicrosoftView::DeviceCode), Direction::Left);
-        assert_eq!(direction_for(MicrosoftView::Waiting), Direction::Right);
-        assert_eq!(direction_for(MicrosoftView::AuthCode), Direction::Right);
     }
 }

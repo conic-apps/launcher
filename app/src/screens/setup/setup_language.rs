@@ -16,8 +16,10 @@ use iced::{Color, Element, Length, Padding};
 
 use crate::graphics::Tokens;
 
-use super::pointer_fill::{Durations, PointerFill, centred};
 use super::wizard_text::{WizardMessage, WizardTitle};
+use crate::graphics::widgets::controls::pressable_fill::{
+    FillDurations as Durations, PressableFill, centred,
+};
 
 const TILE_HEIGHT: f32 = 42.0;
 const TILE_RADIUS: f32 = 8.0;
@@ -83,17 +85,6 @@ impl<'a> LanguageButton<'a> {
         }
     }
 
-    /// The catalogue this tile picks.
-    pub fn code(mut self, code: &'a str) -> Self {
-        self.code = code;
-        self
-    }
-
-    pub fn label(mut self, label: &'a str) -> Self {
-        self.label = label;
-        self
-    }
-
     /// The column width the grid worked out for this tile.
     pub fn track_width(mut self, track_width: f32) -> Self {
         self.track_width = track_width;
@@ -109,7 +100,7 @@ impl<'a> LanguageButton<'a> {
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
         // Selection first, then press, then hover, so a selected tile never
         // shows a pointer state.
-        let fill = PointerFill::new(centred(
+        let fill = PressableFill::new(centred(
             text(self.label)
                 .size(TILE_FONT_SIZE)
                 .font(tokens.body_font())
@@ -158,13 +149,6 @@ pub struct SetupLanguage<'a> {
 impl<'a> SetupLanguage<'a> {
     pub fn new(language: &'a str) -> Self {
         Self { language }
-    }
-
-    /// The catalogue in effect, which one tile shows as selected.
-    #[allow(dead_code)] // `new` already takes it; the setter is for a live change
-    pub fn language(mut self, language: &'a str) -> Self {
-        self.language = language;
-        self
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {

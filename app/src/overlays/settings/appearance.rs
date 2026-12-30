@@ -57,11 +57,6 @@ impl<'a> SettingsAppearance<'a> {
         }
     }
 
-    pub fn config(mut self, config: AppearanceConfig<'a>) -> Self {
-        self.config = config;
-        self
-    }
-
     /// The four theme previews, in [`theme_row::THEMES`] order.
     pub fn previews(mut self, previews: [Option<image::Handle>; 4]) -> Self {
         self.previews = previews;
@@ -188,52 +183,5 @@ impl From<theme_row::Message> for Message {
         match message {
             theme_row::Message::Chosen(theme) => Self::Theme(theme),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length};
-
-    use super::{AppearanceConfig, Message, SettingsAppearance};
-    use crate::graphics::theme::{Flavor, Tokens};
-
-    fn appearance(background_image: &'static str) -> SettingsAppearance<'static> {
-        SettingsAppearance::new(AppearanceConfig {
-            theme_follow_system: false,
-            selected_theme: Flavor::Mocha,
-            background_image,
-            background_darkness: 40,
-            background_camera_move: true,
-            background_parallax: false,
-            software_only: false,
-        })
-    }
-
-    /// The section is a full-width block, so the drawer's column measures it.
-    #[test]
-    fn the_section_fills_its_width() {
-        let appearance = appearance("");
-        let section: Element<'_, Message> = appearance.view(Tokens::default());
-
-        assert_eq!(section.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// With a background image the remove button and the dim row appear; the
-    /// section still builds.
-    #[test]
-    fn a_chosen_background_reveals_the_dim_row() {
-        let appearance = appearance("/tmp/background.png");
-        let section: Element<'_, Message> = appearance.view(Tokens::default());
-
-        assert_eq!(section.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// A tile's choice is re-emitted as the section's own theme message.
-    #[test]
-    fn a_chosen_tile_becomes_the_theme_message() {
-        let message: Message = super::theme_row::Message::Chosen(Flavor::Latte).into();
-
-        assert_eq!(message, Message::Theme(Flavor::Latte));
     }
 }

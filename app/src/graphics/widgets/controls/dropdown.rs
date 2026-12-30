@@ -15,7 +15,7 @@ use std::rc::Rc;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::svg::{Renderer as _, Svg as SvgImage};
+use iced::advanced::svg::Svg as SvgImage;
 use iced::advanced::text::Wrapping;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Shell, Widget};
@@ -89,7 +89,6 @@ pub struct DropdownSelect<'a, Message> {
     tokens: Tokens,
     options: &'a [DropdownOption],
     placeholder: &'a str,
-    select_width: f32,
     value: &'a str,
     opened: bool,
     on_action: Rc<dyn Fn(DropdownAction) -> Message + 'a>,
@@ -107,7 +106,6 @@ impl<'a, Message> DropdownSelect<'a, Message> {
             tokens,
             options,
             placeholder: "",
-            select_width: SELECT_WIDTH,
             value: "",
             opened: false,
             on_action: Rc::new(on_action),
@@ -118,12 +116,6 @@ impl<'a, Message> DropdownSelect<'a, Message> {
     /// follow-system placeholder value.
     pub fn placeholder(mut self, placeholder: &'a str) -> Self {
         self.placeholder = placeholder;
-        self
-    }
-
-    /// The field width.
-    pub fn select_width(mut self, width: f32) -> Self {
-        self.select_width = width;
         self
     }
 
@@ -182,7 +174,7 @@ impl<'a, Message> DropdownSelect<'a, Message> {
 
         DropdownTrigger::field(
             tokens,
-            Length::Fixed(self.select_width),
+            Length::Fixed(SELECT_WIDTH),
             HEIGHT,
             self.opened,
             content,
@@ -695,32 +687,5 @@ fn mix(from: Color, to: Color, t: f32) -> Color {
         g: from.g + (to.g - from.g) * t,
         b: from.b + (to.b - from.b) * t,
         a: from.a + (to.a - from.a) * t,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length, Theme};
-
-    use super::{DropdownOption, DropdownSelect};
-    use crate::graphics::Tokens;
-
-    #[test]
-    fn the_field_is_as_wide_as_its_property_asks() {
-        let element: Element<'_, (), Theme, iced::Renderer> =
-            DropdownSelect::new(Tokens::default(), &[], |_| ()).view();
-
-        assert_eq!(element.as_widget().size_hint().width, Length::Fixed(240.0));
-    }
-
-    #[test]
-    fn an_option_shows_its_label_not_its_key() {
-        let option = DropdownOption {
-            key: "zh_TW".to_owned(),
-            label: "繁體中文".to_owned(),
-            icon: String::new(),
-        };
-
-        assert_eq!(option.to_string(), "繁體中文");
     }
 }

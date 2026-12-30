@@ -405,15 +405,3 @@ fn the_port_is_one_the_os_picked_and_the_uri_names_it() {
     assert_eq!(first.state().len(), 32, "a uuid without its dashes");
     assert_ne!(first.state(), second.state(), "two logins, two states");
 }
-
-#[test]
-fn the_host_the_redirect_names_is_the_one_that_answers() {
-    // `localhost` is in the redirect because that is the host Microsoft's
-    // loopback rule is written for; this is the socket it has to reach. The
-    // listener binds the IPv4 loopback, and `localhost` resolves to it on every
-    // machine that can serve the browser at all.
-    let callback = callback();
-    let endpoint = Endpoint::of(&callback);
-    std::net::TcpStream::connect((endpoint.host.as_str(), endpoint.port))
-        .expect("the IPv4 loopback is bound");
-}

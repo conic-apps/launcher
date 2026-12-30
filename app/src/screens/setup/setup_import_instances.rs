@@ -16,8 +16,10 @@ use iced::{Color, Element, Length};
 
 use crate::graphics::Tokens;
 
-use super::pointer_fill::{Durations, PointerFill, centred};
 use super::wizard_text::{WizardMessage, WizardTitle};
+use crate::graphics::widgets::controls::pressable_fill::{
+    FillDurations as Durations, PressableFill, centred,
+};
 
 /// The button's box, radius and the wash it layers over its fill.
 const BUTTON_WIDTH: f32 = 240.0;
@@ -61,11 +63,6 @@ impl<'a> ImportButton<'a> {
         }
     }
 
-    pub fn text(mut self, text: &'a str) -> Self {
-        self.text = text;
-        self
-    }
-
     /// Paints the button red, over the lavender.
     pub fn error(mut self, error: bool) -> Self {
         self.error = error;
@@ -91,7 +88,7 @@ impl<'a> ImportButton<'a> {
             tokens.lavender
         };
 
-        let mut button = PointerFill::new(centred(
+        let mut button = PressableFill::new(centred(
             iced::widget::text(self.text)
                 .size(LABEL_SIZE)
                 .font(tokens.body_font())

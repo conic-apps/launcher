@@ -5,7 +5,7 @@
 //! One glyph from the icon set, drawn as a cached vector image.
 
 use iced::widget::{Space, svg};
-use iced::{Color, ContentFit, Element, Length, Size, Theme};
+use iced::{Color, ContentFit, Element, Length, Theme};
 
 use crate::graphics::icons;
 use crate::graphics::theme::Tokens;
@@ -91,11 +91,6 @@ impl<'a, Message> AppIcon<'a, Message> {
     }
 }
 
-/// The size an icon is drawn at, for callers that need to lay it out twice.
-pub fn icon_size(size: f32) -> Size {
-    Size::new(size, size)
-}
-
 fn opaque(mut color: Color, alpha: f32) -> Color {
     color.a *= alpha;
     color
@@ -107,25 +102,5 @@ where
 {
     fn from(icon: AppIcon<'a, Message>) -> Self {
         icon.view()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::AppIcon;
-    use crate::graphics::Tokens;
-    use iced::Length;
-
-    /// The box an icon asks for is its `size`, whatever the parent gives it: the
-    /// glyph is drawn at `size` inside the box it is handed, so a tight parent can
-    /// stretch the box without stretching the picture.
-    #[test]
-    fn an_icon_asks_for_its_own_size() {
-        let view: iced::Element<'_, ()> = AppIcon::new(Tokens::default(), "settings")
-            .size(18.0)
-            .view();
-
-        assert_eq!(view.as_widget().size_hint().width, Length::Fixed(18.0));
-        assert_eq!(view.as_widget().size_hint().height, Length::Fixed(18.0));
     }
 }

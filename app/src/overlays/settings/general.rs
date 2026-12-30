@@ -77,17 +77,6 @@ mod tables {
         })
     }
 
-    pub(super) fn language_keys() -> &'static [String] {
-        static TABLE: OnceLock<Vec<String>> = OnceLock::new();
-
-        TABLE.get_or_init(|| {
-            LANGUAGE_KEYS
-                .iter()
-                .map(|(key, _)| (*key).to_owned())
-                .collect()
-        })
-    }
-
     pub(super) fn channels() -> &'static [String] {
         static TABLE: OnceLock<Vec<String>> = OnceLock::new();
 
@@ -126,12 +115,10 @@ pub fn language_options() -> &'static [DropdownOption] {
 /// The general section of the settings drawer.
 pub struct SettingsGeneral<'a> {
     config: GeneralConfig<'a>,
-    /// The four tables, materialised once and held as `'static` slices: a `view`
+    /// The three tables, materialised once and held as `'static` slices: a `view`
     /// must borrow the tables and not the section, or a caller that builds a
     /// section per frame cannot mount what it returns.
     languages: &'static [DropdownOption],
-    #[allow(dead_code)] // the language step owns the tiles; this is the drawer's copy
-    language_keys: &'static [String],
     channels: &'static [String],
     channel_names: &'static [String],
     language_open: bool,
@@ -142,16 +129,10 @@ impl<'a> SettingsGeneral<'a> {
         Self {
             config,
             languages: tables::languages(),
-            language_keys: tables::language_keys(),
             channels: tables::channels(),
             channel_names: tables::channel_names(),
             language_open: false,
         }
-    }
-
-    pub fn config(mut self, config: GeneralConfig<'a>) -> Self {
-        self.config = config;
-        self
     }
 
     /// Whether the app-root dropdown currently belongs to the language field,
@@ -259,17 +240,6 @@ pub enum DataRoot {
     Instances,
 }
 
-impl DataRoot {
-    /// The lower-case key naming the root.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Launcher => "launcher",
-            Self::Minecraft => "minecraft",
-            Self::Instances => "instances",
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
     /// The new language key.
@@ -289,56 +259,4 @@ fn stable() -> &'static str {
 }
 fn beta() -> &'static str {
     crate::localization::settings::general::beta()
-}
-
-#[cfg(test)]
-mod tests {
-    use iced::{Element, Length};
-
-    use super::{DataRoot, GeneralConfig, Message, SettingsGeneral};
-    use crate::graphics::theme::Tokens;
-
-    fn general() -> SettingsGeneral<'static> {
-        SettingsGeneral::new(GeneralConfig {
-            language: "zh_cn",
-            update_self_updating: true,
-            auto_update: true,
-            update_channel: config::UpdateChannel::Beta,
-            launcher_location: "/tmp/launcher",
-            minecraft_location: "/tmp/minecraft",
-            instances_location: "/tmp/instances",
-        })
-    }
-
-    /// The section is a full-width block, so the drawer's column measures it.
-    #[test]
-    fn the_section_fills_its_width() {
-        let general = general();
-        let section: Element<'_, Message> = general.view(Tokens::default());
-
-        assert_eq!(section.as_widget().size_hint().width, Length::Fill);
-    }
-
-    /// The language keys are the ones the config stores.
-    #[test]
-    fn the_language_options_are_the_config_keys() {
-        let section = general();
-        let keys: Vec<&str> = section
-            .languages
-            .iter()
-            .map(|option| option.key.as_str())
-            .collect();
-
-        assert_eq!(keys[0], "en_us");
-        assert_eq!(keys[11], "pl_pl");
-        assert_eq!(section.languages.len(), 12);
-    }
-
-    /// A data root names itself.
-    #[test]
-    fn a_data_root_names_itself() {
-        assert_eq!(DataRoot::Launcher.as_str(), "launcher");
-        assert_eq!(DataRoot::Minecraft.as_str(), "minecraft");
-        assert_eq!(DataRoot::Instances.as_str(), "instances");
-    }
 }
