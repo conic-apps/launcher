@@ -7,6 +7,7 @@
 #
 # Usage:
 #   packaging/freebsd/package.sh
+#   packaging/freebsd/package.sh --target x86_64-unknown-freebsd
 #
 # Outputs land in `<target-dir>/package/`.
 
@@ -28,8 +29,36 @@ step() {
     printf '\n==> %s\n' "$*"
 }
 
-[ "$(uname -s)" = "FreeBSD" ] ||
-    die "FreeBSD packages must be built on FreeBSD (this host is $(uname -s))"
+CARGO_TARGET=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --target)
+            [ $# -ge 2 ] || die "--target requires a Rust target triple"
+            CARGO_TARGET="$2"
+            shift 2
+            ;;
+        *)
+            die "unknown argument '$1' (expected: --target <triple>)"
+            ;;
+    esac
+done
+
+if [ -n "$CARGO_TARGET" ]; then
+    case "$CARGO_TARGET" in
+        x86_64-*-freebsd*) ARCH="amd64" ;;
+        aarch64-*-freebsd*) ARCH="arm64" ;;
+        *) die "unsupported FreeBSD target '$CARGO_TARGET'" ;;
+    esac
+else
+    [ "$(uname -s)" = "FreeBSD" ] ||
+        die "FreeBSD packages must be built on FreeBSD unless --target is given (this host is $(uname -s))"
+    MACHINE="$(uname -m)"
+    case "$MACHINE" in
+        amd64 | x86_64) ARCH="amd64" ;;
+        arm64 | aarch64) ARCH="arm64" ;;
+        *) die "unsupported FreeBSD architecture '$MACHINE'" ;;
+    esac
+fi
 
 metadata="$(cargo metadata --no-deps --format-version 1)"
 TARGET_DIR="$(printf '%s' "$metadata" |
@@ -40,20 +69,17 @@ VERSION="$(printf '%s' "$metadata" |
 [ -n "$TARGET_DIR" ] || die "could not read target_directory from cargo metadata"
 [ -n "$VERSION" ] || die "could not read the version of $CRATE from cargo metadata"
 
-MACHINE="$(uname -m)"
-case "$MACHINE" in
-    amd64 | x86_64) ARCH="amd64" ;;
-    arm64 | aarch64) ARCH="arm64" ;;
-    *) die "unsupported FreeBSD architecture '$MACHINE'" ;;
-esac
-
 OUT="$TARGET_DIR/package"
 mkdir -p "$OUT"
 
 step "Building $CRATE $VERSION for FreeBSD ($ARCH)"
-cargo build --release --verbose --locked -p "$CRATE"
-
-BIN="$TARGET_DIR/release/$CRATE"
+if [ -n "$CARGO_TARGET" ]; then
+    cargo build --release --verbose --locked -p "$CRATE" --target "$CARGO_TARGET"
+    BIN="$TARGET_DIR/$CARGO_TARGET/release/$CRATE"
+else
+    cargo build --release --verbose --locked -p "$CRATE"
+    BIN="$TARGET_DIR/release/$CRATE"
+fi
 [ -f "$BIN" ] || die "$BIN was not produced"
 
 step "Building FreeBSD portable tarball"
@@ -75,7 +101,8 @@ ls -lh "$TARBALL"
 
 if [ -n "${CONIC_UPDATE_SIGNING_KEY:-}" ]; then
     step "Signing FreeBSD portable tarball"
-    cargo run --release --locked -p update-sign -- "$TARBALL" ||
+    env -u PKG_CONFIG_ALLOW_CROSS -u PKG_CONFIG_SYSROOT_DIR -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_PATH \
+        cargo run --release --locked -p update-sign -- "$TARBALL" ||
         die "failed to sign FreeBSD portable tarball"
 else
     printf '    CONIC_UPDATE_SIGNING_KEY is unset; the tarball is unsigned.\n'

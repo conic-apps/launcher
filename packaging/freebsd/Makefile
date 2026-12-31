@@ -10,7 +10,8 @@ LICENSE=	GPLv3
 LICENSE_FILE=	${WRKSRC}/LICENSE
 
 BUILD_DEPENDS=	pkgconf>0:devel/pkgconf
-LIB_DEPENDS=	libfontconfig.so:x11-fonts/fontconfig
+LIB_DEPENDS=	libasound.so:audio/alsa-lib \
+		libfontconfig.so:x11-fonts/fontconfig
 RUN_DEPENDS=	ca_root_nss>0:security/ca_root_nss \
 		glfw>0:graphics/glfw \
 		libxkbcommon>0:x11/libxkbcommon \

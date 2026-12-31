@@ -280,34 +280,107 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: "ubuntu-24.04"
-            arch: "amd64"
-            vm_arch: ""
-          - platform: "ubuntu-24.04-arm"
-            arch: "arm64"
-            vm_arch: "aarch64"
-    runs-on: ${{ matrix.platform }}
+          - arch: "amd64"
+            freebsd_arch: "amd64"
+            pkg_arch: "amd64"
+            target: "x86_64-unknown-freebsd"
+            clang_target: "x86_64-unknown-freebsd14.4"
+          - arch: "arm64"
+            freebsd_arch: "arm64"
+            pkg_arch: "aarch64"
+            target: "aarch64-unknown-freebsd"
+            clang_target: "aarch64-unknown-freebsd14.4"
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
 
-      - name: Build FreeBSD portable tarball in FreeBSD 14.2 VM
-        uses: vmactions/freebsd-vm@v1
+      # Cross-compile against the FreeBSD 14.4 base sysroot plus `alsa-lib`
+      # (required by `alsa-sys` / `cpal`): `vmactions/freebsd-vm` on arm64
+      # runners has no KVM and falls back to software QEMU TCG, which cannot
+      # complete an LTO release build within a reasonable time.
+      - name: Install FreeBSD cross-build toolchain and sysroot
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld llvm pkg-config ca-certificates xz-utils zstd
+          sudo mkdir -p /opt/freebsd-sysroot
+          curl -fsSL "https://download.freebsd.org/releases/${{ matrix.freebsd_arch }}/14.4-RELEASE/base.txz" \
+            | sudo tar -xJf - -C /opt/freebsd-sysroot ./usr/include ./usr/lib ./lib
+          pkg_base="https://pkg.freebsd.org/FreeBSD:14:${{ matrix.pkg_arch }}/latest"
+          alsa_path="$(
+            curl -fsSL "$pkg_base/packagesite.pkg" \
+              | tar --zstd -xOf - packagesite.yaml \
+              | python3 -c 'import json, sys
+          for line in sys.stdin:
+              entry = json.loads(line)
+              if entry.get("name") == "alsa-lib":
+                  print(entry["repopath"])
+                  break
+          '
+          )"
+          test -n "$alsa_path" || { echo "alsa-lib not found in $pkg_base/packagesite.pkg" >&2; exit 1; }
+          echo "Downloading $pkg_base/$alsa_path"
+          curl -fsSL "$pkg_base/$alsa_path" \
+            | sudo tar --zstd -xf - -C /opt/freebsd-sysroot --exclude='+*'
+          sudo python3 - <<'PY'
+          import os, pathlib
+          root = pathlib.Path("/opt/freebsd-sysroot")
+          for base in (root / "usr" / "lib", root / "usr" / "local" / "lib"):
+              if not base.exists():
+                  continue
+              for link in base.rglob("*"):
+                  if link.is_symlink():
+                      target = os.readlink(link)
+                      if target.startswith("/"):
+                          abs_target = root / target.lstrip("/")
+                          rel = os.path.relpath(abs_target, link.parent)
+                          link.unlink()
+                          link.symlink_to(rel)
+          PY
+          PKG_CONFIG_ALLOW_CROSS=1 \
+            PKG_CONFIG_SYSROOT_DIR=/opt/freebsd-sysroot \
+            PKG_CONFIG_LIBDIR=/opt/freebsd-sysroot/usr/local/libdata/pkgconfig \
+            pkg-config --libs --cflags alsa
+          sudo tee /usr/local/bin/freebsd-cc >/dev/null <<'SH'
+          #!/bin/sh
+          exec clang --target=${{ matrix.clang_target }} --sysroot=/opt/freebsd-sysroot -fuse-ld=lld "$@"
+          SH
+          sudo tee /usr/local/bin/freebsd-cxx >/dev/null <<'SH'
+          #!/bin/sh
+          exec clang++ --target=${{ matrix.clang_target }} --sysroot=/opt/freebsd-sysroot -fuse-ld=lld "$@"
+          SH
+          sudo chmod +x /usr/local/bin/freebsd-cc /usr/local/bin/freebsd-cxx
+
+      - name: install Rust stable with FreeBSD target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Build FreeBSD portable tarball
         env:
+          PKG_CONFIG_ALLOW_CROSS: "1"
+          PKG_CONFIG_SYSROOT_DIR: /opt/freebsd-sysroot
+          PKG_CONFIG_LIBDIR: /opt/freebsd-sysroot/usr/local/libdata/pkgconfig
+          CARGO_TARGET_X86_64_UNKNOWN_FREEBSD_LINKER: freebsd-cc
+          CARGO_TARGET_AARCH64_UNKNOWN_FREEBSD_LINKER: freebsd-cc
+          CC_x86_64_unknown_freebsd: freebsd-cc
+          CXX_x86_64_unknown_freebsd: freebsd-cxx
+          AR_x86_64_unknown_freebsd: llvm-ar
+          CC_aarch64_unknown_freebsd: freebsd-cc
+          CXX_aarch64_unknown_freebsd: freebsd-cxx
+          AR_aarch64_unknown_freebsd: llvm-ar
           CONIC_UPDATE_SIGNING_KEY: ${{ secrets.CONIC_UPDATE_SIGNING_KEY }}
           CONIC_UPDATE_SIGNING_KEY_PASSWORD: ${{ secrets.CONIC_UPDATE_SIGNING_KEY_PASSWORD }}
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
           BUILD_API_KEY: ${{ secrets.BUILD_API_KEY }}
-        with:
-          release: "14.2"
-          arch: ${{ matrix.vm_arch }}
-          envs: CONIC_UPDATE_SIGNING_KEY CONIC_UPDATE_SIGNING_KEY_PASSWORD CURSEFORGE_API_KEY BUILD_API_KEY
-          mem: 8G
-          prepare: |
-            pkg install -y rust pkgconf fontconfig vulkan-loader libxkbcommon wayland libX11 libxcb libXcursor libXi libXrender ca_root_nss
-          run: |
-            sh packaging/freebsd/package.sh
+        run: sh packaging/freebsd/package.sh --target "${{ matrix.target }}"
 
       - name: Upload FreeBSD bundle
         uses: actions/upload-artifact@v7

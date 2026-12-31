@@ -103,7 +103,7 @@ jobs:
           release: "14.2"
           mem: 6G
           prepare: |
-            pkg install -y rust pkgconf fontconfig vulkan-loader libxkbcommon wayland libX11 libxcb libXcursor libXi libXrender
+            pkg install -y rust pkgconf alsa-lib fontconfig vulkan-loader libxkbcommon wayland libX11 libxcb libXcursor libXi libXrender
           run: |
             cargo clippy --workspace --all-targets -- -D warnings
             cargo test --workspace --verbose --all-targets

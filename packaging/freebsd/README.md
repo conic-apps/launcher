@@ -7,7 +7,7 @@ Supports **FreeBSD 14.x+** on **`amd64` (`x86_64`)** and **`arm64` (`aarch64`)**
 Install via `pkg`:
 
 ```sh
-pkg install rust pkgconf fontconfig vulkan-loader libxkbcommon wayland \
+pkg install rust pkgconf alsa-lib fontconfig vulkan-loader libxkbcommon wayland \
     libX11 libxcb libXcursor libXi libXrender xdg-utils ca_root_nss \
     glfw openal-soft openjdk21
 ```
