@@ -578,8 +578,8 @@ mod tests {
         assert_eq!(
             paths,
             vec![
-                "org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar",
-                "org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3-natives-freebsd.jar",
+                "org/lwjgl/lwjgl-openal/3.3.6/lwjgl-openal-3.3.6.jar",
+                "org/lwjgl/lwjgl-openal/3.3.6/lwjgl-openal-3.3.6-natives-freebsd.jar",
                 "com/mojang/text2speech/1.16.7/text2speech-1.16.7.jar",
             ]
         );
@@ -615,8 +615,12 @@ mod tests {
                 .unwrap();
         assert_eq!(resolved.len(), 2);
         assert_eq!(
+            common(&resolved[0]).url,
+            "https://repo1.maven.org/maven2/org/lwjgl/lwjgl/3.3.6/lwjgl-3.3.6.jar"
+        );
+        assert_eq!(
             common(&resolved[1]).url,
-            "https://maven.conicmc.app/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-freebsd-arm64.jar"
+            "https://maven.conicmc.app/org/lwjgl/lwjgl/3.3.6/lwjgl-3.3.6-natives-freebsd-arm64.jar"
         );
     }
 

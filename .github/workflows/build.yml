@@ -274,10 +274,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: "ubuntu-22.04"
+          - platform: "ubuntu-24.04"
             arch: "amd64"
-            vm_arch: "x86-64"
-          - platform: "ubuntu-22.04-arm"
+            vm_arch: ""
+          - platform: "ubuntu-24.04-arm"
             arch: "arm64"
             vm_arch: "aarch64"
     runs-on: ${{ matrix.platform }}
@@ -296,6 +296,7 @@ jobs:
         with:
           release: "14.2"
           arch: ${{ matrix.vm_arch }}
+          envs: CONIC_UPDATE_SIGNING_KEY CONIC_UPDATE_SIGNING_KEY_PASSWORD CURSEFORGE_API_KEY BUILD_API_KEY
           mem: 8G
           prepare: |
             pkg install -y rust pkgconf fontconfig vulkan-loader libxkbcommon wayland libX11 libxcb libXcursor libXi libXrender ca_root_nss

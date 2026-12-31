@@ -59,8 +59,8 @@
     "freebsd-x64": {
       "lwjgl3": {
         "classifier": "natives-freebsd",
-        "minSupportedVersion": "3.3.2",
-        "upgradeVersion": "3.3.3",
+        "minSupportedVersion": "3.3.4",
+        "upgradeVersion": "3.3.6",
         "commonMavenBaseUrl": "https://repo1.maven.org/maven2/",
         "nativeMavenBaseUrl": "https://repo1.maven.org/maven2/",
         "artifacts": {}
@@ -86,8 +86,8 @@
     "freebsd-arm64": {
       "lwjgl3": {
         "classifier": "natives-freebsd-arm64",
-        "minSupportedVersion": "3.3.3",
-        "upgradeVersion": "3.3.3",
+        "minSupportedVersion": "3.3.6",
+        "upgradeVersion": "3.3.6",
         "commonMavenBaseUrl": "https://repo1.maven.org/maven2/",
         "nativeMavenBaseUrl": "https://maven.conicmc.app/",
         "artifacts": {}
