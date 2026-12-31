@@ -336,10 +336,8 @@ where
                 state.pressed = false;
                 shell.request_redraw();
             }
-            Event::Window(window::Event::RedrawRequested(now)) => {
-                if state.advance(*now) {
-                    shell.request_redraw();
-                }
+            Event::Window(window::Event::RedrawRequested(now)) if state.advance(*now) => {
+                shell.request_redraw();
             }
             _ => {}
         }
@@ -700,10 +698,8 @@ where
             Event::Window(window::Event::Unfocused) if state.pressed => {
                 state.pressed = false;
             }
-            Event::Window(window::Event::RedrawRequested(now)) => {
-                if state.advance(*now) {
-                    shell.request_redraw();
-                }
+            Event::Window(window::Event::RedrawRequested(now)) if state.advance(*now) => {
+                shell.request_redraw();
             }
             _ => {}
         }
