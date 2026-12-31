@@ -320,10 +320,15 @@ impl Lwjgl3Patch {
     /// Resolves the LWJGL 3 version to use given the version declared in
     /// `version.json`.
     pub(crate) fn target_version<'a>(&'a self, declared: &'a str) -> &'a str {
-        if version_lt(declared, &self.min_supported_version) {
+        // Mojang occasionally publishes repackaged LWJGL artifacts with a
+        // `-mojang-...` suffix (e.g. `3.4.3-mojang-2.15.0`) that only exist on
+        // libraries.minecraft.net for mainstream platforms. Strip the suffix so
+        // Maven Central and custom native repos resolve the upstream release.
+        let normalized = declared.split("-mojang").next().unwrap_or(declared);
+        if version_lt(normalized, &self.min_supported_version) {
             &self.upgrade_version
         } else {
-            declared
+            normalized
         }
     }
 
@@ -429,5 +434,17 @@ mod tests {
         let native =
             MavenCoord::parse("org.lwjgl:lwjgl-glfw:3.3.3:natives-linux").expect("native coord");
         assert_eq!(native.classifier, Some("natives-linux"));
+    }
+
+    #[test]
+    fn target_version_strips_mojang_repackaging_suffix() {
+        let manifest = NativesManifest::embedded();
+        let lwjgl3 = manifest
+            .for_platform(OsFamily::Linux, OsArch::Aarch64)
+            .and_then(|p| p.lwjgl3.as_ref())
+            .expect("linux-arm64 lwjgl3 patch");
+        assert_eq!(lwjgl3.target_version("3.4.3-mojang-2.15.0"), "3.4.3");
+        assert_eq!(lwjgl3.target_version("3.4.3-mojang-2026.5-rc1"), "3.4.3");
+        assert_eq!(lwjgl3.target_version("3.2.2"), "3.3.3");
     }
 }
