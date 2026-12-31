@@ -60,6 +60,7 @@ pub async fn generate_download_info(
     version_id: &str,
     minecraft_location: MinecraftLocation,
 ) -> Result<Vec<DownloadTask>> {
+    crate::natives::refresh_manifest().await;
     let raw_version_json = get_version_json(version_id).await?;
     let resolved_version = resolve_version(
         &version::Version::from_str(&raw_version_json)?,

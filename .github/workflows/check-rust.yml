@@ -89,3 +89,58 @@ jobs:
 
       - name: Run cargo test
         run: cargo test --workspace --verbose --all-targets
+
+  check-freebsd:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Run clippy and tests on FreeBSD 14.2
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "14.2"
+          mem: 6G
+          prepare: |
+            pkg install -y rust pkgconf alsa-lib fontconfig vulkan-loader libxkbcommon wayland libX11 libxcb libXcursor libXi libXrender
+          run: |
+            cargo clippy --workspace --all-targets -- -D warnings
+            cargo test --workspace --verbose --all-targets
+
+  check-linux-armv7:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install armhf cross-compilation toolchain
+        run: |
+          sudo dpkg --add-architecture armhf
+          sudo sed -i -E 's|^deb ([^\[])|deb [arch=amd64] \1|' /etc/apt/sources.list /etc/apt/sources.list.d/*.list 2>/dev/null || true
+          cat <<'EOF' | sudo tee /etc/apt/sources.list.d/armhf.list
+          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports jammy main restricted universe multiverse
+          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports jammy-updates main restricted universe multiverse
+          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports jammy-security main restricted universe multiverse
+          EOF
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf pkg-config \
+            libfontconfig1-dev:armhf libasound2-dev:armhf libudev-dev:armhf
+
+      - name: install Rust stable with armv7 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-gnueabihf
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check armv7-unknown-linux-gnueabihf
+        env:
+          PKG_CONFIG_ALLOW_CROSS: "1"
+          PKG_CONFIG_PATH: /usr/lib/arm-linux-gnueabihf/pkgconfig
+          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
+          CC_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-gcc
+          CXX_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-g++
+        run: cargo check --workspace --target armv7-unknown-linux-gnueabihf

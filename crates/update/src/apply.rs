@@ -78,7 +78,7 @@ fn discard_artifact(staged: &Staged) {
 /// Replaces `target` with `source` through a scratch file in the same
 /// directory, so the swap is a directory-entry rename rather than an in-place
 /// overwrite of the file the running process may still hold open.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
 fn replace_with(source: &Path, target: &Path) -> Result<()> {
     let mut scratch = target.as_os_str().to_owned();
     scratch.push(".new");
@@ -89,7 +89,7 @@ fn replace_with(source: &Path, target: &Path) -> Result<()> {
     Ok(())
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
 fn make_executable(path: &Path) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))?;
@@ -194,7 +194,7 @@ fn top_level_app(root: &Path) -> Option<PathBuf> {
 }
 
 fn apply_portable(staged: &Staged) -> Result<()> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     {
         let exe = std::env::current_exe()?;
         let work = updates_dir().join("portable-extract");
@@ -257,14 +257,14 @@ fn apply_portable(staged: &Staged) -> Result<()> {
         run_detached_script(&script)?;
         Ok(())
     }
-    #[cfg(not(any(target_os = "linux", windows)))]
+    #[cfg(not(any(target_os = "linux", target_os = "freebsd", windows)))]
     {
         let _ = staged;
         Err(Error::Unsupported("a portable update on this host"))
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
 fn find_executable(root: &Path) -> Option<PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     // The portable archive is expected to carry the launcher at its root; fall
@@ -278,7 +278,7 @@ fn find_executable(root: &Path) -> Option<PathBuf> {
     })
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
 fn find_named(root: &Path, name: &str) -> Option<PathBuf> {
     std::fs::read_dir(root)
         .ok()?

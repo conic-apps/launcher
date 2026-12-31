@@ -1,0 +1,14 @@
+bin/conic-launcher
+share/applications/app.conicmc.launcher.desktop
+share/conic-launcher/update-policy
+share/icons/hicolor/16x16/apps/conic-launcher.png
+share/icons/hicolor/22x22/apps/conic-launcher.png
+share/icons/hicolor/24x24/apps/conic-launcher.png
+share/icons/hicolor/32x32/apps/conic-launcher.png
+share/icons/hicolor/48x48/apps/conic-launcher.png
+share/icons/hicolor/64x64/apps/conic-launcher.png
+share/icons/hicolor/128x128/apps/conic-launcher.png
+share/icons/hicolor/256x256/apps/conic-launcher.png
+share/icons/hicolor/512x512/apps/conic-launcher.png
+share/icons/hicolor/scalable/apps/conic-launcher.svg
+share/licenses/conic-launcher/LICENSE

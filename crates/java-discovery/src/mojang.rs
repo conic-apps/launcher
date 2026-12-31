@@ -50,6 +50,8 @@ pub fn get_installation_directory(java_component: &str) -> Result<PathBuf> {
         OsFamily::Linux => match PLATFORM_INFO.arch {
             OsArch::X64 => "linux_amd64",
             OsArch::X86 => "linux_i386",
+            OsArch::Aarch64 => "linux_arm64",
+            OsArch::Arm => "linux_arm32",
             _ => return Err(no_runtime_folder_error()),
         },
         OsFamily::Macos => match PLATFORM_INFO.arch {
@@ -57,6 +59,7 @@ pub fn get_installation_directory(java_component: &str) -> Result<PathBuf> {
             OsArch::Aarch64 => "macos_arm64",
             _ => return Err(no_runtime_folder_error()),
         },
+        OsFamily::FreeBsd => return Err(no_runtime_folder_error()),
     };
     log::debug!(
         "The launcher-managed runtime folder for {java_component} is {platform_folder_name}"
@@ -67,7 +70,7 @@ pub fn get_installation_directory(java_component: &str) -> Result<PathBuf> {
 pub fn get_executable_path(java_component: &str) -> Result<PathBuf> {
     let installation_directory = get_installation_directory(java_component)?;
     match PLATFORM_INFO.os_family {
-        OsFamily::Linux => Ok(installation_directory.join("bin").join("java")),
+        OsFamily::Linux | OsFamily::FreeBsd => Ok(installation_directory.join("bin").join("java")),
         OsFamily::Macos => Ok(installation_directory
             .join("jre.bundle")
             .join("Contents")

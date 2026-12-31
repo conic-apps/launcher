@@ -46,6 +46,9 @@ pub enum Error {
     #[error("The library file is broken")]
     ChecksumMismatch,
 
+    #[error("Conic Nexus is not available for this platform")]
+    UnsupportedPlatform,
+
     #[error("Conic Nexus returned an error (code {code}): {description}")]
     ConicNexus { code: i32, description: String },
 

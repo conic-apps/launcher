@@ -33,6 +33,7 @@ pub mod fabric;
 pub mod forge;
 pub mod java;
 pub mod language;
+pub mod natives;
 pub mod neoforge;
 pub mod quilt;
 mod settings;
@@ -226,12 +227,24 @@ pub async fn install(
     reporter.report(InstallProgress::InstallJava(progress.snapshot()));
 
     if instance.config.launch_config.java_path.is_none() && settings.prefer_mojang_java {
-        download::progress::watch(
+        let java_result = download::progress::watch(
             &progress,
             |snapshot| reporter.report(InstallProgress::InstallJava(snapshot)),
             java::install_for_instance(&instance, &progress, settings.download.clone()),
         )
-        .await?;
+        .await;
+        match java_result {
+            Ok(()) => {}
+            Err(Error::NoSupportedJavaRuntime) => {
+                // Platforms without a downloadable runtime (e.g. FreeBSD) rely on
+                // system OpenJDK packages, so do not abort the game installation.
+                warn!(
+                    "No downloadable Java runtime is published for this platform; continuing with \
+                     system Java discovery"
+                );
+            }
+            Err(error) => return Err(error),
+        }
     }
 
     if runtime.mod_loader_type.is_some() {

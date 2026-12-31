@@ -3,7 +3,8 @@
 Each subdirectory holds one platform's payload and packaging script:
 
 - [linux/](./linux/README.md) — desktop entry, hicolor icons, and `update-policy` (shared by deb,
-  rpm, AppImage, and Arch)
+  rpm, AppImage, Arch, and FreeBSD)
+- [freebsd/](./freebsd/README.md) — portable `.tar.gz` script and FreeBSD Ports template
 - [macos/](./macos/README.md) — `.icns`, `Info.plist` template, DMG backdrop, and layout scripts
 - [windows/](./windows/README.md) — `.wxs` MSI recipe and `.ico`
 - [arch/](./arch/README.md) — `PKGBUILD` (builds this checkout; reuses `linux/` payload)
@@ -16,6 +17,9 @@ writes `.pkg.tar.zst` to `packaging/arch/`):
 ```bash
 packaging/linux/package.sh              # deb + rpm + AppImage (Linux only)
 packaging/linux/package.sh deb rpm      # subset
+packaging/linux/package.sh --target armv7-unknown-linux-gnueabihf deb portable
+
+sh packaging/freebsd/package.sh         # portable .tar.gz (FreeBSD amd64 / arm64)
 
 packaging/macos/package.sh              # .app + .dmg (native arch)
 packaging/macos/package.sh --universal  # universal binary (local only; CI builds natively)

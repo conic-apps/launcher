@@ -30,7 +30,7 @@ pub mod room_code;
 
 pub use error::Error;
 pub use library::{
-    LibrarySink, check_library_valid as check_library, download_library, library_dir,
+    LibrarySink, check_library_valid as check_library, download_library, is_supported, library_dir,
 };
 pub use nexus::{NexusSession, PeerInfo, SessionConfig, SessionEvent, SessionState};
 pub use room_code::is_room_code_valid;
@@ -95,7 +95,8 @@ impl NexusService {
         }
 
         check_library_valid().await?;
-        let path = library_dir().join(LIBRARY.filename);
+        let library = LIBRARY.ok_or(Error::UnsupportedPlatform)?;
+        let path = library_dir().join(library.filename);
         let session = NexusSession::load(&path).await?;
         session.configure(&SessionConfig {
             public_nodes: nodes::fetch_public_nodes().await,

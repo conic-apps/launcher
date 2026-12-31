@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-31T00:00:00Z",
+  "platforms": {
+    "linux-arm64": {
+      "lwjgl3": {
+        "classifier": "natives-linux-arm64",
+        "minSupportedVersion": "3.2.3",
+        "upgradeVersion": "3.3.3",
+        "commonMavenBaseUrl": "https://repo1.maven.org/maven2/",
+        "nativeMavenBaseUrl": "https://repo1.maven.org/maven2/",
+        "artifacts": {}
+      },
+      "lwjgl2": {
+        "natives": [
+          {
+            "name": "org.lwjgl.lwjgl:lwjgl-platform:2.9.4-nightly-20150209:natives-linux-arm64",
+            "url": "https://maven.conicmc.app/org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-linux-arm64.jar",
+            "path": "org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-linux-arm64.jar",
+            "sha1": null,
+            "size": null,
+            "extract": true
+          }
+        ],
+        "common": []
+      },
+      "overrides": {
+        "com.mojang:text2speech": { "action": "drop-native" },
+        "net.java.jinput:jinput-platform": { "action": "drop-native" }
+      }
+    },
+    "linux-arm32": {
+      "lwjgl3": {
+        "classifier": "natives-linux-arm32",
+        "minSupportedVersion": "3.2.3",
+        "upgradeVersion": "3.3.3",
+        "commonMavenBaseUrl": "https://repo1.maven.org/maven2/",
+        "nativeMavenBaseUrl": "https://repo1.maven.org/maven2/",
+        "artifacts": {}
+      },
+      "lwjgl2": {
+        "natives": [
+          {
+            "name": "org.lwjgl.lwjgl:lwjgl-platform:2.9.4-nightly-20150209:natives-linux-arm32",
+            "url": "https://maven.conicmc.app/org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-linux-arm32.jar",
+            "path": "org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-linux-arm32.jar",
+            "sha1": null,
+            "size": null,
+            "extract": true
+          }
+        ],
+        "common": []
+      },
+      "overrides": {
+        "com.mojang:text2speech": { "action": "drop-native" },
+        "net.java.jinput:jinput-platform": { "action": "drop-native" }
+      }
+    },
+    "freebsd-x64": {
+      "lwjgl3": {
+        "classifier": "natives-freebsd",
+        "minSupportedVersion": "3.3.4",
+        "upgradeVersion": "3.3.6",
+        "commonMavenBaseUrl": "https://repo1.maven.org/maven2/",
+        "nativeMavenBaseUrl": "https://repo1.maven.org/maven2/",
+        "artifacts": {}
+      },
+      "lwjgl2": {
+        "natives": [
+          {
+            "name": "org.lwjgl.lwjgl:lwjgl-platform:2.9.4-nightly-20150209:natives-freebsd",
+            "url": "https://maven.conicmc.app/org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-freebsd.jar",
+            "path": "org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-freebsd.jar",
+            "sha1": null,
+            "size": null,
+            "extract": true
+          }
+        ],
+        "common": []
+      },
+      "overrides": {
+        "com.mojang:text2speech": { "action": "drop-native" },
+        "net.java.jinput:jinput-platform": { "action": "drop-native" }
+      }
+    },
+    "freebsd-arm64": {
+      "lwjgl3": {
+        "classifier": "natives-freebsd-arm64",
+        "minSupportedVersion": "3.3.6",
+        "upgradeVersion": "3.3.6",
+        "commonMavenBaseUrl": "https://repo1.maven.org/maven2/",
+        "nativeMavenBaseUrl": "https://maven.conicmc.app/",
+        "artifacts": {}
+      },
+      "lwjgl2": {
+        "natives": [
+          {
+            "name": "org.lwjgl.lwjgl:lwjgl-platform:2.9.4-nightly-20150209:natives-freebsd-arm64",
+            "url": "https://maven.conicmc.app/org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-freebsd-arm64.jar",
+            "path": "org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-freebsd-arm64.jar",
+            "sha1": null,
+            "size": null,
+            "extract": true
+          }
+        ],
+        "common": []
+      },
+      "overrides": {
+        "com.mojang:text2speech": { "action": "drop-native" },
+        "net.java.jinput:jinput-platform": { "action": "drop-native" }
+      }
+    }
+  }
+}

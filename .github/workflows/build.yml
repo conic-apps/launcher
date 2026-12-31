@@ -210,6 +210,186 @@ jobs:
             ${{ github.workspace }}/target/package/*.tar.gz
             ${{ github.workspace }}/target/package/*.tar.gz.sig
 
+  build-linux-armv7:
+    needs: [get-version]
+    if: github.event_name != 'push' || needs.get-version.outputs.version_changed == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install armhf cross-build dependencies
+        run: |
+          sudo dpkg --add-architecture armhf
+          sudo sed -i -E 's|^deb ([^\[])|deb [arch=amd64] \1|' /etc/apt/sources.list /etc/apt/sources.list.d/*.list 2>/dev/null || true
+          cat <<'EOF' | sudo tee /etc/apt/sources.list.d/armhf.list
+          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports jammy main restricted universe multiverse
+          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports jammy-updates main restricted universe multiverse
+          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports jammy-security main restricted universe multiverse
+          EOF
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential ca-certificates pkg-config dpkg-dev \
+            gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf \
+            libfontconfig1-dev:armhf libasound2-dev:armhf libudev-dev:armhf
+
+      - name: install Rust stable with armv7 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-gnueabihf
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: install cargo-deb
+        run: cargo install --locked cargo-deb
+
+      - name: Build armv7 deb and portable tarball
+        env:
+          PKG_CONFIG_ALLOW_CROSS: "1"
+          PKG_CONFIG_PATH: /usr/lib/arm-linux-gnueabihf/pkgconfig
+          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
+          CC_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-gcc
+          CXX_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-g++
+          CONIC_UPDATE_SIGNING_KEY: ${{ secrets.CONIC_UPDATE_SIGNING_KEY }}
+          CONIC_UPDATE_SIGNING_KEY_PASSWORD: ${{ secrets.CONIC_UPDATE_SIGNING_KEY_PASSWORD }}
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          BUILD_API_KEY: ${{ secrets.BUILD_API_KEY }}
+        run: packaging/linux/package.sh --target armv7-unknown-linux-gnueabihf deb portable
+
+      - name: Upload armv7 bundles
+        uses: actions/upload-artifact@v7
+        with:
+          name: Linux armv7 bundles
+          path: |
+            ${{ github.workspace }}/target/package/*.deb
+            ${{ github.workspace }}/target/package/*.tar.gz
+            ${{ github.workspace }}/target/package/*.tar.gz.sig
+
+  build-freebsd:
+    needs: [get-version]
+    if: github.event_name != 'push' || needs.get-version.outputs.version_changed == 'true'
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: "amd64"
+            freebsd_arch: "amd64"
+            pkg_arch: "amd64"
+            target: "x86_64-unknown-freebsd"
+            clang_target: "x86_64-unknown-freebsd14.4"
+          - arch: "arm64"
+            freebsd_arch: "arm64"
+            pkg_arch: "aarch64"
+            target: "aarch64-unknown-freebsd"
+            clang_target: "aarch64-unknown-freebsd14.4"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      # Cross-compile against the FreeBSD 14.4 base sysroot plus `alsa-lib`
+      # (required by `alsa-sys` / `cpal`): `vmactions/freebsd-vm` on arm64
+      # runners has no KVM and falls back to software QEMU TCG, which cannot
+      # complete an LTO release build within a reasonable time.
+      - name: Install FreeBSD cross-build toolchain and sysroot
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld llvm pkg-config ca-certificates xz-utils zstd
+          sudo mkdir -p /opt/freebsd-sysroot
+          curl -fsSL "https://download.freebsd.org/releases/${{ matrix.freebsd_arch }}/14.4-RELEASE/base.txz" \
+            | sudo tar -xJf - -C /opt/freebsd-sysroot ./usr/include ./usr/lib ./lib
+          pkg_base="https://pkg.freebsd.org/FreeBSD:14:${{ matrix.pkg_arch }}/latest"
+          alsa_path="$(
+            curl -fsSL "$pkg_base/packagesite.pkg" \
+              | tar --zstd -xOf - packagesite.yaml \
+              | python3 -c 'import json, sys
+          for line in sys.stdin:
+              entry = json.loads(line)
+              if entry.get("name") == "alsa-lib":
+                  print(entry["repopath"])
+                  break
+          '
+          )"
+          test -n "$alsa_path" || { echo "alsa-lib not found in $pkg_base/packagesite.pkg" >&2; exit 1; }
+          echo "Downloading $pkg_base/$alsa_path"
+          curl -fsSL "$pkg_base/$alsa_path" \
+            | sudo tar --zstd -xf - -C /opt/freebsd-sysroot --exclude='+*'
+          sudo python3 - <<'PY'
+          import os, pathlib
+          root = pathlib.Path("/opt/freebsd-sysroot")
+          for base in (root / "usr" / "lib", root / "usr" / "local" / "lib"):
+              if not base.exists():
+                  continue
+              for link in base.rglob("*"):
+                  if link.is_symlink():
+                      target = os.readlink(link)
+                      if target.startswith("/"):
+                          abs_target = root / target.lstrip("/")
+                          rel = os.path.relpath(abs_target, link.parent)
+                          link.unlink()
+                          link.symlink_to(rel)
+          PY
+          PKG_CONFIG_ALLOW_CROSS=1 \
+            PKG_CONFIG_SYSROOT_DIR=/opt/freebsd-sysroot \
+            PKG_CONFIG_LIBDIR=/opt/freebsd-sysroot/usr/local/libdata/pkgconfig \
+            pkg-config --libs --cflags alsa
+          sudo tee /usr/local/bin/freebsd-cc >/dev/null <<'SH'
+          #!/bin/sh
+          exec clang --target=${{ matrix.clang_target }} --sysroot=/opt/freebsd-sysroot -fuse-ld=lld "$@"
+          SH
+          sudo tee /usr/local/bin/freebsd-cxx >/dev/null <<'SH'
+          #!/bin/sh
+          exec clang++ --target=${{ matrix.clang_target }} --sysroot=/opt/freebsd-sysroot -fuse-ld=lld "$@"
+          SH
+          sudo chmod +x /usr/local/bin/freebsd-cc /usr/local/bin/freebsd-cxx
+
+      - name: install Rust stable with FreeBSD target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Build FreeBSD portable tarball
+        env:
+          PKG_CONFIG_ALLOW_CROSS: "1"
+          PKG_CONFIG_SYSROOT_DIR: /opt/freebsd-sysroot
+          PKG_CONFIG_LIBDIR: /opt/freebsd-sysroot/usr/local/libdata/pkgconfig
+          CARGO_TARGET_X86_64_UNKNOWN_FREEBSD_LINKER: freebsd-cc
+          CARGO_TARGET_AARCH64_UNKNOWN_FREEBSD_LINKER: freebsd-cc
+          CC_x86_64_unknown_freebsd: freebsd-cc
+          CXX_x86_64_unknown_freebsd: freebsd-cxx
+          AR_x86_64_unknown_freebsd: llvm-ar
+          CC_aarch64_unknown_freebsd: freebsd-cc
+          CXX_aarch64_unknown_freebsd: freebsd-cxx
+          AR_aarch64_unknown_freebsd: llvm-ar
+          CONIC_UPDATE_SIGNING_KEY: ${{ secrets.CONIC_UPDATE_SIGNING_KEY }}
+          CONIC_UPDATE_SIGNING_KEY_PASSWORD: ${{ secrets.CONIC_UPDATE_SIGNING_KEY_PASSWORD }}
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          BUILD_API_KEY: ${{ secrets.BUILD_API_KEY }}
+        run: sh packaging/freebsd/package.sh --target "${{ matrix.target }}"
+
+      - name: Upload FreeBSD bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: FreeBSD portable(${{ matrix.arch }})
+          path: |
+            ${{ github.workspace }}/target/package/*_freebsd_*.tar.gz
+            ${{ github.workspace }}/target/package/*_freebsd_*.tar.gz.sig
+
   # One job per architecture, each building natively on its own runner.
   #
   # A single Apple Silicon runner with `rustup target add x86_64-apple-darwin`
@@ -522,7 +702,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [build-linux, build-macos, build-windows, get-version]
+    needs: [build-linux, build-linux-armv7, build-freebsd, build-macos, build-windows, get-version]
     permissions:
       contents: write
     runs-on: ubuntu-22.04

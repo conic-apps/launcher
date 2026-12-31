@@ -12,8 +12,31 @@ use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
 use crate::graphics::theme::Tokens;
-use crate::graphics::widgets::{Loading, SettingCollapse, SettingGroup, SettingItem, Switch};
+use crate::graphics::widgets::{
+    Loading, SettingCollapse, SettingGroup, SettingItem, Switch, TooltipArea,
+};
 use crate::localization::settings::jvm;
+
+/// Whether automatic Java runtime download is supported on the current host.
+///
+/// Mojang publishes runtimes for x86-64 and arm64 on Windows and macOS and
+/// x86-64 on Linux; `api.conicmc.app/meta/v1/java` supplies Linux arm64 and
+/// arm32 runtimes. FreeBSD relies on system OpenJDK packages.
+pub fn auto_install_supported() -> bool {
+    let platform = &platform::PLATFORM_INFO;
+
+    match platform.os_family {
+        platform::OsFamily::Windows | platform::OsFamily::Macos => matches!(
+            platform.arch,
+            platform::OsArch::X64 | platform::OsArch::Aarch64
+        ),
+        platform::OsFamily::Linux => matches!(
+            platform.arch,
+            platform::OsArch::X64 | platform::OsArch::Aarch64 | platform::OsArch::Arm
+        ),
+        platform::OsFamily::FreeBsd => false,
+    }
+}
 
 pub const GROUP_INSET: f32 = 8.0;
 
@@ -39,12 +62,24 @@ pub struct JavaRuntime {
     pub enabled: bool,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub struct JvmConfig<'a> {
+    pub auto_install_supported: bool,
     pub prefer_mojang_java: bool,
     pub scanning: bool,
     /// Empty when the scan succeeded.
     pub scan_error: &'a str,
+}
+
+impl Default for JvmConfig<'_> {
+    fn default() -> Self {
+        Self {
+            auto_install_supported: true,
+            prefer_mojang_java: false,
+            scanning: false,
+            scan_error: "",
+        }
+    }
 }
 
 /// The Java section of the settings drawer.
@@ -70,18 +105,29 @@ impl<'a> SettingsJvm<'a> {
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
-        let auto_install = SettingGroup::new(
+        let auto_supported = self.config.auto_install_supported;
+        let auto_switch = if auto_supported {
+            Switch::new(tokens)
+                .checked(self.config.prefer_mojang_java)
+                .on_toggle(Message::PreferMojangJava(!self.config.prefer_mojang_java))
+        } else {
+            Switch::new(tokens).checked(false).disabled(true)
+        };
+        let auto_group = SettingGroup::new(
             tokens,
             [SettingItem::new(tokens, jvm::auto_install())
                 .description(jvm::auto_install_description())
                 .group_first(true)
                 .group_last(true)
-                .trailing(
-                    Switch::new(tokens)
-                        .checked(self.config.prefer_mojang_java)
-                        .on_toggle(Message::PreferMojangJava(!self.config.prefer_mojang_java)),
-                )],
-        );
+                .item_disabled(!auto_supported)
+                .trailing(auto_switch)],
+        )
+        .group_disabled(!auto_supported);
+        let auto_install: Element<'a, Message> = if auto_supported {
+            auto_group.into()
+        } else {
+            TooltipArea::new(tokens, jvm::auto_install_unsupported()).view(auto_group)
+        };
 
         let list: Element<'_, Message> = if self.config.scanning {
             SettingItem::new(tokens, jvm::scanning())
@@ -102,7 +148,7 @@ impl<'a> SettingsJvm<'a> {
         let rows = Column::new()
             .width(Length::Fill)
             .spacing(SECTION_SPACING)
-            .push(Element::from(auto_install))
+            .push(auto_install)
             .push(Element::from(runtimes));
 
         container(rows)

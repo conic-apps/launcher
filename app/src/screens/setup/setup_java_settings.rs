@@ -14,7 +14,7 @@ use iced::{Element, Length};
 use crate::graphics::Tokens;
 use crate::overlays::settings::jvm::{JavaRuntime, JvmConfig, Message as JvmMessage, SettingsJvm};
 
-use super::wizard_text::{WizardMessage, WizardTitle, WizardWarning};
+use super::wizard_text::{WizardMessage, WizardTitle};
 
 const GAP: f32 = 16.0;
 
@@ -71,16 +71,12 @@ impl<'a> SetupJavaSettings<'a> {
     }
 
     pub fn view(self, tokens: Tokens) -> Element<'a, Message> {
-        let note: Element<'a, Message> = if self.auto_install_supported {
-            WizardMessage::new(crate::localization::setup::setup_java_settings::conic_launcher_can_greatly_simplify_java_environment_configuration_enable_auto_install_java_runtime_to_avoid_manual_installation())
-            .view(tokens)
-        } else {
-            WizardWarning::new(crate::localization::setup::setup_java_settings::note_auto_installation_of_java_may_not_be_available_on_the_current_platform_it_is_recommended_to_install_java_manually_and_disable_auto_install_java_runtime())
-            .view(tokens)
-        };
+        let note = WizardMessage::new(crate::localization::setup::setup_java_settings::conic_launcher_can_greatly_simplify_java_environment_configuration_enable_auto_install_java_runtime_to_avoid_manual_installation())
+            .view(tokens);
 
         let section = SettingsJvm::new(
             JvmConfig {
+                auto_install_supported: self.auto_install_supported,
                 prefer_mojang_java: self.prefer_mojang_java,
                 scanning: self.scanning,
                 scan_error: self.scan_error,

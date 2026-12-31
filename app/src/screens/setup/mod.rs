@@ -799,6 +799,10 @@ impl SetupScreen {
                     ignore_invalid_certs: launch.ignore_invalid_minecraft_certificates,
                     ignore_patch_discrepancies: launch.ignore_patch_discrepancies,
                     skip_file_check: launch.skip_check_files,
+                    disable_auto_lwjgl_patch: launch.disable_auto_lwjgl_patch,
+                    use_system_glfw: launch.use_system_glfw,
+                    use_system_openal: launch.use_system_openal,
+                    custom_native_library_dir: &launch.custom_native_library_dir,
                 };
 
                 setup_launch_options::SetupLaunchOptions::new(config)

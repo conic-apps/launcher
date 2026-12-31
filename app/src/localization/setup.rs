@@ -329,26 +329,6 @@ pub mod setup_java_settings {
         "Ustawienia Java",       // pl_pl
         "Java settings",         // en_us
     ];
-
-    pub fn note_auto_installation_of_java_may_not_be_available_on_the_current_platform_it_is_recommended_to_install_java_manually_and_disable_auto_install_java_runtime()
-    -> &'static str {
-        pick(&TABLE_NOTE_AUTO_INSTALLATION_OF_JAVA_MAY_NOT_BE_AVAILABLE_ON_THE_CURRENT_PLATFORM_IT_IS_RECOMMENDED_TO_INSTALL_JAVA_MANUALLY_AND_DISABLE_AUTO_INSTALL_JAVA_RUNTIME, active())
-    }
-
-    static TABLE_NOTE_AUTO_INSTALLATION_OF_JAVA_MAY_NOT_BE_AVAILABLE_ON_THE_CURRENT_PLATFORM_IT_IS_RECOMMENDED_TO_INSTALL_JAVA_MANUALLY_AND_DISABLE_AUTO_INSTALL_JAVA_RUNTIME: [&str; Lang::COUNT] = [
-        "注意：当前平台可能无法自动安装 Java 运行环境，建议手动安装并禁用「自动安装 Java 运行环境」", // zh_cn
-        "注意：目前平台可能無法自動安裝 Java 執行環境，建議手動安裝並停用「自動安裝 Java 執行環境」", // zh_tw
-        "注意：現在のプラットフォームではJavaの自動インストールを利用できない場合があります。Javaを手動でインストールし、「Javaランタイムを自動インストール」を無効にすることをおすすめします", // ja_jp
-        "참고: 현재 플랫폼에서는 Java 자동 설치가 지원되지 않을 수 있습니다. Java를 수동으로 설치하고 \"Java 런타임 자동 설치\"를 비활성화하는 것이 좋습니다", // ko_kr
-        "Hinweis: Die automatische Installation von Java ist auf der aktuellen Plattform möglicherweise nicht verfügbar. Es empfiehlt sich, Java manuell zu installieren und „Java-Laufzeitumgebung automatisch installieren“ zu deaktivieren", // de_de
-        "Remarque : l'installation automatique de Java peut être indisponible sur la plateforme actuelle. Il est recommandé d'installer Java manuellement et de désactiver « Installation automatique du runtime Java »", // fr_fr
-        "Nota: Es posible que la instalación automática de Java no esté disponible en la plataforma actual. Se recomienda instalar Java manualmente y desactivar «Instalar automáticamente el runtime de Java»", // es_es
-        "Observação: a instalação automática do Java pode não estar disponível na plataforma atual. Recomenda-se instalar o Java manualmente e desativar \"Instalar runtime do Java automaticamente\"", // pt_br
-        "Примечание: автоустановка Java может быть недоступна на текущей платформе. Рекомендуется установить Java вручную и отключить «Автоустановку среды Java»", // ru_ru
-        "Not: Java otomatik kurulumu geçerli platformda kullanılamayabilir. Java\\'yı elle kurmanız ve \"Java çalışma ortamını otomatik kur\" seçeneğini devre dışı bırakmanız önerilir", // tr_tr
-        "Uwaga: automatyczna instalacja Java może być niedostępna na obecnej platformie. Zalecamy ręczną instalację Java i wyłączenie opcji „Automatyczna instalacja środowiska Java”", // pl_pl
-        "Note: Auto-installation of Java may not be available on the current platform. It is recommended to install Java manually and disable \"Auto-install Java runtime\"", // en_us
-    ];
 }
 
 /// SetupLanguage strings.

@@ -377,7 +377,9 @@ impl Setup {
     fn apply_jvm(&mut self, message: jvm::Message, shared: &mut Shared) -> Task<Message> {
         match message {
             jvm::Message::PreferMojangJava(prefer) => {
-                shared.config.prefer_mojang_java = prefer;
+                if jvm::auto_install_supported() {
+                    shared.config.prefer_mojang_java = prefer;
+                }
             }
             jvm::Message::SetJavaEnabled { path, enabled } => {
                 let disabled = &mut shared.config.disabled_java_runtime;
@@ -590,20 +592,8 @@ pub fn abandoned_notice(reopen: impl FnOnce() + Send + 'static) -> Notice {
     Notice::new(NoticeKind::SetupSkipped).on_click(reopen)
 }
 
-/// Whether this machine can have a Java runtime downloaded for it.
-///
-/// The Mojang runtimes are published for x86-64 and arm64 on Windows and macOS,
-/// and for x86-64 only on Linux.
 fn jvm_auto_install_supported() -> bool {
-    let platform = &platform::PLATFORM_INFO;
-
-    match platform.os_family {
-        platform::OsFamily::Windows | platform::OsFamily::Macos => matches!(
-            platform.arch,
-            platform::OsArch::X64 | platform::OsArch::Aarch64
-        ),
-        platform::OsFamily::Linux => platform.arch == platform::OsArch::X64,
-    }
+    jvm::auto_install_supported()
 }
 
 /// One of the two "create the latest instance" buttons.
@@ -735,6 +725,10 @@ fn apply_game(message: game::Message, shared: &mut Shared) {
         Game::IgnoreInvalidCerts(ignore) => launch.ignore_invalid_minecraft_certificates = ignore,
         Game::IgnorePatchDiscrepancies(ignore) => launch.ignore_patch_discrepancies = ignore,
         Game::SkipFileCheck(skip) => launch.skip_check_files = skip,
+        Game::DisableAutoLwjglPatch(disable) => launch.disable_auto_lwjgl_patch = disable,
+        Game::UseSystemGlfw(use_sys) => launch.use_system_glfw = use_sys,
+        Game::UseSystemOpenal(use_sys) => launch.use_system_openal = use_sys,
+        Game::CustomNativeLibraryDir(dir) => launch.custom_native_library_dir = dir,
         Game::ResetAdvanced => {
             let defaults = config::launch::LaunchConfig::default();
             let launch = &mut shared.config.launch;
@@ -748,6 +742,10 @@ fn apply_game(message: game::Message, shared: &mut Shared) {
             launch.ignore_invalid_minecraft_certificates =
                 defaults.ignore_invalid_minecraft_certificates;
             launch.ignore_patch_discrepancies = defaults.ignore_patch_discrepancies;
+            launch.disable_auto_lwjgl_patch = defaults.disable_auto_lwjgl_patch;
+            launch.use_system_glfw = defaults.use_system_glfw;
+            launch.use_system_openal = defaults.use_system_openal;
+            launch.custom_native_library_dir = defaults.custom_native_library_dir;
         }
     }
 }

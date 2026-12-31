@@ -180,6 +180,12 @@ pub async fn generate_launch_script(
             .iter()
             .map(|arg| format(arg, jvm_options.clone())),
     );
+    apply_native_library_overrides(
+        &mut command_arguments,
+        launch_options.use_system_glfw,
+        launch_options.use_system_openal,
+        &launch_options.custom_native_library_dir,
+    );
     command_arguments.push(
         version
             .main_class
@@ -490,6 +496,77 @@ fn format(template: &str, args: HashMap<&str, String>) -> String {
         .to_string()
 }
 
+/// Applies fine-grained system/custom native library overrides onto the JVM
+/// argument list before the main class is appended.
+fn apply_native_library_overrides(
+    command_arguments: &mut Vec<String>,
+    use_system_glfw: bool,
+    use_system_openal: bool,
+    custom_native_library_dir: &str,
+) {
+    let custom_dir = custom_native_library_dir.trim();
+    if !custom_dir.is_empty() {
+        let mut updated_java_library_path = false;
+        for arg in command_arguments.iter_mut() {
+            if let Some(existing) = arg.strip_prefix("-Djava.library.path=") {
+                *arg = format!("-Djava.library.path={custom_dir}{DELIMITER}{existing}");
+                updated_java_library_path = true;
+            }
+        }
+        if !updated_java_library_path {
+            command_arguments.push(format!("-Djava.library.path={custom_dir}"));
+        }
+        command_arguments.push(format!("-Dorg.lwjgl.librarypath={custom_dir}"));
+    }
+
+    if use_system_glfw {
+        let glfw = probe_system_glfw().unwrap_or_else(|| "glfw".to_string());
+        info!("Using system GLFW library: {glfw}");
+        command_arguments.push(format!("-Dorg.lwjgl.glfw.libname={glfw}"));
+    }
+
+    if use_system_openal {
+        let openal = probe_system_openal().unwrap_or_else(|| "openal".to_string());
+        info!("Using system OpenAL library: {openal}");
+        command_arguments.push(format!("-Dorg.lwjgl.openal.libname={openal}"));
+    }
+}
+
+fn probe_system_glfw() -> Option<String> {
+    const CANDIDATES: &[&str] = &[
+        "/usr/local/lib/libglfw.so",
+        "/usr/local/lib/libglfw.so.3",
+        "/usr/lib/aarch64-linux-gnu/libglfw.so.3",
+        "/usr/lib/arm-linux-gnueabihf/libglfw.so.3",
+        "/usr/lib/x86_64-linux-gnu/libglfw.so.3",
+        "/usr/lib64/libglfw.so.3",
+        "/usr/lib/libglfw.so.3",
+        "/usr/lib/libglfw.so",
+    ];
+    probe_first_existing(CANDIDATES)
+}
+
+fn probe_system_openal() -> Option<String> {
+    const CANDIDATES: &[&str] = &[
+        "/usr/local/lib/libopenal.so",
+        "/usr/local/lib/libopenal.so.1",
+        "/usr/lib/aarch64-linux-gnu/libopenal.so.1",
+        "/usr/lib/arm-linux-gnueabihf/libopenal.so.1",
+        "/usr/lib/x86_64-linux-gnu/libopenal.so.1",
+        "/usr/lib64/libopenal.so.1",
+        "/usr/lib/libopenal.so.1",
+        "/usr/lib/libopenal.so",
+    ];
+    probe_first_existing(CANDIDATES)
+}
+
+fn probe_first_existing(candidates: &[&str]) -> Option<String> {
+    candidates
+        .iter()
+        .find(|path| Path::new(path).exists())
+        .map(|path| (*path).to_string())
+}
+
 #[cfg(all(test, not(target_os = "windows")))]
 mod tests {
     use super::{build_launch_command, quote_shell_arg};
@@ -517,6 +594,25 @@ mod tests {
     #[test]
     fn a_single_quote_is_closed_and_reopened() {
         assert_eq!(quote_shell_arg("a'b"), "'a'\\''b'");
+    }
+
+    #[test]
+    fn native_library_overrides_prepend_custom_dir_and_inject_lwjgl_flags() {
+        let mut args = vec!["-Djava.library.path=/mc/natives".to_string()];
+        super::apply_native_library_overrides(&mut args, true, true, "/usr/local/lib/lwjgl3");
+        assert_eq!(
+            args[0],
+            "-Djava.library.path=/usr/local/lib/lwjgl3:/mc/natives"
+        );
+        assert!(args.contains(&"-Dorg.lwjgl.librarypath=/usr/local/lib/lwjgl3".to_string()));
+        assert!(
+            args.iter()
+                .any(|a| a.starts_with("-Dorg.lwjgl.glfw.libname="))
+        );
+        assert!(
+            args.iter()
+                .any(|a| a.starts_with("-Dorg.lwjgl.openal.libname="))
+        );
     }
 }
 

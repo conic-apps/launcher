@@ -31,7 +31,7 @@ pub fn strip_unc_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
     path
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 pub enum OsArch {
     X64,
     X86,
@@ -43,13 +43,14 @@ pub enum OsArch {
     Unknown,
 }
 
-/// Groups the detailed `os_info` types (Ubuntu, Windows 10, …) into the three
+/// Groups the detailed `os_info` types (Ubuntu, Windows 10, …) into the
 /// families the rest of the app branches on.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 pub enum OsFamily {
     Windows,
     Linux,
     Macos,
+    FreeBsd,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -73,12 +74,18 @@ impl PlatformInfo {
             OsFamily::Linux
         } else if cfg!(target_os = "macos") {
             OsFamily::Macos
+        } else if cfg!(target_os = "freebsd") {
+            OsFamily::FreeBsd
         } else {
             panic!("Sorry, but this program does not support your system!")
         };
         let os_info = os_info::get();
+        let arch = match parse_arch(os_info.architecture()) {
+            OsArch::Unknown => parse_arch(Some(std::env::consts::ARCH)),
+            known => known,
+        };
         let info = Self {
-            arch: parse_arch(os_info.architecture()),
+            arch,
             os_family,
             os_version: os_info.version().to_owned(),
             os_type: os_info.os_type(),
@@ -105,6 +112,7 @@ impl std::fmt::Display for OsFamily {
             OsFamily::Windows => f.write_str("windows"),
             OsFamily::Linux => f.write_str("linux"),
             OsFamily::Macos => f.write_str("macos"),
+            OsFamily::FreeBsd => f.write_str("freebsd"),
         }
     }
 }
@@ -175,11 +183,15 @@ fn parse_arch(arch_str: Option<&str>) -> OsArch {
             "x86_64"
                 | "amd64"
                 | "i386"
+                | "i686"
+                | "x86"
                 | "mips"
                 | "powerpc"
                 | "powerpc64"
                 | "arm"
                 | "armv7l"
+                | "armv7"
+                | "armhf"
                 | "aarch64"
                 | "arm64"
                 | "riscv64"
@@ -190,17 +202,13 @@ fn parse_arch(arch_str: Option<&str>) -> OsArch {
         log::warn!("the architecture was reported as {raw:?}, which is not recognised");
     }
     match arch_str {
-        Some("x86_64") => OsArch::X64,
-        Some("amd64") => OsArch::X64,
-        Some("i386") => OsArch::X86,
+        Some("x86_64") | Some("amd64") => OsArch::X64,
+        Some("i386") | Some("i686") | Some("x86") => OsArch::X86,
         Some("mips") => OsArch::Mips,
         Some("powerpc") => OsArch::PowerPC,
         Some("powerpc64") => OsArch::PowerPC64,
-        Some("arm") => OsArch::Arm,
-        Some("armv7l") => OsArch::Arm,
-        Some("armv7") => OsArch::Arm,
-        Some("aarch64") => OsArch::Aarch64,
-        Some("arm64") => OsArch::Aarch64,
+        Some("arm") | Some("armv7l") | Some("armv7") | Some("armhf") => OsArch::Arm,
+        Some("aarch64") | Some("arm64") => OsArch::Aarch64,
         _ => OsArch::Unknown,
     }
 }
@@ -214,9 +222,11 @@ mod tests {
         assert_eq!(parse_arch(Some("x86_64")), OsArch::X64);
         assert_eq!(parse_arch(Some("amd64")), OsArch::X64);
         assert_eq!(parse_arch(Some("i386")), OsArch::X86);
+        assert_eq!(parse_arch(Some("i686")), OsArch::X86);
         assert_eq!(parse_arch(Some("aarch64")), OsArch::Aarch64);
         assert_eq!(parse_arch(Some("arm64")), OsArch::Aarch64);
         assert_eq!(parse_arch(Some("armv7l")), OsArch::Arm);
+        assert_eq!(parse_arch(Some("armhf")), OsArch::Arm);
     }
 
     #[test]

@@ -137,6 +137,10 @@ pub struct Form {
     after_launch: String,
     ignore_invalid_certs: bool,
     ignore_patch_discrepancies: bool,
+    disable_auto_lwjgl_patch: bool,
+    use_system_glfw: bool,
+    use_system_openal: bool,
+    custom_native_library_dir: String,
 }
 
 impl Form {
@@ -179,6 +183,10 @@ impl Form {
                 .ignore_invalid_minecraft_certificates
                 .unwrap_or(false),
             ignore_patch_discrepancies: launch.ignore_patch_discrepancies.unwrap_or(false),
+            disable_auto_lwjgl_patch: launch.disable_auto_lwjgl_patch.unwrap_or(false),
+            use_system_glfw: launch.use_system_glfw.unwrap_or(false),
+            use_system_openal: launch.use_system_openal.unwrap_or(false),
+            custom_native_library_dir: launch.custom_native_library_dir.clone().unwrap_or_default(),
         }
     }
 
@@ -212,6 +220,10 @@ impl Form {
             after_launch: &self.after_launch,
             ignore_invalid_certs: self.ignore_invalid_certs,
             ignore_patch_discrepancies: self.ignore_patch_discrepancies,
+            disable_auto_lwjgl_patch: self.disable_auto_lwjgl_patch,
+            use_system_glfw: self.use_system_glfw,
+            use_system_openal: self.use_system_openal,
+            custom_native_library_dir: &self.custom_native_library_dir,
             launch_fullscreen: shared.config.launch.fullscreen,
         }
     }
@@ -296,6 +308,22 @@ impl Form {
                 self.ignore_patch_discrepancies = *value;
                 false
             }
+            overlay::Message::DisableAutoLwjglPatchToggled(value) => {
+                self.disable_auto_lwjgl_patch = *value;
+                false
+            }
+            overlay::Message::UseSystemGlfwToggled(value) => {
+                self.use_system_glfw = *value;
+                false
+            }
+            overlay::Message::UseSystemOpenalToggled(value) => {
+                self.use_system_openal = *value;
+                false
+            }
+            overlay::Message::CustomNativeLibraryDirChanged(text) => {
+                self.custom_native_library_dir.clone_from(text);
+                false
+            }
             _ => false,
         }
     }
@@ -335,6 +363,11 @@ impl Form {
             .ignore_invalid_minecraft_certificates
             .unwrap_or(false);
         self.ignore_patch_discrepancies = launch.ignore_patch_discrepancies.unwrap_or(false);
+        self.disable_auto_lwjgl_patch = launch.disable_auto_lwjgl_patch.unwrap_or(false);
+        self.use_system_glfw = launch.use_system_glfw.unwrap_or(false);
+        self.use_system_openal = launch.use_system_openal.unwrap_or(false);
+        self.custom_native_library_dir =
+            launch.custom_native_library_dir.clone().unwrap_or_default();
     }
 
     /// The form written back into a copy of the config the overlay opened with,
@@ -371,6 +404,10 @@ impl Form {
             execute_after_launch: Some(self.after_launch.clone()),
             skip_check_files: Some(self.skip_file_check),
             quit_app_after_launch: Some(self.quit_after_launch),
+            disable_auto_lwjgl_patch: Some(self.disable_auto_lwjgl_patch),
+            use_system_glfw: Some(self.use_system_glfw),
+            use_system_openal: Some(self.use_system_openal),
+            custom_native_library_dir: Some(self.custom_native_library_dir.clone()),
         };
 
         config
@@ -666,6 +703,10 @@ impl InstanceSettings {
         self.carried.ignore_invalid_minecraft_certificates =
             Some(defaults.ignore_invalid_minecraft_certificates);
         self.carried.ignore_patch_discrepancies = Some(defaults.ignore_patch_discrepancies);
+        self.carried.disable_auto_lwjgl_patch = Some(defaults.disable_auto_lwjgl_patch);
+        self.carried.use_system_glfw = Some(defaults.use_system_glfw);
+        self.carried.use_system_openal = Some(defaults.use_system_openal);
+        self.carried.custom_native_library_dir = Some(defaults.custom_native_library_dir.clone());
 
         let carried = self.carried.clone();
         if let Some(form) = self.form.as_mut() {
@@ -811,6 +852,10 @@ pub fn inherit_launch_config(launcher: &config::launch::LaunchConfig) -> Instanc
         execute_after_launch: Some(launcher.execute_after_launch.clone()),
         skip_check_files: Some(launcher.skip_check_files),
         quit_app_after_launch: Some(launcher.quit_app_after_launch),
+        disable_auto_lwjgl_patch: Some(launcher.disable_auto_lwjgl_patch),
+        use_system_glfw: Some(launcher.use_system_glfw),
+        use_system_openal: Some(launcher.use_system_openal),
+        custom_native_library_dir: Some(launcher.custom_native_library_dir.clone()),
     }
 }
 

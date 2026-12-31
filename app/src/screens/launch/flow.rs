@@ -233,6 +233,15 @@ fn resolve_options(
         skip_check_files: local.skip_check_files.unwrap_or(global.skip_check_files),
         prefer_mojang_java: config.prefer_mojang_java,
         disabled_java_runtimes: config.disabled_java_runtime.clone(),
+        disable_auto_lwjgl_patch: local
+            .disable_auto_lwjgl_patch
+            .unwrap_or(global.disable_auto_lwjgl_patch),
+        use_system_glfw: local.use_system_glfw.unwrap_or(global.use_system_glfw),
+        use_system_openal: local.use_system_openal.unwrap_or(global.use_system_openal),
+        custom_native_library_dir: local
+            .custom_native_library_dir
+            .clone()
+            .unwrap_or_else(|| global.custom_native_library_dir.clone()),
         download: config.download.clone(),
     }
 }

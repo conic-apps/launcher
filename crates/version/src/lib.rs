@@ -19,13 +19,24 @@ mod checks;
 mod error;
 mod library;
 mod model;
+pub mod natives;
 mod quick_join;
 
 pub use crate::model::*;
 use argument::*;
 pub use error::*;
 pub use library::*;
+pub use natives::NativesManifest;
 pub use quick_join::QuickJoinSupport;
+
+/// Options controlling how [`resolve_version_with_options`] handles platform
+/// native library patching.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ResolveOptions {
+    /// When `true`, skips automatic LWJGL / native library patching and uses
+    /// the raw entries from `version.json`.
+    pub disable_auto_lwjgl_patch: bool,
+}
 
 static DEFAULT_GAME_ARGS: Lazy<Vec<String>> = Lazy::new(|| {
     vec![
@@ -244,9 +255,13 @@ impl ResolvedVersion {
         }
         self
     }
-    fn join_libraries(&mut self, libraries: Option<Vec<Value>>) -> Result<&mut Self> {
+    fn join_libraries(
+        &mut self,
+        libraries: Option<Vec<Value>>,
+        manifest: Option<&NativesManifest>,
+    ) -> Result<&mut Self> {
         if let Some(libraries) = libraries {
-            let resolved = resolve_libraries(libraries)?;
+            let resolved = resolve_libraries_with_options(libraries, manifest)?;
             self.libraries.splice(0..0, resolved);
         }
         Ok(self)
@@ -263,6 +278,24 @@ pub fn resolve_version(
     minecraft: &MinecraftLocation,
     enabled_features: &[String],
 ) -> Result<ResolvedVersion> {
+    resolve_version_with_options(
+        version,
+        minecraft,
+        enabled_features,
+        ResolveOptions::default(),
+    )
+}
+
+/// Like [`resolve_version`], but honours [`ResolveOptions`] such as disabling
+/// automatic LWJGL/native library patching.
+pub fn resolve_version_with_options(
+    version: &Version,
+    minecraft: &MinecraftLocation,
+    enabled_features: &[String],
+    options: ResolveOptions,
+) -> Result<ResolvedVersion> {
+    let manifest =
+        (!options.disable_auto_lwjgl_patch).then(NativesManifest::load_cached_or_embedded);
     let mut inherits_from = version.inherits_from.clone();
     let versions_folder = &minecraft.versions;
     let mut versions = Vec::new();
@@ -323,7 +356,7 @@ pub fn resolve_version(
             .join_jvm_arguments(&version.arguments, enabled_features)
             .join_game_arguments(version.arguments, enabled_features)
             .join_minecraft_arguments(&version.minecraft_arguments)
-            .join_libraries(version.libraries)?;
+            .join_libraries(version.libraries, manifest.as_ref())?;
     }
     resolved_version.quick_join = quick_join;
     resolved_version.join_default_game_arguments();
